@@ -255,8 +255,9 @@ export class DefaultTask {
       mem.given = undefined;
     }
     mem.on = on;
-    // The table names rows of the squad's own bundle only.
-    const ordered = objective.bundle >>> 0 === item.bundle >>> 0 ? this.orders?.get(key)?.get(objective.typeIndex) : undefined;
+    // The table names rows of the squad's own bundle only, and stays out where the squad is known to be placed with none.
+    const placedWithNone = known !== undefined && known.keys().next().value < 0;
+    const ordered = !placedWithNone && objective.bundle >>> 0 === item.bundle >>> 0 ? this.orders?.get(key)?.get(objective.typeIndex) : undefined;
     if (!this.tasksForAll && !mem.givenObjective && ordered === undefined) return change;
     if (!mem.decided) {
       mem.decided = true;

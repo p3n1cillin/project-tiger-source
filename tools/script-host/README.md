@@ -58,14 +58,15 @@ placed, those whose task came from the script, from each rule, none, and those w
 `ps4/fixtures/56578/scripts/known-orders.tsv` holds, from 56578 reference notes (one source), the objective and task a squad is placed with,
 as row indices; `-1` is "placed with none". It is the first rule after the script's own `set_objective` / `set_task`, needs no other knob,
 and a squad placed with none gets no order from any later rule. A script that names another objective than the table's falls to the rules
-of the other sections. Only placement orders are listed, not later changes. Offline: nothing here says a squad moves.
+of the other sections, except that a squad placed with none never gets a task from the nearest-area table. Only placement orders are listed, not later changes. Offline: nothing here says a squad moves.
 
-## Nearest-area orders (`D1_SCRIPTS_NEAREST_ORDERS=1` or a table path; off when unset)
+## Nearest-area orders (`D1_SCRIPTS_NEAREST_ORDERS=1` or a table path; off when unset, on in the full-game profile and on our servers)
 
 A precomputed table fills only squads that the rules above and below leave without a task: `ps4/fixtures/56578/scripts/nearest-orders.tsv`, written by
 `tools/nearest-orders.mjs <packages>` (`D1_TIGER` names the tiger checkout). It gives a squad the task whose firing areas are nearest its
 spawn, on the objective the script or the name rules chose, else on the nearest objective. Row indices only. **Ours, a stand-in**; a
-script's own `set_objective` / `set_task` always wins. The rule is in the tool's header. Offline: nothing here says a squad moves.
+script's own `set_objective` / `set_task` always wins. The rule is in the tool's header. Seen in the lab (run 20261223-195505-sword178n, build 56578, emulator 481e51c2 with local changes): four groups of
+The Sword of Crota's Gatehouse, which stood still before, walked to the table's areas and attacked. The other rows are offline only.
 
 ## Default objective for placed squads (`D1_SCRIPTS_DEFAULT_OBJECTIVE=1` or `base`; off when unset, and off in both profiles until a lab run shows squads moving)
 
