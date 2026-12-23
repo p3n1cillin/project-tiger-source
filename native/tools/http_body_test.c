@@ -9,7 +9,7 @@
 #error "This regression needs assertions"
 #endif
 static const char* wire;
-static size_t wire_left;
+static size_t wire_left, segment;  // segment: at most this much per recv, 0 = all of it
 static int terminal, interrupt_once;
 static ssize_t scripted_recv(int fd, void* buf, size_t n, int flags) {
     (void)fd; (void)flags;
@@ -17,6 +17,7 @@ static ssize_t scripted_recv(int fd, void* buf, size_t n, int flags) {
     if (wire_left) {
         size_t len = wire_left;
         if (len > n) len = n;
+        if (segment && len > segment) len = segment;
         memcpy(buf, wire, len);
         wire += len;
         wire_left -= len;
@@ -44,6 +45,13 @@ int main(void) {
     start("abc", 3, 0, 0); interrupt_once = 1;
     assert(sceHttpReadData(1,b,sizeof b)==3 && !memcmp(b,"abc",3));
     assert(sceHttpReadData(1,b,sizeof b)==0);
+    // An answer that arrives in pieces is read whole, and not past its length.
+    segment = 2;
+    start("abcdef", 5, 0, 0);
+    assert(sceHttpReadData(1,b,sizeof b)==5 && !memcmp(b,"abcde",5) && sceHttpReadData(1,b,sizeof b)==0);
+    start("abcdef", -1, 0, 0);
+    assert(sceHttpReadData(1,b,3)==3 && sceHttpReadData(1,b,sizeof b)==3 && !memcmp(b,"def",3));
+    segment = 0;
     start("ab", 3, 0, 0);
     assert(sceHttpReadData(1,b,sizeof b)==2);
     assert(sceHttpReadData(1,b,sizeof b)==HTTP_ERR_BAD_RESPONSE);
