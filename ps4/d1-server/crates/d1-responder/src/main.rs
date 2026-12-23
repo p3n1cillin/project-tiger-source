@@ -1149,15 +1149,14 @@ async fn deliver_pushes(
     }
     if let Some(path) = player_store::profile_push_file() { // stream O3: this player's own file
         if let Ok(payload) = std::fs::read(&path) {
-            let _ = std::fs::rename(&path, path.with_extension("sent"));
-            vendor::note_profile_pushed(payload.clone());
             let version = family4_version.unwrap_or(0).wrapping_add(1);
             let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
             let prof_soid = env_soid("D1_PROFILE_SOID", 0xD100_0000_0000_0201);
             // Optional item in the same delta: `<file>.item` (a client-encoded
             // family-4/3 inventory element) and `<file>.soid` (its instance
             // SOID, hex), e.g. a mission reward the new profile owns or equips.
-            let item = take_push_item(&path);
+            let item = peek_push_item(&path);
+            let staged = std::fs::read(path.with_extension("item")).ok();
             let b = match &item {
                 Some((soid, element)) => d1_bap::loot::item_grant_delta(
                     acct, version, *soid, element, Some((prof_soid, &payload))),
@@ -1166,20 +1165,33 @@ async fn deliver_pushes(
             match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
                 Ok(push) => {
                     let sn = nonces.peek(d1_bap::Direction::ServerToClient);
-                    if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
-                        nonces.advance(d1_bap::Direction::ServerToClient);
-                        if sock.write_all(&f).await.is_ok() {
-                            warn!("      ⭐⭐ PROFILE PUSH: {} ({}B{}) as family-4 delta version {version}, seq {server_seq}",
-                                  path.display(), payload.len(),
-                                  item.as_ref().map(|(s, e)| format!(" + item {s:#018x} {}B", e.len())).unwrap_or_default());
-                            *family4_version = Some(version);
-                            *server_seq += 1;
-                            player_store::note_profile_delivered(
-                                &payload, item.as_ref().map(|(s, e)| (*s, e.as_slice())));
+                    match d1_bap::seal_channel_frame(key, sn, &push) {
+                        Ok(f) => {
+                            nonces.advance(d1_bap::Direction::ServerToClient);
+                            if sock.write_all(&f).await.is_ok() {
+                                mark_push_sent(&path, &payload, staged.as_deref().filter(|_| item.is_some()));
+                                vendor::note_profile_pushed(payload.clone());
+                                warn!("      ⭐⭐ PROFILE PUSH: {} ({}B{}) as family-4 delta version {version}, seq {server_seq}",
+                                      path.display(), payload.len(),
+                                      item.as_ref().map(|(s, e)| format!(" + item {s:#018x} {}B", e.len())).unwrap_or_default());
+                                *family4_version = Some(version);
+                                *server_seq += 1;
+                                player_store::note_profile_delivered(
+                                    &payload, item.as_ref().map(|(s, e)| (*s, e.as_slice())));
+                            } else {
+                                warn!("      [conv] ⛔ profile push: the write failed; {} is kept for the next send", path.display());
+                            }
+                        }
+                        Err(e) => {
+                            warn!("      [conv] ⛔ profile push: the seal failed ({e}); {} is put aside as .rejected", path.display());
+                            set_push_aside(&path);
                         }
                     }
                 }
-                Err(e) => warn!("      [conv] ⛔ profile push REFUSED by the push accept-set: {e}"),
+                Err(e) => {
+                    warn!("      [conv] ⛔ profile push REFUSED by the push accept-set: {e}; {} is put aside as .rejected", path.display());
+                    set_push_aside(&path);
+                }
             }
         }
     }
@@ -1187,7 +1199,6 @@ async fn deliver_pushes(
     // (a client-encoded 0x80801803 payload), e.g. changed currencies.
     if let Some(path) = player_store::account_push_file() { // stream O3: this player's own file
         if let Ok(payload) = std::fs::read(&path) {
-            let _ = std::fs::rename(&path, path.with_extension("sent"));
             let version = family4_version.unwrap_or(0).wrapping_add(1);
             let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
             // D1_ACCOUNT_USER_DATA: the wire copy carries the kept user data; the store
@@ -1197,18 +1208,30 @@ async fn deliver_pushes(
             match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, &b) {
                 Ok(push) => {
                     let sn = nonces.peek(d1_bap::Direction::ServerToClient);
-                    if let Ok(f) = d1_bap::seal_channel_frame(key, sn, &push) {
-                        nonces.advance(d1_bap::Direction::ServerToClient);
-                        if sock.write_all(&f).await.is_ok() {
-                            warn!("      ⭐⭐ ACCOUNT PUSH: {} ({}B) as family-4 delta version {version}, seq {server_seq}",
-                                  path.display(), payload.len());
-                            *family4_version = Some(version);
-                            *server_seq += 1;
-                            player_store::note_account_delivered(&payload);
+                    match d1_bap::seal_channel_frame(key, sn, &push) {
+                        Ok(f) => {
+                            nonces.advance(d1_bap::Direction::ServerToClient);
+                            if sock.write_all(&f).await.is_ok() {
+                                mark_push_sent(&path, &payload, None);
+                                warn!("      ⭐⭐ ACCOUNT PUSH: {} ({}B) as family-4 delta version {version}, seq {server_seq}",
+                                      path.display(), payload.len());
+                                *family4_version = Some(version);
+                                *server_seq += 1;
+                                player_store::note_account_delivered(&payload);
+                            } else {
+                                warn!("      [conv] ⛔ account push: the write failed; {} is kept for the next send", path.display());
+                            }
+                        }
+                        Err(e) => {
+                            warn!("      [conv] ⛔ account push: the seal failed ({e}); {} is put aside as .rejected", path.display());
+                            set_push_aside(&path);
                         }
                     }
                 }
-                Err(e) => warn!("      [conv] ⛔ account push REFUSED by the push accept-set: {e}"),
+                Err(e) => {
+                    warn!("      [conv] ⛔ account push REFUSED by the push accept-set: {e}; {} is put aside as .rejected", path.display());
+                    set_push_aside(&path);
+                }
             }
         }
     }
@@ -6519,10 +6542,10 @@ impl Drop for SaveOnClose {
 }
 
 /// The item beside a profile push (`<push>.item`, a client-encoded family-4/3 element, and
-/// `<push>.soid`, its instance SOID in hex), taken for delivery: renamed to `.item.sent`. An empty
-/// element is never delivered or stored, since the client cannot build the item: it is set aside
+/// `<push>.soid`, its instance SOID in hex), read for delivery: it keeps its name until the push
+/// has gone out ([`mark_push_sent`]). An empty element is never delivered or stored, since the client cannot build the item: it is set aside
 /// as `.item.empty` and the profile goes alone.
-fn take_push_item(path: &std::path::Path) -> Option<(u64, Vec<u8>)> {
+fn peek_push_item(path: &std::path::Path) -> Option<(u64, Vec<u8>)> {
     let element = std::fs::read(path.with_extension("item")).ok()?;
     if element.is_empty() {
         let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.empty"));
@@ -6531,15 +6554,33 @@ fn take_push_item(path: &std::path::Path) -> Option<(u64, Vec<u8>)> {
     }
     let text = std::fs::read_to_string(path.with_extension("soid")).ok()?;
     let soid = u64::from_str_radix(text.trim().trim_start_matches("0x"), 16).ok()?;
-    // Taken before it is checked: the writer waits one second for the file to go, and decoding can take longer.
-    let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.sent"));
     // Another instance's element never goes out, or into the store, under this key.
     if !player_store::element_fits(soid, &element, player_store::element_instance) {
-        let _ = std::fs::rename(path.with_extension("item.sent"), path.with_extension("item.mismatch"));
+        let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.mismatch"));
         warn!("      ⛔ profile push: the item beside it is not {soid:#x}'s element; the profile goes alone");
         return None;
     }
     Some((soid, element))
+}
+
+/// The push at `path` went out: renamed `.sent`, then the item that went with it (`item`) `.item.sent`.
+/// An account push is not waited for before the next is written over it, nor a profile push after the
+/// writer's wait ran out: one written while this one was going out keeps its name and goes next.
+fn mark_push_sent(path: &std::path::Path, payload: &[u8], item: Option<&[u8]>) {
+    let same = |file: std::path::PathBuf, sent: &[u8]| std::fs::read(file).is_ok_and(|now| now == sent);
+    if same(path.to_path_buf(), payload) && item.is_none_or(|i| same(path.with_extension("item"), i)) {
+        let _ = std::fs::rename(path, path.with_extension("sent"));
+        if item.is_some() {
+            let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.sent"));
+        }
+    }
+}
+
+/// A push that can never go out (not a failed write) is moved out of the way, with its item: left
+/// in place it would be tried at every tick, and its writers would wait for it.
+fn set_push_aside(path: &std::path::Path) {
+    let _ = std::fs::rename(path, path.with_extension("rejected"));
+    let _ = std::fs::rename(path.with_extension("item"), path.with_extension("item.rejected"));
 }
 
 #[cfg(test)]
@@ -6551,14 +6592,49 @@ mod tests {
         let push = dir.join("profile-push.bin");
         std::fs::write(push.with_extension("soid"), "0xd100000000010018").unwrap();
         std::fs::write(push.with_extension("item"), b"").unwrap();
-        assert_eq!(super::take_push_item(&push), None, "an empty element goes nowhere");
+        assert_eq!(super::peek_push_item(&push), None, "an empty element goes nowhere");
         assert!(push.with_extension("item.empty").exists() && !push.with_extension("item").exists());
         std::fs::write(push.with_extension("item"), [1u8, 2, 3]).unwrap();
-        assert_eq!(super::take_push_item(&push), Some((0xd100_0000_0001_0018, vec![1, 2, 3])));
-        assert!(push.with_extension("item.sent").exists());
+        assert_eq!(super::peek_push_item(&push), Some((0xd100_0000_0001_0018, vec![1, 2, 3])));
+        assert!(push.with_extension("item").exists() && !push.with_extension("item.sent").exists(), "not sent yet");
+        std::fs::write(&push, b"newer").unwrap();
+        super::mark_push_sent(&push, b"older", Some(&[1, 2, 3]));
+        assert!(push.exists() && push.with_extension("item").exists(), "one written meanwhile still goes out");
+        super::mark_push_sent(&push, b"newer", Some(&[1, 2, 3]));
+        assert!(!push.exists() && push.with_extension("sent").exists() && push.with_extension("item.sent").exists());
+        std::fs::write(&push, b"refused").unwrap();
+        std::fs::write(push.with_extension("item"), [1u8]).unwrap();
+        super::set_push_aside(&push);
+        assert!(!push.exists() && !push.with_extension("item").exists());
+        assert!(push.with_extension("rejected").exists() && push.with_extension("item.rejected").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    #[test]
+    fn a_push_whose_socket_write_fails_keeps_its_file() {
+        use tokio::io::AsyncWriteExt;
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let dir = std::env::temp_dir().join(format!("d1-push-write-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let push = dir.join("account-push.bin");
+        std::fs::write(&push, [1u8, 2, 3]).unwrap();
+        std::env::set_var("D1_ACCOUNT_PUSH_FILE", &push);
+        let mut nonces = d1_bap::ChannelNonces::from_seed([0; 12]);
+        let first = nonces.peek(d1_bap::Direction::ServerToClient);
+        let mut conv = d1_bap::BapConversation::with_default_deadline();
+        let (mut seq, mut version) = (1, None);
+        tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap().block_on(async {
+            let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let mut sock = tokio::net::TcpStream::connect(listener.local_addr().unwrap()).await.unwrap();
+            sock.shutdown().await.unwrap(); // every write after this fails
+            super::deliver_pushes(&mut sock, &[0; 16], &mut nonces, &mut conv, &mut seq, &mut version).await;
+        });
+        std::env::remove_var("D1_ACCOUNT_PUSH_FILE");
+        assert_ne!(nonces.peek(d1_bap::Direction::ServerToClient), first, "the push got as far as the write");
+        assert!(push.exists() && !push.with_extension("sent").exists());
+        assert_eq!((seq, version), (1, None));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     /// The version numbering across one connection, as the responder drives it: a profile delta
     /// that goes out between the baseline and the availability ping must not be repeated by it.
