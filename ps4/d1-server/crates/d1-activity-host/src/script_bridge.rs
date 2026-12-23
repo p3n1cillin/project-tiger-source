@@ -277,6 +277,13 @@ pub fn player_monitor_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_PLAYER_MONITOR").is_ok_and(|v| v.trim() == "1")
 }
 
+/// The health (0 to 1) in a member's report. Before the client makes the member the whole report is zeros, which is not a death.
+fn member_health(image: &[u8]) -> Option<f32> {
+    let applied = i32::from_le_bytes(image.get(0..4)?.try_into().ok()?);
+    let health = f32::from_le_bytes(image.get(0x3C..0x40)?.try_into().ok()?);
+    (applied > 0 && (0.0..=1.0).contains(&health)).then_some(health)
+}
+
 /// `D1_AH_SCRIPTS_MEMBER_STATES` (only `1` is on): the client's named-member reports (udt 6 kind 2) and
 /// passenger seat reports (kind 0x25) go to the sidecar as `actor_state` / `passenger_state` (needs
 /// `D1_AH_SENSE_SCHEMAS` with `2:0x808005D9` and `0x25:0x8080228D`). Off, they are decoded but not sent.
@@ -3600,8 +3607,8 @@ impl ScriptBridge {
                     if let Some(generation) = self.encoders.actor_incarnation(&key, generation) {
                         let heartbeat = self.encoders.rows().then_some(heartbeat);
                         out.push(HostMsg::ActorState { bundle, type_index: r.index, generation, cookie, pc, heartbeat, failed });
-                        if (0.0..=1.0).contains(&health) {
-                            out.push(HostMsg::ActorHealth { bundle, type_index: r.index, fraction: health });
+                        if let Some(fraction) = member_health(&r.image) {
+                            out.push(HostMsg::ActorHealth { bundle, type_index: r.index, fraction });
                         }
                         let drop = (i32_at(0x30), r.image[0x34] != 0);
                         if self.encoders.squad_generation() && drop.0 > 0 {
@@ -9342,6 +9349,22 @@ pub(crate) mod tests {
         assert_eq!(report(&mut b, 1), sent(true));
         assert!(report(&mut b, 1).is_empty());
         assert_eq!(report(&mut b, 0), sent(false));
+    }
+
+    /// A member the client never made reports zeros: that is not a dead one.
+    #[test]
+    fn a_member_has_health_only_once_it_was_made() {
+        let image = |applied: i32, health: f32| {
+            let mut i = vec![0u8; 72];
+            i[0..4].copy_from_slice(&applied.to_le_bytes());
+            i[0x3C..0x40].copy_from_slice(&health.to_le_bytes());
+            i
+        };
+        assert_eq!(member_health(&image(0, 0.0)), None);
+        assert_eq!(member_health(&image(1, 0.04)), Some(0.04));
+        assert_eq!(member_health(&image(1, 0.0)), Some(0.0));
+        assert_eq!(member_health(&image(1, f32::NAN)), None);
+        assert_eq!(member_health(&image(1, 0.5)[..60]), None);
     }
 
     /// An object's report: it stands, it is carried, it falls. A report of an older incarnation says nothing.
