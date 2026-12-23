@@ -2691,12 +2691,13 @@ static void collect_textures(SaveJob* job) {
         if (type == 10 || type == 11 || type == 13) bytes *= (type == 11 ? 6 : d);
         u64 want = bytes * 2 + 65536;  // room for tile padding and the smaller levels
         if (want > (8u << 20)) want = 8u << 20;
-        if (bytes && (all || (w >= 64 && h >= 64) || (tile != 13 && w * h >= 256)) && !ts->rt && (all || per_combo[dfmt & 63][tile & 31] < 4) &&
+        int small = dfmt == 10 && w <= 256 && h <= 256;  // icons: all of them
+        if (bytes && (all || small || (w >= 64 && h >= 64) || (tile != 13 && w * h >= 256)) && !ts->rt && (all || small || per_combo[dfmt & 63][tile & 31] < 4) &&
             total + want < (all ? (1024ull << 20) : (150ull << 20)) &&
             d1_mem_valid && d1_mem_valid(base, want) && (ts->data = malloc(want))) {
             memcpy(ts->data, (const void*)base, want);
             ts->len = want;
-            per_combo[dfmt & 63][tile & 31]++;
+            if (!small) per_combo[dfmt & 63][tile & 31]++;
             total += want;
         }
     }
@@ -2796,6 +2797,7 @@ typedef struct Tex {
     u64 wr_tl;  // GPU batch (timeline value) that last wrote this memory
     int next, live;
     u8 dirty;  // written since its last upload: upload it whatever the checksum says
+    u8 icon;   // a pad button's picture (d1prompts.c), plus 1
 } Tex;
 static Tex g_tex[MAX_TEX];
 static int g_tex_head[TEX_HASH], g_tex_free = -1, g_ntex, g_tex_inited;
@@ -3122,6 +3124,10 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
     image_barrier(x->img, 0);
     VkBufferImageCopy rg[16];
     u64 o = D.ts_off;
+    // a picture that may be a pad button's is untiled here first and looked at: the staging memory is slow to read
+    static u8 small[128 * 128 * 4];
+    int look = type == 9 && L->bpe == 4 && L->blk == 1 && L->w == L->h && L->w >= 30 && L->w <= 128 && ((t[1] >> 20) & 0x3f) == 10;
+    x->icon = 0;
     for (u32 l = 0; l < L->levels; l++) {
         u32 lw = L->w >> l ? L->w >> l : 1, lh = L->h >> l ? L->h >> l : 1;
         u32 ew = (lw + L->blk - 1) / L->blk, eh = (lh + L->blk - 1) / L->blk;
@@ -3137,7 +3143,8 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
         }
         rg[l] = (VkBufferImageCopy){o, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, l, 0, L->slices}, {0, 0, 0}, {lw, lh, 1}};
         for (u32 s = 0; s < L->slices; s++) {
-            if (L->tile == 8) tex_untile(D.ts_map + o, src + L->off[l] + L->lsize[l] * s, ew, eh, L->pe[l], L->bpe, L->tile);
+            u8* dst = look && !l && !s ? small : D.ts_map + o;
+            if (L->tile == 8) tex_untile(dst, src + L->off[l] + L->lsize[l] * s, ew, eh, L->pe[l], L->bpe, L->tile);
             else {
                 static u32* scr; static u32 scr_n;
                 if (scr_n < 4 * ew) { free(scr); scr = malloc(16ull * ew); scr_n = scr ? 4 * ew : 0; }
@@ -3146,7 +3153,11 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
                 int macro = !L->lv[l].micro;
                 const u8* b = src + L->off[l] + (macro ? 0 : L->lsize[l] * s);
                 u64 blen = macro ? L->lsize[l] * L->slots : L->lsize[l];
-                gcn_untile(D.ts_map + o, b, blen, ew, eh, &L->lv[l], L->tile, L->bpe, macro ? s : 0, 0, scr);
+                gcn_untile(dst, b, blen, ew, eh, &L->lv[l], L->tile, L->bpe, macro ? s : 0, 0, scr);
+            }
+            if (dst == small) {
+                x->icon = (u8)(d1_prompts_classify(small, (int)ew) + 1);
+                memcpy(D.ts_map + o, small, (size_t)ew * eh * 4);
             }
             o += (u64)ew * eh * L->bpe;
         }
@@ -3161,6 +3172,24 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
 }
 
 #define TEX_CHECK_NS 250000000ull  // how often a texture's memory is looked at again
+// The view of a ready texture. A pad button's picture shows the key or mouse button instead while
+// those are in use; chosen at each draw, so it follows whichever was used last.
+static VkImageView tex_shown(Tex* x) {
+    if (!x->icon) return x->view;
+    int pic = d1_prompts_button(x->icon - 1);
+    static Tex shown[256];
+    if (pic <= 0 || pic >= 256) return x->view;
+    Tex* k = &shown[pic];
+    if (k->view) return k->view;
+    enum { N = 84 };  // twice the game's 42
+    static u8 px[N * N * 4];
+    u32 t[8] = {0, (10u << 20) | (x->key[1] & (0xfu << 26)), (N - 1) | (N - 1) << 14, 0xfac | 8u << 20 | 9u << 28, (N - 1) << 13};
+    TexLayout L;
+    if (tex_layout(t, 9, &L)) return x->view;
+    d1_prompts_button_draw(pic, px, N);
+    return tex_upload(k, t, 9, &L, px) ? x->view : k->view;
+}
+
 static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     if (!D.tex_on || !d1_mem_valid) return VK_NULL_HANDLE;
     if (type != 8 && type != 9 && type != 10 && type != 11 && type != 12 && type != 13) return VK_NULL_HANDLE;
@@ -3174,7 +3203,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     if (x) {
         if (!x->size) return VK_NULL_HANDLE;  // known unusable
         x->used = D.now;
-        if (x->img && D.now - x->checked < TEX_CHECK_NS) return x->view;
+        if (x->img && D.now - x->checked < TEX_CHECK_NS) return tex_shown(x);
     }
     TexLayout L;
     int lr = tex_layout(t, type, &L);
@@ -3222,7 +3251,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     // is asked for again by every draw until then)
     u64 sum = had ? tex_sum(src, L.total) : 0;
     x->checked = D.now;
-    if (had && sum == x->sum && !x->dirty) return x->view;
+    if (had && sum == x->sum && !x->dirty) return tex_shown(x);
     int ur = tex_upload(x, t, type, &L, src);
     if (!ur && !had) sum = tex_sum(src, L.total);
     if (ur == -1 && !had) { x->size = 0; note_unsupported((t[1] >> 20) & 0x3f, (t[1] >> 26) & 0xf, 99, type); }
@@ -3231,7 +3260,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     x->dirty = 0;
     if (had) D.tex_reuploads++;
     else { D.tex_uploads++; tex_drop_overlapping(x); }
-    return x->view;
+    return tex_shown(x);
 }
 
 // game memory changed through the GPU: textures there are checked again on next use

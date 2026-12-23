@@ -197,6 +197,7 @@ Useful environment variables:
 | `D1_DRAW_SPLIT_AB=1` | turn that on and off every 20 s in one run, to compare: `[split]` logs the frame rate of each stretch, and `[timeline]` lines say `split on`, `split off` or `split changed` |
 | `D1_DRAW_SPLIT_CHECK=1` | with `D1_DRAW_SPLIT=1`: read every draw a second time the way it is read without the split, and count the ones that differ (`[split] compared ...`). Slow |
 | `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
+| `D1_PROMPTS_DEBUG=1` | show each button icon in the game's prompts as its code, e.g. `[E002]`, to find out which button it is |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
 | `D1_GAMEMODE=0` | Linux: `d1native-emu.sh` starts the game without `gamemoderun` (by default it asks for [GameMode](https://github.com/FeralInteractive/gamemode) when `gamemoderun` is installed) |
 
@@ -231,6 +232,8 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 | R3 | middle mouse button | R3 |
 | character screen | I, or Esc in play (Esc is back in menus) | Options |
 | Ghost / Director | Tab, M | touchpad |
+| L2 and R2 in menus | Z and X, or the keys set for Aim and Fire | L2, R2 |
+| triangle with no key on either weapon action | V (it can be held, unlike the wheel) | triangle |
 | emotes | arrow keys | d-pad |
 
 **F10** opens the settings panel (keys and mouse go to the panel while it is open):
@@ -242,6 +245,14 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 - **Audio**: volume.
 - **Controls**: every action's two keys: click one and press the new key (Esc cancels), right-click
   clears it, "Restore default keys" puts the layout back. A key already on another action moves.
+  **Buttons in the game's prompts** (above the keys): pictures of your keys and of the mouse, such as
+  "Hold E to ..." and a left click for Select in menus, or the controller's icons. *Last used* follows
+  whichever you touched last; prompts in menus change at once, ones in the world the next time they
+  appear. The other two keep to the keyboard and mouse or to the controller.
+  Icons with no key of their own keep the controller's picture.
+  The Project Tiger launcher's "Keyboard keys in the game's prompts" (Controls) decides when it starts
+  d1native: off is the controller's buttons, on is the choice made here (*Last used* if that was the
+  controller). `D1_KBM_PROMPTS=0` or `1` does the same by hand.
 - **Overlay**: a stats box in the top-right corner: FPS, or FPS, frame times, 1% low, the game's
   ticks per second, the frame rate and a graph of the last 240 frame times (0 to 50 ms, with a line
   at the set rate). `D1_OVERLAY=1` turns the full box on: the Windows launcher and the emulator's Linux
@@ -449,7 +460,7 @@ Settings (environment variables):
 - `D1_NO_PIPELINE_CACHE=1`: don't load or save compiled pipelines in `~/.cache/d1native/pipelines.bin`.
 - `D1_HLE_TRACE=1`: every X press writes a `[trace]` report to the log 6 s later, listing the system functions the game started calling after the press (for finding what a menu action waits on). Costs some frame rate.
 
-- `D1_CAPTURE_ALL_TEX=1`: a frame capture (F12) saves every texture the frame samples (up to 1 GB), not just a few of each kind. Captures stay on your machine.
+- `D1_CAPTURE_ALL_TEX=1`: a frame capture (F12) saves every texture the frame samples (up to 1 GB), not just the icons (up to 256x256) and a few of each other kind. Captures stay on your machine.
 - Vulkan validation: with `vulkan-validation-layers` installed, `VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation` makes the driver report misuse in the log (slow; for diagnosis only).
 - `D1_TEX_BUDGET_MB=n`: GPU memory for textures before the least recently used are dropped (default: about three quarters of the GPU's memory after leaving 1.5 GB free, between 1 and 6 GB).
 
