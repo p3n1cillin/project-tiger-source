@@ -3401,7 +3401,16 @@ impl ActivityInstance {
                     *used = true;
                     tracing::info!("⭐ mission step {i}: player trigger {group:#010x}/{kind:#x}/{index}");
                 }
-                reported || now.saturating_duration_since(prev) >= timeout
+                // The client is already in the area the way leads to: it passed the trigger without a report.
+                let beyond = !reported
+                    && steps[i + 1..]
+                        .iter()
+                        .take_while(|s| !matches!(s.when, StepWhen::OnTrigger { .. }))
+                        .any(|s| matches!(s.when, StepWhen::OnSlice { slice, .. } if self.current_slice == Some(slice)));
+                if beyond {
+                    tracing::info!("⭐ mission step {i}: the client is past player trigger {group:#010x}/{kind:#x}/{index}");
+                }
+                reported || beyond || now.saturating_duration_since(prev) >= timeout
             }
             StepWhen::OnSquadsCleared { group, ref cohort, timeout } => {
                 let cleared = self.squad_live.cleared(group, cohort);
@@ -5673,6 +5682,20 @@ mod tests {
         let (mut i, now) = hold_fixture(false, &[when]);
         assert!(!i.advance_mission(now + timeout - Duration::from_millis(1)));
         assert!(i.advance_mission(now + timeout));
+    }
+
+    /// A player who reaches the next area without the trigger before its border being reported does not wait for its time limit;
+    /// an area that only a later trigger leads to says nothing about this one.
+    #[test]
+    fn a_trigger_is_passed_once_the_client_is_in_the_area_behind_it() {
+        let there = StepWhen::OnSlice { slice: 24, timeout: Duration::from_secs(900) };
+        let (mut i, now) = hold_fixture(false, &[on_trigger(TRIG), there.clone()]);
+        assert!(!i.advance_mission(now + Duration::from_secs(1)), "still outside");
+        i.on_client_message(&slice_image(Some(24), None), now + Duration::from_secs(2));
+        assert!(i.advance_mission(now + Duration::from_secs(2)));
+        let (mut i, now) = hold_fixture(false, &[on_trigger(TRIG), on_trigger(TRIG2), there]);
+        i.on_client_message(&slice_image(Some(24), None), now);
+        assert!(!i.advance_mission(now + Duration::from_secs(2)));
     }
 
     /// A `%S` step for the set being arrived at fires on the arrival; it is not held.
