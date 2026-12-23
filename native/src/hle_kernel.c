@@ -1257,8 +1257,8 @@ s32 sceKernelMunmap(void* addr, u64 len) {
     len = (len + 0x3fff) & ~0x3fffull;
     d1_geo_unmap((u64)addr, len);
     pthread_mutex_lock(&mem_lock);
+    maps_remove((u64)addr, (u64)addr + len);  // first: d1_mem_valid must not say yes to memory that is gone
     munmap(addr, len);
-    maps_remove((u64)addr, (u64)addr + len);
     pthread_mutex_unlock(&mem_lock);
     gpu_pages_set((u64)addr, len, ~0ull);
     return 0;

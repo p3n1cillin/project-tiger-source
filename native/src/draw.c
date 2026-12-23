@@ -1244,6 +1244,7 @@ static int snap_vsharp(u32* v) {
     } else {
         u32 need = (u32)((bytes + 63) & ~63ull);
         if ((u64)D.sh_off + need > D.sh_end) { D.snap_fail++; return 0; }  // stream memory: the command processor just read it
+        if (gen && !d1_mem_valid(base, bytes)) return 0;  // the game gave the table's memory back since the dump
         memcpy(D.sh_map + D.sh_off, (const void*)(uintptr_t)base, bytes);
         D.n_snapcopy++; D.snap_bytes += bytes;
         nb = SHADOW_VA + D.sh_off;
@@ -1497,9 +1498,16 @@ static int dma_overlap(u64 a, u64 len) {
     return 0;
 }
 
+// These reads come after waits, or go to an address noted earlier: the game may have freed the memory by now. Zeros then.
+// A staged copy's source is in our own upload ring, not the game's memory.
+static void guest_copy(void* out, u64 a, u64 len) {
+    u64 up = (u64)(uintptr_t)D.up_map;
+    if ((a >= up && a + len <= up + UPLOAD_SIZE) || d1_mem_valid(a, len)) memcpy(out, (const void*)(uintptr_t)a, len);
+    else memset(out, 0, len);
+}
 // Copy guest memory [a, a+len) as it will be once the DMAs recorded so far (the first lim) have run.
 static void dma_read_upto(u64 a, void* out, u64 len, int lim) {
-    memcpy(out, (const void*)(uintptr_t)a, len);
+    guest_copy(out, a, len);
     // copies in the batch being recorded, in order (their sources aren't written by the GPU
     // before them: d1_draw_dma checks that)
     if (lim > D.ndma) lim = D.ndma;
@@ -1516,7 +1524,7 @@ static void dma_read_upto(u64 a, void* out, u64 len, int lim) {
     }
 }
 static void dma_read_locked(u64 a, void* out, u64 len) {
-    if (!dma_dst_overlap(a, len)) { memcpy(out, (const void*)(uintptr_t)a, len); return; }
+    if (!dma_dst_overlap(a, len)) { guest_copy(out, a, len); return; }
     // Copies into [a, a+len) in submitted batches still to finish: wait for the newest of those
     // batches, then memory holds their results. A copy in the batch being recorded that writes
     // here is worked out on the CPU from its source, which a submitted copy may still be writing:
@@ -3040,6 +3048,10 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
             { u64 dt = now_ns() - t0; D.wait_ns += dt; D.w_tex += dt; if (holding()) D.w_draw += dt; }
         }
         x->wr_tl = 0;
+    }
+    if (!d1_mem_valid(addr, L.total)) {  // the game has freed it since: the last picture (or none), no read
+        x->checked = D.now;
+        return x->view;
     }
     if (D.ndma && dma_dst_overlap(addr, L.total)) {  // a DMA copy into it is still to run: see its result
         static u8* tmp; static u64 tmp_len;
