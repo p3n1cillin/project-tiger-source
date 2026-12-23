@@ -2,9 +2,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useEffect, useState } from "react";
 import { listenToHost, postClientAction } from "@/bridge/host";
-import { parseHostMessage, type InfoState, type InitState, type UpdateState } from "@/bridge/messages";
+import { parseHostMessage, type ClientAction, type ControlsState, type DisplayState, type InfoState, type InitState, type UpdateState } from "@/bridge/messages";
+import { ControlsScreen } from "@/screens/ControlsScreen";
+import { DisplayScreen } from "@/screens/DisplayScreen";
 import { noFriends, type FriendsView } from "@/screens/FriendsPanel";
 import { HomeScreen } from "@/screens/HomeScreen";
+import type { SettingsNav, SettingsTab } from "@/screens/settingsParts";
 import { UpdateScreen } from "@/screens/UpdateScreen";
 
 const initialUpdate: UpdateState = {
@@ -30,11 +33,17 @@ export default function App() {
   const [info, setInfo] = useState<InfoState | null>(null);  // set once the host sends state/info: the home screen
   const [friends, setFriends] = useState<FriendsView>(noFriends);
 
+  const [display, setDisplay] = useState<DisplayState | null>(null);
+  const [controls, setControls] = useState<ControlsState | null>(null);
+  const [tab, setTab] = useState<SettingsTab | null>(null);  // the settings page that is open; null: the home
+
   useEffect(() => listenToHost((raw) => {
     const message = parseHostMessage(raw);
     if (message?.type === "init") setInit(message.payload);
     if (message?.type === "state/update") { setUpdate(message.payload); setInfo(null); }
     if (message?.type === "state/info") setInfo(message.payload);
+    if (message?.type === "state/display") setDisplay(message.payload);
+    if (message?.type === "state/controls") setControls(message.payload);
     if (message?.type === "state/friends") {
       const p = message.payload;
       setFriends((old) => (p.friends
@@ -46,6 +55,25 @@ export default function App() {
   useEffect(() => { postClientAction({ type: "ui/ready" }); }, []);
   const home = info !== null;
   useEffect(() => { if (home) postClientAction({ type: "friends/action", payload: { op: "refresh" } }); }, [home]);
-  if (info) return <HomeScreen info={info} friends={friends} releaseLabel={init.releaseLabel} testerMode={init.testerMode} onAction={postClientAction} />;
+  // Options opens the settings that have a page here; "Other settings" on them opens the launcher's own screen for the rest. A page asks for
+  // its values each time it opens, since that screen or the game's F10 panel may have changed them.
+  const openTab = (next: SettingsTab) => {
+    setDisplay(null);
+    setControls(null);
+    setTab(next);
+    postClientAction({ type: next === "display" ? "settings/get-display" : "settings/get-controls" });
+  };
+  const homeAction = (action: ClientAction) => {
+    if (action.type === "home/open" && action.payload.target === "settings") openTab("display");
+    else postClientAction(action);
+  };
+  const nav: SettingsNav = {
+    onTab: openTab,
+    onBack: () => setTab(null),
+    onOther: () => { setTab(null); postClientAction({ type: "home/open", payload: { target: "settings" } }); },
+  };
+  if (info && tab === "display") return <DisplayScreen state={display} onAction={postClientAction} nav={nav} />;
+  if (info && tab === "controls") return <ControlsScreen state={controls} onAction={postClientAction} nav={nav} />;
+  if (info) return <HomeScreen info={info} friends={friends} releaseLabel={init.releaseLabel} testerMode={init.testerMode} onAction={homeAction} />;
   return <UpdateScreen state={update} releaseLabel={init.releaseLabel} onAction={postClientAction} />;
 }

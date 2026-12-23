@@ -24,12 +24,19 @@ all: d1native gcndis gcnxlate
 d1native: src/d1preview.h src/input_timing.h
 
 .PHONY: check-interp
-check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test
+check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/normalized_test build/render_guard_test
 	./build/interp_test
 	./build/preview_test
 	./build/input_latency_test
+	env -u D1_GCN_UNORM_PACK ./build/normalized_test
+	D1_GCN_UNORM_PACK=1 ./build/normalized_test unsigned
+	./build/render_guard_test
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	    env -i ./build/display_cap_test "$$tmp"
+
+build/render_guard_test: tools/render_guard_test.c src/loader.c src/d1guard.c src/detour.c src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< src/detour.c -pthread -ldl -lm
 
 build/display_cap_test: tools/display_cap_test.c src/settings.c src/settings.h src/d1.h
 	@mkdir -p build
@@ -40,6 +47,10 @@ build/interp_test: tools/interp_test.c
 build/interp_test build/input_latency_test: src/d1interp.c src/d1.h src/d1preview.h src/input_timing.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ tools/$(@F).c -pthread -lm
+
+build/normalized_test: tools/normalized_test.c src/gcn.c src/gcn_translate.c src/spirv.c
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $^ -lm
 
 build/preview_test: tools/preview_test.c src/d1preview.h
 	@mkdir -p build

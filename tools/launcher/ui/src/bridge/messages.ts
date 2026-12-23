@@ -36,6 +36,7 @@ export interface InfoState {
   setupHint: string;
   activitiesWhy: string;  // why Missions & strikes is off; "" when it is on
   language: number;   // the game language (PS4 system language id) the launcher writes to the emulator for each session; 1 = English
+  languages?: number[]; // the language ids this copy of the game has data for; absent when the host cannot tell (every shipped language is offered)
 }
 
 // The languages Destiny 1 shipped, by PS4 system language id, each named in its own language.
@@ -48,6 +49,42 @@ export const LANGUAGES: { id: number; name: string }[] = [
   { id: 0, name: "日本語" },
   { id: 17, name: "Português (Brasil)" },
 ];
+
+// The Display settings, as launcher.env (linux.env, mac.env) has them. The page sends the whole group back in settings/save-display.
+export interface DisplaySettings {
+  width: number;        // the render size
+  height: number;
+  fullscreen: "" | "off" | "borderless" | "exclusive";  // "" keeps the emulator's own setting
+  fps: number;          // -2 the monitor's rate, -1 the default, 0 uncapped, else 10 to 1000
+  guard: number;        // keep game speed: 0 off, 1 quick guard, 2 keep game speed
+  floorFps: number;     // the lowest frame rate with a guard: 0 the default (30), else 10 to 60
+  showFps: boolean;
+  fps60: boolean;       // the 60 Hz game clock (experimental)
+}
+// What this system's start script does not apply yet: the page leaves those choices out.
+export const DISPLAY_UNSUPPORTED = ["size", "fpsMonitor", "fps60"] as const;
+export type DisplayUnsupported = (typeof DISPLAY_UNSUPPORTED)[number];
+export interface DisplayState extends DisplaySettings {
+  unsupported?: DisplayUnsupported[];  // absent: every choice is applied
+  saved: boolean;       // this message answers a save that worked
+  error: string;        // why a save did not work; "" otherwise
+}
+
+// The Controls settings. The page sends the whole group back in settings/save-controls.
+export interface ControlsSettings {
+  pcLayout: boolean;    // keys, mouse look and the mouse in menus
+  kbmPrompts: boolean;  // keyboard keys in the game's prompts (experimental; only with the PC layout)
+  invertY: boolean;
+  lookSens: string;     // a plain number above 0 and up to 100 ("0.6"); "" is the default
+  adsSens: string;
+}
+export interface ControlsState extends ControlsSettings {
+  saved: boolean;
+  error: string;
+}
+export function sensitivityOk(text: string): boolean {
+  return text === "" || (text.length <= 12 && /^(\d+\.?\d*|\.\d+)$/.test(text) && Number(text) > 0 && Number(text) <= 100);
+}
 
 export interface Friend { name: string; online: boolean }
 // The server's friends answer; on a failure only `error` is set and the UI keeps the lists it has.
@@ -69,14 +106,20 @@ export type HostMessage =
   | { type: "init"; payload: InitState }
   | { type: "state/update"; payload: UpdateState }
   | { type: "state/info"; payload: InfoState }
+  | { type: "state/display"; payload: DisplayState }
+  | { type: "state/controls"; payload: ControlsState }
   | { type: "state/friends"; payload: FriendsUpdate };
 
 export type ClientAction =
   | { type: "ui/ready" }
   | { type: "update/retry" }
-  | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession; activity?: number } }
+  | { type: "home/play"; payload: { mode: PlayMode; session?: TestSession | "test-together"; activity?: number } }
   | { type: "home/open"; payload: { target: HomeTarget } }
   | { type: "settings/set-language"; payload: { id: number } }
+  | { type: "settings/get-display" }
+  | { type: "settings/save-display"; payload: DisplaySettings }
+  | { type: "settings/get-controls" }
+  | { type: "settings/save-controls"; payload: ControlsSettings }
   | { type: "tools/teleport"; payload: { enabled: boolean } }
   | { type: "tools/open-items" }
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
@@ -120,7 +163,21 @@ export function parseHostMessage(value: unknown): HostMessage | null {
       : null;
   }
   if (message.type === "state/info") {
-    return validStrings(payload, infoStrings) && typeof payload.teleport === "boolean" && typeof payload.language === "number" ? { type: "state/info", payload: payload as unknown as InfoState } : null;
+    const languagesOk = payload.languages === undefined || (Array.isArray(payload.languages) && payload.languages.every((id) => LANGUAGES.some((l) => l.id === id)));
+    return validStrings(payload, infoStrings) && typeof payload.teleport === "boolean" && typeof payload.language === "number" && languagesOk ? { type: "state/info", payload: payload as unknown as InfoState } : null;
+  }
+  if (message.type === "state/display") {
+    const whole = (["width", "height", "fps", "guard", "floorFps"] as const).every((field) => Number.isInteger(payload[field]));
+    const flags = (["showFps", "fps60", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    const known = payload.unsupported === undefined ||
+      (Array.isArray(payload.unsupported) && payload.unsupported.every((u) => (DISPLAY_UNSUPPORTED as readonly unknown[]).includes(u)));
+    return whole && flags && known && typeof payload.error === "string" && ["", "off", "borderless", "exclusive"].includes(payload.fullscreen as string)
+      ? { type: "state/display", payload: payload as unknown as DisplayState }
+      : null;
+  }
+  if (message.type === "state/controls") {
+    const flags = (["pcLayout", "kbmPrompts", "invertY", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    return flags && validStrings(payload, ["lookSens", "adsSens", "error"]) ? { type: "state/controls", payload: payload as unknown as ControlsState } : null;
   }
   if (message.type === "state/friends") {
     if (typeof payload.error !== "string") return null;

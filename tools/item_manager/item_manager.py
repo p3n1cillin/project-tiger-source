@@ -853,7 +853,7 @@ def client_buckets(names, manifest):
             if line.startswith("#") or line.startswith("vendor"):
                 continue
             p = line.rstrip("\n").split("\t")
-            if len(p) != 7:
+            if len(p) < 7:
                 continue
             try:
                 by_content[int(p[3])] = int(p[4], 16)

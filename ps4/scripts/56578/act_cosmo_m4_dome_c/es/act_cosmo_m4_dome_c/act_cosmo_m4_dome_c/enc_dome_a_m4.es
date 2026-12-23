@@ -89,11 +89,13 @@ script carry_clock():
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -186,3 +188,7 @@ script run_upper_floor():
 
 def upper_cleared():
     return upper_done
+
+# the four Fallen squads alone: the Ghost speaks once they are down
+def fallen_cleared():
+    return squads_dead([sq_fallen_upper_front01, sq_fallen_upper_back01, sq_fallen_upper_sniper01, sq_fallen_upper_anchors01], [])

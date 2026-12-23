@@ -41,7 +41,7 @@ Section 21 is the whole-game register: every system and every activity index wit
 | Character select and the served Guardian | yes | verified (family 3/4 objects); the Guardian is a lab fixture (Titan, level 40, Light 385) | lab-base; `D1_STORE=1` serves it from the store after the first sign-on | earlier, #307 | baseline native (fixtures); store path unit | The store's first serve matches the fixtures byte for byte in a unit test only. The character screen shows a black silhouette, and Intellect, Discipline and Strength read 0. |
 | Character creation and deletion (501, 502, 504) | partial | verified: 501's layout, each class's preload lists; placeholder: the starting grant | `D1_SOCIAL=1`; `D1_STARTING_KIT` unset (empty) | #308, #309, #318, #322 | native: a Titan, a Hunter and a Warlock created in the lab (runs new1 to new6, cf2, 7–8 Nov; [notes](../notes/ps4-56578-character-creation-2026-11-07.md)); deletion unit | Each created Guardian went on to the prologue and A Guardian Rises. A preload list is not a proven server grant: a capture of a creation settles it. The creation preview is empty and the screen is a black silhouette (F47), so the chosen look is unconfirmed. Deletion has not been run. |
 | Three characters per account | partial | verified (record schema) | `D1_STORE=1` | #307 | unit | One character is served. Account-owned reward counters are kept per character (integration review 26). |
-| A new Guardian at level 1 in starter gear | partial | verified (level and item curves) | not in full-game (lab-base serves level 40) | earlier, #51 | baseline native (level1-run2, 3 Nov; [notes](../notes/ps4-56578-level1-2026-11-02.md)) | Not the default. Post-game pushes still carry Light 385. The full-game store seeds from the geared Guardian. |
+| A new Guardian at level 1 in starter gear | partial | verified (level and item curves) | full-game and hosted sessions (`D1_STARTER_ITEM_LEVEL=1`); gauntlets seen at 5 Defense, Light 2 (22 Dec, Test server), the first rifle not yet | earlier, #51 | baseline native (level1-run2, 3 Nov; [notes](../notes/ps4-56578-level1-2026-11-02.md)) | Post-game pushes still carry Light 385. The full-game store seeds from the geared Guardian. |
 | Appearance (501 identity, 506 change) | partial | verified (layout); the selectors' meanings are unknown | – | #308, #318 | unit (codec only) | 506 is not served. Palette, face and marking selectors are unknown. |
 
 ## 2. Client, emulator and PC
@@ -136,7 +136,7 @@ exists but stream K's replay did not cover the world.
 | Summoner's Circle | 240 | story | `mission_destroyer` | generated | written (the project's own script) | – | none |
 | Cayde's Stash | 241, 242, 538, 595 | story | `mission_elevator` | cross-checked | written | 4/5, no end | completes with lab assist only (not a played mission) (cs1, 4 Dec, permission flags seeded in the lab store) |
 | Shadow Call | 243 | quest (solo) | `quest_helium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
-| The Prime's Path | 244, 245, 539 | quest | `quest_hydrogen` | generated | none (start-only stub) | – | none |
+| The Prime's Path | 244, 245, 539 | quest | `quest_hydrogen` | generated | authored (story batch 14) | offline only, with the lab assist | completes with lab assist only (not a played mission) (244 only, 22 Dec) |
 | Knock Knock | 246 | quest | `quest_lithium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A Ranger Found | 247 | quest (solo) | `mission_marathon_hunter` | generated | authored (story batch 12) | offline only, with the lab assist | none |
 | Bound by Fire | 248 | quest (solo) | `mission_marathon_titan` | generated | authored (story batch 12) | offline only, with the lab assist | none |
@@ -144,10 +144,10 @@ exists but stream K's replay did not cover the world.
 | Fear's Embrace | 250, 251, 252 | quest | `mission_microwave` | generated | authored (story batch 11) | offline only, with the lab assist | completes with lab assist only (not a played mission) (250 only: qb11a, 10 Dec) |
 | Blood in the Garden | 253 | quest | `quest_nitrogen` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Enemy of My Enemy | 254, 255, 540, 596 | story | `mission_omen` | cross-checked | none | – | none |
-| A New Den | 256, 257, 541 | quest | `quest_oxygen` | generated | none (start-only stub) | – | none |
+| A New Den | 256, 257, 541 | quest | `quest_oxygen` | generated | authored (story batch 14) | offline only, with the lab assist | completes with lab assist only (not a played mission) (256 only, 22 Dec) |
 | A Spark in Shadow | 258 | quest (solo) | `quest_paper` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | Paradox | 259, 260, 542 | story | `mission_paradox` | generated | none (start-only stub) | – | none |
-| Blighted Coven | 261, 262, 543 | quest | `quest_peekaboo` | generated | none (start-only stub) | – | none |
+| Blighted Coven | 261, 262, 543 | quest | `quest_peekaboo` | generated | authored (story batch 14) | offline only, with the lab assist | completes with lab assist only (not a played mission) (261 only, 22 Dec) |
 | The First Firewall | 263 | quest | `quest_radium` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A March of Fire | 264 | quest (solo) | `quest_rock` | generated | authored (story batch 14) | offline only, with the lab assist | none |
 | A Ranger Lost | 265 | quest (solo) | `quest_scissors` | generated | authored (story batch 14) | offline only, with the lab assist | none |
@@ -287,7 +287,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | System | Built | Source of truth | Knob | PR(s) | Tested | Known gaps and evidence needed |
 |---|---|---|---|---|---|---|
 | Completion rewards (the activity's reward list) | yes | verified (manifest) | `D1_REWARDS=1`, `D1_STORE=1` | #311, #323, #327 | unit | Granted from scripted runs and `ActivityRun` only. Every item has a content index since #327. |
-| End-of-activity engram drops | partial | placeholder (Rare 400‰, Legendary 100‰, Exotic 10‰) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093 | unit | Rolls come from the time; the drop chances are placeholders. |
+| End-of-activity engram drops | partial | placeholder (level 15 or below: Uncommon 400‰; above: Rare 400‰, Legendary 100‰, Exotic 10‰) | `D1_REWARDS=1`, `D1_ACTIVITY_ENGRAMS=1` | #311, #1093 | unit | Rolls come from the time; the drop chances are placeholders. |
 | Engram decryption | partial | verified (bucket, Uncommon → materials at 40); community (pools, class, minimum tier); placeholder (upgrade chance, fallback pool) | `D1_REWARDS=1` | #311 | unit | – |
 | Drop Light | partial | verified (caps 400 and 385, at-or-above rule, Rare 365, Exotic 400); community (Legendary 390, the basis); placeholder (spread, slow zone) | `D1_REWARDS=1` | #311 | unit | – |
 | Character Light | partial | community (DIM's weights) | – | #311 | unit | Read the client's own sum (`0x265EF0`). The lab Guardian is Light 385 throughout. |
