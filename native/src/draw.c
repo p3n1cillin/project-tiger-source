@@ -1688,6 +1688,7 @@ static int pend_hit(u64 a, u64 len) {
         if (a < g_pend.r[i].b && g_pend.r[i].a < a + len) return 1;
     return 0;
 }
+static void new_copies(void);
 void d1_split_drain(int why) {
     d1_split_drains[why]++;
     dq_drain(d1_split);
@@ -1697,11 +1698,13 @@ void d1_split_drain(int why) {
     pend_clear();
     for (int i = 0; i < D.ndma; i++) pend_note(D.dma[i].a, D.dma[i].b);
     pthread_mutex_unlock(&D.m);
+    new_copies();  // what is run here next may change memory that copies were made of
 }
 // A DMA copy the reader comes to. 1: it can go to the recorder; 0: everything before it is recorded, run it here.
 int d1_split_dma(u64 dst, u64 src, u64 n) {
-    // out of memory the constant engine dumps to: a dump the reader makes next would be copied in place of this one
-    int here = src < g_dhi && g_dlo < src + n;
+    // out of memory the constant engine dumps to: a dump the reader makes next would be copied in place of this one.
+    // Into such memory or a stream: the reader copies from there for the next draws.
+    int here = (src < g_dhi && g_dlo < src + n) || (dst < g_dhi && g_dlo < dst + n) || in_stream(dst);
     if (here) d1_split_drain(DRAIN_DMA);
     return (!n || pend_note(dst, dst + n)) && !here;
 }
@@ -1717,12 +1720,14 @@ static struct {
     u64 epoch, signals;
     _Atomic u64 free_at[NSLOT];  // timeline value; ~0: still in use
 } g_region;
+// Copies made so far are not used for the draws that follow.
+static void new_copies(void) { P.batch = 1ull << 63 | ++g_region.epoch; }  // never one of D.flushes'
 static void region_open(int r) {
     atomic_store(&g_region.free_at[r], ~0ull);
     g_region.at = r;
     P.off = (u32)r * SLOT_SHADOW;
     P.end = P.off + SLOT_SHADOW;
-    P.batch = 1ull << 63 | ++g_region.epoch;  // never one of D.flushes'
+    new_copies();
 }
 static void region_next(void) {
     *(u32*)dq_put(d1_split, DM_FLUSH, 4) = 7;  // so the region isn't tied to a batch nobody has submitted
@@ -1748,7 +1753,7 @@ static void split_epoch(void) {
     u64 n = atomic_load(&g_signals);
     if (n == g_region.signals) return;
     g_region.signals = n;
-    P.batch = 1ull << 63 | ++g_region.epoch;
+    new_copies();
 }
 // Turns the split on (q) or off (NULL). 0: not possible (yet).
 int d1_draw_split(DrawQ* q) {
