@@ -594,7 +594,7 @@ fn derive_item_stats(
         let step_idx = roll_step(n, &item.grid.roll, states.get(&n.index).copied());
         let chosen = if step_idx < stat_lists.len() { &stat_lists[step_idx] } else { &stat_lists[0] };
         for &(stat_idx, roll_slot, fmin, fmax) in chosen {
-            if !matches!(stat_idx, 5 | 6 | 7) {
+            if !matches!(stat_idx, 5..=7) {
                 continue;
             }
             let scale = slot_scales
