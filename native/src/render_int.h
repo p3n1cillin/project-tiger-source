@@ -2,6 +2,7 @@
 // d1native: renderer front end <-> draw execution
 #pragma once
 #include "d1.h"
+#include "drawq.h"
 #include "gcn_translate.h"
 
 enum { ST_OK, ST_GAPS, ST_FAIL };
@@ -30,7 +31,7 @@ typedef struct ShaderEnt {
     int dead;
     u64 link;  // PS: hash of its input setup
     struct ShaderEnt* canon;  // the same code translated before at another address: its module is shared
-    void* module;  // VkShaderModule, made on first draw
+    void* module;  // VkShaderModule, made on first draw (on canon, when there is one). Last: only the recording thread touches it
 } ShaderEnt;
 int d1_draw_flatten(void);  // shaders are translated with flattened loads
 
@@ -75,6 +76,20 @@ static inline StageKey d1_stage_key(u64 addr, u64 fetch, u32 ps_ena, u32 ps_addr
 
 typedef struct { const u32* user; } DescCtx;
 int d1_desc_value(void* ctx, const GcnRef* r, int dwords, u32 out[8]);
+
+// The split (D1_DRAW_SPLIT=1): the "d1 GPU" thread reads the command streams and hands what it finds to a second
+// thread, which records it (draw.c, "The split"; hle_gpu.c, recorder_run). NULL: one thread does both.
+extern DrawQ* d1_split;
+enum { DM_DRAW = DQ_USER, DM_CTX, DM_SYNC, DM_DROP, DM_FENCE, DM_DMA, DM_FLUSH, DM_REGION, DM_WORK, DM_FLIP, DM_RECORDED };
+// why the reader had to wait until the recorder had done everything so far
+enum { DRAIN_WRITE, DRAIN_COPY, DRAIN_DMA, DRAIN_ROOM, DRAIN_STATS, DRAIN_SWITCH, DRAIN_N };
+extern u64 d1_split_drains[DRAIN_N];
+void d1_split_drain(int why);
+void d1_split_signal(void);  // the game is about to learn that memory it submitted is free
+int d1_split_dma(u64 dst, u64 src, u64 n);
+int d1_draw_split(DrawQ* q);
+void d1_draw_run(const u32* ctx, const void* msg);
+void d1_draw_region(u32 r);
 
 // draw.c
 void d1_draw_execute(const u32* ctx, const u32* sh, const u32* uc, ShaderEnt* vs, ShaderEnt* ps, const DrawInfo* di, const DrawImages* img);

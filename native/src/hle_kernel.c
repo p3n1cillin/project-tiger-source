@@ -1102,6 +1102,7 @@ static int map_common(void** addr, u64 len, int prot, int fixed, u64 align, int 
     void* r = MAP_FAILED;
     u64 want = (u64)*addr;
     if (fixed) {
+        __atomic_add_fetch(&g_maps_gen, 1, __ATOMIC_RELEASE);  // before the pages there go: d1_mem_valid must not say yes from its cache
         r = mmap((void*)want, len, hp, flags | MAP_FIXED, fd, off);
     } else {
         if (want) {
@@ -1257,8 +1258,8 @@ s32 sceKernelMunmap(void* addr, u64 len) {
     len = (len + 0x3fff) & ~0x3fffull;
     d1_geo_unmap((u64)addr, len);
     pthread_mutex_lock(&mem_lock);
+    maps_remove((u64)addr, (u64)addr + len);  // first: d1_mem_valid must not say yes to memory that is gone
     munmap(addr, len);
-    maps_remove((u64)addr, (u64)addr + len);
     pthread_mutex_unlock(&mem_lock);
     gpu_pages_set((u64)addr, len, ~0ull);
     return 0;

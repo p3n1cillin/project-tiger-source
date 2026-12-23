@@ -24,7 +24,7 @@ shaders are translated to SPIR-V, textures are untiled and uploaded, and the pic
 upscaled with FSR 1. Sound plays through SDL3. The game runs at 30 or 60 Hz (with fixes for
 recoil, jumping and the ground probes at 60), keyboard and mouse work alongside a controller, and
 F10 opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
-by default. Known problem: native 1440p (use FSR instead).
+by default. F10 > Video raises the render size to 1440p or 4K (4K is not tried yet).
 
 On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions on the Test server (22 Dec). The Windows launcher runs it with Settings >
 "Run without the emulator (experimental)", from the release's `bin/native/` (d1native under the emulator's file name, with `SDL3.dll`,
@@ -193,6 +193,9 @@ Useful environment variables:
 | `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` adds each pass's indices drawn, input vertices, vertex shader runs, primitives after clipping and fragment shader runs; `3` sums the time per pixel shader instead (more marks, so the total is a little higher) |
 | `D1_PROF=1` | (Windows) sample what the recording thread runs and log the busiest places (`[prof]`); `2` also writes every sample to `prof.txt` in the data folder: `python tools/prof_report.py prof.txt d1native.exe` sums them per function, `--lines` per source line, `--last N` for the last N windows of 10 s |
 | `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, and the stage that limits the frame interval |
+| `D1_DRAW_SPLIT=1` | (experimental, default off) two threads instead of one between the game's command buffers and Vulkan: `d1 GPU` reads the command buffers, tables and shaders, `d1 GPU draws` records, submits and signals, in the same order. For when that work limits the frame rate (`[timeline]` names the GPU thread), not the graphics card. `[split]` in the log every 10 s says how often the first had to wait for the second |
+| `D1_DRAW_SPLIT_AB=1` | turn that on and off every 20 s in one run, to compare: `[split]` logs the frame rate of each stretch, and `[timeline]` lines say `split on`, `split off` or `split changed` |
+| `D1_DRAW_SPLIT_CHECK=1` | with `D1_DRAW_SPLIT=1`: read every draw a second time the way it is read without the split, and count the ones that differ (`[split] compared ...`). Slow |
 | `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
 | `D1_PROMPTS_DEBUG=1` | show each button icon in the game's prompts as its code, e.g. `[E002]`, to find out which button it is |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
@@ -234,7 +237,7 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 | emotes | arrow keys | d-pad |
 
 **F10** opens the settings panel (keys and mouse go to the panel while it is open):
-- **Video**: frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
+- **Video**: render size (from the next start; the launcher's, when it gives one), frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
   Max), the frame-rate guard, "Interpolated rendering" (from the next launch), FSR 1 and
   its sharpening, fullscreen, a custom field of view (50-120 degrees; scope zoom is kept).
 - **Mouse**: look sensitivity, the multiplier while aiming, menu cursor speed, invert vertical look,
@@ -274,7 +277,7 @@ release or panel close. F11 changes window mode for the current session only.
 The Linux adapter drops the shared shadPS4 profile's `D1_FPS` so the saved rate survives relaunch.
 When running d1native directly, environment variables (`D1_FPS`, `D1_FSR`, `D1_FSR_SHARPNESS`, `D1_FPS_GUARD`, `D1_MOUSE_LOOK_SENS`,
 `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE=0`) still win over the file when set. Text uses
-the system's sans-serif font (fontconfig).
+the system's sans-serif font (fontconfig; Segoe UI on Windows).
 
 The mouse reaches the game where its own code reads it (Project Tiger's findings): the menu cursor
 update (eboot+0x985d00) moves the cursor by the mouse, and the look update (eboot+0x91c7dc) adds the
@@ -474,6 +477,7 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - `targets/*.alpha.pgm`: the alpha channel of each colour snapshot
 - `targets/*.stencil.pgm`: the 8-bit stencil of each depth snapshot, raw values at full size
 - `D1_CAPTURE_COUNT=N` (up to 16): F12 records N frames in a row, one folder each
+- `D1_SHOT_EVERY=N`: every N seconds the picture in the window is saved as `shot-001.ppm` and so on in the user folder
 - `D1_NO_WRITEBACK=1`: don't copy linear render targets back into game memory
 - `D1_DESC_CACHE=0`: a draw reuses a descriptor set only from the draw right before, not any set of the batch with the
   same textures and samplers.
@@ -497,10 +501,13 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - Descriptor tables: each draw copies just the table entries its shaders load (as shadPS4 does);
   buffers in command streams or in table-dump memory are copied when the draw is recorded, and a
   table dump that user data points at is copied once, when the first draw points at it.
-- `D1_RESOLUTION=1440p` (or `4k`): the game renders at 2560x1440 (3840x2160) instead of 1920x1080.
+- Render size (F10 > Video, or the launchers' render size, which reaches d1native as `D1_RESOLUTION` and
+  then wins over F10): the game renders at 2560x1440 (`D1_RESOLUTION=1440p`) or 3840x2160 (`4k`) instead of 1920x1080.
   The game sizes its display buffers, full-screen targets and memory pools from a few constants
   in the eboot (the places the Project Tiger shadPS4 fork changes); each is checked for the
   shipped value first, and with any mismatch nothing changes. Applies from the start of the game.
+  Above 1080p the interface keeps its 1080p layout and the Director's nodes are placed for the new
+  size (both found and first fixed in that fork).
   4K needs more GPU memory and is the less tested of the two.
 - `D1_CRASH_GUARDS=0`: leave out the null-pointer guards in the entity-bucket update loop (eboot+0x4cd7ea, a mid-mission crash with fault address 0x8) and the two handle-slot lookups that share its pattern (eboot+0x336b67, eboot+0xd2348). With them on, a null entry is skipped the way the game skips an empty one; the log says `[guard] ... caught a null pointer` when one fires.
 - Ground probes: by default every character ground probe casts at once instead of spawning a background job (a job that finished late wrote into a recycled record: crashes at eboot+0xc5a2a9, +0x4d2ebf, +0x20f30c). `D1_GROUND_CAST_INLINE=0` keeps the jobs; a guard on the late store (eboot+0x20f34f) stays on with `D1_CRASH_GUARDS`.

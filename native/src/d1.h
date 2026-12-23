@@ -79,6 +79,7 @@ extern int g_num_modules;
 Module* d1_module_by_addr(u64 addr);
 u8* d1_near_alloc(u64 near, u32 n);
 void d1_code_poke(u64 addr, const void* bytes, u32 n);
+int d1_render_height(void);      // loader.c: what the game renders at: 1080, or the raised height it started with
 int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm));
 enum D1GuardReg { D1_GUARD_RDI, D1_GUARD_RCX, D1_GUARD_RAX };
 int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
@@ -160,6 +161,7 @@ u64 d1_gpu_work_current(void);  // the number of the one it is executing
 typedef struct { u32 buttons; u8 lx, ly, rx, ry, l2, r2; } PadState;
 void d1_input_get(PadState* out);
 int d1_input_loop(volatile int* game_running);
+void d1_input_check(void);  // ends the program when SDL3 is missing (unless D1_NO_WINDOW)
 int d1_input_window_pixels(u32* w, u32* h);
 void d1_status_note_file(const char* path);
 const char* d1_status_line(void);

@@ -17,7 +17,7 @@ int d1_mem_valid(u64 a, u64 n) {
     u64 b = (uintptr_t)prog;
     return a >= b && a - b <= sizeof prog && n <= sizeof prog - (a - b);
 }
-u64 d1_ftl_now(void) { return 0; }
+u64 d1_prof_now(void) { return 0; }
 int d1_vk_enabled(void) { return 1; }  // enter the real frontend, with a recording sink instead of Vulkan
 int d1_draw_flatten(void) { return 0; }
 int d1_video_display_index(u64 a) { (void)a; return 0; }
