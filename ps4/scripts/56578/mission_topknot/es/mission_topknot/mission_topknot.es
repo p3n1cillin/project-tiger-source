@@ -30,7 +30,8 @@
 # capture serves it, and in which order, is capture (see the README). The patrol bundle
 # (0x4e8d6ed0) is a public-style set of patrol encounters that one run of the live capture serves
 # on the mission host; it is written as that run shows it. The other slice bundles (0xabd45f37,
-# 0x41b37e9c, 0x92fe2532, 0x50e92c05, 0x6c4aec54 and the rest) are not written.
+# 0x41b37e9c, 0x50e92c05 and the rest) are not written. Doors that are device rows (type 22) are
+# sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1.
 
 @activity_bundle("mission_topknot")
 # The regions are the slice sets' own (FNV-1 of the names equals the region hashes: breech is

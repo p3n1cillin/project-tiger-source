@@ -13,6 +13,7 @@
 strike_pandora_objective pf_generic_pandora_boss
 strike_pandora_objective pf_generic_kill_watcher
 encounter_handle enc_cell_pandora
+encounter_handle enc_cell_doors_pandora
 trigger_volume tv_descended_into_pit01
 player_trigger pt_descended_into_pit01 bind(tv_descended_into_pit01)
 
@@ -21,6 +22,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_cell_doors_pandora.open_cell()
     pf_generic_pandora_boss.announce()
     pt_descended_into_pit01.reset()
     sleep_until(pt_descended_into_pit01.is_triggered())

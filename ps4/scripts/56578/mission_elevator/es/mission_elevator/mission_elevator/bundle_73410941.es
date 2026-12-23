@@ -5,12 +5,14 @@
 #
 # The ship: the bundle 0x73410941 (slice set 168; no name found for it). Written: the squads one
 # run of the live capture shows change, in that order: the right psion squad, then the left. Not
-# written: the snipers, the anchors, the psion spawn trigger and volume, the hangar door and its
-# device, the Taken fx object, the kill volumes, the firing areas and the squad group: one run of
-# the live capture does not show them change and what places them is not in the rows.
+# written: the snipers, the anchors, the psion spawn trigger and volume, the hangar door object
+# (its device is ordered), the Taken fx object, the kill volumes, the firing areas and the squad
+# group: one run of the live capture does not show them change and what places them is not in the
+# rows.
 
 @activity_bundle(0x73410941)
 bool psions_done = false
+device hangar_door_device_v2
 squad psion_right_squad
 squad psion_left_squad
 objective mission_elevator_ship_objective
@@ -96,6 +98,9 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def open_hangar_door():
+    hangar_door_device_v2.set_device_position(1)
 
 def begin_psions():
     sc_psions.wake()

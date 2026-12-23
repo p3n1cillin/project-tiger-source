@@ -7,16 +7,17 @@
 # one run of the live capture shows change, in that order: ambient squads 0, 1, 2 and 3, 4, 5; the
 # boss squad with the ambient reinforcement squads 0 to 2; boss thrall squad 0; boss thrall squad
 # 1 with the boss anchors 0 to 3; Oryx's squad; the Taken boss squad, the rear squads, the chaser
-# squads and the forward squads A, B and C. Not written: the boss door, Taken fx, blight and
-# crystal objects, the invulnerability hop-on and filter, the blight and closet spawners, the
-# performances, the boss, forward and rear-advance triggers and volumes, the objective rows and
-# the squad groups: one run of the live capture does not show them change and what places them is
-# not in the rows.
+# squads and the forward squads A, B and C. The boss door object is created and moved. Not
+# written: the Taken fx, blight and crystal objects, the invulnerability hop-on and filter, the
+# blight and closet spawners, the performances, the boss, forward and rear-advance triggers and
+# volumes, the objective rows and the squad groups: one run of the live capture does not show them
+# change and what places them is not in the rows.
 
 @activity_bundle(0x72133705)
 bool ambient_done = false
 bool boss_done = false
 bool escape_done = false
+object boss_door_object
 static_array<squad, 6> ambient_squads
 static_array<squad, 3> ambient_reinforcement_squads
 static_array<squad, 2> boss_thrall_squads
@@ -105,6 +106,13 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def create_boss_door():
+    boss_door_object.create()
+    boss_door_object.set_device_position(0)
+
+def open_boss_door():
+    boss_door_object.set_device_position(1)
 
 def begin_ambient():
     sc_ambient.wake()

@@ -8,6 +8,7 @@ const BOSS = "enc_rasputin_m6";
 // No name was found for the two road bundles: each is a file named for its group id (ours).
 const TANK = "bundle_51f665ba";
 const ROAD = "bundle_6071a5f0";
+const BUNKER = "bundle_bc9a36c7"; // the bunker door's own bundle (slice set 144), no name found either
 const S48 = "0x6AA103C6"; // the region hash of slice set 48, a public slice whose name was not found
 const S144 = "0xB909C7B2"; // the region hash of slice set 144, a public slice whose name was not found
 
@@ -41,7 +42,7 @@ sp_objective_goto.finish()`,
       comment: `the way to the hall. One objective (goto the terminal: a volume with its own trigger, active in slice 144 and then 136, capture). The two hall troopers (the hall bundle's sq_hall_trooper_a and sq_hall_trooper_b) are the squads one run of the live capture serves; they are placed as the objective starts (ours; whether they must die is not observed). The phase's own hive volume and trigger (pt_hive) are declared; the nav point and the rest of the hall bundle (knights, thralls, the control room squads, the core door) are not written.`,
       objectives: ["sp_objective_goto_terminal"],
       trigs: ["pt_hive"],
-      encs: [HALL],
+      encs: [HALL, BUNKER],
       body: `sp_objective_goto_terminal.announce()
 ${HALL}.place_hall()
 sleep_until(sp_objective_goto_terminal.reached())
@@ -95,6 +96,14 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done`;
+      },
+    },
+    {
+      bundle: BUNKER,
+      id: 0xbc9a36c7,
+      header: `The bunker door: the bundle 0xbc9a36c7 (slice set 144; no name found for it). Written: the door (o_door), shut until phase_rasputin_intro and opened as that phase's objective starts. One run of the live capture moves it to 1 as the phase begins. Not written: the bundle's door placement (sp_placement_door).`,
+      body() {
+        return "";
       },
     },
     {

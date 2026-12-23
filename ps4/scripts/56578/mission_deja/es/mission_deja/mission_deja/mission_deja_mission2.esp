@@ -21,6 +21,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_72133705.create_boss_door()
     goto_selection_objective.announce()
     bundle_72133705.begin_ambient()
     destination_trigger.reset()

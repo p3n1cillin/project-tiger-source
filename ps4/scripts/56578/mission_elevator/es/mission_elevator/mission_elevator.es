@@ -24,7 +24,8 @@
 # The encounters are the mission's own bundles; none has a name found, so each is a file named for
 # its group id. Which phase and objective a squad belongs to is ours; that one run of the live
 # capture serves it, and in which order, is capture (see the README). The bundles of the slices
-# that run does not visit are not used.
+# that run does not visit are not used. Doors that are device rows (type 22) are sent only with
+# D1_AH_SCRIPTS_DEVICE_ROWS=1.
 
 @activity_bundle("mission_elevator")
 # The regions are the slice sets' own (FNV-1 of the names equals the region hashes: blast is slice

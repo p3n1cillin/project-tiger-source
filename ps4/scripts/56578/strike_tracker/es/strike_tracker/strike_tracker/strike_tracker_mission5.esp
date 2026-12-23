@@ -21,6 +21,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    strike_tracker_tracker.show_arena()
     pf_obj_enter_tracker.announce()
     strike_tracker_tracker.arm_reveal()
     sleep_until(strike_tracker_tracker.revealed())

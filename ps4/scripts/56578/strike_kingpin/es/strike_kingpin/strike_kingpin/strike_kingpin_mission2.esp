@@ -21,6 +21,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    strike_kingpin_wormway.open_inner()
     pf_beacon_interact.announce()
     strike_kingpin_wormway.begin_floor()
     pf_fotc_turret.arm()
@@ -28,8 +29,10 @@ script main():
     sleep_until(strike_kingpin_wormway.floor_cleared())
     pf_beacon_interact.finish()
     pf_obj_scan.announce()
+    strike_kingpin_wormway.start_scan()
     strike_kingpin_wormway.begin_scan()
     sleep_until(strike_kingpin_wormway.scan_cleared())
+    strike_kingpin_wormway.open_locks()
     pf_obj_scan.finish()
     pf_obj_cabal.announce()
     strike_kingpin_wormway.begin_cabal()

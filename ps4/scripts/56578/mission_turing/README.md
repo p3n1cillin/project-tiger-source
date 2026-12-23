@@ -73,7 +73,7 @@ Regions: the first phase plays in the start slice (its goto is done around the e
 
 ## Replay
 
-Against the content export, with the lab assist (20 s) releasing the player-only waits: `goto_rasputin_phase` begins at 0 s, `goto_mind_a_phase` 23, `chase_echo_mind_a_phase` 46, `chase_echo_checkpoint_mind_a_phase` 68, `clear_taken_mind_a_phase` 91, `open_door_mind_a_phase` 115, `activity_complete` at about 141 s with 6 assists. Most of it is assist waits where a player would be the real wait.
+Against the content export, with the lab assist (20 s) releasing the player-only waits: `goto_rasputin_phase` begins at 0 s, `goto_mind_a_phase` 24, `chase_echo_mind_a_phase` 47, `chase_echo_checkpoint_mind_a_phase` 69, `clear_taken_mind_a_phase` 98, `open_door_mind_a_phase` 121, `activity_complete` at about 147 s with 6 assists. Most of it is assist waits where a player would be the real wait.
 The test also checks that every declared member (37 of them) is a row of its bundle with the row type of its native type, and that the objectives are announced in the order one run of the live capture shows.
 
 ## Values that are not content rows
@@ -92,8 +92,8 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's dialogue sequences (`cdm_tur_*`) and the objectives' own incoming and completion lines beyond waiting on them.
-- The last phase's `goto_door` and `malice_objective`, its vault trigger, ghost links and door device; the clear-taken volume and every nav point.
-- The rest of the four encounter bundles (the hall's back snipers, anchors and thralls, the mind's hall, elevator, depths and malice squads, the doors' devices and every spawn trigger) and the other slice bundles.
+- The vendor's, the crypt's and the mind bundle's strike doors are ordered as device rows (D1_AH_SCRIPTS_DEVICE_ROWS=1); not written: the last phase's `goto_door` and `malice_objective`, its vault trigger, ghost links and door device; the clear-taken volume and every nav point.
+- The rest of the four encounter bundles (the hall's back snipers, anchors and thralls, the mind's hall, elevator, depths and malice squads, the elevator device and every spawn trigger) and the other slice bundles.
 - Checkpoints and rewards: not in the rows.
 
 ## Running it

@@ -12,6 +12,7 @@
 
 mission_topknot_goto_nav goto_volume_tower
 encounter_handle bundle_9e35e180
+encounter_handle bundle_9caeadd0
 
 script init(): pass
 
@@ -19,6 +20,8 @@ script complete(): pass
 
 script main():
     goto_volume_tower.announce()
+    # one run of the live capture raises it during this walk, at the door anchor squad; this script places that squad later, so the order comes here (inferred)
+    bundle_9caeadd0.open_entrance_lure()
     bundle_9e35e180.place_courtyard()
     sleep_until(goto_volume_tower.reached())
     goto_volume_tower.finish()

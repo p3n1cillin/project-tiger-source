@@ -10,7 +10,16 @@
 # (objective_reliquary_mind_a is the bundle's one objective); the order of the squads is ours.
 # Not written: the shank spawn machines, the arc fences and arc hallway objects, the carried
 # object and its receptacles (specops_carry_seraph), the destructible placement, the blight and
-# polyp prefabs, the Taken mines and the ammo crates.
+# polyp prefabs, the Taken mines and the ammo crates. The doors, tubes and cores of the room are
+# device rows, ordered at the moments one run of the live capture has them: the story door open
+# on the way to Mind A, the two exits and the service tube door open as the Mind A phase starts
+# (the capture has them at the carry objective, which our script only reaches after a fight),
+# the strike room's tubes and cores as the carry objective is shown, the arc lightning and the
+# main room's tubes and cores as the containing objective is shown (inferred: the capture has
+# the main room's a few seconds apart during that fight). One run of the live capture raises the
+# grenade blocker during the phase; not written, so that nobody is shut out. The strike door,
+# the elevator, the entry door and the special core are not ordered (the capture does not show
+# them).
 
 @activity_bundle(0x31978F1D)
 bool fodder_done = false
@@ -61,6 +70,28 @@ squad sq_mind_a_arc_hall_2
 squad sq_mind_a_arc_hall_3
 squad sq_mind_a_arc_hall_4
 squad sq_mind_a_arc_hall_5
+device device_mind_a_strikeroom_lowertubes
+device device_mind_a_strikeroom_uppertubes
+device device_mind_a_strikeroom_cores
+device device_mind_a_strikeroom_specialtube
+device device_mind_a_strikeroom_specialtube_upper
+device device_mind_a_jeffriestubes_door
+device device_mind_a_strikeroom_lowertubes_rear
+device device_mind_a_strikeroom_uppertubes_rear
+device device_mind_a_strikeroom_cores_rear
+device device_mind_a_mainroom_lowertubes_1
+device device_mind_a_mainroom_lowertubes_2
+device device_mind_a_mainroom_lowertubes_3
+device device_mind_a_mainroom_uppertubes_1
+device device_mind_a_mainroom_uppertubes_2
+device device_mind_a_mainroom_uppertubes_3
+device device_mind_a_mainroom_cores_1
+device device_mind_a_mainroom_cores_2
+device device_mind_a_mainroom_cores_3
+device device_mind_a_arc_lightning_1
+device device_mind_a_story_door
+device device_mind_a_exit_1
+device device_mind_a_exit_2
 trigger_volume tv_sq_mind_a_fodder
 player_trigger pt_sq_mind_a_fodder bind(tv_sq_mind_a_fodder)
 strike_reliquary_squadwait cw_0
@@ -403,3 +434,53 @@ script sc_fallen():
 
 def fallen_cleared():
     return fallen_done
+
+def open_story():
+    device_mind_a_story_door.set_device_position(1)
+
+def close_ways():
+    device_mind_a_arc_lightning_1.set_device_position(0)
+    device_mind_a_strikeroom_uppertubes_rear.set_device_position(0)
+    device_mind_a_strikeroom_uppertubes.set_device_position(0)
+    device_mind_a_strikeroom_specialtube_upper.set_device_position(0)
+    device_mind_a_strikeroom_lowertubes_rear.set_device_position(0)
+    device_mind_a_strikeroom_lowertubes.set_device_position(0)
+    device_mind_a_strikeroom_specialtube.set_device_position(0)
+    device_mind_a_strikeroom_cores_rear.set_device_position(0)
+    device_mind_a_strikeroom_cores.set_device_position(0)
+    device_mind_a_mainroom_lowertubes_1.set_device_position(0)
+    device_mind_a_mainroom_uppertubes_1.set_device_position(0)
+    device_mind_a_mainroom_cores_1.set_device_position(0)
+    device_mind_a_mainroom_lowertubes_2.set_device_position(0)
+    device_mind_a_mainroom_uppertubes_2.set_device_position(0)
+    device_mind_a_mainroom_cores_2.set_device_position(0)
+    device_mind_a_mainroom_lowertubes_3.set_device_position(0)
+    device_mind_a_mainroom_uppertubes_3.set_device_position(0)
+    device_mind_a_mainroom_cores_3.set_device_position(0)
+
+def open_ways():
+    device_mind_a_jeffriestubes_door.set_device_position(1)
+    device_mind_a_exit_1.set_device_position(1)
+    device_mind_a_exit_2.set_device_position(1)
+
+def open_carry():
+    device_mind_a_strikeroom_uppertubes_rear.set_device_position(0.87)
+    device_mind_a_strikeroom_uppertubes.set_device_position(0.87)
+    device_mind_a_strikeroom_specialtube_upper.set_device_position(0.87)
+    device_mind_a_strikeroom_lowertubes_rear.set_device_position(0.65)
+    device_mind_a_strikeroom_lowertubes.set_device_position(0.65)
+    device_mind_a_strikeroom_specialtube.set_device_position(0.4)
+    device_mind_a_strikeroom_cores_rear.set_device_position(1)
+    device_mind_a_strikeroom_cores.set_device_position(1)
+
+def open_main():
+    device_mind_a_arc_lightning_1.set_device_position(1)
+    device_mind_a_mainroom_lowertubes_1.set_device_position(0.65)
+    device_mind_a_mainroom_uppertubes_1.set_device_position(1)
+    device_mind_a_mainroom_cores_1.set_device_position(1)
+    device_mind_a_mainroom_lowertubes_2.set_device_position(0.65)
+    device_mind_a_mainroom_uppertubes_2.set_device_position(1)
+    device_mind_a_mainroom_cores_2.set_device_position(1)
+    device_mind_a_mainroom_lowertubes_3.set_device_position(0.65)
+    device_mind_a_mainroom_uppertubes_3.set_device_position(1)
+    device_mind_a_mainroom_cores_3.set_device_position(1)

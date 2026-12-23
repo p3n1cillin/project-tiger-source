@@ -7,14 +7,14 @@
 # run of the live capture shows change, in that order, and the two triggers with volumes it
 # crosses (pt_spawn_two_thrall_on_wall_entry and pt_start_rocksteady_retreat). The squads are
 # split into the groups the phases place by our reading of their names. Not written: the statue
-# objects and ghost links, the gateway prefab and its objects, the blight objects, the
-# first-tier-only and second-tier squads that run does not show (_t2, the explosive thrall, the
-# Taken thrall 1 and 3, the cheese punish squads other than the one under the portal, the boss
-# knights), the wall trigger, the Rocksteady's death trigger, the thrall trackers, the boss
-# performance and the portal anchors' spawn information: one run of the live capture does not show
-# them change and what places them is not in the rows, or they have no volume row. The boss fodder
-# squads are the six whose names start _sq_hive_boss_fodder_ and do not name a Taken thrall (open:
-# whether that run's list means those six).
+# objects and ghost links, the gateway prefab's objects (its device is ordered), the blight
+# objects, the first-tier-only and second-tier squads that run does not show (_t2, the explosive
+# thrall, the Taken thrall 1 and 3, the cheese punish squads other than the one under the portal,
+# the boss knights), the wall trigger, the Rocksteady's death trigger, the thrall trackers, the
+# boss performance and the portal anchors' spawn information: one run of the live capture does not
+# show them change and what places them is not in the rows, or they have no volume row. The boss
+# fodder squads are the six whose names start _sq_hive_boss_fodder_ and do not name a Taken thrall
+# (open: whether that run's list means those six).
 
 @activity_bundle(0x14d44d70)
 bool contain_done = false
@@ -50,6 +50,7 @@ squad _sq_hive_boss_fodder_turret_high_side
 squad _sq_hive_boss_fodder_turret_rear
 squad _sq_hive_boss_fodder_taken_thrall_2
 squad _sq_hive_boss_cheese_punish_under_portal
+mission_omen_gate pf_gateway
 mission_omen_squadwait cw_0
 mission_omen_squadwait cw_1
 mission_omen_squadwait cw_2
@@ -150,6 +151,12 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def shut_gateway():
+    pf_gateway.move(0)
+
+def open_gateway():
+    pf_gateway.move(1)
 
 def place_entry():
     place_squads([_sq_rocksteady], [])

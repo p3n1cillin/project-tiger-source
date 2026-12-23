@@ -3,19 +3,24 @@
 #
 # es\strike_tracker\strike_tracker\strike_tracker_southerntides.es
 #
-# The Southern Tides: the encounter of gates_southerntides_phase, in the bundle
+# The campus gates (d_door, devices): one run of the live capture opens the first right after the
+# charge is picked up, the second right after a delivery at one of the first four points and the
+# third right after a delivery at one of the second four, as the next objective is announced
+# (capture). Ours: the second opens at the first delivery of the first set and the third once all
+# are delivered. The Southern Tides: the encounter of gates_southerntides_phase, in the bundle
 # strike_tracker_southerntides (slice set 168). The campus squads with their drops and snipers and
 # the campus skiff, the charge zone's guards, Fallen and extras and the three charge skiffs, the
 # timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets of four
 # delivery points). Authored from the row names; the order is ours. The campus, charge-zone and
 # extras squads exist in three variants (no suffix or _fallen, _vex and _taken): the Fallen set is
 # placed and the other two are not written (which one a run uses is not in the rows). Not written:
-# the Vex clouds, the warpgates, the Blight prefabs, the doors (devices), the polyps, the ammo
-# drops, the monitors, the firing areas and squad groups (the rows list no children).
+# the Vex clouds, the warpgates, the Blight prefabs, the polyps, the ammo drops, the monitors, the
+# firing areas and squad groups (the rows list no children).
 
 @activity_bundle("strike_tracker_southerntides")
 bool charge_done = false
 bool timotaurs_done = false
+static_array<device, 3> d_door
 static_array<squad, 5> sq_campus
 squad sq_skiff_campus
 static_array<squad, 5> sq_campus_drop
@@ -349,6 +354,29 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def shut_gates():
+    for gate in d_door:
+        gate.set_device_position(0)
+
+def open_first_gate():
+    d_door[0].set_device_position(1)
+
+def open_second_gate():
+    d_door[1].set_device_position(1)
+
+def open_last_gate():
+    d_door[2].set_device_position(1)
+
+def open_gates():
+    for gate in d_door:
+        gate.set_device_position(1)
+
+def first_delivered():
+    for c in pf_carry_object1:
+        if c.used():
+            return true
+    return false
 
 def begin_campus():
     sc_campus.wake()

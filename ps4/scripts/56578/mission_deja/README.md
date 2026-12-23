@@ -47,7 +47,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name (`mission_deja`); no name was found for the four script bundles of the visited slices, so each is a file named for its group id. The phase bundle also holds the doors' devices and the music row (not written); `0xd1250fdc` and `0x61b7ee6b` and the bundles of the slices that run never visits are not used.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name (`mission_deja`); no name was found for the four script bundles of the visited slices, so each is a file named for its group id. The phase bundle also holds the strength and launch-tubes doors' devices (ordered), the secret door's and the music row (not written); `0xd1250fdc` and `0x61b7ee6b` and the bundles of the slices that run never visits are not used.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -101,8 +101,8 @@ A section that waits on an in-game trigger whose condition is inferred from its 
 ## Not written
 
 - The music row and the objectives' own incoming and completion lines beyond waiting on them.
-- The phase bundle's door devices (strength, launch tubes, secret), the nav points and the quarantine, third-door, approaching-surface, approaching-arena, secret-door and trans-to-selection volumes (no phase prefix) and the secret door trigger.
-- The lower citadel's AI objective and volumes; the strength bundle's other ambient squads, doors, locks, keys, receptacles and monitor; the selection's boss door, crystal and blight objects, spawners, performances and triggers; the launch tubes' F suppressor, E suppressors, E and F triggers, doors and locks.
+- The secret door device (the strength and launch-tubes doors are ordered, as are the boss door, the first to fourth doors and their locks; the device rows need D1_AH_SCRIPTS_DEVICE_ROWS=1), the nav points and the quarantine, third-door, approaching-surface, approaching-arena, secret-door and trans-to-selection volumes (no phase prefix) and the secret door trigger.
+- The lower citadel's AI objective and volumes; the strength bundle's other ambient squads, keys, receptacles and monitor; the selection's crystal and blight objects, spawners, performances and triggers; the launch tubes' F suppressor, E suppressors, E and F triggers.
 - The secret-path bundles and the two unused bundles.
 - The squad groups and firing areas (the rows list no children).
 - Checkpoints and rewards: not in the rows.

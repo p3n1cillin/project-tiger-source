@@ -5,7 +5,13 @@
 #
 # The bridge the Abyss' sigil builds (rows
 # finale_sigil.specops_abyss_bridge.*): seven segments and the monitor over the
-# area the party must stand in for it to count. Our name for the class.
+# finale's area. Our name for the class.
+# One run of the live capture (its rows two places below 56578's here) makes the
+# segments unpowered, powers them one by one, about 8.6 s apart, and raises all
+# seven to 1 60 s after the first. We have no order for a device's power, so
+# ours makes each segment at the time that run powers it (our stand-in). Once
+# begun it runs to the end: the run does not show what a player stepping off or
+# dying would do.
 
 static_array<object, 7> o_bridge_segment
 trigger_volume tv_valid_finale_area
@@ -14,6 +20,6 @@ player_monitor pm_valid_finale_area bind(tv_valid_finale_area)
 def build():
     for segment in o_bridge_segment:
         segment.create()
-
-def party_in_place():
-    return pm_valid_finale_area.test_any_inside()
+        sleep(8.57)
+    for segment in o_bridge_segment:
+        segment.set_device_position(1)

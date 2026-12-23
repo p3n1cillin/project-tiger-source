@@ -7,11 +7,12 @@
 # 0xeff1b0c8 (slice set 96, region hold; its name was not found, so the file name is ours and
 # the bundle is written as its hash). The engine bay squads, the hall squads and the firing
 # line, then the tank with its guards, its three rounds of adds and the two named squads. The
-# Taken variants (names ending in _taken) and the Taken turrets and goto-deck squads are not
-# placed. Authored from the row names (the bundle's objectives are objective_overlord_hold,
-# _door_to_tank and _goto_deck, in this order); the order of the squads is ours. Not written:
-# the vents, the mines, the ammo crates, the fx objects and the volumes pt_deck and tv_deck (the
-# walk to the deck is the deck phase's own).
+# six vent devices are closed as the party sets out, opened as the hall objective is shown and
+# closed again when the tank is down (one run of the live capture). The Taken variants (names
+# ending in _taken) and the Taken turrets and goto-deck squads are not placed. Authored from the
+# row names (the bundle's objectives are objective_overlord_hold, _door_to_tank and _goto_deck,
+# in this order); the order of the squads is ours. Not written: the mines, the ammo crates, the
+# fx objects and the volumes pt_deck and tv_deck (the walk to the deck is the deck phase's own).
 
 @activity_bundle(0xEFF1B0C8)
 bool bay_done = false
@@ -44,6 +45,12 @@ squad sq_tank_backguard
 squad sq_tank_frontguard
 squad sq_named_gladiator
 squad sq_named_centurion
+device d_vent01
+device d_vent02
+device d_vent03
+device d_vent04
+device d_vent05
+device d_vent06
 trigger_volume tv_anchor_back
 player_trigger pt_anchor_back bind(tv_anchor_back)
 strike_overlord_squadwait cw_0
@@ -288,3 +295,19 @@ script sc_tank():
 
 def tank_dead():
     return tank_done
+
+def close_vents():
+    d_vent01.set_device_position(0)
+    d_vent02.set_device_position(0)
+    d_vent03.set_device_position(0)
+    d_vent04.set_device_position(0)
+    d_vent05.set_device_position(0)
+    d_vent06.set_device_position(0)
+
+def open_vents():
+    d_vent01.set_device_position(1)
+    d_vent02.set_device_position(1)
+    d_vent03.set_device_position(1)
+    d_vent04.set_device_position(1)
+    d_vent05.set_device_position(1)
+    d_vent06.set_device_position(1)

@@ -8,12 +8,14 @@
 # not scripted.
 
 quest_oxygen_goto_nav oxygen_goto_gatehouse_objective
+encounter_handle bundle_5b08155e
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_5b08155e.open_gate()
     oxygen_goto_gatehouse_objective.announce()
     sleep_until(oxygen_goto_gatehouse_objective.reached())
     oxygen_goto_gatehouse_objective.finish()

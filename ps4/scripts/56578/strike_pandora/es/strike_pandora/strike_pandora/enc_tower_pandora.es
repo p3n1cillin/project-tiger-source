@@ -9,8 +9,13 @@
 # first; then the door guards, and after the door the stormers, the after-door squads and the
 # sweepers. The Taken variants (names ending in _taken, and the blight prefabs' squads) are not
 # placed. Authored from the row names; which squads answer which of the phases and their order
-# are ours. Not written: the scanners' devices (scan_left, scan_right), the cutters' objects,
-# the Taken mines, the blight and transmat prefabs, the door devices and the ammo crates.
+# are ours. The arena door goes to 0.1, 0.2 and 0.3 and the cell door to 1 at the moments one
+# run of the live capture has them (that 0.1 and 0.2 belong to the first and second use of the
+# two-part interaction is inferred); the scan and glow devices go to 1 when both are used
+# (inferred: the capture has each side at its own use, and which object is which side is open).
+# Not written: the cutter devices (the capture cycles them on a timer through the tower's
+# fights), the transmat countdown devices, the Taken mines, the blight and transmat prefabs and
+# the ammo crates.
 
 @activity_bundle(0x36BEFB56)
 bool taken_done = false
@@ -63,6 +68,12 @@ squad sq_after_door_turret
 squad sq_sweeper1
 squad sq_sweeper2
 squad sq_sweeper3
+device d_scan_left
+device d_scan_right
+device d_glow_left
+device d_glow_right
+device pandora_cell_door_device
+device pandora_tower_arena_door_device
 trigger_volume tv_players_advanced
 player_trigger pt_players_advanced bind(tv_players_advanced)
 trigger_volume tv_back_platform
@@ -426,3 +437,23 @@ script sc_cleanup():
 
 def cleanup_cleared():
     return cleanup_done
+
+def close_ways():
+    pandora_tower_arena_door_device.set_device_position(0)
+    pandora_cell_door_device.set_device_position(0)
+
+def arena_first():
+    pandora_tower_arena_door_device.set_device_position(0.1)
+
+def arena_second():
+    d_scan_left.set_device_position(1)
+    d_scan_right.set_device_position(1)
+    d_glow_left.set_device_position(1)
+    d_glow_right.set_device_position(1)
+    pandora_tower_arena_door_device.set_device_position(0.2)
+
+def arena_third():
+    pandora_tower_arena_door_device.set_device_position(0.3)
+
+def open_cell_door():
+    pandora_cell_door_device.set_device_position(1)

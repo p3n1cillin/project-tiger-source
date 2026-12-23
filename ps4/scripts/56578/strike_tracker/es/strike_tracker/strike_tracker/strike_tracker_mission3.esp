@@ -14,6 +14,8 @@ strike_tracker_goto_area_nav pf_obj_goto_northerntides
 strike_tracker_objective pf_tracker_door_obj
 location northern_tides
 encounter_handle strike_tracker_northerntides
+encounter_handle strike_tracker_southerntides
+encounter_handle bundle_2b7394fe
 
 script init(): pass
 
@@ -23,6 +25,8 @@ def user_import():
     pf_obj_goto_northerntides.bind_area(northern_tides)
 
 script main():
+    strike_tracker_southerntides.open_gates()
+    bundle_2b7394fe.open_tracker_door()
     pf_obj_goto_northerntides.announce()
     strike_tracker_northerntides.begin_approach()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.

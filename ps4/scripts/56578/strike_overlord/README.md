@@ -102,7 +102,7 @@ slice set 96) are fought while the first phase is still in 152, and the boss wav
 Replay (script seconds, from the test): `overlord_hold_door_phase` begins at 44 s,
 `overlord_hold_tank_phase` 110, `overlord_deck_goto_phase` 280, `overlord_crux_goto_phase` 403,
 `overlord_crux_boss_phase` 426, `overlord_crux_post_boss_phase` 593, `activity_complete` at about 596 s with
-29 assists; nearly all of it assist waits (20 s each) where a player would be the real wait. 107 declared
+29 assists; nearly all of it assist waits (20 s each) where a player would be the real wait. 113 declared
 members, every one a row of its bundle with the row's type; no member is "not a row".
 
 ## Values that are not content rows
@@ -123,9 +123,22 @@ members, every one a row of its bundle with the row's type; no member is "not a 
   after the bosses and not before: inferred from names.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
+## Doors
+
+The doors and vents are device rows (type 22), ordered only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`. The positions and the
+moments they change at are `capture` (one run); tying a moment inside a phase to our events is **inferred**. Offline only.
+
+| Bundle (script) | Rows ordered |
+|---|---|
+| `0x3fb99687` (`enc_bow_overlord`) | the ship's bow door: open as the strike starts |
+| `0x02a9932b` (`enc_doors_overlord`) | the wall door (hold goto), the engine bay and hangar doors (hall), the deck door (deck goto) |
+| `0xeff1b0c8` (`enc_hold_overlord`) | the six vents: closed at the start, open for the hall, closed again when the tank is down |
+| `0xf5e6b957` (`enc_hull_overlord`) | the hull door (deck goto), the crux door (crux goto) |
+| `0x74c2d39e` (`enc_arena_overlord`) | the arena door and the boss door, open as the boss phase starts; the capture's shutting of the arena door is not written |
+
 ## Not written (open items)
 
-- The `_taken` variants of the squads, the Taken turrets and goto-deck squads, the mines, vents, the ammo
+- The `_taken` variants of the squads, the Taken turrets and goto-deck squads, the mines, the ammo
   squads and crates, the fx objects.
 - The squad groups, the firing areas and their sets, the boss machines and safeguards, the central pillar and
   generator of the crux, the slippery and ultra-health hop-ons.

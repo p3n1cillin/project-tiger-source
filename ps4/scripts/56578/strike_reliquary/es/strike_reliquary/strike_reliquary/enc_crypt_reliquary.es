@@ -11,7 +11,13 @@
 # stays open: it has the only ultra of the bundle). The Taken variable squads (names with taken)
 # are not placed. Authored from the row names; the order of the squads is ours. Not written: the
 # shank spawn machines, the covers, shank doors, capacitors and arcs, the slide and freeze
-# hop-ons, the boss arena monitor, the blight prefab and the Taken mines.
+# hop-ons, the boss arena monitor, the blight prefab and the Taken mines. The transition door
+# and the arena's lights are device rows: one run of the live capture creates the door and the
+# right side's lights at 1 while the party is still in Mind A, turns the right side off and the
+# left on during the boss fight (that this is as the anchor squad comes is inferred) and all off
+# at its end. The later light changes and the two arena pillars of that run follow the boss's
+# own progress and are not ordered; nor are the shank doors (object rows), which it moves with
+# the arena's arc objects.
 
 @activity_bundle(0xD420FC29)
 bool fodder_done = false
@@ -48,6 +54,16 @@ squad sq_fallen_variable_2
 squad sq_fallen_variable_2a
 squad sq_intro_servitor_1
 squad sq_intro_servitor_2
+device device_crypt_transition_door
+device device_crypt_lights_arenaleft_floor
+device device_crypt_lights_arenaleft_stairs
+device device_crypt_lights_arenaleft_ceiling
+device device_crypt_lights_arenaleft_pillar
+device device_crypt_lights_arenaleft_pillar_1
+device device_crypt_lights_arenaright_ceiling
+device device_crypt_lights_arenaright_floor
+device device_crypt_lights_arenaright_stairs
+device device_crypt_lights_arenaright_hall
 strike_reliquary_squadwait cw_0
 strike_reliquary_squadwait cw_1
 strike_reliquary_squadwait cw_2
@@ -289,9 +305,44 @@ def begin_boss():
 
 script sc_boss():
     fight([sq_fallen_variable, sq_fallen_variable_1, sq_fallen_variable_2, sq_fallen_variable_2a])
+    switch_lights()
     place_group([test_squad_anchor])
     wait_fall(test_squad_anchor__ultra)
     boss_done = true
 
 def boss_dead():
     return boss_done
+
+def open_way():
+    device_crypt_transition_door.set_device_position(1)
+    device_crypt_lights_arenaright_floor.set_device_position(1)
+    device_crypt_lights_arenaright_stairs.set_device_position(1)
+    device_crypt_lights_arenaright_ceiling.set_device_position(1)
+    device_crypt_lights_arenaright_hall.set_device_position(1)
+    device_crypt_lights_arenaleft_floor.set_device_position(0)
+    device_crypt_lights_arenaleft_stairs.set_device_position(0)
+    device_crypt_lights_arenaleft_ceiling.set_device_position(0)
+    device_crypt_lights_arenaleft_pillar.set_device_position(0)
+    device_crypt_lights_arenaleft_pillar_1.set_device_position(0)
+
+def switch_lights():
+    device_crypt_lights_arenaright_floor.set_device_position(0)
+    device_crypt_lights_arenaright_stairs.set_device_position(0)
+    device_crypt_lights_arenaright_ceiling.set_device_position(0)
+    device_crypt_lights_arenaright_hall.set_device_position(0)
+    device_crypt_lights_arenaleft_floor.set_device_position(1)
+    device_crypt_lights_arenaleft_stairs.set_device_position(1)
+    device_crypt_lights_arenaleft_ceiling.set_device_position(1)
+    device_crypt_lights_arenaleft_pillar.set_device_position(1)
+    device_crypt_lights_arenaleft_pillar_1.set_device_position(1)
+
+def lights_out():
+    device_crypt_lights_arenaright_floor.set_device_position(0)
+    device_crypt_lights_arenaright_stairs.set_device_position(0)
+    device_crypt_lights_arenaright_ceiling.set_device_position(0)
+    device_crypt_lights_arenaright_hall.set_device_position(0)
+    device_crypt_lights_arenaleft_floor.set_device_position(0)
+    device_crypt_lights_arenaleft_stairs.set_device_position(0)
+    device_crypt_lights_arenaleft_ceiling.set_device_position(0)
+    device_crypt_lights_arenaleft_pillar.set_device_position(0)
+    device_crypt_lights_arenaleft_pillar_1.set_device_position(0)

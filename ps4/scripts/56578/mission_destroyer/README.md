@@ -41,17 +41,23 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The block's squads in the order that run shows them after slice 0 is entered (the summoners, mezzanine squads and shadows, the sentries and hounds, the Kraken, the swarm squads one after another, the Kraken's adds), split by us into three groups; the bubbling tar object changes during the Kraken fight. The 20 object rows the export holds in `0x50e92c05` are served on the entry to 0. The squads are placed one step at a time, each once the one before is dead (ours).
 
+**The doors and the catacomb gate are ordered as one run of the live capture orders them** (when the bow door and the gate first open is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
+
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the two encounter bundles of the visited slices, so each is a file named for its group id. The tower-door and catacomb-gate bundle (`0x92fe2532`), the dialogue bundle (`0xeb839ccf`) and the other slices' bundles are not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the other bundles written, so each is a file named for its group id. The dialogue bundle (`0xeb839ccf`) and the other slices' bundles are not written.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
 | `mission_destroyer` | `0x8f0f5cdf` | the phase rows (type 60), their objectives, triggers and volumes (52 rows) |
 | `bundle_b3cdc348` | `0xb3cdc348` | the block: the summoners, shadows, sentries, hounds, the Kraken, the swarms and adds (371 rows) |
 | `bundle_50e92c05` | `0x50e92c05` | the dynamic and explosive objects (20 rows) |
+| `bundle_4e8d6ed0` | `0x4e8d6ed0` | public content of slice 8; the landing zone device alone (724 rows) |
+| `bundle_6c4aec54` | `0x6c4aec54` | the stern door device (6 rows) |
+| `bundle_3fb99687` | `0x3fb99687` | the bow door (6 rows) |
+| `bundle_92fe2532` | `0x92fe2532` | the catacomb gate device (8 rows) |
 
 The regions `breech` 8 and `block` 0 each equal the region hash of that slice set.
 
@@ -94,7 +100,7 @@ Everything the scripts do about them is ours and labelled so above.
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
 - The loot and squad rows of the recon phase, the block trigger, the nav points and the phase's point rows.
 - The block's first two hounds, seventh and eighth hounds, fourth sentry, carry prefab and filter, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.
-- The tower-door and catacomb-gate devices (`0x92fe2532`).
+- The tower-door device (`0x92fe2532`).
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

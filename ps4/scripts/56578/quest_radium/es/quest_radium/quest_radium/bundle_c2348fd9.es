@@ -5,7 +5,10 @@
 #
 # Rasputin: the bundle 0xc2348fd9 (slice set 136; no name found for it). Written: the 36 minion
 # squads (waves a to e) and the doors o_door_minions01, o_door_minions02 and o_door_core (opened
-# as the phase starts: a stand-in, ours). The waves and their order are ours (inferred from the
+# from the first phase on: one run of the live capture creates them at position 1 in the run's
+# early part, and o_door in the door bundle too (capture); which of our phases that falls in is
+# inferred. The same run later shuts o_door_core again when nobody is in its monitor's volume; not
+# written, so that nobody is shut out). The waves and their order are ours (inferred from the
 # names). Not written: the squad members, the 14 spawner squads (spawner00 to spawner14), the 15
 # spawn objects, the console (sp_placement_console, an object with its filter), the core lights,
 # Rasputin's controls, the wizard and boss spawn objects, the ogre objects, the Hive announce

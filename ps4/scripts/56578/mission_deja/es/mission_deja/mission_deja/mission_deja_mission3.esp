@@ -10,8 +10,10 @@
 # placing them here is ours. The selection's bundle places the boss squad with the three ambient
 # reinforcement squads, the first boss thrall squad, the second boss thrall squad with the four
 # boss anchors, and Oryx's squad, in the order that run shows them change, as the first objective
-# starts (one step at a time, ours); it is done once the boss squad is dead. The phase's
-# quarantine volume is not written.
+# starts (one step at a time, ours); it is done once the boss squad is dead. The boss door (an
+# object, created shut as the party enters the selection) opens as the first objective goes
+# active, as both runs of the live capture show (capture). The phase's quarantine volume is not
+# written.
 
 mission_deja_objective kill_boss_objective
 mission_deja_objective gather_shard_objective
@@ -23,6 +25,7 @@ script complete(): pass
 
 script main():
     kill_boss_objective.announce()
+    bundle_72133705.open_boss_door()
     bundle_72133705.begin_boss()
     sleep_until(bundle_72133705.boss_cleared())
     kill_boss_objective.finish()

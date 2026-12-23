@@ -81,7 +81,8 @@ The test also checks that every declared member (145 of them) is a row of its bu
 - 30 s: the longest the boss phase waits for the chamber's volume; the party may already stand in it. Ours.
 - 10 s: how long the destroy objective waits before it is done (`phase_reactor_final`): nothing in the rows or the capture says what destroys the reactor's core. Open value, placeholder of ours.
 - The order of the squads inside an encounter and the volume each comes at are ours (the rows list neither); the minions come with the boss.
-- The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
+- The Hall of Wisdom's and the reactor's doors stand shut until the exit and the boss objective are announced, as one run of the live capture shows them.
+- The other route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
 - The Wisdom side of `enc_lowercitadel_amb1` (the Wisdom transport, hall, waves and drop) is placed as the Wisdom goto starts: ours, the capture of this mission does not show it.
 
 ## Not observable (open)

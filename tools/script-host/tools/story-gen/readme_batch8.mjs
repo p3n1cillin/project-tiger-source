@@ -164,12 +164,18 @@ const SIGNAL = {
 
 **The phase order is \`capture\` for the three middle phases; the first and the last are inferred.** The type-60 rows are the breech, hold, deck and defend phases and the outro. The breech phase (\`infiltrate_breech_phase\`) is placed first from its name and ends at once (it holds the start); the outro phase (\`phase_toaster_outro\`) is placed last and completes the activity by our choice.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours). Public-instance content that the same slices serve is not part of the mission script and is not written.`,
-  names: "The phase bundle is the world's own name; no name was found for the two encounter bundles of the visited slices, so each is a file named for its group id. The dialogue and trigger bundle (`0x24360d4c`, whose triggers that run shows change: hold, deck, hold-to-deck and door-alarm) and the other slices' bundles are not written.",
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The hold's squads in four steps in the order that run shows them after slice 96 is entered; the deck's squads in eleven steps in that order after slice 88 is entered (the guards and intruders, the Taken ultra, the three waves with the first Hive wave's summon). The squads are placed one step at a time, each once the one before is dead (ours). Public-instance content that the same slices serve is not part of the mission script and is not written, but for the landing zone device.
+
+**The doors are ordered as one run of the live capture orders them** (the command and hull doors' moment is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with \`D1_AH_SCRIPTS_DEVICE_ROWS=1\`.`,
+  names: "The phase bundle is the world's own name; no name was found for the other bundles written, so each is a file named for its group id. The dialogue and trigger bundle (`0x24360d4c`, whose triggers that run shows change: hold, deck, hold-to-deck and door-alarm) and the other slices' bundles are not written.",
   bundles: [
     ["`mission_toaster`", "`0x6e899d7c`", "the phase rows (type 60), their objectives, triggers and volumes (50 rows)"],
     ["`bundle_438dbb7b`", "`0x438dbb7b`", "the hold: the guards, the Hive minions and anchors, the officers (114 rows)"],
     ["`bundle_14ea3af7`", "`0x14ea3af7`", "the deck: the guards, the intruders, the Taken ultra, the three waves (138 rows)"],
+    ["`bundle_4e8d6ed0`", "`0x4e8d6ed0`", "public content of slice 8; the landing zone device alone (724 rows)"],
+    ["`bundle_6c4aec54`", "`0x6c4aec54`", "the stern door device (6 rows)"],
+    ["`bundle_02a9932b`", "`0x02a9932b`", "the breech, bay, hangar and deck doors (28 rows)"],
+    ["`bundle_f5e6b957`", "`0xf5e6b957`", "the command and hull doors (13 rows)"],
   ],
   regionCheck: "The regions `breech` 8, `hold` 96 and `deck` 88 each equal the region hash of that slice set.",
   orderLabel: "`capture` for the middle three phases, inferred for the first and the last (above)",
@@ -209,8 +215,10 @@ const REGICIDE = {
 
 **The phase order is \`capture\`;** the outro phase (\`phase_topknot_cri_outro\`) is **inferred** last: that run plays a cinematic after the completion, so the script completes the activity as the outro starts and plays the cinematic after (the cinematic's identity is inferred from the phase's name and its cinematic row).
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The patrol bundle (\`0x4e8d6ed0\`: public-style patrol encounters, served on the mission host) on the entry to 8, the prefabs in the order that run shows; which squads of the Hive plateau patrol changed is not stated, so all four are placed (open). The wall's squads in eight steps; the courtyard's six squads (slice 0); the tower's door, visage, henchmen and arena squads; the shroud door's three minions (128); the orb's first-stage squads, the Dead King and the later stages (104). The mass change on entering 105 is not an activation and is not scripted. The squads are placed one step at a time, each once the one before is dead (ours). The wall's gateway prefab stands as the assault starts and is activated at the gateway trigger (inferred from the row names; that run shows neither). The wall's rapture hop-on and gateway look trigger are not written.`,
-  names: "The phase bundle is the world's own name; no name was found for the seven encounter bundles of the visited slices, so each is a file named for its group id. `0xa8d24bcb` holds the Oryx spawn line trigger and its volume (served in every slice). The other slice bundles (`0xabd45f37`, `0x92fe2532`, `0x50e92c05`, `0x6c4aec54` and the rest) are not written.",
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The patrol bundle (\`0x4e8d6ed0\`: public-style patrol encounters, served on the mission host) on the entry to 8, the prefabs in the order that run shows; which squads of the Hive plateau patrol changed is not stated, so all four are placed (open). The wall's squads in eight steps; the courtyard's six squads (slice 0); the tower's door, visage, henchmen and arena squads; the shroud door's three minions (128); the orb's first-stage squads, the Dead King and the later stages (104). The mass change on entering 105 is not an activation and is not scripted. The squads are placed one step at a time, each once the one before is dead (ours). The wall's gateway prefab stands as the assault starts and is activated at the gateway trigger (inferred from the row names; that run shows neither). The wall's rapture hop-on and gateway look trigger are not written.
+
+**The doors, the bridge and the gateways are ordered as one run of the live capture orders them.** Where this script has no event of its own for an order (the lure devices, the shroud's outer door and bridge), the moment is inferred and the script says so. Closing orders on anything that blocks the way are not written, so that nobody is shut out. Most are device rows (type 22), sent only with \`D1_AH_SCRIPTS_DEVICE_ROWS=1\`.`,
+  names: "The phase bundle is the world's own name; no name was found for the eleven encounter bundles of the visited slices, so each is a file named for its group id. `0xa8d24bcb` holds the Oryx spawn line trigger and its volume (served in every slice). `0x6c4aec54`, `0x92fe2532`, `0xe57d6be6` and `0xe617722b` hold only door devices here. The other slice bundles (`0xabd45f37`, `0x50e92c05` and the rest) are not written.",
   bundles: [
     ["`mission_topknot`", "`0x0e42addb`", "the phase rows (type 60), their objectives, triggers and volumes (107 rows)"],
     ["`bundle_4e8d6ed0`", "`0x4e8d6ed0`", "the patrols: the public-style patrol, champion and Taken blight prefabs (724 rows)"],
@@ -220,6 +228,10 @@ const REGICIDE = {
     ["`bundle_efe9269e`", "`0xefe9269e`", "the shroud door: the door minions (49 rows)"],
     ["`bundle_d07a6888`", "`0xd07a6888`", "the orb: the Dead King, the four stages, the blight spawners (266 rows)"],
     ["`bundle_a8d24bcb`", "`0xa8d24bcb`", "the Oryx spawn line trigger and the music (50 rows)"],
+    ["`bundle_6c4aec54`", "`0x6c4aec54`", "the stern door device (6 rows)"],
+    ["`bundle_92fe2532`", "`0x92fe2532`", "the catacomb gate device (8 rows)"],
+    ["`bundle_e57d6be6`", "`0xe57d6be6`", "the tower arena door and the tower gateway (26 rows)"],
+    ["`bundle_e617722b`", "`0xe617722b`", "the orb's outer door device"],
   ],
   regionCheck: "The regions `breech` 8, `wall` 152, `block` 0, `tower` 136, `shroud` 128 and `orb` (104 and 105, one hash for both) each equal the region hash of those slice sets; the shroud region is not used by a phase.",
   orderLabel: "`capture` except the outro phase, which is inferred (above)",
@@ -242,10 +254,10 @@ const REGICIDE = {
   openList: "Open: the conditions of every trigger; what the rapture hop-on and the gateway's push objects do; whether the gateway trigger activates the gateway; the Oryx and henchmen performances; what the mass change on entering 105 is; the cinematics but the outro's.",
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
-    "The patrol bundle's other prefabs (the other patrols, the champion encounters, the Taken blight sets, the beacons and screens, the champion summon terminals, the landing zone device).",
-    "The wall's second Cabal anchor, fifth Hive minion, Taken major, second anchor and summoner, blight spawners, the gateway prefab's device row and push objects and the approach triggers; the rapture hop-on and filter, the wall monitor and the gateway look trigger and point.",
-    "The courtyard's mezzanine, other sentry, door sentry, champion, shard and blight squads and objects; the tower's other door and arena squads, portal blight, lure, immune hop-ons, performances and triggers; the shroud door's defenders and bridge objects.",
-    "The orb's other minions, anchors and nodes, the blight spawners, the veil and the Dead King's camouflage and teleport destinations, the intro prefab, the hop-ons and filters and the inner door device.",
+    "The patrol bundle's other prefabs (the other patrols, the champion encounters, the Taken blight sets, the beacons and screens, the champion summon terminals).",
+    "The wall's second Cabal anchor, fifth Hive minion, Taken major, second anchor and summoner, blight spawners, the gateway prefab's push objects and the approach triggers; the rapture hop-on and filter, the wall monitor and the gateway look trigger and point.",
+    "The courtyard's mezzanine, other sentry, door sentry, champion, shard and blight squads and objects; the tower's other door and arena squads, portal blight, immune hop-ons, performances and triggers; the shroud door's defenders.",
+    "The orb's other minions, anchors and nodes, the blight spawners, the veil and the Dead King's camouflage and teleport destinations, the intro prefab and the hop-ons and filters.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],
@@ -264,12 +276,18 @@ const CIRCLE = {
 
 **The phase order is \`capture\`;** the outro phase (\`phase_destroyer_outro\`) is **inferred** last and completes the activity by our choice.
 
-**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The block's squads in the order that run shows them after slice 0 is entered (the summoners, mezzanine squads and shadows, the sentries and hounds, the Kraken, the swarm squads one after another, the Kraken's adds), split by us into three groups; the bubbling tar object changes during the Kraken fight. The 20 object rows the export holds in \`0x50e92c05\` are served on the entry to 0. The squads are placed one step at a time, each once the one before is dead (ours).`,
-  names: "The phase bundle is the world's own name; no name was found for the two encounter bundles of the visited slices, so each is a file named for its group id. The tower-door and catacomb-gate bundle (`0x92fe2532`), the dialogue bundle (`0xeb839ccf`) and the other slices' bundles are not written.",
+**The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The block's squads in the order that run shows them after slice 0 is entered (the summoners, mezzanine squads and shadows, the sentries and hounds, the Kraken, the swarm squads one after another, the Kraken's adds), split by us into three groups; the bubbling tar object changes during the Kraken fight. The 20 object rows the export holds in \`0x50e92c05\` are served on the entry to 0. The squads are placed one step at a time, each once the one before is dead (ours).
+
+**The doors and the catacomb gate are ordered as one run of the live capture orders them** (when the bow door and the gate first open is inferred). Closing orders on anything that blocks the way are not written, so that nobody is shut out. They are device rows (type 22), sent only with \`D1_AH_SCRIPTS_DEVICE_ROWS=1\`.`,
+  names: "The phase bundle is the world's own name; no name was found for the other bundles written, so each is a file named for its group id. The dialogue bundle (`0xeb839ccf`) and the other slices' bundles are not written.",
   bundles: [
     ["`mission_destroyer`", "`0x8f0f5cdf`", "the phase rows (type 60), their objectives, triggers and volumes (52 rows)"],
     ["`bundle_b3cdc348`", "`0xb3cdc348`", "the block: the summoners, shadows, sentries, hounds, the Kraken, the swarms and adds (371 rows)"],
     ["`bundle_50e92c05`", "`0x50e92c05`", "the dynamic and explosive objects (20 rows)"],
+    ["`bundle_4e8d6ed0`", "`0x4e8d6ed0`", "public content of slice 8; the landing zone device alone (724 rows)"],
+    ["`bundle_6c4aec54`", "`0x6c4aec54`", "the stern door device (6 rows)"],
+    ["`bundle_3fb99687`", "`0x3fb99687`", "the bow door (6 rows)"],
+    ["`bundle_92fe2532`", "`0x92fe2532`", "the catacomb gate device (8 rows)"],
   ],
   regionCheck: "The regions `breech` 8 and `block` 0 each equal the region hash of that slice set.",
   orderLabel: "`capture` except the outro phase, which is inferred (above)",
@@ -289,7 +307,7 @@ const CIRCLE = {
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.",
     "The loot and squad rows of the recon phase, the block trigger, the nav points and the phase's point rows.",
     "The block's first two hounds, seventh and eighth hounds, fourth sentry, carry prefab and filter, stun and immune hop-ons and filters, monitors, triggers, sentry alert tasks, objectives and ultra ogre performance.",
-    "The tower-door and catacomb-gate devices (`0x92fe2532`).",
+    "The tower-door device (`0x92fe2532`).",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
   ],

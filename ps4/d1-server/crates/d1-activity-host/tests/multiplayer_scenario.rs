@@ -84,6 +84,7 @@ fn script_config() -> Arc<ScriptConfig> {
         force_phase_teleport: false,
         intro_exit_move: false,
         cine_exit_move: false,
+        host_moves: Vec::new(),
         list_retry: None,
         world_loot: Vec::new(),
         device_rules: Vec::new(),

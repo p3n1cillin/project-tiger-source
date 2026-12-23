@@ -41,6 +41,8 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **Trigger rows are `row`; what each gates is inferred.** The goto objectives' triggers end their objectives; the ball bundle's ten triggers are declared and the script waits on the nine whose names say what they place (the remove-elevator-squad trigger and the ketch-peace-out trigger are declared only). Trigger firing is never on the wire.
 
+**The doors, the elevator, the ball panels and the crate are ordered as one run of the live capture orders them;** where this script has no event of its own for an order the moment is inferred and the script says so. Closing orders on anything that blocks the way are not written, so that nobody is shut out. The elevator car returns for the next player. Most are device rows (type 22), sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`.
+
 **No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
@@ -92,8 +94,8 @@ A section that waits on an in-game trigger whose condition is inferred from its 
 ## Not written
 
 - The dialogue and music sequences and the objectives' own incoming and completion lines beyond waiting on them.
-- The phase bundle's door controller, pipes, gantry ghost link, elevator device and objects, nav points, loot button object and filter.
-- The blast's initial squads, mid snipers, skiff, blights, Taken fx and schism loop objects; the ship's snipers, anchors, psion spawn trigger, hangar door and device; the ball's first ambush sniper, ball elevators and their monitors, panels and crate devices, hop-on and filters, spawn overrides, teleport point and ketch monitor.
+- The phase bundle's pipes, gantry ghost link, elevator device and objects, nav points, loot button object and filter.
+- The blast's initial squads, mid snipers, skiff, blights, Taken fx and schism loop objects; the ship's snipers, anchors, psion spawn trigger and hangar door object; the ball's first ambush sniper, ball elevator objects, hop-on and filters, spawn overrides, teleport point and ketch monitor.
 - The shade performance (declared, not driven).
 - The firing areas and the squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.

@@ -16,6 +16,8 @@ strike_overlord_placement pf_interact_boss_placement
 strike_overlord_objective pf_kill_bosses
 strike_overlord_objective pf_disable_turrets
 encounter_handle enc_crux_overlord
+encounter_handle enc_arena_overlord
+encounter_handle enc_hull_overlord
 trigger_volume tv_open_arena
 player_trigger pt_open_arena bind(tv_open_arena)
 
@@ -24,6 +26,8 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_hull_overlord.open_crux()
+    enc_arena_overlord.open_arena()
     pf_interact_boss_objective.announce()
     pf_interact_boss_placement.arm()
     sleep_until(pf_interact_boss_placement.used())

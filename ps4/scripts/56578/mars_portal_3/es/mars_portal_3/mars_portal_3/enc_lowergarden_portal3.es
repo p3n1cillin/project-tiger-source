@@ -139,9 +139,11 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
-def open_doors():
+# the door stands shut until the Vex are down: one run of the live capture shows it opening as the gate objective is announced, and shutting again later (not written, so that nobody is shut out)
+def shut_doors():
     o_lowergarden_door.create()
+
+def open_doors():
     o_lowergarden_door.set_device_position(1)
 
 def wave(squads):

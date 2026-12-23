@@ -35,6 +35,7 @@ def user_import():
     pf_objective_goto.bind_area(strength)
 
 script main():
+    enc_strength_m3.shut_way()  # stands shut until the kill starts
     pf_objective_goto.announce()
     enc_strength_m3.open_doors()  # stand-in (ours): opened when the area's objective starts
     sleep_until(pf_objective_goto.reached())

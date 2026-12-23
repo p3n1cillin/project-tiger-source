@@ -6,13 +6,16 @@
 # The ball: the bundle 0x45b25feb (slice set 8; no name found for it). Written: 19 squads (the
 # Taken thrall, Taken and Hive wizard squads and the two bosses). The six groups and their order
 # are ours (inferred from the names; the floors' triggers are not waited on). Not written: the
-# bundle's chest and spawn objects, the Taken effect device, the Hive announce sequence, the floor
-# triggers and their volumes, the boss cell member, the seven wizard prefabs, the four thrall
-# squad groups, the firing areas, the action point, the kill volume, the ball location and the AI
-# objective: nothing says what places them.
+# bundle's chest and spawn objects, the Hive announce sequence, the floor triggers and their
+# volumes, the boss cell member, the seven wizard prefabs, the four thrall squad groups, the
+# firing areas, the action point, the kill volume, the ball location and the AI objective: nothing
+# says what places them. The Taken effect (device_taken_fx): one run of the live capture takes it
+# to 0.9 as the objective is announced and back to 0 about a second after a report of
+# sq_taken_thrall05 (capture); here it goes to 0 as that squad's group is placed (inferred).
 
 @activity_bundle(0x45b25feb)
 bool ball_done = false
+device device_taken_fx
 squad sq_taken_thrall00
 squad sq_taken00
 squad sq_taken01
@@ -218,6 +221,9 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+def show_taken():
+    device_taken_fx.set_device_position(0.9)
+
 def begin_ball():
     sc_ball.wake()
 
@@ -231,6 +237,7 @@ script sc_ball():
     place_squads([sq_taken_thrall03, sq_taken_thrall04, sq_taken_wizard02, sq_hive_wizard03], [])
     sleep_until(squads_dead([sq_taken_thrall03, sq_taken_thrall04, sq_taken_wizard02, sq_hive_wizard03], []))
     place_squads([sq_taken_thrall05, sq_taken_wizard04, sq_taken_wizard05], [])
+    device_taken_fx.set_device_position(0)
     sleep_until(squads_dead([sq_taken_thrall05, sq_taken_wizard04, sq_taken_wizard05], []))
     place_squads([sq_taken_thrall_boss, sq_hive_major_wizard_boss], [])
     sleep_until(squads_dead([sq_taken_thrall_boss, sq_hive_major_wizard_boss], []))

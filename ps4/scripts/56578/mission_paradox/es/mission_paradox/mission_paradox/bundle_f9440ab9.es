@@ -7,12 +7,12 @@
 # run of the live capture shows change, in that order: the sniper and boss squads with the first
 # wave's forward and rear squads; the second wave's assault and sniper squads, then its rear
 # squads; the third wave's forward squads, then its rear squads; the fourth wave's hobgoblin and
-# minotaur squads; and the chase trigger it crosses (wave_4_chase_trigger), declared. Not written:
-# the boss squads and spawn squads of waves 2 to 4 (wave_N_boss_squad_spawn), the shield
-# generators, the detain applicator, the Taken fx object, the door, the hop-ons and filter of the
-# shield, the blight spawners, the boss performance, look trigger and teleport and chase points,
-# the AI objective and its advance row: one run of the live capture does not show them change and
-# what places them is not in the rows.
+# minotaur squads; the chase trigger it crosses (wave_4_chase_trigger), declared; and the pit's
+# door (door_a_device). Not written: the boss squads and spawn squads of waves 2 to 4
+# (wave_N_boss_squad_spawn), the shield generators, the detain applicator, the Taken fx object,
+# the hop-ons and filter of the shield, the blight spawners, the boss performance, look trigger
+# and teleport and chase points, the AI objective and its advance row: one run of the live capture
+# does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xf9440ab9)
 bool waves_done = false
@@ -29,6 +29,7 @@ static_array<squad, 2> wave_3_forward_squads
 static_array<squad, 2> wave_3_rear_squads
 static_array<squad, 2> wave_4_hobgoblin_squads
 static_array<squad, 2> wave_4_minotaur_squads
+device door_a_device
 objective ai_objective
 mission_paradox_squadwait cw_0
 mission_paradox_squadwait cw_1
@@ -208,6 +209,12 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def close_door():
+    door_a_device.set_device_position(0)
+
+def open_door():
+    door_a_device.set_device_position(1)
 
 def begin_waves():
     sc_waves.wake()

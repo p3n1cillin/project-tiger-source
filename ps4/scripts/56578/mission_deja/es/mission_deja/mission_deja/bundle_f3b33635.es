@@ -8,15 +8,18 @@
 # anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive
 # anchors 0 and 1 with Hive assault 0; Hive assault 1; the first-wave snipers, the third wave's
 # Fallen anchor and snipers, Hive assault 2; the E ambush's snipers, skirmishers and turret squad;
-# the F ambush's wizard 0 with hunter 0. Not written: the F ambush's suppressor, the E ambush's
-# suppressors, the E and F triggers and volumes, the third and fourth door devices and locks, the
-# Taken fx object, the kill volumes, the trooper utility objects and the squad groups: one run of
-# the live capture does not show them change and what places them is not in the rows.
+# the F ambush's wizard 0 with hunter 0; the third and fourth door devices and the third door's
+# lock devices. Not written: the F ambush's suppressor, the E ambush's suppressors, the E and F
+# triggers and volumes, the Taken fx object, the kill volumes, the trooper utility objects and the
+# squad groups: one run of the live capture does not show them change and what places them is not
+# in the rows.
 
 @activity_bundle(0xf3b33635)
 bool d_done = false
 bool e_done = false
 bool f_done = false
+device third_door_device
+device fourth_door_device
 static_array<squad, 3> ambush_d_wave_1_anchor_squads
 static_array<squad, 2> ambush_d_wave_2_anchor_squads
 static_array<squad, 4> ambush_d_wave_2_skirmisher_squads
@@ -30,6 +33,7 @@ static_array<squad, 3> ambush_e_skirmisher_squads
 static_array<squad, 1> ambush_f_wizard_squads
 static_array<squad, 1> ambush_f_hunter_squads
 squad ambush_e_turret_squad
+static_array<mission_deja_lock, 3> third_door_locks
 mission_deja_squadwait cw_0
 mission_deja_squadwait cw_1
 mission_deja_squadwait cw_2
@@ -304,6 +308,18 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def lock_doors():
+    third_door_locks[0].set_position(0.1)
+    third_door_locks[1].set_position(0.1)
+    third_door_locks[2].set_position(0.1)
+    fourth_door_device.set_device_position(0.5)
+
+def open_third_door():
+    third_door_locks[0].set_position(1)
+    third_door_locks[1].set_position(1)
+    third_door_locks[2].set_position(1)
+    third_door_device.set_device_position(1)
 
 def begin_d():
     sc_d.wake()

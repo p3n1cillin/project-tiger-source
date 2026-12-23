@@ -27,3 +27,12 @@ def build():
     o_bridge_segment_f.create()
     o_bridge_segment_g.create()
     o_bridge_end.create()
+    # One run of the live capture raises all eight to 1 some 45 s after they are made; ours are made and raised together (the descent's phase holds them back).
+    o_bridge_segment_a.set_device_position(1)
+    o_bridge_segment_b.set_device_position(1)
+    o_bridge_segment_c.set_device_position(1)
+    o_bridge_segment_d.set_device_position(1)
+    o_bridge_segment_e.set_device_position(1)
+    o_bridge_segment_f.set_device_position(1)
+    o_bridge_segment_g.set_device_position(1)
+    o_bridge_end.set_device_position(1)

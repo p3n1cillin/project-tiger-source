@@ -150,6 +150,10 @@ def field(sq, task):
     carry_mark(sq)
     sq.place()
 
+# the way stands shut until the kill starts: one run of the live capture shows it opening only after the goto is done
+def shut_way():
+    o_m3_doors.create()
+
 def begin_kill():
     open_fight.wake()
 
@@ -198,6 +202,7 @@ script wake_console():
     o_m3_console_scan.create()
     sleep(1)
     o_m3_doors.create()
+    o_m3_doors.set_device_position(1)  # open since the kill; again for a start at this phase
 
 def begin_defend():
     scan_run.wake()

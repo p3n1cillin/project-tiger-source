@@ -7,8 +7,8 @@
 # phase_touchdown_goto_breech, in the bundle 0x9e7d3c02 (no name found for it). Written (the 56578
 # reference notes' values, order and waits): the intro minion, the wall, breech, transept and
 # gateway squads at the three nodes, the core's fall, and the retreat. Not written: the Taken
-# effect, the ring of blood's floor and its objects, the core gateway object, the dialogue
-# sequences and the other triggers. Authored from the row names.
+# effect, the ring of blood's fences and objects, the core gateway object, the dialogue sequences
+# and the other triggers. Authored from the row names.
 
 @activity_bundle(0x9e7d3c02)
 bool placed_intro_minion1_squad = false
@@ -57,6 +57,7 @@ squad breech_d1_squad
 player_trigger null_trigger
 player_trigger wall_trigger
 player_trigger breech_trigger
+mission_touchdown_floor ring_of_blood_aod_floor
 
 def place_group(squads):
     for sq in squads:
@@ -105,6 +106,7 @@ def thinned(sq, size, n):
 # The core's nodes as lanes of beats (see beats.mjs): squads, tasks, triggers and gaps are the 56578 reference notes' values. ours: the squads are pointed at
 # their objective as the core phase starts, and the node triggers are read by the phase.
 def begin_core():
+    ring_of_blood_aod_floor.raise_floor()
     for sq in [intro_minion1_squad, wall_minion1_squad, wall_minion2_squad, breech_minion1_squad, breech_minion3_squad, breech_anchor1_squad, breech_anchor2_squad, breech_summon1_squad, breech_summon2_squad]:
         sq.set_objective(defend_objective)
     for sq in [shroud_transept_minion0_squad, shroud_transept_taken1_squad, wall_transept_minion0_squad, wall_transept_taken1_squad, breech_transept_minion0_squad, breech_transept_taken1_squad, null_transept_minion0_squad, null_transept_taken1_squad, gateway_minion1_squad, gateway_anchor1_squad, transept_h1_squad]:

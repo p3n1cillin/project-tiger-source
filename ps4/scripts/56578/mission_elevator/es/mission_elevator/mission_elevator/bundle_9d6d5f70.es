@@ -13,17 +13,20 @@
 # crosses (the elevator, ambush, mid-section, ring, lift, knight-ring, Taken-ring,
 # remove-elevator-squad and boss triggers and pt_ketch_peace_out), declared; and the shade
 # performance, declared and not driven (its verbs are not in the rows). Not written: the first
-# ambush sniper, the elevator objects, the ball elevators' devices, objects and monitors, the
-# panels and crate devices, the ultra invulnerability hop-on and filters, the Taken fx object, the
-# teleport point, the ketch monitor, the spawn overrides and the squad groups: one run of the live
-# capture does not show them change and what places them is not in the rows. That the squads of a
-# group belong to the trigger named for them is inferred from the row names (open).
+# ambush sniper, the elevator objects, the ball elevators' objects (their devices and the middle
+# one's monitors are used), the outer elevators' other devices, the ultra invulnerability hop-on
+# and filters, the Taken fx object, the teleport point, the ketch monitor, the spawn overrides and
+# the squad groups: one run of the live capture does not show them change and what places them is
+# not in the rows. That the squads of a group belong to the trigger named for them is inferred
+# from the row names (open).
 
 @activity_bundle(0x9d6d5f70)
 bool bridge_done = false
 bool gantry_done = false
 bool ring_done = false
 bool boss_done = false
+device ball_panels_device
+device fallen_crate_device
 trigger_volume elevator_spawn_volume
 player_trigger elevator_spawn_trigger bind(elevator_spawn_volume)
 trigger_volume ambush_volume
@@ -72,6 +75,9 @@ squad psion_boss_squad03
 squad sniper_boss_center_squad
 squad sniper_boss_left_squad
 squad sniper_boss_right_squad
+mission_elevator_elevator_door specops_ball_elevator_a
+mission_elevator_elevator specops_ball_elevator_b
+mission_elevator_elevator_door specops_ball_elevator_c
 mission_elevator_squadwait cw_0
 mission_elevator_squadwait cw_1
 mission_elevator_squadwait cw_2
@@ -184,6 +190,25 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def open_elevator_doors():
+    specops_ball_elevator_a.open_bottom()
+    specops_ball_elevator_b.open_bottom()
+    specops_ball_elevator_c.open_bottom()
+
+def ride_elevator():
+    specops_ball_elevator_b.open_bottom()
+    specops_ball_elevator_b.ride()
+
+def rest_devices():
+    ball_panels_device.set_device_position(0)
+    fallen_crate_device.set_device_position(0)
+
+def open_ball_panels():
+    ball_panels_device.set_device_position(1)
+
+def open_crate():
+    fallen_crate_device.set_device_position(1)
 
 def begin_bridge():
     sc_bridge.wake()

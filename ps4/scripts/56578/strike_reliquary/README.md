@@ -99,7 +99,7 @@ Open: whether the last objective of Mind A, a goto into the place, is a goto or 
 Replay (script seconds, from the test): `warsat_hiveshore_phase` begins at 45 s,
 `goto_hiveshore_phase_reliquary` 111, `access_minda_phase` 178, `fodder_crypt_phase` 373, `kill_crypt_phase`
 477, `cleanup_crypt_phase` 544, `activity_complete` at about 547 s with 25 assists; nearly all of it assist
-waits (20 s each) where a player would be the real wait. 154 declared members, every one a row of its bundle
+waits (20 s each) where a player would be the real wait. 163 declared members, every one a row of its bundle
 with the row's type; no member is "not a row".
 
 ## Values that are not content rows
@@ -117,6 +117,18 @@ with the row's type; no member is "not a row".
   placed, not the `taken` or `fallen` ones): ours (the rows say none of it).
 - That `test_squad_anchor` (with the bundle's only ultra) is the crypt's boss: inferred from its actor, and open.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
+
+## Doors
+
+The doors are device rows (type 22), ordered only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`. The positions and the moments
+they change at are `capture`; tying a moment inside a phase to our events is **inferred**. Offline only. The capture's
+closing orders on the way (the Hive shore door to 0.45, the grenade blocker up) are not written, so nobody is shut out.
+
+| Bundle (script) | Rows ordered |
+|---|---|
+| `0x3e36929d` (`enc_hive_shore_reliquary`) | the Hive shore door and its rumble |
+| `0x31978f1d` (`enc_mind_a_reliquary`) | the story door, the two exits, the service tube door, the tubes, cores and arc lightning |
+| `0xd420fc29` (`enc_crypt_reliquary`) | the transition door and the arena lights |
 
 ## Not written (open items)
 

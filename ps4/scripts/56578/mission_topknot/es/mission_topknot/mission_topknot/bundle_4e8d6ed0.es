@@ -11,10 +11,11 @@
 # power ribs patrol a's dropship). Which squads of the Hive plateau patrol changed is not stated:
 # all four are placed (open). Not written: every other prefab of the bundle (the other patrols,
 # the champion encounters, the Taken blight sets, the objectives and monitors, the beacons and
-# screens, the champion summon terminals, the landing zone device): one run of the live capture
-# does not show them change and what places them is not in the rows.
+# screens, the champion summon terminals): one run of the live capture does not show them change
+# and what places them is not in the rows.
 
 @activity_bundle(0x4e8d6ed0)
+device lz_device
 mission_topknot_patrol1 sp_pow_ca_ent_a
 mission_topknot_patrol1_ship sp_pow_ca_ribs_a
 mission_topknot_patrol4 sp_enc_hi_plateau_a
@@ -66,6 +67,9 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def open_landing_zone():
+    lz_device.set_device_position(1)
 
 def place_patrols():
     sp_pow_ca_ent_a.place_squad()

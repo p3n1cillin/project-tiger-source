@@ -105,7 +105,8 @@ of it assist waits (20 s each) where a player would be the real wait.
 - 3 s: the pause before the last phase completes the activity. Ours.
 - The doors: `o_auto_door02` opens at the scan-code volume or after 60 s; `o_basement_door01`,
   opens when the last Dome C squad is down, or 180 s after it is placed; `o_dome_hive_gate01` and
-  `o_arena_door01/02` open at the start. Stand-ins: neither the times nor which door stands where is in any row or source we have.
+  `o_arena_door01/02` stand shut until `phase05` starts, as one run of the live capture shows them (0.7 for the arena doors).
+  The other two are stand-ins: neither their times nor which door stands where is in any row or source we have.
 - `end_game(30)`: follows the #506 scripts' usage, unverified.
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - The order of the squads within a phase and which squads belong to which phase: ours (the rows say neither).

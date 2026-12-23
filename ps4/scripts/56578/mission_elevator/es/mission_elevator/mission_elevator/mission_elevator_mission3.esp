@@ -31,6 +31,8 @@ script complete(): pass
 
 script main():
     goto_boss_trigger_volume_objective.announce()
+    # that run opens the lower door of the middle elevator again about a minute after the ride, with nothing the party did; here it comes with the objective (inferred)
+    bundle_9d6d5f70.ride_elevator()
     bundle_9d6d5f70.begin_ring()
     sleep_until(goto_boss_trigger_volume_objective.reached())
     goto_boss_trigger_volume_objective.finish()

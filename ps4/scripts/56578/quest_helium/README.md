@@ -91,7 +91,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue bundle and the music, the objective's own incoming and completion lines beyond waiting on them.
-- The gantry arm object, the marked-void hop-on, the bundle's chest and spawn objects, the Taken effect device, the Hive announce sequence, the floor triggers and volumes, the boss cell member, the seven wizard prefabs, the four thrall squad groups, the AI objective, the ball location, the action point and the kill volume.
+- The gantry arm object, the marked-void hop-on, the bundle's chest and spawn objects, the Hive announce sequence, the floor triggers and volumes, the boss cell member, the seven wizard prefabs, the four thrall squad groups, the AI objective, the ball location, the action point and the kill volume.
 - The public events the world's other slice sets serve, the firing areas and influencer sets and the globals.
 - Checkpoints and rewards: not in the rows.
 
