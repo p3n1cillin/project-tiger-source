@@ -268,8 +268,8 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 265	0x549b33c5	A Ranger Lost	QUEST_SOLO	quest_scissors	169	first phase state	0	0	0x4786c0e0	generated	client's activity definition names it
 266	0x77b7b95d	Kings of Decay	QUEST	quest_sightline	160	capture	1	8	0x4786c0e0	cross-checked	live capture batch 2026-11 (51539); client's activity definition agrees
 267	0x82fdf349	Kings of Decay	QUEST	quest_sightline	160	capture of 266	1	8	0x4786c0e0	generated	client's activity definition names it
-268	0x953d15fb	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	32	capture	0	0	0x4786c0e0	cross-checked	live capture Last-Rites; client's activity definition agrees
-269	0x3ca9164b	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	32	capture of 268	0	0	0x4786c0e0	generated	client's activity definition names it
+268	0x953d15fb	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	0	capture	0	0	0x4786c0e0	cross-checked	live capture Last-Rites; client's activity definition agrees
+269	0x3ca9164b	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	0	capture of 268	0	0	0x4786c0e0	generated	client's activity definition names it
 270	0xc74679d0	Outbound Signal	ACTIVITY_TYPE_STORY	mission_toaster	8	capture	1	0	0x4786c0e0	cross-checked	live capture batch 2026-11 (51539); client's activity definition agrees
 271	0x9c8cdca0	Outbound Signal	ACTIVITY_TYPE_STORY	mission_toaster	8	capture of 270	1	0	0x4786c0e0	generated	client's activity definition names it
 272	0x957806ba	Outbound Signal	ACTIVITY_TYPE_STORY	mission_toaster	8	capture of 270	1	0	0x4786c0e0	generated	client's activity definition names it
@@ -545,7 +545,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 542	0xa4c5cd3c	Paradox	ACTIVITY_TYPE_STORY	mission_paradox	224	capture of 259	0	0	0x4786c0e0	generated	client's activity definition names it
 543	0x9e704fa5	Blighted Coven	QUEST	quest_peekaboo	56	capture of 261	0	8	0x4786c0e0	generated	client's activity definition names it
 544	0x90695286	Kings of Decay	QUEST	quest_sightline	160	capture of 266	1	8	0x4786c0e0	generated	client's activity definition names it
-545	0xf955e946	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	32	capture of 268	0	0	0x4786c0e0	generated	client's activity definition names it
+545	0xf955e946	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	0	capture of 268	0	0	0x4786c0e0	generated	client's activity definition names it
 546	0x55cc8db9	Outbound Signal	ACTIVITY_TYPE_STORY	mission_toaster	8	capture of 270	1	0	0x4786c0e0	generated	client's activity definition names it
 547	0xd4ab968c	Regicide	ACTIVITY_TYPE_STORY	mission_topknot	8	capture of 273	0	0	0x4786c0e0	generated	client's activity definition names it
 548	0x91fc4c36	The Dreadnaught	ACTIVITY_TYPE_STORY	mission_touchdown	129	capture of 275	0	0	0x4786c0e0	generated	client's activity definition names it
@@ -597,7 +597,7 @@ index	hash	name	type	world	start_region	start_source	start_public	private_start	
 594	0xe5de777e	Lost to Light	ACTIVITY_TYPE_STORY	mission_deja	40	capture of 238	0	24	0x4786c0e0	generated	client's activity definition names it
 595	0x379859fa	Cayde's Stash	ACTIVITY_TYPE_STORY	mission_elevator	16	capture of 241	0	8	0x4786c0e0	generated	client's activity definition names it
 596	0xdacce5d7	Enemy of My Enemy	ACTIVITY_TYPE_STORY	mission_omen	8	capture of 254	0	0	0x4786c0e0	generated	client's activity definition names it
-597	0xad808ddd	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	32	capture of 268	0	0	0x4786c0e0	generated	client's activity definition names it
+597	0xad808ddd	Last Rites	ACTIVITY_TYPE_STORY	mission_souvenir	0	capture of 268	0	0	0x4786c0e0	generated	client's activity definition names it
 598	0x42871811	Regicide	ACTIVITY_TYPE_STORY	mission_topknot	8	capture of 273	0	0	0x4786c0e0	generated	client's activity definition names it
 599	0x8de700af	The Dreadnaught	ACTIVITY_TYPE_STORY	mission_touchdown	129	capture of 275	0	0	0x4786c0e0	generated	client's activity definition names it
 600	0xb3240d9d	The Promethean Code	ACTIVITY_TYPE_STORY	mission_turing	88	capture of 277	1	8	0x4786c0e0	generated	client's activity definition names it
