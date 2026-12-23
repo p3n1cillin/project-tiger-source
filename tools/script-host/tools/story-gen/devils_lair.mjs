@@ -111,35 +111,37 @@ obj_s1_phase03_m1.finish()`,
       name: "phase04",
       region: "blast",
       short: "the Devil Walker",
-      comment: `the tank. One player objective; the fight starts at the phase's own volume (pt_play_s01_x100_s01_x110, the first trigger of the capture in this region) and the objective is done when the Devil Walker (sq_tank) is dead. The door of the phase is then opened (when it opens is ours).`,
+      comment: `the tank. One player objective; the fight starts at the phase's own volume (pt_play_s01_x100_s01_x110, the first trigger of the capture in this region) and the objective is done when the Devil Walker (sq_tank) is dead. The door of the phase stands shut from the start and is opened then, as in one recording of the original.`,
       objectives: ["obj_s1_phase04_m1"],
       trigs: ["pt_play_s01_x100_s01_x110"],
       decls: [["object", "o_cosmo_strike01_door01"]],
       encs: [BLAST],
-      body: `pt_play_s01_x100_s01_x110.reset()  # armed before the lines
+      body: `o_cosmo_strike01_door01.create()  # stands shut until the Walker is dead
+o_cosmo_strike01_door01.set_device_position(0)
+pt_play_s01_x100_s01_x110.reset()  # armed before the lines
 obj_s1_phase04_m1.announce()
 # the party can pass the volume during phase03's completion line, before this phase can arm it: the wait is bounded
 sleep_until_timeout(pt_play_s01_x100_s01_x110.is_triggered(), 30)  # open value: ours
 ${BLAST}.begin_tank()
 sleep_until(${BLAST}.tank_cleared())
 obj_s1_phase04_m1.finish()
-o_cosmo_strike01_door01.create()
 o_cosmo_strike01_door01.set_device_position(1)`,
     },
     {
       name: "phase05",
       region: "ship",
       short: "into the Lair: to Sepiks and past its guards",
-      comment: `into the Lair. The hangar door is opened (ours), a goto objective is done at its volume, then the second objective: the guards fight at the arena's entry volume (pt_arenaentry01) and the objective is done when they are dead. That the four sq_bossbattle_fallen squads are the guards is ours.`,
+      comment: `into the Lair. The hangar door stands shut until the goto objective is done at its volume (as in one recording of the original), then the second objective: the guards fight at the arena's entry volume (pt_arenaentry01) and the objective is done when they are dead. That the four sq_bossbattle_fallen squads are the guards is ours.`,
       objectives: ["obj_s1_phase05_m1", "obj_s1_phase05_m2"],
       decls: [["object", "o_cosmo_strike01_hangar_door01"]],
       encs: [SHIP],
-      body: `o_cosmo_strike01_hangar_door01.create()
-o_cosmo_strike01_hangar_door01.set_device_position(1)
+      body: `o_cosmo_strike01_hangar_door01.create()  # stands shut until the party is at it
+o_cosmo_strike01_hangar_door01.set_device_position(0)
 ${SHIP}.arm_entry()
 obj_s1_phase05_m1.announce()
 sleep_until(obj_s1_phase05_m1.reached())
 obj_s1_phase05_m1.finish()
+o_cosmo_strike01_hangar_door01.set_device_position(1)
 obj_s1_phase05_m2.announce()
 ${SHIP}.begin_guards()
 sleep_until(${SHIP}.guards_cleared())
