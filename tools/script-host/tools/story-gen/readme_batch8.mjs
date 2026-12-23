@@ -21,8 +21,8 @@ same world. It is not Bungie's script: the repo holds no script for this world. 
 stub otherwise. It is the mission's own folder: load it with \`D1_SCRIPTS_DIR_FOR=${world}=<this folder>\`. It is written the way the strikes were (#506,
 \`tools/script-host/tools/strike-gen\`) and the way the other story missions were (#515, #519); the generator is \`tools/script-host/tools/story-gen\` (\`${m.spec}\`).
 
-Offline results only: the replay below is a unit test (\`tools/script-host/test/story_batch8.test.mjs\`) on the content export, with no emulator, no
-client and no player. Nothing here says the mission works in game.
+${m.seen ? m.seen + "\nThe" : "Offline results only: the"} replay below is a unit test (\`tools/script-host/test/story_batch8.test.mjs\`) on the content export, with no emulator, no
+client and no player${m.seen ? "." : ". Nothing here says the mission works in game."}
 
 ## Layout
 
@@ -101,6 +101,7 @@ const RITES = {
   title: "Last Rites",
   activity: 268,
   spec: "souvenir.mjs",
+  seen: "The opening (the abyss phase, up to the hand-over into the lens) was seen in the lab once on 23 December 2026 (run abyss268d, driven by our own test tools); it needs the activity host's device rows (D1_AH_SCRIPTS_DEVICE_ROWS=1). Everything after it is offline results only.",
   extraClass: "the objective class for rows with no phase prefix, the carry prefab, the blight, the Taken effect and the checkpoint",
   encLayout: "| `es/mission_souvenir/mission_souvenir/bundle_*.es` | one file per encounter bundle, named for its group id (no name found for any) |\n",
   provenance: `**The start slice is \`capture\`: slice set 0** (\`abyss\`), which matches the fixture. In that run the client reports slice 0 first (the first objective goes active there and a slice-0-only group, \`0x23064a8e\` with \`eris_squad\`, is served) and then 32.
