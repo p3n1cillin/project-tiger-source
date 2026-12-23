@@ -670,9 +670,12 @@ static int dump_buffer(Dump* d, VkDeviceSize size) {
     return 0;
 }
 
+// Not with the split on: the reader begins a capture while the last frame's draws are still being recorded, and turns
+// the split off before the first draw that belongs to it.
+static int capturing(void) { return !d1_split && d1_capture_active && d1_capture_active(); }
 // call right after the pass's rendering has ended
 static void dump_pass_targets(void) {
-    if (!d1_capture_active || !d1_capture_active() || g_ndump >= MAX_DUMPS) return;
+    if (!capturing() || g_ndump >= MAX_DUMPS) return;
     D.bar_tail = 0;  // the snapshot copies come after end_rendering's barrier
     g_dump_seq++;
     if (!g_dtmp) {
@@ -3778,7 +3781,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         flush_locked_mode(0);
         begin_batch();
     }
-    if (d1_capture_active && d1_capture_active() && !g_cap_on) { g_cap_on = 1; g_cap_base = D.draws - 1; }
+    if (!g_cap_on && capturing()) { g_cap_on = 1; g_cap_base = D.draws - 1; }
 
     // GCN control states we don't reproduce: skip those draws
     u32 cc_mode = (ctx[0x202] >> 4) & 7;  // CB_COLOR_CONTROL.MODE: 0 off, 1 normal, others = decompress passes
