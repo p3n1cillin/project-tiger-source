@@ -956,7 +956,7 @@ static int sync_memory(void) {
     u64 refused = 0;
     for (int i = 0; i < vk.nimp; i++) {  // the mirrored map gone or changed: free for the one that comes now
         int r = 0;
-        while (vk.imp[i].mirror && r < n && (vk.imp[i].va != g_regions[r][0] || vk.imp[i].len != g_regions[r][1])) r++;
+        while (vk.imp[i].mirror && r < n && (vk.imp[i].va != g_regions[r][0] || vk.imp[i].len != g_regions[r][1] || vk.imp[i].bk != (int)g_regions[r][2])) r++;
         if (r == n) mir_close();
     }
     for (int r = 0; r < n; r++) {

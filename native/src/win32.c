@@ -45,10 +45,10 @@ static void each_region(u64 a, u64 e, RegionFn fn, void* arg) {
 }
 static void r_isfree(u64 b, u64 s, DWORD st, void* arg) { if (st != MEM_FREE) *(int*)arg = 0; }
 // The geometry cache (vk.c) asks which pages were written, which Windows tracks only for memory
-// reserved for it. D1_GEO_CACHE=0: only asked for with D1_GPU_MIRROR=1.
+// reserved for it. D1_GEO_CACHE=0: only asked for when vk.c may keep the largest map on the GPU.
 static DWORD write_watch(void) {
     static int on = -1;
-    if (on < 0) { const char *e = getenv("D1_GEO_CACHE"), *m = getenv("D1_GPU_MIRROR"); on = !e || strtoull(e, NULL, 10) != 0 || (m && strcmp(m, "0")); }
+    if (on < 0) { const char *e = getenv("D1_GEO_CACHE"), *m = getenv("D1_GPU_MIRROR"); on = !e || strtoull(e, NULL, 10) != 0 || (m ? strcmp(m, "0") != 0 : d1w_ram() < 12ull << 30); }
     return on ? MEM_WRITE_WATCH : 0;
 }
 static void r_reserve(u64 b, u64 s, DWORD st, void* arg) {
