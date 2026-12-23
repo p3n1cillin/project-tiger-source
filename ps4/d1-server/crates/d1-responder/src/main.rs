@@ -1271,13 +1271,11 @@ async fn deliver_pushes(
 /// `owner`'s stored card (peer 0/1 or roster 2/1) as a delta for a game that follows it.
 fn card_delta(family: u8, account: u64, owner: player_store::Identity, version: u32) -> Option<Vec<u8>> {
     let &(_, instance) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (family.into(), 1))?;
-    let (cards, activity) = players::run_as(Some(owner), || (player_store::roster_cards(), player_store::current_activity()));
-    let activity = activity.filter(|_| players::of_account(account).is_some());
-    let (key, card) = cards?.into_iter().find_map(|(name, card)| {
+    let (key, card) = players::run_as(Some(owner), player_store::roster_cards)?.into_iter().find_map(|(name, card)| {
         let key = name.strip_prefix(&format!("f{family}t1-"))?.strip_suffix(".bin")?;
         Some((u64::from_str_radix(key, 16).ok()?, card))
     })?;
-    let card = if family == 2 { mp::with_fireteam_state(account, card, activity) } else { card };
+    let card = if family == 2 { mp::with_fireteam_state(account, card) } else { card };
     let mut b = d1_bap::queuez_family_header_versioned(family.into(), account, 1, version, d1_bap::QUEUEZ_FLAG_DELTA);
     b.extend_from_slice(&instance.to_be_bytes());
     b.extend_from_slice(&key.to_be_bytes());
@@ -2807,8 +2805,7 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     // ⭐ D1_STORE=1: the player store's cards (seeded from this directory, then the loot grants'), else
     // the directory itself, sorted by name.
     // With D1_MP=1 a client also subscribes to its friends' rosters: each gets that account's own cards.
-    let (cards, activity) = roster_state(root_soid);
-    let cards = cards?;
+    let cards = roster_cards_of(root_soid)?;
     let mut items: Vec<(u32, u64, Vec<u8>)> = Vec::new();
     for (name, raw) in cards {
         let name = name.as_str();
@@ -2831,7 +2828,7 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
         if fam != family {
             continue;
         }
-        let raw = if (fam, ty) == (2, 1) { mp::with_fireteam_state(root_soid, raw, activity) } else { raw };
+        let raw = if (fam, ty) == (2, 1) { mp::with_fireteam_state(root_soid, raw) } else { raw };
         let Some(&(_, instance)) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (fam, ty))
         else {
             warn!("      ⛔ D1_ROSTER_DIR: family {fam}/type {ty} has no known instance checksum - SKIPPED");
@@ -2851,16 +2848,11 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     Some(family_body(family, root_soid, &items))
 }
 
-/// The cards served for `root_soid`'s roster, and the activity they may name: the root's own. An offline
-/// friend's root is served from the viewer's store, whose activity is not the friend's.
-fn roster_state(root_soid: u64) -> (Option<Vec<(String, Vec<u8>)>>, Option<u16>) {
-    let own = || (player_store::roster_cards(), player_store::current_activity());
+/// The cards served for `root_soid`'s roster: its own while it is on, else the viewer's.
+fn roster_cards_of(root_soid: u64) -> Option<Vec<(String, Vec<u8>)>> {
     match players::of_account(root_soid) {
-        Some(owner) => players::run_as(Some(owner), own),
-        None => {
-            let (cards, activity) = own();
-            (cards, activity.filter(|_| root_soid == env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001)))
-        }
+        Some(owner) => players::run_as(Some(owner), player_store::roster_cards),
+        None => player_store::roster_cards(),
     }
 }
 
@@ -3053,13 +3045,17 @@ const DETAILS_FAMILY: u32 = 6;
 /// Its root object: `{account, card key}`, tag and instance type.
 const DETAILS_ROOT: (&str, u32) = ("0x808018DC", 0x7C57_0C6C);
 
-/// Only for a player who is on: an offline friend's cards are the viewer's own ([`roster_state`]).
+fn details_enabled() -> bool {
+    mp::enabled() && env_flag("D1_ROSTER_ACTIVITY", false)
+}
+
+/// Only for a player who is on: an offline friend's cards are the viewer's own ([`roster_cards_of`]).
 fn details_family_body(root: u64) -> Option<Vec<u8>> {
     let own = root == env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
     if !own && players::of_account(root).is_none() {
         return None;
     }
-    let object = [root.to_le_bytes(), card_key(&roster_state(root).0?)?.to_le_bytes()].concat();
+    let object = [root.to_le_bytes(), card_key(&roster_cards_of(root)?)?.to_le_bytes()].concat();
     let (payload, _) = vendor::encode(&vendor::oracle_path(), DETAILS_ROOT.0, &object, &vendor::unique_name("details"))
         .map_err(|e| warn!("      ⚠ the details object of {root:#018x}: {e}"))
         .ok()?;
@@ -4708,7 +4704,7 @@ async fn main() -> Result<()> {
                                                                         .filter_map(|v| v.trim().parse::<u32>().ok())
                                                                         .any(|f| f == class)
                                                                         || (class == PARTY_FAMILY && mp::enabled())
-                                                                        || (class == DETAILS_FAMILY && mp::enabled() && env_flag("D1_ROSTER_ACTIVITY", false))
+                                                                        || (class == DETAILS_FAMILY && details_enabled())
                                                                         || (class == INSPECT_FAMILY && inspect_enabled())
                                                                     {
                                                                         // Ordering is NOT free: the ACK dequeues the in-flight
@@ -4980,6 +4976,8 @@ async fn main() -> Result<()> {
                                                                               b.iter().map(|x| format!("{x:02x}")).collect::<String>());
                                                                         Some(b)
                                                                     } else if id == 205 {
+                                                                        // Asked for on arrival in Orbit, at sign-on and after each activity.
+                                                                        players::note_activity(None);
                                                                         // 205 appears only once the
                                                                         // PSN session exists, and it
                                                                         // was the last message before
@@ -5835,7 +5833,7 @@ async fn main() -> Result<()> {
                                                                     PARTY_FAMILY => mp::party_family(root)
                                                                         .map(|o| family_body(class, root, &o))
                                                                         .unwrap_or_else(|| d1_bap::queuez_empty_family_body_for(class, root)),
-                                                                    DETAILS_FAMILY => details_family_body(root)
+                                                                    DETAILS_FAMILY if details_enabled() => details_family_body(root)
                                                                         .unwrap_or_else(|| d1_bap::queuez_empty_family_body_for(class, root)),
                                                                     // Unknown player: no body, the ACK stands alone as before.
                                                                     INSPECT_FAMILY => match inspect_character_body(root) {
@@ -7642,34 +7640,14 @@ mod character_lifecycle_dispatch_tests {
 }
 
 #[cfg(test)]
-mod roster_activity_tests {
+mod details_page_tests {
     use super::*;
 
-    /// Another account's root with its owner offline is served from the viewer's store: no activity.
     #[test]
     fn the_details_page_is_given_the_key_of_the_card() {
         let cards = |names: &[&str]| names.iter().map(|n| (n.to_string(), Vec::new())).collect::<Vec<_>>();
         assert_eq!(card_key(&cards(&["f2t0-d101000000002001.bin", "f2t1-d101000000002201.bin"])), Some(0xD101_0000_0000_2201));
         assert_eq!(card_key(&cards(&["f2t0-d101000000002001.bin"])), None);
         assert_eq!(details_family_body(0xD101_0000_0006_3001), None, "nobody who is on");
-    }
-
-    #[test]
-    fn an_offline_friends_card_carries_no_activity() {
-        use player_store::{adopt_profile, Sources, Store, TEST_STORE};
-        use progression::layout;
-        let _env = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let me = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
-        let dir = std::env::temp_dir().join(format!("d1-roster-test-{}-offline", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let store = Store::open(&dir, me, me + 0x100, me + 0x200, &Sources::default()).unwrap();
-        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(std::sync::Mutex::new(store))))));
-        let mut object = vec![0u8; layout::OBJECT_BYTES];
-        progression::start_activity(&mut object, 166).unwrap();
-        adopt_profile(b"in 166", object);
-        let (own, friend) = (roster_state(me).1, roster_state(0xD101_0000_0006_3001).1);
-        TEST_STORE.with(|t| t.set(None));
-        let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!((own, friend), (Some(166), None));
     }
 }

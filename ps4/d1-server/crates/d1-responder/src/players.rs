@@ -130,17 +130,30 @@ pub fn card_changed(family: u8) {
     }
 }
 
-/// The activity the current player is in, as its game was last told: its roster card changes with it.
+/// The activity each signed-on player is in: from the activity host's word that it joined one
+/// (`Command::Started`) until its game arrives in Orbit (message 205) or it signs off.
+fn activities() -> &'static Mutex<BTreeMap<u64, u16>> {
+    static A: Mutex<BTreeMap<u64, u16>> = Mutex::new(BTreeMap::new());
+    &A
+}
+
+/// The current player is in `activity`, or in none: its roster card changes with it (`D1_ROSTER_ACTIVITY`).
 pub fn note_activity(activity: Option<u16>) {
-    static LAST: Mutex<BTreeMap<u64, u16>> = Mutex::new(BTreeMap::new());
+    if !crate::env_flag("D1_ROSTER_ACTIVITY", false) {
+        return;
+    }
     let account = current().unwrap_or_else(primary).account;
-    let changed = LAST.lock().is_ok_and(|mut l| match activity {
+    let changed = activities().lock().is_ok_and(|mut l| match activity {
         Some(a) => l.insert(account, a) != Some(a),
         None => l.remove(&account).is_some(),
     });
     if changed {
         card_changed(2);
     }
+}
+
+pub fn activity_of(account: u64) -> Option<u16> {
+    activities().lock().ok()?.get(&account).copied()
 }
 
 /// Whether this connection's game is due another player's card.
@@ -316,38 +329,22 @@ mod tests {
         assert!(is_primary(7, 7), "an unknown connection: the single-player primary");
     }
 
-    /// The roster card is due when the adopted profile names another activity (`D1_ROSTER_ACTIVITY`).
+    /// Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
     #[test]
-    fn an_adopted_profile_makes_the_roster_card_due() {
-        use crate::player_store::{adopt_profile, Sources, Store, TEST_STORE};
-        use crate::progression::layout;
-        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let (a, b) = (Identity::allocated(61), Identity::allocated(62));
-        register(9201, a);
-        register(9202, b);
-        let dir = std::env::temp_dir().join(format!("d1-players-test-{}-activity", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
-        let store = Store::open(&dir, a.account, a.character, a.profile, &Sources::default()).unwrap();
-        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(store))))));
-        std::env::set_var("D1_ROSTER_ACTIVITY", "1");
-        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
-        let on_b = |f: &dyn Fn() -> Option<(u8, u64, u32)>| rt.block_on(CONNECTION.scope(9202, async { f() }));
-        on_b(&|| { follow_card(2, a.account); None });
-        let mut object = vec![0u8; layout::OBJECT_BYTES];
-        crate::progression::start_activity(&mut object, 166).unwrap();
-        run_as(Some(a), || adopt_profile(b"in 166", object));
-        let due = on_b(&take_due_card);
-        std::env::remove_var("D1_ROSTER_ACTIVITY");
-        TEST_STORE.with(|t| t.set(None));
-        forget(9202);
-        forget(9201);
-        let _ = std::fs::remove_dir_all(&dir);
-        assert_eq!(due, Some((2, a.account, 1)));
+    fn the_details_page_object_names_the_player_and_the_card() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| std::path::Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let object: Vec<u8> = (1..=16).collect();
+        let (payload, _) = crate::vendor::encode("unused: the native codec takes it", crate::DETAILS_ROOT.0, &object, "details-test").unwrap();
+        assert_eq!(d1_rsat::decode(0x8080_18DC, &payload).unwrap().object, object);
     }
 
     /// Two players in a fireteam: a gear change of one is due to the other, once, in version order.
     #[test]
     fn a_changed_card_is_due_to_the_games_that_follow_it() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let (a, b) = (Identity::allocated(51), Identity::allocated(52));
         register(9101, a);
         register(9102, b);
@@ -384,7 +381,11 @@ mod tests {
         register(9102, b);
         on_b(&|| { follow_card(0, a.account); follow_card(2, a.account); None });
         run_as(Some(a), || note_activity(Some(166)));
+        assert_eq!(on_b(&take_due_card), None, "off");
+        std::env::set_var("D1_ROSTER_ACTIVITY", "1");
         run_as(Some(a), || note_activity(Some(166)));
+        run_as(Some(a), || note_activity(Some(166)));
+        assert_eq!((activity_of(a.account), activity_of(b.account)), (Some(166), None));
         assert_eq!(on_b(&take_due_card), Some((2, a.account, 1)), "only the roster card, once per change");
         assert_eq!(on_b(&take_due_card), None);
         run_as(Some(a), || note_activity(None));
@@ -397,7 +398,8 @@ mod tests {
         assert_eq!(on_b(&take_due_card), None, "still connected");
         forget(9101);
         assert_eq!(on_b(&take_due_card), Some((2, a.account, 4)));
-        assert_eq!(signed_off(a.account), Some(a));
+        assert_eq!((signed_off(a.account), activity_of(a.account)), (Some(a), None));
+        std::env::remove_var("D1_ROSTER_ACTIVITY");
         forget(9102);
     }
 }

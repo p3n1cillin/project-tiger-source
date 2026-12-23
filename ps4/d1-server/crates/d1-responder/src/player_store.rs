@@ -4486,16 +4486,10 @@ pub fn client_signs_out_itself() -> bool {
 
 fn with(what: &str, f: impl FnOnce(&mut Store) -> anyhow::Result<Vec<String>>) {
     let Some(m) = current_store() else { return };
-    {
-        let Ok(mut s) = m.lock() else { return };
-        match f(&mut s) {
-            Ok(events) => events.iter().for_each(|e| tracing::warn!("      💾 {what}: {e}")),
-            Err(e) => tracing::warn!("      ⛔ player store ({what}): {e:#}"),
-        }
-    }
-    // With the lock released: the change may have moved the player to another activity.
-    if crate::env_flag("D1_ROSTER_ACTIVITY", false) {
-        crate::players::note_activity(current_activity());
+    let Ok(mut s) = m.lock() else { return };
+    match f(&mut s) {
+        Ok(events) => events.iter().for_each(|e| tracing::warn!("      💾 {what}: {e}")),
+        Err(e) => tracing::warn!("      ⛔ player store ({what}): {e:#}"),
     }
 }
 
@@ -6021,21 +6015,6 @@ pub fn roster_cards() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
-/// A test's stand-in for a profile the client pushed.
-#[cfg(test)]
-pub fn adopt_profile(payload: &[u8], object: Vec<u8>) {
-    with("test", |s| {
-        s.set_profile(payload, "push");
-        s.adopt_object(payload, object)
-    });
-}
-
-/// The activity the player's character is in: the one its profile names, until it completes.
-pub fn current_activity() -> Option<u16> {
-    let (index, completed) = current_store()?.lock().ok()?.chr().summary.as_ref()?.activity?;
-    (!completed).then_some(index)
-}
-
 /// The account to key a player's contact cards to: with `D1_MP=1`, a player other than the knobs' own. The
 /// stored cards carry the fixtures' account, and the client looks its cards up by the account it signed on
 /// with, so under the fixtures' key its nameplate stays empty (level 0, Light 0, no emblem).
@@ -6977,6 +6956,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             let (m, who) = target_store(target)?;
             let index = activity_index_of(*hash).ok_or_else(|| anyhow::anyhow!("activity {hash:#010x} is not in the activity table"))?;
             return crate::players::run_as(who, || {
+                crate::players::note_activity(Some(index));
                 let shown = m.lock().ok().and_then(|s| s.chr().summary.as_ref().and_then(|x| x.activity));
                 if shown == Some((index, false)) {
                     return Ok(format!("activity {index} ({hash:#010x}): the profile already shows it started"));

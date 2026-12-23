@@ -389,9 +389,10 @@ const CARD_GROUP: std::ops::Range<usize> = 0x28..0x2C;
 const CARD_ACTIVITY: [std::ops::Range<usize>; 2] = [0x08..0x0A, 0x0A..0x0C];
 
 /// `account`'s roster card with its fireteam's state: the slots still open, and a group only its members share; and the
-/// `activity` it is in (`D1_ROSTER_ACTIVITY`).
+/// activity it is in ([`crate::players::activity_of`]).
 /// The stored card has neither, so to every reader the fireteam is full and its own. Unchanged when MP is off.
-pub fn with_fireteam_state(account: u64, card: Vec<u8>, activity: Option<u16>) -> Vec<u8> {
+pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
+    let activity = crate::players::activity_of(account);
     let Some(Some((size, owner, cap))) = with(|s| {
         let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.clone();
         let cap = s.fireteams.rules().max_cap;
@@ -402,7 +403,7 @@ pub fn with_fireteam_state(account: u64, card: Vec<u8>, activity: Option<u16>) -
     }) else { return card };
     let patched = crate::vendor::decode_object(&crate::vendor::oracle_path(), CARD_TAG, &card, "fireteam-card").and_then(|mut o| {
         set_fireteam_state(&mut o, cap.saturating_sub(size) as u8, owner as u32);
-        if let Some(index) = activity.filter(|_| crate::env_flag("D1_ROSTER_ACTIVITY", false)) {
+        if let Some(index) = activity {
             info!("      MP: the roster card of {account:#018x} names activity {index}");
             CARD_ACTIVITY.into_iter().for_each(|at| o[at].copy_from_slice(&index.to_le_bytes()));
         }
