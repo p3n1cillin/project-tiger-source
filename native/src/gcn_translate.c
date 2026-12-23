@@ -1307,6 +1307,18 @@ static SpvId apply_offset(T* t, SpvId img, SpvId si, SpvId coord, uint32_t ncoor
     return ncoord == 2 ? emit(t, SpvOpCompositeConstruct, t->t_v2f, 2, c[0], c[1])
                        : emit(t, SpvOpCompositeConstruct, t->t_v3f, 3, c[0], c[1], c[2]);
 }
+// (u, v) on cube face f, with the face's axis at +-major: a direction vector.
+static void cube_dir(T* t, SpvId f, SpvId u, SpvId v, float major, SpvId out[3]) {
+    SpvId nu = fneg(t, u), nv = fneg(t, v), p1 = kf(t, major), n1 = kf(t, -major);
+    SpvId X[6] = {p1, n1, u, u, u, nu}, Y[6] = {nv, nv, p1, n1, nv, nv}, Z[6] = {nu, u, v, nv, p1, n1};
+    out[0] = X[5]; out[1] = Y[5]; out[2] = Z[5];
+    for (int k = 4; k >= 0; k--) {
+        SpvId is = emit(t, SpvOpFOrdEqual, t->t_bool, 2, f, kf(t, (float)k));
+        out[0] = sel(t, t->t_f32, is, X[k], out[0]);
+        out[1] = sel(t, t->t_f32, is, Y[k], out[1]);
+        out[2] = sel(t, t->t_f32, is, Z[k], out[2]);
+    }
+}
 static void do_mimg(T* t, const GcnInst* in) {
     uint32_t d = in->w0, e = in->w1;
     const char* nm = gcn_op_name(GCN_MIMG, in->op);
@@ -1355,8 +1367,8 @@ static void do_mimg(T* t, const GcnInst* in) {
         int has_l = strstr(mods, "_l") != NULL && strstr(mods, "_lz") == NULL;
         int has_lz = strstr(mods, "_lz") != NULL;
         int has_d = strstr(mods, "_d") != NULL || strstr(mods, "_cd") != NULL;
-        if (has_c || strstr(mods, "_cl") || (has_d && (has_b || has_l || has_lz || gather || is_lod || res->type == 11))) { unsupported(t, nm); return; }
-        SpvId offset = 0, bias = 0, lod = 0, gx = 0, gy = 0;
+        if (has_c || strstr(mods, "_cl") || (has_d && (has_b || has_l || has_lz || gather || is_lod))) { unsupported(t, nm); return; }
+        SpvId offset = 0, bias = 0, lod = 0, gx = 0, gy = 0, g[6];
         if (has_o) {
             SpvId o = ld(t, vreg(t, va++));
             SpvId ox = emit(t, SpvOpBitFieldSExtract, t->t_i32, 3, I(t, o), ku(t, 0), ku(t, 6));
@@ -1369,7 +1381,7 @@ static void do_mimg(T* t, const GcnInst* in) {
         if (has_d) {
             // explicit gradients: d/dx for each dimension, then d/dy (array slices have none)
             unsigned nd = (res->type == 8 || res->type == 12) ? 1 : res->type == 10 ? 3 : 2;
-            SpvId gt = nd == 1 ? t->t_f32 : nd == 2 ? t->t_v2f : t->t_v3f, g[6];
+            SpvId gt = nd == 1 ? t->t_f32 : nd == 2 ? t->t_v2f : t->t_v3f;
             for (unsigned i = 0; i < 2 * nd; i++) g[i] = F(t, ld(t, vreg(t, va++)));
             gx = nd == 1 ? g[0] : nd == 2 ? emit(t, SpvOpCompositeConstruct, gt, 2, g[0], g[1]) : emit(t, SpvOpCompositeConstruct, gt, 3, g[0], g[1], g[2]);
             gy = nd == 1 ? g[1] : nd == 2 ? emit(t, SpvOpCompositeConstruct, gt, 2, g[2], g[3]) : emit(t, SpvOpCompositeConstruct, gt, 3, g[3], g[4], g[5]);
@@ -1383,16 +1395,15 @@ static void do_mimg(T* t, const GcnInst* in) {
             SpvId u = emit(t, SpvOpFMul, t->t_f32, 2, emit(t, SpvOpFSub, t->t_f32, 2, c[0], kf(t, 1.5f)), kf(t, 2.0f));
             SpvId v = emit(t, SpvOpFMul, t->t_f32, 2, emit(t, SpvOpFSub, t->t_f32, 2, c[1], kf(t, 1.5f)), kf(t, 2.0f));
             SpvId f = ext(t, t->t_f32, GLSLRoundEven, 1, c[2]);
-            SpvId nu = fneg(t, u), nv = fneg(t, v), p1 = t->cf1, n1 = kf(t, -1.0f);
-            SpvId X[6] = {p1, n1, u, u, u, nu}, Y[6] = {nv, nv, p1, n1, nv, nv}, Z[6] = {nu, u, v, nv, p1, n1};
-            SpvId x = X[5], y = Y[5], z = Z[5];
-            for (int k = 4; k >= 0; k--) {
-                SpvId is = emit(t, SpvOpFOrdEqual, t->t_bool, 2, f, kf(t, (float)k));
-                x = sel(t, t->t_f32, is, X[k], x);
-                y = sel(t, t->t_f32, is, Y[k], y);
-                z = sel(t, t->t_f32, is, Z[k], z);
+            cube_dir(t, f, u, v, 1.0f, c);
+            if (has_d) {
+                // the gradients are the face coordinates' (one face is 1 wide there, 2 here); the axis stays put
+                SpvId d2[3], *dst[2] = {&gx, &gy};
+                for (int i = 0; i < 2; i++) {
+                    cube_dir(t, f, emit(t, SpvOpFMul, t->t_f32, 2, g[2 * i], kf(t, 2.0f)), emit(t, SpvOpFMul, t->t_f32, 2, g[2 * i + 1], kf(t, 2.0f)), 0.0f, d2);
+                    *dst[i] = emit(t, SpvOpCompositeConstruct, t->t_v3f, 3, d2[0], d2[1], d2[2]);
+                }
             }
-            c[0] = x; c[1] = y; c[2] = z;
             offset = 0;
         }
         SpvId ct = ncoord == 1 ? t->t_f32 : ncoord == 2 ? t->t_v2f : t->t_v3f;
