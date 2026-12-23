@@ -1345,7 +1345,9 @@ static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u3
 static void shot_record(VkCommandBuffer cb, int f, VkImage sc) {
     VkSurfaceCapabilitiesKHR caps;
     if (!shot_every() || shot.frame >= 0 || pns() < shot.next) return;
+    int start = !shot.next;
     shot.next = pns() + (u64)shot_every() * 1000000000ull;
+    if (start) return;  // the window is still empty
     if ((vk.sc_format != VK_FORMAT_B8G8R8A8_UNORM && vk.sc_format != VK_FORMAT_R8G8B8A8_UNORM) ||
         vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) || !(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) return;
     VkDeviceSize size = (VkDeviceSize)vk.sc_extent.width * vk.sc_extent.height * 4;
@@ -1356,7 +1358,10 @@ static void shot_record(VkCommandBuffer cb, int f, VkImage sc) {
         if (vkCreateBuffer(vk.dev, &ci, NULL, &shot.buf)) return;
         VkMemoryRequirements mr;
         vkGetBufferMemoryRequirements(vk.dev, shot.buf, &mr);
-        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT)};
+        VkMemoryPropertyFlags hv = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
+        u32 mt = find_mem(mr.memoryTypeBits, hv | VK_MEMORY_PROPERTY_HOST_CACHED_BIT);  // uncached memory is very slow to read
+        if (mt == ~0u) mt = find_mem(mr.memoryTypeBits, hv);
+        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, mt};
         if (vkAllocateMemory(vk.dev, &ai, NULL, &shot.mem) || vkBindBufferMemory(vk.dev, shot.buf, shot.mem, 0) ||
             vkMapMemory(vk.dev, shot.mem, 0, VK_WHOLE_SIZE, 0, (void**)&shot.map)) return;
         shot.size = size;
