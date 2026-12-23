@@ -31,7 +31,7 @@ typedef struct ShaderEnt {
     int dead;
     u64 link;  // PS: hash of its input setup
     struct ShaderEnt* canon;  // the same code translated before at another address: its module is shared
-    void* module;  // VkShaderModule, made on first draw
+    void* module;  // VkShaderModule, made on first draw (on canon, when there is one). Last: only the recording thread touches it
 } ShaderEnt;
 int d1_draw_flatten(void);  // shaders are translated with flattened loads
 

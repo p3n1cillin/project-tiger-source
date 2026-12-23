@@ -202,7 +202,7 @@ static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user,
             if (g_content[i].h == ch && c0->stage == stage && c0->key == key && c0->link == link && c0->dwords == n &&
                 c0->fdwords == fn && c0->status != ST_FAIL) {
                 ShaderEnt keep = *e;
-                *e = *c0;
+                memcpy(e, c0, offsetof(ShaderEnt, module));
                 e->addr = keep.addr; e->fetch = keep.fetch;
                 e->dead = 0;
                 e->canon = c0->canon ? c0->canon : c0;

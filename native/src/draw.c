@@ -3878,13 +3878,11 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     ShaderEnt* pm = ps && ps->canon ? ps->canon : ps;
     if (!vm->module) vm->module = make_module(vm->spirv, vm->spirv_words);
     if (pm && !pm->module) pm->module = make_module(pm->spirv, pm->spirv_words);
-    if (vs->module != vm->module) vs->module = vm->module;
-    if (ps && ps->module != pm->module) ps->module = pm->module;
-    if (!vs->module || (ps && !ps->module)) { skip("shader module"); goto out; }
+    if (!vm->module || (pm && !pm->module)) { skip("shader module"); goto out; }
     PipeKey k;
     memset(&k, 0, sizeof k);
-    k.vs = vs->module;
-    k.ps = ps ? ps->module : NULL;
+    k.vs = vm->module;
+    k.ps = pm ? pm->module : NULL;
     if (prim == 17) {
         k.gs = get_rect_gs(vs->outputs);
         if (!k.gs) { skip("rect list"); goto out; }
