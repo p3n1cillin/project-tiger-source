@@ -298,6 +298,9 @@ export function finalSquads(phases, encounters) {
   for (let i = phases.length - 1; i >= 0; i--) {
     const all = [...(phases[i].body ?? "").matchAll(/sleep_until\(([^\n]*)\)\s*$/gm)].map((m) => m[1]);
     for (const wt of all.reverse()) {
+      // A phase-owned terminal squad has its own wait instance, not an encounter slot.
+      // Do not mark a preceding encounter (e.g. the Nexus dig site) as the final fight.
+      if (/^squad_gone\(\w+\)$/.test(wt)) return new Map();
       const got = waitSquads(wt, encounters);
       if (got.size) return got;
     }
