@@ -428,6 +428,10 @@ typedef struct {
 static void stream_init(Stream* s, const u32* cb, u64 n, int kind, u64 irq_id) {
     s->depth = 0; s->kind = kind; s->irq_id = irq_id;
     s->f[0].cb = cb; s->f[0].n = (cb && d1_mem_valid((u64)cb, n * 4)) ? n : 0; s->f[0].i = 0;
+    if (cb && n && !s->f[0].n) {
+        static int told;
+        if (told < 5) { told++; d1_log("[gpu] a command buffer of %lu words at 0x%lx is not all in mapped memory: its draws are left out", n, (u64)cb); }
+    }
     if (s->f[0].n) d1_draw_note_stream((u64)cb, n * 4);
     if (s->f[0].n && d1_capture_active()) d1_capture_begin_stream(cb, n, kind, 0);
 }

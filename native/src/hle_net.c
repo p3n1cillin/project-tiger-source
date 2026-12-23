@@ -1124,8 +1124,7 @@ s32 sceHttpReadData(s32 id, u8* data, u64 size) {
         got += want;
         if (o->resp_chunked) o->chunk_left -= want;
         else o->resp_read += want;
-        if (got && o->buf_pos >= o->buf_len && !o->resp_chunked) break; // return what we have
-    }
+    }  // until `size` or the end: the game takes a short read for the whole answer, however the network cut it up
     return got ? (s32)got : o->read_error;
 }
 

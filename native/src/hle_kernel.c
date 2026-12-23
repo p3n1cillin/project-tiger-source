@@ -1180,12 +1180,17 @@ int d1_mem_valid(u64 addr, u64 len) {
     int ok = 0;
     pthread_mutex_lock(&mem_lock);
     gen = g_maps_gen;
-    for (int i = 0; i < nmaps; i++)
-        if (addr >= maps[i].start && addr + len <= maps[i].end && maps[i].type != 2) {
+    u64 at = addr;
+    for (int i = 0; i < nmaps; i++) {
+        if (at < maps[i].start || at >= maps[i].end || maps[i].type == 2) continue;
+        if (addr + len <= maps[i].end) {
             ok = 1;
-            if (gen == c->gen) { c->s[c->next] = maps[i].start; c->e[c->next] = maps[i].end; c->next = (c->next + 1) & 3; }
+            if (at == addr && gen == c->gen) { c->s[c->next] = maps[i].start; c->e[c->next] = maps[i].end; c->next = (c->next + 1) & 3; }
             break;
         }
+        at = maps[i].end;  // goes on in the map right behind it: the game's command memory is many maps side by side,
+        i = -1;            // and one buffer that crossed two of them was thrown away, a thousand draws with it
+    }
     pthread_mutex_unlock(&mem_lock);
     return ok;
 }
