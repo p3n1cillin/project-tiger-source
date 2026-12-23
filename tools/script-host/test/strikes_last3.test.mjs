@@ -54,6 +54,7 @@ const STRIKES = [
     encounters: { bundle_6e792092: 0x6e792092, bundle_cc212d95: 0xcc212d95, bundle_f35bc347: 0xf35bc347 },
     regions: { launchtubes: 24, moonthrone: 64, moonbay: 56 },
     minMembers: 60,
+    doors: ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "bay_exit_door_object", "depot_entrance_door_object", "o_side_door"],
   },
   {
     world: "strike_dolphin_dlc03",
@@ -303,3 +304,17 @@ for (const strike of STRIKES) {
     });
   });
 }
+
+// Nothing takes the party up to the ketch or into the teleport entry unless the teleporter is opened before the wait.
+describe("The Shadow Thief opens the teleporter before it waits for the ketch", () => {
+  const dir = join(SCRIPTS, "strike_oyster/es/strike_oyster/strike_oyster");
+  const read = (n) => readFileSync(join(dir, n), "utf8").replace(/\r/g, "");
+
+  it("opens it once the first squads are down and arms the teleport entry there", () => {
+    const phase = read("strike_oyster_mission2.esp");
+    assert.match(phase, /throne_cleared\(\)\)\n {4}bundle_cc212d95\.open_teleporter\(\)\n[^]*ketch_trigger_volume_objective\.reached\(\)/);
+    const enc = read("bundle_cc212d95.es");
+    assert.match(enc, /def open_teleporter\(\):\n {4}pt_teleport_entry\.reset\(\)\n[^]*o_teleporter_gravlift\.create\(\)/);
+    assert.equal(enc.match(/pt_teleport_entry\.reset\(\)/g).length, 1, "the boss does not arm the entry again");
+  });
+});

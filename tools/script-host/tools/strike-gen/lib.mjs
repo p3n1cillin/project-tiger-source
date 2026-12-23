@@ -103,6 +103,7 @@ export class Enc {
     const { singles, arrays } = this.sq(...pats);
     const plain = `${fn}(${this.list(singles)}, ${this.list(arrays)})`;
     if (fn === "squads_dead" || this.noArm) return plain;
+    if (this.orders) return this.ordered(fn, singles, arrays) ?? plain;
     // A squad whose name matches a task of the bundle's AI objective is armed with it before it is placed (ours, name match). The
     // lines after the first start with \u0001: build.mjs gives them the indent of the line they sit in.
     const ts = singles.filter((n) => this.taskOf(n)), ta = arrays.filter((n) => this.taskOf(n));
@@ -114,6 +115,28 @@ export class Enc {
     for (const n of ta) parts.push(`for sq in ${n}:`, "    arm_squad(sq)", `    sq.set_task("${this.taskOf(n)}")  # ours (name match)`, "    sq.place()");
     if (fn === "fight") parts.push(`sleep_until(squads_dead(${this.list(singles)}, ${this.list(arrays)}))`);
     return parts.join("\n\u0001");
+  }
+  // The same call for a bundle whose spec names its squads' orders (spec: orders, squad name -> [objective, task] or null; ours): each such
+  // squad gets both before it is placed, the others are placed as they are. Null when none has an order.
+  ordered(fn, singles, arrays) {
+    const orders = singles.map((n) => [n, this.orderOf(n)]).filter(([, o]) => o);
+    if (!orders.length) return null;
+    const rest = singles.filter((n) => !orders.some(([m]) => m === n));
+    const parts = rest.length || arrays.length ? [`place_squads(${this.list(rest)}, ${this.list(arrays)})`] : [];
+    for (const [n, [objective, task]] of orders) parts.push(`${n}.set_objective(${objective})`, `${n}.set_task("${task}")`, `${n}.place()`);
+    if (fn === "fight") parts.push(`sleep_until(squads_dead(${this.list(singles)}, ${this.list(arrays)}))`);
+    return parts.join("\n\u0001");
+  }
+  // A squad's order by the spec. Its task must be one of the objective's, or the build throws.
+  orderOf(name) {
+    const order = this.orders(name);
+    if (!order) return null;
+    const [objective, task] = order;
+    const row = this.rows.byName.get(objective);
+    const h = /^0x/i.test(task) ? Number(task) >>> 0 : fnv1(task) >>> 0;
+    if (row?.typeId !== 3 || !row.tasks?.some((t) => t.name >>> 0 === h)) throw new Error(`${this.bundle}: ${task} of ${name} is not a task of ${objective}`);
+    this.decl("objective", objective);
+    return order;
   }
   // The bundle's one AI objective (a kind-3 row of its own: no '.', not a phase's pf_ row), or null with none or several. It is only
   // declared when the bundle has squads to point at it.
@@ -234,7 +257,7 @@ export function armedHelpers(objective, noTasks = false, kit = null) {
 export function withKit(text, kit) {
   const dead = (group) => `        if not squad_gone(sq):\n            ${group}ok = false`;
   return `${kit.defs}\n\n${text
-    .replace(/(\s+)arm_squad\(sq\)\n(\s+)sq\.place\(\)/g, "$1arm_squad(sq)\n$2carry_mark(sq)\n$2sq.place()")
+    .replace(/^(\s+)sq\.place\(\)$/gm, "$1carry_mark(sq)\n$1sq.place()") // with or without arm_squad before it
     .replace(/def group_dead\(squads\):[\s\S]*?\n\ndef arrays_dead/, `def group_dead(squads):\n    ok = true\n    for sq in squads:\n        if not squad_gone(sq):\n            ok = false\n    return ok\n\ndef arrays_dead`)
     .replace(/def arrays_dead\(groups\):[\s\S]*?\n\ndef squads_dead/, `def arrays_dead(groups):\n    ok = true\n    for group in groups:\n        for sq in group:\n            if not squad_gone(sq):\n                ok = false\n    return ok\n\ndef squads_dead`)
     .replace("def squads_dead(squads, groups):\n    return group_dead(squads) and arrays_dead(groups)", "def squads_dead(squads, groups):\n    a = group_dead(squads)\n    b = arrays_dead(groups)\n    return a and b")}`;

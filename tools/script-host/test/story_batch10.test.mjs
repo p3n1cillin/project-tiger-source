@@ -63,7 +63,7 @@ const STRIKES = [
       "cosmo_m0_phase03_hangar.obj_m0_m04a",
       "cosmo_m0_phase03_hangar.obj_m0_m04b",
     ],
-    encounters: { bundle_ecf574b5: 0xecf574b5, bundle_fc0e45a3: 0xfc0e45a3, bundle_9243dffb: 0x9243dffb, bundle_062dd95d: 0x062dd95d },
+    encounters: { bundle_3c2f5ed5: 0x3c2f5ed5, bundle_ecf574b5: 0xecf574b5, bundle_fc0e45a3: 0xfc0e45a3, bundle_9243dffb: 0x9243dffb, bundle_062dd95d: 0x062dd95d },
     regions: { highway: [112,113], breach: [24], graveyard: [96], hangar: [104,105] },
     minMembers: 10,
   },

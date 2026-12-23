@@ -434,13 +434,13 @@ if ($Only -ne 'emulator' -and -not $wantBuild) {
     foreach ($b in $Servers) { Need "server $b" $serverState[$b].path $serverState[$b].exists }
 }
 
-# Paths the knobs name. Under RUN or STAGING they are outputs (created as needed); else inputs.
+# Paths the knobs name. The player store and those under RUN or STAGING are outputs (created as needed); else inputs.
 $pathRoots = @('REPO', 'ROOT', 'TOOLS', 'WORKSPACE', 'FIXTURES', 'PROFILES', 'SHADPS4') | ForEach-Object { $loc[$_] } | Where-Object { $_ -notmatch '^<' }
 foreach ($k in @($knobs.Keys)) {
     $e = $knobs[$k]
     if ($e.section -eq 'launch' -or $e.state -in @('unset', 'dropped') -or $k -eq 'D1_AH_SCRIPTS_SIDECAR') { continue }
     $v = $e.value
-    if ($e.raw -match '^\$\{(RUN|BIN|STAGING)\}') {
+    if ($k -eq 'D1_STORE_DIR' -or $e.raw -match '^\$\{(RUN|BIN|STAGING)\}') {
         if ($k -eq 'D1_STORE_DIR') {
             $records = @(Get-ChildItem -LiteralPath $v -Filter 'account-*.json' -ErrorAction SilentlyContinue)
             $parent = Split-Path $v

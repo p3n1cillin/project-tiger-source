@@ -157,11 +157,13 @@ script carry_clock():
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
+            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -317,6 +319,7 @@ script lane_last():
     sleep(0.8)
     o_courtyard_door_dummy.set_device_position(1)
     sq_room3_wave3_major1.set_task("0xA95E207B")
+    carry_mark(sq_room3_wave3_major1)
     sq_room3_wave3_major1__major_centurion.place()
     placed_sq_room3_wave3_major1 = true
     sq_room3_wave3_support1.set_task("0x45479DEC")

@@ -132,7 +132,7 @@ the right-hand column.
 | `D1_MANIFEST` | the served content manifest `later-56578-full_en.bin` | the same `d1-tester-setup.ps1 -MakeManifest` runs `d1-pkg manifest` over your packages and checks the pin. `ps4/BOOTSTRAP.md` 3a has the Linux command | `D1H_MANIFEST` | sets start, but the responder serves a 2-byte manifest and the client cannot sign in (`RESPONDER-KNOBS.md`) |
 | `D1_NODE` | Node 22, for the mission-script sidecar | your package manager; `up` falls back to `node` on `PATH` | `D1H_NODE` | script overlays are skipped (below) |
 | `D1_TIGER_DIR` | a built checkout of Blam Network's tiger (MIT) with BullShcript built | `npm install`, then `npm run build -w @blamnetwork/bullshcript` (`tools/ps4_setup/README.md`, "for the script bridge") | `D1H_TIGER` | script overlays are skipped |
-| `<D1H_PRIVATE>/staging/content-cache/` | pre-extracted content entries (`<tag>.bin`) the talent-grid tool reads, so a new Guardian's subclass and the items the item manager gives get their own talent grid (the item manager needs the definition of every grid in table `80a5e227`) | `tools/ps4_setup/d1-talent-grid.py` (`entry()`) writes them there itself: when `D1_ORACLE`, `D1_PKGDIR`, `D1_BUILDS` and `D1_BUILD` are set it runs `d1-oracle oodle entry` on your game packages on demand and keeps the result in `D1_STAGING/content-cache`. Filling the folder is your side of it: run the tool with `D1_STAGING` set to `<D1H_PRIVATE>/staging` and `D1_PKGDIR` set to your packages (a set's sandbox cannot write under `D1H_PRIVATE`, so the set only reads what is there) | `D1H_PRIVATE` | a new Guardian keeps the copied talent grid, and the responder logs why |
+| `<D1H_PRIVATE>/staging/content-cache/` | pre-extracted content entries (`<tag>.bin`) the talent-grid tool reads, so a new Guardian's subclass and the items the item manager gives get their own talent grid (the item manager needs the definition of every grid in table `80a5e227`), and the responder reads what a perk costs from (table `80a5e242`; without `80a5e242.bin` every weapon and armour perk is refused) | `tools/ps4_setup/d1-talent-grid.py` (`entry()`) writes them there itself: when `D1_ORACLE`, `D1_PKGDIR`, `D1_BUILDS` and `D1_BUILD` are set it runs `d1-oracle oodle entry` on your game packages on demand and keeps the result in `D1_STAGING/content-cache`; with any grid it also writes `80a5e242.bin`. A cache filled before that has no `80a5e242.bin`: add it by running the tool once more. Filling the folder is your side of it: run the tool with `D1_STAGING` set to `<D1H_PRIVATE>/staging` and `D1_PKGDIR` set to your packages (a set's sandbox cannot write under `D1H_PRIVATE`, so the set only reads what is there) | `D1H_PRIVATE` | a new Guardian keeps the copied talent grid, and the responder logs why |
 | `D1_BUNDLES_DIR` | the private content-bundle export (`<world>.json` per world) | no tool in this repository writes it: `tools/ps4_setup/d1-bundle-rows.mjs` reads your packages into rows (CSV) but not this export, and neither `tools/content_capture` nor `ps4/capture-rig` makes it. A maintainer makes it; ask | `D1H_BUNDLES` | script overlays are skipped |
 
 When the last three are missing, `up` sets `D1H_SCRIPTS_OPTIONAL=1`: a set starts without its script overlay and says so
@@ -274,6 +274,12 @@ per-client identity mode with invitations pushed to the games. At each start `d1
 folder (`d1-together-players`, from the relay's `keys.json`; `D1H_KEYS_FILE` if it is not `<D1H_STORE_ROOT>/../keys.json`) and the
 set imports a copy of each Guardian; their own stores are only read. Accounts made while it runs join at its next start.
 
+`test-together` (`sessions/test-together.env`) is the same thing for the Test servers: a second set with its own players,
+store (`D1H_STORE_ROOT/test-together`) and logs, for tester keys only (`d1-slot` and `d1-set-run` refuse any other tier).
+It ignores `together-fresh.on` and `together-new.on`: each player starts from a copy of their own Test server Guardian,
+and makes a new one when they have none. Like `together` it takes one slot and runs no item manager, which edits one
+store per set and could not keep players out of each other's Guardians. `D1R_PAUSE_FILE` holds off starts of it too.
+
 ## Settings
 
 Every script sources `d1h-common.sh`, which reads `/etc/d1-hosting.env`, or the file named by `D1H_ENV_FILE` when that
@@ -340,7 +346,8 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
    adjustable, not a measured requirement.
 3. The release copy must carry `tools/ps4_setup/d1-postgame-watch.py` (the repo's own tool replaces the host's copy of the
    watcher): publish a new release with `d1-release`.
-4. `d1-tower-areas` rebuilds `<D1H_PRIVATE>/tower-areas`; the templates now name `${PRIVATE}/tower-areas` and
+4. `d1-tower-areas` rebuilds `<D1H_PRIVATE>/tower-areas` (`d1-release` and `d1-autodeploy` run it at every publish; all
+   releases share these tables, so a rollback keeps them, and scripts from before 23 December need one run by hand); the templates now name `${PRIVATE}/tower-areas` and
    `${CACHE}/sensor-cache`.
 5. The Items button (flag `items.on`): publish a release (it now carries `tools/item_manager/index.html`), add `D1H_ITEMS_PORT=8777`
    to `/etc/d1-hosting.env` (optional, that is the default), create the flag file `items.on` in `D1H_FLAGS_DIR`, re-render

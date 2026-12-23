@@ -198,6 +198,15 @@ impl RowTable {
         self.authority.as_ref()
     }
 
+    /// The table with `block`'s next sequence number, which later full lists carry too. None when it grants no such block.
+    pub fn renew_authority(&mut self, block: usize) -> Option<SensorAuthority> {
+        let table = self.authority.as_mut().filter(|t| t.changed >> block & 1 == 1)?;
+        let seq = table.image.get_mut(4 + 12 * block + 8..4 + 12 * block + 10)?;
+        let next = u16::from_le_bytes([seq[0], seq[1]]).wrapping_add(1).max(1);
+        seq.copy_from_slice(&next.to_le_bytes());
+        Some(table.clone())
+    }
+
     /// A frame of authority alone, as the live hosts moved an area from one machine to another.
     pub fn plan_grant(&mut self, authority: SensorAuthority) -> Option<FramePlan> {
         (!self.in_flight).then(|| {

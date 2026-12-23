@@ -137,6 +137,10 @@ int main() {
            "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -Session together -Name n");
     EXPECT(sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, true).line() == sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false).line());
     EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false).line() == sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false).line());
+    // The Test servers' shared set, likewise only the Orbit session.
+    EXPECT(sessionCommand(Session::Orbit, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false, true).line() ==
+           "pwsh.exe -NoProfile -ExecutionPolicy Bypass -File s.ps1 -Session test-together -Name n");
+    EXPECT(sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false, 0, false, 0, false, true).line() == sessionCommand(Session::Tower, "pwsh.exe", "s.ps1", "n", "", false).line());
     EXPECT(runName(2026, 12, 3, 4, 5, 6) == "play-20261203-040506");
 
     // The settings file.
@@ -374,6 +378,47 @@ int main() {
         EXPECT(resolveMonitorFps("D1_FPS=monitor\n", 0).empty() && resolveMonitorFps("D1_FPS=60\n", 100) == "D1_FPS=60\n");
         LauncherSettings m;
         m.fps = kFpsMatchMonitor;
+        {  // the Controls page saves its own keys only; the layout off takes its mouse layers and the prompts with it
+            std::map<std::string, std::string> file = {{"D1_LAUNCHER_LANGUAGE", "4"}, {"D1_FPS", "120"}, {"D1_LAUNCHER_WIDTH", "2560"}};
+            LauncherSettings c;
+            c.kbmPrompts = true;
+            c.lookSens = "0.6";
+            setControlsKnobs(file, c);
+            EXPECT(file.at("D1_LAUNCHER_LANGUAGE") == "4" && file.at("D1_FPS") == "120" && file.at("D1_LAUNCHER_WIDTH") == "2560" && !file.count("D1_FULLSCREEN"));
+            EXPECT(file.at("D1_PC_LAYOUT") == "1" && file.at("D1_MOUSE_LOOK") == "1" && file.at("D1_KBM_PROMPTS") == "1" && file.at("D1_MOUSE_LOOK_SENS") == "0.6");
+            c.pcLayout = false;
+            setControlsKnobs(file, c);
+            EXPECT(file.at("D1_PC_LAYOUT").empty() && file.at("D1_MOUSE_LOOK").empty() && file.at("D1_KBM_PROMPTS").empty() && !settingsFromKnobs(file).pcLayout);
+        }
+        {  // the Game page saves its own keys only; Discord turned on drops an older D1_DISCORD=0, another value of the tester's own stays
+            std::map<std::string, std::string> file = {{"D1_LAUNCHER_LANGUAGE", "4"}, {"D1_FPS", "120"}, {"D1_DISCORD", "0"}};
+            LauncherSettings g = settingsFromKnobs(file);
+            EXPECT(!g.discord);
+            g.discord = true;
+            g.native = true;
+            setGameKnobs(file, g);
+            EXPECT(settingsFromKnobs(file).discord && settingsFromKnobs(file).native && settingsFromKnobs(file).towerNpcs && !file.count("D1_DISCORD"));
+            EXPECT(file.at("D1_LAUNCHER_LANGUAGE") == "4" && file.at("D1_FPS") == "120" && !file.count("D1_PC_LAYOUT") && !file.count("D1_LAUNCHER_WIDTH"));
+            file["D1_DISCORD"] = "1";
+            setGameKnobs(file, g);
+            EXPECT(file.at("D1_DISCORD") == "1");
+            g.discord = false;
+            setGameKnobs(file, g);
+            EXPECT(!settingsFromKnobs(file).discord);
+        }
+        {  // the Display page saves its own keys only
+            std::map<std::string, std::string> file = {{"D1_LAUNCHER_LANGUAGE", "4"}, {"D1_MOUSE_LOOK_SENS", "0.6"}, {"D1_LAUNCHER_DISCORD", "0"}, {"D1_FPS", "60"}};
+            LauncherSettings d;
+            d.width = 2560;
+            d.height = 1440;
+            d.fps60 = true;
+            setDisplayKnobs(file, d);
+            EXPECT(file.at("D1_LAUNCHER_LANGUAGE") == "4" && file.at("D1_MOUSE_LOOK_SENS") == "0.6" && file.at("D1_LAUNCHER_DISCORD") == "0");
+            EXPECT(file.at("D1_LAUNCHER_WIDTH") == "2560" && file.at("D1_LAUNCHER_FPS60") == "1" && file.count("D1_FPS") == 0 && file.count("D1_PC_LAYOUT") == 0);
+            d.fps = kFpsMatchMonitor;
+            setDisplayKnobs(file, d);
+            EXPECT(file.at("D1_FPS") == "monitor" && settingsFromKnobs(file).fps == kFpsMatchMonitor && settingsFromKnobs(file).language == 4);
+        }
         EXPECT(settingsToKnobs(m).at("D1_FPS") == "monitor" && settingsFromKnobs(settingsToKnobs(m)).fps == kFpsMatchMonitor);
         EXPECT(parseKnobs("D1_FPS=monitor\n").count("D1_FPS") == 1);
     }

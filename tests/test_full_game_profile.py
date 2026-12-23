@@ -114,11 +114,19 @@ class KnobsExist(unittest.TestCase):
         return {'server': self.rust, 'sidecar': self.sidecar, 'emulator': self.docs + self.fork}[section]
 
     def test_every_full_game_knob_is_read_somewhere(self):
-        for key, (section, _, optional, comment) in read_profile(PROFILES / 'full-game.env').items():
+        knobs = read_profile(PROFILES / 'full-game.env')
+        # Search each original corpus once. Profile keys are ASCII identifiers; retain
+        # the original Unicode word boundaries and do not combine different sections.
+        present = {}
+        for area in ('server', 'sidecar', 'emulator'):
+            names = [re.escape(k) for k, spec in knobs.items() if spec[0] == area]
+            present[area] = (set(re.findall(r'\b(?:' + '|'.join(names) + r')\b', self.where(area)))
+                             if names else set())
+        for key, (section, _, optional, comment) in knobs.items():
             if section == 'launch':
                 continue
             with self.subTest(knob=key, section=section):
-                if re.search(rf'\b{key}\b', self.where(section)):
+                if key in present[section]:
                     continue
                 # The sidecar's knobs pass through the host's environment, so they may name code that
                 # is still to come (stream K's D1_BUNDLES_DIR); everything else must be a ?KEY.
@@ -210,6 +218,14 @@ class DryRun(unittest.TestCase):
         self.assertIn('-ServerEnvFile', m['command'])
         self.assertTrue(m['dryRun'])
         self.assertEqual(len(m['chain']), 2)
+
+    def test_a_new_player_store_folder_is_not_a_missing_input(self):
+        # The Test server on This PC names its own folder; the responder makes it at the first sign-on.
+        with tempfile.TemporaryDirectory() as tmp:
+            for folder, missing in ((Path(tmp) / 'new', False), (Path(tmp) / 'no-parent' / 'new', True)):
+                out = self.run_dry('-Name', 'dry-store', '-Set', f'server:D1_STORE_DIR={folder}')
+                self.assertEqual('missing player store folder' in out, missing, out[-1500:])
+                self.assertNotIn('missing D1_STORE_DIR', out)
 
     def test_baseline_profile(self):
         m = self.manifest('-Profile', 'baseline')
