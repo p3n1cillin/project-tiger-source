@@ -37,7 +37,8 @@ stand-in, not the original game's choice.** A script's own `set_task` always win
 placement as `default-task: <squad> -> task <i> "<name or hash>" (<rule>)`:
 
 1. **name**: the squad's name (last dotted part, `[i]` dropped, a leading `sq_` removed; failing that trailing digits, then a trailing
-   `_<letter>`, stripped one step at a time: `_a1` -> `_a` -> none, `01` -> none) is, by BullShcript's FNV-1, a task name of its objective.
+   `_<letter>`, stripped one step at a time: `_a1` -> `_a` -> none, `01` -> none) is, by BullShcript's FNV-1, a task name of its objective;
+   failing all of those, the same names in the plural (`sq_arena_a_trooper_c` -> `arena_a_troopers`).
 2. **nearest**: the task whose option firing areas are nearest the squad's spawn centroid, skipping a task whose options all have a limit
    and whose summed `max_live` is below the squad's bodies. The content export carries no positions for squads, cells or firing areas
    (squad rows hold cells and member archetype hashes, firing areas are named rows), so the sidecar gives no geometry and this rule never
@@ -84,6 +85,7 @@ hit wins, each logged once per squad per placement as `default-objective: <squad
 0. **task-name** (OURS): an objective in the bundle has a task named FNV-1 of the squad's stem (leading `sq_` removed, a trailing
    `_squadNN` stripped, then trailing digits / a trailing `_<letter>` one step at a time), and only one objective has. The objective **and
    that task** are given (not the first task). It beats the token rule where they disagree (an exact task name matched the original 14 of 14).
+   When no objective has the name itself, its plural is tried the same way (it names a task for 143 more squads, in 18 worlds of the export).
 1. **prefab-prefix** (OURS): the squad row's dotted prefix (`sp_x.sq_y` -> `sp_x`) equals the dotted prefix of exactly one objective.
 2. **sole-objective** (OURS): the bundle has exactly one top-level objective (no `.` in its name, not `pf_*`).
 3. **own-token** (OURS, among two or more top-level objectives): tokens of the objective's name that not every top-level objective shares

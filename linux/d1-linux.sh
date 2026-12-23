@@ -532,6 +532,8 @@ start_emulator() {
       apply_emu_env "$envfile"
       # d1native-emu.sh looks for the update itself (<game>-UPDATE) unless it is told: this script may have found <game>-patch.
       if is_native_emu; then export D1_UPDATE; fi
+      # Its button prompts have a setting of their own (F10), so the launcher's switch being off must be said: nothing set means that one decides.
+      [[ -z "${native_start:-}" ]] || export D1_KBM_PROMPTS="${D1_KBM_PROMPTS:-0}"
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       if [[ "${D1_WIDTH:-}" =~ ^[0-9]+$ && "${D1_HEIGHT:-}" =~ ^[0-9]+$ ]] && ! [[ "$D1_WIDTH" == 1920 && "$D1_HEIGHT" == 1080 ]]; then
           export D1_VIDEO=1
@@ -742,6 +744,7 @@ EOF
         --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder-loopback.log" 2>"$out/responder-loopback.err.log" ) & pids+=($!)
     local ah_args=(serve --bind "$HOST_IP:4110"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
     "$bin/d1-activity-host" "${ah_args[@]}" </dev/null >"$out/activity-host.log" 2>"$out/activity-host.err.log" & pids+=($!)
+    local ah_pid=$!
     write_pidfile
     say "waiting for the servers and the activity host (up to 30 minutes: a mission schedule is encoded first; a progress line every 10 s)..."
     local ok=0 t=0 seen="" x
@@ -762,6 +765,12 @@ EOF
         die "servers not reachable after ${t}s; send the lines above and: tail -n 20 \"$out/responder.log\""
     fi
     say "servers up after ${t}s."
+    # A Guardian Rises' post-game screens in an Orbit session, as on Our servers. It ends with the activity host.
+    if [[ "$want" == orbit ]]; then
+        python3 -I "$D1_SRC/tools/ps4_setup/d1-postgame-watch.py" "$out" "$out" "$D1_SRC/ps4/fixtures/56578" "$ah_pid" \
+            </dev/null >>"$out/postgame-watch.err.log" 2>&1 & pids+=($!)
+        write_pidfile
+    fi
     # The game gets the CPU first when the activity host or the responders are busy at the same time.
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}; network: $NET). Starting the game; press X at the title."
@@ -900,7 +909,7 @@ native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native
         fi
     fi
     [[ -x "$nd/d1native" ]] || die "Run without the emulator: d1native is not built in $nd"
-    D1_EMU_BIN="$nd/d1native-emu.sh"; D1_FPS60=1
+    D1_EMU_BIN="$nd/d1native-emu.sh"; D1_FPS60=1; native_start=1
     say "d1native stands in for the emulator (Settings: Run without the emulator)"
 }
 
