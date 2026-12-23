@@ -121,7 +121,7 @@ pf_objective_penthouse_generic.finish()`,
       comment: `the close. One objective, interact (the placement's object with its filter, an interaction: an object with an interactable bound to it). The capture shows the close touch the rows o_penthouse_ai_dummy, o_ghost_bottom_cage, o_ghost_top_cage and the interaction's object: what that does is not written. The mission then ends, by our choice (nothing observed says how the close ends it): the lifetime ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: ["pf_objective_penthouse_interact"],
       instances: [[`${W}_interact`, "pf_placement_penthouse_interact"]],
-      userImport: [listenerBind(W, W, "phase_m03_penthouse_close", "pf_placement_penthouse_interact", "pf_objective_penthouse_interact")].filter(Boolean).map((b) => b.line),
+      userImport: [listenerBind(W, W, "phase_m03_penthouse_close", "pf_placement_penthouse_interact", "pf_objective_penthouse_interact")].map((b) => b.line),
       decls: [["object", "o_penthouse_ai_dummy"], ["object", "o_ghost_bottom_cage"], ["object", "o_ghost_top_cage"]],
       body: `o_penthouse_ai_dummy.create()
 pf_objective_penthouse_interact.announce()

@@ -168,7 +168,7 @@ def squad_gone(sq):
     if sq == sq_plat_wide_support3:
         return cw_3.gone(sq_plat_wide_support3, "sq_plat_wide_support3", false, "")
     if sq == sq_plat_wide_cloud:
-        return cw_4.gone(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "")
+        return cw_4.skip("sq_plat_wide_cloud")
     if sq == sq_plat_thin_support1:
         return cw_5.gone(sq_plat_thin_support1, "sq_plat_thin_support1", false, "")
     if sq == sq_plat_thin_support2:
@@ -215,7 +215,6 @@ script carry_clock():
         held = cw_1.observe(sq_plat_wide_support1, "sq_plat_wide_support1", false, "") or held
         held = cw_2.observe(sq_plat_wide_support2, "sq_plat_wide_support2", false, "") or held
         held = cw_3.observe(sq_plat_wide_support3, "sq_plat_wide_support3", false, "") or held
-        held = cw_4.observe(sq_plat_wide_cloud, "sq_plat_wide_cloud", false, "") or held
         held = cw_5.observe(sq_plat_thin_support1, "sq_plat_thin_support1", false, "") or held
         held = cw_6.observe(sq_plat_thin_support2, "sq_plat_thin_support2", false, "") or held
         held = cw_7.observe(sq_warpgate1_support1, "sq_warpgate1_support1", false, "") or held

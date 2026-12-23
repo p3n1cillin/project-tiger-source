@@ -90,7 +90,7 @@ pf_objective_goto.finish()`,
       comment: `the gatehouse, slice 72. Three objectives in the order one run of the live capture shows them: the wall (a volume with its own trigger), the ambush and the door button (its placement, pf_placement_button_door, is an object with its filter in this phase). The three waves and the mini-boss of ${GATE} (served in that run on the entry to 72, in that order) are placed as the ambush starts, each once the one before is dead (ours), and the ambush is done once they are dead; the button's placement is placed as it starts and the objective is done once a player has used it (ours). What using it does in the world is not written.`,
       objectives: ["pf_trigger_wall", "pf_gen_obj_ambush", "pf_objective_button_door"],
       instances: [[`${W}_interact`, "pf_placement_button_door"]],
-      userImport: [listenerBind(W, W, "phase_6_gatehouse", "pf_placement_button_door", "pf_objective_button_door")].filter(Boolean).map((b) => b.line),
+      userImport: [listenerBind(W, W, "phase_6_gatehouse", "pf_placement_button_door", "pf_objective_button_door")].map((b) => b.line),
       encs: [GATE],
       body: `${GATE}.place_doors()
 pf_trigger_wall.announce()
@@ -142,7 +142,7 @@ pf_gen_obj_clear.finish()`,
       comment: `the warbase's top. Three objectives in the order one run of the live capture shows them: button b (placement pf_placement_button_b), kill the boss and button c (placement pf_placement_button_c); the placements are objects with their filters in this phase. Each button's placement is placed as its objective starts and the objective is done once a player has used it (ours). The boss steps of ${WAR} (served in that run, in that order: the two pre-boss squads, the boss intro, the boss, its reinforcement, the second dropship, the first boss wave, the first dropship and the second boss wave) are placed as the kill starts, behind pt_preboss and pt_boss (read from the names, ours); the kill is done once the boss is dead (ours). The invulnerability hop-on (ho_ultra_invuln) is not written: no verb of its type is known.`,
       objectives: ["pf_objective_button_b", "pf_kill_boss", "pf_objective_button_c"],
       instances: [[`${W}_interact`, "pf_placement_button_b"], [`${W}_interact`, "pf_placement_button_c"]],
-      userImport: [["pf_placement_button_b", "pf_objective_button_b"], ["pf_placement_button_c", "pf_objective_button_c"]].map(([p, l]) => listenerBind(W, W, "phase_8_warbase", p, l)).filter(Boolean).map((b) => b.line),
+      userImport: [["pf_placement_button_b", "pf_objective_button_b"], ["pf_placement_button_c", "pf_objective_button_c"]].map(([p, l]) => listenerBind(W, W, "phase_8_warbase", p, l)).map((b) => b.line),
       encs: [WAR],
       body: `pf_objective_button_b.announce()
 pf_placement_button_b.arm()
