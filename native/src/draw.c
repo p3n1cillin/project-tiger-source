@@ -1584,10 +1584,10 @@ static void dma_read_locked(u64 a, void* out, u64 len) {
 }
 void d1_draw_dma_read(u64 a, void* out, u64 len) {
     if (d1_split) {
-        if (!pend_hit(a, len)) { memcpy(out, (const void*)(uintptr_t)a, len); return; }
+        if (!pend_hit(a, len)) { guest_copy(out, a, len); return; }
         d1_split_drain(DRAIN_DMA);
     }
-    if (!D.ndma || a >= D.dma_hi || a + len <= D.dma_lo || !dma_bits_maybe(D.dma_bd, a, len)) { memcpy(out, (const void*)(uintptr_t)a, len); return; }
+    if (!D.ndma || a >= D.dma_hi || a + len <= D.dma_lo || !dma_bits_maybe(D.dma_bd, a, len)) { guest_copy(out, a, len); return; }
     if (holding()) { dma_read_locked(a, out, len); return; }  // from inside a draw
     pthread_mutex_lock(&D.m);
     dma_read_locked(a, out, len);
