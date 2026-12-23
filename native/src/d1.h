@@ -160,6 +160,7 @@ u64 d1_gpu_work_current(void);  // the number of the one it is executing
 typedef struct { u32 buttons; u8 lx, ly, rx, ry, l2, r2; } PadState;
 void d1_input_get(PadState* out);
 int d1_input_loop(volatile int* game_running);
+void d1_input_check(void);  // ends the program when SDL3 is missing (unless D1_NO_WINDOW)
 int d1_input_window_pixels(u32* w, u32* h);
 void d1_status_note_file(const char* path);
 const char* d1_status_line(void);

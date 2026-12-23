@@ -701,7 +701,7 @@ void d1vk_geo_init(int timeline) {
 
 static u64 (*g_regions)[4];
 // see d1vk_set_extra_map
-static struct { u64 va, len, dev; int bad; } extra;
+static struct { u64 va, len, dev; _Atomic int bad; } extra;  // bad: also read while a command stream is read (d1vk_extra_ok)
 // Imports whose map is gone. The frame being recorded may still name their buffer (an index buffer, a target
 // waiting to be copied back) and waiting for the GPU doesn't cover it, so they are kept for two seconds.
 static struct { VkBuffer buf; VkDeviceMemory mem; u64 t; } g_dead[MAX_IMPORTS];

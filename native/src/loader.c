@@ -1325,6 +1325,7 @@ int main(int argc, char** argv) {
     pthread_attr_t attr;
     pthread_attr_init(&attr);
     pthread_attr_setstacksize(&attr, stack);
+    d1_input_check();
     pthread_t t;
     pthread_create(&t, &attr, game_main, NULL);
     pthread_t st;

@@ -17,7 +17,7 @@ class TeleportDeltaSession(unittest.TestCase):
     target = [24, 0x68935472]
 
     def setUp(self):
-        folder = tempfile.TemporaryDirectory()
+        folder = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)  # a handler may still be writing its run there (Windows)
         self.addCleanup(folder.cleanup)
         self.folder = Path(folder.name)
         self.control = self.folder / "control.jsonl"
