@@ -607,7 +607,8 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
                 Sort-Object Name | Select-Object -Last 1
             if ($python -and $run) {
                 $watch = @('-I', (Join-Path $Setup 'd1-postgame-watch.py'), $run.FullName, (Join-Path $run.FullName 'boot'), (Get-Loc Fixtures), '0')
-                Start-Process -FilePath $python -WindowStyle Hidden -ArgumentList @($watch | ForEach-Object { ConvertTo-D1ProcessArg $_ }) | Out-Null
+                Start-Process -FilePath $python -WindowStyle Hidden -ArgumentList @($watch | ForEach-Object { ConvertTo-D1ProcessArg $_ }) `
+                    -RedirectStandardError (Join-Path $run.FullName 'boot\postgame-watch.err.log') | Out-Null
             }
             else { Write-Warning 'The screens after A Guardian Rises will stay empty: no Python or no run folder for the post-game watch.' }
         }
