@@ -108,6 +108,15 @@ fn unix_now() -> UnixSeconds {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
+/// The items of a loot list without the manifest's pseudo rewards (Experience, the Reputations, "XP Bonus"): they name
+/// progress, not an item the store can hold.
+fn real_items(items: &[u32]) -> Vec<u32> {
+    const XP_BONUS: u32 = 1_315_532_320;
+    const NAMED: &str = include_str!("../../d1-responder/data/social/reward-items.tsv");
+    let pseudo = |h: u32| h == XP_BONUS || NAMED.lines().any(|l| l.split('\t').nth(1).and_then(|c| c.parse().ok()) == Some(h));
+    items.iter().copied().filter(|&h| !pseudo(h)).collect()
+}
+
 /// One activity instance's run.
 pub struct RunDriver {
     run: ActivityRun,
@@ -269,13 +278,15 @@ impl RunDriver {
 
     /// `D1_RAID_LOOT_PUSH`: each [`Effect::Rewards`] becomes one `items=` grant line for its
     /// character (`source=encounter:<id>`; `source=chest` for the raid's chest, whose encounter id
-    /// is empty). The loot lists are the definition's labelled community stand-ins. A locked
+    /// is empty). The loot lists are the definition's labelled community stand-ins, less the manifest's
+    /// pseudo rewards ([`real_items`]). A locked
     /// encounter ([`Effect::RewardsLocked`]) sends nothing.
     fn push_loot(&self, fx: &[Effect]) {
         let Some(f) = &self.loot_push else { return };
         let page = self.run.definition().community_page.clone();
         for e in fx {
             let Effect::Rewards { character, encounter, items } = e else { continue };
+            let items = &real_items(items);
             let Some(c) = self.players.get(character) else {
                 tracing::warn!("activity framework: loot for character {character:#018x}, who is not in the run");
                 continue;
@@ -354,6 +365,12 @@ mod tests {
             .collect();
         v.sort_by(|a, b| a.id.cmp(&b.id));
         v.into_iter().next()
+    }
+
+    #[test]
+    fn pseudo_rewards_are_not_loot() {
+        assert_eq!(real_items(&[3_006_793_116, 101, 1_315_532_320, 3_110_575_382, 202]), [101, 202]);
+        assert!(real_items(&[3_006_793_116]).is_empty(), "nothing is forwarded");
     }
 
     #[test]
