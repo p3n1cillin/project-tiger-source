@@ -267,7 +267,7 @@ _T_BLOCK = r'''    if [[ "$session" == together ]]; then   # Project Tiger: Nati
 
 def together_patch(text):
     """(script with the together session, None) or (the script unchanged, why it could not be added)."""
-    if "orbit|mission1|tower|together)" in text:
+    if re.search(r"orbit\|mission1\|tower\|together[|)]", text):
         return text, None                    # the release has it already
     if text.count(_T_CASE) != 1 or text.count(_T_BAD) != 1 or text.count(_T_READY) != 1:
         return text, "this release's d1-linux.sh has changed where Play together goes"
