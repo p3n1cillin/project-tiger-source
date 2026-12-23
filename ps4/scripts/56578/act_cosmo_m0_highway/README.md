@@ -95,7 +95,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 - The dialogue and music sequences (`0x3c2f5ed5`) other than the Ghost's lines inside the Wall, the objectives' own incoming and completion lines beyond waiting on them.
 - The intro's cinematics, the weapon cinematic and its trigger, the gating trigger and volume, the wall monitor and the skeleton object.
-- The breach's 14 squads that never change in that run, its objects (the controls, lights, cables, tripwires, grates, chest and invisible light), its 21 triggers, the sequences and the ghost performance.
+- The breach's 14 squads that never change in that run, its objects (the controls, lights, cables, tripwires, grates and invisible light; the weapon chest is placed), its 21 triggers, the sequences and the ghost performance.
 - The graveyard's squads that never change (the dropships and the drop-down), the ketch, signal flare and gantry objects, the ten triggers, the skiff passenger and the objective.
 - The hangar's gating, exit and ship objects, the placement's filter, the four triggers and the objective; the highway bundle's ghost objects, ghost squad and performance, and its triggers.
 - The squad groups (the rows list no children).
