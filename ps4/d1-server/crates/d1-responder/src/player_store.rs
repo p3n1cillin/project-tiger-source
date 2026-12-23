@@ -6259,7 +6259,7 @@ fn equip_follows_push() -> bool {
 }
 
 /// The instance a profile object wears in equipped entry `i` (0 = none).
-fn equipped_at(object: &[u8], i: usize) -> u64 {
+pub(crate) fn equipped_at(object: &[u8], i: usize) -> u64 {
     let p = layout::EQUIPPED + 8 * i;
     object.get(p..p + 8).map_or(0, |b| u64::from_le_bytes(b.try_into().expect("8 bytes")))
 }

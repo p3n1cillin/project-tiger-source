@@ -812,7 +812,13 @@ pub fn adopt_store_state(items: Vec<u64>, what: &str) -> bool {
         });
         let soid = sidecar.as_ref().map(|s| s.0);
         match publish(st, sidecar, what, None) {
-            Ok(()) => tracing::warn!("      ⭐ {what}: account and profile pushed{}", soid.map(|s| format!(" with item {s:#x}")).unwrap_or_default()),
+            Ok(()) => {
+                tracing::warn!("      ⭐ {what}: account and profile pushed{}", soid.map(|s| format!(" with item {s:#x}")).unwrap_or_default());
+                // A first weapon arrives equipped: without this it is in the menu but not in the hands.
+                if let Some(s) = soid.filter(|s| is_worn(&st.profile, *s)) {
+                    follow_equipped(&st.profile, s);
+                }
+            }
             Err(e) => tracing::warn!("      ⛔ {what}: the push failed: {e:#}"),
         }
     }
@@ -1074,17 +1080,27 @@ pub fn on_equip(req: Vec<u8>) {
                 // The Guardian in the world follows the peer card and character object, not the
                 // profile: with the store on, they follow the equip too (pushed on the next echo).
                 if crate::player_store::enabled() && !superseded() {
-                    if let Some((content, index)) = equipped_entry(&st.profile, instance) {
-                        spawn_as_player(move || match crate::player_store::follow_equip(instance, content, index) {
-                            Ok(w) => tracing::warn!("      ⭐⭐ EQUIP LOADOUT: {w}"),
-                            Err(e) => tracing::warn!("      ⛔ equip: the in-world loadout did not follow ({e:#}); it follows at the next sign-on"),
-                        });
-                    }
+                    follow_equipped(&st.profile, instance);
                 }
             }
             Err(e) => tracing::warn!("      ⛔ equip NOT applied: {e}"),
         }
     });
+}
+
+/// Whether a decoded profile has `instance` equipped, not only carried.
+fn is_worn(profile: &[u8], instance: u64) -> bool {
+    equipped_entry(profile, instance).is_some_and(|(_, index)| crate::player_store::equipped_at(profile, index) == instance)
+}
+
+/// The in-world loadout follows the just equipped `instance`, on its own thread.
+fn follow_equipped(profile: &[u8], instance: u64) {
+    if let Some((content, index)) = equipped_entry(profile, instance) {
+        spawn_as_player(move || match crate::player_store::follow_equip(instance, content, index) {
+            Ok(w) => tracing::warn!("      ⭐⭐ EQUIP LOADOUT: {w}"),
+            Err(e) => tracing::warn!("      ⛔ equip: the in-world loadout did not follow ({e:#}); it follows at the next sign-on"),
+        });
+    }
 }
 
 /// The content index and equipped-array entry of `instance` in a decoded profile, when it sits in a
@@ -1741,6 +1757,24 @@ pub(crate) fn on_social(id: u16, req: Vec<u8>) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn only_an_equipped_item_counts_as_worn() {
+        let mut profile = vec![0u8; crate::progression::layout::OBJECT_BYTES];
+        // The first slot of a bucket with an equipped entry.
+        let (slot, index) = (0..340usize)
+            .find_map(|s| {
+                let mut p = profile.clone();
+                p[super::PROFILE_SLOTS + 32 * s + 8] = 0xAA;
+                super::equipped_entry(&p, 0xAA).map(|(_, i)| (s, i))
+            })
+            .expect("a slot with an equipped entry");
+        profile[super::PROFILE_SLOTS + 32 * slot + 8] = 0xAA;
+        assert!(!super::is_worn(&profile, 0xAA), "carried only");
+        profile[crate::progression::layout::EQUIPPED + 8 * index] = 0xAA;
+        assert!(super::is_worn(&profile, 0xAA));
+        assert!(!super::is_worn(&profile, 0), "no item");
+    }
+
     #[test]
     fn an_account_push_is_skipped_only_for_the_same_account() {
         let dir = std::env::temp_dir().join(format!("d1-account-dedup-{}", std::process::id()));
