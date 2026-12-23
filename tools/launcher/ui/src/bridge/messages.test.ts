@@ -60,6 +60,27 @@ describe("state/display", () => {
   });
 });
 
+describe("state/controls", () => {
+  it("accepts the settings and rejects bad shapes", () => {
+    const c = { pcLayout: true, kbmPrompts: false, invertY: false, lookSens: "", adsSens: "0.6", saved: false, error: "" };
+    expect(parseHostMessage({ type: "state/controls", payload: c })).toEqual({ type: "state/controls", payload: c });
+    for (const bad of [{ pcLayout: "1" }, { lookSens: 1 }, { saved: undefined }, { error: 5 }]) {
+      expect(parseHostMessage({ type: "state/controls", payload: { ...c, ...bad } })).toBeNull();
+    }
+  });
+});
+
+describe("state/game", () => {
+  it("accepts the settings and rejects bad shapes", () => {
+    const g = { discord: true, native: false, towerNpcs: true, startItems: false, saved: false, error: "" };
+    expect(parseHostMessage({ type: "state/game", payload: g })).toEqual({ type: "state/game", payload: g });
+    expect(parseHostMessage({ type: "state/game", payload: { ...g, unsupported: ["native"] } })).not.toBeNull();
+    for (const bad of [{ discord: "1" }, { unsupported: ["discord"] }, { startItems: undefined }, { error: 5 }]) {
+      expect(parseHostMessage({ type: "state/game", payload: { ...g, ...bad } })).toBeNull();
+    }
+  });
+});
+
 describe("home/open targets", () => {
   it("are exactly the six the hosts accept", () => {
     expect([...HOME_TARGETS]).toEqual(["settings", "setup", "report-send", "report-save", "activities", "known-issues"]);

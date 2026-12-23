@@ -70,6 +70,37 @@ export interface DisplayState extends DisplaySettings {
   error: string;        // why a save did not work; "" otherwise
 }
 
+// The Controls settings. The page sends the whole group back in settings/save-controls.
+export interface ControlsSettings {
+  pcLayout: boolean;    // keys, mouse look and the mouse in menus
+  kbmPrompts: boolean;  // keyboard keys in the game's prompts (experimental; only with the PC layout)
+  invertY: boolean;
+  lookSens: string;     // a plain number above 0 and up to 100 ("0.6"); "" is the default
+  adsSens: string;
+}
+export interface ControlsState extends ControlsSettings {
+  saved: boolean;
+  error: string;
+}
+// The Game settings. The page sends the whole group back in settings/save-game.
+export interface GameSettings {
+  discord: boolean;     // show what I'm playing in Discord
+  native: boolean;      // run without the emulator (experimental)
+  towerNpcs: boolean;   // the characters of all three Tower areas on This PC
+  startItems: boolean;  // the item manager starts with a Test server Play on This PC
+}
+// What this install or system does not have: the page leaves those switches out (native without its files; on macOS also towerNpcs).
+export const GAME_UNSUPPORTED = ["native", "towerNpcs"] as const;
+export type GameUnsupported = (typeof GAME_UNSUPPORTED)[number];
+export interface GameState extends GameSettings {
+  unsupported?: GameUnsupported[];  // absent: everything is there
+  saved: boolean;
+  error: string;
+}
+export function sensitivityOk(text: string): boolean {
+  return text === "" || (text.length <= 12 && /^(\d+\.?\d*|\.\d+)$/.test(text) && Number(text) > 0 && Number(text) <= 100);
+}
+
 export interface Friend { name: string; online: boolean }
 // The server's friends answer; on a failure only `error` is set and the UI keeps the lists it has.
 export interface FriendsUpdate {
@@ -91,6 +122,8 @@ export type HostMessage =
   | { type: "state/update"; payload: UpdateState }
   | { type: "state/info"; payload: InfoState }
   | { type: "state/display"; payload: DisplayState }
+  | { type: "state/controls"; payload: ControlsState }
+  | { type: "state/game"; payload: GameState }
   | { type: "state/friends"; payload: FriendsUpdate };
 
 export type ClientAction =
@@ -101,6 +134,10 @@ export type ClientAction =
   | { type: "settings/set-language"; payload: { id: number } }
   | { type: "settings/get-display" }
   | { type: "settings/save-display"; payload: DisplaySettings }
+  | { type: "settings/get-controls" }
+  | { type: "settings/save-controls"; payload: ControlsSettings }
+  | { type: "settings/get-game" }
+  | { type: "settings/save-game"; payload: GameSettings }
   | { type: "tools/teleport"; payload: { enabled: boolean } }
   | { type: "tools/open-items" }
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
@@ -155,6 +192,16 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     return whole && flags && known && typeof payload.error === "string" && ["", "off", "borderless", "exclusive"].includes(payload.fullscreen as string)
       ? { type: "state/display", payload: payload as unknown as DisplayState }
       : null;
+  }
+  if (message.type === "state/controls") {
+    const flags = (["pcLayout", "kbmPrompts", "invertY", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    return flags && validStrings(payload, ["lookSens", "adsSens", "error"]) ? { type: "state/controls", payload: payload as unknown as ControlsState } : null;
+  }
+  if (message.type === "state/game") {
+    const flags = (["discord", "native", "towerNpcs", "startItems", "saved"] as const).every((field) => typeof payload[field] === "boolean");
+    const known = payload.unsupported === undefined ||
+      (Array.isArray(payload.unsupported) && payload.unsupported.every((u) => (GAME_UNSUPPORTED as readonly unknown[]).includes(u)));
+    return flags && known && typeof payload.error === "string" ? { type: "state/game", payload: payload as unknown as GameState } : null;
   }
   if (message.type === "state/friends") {
     if (typeof payload.error !== "string") return null;

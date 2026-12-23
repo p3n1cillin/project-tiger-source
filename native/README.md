@@ -30,7 +30,12 @@ On Windows (21 Dec): it builds with MinGW-w64 (`build-win.ps1`), renders the tit
 Vulkan, and reaches Orbit on Our servers through the relay. The Windows launcher runs it with Settings >
 "Run without the emulator (experimental)", from the release's `bin/native/` (d1native under the emulator's file name, with `SDL3.dll`,
 `libssl-3.dll` and `libcrypto-3.dll`); it takes the emulator's `-p PATCH -g eboot.bin` command line and logs to `user/log/shad_log.txt`.
-The Linux launcher (`linux/d1-launcher.py`) has no such toggle yet: `native/Play-Native.sh` is the Linux route.
+The Linux launcher (`linux/d1-launcher.py`) has the same toggle when the source has this `native/` folder: Settings >
+"Run without the emulator (experimental)" (`D1_LAUNCHER_NATIVE=1`). On Our servers and the Test server, Play then builds d1native
+(`make d1native`, only what changed; the first time can take a minute; the output is in `~/.local/share/D1Reimagined/d1native-build.log`)
+and starts it through `d1native-emu.sh` with the 60 Hz client patch. It uses the lab network (the Network step), not a contained one: only the names in
+`tools/ps4_setup/d1-hosts.txt` are redirected, and nothing else is blocked. The setting does not change what `native/Play-Native.sh` runs.
+This PC always uses the emulator. `native/Play-Native.sh` is the separate native launcher.
 Contained network on Windows: with `D1_NET_CONTAINED` (set by the launcher's boot) every host name resolves to the relay and a numeric
 address that is not on this PC is refused. `D1_NET_HOSTS` is not read (all names go to the relay), and `D1_NET_LOW_PORT_OFFSET` is not
 supported, so a PC where another program (often the system's HTTP service) holds port 80 or 443 on 127.77.0.2 can fail to start the relay.
@@ -82,10 +87,14 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 3. Point the script at d1native instead of shadPS4, in `~/.config/d1reimagined/linux.env`:
 
    ```
-   D1_EMU_BIN=/path/to/d1native/d1native-emu.sh
+   D1_EMU_BIN=/path/to/project-tiger-source/native/d1native-emu.sh
    D1_PLAYER_NAME=YourGuardian
    D1_LAUNCHER_ITEMS_PORT=8778      # optional: the item manager on Our servers (F10 > Tester)
    ```
+
+   If you run the Linux release ZIP rather than the source checkout, set `D1_USE_OWN=1`
+   in the same file. This also keeps your own `D1_SRC`, `D1_EMU` and `D1_SERVER_BIN`;
+   configure those for your build instead of relying on the ZIP defaults.
 
 4. Start as usual: `linux/d1-linux.sh hosted orbit` (Our servers) or `linux/d1-linux.sh run`
    (This PC). The log is the run folder's `emulator.log`.
@@ -168,7 +177,9 @@ Useful environment variables:
 d1native opens a window through SDL3, loaded at runtime, and shows the game's picture in it
 (`D1_GPU=null` shows the old info screen instead: live status, the controller state as the game
 sees it, and the last 40 log lines). It takes keyboard and mouse input. A
-gamepad is picked up automatically (hot-plug works) and doesn't need window focus.
+gamepad is picked up automatically and doesn't need window focus. By default only the first
+gamepad SDL lists is tried. Set `D1_PAD_TRY_ALL=1` to try the others in order if it cannot be
+opened. This changes discovery only; it is not a fix for a freeze when a controller is plugged in.
 `D1_NO_WINDOW=1` runs without a window.
 
 Keyboard and mouse follow Destiny 2's PC defaults wherever D1 has the same action (the layout
@@ -267,7 +278,8 @@ To use the This PC servers, let `d1-linux.sh` start them and run d1native in pla
 emulator:
 
 ```
-D1_EMU_BIN=$HOME/Projects/Destiny1Native/d1native/d1native-emu.sh  path/to/project-tiger-source/linux/d1-linux.sh run
+# From the root of the source checkout, after configuring linux.env as above:
+./linux/d1-linux.sh run
 ```
 
 `d1native-emu.sh` takes the client patch (`-p`) and the game folder (`-g`) that d1-linux.sh

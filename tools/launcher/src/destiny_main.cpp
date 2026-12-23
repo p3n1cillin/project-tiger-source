@@ -2495,6 +2495,13 @@ void postWebUiState() {
 
 bool webHomeShown();
 void syncWebHome();
+void loadDiscordState();
+
+// The files "Run without the emulator" needs (chooseGameRunner looks for the same two).
+bool webHasNative() {
+    const std::wstring dir = app.root + L"\\bin\\native";
+    return exists(dir + L"\\shadPS4.exe") && exists(dir + L"\\SDL3.dll");
+}
 
 void webUiMessage(const std::string& json) {
     if (!app.webUi) return;
@@ -2535,6 +2542,44 @@ void webUiMessage(const std::string& json) {
         logEvent(ok ? L"settings: Display changed" : L"settings: could not save the Display settings");
         app.webUi->postMessageJson(d1l::encodeDisplayMessage(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(file))), ok,
                                                             ok ? "" : "The settings file could not be written."));
+        break;
+    }
+    case d1l::ActionType::GetControls:
+        app.webUi->postMessageJson(d1l::encodeControlsMessage(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))), false, ""));
+        break;
+    case d1l::ActionType::SaveControls: {  // the Controls page: its own keys only
+        const std::wstring file = settingsFile();
+        auto knobs = d1l::parseKnobs(readFile(file));
+        const d1l::LauncherSettings before = d1l::settingsFromKnobs(knobs);
+        const d1l::LauncherSettings& now = action.controls;
+        d1l::setControlsKnobs(knobs, now);
+        std::error_code ec;
+        if (!file.empty()) std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
+        const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
+        std::string problem = ok ? "" : "The settings file could not be written.";
+        if (ok) {  // a value changed here beats the one the F10 panel kept for it, as on the ImGui screen
+            const std::string kept = readFile(panelFile().wstring());
+            const std::string left = d1l::withoutMouseKeys(kept, now.lookSens != before.lookSens, now.adsSens != before.adsSens, now.invertY != before.invertY);
+            if (!kept.empty() && left != kept && !d1l::writeDurable(panelFile(), left)) problem = "Saved, but the values kept from the game's F10 panel could not be updated.";
+        }
+        logEvent(ok ? L"settings: Controls changed" : L"settings: could not save the Controls settings");
+        app.webUi->postMessageJson(d1l::encodeControlsMessage(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(file))), ok, problem));
+        break;
+    }
+    case d1l::ActionType::GetGame:
+        app.webUi->postMessageJson(d1l::encodeGameMessage(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()))), webHasNative(), false, ""));
+        break;
+    case d1l::ActionType::SaveGame: {  // the Game page: its own keys only
+        const std::wstring file = settingsFile();
+        auto knobs = d1l::parseKnobs(readFile(file));
+        d1l::setGameKnobs(knobs, action.game);
+        std::error_code ec;
+        if (!file.empty()) std::filesystem::create_directories(std::filesystem::path(file).parent_path(), ec);
+        const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
+        logEvent(ok ? L"settings: Game changed" : L"settings: could not save the Game settings");
+        loadDiscordState();
+        app.webUi->postMessageJson(d1l::encodeGameMessage(d1l::settingsFromKnobs(d1l::parseKnobs(readFile(file))), webHasNative(), ok,
+                                                         ok ? "" : "The settings file could not be written."));
         break;
     }
     case d1l::ActionType::TestTool:

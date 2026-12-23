@@ -178,6 +178,17 @@ def write_env(updates):
     CONF.write_text("\n".join(out) + "\n")
 
 
+def discord_on(env):
+    """Settings > Show what I'm playing in Discord: on unless the file says 0, in the setting or in an older D1_DISCORD (settingsFromKnobs in
+    the Windows launcher, and what export_discord_knobs in the start scripts does)."""
+    return env.get("D1_LAUNCHER_DISCORD") != "0" and env.get("D1_DISCORD") != "0"
+
+
+def discord_lines(on, old):
+    """The settings lines for that switch. Turning it on also removes a saved D1_DISCORD=0, which would keep it off."""
+    return {"D1_LAUNCHER_DISCORD": "" if on else "0", **({"D1_DISCORD": ""} if on and old.get("D1_DISCORD") == "0" else {})}
+
+
 def data_dir(env=None):
     env = env if env is not None else read_env()
     default = Path.home() / "Library" / "Application Support" / "D1Reimagined" if MAC else Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "D1Reimagined"
@@ -371,9 +382,26 @@ def ports_ok():
 _contained_cache = {}
 
 
+def native_folder(env):
+    """The native/ folder of the source (d1native, built on the first start that uses it), or None: not on macOS, and not without it."""
+    src = env.get("D1_SRC", "")
+    if MAC or not src:
+        return None
+    d = Path(src) / "native"
+    emu = d / "d1native-emu.sh"
+    return d if (d / "Makefile").is_file() and emu.is_file() and os.access(emu, os.X_OK) else None      # native_files in d1-linux.sh
+
+
+def native_on(env):
+    """Settings > Run without the emulator: d1-linux.sh hosted starts d1native, which has no contained network of its own on Linux."""
+    return env.get("D1_LAUNCHER_NATIVE") == "1" and native_folder(env) is not None
+
+
 def emu_contained(env):
     """(carries the contained network, can move ports 80/443), as d1-linux.sh will see it. An AppImage is read once the script
     has unpacked it; until then the CI-built one (which has both) is assumed."""
+    if native_on(env):
+        return (False, False)
     net = env.get("D1_MAC_NET" if MAC else "D1_LINUX_NET", "auto")
     if net == "lab":
         return (False, False)
@@ -733,6 +761,11 @@ FRIENDLY = [
     (r"the relay ended \(exit", "The connection to the project's servers ended.", "Press Play to reconnect."),
     (r"servers not reachable after|a server exited early", "The local servers did not start.",
      "Open Diagnostics > Copy bug report and send it to the project."),
+    (r"building d1native (failed|needs)", "The native game runner could not be built.",
+     "The log says what is missing. Or turn off Run without the emulator in Settings."),
+    (r"earlier build of d1native is still running", "The native game runner is still being built.", "Wait a minute, then press Play again."),
+    (r"D1_LINUX_NET=contained does not go with d1native", "This network setting does not go with Run without the emulator.",
+     "Clear Network in Settings, or turn off Run without the emulator."),
     (r"set D1_(GAME|SRC|EMU)", "A folder is not set.", "Choose your game folder on the Setup page."),
 ]
 
@@ -745,6 +778,8 @@ def friendly(line):
 
 
 PROGRESS = [
+    (r"d1native: checking the build", "Building the native game runner (the first time can take a minute)..."),
+    (r"Playing with the emulator\.$", "Run without the emulator needs Our servers or the Test server. Playing with the emulator."),
     (r"unpacking the emulator", "Unpacking the emulator (once)..."),
     (r"connecting to our servers", "Connecting to the project's servers..."),
     (r"relay ready", "Connected. Starting the game..."),
@@ -3010,7 +3045,7 @@ class Launcher(QMainWindow):
         self.stage_timer.setSingleShot(True)
         self.stage_timer.timeout.connect(self.stage_in_background)
         self.start_background_work()
-        if read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and self.rb_local.isChecked():
+        if self.web is None and read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and self.rb_local.isChecked():     # (with the web UI: ui_home_play)
             QTimer.singleShot(1500, lambda: self.start_items(quiet=True) if not self.items_running() else None)
 
     # ---------------------------------------------------------------- basics
@@ -3381,6 +3416,9 @@ class Launcher(QMainWindow):
         for i in range(self.session.count()):
             if self.session.itemData(i) == session:
                 self.session.setCurrentIndex(i)
+        # "Start the item manager by itself", as on Windows: with a Test server Play on This PC, so it opens that server's own Guardian (D1_STORE_SUFFIX)
+        if mode == "test-this-pc" and read_env().get("D1_LAUNCHER_START_ITEMS") == "1" and not self.items_running():
+            self.start_items(quiet=True)
         if session == "test-together":                # a button of the Test server's card, never an entry of the session list
             self.on_play(shared=session)
         else:
@@ -3398,16 +3436,39 @@ class Launcher(QMainWindow):
     def ui_save_display(self, act):
         old = read_env()
         upd = with_older_names(bridge.display_to_env(act))
+        error = self.save_page(upd)
+        self.ui_send(bridge.display_message(read_env(), MAC, saved=not error, error=error))
+        if not error:
+            self.apply_render_size(old, upd)
+
+    # settings/get-controls and settings/save-controls: the Controls page, the same way
+    def ui_get_controls(self, act):
+        self.ui_send(bridge.controls_message(read_env()))
+
+    def ui_save_controls(self, act):
+        error = self.save_page(bridge.controls_to_env(act))
+        self.ui_send(bridge.controls_message(read_env(), saved=not error, error=error))
+
+    # settings/get-game and settings/save-game: the Game page, the same way
+    def ui_get_game(self, act, saved=False, error=""):
+        env = read_env()
+        self.ui_send(bridge.game_message(env, discord_on(env), native_folder(env) is not None, MAC, saved, error))
+
+    def ui_save_game(self, act):
+        error = self.save_page({**bridge.game_to_env(act), **discord_lines(act["discord"], read_env())})
+        self.ui_get_game(act, saved=not error, error=error)
+        self.refresh_all()              # without the emulator needs the Network step
+
+    def save_page(self, upd):
+        """Write one settings page's keys; "" or why it did not work. The Qt Settings window then shows (and would save) the same values."""
         try:
             write_env(upd)
         except OSError as e:
-            self.say(f"settings: could not save the Display settings ({e.strerror})")
-            self.ui_send(bridge.display_message(old, MAC, error="The settings file could not be written."))
-            return
-        self.load_settings()                # the Settings window shows (and would save) the same values
+            self.say(f"settings: could not save ({e.strerror})")
+            return "The settings file could not be written."
+        self.load_settings()
         self.say(f"settings saved to {CONF}")
-        self.ui_send(bridge.display_message(read_env(), MAC, saved=True))
-        self.apply_render_size(old, upd)
+        return ""
 
     # tools/teleport: the Settings switch "F10 test teleport" (D1_TELEPORT)
     def ui_tools_teleport(self, act):
@@ -3669,9 +3730,19 @@ class Launcher(QMainWindow):
             self.f["D1_LAUNCHER_TOWER_NPCS"] = Switch()
             cl.addWidget(toggle_row("Tower characters", "On This PC, an Orbit session places the characters of all three Tower areas (the Cryptarch, "
                                     "the Postmaster, the Gunsmith...), not only Tower North's. On by default.", self.f["D1_LAUNCHER_TOWER_NPCS"]))
+            self.f["D1_LAUNCHER_DISCORD"] = Switch()
+            cl.addWidget(toggle_row("Show what I'm playing in Discord", "Discord rich presence: \"Playing Project Tiger\" with where you are "
+                                    "(In orbit, The Tower, a mission). Discord's own activity sharing must be on too. On by default.",
+                                    self.f["D1_LAUNCHER_DISCORD"]))
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
-            cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
-                                    "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
+            cl.addWidget(toggle_row("Start the item manager with the launcher", "With a Test server Play on This PC, starts the item manager too "
+                                    "(in this older window without the web screen: when the launcher starts). It ends when the launcher closes. Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
+            if native_folder(read_env()) is not None:
+                self.f["D1_LAUNCHER_NATIVE"] = Switch()
+                cl.addWidget(toggle_row("Run without the emulator (experimental)", "Plays with d1native, built from this source's native folder on the "
+                                        "first start that uses it (about a minute; needs gcc, make and the Vulkan development files). Our servers and "
+                                        "the Test server only; This PC always uses the emulator. Uses the 60 Hz game clock. Off by default.",
+                                        self.f["D1_LAUNCHER_NATIVE"]))
             self.f["D1_TELEPORT"] = Switch()
             cl.addWidget(toggle_row("F10 test teleport (Test server only)", "Adds a Teleport forward button to the in-game F10 panel, for getting past "
                                     "stuck doors and checking load zones. Testing only.", self.f["D1_TELEPORT"]))
@@ -4046,6 +4117,7 @@ class Launcher(QMainWindow):
         if not REL and (not self.f["D1_SRC"].text() or not self.f["D1_EMU"].text()):
             self.autodetect(quiet=True)
         self.on_dev_toggle()
+        self.f["D1_LAUNCHER_DISCORD"].setChecked(discord_on(env))
         self.validate_paths()
         self.update_key_state()
 
@@ -4116,6 +4188,7 @@ class Launcher(QMainWindow):
             # the bundled source and emulator are found by themselves: keep old paths out of linux.env
             for k in ("D1_SRC", "D1_EMU", "D1_EMU_BIN", "D1_SERVER_BIN"):
                 upd[k] = ""
+        upd.update(discord_lines(self.f["D1_LAUNCHER_DISCORD"].isChecked(), old))
         width, _x, height = self.size_choice.value().partition("x")
         upd["D1_LAUNCHER_WIDTH"], upd["D1_LAUNCHER_HEIGHT"] = ("", "") if (width, height) == ("1920", "1080") else (width, height)   # 1920x1080 is the default: no line
         if not upd["D1_FPS_FAST_GUARD"]:
@@ -4557,7 +4630,7 @@ class Launcher(QMainWindow):
             if not quiet:
                 QMessageBox.warning(self, "Items", "Could not find where the game's data is. Set your game folder in Setup first.")
             else:
-                self.say("items: not started with the launcher (the game's data was not found; set the game folder in Setup)")
+                self.say("items: not started by itself (the game's data was not found; set the game folder in Setup)")
             return
         penv = QProcessEnvironment.systemEnvironment()
         for line in r.stdout.splitlines():
@@ -4603,7 +4676,7 @@ class Launcher(QMainWindow):
             return
         self.items_timer.stop()
         if getattr(self, "items_quiet", False):
-            self.say("items: the item manager is up (started with the launcher)")
+            self.say("items: the item manager is up (started by itself, Settings)")
             return
         QDesktopServices.openUrl(QUrl(self.items_url))
         self.set_banner("Item manager opened in your browser. It ends when this launcher closes.", "ok")
