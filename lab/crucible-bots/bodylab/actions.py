@@ -102,6 +102,9 @@ class Actions:
             i = c.rindex(tgt)
             c[i:i + 8] = struct.pack('<Q', self.los_code)
         self.p.write(self.code, bytes(c))
+        # in the order they run; the last one jumps to the players update, and that is where the next one is put in (godaim.py)
+        self.chain = [h_ for h_ in (self.code, self.los_code, getattr(self, 'ray_code', None), getattr(self, 'call_code', None),
+                                    self.ops.cave if getattr(self, 'ops', None) else None) if h_]
         self.indices = list(index) if isinstance(index, (list, tuple)) else [index]
         self.index = self.indices[0]
         hdr = struct.pack('<B7xIxxxxI', 0, 0, len(self.indices)).ljust(0x40, b'\0')

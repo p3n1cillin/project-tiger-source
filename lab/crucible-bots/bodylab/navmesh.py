@@ -130,6 +130,7 @@ class NavMesh:
         if len(self.tiles) > 1:
             self._link_overlaps()
         self.islands = self._islands()
+        self.links_changed()
         if bridge > 0:
             self._bridge(bridge)
 
@@ -378,6 +379,32 @@ class NavMesh:
         return c[0] if c else None
 
     # --- planning ------------------------------------------------------------------------------
+    def reaches(self, i, j):
+        """Is there any way from polygon i to polygon j, over the pieces of floor and the links between them? (Crota's
+        Boomers stand on towers no way leads to, and each bot that shot at one looked for it twenty times a second.) The
+        search walks a whole piece of floor before it gives up, this asks once per piece. Kept until links_changed()."""
+        a, b = self.islands[i], self.islands[j]
+        if a == b:
+            return True
+        got = self._reach.get(a)
+        if got is None:
+            if self._links is None:
+                self._links = {}
+                for k, out in enumerate(self.jump):
+                    for link in out:
+                        self._links.setdefault(self.islands[k], set()).add(self.islands[link[0]])
+            got, todo = {a}, [a]
+            while todo:
+                for n in self._links.get(todo.pop(), ()):
+                    if n not in got:
+                        got.add(n)
+                        todo.append(n)
+            self._reach[a] = got
+        return b in got
+
+    def links_changed(self):
+        self._reach, self._links = {}, None
+
     def corridor(self, start_poly, start_pt, goal_poly, goal_pt, avoid=()):
         """A* over polygons; the cost of a step is the distance between the portal midpoints it passes
         (a link costs the walk to it plus LINK_COST). Returns (polygon ids, the crossing at each hop, cost) or None;
@@ -460,6 +487,8 @@ class NavMesh:
         best = None             # several floors under a point (no height given): the cheapest pair wins
         for s in starts:
             for d in goals:
+                if not self.reaches(s[0], d[0]):
+                    continue
                 found = self.corridor(s[0], s[1], d[0], d[1], avoid)
                 if found is not None and (best is None or found[2] < best[0][2]):
                     best = (found, s, d)

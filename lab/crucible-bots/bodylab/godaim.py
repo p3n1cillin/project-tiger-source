@@ -90,17 +90,15 @@ class GodAim:
         update 0x914A80 now goes through this cave, which jumps there."""
         a, base = self.act, self.g.base
         target = struct.pack('<Q', base + actions.TARGET)
-        # since the ray cave sits after the line-of-sight cave, the jump to the players update
-        # is in the RAY cave; looking only in the line-of-sight cave failed ('no jump to 0x914A80'), so the lock-on was
-        # off at the start of every match and the bots aimed with the slow Python aim (in sight but not firing 0.74).
-        # The last cave of the chain that holds the jump is the one to chain after.
+        # The last cave of the chain that holds the jump is the one to chain after. Which caves there are the action cave says itself
+        # (Actions.chain): with a list of its own here, each new cave behind the ray cave took the lock-on away without a word, and the
+        # bots aimed with the slow Python aim (in sight but not firing 0.74).
         host, i = None, -1
-        for h_ in (getattr(a, 'ray_code', None), a.los_code, a.code):
-            if h_:
-                i = self.p.read(h_, 0x200).rfind(target)
-                if i >= 0:
-                    host = h_
-                    break
+        for h_ in reversed(a.chain):
+            i = self.p.read(h_, 0x200).rfind(target)
+            if i >= 0:
+                host = h_
+                break
         if host is None:
             raise OSError('no jump to 0x914A80 in the action caves')  # 56578, unverified
         c = bytearray(CAVE)

@@ -332,6 +332,7 @@ apply_emu_env() {
     for kv in ${chosen[@]+"${chosen[@]}"}; do export "$kv"; done
     # The PC layout off takes its mouse layers with it, as on Windows (the profile turns them on).
     [[ "${D1_PC_LAYOUT:-}" != 0 ]] || unset D1_MOUSE_CURSOR D1_MOUSE_BUTTONS D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_KBM_PROMPTS
+    export D1_VIDEO=1   # the in-game F10 panel at every render size, whatever the profile says, as on Windows
     export_discord_knobs
 }
 
@@ -504,6 +505,7 @@ EOF
 
     ( cd "$D1_EMU"
       apply_emu_env "$out/profile/emulator.env"
+      [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       # macOS: read gamepads as HID devices (needs Terminal in Input Monitoring); Apple's Game Controller
       # framework registered an Xbox Elite Series 2 but passed none of its input. Override with SDL_JOYSTICK_MFI=1.
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"

@@ -1,15 +1,15 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A made-up client for venus_raid_1.test.mjs: the script host with rows that answer as build 56578 does. Squads by generation and running
+// A made-up client for the raids' tests (venus_raid_1, moon_raid_1): the script host with rows that answer as build 56578 does. Squads by generation and running
 // total, members that walk to their task's firing area, objects, hop-ons on what their filters name, sequences that end, boss orders
 // that finish, transports that let their squads out, a hard wipe. No model of the game: nobody shoots back, health and damage are made up.
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578/venus_raid_1");
-// the script host as the full-game profile and the hosted sessions start it for this raid
+const scriptsOf = (activity) => resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578", activity);
+// the script host as the full-game profile and the hosted sessions start it for these raids
 for (const k of [
   "D1_AH_SCRIPTS_MEMBER_STATES", "D1_AH_SCRIPTS_NAMED_SQUADS", "D1_AH_SCRIPTS_SQUAD_COUNTS", "D1_AH_SCRIPTS_PROGRESS",
   "D1_AH_SCRIPTS_ABILITIES", "D1_AH_SCRIPTS_SQUAD_GENERATION", "D1_AH_SCRIPTS_SQUAD_CELLS", "D1_AH_SCRIPTS_CARRIERS",
@@ -22,7 +22,8 @@ const WALK_S = 25; // seconds a member walks to its task (made up: the export ha
 export const T = { squad: 1, member: 2, objective: 3, object: 4, sequence: 5, timer: 17, hopOn: 24, monitor: 28, trigger: 29, filter: 33 };
 
 export class World {
-  constructor({ file, log = false, seed = 1 }) {
+  constructor({ activity, file, log = false, seed = 1 }) {
+    this.activity = activity;
     this.file = file;
     this.ex = JSON.parse(readFileSync(file, "utf8"));
     this.byName = new Map(); this.byKey = new Map(); this.objectives = new Map(); this.squadOf = new Map();
@@ -56,7 +57,7 @@ export class World {
   t() { return (this.now / 10).toFixed(1).padStart(7); }
   say(what, text) { const line = `${this.t()} ${what.padEnd(46)} ${text}`; this.lines.push(line); if (this.logOn) console.log(line); }
   async start(phaseIndex = 0) {
-    await this.sidecar.line(JSON.stringify({ type: "hello", proto: 1, build: "56578", activity: "venus_raid_1", bundles_path: this.file, scripts_dir: SCRIPTS, tick_hz: 10, phase_index: phaseIndex, seed: this.rand }));
+    await this.sidecar.line(JSON.stringify({ type: "hello", proto: 1, build: "56578", activity: this.activity, bundles_path: this.file, scripts_dir: scriptsOf(this.activity), tick_hz: 10, phase_index: phaseIndex, seed: this.rand }));
     await this.send({ type: "start" });
     await this.send({ type: "players", players: [{ key: "a", slot: 0, ready: true }] });
     await this.send({ type: "player_spawned", key: "a" });
@@ -294,6 +295,12 @@ export class World {
     if ((this.zones.get(r.key) ?? 0) === inside) return;
     this.zones.set(r.key, inside); this.say(name, `ZONE ${inside}`); this.report(r, { type: "safe_zone", inside });
   }
+  // the dead are inside nothing: the client says so of every volume somebody was in
+  nobodyInside() {
+    for (const [key, v] of this.mon ?? []) if (v !== "0/false") { const r = this.byKey.get(key); this.report(r, { type: "player_monitor", count: 0 }); this.report(r, { type: "monitor_all", all: false }); }
+    for (const [key, inside] of this.zones ?? []) if (inside) this.report(this.byKey.get(key), { type: "safe_zone", inside: 0 });
+    this.mon?.clear(); this.zones?.clear();
+  }
   engage(name, on = true) { for (const s of this.squads.values()) if (s.row.name === name && !!s.engaged !== on) { s.engaged = on; s.dirty = true; this.say(name, on ? "(sees somebody)" : "(calm)"); } }
   trigger(name) { this.say(name, "TRIGGER"); this.report(this.row(T.trigger, name), { type: "trigger" }); }
   strip(name) { for (const h of this.hopOns.values()) if (h.row.name === name && h.active) { h.stripped = true; this.say(name, "(broken)"); return true; } return false; }
@@ -339,7 +346,7 @@ export class World {
     // the hard wipe: everyone dead while it is armed; with `wipeOff` they respawn by themselves (D1_AH_HARD_WIPE empty)
     if (this.dead && this.armed) {
       this.deadFor = (this.deadFor ?? 0) + 1;
-      if (this.deadFor === 1) { this.say("PARTY", "everyone is dead"); await this.send({ type: "player_died", key: "a" }); }
+      if (this.deadFor === 1) { this.say("PARTY", "everyone is dead"); this.nobodyInside(); await this.send({ type: "player_died", key: "a" }); }
       if (this.deadFor === 70 && !this.wipeOff) { this.wiped += 1; this.say("HARD WIPE", `number ${this.wiped}`); this.squads.clear(); this.actors.clear(); this.mon?.clear(); this.zones?.clear(); await this.send({ type: "hard_wipe" }); }
       if (this.deadFor === 95) { this.dead = false; this.deadFor = 0; await this.send({ type: "player_respawned", key: "a" }); }
     }

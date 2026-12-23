@@ -72,7 +72,8 @@ class Gating(unittest.TestCase):
     def test_both_runners_drop_the_teleport_outside_the_test_modes_and_write_the_language_atomically(self):
         for name in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
             text = (ROOT / name).read_text(encoding="utf-8")
-            self.assertIn('[[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT', text, name)
+            starts = text.count('apply_emu_env "')   # every start of the emulator
+            self.assertEqual(text.count('[[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT'), starts, name)
             self.assertIn("os.replace(tmp, path)", text, name)
             self.assertIn('gen.get("console_language") == lang', text, name)
 

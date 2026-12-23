@@ -191,6 +191,39 @@ no use for the way in below. And it needs:
 
 Without the way in or without the places, `raid.py` gives nobody a job and `holds.py` has the plates, as in any other place.
 
+### In Crota's End (`crota.py`, `hands.py`, `carry.py`)
+
+In `moon_raid_1` each bot has a job for each part, too:
+
+| Part | What they do |
+|---|---|
+| The Hellmouth, the Abyss | On the plate until the bridge stands; from lamp to lamp before you, never long at one (mod.json `raid_lead`, `false`: beside you) |
+| The bridge | One on the plate, one at each totem, the others at the Swordbearer. One takes his sword over and kills the Gatekeeper; three over there hold the far plate for who is left |
+| The hall | With you, the Shriekers first |
+| Ir Yut | Two to each side, to its Wizard and its Shrieker; then all at her |
+| Crota | Boomers, then the Swordbearer. One takes the sword, the others break his shield as it gets to him. The Oversoul is up: everybody at that |
+
+What you do nobody else does: a plate you stand on, a totem you are at, the sword when you go for it. When you stand about for a while they go on without you, as far
+as a part can be done that way.
+
+**How a bot takes a sword.** The game offers what lies on the ground only to the player at the screen. So a bot goes to the sword, holds Square as you would, and then
+its own body's action system is asked for it with the same request the console sends (`bodyops.c`, `TAKE`, made by the game's own thread). Whether it may have it is the
+game's own answer. `carry.py` reads from the game where the swords lie, who has one and for how long.
+
+It needs what the Vault needs (above), with your own files for `moon_raid_1`, and one more: `<world>.squadmap.json` from `lab/script-runner/tools/squadmap.py`, for where the
+squads come from and where they stand. No place of the raid is written down in the code. The lamps of the Abyss have no tool yet: without them (`extra.route` in the places
+file) the bots stay beside you there.
+
+What came with it for every mode:
+
+- **Eye height.** The bots' shots leave from the eye. How high that is was read once from your body when they started, and a Guardian who crouched just then sent every
+  shot over the heads. It is now a number to begin with (`CB_EYE`) that their own hits correct as they play.
+- **Weak spots.** Where each kind of enemy has its weak spot is learned from the critical hits, yours as well. Until then a few heights are tried, never above the head.
+- **What blows up** (Cursed Thrall) is shot while it is far off, and not at all when it is upon a bot.
+- **Edges.** In a raid nobody steps off the floor the walking map knows, sideways or backwards in a fight either (`CB_PIT_GUARD=0`: off).
+- **A gun's damage** goes out with the body's team as well, where `CB_DAMAGE_TEAMS` applies.
+- The coach marks what became of the shots, and the class shares what the best shot of them learned.
+
 ### What came with the raid and changed for every mode
 
 The Crucible, strikes and patrols use the same brains. These are not behind a setting unless one is named. They were seen in the raid
@@ -263,6 +296,7 @@ a row says otherwise.
 | Matchmade Crucible (16 Dec) | A tester on release 0.1.22 (source `1e185823`, emulator `576a1ce`), running this branch's `matchbots.py` and brain: bots filled a **matchmade** Crucible match on the Moon for the first time, and in Private Matches the same day. The tester's verdict: they now play "like bad players, not the unusable ones they were". They still fire and kill, but react slowly after seeing you, rush often (mostly shotgun pushes) and miss a target that stands still by a little. One super was seen. |
 | Crash guards (`guard*.py`) | Each patches a client crash seen after bot rebuilds or in PvE. Each checks the 7-12 bytes it replaces (exactly the bytes its jump overwrites) and that its 14-byte trampoline slot is empty, and refuses to install otherwise. Build 56578 only, unverified. |
 | The Vault of Glass (`raid.py`) | One player with five bots, release 0.1.34 with a host of our own (22 Dec, emulator 0964f419): from the opening to the Gatekeepers' last waves. They hold the plates and the Confluxes, shoot Oracles, take part in the Templar's fight and carry the past's pillar. Still weak: slow at the Oracles, and they die more than a player would. Not seen: Atheon. |
+| Crota's End (`crota.py`) | One player with five bots, release 0.1.34 with a host of our own (emulator 0964f419), started at the bridge: the bridge, the hall and Ir Yut's part to their ends. Every bot picked a sword up by itself and came over; the Gatekeepers died by the sword. Crota was fought and not beaten. Weak: they took long to find a place from which they see Ir Yut's Wizards, and broke Crota's shield at the wrong moment. The Hellmouth and the Abyss: played with an earlier state; there the bots fell off edges and were late at the lamps. |
 
 ## Where help is wanted
 
@@ -283,6 +317,9 @@ a row says otherwise.
 | `bodylab/coach.py` | With no route (raids, arenas): stars and marks per bot change its habits (how early it slows near a place to hold, how far it hunts from you), kept per world |
 | `bodylab/holds.py` | Which places of a raid want holding now (mod.json `holds`), from the script host's call trace and your own volume tables |
 | `bodylab/raid.py`, `bodylab/eyes.py` | The Vault of Glass: one job per bot for each part; where an Oracle can be seen from |
+| `bodylab/crota.py` | Crota's End: one job per bot for each part |
+| `bodylab/hands.py`, `bodylab/carry.py` | A bot picks up a sword, carries it and hits with it; which swords the game has, and in whose hands |
+| `bodylab/sightmap.py` | The walking map as a picture: what stands between two places |
 | `raid/sidecar.mjs`, `raid/raid_state.mjs`, `raid/raid_people.mjs` | The raid's way in: the project's script sidecar with the bots' view of the raid, the volumes' counts and the party's death |
 | `raid/bundletags.py`, `raid/raid_places.py`, `raid/point_sets.py`, `raid/nav_from_packages.py`, `raid/bundle_volumes.py` | Your own places, patrol ways and walking map out of your packages |
 | `bodylab/bodyops.c`, `bodylab/bodyops.py` | Writes into bodies, made by the game's own thread between two frames. The second carries the first compiled; `tests/test_crucible_bots_bodyops.py` runs both on a made-up world and compares |

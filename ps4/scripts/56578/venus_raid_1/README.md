@@ -135,7 +135,7 @@ node --test test/venus_raid_1.test.mjs          # in tools/script-host; the repl
 ```
 
 `D1_BUNDLES_DIR` is the content export folder holding `venus_raid_1.json`. The test compiles the folder, checks
-that every declared member is a row of its bundle with the row's type, and lets a made-up client and party (`venus_raid_1_client.mjs`,
+that every declared member is a row of its bundle with the row's type, and lets a made-up client and party (`raid_client.mjs`,
 `venus_raid_1_parties.mjs`) play the raid from phase 0 to `activity_complete`, through a wipe in the Oracles.
 
 ## Not written (open items)

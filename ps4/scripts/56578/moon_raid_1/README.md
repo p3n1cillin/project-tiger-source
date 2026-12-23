@@ -1,71 +1,77 @@
 <!-- SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
-# moon_raid_1: the project's own Crota's End script (build 56578)
+# moon_raid_1: the project's own Crota's End scripts (build 56578)
 
-BullShcript source for the Crota's End raid (world `moon_raid_1`; activities 15, 16, 620 and 624). It
-is **ours**: written for this project from the rows of the content export, the order of the
-encounters in a live capture and the community's description of the raid. It is not Bungie's script
-and nothing here is copied from one (there is none for this world). It is the
-raid's own folder: load it with `D1_SCRIPTS_DIR_FOR=moon_raid_1=<this folder>`.
+BullShcript source for the Crota's End raid (world `moon_raid_1`; activities 15, 16, 620 and 624). They are **ours**: written for this project from the rows of
+the content export and what the content says of the characters and objects behind them, the order of the encounters in the reference notes and the community's
+description of the raid. They are not Bungie's scripts and nothing here is copied from one. It is the raid's own folder: load it with
+`D1_SCRIPTS_DIR_FOR=moon_raid_1=<this folder>`.
 
-Offline results only: the replay below is a unit test on the content export, with no emulator, no
-client and no player. Nothing here says the raid works in game.
+**What has been seen.** The replay below runs the scripts from the bridge on, on the content export and with a made-up client: no emulator, no game, no player. In the
+game (56578) the bridge, the hall and Ir Yut's part have each been played to their end once. What Ir Yut does when her song is over killed nobody there: open. Crota has
+been fought and not beaten: he rises, goes from place to place, his Swordbearer comes, and the Oversoul is called when somebody falls. The three times it came down one
+Guardian fell two or three seconds later, not the party: open.
 
 ## Layout
 
 | Path | What it is |
 |---|---|
-| `es/moon_raid_1/moon_raid_1.es` | the root: the six phases in order, their slice regions, the lifetime start |
+| `es/moon_raid_1/moon_raid_1.es` | the root: the six phases in order, their slice regions, and what the two bosses' room needs from the root (crystal, throne, barriers, the Oversoul) |
 | `es/moon_raid_1/moon_raid_1/moon_raid_1_missionN.esp` | one file per phase (objective, triggers, the flow of the phase) |
 | `es/moon_raid_1/moon_raid_1/raid1_*.es` | one file per encounter bundle (squads, objects, the encounter's flow) |
-| `es/moon_raid_1/*.esu` | small classes for rows that come in groups (objective, bridge segments, sigils, sentinels) |
+| `es/moon_raid_1/moon_raid_1/moon_raid_1_audio.es` | the raid's cues, a bundle of its own |
+| `es/moon_raid_1/*.esu` | small classes for rows that come in groups (objective, bridge pieces, plates with their totems, a totem, crystal, throne and Oversoul, barriers) |
 
-## The binder is written from the rows
+Every file begins with what happens in it, what of that comes from the rows, what is ours and what is not written.
 
-The world's own group (`0x24c67333`, the FNV-1 of `raid_common`; the same group is in the raid_promise
-world) holds the lifetime, the lifetime timer, the scoreboard, `players[0..15]` and `hard_wipe_globals`.
-No script of this folder is its script, and there is none to restore. The script host writes the
-binder in memory from the rows (`synthesiseLifetimeBinders` in `tools/script-host/src/scripts.mjs`):
-a bundle whose only script-relevant rows are `lifetime` and `lifetime_timer`, with no loaded script
-for its group, gets a class named after its hex id (`c_encounter__b24c67333`) with members named
-after the two rows, and the sidecar logs `synthesised a lifetime binder for bundle 0x...`. Nothing
-about the binder is stored in this repository.
+## The raid, phase by phase
 
-## Provenance of each thing
+| # | Phase row | Region (slice set) | Encounter bundle | What happens | Over when |
+|---|---|---|---|---|---|
+| 1 | `raid1_hellmouth_descent_phase` | hellmouth_raid (16) | none (rows of the root) | the bridge over the pit; its file says how much of it is written | `pt_bridge_complete` |
+| 2 | `raid1_abyss_maze_phase` | abyss (0) | `raid1_abyss_maze` | the dark maze; its file says how much of it is written | `pt_phase_complete` |
+| 3 | `raid1_lens_bridge_phase` | lens (32) | `raid1_lens_bridge` | plate and two totems hold the bridge; the Swordbearer's sword carries one over, who kills the Gatekeeper; again until nobody is left behind; two Ogres | somebody goes through the door (`pt_raid1_lens_bridge_complete`) |
+| 4 | `raid1_lens_hall_phase` | lens (32) | `raid1_lens_hall` | thrall without end, two walls held by Shriekers, a chest behind a door that shuts | somebody is through (`pt_raid1_lens_hall_complete`) |
+| 5 | `raid1_lens_council_phase` | lens (32) | `raid1_lens_council` | Ir Yut sings; two Wizards and two Shriekers shield her | she is dead |
+| 6 | `raid1_lens_finale_phase` | lens (32) | `raid1_lens_finale` | Crota: swords, his shield, the Oversoul when somebody falls, the chalice | he is dead: `set_activity_complete()` |
 
-Labels: **row** = a row of the 56578 content export; **capture** = the Xbox 360 (51539) live capture
-as already decoded in `ps4/fixtures/56578/activities/sequences/raid-crotas-end.json` (times, slice
-sets, group hashes and trigger names only); **community** = D1 community knowledge, unverified;
-**ours** = an arrangement we chose; **inferred** = a reading of ours with the way to confirm it.
+Who falls in the hall gets up again. The bridge, Ir Yut's part and Crota's are darkness zones (`@hard_wipe()`): a wipe begins the phase again at its spawn
+point (`set_respawn_point`). How the party gets from the Abyss to the bridge is not in the files from the bridge on.
+
+**The host's part.** The scripts from the bridge on use what the Vault of Glass's do (hop-ons, squads that are taken away, object states, the hard wipe):
+`D1_AH_SCRIPTS_ROWS_ACTIVITIES` has to name the four activities, as the full-game profile does. What the hall's chest pays (by the incident the chest names in the
+content) and that the bridge is over when the hall begins stand in `activities/definitions/raids.json`, beside the raid's encounters.
+
+## Where each thing comes from
+
+**row** = a row of the 56578 content export, or what the content says of the thing a row names; **notes** = the reference notes in
+`ps4/fixtures/56578/activities/sequences/raid-crotas-end.json` (times, slice sets, group hashes and trigger names of one run on another build);
+**community** = Destinypedia and players' knowledge, unverified; **ours** = an arrangement we chose.
 
 | What | Source |
 |---|---|
-| Bundle names `moon_raid_1`, `raid1_abyss_maze`, `raid1_lens_bridge`, `raid1_lens_hall`, `raid1_lens_council`, `raid1_lens_finale`, `raid_common` | row: each is the FNV-1 whose hash is the bundle's group id (checked in the test) |
-| Region names `abyss` (slice set 0), `hellmouth_raid` (16), `lens` (32) | row: FNV-1 of the names equals the slice sets' region hashes |
-| The six phase rows, their objectives, completion triggers, member names | row |
-| Run order hellmouth_descent, abyss_maze, lens_bridge, lens_hall, lens_council, lens_finale | the bundle lists them alphabetically; order is inferred from the capture's trigger order (hellmouth start 63 s, bridge complete 113 s, bridge phase complete 1555 s, hall 1555-1571 s) and the bundle names |
-| Which encounter bundle belongs to which phase | inferred by name (raid1_lens_hall_phase with raid1_lens_hall, ...) |
-| The Abyss runs between 113 s and 419 s | capture (no trigger reported there); inferred |
-| Hall trigger order enc_start, door, enc_end | capture (1555.0, 1568.5, 1570.2 s) |
-| Everything inside an encounter: which squad comes when, what each object does | ours, from the row names; the squads, objects and triggers themselves are rows |
-| Council boss (`sq_boss`) is Ir Yut, the Deathsinger | inferred from contents (wizards and kneeling knights around a boss squad); no row names her |
-| Finale boss (`sq_ultra_knight__boss`) is Crota | inferred from contents (ultra knight, enrage timer, ogres, health chalice) |
-| Abyss darkness and bridge, Bridge sword bearer and Gatekeeper, Ir Yut's death song, Crota's chalice, shield and Oversoul | community, unverified; only the pieces that have rows are written |
-| Hard wipe armed in the council and finale phases | ours: retail's flag is unknown; the capture wiped once in the finale hall |
-| Enrage length 600 s (`enrage_seconds` in `raid1_lens_finale.es`) | stand-in: no row has it, and no source is known. Not Bungie's value |
-| `end_game(30)` | follows the #506 scripts' usage, unverified |
-| the 15 s limit on each objective line (`moon_raid_1_objective.esu`) | open value: a placeholder of ours |
+| Bundle, region, phase and member names | row: the FNV-1 of each name is the hash there (checked in the test) |
+| The phases' order | notes (the order of the triggers); the bundle lists them alphabetically |
+| Which encounter belongs to which phase, and which squads, objects, volumes, timers and effects it has | row (by their names) |
+| Where squads stand and what each of an objective's tasks is for | row: the places of the squads and of the tasks' firing areas |
+| How many of a squad come | ours where a row has one cell and no count; `@member_counts` names the ones we set |
+| Every number of seconds, every "no more than so many" | ours: open values, named constants at the top of each file. One is read from the notes' times: that the hall takes seconds, not minutes |
+| What the sword is, who leaves it, that only it hurts a Gatekeeper, and Crota on his knee | row: it is in those characters and in the sword itself; no script does it |
+| The Hellmouth and the Abyss | what the headers of their files say |
+| The flow of the bridge, of Ir Yut's guards, of Crota's fight | community |
+| Ir Yut is `sq_boss`, Crota is `sq_ultra_knight` | row: what they are made from |
+| The two bosses' abilities by hash | the names `root` and `meteor_strike` are cracked; the one that ends Ir Yut's song (`0x0E4F575F`) is not |
 
-## Phase to encounter mapping
+## Open values worth a recording
 
-| # | Phase row | Slice region | Encounter bundle (group) | Completes on |
-|---|---|---|---|---|
-| 1 | `raid1_hellmouth_descent_phase` | hellmouth_raid | none (bridge segments in the root) | `pt_bridge_complete` |
-| 2 | `raid1_abyss_maze_phase` | abyss | `raid1_abyss_maze` (0xf72adf7f) | `pt_phase_complete` |
-| 3 | `raid1_lens_bridge_phase` | lens | `raid1_lens_bridge` (0x94b164df) | `pt_raid1_lens_bridge_complete` |
-| 4 | `raid1_lens_hall_phase` | lens | `raid1_lens_hall` (0xd60047f1) | `pt_raid1_lens_hall_complete` |
-| 5 | `raid1_lens_council_phase` | lens | `raid1_lens_council` (0x51d22aa9) | `pt_raid1_lens_council_complete` |
-| 6 | `raid1_lens_finale_phase` | lens | `raid1_lens_finale` (0xcbf226c5) | the boss falls: `set_activity_complete()` |
+In the order they would change the scripts most: how long a piece of the lens bridge takes and whether the far plate answers to fewer than three; the length of
+Ir Yut's song and what starts it; the time between Swordbearers, how long Crota stays at each of his three places, and what makes him enrage; how many of each squad
+come and when the next do.
+
+## Not written
+
+Each file ends its header with its own list. The larger things: the raid's last version (`sq_final_*`, `obj_finale`, `sq_ogres`, the Gatekeepers in Crota's room),
+Crota's performances (`perf_ultra_knight` has no names in the rows), the wall across the chasm (`o_nutblocker`), the `tv_no_rezzing_*` volumes, `o_ghost_hall_door`.
 
 ## Run it
 
@@ -73,29 +79,4 @@ sets, group hashes and trigger names only); **community** = D1 community knowled
 node --test test/moon_raid_1.test.mjs          # in tools/script-host; the replay needs D1_BUNDLES_DIR
 ```
 
-`D1_BUNDLES_DIR` is the content export folder holding `moon_raid_1.json`. The test compiles the
-folder (no errors), then replays from phase 0 with `D1_AH_SCRIPTS_ASSIST` equivalent 20 s and expects
-the six phases once each, in order, `activity_complete` and `ended`, with every member bound to a row,
-no failed thread and every assist logged. The last offline replay completed at about 1200 script
-seconds, nearly all of it assist waits (a player would be the real wait).
-
-## Not written (open items)
-
-- Rows left unused: the root's `dark_lens.*` (throne, skybox, `sq_crota`, `sq_crota__boss`),
-  `crystal`, `barriers`, `o_ghost_hall_door`, `pt_chest_door`, the `tv_no_rezzing_*` and kill volumes
-  (a root member is reachable only from the root, and no phase says when they stand); the audio bundle
-  `moon_raid_1_audio` (`0x446cbbee`, the FNV-1 of that name: cue and fall sequences and three volumes with
-  no player trigger to test); type-24 hostile objects, type-40 machines, squad groups, firing areas.
-- The Abyss phase is written in region `abyss` (the bundle only loads in slice set 0), but the live
-  client never reported slice set 0 (it reported 16, then 32). If the host follows the client's
-  reports the Abyss bundle never becomes active; decide in the lab, or write the phase in
-  `hellmouth_raid`.
-- The grid and thrall triggers (arrays and `pt_grid_level_N`) are declared without a volume: the rows do
-  not say which volume belongs to which trigger.
-- Which of the capture's unresolved triggers (`0x94b164df/29/89`, `/90`, `0x51d22aa9/29/58`, `/60`)
-  is what, in the 56578 bundle layout. The fixtures no longer read `0x94b164df/29/86` and
-  `0x51d22aa9/29/58` as the starts of Ir Yut and Crota: they start on the hall-complete trigger and
-  the finale group's first trigger.
-- The host's array of a name can run past this bundle's rows when another bundle has more rows of that
-  name (`sq_thrall` has 4 rows in the Abyss, 5 in the finale, 6 in the hall); the Abyss script lists
-  its four by index for that reason.
+`D1_BUNDLES_DIR` is the content export folder holding `moon_raid_1.json`. Without it the test compiles the folder and skips the replay with a note.

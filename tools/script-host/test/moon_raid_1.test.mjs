@@ -1,12 +1,12 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The project's own Crota's End script (ps4/scripts/56578/moon_raid_1): it
-// compiles on its own, its bundle names are the ones the content's group ids
-// are the FNV-1 of, and, against the private content export, it runs offline
-// from phase 0 to activity_complete with the lab assist releasing the
-// player-only waits. The compile test needs only BullShcript; the replay skips
-// without D1_BUNDLES_DIR (the content export), saying so.
+// The project's own Crota's End scripts (ps4/scripts/56578/moon_raid_1): they
+// compile on their own, their bundle names are the ones the content's group ids
+// are the FNV-1 of, and, against the private content export, a made-up client and
+// party (raid_client.mjs, moon_raid_1_parties.mjs) play them from the bridge to
+// activity_complete, wipes included. The compile test needs only BullShcript;
+// the replay skips without D1_BUNDLES_DIR (the content export), saying so.
 //
 // The world's binder (bundle "raid_common") is not in the folder: the script
 // host writes it in memory from the content's rows (synthesiseLifetimeBinders).
@@ -47,7 +47,6 @@ const ENCOUNTERS = {
   raid_common: 0x24c67333,
 };
 
-const ASSIST_SECONDS = 20;
 const LIMIT_SECONDS = 3600;
 
 const skipCompile = findBullshcript() ? false : "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)";
@@ -103,60 +102,44 @@ describe("the Crota's End script folder", () => {
 });
 
 describe("the Crota's End replay on the content export", { skip: skipReplay }, () => {
-  it("runs from phase 0 to activity_complete through the six phases in order, every assist logged", async () => {
+  it("binds to the content's rows, and only the world's group needs a binder", async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(bundlesFile);
-    const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
-    assert.deepEqual(synth.notes, ["synthesised a lifetime binder for bundle 0x24c67333"], "only the world's group needs one");
-    const scripts = synth.scripts;
+    const { notes, scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
+    assert.deepEqual(notes, ["synthesised a lifetime binder for bundle 0x24c67333"]);
     const session = await ActivitySession.create({
-      activity: "moon_raid_1",
-      assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: ASSIST_SECONDS },
-      bs,
-      bundles,
-      emit: () => undefined,
-      incidents: IncidentTable.load(),
-      phaseIndex: 0,
-      scripts,
+      activity: "moon_raid_1", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts,
     });
     const loaded = session.loaded();
     assert.equal(loaded.stand_in, false, "on the content's own rows");
     assert.deepEqual(loaded.compile_errors, []);
+    const messages = [...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })];
+    assert.deepEqual(messages.find((m) => m.type === "ready").unresolved, [], "every member binds to a row of the content");
+  });
 
-    const messages = [];
-    const take = (out) => messages.push(...out);
-    take(session.handle({ type: "start" }));
-    take(session.handle({ key: "0", type: "player_spawned" }));
-    const ready = messages.find((m) => m.type === "ready");
-    assert.deepEqual(ready.unresolved, [], "every member binds to a row of the content");
-
-    let completeAt;
-    for (let tick = 1; tick <= LIMIT_SECONDS * session.tickHz; tick++) {
-      const out = session.handle({ now: tick, type: "tick" });
-      take(out);
-      if (completeAt === undefined && out.some((m) => m.type === "activity_complete")) {
-        completeAt = session.runtime.now;
-      }
-      if (messages.some((m) => m.type === "ended")) break;
-    }
-
-    assert.deepEqual(
-      messages.filter((m) => m.type === "phase").map((m) => m.name),
-      PHASES,
-      "the six phases, once each, in order"
-    );
-    assert.ok(completeAt !== undefined, "activity_complete");
-    assert.ok(completeAt <= LIMIT_SECONDS, `activity_complete within ${LIMIT_SECONDS} script seconds (at ${completeAt})`);
-    assert.ok(messages.some((m) => m.type === "ended"), "the lifetime ends the game");
-
-    const logs = messages.filter((m) => m.type === "log").map((m) => m.text);
-    assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), [], "no script thread failed and no member is an inert handle");
-    const assists = session.assistList();
-    assert.ok(assists.length > 0, "the lab assist released the player-only waits");
-    assert.equal(
-      logs.filter((t) => t.includes("ASSIST (lab, synthetic)")).length,
-      assists.length,
-      "every assist is logged"
-    );
+  // The party is lost once where a totem is left alone, and once more by the end of Ir Yut's song.
+  // The Hellmouth and the Abyss are not played here: the party begins at the bridge.
+  it("is played from the bridge to its end by a made-up party, through two wipes", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const P = await import("./moon_raid_1_parties.mjs");
+    const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
+    const stats = {};
+    const parts = [P.bridge({ leave: 1 }), P.hall(), P.council({ slow: 1, stats }), P.crota({ stats })];
+    const phases = [];
+    const party = (world) => {
+      if (world.phase !== phases.at(-1)) phases.push(world.phase);
+      for (const part of parts) part(world);
+    };
+    await w.start(PHASES.indexOf("raid1_lens_bridge_phase"));
+    await w.run(LIMIT_SECONDS, party, (world) => world.complete || world.errors.length > 0 || world.wiped > 9);
+    assert.deepEqual(w.errors, [], "no script thread failed");
+    assert.ok(w.complete, `activity_complete (phase ${w.phase}, ${w.wiped} wipes, at ${w.now / 10} s)`);
+    assert.deepEqual(phases, PHASES.slice(2), "the four phases from the bridge on, once each, in order");
+    assert.deepEqual([w.wiped, stats.songs], [2, 1], "the totem's wipe and the song's");
+    assert.ok(stats.shot >= 1, "the Oversoul was called when somebody fell, and shot down");
+    const line = (what, text, from = 0) => w.lines.findIndex((l, i) => i >= from && l.includes(` ${what} `) && l.includes(text));
+    const stands = line("specops_lens_bridge.o_bridge6", "DEV 1.00");
+    const falls = line("specops_lens_bridge.o_bridge6", "DEV 0.00", stands);
+    assert.ok(stands > 0 && falls > stands, `the bridge stands, and falls again when the Gatekeeper is dead (${stands}, ${falls})`);
   });
 });

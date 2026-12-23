@@ -9,7 +9,8 @@ import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 const KIND = { squad: 1, member: 2, object: 4, sequence: 5, hopOn: 24, zone: 27, monitor: 28 };
 // the boss's own casts, by name hash (FNV-1), as the scripts give them: script 0x18C23237, argument
-const CASTS = new Map([[0xbf11d00f, "past"], [0x14d9d952, "future"], [0x3ca5f7f6, "expulsion"], [0x5f0a4b88, "detain"]]);
+const CASTS = new Map([[0xbf11d00f, "past"], [0x14d9d952, "future"], [0x3ca5f7f6, "expulsion"], [0x5f0a4b88, "detain"],
+    [0x50aeec32, "oversoul"], [0x0e4f575f, "song"]]);            // (Crota's End: his Oversoul, the end of Ir Yut's song)
 
 // the opening's plates
 const PLATE = /^(left|right|center)_switch_pillar\.o_altar$/;
