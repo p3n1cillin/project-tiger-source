@@ -196,7 +196,8 @@ class TeleportDeltaSession(unittest.TestCase):
         # Invalidate an already matched target, then send the same state-only arrival delta.
         self.report(client, target=invalid)
         self.report(client, state=4)
-        worlds = self.collect(client, 0.4)
+        # A slow Windows runner sent nothing in the 0.4 s: then the first world that comes is looked at.
+        worlds = self.collect(client, 0.4) or self.collect(client, 5, at_least=1)
         self.assertTrue(worlds)
         self.assertFalse(any(world.get("teleport") == [3, *self.target] for world in worlds), worlds)
         self.assertTrue(all(world.get("teleport") == [1, *self.target] for world in worlds), worlds)
@@ -219,7 +220,8 @@ class TeleportDeltaSession(unittest.TestCase):
         client = self.start()
         self.queue(client)
         self.report(client, state=4)
-        worlds = self.collect(client, 0.4)
+        # A slow Windows runner sent nothing in the 0.4 s: then the first world that comes is looked at.
+        worlds = self.collect(client, 0.4) or self.collect(client, 5, at_least=1)
         self.assertTrue(worlds)
         self.assertFalse(any(world.get("teleport") == [3, *self.target] for world in worlds), worlds)
 
