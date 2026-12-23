@@ -63,9 +63,7 @@ static void (*pSDL_CloseGamepad)(void*);
 static void (*pSDL_free)(void*);
 static const char* (*pSDL_GetError)(void);
 static const char* (*pSDL_GetGamepadName)(void*);
-static u32 (*pSDL_GetRelativeMouseState)(float*, float*);
 static bool (*pSDL_SetWindowRelativeMouseMode)(void*, bool);
-static bool (*pSDL_SetWindowTitle)(void*, const char*);
 static void* (*pSDL_CreateRenderer)(void*, const char*);
 static bool (*pSDL_SetRenderDrawColor)(void*, u8, u8, u8, u8);
 static bool (*pSDL_RenderClear)(void*);
@@ -115,7 +113,7 @@ static int load_sdl(void) {
     SYM(SDL_Init) SYM(SDL_CreateWindow) SYM(SDL_PollEvent) SYM(SDL_GetKeyboardState) SYM(SDL_GetGamepads)
     SYM(SDL_OpenGamepad) SYM(SDL_GetGamepadButton) SYM(SDL_GetGamepadAxis) SYM(SDL_GamepadConnected)
     SYM(SDL_CloseGamepad) SYM(SDL_free) SYM(SDL_GetError) SYM(SDL_GetGamepadName)
-    SYM(SDL_GetRelativeMouseState) SYM(SDL_SetWindowRelativeMouseMode) SYM(SDL_SetWindowTitle)
+    SYM(SDL_SetWindowRelativeMouseMode)
     SYM(SDL_CreateRenderer) SYM(SDL_SetRenderDrawColor) SYM(SDL_RenderClear) SYM(SDL_RenderPresent)
     SYM(SDL_SetRenderScale) SYM(SDL_GetCurrentVideoDriver) SYM(SDL_ShowWindow) SYM(SDL_RaiseWindow)
     SYM(SDL_GetRendererName) SYM(SDL_SetHint) SYM(SDL_RenderFillRect)
@@ -385,7 +383,7 @@ static void handle_event(const u8* ev) {
         memcpy(&f0, ev + 28, 4); memcpy(&f1, ev + 32, 4); memcpy(&f2, ev + 36, 4); memcpy(&f3, ev + 40, 4);
         if (d1_ui_open()) { float k = point_scale(); d1_ui_mouse_move(f0 * k, f1 * k); }
         // d1_mouse_add stamps accepted relative motion here, on the event thread.
-        else if (g_rel == 1) d1_mouse_add(f2, f3);
+        else if (g_focus && g_rel == 1) d1_mouse_add(f2, f3);
         break;
     case 0x401: case 0x402: {  // mouse button
         int b = ev[24], down = ev[25];
@@ -397,7 +395,7 @@ static void handle_event(const u8* ev) {
         }
         if (b >= 1 && b <= 5) {
             u32 bit = 1u << (b - 1);
-            if (down && !d1_ui_open()) g_mb |= bit;
+            if (down && g_focus && !d1_ui_open()) g_mb |= bit;
             else if (!down) g_mb &= ~bit;
         }
         break;
@@ -405,10 +403,11 @@ static void handle_event(const u8* ev) {
     case 0x403:  // wheel
         memcpy(&f1, ev + 28, 4);
         if (d1_ui_open()) d1_ui_wheel(f1);
-        else if (f1 != 0 && g_set.mouse) g_wheel_until = ms_now() + 90;
+        else if (g_focus && f1 != 0 && g_set.mouse) g_wheel_until = ms_now() + 90;
         break;
     case 0x20E: g_focus = 1; break;
-    case 0x20F: g_focus = 0; g_mb = 0; break;
+    case 0x20F:  // focus loss takes effect before the next event, not just at the next poll
+        g_focus = 0; g_mb = 0; g_wheel_until = 0; break;
     }
 }
 
@@ -573,10 +572,6 @@ shown:
         pthread_mutex_unlock(&in_lock);
         static int tick;
         ++tick;
-        static struct timespec titled;
-        struct timespec now;
-        clock_gettime(CLOCK_MONOTONIC, &now);
-        if (now.tv_sec != titled.tv_sec) { titled = now; pSDL_SetWindowTitle(window, d1_status_line()); }
         if (renderer && tick % 8 == 0) {
             draw_info(&s);
             static int frames;

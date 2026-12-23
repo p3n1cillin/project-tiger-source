@@ -414,7 +414,7 @@ static void tab_overlay(void) {
     heading("Statistics");
     static const char* const names[] = {"Off", "FPS", "Full"};
     options(NULL, names, 3, &g_set.stats);
-    label("Shown in the top-right corner, also while this panel is closed.", COL_DIM);
+    label("Shown in the top-right corner, also while this panel is closed. Full adds a graph of the frame times.", COL_DIM);
 }
 
 // ---- Tester: position, teleport, item manager ----
@@ -573,9 +573,19 @@ static int draw_stats(int w) {
         else if (cap > 0) snprintf(l[nl++], 64, "Cap %d FPS (sim %d Hz)", cap, d1_rate_sim());
         else snprintf(l[nl++], 64, "Cap Max (sim %d Hz)", d1_rate_sim());
     }
-    int h = nl * g_line + U(12);
+    int gh = g_set.stats == 2 && n ? U(48) : 0, gy = nl * g_line + U(12), gw = w - U(24);
+    int h = gy + (gh ? gh + U(12) : 0);
     fill(0, 0, w, h, COL_BG);
     fill(0, 0, U(3), h, COL_ACC);
+    // the last frames' times, oldest on the left; the graph's top is 50 ms, the line across it the time a frame has at the set rate
+    for (int x = 0; gh && x < gw; x++) {
+        float ms = 0;  // the slowest of the frames that share this column
+        for (int i = x * n / gw; i == x * n / gw || i < (x + 1) * n / gw; i++) ms = fmaxf(ms, g_ft[(g_fth + NFT - n + i) % NFT]);
+        int bar = (int)(gh * (ms < 50 ? ms : 50) / 50 + 0.5f);
+        fill(U(12) + x, gy + gh - bar, 1, bar, COL_ACC);
+    }
+    int rate = d1_rate_current();
+    if (gh && rate > 20) fill(U(12), gy + gh - gh * 20 / rate, gw, 1, COL_TXT);
     for (int i = 0; i < nl; i++) text(U(12), U(6) + i * g_line, l[i], i == 0 ? COL_TXT : COL_DIM);
     return h;
 }
@@ -595,7 +605,7 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
     int nr = 0;
     u64 off = 0;
     if (g_set.stats) {
-        int sw = U(g_set.stats == 2 ? 250 : 110), sh = U(150);
+        int sw = U(g_set.stats == 2 ? 250 : 110), sh = U(210);
         if ((u64)sw * sh * 4 <= cap) {
             C = (u32*)buf; CW = sw; CH = sh;
             memset(C, 0, (size_t)sw * sh * 4);

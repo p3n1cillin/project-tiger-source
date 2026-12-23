@@ -41,6 +41,30 @@ address that is not on this PC is refused. `D1_NET_HOSTS` is not read (all names
 supported, so a PC where another program (often the system's HTTP service) holds port 80 or 443 on 127.77.0.2 can fail to start the relay.
 `D1_PLAYER_NAME` is now also the Guardian name for direct runs (after `D1_USER_NAME`), on Linux too.
 
+## CPU-only synthetic draw measurement
+
+From this directory on Linux, with GCC and no game data:
+
+```sh
+cc -O2 -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o /tmp/draw_frontend_bench tools/draw_frontend_bench.c src/gcn.c src/gcn_translate.c src/spirv.c -pthread -lm
+/tmp/draw_frontend_bench
+```
+
+The first measurement drives the real two-stage draw front end with invented registers and
+translated programs, ending at a recording stub. The reported signature is order dependent.
+The remaining numbers are separate probes, **not** an additive frame breakdown. Address decode
+is not PM4 packet processing. The inline descriptor probe is not descriptor-set allocation.
+No upload, Vulkan command recording, real driver latency, render result or mission FPS is measured.
+Use the same compiler, flags and machine for comparisons. `shader_reuse_test.c` builds with the
+same command after substituting the test's name for the benchmark's in both places.
+
+**Ordering boundary:** Parallel preparation must not reorder a target's writes relative to reads
+or a pass boundary; image layout transitions, DMA and writebacks must stay ordered with accesses
+they make visible. A label must follow its preceding work, and a flip cannot publish until that
+work completes. Pools, descriptors, uploaded buffers and views cannot be reused or destroyed
+before their last submission completes. The synthetic sink exercises none of these lifetime
+constraints. Its order signature is not permission to parallelize command recording.
+
 ## Profile-guided builds
 
 The renderer's recording thread is CPU-bound, and a build optimised from a profile of real play helps it. Set
@@ -163,14 +187,19 @@ Useful environment variables:
 | `D1_TIMEOUT=60` | stop after 60 s and print the summary (useful when the game just waits) |
 | `D1_VERBOSE=2` | log every call to every stub, not just the first |
 | `D1_VERBOSE=0` | quieter: no file or thread logging |
+| `SDL_VIDEODRIVER=x11\|wayland` | Linux: the window system SDL uses (`SDL_VIDEO_DRIVER` works too). The Linux launcher's default is native Wayland in a Wayland session, and X11 (XWayland) with the NVIDIA driver |
+| `D1_GPU_CORE=0` | Windows: let the drawing thread share its core. By default, with at least 8 fast cores on one cache, it has one to itself and the rest of the program uses the others (measured in one run, switching every 20 s: about 67 instead of 64 fps) |
 | `D1_TIMER_RES=0` | Windows: leave the system timer at 15.6 ms (default raises it to 0.5 ms and opts out of power throttling) |
 | `D1_WAIT_STATS=1` | log blocked time per HLE wait site and thread with the other stats (`[waitsite]`, `[waitthread]`); on Windows `[cpu]` lists per-thread CPU too |
+| `D1_NO_EARLYZ_OPT=1` | pixel shaders that change EXEC and export can discard again, so no early depth test for them (for A/B; not exactly the old behaviour: which shaders change EXEC is still worked out the new way) |
 | `D1_GPU_WINDOW=0` | keep per-draw data and the address table in system memory, instead of the part of the GPU's memory the CPU can write |
 | `D1_GEO_CACHE=<MB>` | Windows: how much of the GPU's memory keeps the pages draws read vertices and constants from, instead of fetching them from system memory every draw (default a fifth of it, at most 1024; `0`: off). Index buffers are bound from it too (`D1_GEO_INDEX=0`: from system memory). `[geo]` in the log every 10 s |
 | `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` adds each pass's indices drawn, input vertices, vertex shader runs, primitives after clipping and fragment shader runs; `3` sums the time per pixel shader instead (more marks, so the total is a little higher) |
+| `D1_PROF=1` | (Windows) sample what the recording thread runs and log the busiest places (`[prof]`); `2` also writes every sample to `prof.txt` in the data folder: `python tools/prof_report.py prof.txt d1native.exe` sums them per function, `--lines` per source line, `--last N` for the last N windows of 10 s |
 | `D1_FRAME_TIMELINE=1` | log a per-frame timeline every 5 s (`[timeline]`): median and p95 of the game's flip calls, GPU-thread busy and idle time, queue submit to GPU done, present, and the stage that limits the frame interval |
 | `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
+| `D1_GAMEMODE=0` | Linux: `d1native-emu.sh` starts the game without `gamemoderun` (by default it asks for [GameMode](https://github.com/FeralInteractive/gamemode) when `gamemoderun` is installed) |
 
 ## Window and controls
 
@@ -215,7 +244,9 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 - **Controls**: every action's two keys: click one and press the new key (Esc cancels), right-click
   clears it, "Restore default keys" puts the layout back. A key already on another action moves.
 - **Overlay**: a stats box in the top-right corner: FPS, or FPS, frame times, 1% low, the game's
-  ticks per second and the frame rate.
+  ticks per second, the frame rate and a graph of the last 240 frame times (0 to 50 ms, with a line
+  at the set rate). `D1_OVERLAY=1` turns the full box on: the Windows launcher and the emulator's Linux
+  launcher set it with "Show the frame rate".
 - **Tester**: the Guardian's position; **Teleport forward** (1 to 30 m along the facing, also on
   **F1**; for testing, it moves the physics body and both transform positions together); **Open
   item manager** opens this session's item manager in the browser, once something answers there:

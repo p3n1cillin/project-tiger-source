@@ -77,6 +77,7 @@ static const char* envs(const char* a, const char* b) {
     return e && *e ? e : NULL;
 }
 
+static int stats_env;  // the stats box is on because the launcher says so
 void d1_settings_load(void) {
     g_set.fps = 60;
     g_set.fps_guard = 1;
@@ -135,6 +136,9 @@ void d1_settings_load(void) {
     if ((e = envs("D1_MOUSE_ADS_SENS", NULL))) g_set.ads_mult = (float)atof(e);
     if ((e = envs("D1_MOUSE_INVERT_Y", NULL))) g_set.invert_y = *e != '0';
     if ((e = envs("D1_MOUSE", NULL))) g_set.mouse = *e != '0';
+    // the launcher's "Show the frame rate"; not saved, so turning it off there works
+    stats_env = (e = envs("D1_OVERLAY", NULL)) && *e != '0' && !g_set.stats;
+    if (stats_env) g_set.stats = 2;
     if (!have_fps) g_set.fps = -1;  // -1: default to patch rate; 0: uncapped
     if (g_set.volume < 0) g_set.volume = 0;
     if (g_set.volume > 100) g_set.volume = 100;
@@ -162,7 +166,7 @@ void d1_settings_save(void) {
     fprintf(f, "teleport_distance = %.3f\n", g_set.teleport_distance);
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
             g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);
-    fprintf(f, "volume = %d\nstats = %d\n", g_set.volume, g_set.stats);
+    fprintf(f, "volume = %d\nstats = %d\n", g_set.volume, stats_env && g_set.stats == 2 ? 0 : g_set.stats);
     for (int i = 0; i < D1_NACT; i++) fprintf(f, "key.%d = %u %u   # %s\n", i, g_set.keys[i][0], g_set.keys[i][1], d1_actions[i].name);
     int failed = ferror(f);
     if (fclose(f) || failed || rename(tmp, p)) {
