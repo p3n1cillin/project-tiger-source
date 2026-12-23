@@ -34,7 +34,56 @@ typedef struct {
     int sampler_binding_base;   // ... of the first sampler (default 0 = GCN_MAX_RES)
     int flatten;                // scalar loads through user-data pointers read a per-draw copy (see GcnFlat)
     uint32_t col_format;        // PS: SPI_SHADER_COL_FORMAT (4 bits per MRT): how compressed exports pack
+    int dual_src;               // PS: dual source blending: MRT1's export is the second colour of MRT0
 } GcnShaderIn;
+
+// The draw blends MRT0 with the pixel shader's second colour (CB_BLEND0_CONTROL has a SRC1 factor, 15..18), and MRT0
+// is the only colour target (common GPUs allow no more with such a blend). ctx: the context registers.
+static inline int gcn_dual_src(const uint32_t* ctx) {
+    uint32_t b = ctx[0x1E0], mask = ctx[0x08E];
+    if (!(b & (1u << 30)) || !(mask & 0xf)) return 0;
+    for (int i = 1; i < 8; i++)  // another target: written, with a format and an address
+        if (((mask >> (4 * i)) & 0xf) && ((ctx[0x318 + i * 0xf + 4] >> 2) & 0x1f) && ctx[0x318 + i * 0xf]) return 0;
+    int nshift = b & (1u << 29) ? 4 : 2;  // colour source and destination; alpha's own with SEPARATE_ALPHA_BLEND
+    for (int i = 0; i < nshift; i++) {
+        uint32_t f = (b >> (8 * i)) & 0x1f;
+        if (f >= 15 && f <= 18) return 1;
+    }
+    return 0;
+}
+// The pipeline's side of it: the shader, translated with that choice, must also export MRT1 (GcnShaderOut.outputs).
+// Without the export there is no second colour, and the blend reads the first.
+static inline int gcn_blend_second(const uint32_t* ctx, uint32_t ps_outputs) { return (ps_outputs & 2) && gcn_dual_src(ctx); }
+
+// A sampler descriptor (S#), without the depth compare part.
+typedef struct {
+    uint64_t key;                // every field below, as used: what Vulkan ignores is left out
+    uint32_t wrap[3], border;    // SQ_TEX_CLAMP, SQ_TEX_BORDER_COLOR
+    int mag_linear, min_linear, mip_linear;
+    float min_lod, max_lod, lod_bias, aniso;  // aniso: the ratio, 1 when neither filter is anisotropic
+} GcnSampler;
+#define GCN_SAMPLER_SHAPE 0x3fffull  // the key's wrap modes, filters and border colour
+
+static inline GcnSampler gcn_sampler(const uint32_t s[4]) {
+    uint32_t mag = (s[2] >> 20) & 3, min = (s[2] >> 22) & 3, mip = (s[2] >> 26) & 3, ratio = (s[0] >> 9) & 7;
+    GcnSampler r = {.wrap = {s[0] & 7, (s[0] >> 3) & 7, (s[0] >> 6) & 7}, .border = s[3] >> 30,
+                    .mag_linear = mag & 1, .min_linear = min & 1, .mip_linear = mip == 2, .aniso = 1};
+    // only the clamp-to-border modes (6, 7) read a border colour; 3 (from a table) is read as transparent, like 0
+    if ((r.wrap[0] < 6 && r.wrap[1] < 6 && r.wrap[2] < 6) || r.border == 3) r.border = 0;
+    ratio = mag >= 2 || min >= 2 ? (ratio > 4 ? 4 : ratio) : 0;
+    r.aniso = (float)(1u << ratio);
+    r.lod_bias = (float)((int32_t)((s[2] & 0x3fff) ^ 0x2000) - 0x2000) / 256.0f;  // signed 6.8
+    r.min_lod = (float)(s[1] & 0xfff) / 256.0f;                                    // unsigned 4.8
+    r.max_lod = (float)((s[1] >> 12) & 0xfff) / 256.0f;
+    if (!mip) {  // no mip filter: the base level only, with both of the other filters still in use
+        r.min_lod = 0;
+        r.max_lod = 0.25f;
+    } else if (r.max_lod < r.min_lod) r.max_lod = r.min_lod;
+    r.key = (s[0] & 0x1ff) | (uint64_t)r.mag_linear << 9 | (uint64_t)r.min_linear << 10 | (uint64_t)r.mip_linear << 11 |
+            (uint64_t)r.border << 12 | (uint64_t)ratio << 14 | (uint64_t)(r.min_lod * 256) << 17 |
+            (uint64_t)(r.max_lod * 256) << 29 | (uint64_t)(s[2] & 0x3fff) << 41;
+    return r;
+}
 
 #define GCN_MAX_RES 32
 typedef struct {

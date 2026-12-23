@@ -28,7 +28,7 @@
 #include <stdatomic.h>
 
 #define MAX_TARGETS 512
-#define MAX_SAMPLERS 128
+#define MAX_SAMPLERS 512
 #define MAX_WRITES 4096
 #define UPLOAD_SIZE (128u << 20)
 #define NSLOT D1VK_SLOTS  // batches that may be on the GPU at once: a mission frame is about 15
@@ -167,7 +167,8 @@ static struct {
     VkDeviceMemory ph_mem[3];
     VkImageView ph_view[6];
     // samplers
-    struct { u64 key; VkSampler s; } smp[MAX_SAMPLERS];
+    struct { u64 key; VkSampler s; } smp[2 * MAX_SAMPLERS];  // past MAX_SAMPLERS: stand-ins, by the key asked for
+    float max_aniso, max_lod_bias;  // device limits; max_aniso 1: no anisotropic filtering
     int nsmp;
     // upload ring (converted index buffers)
     VkBuffer up_buf;
@@ -1846,7 +1847,9 @@ static int make_image(Target* t) {
     VkMemoryRequirements mr;
     vkGetImageMemoryRequirements(D.dev, t->img, &mr);
     VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-    CK(vkAllocateMemory(D.dev, &ai, NULL, &t->mem));
+    VkResult alloc = vkAllocateMemory(D.dev, &ai, NULL, &t->mem);
+    if (alloc) { vkDestroyImage(D.dev, t->img, NULL); t->img = VK_NULL_HANDLE; }  // tried again at every draw
+    CK(alloc);
     CK(vkBindImageMemory(D.dev, t->img, t->mem, 0));
     VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, t->img, VK_IMAGE_VIEW_TYPE_2D, t->fmt, {0},
                                 {t->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
@@ -2325,12 +2328,17 @@ static const VkBlendFactor BLEND[21] = {
     VK_BLEND_FACTOR_ZERO, VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_SRC_COLOR, VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR,
     VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA, VK_BLEND_FACTOR_DST_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_DST_ALPHA,
     VK_BLEND_FACTOR_DST_COLOR, VK_BLEND_FACTOR_ONE_MINUS_DST_COLOR, VK_BLEND_FACTOR_SRC_ALPHA_SATURATE, VK_BLEND_FACTOR_ONE,
-    VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_CONSTANT_COLOR, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR, VK_BLEND_FACTOR_SRC_COLOR,
-    VK_BLEND_FACTOR_ONE_MINUS_SRC_COLOR, VK_BLEND_FACTOR_SRC_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
+    VK_BLEND_FACTOR_ONE, VK_BLEND_FACTOR_CONSTANT_COLOR, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_COLOR, VK_BLEND_FACTOR_SRC1_COLOR,
+    VK_BLEND_FACTOR_ONE_MINUS_SRC1_COLOR, VK_BLEND_FACTOR_SRC1_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_SRC1_ALPHA,
     VK_BLEND_FACTOR_CONSTANT_ALPHA, VK_BLEND_FACTOR_ONE_MINUS_CONSTANT_ALPHA,
 };
 static const VkBlendOp BLEND_OP[5] = {VK_BLEND_OP_ADD, VK_BLEND_OP_SUBTRACT, VK_BLEND_OP_MIN, VK_BLEND_OP_MAX, VK_BLEND_OP_REVERSE_SUBTRACT};
-static VkBlendFactor bf(u32 v) { return v < 21 ? BLEND[v] : VK_BLEND_FACTOR_ONE; }
+#define PIPE_DUAL_SRC (1u << 31)  // in PipeKey.color_control: the pixel shader was translated with a second colour
+// Without one, the SRC1 factors (15..18) read the first colour.
+static VkBlendFactor bf(u32 v, int dual) {
+    if (v >= 21) return VK_BLEND_FACTOR_ONE;
+    return BLEND[!dual && v >= 15 && v <= 18 ? v - 13 : v];
+}
 
 static u32 key_hash(const PipeKey* k) {
     u64 h = 1469598103934665603ull;
@@ -2384,14 +2392,15 @@ static VkResult create_pipeline(const PipeKey* k, VkPipelineCreateFlags flags, V
         a->colorWriteMask = (k->target_mask >> (i * 4)) & 0xf;
         if (((k->color_control >> 4) & 7) == 0) a->colorWriteMask = 0;
         if (b & (1u << 30)) {
+            int dual = !!(k->color_control & PIPE_DUAL_SRC);
             a->blendEnable = 1;
-            a->srcColorBlendFactor = bf(b & 0x1f);
+            a->srcColorBlendFactor = bf(b & 0x1f, dual);
             a->colorBlendOp = BLEND_OP[((b >> 5) & 7) < 5 ? (b >> 5) & 7 : 0];
-            a->dstColorBlendFactor = bf((b >> 8) & 0x1f);
+            a->dstColorBlendFactor = bf((b >> 8) & 0x1f, dual);
             if (b & (1u << 29)) {
-                a->srcAlphaBlendFactor = bf((b >> 16) & 0x1f);
+                a->srcAlphaBlendFactor = bf((b >> 16) & 0x1f, dual);
                 a->alphaBlendOp = BLEND_OP[((b >> 21) & 7) < 5 ? (b >> 21) & 7 : 0];
-                a->dstAlphaBlendFactor = bf((b >> 24) & 0x1f);
+                a->dstAlphaBlendFactor = bf((b >> 24) & 0x1f, dual);
             } else {
                 a->srcAlphaBlendFactor = a->srcColorBlendFactor;
                 a->alphaBlendOp = a->colorBlendOp;
@@ -2409,7 +2418,7 @@ static VkResult create_pipeline(const PipeKey* k, VkPipelineCreateFlags flags, V
                             VK_DYNAMIC_STATE_PRIMITIVE_TOPOLOGY, VK_DYNAMIC_STATE_PRIMITIVE_RESTART_ENABLE, VK_DYNAMIC_STATE_DEPTH_TEST_ENABLE,
                             VK_DYNAMIC_STATE_DEPTH_WRITE_ENABLE, VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, VK_DYNAMIC_STATE_STENCIL_TEST_ENABLE,
                             VK_DYNAMIC_STATE_STENCIL_OP, VK_DYNAMIC_STATE_STENCIL_COMPARE_MASK, VK_DYNAMIC_STATE_STENCIL_WRITE_MASK,
-                            VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_DEPTH_BIAS,
+                            VK_DYNAMIC_STATE_STENCIL_REFERENCE, VK_DYNAMIC_STATE_DEPTH_BIAS, VK_DYNAMIC_STATE_BLEND_CONSTANTS,
                             VK_DYNAMIC_STATE_DEPTH_BOUNDS_TEST_ENABLE, VK_DYNAMIC_STATE_DEPTH_BOUNDS};
     // the last two only where the depth bounds test is available
     VkPipelineDynamicStateCreateInfo dys = {VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO, NULL, 0,
@@ -2547,20 +2556,34 @@ static VkSampler get_sampler(const u32 s[4]) {
                                                VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_MIRROR_CLAMP_TO_EDGE,
                                                VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
                                                VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER, VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER};
-    u32 mag = (s[2] >> 20) & 3, min = (s[2] >> 22) & 3, mip = (s[2] >> 26) & 3;
-    u64 key = (s[0] & 0x1ff) | (u64)mag << 9 | (u64)min << 11 | (u64)mip << 13;
+    static const VkBorderColor BC[4] = {VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK, VK_BORDER_COLOR_FLOAT_OPAQUE_BLACK,
+                                        VK_BORDER_COLOR_FLOAT_OPAQUE_WHITE,
+                                        VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK};  // 3: a colour from a table, not read
+    GcnSampler g = gcn_sampler(s);
     for (int i = 0; i < D.nsmp; i++)
-        if (D.smp[i].key == key) return D.smp[i].s;
-    if (D.nsmp >= MAX_SAMPLERS) return D.smp[0].s;
+        if (D.smp[i].key == g.key) return D.smp[i].s;
+    if (D.nsmp >= MAX_SAMPLERS) {  // full: one with the same wrap modes, filters and border colour, whatever its LOD
+        VkSampler like = D.smp[0].s;  // none: the default, which has no border
+        for (int i = 0; i < MAX_SAMPLERS; i++)
+            if (!((D.smp[i].key ^ g.key) & GCN_SAMPLER_SHAPE)) { like = D.smp[i].s; break; }
+        if (D.nsmp < 2 * MAX_SAMPLERS) {  // the next draw with this key finds it above
+            D.smp[D.nsmp].key = g.key;
+            D.smp[D.nsmp++].s = like;
+        }
+        return like;
+    }
+    float aniso = g.aniso < D.max_aniso ? g.aniso : D.max_aniso;
+    float bias = g.lod_bias > D.max_lod_bias ? D.max_lod_bias : g.lod_bias < -D.max_lod_bias ? -D.max_lod_bias : g.lod_bias;
     VkSamplerCreateInfo ci = {.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO,
-                              .magFilter = mag & 1 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
-                              .minFilter = min & 1 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
-                              .mipmapMode = mip == 2 ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST,
-                              .addressModeU = AM[s[0] & 7], .addressModeV = AM[(s[0] >> 3) & 7], .addressModeW = AM[(s[0] >> 6) & 7],
-                              .maxLod = 16, .borderColor = VK_BORDER_COLOR_FLOAT_TRANSPARENT_BLACK};
+                              .magFilter = g.mag_linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
+                              .minFilter = g.min_linear ? VK_FILTER_LINEAR : VK_FILTER_NEAREST,
+                              .mipmapMode = g.mip_linear ? VK_SAMPLER_MIPMAP_MODE_LINEAR : VK_SAMPLER_MIPMAP_MODE_NEAREST,
+                              .addressModeU = AM[g.wrap[0]], .addressModeV = AM[g.wrap[1]], .addressModeW = AM[g.wrap[2]],
+                              .mipLodBias = bias, .anisotropyEnable = aniso > 1, .maxAnisotropy = aniso,
+                              .minLod = g.min_lod, .maxLod = g.max_lod, .borderColor = BC[g.border]};
     VkSampler smp = VK_NULL_HANDLE;
     vkCreateSampler(D.dev, &ci, NULL, &smp);
-    D.smp[D.nsmp].key = key;
+    D.smp[D.nsmp].key = g.key;
     D.smp[D.nsmp].s = smp;
     D.nsmp++;
     return smp;
@@ -3585,7 +3608,7 @@ typedef struct {
     VkViewport vp;
     VkRect2D sc;
     u32 cull, front, topo, restart, dte, dwe, dcop, dbt, sten;
-    float dlo, dhi, bias[3];
+    float dlo, dhi, bias[3], blend_const[4];
     u32 sop[2][4], cmask[2], wmask[2], ref[2];
 } DynState;
 static DynState g_dyn;
@@ -3610,6 +3633,7 @@ static void dyn_apply(const DynState* n) {
         if (n->dbt && (all || o->dlo != n->dlo || o->dhi != n->dhi || !o->dbt)) { vkCmdSetDepthBounds(D.cb, n->dlo, n->dhi); g_dyn_sets++; }
     }
     if (CH(bias)) { vkCmdSetDepthBias(D.cb, n->bias[0], n->bias[1], n->bias[2]); g_dyn_sets++; }
+    if (CH(blend_const)) { vkCmdSetBlendConstants(D.cb, n->blend_const); g_dyn_sets++; }
     if (CH(sten)) { vkCmdSetStencilTestEnable(D.cb, n->sten); g_dyn_sets++; }
     for (int f = 0; f < 2; f++) {
         VkStencilFaceFlags face = f ? VK_STENCIL_FACE_BACK_BIT : VK_STENCIL_FACE_FRONT_BIT;
@@ -3946,6 +3970,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     for (int i = 0; i < 8; i++) k.blend[i] = col[i] ? ctx[0x1E0 + i] : 0;
     k.target_mask = tmask;
     k.color_control = ctx[0x202] & 0x70;
+    if (pm && d1vk_dual_src_blend() && gcn_blend_second(ctx, ps->outputs)) k.color_control |= PIPE_DUAL_SRC;  // as render.c translated it
     k.topo_class = topo_class;
     VkPipeline pipe = get_pipeline(&k);
     if (!pipe && g_pipe_pending) { D.pipe_skips++; D.skipped--; skip("pipeline still being built"); goto out; }
@@ -4231,6 +4256,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             }
             n.bias[0] = c; n.bias[1] = cl; n.bias[2] = sl;
         }
+        for (int i = 0; i < 4; i++) n.blend_const[i] = f32(ctx[0x105 + i]);  // CB_BLEND_RED..ALPHA
         {
             // DB_DEPTH_CONTROL stencil bits, DB_STENCIL_CONTROL ops, DB_STENCILREFMASK(_BF) ref / masks
             n.sten = dep && dep->aview && (dctl & 1);
@@ -4506,6 +4532,8 @@ int d1_draw_init(void) {
         }
         VkPhysicalDeviceFeatures2 ft = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2};
         vkGetPhysicalDeviceFeatures2(d1vk_physical(), &ft);
+        D.max_aniso = ft.features.samplerAnisotropy ? pp.limits.maxSamplerAnisotropy : 1;
+        D.max_lod_bias = pp.limits.maxSamplerLodBias;
         if (g_gp.mode == 2 && !ft.features.pipelineStatisticsQuery) { g_gp.mode = 1; d1_log("[gpupass] no pipeline statistics on this device"); }
         for (int i = 0; i < NSLOT && g_gp.mode == 2; i++) {
             VkQueryPoolCreateInfo qi = {VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO, NULL, 0, VK_QUERY_TYPE_PIPELINE_STATISTICS, GP_PASSQ,

@@ -18,6 +18,7 @@ void d1_gpu_frame_stats(void);
 #include "d1.h"
 #include "gcn.h"
 #include "render_int.h"
+#include "vk_int.h"
 
 #define CACHE (1 << 18)
 #define CACHE_FULL (CACHE * 3 / 4)
@@ -132,7 +133,7 @@ static u64 res_sig(const ShaderEnt* e) {
     return sig;
 }
 
-static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, u64 key);
+static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, int dual, u64 key);
 static void code_samples(u64 addr, u32 n, u32* out, int k) {
     const u32* c = (const u32*)addr;
     for (int i = 0; i < k; i++) out[i] = n ? c[(u64)i * (n - 1) / (k - 1)] : 0;
@@ -150,16 +151,17 @@ static int code_same(const ShaderEnt* e) {
     return 1;
 }
 // A pixel shader's translation depends on how the vertex shader's outputs feed it
-// (SPI_PS_INPUT_CNTL) and which inputs are enabled: part of its identity.
-static u64 ps_link(u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf) {
+// (SPI_PS_INPUT_CNTL), which inputs are enabled and whether it blends with two colours: part of its identity.
+static u64 ps_link(u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, int dual) {
     if (!ps_cntl) return 0;
     u64 h = 0xcbf29ce484222325ull ^ ps_ena ^ ((u64)ps_addr << 32);
     for (int i = 0; i < 32; i++) h = (h ^ ps_cntl[i]) * 0x100000001b3ull;
     if (d1_colf_key(colf)) h = (h ^ d1_colf_key(colf)) * 0x100000001b3ull;
+    if (dual) h = (h ^ (1ull << 32)) * 0x100000001b3ull;
     return h | 1;
 }
-static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, u64 key) {
-    u64 link = ps_link(ps_ena, ps_addr, ps_cntl, colf);
+static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, int dual, u64 key) {
+    u64 link = ps_link(ps_ena, ps_addr, ps_cntl, colf, dual);
     ShaderEnt* e = lookup(addr, fetch, stage, key, link);
     if (!e) return NULL;
     if (e->addr && !code_same(e)) {
@@ -216,7 +218,8 @@ static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user,
                       .ps_input_ena = ps_ena, .ps_input_addr = ps_addr, .desc = desc_value, .desc_ctx = &dc,
                       .image_binding_base = stage == GCN_STAGE_PS ? BIND_PS_IMG : BIND_VS_IMG,
                       .sampler_binding_base = stage == GCN_STAGE_PS ? BIND_PS_SMP : BIND_VS_SMP,
-                      .flatten = d1_draw_flatten(), .col_format = stage == GCN_STAGE_PS ? d1_colf_key(colf) : 0};
+                      .flatten = d1_draw_flatten(), .col_format = stage == GCN_STAGE_PS ? d1_colf_key(colf) : 0,
+                      .dual_src = dual};
     if (ps_cntl) memcpy(in.ps_input_cntl, ps_cntl, sizeof in.ps_input_cntl);
     GcnShaderOut out;
     const char* sn = stage == GCN_STAGE_PS ? "PS" : "VS";
@@ -283,7 +286,8 @@ static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user,
 
 // The draw before's translations, per stage (VS, PS). With the same key and the same texture types,
 // and the code still the same (checked at every draw), lookup() would find the same entries again.
-static struct { StageKey k; ShaderEnt *base, *var; u64 sig; int same_refs; } g_prev[2];
+// dual is an input of ps_link that StageKey doesn't hold: compared next to it.
+static struct { StageKey k; ShaderEnt *base, *var; u64 sig; int same_refs, dual; } g_prev[2];
 static int reusable(const ShaderEnt* e) { return e && !e->dead && code_same(e); }
 static void mark_used(ShaderEnt* e) { if (e->used != g_frame) e->used = g_frame; }
 
@@ -329,11 +333,12 @@ static int same_stage_key(const StageKey* k, u64 addr, u64 fetch, u32 ena, u32 i
 }
 
 // Returns the stage's translation and leaves its image descriptors, as read now, in t.
-static ShaderEnt* translate(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, u32 t[][8]) {
+static ShaderEnt* translate(u64 addr, u64 fetch, int stage, const u32* user, u32 ps_ena, u32 ps_addr, const u32* ps_cntl, u32 colf, int dual, u32 t[][8]) {
     __typeof__(g_prev[0])* p = &g_prev[stage == GCN_STAGE_PS];
-    if (!same_stage_key(&p->k, addr, fetch, ps_ena, ps_addr, ps_cntl, colf) || !reusable(p->base)) {
+    if (!same_stage_key(&p->k, addr, fetch, ps_ena, ps_addr, ps_cntl, colf) || p->dual != dual || !reusable(p->base)) {
+        p->dual = dual;
         p->k = d1_stage_key(addr, fetch, ps_ena, ps_addr, ps_cntl, colf);
-        p->base = translate_one(addr, fetch, stage, user, ps_ena, ps_addr, ps_cntl, colf, ~0ull);
+        p->base = translate_one(addr, fetch, stage, user, ps_ena, ps_addr, ps_cntl, colf, dual, ~0ull);
         p->var = NULL;
     }
     ShaderEnt* e = p->base;
@@ -344,7 +349,7 @@ static ShaderEnt* translate(u64 addr, u64 fetch, int stage, const u32* user, u32
     u64 sig = image_sig(e->nimages, t);
     if (sig == e->sig) return e;
     if (sig != p->sig || !reusable(p->var)) {
-        p->var = translate_one(addr, fetch, stage, user, ps_ena, ps_addr, ps_cntl, colf, sig);
+        p->var = translate_one(addr, fetch, stage, user, ps_ena, ps_addr, ps_cntl, colf, dual, sig);
         p->sig = sig;
         p->same_refs = p->var && p->var->nimages == e->nimages;
         for (int i = 0; p->same_refs && i < e->nimages; i++)
@@ -376,9 +381,10 @@ void d1_render_draw(const u32* ctx, const u32* sh, const u32* uc, const void* dr
     ShaderEnt *ve = NULL, *pe = NULL;
     int ok = 1;
     DrawImages img;  // filled for the stages that have textures
-    if (vs) { ve = translate(vs, fetch, GCN_STAGE_VS, vs_user, 0, 0, NULL, 0, img.t[0]); ok &= ve && ve->status == ST_OK; }
+    if (vs) { ve = translate(vs, fetch, GCN_STAGE_VS, vs_user, 0, 0, NULL, 0, 0, img.t[0]); ok &= ve && ve->status == ST_OK; }
     else ok = 0;
-    if (ps) { pe = translate(ps, 0, GCN_STAGE_PS, ps_user, ctx[0x1B3], ctx[0x1B4], &ctx[0x191], ctx[0x1C5], img.t[1]); ok &= pe && pe->status == ST_OK; }
+    int dual = d1vk_dual_src_blend() && gcn_dual_src(ctx);  // as draw.c decides it for the pipeline
+    if (ps) { pe = translate(ps, 0, GCN_STAGE_PS, ps_user, ctx[0x1B3], ctx[0x1B4], &ctx[0x191], ctx[0x1C5], dual, img.t[1]); ok &= pe && pe->status == ST_OK; }
     if (ok) { g_drawable++; g_frame_drawable++; }
     pthread_mutex_unlock(&g_lock);
     if (t0) d1_prof_xlat_ns += d1_prof_now() - t0;

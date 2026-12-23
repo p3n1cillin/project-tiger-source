@@ -1516,6 +1516,7 @@ static SpvId out_var(T* t, SpvId* slot, SpvId type, uint32_t loc, const char* na
     return *slot;
 }
 
+enum { SpvDecorationIndex = 32 };
 static void do_exp(T* t, const GcnInst* in) {
     uint32_t d = in->w0, e = in->w1;
     unsigned en = d & 15, tgt = (d >> 4) & 0x3f, compr = (d >> 10) & 1;
@@ -1568,12 +1569,17 @@ static void do_exp(T* t, const GcnInst* in) {
         }
     }
     if (tgt == 9) return;  // null
+    // with two colours blended into MRT0 there may be no other location (maxFragmentDualSrcAttachments is 1)
+    if (t->ps && t->in->dual_src && tgt >= 2 && tgt < 8) return;
     SpvId var = 0;
     char name[16];
     if (tgt < 8) {
         if (!t->ps) return;
+        // dual source blending: MRT1's export is index 1 of location 0, not a second target
+        int second = tgt == 1 && t->in->dual_src, created = !t->out_mrt[tgt];
         snprintf(name, sizeof name, "mrt%u", tgt);
-        var = out_var(t, &t->out_mrt[tgt], t->t_v4f, tgt, name);
+        var = out_var(t, &t->out_mrt[tgt], t->t_v4f, second ? 0 : tgt, name);
+        if (second && created) deco(t, var, SpvDecorationIndex, 1, 1);
         t->out->outputs |= 1u << tgt;
     } else if (tgt == 8) {
         if (!t->ps) return;

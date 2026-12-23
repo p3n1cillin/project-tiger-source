@@ -18,7 +18,7 @@ void d1_draw_dma_read(u64 a, void* out, u64 n) { (void)a; (void)out; (void)n; ab
 
 static ShaderEnt* get(size_t index) {
     const u32 user[16] = {0}, cntl[32] = {0};
-    return translate_one((uintptr_t)program[index], 0, GCN_STAGE_PS, user, 0, 0, cntl, 4 | (6 << 4), ~0ull);
+    return translate_one((uintptr_t)program[index], 0, GCN_STAGE_PS, user, 0, 0, cntl, 4 | (6 << 4), 0, ~0ull);
 }
 
 // Reference is the previous full StageKey construction + byte comparison. Check each
@@ -76,6 +76,10 @@ int main(void) {
     assert(get(1) == lately);
     ShaderEnt* back = get(0);
     assert(back != first && back->canon == first && back->spirv == first->spirv && g_counts[1][ST_OK] == 2);
+    // The same code blending with two colours is another translation.
+    const u32 user[16] = {0}, cntl[32] = {0};
+    ShaderEnt* dual = translate_one((uintptr_t)program[0], 0, GCN_STAGE_PS, user, 0, 0, cntl, 4 | (6 << 4), 1, ~0ull);
+    assert(dual && dual != first && !dual->canon && dual->link != first->link && get(0) == back);
     printf("shader_reuse_test: PASS (%zu bytes an entry)\n", sizeof(ShaderEnt));
     return 0;
 }
