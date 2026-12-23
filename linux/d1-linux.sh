@@ -390,7 +390,7 @@ for sec, kv in tmpl.items():
     cfg.setdefault(sec, {}).update(kv)
 w, h = os.environ.get("D1_WIDTH", ""), os.environ.get("D1_HEIGHT", "")
 if w.isdigit() and h.isdigit() and (int(w), int(h)) != (1920, 1080):
-    cfg["D1Video"] = {**cfg.get("D1Video", {}), "width": int(w), "height": int(h)}   # F10's field of view and the rest stay; the render-size route (start_emulator sets D1_VIDEO=1 for it)
+    cfg["D1Video"] = {**cfg.get("D1Video", {}), "width": int(w), "height": int(h)}   # F10's field of view and the rest stay; the render-size route (apply_emu_env sets D1_VIDEO=1)
     print(f"ok: render size {w}x{h} (D1Video in config.json)")
 else:
     for k in ("width", "height"):
@@ -519,6 +519,7 @@ apply_emu_env() {
     for kv in ${chosen[@]+"${chosen[@]}"}; do export "$kv"; done
     # The PC layout off takes its mouse layers with it, as on Windows (the profile turns them on).
     [[ "${D1_PC_LAYOUT:-}" != 0 ]] || unset D1_MOUSE_CURSOR D1_MOUSE_BUTTONS D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_KBM_PROMPTS
+    export D1_VIDEO=1   # the in-game F10 panel at every render size, whatever the profile says, as on Windows
     export_discord_knobs
 }
 
@@ -561,11 +562,6 @@ start_emulator() {
       # The render size goes to it by its own name (the emulator's is in config.json); one the tester set by hand wins.
       [[ -z "${native_start:-}" ]] || export D1_KBM_PROMPTS="${D1_KBM_PROMPTS:-0}" D1_RESOLUTION="${D1_RESOLUTION:-${D1_WIDTH:-1920}x${D1_HEIGHT:-1080}}"
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
-      if [[ "${D1_WIDTH:-}" =~ ^[0-9]+$ && "${D1_HEIGHT:-}" =~ ^[0-9]+$ ]] && ! [[ "$D1_WIDTH" == 1920 && "$D1_HEIGHT" == 1080 ]]; then
-          export D1_VIDEO=1
-      fi
-      # The test teleport is a button in the in-game F10 panel (the D1 Video controls): the Windows launcher always switches that panel on.
-      [[ "${D1_TELEPORT:-}" == 1 ]] && export D1_VIDEO=1
       # On a Wayland desktop with the NVIDIA driver the emulator's window can fail ("Failed to create swapchain:
       # ErrorSurfaceLostKHR"); X11 (XWayland) works. The tester's own SDL_VIDEODRIVER, or D1_LINUX_EMU_ENV, wins.
       if [[ -z "${SDL_VIDEODRIVER:-}" && "${XDG_SESSION_TYPE:-}" == wayland && -n "${DISPLAY:-}" && -d /proc/driver/nvidia ]]; then

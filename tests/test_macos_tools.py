@@ -315,7 +315,7 @@ class SettingsBeatTheProfileTests(unittest.TestCase):
 
     def _run(self, script: Path, settings: dict) -> dict:
         profile = ("D1_FPS=60", "D1_PC_LAYOUT=1", "D1_MOUSE_CURSOR=1", "D1_MOUSE_BUTTONS=1", "D1_MOUSE_LOOK=1",
-                   "D1_PAD_KEEP_KEYBOARD=1", "D1_DRAW_FAST=1")
+                   "D1_PAD_KEEP_KEYBOARD=1", "D1_DRAW_FAST=1", "D1_VIDEO=0")
         code = "set -u\n" + _func(script.read_text(encoding="utf-8"), "apply_emu_env") + "\n}\napply_emu_env emulator.env\nenv\n"
         env = {k: v for k, v in os.environ.items() if not k.startswith("D1_")}
         env.update(settings)
@@ -331,6 +331,7 @@ class SettingsBeatTheProfileTests(unittest.TestCase):
                 self.assertEqual(script.read_text(encoding="utf-8").count('      apply_emu_env "'), starts)
                 got = self._run(script, {"D1_FPS": "0", "D1_PC_LAYOUT": "0"})
                 self.assertEqual((got["D1_FPS"], got["D1_PC_LAYOUT"], got["D1_DRAW_FAST"]), ("0", "0", "1"))
+                self.assertEqual(got["D1_VIDEO"], "1")   # the F10 panel is always there, as on Windows
                 for gone in ("D1_MOUSE_CURSOR", "D1_MOUSE_BUTTONS", "D1_MOUSE_LOOK", "D1_PAD_KEEP_KEYBOARD"):
                     self.assertNotIn(gone, got)
                 got = self._run(script, {})
