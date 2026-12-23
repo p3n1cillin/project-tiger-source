@@ -40,7 +40,7 @@ Local/contained runner and setup helper (`d1-mac.sh`) for macOS Apple Silicon ru
 
 Settings can come from the environment or `~/.config/d1reimagined/mac.env` (`KEY=VALUE`):
 - `D1_GAME`: path to base dump folder (`eboot.bin`, `sce_sys`, `packages`)
-- `D1_UPDATE`: update dump folder (defaults to `${D1_GAME}-UPDATE`)
+- `D1_UPDATE`: update dump folder (defaults to `${D1_GAME}-UPDATE`, or `${D1_GAME}-patch`). The emulator only loads an update with one of these two names next to the game folder; a start stops with the folder to rename when the program that would run is the old 1.00 one. Nothing is renamed or moved for you.
 - `D1_SRC`: path to `project-tiger-source` checkout
 - `D1_EMU`: folder holding built `shadps4`
 - `D1_DATA`: output folder for generated files and run folders (defaults to `~/Library/Application Support/D1Reimagined`)

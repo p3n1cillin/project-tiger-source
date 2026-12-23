@@ -211,12 +211,37 @@ check_net() { # the system-level pieces the chosen network needs
     fi
 }
 
+# The client patch for the emulator, AppVer matched to the param.sfo it loads (as tools/ps4_setup/D1ClientPatch.ps1): another label and
+# the emulator skips the whole patch.
+APPVER=01.33
+write_patch() { sed "s/AppVer=\"01\.00\"/AppVer=\"$APPVER\"/g" "$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit.xml" > "$PATCH"; }
+# Sets APPVER and VERSION_TEXT. 0: the updated game; 3: the old 1.00 program; else it cannot be told.
+read_version() {
+    local out="" rc=0 label tool="$HERE/d1_ui_bridge.py"
+    local native=""; ! is_native_emu || native=native
+    out="$(python3 -I "$tool" "$D1_GAME" "$D1_UPDATE" "$D1_DATA/eboot-build.json" $native)" || rc=$?
+    out="${out//$'\r'/}"; label="${out%%$'\n'*}"; VERSION_TEXT=""
+    [[ "$out" != *$'\n'* ]] || VERSION_TEXT="${out#*$'\n'}"
+    [[ ! "$label" =~ ^[0-9A-Za-z._-]{1,16}$ ]] || APPVER="$label"
+    return "$rc"
+}
+# Stops a start of the old game before anything is launched, and makes the client patch fresh.
+check_version() {
+    local rc=0; read_version || rc=$?
+    case "$rc" in
+        0) ;;
+        3) die "$VERSION_TEXT" ;;
+        *) say "note: ${VERSION_TEXT:-Could not check the game version.} Starting anyway." ;;
+    esac
+    [[ ! -f "$PATCH" ]] || write_patch
+}
+
 cmd_prepare() {
     need D1_GAME; need D1_SRC
     mkdir -p "$D1_DATA"
-    # The lab client patch with AppVer matched to a base+update dump (APP_VER 01.33).
-    sed 's/AppVer="01.00"/AppVer="01.33"/g' "$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit.xml" > "$PATCH"
-    say "ok: client patch $PATCH ($(grep -c 'AppVer="01.33"' "$PATCH") sections)"
+    read_version || true      # only the patch's label here: a start is what refuses the old game
+    write_patch
+    say "ok: client patch $PATCH ($(grep -c "AppVer=\"$APPVER\"" "$PATCH") sections)"
     if [[ "${1:-}" == hosted ]]; then say "hosted only: no ELF or manifest needed (our servers have their own)"; return 0; fi
     [[ -d "$D1_UPDATE" ]] || die "no update folder at $D1_UPDATE (set D1_UPDATE)"
     local pkg; pkg="$(bin_dir)/d1-pkg"
@@ -443,11 +468,11 @@ set_npid() {
     update_users_json "$npid" >/dev/null || say "note: the Guardian name could not be set in users.json"
 }
 
-# The client patch to start with: $PATCH, or with D1_FPS60=1 the 60 Hz one made the same way (AppVer matched to the base+update dump).
+# The client patch to start with: $PATCH, or with D1_FPS60=1 the 60 Hz one made the same way (AppVer matched the same way).
 client_patch() {
     if [[ "${D1_FPS60:-}" == 1 ]]; then
         local src="$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml" dst="$D1_DATA/d1-lab-orbit-60hz-0133.xml"
-        if [[ -f "$src" ]] && sed 's/AppVer="01.00"/AppVer="01.33"/g' "$src" > "$dst"; then echo "$dst"; return 0; fi
+        if [[ -f "$src" ]] && sed "s/AppVer=\"01\.00\"/AppVer=\"$APPVER\"/g" "$src" > "$dst"; then echo "$dst"; return 0; fi
         echo "no 60 Hz client patch in this release: playing at the stock 30 Hz clock" >&2
     fi
     echo "$PATCH"
@@ -644,6 +669,7 @@ tower_npcs() { # $1 = the run folder
 
 cmd_run() {
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_version
     local bin; bin="$(bin_dir)"
     resolve_emu
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-linux.sh prepare"; done
@@ -920,6 +946,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     ! native_wanted || native_prepare
     resolve_emu
+    check_version
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower. Start-D1Session.ps1
     # (hostedTower, relay session = -Session) gives the relay --session tower and the same session-base.env emulator profile.
     # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together; the same emulator profile).

@@ -8,7 +8,10 @@ builds the messages the host sends back, and serves the built files over loopbac
 Nothing here holds the tester key or the relay address: text that looks like either is replaced before it leaves the host.
 """
 import json
+import os
 import re
+import struct
+import sys
 import threading
 import unicodedata
 from functools import partial
@@ -251,6 +254,108 @@ def init_message(version, release_label, tester_mode, servers_mode):
                             "serversMode": servers_mode if servers_mode in ("hosted", "local") else "hosted", "serversPage": True})
 
 
+GAME_VERSION = "01.33"
+# The build string inside eboot.bin: the game this project runs, and the disc's 1.00 program.
+GAME_BUILD, OLD_BUILD = "56578.17.04.12.1251", "41375.14.07.03.1501"
+_eboot_builds = {}
+
+
+def sfo_app_ver(path):
+    """APP_VER of a param.sfo, or None when it cannot be read (the layout of tools/ps4_setup/D1Sfo.ps1)."""
+    try:
+        with open(path, "rb") as fh:
+            b = fh.read(1 << 20)
+        magic, _version, keys, data, count = struct.unpack_from("<4sIIII", b)
+        for i in range(count if magic == b"\0PSF" else 0):
+            key, fmt, length, _max, at = struct.unpack_from("<HHIII", b, 20 + 16 * i)
+            if b[keys + key:keys + key + 8] == b"APP_VER\0" and fmt in (0x0004, 0x0204):
+                value = b[data + at:data + at + length].split(b"\0")[0].decode("ascii")
+                return value if re.fullmatch(r"[0-9A-Za-z._-]{1,16}", value) else None      # it goes into the client patch
+    except (OSError, struct.error, UnicodeDecodeError):
+        pass
+    return None
+
+
+def eboot_build(path, cache=""):
+    """GAME_BUILD, OLD_BUILD or "" (neither, or unreadable). Kept by path, size and time, in memory and in the file `cache`."""
+    try:
+        st = os.stat(path)
+        key = f"{os.path.realpath(path)}|{st.st_size}|{st.st_mtime_ns}"
+        if key in _eboot_builds:
+            return _eboot_builds[key]
+        known = {}
+        try:
+            with open(cache, encoding="utf-8") as fh:
+                known = dict(json.load(fh))
+        except (OSError, ValueError, TypeError):
+            pass
+        found = known.get(key)
+        if found is None:
+            found, tail = "", b""
+            with open(path, "rb") as fh:
+                while not found:
+                    chunk = fh.read(4 << 20)
+                    if not chunk:
+                        break
+                    data = tail + chunk
+                    found = next((b for b in (GAME_BUILD, OLD_BUILD) if b.encode() in data), "")
+                    tail = data[-32:]
+            if cache:
+                try:
+                    os.makedirs(os.path.dirname(cache) or ".", exist_ok=True)
+                    with open(cache, "w", encoding="utf-8") as fh:
+                        json.dump({**known, key: found}, fh)
+                except OSError:
+                    pass
+        _eboot_builds[key] = found
+        return found
+    except OSError:
+        return ""
+
+
+def game_version_check(game, update="", native=False, cache=""):
+    """(state, words for the player, APP_VER of the param.sfo the start loads or ""). state: "ok", "bad" (the old 1.00 program) or
+    "unknown" (cannot tell: the start goes on). The program decides; the APP_VER label only when the program names neither build.
+    `game` is taken as given: the emulator names the overlays after the path it is started with. It overlays <game>-UPDATE, else
+    <game>-patch (a folder or a .zar), and <game>-mods on top, whatever D1_UPDATE says (fork src/core/file_sys/fs.cpp). d1native
+    (`native`) runs the folder D1_UPDATE names when it holds eboot.bin (native/d1native-emu.sh)."""
+    game = game.rstrip("/" + os.sep)
+    named = next((d for d in (game + "-UPDATE", game + "-patch") if os.path.isdir(d)), "")
+    if native:
+        used = update or named
+        used = used if used and os.path.isfile(os.path.join(used, "eboot.bin")) else ""
+        folders = [used or game]
+    else:
+        used = named
+        folders = [game + "-mods", used, game] if used else [game + "-mods", game]
+    sfo = next((p for p in (os.path.join(f, "sce_sys", "param.sfo") for f in folders) if os.path.exists(p)), "")
+    version = (sfo_app_ver(sfo) if sfo else None) or ""
+    if not native:      # an update archive or a mods program cannot be judged: never refuse then
+        archive = not os.path.isdir(game + "-UPDATE") and (os.path.isfile(game + "-UPDATE.zar")
+                                                          or not os.path.isdir(game + "-patch") and os.path.isfile(game + "-patch.zar"))
+        if archive or os.path.isfile(game + "-mods.zar") or os.path.isfile(os.path.join(game + "-mods", "eboot.bin")):
+            return "unknown", "An update archive or mods folder is there, so the game's version could not be checked.", "" if archive else version
+    eboot = os.path.join(used, "eboot.bin")
+    build = eboot_build(eboot if used and os.path.isfile(eboot) else os.path.join(game, "eboot.bin"), cache)
+    if build == GAME_BUILD or (not build and version == GAME_VERSION):
+        return "ok", "", version
+    if not build:
+        if not version:
+            return "unknown", "Could not read the game's version (sce_sys/param.sfo).", version
+        return "unknown", f"The game's version is {version}, not {GAME_VERSION}, and its program could not be checked.", version
+    name = os.path.basename(game)
+    if native and update and named and os.path.realpath(update) != os.path.realpath(named) \
+            and eboot_build(os.path.join(named, "eboot.bin"), cache) == GAME_BUILD:
+        return "bad", f"The update folder in Settings is missing or old. Clear it, or pick '{os.path.basename(named)}'.", version
+    text = f"Your game is the old 1.00 version, not {GAME_VERSION}. "
+    if used:
+        return "bad", text + f"The update folder '{os.path.basename(used)}' is used. Put the {GAME_VERSION} update in it.", version
+    other = os.path.basename(os.path.normpath(update)) if update and os.path.isdir(update) else ""
+    if other and other not in (name + "-UPDATE", name + "-patch"):
+        text += f"The update folder '{other}' is not used because of its name. "
+    return "bad", text + f"Rename your update folder to '{name}-UPDATE' and put it next to '{name}'.", version
+
+
 def info_message(rotation="", players="", status="", news="", teleport=False, language=1, setup="", setup_state="", setup_next="", setup_hint="",
                  activities_why="", languages=None):
     payload = {"rotation": sanitize(rotation), "players": sanitize(players), "status": sanitize(status),
@@ -422,3 +527,10 @@ SHIM = """
   start();
 })();
 """
+
+
+if __name__ == "__main__":      # the start scripts: GAME UPDATE CACHE [native]; prints APP_VER then the words; exit 0 ok, 3 old game, 4 cannot tell
+    state, words, label = game_version_check(sys.argv[1], sys.argv[2], sys.argv[4:] == ["native"], sys.argv[3])
+    print(label)
+    print(words)
+    sys.exit({"ok": 0, "bad": 3, "unknown": 4}[state])

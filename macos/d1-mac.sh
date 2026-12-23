@@ -128,12 +128,38 @@ die() { printf 'd1-mac: %s\n' "$*" >&2; exit 1; }
 need() { [[ -n "${!1:-}" ]] || die "set $1 (environment or $CONF)"; }
 bin_dir() { echo "${D1_SERVER_BIN:-$D1_SRC/ps4/d1-server/target/release}"; }
 
+# The client patch for the emulator, AppVer matched to the param.sfo it loads (as tools/ps4_setup/D1ClientPatch.ps1): another label and
+# the emulator skips the whole patch.
+APPVER=01.33
+write_patch() { sed "s/AppVer=\"01\.00\"/AppVer=\"$APPVER\"/g" "$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit.xml" > "$PATCH"; }
+# Sets APPVER and VERSION_TEXT. 0: the updated game; 3: the old 1.00 program; else it cannot be told.
+read_version() {
+    local out="" rc=0 label tool="$HERE/d1_ui_bridge.py"
+    [[ -f "$tool" ]] || tool="$HERE/../linux/d1_ui_bridge.py"      # the source tree; a release has it next to this file
+    out="$(python3 -I "$tool" "$D1_GAME" "$D1_UPDATE" "$D1_DATA/eboot-build.json")" || rc=$?
+    out="${out//$'\r'/}"; label="${out%%$'\n'*}"; VERSION_TEXT=""
+    [[ "$out" != *$'\n'* ]] || VERSION_TEXT="${out#*$'\n'}"
+    [[ ! "$label" =~ ^[0-9A-Za-z._-]{1,16}$ ]] || APPVER="$label"
+    return "$rc"
+}
+# Stops a start of the old game before anything is launched, and makes the client patch fresh.
+check_version() {
+    local rc=0; read_version || rc=$?
+    case "$rc" in
+        0) ;;
+        3) die "$VERSION_TEXT" ;;
+        *) say "note: ${VERSION_TEXT:-Could not check the game version.} Starting anyway." ;;
+    esac
+    [[ ! -f "$PATCH" ]] || write_patch
+}
+
 cmd_prepare() { # $1 = hosted: only the client patch
     need D1_GAME; need D1_SRC
     if [[ "${1:-}" == hosted ]]; then
         mkdir -p "$D1_DATA"
-        sed 's/AppVer="01.00"/AppVer="01.33"/g' "$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit.xml" > "$PATCH"
-        say "ok: client patch $PATCH ($(grep -c 'AppVer="01.33"' "$PATCH") sections)"
+        read_version || true      # only the patch's label here: a start is what refuses the old game
+        write_patch
+        say "ok: client patch $PATCH ($(grep -c "AppVer=\"$APPVER\"" "$PATCH") sections)"
         say "hosted only: no ELF or manifest needed (our servers have their own)"; return 0
     fi
     [[ -d "$D1_UPDATE" ]] || die "no update folder at $D1_UPDATE (set D1_UPDATE)"
@@ -151,9 +177,9 @@ cmd_prepare() { # $1 = hosted: only the client patch
     elif grep -aqs CUSA00219 "$D1_GAME/sce_sys/param.sfo"; then
         say "WARNING: your copy of the game does not look complete: its package list differs from a full CUSA00219 01.33 copy. The game will probably crash after 'Preparing'. Copy the game and its update again, then prepare again (manifest sha256 $sha)."
     else say "NOTE: manifest sha256 $sha differs from the CUSA00219 pin (expected for another region's packages; tell the developer)"; fi
-    # The lab client patch with AppVer matched to a base+update dump (APP_VER 01.33).
-    sed 's/AppVer="01.00"/AppVer="01.33"/g' "$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit.xml" > "$PATCH"
-    say "ok: client patch $PATCH ($(grep -c 'AppVer="01.33"' "$PATCH") sections)"
+    read_version || true
+    write_patch
+    say "ok: client patch $PATCH ($(grep -c "AppVer=\"$APPVER\"" "$PATCH") sections)"
 }
 
 hosts_names() { awk '/^[[:space:]]*127\.0\.0\.1[[:space:]]/ {print $2}' "$D1_SRC/tools/ps4_setup/d1-hosts.txt" | awk '!seen[$0]++'; }
@@ -311,6 +337,7 @@ apply_emu_env() {
 
 cmd_run() {
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_version
     local bin; bin="$(bin_dir)"
     local want="${1:-orbit}"      # the session, for export_discord_knobs (the relay loop below reuses $1)
     for f in "$ELF" "$MANIFEST" "$PATCH"; do [[ -f "$f" ]] || die "missing $f: run d1-mac.sh prepare"; done
@@ -645,6 +672,7 @@ shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_version
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower (relay --session tower).
     # together: what the launcher's Play starts, an Orbit session in the shared server set (the relay's --session together).

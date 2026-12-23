@@ -361,6 +361,25 @@ def check_update(path, game):
     return True   # blank: one merged dump, or the default "<game>-UPDATE" next to it (the script decides)
 
 
+def version_problem(env, hosted):
+    """What stops Play when the start would run the old 1.00 game, else "" (also when that cannot be told)."""
+    game = env.get("D1_GAME", "")
+    if not check_game(game):
+        return ""
+    update = env.get("D1_UPDATE", "")
+    if not MAC:         # d1-linux.sh picks the default next to D1_GAME as written, then resolves both
+        raw = game.rstrip("/")
+        if not update:
+            update = raw + ("-patch" if not os.path.isdir(raw + "-UPDATE") and os.path.isdir(raw + "-patch") else "-UPDATE")
+        game, update = os.path.realpath(game), os.path.realpath(update)
+    # d1-linux.sh's is_native_emu (a release zip ignores your own D1_EMU_BIN) or its Settings switch for a project's-servers start
+    own = env.get("D1_EMU_BIN", "") if not REL or env.get("D1_USE_OWN") == "1" else ""
+    native = not MAC and (hosted and native_on(env) or bool(own) and os.path.basename(os.path.realpath(own)) == "d1native-emu.sh")
+    state, words, _label = bridge.game_version_check(game, update, native,
+                                                     str(data_dir(env) / "eboot-build.json"))
+    return words if state == "bad" else ""
+
+
 def check_src(path):
     return bool(path) and (Path(path) / "ps4" / "d1-server").is_dir() and (Path(path) / "tools" / "ps4_setup").is_dir()
 
@@ -4356,8 +4375,12 @@ class Launcher(QMainWindow):
         out = {}
         miss = missing_tools("run", self.lite())
         out["tools"] = ("ok", "all present") if not miss else ("todo", "missing: " + ", ".join(miss))
-        out["folders"] = ("ok", "all set") if self.folders_ok() else ("todo", "choose your game folder on the Setup page")
         hosted = self.rb_hosted.isChecked()
+        problem = version_problem(env, hosted)
+        if problem:
+            out["folders"] = ("todo", problem)
+        else:
+            out["folders"] = ("ok", "all set") if self.folders_ok() else ("todo", "choose your game folder on the Setup page")
         if servers_built(src, hosted):
             out["build"] = ("ok", "built")
         else:
@@ -4918,6 +4941,8 @@ class Launcher(QMainWindow):
         env = read_env()
         if not check_game(env.get("D1_GAME", "")):
             out.append("Choose your game folder (Setup page, Browse).")
+        elif version_problem(env, hosted):
+            out.append(version_problem(env, hosted))
         elif not check_update(env.get("D1_UPDATE", ""), env.get("D1_GAME", "")):
             out.append("The update folder on the Settings tab was not found. Fix it or leave it blank.")
         elif not self.folders_ok():
