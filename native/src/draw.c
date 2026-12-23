@@ -181,8 +181,8 @@ static struct {
     u64 sh_dev;            // its device address
     u8* sh_gpu;            // the GPU's own memory: each batch's part is copied there before it is submitted
     int sh_ok;
-    u32 sh_off, sh_end;
-    u64 redirected, cb_snaps, stencil_copies, writebacks, wb_early;
+    u32 sh_from, sh_to;    // the part of it the batch being recorded still has to copy there
+    u64 stencil_copies, writebacks, wb_early;
     // guest memory the command stream wrote during this batch
     struct { u64 a, b; } wr[MAX_WRITES];
     int nwr;
@@ -204,7 +204,7 @@ static struct {
     u64 dma_lo, dma_hi;  // bounds of all pending DMA destinations and sources (quick rejects)
     u64 dma_gpu, dma_cpu, dma_waits, dma_staged, dma_why[6];
     u64 cp_staged;
-    u64 w_slot, w_dma, w_tex, w_draw, n_snap, n_snapcopy, snap_bytes, fl_ns_wait;
+    u64 w_slot, w_dma, w_tex, w_draw, fl_ns_wait;
     u64 n_bar_img, n_bar_mem;  // pipeline barriers recorded (image layout / memory)
     u64 swz_views;             // target views made with a texture's channel selects
     int tex_short;             // a texture this draw reads found no staging room in the batch
@@ -218,10 +218,8 @@ static struct {
     int nlab;
     u64 labels_waited;
     u64 pass_sync;                      // g_sync when the open pass began
-    u64 dma_bar_saved, ds_new, ds_reuse, ds_cached, ds_full, tex_row_copies, dump_snaps, dump_copies, depth_bounds_draws, partial_clears, depth_grown;
+    u64 dma_bar_saved, ds_new, ds_reuse, ds_cached, ds_full, tex_row_copies, depth_bounds_draws, partial_clears, depth_grown;
     VkDescriptorSet last_set; u64 last_set_batch; int last_nw; u32 last_bind[64]; VkDescriptorImageInfo last_ii[64];
-    u64 snap_reuse, snap_fail, ce_fail, ce_flat, flat_fills, flat_dwords_total, flat_bad;
-    struct { u64 base, nb, batch, gen; u32 bytes; } snapc[4096];  // buffers copied in this batch (gen: the table dump copied from)
     int async_irq;
     int tsok;
     // stats
@@ -244,6 +242,17 @@ static struct {
     u64 tex_uploads, tex_reuploads, tex_deferred, tex_evicted, tex_bytes, tex_budget, tex_upload_bytes;
     char tex_unsupported[256];
 } D = {.m = PTHREAD_MUTEX_INITIALIZER};
+
+// What draws read from memory the game may write again soon is copied while the command stream is read (snap_vsharp,
+// redirect_user_dumps, flat_fill). This is that side's own state, on its own cache lines: with the split on, another
+// thread than the one recording does it.
+static struct {
+    u32 off, end;  // where in the shadow buffer the next copy goes, and the end of the part in use
+    u64 batch;     // the draws with the same number here may share a copy
+    struct { u64 base, nb, batch, gen; u32 bytes; } snapc[4096];  // buffers copied (gen: the table dump copied from)
+    u64 redirected, cb_snaps, n_snap, n_snapcopy, snap_bytes, dump_snaps, dump_copies, snap_reuse, snap_fail, ce_fail, ce_flat,
+        flat_fills, flat_dwords_total, flat_bad, flat_reuse, didx_hits, didx_walks;
+} __attribute__((aligned(128))) P;
 
 static void skip(const char* why) {
     D.skipped++;
@@ -580,8 +589,9 @@ static void begin_batch(void) {
     sl->first_draw = D.draws; sl->ndraw = 0; sl->big_n = 0;
     D.up_off = (u32)D.cur * SLOT_UPLOAD;
     D.up_end = D.up_off + SLOT_UPLOAD;
-    D.sh_off = (u32)D.cur * SLOT_SHADOW;
-    D.sh_end = D.sh_off + SLOT_SHADOW;
+    P.off = D.sh_from = (u32)D.cur * SLOT_SHADOW;
+    P.end = P.off + SLOT_SHADOW;
+    P.batch = D.flushes + 1;
     D.ts_off = D.ts_end = 0;
     pthread_mutex_lock(d1vk_lock());
     d1vk_sync_memory();
@@ -994,10 +1004,9 @@ static void flush_locked_mode_(int wait) {
         if (d1vk_geo_record(D.cb, D.tl_val + 1)) D.bar_tail = 0;
         if (sl->timed) vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, sl->qp, 1);
         vkEndCommandBuffer(D.cb);
-        if (D.sh_gpu) {
-            u32 at = (u32)D.cur * SLOT_SHADOW;
-            memcpy(D.sh_gpu + at, D.sh_map + at, D.sh_off - at);
-        }
+        D.sh_to = P.off;
+        if (D.sh_gpu) memcpy(D.sh_gpu + D.sh_from, D.sh_map + D.sh_from, D.sh_to - D.sh_from);
+        D.sh_from = D.sh_to;
         memcpy(sl->garbage, D.garbage, D.ngarbage * sizeof D.garbage[0]);
         sl->ngarbage = D.ngarbage;
         D.ngarbage = 0;
@@ -1097,7 +1106,7 @@ int d1_draw_ce_dump(u64 addr, const void* src, u64 len) {
     (void)src;
     d1_geo_drop(addr, len);  // the caller writes it, within a submission already looked at
     if (!D.ok || !D.sh_ok || !len || !d1vk_extra_ok()) return 0;
-    D.ce_flat++;
+    P.ce_flat++;
     dump_note(addr, len);
     return 1;
 }
@@ -1219,7 +1228,7 @@ static int snap_vsharp(u32* v) {
     if ((v[3] >> 30) || !(v[3] & 7) || v[2] > 0x1000000) return 0;
     u64 base = v[0] | (u64)(v[1] & 0xffff) << 32;
     if (!base || (base & 3)) return 0;
-    D.n_snap++;
+    P.n_snap++;
     u64 room = in_stream(base), gen = 0;
     if (!room && g_ndumps) {
         u64 end = 0;
@@ -1238,22 +1247,22 @@ static int snap_vsharp(u32* v) {
     // needs the batch to have run), so one copy per buffer per batch is enough.
     u32 h = (u32)((base * 0x9E3779B97F4A7C15ull) >> 52);
     u64 nb;
-    if (D.snapc[h].base == base && D.snapc[h].batch == D.flushes + 1 && D.snapc[h].gen == gen && bytes <= D.snapc[h].bytes) {
-        nb = D.snapc[h].nb;
-        D.snap_reuse++;
+    if (P.snapc[h].base == base && P.snapc[h].batch == P.batch && P.snapc[h].gen == gen && bytes <= P.snapc[h].bytes) {
+        nb = P.snapc[h].nb;
+        P.snap_reuse++;
     } else {
         u32 need = (u32)((bytes + 63) & ~63ull);
-        if ((u64)D.sh_off + need > D.sh_end) { D.snap_fail++; return 0; }  // stream memory: the command processor just read it
-        memcpy(D.sh_map + D.sh_off, (const void*)(uintptr_t)base, bytes);
-        D.n_snapcopy++; D.snap_bytes += bytes;
-        nb = SHADOW_VA + D.sh_off;
-        D.sh_off += need;
-        D.snapc[h].base = base; D.snapc[h].nb = nb; D.snapc[h].bytes = (u32)bytes; D.snapc[h].batch = D.flushes + 1; D.snapc[h].gen = gen;
+        if ((u64)P.off + need > P.end) { P.snap_fail++; return 0; }  // stream memory: the command processor just read it
+        memcpy(D.sh_map + P.off, (const void*)(uintptr_t)base, bytes);
+        P.n_snapcopy++; P.snap_bytes += bytes;
+        nb = SHADOW_VA + P.off;
+        P.off += need;
+        P.snapc[h].base = base; P.snapc[h].nb = nb; P.snapc[h].bytes = (u32)bytes; P.snapc[h].batch = P.batch; P.snapc[h].gen = gen;
     }
-    if (gen) D.dump_snaps++;
+    if (gen) P.dump_snaps++;
     v[0] = (u32)nb;
     v[1] = (v[1] & 0xffff0000u) | (u32)((nb >> 32) & 0xffff);
-    D.cb_snaps++;
+    P.cb_snaps++;
     return 1;
 }
 // Memory the constant engine dumped tables (and constants) into. The game reuses it for later
@@ -1271,7 +1280,6 @@ static u64 g_dbloom[1024];  // 64K bits over 256-byte granules
 #define DIDX_BITS 15
 #define DIDX_N 8
 static struct { u64 g; u32 k[DIDX_N], gen[DIDX_N]; u8 n, over, evicted; } g_didx[1 << DIDX_BITS];
-static u64 g_didx_hits, g_didx_walks;
 static inline u32 didx_bucket(u64 g) { return (u32)((g * 0x9E3779B97F4A7C15ull) >> (64 - DIDX_BITS)); }
 static void didx_add(int k) {
     for (u64 g = g_dumps[k].a >> 8; g <= (g_dumps[k].b - 1) >> 8; g++) {
@@ -1321,12 +1329,12 @@ static int dump_find(u64 a) {
     if (e->g == g) {
         for (int i = 0; i < e->n; i++) {
             u32 k = e->k[i];
-            if ((u32)g_dumps[k].gen == e->gen[i] && a >= g_dumps[k].a && a < g_dumps[k].b) { g_didx_hits++; return (int)k; }
+            if ((u32)g_dumps[k].gen == e->gen[i] && a >= g_dumps[k].a && a < g_dumps[k].b) { P.didx_hits++; return (int)k; }
         }
         walk = e->over;
     } else walk = e->evicted;
     if (!walk) return -1;
-    g_didx_walks++;
+    P.didx_walks++;
     for (int j = 1; j <= g_ndumps; j++) {
         int k = (g_dump_head - j + NDUMPS) % NDUMPS;
         if (a >= g_dumps[k].a && a < g_dumps[k].b) return k;
@@ -1359,19 +1367,19 @@ static void redirect_user_dumps(u32* u) {
         if (!v || (v >> 40)) continue;
         int k = dump_index(v);
         if (k < 0) continue;
-        if (g_dumps[k].batch != D.flushes + 1 || !g_dumps[k].nb) {
+        if (g_dumps[k].batch != P.batch || !g_dumps[k].nb) {
             u64 len = g_dumps[k].b - g_dumps[k].a;
             u32 need = (u32)((len + 63) & ~63ull);
-            if ((u64)D.sh_off + need > D.sh_end) { D.ce_fail++; continue; }
-            dma_read_locked(g_dumps[k].a, D.sh_map + D.sh_off, len);
-            g_dumps[k].nb = SHADOW_VA + D.sh_off;
-            g_dumps[k].batch = D.flushes + 1;
-            D.sh_off += need;
-            D.dump_copies++;
+            if ((u64)P.off + need > P.end) { P.ce_fail++; continue; }
+            dma_read_locked(g_dumps[k].a, D.sh_map + P.off, len);
+            g_dumps[k].nb = SHADOW_VA + P.off;
+            g_dumps[k].batch = P.batch;
+            P.off += need;
+            P.dump_copies++;
         }
         u64 nv = g_dumps[k].nb + (v - g_dumps[k].a);
         u[i] = (u32)nv; u[i + 1] = (u32)(nv >> 32);
-        D.redirected++;
+        P.redirected++;
         i++;
     }
 }
@@ -3363,7 +3371,6 @@ int d1_draw_flatten(void) { return D.sh_ok; }
 // values, it reuses that block (and the buffer copies already made for it).
 static struct { const ShaderEnt* e; u64 batch, ga, dgen; u32* raw; u32 cap; } g_fc[4096];
 static u32 g_flat_tmp[4096];
-static u64 g_flat_reuse;
 // the dynamic state last set in the command buffer being recorded (GPU thread only)
 typedef struct {
     VkViewport vp;
@@ -3452,12 +3459,12 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     u32 h = (u32)(((uintptr_t)e * 0x9E3779B97F4A7C15ull) >> 52);
     if (g_nwb) for (int i = 0; i < e->nvsh; i++) wb_read_vsharp(blk + e->vsh[i]);
     for (int i = 0; i < e->nvsh; i++) geo_vsharp(blk + e->vsh[i]);
-    if (g_fc[h].e == e && g_fc[h].batch == D.flushes + 1 && g_fc[h].raw && (!g_fc[h].dgen || g_fc[h].dgen == g_dump_gen) &&
+    if (g_fc[h].e == e && g_fc[h].batch == P.batch && g_fc[h].raw && (!g_fc[h].dgen || g_fc[h].dgen == g_dump_gen) &&
         !memcmp(g_fc[h].raw, blk, e->flat_dwords * 4u)) {
-        g_flat_reuse++;
+        P.flat_reuse++;
         return g_fc[h].ga;
     }
-    if ((u64)D.sh_off + need > D.sh_end) { D.flat_bad++; return 0; }
+    if ((u64)P.off + need > P.end) { P.flat_bad++; return 0; }
     if (g_fc[h].cap < e->flat_dwords) {
         free(g_fc[h].raw);
         g_fc[h].raw = malloc(e->flat_dwords * 4u);
@@ -3465,7 +3472,7 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     }
     if (g_fc[h].raw) {
         memcpy(g_fc[h].raw, blk, e->flat_dwords * 4u);
-        g_fc[h].e = e; g_fc[h].batch = D.flushes + 1;
+        g_fc[h].e = e; g_fc[h].batch = P.batch;
     } else g_fc[h].e = NULL;
     // The block's place in the shadow buffer is taken first; buffer descriptors in it that point
     // into command-stream memory are then pointed at copies of that memory (and those into
@@ -3473,19 +3480,19 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     // dump happened). All of that works on the block here, in ordinary cached memory: the shadow
     // buffer is write-combined, so reading descriptors back out of it cost a quarter of the time
     // spent recording draws (most of it in the first loads of each descriptor).
-    u32 at = D.sh_off;
+    u32 at = P.off;
     u64 ga = SHADOW_VA + at;
-    D.sh_off += need;
+    P.off += need;
     g_fc[h].ga = ga;
     g_fc[h].dgen = 0;
     if (g_nstreams || g_ndumps) {
-        u64 before = D.dump_snaps;
+        u64 before = P.dump_snaps;
         for (int i = 0; i < e->nvsh; i++) snap_vsharp(blk + e->vsh[i]);
-        if (D.dump_snaps != before) g_fc[h].dgen = g_dump_gen;
+        if (P.dump_snaps != before) g_fc[h].dgen = g_dump_gen;
     }
     memcpy(D.sh_map + at, blk, e->flat_dwords * 4u);
-    D.flat_fills++;
-    D.flat_dwords_total += e->flat_dwords;
+    P.flat_fills++;
+    P.flat_dwords_total += e->flat_dwords;
     return ga;
 }
 
@@ -3499,7 +3506,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     D.draws++;
     D.now = now_ns();
     begin_batch();
-    if (D.recording && (u64)D.sh_off + ((vs ? vs->flat_dwords : 0) + (ps ? ps->flat_dwords : 0)) * 4ull + (4u << 20) > D.sh_end) {
+    if (D.recording && (u64)P.off + ((vs ? vs->flat_dwords : 0) + (ps ? ps->flat_dwords : 0)) * 4ull + (4u << 20) > P.end) {
         // this batch's copy space is nearly used up: run it and go on in a fresh one
         D.why[7]++;
         flush_locked_mode(0);
@@ -4289,7 +4296,7 @@ void d1_draw_stats(void) {
     if (!D.ok && !D.draws) return;
     d1_log("[draw] %lu draws, %lu skipped (%s), %d targets, %d pipelines, %lu GPU batches, %lu writes and %lu fence labels kept in order on the GPU",
            D.draws, D.skipped, D.skip_reason[0] ? D.skip_reason : "-", D.ntg, D.npipes, D.flushes, D.deferred, D.labels);
-    d1_log("[draw] descriptor tables: %lu pointers redirected to copies, %lu constant buffers copied out of command streams; %lu texture-region copies, %lu reinterpreted targets, %lu compute image copies, %lu stencil copies, %lu targets copied back to game memory (%lu times early: a draw read one); %lu full barriers left out", D.redirected, D.cb_snaps, D.region_copies, D.alias_copies, D.cs_copies, D.stencil_copies, D.writebacks, D.wb_early, D.sync_skips);
+    d1_log("[draw] descriptor tables: %lu pointers redirected to copies, %lu constant buffers copied out of command streams; %lu texture-region copies, %lu reinterpreted targets, %lu compute image copies, %lu stencil copies, %lu targets copied back to game memory (%lu times early: a draw read one); %lu full barriers left out", P.redirected, P.cb_snaps, D.region_copies, D.alias_copies, D.cs_copies, D.stencil_copies, D.writebacks, D.wb_early, D.sync_skips);
     d1_log("[draw] batches run because of: interrupt %lu, end of submission %lu, DMA copy %lu, other %lu, write clash %lu, unqueueable write %lu; "
            "pipeline barriers: %lu memory, %lu image; %lu target views with a texture's channel selects",
            D.why[1], D.why[2], D.why[3], D.why[0], D.why[5], D.why[6], D.n_bar_mem, D.n_bar_img, D.swz_views);
@@ -4302,17 +4309,17 @@ void d1_draw_stats(void) {
     d1_log("[draw] texture bindings: %lu new descriptor sets, %lu reused from the draw before, %lu found by content, %lu batches ended early (sets used up), %lu (texture staging full); %lu barriers saved between DMA copies; %lu target rows copied for 1D reads; %lu draws with the depth bounds test; %lu depth/stencil clears limited to a scissor rectangle; %lu depth buffers grown to their colour targets",
            D.ds_new, D.ds_reuse, D.ds_cached, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.partial_clears, D.depth_grown);
     d1_log("[draw] fixed-function state: %lu driver calls, %lu draws needed none; table-dump lookups: %lu found by index, %lu needed the full search",
-           (unsigned long)g_dyn_sets, (unsigned long)g_dyn_skips, (unsigned long)g_didx_hits, (unsigned long)g_didx_walks);
+           (unsigned long)g_dyn_sets, (unsigned long)g_dyn_skips, (unsigned long)P.didx_hits, (unsigned long)P.didx_walks);
     d1_log("[draw] fence labels written at their pass's end: %lu", D.labels_waited);
     d1_log("[draw] pipeline, descriptor set and index buffer binds left out: %lu", g_binds_skipped);
     d1_log("[draw] stream buffers reused %lu times, %lu not copied (no room); %lu table copies without room",
-           D.snap_reuse, D.snap_fail, D.ce_fail);
+           P.snap_reuse, P.snap_fail, P.ce_fail);
     if (d1_draw_flatten())
         d1_log("[draw] flattened loads: %lu per-draw blocks (%lu KB), %lu reused from the draw before, %lu without room; %lu table dumps went straight to game memory; %lu batches ended early for room",
-               D.flat_fills, D.flat_dwords_total / 256, g_flat_reuse, D.flat_bad, D.ce_flat, D.why[7]);
+               P.flat_fills, P.flat_dwords_total / 256, P.flat_reuse, P.flat_bad, P.ce_flat, D.why[7]);
     if (d1_draw_flatten())
         d1_log("[draw] flattened draws: %lu with loads left reading tables from memory; %lu buffers read from table-dump memory copied at draws, %lu dumps copied for user-data pointers",
-               g_unflat_draws, D.dump_snaps, D.dump_copies);
+               g_unflat_draws, P.dump_snaps, P.dump_copies);
     if (D.tex_on)
         d1_log("[tex] %d textures, %lu MB on the GPU (GPU memory free: %ld MB); %lu uploads, %lu re-uploads (memory changed), %lu put off to a later batch, %lu evicted, %lu stale dropped; %lu MB untiled; not handled (dfmt/nfmt/tile/type, then why: f format, l tiling, s slices, z size, m memory): %s",
                g_ntex, D.tex_bytes >> 20, D.mem_budget_ok > 0 ? (long)(vram_room() >> 20) : -1L, D.tex_uploads, D.tex_reuploads, D.tex_deferred, D.tex_evicted, D.tex_stale, D.tex_upload_bytes >> 20,
@@ -4331,7 +4338,7 @@ void d1_draw_stats(void) {
         if (D.tsok)
             d1_log("[time] waits: for a free batch slot %.0f%%, for a DMA copy %.0f%%, for a texture's memory %.0f%% (%.0f%% inside draws); "
                    "buffer checks %lu, %lu copied (%lu KB)",
-                   D.w_slot * pct, D.w_dma * pct, D.w_tex * pct, D.w_draw * pct, D.n_snap, D.n_snapcopy, D.snap_bytes >> 10);
+                   D.w_slot * pct, D.w_dma * pct, D.w_tex * pct, D.w_draw * pct, P.n_snap, P.n_snapcopy, P.snap_bytes >> 10);
         else
             d1_log("[time] of the last %.1f s: waiting on the GPU %.0f%%, recording draws %.0f%% (no GPU timestamps)%s",
                    span / 1e9, D.wait_ns * pct, D.rec_ns * pct, split);
@@ -4340,7 +4347,7 @@ void d1_draw_stats(void) {
     d1vk_geo_stats(span / 1e9);
     D.gpu_ns = D.wait_ns = D.rec_ns = D.bb_ns = D.tu_ns = D.fl_ns = 0;
     D.res_ns = D.emit_ns = d1_prof_xlat_ns = d1_prof_ce_ns = 0;
-    D.w_slot = D.w_dma = D.w_tex = D.w_draw = D.n_snap = D.n_snapcopy = D.snap_bytes = 0;
+    D.w_slot = D.w_dma = D.w_tex = D.w_draw = P.n_snap = P.n_snapcopy = P.snap_bytes = 0;
     D.t_last = t;
     pcache_save();
 }
