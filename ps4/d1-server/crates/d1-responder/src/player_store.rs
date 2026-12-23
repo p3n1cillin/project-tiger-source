@@ -7090,6 +7090,16 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
     Ok(what)
 }
 
+/// The client shows the level of its cards, which are otherwise sent at sign-in only: after a change from
+/// `before` they are sent again.
+pub(crate) fn cards_follow_level(before: Option<u32>) -> anyhow::Result<()> {
+    let level = view(store_level).flatten().unwrap_or(0);
+    if before.is_some_and(|b| b != level) {
+        set_card_level(level)?;
+    }
+    Ok(())
+}
+
 /// The level on the peer view (+0x30 u32, +0x38 f32) and the character record (+0x68, +0x70), as the
 /// launch setup writes them, queued as a loadout push.
 fn set_card_level(level: u32) -> anyhow::Result<String> {
@@ -7357,12 +7367,8 @@ fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
     };
     drop(ops);
     push_store_state(m, false, true, &items, &what)?;
-    // The client shows the level of its cards, which are otherwise sent at sign-in only.
-    let level = view(store_level).flatten().unwrap_or(0);
-    if level_before.is_some_and(|b| b != level) {
-        if let Err(e) = set_card_level(level) {
-            return Ok(format!("{what}; the cards' level not changed ({e:#})"));
-        }
+    if let Err(e) = cards_follow_level(level_before) {
+        return Ok(format!("{what}; the cards' level not changed ({e:#})"));
     }
     Ok(what)
 }
