@@ -17,6 +17,10 @@
 # totems for those who are left. When nobody is left behind, two Ogres come, and with
 # them dead the way on is open.
 #
+# That takes six. A smaller party needs fewer hands (near_hands, far_hands): a totem
+# nobody is left for sleeps, the far plate answers to fewer, and for one Guardian alone
+# the bridge stands until it has been crossed. Ours: the raid itself asks for six.
+#
 # From the rows: the plates, the totems, the pieces, the squads with their places, the
 # objectives and their tasks, the volumes. The flow is the community's (Destinypedia,
 # unverified). The counts, the seconds, that the far plate answers to three and no
@@ -105,7 +109,7 @@ int off_it_seconds = 5     # from the Gatekeeper's death until the bridge falls:
 int fallen_seconds = 6     # from the bridge's fall until a plate builds again
 int sword_seconds = 40     # after so long without anybody over there with it the next one comes
 int on_it_seconds = 6      # from one side's ground to the other's over the bridge's end: no longer
-int far_hands = 3          # so many over there, and their plate answers
+int gone_seconds = 30      # who isn't on either side for so long (dead, or left) no longer counts as a hand
 int near_wave_seconds = 22
 int far_wave_seconds = 20
 int crowded = 9            # no new wave while more than this many are left on a side
@@ -116,6 +120,7 @@ bool cleared_out = false
 int crossings = 0
 int arrivals = 0           # so many have come over the bridge
 int climbed = 0
+int party = 0              # so many Guardians there are
 
 def furnish():
     to_far_side_hop_on.deactivate()
@@ -135,6 +140,7 @@ def behind():
     to_far_side_hop_on.deactivate()
 
 def begin():
+    sc_party.wake()
     sc_bridge.wake()
     sc_totems.wake()
     sc_swords.wake()
@@ -157,7 +163,44 @@ def near_held():
     return specops_lens_sigil.occupied()
 
 def far_held():
-    return far() >= far_hands and specops_lens_sigil_far.occupied()
+    return far() >= far_hands() and specops_lens_sigil_far.occupied()
+
+# So many hold a side: the plate and its totems, three with six in the party. With five or
+# fewer there is always somebody left to cross.
+def near_hands():
+    if party >= 5:
+        return 3
+    if party >= 3:
+        return 2
+    return 1
+
+def far_hands():
+    if party >= 6:
+        return 3
+    if party >= 4:
+        return 2
+    return 1
+
+# Who is on the bridge is on neither side for a moment. A bridge that stands keeps the rule
+# it was built under: somebody who gets up again does not bring it down.
+script sc_party():
+    fewer = 0
+    most = 0
+    while not across:
+        now = near() + far()
+        if now > most:
+            most = now
+        fewer = fewer + 1
+        if now >= party:
+            if not stands:
+                party = now
+            fewer = 0
+            most = 0
+        if fewer > gone_seconds:
+            party = most
+            fewer = 0
+            most = 0
+        sleep(1)
 
 def put(sq, row, task):
     sq.set_objective(row)
@@ -169,25 +212,29 @@ script sc_totems():
     marked_near = false
     marked_far = false
     while not across:
-        if near_held():
+        if near_held() and not marked_near:
+            marked_near = true
+            no_crystal1_hill.create()
+            no_crystal2_hill.create()
+        if near_held() and near_hands() >= 2:
             specops_bridge_sentinel_1.wake_up()
-            specops_bridge_sentinel_2.wake_up()
-            if not marked_near:
-                marked_near = true
-                no_crystal1_hill.create()
-                no_crystal2_hill.create()
         else:
             specops_bridge_sentinel_1.rest()
+        if near_held() and near_hands() >= 3:
+            specops_bridge_sentinel_2.wake_up()
+        else:
             specops_bridge_sentinel_2.rest()
-        if far_held():
+        if far_held() and not marked_far:
+            marked_far = true
+            no_crystal3_hill.create()
+            no_crystal4_hill.create()
+        if far_held() and far_hands() >= 2:
             specops_bridge_sentinel_3.wake_up()
-            specops_bridge_sentinel_4.wake_up()
-            if not marked_far:
-                marked_far = true
-                no_crystal3_hill.create()
-                no_crystal4_hill.create()
         else:
             specops_bridge_sentinel_3.rest()
+        if far_held() and far_hands() >= 3:
+            specops_bridge_sentinel_4.wake_up()
+        else:
             specops_bridge_sentinel_4.rest()
         sleep(0.5)
     specops_bridge_sentinel_1.rest()
@@ -241,7 +288,7 @@ def stand():
     o_bridge_volume.create()
 
 def hold():
-    while held() and not spent and not across:
+    while (party <= 1 or held()) and not spent and not across:
         sleep(0.25)
 
 def fall():

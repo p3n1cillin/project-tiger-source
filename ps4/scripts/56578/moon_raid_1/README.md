@@ -73,6 +73,18 @@ come and when the next do.
 Each file ends its header with its own list. The larger things: the raid's last version (`sq_final_*`, `obj_finale`, `sq_ogres`, the Gatekeepers in Crota's room),
 Crota's performances (`perf_ultra_knight` has no names in the rows), the wall across the chasm (`o_nutblocker`), the `tv_no_rezzing_*` volumes, `o_ghost_hall_door`.
 
+## Doors, bridges and the way to the third part
+
+One run of the live capture moves these, and the script orders them to 1 once they are made: the eight pieces of the Hellmouth's bridge, the seven of the
+Abyss' bridge, and the Abyss' sigil controller and door controller. The builds are timed as in that run: the Hellmouth's 32 s after its sigil, the Abyss'
+60 s after the plate. The run also powers the Abyss' pieces one by one, which we cannot order, so ours makes each of those then.
+
+The Abyss ends at a wall. The server moves the party from there to the Bridge itself (`D1_AH_SCRIPTS_HOST_MOVES`), as the capture's server does.
+
+The hall's chest door shuts a minute after the party came in in that run. Here it stays open, so nobody misses the chest or is shut in.
+
+The Bridge asks for six, as in the original. With fewer in the party it asks for fewer (`near_hands`, `far_hands` in `raid1_lens_bridge.es`); that is ours.
+
 ## Run it
 
 ```sh

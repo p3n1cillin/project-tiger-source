@@ -11,8 +11,14 @@ trigger_volume tv_sigil
 player_trigger pt_sigil bind(tv_sigil)
 moon_raid_1_abyss_bridge specops_abyss_bridge
 
+# Armed as the phase starts: a report made before anything waits still counts.
+def arm():
+    pt_sigil.reset()
+
 def raise():
     o_sigil_controller.create()
+    # One run of the live capture raises it to 1 well before its bridge rises.
+    o_sigil_controller.set_device_position(1)
 
 def stood_on():
     return pt_sigil.is_triggered()

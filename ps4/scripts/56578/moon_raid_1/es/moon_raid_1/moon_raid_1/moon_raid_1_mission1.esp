@@ -8,8 +8,8 @@
 # (pt_raid1_hellmouth_descent) about 37 s after the party is in, the bridge
 # complete trigger (pt_bridge_complete) about 49 s after that, and nothing
 # between: so the phase is the walk in, the bridge, and the walk off it. The
-# bridge's segments stand when the descent trigger fires (our reading of the
-# row names; the capture does not say when they appear). The phase's own
+# descent trigger raises the sigil's controller, and the bridge is made and
+# raised 32 s after that, as one run of the live capture has it. The phase's own
 # bundle has no squads.
 
 moon_raid_1_objective raid1_hellmouth_descent_obj
@@ -25,14 +25,19 @@ script init(): pass
 script complete(): pass
 
 script main():
+    # Armed at the start, never right before its wait: a report made while the
+    # phase is still busy (the bridge's 32 s) must not be lost.
+    pt_bridge_complete.reset()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     raid1_hellmouth_descent_obj.announce()
     pt_raid1_hellmouth_descent.reset()
     sleep_until(pt_raid1_hellmouth_descent.is_triggered())
     invis_device_controller_sigil.create()
+    invis_device_controller_sigil.set_device_position(1)
+    # One run of the live capture raises the bridge some 32 s after that.
+    sleep(32)
     hellmouth_bridge.build()
-    pt_bridge_complete.reset()
     # or the Abyss: a tester's party that fell reached it without passing the bridge's end
     sleep_until(pt_bridge_complete.is_triggered() or raid1_abyss_maze.entered())
     raid1_hellmouth_descent_obj.finish()

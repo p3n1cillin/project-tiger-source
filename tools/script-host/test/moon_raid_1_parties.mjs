@@ -13,6 +13,7 @@ const shoot = (w, kps, pick) => {
 
 // The bridge: three hold the plate and its totems, somebody kills the Swordbearer (he takes `red` seconds) and goes over with his sword,
 // `walk` seconds later, and kills the Gatekeeper there in `gate` seconds; from three over on the far plate is held for who is left.
+// hands: a party of fewer than six holds only the places it has somebody for.
 // leave=1: a totem is left alone once; lost=N: the N-th one over dies there before the Gatekeeper does
 export const bridge = ({ kps = 0.9, red = 8, walk = 9, gate = 10, leave = 0, lost = 0, hands = 6, stats = {} } = {}) => fresh((w0) => {
   let at, near = hands, far = 0, sword, crossing, swordEnds, gateAt, over = 0, left = false, out, ogre; const dead = [];
@@ -21,12 +22,12 @@ export const bridge = ({ kps = 0.9, red = 8, walk = 9, gate = 10, leave = 0, los
     if (w.phase !== "raid1_lens_bridge_phase" || w.dead) return;
     at ??= w.now + (w0.wiped ? 100 : 30); const t = w.now - at; if (t < 0) return;
     if ([...w.hopOns.values()].some((h) => /ho_wipe$/.test(h.row.name) && h.state.players)) { w.say("PARTY", "a totem killed everybody"); w.dead = true; return; }
-    const farSide = far >= 3, holdNear = near > 0 && !farSide, dev = (n) => w.up(n)?.dev ?? 0;
+    const farSide = far >= (hands >= 6 ? 3 : hands >= 4 ? 2 : 1), holdNear = near > 0 && !farSide, dev = (n) => w.up(n)?.dev ?? 0;
     const alone = leave && !w0.wiped && !left && over === 1 && holdNear;
     w.monitor("specops_lens_sigil.pm_sigil", holdNear ? 1 : 0); w.monitor("pm_start_hill", holdNear ? 1 : 0);
-    w.monitor("specops_bridge_sentinel_1.pm_sentinel", holdNear && !alone ? 1 : 0); w.monitor("specops_bridge_sentinel_2.pm_sentinel", holdNear ? 1 : 0);
+    w.monitor("specops_bridge_sentinel_1.pm_sentinel", holdNear && near >= 2 && !alone ? 1 : 0); w.monitor("specops_bridge_sentinel_2.pm_sentinel", holdNear && near >= 3 ? 1 : 0);
     w.monitor("specops_lens_sigil_far.pm_sigil", farSide ? 1 : 0);
-    w.monitor("specops_bridge_sentinel_3.pm_sentinel", farSide ? 1 : 0); w.monitor("specops_bridge_sentinel_4.pm_sentinel", farSide ? 1 : 0);
+    w.monitor("specops_bridge_sentinel_3.pm_sentinel", farSide && far >= 2 ? 1 : 0); w.monitor("specops_bridge_sentinel_4.pm_sentinel", farSide && far >= 3 ? 1 : 0);
     w.monitor("pm_near_side", near); w.monitor("pm_bridge_crossed", far);
     const knight = [...w.squads.values()].find((s) => s.row.name === "sq_red_knight");
     if (knight?.alive.length && !sword) { knight.seen ??= w.now; if (w.now - knight.seen > red * 10) { knight.seen = undefined; w.kill(knight); sword = w.now; w.say("PARTY", "somebody has the sword"); } }

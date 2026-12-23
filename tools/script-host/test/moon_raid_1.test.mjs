@@ -101,6 +101,114 @@ describe("the Crota's End script folder", () => {
   });
 });
 
+// Only opening and raising orders: a bridge or door that drops again could end the raid for everyone.
+describe("Crota's End's recorded doors and bridges", () => {
+  const read = (f) => readFileSync(join(FOLDER, "es/moon_raid_1", f), "utf8");
+  for (const [file, before, ...orders] of [
+    ["moon_raid_1_hellmouth_bridge.esu", "o_bridge_end.create()", "o_bridge_segment_a.set_device_position(1)", "o_bridge_end.set_device_position(1)"],
+    ["moon_raid_1_abyss_bridge.esu", "segment.create()", "segment.set_device_position(1)"],
+    ["moon_raid_1_abyss_sigil.esu", "o_sigil_controller.create()", "o_sigil_controller.set_device_position(1)"],
+    ["moon_raid_1/moon_raid_1_mission1.esp", "invis_device_controller_sigil.create()", "invis_device_controller_sigil.set_device_position(1)"],
+    ["moon_raid_1/raid1_abyss_maze.es", "o_door_device_controller.create()", "o_door_device_controller.set_device_position(1)"],
+  ]) {
+    it(`${file} orders ${orders.at(-1)} and never position 0`, () => {
+      const t = read(file);
+      let at = t.indexOf(before);
+      assert.ok(at >= 0, before);
+      for (const order of orders) {
+        const next = t.indexOf(order, at + 1);
+        assert.ok(next > at, order);
+        at = next;
+      }
+      assert.doesNotMatch(t, /set_device_position\(0\)/);
+    });
+  }
+});
+
+// One phase with no assist: the test is the client and reports only what it says.
+async function phaseRun(phaseIndex) {
+  const bs = await loadBullshcript();
+  const bundles = readBundlesFile(bundlesFile);
+  const rows = new Map();
+  const names = new Map();
+  for (const b of bundles.bundles) {
+    for (const r of b.rows) {
+      rows.set(r.name, { bundle: b.bundle, type_index: r.typeIndex });
+      names.set(`${b.bundle >>> 0}:${r.typeIndex}`, r.name);
+    }
+  }
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
+  const session = await ActivitySession.create({ activity: "moon_raid_1", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts });
+  const seen = { phases: [], placed: new Set(), present: new Set(), raised: new Set(), logs: [] };
+  const take = (out) => {
+    for (const m of out) {
+      if (m.type === "phase") seen.phases.push(m.name);
+      if (m.type === "log") seen.logs.push(m.text);
+      for (const c of m.type === "rows" ? m.changes : []) {
+        const name = names.get(`${c.item.bundle >>> 0}:${c.item.typeIndex}`);
+        if (c.kind === "squad" && c.state.placedAt != null) seen.placed.add(name);
+        if (c.kind === "object" && c.state.present) seen.present.add(name);
+        if (c.kind === "object" && c.state.device?.position === 1) seen.raised.add(name);
+      }
+    }
+  };
+  let tick = 0;
+  const wait = (seconds) => {
+    for (const end = tick + seconds * session.tickHz; tick < end; ) take(session.handle({ now: ++tick, type: "tick" }));
+  };
+  const send = (type, name, more = {}) => {
+    assert.ok(rows.has(name), `the content has row ${name}`);
+    take(session.handle({ ...rows.get(name), ...more, type }));
+    wait(2);
+  };
+  take(session.handle({ type: "start" }));
+  take(session.handle({ key: "0", type: "player_spawned" }));
+  wait(30); // past the objective's incoming line
+  return { seen, send, wait };
+}
+
+const failures = (seen) => seen.logs.filter((t) => /thread \S+ failed|is not a row/.test(t));
+
+describe("Crota's End's plates with the assist off", { skip: skipReplay }, () => {
+  it("the Abyss: levels out of order and thrall alive, the plate builds the bridge in 60 s and the party's walk ends the phase", async () => {
+    const { seen, send, wait } = await phaseRun(1);
+    const segments = [0, 1, 2, 3, 4, 5, 6].map((i) => `finale_sigil.specops_abyss_bridge.o_bridge_segment[${i}]`);
+    assert.ok(seen.raised.has("o_door_device_controller"), "the door is open from the start");
+    assert.ok(seen.placed.has("sq_thrall[0]") && seen.placed.has("sq_knights[1]"));
+    send("trigger", "pt_grid_level_2");
+    assert.ok(seen.placed.has("sq_thrall[2]") && !seen.placed.has("sq_thrall[1]"), "level 2 before level 1");
+    send("trigger", "pt_grid_level_1");
+    send("trigger", "pt_grid_level_3");
+    send("trigger", "pt_thrall_trigger[4]");
+    assert.ok(seen.placed.has("sq_thrall_triggered[4]"), "no order between the thrall triggers");
+    for (const i of [0, 1, 2, 3]) send("squad_alive", `sq_thrall[${i}]`, { count: 1 });
+    assert.ok(segments.every((s) => !seen.present.has(s)), "no bridge before the plate");
+    send("trigger", "finale_sigil.pt_sigil");
+    assert.ok(seen.placed.has("sq_ogres"));
+    assert.ok(seen.present.has(segments[0]) && !seen.present.has(segments[1]), "one segment at a time");
+    wait(45);
+    assert.ok(segments.every((s) => !seen.raised.has(s)), "not raised before 60 s");
+    assert.ok(!seen.placed.has("sq_thrall_bridge"));
+    wait(15); // the client reports nothing more: the build finishes by itself
+    for (const segment of segments) assert.ok(seen.present.has(segment) && seen.raised.has(segment), segment);
+    assert.ok(seen.placed.has("sq_thrall_bridge"), "the bridge's thrall come once it has risen");
+    const never = ["sq_shrieker[0]", "sq_shrieker_finale", "sq_knights_finale", "sq_ogre_farside", "sq_thrall_bridge_farside"];
+    assert.deepEqual(never.filter((s) => seen.placed.has(s)), [], "what the recorded run never places");
+    send("trigger", "pt_finale_finished");
+    send("trigger", "raid1_abyss_maze_phase.pt_phase_complete");
+    wait(30);
+    assert.deepEqual(seen.phases.at(-1), "raid1_lens_bridge_phase");
+    assert.deepEqual(failures(seen), []);
+  });
+});
+
+describe("Crota's End's hall", () => {
+  it("leaves the door to its chest open", () => {
+    const t = readFileSync(join(FOLDER, "es/moon_raid_1/moon_raid_1/raid1_lens_hall.es"), "utf8");
+    assert.deepEqual(t.match(/no_door_device\.set_device_position\(\d\)/g), ["no_door_device.set_device_position(1)"]);
+  });
+});
+
 describe("the Crota's End replay on the content export", { skip: skipReplay }, () => {
   it("binds to the content's rows, and only the world's group needs a binder", async () => {
     const bs = await loadBullshcript();
@@ -116,6 +224,18 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     const messages = [...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })];
     assert.deepEqual(messages.find((m) => m.type === "ready").unresolved, [], "every member binds to a row of the content");
   });
+
+  // The raid asks for six; a smaller party must get over too, and nobody may be killed by a totem there is nobody for.
+  for (const hands of [1, 2, 3, 4, 5]) {
+    it(`the bridge can be crossed by a party of ${hands}`, async () => {
+      const { World } = await import("./raid_client.mjs");
+      const P = await import("./moon_raid_1_parties.mjs");
+      const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
+      await w.start(PHASES.indexOf("raid1_lens_bridge_phase"));
+      await w.run(LIMIT_SECONDS, P.bridge({ hands }), (world) => world.phase === "raid1_lens_hall_phase" || world.errors.length > 0 || world.wiped > 0);
+      assert.deepEqual([w.errors, w.wiped, w.phase], [[], 0, "raid1_lens_hall_phase"], `at ${w.now / 10} s`);
+    });
+  }
 
   // The party is lost once where a totem is left alone, and once more by the end of Ir Yut's song.
   // The Hellmouth and the Abyss are not played here: the party begins at the bridge.

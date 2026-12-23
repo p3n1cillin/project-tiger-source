@@ -1381,6 +1381,23 @@ fn cine_exit_move(knob: bool, gameplay: bool, cine_set: Option<u32>, here: u32, 
     knob && gameplay && cine_set == Some(here) && region != here
 }
 
+/// `D1_AH_SCRIPTS_HOST_MOVES=WORLD:FROM:TO[,...]`: the phase changes across bubbles that the host makes itself, because the
+/// way there ends inside the first one. Crota's End, Abyss (0) to Bridge (32): the 51539 capture's host asked for 32 in the
+/// frame that ended the Abyss, and on 56578 the way ends at a wall in white light (lab run crota15). Its Hellmouth to
+/// Abyss (16 to 0) had no request, so the rule is a list and not every such change. Malformed entries come back second.
+fn parse_host_moves(text: &str) -> (Vec<(String, u32, u32)>, Vec<String>) {
+    let (mut moves, mut bad) = (Vec::new(), Vec::new());
+    for entry in text.split(',').map(str::trim).filter(|e| !e.is_empty()) {
+        let mut parts = entry.split(':').map(str::trim);
+        let set = |p: Option<&str>| p.and_then(|s| s.parse::<u32>().ok());
+        match (parts.next().filter(|w| !w.is_empty()), set(parts.next()), set(parts.next()), parts.next()) {
+            (Some(world), Some(from), Some(to), None) => moves.push((world.to_owned(), from, to)),
+            _ => bad.push(entry.to_owned()),
+        }
+    }
+    (moves, bad)
+}
+
 /// A udt 21 report of `region` against the host's last move (`host_moved`; `reached` once the client
 /// has been there). Naming the target marks it reached; naming another set once there is a walk out
 /// of it; naming another set before that is the set it is leaving.
@@ -1518,6 +1535,8 @@ pub struct ScriptConfig {
     /// `D1_AH_SCRIPTS_CINE_EXIT_MOVE`: the host moves the client out of a phase cinematic's slice
     /// set (one the host moved it to) when the next phase runs in another bubble (`cine_exit_move`).
     pub cine_exit_move: bool,
+    /// `D1_AH_SCRIPTS_HOST_MOVES` ([`parse_host_moves`]): world, a slice set of the area left, slice set of the next phase.
+    pub host_moves: Vec<(String, u32, u32)>,
     /// `D1_AH_SCRIPTS_LIST_RETRY` (seconds, default [`DEFAULT_LIST_RETRY_S`]; `0` = off): until the
     /// client answers the first full list with a udt 6, that list goes out again this often (up to
     /// [`LIST_RETRIES`] times), and the start cushion counts from the answer. `None`: the cushion
@@ -2111,6 +2130,10 @@ impl ScriptConfig {
                 .collect::<Result<_, _>>()?,
             Err(_) => Vec::new(),
         };
+        let (host_moves, bad) = parse_host_moves(&std::env::var("D1_AH_SCRIPTS_HOST_MOVES").unwrap_or_default());
+        for b in bad {
+            tracing::warn!("D1_AH_SCRIPTS_HOST_MOVES: ignoring {b:?} (want WORLD:FROM:TO, e.g. moon_raid_1:0:32)");
+        }
         Ok(Some(Self {
             sidecar,
             activities,
@@ -2130,6 +2153,7 @@ impl ScriptConfig {
             force_phase_teleport: on("D1_AH_SCRIPTS_FORCE_PHASE_TELEPORT"),
             intro_exit_move: on("D1_AH_SCRIPTS_INTRO_EXIT_MOVE"),
             cine_exit_move: on("D1_AH_SCRIPTS_CINE_EXIT_MOVE"),
+            host_moves,
             list_retry,
             world_loot,
             device_rules,
@@ -4909,7 +4933,7 @@ impl ScriptBridge {
                 let begins_here = index > 0
                     && run.mission_phase.is_none()
                     && self.start_phase.get(&run.activity.index) == Some(&index);
-                run.mission_phase = Some(MissionPhase {
+                let before = run.mission_phase.replace(MissionPhase {
                     index: index as i32,
                     name_hash,
                     bubble: region.map_or(-1, |r| (r >> 3) as i32),
@@ -4977,6 +5001,11 @@ impl ScriptBridge {
                         tracing::info!(
                             "⭐ script bridge: phase {index}: the client is in {c}, the cinematic slice set the host moved it to, with no player to walk; the host moves it to {r} (R-JEBMVPW7; D1_AH_SCRIPTS_CINE_EXIT_MOVE)"
                         );
+                        None
+                    }
+                    // By the bubble of the phase before, not by where a client says it is: the last report can be any player's.
+                    Some((r, c)) if self.config.host_moves.iter().any(|(w, from, to)| w == &run.activity.activity && *to == r && before.as_ref().is_some_and(|p| p.bubble == (*from >> 3) as i32)) => {
+                        tracing::info!("⭐ script bridge: phase {index}: the way there ends inside the phase before's area; the host moves the client from {c} to {r} (D1_AH_SCRIPTS_HOST_MOVES)");
                         None
                     }
                     w => w,
@@ -6142,6 +6171,7 @@ pub(crate) mod ambient_test_support {
             force_phase_teleport: false,
             intro_exit_move: false,
             cine_exit_move: false,
+            host_moves: Vec::new(),
             list_retry: None,
             world_loot: Vec::new(),
             device_rules: Vec::new(),
@@ -6744,6 +6774,7 @@ pub(crate) mod tests {
             force_phase_teleport: false,
             intro_exit_move: false,
             cine_exit_move: false,
+            host_moves: Vec::new(),
             list_retry: None,
             world_loot: Vec::new(),
             device_rules: Vec::new(),
@@ -8226,6 +8257,33 @@ pub(crate) mod tests {
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         assert_eq!(b.take_region_request(), Some(26), "forced: the host asks for 26 across bubbles");
         assert!(b.holding_for_arrival(), "the script clock holds until the client arrives");
+    }
+
+    /// `D1_AH_SCRIPTS_HOST_MOVES`: the change named is made by the host; the same one in another world, or back, is walked.
+    #[test]
+    fn a_listed_phase_change_across_bubbles_is_the_hosts_move() {
+        let (moves, bad) = parse_host_moves("moon_raid_1:0:32, x:1, :1:2,a:b:3");
+        assert_eq!((moves, bad.len()), (vec![("moon_raid_1".to_string(), 0, 32)], 3));
+        let asked = |world: Option<&str>, from: u32, to: u32| {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let profile = profile_reveal(true);
+            let own = profile.activity.clone();
+            let mut b = bridge_delayed(&shared, false, false, profile, Duration::ZERO);
+            Arc::get_mut(&mut b.config).expect("the test bridge holds the only config").host_moves = vec![(world.map_or(own, str::to_owned), from, to)];
+            b.set_served_start(Some(25));
+            let mut t = Instant::now();
+            b.on_client_message(&join(3), 165, HOST, t);
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            b.on_client_message(&slice(8), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            b.take_region_request()
+        };
+        assert_eq!(asked(None, 25, 26), Some(26), "the phase before ran in 25, whatever set the last report names (8)");
+        assert_eq!(asked(None, 8, 26), None, "no phase ran in 8");
+        assert_eq!(asked(None, 25, 8), None, "another phase's set");
+        assert_eq!(asked(Some("another_world"), 25, 26), None);
     }
 
     /// D1_AH_SCRIPTS_INTRO_EXIT_MOVE (offline): the decision. A Stranger's Call (start 161) leaves

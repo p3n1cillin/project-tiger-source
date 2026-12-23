@@ -13,11 +13,20 @@
 # (grid levels 1 to 3, bridge, finale) but not their order, and the capture
 # reports nothing between the Hellmouth's end and the Bridge's start. The
 # seven chests are created with the maze (our reading: the chests are in it).
+# The plate at the sigil is live from the start, in its own thread: standing on
+# it builds the bridge whatever still lives, and no fight gates the way on
+# (ours). Each grid level and each thrall trigger stands on its own, in any
+# order. Which squads come, and when, follows one run of the live capture, which
+# crossed the bridge to the next phase; its later rows sit two places below
+# 56578's and it holds no client report, so the pairing with triggers is ours.
+# Left out, as that run never places them: sq_shrieker, sq_shrieker_finale (and
+# its left and right), sq_thrall_bridge_farside, sq_ogre_farside,
+# sq_knights_finale and sq_thrall_triggered[3].
 # The grid triggers and the thrall triggers are declared without a volume: the
 # rows name the volumes (tv_grid_upper_level, tv_grid_mid_level, ...) but not
 # which belongs to which trigger.
-# Not written: the darkness snare's hostile object, the shrieker timer's
-# length (the rows have none), the thrall spawn machines and the ho_ rows.
+# Not written: the darkness snare's hostile object, the shrieker timer (sent
+# but never started in that run), the thrall spawn machines and the ho_ rows.
 
 @activity_bundle("raid1_abyss_maze")
 objective obj_grid
@@ -52,7 +61,6 @@ player_trigger pt_grid_level_1
 player_trigger pt_grid_level_2
 player_trigger pt_grid_level_3
 static_array<player_trigger, 6> pt_thrall_trigger
-bool abyss_done = false
 
 @startup()
 script ss_abyss():
@@ -66,81 +74,100 @@ script ss_abyss():
     sq_shrieker_finale.set_objective(obj_finale)
     sq_ogres.set_objective(obj_finale)
 
+# Called once as the phase starts, ahead of every wait: the arm must not come
+# after the party's report.
+def arm():
+    pt_grid_level_1.reset()
+    pt_grid_level_2.reset()
+    pt_grid_level_3.reset()
+    pt_finale_finished.reset()
+    for i in [0, 1, 2, 4, 5]:
+        pt_thrall_trigger[i].reset()
+    finale_sigil.arm()
+
 def begin():
     sc_abyss.wake()
-    sc_triggered.wake()
+    sc_grid_1.wake()
+    sc_grid_2.wake()
+    sc_grid_3.wake()
+    sc_triggered_0.wake()
+    sc_triggered_1.wake()
+    sc_triggered_2.wake()
+    sc_triggered_4.wake()
+    sc_triggered_5.wake()
+    sc_sigil.wake()
 
-# The Abyss has four sq_thrall rows, the hall six and the finale five: the
-# host's array of a name can run past this bundle's rows, so the four are
-# listed by index.
-def grid_thrall():
-    return [sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3]]
+# The thrall that wake as the party passes each trigger (paired by index,
+# ours).
+script sc_triggered_0():
+    sleep_until(pt_thrall_trigger[0].is_triggered())
+    sq_thrall_triggered[0].place()
 
-def group_dead(squads):
-    for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+script sc_triggered_1():
+    sleep_until(pt_thrall_trigger[1].is_triggered())
+    sq_thrall_triggered[1].place()
 
-# The thrall that wake as the party passes each trigger (six triggers, six
-# squads: paired by index, ours).
-script sc_triggered():
-    for i in range(0, 6):
-        sleep_until(pt_thrall_trigger[i].is_triggered())
-        sq_thrall_triggered[i].place()
+script sc_triggered_2():
+    sleep_until(pt_thrall_trigger[2].is_triggered())
+    sq_thrall_triggered[2].place()
+
+script sc_triggered_4():
+    sleep_until(pt_thrall_trigger[4].is_triggered())
+    sq_thrall_triggered[4].place()
+
+script sc_triggered_5():
+    sleep_until(pt_thrall_trigger[5].is_triggered())
+    sq_thrall_triggered[5].place()
 
 script sc_abyss():
     o_darkness_snare_protection.create()
     for i in range(0, 7):
         o_chest_device_controller[i].create()
         o_chest[i].create()
-    # The grid: three levels, thrall squads placed as the party reaches the
-    # level (four squads over three levels: the first level has two).
-    pt_grid_level_1.reset()
-    sleep_until(pt_grid_level_1.is_triggered())
+    # That run has these three up from the start, with no placement of their
+    # own: the first thrall and the knights.
     sq_thrall[0].place()
+    for sq in sq_knights:
+        sq.place()
+
+# The grid: three levels, a thrall squad as the party reaches each.
+script sc_grid_1():
+    sleep_until(pt_grid_level_1.is_triggered())
     sq_thrall[1].place()
-    pt_grid_level_2.reset()
+
+script sc_grid_2():
     sleep_until(pt_grid_level_2.is_triggered())
     sq_thrall[2].place()
-    pt_grid_level_3.reset()
+
+script sc_grid_3():
     sleep_until(pt_grid_level_3.is_triggered())
     sq_thrall[3].place()
-    for sq in sq_shrieker:
-        sq.place()
-    sleep_until(group_dead(grid_thrall()) and group_dead(sq_shrieker))
-    # The bridge over the dark: its thrall, with the snare protected along it.
-    sleep_until(pm_bridge.test_any_inside())
+
+# The finale's plate. That run opens the door and raises the sigil's controller
+# together, before its bridge builds; ours do both as the phase starts, so that
+# nobody is held. The ogres come as the plate is stood on, and the bridge's
+# thrall as soon as the bridge has risen.
+script sc_sigil():
+    finale_sigil.raise()
+    o_door_device_controller.create()
+    o_door_device_controller.set_device_position(1)
+    sleep_until(finale_sigil.stood_on())
+    sq_ogres.place()
+    finale_sigil.specops_abyss_bridge.build()
     for obj in o_darkness_snare_protection_bridge:
         obj.create()
     sq_thrall_bridge.place()
     sleep_until(sq_thrall_bridge.alive_count() == 0)
-    # The far side: thrall, an ogre, the knights and the two wizards.
-    sq_thrall_bridge_farside.place()
-    sq_ogre_farside.place()
-    for sq in sq_knights:
-        sq.place()
+    # Ours: that run's build has two squads where 56578 has sq_knights and
+    # sq_final_wizards. We read them as the knights (the row types cannot tell),
+    # so nothing shows when the wizards come.
     for sq in sq_final_wizards:
         sq.place()
-    sleep_until(sq_thrall_bridge_farside.alive_count() == 0 and sq_ogre_farside.alive_count() == 0 and group_dead(sq_knights) and group_dead(sq_final_wizards))
-    # The finale: the party on the sigil builds the last bridge while the
-    # shriekers and knights attack.
-    finale_sigil.raise()
-    sleep_until(finale_sigil.stood_on())
-    sq_shrieker_finale.place()
-    sq_knights_finale.place()
-    sq_ogres.place()
-    sleep_until(finale_sigil.specops_abyss_bridge.party_in_place())
-    finale_sigil.specops_abyss_bridge.build()
-    sleep_until(sq_shrieker_finale.alive_count() == 0 and sq_knights_finale.alive_count() == 0 and sq_ogres.alive_count() == 0)
-    o_door_device_controller.create()
-    pt_finale_finished.reset()
-    sleep_until(pt_finale_finished.is_triggered())
-    abyss_done = true
 
 # The party is in the Abyss: a tester's session (22 December 2026) entered this monitor 6 s after arriving.
 def entered():
     return pm_check_for_cheese_message.was_entered()
 
+# The party is past the finale: it walked there, whatever still lives.
 def cleared():
-    return abyss_done
+    return pt_finale_finished.is_triggered()
