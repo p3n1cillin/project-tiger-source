@@ -1462,6 +1462,15 @@ pub(crate) fn drop_for_kill(rewards: &Mutex<dyn ActivityRewards + Send>, killer:
     }
 }
 
+/// The stacks of an opened chest or node, offered to the rewards (`D1_AH_GATHER_REWARDS`).
+pub(crate) fn pay_stacks(rewards: &Mutex<dyn ActivityRewards + Send>, who: &CharacterRef, stacks: &[(u32, u32)]) {
+    if let Ok(mut rewards) = rewards.lock() {
+        if let Err(e) = rewards.gathered(who, stacks) {
+            tracing::warn!("gathered stacks for {who:?}: {e}");
+        }
+    }
+}
+
 /// Everything `D1_AH_SCRIPTS` configures. Built once at startup; shared by every instance.
 pub struct ScriptConfig {
     pub sidecar: Vec<String>,

@@ -16,6 +16,7 @@
 //! * `ACTIVITY_HASH`: the manifest hash the client launched (`0x` hex or decimal);
 //! * `OUTCOME`: `completed`, `incomplete` or `abandoned` (only `completed` grants anything, as
 //!   [`super::loot::grant_activity_rewards`] rules);
+//! * `stacks=HASH:N,..`: these stacks instead of the activity's rewards (an opened chest, #1321);
 //! * `page=`: the Cryptarch guide page ([`super::ActivityOutcome::community_page`]), `engrams=1`
 //!   the placeholder engram roll, `seed=` a fixed seed, `source=` a free word for the log (for
 //!   example `script`, `event:12:gold`, `chest`).
@@ -126,6 +127,8 @@ pub enum NamedItem {
     /// the live game pushed it (`D1_RAID_LOOT_PUSH`; no client claim). Only a `completed` grant
     /// places anything; the weekly lockout is the host's (a locked encounter sends no line).
     List(Vec<u32>),
+    /// `stacks=HASH:N,HASH:N,..`: that many of each stackable item (an opened chest or material node, #1321).
+    Stacks(Vec<(u32, u32)>),
     /// The class's tutorial special weapon ([`super::loot::tutorial_special_weapon`]).
     TutorialSpecial,
 }
@@ -173,7 +176,15 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                 let n = u32::try_from(num64(n)?).map_err(|_| anyhow!("{t:?}: the amount is not 32-bit"))?;
                 c.reputation.push((name.to_string(), n));
             }
-            Some(("item" | "items", _)) if c.item.is_some() => bail!("{t:?}: a grant names item= or items= once"),
+            Some(("item" | "items" | "stacks", _)) if c.item.is_some() => bail!("{t:?}: a grant names item=, items= or stacks= once"),
+            Some(("stacks", v)) => {
+                let word = |s: &str| u32::try_from(num64(s)?).map_err(|_| anyhow!("{t:?}: {s:?} is not 32-bit"));
+                let stacks = v
+                    .split(',')
+                    .map(|s| s.split_once(':').ok_or_else(|| anyhow!("{t:?}: stacks= is HASH:N,..")).and_then(|(h, n)| Ok((word(h)?, word(n)?))))
+                    .collect::<Result<Vec<_>>>()?;
+                c.item = Some(NamedItem::Stacks(stacks));
+            }
             Some(("item", "tutorial-special")) => c.item = Some(NamedItem::TutorialSpecial),
             Some(("item", v)) => {
                 c.item = Some(NamedItem::Hash(u32::try_from(num64(v)?).map_err(|_| anyhow!("{t:?}: the item hash is not 32-bit"))?))
@@ -185,7 +196,7 @@ pub fn parse(fields: &[&str]) -> Result<GrantCommand> {
                     .collect::<Result<Vec<_>>>()?;
                 c.item = Some(NamedItem::List(hashes));
             }
-            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, item= or items="),
+            _ => bail!("{t:?}: not page=, engrams=, seed=, source=, rep=, item=, items= or stacks="),
         }
     }
     Ok(c)
@@ -206,6 +217,9 @@ pub fn format(c: &GrantCommand) -> String {
     if let Some(NamedItem::List(v)) = &c.item {
         line += &format!(" items={}", v.iter().map(u32::to_string).collect::<Vec<_>>().join(","));
     }
+    if let Some(NamedItem::Stacks(v)) = &c.item {
+        line += &format!(" stacks={}", v.iter().map(|(h, n)| format!("{h}:{n}")).collect::<Vec<_>>().join(","));
+    }
     if let Some(s) = &c.source {
         line += &format!(" source={s}");
     }
@@ -213,7 +227,7 @@ pub fn format(c: &GrantCommand) -> String {
         line += &format!(" rep={name}:{n}");
     }
     match &c.item {
-        Some(NamedItem::List(_)) => {}
+        Some(NamedItem::List(_) | NamedItem::Stacks(_)) => {}
         Some(NamedItem::Hash(h)) => line += &format!(" item={h:#010x}"),
         Some(NamedItem::TutorialSpecial) => line += " item=tutorial-special",
         None => {}
@@ -627,6 +641,25 @@ fn place_items(a: &mut Adapter<'_>, character: u64, items: &[u32], completed: bo
     g
 }
 
+/// `stacks=`: each stack goes through [`super::currencies::grant`] (its caps); an item the manifest table does not know, or
+/// one that does not stack, is skipped and noted.
+fn place_stacks(a: &mut Adapter<'_>, character: u64, stacks: &[(u32, u32)], completed: bool) -> super::loot::RewardGrant {
+    let mut g = super::loot::RewardGrant { character, ..Default::default() };
+    if !completed {
+        return g;
+    }
+    g.rules.push("item.stacks");
+    for &(h, n) in stacks {
+        if super::tables::tables().items.get(&h).is_some_and(|d| !d.instanced) {
+            g.currencies.push(super::currencies::grant(&mut *a, character, h, n, &super::currencies::Source::Other));
+        } else {
+            tracing::warn!("rewards: stacks= {h} is not a stackable item of the manifest table; skipped");
+            g.rules.push("item.skipped");
+        }
+    }
+    g
+}
+
 /// [`execute`] with an item element template (a decoded `0x80801732`, `D1_VENDOR_ITEM_TEMPLATE`):
 /// new instances are written as elements and delivered into a slot of their bucket
 /// ([`GrantSummary::delivered`]); without one they are kept in the overlay only.
@@ -675,6 +708,7 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                     _ => place_items(&mut a, own, items, completed, cmd.seed),
                 }
             }
+            Some(NamedItem::Stacks(stacks)) => place_stacks(&mut a, own, stacks, outcome.completed),
             Some(NamedItem::TutorialSpecial) => {
                 let h = super::loot::tutorial_special_weapon(class_type)
                     .ok_or_else(|| anyhow!("class {class_type} has no tutorial special weapon"))?;
@@ -739,7 +773,9 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
         summary.notes.push(format!("reputation {name} +{n}: {w}"));
     }
     let mut kept = store.character_attribute(ATTR_GRANTS).and_then(Value::as_array).cloned().unwrap_or_default();
-    kept.push(summary.json());
+    if !matches!(cmd.item, Some(NamedItem::Stacks(_))) {
+        kept.push(summary.json()); // an opened chest is no activity: it would push those out of the short list
+    }
     let drop = kept.len().saturating_sub(GRANTS_KEPT);
     kept.drain(..drop);
     store.set_character_attribute(ATTR_GRANTS, Value::Array(kept));
@@ -780,6 +816,24 @@ mod tests {
         let h = parse(&["0xd100000000000101", "0", "completed", "item=0xc94104a0"]).unwrap();
         assert_eq!(h.item, Some(NamedItem::Hash(0xC941_04A0)));
         assert_eq!(parse(&format(&h).split_whitespace().skip(1).collect::<Vec<_>>()).unwrap(), h);
+    }
+
+    #[test]
+    fn an_opened_chests_stacks_go_into_the_wallet_and_the_bag() {
+        let mut s = lab_store();
+        // The line `d1-activity-host`'s `reward_forward::stacks_line` writes.
+        let line = format!("grant {:#018x} 0x00000000 completed stacks=3159615086:43,2882093969:2,1:5 source=gathered", s.identity().character);
+        let c = parse(&line.split_whitespace().skip(1).collect::<Vec<_>>()).unwrap();
+        assert_eq!(format(&c), line);
+        for bad in ["stacks=", "stacks=5", "stacks=5:x", "stacks=5:1,"] {
+            assert!(parse(&["0xd100000000000101", "0", "completed", bad]).is_err(), "{bad}");
+        }
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let before = s.currency(869);
+        let g = execute(&mut s, &c, &index, 0, true).unwrap();
+        assert_eq!(g.currencies, [(currencies::GLIMMER, 43), (2_882_093_969, 2)]);
+        assert!(g.rules.contains(&"item.skipped"), "item 1 does not exist");
+        assert_eq!(s.currency(869), before + 43);
     }
 
     #[test]

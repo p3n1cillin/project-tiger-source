@@ -511,6 +511,18 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         }
         self.send(drop_line(&target_of(character), serial, id)?)
     }
+    fn gathered(&mut self, character: &crate::rewards::CharacterRef, stacks: &[(u32, u32)]) -> Result<(), String> {
+        if stacks.is_empty() {
+            return Ok(());
+        }
+        self.send(stacks_line(&target_of(character), stacks)?)
+    }
+}
+
+/// The control line for an opened chest's or node's stacks: `grant CHARACTER 0x00000000 completed stacks=ITEM:N,.. source=gathered`.
+pub fn stacks_line(target: &GrantTarget, stacks: &[(u32, u32)]) -> Result<String, String> {
+    let list = stacks.iter().map(|(item, n)| format!("{item}:{n}")).collect::<Vec<_>>().join(",");
+    Ok(format!("grant {} 0x00000000 completed stacks={list} source=gathered", target_word(target)?))
 }
 
 /// F49: the loot cache's grant, `grant CHARACTER 0x00000000 completed source=chest

@@ -379,7 +379,7 @@ pub fn incident_image(incident: u32, body: &[u8]) -> Vec<u8> {
 }
 
 /// `n` bits (at most 64) of an incident image's body (the bit buffer at `+0xD8`), from bit `at`, MSB first.
-fn body_bits(image: &[u8], at: usize, n: usize) -> Option<u64> {
+pub(crate) fn body_bits(image: &[u8], at: usize, n: usize) -> Option<u64> {
     let body = image.get(0xD8..)?;
     let mut v = 0u64;
     for k in at..at + n {
@@ -735,6 +735,9 @@ pub struct ActivityInstance {
     step_forwarder: Option<std::sync::Mutex<crate::reward_forward::GrantForwarder>>,
     /// F49: this run of a step-driven mission granted the loot cache's special weapon.
     step_special_weapon_granted: bool,
+    /// `D1_AH_GATHER_REWARDS=1` (#1321), and the places paid since the player's last join.
+    gather_rewards: bool,
+    gathered: std::collections::HashSet<[u32; 3]>,
     /// Connection/world-local observations. Decoder errors and backlog hold kill gates.
     squad_live: crate::sense::SquadObservations,
     squad_hold_logged: Option<usize>,
@@ -1092,6 +1095,8 @@ impl ActivityInstance {
             interactable: crate::script_bridge::interactable_knob(),
             step_forwarder: None,
             step_special_weapon_granted: false,
+            gather_rewards: crate::gather::knob(),
+            gathered: Default::default(),
             step_kills: std::env::var("D1_AH_STEP_KILLS").is_ok_and(|v| v.trim() == "1"),
             squad_live: crate::sense::SquadObservations::default(),
             squad_hold_logged: None,
@@ -1343,6 +1348,43 @@ impl ActivityInstance {
         }
     }
 
+    /// `D1_AH_GATHER_REWARDS`: a chest or a material node the joined player opened, paid once for each place and join.
+    // shortcut: a place pays once per join: coming back pays it again, staying until it is back pays nothing. Its own
+    // respawn time, once known, replaces both.
+    fn pay_gathered(&mut self, image: &[u8], types: &[u32]) {
+        let opened = match crate::gather::opened(types) {
+            None => return,
+            Some(Err(types)) => return tracing::warn!("gathered: incidents {types:?} name nothing we know; nothing is paid"),
+            Some(Ok(o)) => o,
+        };
+        if self.activity_name.contains("raid") {
+            return; // a raid's chests pay by the raid's own loot (D1_RAID_LOOT_PUSH)
+        }
+        let Some(id) = self.joined_identity().map(<[u8]>::to_vec) else { return };
+        let Some((opener, place)) = crate::gather::report(image) else {
+            return tracing::warn!("gathered: {opened:?}: the report names no place; nothing is paid");
+        };
+        let at = place.map(f32::from_bits);
+        let own = crate::row_encoders::player_key_of_identity(&id);
+        if own != Some(opener) {
+            return tracing::info!("gathered: {opened:?} at {at:?} opened by {opener:02x?}, this player is {own:02x?}: nothing is paid here");
+        }
+        if self.gathered.len() >= crate::gather::PLACES_MAX || !self.gathered.insert(place) {
+            return tracing::info!("gathered: {opened:?} at {at:?}: paid before (or {} places paid already)", crate::gather::PLACES_MAX);
+        }
+        let roll = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place);
+        let stacks = crate::gather::pays(opened, crate::open_world::Destination::from_world_name(&self.activity_name), roll);
+        tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}: {stacks:?}", self.activity_name);
+        let who = crate::rewards::CharacterRef { identity: id };
+        if let Some(cfg) = &self.script_config {
+            crate::script_bridge::pay_stacks(&cfg.rewards, &who, &stacks);
+        } else if let Some(forwarder) = &self.step_forwarder {
+            crate::script_bridge::pay_stacks(forwarder, &who, &stacks);
+        } else {
+            tracing::warn!("gathered: no way to the player store (D1_REWARDS, D1_STORE, D1_STORE_CONTROL); nothing is paid");
+        }
+    }
+
     /// Drain before taking a control command's score snapshot. Never call the
     /// store with the shared membership lock held.
     fn collect_step_kills(&mut self) {
@@ -1525,6 +1567,9 @@ impl ActivityInstance {
                 }
                 if self.public_incidents && !types.is_empty() {
                     self.forward_incidents(struct_image, &types);
+                }
+                if self.gather_rewards {
+                    self.pay_gathered(struct_image, &types);
                 }
                 self.step_reports(struct_image, n);
             }
@@ -2258,6 +2303,7 @@ impl ActivityInstance {
                 self.control_builds.clear();
                 self.step_score = Default::default();
                 self.step_special_weapon_granted = false;
+                self.gathered.clear();
                 let mission = match crate::public_host::role_of_join(struct_image) {
                     crate::public_host::HostRole::PublicInstance { mission_host, .. } => Some(mission_host),
                     _ => None,
@@ -4163,6 +4209,58 @@ mod tests {
         };
         std::fs::remove_file(path).unwrap();
         assert_eq!(line.trim(), crate::reward_forward::kill_line(&crate::reward_forward::GrantTarget::Identity(id), 1).unwrap());
+    }
+
+    #[test]
+    fn an_opened_chest_is_paid_once_for_each_place_and_join() {
+        const OWN: u64 = 0x0807_0605_0403_0201; // the key's bytes stand reversed in the join
+        let (mut i, now) = instance();
+        let mut image = vec![0; 0x100];
+        image[0x28..0x30].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        let join = ClientMessage::JoinRequest { struct_image: image };
+        i.on_client_message(&join, now);
+        i.gather_rewards = true;
+        i.activity_name = "patrol_deltas_com01".into();
+        let path = std::env::temp_dir().join(format!("d1-gather-{}-{}", std::process::id(), now.elapsed().as_nanos()));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path));
+        let report = |types: &[u32], opener: u64, place: [f32; 3], bytes: u32| {
+            let mut body = [0u8; 74];
+            for (at, bits, v) in [(225, 64, opener), (460, 32, place[0].to_bits().into()), (492, 32, place[1].to_bits().into()), (524, 32, place[2].to_bits().into())] {
+                for k in 0..bits {
+                    body[(at + k) / 8] |= (((v >> (bits - 1 - k)) & 1) as u8) << (7 - (at + k) % 8);
+                }
+            }
+            ClientMessage::Other { user_defined_type: 18, struct_image: crate::completion::envelope(types, &body, 8 * bytes).unwrap() }
+        };
+        let chest = [123.27, -624.87, 11.02];
+        for r in [
+            report(&[1851, 3123], OWN.swap_bytes(), [9.0, 9.0, 9.0], 74), // another player's
+            report(&[1851, 3123], OWN, [1.0, f32::NAN, 1.0], 74),
+            report(&[1851, 3123], OWN, chest, 60), // cut short
+            report(&[1851, 9], OWN, chest, 74),
+            report(&[1851, 3123], OWN, chest, 74),
+            report(&[1851, 3123], OWN, chest, 74), // again
+            report(&[1851, 3418], OWN, [123.27, -624.87, 12.0], 74),
+        ] {
+            i.on_client_message(&r, now);
+        }
+        assert_eq!(i.gathered.len(), 2);
+        i.activity_name = "venus_raid_1".into();
+        i.on_client_message(&report(&[1851, 2402], OWN, [1.0, 2.0, 3.0], 74), now);
+        assert_eq!(i.gathered.len(), 2, "a raid's chest is the raid's to pay");
+        i.on_client_message(&join, now);
+        assert!(i.gathered.is_empty(), "a new join is a new visit");
+        let until = Instant::now() + Duration::from_secs(5);
+        let text = loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.matches('\n').count() == 2 { break text; }
+            assert!(Instant::now() < until, "{text:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        std::fs::remove_file(path).unwrap();
+        let (chest, node) = text.trim().split_once('\n').unwrap();
+        assert!(chest.contains(" 0x00000000 completed stacks=3159615086:") && chest.contains(",2882093969:"), "{chest}");
+        assert!(node.ends_with(" stacks=2882093969:1 source=gathered"), "{node}");
     }
 
     #[test]
