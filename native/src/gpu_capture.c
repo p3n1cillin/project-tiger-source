@@ -5,7 +5,7 @@
 // compute), every shader a draw or dispatch binds, and a per-draw list of the state a renderer
 // needs (shaders, user data, render targets, depth, viewport, primitive and index setup).
 //
-// Trigger with F12 in the window, or D1_CAPTURE_FRAME=N to capture the Nth frame. Output goes to
+// Trigger with F12 in the window when D1_CAPTURE_KEY=1, or D1_CAPTURE_FRAME=N to capture the Nth frame. Output goes to
 // D1_CAPTURE_DIR, else ~/.local/share/d1native/captures/<time>-f<frame>/:
 //   summary.txt   what the frame did: packet counts, passes, render targets, shaders
 //   draws.txt     one entry per draw / dispatch with its state

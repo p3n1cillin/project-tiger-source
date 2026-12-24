@@ -122,7 +122,8 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 4. Start as usual: `linux/d1-linux.sh hosted orbit` (Our servers) or `linux/d1-linux.sh run`
    (This PC). The log is the run folder's `emulator.log`.
 5. In game: F10 settings (frame rate, FSR, mouse, keys, overlay, tester tools), F11 fullscreen,
-   F9 test teleport (Test servers only), F12 frame capture.
+   F9 test teleport (Test servers only), F12 screenshot
+   (saved in `screenshots` in the game's user folder).
 
 Or use the launcher: `./Play-Native.sh` (next section) does all of this from a window.
 
@@ -315,7 +316,9 @@ the system's sans-serif font (fontconfig; Segoe UI on Windows).
 The mouse reaches the game where its own code reads it (Project Tiger's findings): the menu cursor
 update (eboot+0x985d00) moves the cursor by the mouse, and the look update (eboot+0x91c7dc) adds the
 mouse to player 0's look rates, scaled by the frame's time. The mouse gets no aim assist (as on
-Destiny 2's PC mouse); a controller keeps the console's. F11 toggles fullscreen, F12 captures a frame.
+Destiny 2's PC mouse); a controller keeps the console's. F11 toggles fullscreen.
+F12 saves a screenshot of the window as `screenshots/<date>_<time>.png` in the user folder
+(`~/.local/share/d1native/`, on Windows `%LOCALAPPDATA%\d1native\`; a `.bmp` with SDL older than 3.4).
 
 ### Interpolated rendering (off by default)
 
@@ -449,7 +452,7 @@ Not yet tested in the game, or between two PCs.
 - `src/hle_av.c`: audio out (SDL3) and Ajm contexts
 - `src/hle_gpu.c`: PM4 command processor, GNM driver calls, video out and flips
 - `src/input.c`: SDL3 window, keyboard/mouse/gamepad to PS4 pad
-- `src/gpu_capture.c`: frame capture (F12)
+- `src/gpu_capture.c`: frame capture (F12 with `D1_CAPTURE_KEY=1`)
 - `src/gcn.c`: GCN decoder and disassembler
 - `src/gcn_translate.c`, `src/spirv.c`: GCN to SPIR-V shader translator
 - `src/vk.c`: Vulkan device, window presentation, guest memory import
@@ -508,14 +511,14 @@ Settings (environment variables):
 - `D1_NO_PIPELINE_CACHE=1`: don't load or save compiled pipelines in `~/.cache/d1native/pipelines.bin`.
 - `D1_HLE_TRACE=1`: every X press writes a `[trace]` report to the log 6 s later, listing the system functions the game started calling after the press (for finding what a menu action waits on). Costs some frame rate.
 
-- `D1_CAPTURE_ALL_TEX=1`: a frame capture (F12) saves every texture the frame samples (up to 1 GB), not just the icons (up to 256x256) and a few of each other kind. Captures stay on your machine.
+- `D1_CAPTURE_ALL_TEX=1`: a frame capture saves every texture the frame samples (up to 1 GB), not just the icons (up to 256x256) and a few of each other kind. Captures stay on your machine.
 - Vulkan validation: with `vulkan-validation-layers` installed, `VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation` makes the driver report misuse in the log (slow; for diagnosis only).
 - `D1_TEX_BUDGET_MB=n`: GPU memory for textures before the least recently used are dropped (default: about three quarters of the GPU's memory after leaving 1.5 GB free, between 1 and 6 GB).
 
 ## Frame capture (graphics groundwork)
 
-Press **F12** in the window to capture the next frame's GPU work, or set `D1_CAPTURE_FRAME=N`
-to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<frame>/`
+With `D1_CAPTURE_KEY=1`, **F12** captures the next frame's GPU work instead of taking a screenshot.
+Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<frame>/`
 (or `D1_CAPTURE_DIR`):
 
 - `summary.txt`: packet counts, the frame's passes (render-target changes) and shader counts
@@ -524,7 +527,7 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - `streams.txt` and `streams.bin`: every command stream, raw
 - `targets/*.alpha.pgm`: the alpha channel of each colour snapshot
 - `targets/*.stencil.pgm`: the 8-bit stencil of each depth snapshot, raw values at full size
-- `D1_CAPTURE_COUNT=N` (up to 16): F12 records N frames in a row, one folder each
+- `D1_CAPTURE_COUNT=N` (up to 16): a capture records N frames in a row, one folder each
 - `D1_SHOT_EVERY=N`: every N seconds the picture in the window is saved as `shot-001.ppm` and so on in the user folder
 - `D1_NO_WRITEBACK=1`: don't copy linear render targets back into game memory
 - `D1_DESC_CACHE=0`: a draw reuses a descriptor set only from the draw right before, not any set of the batch with the

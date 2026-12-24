@@ -370,6 +370,11 @@ void d1_render_summary(void);
 int d1_video_display_index(u64 addr);
 float d1_video_gamma(void);
 
+// F12 screenshot: asked for from the window (vk.c saves the next presented frame), written with SDL (input.c)
+void d1_shot_request(void);
+const char* d1_input_picture_ext(void);
+int d1_input_save_picture(const char* path, void* rgb, int w, int h);
+
 // frame capture (gpu_capture.c)
 enum { CAP_DCB, CAP_CCB, CAP_COMPUTE };
 int d1_capture_active(void);
