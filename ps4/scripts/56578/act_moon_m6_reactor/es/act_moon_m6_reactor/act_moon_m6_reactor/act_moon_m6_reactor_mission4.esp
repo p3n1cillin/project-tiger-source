@@ -22,6 +22,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_reactor_m6.open_recorded_4()
     enc_reactor_m6.begin_kill()  # before the goto: the party passes the entry, storage and foyer volumes on the way to it
     sp_objective_goto.announce()
     enc_reactor_m6.shut_doors()  # stands shut until the step of the recorded opening

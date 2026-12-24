@@ -13,12 +13,14 @@ venus_portal_2_redux_objective pf_summon_taken_boss
 venus_portal_2_redux_objective pf_kill_taken_boss
 trigger_group tg_boss_fight_respawn
 encounter_handle enc_technogod_portal2_redux
+encounter_handle bundle_430a25d3
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_430a25d3.open_recorded_7()
     pf_summon_boss.announce()
     enc_technogod_portal2_redux.raise_coffin()
     sleep_until(enc_technogod_portal2_redux.at_coffin())

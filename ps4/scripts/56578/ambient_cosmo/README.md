@@ -91,3 +91,5 @@ rows and their opening are recorded; the phase they are given in is ours. None i
 sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
 
 - start of the patrol: `o_breach_control`, `o_breach_gating_lights`
+- start of the patrol: `device_hive_shore_door`
+- start of the patrol: `o_door01`

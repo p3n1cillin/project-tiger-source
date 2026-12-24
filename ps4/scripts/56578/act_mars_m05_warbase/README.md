@@ -119,6 +119,17 @@ Where an objective has no navigation point row of its own, the phase scripts set
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
 
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
+
+- start of the activity: `phase_8_warbase.o_minoeye_cage`
+- start of `phase_1_rubicon_goto`: `o_door`
+- start of `phase_7_5_warbase`: `specops_warbase_key.o_cable`
+- start of `phase_8_warbase`: `specops_warbase_key.o_minotaur_eye`
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `act_mars_m05_warbase_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

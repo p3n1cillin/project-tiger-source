@@ -13,6 +13,9 @@ squad sq_ruins_ledge02
 squad sq_ruins_ledge03
 squad sq_ruins_ledge04
 objective obj_ruins_strike_entrance
+object o_aperture
+object o_rings
+object o_steps
 
 def arm_squad(sq):
     sq.set_objective(obj_ruins_strike_entrance)
@@ -66,3 +69,12 @@ script sc_ledge():
     pt_ledge.reset()
     sleep_until(pt_ledge.is_triggered())
     place_squads([sq_ruins_ledge01, sq_ruins_ledge02, sq_ruins_ledge03, sq_ruins_ledge04], [])
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_4():
+    o_aperture.create()
+    o_aperture.set_device_position(1)
+    o_rings.create()
+    o_rings.set_device_position(1)
+    o_steps.create()
+    o_steps.set_device_position(1)

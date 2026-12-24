@@ -119,6 +119,12 @@ mars_portal_1_com01_squadwait cw_48
 mars_portal_1_com01_squadwait cw_49
 
 # The wait on a squad (ours, see mars_portal_1_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object o_dummy_dn_ele_door_nw
+object o_dummy_dn_ele_door_se
+object o_dummy_door_atrium_to_dt_portal
+object o_dummy_up_ele_door_sw
+object o_dummy_door1
+object o_dummy_door2
 def carry_mark(sq):
     if sq == sq_office_intro_faction_fight_taken:
         cw_0.mark()
@@ -491,3 +497,21 @@ script sc_turrets():
 
 def turrets_cleared():
     return turrets_done
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_1():
+    o_dummy_dn_ele_door_nw.create()
+    o_dummy_dn_ele_door_nw.set_device_position(1)
+    o_dummy_dn_ele_door_se.create()
+    o_dummy_dn_ele_door_se.set_device_position(1)
+    o_dummy_door_atrium_to_dt_portal.create()
+    o_dummy_door_atrium_to_dt_portal.set_device_position(1)
+    o_dummy_up_ele_door_sw.create()
+    o_dummy_up_ele_door_sw.set_device_position(1)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_2():
+    o_dummy_door1.create()
+    o_dummy_door1.set_device_position(1)
+    o_dummy_door2.create()
+    o_dummy_door2.set_device_position(1)

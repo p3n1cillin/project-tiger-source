@@ -16,6 +16,7 @@ import { loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+import { recordedRows } from "./recorded_rows.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const W = "act_moon_m3_lowercitadel";
@@ -76,11 +77,12 @@ describe("The World's Grave on the content export", { skip }, () => {
       out.push(...o);
       if (o.some((m) => m.type === "activity_complete")) break;
     }
+    const recorded = recordedRows(W, bundles); // other bundles' rows of the same names
     const positions = new Map(); // row name -> device positions in the order sent
     for (const m of out) {
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
-        if (c.kind !== "object" || c.state?.device === undefined) continue;
+        if (c.kind !== "object" || c.state?.device === undefined || recorded.has(`${c.item.bundle >>> 0}:${c.item.typeIndex}`)) continue;
         const n = index.get(`${c.item.bundle}:${c.item.typeIndex}`);
         if (!positions.has(n)) positions.set(n, []);
         positions.get(n).push(c.state.device.position);

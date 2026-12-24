@@ -27,6 +27,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_crypt_reliquary.open_recorded_4()
     enc_mind_a_reliquary.close_ways()
     enc_mind_a_reliquary.open_story()
     enc_mind_a_reliquary.open_ways()

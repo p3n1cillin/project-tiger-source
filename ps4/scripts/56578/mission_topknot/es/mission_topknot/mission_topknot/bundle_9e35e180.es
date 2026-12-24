@@ -17,6 +17,7 @@ squad summoner3_squad
 squad sentry1_squad
 squad sentry2_squad
 squad sentry4_squad
+object shard_terminal_a
 
 def arm_squad(sq):
     pass
@@ -65,3 +66,8 @@ def wait_fall(boss):
 
 def place_courtyard():
     place_squads([summoner1_squad, summoner2_squad, summoner3_squad, sentry1_squad, sentry2_squad, sentry4_squad], [])
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_2():
+    shard_terminal_a.create()
+    shard_terminal_a.set_device_position(1)

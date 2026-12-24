@@ -18,6 +18,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_c4e501ec.open_recorded_3()
     pf_obj_moonbase_m1_terminal.announce()
     bundle_c4e501ec.arm_console()
     sleep_until_timeout(bundle_c4e501ec.console_used(), 600)  # stand-in, ours: an unreported use never stops the mission

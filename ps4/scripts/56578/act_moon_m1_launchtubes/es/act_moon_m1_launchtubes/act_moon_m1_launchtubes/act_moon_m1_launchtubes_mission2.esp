@@ -31,6 +31,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_2495f541.open_recorded_2()
     bundle_2495f541.begin_accel()
     sleep_until(bundle_2495f541.objective_volume_reached())
     sleep(2)

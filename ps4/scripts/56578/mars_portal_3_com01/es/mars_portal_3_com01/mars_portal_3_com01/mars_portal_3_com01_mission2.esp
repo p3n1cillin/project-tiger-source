@@ -15,6 +15,7 @@ mars_portal_3_com01_objective pf_objective_lower_taken_boss
 mars_portal_3_com01_goto_area_nav pf_objective_upper
 location uppergarden
 encounter_handle enc_lowergarden_portal3_com01
+encounter_handle enc_uppergarden_portal3_com01
 
 script init(): pass
 
@@ -24,6 +25,8 @@ def user_import():
     pf_objective_upper.bind_area(uppergarden)
 
 script main():
+    enc_uppergarden_portal3_com01.open_recorded_2()
+    enc_lowergarden_portal3_com01.open_recorded_2()
     pf_objective_lower.announce()
     enc_lowergarden_portal3_com01.begin_lower()
     sleep_until(enc_lowergarden_portal3_com01.lower_cleared())

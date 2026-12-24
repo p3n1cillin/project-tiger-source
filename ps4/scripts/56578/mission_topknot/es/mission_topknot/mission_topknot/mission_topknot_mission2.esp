@@ -26,12 +26,14 @@ player_trigger gateway_activate_trigger bind(gateway_activate_volume)
 encounter_handle bundle_71a2d9c5
 encounter_handle bundle_92fe2532
 encounter_handle bundle_9caeadd0
+encounter_handle bundle_9e35e180
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_9e35e180.open_recorded_2()
     assault_gateway.announce()
     assault_gateway._player_objective.nav_point_activate(wall_point)  # waypoint: the live capture's
     bundle_71a2d9c5.begin_assault()

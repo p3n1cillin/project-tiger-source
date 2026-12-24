@@ -156,6 +156,7 @@ cosmo_portal_2_squadwait cw_52
 cosmo_portal_2_squadwait cw_53
 
 # The wait on a squad (ours, see cosmo_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object o_device_control_invisible
 def carry_mark(sq):
     if sq == sq_ground_hive01:
         cw_0.mark()
@@ -577,3 +578,8 @@ def round_boss_squad(n):
 
 def boss_dead():
     return boss_done
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_4():
+    o_device_control_invisible.create()
+    o_device_control_invisible.set_device_position(1)

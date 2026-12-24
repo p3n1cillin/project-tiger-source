@@ -94,6 +94,9 @@ strike_reliquary_squadwait cw_26
 strike_reliquary_squadwait cw_27
 
 # The wait on a squad (ours, see strike_reliquary_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+device device_crypt_lights_arenacenter
+device device_crypt_pillar_left
+device device_crypt_pillar_right
 def carry_mark(sq):
     if sq == sq_stage1_minigunners:
         cw_0.mark()
@@ -346,3 +349,12 @@ def lights_out():
     device_crypt_lights_arenaleft_ceiling.set_device_position(0)
     device_crypt_lights_arenaleft_pillar.set_device_position(0)
     device_crypt_lights_arenaleft_pillar_1.set_device_position(0)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_4():
+    device_crypt_lights_arenacenter.create()
+    device_crypt_lights_arenacenter.set_device_position(1)
+    device_crypt_pillar_left.create()
+    device_crypt_pillar_left.set_device_position(1)
+    device_crypt_pillar_right.create()
+    device_crypt_pillar_right.set_device_position(1)

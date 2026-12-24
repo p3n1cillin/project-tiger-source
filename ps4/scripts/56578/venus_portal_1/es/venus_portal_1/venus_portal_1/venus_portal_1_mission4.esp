@@ -130,6 +130,7 @@ def fight(squads):
     sleep_until(all_dead(squads))
 
 script main():
+    enc_ruins_strike1.open_recorded_4()
     trigger_volume_ruins.announce()
     enc_ruins_strike1.begin_ledge()
     sleep_until(trigger_volume_ruins.reached())

@@ -65,6 +65,7 @@ strike_overlord_squadwait cw_13
 strike_overlord_squadwait cw_14
 
 # The wait on a squad (ours, see strike_overlord_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object o_generator
 def carry_mark(sq):
     if sq == sq_psions01:
         cw_0.mark()
@@ -238,3 +239,8 @@ def controls_used():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_boss_mortar.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_6():
+    o_generator.create()
+    o_generator.set_device_position(1)

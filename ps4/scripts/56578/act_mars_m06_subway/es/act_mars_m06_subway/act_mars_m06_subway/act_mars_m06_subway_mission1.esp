@@ -10,6 +10,7 @@
 
 act_mars_m06_subway_goto_area_nav pf_objective_battleground_goto
 location battleground
+encounter_handle bundle_75179c09
 
 script init(): pass
 
@@ -19,6 +20,7 @@ def user_import():
     pf_objective_battleground_goto.bind_area(battleground)
 
 script main():
+    bundle_75179c09.open_recorded_1()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_objective_battleground_goto.announce()

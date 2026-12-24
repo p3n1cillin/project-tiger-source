@@ -165,3 +165,12 @@ are waited on 30 s each once the party is at the entrance. Fights and walks have
 - Open, not seen: a squad re-placed after a hard wipe at the same count may not be re-reported by the client; a never-carried squad would then hold.
 - Open, not changed: footage of the original shows a mission-end countdown of about 30 s after the complete banner (one observation); ours waits 3 s before set_activity_complete().
 - Every wait writes a line when it starts and one naming what released it. The 3 s, 60 s and 60 s, the boss and transport rules and the carry-on itself are open values of ours. No clock completes a mission or an objective. A squad of this world that the scripts wait on in another way (a hand-written wait) is not covered. Offline results only: nothing here says how it plays in game.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
+
+- start of `phase00`: `o_dummy_dn_ele_door_nw`, `o_dummy_dn_ele_door_se`, `o_dummy_door_atrium_to_dt_portal`, `o_dummy_up_ele_door_sw`
+- start of `phase01`: `o_dummy_door1`, `o_dummy_door2`

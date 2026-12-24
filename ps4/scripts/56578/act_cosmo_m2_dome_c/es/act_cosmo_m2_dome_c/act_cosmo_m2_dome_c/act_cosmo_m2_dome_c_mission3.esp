@@ -12,12 +12,14 @@
 
 act_cosmo_m2_dome_c_objective_nav obj_m2_o3
 encounter_handle enc_dome_c_m2
+encounter_handle bundle_96268dc5
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_96268dc5.open_recorded_3()
     obj_m2_o3.announce()
     enc_dome_c_m2.begin_pipe_room()
     sleep_until(enc_dome_c_m2.o3a_used())

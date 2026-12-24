@@ -93,6 +93,8 @@ quest_radium_squadwait cw_32
 quest_radium_squadwait cw_33
 quest_radium_squadwait cw_34
 quest_radium_squadwait cw_35
+object o_core_lights
+object o_rasputin_controls
 
 def arm_squad(sq):
     sq.set_objective(obj_rasputin_m6)
@@ -371,3 +373,13 @@ script sc_minions():
 
 def minions_cleared():
     return minions_done
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_1():
+    o_core_lights.create()
+    o_core_lights.set_device_position(1)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_3():
+    o_rasputin_controls.create()
+    o_rasputin_controls.set_device_position(1)

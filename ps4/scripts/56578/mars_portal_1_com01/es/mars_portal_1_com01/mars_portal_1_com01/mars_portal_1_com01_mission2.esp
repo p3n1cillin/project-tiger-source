@@ -20,6 +20,7 @@ script complete(): pass
 
 sequence seq_rasputin_voice
 script main():
+    enc_atrium_portal1_com01.open_recorded_2()
     seq_rasputin_voice.start()
     pf_io_door1.announce()
     enc_atrium_portal1_com01.arm_door1()

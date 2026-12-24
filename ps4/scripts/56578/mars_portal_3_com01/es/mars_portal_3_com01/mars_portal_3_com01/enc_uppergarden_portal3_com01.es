@@ -156,6 +156,9 @@ mars_portal_3_com01_squadwait cw_42
 mars_portal_3_com01_squadwait cw_43
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+device d_door_hypogeum
+device d_door_lowergarden
+device d_door_x1
 def carry_mark(sq):
     if sq == sq_initial_taken_1:
         cw_0.mark()
@@ -508,3 +511,15 @@ script sc_interior():
 
 def interior_cleared():
     return interior_done
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_2():
+    d_door_hypogeum.create()
+    d_door_hypogeum.set_device_position(1)
+    d_door_lowergarden.create()
+    d_door_lowergarden.set_device_position(1)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_3():
+    d_door_x1.create()
+    d_door_x1.set_device_position(1)

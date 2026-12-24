@@ -46,8 +46,15 @@ act_venus_m05_vault_mission2 phase_archive_objective01
 act_venus_m05_vault_mission3 phase_goto_vault
 act_venus_m05_vault_mission4 phase_vault_objective02
 act_venus_m05_vault_mission5 phase_vault_outro
+object light_seq_event1
 
 @startup()
 script ss_act_venus_m05_vault():
+    open_recorded()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded():
+    light_seq_event1.create()
+    light_seq_event1.set_device_position(1)

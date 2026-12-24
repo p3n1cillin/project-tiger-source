@@ -60,8 +60,15 @@ mission_paradox_mission5 pit_chase_phase
 mission_paradox_mission6 pit_boss_phase
 mission_paradox_mission7 pit_scan_phase
 mission_paradox_mission8 buffer_phase
+mission_paradox_rec_throne_chest_phase throne_chest_phase
 
 @startup()
 script ss_mission_paradox():
+    open_recorded()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded():
+    throne_chest_phase.door_device.create()
+    throne_chest_phase.door_device.set_device_position(1)

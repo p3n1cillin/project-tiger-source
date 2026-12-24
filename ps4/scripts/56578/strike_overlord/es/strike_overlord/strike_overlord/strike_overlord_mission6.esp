@@ -27,6 +27,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_crux_overlord.open_recorded_6()
     enc_hull_overlord.open_crux()
     enc_arena_overlord.open_arena()
     pf_interact_boss_objective.announce()
