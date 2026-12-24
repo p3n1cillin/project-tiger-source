@@ -238,11 +238,17 @@ def guard_cleared():
 def ships_cleared():
     return ships_done
 
+# armed as phase 2 begins, and not again: the party may be aboard before the boss is asked for
+def arm_ketch():
+    pt_ketch.reset()
+
+def ketch_reached():
+    return pt_ketch.is_triggered()
+
 def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    pt_ketch.reset()
     sleep_until_timeout(pt_ketch.is_triggered(), 180)  # open value: ours
     place_squads([sq_boss], [])
     wait_fall(sq_boss__boss)

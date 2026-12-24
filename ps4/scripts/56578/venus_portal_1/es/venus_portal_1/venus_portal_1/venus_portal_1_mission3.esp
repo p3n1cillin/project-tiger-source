@@ -9,6 +9,7 @@
 
 venus_portal_1_goto_nav trigger_volume_dig_site
 encounter_handle enc_dig_site_strike1
+encounter_handle enc_ruins_strike1
 
 script init(): pass
 
@@ -17,6 +18,7 @@ script complete(): pass
 script main():
     trigger_volume_dig_site.announce()
     enc_dig_site_strike1.begin()
-    sleep_until(trigger_volume_dig_site.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(trigger_volume_dig_site.reached() or enc_ruins_strike1.entered())
     trigger_volume_dig_site.finish()
-    sleep_until(enc_dig_site_strike1.door_open())
+    sleep_until(enc_dig_site_strike1.door_open() or enc_ruins_strike1.entered())

@@ -51,16 +51,18 @@ kill_bowl_generic_objective.finish()
 sleep_until(${LT}.exit_reached())`,
       }, doors("o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen", "o_gate_blocker")),
     phase("phase_moonthrone_main", "moonthrone", "the throne: to the ketch, the boss and his guard",
-      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or after 180 s with either still open (stand-in: the teleporter has not been seen to work, issue #952), and the boss, at the ketch volume or after 180 s.`,
+      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or after 180 s with either still open (stand-in from before the teleporter was made at the start; issue #952), and the boss, at the ketch volume or after 180 s.`,
       {
         objectives: ["ketch_trigger_volume_objective"],
         trigs: ["pt_to_moonthrone"],
         encs: [MT],
-        body: `sleep_until(pt_to_moonthrone.is_triggered())
+        body: `${MT}.arm_ketch()
+sleep_until(pt_to_moonthrone.is_triggered() or ${MT}.ketch_reached())
 ${MT}.begin_guard()
 ketch_trigger_volume_objective.announce()
-sleep_until(${MT}.guard_cleared())
-sleep_until_timeout(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared(), 180)  # open value: ours
+# the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
+sleep_until(${MT}.guard_cleared() or ${MT}.ketch_reached())
+sleep_until_timeout(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared() or ${MT}.ketch_reached(), 180)  # open value: ours
 ketch_trigger_volume_objective.finish()
 ${MT}.begin_boss()
 sleep_until(${MT}.boss_cleared())`,
@@ -194,6 +196,13 @@ def guard_cleared():
 
 def ships_cleared():
     return ships_done
+
+# armed as phase 2 begins, and not again: the party may be aboard before the boss is asked for
+def arm_ketch():
+    pt_ketch.reset()
+
+def ketch_reached():
+    return pt_ketch.is_triggered()
 
 def begin_boss():
     sc_boss.wake()

@@ -63,6 +63,10 @@ export const WAYS = {
 };
 
 export const NOT_AT_START = {
+  "of a slice no strike phase names": {
+    "mars_portal_2": "866b68df:o_gate_teleport_large_start 866b68df:o_gate_teleport_start 866b68df:o_gate_teleport_start2 866b68df:o_gate_teleport_start3",
+    "mars_portal_2_com01": "866b68df:o_gate_teleport_large_start 866b68df:o_gate_teleport_start 866b68df:o_gate_teleport_start2 866b68df:o_gate_teleport_start3",
+  },
   "a door or gate the original has at 0 or without a position: made early it may shut a way": {
     "act_cosmo_m0_highway": "062dd95d:o_hangar_gating_exit 062dd95d:o_hangar_gating_nux 9243dffb:o_graveyard_gating_nux fc0e45a3:o_breach_doors_exit fc0e45a3:o_breach_doors_lights fc0e45a3:o_breach_gating_back",
     "act_mars_m03_penthouse": "0f0dd50d:ambush_door 0f0dd50d:mc_door_left 0f0dd50d:mc_door_right 0f0dd50d:o_device_gatehouse_lights 338ed9cb:o_dummy_door_atrium_to_dt_portal 338ed9cb:o_dummy_up_ele_door_ne 338ed9cb:o_dummy_up_ele_door_nw 338ed9cb:o_dummy_up_ele_door_sw",

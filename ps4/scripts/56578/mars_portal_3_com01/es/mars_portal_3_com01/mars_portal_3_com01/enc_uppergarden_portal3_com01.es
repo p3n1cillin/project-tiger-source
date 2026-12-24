@@ -424,8 +424,9 @@ object o_door_hypogeum
 object o_door_x1
 object o_door_y1
 
-# The way up and on stands open. Stand-in: when the original opened each door is not in the game's data, so all
-# four are opened as this encounter loads and never shut.
+# The way up and on stands open. Stand-in: when the original opened each door is not in the game's data, so two are
+# opened as this encounter loads and never shut. o_door_x1 and o_door_y1 are walls that 1 raises across the way: they
+# are only made. A recording of the non-Taken twin (mars_portal_3, the same door names) has them at 0 only.
 @startup()
 script sc_doors():
     o_door_lowergarden.create()
@@ -433,9 +434,7 @@ script sc_doors():
     o_door_hypogeum.create()
     o_door_hypogeum.set_device_position(1)
     o_door_x1.create()
-    o_door_x1.set_device_position(1)
     o_door_y1.create()
-    o_door_y1.set_device_position(1)
 
 def begin_climb():
     sc_climb.wake()

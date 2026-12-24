@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // No script orders a recorded device row to a position that no recording of the original gives it. A position computed at
-// run time is not checked.
+// run time is not checked. A world with no recording of a row takes its twin's (X and X_com01) by the row's name.
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -33,6 +33,13 @@ const values = (bundle, name) => {
   return Object.entries(rows ?? {}).find(([, names]) => names.split(" ").includes(name))?.[0].split(",").map(Number);
 };
 
+// the Taken or non-Taken twin of a world has the same door names
+const twin = (world) => (world.endsWith("_com01") ? world.slice(0, -6) : `${world}_com01`);
+const twinValues = (world, name) => {
+  const found = (BUNDLES[twin(world)]?.split(" ") ?? []).map((b) => values(b, name)).filter(Boolean);
+  return found.length ? [...new Set(found.flat())] : undefined;
+};
+
 test("no script orders a recorded row to a position no recording of the original gives it", () => {
   const excused = new Set(Object.values(LEFT_OUT).flat()), seen = new Set(), wrong = [];
   let checked = 0;
@@ -45,6 +52,9 @@ test("no script orders a recorded row to a position no recording of the original
         const own = values(hex(order.bundle ?? 0), name);
         const others = (BUNDLES[world]?.split(" ") ?? []).map((b) => values(b, name)).filter(Boolean);
         return own ? [{ name, at: own }] : name === order.name && others.length === 1 ? [{ name, at: others[0] }] : [];
+      })[0] ?? [order.name, order.plain].filter(Boolean).flatMap((name) => {
+        const at = twinValues(world, name);
+        return at ? [{ name, at }] : [];
       })[0];
       if (!found || order.position === undefined) continue;
       checked++;

@@ -888,8 +888,6 @@ export const AT_AREA = [
   ["act_moon_m5_strength", 0x43f9e8c3, "", "o_gate_blocker o_gate_exit o_gate_intro"],
   ["act_moon_m7_selection", 0x7da1d57c, "", "o_gate_intro o_gate_rush o_gate_selection o_gate_selection_b"],
   ["cosmo_portal_2", 0x5485bb38, "", "o_basement_door01"],
-  ["mars_portal_2", 0x866b68df, "o_gate_teleport_large_start o_gate_teleport_start o_gate_teleport_start2 o_gate_teleport_start3", ""],
-  ["mars_portal_2_com01", 0x866b68df, "o_gate_teleport_large_start o_gate_teleport_start o_gate_teleport_start2 o_gate_teleport_start3", ""],
   ["mars_portal_3", 0x66dc83e1, "", "o_door_hypogeum o_door_lowergarden"],
   ["mars_portal_3", 0x8ea7860a, "vex_warp_gate_portal_a_1", ""],
   ["mars_portal_3_com01", 0xd50aa1c1, "vex_warp_gate_portal_a_1", ""],
