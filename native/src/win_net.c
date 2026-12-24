@@ -4,6 +4,7 @@
 #ifdef _WIN32
 #define D1N_IMPL
 #include "netcompat.h"
+#include <mswsock.h>
 #include <errno.h>
 #include <pthread.h>
 #include <string.h>
@@ -96,6 +97,13 @@ int d1n_socket(int af, int type, int proto) {
     d1n_init();
     SOCKET s = WSASocketW(af, type & ~SOCK_NONBLOCK, proto, NULL, 0, 0);
     if (s == INVALID_SOCKET) return fail();
+    if ((type & ~SOCK_NONBLOCK) == SOCK_DGRAM) {
+        // Otherwise a datagram to a port that isn't open yet makes a later recvfrom fail with ECONNRESET, which
+        // the game takes for a broken socket. The console never does that for UDP.
+        BOOL report = FALSE;
+        DWORD n = 0;
+        WSAIoctl(s, SIO_UDP_CONNRESET, &report, sizeof report, NULL, 0, &n, NULL, NULL);
+    }
     int fd = add(s);
     if (fd >= 0 && (type & SOCK_NONBLOCK)) d1n_nonblock(fd, 1);
     return fd;

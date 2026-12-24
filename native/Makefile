@@ -196,7 +196,7 @@ clean:
 
 # Discover offline programs by convention. New standalone tests need no registration;
 # add a build rule for extra sources or a run rule for a special fixture. longjmp_test
-# requires a private libc.prx. lock_test checks Win32 semantics, not POSIX locks.
+# requires a private libc.prx. lock_test and udp_reset_test check Win32 semantics.
 CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
 # run by check-interp and check-settings on Linux, with rules of their own above
 CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test earlyz_test event_queue_test input_latency_test interp_test \
@@ -209,7 +209,7 @@ CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
 else ifeq ($(CHECK_PLATFORM),linux)
-CHECK_SKIP := longjmp_test lock_test $(CHECK_INTERP)
+CHECK_SKIP := longjmp_test lock_test udp_reset_test $(CHECK_INTERP)
 # Keep the existing multi-mode and fresh-directory runners.
 check: check-interp check-settings
 else
@@ -248,6 +248,8 @@ build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_SOURCES := src/gcn_tile.c
 build/check/gcn_tile_test$(CHECK_SUFFIX): src/gcn_tile.c src/gcn_tile.h
 # gcc 15 stops with an internal error (choose_baseaddr) on this one's realigned stack plus unwind tables (build-win.ps1)
 build/check/win_compat_test.exe: CHECK_EXTRA := -fno-asynchronous-unwind-tables
+build/check/udp_reset_test.exe: CHECK_SOURCES := src/win_net.c
+build/check/udp_reset_test.exe: src/win_net.c src/win32/netcompat.h
 build/check/drawq_test: CHECK_LIBS := -pthread
 build/check/drawq_test$(CHECK_SUFFIX): src/drawq.c src/drawq.h src/d1.h
 build/check/settings_path_test: CHECK_SOURCES := src/settings.c
