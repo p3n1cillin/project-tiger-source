@@ -26,12 +26,16 @@ void d1_log(const char* fmt, ...) { (void)fmt; }
 int d1_rate_sim(void) { return 30; }
 int d1_flip_immediate(void) { return 1; }
 void d1_mouse_latch_tick(float* y, float* p, int r) { (void)r; if (y) *y = 0; if (p) *p = 0; }
-MouseTiming d1_mouse_pending_angles(float* py, float* pp, float* fy, float* fp, int* a) {
+u64 d1_mouse_pending_angles(float* py, float* pp, float* fy, float* fp, int* a) {
     *py = *pp = *fy = *fp = 0;
     *a = 0;
-    return (MouseTiming){0};
+    return 0;
 }
-void d1_mouse_reset_timing(void) {}
+int d1_mouse_look_active(void) { return 0; }
+int d1_mouse_refresh_angles(u64 g, float* y, float* p) { (void)g; (void)y; (void)p; return 0; }
+int d1_render_cap(void) { return 0; }
+int d1_rate_current(void) { return 0; }
+int d1_ui_open(void) { return 0; }
 void d1_teleport(float metres, char* status, int n);
 int d1_teleport_on(void);
 

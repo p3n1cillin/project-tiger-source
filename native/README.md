@@ -324,10 +324,18 @@ everything works as with it off.
 
 - `D1_SIM_FPS=60`: simulate 60 ticks a second instead of 30.
 - `D1_LATE_LATCH=0`: don't turn the drawn view by the mouse motion the next tick hasn't taken yet.
+- `D1_PRESENT_PACE=1..3` (default `0`, off): pace capped, non-FIFO presents (`1` early, `2` deadline,
+  `3` adaptive). A frame is never held past one capped period after the previous one.
+- `D1_PACER_SLEEP=1` (default off): sleep through part of the 3 ms busy-spin of the capped outer display loop.
+- `D1_MOUSE_REFRESH=1` (default off): when capped with late latching, read the pending mouse again at the
+  first-person view switch.
+- `D1_LATE_EXTRACT=1` or `2` (Linux, default off): defer the split-path view build to sample the camera
+  later (`2` aims at the next counter check, `1` at the slower of two recent frames). It spins at most 2 ms per view.
+- `D1_SUBMIT_WAKE=1` (Linux, default off): recheck the submit counter on graphics interrupts.
 - `D1_NO_EMITTER_INTERP=1`: particle attachments keep their tick positions (for A/B).
 
 The `[interp]` lines at start say which hooks went in. `make check-interp` runs the pose, preview,
-input-timing and settings checks on made-up records.
+display-pacer, input-timing and settings checks on made-up records.
 
 Closing the window stops the game and prints the summary.
 
