@@ -50,6 +50,11 @@
 //
 //   <object>.snap_device_position(position)
 //
+// A device's power, its first channel (the second is left at rest): 1 = the object is there, 0 = hidden. That reading of
+// the channel is inferred from a recording. For an object that has been made.
+//
+//   <object>.set_device_power(value)
+//
 // Where the party comes back after a wipe, by the name the game's own spawn points have:
 //
 //   <lifetime>.set_respawn_point(slice_set, name)     <lifetime>.clear_respawn_point()
@@ -72,27 +77,37 @@ export function overCells(cells, bodies) {
   return out;
 }
 
+// A squad's change as it goes out, in every activity (D1_AH_SCRIPTS_SQUAD_CELLS). cells: the bodies each cell has in the
+// content, for a squad with more than one.
+export function splitSquad(change, cells) {
+  const { bodies, roster } = change.state ?? {};
+  return cells && bodies > 0 && roster === undefined ? { ...change, state: { ...change.state, roster: overCells(cells, bodies) } } : change;
+}
+
 // Whether any of the settings that D1_AH_SCRIPTS_ROWS_ACTIVITIES keeps to its activities is on in this one.
 export const rowsOn = () =>
-  ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "SQUAD_CELLS", "CARRIERS"].some((k) => process.env[`D1_AH_SCRIPTS_${k}`] === "1");
+  ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "CARRIERS"].some((k) => process.env[`D1_AH_SCRIPTS_${k}`] === "1");
 
 const byWriter = new WeakMap();
 const installed = new WeakSet();
 
 export class RowReports {
-  // named: which squad a named member is of (named_members.mjs), when the session keeps that. cells: the bodies each
-  // cell of a squad has in the content, by the squad's key, for the squads with more than one.
-  constructor(runtime, types, itemKey, named, cells = new Map()) {
+  // named: which squad a named member is of (named_members.mjs), when the session keeps that.
+  constructor(runtime, types, itemKey, named) {
     this.runtime = runtime;
     this.types = types;
     this.itemKey = itemKey;
     this.named = named;
-    this.cells = cells;
+    // Never cleared: the client takes a power only with a counter above the one it holds.
+    this.powerStamps = new Map();
     this.clear();
     byWriter.set(runtime.writer, this);
   }
 
   clear() {
+    // Per object, its last change and the power told of the object made then.
+    this.objects = new Map();
+    this.power = new Map();
     this.atArea = new Map();
     this.engaged = new Map();
     this.hopOns = new Map();
@@ -110,31 +125,47 @@ export class RowReports {
 
   forget(row) {
     const key = this.itemKey(row.bundle, row.typeIndex);
-    for (const map of [this.atArea, this.engaged, this.hopOns, this.held, this.all, this.members, this.placements, this.incarnations, this.carryable, this.snapped]) map.delete(key);
+    for (const map of [this.atArea, this.engaged, this.hopOns, this.held, this.all, this.members, this.placements, this.incarnations, this.carryable, this.snapped, this.objects, this.power]) map.delete(key);
   }
 
   // A change as it goes out. An object: what can be carried has its command first, and a device that is to be at its
-  // position at once has its own in place of the one that moves it there. A squad of several cells: its bodies split over
-  // them. The lifetime: where the party comes back.
+  // position at once has its own in place of the one that moves it there. The lifetime: where the party comes back.
   outgoing(change) {
     if (change.kind === "lifetime") {
       this.lifetime = change;
       return this.respawnPoint === undefined ? change : { ...change, state: { ...change.state, respawnPoint: this.respawnPoint } };
     }
-    if (change.kind === "squad") {
-      const cells = this.cells.get(this.itemKey(change.item.bundle, change.item.typeIndex));
-      const { bodies, roster } = change.state ?? {};
-      return cells && bodies > 0 && roster === undefined ? { ...change, state: { ...change.state, roster: overCells(cells, bodies) } } : change;
-    }
-    if (change.kind !== "object" || !change.state?.present) return change;
+    if (change.kind !== "object") return change;
     const key = this.itemKey(change.item.bundle, change.item.typeIndex);
+    this.objects.set(key, change);
+    if (!change.state?.present) return change;
     const commands = this.carryable.has(key) ? [{ carry: true }] : [];
     const { device } = change.state;
-    if (device && this.snapped.has(key)) {
-      commands.push({ device: { channels: [[0, 0, 1], [0, 0, 0], [device.revision, 1, device.position]] } });
+    const snap = device && this.snapped.has(key);
+    const power = this.power.get(key);
+    const powered = power !== undefined && power.incarnation === change.state.incarnation;
+    if (snap || powered) {
+      // One device command says both: the client would take a second one for the position too.
+      const first = powered ? [power.stamp, 0, power.value] : [0, 0, 1];
+      const position = device ? [device.revision, snap ? 1 : 0, device.position] : [0, 0, 0];
+      commands.push({ device: { channels: [first, [0, 0, 0], position] } });
     }
     if (commands.length === 0) return change;
     return { ...change, state: { ...change.state, commands: [...commands, ...(change.state.commands ?? [])] } };
+  }
+
+  // set_device_power(): the object's last change goes out again with it. The counter only goes up.
+  setPower(self, value) {
+    const key = this.itemKey(self.row.bundle, self.row.typeIndex);
+    const last = this.objects.get(key);
+    if (!last?.state?.present) {
+      self.writer.note(`${self.path}:set_device_power() (not made)`);
+      return;
+    }
+    const stamp = (this.powerStamps.get(key) ?? 0) + 1;
+    this.powerStamps.set(key, stamp);
+    this.power.set(key, { incarnation: last.state.incarnation, stamp, value });
+    self.writer.send(last);
   }
 
   // The keys of a squad's named members, if it has no other bodies.
@@ -341,6 +372,10 @@ export function installRowReportVerbs(bs) {
     const own = byWriter.get(self.writer);
     if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
     return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
+  });
+  bs.nativeRegistry.verb("set_device_power", (self, args) => {
+    if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.setPower(self, Number(args[0]) || 0);
+    return true;
   });
   bs.nativeRegistry.verb("keep_all_players", (self) => {
     if (self.row?.typeId === self.types.HopOn) {

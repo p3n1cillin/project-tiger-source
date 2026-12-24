@@ -298,11 +298,6 @@ def boss_cleared():
     return boss_done
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_7():
-    specops_warbase_key.o_cable.create()
-    specops_warbase_key.o_cable.set_device_position(1)
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_8():
     specops_warbase_key.o_minotaur_eye.create()
     specops_warbase_key.o_minotaur_eye.set_device_position(0.9)

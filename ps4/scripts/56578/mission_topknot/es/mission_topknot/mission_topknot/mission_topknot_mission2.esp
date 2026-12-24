@@ -33,7 +33,7 @@ script init(): pass
 script complete(): pass
 
 script main():
-    bundle_9e35e180.open_recorded_2()
+    bundle_9e35e180.make_recorded_2()
     assault_gateway.announce()
     assault_gateway._player_objective.nav_point_activate(wall_point)  # waypoint: the live capture's
     bundle_71a2d9c5.begin_assault()
@@ -41,6 +41,7 @@ script main():
     assault_gateway._player_objective.nav_point_clear()  # waypoint: the live capture's
     assault_gateway.finish()
     enter_gateway.announce()
+    bundle_9e35e180.open_recorded_2()
     bundle_92fe2532.open_gate()  # one run of the live capture creates it at 1 as this objective starts
     gateway_activate_trigger.reset()
     sleep_until(gateway_activate_trigger.is_triggered() or enter_gateway.reached())  # ours: inferred from the row names

@@ -1518,7 +1518,7 @@ static int ensure_disp(u32 w, u32 h) {
 static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; u64 size; } g_ov[2];
 static void overlay(VkCommandBuffer cb, int f, VkImage sc) {
     u32 W = vk.sc_extent.width, H = vk.sc_extent.height;
-    if (!d1_ui_open() && !g_set.stats) return;
+    if (!d1_ui_showing()) return;
     u64 need = (u64)W * H * 4;
     if (g_ov[f].size < need) {
         if (g_ov[f].buf) { vkDeviceWaitIdle(vk.dev); vkDestroyBuffer(vk.dev, g_ov[f].buf, NULL); vkFreeMemory(vk.dev, g_ov[f].mem, NULL); }

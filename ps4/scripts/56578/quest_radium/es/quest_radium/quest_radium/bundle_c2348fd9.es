@@ -94,7 +94,6 @@ quest_radium_squadwait cw_33
 quest_radium_squadwait cw_34
 quest_radium_squadwait cw_35
 object o_core_lights
-object o_rasputin_controls
 
 def arm_squad(sq):
     sq.set_objective(obj_rasputin_m6)
@@ -378,5 +377,3 @@ def minions_cleared():
 def open_recorded_3():
     o_core_lights.create()
     o_core_lights.set_device_position(0.5)
-    o_rasputin_controls.create()
-    o_rasputin_controls.set_device_position(1)

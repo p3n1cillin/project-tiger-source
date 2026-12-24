@@ -34,6 +34,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_b6cb0732.make_recorded_2()
     bundle_b6cb0732.place_sentries()
     interior_trigger.reset()
     bridge_trigger.reset()

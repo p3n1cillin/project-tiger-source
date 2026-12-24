@@ -10,7 +10,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { SITES, VALUES } from "./recorded_data.mjs";
+import { LEFT_OUT, RECORDED, SITES, VALUES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
@@ -32,6 +32,19 @@ const bundleOf = (text) => {
   return !m ? undefined : m[1].startsWith("0x") ? Number(m[1]) >>> 0 : fnv1(m[1].slice(1, -1));
 };
 
+// why a recorded row is not ordered, or undefined
+export const reason = (world, name) =>
+  LEFT_OUT.worlds[world] ??
+  Object.entries(LEFT_OUT.rows).find(([, list]) => list.split(" ").includes(`${world}:${name}`))?.[0] ??
+  LEFT_OUT.names.find(([re]) => re.test(name))?.[1];
+
+function counts() {
+  const rows = Object.entries(RECORDED).flatMap(([w, b]) => Object.values(b).flatMap((names) => names.split(" ").map((n) => reason(w, n))));
+  const sent = SITES.reduce((n, [, , , names]) => n + names.split(" ").length, 0);
+  const left = rows.filter(Boolean).length;
+  return `In all worlds: ${sent} rows are written this way, in ${new Set(SITES.map(([w]) => w)).size} worlds; of ${rows.length} recorded rows, ${rows.length - left} are ordered by a script and ${left} are left out.`;
+}
+
 // declarations go after the last one of their kind of line, or after the header comment
 function declare(text, line, name) {
   if (new RegExp(`^(static_array<\\w+, \\d+>|[a-z_0-9]+) ${name}( |$)`, "m").test(text)) return text;
@@ -43,11 +56,13 @@ function declare(text, line, name) {
   return lines.join("\n");
 }
 
-const orders = (refs, indent) => refs.flatMap(([ref, value]) => [`${indent}${ref}.create()`, `${indent}${ref}.set_device_position(${value})`]);
+const make = (refs, indent) => refs.map(([ref]) => `${indent}${ref}.create()`);
+const open_ = (refs, indent) => refs.map(([ref, value]) => `${indent}${ref}.set_device_position(${value})`);
+const orders = (refs, indent) => refs.flatMap((r) => [...make([r], indent), ...open_([r], indent)]);
 
 // The orders of one bundle and phase, as a method of the bundle's script file.
-function method(text, name, refs, comment) {
-  const block = `${comment}\ndef ${name}():\n${orders(refs, "    ").join("\n")}\n`;
+function method(text, name, lines, comment) {
+  const block = `${comment}\ndef ${name}():\n${lines.join("\n")}\n`;
   const had = new RegExp(`(?:^# recorded opening orders.*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
   return had.test(text) ? text.replace(had, () => block) : `${text.replace(/\n+$/, "")}\n\n${block}`;
 }
@@ -160,7 +175,11 @@ function applyWorld(out, world, variant, sites, rows) {
         text = full.includes(".") ? prefabMember(text, full, full) : declare(text, ...declaration(full, full));
         refs.push([full, VALUES[`${world}:${full}`] ?? 1]);
       }
-      text = method(text, open, refs, after ? note_("this step") : NOTE);
+      // opened at a step: made first, as the phase starts, so that a door stands shut until then and is not made as it opens
+      if (after) {
+        text = method(text, `make_recorded_${num}`, make(refs, "    "), "# recorded opening orders: made as the phase starts, opened at the step below");
+        text = method(text, open, open_(refs, "    "), note_("this step"));
+      } else text = method(text, open, orders(refs, "    "), NOTE);
       if (num) return text;
       const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(text);
       if (startup) return atStart(text, startup[1], [`    ${open}()`]);
@@ -169,7 +188,10 @@ function applyWorld(out, world, variant, sites, rows) {
     if (!num) continue;
     const mission = missions[num - 1];
     if (!mission) throw new Error(`${variant}: no phase ${num}`);
-    edit(path.join(dir, `${mission.cls}.esp`), (text) => inMain(addHandle(text, stem), after, [`    ${stem}.${open}()`]));
+    edit(path.join(dir, `${mission.cls}.esp`), (text) => {
+      const made = after ? atStart(addHandle(text, stem), "main", [`    ${stem}.make_recorded_${num}()`]) : addHandle(text, stem);
+      return inMain(made, after, [`    ${stem}.${open}()`]);
+    });
   }
   return missions;
 }
@@ -180,10 +202,10 @@ function note(out, world, sites, missions) {
   edit(file, (text) => {
     const when = (num, after) => {
       if (!num) return missions.length ? "start of the activity" : "start of the patrol";
-      return after ? `after \`${after}\` in \`${missions[num - 1].phase}\`` : `start of \`${missions[num - 1].phase}\``;
+      return after ? `after \`${after}\` in \`${missions[num - 1].phase}\` (made as the phase starts)` : `start of \`${missions[num - 1].phase}\``;
     };
     const lines = sites.map(([, num, , names, after]) => `- ${when(num, after)}: ${names.split(" ").map((n) => `\`${n}\``).join(", ")}`);
-    const block = `${README_HEAD}\n\nWritten by \`tools/script-host/tools/strike-gen/recorded.mjs\`. This replaces anything above that calls these rows not written. The\nrows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original\nsends later is left out. Recorded rows that are not ordered, and why: \`recorded_data.mjs\` (\`LEFT_OUT\`).\n\n${lines.join("\n")}\n`;
+    const block = `${README_HEAD}\n\nWritten by \`tools/script-host/tools/strike-gen/recorded.mjs\`. This replaces anything above that calls these rows not written. The\nrows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts\nagain later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: \`recorded_data.mjs\`\n(\`LEFT_OUT\`). ${counts()}\n\n${lines.join("\n")}\n`;
     // only this section is replaced: another writer's sections may stand before or after it
     const at = text.indexOf(README_HEAD);
     if (at < 0) return `${text.replace(/\n+$/, "")}\n\n${block}`;

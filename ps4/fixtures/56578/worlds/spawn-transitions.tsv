@@ -116,6 +116,7 @@ mars_portal_3	start	0xfb76ecc4	-	capture
 mars_portal_3	88	0x14d6e821	-	capture
 mars_portal_3	104	0xfb76ecc4	-	capture
 mars_portal_3	200	0xb72b95e3	lowergarden_to_uppergarden	capture
+mars_portal_3_com01	start	0xfb76ecc4	-	capture
 mars_portal_3_com01	104	0xfb76ecc4	-	capture
 mars_portal_3_com01	200	0xb72b95e3	lowergarden_to_uppergarden	capture
 mission_beagle	start	0xe2277a66	mission_beagle	name

@@ -14,7 +14,6 @@
 act_cosmo_m6_rasputin_goto_nav sp_objective_goto_terminal
 encounter_handle enc_rasputin_m6_hall
 encounter_handle bundle_bc9a36c7
-encounter_handle enc_rasputin_m6
 trigger_volume tv_hive
 player_trigger pt_hive bind(tv_hive)
 
@@ -23,7 +22,6 @@ script init(): pass
 script complete(): pass
 
 script main():
-    enc_rasputin_m6.open_recorded_2()
     sp_objective_goto_terminal.announce()
     bundle_bc9a36c7.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_rasputin_m6_hall.open_doors()  # stand-in (ours): opened when the area's objective starts

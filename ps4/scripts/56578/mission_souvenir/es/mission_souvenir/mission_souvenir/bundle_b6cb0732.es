@@ -73,9 +73,12 @@ def wait_fall(boss):
 def place_sentries():
     place_squads([right_balcony_patrol_squad, left_balcony_patrol_squad, key_room_patrol_squad, left_patrol_squad, right_patrol_squad, far_left_patrol_squad, door_patrol_squad, right_door_patrol_squad, left_door_patrol_squad, wizard_squad], [])
 
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_2():
+    bridge_device.create()
+
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_2():
-    bridge_device.create()
     bridge_device.set_device_position(1)
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours

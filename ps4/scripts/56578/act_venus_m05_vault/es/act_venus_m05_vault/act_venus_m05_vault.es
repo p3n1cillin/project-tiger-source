@@ -53,7 +53,10 @@ script ss_act_venus_m05_vault():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_2():
+    light_seq_event1.create()
+
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_2():
-    light_seq_event1.create()
     light_seq_event1.set_device_position(1)

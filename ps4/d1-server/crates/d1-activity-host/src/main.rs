@@ -142,12 +142,14 @@ fn cast_frames(
     Ok(Some(d1_activity_host::state::CastFrames { authority, team0: build(0)?, team_minus1: build(-1)?, personal: personal(&bare) }))
 }
 
-/// One `D1_AH_WORLD_TABLE` line: `index world sensor_group sensor_file [start_region]`.
+/// One `D1_AH_WORLD_TABLE` line: `index world sensor_group sensor_file [start_region]`. With `xur` the
+/// world as it is on Xûr's weekend, `None` when that is no different.
 fn hand_row(
     path: &str,
     line: &str,
     params: &d1_oracle::sensor::SensorPhaseUpdate,
-) -> anyhow::Result<(u16, d1_activity_host::state::ServedWorld)> {
+    xur: bool,
+) -> anyhow::Result<Option<(u16, d1_activity_host::state::ServedWorld)>> {
     let f: Vec<&str> = line.split_whitespace().collect();
     if f.len() != 4 && f.len() != 5 {
         anyhow::bail!("D1_AH_WORLD_TABLE line {line:?}: want `index world sensor_group sensor_file [start_region]`");
@@ -165,6 +167,12 @@ fn hand_row(
         .ok_or_else(|| anyhow::anyhow!("D1_AH_WORLD_TABLE: bad sensor group {:?}", f[2]))?;
     let list = std::fs::read_to_string(d1_activity_host::sensor_list::listed_path(path, f[3]))
         .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {}: {e}", f[3]))?;
+    let list = if xur {
+        let Some(list) = d1_activity_host::sensor_list::for_xur(&list) else { return Ok(None) };
+        list
+    } else {
+        list
+    };
     let mut world_params = params.clone();
     if world_params.authority.is_none() {
         world_params.authority = d1_activity_host::generated::sensor_authority(Some(index));
@@ -192,7 +200,7 @@ fn hand_row(
         personal: d1_activity_host::generated::named_frames(&world_params, group, &list),
         cast,
     };
-    Ok((index, world))
+    Ok(Some((index, world)))
 }
 
 fn main() -> anyhow::Result<()> {
@@ -741,6 +749,8 @@ fn main() -> anyhow::Result<()> {
             let mut sensor_phase_file = None;
             let mut sensor_team_frames: Option<(Vec<u8>, Vec<u8>, std::collections::HashSet<u16>)> = None;
             let mut world_table: std::collections::HashMap<u16, d1_activity_host::state::ServedWorld> = std::collections::HashMap::new();
+            // The worlds of the table that are different while Xûr is there.
+            let mut xur_worlds = world_table.clone();
             let mut mission_steps: std::collections::HashMap<u16, Vec<d1_activity_host::state::MissionStep>> = std::collections::HashMap::new();
             let mut control_builder: Option<d1_activity_host::state::ControlBuilder> = None;
             let mut script_config: Option<std::sync::Arc<d1_activity_host::script_bridge::ScriptConfig>> = None;
@@ -869,8 +879,8 @@ fn main() -> anyhow::Result<()> {
                         let text = std::fs::read_to_string(&path)
                             .map_err(|e| anyhow::anyhow!("D1_AH_WORLD_TABLE {path}: {e}"))?;
                         for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
-                            let (index, world) = hand_row(&path, line, &params)?;
-                            world_table.insert(index, world);
+                            world_table.extend(hand_row(&path, line, &params, false)?);
+                            xur_worlds.extend(hand_row(&path, line, &params, true)?);
                         }
                     }
                     // ⭐ D1_AH_WORLDS=<folder>: the generated world tables (ps4/fixtures/56578/worlds,
@@ -1409,7 +1419,12 @@ fn main() -> anyhow::Result<()> {
                         if let Some((a, b, set)) = sensor_team_frames.clone() {
                             i.set_sensor_team_frames(a, b, set);
                         }
-                        i.set_world_table(world_table.clone());
+                        let mut worlds = world_table.clone();
+                        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+                        if now.is_ok_and(|t| d1_activity_host::sensor_list::xur_present(t.as_secs())) {
+                            worlds.extend(xur_worlds.clone());
+                        }
+                        i.set_world_table(worlds);
                         i.set_mission_steps(mission_steps.clone());
                         // ⭐ D1_AH_HOLD_STEPS_IN_SLICE_LOAD=1: hold due mission steps while the client loads
                         // a slice set; D1_AH_HOLD_STEPS_MAX_S (default 60) releases them if it never arrives.
@@ -1516,7 +1531,7 @@ mod tests {
             if ![0, 1, 165].contains(&index) {
                 continue;
             }
-            let (index, world) = hand_row(path, line, &params).unwrap();
+            let (index, world) = hand_row(path, line, &params, false).unwrap().unwrap();
             assert_eq!(world.cast.is_some(), index != 165, "activity {index}");
             if let Some(cast) = world.cast {
                 assert_ne!(cast.team_minus1, world.team_minus1, "without the table");

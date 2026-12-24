@@ -20,7 +20,7 @@ script init(): pass
 script complete(): pass
 
 script main():
-    bundle_430a25d3.open_recorded_7()
+    bundle_430a25d3.make_recorded_7()
     pf_summon_boss.announce()
     enc_technogod_portal2_redux.raise_coffin()
     sleep_until(enc_technogod_portal2_redux.at_coffin())
@@ -35,6 +35,7 @@ script main():
     sleep_until(enc_technogod_portal2_redux.at_coffin())
     pf_summon_taken_boss.finish()
     pf_kill_taken_boss.announce()
+    bundle_430a25d3.open_recorded_7()
     enc_technogod_portal2_redux.begin_taken_boss()
     sleep_until(enc_technogod_portal2_redux.taken_boss_dead())
     pf_kill_taken_boss.finish()

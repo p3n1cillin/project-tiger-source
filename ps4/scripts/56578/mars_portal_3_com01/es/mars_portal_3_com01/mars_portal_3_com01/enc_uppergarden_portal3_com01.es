@@ -512,14 +512,21 @@ script sc_interior():
 def interior_cleared():
     return interior_done
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_2():
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_hypo.area_entered()
+
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_1():
     d_door_hypogeum.create()
-    d_door_hypogeum.set_device_position(1)
     d_door_lowergarden.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_1():
+    d_door_hypogeum.set_device_position(1)
     d_door_lowergarden.set_device_position(1)
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_3():
+def open_recorded_2():
     d_door_x1.create()
     d_door_x1.set_device_position(1)

@@ -38,6 +38,7 @@ script sc_open_scan():
     pf_ia_open_door._object.set_device_position(1)
 
 script main():
+    act_venus_m05_vault.make_recorded_2()
     o_vault_door.create()  # stands shut until the interaction is used
     o_vault_door.set_device_position(0)
     pf_po_kill_fallen.announce()

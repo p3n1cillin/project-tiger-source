@@ -170,6 +170,29 @@ class Baseline(unittest.TestCase):
 PWSH = shutil.which('pwsh')
 
 
+class HostMoves(unittest.TestCase):
+    def test_each_move_is_from_one_phase_of_the_script_to_the_next_ones_area(self):
+        areas = {}
+        for line in (REPO / 'ps4/fixtures/56578/worlds/slice-sets.tsv').read_text(encoding='utf-8').splitlines():
+            p = line.split('\t')
+            if len(p) > 5 and p[3] == '1':
+                areas.setdefault((p[0], int(p[5], 16)), int(p[1]))
+
+        def fnv1(name):
+            h = 0x811C9DC5
+            for byte in name.encode():
+                h = (h * 0x01000193 & 0xFFFFFFFF) ^ byte
+            return h
+        moves = re.search(r'^D1_AH_SCRIPTS_HOST_MOVES=(.*)$', (PROFILES / 'full-game.env').read_text(encoding='utf-8'), re.M)[1].split(',')
+        self.assertGreater(len(moves), 1)
+        for move in moves:
+            world, a, b = move.split(':')
+            root = REPO / f'ps4/scripts/56578/{world}/es/{world}/{world}.es'
+            names = re.findall(r'^@phase\("[^"]+", "([^"]+)"', root.read_text(encoding='utf-8'), re.M)
+            sets = [areas[world, fnv1(n)] for n in names]
+            self.assertIn((int(a), int(b)), list(zip(sets, sets[1:])), move)
+
+
 class SharedDefaults(unittest.TestCase):
     """What a mission gets must not depend on where it is played."""
 

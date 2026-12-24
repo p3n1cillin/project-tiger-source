@@ -169,8 +169,9 @@ are waited on 30 s each once the party is at the entrance. Fights and walks have
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original
-sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 93 rows are written this way, in 36 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
 
 - start of `phase00`: `o_dummy_dn_ele_door_nw`, `o_dummy_dn_ele_door_se`, `o_dummy_door_atrium_to_dt_portal`, `o_dummy_up_ele_door_sw`
 - start of `phase01`: `o_dummy_door1`, `o_dummy_door2`

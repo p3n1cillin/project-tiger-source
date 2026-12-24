@@ -240,7 +240,10 @@ def controls_used():
 def entered():
     return sq_boss_mortar.area_entered()
 
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_6():
+    o_generator.create()
+
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_6():
-    o_generator.create()
     o_generator.set_device_position(1)

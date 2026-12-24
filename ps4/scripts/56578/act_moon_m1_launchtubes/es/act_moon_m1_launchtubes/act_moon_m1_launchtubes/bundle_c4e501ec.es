@@ -68,7 +68,10 @@ def disarm_console():
     if pf_placement_m1_terminal.used():
         pf_placement_m1_terminal.scan(0.3, 10)
 
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_3():
+    o_m01_guardian_cage.create()
+
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_3():
-    o_m01_guardian_cage.create()
     o_m01_guardian_cage.set_device_position(1)

@@ -8,7 +8,10 @@
 @activity_bundle(0x430a25d3)
 device d_zerog
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_7():
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_7():
     d_zerog.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_7():
     d_zerog.set_device_position(1)

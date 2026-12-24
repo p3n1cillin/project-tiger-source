@@ -282,6 +282,9 @@ def grow(from_near):
     return true
 
 def stand():
+    # That run raises the pieces one piece's time after the last is there.
+    sleep(piece_seconds)
+    specops_lens_bridge.solid()
     stands = true
     to_bridge_gravity.deactivate()
     o_bridge_poison.create()

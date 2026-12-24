@@ -579,7 +579,10 @@ def round_boss_squad(n):
 def boss_dead():
     return boss_done
 
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_5():
+    o_device_control_invisible.create()
+
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_5():
-    o_device_control_invisible.create()
     o_device_control_invisible.set_device_position(1)

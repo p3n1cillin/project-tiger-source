@@ -257,7 +257,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 |---|---|---|---|---|---|---|
 | Buying (901) | yes | verified (sales, costs, required levels); capture confirms nine prices (#328) | lab-base; `D1_SOCIAL=1` | earlier, #309, #327 | baseline native (an emblem from Eva, [30 Oct](../notes/ps4-56578-vendor-purchase-2026-10-30.md)); social path unit | Three live prices differ (Outfitter sale 71, the Speaker's 106, Gunsmith 374). |
 | Stock and resets | partial | verified (reset schedules, quantities); placeholder (which sales a refresh picks) | `D1_SOCIAL_STOCK=0` (off) | #307, #309 | unit | Not enforced: the client lists the whole catalogue and asks for no stock (#328). |
-| Xûr | partial | verified (Friday reset); placeholder (the 48-hour stay) | `D1_SOCIAL=1` | #309 | baseline native (placed in Tower North) | His weekly stock history is not public. |
+| Xûr | partial | verified (Friday reset); placeholder (the 48-hour stay) | `D1_SOCIAL=1` | #309 | baseline native (placed in Tower North; on his weekend only since 24 December, not seen yet) | His weekly stock history is not public. |
 | Eververse refunds (905, 15 minutes) | partial | verified (67 of 123 sales; per sale since #327) | `D1_REFUND_POLICIES` | #307, #309, #327 | unit | 905 is decoded, not applied. The 901 stamp's unit (seconds) is assumed. No screen has sent one. |
 | Silver purchases (Eververse) | no | – | – | – | none | Real-money currency; no store. |
 | Selling (903) | yes (D1 refused it) | verified (`Unsellable`) | `D1_SOCIAL=1` | #309 | unit | Never seen on the wire. |
