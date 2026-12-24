@@ -89,7 +89,7 @@ build/stage_key_test: tools/stage_key_test.c src/render_int.h src/d1.h src/gcn_t
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $<
 
-build/display_pacer_test: tools/display_pacer_test.c src/d1rate.c src/detour.c src/d1pacer.h src/d1rules.h src/d1.h src/settings.h
+build/display_pacer_test: tools/display_pacer_test.c src/d1rate.c src/d1ticks.h src/detour.c src/d1pacer.h src/d1rules.h src/d1.h src/settings.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -lm
 
@@ -249,7 +249,7 @@ run-offline-settings_path_test: build/check/settings_path_test
 build/check/http_body_test: src/hle_net.c
 build/check/shader_lookup_test: src/render.c
 build/check/pad_select_test$(CHECK_SUFFIX): src/pad_select.h
-build/check/rate_pacer_test$(CHECK_SUFFIX): src/d1rate.c src/d1pacer.h src/detour.c src/d1.h
+build/check/rate_pacer_test$(CHECK_SUFFIX): src/d1rate.c src/d1ticks.h src/d1pacer.h src/detour.c src/d1.h
 build/check/rate_pacer_test$(CHECK_SUFFIX): CHECK_SOURCES := src/detour.c
 build/check/rate_pacer_test$(CHECK_SUFFIX): CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables
 build/check/rate_pacer_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread -lm
