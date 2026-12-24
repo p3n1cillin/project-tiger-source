@@ -512,6 +512,7 @@ static void tab_overlay(void) {
 // ---- Tester: position, teleport, item manager ----
 int d1_player_pos(float pos[3]);
 void d1_teleport(float metres, char* status, int n);
+int d1_teleport_on(void);
 static char g_tele_status[160], g_items_status[256];
 static char g_url_request[256];
 float d1_ui_teleport_distance(void) { return g_set.teleport_distance; }
@@ -535,12 +536,14 @@ static void tab_tester(void) {
     if (d1_player_pos(p)) snprintf(b, sizeof b, "x %.2f   y %.2f   z %.2f", p[0], p[1], p[2]);
     else snprintf(b, sizeof b, "Not available right now (loading, or not in a world)");
     label(b, COL_TXT);
-    heading("Teleport (testing)");
-    slider("Distance forward", &g_set.teleport_distance, 1, 30, "%.0f m");
-    if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);
-    text(cx + U(256), cy + U(4), "Hotkey: F1", COL_DIM);
-    cy += g_line + U(14);
-    if (g_tele_status[0]) label_wrap(g_tele_status, COL_DIM);
+    if (d1_teleport_on()) {
+        heading("Teleport (testing)");
+        slider("Distance forward", &g_set.teleport_distance, 1, 30, "%.0f m");
+        if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);
+        text(cx + U(256), cy + U(4), "Hotkey: F9", COL_DIM);
+        cy += g_line + U(14);
+        if (g_tele_status[0]) label_wrap(g_tele_status, COL_DIM);
+    }
     heading("Item manager");
     if (button_at(cx, cy, U(240), g_line + U(6), "Open item manager", 0)) {
         snprintf(g_url_request, sizeof g_url_request, "items");

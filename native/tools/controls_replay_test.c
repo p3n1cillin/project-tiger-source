@@ -48,6 +48,7 @@ void d1_ui_invite_poll(void) {}
 void d1_ui_teleport_status(const char *s){(void)s;}
 float d1_ui_teleport_distance(void){return 0;}
 void d1_teleport(float metres,char *status,int n){(void)metres;(void)status;(void)n;}
+int d1_teleport_on(void){return 0;}
 
 // The event bytes are authored SDL3 ABI records, not traces from a player.
 static void event(u32 type,int button,float x,float y) {

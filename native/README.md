@@ -119,7 +119,7 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 4. Start as usual: `linux/d1-linux.sh hosted orbit` (Our servers) or `linux/d1-linux.sh run`
    (This PC). The log is the run folder's `emulator.log`.
 5. In game: F10 settings (frame rate, FSR, mouse, keys, overlay, tester tools), F11 fullscreen,
-   F1 test teleport, F12 frame capture.
+   F9 test teleport (Test servers only), F12 frame capture.
 
 Or use the launcher: `./Play-Native.sh` (next section) does all of this from a window.
 
@@ -260,7 +260,9 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
   at the set rate). `D1_OVERLAY=1` turns the full box on: the Windows launcher and the emulator's Linux
   launcher set it with "Show the frame rate".
 - **Tester**: the Guardian's position; **Teleport forward** (1 to 30 m along the facing, also on
-  **F1**; for testing, it moves the physics body and both transform positions together); **Open
+  **F9**; for testing, it moves the physics body and both transform positions together; there only
+  with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on the Test servers alone; `Play-Native.sh`
+  has no Test server, so it has no teleport); **Open
   item manager** opens this session's item manager in the browser, once something answers there:
   - Our servers: the server runs the session's item manager and the relay client carries it to
     `127.0.0.1:<D1_LAUNCHER_ITEMS_PORT>`. The launcher picks that port; from a terminal

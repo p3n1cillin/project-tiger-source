@@ -905,7 +905,7 @@ static void handle_event(const u8* ev) {
         } else if (d1_ui_open()) {
             d1_ui_key((u16)sc);
             if (!d1_ui_open()) g_blocked = 1;
-        } else if (sc == 66) {  // F9: teleport forward (testing; F10 > Tester sets the distance; F1 is Menu)
+        } else if (sc == 66 && d1_teleport_on()) {  // F9: teleport forward (Test servers; F10 > Tester sets the distance; F1 is Menu)
             char st[128];
             d1_teleport(d1_ui_teleport_distance(), st, sizeof st);
             d1_ui_teleport_status(st);

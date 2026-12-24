@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// d1native: the Guardian's position and "teleport forward" (testing; F1 or F10 > Tester).
+// d1native: the Guardian's position and "teleport forward" (testing; F9 or F10 > Tester, on the Test servers).
 //
 // The structures come from Project Tiger's findings for build 56578 (d1_teleport.cpp): the local
 // player is [[eboot+0x273EA80]+8]; its unit handle is at +0x644, resolved through the object table
@@ -14,9 +14,11 @@
 #define _GNU_SOURCE
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "d1.h"
+#include "d1rules.h"
 
 #define EB 0x400000ull
 
@@ -84,6 +86,8 @@ static int add3(u64 a, V3 d) {
     memcpy((void*)a, &v, 12);
     return 1;
 }
+
+int d1_teleport_on(void) { return d1_teleport_allowed(getenv("D1_TELEPORT")); }
 
 // moves the Guardian `metres` along its facing; writes what happened to status
 void d1_teleport(float metres, char* status, int n) {

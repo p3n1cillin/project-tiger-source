@@ -3449,8 +3449,7 @@ class Launcher(QMainWindow):
             cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
                                     "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
             cl.addWidget(hint_label("These are d1native's own settings, the same as the in-game F10 panel (Video, Audio, Overlay): a change in either "
-                                    "place is saved for both. While the game runs, change them in F10; the game keeps its own copy until it closes. "
-                                    "F1 is the test teleport (F10 > Tester)."))
+                                    "place is saved for both. While the game runs, change them in F10; the game keeps its own copy until it closes."))
 
         def controls(cl):
             self.nf["mouse"] = Switch()
