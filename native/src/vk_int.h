@@ -79,6 +79,7 @@ void d1_draw_lock(void);
 void d1vk_set_extra_map(u64 va, u64 len, u64 dev);
 int d1vk_extra_ok(void);
 int d1vk_bias_clamp(void);
+int d1vk_min_lod(void);  // shaders can clamp a sample's LOD (shaderResourceMinLod)
 int d1vk_dual_src_blend(void);  // the dualSrcBlend device feature is on
 void d1_draw_unlock(void);
 void d1_draw_stats(void);

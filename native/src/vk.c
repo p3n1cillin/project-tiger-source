@@ -1060,11 +1060,12 @@ void d1vk_set_extra_map(u64 va, u64 len, u64 dev) {
     sync_memory();
     pthread_mutex_unlock(&vk.lock);
 }
-static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_copy, g_dual_src;
+static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_copy, g_dual_src, g_min_lod;
 int d1vk_depth_bounds(void) { return g_depth_bounds; }
 int d1vk_cache_control(void) { return g_cache_control; }
 int d1vk_depth_copy(void) { return g_depth_copy; }  // copies between a depth and a colour image work
 int d1vk_bias_clamp(void) { return g_bias_clamp; }
+int d1vk_min_lod(void) { return g_min_lod; }
 int d1vk_dual_src_blend(void) { return g_dual_src; }
 int d1vk_extra_ok(void) { return extra.len && !extra.bad; }
 
@@ -1192,6 +1193,8 @@ static int dev_init(void) {
     en.features.fragmentStoresAndAtomics = have.features.fragmentStoresAndAtomics;
     en.features.textureCompressionBC = have.features.textureCompressionBC;
     en.features.depthClamp = have.features.depthClamp;
+    en.features.shaderResourceMinLod = have.features.shaderResourceMinLod;
+    g_min_lod = have.features.shaderResourceMinLod;
     en.features.depthBiasClamp = have.features.depthBiasClamp;
     en.features.depthBounds = have.features.depthBounds;
     g_depth_bounds = have.features.depthBounds && !getenv("D1_NO_DEPTH_BOUNDS");

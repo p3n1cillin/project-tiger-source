@@ -3,6 +3,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include <string.h>
 
 enum { GCN_STAGE_VS, GCN_STAGE_PS };
 
@@ -35,6 +36,7 @@ typedef struct {
     int flatten;                // scalar loads through user-data pointers read a per-draw copy (see GcnFlat)
     uint32_t col_format;        // PS: SPI_SHADER_COL_FORMAT (4 bits per MRT): how compressed exports pack
     int dual_src;               // PS: dual source blending: MRT1's export is the second colour of MRT0
+    int no_min_lod;             // the device lacks shaderResourceMinLod: the _cl (LOD clamp) samples are gaps
 } GcnShaderIn;
 
 // The draw blends MRT0 with the pixel shader's second colour (CB_BLEND0_CONTROL has a SRC1 factor, 15..18), and MRT0
@@ -91,6 +93,7 @@ typedef struct {
     GcnRef ref;
     uint32_t type;   // images: T# type field (8 1D, 9 2D, 10 3D, 11 cube, 12 1D array, 13 2D array)
     int is_int;      // images: integer sampled type
+    int strict;      // images: compared, or a cube loaded from: skip the draw rather than read stale guest memory
 } GcnResource;
 
 // Flattening (as shadPS4 does): a scalar load whose address is known from user data (a load
@@ -121,6 +124,7 @@ typedef struct {
     int unflat_loads;       // scalar loads still read from game memory (address not known)
     int unsupported;        // instructions that were not translated
     char unsupported_list[512];
+    char dropped_list[512];  // left out of a shader that still draws
     char error[256];
 } GcnShaderOut;
 
@@ -139,6 +143,17 @@ typedef struct {
 #define GCN_MEM_PAGE_SHIFT 14
 #define GCN_MEM_PAGES (1u << 21)
 #define GCN_PUSH_PS_USER 72
+
+// Adds name to a space separated list unless it is there as a whole word. 1: added.
+static inline int gcn_list_add(char* list, size_t cap, const char* name) {
+    size_t n = strlen(name), l = strlen(list);
+    for (const char* p = list; (p = strstr(p, name)); p += n)
+        if ((p == list || p[-1] == ' ') && (!p[n] || p[n] == ' ')) return 0;
+    if (l + n + 2 > cap) return 0;
+    if (l) list[l++] = ' ';
+    memcpy(list + l, name, n + 1);
+    return 1;
+}
 
 int gcn_translate(const GcnShaderIn* in, GcnShaderOut* out);
 void gcn_translate_free(GcnShaderOut* out);

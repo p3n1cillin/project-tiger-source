@@ -65,6 +65,7 @@ enum {
     SpvOpSampledImage = 86, SpvOpImageSampleImplicitLod = 87, SpvOpImageSampleExplicitLod = 88,
     SpvOpImageSampleDrefImplicitLod = 89, SpvOpImageSampleDrefExplicitLod = 90, SpvOpImageFetch = 95,
     SpvOpImageGather = 96, SpvOpImageDrefGather = 97, SpvOpImageQuerySizeLod = 103, SpvOpImageQueryLod = 105,
+    SpvOpImageQueryLevels = 106,
     SpvOpConvertFToU = 109, SpvOpConvertFToS = 110, SpvOpConvertSToF = 111, SpvOpConvertUToF = 112,
     SpvOpUConvert = 113, SpvOpSConvert = 114, SpvOpFConvert = 115, SpvOpConvertUToPtr = 120,
     SpvOpBitcast = 124, SpvOpSNegate = 126, SpvOpFNegate = 127, SpvOpIAdd = 128, SpvOpFAdd = 129,
@@ -100,7 +101,7 @@ enum { SpvBuiltInPosition = 0, SpvBuiltInFragCoord = 15, SpvBuiltInFrontFacing =
        SpvBuiltInFragDepth = 22, SpvBuiltInSubgroupLocalInvocationId = 41, SpvBuiltInVertexIndex = 42,
        SpvBuiltInInstanceIndex = 43 };
 enum { SpvCapabilityShader = 1, SpvCapabilityFloat16 = 9, SpvCapabilityInt64 = 11,
-       SpvCapabilityImageGatherExtended = 25, SpvCapabilitySampledCubeArray = 45,
+       SpvCapabilityImageGatherExtended = 25, SpvCapabilitySampledCubeArray = 45, SpvCapabilityMinLod = 42,
        SpvCapabilityImageQuery = 50, SpvCapabilitySampled1D = 43, SpvCapabilityGroupNonUniform = 61, SpvCapabilityGroupNonUniformQuad = 68,
        SpvCapabilityPhysicalStorageBufferAddresses = 5347 };
 enum { SpvExecutionModelVertex = 0, SpvExecutionModelFragment = 4 };

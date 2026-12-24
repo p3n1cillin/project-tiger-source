@@ -89,7 +89,7 @@ typedef struct {
     int niface;
     SpvId in_attr[32], out_param[32], out_mrt[8], out_pos, out_depth, in_fragcoord, in_vertidx,
         in_instidx, in_frontface, in_sglane;
-    int use_quad, use_1d;
+    int use_quad, use_1d, use_min_lod;
     SpvId exported;  // pixel shaders that may discard: did this lane export while active?
     int has_exp;
     SpvId img_var[GCN_MAX_RES], img_type[GCN_MAX_RES], smp_var[GCN_MAX_RES], t_sampler;
@@ -256,12 +256,10 @@ static SpvId src(T* t, unsigned s, uint32_t lit) {
 
 static void unsupported(T* t, const char* name) {
     t->out->unsupported++;
-    if (!name) name = "?";
-    if (!strstr(t->out->unsupported_list, name)) {
-        size_t l = strlen(t->out->unsupported_list);
-        snprintf(t->out->unsupported_list + l, sizeof t->out->unsupported_list - l, "%s%s", l ? " " : "", name);
-    }
+    gcn_list_add(t->out->unsupported_list, sizeof t->out->unsupported_list, name ? name : "?");
 }
+// left out, but the rest of the shader is right: named in the log, the draw still runs
+static void dropped(T* t, const char* name) { gcn_list_add(t->out->dropped_list, sizeof t->out->dropped_list, name); }
 
 // ------------------------------------------------------------------------------------------
 // memory (physical addresses)
@@ -378,15 +376,13 @@ static uint32_t img_dim_count(uint32_t type) {  // coordinate count
     }
 }
 
-// image resource for T# in s[srsrc..+8)
-static int image_res(T* t, unsigned srsrc) {
+// image resource for T# in s[srsrc..+8). load: a texel fetch, which Vulkan has no cube form of, so a cube is
+// declared as the 2D array of its faces (next to the cube form if the shader also samples it)
+static int image_res(T* t, unsigned srsrc, int load) {
     GcnRef r;
     memset(&r, 0, sizeof r);
     if (!ref_of(t, srsrc, 8, &r) && !ref_of(t, srsrc, 4, &r)) return -1;
     GcnShaderOut* o = t->out;
-    int i = find_res(o->images, o->nimages, &r);
-    if (i >= 0) return i;
-    if (o->nimages >= GCN_MAX_RES) return -1;
     uint32_t d[8];
     uint32_t type = 9, is_int = 0;
     if (!desc_query(t, &r, 8, d)) {
@@ -395,6 +391,11 @@ static int image_res(T* t, unsigned srsrc) {
         is_int = nfmt == 4 ? 1 : nfmt == 5 ? 2 : 0;  // 1 = UINT, 2 = SINT: must match the view's format
         if (type < 8) type = 9;
     }
+    if (load && type == 11) type = 13;
+    int i;
+    for (i = 0; i < o->nimages; i++)
+        if (!memcmp(&o->images[i].ref, &r, sizeof r) && (o->images[i].type == 13) == (type == 13)) return i;
+    if (o->nimages >= GCN_MAX_RES) return -1;
     i = o->nimages++;
     o->images[i] = (GcnResource){.binding = t->in->image_binding_base + i, .ref = r, .type = type, .is_int = (int)is_int};
     uint32_t dim = type == 8 || type == 12 ? 0 : type == 10 ? 2 : type == 11 ? 3 : 1;
@@ -1298,7 +1299,8 @@ static SpvId apply_offset(T* t, SpvId img, SpvId si, SpvId coord, uint32_t ncoor
     SpvId c[3];
     for (uint32_t i = 0; i < ncoord; i++) c[i] = emit(t, SpvOpCompositeExtract, t->t_f32, 2, coord, i);
     c[0] = emit(t, SpvOpFAdd, t->t_f32, 2, c[0], emit(t, SpvOpFDiv, t->t_f32, 2, ox, sx));
-    c[1] = emit(t, SpvOpFAdd, t->t_f32, 2, c[1], emit(t, SpvOpFDiv, t->t_f32, 2, oy, sy));
+    if (type != 12)  // a 1D array's second coordinate is the slice
+        c[1] = emit(t, SpvOpFAdd, t->t_f32, 2, c[1], emit(t, SpvOpFDiv, t->t_f32, 2, oy, sy));
     if (type == 10) {
         SpvId sz = emit(t, SpvOpConvertSToF, t->t_f32, 1, emit(t, SpvOpCompositeExtract, t->t_i32, 2, size, 2));
         SpvId oz = emit(t, SpvOpConvertSToF, t->t_f32, 1, emit(t, SpvOpCompositeExtract, t->t_i32, 2, offset, 2));
@@ -1319,19 +1321,94 @@ static void cube_dir(T* t, SpvId f, SpvId u, SpvId v, float major, SpvId out[3])
         out[2] = sel(t, t->t_f32, is, Z[k], out[2]);
     }
 }
+// The _c comparison: 1.0 where "ref FUNC texel" holds. The S#'s DEPTH_COMPARE_FUNC bits are exactly
+// which of <, ==, > pass (0 never ... 7 always), as shadPS4 maps them to the Vulkan compare ops.
+static SpvId depth_pass(T* t, SpvId func, SpvId ref, SpvId texel) {
+    SpvId lt = b2u(t, emit(t, SpvOpFOrdLessThan, t->t_bool, 2, ref, texel));
+    SpvId eq = b2u(t, emit(t, SpvOpFOrdEqual, t->t_bool, 2, ref, texel));
+    SpvId gt = b2u(t, emit(t, SpvOpFOrdGreaterThan, t->t_bool, 2, ref, texel));
+    SpvId bits = emit(t, SpvOpBitwiseOr, t->t_u32, 2, lt, emit(t, SpvOpShiftLeftLogical, t->t_u32, 2, eq, t->c1));
+    bits = emit(t, SpvOpBitwiseOr, t->t_u32, 2, bits, emit(t, SpvOpShiftLeftLogical, t->t_u32, 2, gt, ku(t, 2)));
+    SpvId hit = emit(t, SpvOpINotEqual, t->t_bool, 2, emit(t, SpvOpBitwiseAnd, t->t_u32, 2, bits, func), t->c0);
+    return sel(t, t->t_f32, hit, t->cf1, t->cf0);
+}
+
+// Compared sample. The renderer's images are colour images, so the comparison is made here: a point filtered
+// S# compares the texel `point` sampled; a bilinear one compares four texels and weighs the results.
+// shortcut: the four texels are the base level's (core gather takes no LOD); matters only for mipped bilinear ones.
+static SpvId shadow(T* t, unsigned ssamp, SpvId img, SpvId si, SpvId point, SpvId ref, SpvId coord, SpvId u, SpvId v, uint32_t type) {
+    SpvId func = emit(t, SpvOpBitFieldUExtract, t->t_u32, 3, sget(t, ssamp), ku(t, 12), ku(t, 3));
+    SpvId one = depth_pass(t, func, ref, emit(t, SpvOpCompositeExtract, t->t_f32, 2, point, 0));
+    SpvId quad = emit(t, SpvOpImageGather, t->t_v4f, 3, si, coord, t->c0);
+    SpvId p[4];
+    for (int i = 0; i < 4; i++) p[i] = depth_pass(t, func, ref, emit(t, SpvOpCompositeExtract, t->t_f32, 2, quad, i));
+    int arr = type == 13;
+    SpvId size = emit(t, SpvOpImageQuerySizeLod, arr ? t->t_v3i : t->t_v2i, 2, img, ki(t, 0));
+    SpvId w[2], c[2] = {u, v};
+    for (int i = 0; i < 2; i++) {
+        SpvId s = emit(t, SpvOpConvertSToF, t->t_f32, 1, emit(t, SpvOpCompositeExtract, t->t_i32, 2, size, i));
+        w[i] = ext(t, t->t_f32, GLSLFract, 1, emit(t, SpvOpFSub, t->t_f32, 2, emit(t, SpvOpFMul, t->t_f32, 2, c[i], s), kf(t, 0.5f)));
+    }
+    // gather order: (i0,j1) (i1,j1) (i1,j0) (i0,j0)
+#define MIX(a, b, f) emit(t, SpvOpFAdd, t->t_f32, 2, a, emit(t, SpvOpFMul, t->t_f32, 2, emit(t, SpvOpFSub, t->t_f32, 2, b, a), f))
+    SpvId top = MIX(p[3], p[2], w[0]), bottom = MIX(p[0], p[1], w[0]), pcf = MIX(top, bottom, w[1]);
+#undef MIX
+    SpvId bilinear = emit(t, SpvOpBitwiseAnd, t->t_u32, 2, emit(t, SpvOpShiftRightLogical, t->t_u32, 2, sget(t, ssamp + 2), ku(t, 20)),
+                          ku(t, 5));  // XY_MAG_FILTER or XY_MIN_FILTER says bilinear
+    SpvId r = sel(t, t->t_f32, emit(t, SpvOpINotEqual, t->t_bool, 2, bilinear, t->c0), pcf, one);
+    return emit(t, SpvOpCompositeConstruct, t->t_v4f, 4, r, r, r, t->cf1);
+}
+
+// image_get_resinfo: integer width, height, depth or layers, and mip levels of the LOD in the address register
+static void do_resinfo(T* t, SpvId img, uint32_t type, unsigned dmask, unsigned va, unsigned vdata) {
+    // what a 1D (array) or cube resource reports in the other fields is left unhandled
+    int has_h = type != 8 && type != 12, has_d = type == 10 || type == 13;
+    if (((dmask & 2) && !has_h) || ((dmask & 4) && !has_d)) { unsupported(t, "image_get_resinfo(dim)"); return; }
+    uint32_t n = type == 8 ? 1 : type == 10 || type == 13 ? 3 : 2;
+    SpvId szt = n == 1 ? t->t_i32 : n == 2 ? t->t_v2i : t->t_v3i;
+    SpvId size = emit(t, SpvOpImageQuerySizeLod, szt, 2, img, I(t, ld(t, vreg(t, va))));
+    unsigned k = 0;
+    for (unsigned i = 0; i < 4; i++) {
+        if (!(dmask & (1u << i))) continue;
+        SpvId c = i == 3 ? emit(t, SpvOpImageQueryLevels, t->t_i32, 1, img)
+                  : n == 1 ? size : emit(t, SpvOpCompositeExtract, t->t_i32, 2, size, i);
+        vset(t, vdata + k++, UI(t, c));
+    }
+}
+
 static void do_mimg(T* t, const GcnInst* in) {
     uint32_t d = in->w0, e = in->w1;
     const char* nm = gcn_op_name(GCN_MIMG, in->op);
-    if (!nm) { unsupported(t, "mimg?"); return; }
-    unsigned dmask = (d >> 8) & 15, da = (d >> 14) & 1;
+    if (!nm) {
+        char nmb[16];
+        snprintf(nmb, sizeof nmb, "mimg_op%u", in->op);
+        unsupported(t, nmb);
+        return;
+    }
+    int is_load = !strcmp(nm, "image_load") || !strcmp(nm, "image_load_mip");
+    int is_lod = !strcmp(nm, "image_get_lod"), is_info = !strcmp(nm, "image_get_resinfo");
+    int gather = !strncmp(nm, "image_gather4", 13), is_sample = !strncmp(nm, "image_sample", 12);
+    // stores, atomics and the packed loads are not translated (and must not be taken for samples)
+    if (!is_load && !is_lod && !is_info && !gather && !is_sample) {
+        // nothing comes back from a store, or from an atomic without GLC: the rest of the shader is right
+        if (!strncmp(nm, "image_store", 11) || (!strncmp(nm, "image_atomic", 12) && !(d & (1u << 13)))) dropped(t, nm);
+        else unsupported(t, nm);
+        return;
+    }
+    if (d & (3u << 16)) dropped(t, "image(tfe/lwe)");
+    unsigned dmask = (d >> 8) & 15, unorm = (d >> 12) & 1, da = (d >> 14) & 1;
     unsigned vaddr = e & 0xff, vdata = (e >> 8) & 0xff, srsrc = ((e >> 16) & 0x1f) * 4, ssamp = ((e >> 21) & 0x1f) * 4;
-    int ii = image_res(t, srsrc);
+    int ii = image_res(t, srsrc, is_load);
     if (ii < 0) {
         if (getenv("GCNX_DEBUG")) fprintf(stderr, "untraced T# s[%u:%u] kinds %d %d\n", srsrc, srsrc + 7, t->prov[srsrc].kind, t->prov[srsrc + 4].kind);
-        unsupported(t, "image(untraced T#)");
+        unsupported(t, "image(untraced-T#)");
         return;
     }
     GcnResource* res = &t->out->images[ii];
+    if (is_load && res->type == 13) {  // a 2D array's T# is not strict, a cube's (read as one) is
+        uint32_t tsharp[8];
+        if (!desc_query(t, &res->ref, 8, tsharp) && tsharp[3] >> 28 == 11) res->strict = 1;
+    }
     int is_int = res->is_int;
     SpvId comp_t = is_int == 1 ? t->t_u32 : is_int ? t->t_i32 : t->t_f32;
     SpvId vec4 = is_int == 1 ? t->t_v4u : is_int ? t->t_v4i : t->t_v4f;
@@ -1340,35 +1417,47 @@ static void do_mimg(T* t, const GcnInst* in) {
     if (res->type == 9 && da) ncoord = 3;
     unsigned va = vaddr;
     SpvId result = 0;
-    int is_load = !strncmp(nm, "image_load", 10);
-    int is_lod = !strcmp(nm, "image_get_lod");
+    if (is_info) {
+        do_resinfo(t, img, res->type, dmask, va, vdata);
+        return;
+    }
     if (is_load) {
-        if (strcmp(nm, "image_load_mip") && strcmp(nm, "image_load")) { unsupported(t, nm); return; }
-        SpvId c[3];
+        SpvId c[3] = {0};
         for (uint32_t i = 0; i < ncoord; i++) c[i] = I(t, ld(t, vreg(t, va++)));
         SpvId lod = !strcmp(nm, "image_load_mip") ? I(t, ld(t, vreg(t, va++))) : ki(t, 0);
         SpvId ct = ncoord == 1 ? t->t_i32 : ncoord == 2 ? t->t_v2i : t->t_v3i;
         SpvId coord = ncoord == 1 ? c[0] : ncoord == 2 ? emit(t, SpvOpCompositeConstruct, ct, 2, c[0], c[1])
                                                          : emit(t, SpvOpCompositeConstruct, ct, 3, c[0], c[1], c[2]);
-        if (res->type == 11) { unsupported(t, "image_load(cube)"); return; }
         result = emit(t, SpvOpImageFetch, vec4, 4, img, coord, 2 /*Lod*/, lod);
     } else {
         int si = sampler_res(t, ssamp);
-        if (si < 0) { unsupported(t, "image(untraced S#)"); return; }
+        if (si < 0) { unsupported(t, "image(untraced-S#)"); return; }
         SpvId smp = emit(t, SpvOpLoad, t->t_sampler, 1, t->smp_var[si]);
         SpvId sit = spv_type(&t->m, SpvOpTypeSampledImage, (uint32_t[]){t->img_type[ii]}, 1);
         SpvId si_ = emit(t, SpvOpSampledImage, sit, 2, img, smp);
-        const char* mods = nm + (!strncmp(nm, "image_sample", 12) ? 12 : !strncmp(nm, "image_gather4", 13) ? 13 : 13);
-        int gather = !strncmp(nm, "image_gather4", 13);
+        const char* mods = nm + (gather ? 13 : is_sample ? 12 : strlen(nm));
         int has_o = strstr(mods, "_o") != NULL && mods[strlen(mods) - 1] == 'o';
         const char* cpos = strstr(mods, "_c");
         int has_c = cpos && strncmp(cpos, "_cl", 3) != 0 && strncmp(cpos, "_cd", 3) != 0;
+        int has_cl = strstr(mods, "_cl") != NULL;
         int has_b = strstr(mods, "_b") != NULL;
         int has_l = strstr(mods, "_l") != NULL && strstr(mods, "_lz") == NULL;
         int has_lz = strstr(mods, "_lz") != NULL;
         int has_d = strstr(mods, "_d") != NULL || strstr(mods, "_cd") != NULL;
-        if (has_c || strstr(mods, "_cl") || (has_d && (has_b || has_l || has_lz || gather || is_lod))) { unsupported(t, nm); return; }
-        SpvId offset = 0, bias = 0, lod = 0, gx = 0, gy = 0, g[6];
+        // gather4 reads the base level: no explicit LOD, bias or LOD clamp there. Vulkan gathers from 2D, array and
+        // cube images only, which is also where the comparison above works.
+        int flat2d = res->type == 9 || res->type == 11 || res->type == 13;
+        if ((has_d && (has_b || has_l || has_lz || gather || is_lod)) || (gather && (has_b || has_l || has_cl || !flat2d)) ||
+            (has_cl && t->in->no_min_lod) || (has_c && (is_int || !flat2d))) { unsupported(t, nm); return; }
+        if (has_c) res->strict = 1;
+        // shadow() gathers the base level's texels: on a mipped texture a bilinear compare at another LOD is off
+        if (has_c && is_sample && !has_lz) {
+            char what[64];
+            snprintf(what, sizeof what, "%s(bilinear:base-mip)", nm);
+            dropped(t, what);
+        }
+        // address registers in order: offset, bias, compare value, gradients, coordinates, LOD or LOD clamp
+        SpvId offset = 0, bias = 0, ref = 0, lod = 0, clamp = 0, gx = 0, gy = 0, g[6] = {0};
         if (has_o) {
             SpvId o = ld(t, vreg(t, va++));
             SpvId ox = emit(t, SpvOpBitFieldSExtract, t->t_i32, 3, I(t, o), ku(t, 0), ku(t, 6));
@@ -1378,6 +1467,8 @@ static void do_mimg(T* t, const GcnInst* in) {
                      : ncoord == 1 ? ox : emit(t, SpvOpCompositeConstruct, t->t_v2i, 2, ox, oy);
         }
         if (has_b) bias = F(t, ld(t, vreg(t, va++)));
+        // not clamped to [0,1] as for a unorm depth format: the translation does not know the T#'s number format
+        if (has_c) ref = F(t, ld(t, vreg(t, va++)));
         if (has_d) {
             // explicit gradients: d/dx for each dimension, then d/dy (array slices have none)
             unsigned nd = (res->type == 8 || res->type == 12) ? 1 : res->type == 10 ? 3 : 2;
@@ -1386,12 +1477,28 @@ static void do_mimg(T* t, const GcnInst* in) {
             gx = nd == 1 ? g[0] : nd == 2 ? emit(t, SpvOpCompositeConstruct, gt, 2, g[0], g[1]) : emit(t, SpvOpCompositeConstruct, gt, 3, g[0], g[1], g[2]);
             gy = nd == 1 ? g[1] : nd == 2 ? emit(t, SpvOpCompositeConstruct, gt, 2, g[2], g[3]) : emit(t, SpvOpCompositeConstruct, gt, 3, g[3], g[4], g[5]);
         }
-        SpvId c[3];
+        SpvId c[3] = {0};
         for (uint32_t i = 0; i < ncoord; i++) c[i] = F(t, ld(t, vreg(t, va++)));
+        if (unorm && res->type != 11) {  // the instruction's UNORM bit: texel units (array slices stay indices)
+            uint32_t n = res->type == 8 || res->type == 12 ? 1 : res->type == 10 ? 3 : 2;
+            uint32_t q = res->type == 8 ? 1 : res->type == 10 || res->type == 13 ? 3 : 2;
+            SpvId size = emit(t, SpvOpImageQuerySizeLod, q == 1 ? t->t_i32 : q == 2 ? t->t_v2i : t->t_v3i, 2, img, ki(t, 0));
+            for (uint32_t i = 0; i < n; i++) {
+                SpvId s = q == 1 ? size : emit(t, SpvOpCompositeExtract, t->t_i32, 2, size, i);
+                c[i] = emit(t, SpvOpFDiv, t->t_f32, 2, c[i], emit(t, SpvOpConvertSToF, t->t_f32, 1, s));
+            }
+        }
         if (has_l) lod = F(t, ld(t, vreg(t, va++)));
+        if (has_cl) clamp = F(t, ld(t, vreg(t, va++)));
         if (has_lz || (!t->ps && !has_l)) lod = t->cf0;
+        if (clamp && lod) { lod = ext(t, t->t_f32, GLSLNMax, 2, lod, clamp); clamp = 0; }
+        SpvId face_u = 0, face_v = 0;  // where on the image (a cube: on its face) the compared texels are
         if (res->type == 11) {
             // GCN cube coordinates (s,t in [1,2] on face f) -> a direction vector
+            if (has_c) {
+                face_u = emit(t, SpvOpFSub, t->t_f32, 2, c[0], t->cf1);
+                face_v = emit(t, SpvOpFSub, t->t_f32, 2, c[1], t->cf1);
+            }
             SpvId u = emit(t, SpvOpFMul, t->t_f32, 2, emit(t, SpvOpFSub, t->t_f32, 2, c[0], kf(t, 1.5f)), kf(t, 2.0f));
             SpvId v = emit(t, SpvOpFMul, t->t_f32, 2, emit(t, SpvOpFSub, t->t_f32, 2, c[1], kf(t, 1.5f)), kf(t, 2.0f));
             SpvId f = ext(t, t->t_f32, GLSLRoundEven, 1, c[2]);
@@ -1417,17 +1524,29 @@ static void do_mimg(T* t, const GcnInst* in) {
             comp_t = t->t_f32;
             is_int = 0;
         } else if (gather) {
-            if (has_b || has_l) { unsupported(t, nm); return; }
-            uint32_t compi = dmask & 1 ? 0 : dmask & 2 ? 1 : dmask & 4 ? 2 : 3;
+            uint32_t compi = has_c ? 0 : dmask & 1 ? 0 : dmask & 2 ? 1 : dmask & 4 ? 2 : 3;
             if (offset) result = emit(t, SpvOpImageGather, vec4, 5, si_, coord, ku(t, compi), 0x10 /*Offset*/, offset);
             else result = emit(t, SpvOpImageGather, vec4, 3, si_, coord, ku(t, compi));
+            if (has_c) {
+                SpvId func = emit(t, SpvOpBitFieldUExtract, t->t_u32, 3, sget(t, ssamp), ku(t, 12), ku(t, 3)), p[4];
+                for (int i = 0; i < 4; i++) p[i] = depth_pass(t, func, ref, emit(t, SpvOpCompositeExtract, t->t_f32, 2, result, i));
+                result = emit(t, SpvOpCompositeConstruct, t->t_v4f, 4, p[0], p[1], p[2], p[3]);
+            }
             dmask = 15;
         } else {
             if (offset) coord = apply_offset(t, img, si_, coord, ncoord, res->type, offset, lod);
-            if (gx) result = emit(t, SpvOpImageSampleExplicitLod, vec4, 5, si_, coord, 0x4 /*Grad*/, gx, gy);
-            else if (lod) result = emit(t, SpvOpImageSampleExplicitLod, vec4, 4, si_, coord, 0x2, lod);
-            else if (bias) result = emit(t, SpvOpImageSampleImplicitLod, vec4, 4, si_, coord, 0x1, bias);
-            else result = emit(t, SpvOpImageSampleImplicitLod, vec4, 2, si_, coord);
+            uint32_t mask = 0, x[3] = {0};
+            int n = 0;
+            if (gx) { mask = 0x4 /*Grad*/; x[n++] = gx; x[n++] = gy; }
+            else if (lod) { mask = 0x2 /*Lod*/; x[n++] = lod; }
+            else if (bias) { mask = 0x1 /*Bias*/; x[n++] = bias; }
+            if (clamp) { mask |= 0x80 /*MinLod*/; x[n++] = clamp; t->use_min_lod = 1; }
+            result = emit(t, gx || lod ? SpvOpImageSampleExplicitLod : SpvOpImageSampleImplicitLod, vec4, n ? 3 + n : 2, si_, coord,
+                          mask, x[0], x[1], x[2]);
+            if (has_c)
+                result = shadow(t, ssamp, img, si_, result, ref, coord,
+                                face_u ? face_u : emit(t, SpvOpCompositeExtract, t->t_f32, 2, coord, 0),
+                                face_v ? face_v : emit(t, SpvOpCompositeExtract, t->t_f32, 2, coord, 1), res->type);
         }
     }
     unsigned k = 0;
@@ -1502,6 +1621,9 @@ static void do_vintrp(T* t, const GcnInst* in) {
     unsigned chan = (d >> 8) & 3, attr = (d >> 10) & 0x3f, vdst = (d >> 18) & 0xff;
     if (in->op == 0) return;  // p1: the interpolated value is produced by p2
     if (!t->ps) { unsupported(t, "v_interp(vs)"); return; }
+    // v_interp_mov reads one parameter (vsrc: 0 P10, 1 P20, 2 P0); only P0 of a flat input is what is loaded here
+    if (in->op == 2 && ((d & 0xff) != 2 || !(t->in->ps_input_cntl[attr & 31] & (1u << 10))))
+        dropped(t, (d & 0xff) == 2 ? "v_interp_mov(P0:not-flat)" : "v_interp_mov(P10/P20)");
     SpvId var = ps_input(t, attr);
     SpvId p = emit(t, SpvOpAccessChain, spv_ptr(&t->m, SpvStorageInput, t->t_f32), 2, var, ku(t, chan));
     vset(t, vdst, U(t, emit(t, SpvOpLoad, t->t_f32, 1, p)));
@@ -1570,11 +1692,11 @@ static void do_exp(T* t, const GcnInst* in) {
     }
     if (tgt == 9) return;  // null
     // with two colours blended into MRT0 there may be no other location (maxFragmentDualSrcAttachments is 1)
-    if (t->ps && t->in->dual_src && tgt >= 2 && tgt < 8) return;
+    if (t->ps && t->in->dual_src && tgt >= 2 && tgt < 8) { dropped(t, "exp(mrt2+:dual-source)"); return; }
     SpvId var = 0;
     char name[16];
     if (tgt < 8) {
-        if (!t->ps) return;
+        if (!t->ps) { dropped(t, "exp(mrt:vertex)"); return; }
         // dual source blending: MRT1's export is index 1 of location 0, not a second target
         int second = tgt == 1 && t->in->dual_src, created = !t->out_mrt[tgt];
         snprintf(name, sizeof name, "mrt%u", tgt);
@@ -1582,7 +1704,9 @@ static void do_exp(T* t, const GcnInst* in) {
         if (second && created) deco(t, var, SpvDecorationIndex, 1, 1);
         t->out->outputs |= 1u << tgt;
     } else if (tgt == 8) {
-        if (!t->ps) return;
+        if (!t->ps) { dropped(t, "exp(mrtz:vertex)"); return; }
+        // only depth is written: the stencil value, sample mask and alpha-to-mask channels of MRTZ are not
+        if ((d & 15) & (compr ? 0x4 : 0xe)) dropped(t, "exp(mrtz:stencil/mask)");
         var = out_var(t, &t->out_depth, t->t_f32, ~0u, "depth");
         if (t->out->writes_depth == 0) deco(t, var, SpvDecorationBuiltIn, 1, SpvBuiltInFragDepth);
         t->out->writes_depth = 1;
@@ -1593,7 +1717,13 @@ static void do_exp(T* t, const GcnInst* in) {
         }
         return;
     } else if (tgt >= 12 && tgt <= 15) {
-        if (tgt != 12) return;  // pos1..3 (clip distances, point size) not handled yet
+        if (tgt != 12) {
+            // point size, layer, viewport or clip/cull distances (PA_CL_VS_OUT_CNTL says which): not translated
+            char nmb[12];
+            snprintf(nmb, sizeof nmb, "exp(pos%u)", tgt - 12);
+            dropped(t, nmb);
+            return;
+        }
         var = out_var(t, &t->out_pos, t->t_v4f, ~0u, "pos");
         if (!t->out->outputs) {}  // builtin decoration added once at creation below
     } else if (tgt >= 32 && tgt < 64) {
@@ -2192,7 +2322,7 @@ static void translate_body(T* t) {
             break;
         }
         }
-        if (swappc && !t->in->fetch) unsupported(t, "s_swappc(no fetch shader)");
+        if (swappc && !t->in->fetch) unsupported(t, "s_swappc(no-fetch-shader)");
     }
     if (t->dispatch && !t->nested && cur >= 0) {
         if (!t->ended) set_pc(t, t->nblocks);
@@ -2371,6 +2501,7 @@ static int translate_pass(const GcnShaderIn* in, GcnShaderOut* out, const struct
     SPV_OP(&m->caps, SpvOpCapability, SpvCapabilityImageGatherExtended);
     SPV_OP(&m->caps, SpvOpCapability, SpvCapabilityImageQuery);
     if (t->use_1d) SPV_OP(&m->caps, SpvOpCapability, SpvCapabilitySampled1D);
+    if (t->use_min_lod) SPV_OP(&m->caps, SpvOpCapability, SpvCapabilityMinLod);
     if (t->use_quad) {
         SPV_OP(&m->caps, SpvOpCapability, SpvCapabilityGroupNonUniform);
         SPV_OP(&m->caps, SpvOpCapability, SpvCapabilityGroupNonUniformQuad);

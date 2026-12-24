@@ -95,7 +95,10 @@ static ShaderEnt* lookup(u64 addr, u64 fetch, int stage, u64 key, u64 link) {
     for (u32 i = 0; i < CACHE; i++) {
         ShaderEnt** slot = &g_cache[(h + i) & (CACHE - 1)];
         if (!*slot) {
-            if (g_ncache >= CACHE_FULL) { g_cache_full++; return NULL; }
+            if (g_ncache >= CACHE_FULL) {
+                if (!g_cache_full++) d1_log("[draw] the shader table is full (%u entries): new things are no longer drawn", (unsigned)CACHE_FULL);
+                return NULL;
+            }
             *slot = calloc(1, sizeof **slot);
             return *slot;
         }
@@ -219,7 +222,7 @@ static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user,
                       .image_binding_base = stage == GCN_STAGE_PS ? BIND_PS_IMG : BIND_VS_IMG,
                       .sampler_binding_base = stage == GCN_STAGE_PS ? BIND_PS_SMP : BIND_VS_SMP,
                       .flatten = d1_draw_flatten(), .col_format = stage == GCN_STAGE_PS ? d1_colf_key(colf) : 0,
-                      .dual_src = dual};
+                      .dual_src = dual, .no_min_lod = !d1vk_min_lod()};
     if (ps_cntl) memcpy(in.ps_input_cntl, ps_cntl, sizeof in.ps_input_cntl);
     GcnShaderOut out;
     const char* sn = stage == GCN_STAGE_PS ? "PS" : "VS";
@@ -256,18 +259,19 @@ static ShaderEnt* translate_one(u64 addr, u64 fetch, int stage, const u32* user,
         e->unflat = out.unflat_loads;
         g_unflat_shaders += out.unflat_loads > 0;
         g_flat_shaders += out.nflat > 0;
+        // each kind is named the first time it is seen; the first 32 shaders with gaps also say their address
         if (out.unsupported) {
             static int shown;
-            if (shown++ < 32) d1_log("[render] %s 0x%010lx: not yet translated: %s", sn, addr, out.unsupported_list);
-            char* tok = strtok(out.unsupported_list, " ");
-            while (tok) {
-                if (!strstr(g_gaps, tok) && strlen(g_gaps) + strlen(tok) + 2 < sizeof g_gaps) {
-                    strcat(g_gaps, " ");
-                    strcat(g_gaps, tok);
-                }
-                tok = strtok(NULL, " ");
-            }
+            int said = shown++ < 32;
+            if (said) d1_log("[render] %s 0x%010lx: not yet translated: %s", sn, addr, out.unsupported_list);
+            for (char* tok = strtok(out.unsupported_list, " "); tok; tok = strtok(NULL, " "))
+                if (gcn_list_add(g_gaps, sizeof g_gaps, tok) && !said)
+                    d1_log("[render] %s 0x%010lx: not yet translated: %s", sn, addr, tok);
         }
+        static char left_out[2048];
+        for (char* tok = strtok(out.dropped_list, " "); tok; tok = strtok(NULL, " "))
+            if (gcn_list_add(left_out, sizeof left_out, tok))
+                d1_log("[render] %s 0x%010lx: left out (the draw still runs): %s", sn, addr, tok);
         gcn_translate_free(&out);
     }
     e->dwords = n;

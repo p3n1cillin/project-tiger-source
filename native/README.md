@@ -320,6 +320,9 @@ Tiger's **lab network**:
 - `d1-linux.sh net-up` puts 10.77.0.2 on `lo` and adds the `/etc/hosts` redirects (sudo). The
   address is gone after a reboot, so run it again then.
 - The game is told it has the address in `D1_GUEST_IP`, which defaults to 10.77.0.2.
+- A socket the game binds to "any" (or listens on unbound) stays off your network: it takes that address
+  (127.0.0.1 where this PC doesn't have it), this player's address with `D1_NET_SELF`, or the one beside the
+  relay with `D1_NET_REDIRECT`.
 - PSN is "signed in" and the network is "up"; the game gets those callbacks.
 - shadNet (PSN's stand-in) signs the Guardian in, as below.
 

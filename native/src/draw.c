@@ -2911,15 +2911,18 @@ static int tex_layout(const u32 t[8], u32 type, TexLayout* L) {
     u32 pitch = ((t[4] >> 13) & 0x3fff) + 1;
     L->cube = type == 11;
     L->slices = type == 11 ? 6 : (type == 13 || type == 12) ? ((t[5] >> 13) & 0x1fff) + 1 : 1;
+    if (type == 13 && t[3] >> 28 == 11) L->slices = 6;  // a cube read by image_load: its faces as an array
     if (type == 11 && L->slices < 6) L->slices = 6;
+    if (t[3] >> 28 == 11 && (t[4] & 0x1fff)) {  // DEPTH + 1 cubes (as shadPS4 counts them)
+        static int said;
+        if (!said++) d1_log("[tex] cube array of %u cubes: only the first cube's faces are read", (t[4] & 0x1fff) + 1);
+    }
     if (L->slices > 2048) return -3;
-    if (L->tile == 8 && (L->levels > 1 || L->slices > 1)) return -2;
     if (L->one_d && L->blk > 1) return -1;
     if (L->vol) {
         // 3D: slices of a thin layout one after another, or (tile 19, 1D thick) 8x8x4 micro tiles
         L->depth = (t[4] & 0x1fff) + 1;
         if (L->tile == 8 || L->depth > 2048 || L->blk > 1) return -2;
-        if (L->tile == 19 && L->levels > 1) return -2;
         int mip3 = L->levels > 1;
         u32 bw = mip3 ? pow2up(pitch > L->w ? pitch : L->w) : (pitch > L->w ? pitch : L->w);
         u32 bh = mip3 ? pow2up(L->h) : L->h, bd = mip3 ? pow2up(L->depth) : L->depth;
@@ -2953,8 +2956,9 @@ static int tex_layout(const u32 t[8], u32 type, TexLayout* L) {
             L->pe[l] = L->lv[l].pitch;
             L->lsize[l] = L->lv[l].bytes;
         } else {
-            L->pe[l] = ew;
-            L->lsize[l] = (u64)ew * eh * L->bpe;
+            // one plain level and slice: the rows as the T#'s pitch has them
+            L->pe[l] = mip || L->slices > 1 ? gcn_linear_pitch(ew, eh, L->bpe) : ew;
+            L->lsize[l] = (u64)L->pe[l] * eh * L->bpe;
         }
         L->off[l] = off;
         off += L->lsize[l] * L->slots;
@@ -3453,6 +3457,17 @@ static VkImageView target_swizzled(Target* tg, VkImageView base, u32 d3) {
     tg->swz_key[i] = key;
     D.swz_views++;
     return tg->swz_view[i];
+}
+
+// Cube and 2D array views come from guest memory only, which the renderer has not written where it drew a target.
+// 1: skip the draw (its shader compares, or loads a cube: draws that were skipped before those were translated).
+static int view_on_drawn(const GcnResource* r, const u32 t[8]) {
+    if (r->type != 11 && r->type != 13) return 0;
+    Target* tg = find_target(((u64)t[0] | (u64)(t[1] & 0xff) << 32) << 8);
+    if (!tg || tg->fresh) return 0;
+    static int said;
+    if (!said++) d1_log("[target] cube/array view on a drawn target 0x%010lx: its drawn contents are not served", tg->addr);
+    return r->strict;
 }
 
 static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
@@ -4000,6 +4015,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         for (int i = 0; i < e->nimages && i < STAGE_MAX_RES && nw < BIND_COUNT; i++) {
             const u32* t = m ? in : img->t[s][i];  // as read when the translation was chosen
             if (m) in += 8;
+            if (view_on_drawn(&e->images[i], t)) { skip("cube/array view on a drawn target"); goto out; }
             ii[nw] = (VkDescriptorImageInfo){VK_NULL_HANDLE, texture_view(&e->images[i], t), VK_IMAGE_LAYOUT_GENERAL};
             bind[nw] = (u32)e->images[i].binding;
             dtype[nw] = VK_DESCRIPTOR_TYPE_SAMPLED_IMAGE;
@@ -4115,10 +4131,15 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     } else if (indexed) {
         u64 ilen = (u64)count * di->index_size;
         if (!d1vk_mirror_index(di->index_addr, ilen, &ibuf, &ioff)) {
-            if (d1_vk_guest_buffer(di->index_addr, ilen, &ibuf, &ioff)) { skip("index buffer not GPU-visible"); goto out; }
-            // the GPU memory copy, when there is one
-            if (!d1vk_geo_index_again(di->index_addr, ilen, &ibuf, &ioff) && !(m ? m->stream_index : in_stream(di->index_addr)))
-                d1vk_geo_index(di->index_addr, ilen, &ibuf, &ioff);
+            if (d1_vk_guest_buffer(di->index_addr, ilen, &ibuf, &ioff)) {
+                // no one buffer holds it (it runs across two mappings): a copy in the upload ring
+                if ((u64)D.up_off + ilen > D.up_end) { skip("index buffer not GPU-visible"); goto out; }
+                dma_read_locked(di->index_addr, D.up_map + D.up_off, ilen);
+                ibuf = D.up_buf;
+                ioff = D.up_off;
+                D.up_off = (D.up_off + (u32)ilen + 255) & ~255u;
+            } else if (!d1vk_geo_index_again(di->index_addr, ilen, &ibuf, &ioff) && !(m ? m->stream_index : in_stream(di->index_addr)))
+                d1vk_geo_index(di->index_addr, ilen, &ibuf, &ioff);  // the GPU memory copy, when there is one
         }
     }
     // Strips (and fans) restart at a marker index when VGT_MULTI_PRIM_IB_RESET_EN is set; the game

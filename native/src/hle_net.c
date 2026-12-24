@@ -73,18 +73,16 @@ u32 d1_net_self(void) {
 // the address the game is told it has: D1_NET_SELF in a together session, else the lab address
 static const char* guest_ip(void) { return d1_net_self() ? g_self_text : guest_ip_env(); }
 static u32 self_host(void) { return g_peer_host | (g_self & 0xFFFF); }
-// Where a socket the game binds to "any" lives on this PC; 0 = really any. Together: this game's player address. Contained on Windows
-// (D1_NET_REDIRECT, the relay's loopback address): .1 beside the relay, as the emulator does. Really any would listen on the home
-// network, and Windows would ask about the firewall.
+// Where a socket the game binds to "any" lives on this PC; really any would listen on the home network. Together: this
+// game's player address. Contained (D1_NET_REDIRECT, the relay's loopback address): .1 beside the relay, as the emulator
+// does. Else the lab address the game is told it has (D1_GUEST_IP, on lo with net-up; loopback where it is not).
 static u32 any_host(void) {
     if (d1_net_self()) return self_host();
-#ifdef _WIN32
     const char* rd = getenv("D1_NET_REDIRECT");
     struct in_addr a;
     if (rd && inet_pton(AF_INET, rd, &a) == 1 && ntohl(a.s_addr) >> 24 == 127)
         return (ntohl(a.s_addr) & ~0xFFu) | ((ntohl(a.s_addr) & 0xFF) == 1 ? 3 : 1);
-#endif
-    return 0;
+    return inet_pton(AF_INET, guest_ip_env(), &a) == 1 && a.s_addr ? ntohl(a.s_addr) : INADDR_LOOPBACK;
 }
 // sockets bound to "any" (shown back as 0.0.0.0)
 static unsigned char bound_any[4096];
@@ -233,16 +231,19 @@ HLE(libSceNet)
 s32 sceNetBind(s32 s, const u8* addr, u32 len) {
     struct sockaddr_in h;
     to_host_addr(addr, &h);
-    u32 any = any_host();
-    if (any) { // any; together also the game's own address or the lab address, which are its player address on this PC
-        u32 ip = ntohl(h.sin_addr.s_addr), lab = 0;
-        inet_pton(AF_INET, guest_ip_env(), &lab);
-        if (ip == 0 || (d1_net_self() && (ip == any || h.sin_addr.s_addr == lab))) {
-            if (s >= 0 && s < (int)sizeof bound_any) bound_any[s] = ip == 0;
-            h.sin_addr.s_addr = htonl(any);
-        }
+    // any; together also the game's own address or the lab address, which are its player address on this PC
+    u32 any = any_host(), ip = ntohl(h.sin_addr.s_addr), lab = 0;
+    inet_pton(AF_INET, guest_ip_env(), &lab);
+    if (ip == 0 || (d1_net_self() && (ip == any || h.sin_addr.s_addr == lab))) {
+        if (s >= 0 && s < (int)sizeof bound_any) bound_any[s] = ip == 0;
+        h.sin_addr.s_addr = htonl(any);
     }
-    if (bind(s, (struct sockaddr*)&h, sizeof h)) {
+    int r = bind(s, (struct sockaddr*)&h, sizeof h);
+    if (r && ip == 0 && errno == EADDRNOTAVAIL) {  // no lab network on this PC: loopback
+        h.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+        r = bind(s, (struct sockaddr*)&h, sizeof h);
+    }
+    if (r) {
         int e = errno;
         char ip[32];
         inet_ntop(AF_INET, &h.sin_addr, ip, sizeof ip);
@@ -251,8 +252,19 @@ s32 sceNetBind(s32 s, const u8* addr, u32 len) {
     }
     return 0;
 }
+// listen() on a socket never bound would take every interface: give it the "any" address first
+static void bind_unbound(int s) {
+    struct sockaddr_in h;
+    socklen_t hl = sizeof h;
+    if (getsockname(s, (struct sockaddr*)&h, &hl) || h.sin_family != AF_INET || h.sin_addr.s_addr || h.sin_port) return;
+    static const u8 any[16] = {16, 2};
+    sceNetBind(s, any, sizeof any);
+}
 HLE(libSceNet)
-s32 sceNetListen(s32 s, s32 backlog) { return listen(s, backlog) ? net_fail(errno) : 0; }
+s32 sceNetListen(s32 s, s32 backlog) {
+    bind_unbound(s);
+    return listen(s, backlog) ? net_fail(errno) : 0;
+}
 HLE(libSceNet)
 s32 sceNetConnect(s32 s, const u8* addr, u32 len) {
     struct sockaddr_in h;
@@ -1233,7 +1245,7 @@ int px_bind(int s, const u8* a, u32 l) { return px_ret(sceNetBind(s, a, l)); }
 HLE(libScePosix, connect)
 int px_connect(int s, const u8* a, u32 l) { return px_ret(sceNetConnect(s, a, l)); }
 HLE(libScePosix, listen)
-int px_listen(int s, int b) { return listen(s, b) ? px_fail(errno) : 0; }
+int px_listen(int s, int b) { bind_unbound(s); return listen(s, b) ? px_fail(errno) : 0; }
 HLE(libScePosix, accept)
 int px_accept(int s, u8* a, u32* l) { return px_ret(sceNetAccept(s, a, l)); }
 HLE(libScePosix, shutdown)
