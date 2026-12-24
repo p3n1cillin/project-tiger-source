@@ -174,6 +174,8 @@ u64 d1_gpu_work_current(void);  // the number of the one it is executing
 // ---- input / status ----
 typedef struct { u32 buttons; u8 lx, ly, rx, ry, l2, r2; } PadState;
 void d1_input_get(PadState* out);
+void d1_input_rumble(u8 large, u8 small);   // scePadSetVibration
+void d1_input_rumble_stop(void);
 
 // Canonical Destiny 1 gameplay action slots (build 56578 s_game_input_state action[0..16]).
 // Keyboard + Mouse writes directly into these slots via c_input_abstraction, completely separate

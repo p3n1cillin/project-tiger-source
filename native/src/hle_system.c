@@ -236,7 +236,11 @@ s32 scePadGetControllerInformation(s32 h, u8* info) {
 HLE(libScePad)
 s32 scePadSetLightBar(s32 h, const void* p) { return 0; }
 HLE(libScePad)
-s32 scePadSetVibration(s32 h, const void* p) { return 0; }
+s32 scePadSetVibration(s32 h, const void* p) {
+    const u8* motors = p;  // large, then small
+    if (motors) d1_input_rumble(motors[0], motors[1]);
+    return 0;
+}
 
 // ==========================================================================================
 // reader/writer locks (libkernel)

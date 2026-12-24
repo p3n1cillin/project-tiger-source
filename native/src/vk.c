@@ -103,6 +103,7 @@ void d1_gpu_gone(const char* what, int vk_result) {
     static atomic_flag once = ATOMIC_FLAG_INIT;
     if (atomic_flag_test_and_set(&once)) for (;;) sleep(1);  // the first caller's box is up; it ends the process
     d1_log("[vk] the graphics card stopped responding (%s, VkResult %d): closing", what, vk_result);
+    d1_input_rumble_stop();
     d1_error_box("The graphics card stopped responding. Your progress is kept on the server. Start the game again; "
                  "if it keeps happening, update the graphics driver and send a bug report from the launcher.");
     _exit(1);

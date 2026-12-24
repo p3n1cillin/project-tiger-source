@@ -19,6 +19,7 @@
 #include <sys/time.h>
 
 #include "d1.h"
+#include "d1rules.h"
 #include "pad_select.h"
 #include "settings.h"
 #include "ui.h"
@@ -69,6 +70,7 @@ static bool (*pSDL_GetGamepadButton)(void*, int);
 static s16 (*pSDL_GetGamepadAxis)(void*, int);
 static bool (*pSDL_GamepadConnected)(void*);
 static void (*pSDL_CloseGamepad)(void*);
+static bool (*pSDL_RumbleGamepad)(void*, u16, u16, u32);
 static void (*pSDL_free)(void*);
 static const char* (*pSDL_GetError)(void);
 static const char* (*pSDL_GetGamepadName)(void*);
@@ -150,6 +152,7 @@ static int load_sdl(void) {
     pSDL_GetDefaultCursor = dlsym(sdl, "SDL_GetDefaultCursor");
     pSDL_OpenURL = dlsym(sdl, "SDL_OpenURL");
     pSDL_WaitEventTimeout = dlsym(sdl, "SDL_WaitEventTimeout");
+    pSDL_RumbleGamepad = dlsym(sdl, "SDL_RumbleGamepad");
     {
         const char* iu = getenv("D1_ITEMS_URL");
         if (local_url_port(iu)) d1_log("[ui] item manager: Our servers' relay on 127.0.0.1:%d (F10 > Tester)", local_url_port(iu));
@@ -169,11 +172,28 @@ static int g_pad_want_switch;
 static int g_kbm_held;
 static u64 g_last_mouse_move_ms;
 
+// Vibration: the game's thread only notes what it asked for; the pad belongs to the main loop, which passes it on.
+static atomic_uint g_rumble;  // large motor << 8 | small motor
+static u32 g_rumble_sent;
+void d1_input_rumble(u8 large, u8 small) { atomic_store(&g_rumble, (u32)large << 8 | small); }
+static void send_rumble(void) {
+    u32 v = atomic_load(&g_rumble);
+    if (!pad || !pSDL_RumbleGamepad || v == g_rumble_sent) return;
+    g_rumble_sent = v;
+    // SDL's low-frequency motor is the pad's large one; it lasts until the next call (SDL caps a run at 65 s)
+    pSDL_RumbleGamepad(pad, d1_rumble_scale((u8)(v >> 8)), d1_rumble_scale((u8)v), 0xFFFFFFFFu);
+}
+// On the way out: a motor left running keeps going after the program has gone.
+void d1_input_rumble_stop(void) {
+    if (pad && pSDL_RumbleGamepad) pSDL_RumbleGamepad(pad, 0, 0, 0);
+}
+
 static void poll_pad(PadState* s) {
     if (pad && !pSDL_GamepadConnected(pad)) {
         d1_log("[input] gamepad disconnected");
         pSDL_CloseGamepad(pad);
         pad = NULL;
+        g_rumble_sent = 0;
         g_pad_prev_btn = 0;
         g_pad_want_switch = 0;
         memset(g_pad_prev_stick, 0, sizeof g_pad_prev_stick);
@@ -1205,6 +1225,7 @@ shown:
         poll_kbm(&kbm, &s);
         u32 kb = s.buttons;
         poll_pad(&s);
+        send_rumble();
         static int seen_kb, seen_pad;
         if ((kb || kbm.actions || kbm.move_fb != 0.0f || kbm.move_lr != 0.0f) && !seen_kb++)
             d1_log("[input] first keyboard/mouse input reached the game (ui %06x, gp %05x)", kb, kbm.actions);

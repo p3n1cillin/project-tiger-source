@@ -1050,6 +1050,7 @@ static void pgo_start(void) {
 void d1_exit_summary(int code) {
     static atomic_int once;
     if (atomic_exchange(&once, 1)) _exit(code);
+    if (code < 128) d1_input_rumble_stop();  // not from a crash handler
     d1_render_summary();
     StubInfo* copy = malloc(sizeof(StubInfo) * (num_stubs ? num_stubs : 1));
     memcpy(copy, stubs, sizeof(StubInfo) * num_stubs);

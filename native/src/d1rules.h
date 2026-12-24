@@ -27,3 +27,6 @@ static inline float d1_cursor_alpha(float k, float dt) {
     float d = dt < 0.034f ? dt : 0.034f;
     return k > 0.0f && k < 1.0f && dt > 0.0f ? 1.0f - powf(1.0f - k, d * 30.0f) : k;
 }
+
+// scePadSetVibration's motor strength (0..255) on SDL's scale (0..65535).
+static inline unsigned short d1_rumble_scale(unsigned char v) { return (unsigned short)(v * 0x101); }
