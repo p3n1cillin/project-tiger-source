@@ -45,6 +45,20 @@ class TowerNpcs(unittest.TestCase):
         self.assertNotIn('0x22222222', ' '.join(lines))
         self.assertEqual(sum('DIAGNOSTIC STAND-IN' in l for l in lines), 2)
 
+    def test_nobody_stands_where_the_recordings_have_nobody(self):
+        table = ['0x80c7a31a\t0x8CC31436\t5\t1:39:11 1:41:11 1:44:11', '0x80c7a2ee\t0x19d43443\t6\t1:9:11 1:38:11']
+        lines, _, squads = M.build(HAND.split('\n')[:-1], table)
+        self.assertEqual(squads, 1)
+        self.assertIn(f'0x8cc31436 0x1 39 1 1 {TAIL}', lines)
+        for row in ('0x8cc31436 0x1 41', '0x8cc31436 0x1 44', '0x19d43443 0x1 9', '0x19d43443 0x1 38'):
+            self.assertIn(f'{row} 1 1', lines)
+
+    def test_tower_north_has_no_playtest_vendor_and_xur_only_on_his_weekend(self):
+        rows = {tuple(l.split()[1:3]): l.split()[5:] for l in M.read_lines(TOOL.parents[2] / 'ps4/fixtures/56578' / M.HAND)
+                if l.startswith(f'{M.NORTH_GROUP} 0x1 ')}
+        self.assertEqual(rows['0x1', '41'], [])
+        self.assertEqual(rows['0x1', '38'][0], '#xur')
+
     def test_existing_not_duplicated(self):
         hand = HAND.split('\n')[:-1] + ['0x8cc31436 0x1 0 1 0']
         _, added, _ = M.build(hand, TABLE.split('\n')[:-1], ['0x80c7a31a'])
