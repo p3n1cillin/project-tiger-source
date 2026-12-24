@@ -1080,6 +1080,24 @@ int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off) {
         }
     return -1;
 }
+// The device address of guest memory [addr, addr + len), for a shader to read without the page table (D1_DIRECT_VSHARP).
+// -1: not all inside one shared map; or the maps have changed since the imports were made, so an address from them could be
+// the old memory's; or only the page table knows where the data is (geometry cache, mirror). Any thread.
+int d1_vk_guest_dev(u64 addr, u64 len, u64* dev) {
+    if (geo.on) return -1;
+    int r = -1;
+    pthread_mutex_lock(&vk.lock);  // sync_memory changes the imports under it
+    if (vk.imp_gen == d1_gpu_pages_gen())
+        for (int i = 0; i < vk.nimp; i++) {  // shortcut: a linear search, as d1_vk_guest_buffer; sort if a profile shows it
+            const struct Import* m = &vk.imp[i];
+            if (addr < m->va || addr - m->va >= m->len || len > m->len - (addr - m->va) || m->mirror) continue;
+            *dev = m->dev + (addr - m->va);
+            r = 0;
+            break;
+        }
+    pthread_mutex_unlock(&vk.lock);
+    return r;
+}
 u64 d1vk_zero_page(void) { return vk.dummy_dev; }
 VkDevice d1vk_device(void) { return vk.dev; }
 int d1vk_has_timeline(void) { return vk.timeline; }
