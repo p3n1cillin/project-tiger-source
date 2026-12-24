@@ -789,6 +789,20 @@ impl PublicRows {
         }
     }
 
+    /// The client's own player record takes the team the client reports
+    /// ([`crate::row_encoders::bundle_team`]): without it nobody gets up again in a public area.
+    fn follow_team(&mut self, rows: &[crate::script_bridge::PlayerRowSense]) {
+        use crate::row_encoders::bundle_team;
+        let Some(key) = self.player else { return };
+        let Some(team) = rows.iter().rev().find(|r| (r.group, r.index) == (key.group, key.index)).and_then(|b| bundle_team(&b.image)) else { return };
+        let Some((_, image)) = self.values.get_mut(&key).and_then(|r| r.a.as_mut()) else { return };
+        if bundle_team(image).is_some_and(|t| t != team) {
+            crate::script_bridge::set_bundle_team(image, team);
+            self.dirty.insert(key);
+            tracing::info!("⭐ the client's player is on team {team}; its record {key} follows");
+        }
+    }
+
     /// The client's own player record's A image as this connection holds it (flags applied).
     fn own_image(&self) -> Option<Vec<u8>> {
         let row = self.values.get(&self.player?)?;
@@ -807,17 +821,16 @@ impl PublicRows {
     }
 
     /// The client's replica was just reset to the list's defaults by a full re-send: every routed
-    /// value (and the player row, when it carries flags) is due again. Returns how many rows are
-    /// due; with nothing routed and no flags it is a no-op.
+    /// value (and the player row, when it carries flags or a team) is due again. Returns how many
+    /// rows are due; with none of them it is a no-op.
     fn mark_resend(&mut self) -> usize {
-        let flagged = !self.flags.is_empty() && self.player.is_some_and(|k| self.values.contains_key(&k));
-        if self.routed.is_empty() && !flagged {
-            return 0;
-        }
         self.dirty.extend(self.routed.iter().filter(|k| self.values.contains_key(k)).copied());
-        if flagged {
-            self.flags_pending = true;
-            self.dirty.extend(self.player);
+        if let Some(image) = self.own_image() {
+            let team = crate::row_encoders::bundle_team(&image).is_some_and(|t| t != -1);
+            if !self.flags.is_empty() || team {
+                self.flags_pending |= !self.flags.is_empty();
+                self.dirty.extend(self.player);
+            }
         }
         self.dirty.len()
     }
@@ -1431,7 +1444,11 @@ impl PublicHost {
     /// See [`PublicRows::sensed_own`]: `D1_AH_PUBLIC_PLAYER_MIRROR` 1 keeps the record current, 2
     /// also passes the client's report on to the other members.
     pub fn player_rows_sensed(&mut self, rows: &[crate::script_bridge::PlayerRowSense], mirror: u8) {
-        if mirror > 0 && self.is_public_instance() {
+        if !self.is_public_instance() {
+            return;
+        }
+        self.routed.follow_team(rows);
+        if mirror > 0 {
             self.routed.sensed_own(rows, mirror > 1);
         }
     }
@@ -2564,6 +2581,31 @@ mod tests {
         assert!(a.take_routed_delta().is_empty(), "no record to tell the first about");
         z.on_leave(Instant::now());
         assert!(a.take_routed_delta().is_empty());
+    }
+
+    /// Without the report mirror too (`mirror` 0): or nobody on a team gets up again in a public area.
+    #[test]
+    fn the_players_record_takes_the_team_its_client_reports() {
+        use crate::{row_encoders as re, script_bridge::PlayerRowSense};
+        let (template, log) = records_template(true);
+        let mut a = template.clone();
+        enter(&mut a, &log, 0xD1A0_0000_0000_0A31, 1, 0xD1A0_0000_0000_0A30, 0);
+        let _ = a.take_routed_delta();
+        let mut image = re::player_bundle_image([0; 8], false);
+        let mut report = |team: i32| {
+            crate::script_bridge::set_bundle_team(&mut image, team);
+            vec![PlayerRowSense { group: re::PUBLIC_PLAYERS_GROUP, index: 0, image: image.clone() }]
+        };
+        a.player_rows_sensed(&report(-1), 0);
+        assert!(a.take_routed_delta().is_empty(), "no team on either side");
+        a.player_rows_sensed(&report(0), 0);
+        let d = a.take_routed_delta();
+        let team_sent = |d: &[SensorClientRef]| d.iter().map(|c| (c.name_sub, re::bundle_team(&c.a_value.as_ref().unwrap().1))).collect::<Vec<_>>();
+        assert_eq!(team_sent(&d), [(0, Some(0))]);
+        a.player_rows_sensed(&report(0), 0);
+        assert!(a.take_routed_delta().is_empty(), "sent once");
+        a.mark_routed_resend();
+        assert_eq!(team_sent(&a.take_routed_delta()), [(0, Some(0))], "again after a full list, which says no team");
     }
 
     #[test]

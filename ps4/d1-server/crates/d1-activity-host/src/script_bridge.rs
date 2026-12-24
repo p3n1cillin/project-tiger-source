@@ -2951,6 +2951,26 @@ impl ScriptBridge {
         self.start_on_sense = on;
     }
 
+    /// The clients' reports of their own players: each record takes the team its client reports
+    /// ([`crate::row_encoders::bundle_team`]), and members who join later start with it.
+    pub fn player_team_sensed(&mut self, rows: &[PlayerRowSense]) {
+        use crate::row_encoders as re;
+        let Some(run) = self.run.as_mut() else { return };
+        for r in rows.iter().filter(|r| r.group == run.activity.lifetime.group) {
+            let Some(team) = re::bundle_team(&r.image) else { continue };
+            let key = RowKey { group: r.group, kind: re::KIND_PLAYER_BUNDLE, index: r.index };
+            let Some(mut row) = self.rows.get(&key).cloned() else { continue };
+            let Some((re::TAG_PLAYER_BUNDLE, image)) = row.a.as_mut() else { continue };
+            if re::bundle_team(image).is_none_or(|t| t == team) {
+                continue;
+            }
+            set_bundle_team(image, team);
+            self.rows.set(key, row);
+            run.activity.team = team;
+            tracing::info!("⭐ script bridge: the client's player is on team {team}; its bundle {key} follows");
+        }
+    }
+
     /// `D1_AH_SCRIPTS_READY_ON_SENSE`: a decoded udt 6 frame from player `key`'s connection to
     /// this (mission) host. Its first sense of its own player row (kind `0xC` in the activity's
     /// lifetime group) is noted (it starts the scripts only with `D1_AH_SCRIPTS_START_ON_SENSE`;
@@ -7260,6 +7280,36 @@ pub(crate) mod tests {
             assert!(bundle_armed(image));
             assert_eq!((u32_at(image, 0x4C), u32_at(image, 0x50)), (1, TEST_FLAG));
         }
+    }
+
+    /// The game keeps its player from spawning while the record's team is not the one it gave the
+    /// player: Winter's Run, The Shadow Thief and The Undying Mind stayed black.
+    #[test]
+    fn the_players_record_takes_the_team_its_client_reports() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        let t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        let teams = |b: &ScriptBridge| player_rows(b).iter().map(|(_, i)| crate::row_encoders::bundle_team(i).unwrap()).collect::<Vec<_>>();
+        let report = |team: i32| {
+            let mut image = crate::row_encoders::player_bundle_image([0; 8], true);
+            set_bundle_team(&mut image, team);
+            vec![PlayerRowSense { group: GROUP, index: 5, image }]
+        };
+        let before = player_rows(&b);
+        b.player_team_sensed(&report(-1));
+        assert_eq!(player_rows(&b), before, "a story: no team on either side");
+        b.player_team_sensed(&report(0));
+        assert_eq!(teams(&b), [0]);
+        b.on_client_message(&join(8), 165, HOST, t);
+        assert_eq!(teams(&b), [0, 0], "a later member's record starts with it");
+        let now = player_rows(&b);
+        let short = vec![PlayerRowSense { group: GROUP, index: 5, image: vec![1; 8] }];
+        let other_group = vec![PlayerRowSense { group: 1, ..report(3)[0].clone() }];
+        for rows in [short, other_group, report(0)] {
+            b.player_team_sensed(&rows);
+        }
+        assert_eq!(player_rows(&b), now);
     }
 
     #[test]

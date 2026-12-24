@@ -532,6 +532,8 @@ struct Cast {
     world: u64,
     /// Its list without the table.
     bare: Vec<u8>,
+    /// The same for the other team (`ActivityInstance::player_team_sensed`).
+    other_team: Vec<u8>,
     /// [`ActivityInstance::frames_installed`] at the join: a later frame is served as it is.
     installed: u64,
     /// The table last sent, cleared by each list.
@@ -2379,9 +2381,8 @@ impl ActivityInstance {
                     };
                     self.sensor_payload = Some(w_team_minus1.clone());
                     self.frames_installed += 1;
-                    if let Some((_, _, set)) = self.sensor_team_frames.take() {
-                        self.sensor_team_frames = Some((w_team0, w_team_minus1, set));
-                    }
+                    let set = self.sensor_team_frames.take().map(|(_, _, set)| set).unwrap_or_default();
+                    self.sensor_team_frames = Some((w_team0, w_team_minus1, set));
                 }
                 if let Some((t0, tm1, set)) = &self.sensor_team_frames {
                     let team0 = set.contains(&self.activity_index);
@@ -2397,7 +2398,8 @@ impl ActivityInstance {
                     let team0 = self.sensor_team_frames.as_ref().is_some_and(|(_, _, set)| set.contains(&self.activity_index));
                     let mut h = std::hash::DefaultHasher::new();
                     std::hash::Hash::hash(&self.activity_name, &mut h);
-                    Cast { authority, world: std::hash::Hasher::finish(&h), bare: if team0 { t0 } else { tm1 }, installed: self.frames_installed, sent: None, logged: None }
+                    let (bare, other_team) = if team0 { (t0, tm1) } else { (tm1, t0) };
+                    Cast { authority, world: std::hash::Hasher::finish(&h), bare, other_team, installed: self.frames_installed, sent: None, logged: None }
                 });
                 // MP(H): join the shared instance the request names, and present its host id.
                 // Stream O3 (integration review, finding 11): this runs before the public role
@@ -3308,6 +3310,39 @@ impl ActivityInstance {
         self.ready_on_sense = on;
     }
 
+    /// The player's record is served with the team the client reports for it
+    /// ([`crate::row_encoders::bundle_team`]): by the scripts' bridge, or without scripts by the
+    /// world's frame built for that team. A mission step's own frame stays; the next step follows.
+    fn player_team_sensed(&mut self, rows: &[crate::script_bridge::PlayerRowSense]) {
+        if self.crucible.as_ref().is_some_and(|c| c.active()) || self.public.as_ref().is_some_and(|p| p.is_public_instance()) {
+            return;
+        }
+        if let Some(b) = self.script_bridge.as_ref().filter(|b| b.scripted()) {
+            b.player_team_sensed(rows);
+            return;
+        }
+        let mut teams = rows.iter().filter_map(|r| crate::row_encoders::bundle_team(&r.image));
+        let Some(team) = teams.next().filter(|t| teams.all(|other| other == *t)) else { return };
+        let team0 = team == 0;
+        let Some((t0, tm1, set)) = self.sensor_team_frames.as_mut() else { return };
+        if set.contains(&self.activity_index) == team0 {
+            return;
+        }
+        let (old, new) = if team0 { (tm1, t0) } else { (t0, tm1) };
+        if self.sensor_payload.as_ref() == Some(old) {
+            self.sensor_payload = Some(new.clone());
+            self.sensor_sent = false;
+            self.sensor_last_sent = None;
+            self.frames_installed += 1;
+            if let Some(c) = self.cast.as_mut() {
+                std::mem::swap(&mut c.bare, &mut c.other_team);
+                (c.installed, c.sent) = (self.frames_installed, None);
+            }
+        }
+        if team0 { set.insert(self.activity_index) } else { set.remove(&self.activity_index) };
+        tracing::info!("⭐ the client's player is on team {}; activity {} is served for it", if team0 { 0 } else { -1 }, self.activity_index);
+    }
+
     /// `D1_AH_SCRIPTS_READY_ON_SENSE`: the client's player-row senses of the current epoch. On the
     /// mission host's connection the bridge follows them; on a public instance's, the second,
     /// changed one goes to the mission bridge its join named (process-wide link).
@@ -3334,6 +3369,7 @@ impl ActivityInstance {
 
     pub fn on_sense_update(&mut self, update: crate::sense::SenseUpdate) {
         if update.epoch == self.squad_live.epoch() {
+            self.player_team_sensed(&update.player_rows);
             self.player_rows_sensed(&update.player_rows);
             if let Some(p) = self.public.as_mut() {
                 p.player_rows_sensed(&update.player_rows, self.player_mirror);
@@ -4664,17 +4700,8 @@ mod tests {
         assert_eq!(m.count(), 0, "the client already holds all 12,288");
     }
 
-    /// D1_AH_CRUCIBLE_IS_FFA: the join's udt 1 carries `is_ffa` for a free-for-all launch only.
-    #[test]
-    fn the_is_ffa_option_is_set_for_a_free_for_all_launch_only() {
-        use crate::messages::OptionValue;
-        const MAYHEM_RUMBLE: u32 = 0x9A2C_02C8;
-        const KNOB: &str = "D1_AH_CRUCIBLE_IS_FFA";
-        let data = crate::pvp_driver::tests::data();
-        let control = crate::pvp_driver::tests::playlist_of(&data, "control", None);
-        let file = std::env::temp_dir().join(format!("d1ah-ffa-{}.txt", std::process::id()));
-        let table: std::collections::HashMap<u32, u16> = [(MAYHEM_RUMBLE, 421u16), (control, 422)].into_iter().collect();
-        let config = std::sync::Arc::new(crate::pvp_wire::CrucibleConfig {
+    fn crucible_config(data: std::sync::Arc<crate::pvp::CrucibleData>) -> std::sync::Arc<crate::pvp_wire::CrucibleConfig> {
+        std::sync::Arc::new(crate::pvp_wire::CrucibleConfig {
             registry: crate::pvp_driver::MatchRegistry::shared(crate::pvp_driver::Shared::new(data, Default::default(), None)),
             activities: Default::default(),
             hash_of_index: Default::default(),
@@ -4686,7 +4713,20 @@ mod tests {
             playlist: None,
             matches_file: None,
             epoch: Instant::now(),
-        });
+        })
+    }
+
+    /// D1_AH_CRUCIBLE_IS_FFA: the join's udt 1 carries `is_ffa` for a free-for-all launch only.
+    #[test]
+    fn the_is_ffa_option_is_set_for_a_free_for_all_launch_only() {
+        use crate::messages::OptionValue;
+        const MAYHEM_RUMBLE: u32 = 0x9A2C_02C8;
+        const KNOB: &str = "D1_AH_CRUCIBLE_IS_FFA";
+        let data = crate::pvp_driver::tests::data();
+        let control = crate::pvp_driver::tests::playlist_of(&data, "control", None);
+        let file = std::env::temp_dir().join(format!("d1ah-ffa-{}.txt", std::process::id()));
+        let table: std::collections::HashMap<u32, u16> = [(MAYHEM_RUMBLE, 421u16), (control, 422)].into_iter().collect();
+        let config = crucible_config(data);
         let state = |hash: u32| {
             std::fs::write(&file, hash.to_string()).unwrap();
             let (mut i, now) = instance();
@@ -4852,6 +4892,38 @@ mod tests {
         assert!(i.advance_mission(now + Duration::from_secs(130)));
         assert_eq!(i.sensor_payload.as_deref(), Some(&[3u8][..]));
         assert_eq!(i.pah_region(), Some((112, 0, 2)), "the teleport step moves the region");
+    }
+
+    /// A world without scripts: the frame built for the team the client reports is served instead,
+    /// also with Crucible and the scripts switched on, as on our servers (neither runs here), and
+    /// without a list of team 0 activities.
+    #[test]
+    fn the_served_world_takes_the_team_the_client_reports() {
+        let report = |teams: &[i32]| {
+            let row = |&team: &i32| {
+                let mut image = crate::row_encoders::player_bundle_image([0; 8], true);
+                crate::script_bridge::set_bundle_team(&mut image, team);
+                crate::script_bridge::PlayerRowSense { group: 1, index: 5, image }
+            };
+            teams.iter().map(row).collect::<Vec<_>>()
+        };
+        let rewards = std::sync::Arc::new(std::sync::Mutex::new(crate::open_world::LoggedRewards));
+        let (mut i, now) = instance();
+        i.set_script_bridge(std::sync::Arc::new(crate::script_bridge::tests::test_config(rewards)));
+        i.set_crucible(crucible_config(crate::pvp_driver::tests::data()));
+        i.set_world_table(std::collections::HashMap::from([(i.activity_index(), served_world(None))]));
+        i.on_client_message(&ClientMessage::from_struct_image(3, &[0; 0x100]).unwrap(), now);
+        for (teams, frame) in [(&[-1][..], 0xA1u8), (&[0], 0xA0), (&[0, 0], 0xA0), (&[0, -1], 0xA0), (&[], 0xA0), (&[-1], 0xA1)] {
+            i.sensor_sent = true;
+            let before = i.sensor_payload.clone();
+            i.player_team_sensed(&report(teams));
+            assert_eq!(i.sensor_payload.as_deref(), Some(&[frame][..]), "teams {teams:?}");
+            assert_eq!(i.sensor_sent, before == i.sensor_payload, "a new frame goes out");
+        }
+        i.set_sensor_payload(vec![9]);
+        i.player_team_sensed(&report(&[0]));
+        assert_eq!(i.sensor_payload.as_deref(), Some(&[9u8][..]), "a mission step's frame stays");
+        assert!(i.sensor_team_frames.as_ref().unwrap().2.contains(&i.activity_index()), "the next one is team 0's");
     }
 
     /// ⭐ A client walking into another bubble gets the region record for its target, once.

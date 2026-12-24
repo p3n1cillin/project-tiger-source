@@ -426,6 +426,14 @@ pub fn mirror_player_state(a: &mut [u8], b: &[u8]) {
     }
 }
 pub const PLAYER_BUNDLE_LEN: usize = 0x78;
+
+/// The spawn team in a player bundle's image, A or B (`+0x38`; -1 = none). The client raises "may
+/// spawn" (B `+9`) only while A's equals B's, the team it gave the player itself (56578
+/// `0x409CE5`): 0 in some strikes launched from the Director, -1 in stories. So A follows B.
+pub fn bundle_team(image: &[u8]) -> Option<i32> {
+    (image.len() == PLAYER_BUNDLE_LEN).then(|| i32::from_le_bytes(image[0x38..0x3C].try_into().unwrap()))
+}
+
 /// The mission host's player bundle: `players[0]` is sub 5 of the world group (live, and A
 /// Guardian Rises' hand lists).
 pub const MISSION_PLAYER_SUB: i16 = 5;

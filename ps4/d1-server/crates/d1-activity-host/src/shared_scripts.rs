@@ -414,6 +414,11 @@ impl ScriptHandle {
         self.with(|s| s.bridge.client_sensed(now));
     }
 
+    /// See [`ScriptBridge::player_team_sensed`]: each member reports its own player's team.
+    pub fn player_team_sensed(&self, rows: &[crate::script_bridge::PlayerRowSense]) {
+        self.with(|s| s.bridge.player_team_sensed(rows));
+    }
+
     /// See [`ScriptBridge::player_row_sense`]: each member reports its own player's senses.
     pub fn player_row_sense(&self, key: &str, rows: &[crate::script_bridge::PlayerRowSense], now: Instant) {
         self.with(|s| s.bridge.player_row_sense(key, rows, now));
