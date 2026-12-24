@@ -2,6 +2,7 @@
 // d1native: the small rules that need no game to be tested (tools/rules_test.c).
 #pragma once
 
+#include <math.h>
 #include <string.h>
 
 // The test teleport is a Test server feature: the launchers leave D1_TELEPORT unset anywhere else.
@@ -14,4 +15,15 @@ static inline int d1_language(const char* env) {
     for (unsigned i = 0; env && i < sizeof ids / sizeof *ids; i++)
         if (!strcmp(env, ids[i])) return i < 6 ? (int)i : 17;
     return 1;
+}
+
+// Frame-rate rules that hold with and without interpolation.
+// Cloth: the game's fixed 1/30 s step, shortened to the tick when the simulation runs faster (fork #98).
+static inline float d1_cloth_step(float stock, float tick) { return tick > 0.001f && tick < stock ? tick : stock; }
+// The loading spinner's frame counter, at 30 a second of wall time.
+static inline float d1_spinner_phase(double seconds) { return (float)(seconds * 30.0); }
+// The menu cursor's per-30Hz-frame smoothing k, for a frame of dt seconds (the game caps dt at 0.034).
+static inline float d1_cursor_alpha(float k, float dt) {
+    float d = dt < 0.034f ? dt : 0.034f;
+    return k > 0.0f && k < 1.0f && dt > 0.0f ? 1.0f - powf(1.0f - k, d * 30.0f) : k;
 }

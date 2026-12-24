@@ -102,6 +102,7 @@ void d1_rate_boot(void);            // d1rate.c: fixed sim rate + decoupled rend
 int d1_rate_sim(void);              // d1rate.c: fixed simulation tick rate (Hz)
 int d1_interp_boot(void);           // d1interp.c: decoupled fixed-sim + interpolated render
 int d1_interp_enabled(void);
+void d1_cloth_tick_boot(void);      // d1interp.c: the cloth step without interpolation
 void d1_mouse_latch_tick(float* in_flight_yaw, float* in_flight_pitch, int reset_only); // d1mouse.c: Phase 4 late-latch
 #include "input_timing.h"
 #define D1_LATE_INPUT_TIMING 1

@@ -50,6 +50,7 @@
 
 #include "d1.h"
 #include "d1preview.h"
+#include "d1rules.h"
 
 #define EB 0x400000ull
 
@@ -95,7 +96,7 @@ enum HandlerId {
     H_PREP_TWIN_BEFORE, H_PREP_TWIN_AFTER,
     H_RIGID_BEFORE, H_RIGID_AFTER, H_RIGID_BLEND,
     H_PREVIEW_BEFORE, H_PREVIEW_AFTER, H_LAYER_BEFORE, H_LAYER_AFTER,
-    H_PACKET_NEW, H_PACKET_NEW_AFTER, H_WORLD_FLIP, H_WORLD_FLIP_AFTER, H_QUEUE_RECORD, H_EMITTER
+    H_PACKET_NEW, H_PACKET_NEW_AFTER, H_WORLD_FLIP, H_WORLD_FLIP_AFTER, H_QUEUE_RECORD, H_EMITTER, H_CLOTH_TICK
 };
 
 enum SiteKind { K_ENTRY, K_ENTRY_SKIP, K_MID, K_WRAP };
@@ -526,6 +527,25 @@ static void on_cloth(InterpRegs* r, float* x) {
     if (!(dt >= 0.0f)) dt = 0.0f;
     if (dt > 0.1f) dt = 0.1f;
     set_xmm0(x, dt);
+}
+
+// Without interpolation (the simulation at the frame rate) the two loads are replaced all the same: the game's
+// own constant (the first load's operand) or the tick length (engine clock *0x26BC880 +0x08) when that is shorter.
+static const InterpSite* cloth_site(void) {
+    const InterpSite* s = k_sites;
+    while (s->id != H_CLOTH) s++;
+    return s;
+}
+static void on_cloth_tick(float* x) {
+    const InterpSite* s = cloth_site();
+    s32 disp;
+    float stock, tick = 0.0f;
+    u64 clock;
+    memcpy(&disp, s->pinned + 4, 4);
+    memcpy(&stock, (const void*)(EB + s->va + s->len + disp), 4);
+    memcpy(&clock, (const void*)(EB + 0x26BC880), 8);
+    if (clock && d1_mem_valid(clock + 8, 4)) memcpy(&tick, (const void*)(clock + 8), 4);
+    set_xmm0(x, d1_cloth_step(stock, tick));
 }
 
 // ------------------------------------------------------------------------------------------
@@ -1307,6 +1327,7 @@ static PS4_SYSV_ABI int interp_handler(InterpRegs* r, float* x, u32 id) {
     case H_UI_GAME:          on_ui_clock(r, x, 0); return 0;
     case H_UI_WALL:          on_ui_clock(r, x, 1); return 0;
     case H_CLOTH:            on_cloth(r, x); return 0;
+    case H_CLOTH_TICK:       on_cloth_tick(x); return 0;
     case H_VIEW_BEFORE:      on_view_before(r); return 0;
     case H_VIEW_AFTER:
         tl_serve = tl_have_late = 0;
@@ -1504,6 +1525,24 @@ static int install_preview_layers(void) {
 }
 
 int d1_interp_enabled(void) { return g_interp_on; }
+
+void d1_cloth_tick_boot(void) {
+    const char* e = getenv("D1_CLOTH_FIX");
+    if (e && *e == '0') return;
+    const InterpSite* c = cloth_site();
+    for (int i = 0; i < 2; i++)  // both loads or neither
+        if (!d1_module_by_addr(EB + c[i].va) || memcmp((const void*)(EB + c[i].va), c[i].pinned, c[i].len)) {
+            d1_log("[rate] cloth step not hooked: unexpected code at eboot+0x%lx", (unsigned long)c[i].va);
+            return;
+        }
+    int ok = 1;
+    for (int i = 0; i < 2; i++) {
+        InterpSite s = c[i];
+        s.id = H_CLOTH_TICK;
+        ok = ok && install_site(&s);
+    }
+    d1_log("[rate] cloth %s", ok ? "steps by the tick length" : "step not hooked");
+}
 
 int d1_interp_boot(void) {
     // Verify F0 frame serial increment (mov rax, [rip+0x1f7b5ad]; inc byte [rax])

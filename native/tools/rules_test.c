@@ -9,6 +9,15 @@ int main(void) {
     assert(!d1_teleport_allowed(NULL) && !d1_teleport_allowed("") && !d1_teleport_allowed("0"));
     assert(d1_language("0") == 0 && d1_language("2") == 2 && d1_language("5") == 5 && d1_language("17") == 17);
     assert(d1_language(NULL) == 1 && d1_language("") == 1 && d1_language("6") == 1 && d1_language("17x") == 1);
+    // cloth: the tick above 30, the game's own step at 30 and below (or with no clock yet)
+    float stock = 1.0f / 30.0f;
+    assert(d1_cloth_step(stock, 1.0f / 60.0f) == 1.0f / 60.0f);
+    assert(d1_cloth_step(stock, 1.0f / 20.0f) == stock && d1_cloth_step(stock, 0.0f) == stock);
+    assert(d1_spinner_phase(2.0) == 60.0f);
+    // two frames at 60 decay as far as one at 30
+    float k = 0.2f, a = d1_cursor_alpha(k, 1.0f / 60.0f);
+    assert(fabsf((1 - a) * (1 - a) - (1 - k)) < 1e-5f && fabsf(d1_cursor_alpha(k, 1.0f / 30.0f) - k) < 1e-5f);
+    assert(d1_cursor_alpha(k, 0.0f) == k && d1_cursor_alpha(1.0f, 0.02f) == 1.0f);
     puts("rules_test: ok");
     return 0;
 }

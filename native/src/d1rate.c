@@ -50,6 +50,7 @@
 //                 it to what it achieves and try higher again later. Default on above 60.
 //                 Not used with interpolation.
 // D1_RATE_RULES=0 leaves the recoil, jump, ground-window, weapon, spinner and cursor rules alone.
+// D1_CLOTH_FIX=0 leaves the cloth step at 1/30 s when the simulation runs at the frame rate.
 // D1_FLIP_IMMEDIATE=0 presents on a 60 Hz timer as before, instead of as each frame arrives.
 #define _GNU_SOURCE
 #include <math.h>
@@ -60,6 +61,7 @@
 #include <unistd.h>
 
 #include "d1.h"
+#include "d1rules.h"
 #include "settings.h"
 
 #define EB 0x400000ull
@@ -172,9 +174,9 @@ static void on_spinner_draw(u64* r, float* x) {
         g_spin_active = 1;
     }
     g_spin_last = t;
-    double phase = (t - g_spin_t0) * 30.0;
+    float phase = d1_spinner_phase(t - g_spin_t0);
     pthread_mutex_unlock(&g_spin_m);
-    x[0] = (float)phase;
+    x[0] = phase;
 }
 
 // gamepad menu cursor smoothing (0xA7E166): the function stores frame dt at [rbp-0xA0] (capped at
@@ -185,11 +187,7 @@ static void on_cursor_drag(u64* r, float* x) {
     u64 rbp = r[11];
     float dt = *(float*)(rbp - 0xA0);
     float* kp = (float*)(rbp - 0xC4);
-    float k = *kp;
-    if (k > 0.0f && k < 1.0f && dt > 0.0f) {
-        float d = dt < 0.034f ? dt : 0.034f;
-        *kp = 1.0f - powf(1.0f - k, d * 30.0f);
-    }
+    *kp = d1_cursor_alpha(*kp, dt);
 }
 
 static const struct { u64 va; u8 width; s32 at30; u8 code[4]; } k_imm[] = {
@@ -215,8 +213,8 @@ static void write_immediates(u32 n, int live) {
 }
 
 static void install_rules(void) {
-    // Loading spinner and menu cursor smoothing run per rendered frame even at native 30 Hz sim.
-    if (g_rules && g_decoupled) {
+    // Loading spinner and menu cursor smoothing run per rendered frame, with or without interpolation.
+    if (g_rules) {
         static const u8 s_spin[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};  // push rbp; mov rbp, rsp; push r15
         static const u8 s_drag[5] = {0xC5, 0xF9, 0x70, 0xE1, 0x01};        // vpshufd xmm4, xmm1, 0x1
         if (code_is(0x7E2CB0, s_spin, 6) && d1_detour(0x7E2CB0, s_spin, 6, on_spinner_draw))
@@ -658,6 +656,7 @@ void d1_rate_boot(void) {
     g_guard = g_decoupled ? 0 : g_set.fps_guard;
     const char* cc = getenv("D1_CLOCK_CONTINUITY");
     if (!g_decoupled && cc && *cc == '1') install_clock_continuity();
+    if (!g_decoupled) d1_cloth_tick_boot();
     install_rules();
     write_immediates((u32)g_target, 0);
     if (g_imm_ok) d1_log("[rate] ground window: %d ticks", ticks_for(4, 30.0f / (float)g_target));
