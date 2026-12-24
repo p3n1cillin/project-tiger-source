@@ -11,6 +11,8 @@
 
 #include "../src/d1rate.c"
 
+D1Settings g_set;
+
 void d1_log(const char* fmt, ...) { (void)fmt; }
 Module* d1_module_by_addr(u64 a) { static Module m; (void)a; return &m; }
 int d1_mem_valid(u64 addr, u64 len) { return addr && len; }
