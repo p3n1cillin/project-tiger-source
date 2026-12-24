@@ -1,6 +1,6 @@
 # Contributor checkpoint — 20 December 2026
 
-Updated: 20 December 2026
+Updated: 23 December 2026
 
 New here? Start with [GETTING-STARTED.md](GETTING-STARTED.md); [ARCHITECTURE.md](ARCHITECTURE.md) and
 [GLOSSARY.md](GLOSSARY.md) explain the pieces and the terms, and [the notes index](../notes/README.md) finds
@@ -19,12 +19,12 @@ retained PS3 implementation targets BLES01857 01.24. **The complete game is not 
 The results below come from bounded local runs with privately supplied inputs, not from an installable
 release.
 
-## What works today (20 December 2026)
+## What works today (23 December 2026)
 
 For testers, in plain words:
 
 - You can start the story missions from the launcher, on the Test server. Most of them load.
-- Two have been finished by a tester: Fist of Crota and The Wakening (The Wakening only by teleporting through doors that stay shut).
+- Fifteen of them have been finished by testers, and so have two strikes: The Devils' Lair and The Summoning Pits (Our servers, 23 December, server log).
 - Most of the others stall at an early objective, or at the last one. The table below says where.
 - Eight missions used to crash as they loaded. They start now, and their waypoint markers are back since 0.1.29 (#1191). Seen in the game on 19 December for two of them (187 and The Coming War, hosted lab run, build 56578). A crash in The Coming War after a short walk was reported before this and has not been checked again.
 - Playing together (beta, 0.1.29): on Our servers players share one server, see each other in the roster, invite each other from the game's own menu and launch missions as a fireteam (#1180, #1187, #1189). Seen in the game on 19 December (build 56578, emulator 6b5caa71): two games, each through its own connection to the hosted server, both on one PC, played Restoration together. Not seen yet: two separate PCs, finishing a mission together, orbs, and meeting others in public areas or the Tower. Progress made there stays there.
@@ -34,7 +34,7 @@ For testers, in plain words:
 - Sandbox commands for a running mission exist for lab and test use (#1244, `D1_SANDBOX=1`, off by default; see [TESTING.md](TESTING.md)).
 - Shaders can be equipped from the menu and colour the armour in the world (#1186). Seen in the game on 19 December (build 56578, emulator cb540999), after a fresh sign-in too.
 - Deleting a Guardian does not work: the character screen offers no delete prompt (seen on 19 December). Making a new Guardian with **+** replaces the saved one.
-- On every mission, enemies do not spawn in public loads, Gold Destination Chests are empty (#1321) and Sparrows cannot be summoned. The special and heavy weapon slots open once a weapon for them is held (#993).
+- On every mission, enemies do not spawn in public loads and Sparrows cannot be summoned. Gold Destination Chests pay again since 23 December (#1665): seen in our lab on Earth, not yet on the other planets (#1321). The special and heavy weapon slots open once a weapon for them is held (#993).
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - A saved Guardian can go from mission to mission in one session: start in Orbit, pick a mission in the Director, and hold **CONTINUE** (triangle) on the rewards screen to return to orbit. Seen in the game on 17 December (hosted lab run, build 56578, emulator release v0.1.23): The Dark Within, then Restoration. The rewards screen of a mission started directly from Missions & strikes still cannot be left (#808).
 - A saved Guardian gets its ship and primary weapon back at sign-in on Our servers (#1041). Seen in the game on 15 December (hosted lab run, build 56578): the saved Guardian's ship drawn in orbit. The primary weapon: the server log of a real sign-in shows the repair; not yet seen in hand.
@@ -70,24 +70,24 @@ For testers, in plain words:
 | The Last Array (172) | completes (played by a tester) | Ends on Our servers (22 December, two runs; again on 23 December with the enemies and steps of #1548: all eight groups at Skywatch appeared and were beaten, server log, closes #924). |
 | The Dark Beyond (174) | completes (played by a tester) | Ends on Our servers (23 December, tester and server log): the first objective advances and all nine steps ran (#921). |
 | The World's Grave (176) | completes (played by a tester) | Ends on Our servers (23 December, server log). Earlier notes: doors on the way stay shut (testers went through them) and the object to scan at the end was missing. |
-| The Sword of Crota (178) | plays partly: stalls at the first objective | The ritual site never updates it. The Hellmouth step now places its two henge waves and moves on when the second is killed (#1194; seen in the game when started at that step, lab run, not played through). The last fight's ogre wait now ignores a count flicker and logs what released each wait (#1048): offline replays only. |
-| Chamber of Night (180) | plays partly: stalls after the boss Ogre (tester, before #898) | A rebuilt mission flow is live since 14 December (#898): in five lab runs with no player input it loaded, ran its steps in order, played the cutscene and completed; the fights were not played, so the tester's findings (enemies short of the room, the Ogre's door late, no objective after it) are not yet seen fixed. |
-| Shrine of Oryx (182) | plays partly: stalls at assassinate the baron | The baron did not spawn for the tester. Ran whole in the lab with the assist on 23 December; not yet played again. |
+| The Sword of Crota (178) | completes (played by a tester) | Ended once on Our servers on 23 December (server log). On 24 December it stopped for another tester at "Slaughter the Hive": the enemies at the overlook appeared only after the player had run past. A fix is being made. |
+| Chamber of Night (180) | completes (played by a tester) | Ends on Our servers (23 December, server log). The earlier findings (enemies short of the room, the Ogre's door late, no objective after it) have not been checked again one by one. |
+| Shrine of Oryx (182) | completes (played by a tester) | Ends on Our servers since the server update of 23 December (tester). Earlier the same day the last fight stopped at a group that stood still. |
 | A Stranger's Call (184) | plays partly: stalls at scan the conflux | The first two objectives complete on their own; the conflux does not spawn. |
 | Ishtar Collective (187) | completes (played by a tester) | Ends on Our servers (23 December, server log), on the tester's third try. Three Fallen could stay in their spawn room. |
-| The Archive (189) | plays partly: stalls at kill all fallen | Not all the Fallen spawn or count. No waypoint markers. Was a crash on load (#805); the newest notes show it starting and exiting cleanly. |
-| Eye of a Gate Lord (193) | plays partly: stalls after the boss | The first objectives complete on their own; the boss comes as soon as the player steps on the plate; the mission does not end when he dies. Was a crash on load (#805). |
+| The Archive (189) | plays partly: stalls at kill all fallen | A tester stopped here again on 23 December: the back group stood where it was placed. Fixed the same day (#1685; the mission ran whole in our lab), not yet played again. |
+| Eye of a Gate Lord (193) | completes (played by a tester) | Ends on Our servers (23 December, server log). Earlier notes: the first objectives complete on their own, and the boss comes as soon as the player steps on the plate. |
 | A Kell Rising (214) | plays partly: stalls at the first objective | The player cannot ride a heavy pike. Spawns too far ahead. Was a crash on load (#805). |
-| Queen's Ransom (218) | plays partly: stalls at cross the chasm | The Vex platforms never appeared for a tester (0.1.36, 22 December). The script now runs them (#1554), and the mission ran whole in the lab with the assist the same day; not yet played again. |
+| Queen's Ransom (218) | plays partly: stalls at skolas' capture | The Vex platforms work for a tester (23 December). The mission did not notice when Skolas was beaten; fixed in #1683 and seen in our lab (he is captured and the mission ends), not yet on Our servers. |
 | Wolves' Gambit (223) | plays partly: stalls at eliminate the fallen | Wrong spawn and first objective; no enemies spawn in Templar's Well. Was a crash on load (#805). |
 | The Coming War (235) | crashes on load | Crashes after the player walks forward for a short while. |
-| Scourge of Winter (191) | plays partly: stalls at take out the kell's guard | The guards do not spawn. |
+| Scourge of Winter (191) | plays partly: stalls in the thieves' den | A tester stopped here on 23 December: two groups of the last wave stood where they were placed, and there were no waypoint markers. The groups have their recorded orders since #1686; the markers come with #1689. Not yet played again. |
 | Exclusion Zone (196) | plays partly: stalls at the first door | No interact prompt. |
 | The Buried City (198) | plays partly: stalls at the first objective | Reaching the Hollows does not update it. |
 | The Garden's Spire (200) | plays partly: stalls at locate the spire | The scan terminal has no prompt. |
 | A Rising Tide (202) | plays partly: stalls at reach the scablands | The first objective never updates. |
 | The Black Garden (204) | plays partly: stalls at the entrance | The portal never opens; no enemies in public loads. |
-| Siege of the Warmind (209) | plays partly: stalls at the final encounter | Doors closed; the final enemies do not behave. No crash is reported any more. |
+| Siege of the Warmind (209) | completes (played by a tester) | Ends on Our servers (23 December, tester and server log). The bunker door opens since #1684. The last fight is not right yet: Omnigul stands there twice and both have to be killed; in the original there is one and she gets away (#928). |
 | The Ruling House (216) | plays partly: stalls after the Wolf Servitor | The kill did not count for the tester. Ran whole in the lab with the assist on 22 December; not yet played again. |
 | The Silent Fang (220) | plays partly: stalls in the final room | A closed gate; the final enemies are incomplete. |
 | Lost to Light (238) | loads only | Wrong place; Baxx spawns but is never taken; doors closed. |
