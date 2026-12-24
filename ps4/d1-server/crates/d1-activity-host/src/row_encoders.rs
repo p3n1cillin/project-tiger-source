@@ -1186,7 +1186,7 @@ impl RowEncoders {
     }
 
     /// The row knobs hold here: what else the scripts of the activities in `D1_AH_SCRIPTS_ROWS_ACTIVITIES` need of a row goes
-    /// out as well (a sequence's switches, a member's behaviour, the volume of a trigger group). Everywhere else each row is
+    /// out as well (a member's behaviour, the volume of a trigger group). Everywhere else each row is
     /// what it was without them.
     pub fn rows(&self) -> bool {
         self.squad_generation || self.hop_ons
@@ -1783,20 +1783,19 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_SEQUENCE) {
                     return e;
                 }
-                self.note_fields_rows(kind, state, &["playing", "target"], &["pairs"]);
-                let rows = self.rows();
+                self.note_fields(kind, state, &["playing", "target", "pairs"]);
                 let mut image = base_a(TAG_SEQUENCE).unwrap_or_else(sequence_default);
                 // The `+8` list: how many switches the sequence has, then a word for each.
                 match state.get("pairs").and_then(Value::as_array).filter(|a| !a.is_empty()) {
                     None => {}
-                    Some(pairs) => match switch_masks(pairs).filter(|_| rows) {
+                    Some(pairs) => match switch_masks(pairs) {
                         Some(masks) => {
                             put_u32(&mut image, 8, masks.len() as u32);
                             for (i, mask) in masks.into_iter().enumerate() {
                                 put_u32(&mut image, 0xC + 4 * i, mask);
                             }
                         }
-                        None => self.not_encoded(kind, "pairs (the +8 list's elements are mapped for switch masks only, and only with the row knobs)"),
+                        None => self.not_encoded(kind, "pairs (the +8 list's elements are mapped for switch masks only)"),
                     },
                 }
                 if let Some(p) = state.get("playing").filter(|p| !p.is_null()) {
@@ -1805,13 +1804,13 @@ impl RowEncoders {
                     let id = p.get("id").and_then(Value::as_u64).unwrap_or(1);
                     let step = (id % 0xFF) as u8;
                     let at = (p.get("startedAt").and_then(Value::as_u64).unwrap_or(u64::from(ctx.stamp_tick)) as u32) & 0x7FFF_FFFF;
-                    // With the row knobs a change while it plays (its switch, its target) is not a new play.
-                    let same_play = rows && image[4] != 0xFF && u32_at(&image, 0) == Some(at);
+                    // A change while it plays (its switch, its target) is not a new play: the original keeps both start and step.
+                    let same_play = image[4] != 0xFF && u32_at(&image, 0) == Some(at);
                     if !same_play {
                         image[4] = if step == image[4] { step.wrapping_add(1) % 0xFF } else { step };
                     }
                     put_u32(&mut image, 0, at);
-                } else if rows {
+                } else {
                     // Stopped (or never played): the live host put it back to no step at no time.
                     put_u32(&mut image, 0, u32::MAX);
                     image[4] = 0xFF;
@@ -3291,7 +3290,9 @@ mod tests {
         let mut e = RowEncoders::new();
         let seq = RowKey { group: 0x992B_B471, kind: 5, index: 4 };
         let idle = e.encode(seq, "sequence", &json!({}), None, CTX, &map);
-        assert_eq!(image(&idle), sequence_default());
+        let mut at_rest = sequence_default();
+        at_rest[..4].fill(0xFF);
+        assert_eq!(image(&idle), at_rest, "never played: no step at no time, as the recordings have it");
         let play = e.encode(seq, "sequence", &json!({"playing": {"id": 1, "startedAt": 305},
             "target": {"bundle": 0x062D, "typeId": 4, "typeIndex": 9}, "pairs": [{"name": 1, "value": 2}]}), None, CTX, &map);
         let i = image(&play);
@@ -3301,6 +3302,15 @@ mod tests {
         let again = e.encode(seq, "sequence", &json!({"playing": {"id": 1, "startedAt": 400}}), Some(&served), CTX, &map);
         assert_ne!(image(&again)[4], 1, "a replay with the same id still moves the step");
         assert_ne!(image(&again)[4], 0xFF);
+        // In every activity, not only where the row knobs hold: a music's parts are switched while it plays, and a stop stops it.
+        let mask = |m: u32| json!({"playing": {"id": 1, "startedAt": 305}, "pairs": [{"name": m, "value": NONE_HASH}]});
+        let three = image(&e.encode(seq, "sequence", &mask(3), None, CTX, &map)).to_vec();
+        let row = Row { has_a: true, has_b: false, a: Some((TAG_SEQUENCE, three.clone())), b: None };
+        let seven = image(&e.encode(seq, "sequence", &mask(7), Some(&row), CTX, &map)).to_vec();
+        assert_eq!((u32_at(&three, 8), u32_at(&three, 0xC), u32_at(&seven, 0xC)), (Some(1), Some(3), Some(7)));
+        assert_eq!((u32_at(&seven, 0), seven[4]), (Some(305), three[4]), "the same play goes on");
+        let stopped = image(&e.encode(seq, "sequence", &json!({"pairs": [{"name": 7, "value": NONE_HASH}]}), Some(&row), CTX, &map)).to_vec();
+        assert_eq!((u32_at(&stopped, 0), stopped[4], u32_at(&stopped, 0xC)), (Some(u32::MAX), 0xFF, Some(7)));
 
         let actor = RowKey { group: 0xFC0E_45A3, kind: 2, index: 39 };
         let unplaced = e.encode(actor, "actor", &json!({"placed": false}), None, CTX, &map);
