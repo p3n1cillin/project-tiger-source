@@ -228,6 +228,7 @@ u32 d1w_tls_slot(void);           // the Win32 TLS slot holding each thread's PS
 void d1w_tcb_set(Tcb* tcb);
 Tcb* d1w_tcb_get(void);
 void d1w_install_crash_handler(void);
+void d1w_end_process(int code);
 int d1w_where(u64 addr, char* buf, size_t n);  // code in a Windows module: "name+0xoffset" (1), else 0
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name);  // [cpu] line
 void d1w_timer_init(void);        // D1_TIMER_RES: 0.5 ms timer resolution, power-throttling opt-out
@@ -282,6 +283,8 @@ PS4_SYSV_ABI int d1_invite_send(const char* session, const char* const* to, int 
 u32 d1_net_self(void);
 const char* d1_nid_name(const char* nid);
 void d1_exit_summary(int code) __attribute__((noreturn));
+void d1_end_process(int code) __attribute__((noreturn));  // at once, without the summary
+void d1_game_report_begun(void);  // loader.c: this thread writes the game's own crash report
 extern const char* g_app0;   // the game folder
 extern const char* g_base;   // optional base-game directory (when the update is a separate folder)
 extern const char* g_userdir; // writable dir for /data, /temp0, /download0, savedata

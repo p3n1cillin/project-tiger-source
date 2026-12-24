@@ -747,6 +747,8 @@ static LONG CALLBACK crash_veh(EXCEPTION_POINTERS* ep) {
     d1_crash_report(what, c->Rip, fault, c->Rsp, c->Rax, c->Rdi, c->Rsi, code);
     return EXCEPTION_CONTINUE_SEARCH;  // not reached: d1_crash_report exits
 }
+void d1w_end_process(int code) { TerminateProcess(GetCurrentProcess(), (UINT)code); }
+
 void d1w_install_crash_handler(void) { AddVectoredExceptionHandler(1, crash_veh); }
 
 #endif

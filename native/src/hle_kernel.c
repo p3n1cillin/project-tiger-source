@@ -1442,6 +1442,7 @@ static int do_open(const char* path, int flags, int mode) {
     host_path(path, hp, sizeof hp);
     int fd = open(hp, bsd_open_flags(flags), mode ? mode : 0644);
     if (fd >= 0) d1_status_note_file(path);
+    if (fd >= 0 && (flags & 3) && strstr(path, "/report_in_progress.txt")) d1_game_report_begun();
     if (g_verbose >= 1) {
         if (fd >= 0) d1_log("[fs] open %s -> fd %d", path, fd);
         else d1_log("[fs] open %s failed: %s", path, strerror(errno));

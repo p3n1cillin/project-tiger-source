@@ -43,12 +43,21 @@ int main(void) {
     code[0x833455] ^= 1;
     assert(!guard_render_object(&unused) && code[0x833411] == original);
     code[0x833455] ^= 1;
+    // The halt on a long pause: its je becomes a jmp to the same place, only where every byte is the known one.
+    assert(!mprotect(code + 0x92A000, 4096, PROT_READ | PROT_WRITE | PROT_EXEC));
+    code[0x92A869] ^= 1;
+    assert(hitch_halt() == -1 && code[0x92A876] == 0x84);
+    code[0x92A869] ^= 1;
+    assert(!setenv("D1_HITCH_HALT", "1", 1));
+    assert(hitch_halt() == 1 && code[0x92A876] == 0x84);
+    assert(!unsetenv("D1_HITCH_HALT"));
     assert(!setenv("D1_CRASH_GUARDS", "0", 1));
     d1_guards_install();
     assert(!g_counts && code[0x833411] == original);
     assert(!unsetenv("D1_CRASH_GUARDS"));
     d1_guards_install();
     assert(g_counts && code[0x833411] == 0xE9);
+    assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
     // the render guards: every site's bytes are the real executable's
     assert(code[0x935322] == 0xE9 && code[0x935341] == 0xE9 && code[0x7D6AA6] == 0xE9 && code[0x3458D3] == 0xE9);
     u64 rax = 1;
