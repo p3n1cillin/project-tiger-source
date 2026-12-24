@@ -229,6 +229,10 @@ def hideout_reached():
 def entered():
     return sq_fallen_defense[0].area_entered()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_fallen_defense[0].area_passed()
+
 # objects of the area: the rows are the content's, the step they are placed in is ours
 def place_area_5():
     siva_tendril_cloud[0].o_siva_tendril_cloud.create()

@@ -57,6 +57,10 @@ def place_cages():
     o_m02_antenna1_cage.create()
     o_m02_antenna2_cage.create()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return o_m02_antenna1_cage.area_passed()
+
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_2():
     o_m02_antenna2_cage.create()

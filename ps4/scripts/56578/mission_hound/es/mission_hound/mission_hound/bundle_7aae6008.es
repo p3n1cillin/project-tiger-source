@@ -251,6 +251,10 @@ def top_cleared():
 def entered():
     return hound_bunker_ext_vandal_1_squad.area_entered()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return hound_bunker_ext_vandal_1_squad.area_passed()
+
 # objects of the area: the rows are the content's, the step they are placed in is ours
 def place_area_4():
     bunker_int_destruct_1.o_siva_tendril_cloud.create()

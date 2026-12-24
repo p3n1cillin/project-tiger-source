@@ -395,6 +395,10 @@ def tank_cleared():
 def entered():
     return hound_trench_1_dreg_squad.area_entered()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return hound_trench_1_dreg_squad.area_passed()
+
 # objects of the area: the rows are the content's, the step they are placed in is ours
 def place_area_5():
     turret_aagun_destruct_1.o_siva_tendril_cloud.create()

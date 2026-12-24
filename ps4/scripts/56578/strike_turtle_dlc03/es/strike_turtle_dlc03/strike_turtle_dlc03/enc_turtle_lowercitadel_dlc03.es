@@ -293,6 +293,10 @@ script sc_lower():
 def lower_cleared():
     return lower_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_hall_wizard.area_passed()
+
 # objects of the area: the rows are the content's, the step they are placed in is ours
 def place_area_3():
     pf_siva_tendril_cloud[0].o_siva_tendril_cloud.create()

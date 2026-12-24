@@ -22,6 +22,7 @@
 mars_portal_2_objective_nav pf_obj_mesa_garage
 encounter_handle enc_gatehouse_portal2
 encounter_handle bundle_77e0c26a
+encounter_handle enc_gatehouse_outer_portal2
 encounter_handle bundle_83f52850  # recorded sequences
 
 script init(): pass
@@ -46,7 +47,8 @@ script main():
     if used:
         sleep(3.2)
     else:
-        sleep_until(enc_gatehouse_portal2.cave_cleared())  # stand-in, ours: with no use reported it stands until the cave is clear
+        # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+        sleep_until(enc_gatehouse_portal2.cave_cleared() or enc_gatehouse_outer_portal2.passed())  # stand-in, ours: with no use reported it stands until the cave is clear
     pf_obj_mesa_garage.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

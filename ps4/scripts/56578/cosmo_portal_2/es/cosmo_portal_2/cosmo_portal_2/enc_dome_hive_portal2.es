@@ -598,6 +598,10 @@ def open_recorded_5():
     o_device_control_invisible.create()
     o_device_control_invisible.set_device_position(1)
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_ground_hive01.area_passed()
+
 # volume switches as a recording of the original does them
 def zones_boss():
     tg_strike_boss.activate()

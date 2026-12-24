@@ -239,3 +239,7 @@ script sc_pad():
 
 def pad_cleared():
     return pad_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_strike01.area_passed()

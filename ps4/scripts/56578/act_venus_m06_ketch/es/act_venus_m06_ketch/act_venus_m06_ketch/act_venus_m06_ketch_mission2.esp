@@ -41,7 +41,8 @@ script main():
     pf_infiltrate_ketch.announce()
     pf_infiltrate_ketch._player_objective.nav_point_activate(ap_ketch)  # waypoint: the live capture's
     bundle_3a9ab084.begin_fight()
-    sleep_until(bundle_3a9ab084.cleared())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_3a9ab084.cleared() or enc_ketch_m06.passed())
     pt_ketch.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_ketch.is_triggered() or enc_ketch_m06.entered())

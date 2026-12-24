@@ -570,3 +570,7 @@ script sc_arena_boss():
 
 def arena_boss_dead():
     return arena_boss_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_taken_outpost_garage.area_passed()

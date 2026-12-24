@@ -302,6 +302,10 @@ script sc_defence():
 def defence_cleared():
     return defence_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return guard1_squad.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

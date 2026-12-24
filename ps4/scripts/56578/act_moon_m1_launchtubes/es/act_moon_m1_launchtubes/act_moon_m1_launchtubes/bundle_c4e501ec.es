@@ -69,6 +69,10 @@ def disarm_console():
     if pf_placement_m1_terminal.used():
         pf_placement_m1_terminal.scan(0.3, 10)
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return pf_placement_m1_terminal._object.area_passed()
+
 # recorded opening orders: made as the phase starts, opened at the step below
 def make_recorded_3():
     o_m01_guardian_cage.create()

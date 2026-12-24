@@ -1151,6 +1151,10 @@ script sc_boss():
 def boss_dead():
     return boss_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_ground_hive01.area_passed()
+
 # objects of the area: the rows are the content's, the step they are placed in is ours
 def place_area_7():
     pf_siva_tendril_cloud[0].o_siva_tendril_cloud.create()
