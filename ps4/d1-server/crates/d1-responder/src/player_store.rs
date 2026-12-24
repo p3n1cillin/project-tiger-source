@@ -1657,18 +1657,18 @@ pub const FIRST_ITEM_SOID: u64 = 0xD100_0000_0000_0601;
 
 /// Glimmer's 56578 content index (the account's slot 308 holds it).
 pub const GLIMMER_CONTENT: u16 = 869;
-/// ⭐ D1's Glimmer cap: 25,000 (the manifest's `maxStackSize`, `rewards::currencies::cap`; the
-/// live Tower capture's wallet stopped there, notes/d1-live-captures-patrol-tower-2026-11-06.md).
-/// Glimmer beyond it is lost, as in the game.
-pub const GLIMMER_CAP: u32 = 25_000;
+/// Silver Dust's 56578 content index. It lies in bucket 0x1d, among items that are no currency.
+const SILVER_DUST_CONTENT: u16 = 6189;
 
-/// `after` for `content` once its cap holds: a gain stops at the cap (a wallet already above it,
-/// from an older record, is not taken down), a spend is never changed.
+/// `after` for `content` once its cap holds: a gain of a currency or material (the wallet buckets 0x1f to 0x23, 0x05,
+/// and Silver Dust) stops at the item's `max_stack`, what is beyond it is lost (a wallet already above it, from an
+/// older record, is not taken down); a spend is never changed. Glimmer: 25,000, where the wallet of the live Tower
+/// capture stopped too (notes/d1-live-captures-patrol-tower-2026-11-06.md).
 pub fn capped(content: u16, have: u32, after: i64) -> i64 {
-    if content == GLIMMER_CONTENT && after > i64::from(have) {
-        after.min(i64::from(GLIMMER_CAP.max(have)))
-    } else {
-        after
+    let row = crate::tables::tables().items.get(&content).filter(|r| content == SILVER_DUST_CONTENT || matches!(r.bucket, 0x05 | 0x1f..=0x23));
+    match row {
+        Some(r) if after > i64::from(have) => after.min(i64::from(r.max_stack.max(have))),
+        _ => after,
     }
 }
 
@@ -10908,7 +10908,7 @@ mod tests {
         s.record.account.slots.insert(308, (GLIMMER_CONTENT, 24_500));
         run(&mut s, Command::Activity(28));
         let paid = run(&mut s, Command::Complete(28));
-        assert_eq!((paid, s.currency(GLIMMER_CONTENT)), (Some(1_000), GLIMMER_CAP), "the cap holds");
+        assert_eq!((paid, s.currency(GLIMMER_CONTENT)), (Some(1_000), 25_000), "the cap holds");
         s.record.account.slots.clear();
         run(&mut s, Command::Activity(29));
         let paid = run(&mut s, Command::Complete(29));
