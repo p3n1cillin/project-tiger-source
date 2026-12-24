@@ -5,8 +5,8 @@
 BullShcript source for the reworked The Undying Mind (world `mars_portal_3_com01`; activity 77 and the playlist
 and Nightfall activities that name the same world). It is **ours**, written for this project from the rows of the
 content export alone, the way the folders beside it were (read `../cosmo_portal_2/README.md` for the method). It
-is not Bungie's script and nothing here is copied from one (the activity host starts it with its own start-only stub, the "start-only stub; the scripts do not drive the lifetime" path in tools/script-host). **This world has no authored base script of ours to reuse** (`mars_portal_3` is
-not a folder here), so this is the first one for its encounters. Load it with
+is not Bungie's script and nothing here is copied from one (the activity host starts it with its own start-only stub, the "start-only stub; the scripts do not drive the lifetime" path in tools/script-host). Its encounters are its own: only the order of the
+phases comes from the base strike's folder, `../mars_portal_3`. Load it with
 `D1_SCRIPTS_DIR_FOR=mars_portal_3_com01=<this folder>`.
 
 Offline results only: the replay below is a unit test on the content export, with no emulator, no client and no
@@ -16,12 +16,9 @@ player. Nothing here says the strike works in game.
 
 Labels: **row** = a row of the 56578 content export; **ours** = an arrangement we chose; **inferred** = a reading
 of ours with the way to confirm it; **open value** = a number no row gives, a placeholder of ours. **There is no
-live capture for this world.** The order of the phases comes from the phase rows' names and members alone, and is
-**inferred**: the rows say `phase_hypogeum`, `phase_lowergarden`, `phase_uppergarden`, `phase_upper_uppergarden`,
-`phase_boss` and `phase_end` in no order, and the order of this README is the one the names and members suggest
-(the lower garden's last objective goes to the upper garden, the upper garden's `upper_uppergarden` phase follows
-it, the boss phase holds a location `hypogeum`, `phase_end` has no rows). If the lab shows another order, the
-`@phase` lines of the root are the only thing to change. No capture is cited and no community source was consulted.
+live capture for this world.** The start and the order of the phases are **inferred** from the base strike
+(`../mars_portal_3`), whose recordings start in the lower garden and end in the Hypogeum: the rows here have the same
+phases, and give no order themselves. No community source was consulted.
 
 ## Bundle names
 
@@ -45,29 +42,29 @@ in the export (its name did not match a slice set's region in our name search); 
 
 | # | Phase row | Region | Objectives (rows) and flow |
 |---|---|---|---|
-| 1 | `phase_hypogeum` | `hypogeum` | `pf_objective_gate` (goto, own volume); the entry squads ride with the walk (ours); the phase ends at the gate whether or not they are down |
-| 2 | `phase_lowergarden` | `lowergarden` | `pf_objective_lower`, `_lower_gate`, `_lower_taken_kill`, `_lower_taken_polyps`, `_lower_taken_boss`, then `_upper` (a trigger bound to the phase's location `uppergarden`) |
-| 3 | `phase_uppergarden` | `uppergarden` | `pf_objective_gate` (goto, own volume); the climb's squads ride with the walk (ours); the phase ends at the gate whether or not they are down |
-| 4 | `phase_upper_uppergarden` | `uppergarden` | `pf_objective_kill` (the exterior), `_cyclops`, `_taken_int` (goto, own volume), `_taken_necro` (the interior) |
+| 1 | `phase_lowergarden` | `lowergarden` | `pf_objective_lower`, `_lower_gate`, `_lower_taken_kill`, `_lower_taken_polyps`, `_lower_taken_boss`, then `_upper` (a trigger bound to the phase's location `uppergarden`) |
+| 2 | `phase_uppergarden` | `uppergarden` | `pf_objective_gate` (goto, own volume); the climb's squads ride with the walk (ours); the phase ends at the gate whether or not they are down |
+| 3 | `phase_upper_uppergarden` | `uppergarden` | `pf_objective_kill` (the exterior), `_cyclops`, `_taken_int` (goto, own volume), `_taken_necro` (the interior) |
+| 4 | `phase_hypogeum` | `hypogeum` | `pf_objective_gate` (goto, own volume); the entry squads ride with the walk (ours); the phase ends at the gate whether or not they are down |
 | 5 | `phase_boss` | `hypogeum` | `pf_objective_kill_a`: the boss intro, the polyp groups, then the boss (`sq_boss`, hydra member) |
 | 6 | `phase_end` | `hypogeum` | no rows: `set_activity_complete()`; `end_game(30)` |
 
 Which squads go with which objective, the order inside a phase, and that the encounter's volumes (`pt_*`) gate the
 fights in the order of their names are **ours** (the rows give none). The Vex and Taken variants of each room are
-both played (the phase's objectives name the Taken ones, `*_taken_*`; the rest are plain). Start: the first phase's
-region, `hypogeum`; the client's activity table gives this world a stand-in start (slice set 0), so the start is
-inferred.
+both played (the phase's objectives name the Taken ones, `*_taken_*`; the rest are plain). Start: the lower garden,
+where the base strike's recordings start.
 
-A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run. The figures below predate it (the goto phases now end earlier, so the later times are shorter) and are not recomputed.
+A phase whose objective ends at a place (a player trigger row) ends when the party reaches that place and does not also wait for the fight beside it (the fight keeps running on its own thread); the rule is ours, inferred from the objective ending in a trigger row and from a tester's run.
 
-Replay (script seconds, from the test): `phase_lowergarden` begins at 127, `phase_uppergarden` 529,
-`phase_upper_uppergarden` 672, `phase_boss` 1005, `phase_end` 1239, `activity_complete` at about 1239 s with 59
-assists. 250 declared members all bind to a row of their bundle with the row's type; "is not a row" count: 0.
+Replay (script seconds, from the test): `phase_lowergarden` begins at 0, `phase_uppergarden` 406,
+`phase_upper_uppergarden` 428, `phase_hypogeum` 761, `phase_boss` 783, `phase_end` 1008, `activity_complete` at about
+1008 s with 59 assists. 250 declared members all bind to a row of their bundle with the row's type; "is not a row" count: 0.
 
 ## Values that are not content rows
 
 - 15 s: how long an objective's lines may hold it (open value, placeholder of ours); 30 s: how long a boss's
   `is_alive()` is waited on before its death is (ours); `end_game(30)` follows the #506 scripts' usage, unverified (e.g. cosmo_portal_2, which this folder follows).
+- 120 s: how long the opening waits for somebody at the gate once the lower garden is cleared (ours, as in the base strike).
 - Test budgets (assist 20 s, 7200 s limit) are ours.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags are unknown.
 
@@ -78,7 +75,7 @@ assists. 250 declared members all bind to a row of their bundle with the row's t
   containment wall, the boss chest (`o_boss_chest`), the nightfall controller, the AI objectives, the squad groups
   (the rows list no children), the kill volumes, the mines and ammo props, the dialogue triggers of the audio bundle.
 - The phase bundle's location `phase_boss.hypogeum` is declared or ignored, not used. The objectives' own nav points are shown (an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done).
-- Whether the Hypogeum is the first phase's region (the order above is inferred; see Provenance).
+- Whether the rework starts and goes on as the base strike does (see Provenance).
 
 ## Run it
 

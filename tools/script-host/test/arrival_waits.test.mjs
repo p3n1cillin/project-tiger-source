@@ -24,9 +24,7 @@ const skip = !bundlesPathFor("moon_raid_1") ? "no content export (set D1_BUNDLES
 if (skip) console.log(`# arrival_waits skipped: ${skip}`);
 
 // Left as they are, "world phase": why.
-const LEFT_OUT = new Map([
-  ["mars_portal_3_com01 2", "the phase has its boss (the taken boss): arrival elsewhere must not be read as a way past it"],
-]);
+const LEFT_OUT = new Map();
 const SPOT = /^[\w.\[\]]+\.(reached|is_triggered|was_entered|test_any_inside)\(\)$/;
 
 // Every phase followed by a phase in another region that loads a bundle of this world no earlier region loads.
