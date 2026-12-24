@@ -57,7 +57,7 @@ export function ServersScreen({ state, onAction, nav }: ServersScreenProps) {
             onChange={(servers) => onAction({ type: "settings/set-servers", payload: { servers } })}
           />
           <p className="-mt-3 mb-5 text-xs text-muted">
-            {state.thisPcWhy || "\"This PC\" needs the one-time network setup and prepared game data."} Setup prepares what is chosen here. Each Play button on the home
+            {state.thisPcWhy || "\"This PC\" needs prepared game data. Nothing in Windows is changed."} Setup prepares what is chosen here. Each Play button on the home
             screen chooses its own servers.
           </p>
           <div className="mb-5">

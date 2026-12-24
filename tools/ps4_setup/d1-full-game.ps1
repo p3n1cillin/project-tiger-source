@@ -544,6 +544,8 @@ elseif ($Only -ne 'emulator') {
 }
 if (L 'CLIENT_PATCH') { $bootArgs += @('-ClientPatch', (L 'CLIENT_PATCH')) }
 if ((L 'OPERATOR_INPUT' '1') -eq '1') { $bootArgs += '-OperatorInput' }
+# This PC from the launcher (-Set launch:LOCAL_CONTAINED=1): the boot uses the emulator's contained network when it carries one.
+if (-not $Hosted -and (L 'LOCAL_CONTAINED') -eq '1') { $bootArgs += '-LocalContained' }
 if ($Only -eq 'servers') { $bootArgs += '-NoEmulator' }
 if ($Only -eq 'emulator') { $bootArgs += '-NoServers' }
 $bootLine = 'pwsh ' + (($bootArgs | ForEach-Object { Q $_ }) -join ' ')

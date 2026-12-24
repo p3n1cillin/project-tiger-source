@@ -50,9 +50,9 @@ before you start.
   The 1.33 update was not found next to it." instead of carrying on as if it were fine. A base that is already 01.33
   gets no message.
 - A tester key from our Discord: type `/tester-key` there. You paste it into the launcher once. Only needed when playing on our hosted servers (not needed for **This PC**).
-- Only for "This PC" (the section after this one): plenty of free disk space for the prepared game data, and administrator
-  rights, once, for the network setup. Windows asks you with its own permission prompt (UAC); the launcher never asks a
-  second time in the same run.
+- Only for "This PC" (the section after this one): plenty of free disk space for the prepared game data. With the current
+  emulator it needs no administrator rights and changes no network setting in Windows. (With an older emulator it needs the
+  one-time network setup, and Windows asks with its own permission prompt.)
 
 ## Step by step
 
@@ -100,7 +100,7 @@ report is still possible without a trace. Withdrawing takes effect from your nex
 
 ## Playing on This PC
 
-Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed)**) or under **Settings -> Servers**, to run the game's servers on your own PC instead of using ours (no Discord tester key needed). It needs the one-time network setup (below) and prepared game data. Everything in this section only applies then.
+Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed)**) or under **Settings -> Servers**, to run the game's servers on your own PC instead of using ours (no Discord tester key needed). It needs prepared game data and nothing else: the game's network is private inside the emulator, so no network adapter, hosts file or firewall rule is set up and no administrator prompt appears. (Only an older emulator needs the one-time network setup below; its steps and checks then show as well.) Everything in this section only applies to This PC.
 
 1. Download `ProjectTiger-tester-<version>.zip` from the GitHub release and unzip it to a folder with a
    short path, on a normal drive (not a network or WSL path). `RELEASE.txt` inside lists the exact source
@@ -108,13 +108,13 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
 2. Run `Destiny.exe`. The first time, with no game dump set, the Setup window opens by itself ("Let's get your
    game ready"). The home screen has a **Setup** tile and a status pill at the top right ("Setup needed" or "Setup
    complete") to open it again. Until setup is done, the home screen's main button names the next step: **Find your
-   game**, **Prepare game data**, **Set up the network (needs admin once)** (or **Open Setup** if something that
+   game**, **Prepare game data** (or **Open Setup** if something that
    should come with the release is missing), then **Play**.
-3. In the Setup window, press the big button, **Set up everything**. A row of four marks under it shows where it
-   is: **Find your game**, **Prepare game data**, **Set up the network**, **Check everything**. The button reads
+3. In the Setup window, press the big button, **Set up everything**. A row of marks under it shows where it
+   is: **Find your game**, **Prepare game data**, **Check everything** (with an older emulator, **Set up the network** before the last). The button reads
    **Setting up...** while it works. After finding your game it runs the checks first and only does what they say is
-   missing: it prepares the game data only when `manifest` or `eboot_elf` fails, and sets up the network only when
-   `network` fails, then checks again. On a second run, or on a PC whose network is already set up, steps are skipped.
+   missing: it prepares the game data only when `manifest` or `eboot_elf` fails, and (older emulator) sets up the network only when
+   `network` fails, then checks again. On a second run steps are skipped.
    1. **Find your game.** It looks for your dump (see "Finding your dump" below). One supported dump is filled in
       for you. If several are found, it stops and asks you to pick one from the **Games found** list. Press **Use this**,
       then **Set up everything** again to carry on.
@@ -124,11 +124,11 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
       file that does not match is deleted. Both files are private to you: never post them. Your dump is not changed.
       This can take a while: keep the window open. The files are about 30 MB; the window warns when the data
       folder's drive has less than 1 GB free.
-   3. **Set up the network.** Windows asks for permission once (UAC). Setup waits up to ten minutes for it to
+   3. **Set up the network** (older emulator only). Windows asks for permission once (UAC). Setup waits up to ten minutes for it to
       finish, then checks again. It adds the virtual network adapter itself; see below for what it changes.
-   4. **Check everything.** It runs the twelve checks and shows one row each: `pwsh`, `game`,
+   4. **Check everything.** It runs the checks and shows one row each: `pwsh`, `game`,
       `eboot_pin`, `param_sfo`, `packages`, `modules`, `manifest`, `eboot_elf`, `emulator`, `emulator_config`,
-      `servers` and `network`. (`emulator_config` passes when the emulator has no settings file yet: it is created
+      `servers` (and `network` with an older emulator). (`emulator_config` passes when the emulator has no settings file yet: it is created
       the first time you press Play. If it fails, press **Play** once; see "What the launcher changes in the
       emulator's settings" below.)
    5. When every check passes, Setup shows "Everything is ready. Taking you to Play..." and opens the home screen with
@@ -147,7 +147,7 @@ Choose **This PC** on the Setup screen (**Play on this PC instead (no key needed
    it). Passing rows are listed below, one line each. Press **Check again** after a fix of your own.
 5. The manual route still works. Under the big button are the boxes **Game dump** (the CUSA00219 folder, or the
    folder that holds it) and **Data folder** (where game data and run files are kept), each with **Browse...**, and
-   four single-step buttons: **Find my game**, **Prepare data**, **Set up network** and **Check again**. Use them if
+   single-step buttons: **Find my game**, **Prepare data**, **Set up network** (older emulator only) and **Check again**. Use them if
    **Set up everything** stops, or to choose a dump yourself. Choosing a supported dump saves your paths and runs
    the checks. **Games found** and **Show checks** switch the right-hand panel between the list of dumps and the
    checks.
@@ -205,7 +205,7 @@ Delete the line to go back to Our servers.
 
 ## What the network setup changes
 
-Our servers with the current emulator (its file holds the text `D1_NET_CONTAINED`) need none of this: the game's network is private inside
+Our servers and This PC with the current emulator (its file holds the text `D1_NET_CONTAINED`) need none of this: the game's network is private inside
 the emulator and nothing is added to Windows. If you ran the network setup earlier, its redirect lines are still in the Windows hosts file.
 Setup then shows an "Old network setup" note (a warning, it never stops you) with a **Remove it** button, and Play says the same in its log:
 the lines are no longer needed and can stop other games from signing in. **Remove it** runs `d1-lab-net-remove.cmd` (below) after Windows'

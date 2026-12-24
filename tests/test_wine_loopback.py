@@ -112,7 +112,7 @@ Set-D1NetHostPortsEnv '20080,20443'
 
     def test_boot_wiring(self):
         text = BOOT.read_text(encoding='utf-8')
-        decide = text.index("Assert-D1ContainedHostBindable $ContainedHost (Test-D1ContainedCapable $exe 'D1_NET_HOST_PORTS')")
+        decide = text.index("Assert-D1ContainedHostBindable $ContainedHost ($Hosted -and (Test-D1ContainedCapable $exe 'D1_NET_HOST_PORTS'))")
         self.assertLess(decide, text.index('$target = if ($Contained)'))
         self.assertLess(decide, text.index("Write-D1BootProgress 'servers ready (hosted)'"))
         self.assertIn("using 127.0.0.1 with ports $HostPorts", text)

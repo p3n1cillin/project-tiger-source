@@ -24,9 +24,9 @@
 #
 # Per-run knobs (environment or linux.env):
 #   D1_LINUX_EMU_ENV="K=V K=V"  extra emulator knobs after the profile's, e.g. "D1_FPS=30 D1_DRAW_STATS=1"
-#   D1_LINUX_NET=auto|contained|lab  which network the emulator uses. auto: run uses the lab network that net-up makes (the
-#                               contained network for This PC is untested: opt in with contained); hosted uses the emulator's
-#                               own contained network when its binary has one, else the lab network
+#   D1_LINUX_NET=auto|contained|lab  which network the emulator uses. auto: the emulator's own contained network when its
+#                               binary has one (This PC and hosted; nothing is set up on the system), else the lab network
+#                               that net-up makes
 #
 # Settings come from the environment or ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env (KEY=VALUE lines):
 #   D1_GAME        the base dump folder (holds eboot.bin, sce_sys, packages)
@@ -183,9 +183,8 @@ emu_has() { [[ -f "$EMU_GREP" ]] && grep -aq -- "$1" "$EMU_GREP"; }
 
 # Which network the emulator runs on: contained (its own, no root) or lab (alias + hosts redirects, net-up).
 NET=lab; OFFSET=0; HOST_IP="$LAB_IP"
-choose_net() { # $1 = local (This PC: auto means lab) or hosted (auto means contained when the emulator has it)
-    local want="${D1_LINUX_NET:-auto}" kind="${1:-local}"
-    [[ "$want" != auto || "$kind" != local ]] || want=lab
+choose_net() { # auto means contained when the emulator has it (This PC and hosted alike)
+    local want="${D1_LINUX_NET:-auto}"
     case "$want" in auto|contained|lab) ;; *) say "d1-linux: D1_LINUX_NET must be auto, contained or lab" >&2; return 1 ;; esac
     if is_native_emu; then
         [[ "$want" != contained ]] || { say "d1-linux: D1_LINUX_NET=contained does not go with d1native: it has no contained network on Linux. Remove D1_LINUX_NET (d1native then uses the lab network, net-up), or play with the emulator" >&2; return 1; }
@@ -765,8 +764,8 @@ cmd_run() {
     for s in shadnet-server d1-responder d1-activity-host; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cd $D1_SRC/ps4/d1-server && cargo build --release"; done
     [[ -x "$EMU_EXE" ]] || die "no emulator at $EMU_EXE: build the emulator (linux/README.md)"
     has_cmd openssl || die "openssl is needed (a short-lived certificate for the sign-on names)"
-    choose_net local || exit 1
-    [[ "$NET" != contained ]] || say "NOTE: This PC on the emulator's contained network is untested (D1_LINUX_NET=contained); the lab network is the tried route."
+    choose_net || exit 1
+    [[ "$NET" != contained ]] || say "NOTE: This PC on the emulator's contained network is new on Linux; D1_LINUX_NET=lab (after net-up) is the older route."
     check_net
     # Leftovers of an earlier run that ended without its cleanup (terminal closed): only the pids that run wrote down.
     stop_leftovers "$bin"
@@ -1223,8 +1222,8 @@ cmd_status() {
     say "ports below 1024 for ordinary programs: $( low_ports_ok && echo yes || echo "no (start $(port_start))" ) (only needed for the lab network)"
     resolve_emu 2>/dev/null || true
     if [[ -n "${D1_EMU:-}" && -f "$EMU_EXE" ]]; then
-        choose_net hosted 2>/dev/null || true
-        say "emulator: $EMU_EXE; network for hosted: $NET$( (( OFFSET > 0 )) && echo ", ports 80/443 at +$OFFSET" ); for run (This PC): $( [[ "${D1_LINUX_NET:-auto}" == contained ]] && echo "contained (untested)" || echo lab )"
+        choose_net 2>/dev/null || true
+        say "emulator: $EMU_EXE; network: $NET$( (( OFFSET > 0 )) && echo ", ports 80/443 at +$OFFSET" )"
     else
         say "emulator: not found (set D1_EMU to the folder holding shadps4; linux/README.md says how to build it)"
     fi

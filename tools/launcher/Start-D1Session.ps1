@@ -45,9 +45,9 @@
   with the run's ${RUN} placeholder); mission1 into its session folder (<staging>\<name>), because the contained boot's own folder is named
   only when it starts. The lab does not pass it: no play trace unless a D1_PLAYTRACE setting asks.
 
-  This script changes no firewall rule, adapter, hosts entry or system setting. The contained boot
-  checks the lab network itself and refuses to start without it (tools/ps4_setup/d1-lab-net.cmd,
-  set up once by you; docs/full-game-test.md).
+  This script changes no firewall rule, adapter, hosts entry or system setting. This PC sessions pass the contained boot
+  -LocalContained: an emulator with its own contained network needs nothing set up. With an older one the boot checks the lab
+  network and refuses to start without it (tools/ps4_setup/d1-lab-net.cmd, set up once by you; docs/full-game-test.md).
 
   -DryRun prints what would run, and starts nothing and writes nothing in the lab (the generated
   profile of a dry run goes to the temp folder and is removed).
@@ -457,6 +457,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             "launch:RELAY_INSTALL_ID=$($relay.InstallId)", "launch:RELAY_RELEASE=$($relay.Release)", "launch:RELAY_SESSION=$($relay.Session)")
         if ($ItemsPort -gt 0) { $set += "launch:RELAY_ITEMS_PORT=$ItemsPort" }   # d1-full-game.ps1 -> the boot's -RelayItemsPort (the relay client's --items-port)
     }
+    if (-not $Hosted) { $set += 'launch:LOCAL_CONTAINED=1' }   # This PC changes nothing in Windows: the boot's -LocalContained
     $planned = @()   # what a dry run says it would write
 
     if (($Session -eq 'orbit' -or $shared) -and $Hosted) { }   # the served Guardian is the hosted servers' own: nothing to build here
@@ -707,6 +708,7 @@ if ($Hosted) {
 # Settings "Frame rate above 30": the 60 Hz engine clock patch instead of d1-lab-served.ps1's default (the stock 30 Hz one).
 $fps60 = ($own['D1_LAUNCHER_FPS60'] -and $own['D1_LAUNCHER_FPS60'] -ne '0') -or $nativeRun
 if ($fps60) { $agr += @('-ClientPatch', (Join-Path $Repo 'ps4\patches\CUSA00219-56578-lab-orbit-60hz.xml')) }
+if (-not $Hosted) { $agr += '-LocalContained' }   # This PC changes nothing in Windows: the boot's -LocalContained
 if (Test-D1TesterMode) { $agr += '-NoAutoSkip' }   # tester sessions: cutscenes play and the player skips (the lab keeps auto-skipping)
 $watch = @($pwsh, '-NoProfile', '-File', (Join-Path $SetupRun 'd1-agr-postgame-watch.ps1'), '-Name', $Name)
 

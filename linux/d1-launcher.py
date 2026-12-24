@@ -4038,7 +4038,7 @@ class Launcher(QMainWindow):
             form.addRow("", b)
             self.f[NET_KEY] = QComboBox()
             self.f[NET_KEY].addItems(["", "contained", "lab"])
-            label_row(form, "Network", self.f[NET_KEY], "Blank = automatic (the emulator's own network, or the lab network on This PC).")
+            label_row(form, "Network", self.f[NET_KEY], "Blank = automatic (the emulator's own network when it has one, else the lab network).")
             cl.addWidget(self.dev_box)
             self.dev_row.setVisible(REL is not None)
             self.dev_toggle.toggled.connect(self.on_dev_toggle)
@@ -4445,12 +4445,13 @@ class Launcher(QMainWindow):
         contained, low_ports = emu_contained(env)
         peers = not hosted or peers_up()                      # the shared set's addresses, whatever network the emulator uses
         net = lab_up() and hosts_set() and peers
-        if hosted and contained and peers:
+        own_net = contained and (hosted or not MAC)           # d1-mac.sh's This PC still needs net-up
+        if own_net and peers:
             out["network"] = ("na", "not needed: this emulator carries its own network")
         else:
             out["network"] = ("ok", "set up") if net else ("todo", "not set up (needed after each restart)")
         out["config"] = ("ok", "done") if config_done(env) else ("todo", "not done" if not read_state(env).get("config_done") else "render size changed")
-        if hosted and contained and low_ports:
+        if own_net and low_ports:
             out["caps"] = ("na", "not needed: ports are moved above 1024")
         else:
             out["caps"] = ("ok", "open") if ports_ok() else ("todo", "closed (the Network step opens them too)")

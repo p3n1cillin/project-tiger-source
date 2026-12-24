@@ -24,6 +24,11 @@ bool namesTheServers(std::string_view line) {
     return low.find("relay") != std::string::npos || low.find("hosted") != std::string::npos || low.find("vps") != std::string::npos;
 }
 
+// The starts of the two fixed refusals a player must see as they are (tools/ps4_setup/Start-D1ContainedBoot.ps1;
+// tests/test_blocked_start.py holds the script's text to diag_tests.cpp's).
+constexpr std::string_view kEmulatorStart = "The game's emulator ";
+constexpr std::string_view kBlockedStart = "Refusing: Windows would not start ";  // a security program blocked the program it names
+
 }  // namespace
 
 std::string windowLogLine(std::string_view line, bool hostedMode, const std::vector<std::string>& secrets) {
@@ -32,21 +37,22 @@ std::string windowLogLine(std::string_view line, bool hostedMode, const std::vec
 }
 
 std::string emulatorRefusalLine(std::string_view refused, const std::vector<std::string>& secrets) {
-    constexpr std::string_view kStart = "The game's emulator ";
     const std::string_view first = refused.substr(0, refused.find_first_of("\r\n"));
-    if (first.substr(0, kStart.size()) != kStart) return {};
-    // The boot script's wording is a sentence, a number of seconds and an exit code. Anything shaped like a path, an address or a key
+    const bool blocked = first.substr(0, kBlockedStart.size()) == kBlockedStart;
+    if (!blocked && first.substr(0, kEmulatorStart.size()) != kEmulatorStart) return {};
+    // The boot script's wording is fixed sentences and numbers. Anything shaped like a path, an address or a key
     // is not that wording: refuse the line rather than show it.
     if (first.find_first_of("\\/@") != std::string_view::npos || first.find("d1t_") != std::string_view::npos || first.find("://") != std::string_view::npos) return {};
-    std::string line(first.substr(0, 300));
+    const std::string_view fixed = first.substr(0, blocked ? 600 : 300);  // the security advice is long
+    std::string line(fixed);
     line = redactUserPaths(hideSecretsIn(line, secrets), Redaction());
-    return line == first.substr(0, 300) ? line : std::string();  // the redaction changed something: not the fixed wording
+    return line == fixed ? line : std::string();  // the redaction changed something: not the fixed wording
 }
 
 bool setupOpensAfterFailure(bool tester, std::string_view refused, std::string_view bootErr) {
     if (!tester || (refused.empty() && bootErr.empty())) return false;
     if (refused.substr(0, 3) == "\xEF\xBB\xBF") refused.remove_prefix(3);  // the same exact start as emulatorRefusalLine, after a byte order mark
-    return refused.substr(0, 20) != "The game's emulator ";
+    return refused.substr(0, kEmulatorStart.size()) != kEmulatorStart && refused.substr(0, kBlockedStart.size()) != kBlockedStart;
 }
 
 bool installStillRunningRefusal(std::string_view logTail) {
@@ -60,7 +66,9 @@ std::string windowFailureText(std::string_view refused, std::string_view bootErr
     if (const std::string why = fatalExplanation(emulatorLog); !why.empty()) return why;
     if (hostedMode) {
         if (installStillRunningRefusal(logTail)) return "This install's game or servers are still running. Close the game window, wait a few seconds and try again.";
-        if (const std::string line = emulatorRefusalLine(refused, secrets); !line.empty()) return line + "\nPlease send us a bug report, so we can see why.";
+        if (const std::string line = emulatorRefusalLine(refused, secrets); !line.empty()) {
+            return line.rfind(kBlockedStart, 0) == 0 ? line : line + "\nPlease send us a bug report, so we can see why.";
+        }
         return "Destiny could not start on our servers. Please send us a crash report, so we can see why.";
     }
     return hideSecretsIn(startFailureText(refused, bootErr, logTail, logPath, tester), secrets);

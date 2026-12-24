@@ -211,15 +211,16 @@ std::wstring childEnvironmentBlock(const std::vector<std::wstring>& current, std
 // --- text from the script's output that a window shows ------------------------------------------------------------------------
 // The start screen's last log line: nothing in hosted mode (the caller shows its own words), the line with the secrets hidden otherwise.
 std::string windowLogLine(std::string_view line, bool hostedMode, const std::vector<std::string>& secrets);
-// The boot script's refusal line "The game's emulator ...", fit to show; "" for any other refusal.
+// The boot script's refusal line "The game's emulator ..." or "Refusing: Windows would not start <program> ..." (a security program blocked
+// it), fit to show; "" for any other refusal.
 std::string emulatorRefusalLine(std::string_view refused, const std::vector<std::string>& secrets);
 // After a failed start in tester mode the Setup screen opens behind the dialog when the boot left a refusal (`refused`, boot-refused.txt) or
-// an error (`bootErr`), except when the refusal starts "The game's emulator ": the emulator ended, and Setup is not the problem.
+// an error (`bootErr`), except when the refusal is one of those two lines: Setup is not the problem.
 bool setupOpensAfterFailure(bool tester, std::string_view refused, std::string_view bootErr);
 // The start-failure dialog. First, when `emulatorLog` (the emulator log of this run, may be empty) has a known fatal line (d1l::fatalExplanation),
-// that table's explanation alone, never the log line, in either mode. Else in hosted mode: the first line of `refused` when it begins "The game's
-// emulator " (the boot script's fixed wording; hidden secrets, 300 characters at most, refused if it holds a path, address or key) and a sentence
-// asking for a bug report, or else one plain sentence and no log text; otherwise startFailureText with the secrets hidden.
+// that table's explanation alone, never the log line, in either mode. Else in hosted mode: the first line of `refused` when it is one of those
+// two (the boot script's fixed wording; hidden secrets, 300 characters at most, 600 for a blocked program, refused if it holds a path, address
+// or key), with a sentence asking for a bug report after the emulator's, or else one plain sentence and no log text; otherwise startFailureText with the secrets hidden.
 std::string windowFailureText(std::string_view refused, std::string_view bootErr, std::string_view logTail, std::string_view logPath,
                               bool tester, bool hostedMode, const std::vector<std::string>& secrets, std::string_view emulatorLog = {});
 // Whether the start script's log tail holds its refusal for a game or servers of this install that are still running (the fixed wording of
