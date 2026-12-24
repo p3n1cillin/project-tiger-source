@@ -1157,14 +1157,8 @@ int d1_input_loop(volatile int* game_running) {
     int use_vk = d1_vk_enabled() && pSDL_Vulkan_CreateSurface;
     // 0x20 resizable, 0x10000000 Vulkan, 0x1 fullscreen (asked for at creation: Wayland ignores a
     // switch before the window is first shown)
-    // D1_FULLSCREEN (or D1N_FULLSCREEN, in case a launcher uses the first for itself): 1/true/yes/on
-    const char* fse = getenv("D1N_FULLSCREEN");
-    if (!fse || !*fse) fse = getenv("D1_FULLSCREEN");
-    // anything but 0/false/no/off/windowed means fullscreen (the Project Tiger launcher sets "borderless")
-    int want_fs = fse && *fse && strcmp(fse, "0") && strcasecmp(fse, "false") && strcasecmp(fse, "no") && strcasecmp(fse, "off") &&
-                  strcasecmp(fse, "windowed");
-    if (g_set.fullscreen >= 0) want_fs = g_set.fullscreen;
-    d1_log("[input] fullscreen setting: %d (%s)", want_fs, g_set.fullscreen >= 0 ? "settings.ini" : "launcher default");
+    int want_fs = g_set.fullscreen > 0;  // settings.ini, or the launcher's D1_FULLSCREEN / D1N_FULLSCREEN (settings.c)
+    d1_log("[input] fullscreen setting: %d", want_fs);
     window = pSDL_CreateWindow(use_vk ? "Destiny (d1native)" : "Destiny (d1native) - no renderer", 1280, 720,
                                0x20 | 0x2000ull /* high pixel density: the real pixels with display scaling */ | (use_vk ? 0x10000000ull : 0) | (want_fs ? 0x1ull : 0));
     if (window && want_fs) { fullscreen = 1; d1_log("[input] starting in fullscreen (F11 for a window)"); }

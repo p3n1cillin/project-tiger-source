@@ -21,6 +21,14 @@ int main(void) {
     assert(d1_rumble_scale(0) == 0 && d1_rumble_scale(128) == 0x8080 && d1_rumble_scale(255) == 0xFFFF);
     assert(d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x00, 0x90}) && d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x40, 0x08}));
     assert(!d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x40, 0x10}) && !d1_is_link_read((const unsigned char[]){0x8B, 0x00, 0x90, 0x90}));
+    // launcher 60, F10 120, launcher 90, launcher 60: each new value wins, an unchanged one keeps F10's
+    assert(d1_env_value("60", "", 0, -1, -1, 60, 0) == 60);             // a fresh settings.ini
+    assert(d1_env_value("60", "60", 1, 120, -1, 60, 60) == 120);        // F10's stays
+    assert(d1_env_value("90", "60", 1, 120, -1, 90, 60) == 90);
+    assert(d1_env_value("60", "90", 1, 90, -1, 60, 90) == 60);
+    assert(d1_env_value("60", "", 1, 144, -1, 60, 0) == 144);           // an earlier build's file: kept
+    assert(d1_env_value("-", "1", 1, 2, 0, 0, 2) == 0);                 // switched off in the launcher
+    assert(d1_env_value("-", "1", 1, 1, 0, 0, 2) == 1);                 // unless F10 chose something else
     puts("rules_test: ok");
     return 0;
 }

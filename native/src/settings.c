@@ -11,6 +11,7 @@
 #include <sys/stat.h>
 
 #include "settings.h"
+#include "d1rules.h"
 
 #define B_L3 0x2
 #define B_R3 0x4
@@ -476,9 +477,50 @@ static int legacy_key_taken(u16 sc, int exclude_act) {
     return 0;
 }
 
-static int stats_env;  // the stats box is on because the launcher says so
-static int prompts_file, prompts_env = -1;  // the prompts in settings.ini, and what the launcher made of them (-1: nothing)
-void d1_settings_prompts_chosen(void) { prompts_env = -1; }
+// The settings both the launcher's environment and F10 set (d1_env_value). settings.ini has the value in force,
+// "env.<name>": the launcher's at the last start ("-": none), and "was.<name>": the value before the launcher's.
+enum { E_FPS, E_FPS_GUARD, E_INTERP, E_FSR, E_FSR_SHARP, E_LOOK, E_ADS, E_INVERT, E_MOUSE, E_STATS, E_PROMPTS, E_FULLSCREEN, E_N };
+static const struct { const char *name, *env, *env2; size_t at; int real; } k_env[E_N] = {
+#define F(f) offsetof(D1Settings, f)
+    [E_FPS] = {"fps", "D1_FPS", NULL, F(fps), 0},
+    [E_FPS_GUARD] = {"fps_guard", "D1_FPS_GUARD", NULL, F(fps_guard), 0},
+    // Its own name: the launcher sets D1_INTERP=1 for the emulator, and the port gets the same environment.
+    [E_INTERP] = {"interp", "D1_NATIVE_INTERP", NULL, F(interp), 0},
+    [E_FSR] = {"fsr", "D1_FSR", NULL, F(fsr), 0},
+    [E_FSR_SHARP] = {"fsr_sharpness", "D1_FSR_SHARPNESS", NULL, F(fsr_sharp), 1},
+    [E_LOOK] = {"look_sensitivity", "D1_MOUSE_LOOK_SENS", "D1_MOUSE_SENS", F(look_sens), 1},
+    [E_ADS] = {"ads_multiplier", "D1_MOUSE_ADS_SENS", NULL, F(ads_mult), 1},
+    [E_INVERT] = {"invert_y", "D1_MOUSE_INVERT_Y", NULL, F(invert_y), 0},
+    [E_MOUSE] = {"mouse", "D1_MOUSE", NULL, F(mouse), 0},
+    [E_STATS] = {"stats", "D1_OVERLAY", NULL, F(stats), 0},   // the launcher's "Show the frame rate"
+    [E_PROMPTS] = {"prompts", "D1_KBM_PROMPTS", NULL, F(prompts), 0},  // "Keyboard keys in the game's prompts"
+    [E_FULLSCREEN] = {"fullscreen", "D1N_FULLSCREEN", "D1_FULLSCREEN", F(fullscreen), 0},
+#undef F
+};
+static struct { char noted[32]; int saved; float was; } g_env[E_N];  // saved: settings.ini has the value
+static float get_setting(const D1Settings* s, int i) {
+    const char* p = (const char*)s + k_env[i].at;
+    return k_env[i].real ? *(const float*)p : (float)*(const int*)p;
+}
+static void put_setting(D1Settings* s, int i, float v) {
+    char* p = (char*)s + k_env[i].at;
+    if (k_env[i].real) *(float*)p = v; else *(int*)p = (int)v;
+}
+static float from_env(int i, const char* e, float was) {
+    int on = *e != '0';
+    switch (i) {
+    case E_FPS: return (float)atoi(e);
+    case E_FSR_SHARP: case E_LOOK: case E_ADS: return (float)atof(e);
+    case E_STATS: return !on ? 0 : was ? was : 2;
+    // off is the controller's buttons; on is the choice made in F10 (or, when that was the controller, the last used)
+    case E_PROMPTS: return !on ? 2 : was == 2 ? 0 : was;
+    // anything but these means fullscreen (the Project Tiger launcher sets "borderless")
+    case E_FULLSCREEN: return on && strcasecmp(e, "false") && strcasecmp(e, "no") && strcasecmp(e, "off") && strcasecmp(e, "windowed");
+    default: return (float)on;
+    }
+}
+void d1_settings_prompts_chosen(void) { g_env[E_PROMPTS].was = (float)g_set.prompts; }  // picked in F10: it comes back too
+static void write_ini(void);
 void d1_settings_load(void) {
     g_cvars_damaged = 0;
     g_cvars_stamp_valid = 0;
@@ -496,18 +538,24 @@ void d1_settings_load(void) {
     g_set.prompts = 0;
     d1_settings_default_mouse();
     d1_settings_default_keys();
+    memset(g_env, 0, sizeof g_env);
     char p[SETTINGS_PATH_CAP], cp[SETTINGS_PATH_CAP];
     const char* dir = g_userdir ? g_userdir : ".";
     int n = snprintf(p, sizeof p, "%s/settings.ini", dir);
     int cn = snprintf(cp, sizeof cp, "%s/cvars.xml", dir);
     FILE* f = n >= 0 && (size_t)n < sizeof p ? fopen(p, "r") : NULL;
-    int have_fps = 0, had_legacy_keys = 0, ini_keys_newer = 0;
+    int had_file = f != NULL, have_fps = 0, had_legacy_keys = 0, ini_keys_newer = 0;
     if (f) {
         char line[256];
         while (fgets(line, sizeof line, f)) {
             char k[64];
             char v[160];
             if (sscanf(line, " %63[^= ] = %159[^\n]", k, v) != 2) continue;
+            for (int i = 0; i < E_N; i++) {
+                if (!strcmp(k, k_env[i].name)) g_env[i].saved = 1;
+                else if (!strncmp(k, "env.", 4) && !strcmp(k + 4, k_env[i].name)) snprintf(g_env[i].noted, sizeof g_env[i].noted, "%.31s", v);
+                else if (!strncmp(k, "was.", 4) && !strcmp(k + 4, k_env[i].name)) g_env[i].was = (float)atof(v);
+            }
             if (!strcmp(k, "fps")) { g_set.fps = atoi(v); have_fps = 1; }
             else if (!strcmp(k, "fps_guard")) g_set.fps_guard = atoi(v);
             else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
@@ -605,37 +653,35 @@ void d1_settings_load(void) {
         memcpy(g_saved_keys, g_set.keys, sizeof g_saved_keys);
         g_saved_keys_valid = 1;
     }
-    // environment variables win where set (the launcher's linux.env)
-    const char* e;
-    if ((e = envs("D1_FPS", NULL))) { g_set.fps = atoi(e); have_fps = 1; }
-    if ((e = envs("D1_FPS_GUARD", NULL))) g_set.fps_guard = *e != '0';
-    // Its own name: the launcher sets D1_INTERP=1 for the emulator, and the port gets the same environment.
-    if ((e = envs("D1_NATIVE_INTERP", NULL))) g_set.interp = *e != '0';
-    if ((e = envs("D1_FSR", NULL))) g_set.fsr = *e != '0';
-    if ((e = envs("D1_FSR_SHARPNESS", NULL))) g_set.fsr_sharp = (float)atof(e);
-    if ((e = envs("D1_MOUSE_LOOK_SENS", "D1_MOUSE_SENS"))) g_set.look_sens = (float)atof(e);
-    if ((e = envs("D1_MOUSE_ADS_SENS", NULL))) g_set.ads_mult = (float)atof(e);
-    if ((e = envs("D1_MOUSE_INVERT_Y", NULL))) g_set.invert_y = *e != '0';
-    if ((e = envs("D1_MOUSE", NULL))) g_set.mouse = *e != '0';
-    // the launcher's "Show the frame rate"; not saved, so turning it off there works
-    stats_env = (e = envs("D1_OVERLAY", NULL)) && *e != '0' && !g_set.stats;
-    if (stats_env) g_set.stats = 2;
     if (!have_fps) g_set.fps = -1;  // -1: default to patch rate; 0: uncapped
+    // the environment's (the launcher's) values win when new
+    if (g_set.stats < 0 || g_set.stats > 2) g_set.stats = 0;
+    int note = 0;
+    for (int i = 0; i < E_N; i++) {
+        const char* e = envs(k_env[i].env, k_env[i].env2);
+        const char* now = e ? e : "-";
+        char* noted = g_env[i].noted;
+        float cur = get_setting(&g_set, i);
+        if (!noted[0] || !strcmp(noted, "-")) g_env[i].was = cur;
+        // earlier builds saved F10's own counter and prompts with the launcher's on top: a saved one says nothing there
+        int saved = g_env[i].saved && i != E_STATS && i != E_PROMPTS;
+        float was = g_env[i].was;
+        put_setting(&g_set, i, d1_env_value(now, noted, saved, cur, was, e ? from_env(i, e, was) : 0, noted[0] ? from_env(i, noted, was) : 0));
+        if (strncmp(now, noted, 31) && (had_file || e)) note = 1;
+        snprintf(noted, sizeof g_env[i].noted, "%.31s", now);
+    }
     if (!(g_set.teleport_distance >= 1 && g_set.teleport_distance <= 30)) g_set.teleport_distance = 8;
     if (g_set.resolution != 1440 && g_set.resolution != 2160) g_set.resolution = 1080;
     if (g_set.volume < 0) g_set.volume = 0;
     if (g_set.volume > 100) g_set.volume = 100;
     if (g_set.prompts < 0 || g_set.prompts > 2) g_set.prompts = 0;
-    // The launcher's "Keyboard keys in the game's prompts": off is the controller's buttons, on is the choice made in F10
-    // (or, when that was the controller, whichever was used last). Not saved either.
-    prompts_file = g_set.prompts;
-    prompts_env = -1;
-    if ((e = envs("D1_KBM_PROMPTS", NULL))) prompts_env = g_set.prompts = *e == '0' ? 2 : g_set.prompts == 2 ? 0 : g_set.prompts;
-    if (g_set.stats < 0 || g_set.stats > 2) g_set.stats = 0;
     if (!(g_set.look_sens > 0.01f && g_set.look_sens < 50)) g_set.look_sens = 1;
     if (!(g_set.ads_mult > 0.01f && g_set.ads_mult < 10)) g_set.ads_mult = 0.75f;
     if (!(g_set.cursor_sens > 0.01f && g_set.cursor_sens < 50)) g_set.cursor_sens = 1;
     if (g_set.fov && (g_set.fov < 50 || g_set.fov > 120)) g_set.fov = 0;
+    // Kept now, not at F10's next save: a launcher value that goes back must count as new again. A file that can't be
+    // written is logged and the start goes on.
+    if (note) write_ini();
 }
 
 // D1_RESOLUTION wins (the launcher's render size): 1080p, 1440p, 4k, or a size such as 2560x1440.
@@ -651,8 +697,43 @@ int d1_settings_resolution(int* fixed) {
     return 1080;
 }
 
+static void write_ini(void) {
+    char p[SETTINGS_PATH_CAP], tmp[SETTINGS_PATH_CAP + 4];
+    int n = snprintf(p, sizeof p, "%s/settings.ini", g_userdir ? g_userdir : ".");
+    if (n < 0 || (size_t)n >= sizeof p) return;
+    memcpy(tmp, p, (size_t)n);
+    memcpy(tmp + n, ".tmp", sizeof ".tmp");
+    FILE* f = fopen(tmp, "w");
+    if (!f) { d1_log("[settings] could not open %s for writing", tmp); return; }
+    fprintf(f, "# d1native settings (the F10 panel writes this file; KBM keybinds live in cvars.xml)\n");
+    for (int i = 0; i < E_N; i++) {
+        if (!g_env[i].noted[0]) continue;
+        fprintf(f, "env.%s = %s\n", k_env[i].name, g_env[i].noted);
+        if (strcmp(g_env[i].noted, "-")) fprintf(f, "was.%s = %.3f\n", k_env[i].name, g_env[i].was);
+    }
+    if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
+    if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
+    if (g_set.interp) fprintf(f, "interp = 1\n");
+    fprintf(f, "teleport_distance = %.3f\nresolution = %d\n", g_set.teleport_distance, g_set.resolution);
+    fprintf(f, "fps_guard = %d\nfsr = %d\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, g_set.fsr_sharp, g_set.fov);
+    fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
+            g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);
+    fprintf(f, "volume = %d\nstats = %d\nprompts = %d\n", g_set.volume, g_set.stats, g_set.prompts);
+    if (g_keys_newer) fprintf(f, "keys_newer = 1\n");
+    // Keep writing key.N lines to settings.ini as a fallback/mirror (protects against read-only
+    // or damaged cvars.xml and lets older builds read bindings back).
+    for (int i = 0; i < D1_NACT; i++)
+        fprintf(f, "key.%d = %u %u\n", i, (unsigned)g_set.keys[i][0], (unsigned)g_set.keys[i][1]);
+    int failed = ferror(f);
+    if (fclose(f) || failed || rename(tmp, p)) {
+        d1_log("[settings] could not save %s", p);
+        remove(tmp);
+    }
+}
+
+
 void d1_settings_save(void) {
-    char p[SETTINGS_PATH_CAP], tmp[SETTINGS_PATH_CAP + 4], cp[SETTINGS_PATH_CAP];
+    char p[SETTINGS_PATH_CAP], cp[SETTINGS_PATH_CAP];
     const char* dir = g_userdir ? g_userdir : ".";
     int n = snprintf(p, sizeof p, "%s/settings.ini", dir);
     if (n < 0 || (size_t)n >= sizeof p) return;
@@ -677,30 +758,7 @@ void d1_settings_save(void) {
         g_saved_keys_valid = 0;
     }
 
-    memcpy(tmp, p, (size_t)n);
-    memcpy(tmp + n, ".tmp", sizeof ".tmp");
-    FILE* f = fopen(tmp, "w");
-    if (!f) { d1_log("[settings] could not open %s for writing", tmp); return; }
-    fprintf(f, "# d1native settings (the F10 panel writes this file; KBM keybinds live in cvars.xml)\n");
-    if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
-    if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
-    if (g_set.interp) fprintf(f, "interp = 1\n");
-    fprintf(f, "teleport_distance = %.3f\nresolution = %d\n", g_set.teleport_distance, g_set.resolution);
-    fprintf(f, "fps_guard = %d\nfsr = %d\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, g_set.fsr_sharp, g_set.fov);
-    fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
-            g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);
-    fprintf(f, "volume = %d\nstats = %d\nprompts = %d\n", g_set.volume, stats_env && g_set.stats == 2 ? 0 : g_set.stats,
-            g_set.prompts == prompts_env ? prompts_file : g_set.prompts);
-    if (g_keys_newer) fprintf(f, "keys_newer = 1\n");
-    // Keep writing key.N lines to settings.ini as a fallback/mirror (protects against read-only
-    // or damaged cvars.xml and lets older builds read bindings back).
-    for (int i = 0; i < D1_NACT; i++)
-        fprintf(f, "key.%d = %u %u\n", i, (unsigned)g_set.keys[i][0], (unsigned)g_set.keys[i][1]);
-    int failed = ferror(f);
-    if (fclose(f) || failed || rename(tmp, p)) {
-        d1_log("[settings] could not save %s", p);
-        remove(tmp);
-    }
+    write_ini();
     if (keys_changed)
         d1_settings_bump_keys_gen();
 }

@@ -35,3 +35,16 @@ static inline unsigned short d1_rumble_scale(unsigned char v) { return (unsigned
 static inline int d1_is_link_read(const unsigned char* c) {
     return c[0] == 0x48 && c[1] == 0x8B && (c[2] == 0x00 || (c[2] == 0x40 && c[3] == 0x08));
 }
+
+// A setting both the launcher's environment and F10 set (settings.c). now / noted: the launcher's value at this start and
+// at the last one, "-" for none ("" noted: no note yet, a fresh or an earlier build's settings.ini). cur: settings.ini's
+// value or the default; was: the one in force before the launcher set it; of_now / of_noted: what now / noted stand for.
+// A new launcher value wins; an unchanged one leaves what settings.ini has (F10's). One the launcher took away goes back
+// to was, unless F10 had changed it. Without a note a saved value is kept.
+static inline float d1_env_value(const char* now, const char* noted, int saved, float cur, float was, float of_now, float of_noted) {
+    int set = strcmp(now, "-") != 0;
+    if (!noted[0]) return set && !saved ? of_now : cur;
+    if (!strncmp(now, noted, 31)) return cur;
+    if (set) return of_now;
+    return fabsf(cur - of_noted) < 0.01f ? was : cur;
+}

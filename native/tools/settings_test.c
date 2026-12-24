@@ -2,12 +2,13 @@
 // F10 persistence through the Linux profile adapter. No game files, SDL or GPU.
 #include "../src/ui.c"
 #include <assert.h>
+#include <sys/stat.h>
 
 const char* g_userdir;
 void d1_log(const char* fmt, ...) {}
 
 int main(void) {
-    assert(!getenv("D1_FPS"));
+    assert(getenv("D1_FPS") && !strcmp(getenv("D1_FPS"), "60"));  // the shared profile's, passed on
     assert(getenv("D1_FPS60") && !strcmp(getenv("D1_FPS60"), "1"));
     g_userdir = getenv("D1_BASE");
     assert(g_userdir && !strcmp(g_userdir, getenv("HOME")));
@@ -24,7 +25,7 @@ int main(void) {
         puts("F10 settings passed");
         return 0;
     }
-    assert(!strcmp(phase, "save") && g_set.fullscreen == -1);
+    assert(!strcmp(phase, "save") && g_set.fullscreen == -1 && g_set.fps == 60);
     // the launcher's "Show the frame rate" turns the stats box on
     assert(g_set.stats == 0);
     setenv("D1_OVERLAY", "1", 1);
@@ -52,8 +53,20 @@ int main(void) {
     }
     setenv("D1_KBM_PROMPTS", "0", 1);
     d1_settings_load();
-    g_set.prompts = 1;  // changed in F10: kept
+    g_set.prompts = 1;  // changed in F10: kept while the launcher says the same
     d1_settings_save();
+    d1_settings_load();
+    assert(g_set.prompts == 1);
+    d1_settings_prompts_chosen();
+    d1_settings_save();
+    setenv("D1_KBM_PROMPTS", "1", 1);  // the launcher's value is new: it wins (on: the choice made in F10)
+    d1_settings_load();
+    assert(g_set.prompts == 1);
+    unsetenv("D1_KBM_PROMPTS");
+    d1_settings_load();
+    g_set.prompts = 0;
+    d1_settings_save();
+    setenv("D1_KBM_PROMPTS", "0", 1);
     d1_settings_load();
     assert(g_set.prompts == 2);
     d1_settings_prompts_chosen();  // and so is the controller picked there, which is what the launcher made of it too
@@ -62,6 +75,57 @@ int main(void) {
     d1_settings_load();
     assert(g_set.prompts == 2);
     g_set.prompts = 0;
+
+    // the same for every setting both set: F10's choice stays until the launcher's value changes, and a value that goes
+    // back to an earlier one counts as a change
+    static const char* const both[] = {"D1_FPS", "D1_FPS_GUARD", "D1_FSR", "D1_MOUSE_INVERT_Y", "D1_MOUSE_LOOK_SENS", "D1_FULLSCREEN"};
+    const char* const first[] = {"60", "1", "1", "1", "2", "borderless"};
+    for (int i = 0; i < 6; i++) setenv(both[i], first[i], 1);
+    d1_settings_load();  // new values
+    assert(g_set.fps == 60 && g_set.fps_guard && g_set.fsr && g_set.invert_y && g_set.look_sens == 2 && g_set.fullscreen == 1);
+    g_set.fps = 120; g_set.fps_guard = g_set.fsr = g_set.invert_y = g_set.fullscreen = 0; g_set.look_sens = 3;
+    d1_settings_save();
+    d1_settings_load();
+    assert(g_set.fps == 120 && !g_set.fps_guard && !g_set.fsr && !g_set.invert_y && g_set.look_sens == 3 && !g_set.fullscreen);
+    setenv("D1_FPS", "90", 1);
+    d1_settings_load();
+    assert(g_set.fps == 90 && g_set.look_sens == 3);
+    setenv("D1_FPS", "60", 1);  // back to the first value, with no F10 save in between
+    d1_settings_load();
+    assert(g_set.fps == 60);
+    d1_settings_load();
+    assert(g_set.fps == 60);
+    for (int i = 0; i < 6; i++) unsetenv(both[i]);
+
+    // the first start after an update (values, no notes): the saved ones stay, then a new launcher value wins
+    char ini[4200];
+    snprintf(ini, sizeof ini, "%s/settings.ini", g_userdir);
+    FILE* f = fopen(ini, "w");
+    assert(f);
+    fputs("fps = 144\nfullscreen = 0\n", f);
+    fclose(f);
+    setenv("D1_FPS", "60", 1);
+    setenv("D1_FULLSCREEN", "borderless", 1);
+    for (int i = 0; i < 2; i++) {
+        d1_settings_load();
+        assert(g_set.fps == 144 && g_set.fullscreen == 0);
+    }
+    setenv("D1_FPS", "90", 1);
+    d1_settings_load();
+    assert(g_set.fps == 90 && g_set.fullscreen == 0);
+    // a settings.ini that can't be replaced: the start still works
+    assert(!chmod(g_userdir, 0500));
+    setenv("D1_FPS", "72", 1);
+    d1_settings_load();
+    assert(g_set.fps == 72);
+    assert(!chmod(g_userdir, 0700));
+    unsetenv("D1_FPS");
+    unsetenv("D1_FULLSCREEN");
+    d1_settings_load();
+    g_set.fps = -1; g_set.fullscreen = -1;
+    d1_settings_save();
+    setenv("D1_FPS", "60", 1);  // the launcher's again, as the reload run below has it
+    d1_settings_load();
 
     // the render size: F10's, unless the launcher gives one, which is not saved
     int fixed;

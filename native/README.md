@@ -280,9 +280,11 @@ F10 saves general choices in `<user dir>/settings.ini` and KBM keybindings in De
 `<user dir>/cvars.xml` (`~/.local/share/d1native`, mirrored to `settings.ini` as a fallback; note
 that 0.1.37 and earlier builds do not read `key.26`/`key.27` or mouse bind codes from `settings.ini`). Sliders save on
 release or panel close. F11 changes window mode for the current session only.
-The Linux adapter drops the shared shadPS4 profile's `D1_FPS` so the saved rate survives relaunch.
-When running d1native directly, environment variables (`D1_FPS`, `D1_FSR`, `D1_FSR_SHARPNESS`, `D1_FPS_GUARD`, `D1_MOUSE_LOOK_SENS`,
-`D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE=0`) still win over the file when set. Text uses
+What a launcher or the environment sets (`D1_FPS`, `D1_FPS_GUARD`, `D1_NATIVE_INTERP`, `D1_FSR`, `D1_FSR_SHARPNESS`,
+`D1_MOUSE_LOOK_SENS`, `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE`, `D1_OVERLAY`, `D1_KBM_PROMPTS`, `D1_FULLSCREEN`)
+and F10 changes too: a new value from the environment wins, and F10's choice stays while the environment says the same as at
+the last start (noted in `settings.ini` as `env.<name>`). A fresh `settings.ini` takes the environment's values; one from an
+earlier version keeps its own. Text uses
 the system's sans-serif font (fontconfig; Segoe UI on Windows).
 
 The mouse reaches the game where its own code reads it (Project Tiger's findings): the menu cursor
