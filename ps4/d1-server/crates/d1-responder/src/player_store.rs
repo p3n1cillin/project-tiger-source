@@ -2029,23 +2029,9 @@ impl PlayerStore for Store {
         }
         let c = self.chr_mut();
         let obj = c.profile_object.as_mut().ok_or_else(|| anyhow::anyhow!("character bucket {bucket:#x}: no decoded profile to put content {content} in"))?;
-        let slot = (first..first + n).filter(|s| profile_slot_fits(obj, *s)).find(|s| crate::vendor::profile_entry(obj, *s).0 == content)
-            .or_else(|| (delta > 0).then(|| (first..first + n).filter(|s| profile_slot_fits(obj, *s)).find(|s| crate::vendor::profile_entry(obj, *s).0 == 0xFFFF)).flatten())
-            .ok_or_else(|| anyhow::anyhow!("character bucket {bucket:#x}: no slot holds content {content} and none is free"))?;
-        let have = crate::vendor::profile_entry(obj, slot).1;
-        let after = i64::from(if crate::vendor::profile_entry(obj, slot).0 == content { have } else { 0 }) + delta;
-        anyhow::ensure!((0..=i64::from(u32::MAX)).contains(&after), "content {content}: {have} {delta:+} is out of range");
-        let e = crate::vendor::PROFILE_SLOTS + 32 * slot as usize;
-        if after == 0 {
-            // An emptied stack frees its slot, as a purchase's price does (vendor::apply).
-            obj[e..e + 2].copy_from_slice(&[0xFF, 0xFF]);
-        } else {
-            obj[e..e + 2].copy_from_slice(&content.to_le_bytes());
-        }
-        obj[e + 8..e + 16].fill(0);
-        obj[e + 0x10..e + 0x14].copy_from_slice(&(after as u32).to_le_bytes());
+        let after = add_profile_stack(obj, content, bucket, delta)?;
         c.profile_stale = true;
-        Ok(after as u32)
+        Ok(after)
     }
 
     fn deliver_instance(&mut self, content: u16, bucket: u8, soid: u64, element: &[u8]) -> anyhow::Result<u16> {
@@ -2103,6 +2089,24 @@ const PROFILE_SLOT_COUNT: u16 = 340;
 
 fn profile_slot_fits(obj: &[u8], slot: u16) -> bool {
     crate::vendor::PROFILE_SLOTS + 32 * slot as usize + 0x14 <= obj.len()
+}
+
+/// Add `delta` to the stack of `content` in a character bucket of a profile object. Returns what the slot holds then.
+pub(crate) fn add_profile_stack(obj: &mut [u8], content: u16, bucket: u8, delta: i64) -> anyhow::Result<u32> {
+    let (first, n) = crate::vendor::bucket(bucket).filter(|b| b.2 == 0).map(|b| (b.0, b.1))
+        .ok_or_else(|| anyhow::anyhow!("{bucket:#x} is no character bucket"))?;
+    let find = |want: u16| (first..first + n).filter(|s| profile_slot_fits(obj, *s)).find(|s| crate::vendor::profile_entry(obj, *s).0 == want);
+    let slot = find(content).or_else(|| (delta > 0).then(|| find(0xFFFF)).flatten())
+        .ok_or_else(|| anyhow::anyhow!("character bucket {bucket:#x}: no slot holds content {content} and none is free"))?;
+    let (held, have) = crate::vendor::profile_entry(obj, slot);
+    let after = i64::from(if held == content { have } else { 0 }) + delta;
+    anyhow::ensure!((0..=i64::from(u32::MAX)).contains(&after), "content {content}: {have} {delta:+} is out of range");
+    let e = crate::vendor::PROFILE_SLOTS + 32 * slot as usize;
+    // An emptied stack frees its slot, as a purchase's price does (vendor::apply).
+    obj[e..e + 2].copy_from_slice(&(if after == 0 { 0xFFFF } else { content }).to_le_bytes());
+    obj[e + 8..e + 16].fill(0);
+    obj[e + 0x10..e + 0x14].copy_from_slice(&(after as u32).to_le_bytes());
+    Ok(after as u32)
 }
 
 /// The store's view of a profile object.
