@@ -8,6 +8,7 @@
 #include <time.h>
 
 #include "d1.h"
+#include "d1rules.h"
 #ifdef _WIN32
 #include "guest_fmt.h"
 #endif
@@ -173,7 +174,7 @@ HLE(libSceSystemService)
 s32 sceSystemServiceParamGetInt(int id, int* value) {
     TRACE();
     switch (id) {
-    case 1: *value = 1; break;  // language: English (US)
+    case 1: *value = d1_language(getenv("D1_LAUNCHER_LANGUAGE")); break;  // language (Settings; US English when unset)
     case 2: *value = 0; break;  // date format
     case 3: *value = 0; break;  // time format
     case 1000: *value = 1; break; // enter button: cross
