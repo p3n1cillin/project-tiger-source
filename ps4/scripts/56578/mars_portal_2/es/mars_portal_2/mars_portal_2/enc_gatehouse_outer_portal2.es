@@ -161,7 +161,7 @@ def begin_arena():
     sc_arena.wake()
 
 script sc_arena():
-    place_group([sq_arena_major, sq_arena_dropship, sq_arena_anchor, sq_arena_support1, sq_arena_support2, sq_arena_support3])
+    place_group([sq_arena_major, sq_arena_dropship, sq_arena_anchor, sq_arena_support1, sq_arena_support2])
     wait_fall(sq_arena_major, sq_arena_major__goliath)
     arena_done = true
 

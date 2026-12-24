@@ -43,7 +43,6 @@ mars_portal_2_squadwait cw_0
 mars_portal_2_squadwait cw_1
 mars_portal_2_squadwait cw_2
 mars_portal_2_squadwait cw_3
-mars_portal_2_squadwait cw_4
 mars_portal_2_squadwait cw_5
 mars_portal_2_squadwait cw_6
 mars_portal_2_squadwait cw_7
@@ -68,8 +67,6 @@ def carry_mark(sq):
         cw_2.mark()
     if sq == sq_repair_ultra_support1:
         cw_3.mark()
-    if sq == sq_repair_ultra_support1a:
-        cw_4.mark()
     if sq == sq_repair_reinforce_support1:
         cw_5.mark()
     if sq == sq_repair_ultra_reinf_anchor1:
@@ -107,8 +104,6 @@ def squad_gone(sq):
         return cw_2.gone(sq_repair_resident_support2, "sq_repair_resident_support2", false, "")
     if sq == sq_repair_ultra_support1:
         return cw_3.gone(sq_repair_ultra_support1, "sq_repair_ultra_support1", false, "")
-    if sq == sq_repair_ultra_support1a:
-        return cw_4.gone(sq_repair_ultra_support1a, "sq_repair_ultra_support1a", false, "")
     if sq == sq_repair_reinforce_support1:
         return cw_5.gone(sq_repair_reinforce_support1, "sq_repair_reinforce_support1", false, "")
     if sq == sq_repair_ultra_reinf_anchor1:
@@ -147,7 +142,6 @@ script carry_clock():
         held = cw_1.observe(sq_repair_resident_support1, "sq_repair_resident_support1", false, "") or held
         held = cw_2.observe(sq_repair_resident_support2, "sq_repair_resident_support2", false, "") or held
         held = cw_3.observe(sq_repair_ultra_support1, "sq_repair_ultra_support1", false, "") or held
-        held = cw_4.observe(sq_repair_ultra_support1a, "sq_repair_ultra_support1a", false, "") or held
         held = cw_5.observe(sq_repair_reinforce_support1, "sq_repair_reinforce_support1", false, "") or held
         held = cw_6.observe(sq_repair_ultra_reinf_anchor1, "sq_repair_ultra_reinf_anchor1", false, "") or held
         held = cw_7.observe(sq_repair_ultra_reinf_support1, "sq_repair_ultra_reinf_support1", false, "") or held
@@ -257,7 +251,7 @@ script sc_repair():
 
 script sc_waves():
     wave([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2])
-    wave([sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1])
+    wave([sq_repair_ultra_support1, sq_repair_reinforce_support1])
     wave([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a])
     wave([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a])
     wave([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo])

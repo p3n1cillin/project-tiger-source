@@ -231,7 +231,6 @@ script sc_defend():
     fight([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers])
     place_group([sq_cloud03])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     fight([sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02])
-    place_group([sq_cloud04])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     fight([sq_tier2_hobgoblins, sq_tier2_hydra])
     defend_done = true
 

@@ -12,6 +12,7 @@ import { writeReadme } from "./readme.mjs";
 import { OUT, write } from "../strike-gen/lib.mjs";
 import { WORLD } from "./build.mjs";
 import { applySteps } from "./steps.mjs";
+import { applyRecorded } from "../strike-gen/recorded.mjs";
 
 const stats = LEVELS.map(buildLevel);
 for (const l of LEVELS.filter((x) => x.played)) applySteps(`${OUT}/${WORLD}/es/${l.dest}`);
@@ -28,4 +29,5 @@ write(
     "",
   ].join("\n"),
 );
+applyRecorded();
 console.log(JSON.stringify(stats));

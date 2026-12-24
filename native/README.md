@@ -237,6 +237,22 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 | L2 and R2 in menus | Z and X, or the keys set for Aim and Fire | L2, R2 |
 | triangle with no key on either weapon action | V (it can be held, unlike the wheel) | triangle |
 | emotes | arrow keys | d-pad |
+| Vehicle primary fire | your Fire key (left mouse button) | R2 |
+| Vehicle boost | your Aim key (right mouse button) | L2 |
+| Vehicle brake / roll | your Sprint key (Left Shift), on unarmed vehicles | R2 |
+| Vehicle dodge left | double-tap your move-left key (A) | L1 |
+| Vehicle dodge right | double-tap your move-right key (D) | R1 |
+| Exit vehicle | your Jump and Interact keys (Space, E) | square |
+| Sparrow horn | H and your Crouch key (Left Ctrl) | circle |
+| Sword light attack | your Fire key (left mouse button) | R1 |
+| Sword heavy attack | your Aim key (right mouse button) | R2 |
+| Sword block | your Melee key (C) | L2 |
+
+The vehicle rows apply while you ride, the sword rows while you hold a sword or relic. Until you set one of them in
+F10, it follows the key you have for the action named in its row, and it never takes a key you move with (other than
+the two dodges). Your other keys keep doing what
+they do on foot unless a row above has them there: R still leaves a vehicle when held, Q and C still dodge on one,
+and on an armed vehicle Sprint stays L3.
 
 **F10** opens the settings panel (keys and mouse go to the panel while it is open):
 - **Video**: render size (from the next start; the launcher's, when it gives one), frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
@@ -246,7 +262,8 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
   and mouse play on or off.
 - **Audio**: volume.
 - **Controls**: every action's two keys: click one and press the new key (Esc cancels), right-click
-  clears it, "Restore default keys" puts the layout back. A key already on another action moves.
+  clears it, "Restore default keys" puts the layout back. A key already on another action that is used at the same time (on foot,
+  on a vehicle, with a sword) moves.
   **Buttons in the game's prompts** (above the keys): pictures of your keys and of the mouse, such as
   "Hold E to ..." and a left click for Select in menus, or the controller's icons. *Last used* follows
   whichever you touched last; prompts in menus change at once, ones in the world the next time they
@@ -278,7 +295,9 @@ whichever is pushed further.
 
 F10 saves general choices in `<user dir>/settings.ini` and KBM keybindings in Destiny-2-format
 `<user dir>/cvars.xml` (`~/.local/share/d1native`, mirrored to `settings.ini` as a fallback; note
-that 0.1.37 and earlier builds do not read `key.26`/`key.27` or mouse bind codes from `settings.ini`). Sliders save on
+that 0.1.37 and earlier builds do not read `key.26`+ or mouse bind codes from `settings.ini`).
+In cursor menus the arrow keys also move the cursor, unless you move with them, and a hold-triangle prompt such as
+the results screen's Continue is held with the right mouse button. Sliders save on
 release or panel close. F11 changes window mode for the current session only.
 What a launcher or the environment sets (`D1_FPS`, `D1_FPS_GUARD`, `D1_NATIVE_INTERP`, `D1_FSR`, `D1_FSR_SHARPNESS`,
 `D1_MOUSE_LOOK_SENS`, `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE`, `D1_OVERLAY`, `D1_KBM_PROMPTS`, `D1_FULLSCREEN`)
@@ -305,10 +324,18 @@ everything works as with it off.
 
 - `D1_SIM_FPS=60`: simulate 60 ticks a second instead of 30.
 - `D1_LATE_LATCH=0`: don't turn the drawn view by the mouse motion the next tick hasn't taken yet.
+- `D1_PRESENT_PACE=1..3` (default `0`, off): pace capped, non-FIFO presents (`1` early, `2` deadline,
+  `3` adaptive). A frame is never held past one capped period after the previous one.
+- `D1_PACER_SLEEP=1` (default off): sleep through part of the 3 ms busy-spin of the capped outer display loop.
+- `D1_MOUSE_REFRESH=1` (default off): when capped with late latching, read the pending mouse again at the
+  first-person view switch.
+- `D1_LATE_EXTRACT=1` or `2` (Linux, default off): defer the split-path view build to sample the camera
+  later (`2` aims at the next counter check, `1` at the slower of two recent frames). It spins at most 2 ms per view.
+- `D1_SUBMIT_WAKE=1` (Linux, default off): recheck the submit counter on graphics interrupts.
 - `D1_NO_EMITTER_INTERP=1`: particle attachments keep their tick positions (for A/B).
 
 The `[interp]` lines at start say which hooks went in. `make check-interp` runs the pose, preview,
-input-timing and settings checks on made-up records.
+display-pacer, input-timing and settings checks on made-up records.
 
 Closing the window stops the game and prints the summary.
 

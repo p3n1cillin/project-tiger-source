@@ -103,22 +103,17 @@ mars_portal_3_com01_squadwait cw_23
 mars_portal_3_com01_squadwait cw_24
 mars_portal_3_com01_squadwait cw_25
 mars_portal_3_com01_squadwait cw_26
-mars_portal_3_com01_squadwait cw_27
-mars_portal_3_com01_squadwait cw_28
 mars_portal_3_com01_squadwait cw_29
 mars_portal_3_com01_squadwait cw_30
-mars_portal_3_com01_squadwait cw_31
-mars_portal_3_com01_squadwait cw_32
 mars_portal_3_com01_squadwait cw_33
 mars_portal_3_com01_squadwait cw_34
-mars_portal_3_com01_squadwait cw_35
-mars_portal_3_com01_squadwait cw_36
 mars_portal_3_com01_squadwait cw_37
 mars_portal_3_com01_squadwait cw_38
 mars_portal_3_com01_squadwait cw_39
 mars_portal_3_com01_squadwait cw_40
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object vex_warp_gate_portal_a_1
 def carry_mark(sq):
     if sq == sq_entry_probe:
         cw_0.mark()
@@ -174,26 +169,14 @@ def carry_mark(sq):
         cw_25.mark()
     if sq == sq_polyp_hypo_taken_a:
         cw_26.mark()
-    if sq == sq_polyp_hypo_vex_b_1:
-        cw_27.mark()
-    if sq == sq_polyp_hypo_taken_b_1:
-        cw_28.mark()
     if sq == sq_polyp_hypo_vex_b_2:
         cw_29.mark()
     if sq == sq_polyp_hypo_taken_b_2:
         cw_30.mark()
-    if sq == sq_polyp_hypo_vex_c_1:
-        cw_31.mark()
-    if sq == sq_polyp_hypo_taken_c_1:
-        cw_32.mark()
     if sq == sq_polyp_hypo_vex_c_2:
         cw_33.mark()
     if sq == sq_polyp_hypo_taken_c_2:
         cw_34.mark()
-    if sq == sq_polyp_hypo_vex_d_1:
-        cw_35.mark()
-    if sq == sq_polyp_hypo_taken_d_1:
-        cw_36.mark()
     if sq == sq_polyp_hypo_vex_d_2:
         cw_37.mark()
     if sq == sq_polyp_hypo_taken_d_2:
@@ -259,26 +242,14 @@ def squad_gone(sq):
         return cw_25.gone(sq_polyp_hypo_vex_a, "sq_polyp_hypo_vex_a", false, "")
     if sq == sq_polyp_hypo_taken_a:
         return cw_26.gone(sq_polyp_hypo_taken_a, "sq_polyp_hypo_taken_a", false, "")
-    if sq == sq_polyp_hypo_vex_b_1:
-        return cw_27.gone(sq_polyp_hypo_vex_b_1, "sq_polyp_hypo_vex_b_1", false, "")
-    if sq == sq_polyp_hypo_taken_b_1:
-        return cw_28.gone(sq_polyp_hypo_taken_b_1, "sq_polyp_hypo_taken_b_1", false, "")
     if sq == sq_polyp_hypo_vex_b_2:
         return cw_29.gone(sq_polyp_hypo_vex_b_2, "sq_polyp_hypo_vex_b_2", false, "")
     if sq == sq_polyp_hypo_taken_b_2:
         return cw_30.gone(sq_polyp_hypo_taken_b_2, "sq_polyp_hypo_taken_b_2", false, "")
-    if sq == sq_polyp_hypo_vex_c_1:
-        return cw_31.gone(sq_polyp_hypo_vex_c_1, "sq_polyp_hypo_vex_c_1", false, "")
-    if sq == sq_polyp_hypo_taken_c_1:
-        return cw_32.gone(sq_polyp_hypo_taken_c_1, "sq_polyp_hypo_taken_c_1", false, "")
     if sq == sq_polyp_hypo_vex_c_2:
         return cw_33.gone(sq_polyp_hypo_vex_c_2, "sq_polyp_hypo_vex_c_2", false, "")
     if sq == sq_polyp_hypo_taken_c_2:
         return cw_34.gone(sq_polyp_hypo_taken_c_2, "sq_polyp_hypo_taken_c_2", false, "")
-    if sq == sq_polyp_hypo_vex_d_1:
-        return cw_35.gone(sq_polyp_hypo_vex_d_1, "sq_polyp_hypo_vex_d_1", false, "")
-    if sq == sq_polyp_hypo_taken_d_1:
-        return cw_36.gone(sq_polyp_hypo_taken_d_1, "sq_polyp_hypo_taken_d_1", false, "")
     if sq == sq_polyp_hypo_vex_d_2:
         return cw_37.gone(sq_polyp_hypo_vex_d_2, "sq_polyp_hypo_vex_d_2", false, "")
     if sq == sq_polyp_hypo_taken_d_2:
@@ -322,16 +293,10 @@ script carry_clock():
         held = cw_24.observe(sq_named_knight, "sq_named_knight", false, "") or held
         held = cw_25.observe(sq_polyp_hypo_vex_a, "sq_polyp_hypo_vex_a", false, "") or held
         held = cw_26.observe(sq_polyp_hypo_taken_a, "sq_polyp_hypo_taken_a", false, "") or held
-        held = cw_27.observe(sq_polyp_hypo_vex_b_1, "sq_polyp_hypo_vex_b_1", false, "") or held
-        held = cw_28.observe(sq_polyp_hypo_taken_b_1, "sq_polyp_hypo_taken_b_1", false, "") or held
         held = cw_29.observe(sq_polyp_hypo_vex_b_2, "sq_polyp_hypo_vex_b_2", false, "") or held
         held = cw_30.observe(sq_polyp_hypo_taken_b_2, "sq_polyp_hypo_taken_b_2", false, "") or held
-        held = cw_31.observe(sq_polyp_hypo_vex_c_1, "sq_polyp_hypo_vex_c_1", false, "") or held
-        held = cw_32.observe(sq_polyp_hypo_taken_c_1, "sq_polyp_hypo_taken_c_1", false, "") or held
         held = cw_33.observe(sq_polyp_hypo_vex_c_2, "sq_polyp_hypo_vex_c_2", false, "") or held
         held = cw_34.observe(sq_polyp_hypo_taken_c_2, "sq_polyp_hypo_taken_c_2", false, "") or held
-        held = cw_35.observe(sq_polyp_hypo_vex_d_1, "sq_polyp_hypo_vex_d_1", false, "") or held
-        held = cw_36.observe(sq_polyp_hypo_taken_d_1, "sq_polyp_hypo_taken_d_1", false, "") or held
         held = cw_37.observe(sq_polyp_hypo_vex_d_2, "sq_polyp_hypo_vex_d_2", false, "") or held
         held = cw_38.observe(sq_polyp_hypo_taken_d_2, "sq_polyp_hypo_taken_d_2", false, "") or held
         held = cw_39.observe(sq_polyp_hypo_vex_e, "sq_polyp_hypo_vex_e", false, "") or held
@@ -403,10 +368,9 @@ script sc_boss():
     place_group([sq_polyp_hypo_vex_b_2])
     place_group([sq_polyp_hypo_taken_b_2])
     sleep_until(group_dead([sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a]))
-    place_group([sq_polyp_hypo_vex_b_1, sq_polyp_hypo_taken_b_1])
-    sleep_until(group_dead([sq_polyp_hypo_vex_b_1, sq_polyp_hypo_taken_b_1, sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2]))
-    fight([sq_polyp_hypo_vex_c_1, sq_polyp_hypo_taken_c_1, sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2])
-    fight([sq_polyp_hypo_vex_d_1, sq_polyp_hypo_taken_d_1, sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2])
+    sleep_until(group_dead([sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2]))
+    fight([sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2])
+    fight([sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2])
     fight([sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e])
     sleep_until(pt_start_boss.is_triggered())
     place_group([sq_boss])
@@ -415,3 +379,7 @@ script sc_boss():
 
 def boss_dead():
     return boss_done
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    vex_warp_gate_portal_a_1.create()

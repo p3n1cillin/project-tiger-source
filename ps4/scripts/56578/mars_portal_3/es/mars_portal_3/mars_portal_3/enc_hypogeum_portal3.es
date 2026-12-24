@@ -55,6 +55,7 @@ mars_portal_3_squadwait cw_14
 mars_portal_3_squadwait cw_15
 mars_portal_3_squadwait cw_16
 mars_portal_3_squadwait cw_17
+object vex_warp_gate_portal_a_1
 
 def arm_squad(sq):
     sq.set_objective(obj_hypogeum_portal3)
@@ -259,3 +260,7 @@ script sc_adds():
 
 def boss_dead():
     return boss_done
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    vex_warp_gate_portal_a_1.create()

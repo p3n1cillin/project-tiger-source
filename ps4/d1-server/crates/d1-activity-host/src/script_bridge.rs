@@ -4521,7 +4521,8 @@ impl ScriptBridge {
         // started at once, during the initial slice load, and never left it). Until then the world's own list stands, lifetime 0, and heartbeats run.
         // The short wait is for a client that says it is in the start slice set; an answer alone can come before that.
         let start = self.served_start.or(run.activity.start);
-        let here = start.is_some() && run.client_set == start;
+        // A public area's ambient run has no start slice set to wait for: its instance starts it when a player enters.
+        let here = self.ambient.is_some() || (start.is_some() && run.client_set == start);
         let delay = self.config.start_delay * if here || self.config.list_retry.is_none() { 1 } else { UNREPORTED_DELAYS };
         let anchor = if self.config.list_retry.is_some() { run.sensed_at } else { run.full_at };
         let cushion_over = anchor.is_some_and(|t| now >= t + delay) || (self.start_on_sense && self.ready_on_sense && run.row_sense_at.is_some());
@@ -5621,6 +5622,10 @@ impl ScriptBridge {
         self.rows.set(key, row.clone());
         if let (true, Some((mh, q))) = (public, self.interaction_link.as_ref()) {
             public_row_links().route_row(*mh, Arc::as_ptr(q) as usize, key, &row);
+        }
+        // D1_AH_PUBLIC_AMBIENT: this bridge's own frames are dropped, so the instance has to be given the value too.
+        if let Some(a) = &self.ambient {
+            public_row_links().route_row(a.route, a.owner, key, &row);
         }
     }
 
@@ -6953,6 +6958,20 @@ pub(crate) mod tests {
         assert_eq!((key.group, key.kind, key.index), (AMBIENT_BUNDLE, crate::row_encoders::KIND_SQUAD, AMBIENT_SQUAD_INDEX));
         assert!(row.a.is_some(), "the squad has a value");
         assert_eq!(routed.len(), 1, "only the changed row");
+        // A placed squad's objective needs a value too, or the squad never gets a member (F46): once, to the instance.
+        let placed = |index| ItemChange {
+            item: ItemRef { bundle: AMBIENT_BUNDLE, type_id: 1, type_index: index },
+            kind: "squad".into(),
+            state: serde_json::json!({"wave": 0, "roster": [1], "placedAt": 1, "objective": {"bundle": AMBIENT_BUNDLE, "typeId": 3, "typeIndex": 2}}),
+            initial: false,
+            wire: None,
+        };
+        b.apply_change(placed(5), t);
+        b.apply_change(placed(AMBIENT_SQUAD_INDEX), t);
+        let rows = inbox.lock().unwrap().rows.clone();
+        let objectives: Vec<_> = rows.iter().filter(|(k, _)| k.kind == 3).collect();
+        assert_eq!(objectives.len(), 1, "{rows:?}");
+        assert_eq!((objectives[0].0.index, objectives[0].1.a.as_ref().map(|a| a.1.len())), (2, Some(crate::row_encoders::OBJECTIVE_SIZE)));
         drop(b);
         // The bridge stopping takes its values from the route.
         let late = PublicInboxRef::default();
@@ -8916,8 +8935,8 @@ pub(crate) mod tests {
         assert!(hear(t).iter().all(Vec::is_empty), "an orb, a material: no chest");
     }
 
-    /// A film's end moves the game inside its area: it gives the area up (udt 32) and is granted it again when it
-    /// arrives, alone or with another member. An area it gives up by leaving it is granted when it comes back.
+    /// An area the game gives up (udt 32), by leaving it or by a film's end that moves it inside the area, is granted
+    /// again shortly after, wherever the game is by then, alone or with another member.
     #[test]
     fn an_area_given_up_by_a_move_inside_it_is_granted_again() {
         use crate::shared_scripts::SharedScripts;
@@ -8930,11 +8949,11 @@ pub(crate) mod tests {
             for (h, n) in handles.iter().zip(7..) {
                 h.on_client_message(&join(n), 165, HOST, t);
             }
-            let mut step = |msgs: &[ClientMessage]| {
+            let mut step = |msgs: &[ClientMessage], ticks: u32| {
                 for m in msgs {
                     handles[0].on_client_message(m, 165, HOST, t);
                 }
-                for _ in 0..8 {
+                for _ in 0..ticks {
                     t += Duration::from_millis(250);
                     handles.iter().for_each(|h| drop(h.sensor_due(t)));
                 }
@@ -8943,18 +8962,16 @@ pub(crate) mod tests {
                 let table = s.frames.iter().rev().find_map(|p| p.authority.clone()).expect("a table was sent");
                 [3, 4].map(|area| u16::from_le_bytes([table.image[4 + 12 * area + 8], table.image[4 + 12 * area + 9]]))
             };
-            let first = step(&[slice(25)]);
-            assert_eq!(step(&[slice(26)]), first, "nothing given up");
-            assert_eq!(step(&[gave_up(3), slice(33)]), first, "area 3 left for area 4");
+            let first = step(&[slice(25)], 8);
+            let back = |times: u16| [first[0] + times, first[1]];
+            assert_eq!(step(&[slice(26)], 8), first, "nothing given up");
             // Vault of Glass, 24 Dec: an area left and come back to stayed silent unless granted again.
-            let back = [first[0] + 1, first[1]];
-            assert_eq!(step(&[slice(26)]), back, "back in area 3, {members} member(s)");
-            let first = back;
-            let nothing = || ClientMessage::ClientAuthoritativeDataUpdate { struct_image: vec![0; 0x220] };
-            assert_eq!(step(&[gave_up(3), nothing(), slice_unnamed(0), slice(26)]), first, "a last report from where it still is");
-            assert_eq!(step(&[slice(25)]), [first[0] + 1, first[1]], "{members} member(s)");
-            assert_eq!(step(&[slice(26)]), [first[0] + 1, first[1]], "once, and later tables keep it");
-            assert_eq!(step(&[gave_up(3), gave_up(5), slice(0x3FF), slice(26)]), [first[0] + 2, first[1]], "back to the same slice set");
+            assert_eq!(step(&[gave_up(3), slice(33)], 1), first, "area 3 left for area 4: not at once");
+            assert_eq!(step(&[], 1), back(1), "and not only when it is back, {members} member(s)");
+            assert_eq!(step(&[slice(26)], 8), back(1), "its return adds nothing");
+            assert_eq!(step(&[gave_up(3), gave_up(5), slice(0x3FF), slice(26)], 8), back(2), "a move inside it, {members} member(s)");
+            assert_eq!(step(&[gave_up(3), gave_up(3)], 8), back(3), "once for two reports together");
+            assert_eq!(step(&[slice(25)], 8), back(3), "later tables keep it");
         }
     }
 

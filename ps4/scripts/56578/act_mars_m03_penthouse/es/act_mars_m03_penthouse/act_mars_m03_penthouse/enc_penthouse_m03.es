@@ -208,7 +208,7 @@ def thinned(sq, size, n):
 # The penthouse as lanes of beats (see beats.mjs), with the values, tasks and gaps of the reference notes of the 2014 build (v41375, not 56578: that build's folder holds
 # only its header; the task hashes are rows of this build's objectives). The courtyard door stands shut until the second wave of the last room is down.
 def begin_rooms():
-    for sq in [sq_room0_support1, sq_room1_anchor1, sq_room1_support1, sq_room1_support2, sq_room1_support3, sq_room1_support4, sq_room1_support5, sq_room1_support6]:
+    for sq in [sq_room0_support1, sq_room1_anchor1, sq_room1_support1, sq_room1_support2, sq_room1_support3, sq_room1_support4]:
         sq.set_objective(obj_penthouse_m03_room0and1)
     o_courtyard_door_dummy.create()
     o_courtyard_door_dummy.set_device_position(0)
@@ -264,9 +264,9 @@ script lane_room_b_front():
     sq_room1_support2.set_task("0xC2985A47")
 
 def begin_far_rooms():
-    for sq in [sq_room2_support1, sq_room2_support2, sq_room3_wave1_support1, sq_room3_wave1_support2, sq_room3_wave1_support3, sq_room3_wave2_support1, sq_room3_wave2_support2, sq_room3_wave2_support3, sq_room3_wave3_major1, sq_room3_wave3_support1, sq_room3_wave3_support2, sq_room3_wave3_support3]:
+    for sq in [sq_room2_support1, sq_room2_support2, sq_room3_wave1_support1, sq_room3_wave1_support2, sq_room3_wave2_support1, sq_room3_wave2_support2, sq_room3_wave2_support3, sq_room3_wave3_major1, sq_room3_wave3_support1, sq_room3_wave3_support2, sq_room3_wave3_support3]:
         sq.set_objective(obj_penthouse_m03_room2)
-    for sq in [sq_room3_wave1_support1, sq_room3_wave1_support2, sq_room3_wave1_support3, sq_room3_wave2_support1, sq_room3_wave2_support2, sq_room3_wave2_support3, sq_room3_wave3_major1, sq_room3_wave3_support1, sq_room3_wave3_support2, sq_room3_wave3_support3]:
+    for sq in [sq_room3_wave1_support1, sq_room3_wave1_support2, sq_room3_wave2_support1, sq_room3_wave2_support2, sq_room3_wave2_support3, sq_room3_wave3_major1, sq_room3_wave3_support1, sq_room3_wave3_support2, sq_room3_wave3_support3]:
         sq.set_objective(obj_penthouse_m03_room3)
     lane_far.wake()
 

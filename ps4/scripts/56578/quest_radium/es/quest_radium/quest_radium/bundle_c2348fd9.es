@@ -93,6 +93,7 @@ quest_radium_squadwait cw_32
 quest_radium_squadwait cw_33
 quest_radium_squadwait cw_34
 quest_radium_squadwait cw_35
+object o_core_lights
 
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 def squads_low(squads, groups, n):
@@ -390,3 +391,8 @@ script sc_minions():
 
 def minions_cleared():
     return minions_done
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_3():
+    o_core_lights.create()
+    o_core_lights.set_device_position(0.5)

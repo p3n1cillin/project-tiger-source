@@ -23,8 +23,9 @@
 # The encounters are the mission's own bundles; neither has a name found, so each is a file named
 # for its group id. Which phase and objective a squad belongs to is ours; that one run of the live
 # capture serves it, and in which order, is capture (see the README). The slice-96 content
-# (graveyard) is the public instance's, not ours, and is not written; the breach bundle shared
-# with other worlds (0x4e11ec55) and the other slice bundles are not written.
+# (graveyard) is the public instance's, not ours, and is not written; of the breach bundle shared
+# with other worlds (0x4e11ec55) only the barrier control and its lights are opened; the other
+# slice bundles are not written.
 
 @activity_bundle("quest_infidel")
 # The regions are the slice sets' own (FNV-1 of the names equals the region hashes: graveyard is

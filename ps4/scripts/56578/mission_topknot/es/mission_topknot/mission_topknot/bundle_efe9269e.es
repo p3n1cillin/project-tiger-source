@@ -69,11 +69,6 @@ def place_door():
     place_squads([door_minion1_squad, door_minion2_squad, door_minion3_squad], [])
 
 def raise_bridge():
-    bridge00.create()
-    bridge01.create()
-    bridge02.create()
-    bridge03.create()
-    bridge04.create()
     sc_bridge.wake()
 
 # One after another, about half a second apart, as one run of the live capture has them.
@@ -87,3 +82,11 @@ script sc_bridge():
     bridge03.set_device_position(1)
     sleep(0.5)
     bridge04.set_device_position(1)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    bridge00.create()
+    bridge01.create()
+    bridge02.create()
+    bridge03.create()
+    bridge04.create()

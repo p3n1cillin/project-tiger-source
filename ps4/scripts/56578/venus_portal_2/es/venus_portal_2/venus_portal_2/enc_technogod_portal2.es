@@ -269,7 +269,6 @@ script sc_fallen():
     place_group([sq_drop01])
     place_group([sq_drop02])
     sleep_until(group_dead([sq_drop01]))
-    place_group([sq_skiff02])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     sleep_until(group_dead([sq_drop02]))
     fallen_done = true
 

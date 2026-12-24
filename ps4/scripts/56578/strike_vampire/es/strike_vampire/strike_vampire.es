@@ -44,8 +44,12 @@ strike_vampire_mission5 phase_moonbay_tank
 strike_vampire_mission6 phase_moonbay_chase
 strike_vampire_mission7 phase_moonbay_boss
 strike_vampire_mission8 phase_moonbay_end
+encounter_handle bundle_26f3186d
+encounter_handle bundle_b4046ff3
 
 @startup()
 script ss_strike_vampire():
+    bundle_b4046ff3.make_area()
+    bundle_26f3186d.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

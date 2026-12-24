@@ -26,6 +26,7 @@ player_trigger gateway_activate_trigger bind(gateway_activate_volume)
 encounter_handle bundle_71a2d9c5
 encounter_handle bundle_92fe2532
 encounter_handle bundle_9caeadd0
+encounter_handle bundle_9e35e180
 
 script init(): pass
 
@@ -39,6 +40,7 @@ script main():
     assault_gateway._player_objective.nav_point_clear()  # waypoint: the live capture's
     assault_gateway.finish()
     enter_gateway.announce()
+    bundle_9e35e180.open_recorded_2()
     bundle_92fe2532.open_gate()  # one run of the live capture creates it at 1 as this objective starts
     gateway_activate_trigger.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)

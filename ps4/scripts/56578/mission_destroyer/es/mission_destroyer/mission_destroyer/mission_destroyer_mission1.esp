@@ -25,6 +25,7 @@ def user_import():
     goto_bubble_block.bind_area(block)
 
 script main():
+    bundle_4e8d6ed0.open_recorded_1()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     goto_bubble_block.announce()

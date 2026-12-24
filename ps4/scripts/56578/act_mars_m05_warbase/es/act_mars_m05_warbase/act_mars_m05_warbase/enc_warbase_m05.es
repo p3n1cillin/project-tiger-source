@@ -80,6 +80,7 @@ act_mars_m05_warbase_squadwait cw_7
 act_mars_m05_warbase_squadwait cw_8
 
 # The wait on a squad (ours, see act_mars_m05_warbase_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+act_mars_m05_warbase_rec_specops_warbase_key specops_warbase_key
 def carry_mark(sq):
     if sq == sq_bridge_a_a:
         cw_0.mark()
@@ -299,3 +300,8 @@ def boss_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_bridge_a_a.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_8():
+    specops_warbase_key.o_minotaur_eye.create()
+    specops_warbase_key.o_minotaur_eye.set_device_position(0.9)

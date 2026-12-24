@@ -43,18 +43,31 @@ enum {
     D1_KEY_LOOK_DN  = 23,
     D1_KEY_LOOK_LT  = 24,
     D1_KEY_LOOK_RT  = 25,
-    D1_KEY_INTERACT = 26,
-    D1_KEY_ORBIT    = 27,
-    D1_NACT         = 28,
+    D1_KEY_INTERACT    = 26,
+    D1_KEY_ORBIT       = 27,
+    D1_KEY_VEH_FIRE    = 28,
+    D1_KEY_VEH_BOOST   = 29,
+    D1_KEY_VEH_BRAKE   = 30,
+    D1_KEY_VEH_DODGE_L = 31,
+    D1_KEY_VEH_DODGE_R = 32,
+    D1_KEY_VEH_EXIT    = 33,
+    D1_KEY_VEH_HORN    = 34,
+    D1_KEY_SWORD_LIGHT = 35,
+    D1_KEY_SWORD_HEAVY = 36,
+    D1_KEY_SWORD_BLOCK = 37,
+    D1_NACT            = 38,
 };
 
 enum { AX_NONE, AX_LX, AX_LY, AX_RX, AX_RY };
+enum { D1_CTX_FOOT = 1, D1_CTX_VEH = 2, D1_CTX_SWORD = 4 };
 typedef struct {
     const char* name;
     const char* cvar;  // Destiny 2 cvars.xml <namespace name="key_bindings"> cvar name
     u32 buttons;       // PS4 pad bits
     int axis, dir;     // stick and direction (-1 / +1)
     u16 def[2];        // default bind codes (SDL scancodes or D1_BIND_*, 0 = unused)
+    u8 ctx;            // where the action is live (D1_CTX_*)
+    u8 from[2];        // until set, each slot takes the key of this on-foot action (0: def)
 } D1Action;
 extern const D1Action d1_actions[D1_NACT];
 enum { SPARE_L2, SPARE_R2, SPARE_TRIANGLE };
@@ -76,6 +89,7 @@ typedef struct {
     int stats;                    // 0 off, 1 FPS, 2 full
     int prompts;                  // button prompts: 0 whichever was used last, 1 keyboard and mouse, 2 controller
     u16 keys[D1_NACT][2];         // bind codes (SDL scancodes or D1_BIND_*)
+    u64 follow;                   // bit per action: not set by the player, keys from d1_keys_follow (not saved)
 } D1Settings;
 extern D1Settings g_set;
 
@@ -91,5 +105,8 @@ u16 d1_cvar_parse_key(const char* token);
 const char* d1_cvar_key_token(u16 code);
 void d1_settings_default_keys(void);
 void d1_settings_default_mouse(void);
+int d1_key_moves(u16 code);                     // 1 when the key moves the player
+void d1_keys_follow(void);                      // fills the keys of the actions not set by the player
+void d1_keys_bind(int act, int slot, u16 code); // F10: binds (0: clears) a slot
 void d1_settings_prompts_chosen(void);  // g_set.prompts was picked in F10: saved, whatever the launcher made of it
 const char* d1_key_name(u16 scancode);

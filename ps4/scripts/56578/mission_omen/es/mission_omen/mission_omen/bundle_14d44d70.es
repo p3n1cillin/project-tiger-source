@@ -165,7 +165,6 @@ def place_entry():
     place_squads([_sq_hive_range_vs_rocksteady_a], [])
     place_squads([_sq_hive_range_vs_rocksteady_b], [])
     place_squads([_sq_hive_range_vs_rocksteady_b_anchor], [])
-    place_squads([_sq_hive_ambient_pillar_1], [])
     place_squads([_sq_hive_ambient_front], [])
     place_squads([_sq_hive_1_time_single_thrall_l], [])
     place_squads([_sq_hive_1_time_single_thrall_r], [])
@@ -210,3 +209,7 @@ def place_boss():
 
 def echo_dead():
     return squads_dead([_sq_echo], [])
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    pf_gateway.gateway_object.create()

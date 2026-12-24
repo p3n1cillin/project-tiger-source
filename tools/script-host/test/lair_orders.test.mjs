@@ -11,6 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
+import { neverPlacedIn } from "../tools/strike-gen/never_placed.mjs";
 import { lairOrders } from "../tools/strike-gen/lair_orders.mjs";
 import { fnv1 } from "../tools/strike-gen/h.mjs";
 
@@ -29,7 +30,8 @@ describe("the orders of the Devils' Lair squads", () => {
         const text = read(world, `${bundle}.es`);
         const squads = [...text.matchAll(/^squad (\w+)$/gm)].map((m) => m[1]);
         assert.ok(squads.length > 0, bundle);
-        for (const sq of squads) {
+        const left = neverPlacedIn(`${bundle}.es`, text);  // never placed by the original: not in the script
+        for (const sq of squads.filter((s) => !left.includes(s))) {
           const order = lairOrders(sq);
           if (NO_ORDERS.test(sq)) { assert.equal(order, null, `${sq} takes no order`); continue; }
           assert.ok(order, `${bundle}: ${sq} has no order`);

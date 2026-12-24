@@ -34,6 +34,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_b6cb0732.make_recorded_2()
     bundle_b6cb0732.place_sentries()
     interior_trigger.reset()
     bridge_trigger.reset()
@@ -47,5 +48,6 @@ script main():
     lens_summon_bridge_objective.announce()
     sleep_until(bridge_trigger.is_triggered())
     lens_summon_bridge_objective.finish()
+    bundle_b6cb0732.open_recorded_2()
     end_trigger.reset()
     sleep_until(end_trigger.is_triggered())

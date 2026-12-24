@@ -66,3 +66,7 @@ script sc_ledge():
     pt_ledge.reset()
     sleep_until(pt_ledge.is_triggered())
     place_squads([sq_ruins_ledge01, sq_ruins_ledge02, sq_ruins_ledge03, sq_ruins_ledge04], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_ruins_ledge01.area_entered()

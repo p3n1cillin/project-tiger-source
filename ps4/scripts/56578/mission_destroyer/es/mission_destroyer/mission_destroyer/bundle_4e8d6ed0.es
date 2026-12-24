@@ -8,6 +8,10 @@
 
 @activity_bundle(0x4e8d6ed0)
 device lz_device
+object cabal_screen_a
+object cabal_screen_b
+object hive_console_a
+object hive_console_b
 
 def arm_squad(sq):
     pass
@@ -56,3 +60,14 @@ def wait_fall(boss):
 
 def open_landing_zone():
     lz_device.set_device_position(1)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_1():
+    cabal_screen_a.create()
+    cabal_screen_a.set_device_position(1)
+    cabal_screen_b.create()
+    cabal_screen_b.set_device_position(1)
+    hive_console_a.create()
+    hive_console_a.set_device_position(1)
+    hive_console_b.create()
+    hive_console_b.set_device_position(1)
