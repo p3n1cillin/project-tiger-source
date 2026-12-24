@@ -127,6 +127,21 @@ rows are written, whatever the text above says of nav and action points.
 
 Ours: phases 1, 4 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
 
+## Objects placed for a step (ours)
+
+Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anything above that calls these rows not written. The
+rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
+reports a destroyed one, has not been seen in the game.
+
+- phase 2: `pf_base_siva_tendril_cloud[].o_siva_tendril_cloud` (10)
+- phase 4: `pf_array_siva_tendril_cloud[].o_siva_tendril_cloud` (9)
+- phase 7: `pf_siva_tendril_cloud[].o_siva_tendril_cloud` (7)
+
+Left out:
+
+- pheromone clouds: the Hive's (the rows of The Wretched Eye name them so) and no row ties one to the enemies a step places (17 rows)
+- a laser's behaviour object and blocker: no row switches it off (2 rows)
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_dolphin_dlc03_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

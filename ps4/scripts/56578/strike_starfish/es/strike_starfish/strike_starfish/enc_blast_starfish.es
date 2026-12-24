@@ -9,9 +9,9 @@
 # squad also exists as an _althive variant (with three ogres, sq_ogre01 to 03): which a run gets
 # is not in the rows, and the variants are not written. Authored from the row names; the order is
 # ours, and so is which squad takes which task of the bundle's AI objectives (lair_orders.mjs).
-# Not written: the eighty Hive objects, the bone traps, the tendril clouds, the turret prefabs
-# (interact turret and seraph turret), the cheese-test monitor and volumes, the ammo drops and the
-# squad groups (the rows list no children).
+# The tendril clouds are made by objects.mjs. Not written: the eighty Hive objects, the bone
+# traps, the turret prefabs (interact turret and seraph turret), the cheese-test monitor and
+# volumes, the ammo drops and the squad groups (the rows list no children).
 
 @activity_bundle("enc_blast_starfish")
 bool blast_done = false
@@ -52,6 +52,7 @@ strike_starfish_squadwait cw_13
 strike_starfish_squadwait cw_14
 strike_starfish_squadwait cw_15
 strike_starfish_squadwait cw_16
+static_array<strike_starfish_area_o_siva_tendril_cloud, 11> o_siva_cloud_blast
 
 def arm_squad(sq):
     pass
@@ -285,3 +286,17 @@ def blast_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_fallen_left01.area_entered()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_5():
+    o_siva_cloud_blast[0].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[1].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[2].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[3].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[4].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[5].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[6].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[7].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[8].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[9].o_siva_tendril_cloud.create()
+    o_siva_cloud_blast[10].o_siva_tendril_cloud.create()

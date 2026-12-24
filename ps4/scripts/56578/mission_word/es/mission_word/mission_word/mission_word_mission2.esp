@@ -34,6 +34,7 @@ def done(o):
     o.clear()
 
 script main():
+    bundle_d1b72768.place_area_2()
     show(po_start)
     bundle_d1b72768.begin_tanker()
     pt_tanker_skrimish.reset()

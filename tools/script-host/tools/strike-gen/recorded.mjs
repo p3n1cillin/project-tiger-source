@@ -20,7 +20,7 @@ const NOTE = note_("this start");
 const README_HEAD = "## Opening orders taken from a recording of the original";
 
 // reads a script as LF, writes it back with the line endings it had
-function edit(file, change) {
+export function edit(file, change) {
   const raw = readFileSync(file, "utf8");
   const crlf = raw.includes("\r\n");
   const out = change(raw.replace(/\r\n/g, "\n"));
@@ -47,7 +47,7 @@ function counts() {
 }
 
 // declarations go after the last one of their kind of line, or after the header comment
-function declare(text, line, name) {
+export function declare(text, line, name) {
   if (new RegExp(`^(static_array<\\w+, \\d+>|[a-z_0-9]+) ${name}( |$)`, "m").test(text)) return text;
   const lines = text.split("\n");
   // @hard_wipe() ends the declarations only right before a script; where it heads them it stays first
@@ -63,14 +63,14 @@ const open_ = (refs, indent) => refs.map(([ref, value]) => `${indent}${ref}.set_
 const orders = (refs, indent) => refs.flatMap((r) => [...make([r], indent), ...open_([r], indent)]);
 
 // The orders of one bundle and phase, as a method of the bundle's script file.
-function method(text, name, lines, comment) {
+export function method(text, name, lines, comment) {
   const block = `${comment}\ndef ${name}():\n${lines.join("\n")}\n`;
-  const had = new RegExp(`(?:^# (?:recorded opening orders|objects a recording).*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
+  const had = new RegExp(`(?:^# (?:recorded opening orders|objects a recording|objects of the area).*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
   return had.test(text) ? text.replace(had, () => block) : `${text.replace(/\n+$/, "")}\n\n${block}`;
 }
 
 // puts `lines` first in `script <name>():`, before any wait, so nothing is made shut and then opened
-function atStart(text, script, lines) {
+export function atStart(text, script, lines) {
   const all = text.split("\n");
   let at = all.findIndex((l) => l.startsWith(`script ${script}():`)) + 1;
   if (at === 0) throw new Error(`no script ${script}`);
@@ -80,7 +80,7 @@ function atStart(text, script, lines) {
 }
 
 // puts `lines` after the line `anchor` of `script <name>():`, the step of ours that is the recorded moment
-function afterStep(text, script, anchor, lines) {
+export function afterStep(text, script, anchor, lines) {
   const all = text.split("\n");
   const start = all.findIndex((l) => l.startsWith(`script ${script}():`));
   const at = start < 0 ? -1 : all.findIndex((l, i) => i > start && l.trim() === anchor);
@@ -93,7 +93,7 @@ function afterStep(text, script, anchor, lines) {
 // `lines` first in main(), or after the step `after`
 const inMain = (text, after, lines) => (after ? afterStep(text, "main", after, lines) : atStart(text, "main", lines));
 
-function addHandle(text, handle) {
+export function addHandle(text, handle) {
   if (new RegExp(`^encounter_handle ${handle}$`, "m").test(text)) return text;
   const handles = [...text.matchAll(/^encounter_handle \w+$/gm)];
   if (handles.length) {
