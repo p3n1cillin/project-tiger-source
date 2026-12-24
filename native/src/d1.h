@@ -187,6 +187,7 @@ int d1_mem_valid(u64 addr, u64 len);
 #define D1_GPU_PAGE (1ull << D1_GPU_PAGE_SHIFT)
 #define D1_GPU_PAGES (1u << 21)
 #define D1_GPU_VA_LIMIT ((u64)D1_GPU_PAGES << D1_GPU_PAGE_SHIFT)  // 32 GiB
+u64 d1_gpu_pages_gen(void);  // goes up with every change to the maps d1_gpu_regions lists
 int d1_gpu_regions(u64* gen, u64 (*out)[4], int max);  // current direct maps: {address, length, driver backing id, offset in it}
 // geometry cache (vk.c): [addr, addr+len) is about to be written by the GPU or the command
 // processor (other CPU writes are found by themselves), or its mapping changes
@@ -348,6 +349,7 @@ int d1_vk_enabled(void);
 int d1_vk_init(void* window);
 int d1_vk_ready(void);
 int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timing);
+int d1_vk_guest_dev(u64 addr, u64 len, u64* dev);
 const char* const* d1_window_vk_extensions(u32* n);
 int d1_window_vk_surface(void* instance, void* surface_out);
 
