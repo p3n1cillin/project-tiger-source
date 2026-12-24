@@ -186,6 +186,16 @@ export function installNatives56578(bs, log) {
         return answer;
       });
     }
+    // area_passed(): every player has been in a slice set that loads this row's bundle (active_bundles' `passed`): nobody is left
+    // behind it. With one player it is area_entered().
+    if (!bs.nativeRegistry.lookup("area_passed")) {
+      bs.nativeRegistry.verb("area_passed", (self) => {
+        if (!self.row) return false;
+        const answer = waitStateByWriter.get(self.writer)?.passed?.has(self.row.bundle >>> 0) === true;
+        self.writer.notePoll(`${self.row.bundle}:area_passed`, `bundle ${self.row.bundle}:area_passed() -> ${answer}`);
+        return answer;
+      });
+    }
     for (const [verb, { answer, why }] of Object.entries(STUB_VERBS)) {
       if (bs.nativeRegistry.lookup(verb)) {
         continue;
