@@ -9,9 +9,9 @@
 # the agitator wizards and the tomb wizard, and the two door blockers. The rows hold Hive and
 # Fallen squads side by side with no suffix to tell the variants apart, so all of them are placed.
 # Authored from the row names; the order is ours. Not written: the two seraph turrets, the
-# grounded hop-on and its trigger, the bone traps, the tendril clouds, the cutter-platform
-# objects, the cutter-start monitor, the no-spawn and spawn-override volumes, the kill volumes,
-# the ammo drops and the squad groups (the rows list no children).
+# grounded hop-on and its trigger, the bone traps, the cutter-platform objects, the cutter-start
+# monitor, the no-spawn and spawn-override volumes, the kill volumes, the ammo drops and the squad
+# groups (the rows list no children). The tendril clouds are made by objects.mjs.
 
 @activity_bundle("enc_turtle_lowercitadel_dlc03")
 bool lower_done = false
@@ -72,6 +72,7 @@ strike_turtle_dlc03_squadwait cw_21
 strike_turtle_dlc03_squadwait cw_22
 strike_turtle_dlc03_squadwait cw_23
 strike_turtle_dlc03_squadwait cw_24
+static_array<strike_turtle_dlc03_area_o_siva_tendril_cloud, 10> pf_siva_tendril_cloud
 
 def arm_squad(sq):
     pass
@@ -291,3 +292,16 @@ script sc_lower():
 
 def lower_cleared():
     return lower_done
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_3():
+    pf_siva_tendril_cloud[0].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[1].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[2].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[3].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[4].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[5].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[6].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[7].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[8].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[9].o_siva_tendril_cloud.create()

@@ -49,8 +49,16 @@ act_moon_m4_uppercitadel_mission3 phase_m4_uppercitadel_goto
 act_moon_m4_uppercitadel_mission4 phase_m4_uppercitadel
 act_moon_m4_uppercitadel_mission5 phase_m4_uppercitadel_darkness
 act_moon_m4_uppercitadel_mission6 phase_m4_uppercitadel_close
+encounter_handle bundle_861cc3e2  # recorded sequences
 
 @startup()
 script ss_act_moon_m4_uppercitadel():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    bundle_861cc3e2.seq_m_intro_s01.cue_start()
+# end of recorded sequences

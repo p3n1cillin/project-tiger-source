@@ -10,8 +10,8 @@
 # row names; the order is ours. Not written: the pickup, delivery and Vex clouds, the walls and
 # centre avoidance object, the walls and centre pieces that move in the fight (devices: they can
 # block the way), the exit door (no order for it is seen), the boss's invulnerability hop-on, the
-# kill volumes (a trigger group of twenty-nine and their volumes), the firing areas and squad
-# groups (the rows list no children), the machine and the sniper influencer.
+# sweeps of the kill volumes (their resting state is switched as a recording does it), the firing
+# areas and squad groups (the rows list no children), the machine and the sniper influencer.
 
 @activity_bundle("strike_tracker_tracker")
 bool pickup_done = false
@@ -39,8 +39,6 @@ strike_tracker_carry pf_carry_270_90
 strike_tracker_carry pf_carry_270_180
 strike_tracker_squadwait cw_0
 strike_tracker_squadwait cw_1
-strike_tracker_squadwait cw_2
-strike_tracker_squadwait cw_3
 strike_tracker_squadwait cw_4
 strike_tracker_squadwait cw_5
 strike_tracker_squadwait cw_6
@@ -72,6 +70,64 @@ strike_tracker_squadwait cw_31
 strike_tracker_squadwait cw_32
 strike_tracker_squadwait cw_33
 strike_tracker_squadwait cw_34
+trigger_volume kv_10
+trigger_group t_kv_10 bind(kv_10)
+trigger_volume kv_20
+trigger_group t_kv_20 bind(kv_20)
+trigger_volume kv_30
+trigger_group t_kv_30 bind(kv_30)
+trigger_volume kv_40
+trigger_group t_kv_40 bind(kv_40)
+trigger_volume kv_50
+trigger_group t_kv_50 bind(kv_50)
+trigger_volume kv_60
+trigger_group t_kv_60 bind(kv_60)
+trigger_volume kv_70
+trigger_group t_kv_70 bind(kv_70)
+trigger_volume kv_80
+trigger_group t_kv_80 bind(kv_80)
+trigger_volume kv_90
+trigger_group t_kv_90 bind(kv_90)
+trigger_volume kv_100
+trigger_group t_kv_100 bind(kv_100)
+trigger_volume kv_110
+trigger_group t_kv_110 bind(kv_110)
+trigger_volume kv_120
+trigger_group t_kv_120 bind(kv_120)
+trigger_volume kv_130
+trigger_group t_kv_130 bind(kv_130)
+trigger_volume kv_140
+trigger_group t_kv_140 bind(kv_140)
+trigger_volume kv_150
+trigger_group t_kv_150 bind(kv_150)
+trigger_volume kv_160
+trigger_group t_kv_160 bind(kv_160)
+trigger_volume kv_170
+trigger_group t_kv_170 bind(kv_170)
+trigger_volume kv_180
+trigger_group t_kv_180 bind(kv_180)
+trigger_volume kv_190
+trigger_group t_kv_190 bind(kv_190)
+trigger_volume kv_200
+trigger_group t_kv_200 bind(kv_200)
+trigger_volume kv_210
+trigger_group t_kv_210 bind(kv_210)
+trigger_volume kv_220
+trigger_group t_kv_220 bind(kv_220)
+trigger_volume kv_230
+trigger_group t_kv_230 bind(kv_230)
+trigger_volume kv_240
+trigger_group t_kv_240 bind(kv_240)
+trigger_volume kv_250
+trigger_group t_kv_250 bind(kv_250)
+trigger_volume kv_260
+trigger_group t_kv_260 bind(kv_260)
+trigger_volume kv_270
+trigger_group t_kv_270 bind(kv_270)
+trigger_volume kv_center
+trigger_group t_kv_center bind(kv_center)
+trigger_volume kv_stairs
+trigger_group t_kv_stairs bind(kv_stairs)
 
 def arm_squad(sq):
     pass
@@ -82,10 +138,6 @@ def carry_mark(sq):
         cw_0.mark()
     if sq == sq_sniper0:
         cw_1.mark()
-    if sq == sq_sniper1:
-        cw_2.mark()
-    if sq == sq_sniper2:
-        cw_3.mark()
     if sq == sq_initial_harpies[0]:
         cw_4.mark()
     if sq == sq_initial_harpies[1]:
@@ -155,10 +207,6 @@ def squad_gone(sq):
         return cw_0.gone(sq_initial_pickup_adds, "sq_initial_pickup_adds", false, "")
     if sq == sq_sniper0:
         return cw_1.gone(sq_sniper0, "sq_sniper0", false, "")
-    if sq == sq_sniper1:
-        return cw_2.gone(sq_sniper1, "sq_sniper1", false, "")
-    if sq == sq_sniper2:
-        return cw_3.gone(sq_sniper2, "sq_sniper2", false, "")
     if sq == sq_initial_harpies[0]:
         return cw_4.gone(sq_initial_harpies[0], "sq_initial_harpies[0]", false, "")
     if sq == sq_initial_harpies[1]:
@@ -231,8 +279,6 @@ script carry_clock():
         held = false
         held = cw_0.observe(sq_initial_pickup_adds, "sq_initial_pickup_adds", false, "") or held
         held = cw_1.observe(sq_sniper0, "sq_sniper0", false, "") or held
-        held = cw_2.observe(sq_sniper1, "sq_sniper1", false, "") or held
-        held = cw_3.observe(sq_sniper2, "sq_sniper2", false, "") or held
         held = cw_4.observe(sq_initial_harpies[0], "sq_initial_harpies[0]", false, "") or held
         held = cw_5.observe(sq_initial_harpies[1], "sq_initial_harpies[1]", false, "") or held
         held = cw_6.observe(sq_pickup_adds[0], "sq_pickup_adds[0]", false, "") or held
@@ -336,7 +382,7 @@ def begin_pickup():
     sc_pickup.wake()
 
 script sc_pickup():
-    fight([sq_initial_pickup_adds, sq_sniper0, sq_sniper1, sq_sniper2], [sq_initial_harpies])
+    fight([sq_initial_pickup_adds, sq_sniper0], [sq_initial_harpies])
     fight([], [sq_pickup_adds])
     pickup_done = true
 
@@ -378,3 +424,41 @@ def boss_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_initial_pickup_adds.area_entered()
+
+# volume switches as a recording of the original does them
+def zones_arena():
+    t_kv_10.deactivate()
+    t_kv_20.deactivate()
+    t_kv_30.deactivate()
+    t_kv_40.deactivate()
+    t_kv_50.deactivate()
+    t_kv_60.deactivate()
+    t_kv_70.deactivate()
+    t_kv_80.deactivate()
+    t_kv_90.deactivate()
+    t_kv_100.deactivate()
+    t_kv_110.deactivate()
+    t_kv_120.deactivate()
+    t_kv_130.deactivate()
+    t_kv_140.deactivate()
+    t_kv_150.deactivate()
+    t_kv_160.deactivate()
+    t_kv_170.deactivate()
+    t_kv_180.deactivate()
+    t_kv_190.deactivate()
+    t_kv_200.deactivate()
+    t_kv_210.deactivate()
+    t_kv_220.deactivate()
+    t_kv_230.deactivate()
+    t_kv_240.deactivate()
+    t_kv_250.deactivate()
+    t_kv_260.deactivate()
+    t_kv_270.deactivate()
+
+# volume switches as a recording of the original does them
+def zones_pickup():
+    t_kv_center.deactivate()
+
+# volume switches as a recording of the original does them
+def zones_end():
+    t_kv_stairs.deactivate()

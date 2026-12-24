@@ -278,3 +278,9 @@ def boss_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return elevator_squad.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    specops_ball_elevator_a.o_elevator.create()
+    specops_ball_elevator_b.o_elevator.create()
+    specops_ball_elevator_c.o_elevator.create()

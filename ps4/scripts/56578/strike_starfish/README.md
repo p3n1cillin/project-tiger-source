@@ -125,6 +125,23 @@ rows are written, whatever the text above says of nav and action points.
 
 Ours: phases 1, 2, 4, 5 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
 
+## Objects placed for a step (ours)
+
+Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anything above that calls these rows not written. The
+rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
+reports a destroyed one, has not been seen in the game.
+
+- phase 2: `o_fallen_tripwire[]` (6), `o_fallen_tripwire_behavior[]` (4), `o_siva_cloud_train[].o_siva_tendril_cloud` (21)
+- phase 5: `o_siva_cloud_blast[].o_siva_tendril_cloud` (11)
+- phase 6: `o_siva_cloud_ship[].o_siva_tendril_cloud` (9)
+
+Left out:
+
+- bone traps: the rows name them the Hive's and no row ties one to the enemies a step places (62 rows)
+- laser webs: no row switches one off, and whether a web can be passed is not known (23 rows)
+- blockers beside the tripwires: nothing would remove them (8 rows)
+- The nut blockers and pushers, the Hive objects, the turrets, the doors, the ammo drops.
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_starfish_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

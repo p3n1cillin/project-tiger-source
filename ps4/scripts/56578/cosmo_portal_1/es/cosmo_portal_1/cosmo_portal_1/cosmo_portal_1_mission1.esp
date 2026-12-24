@@ -9,6 +9,7 @@
 
 cosmo_portal_1_goto_nav obj_s1_phase00_m1
 encounter_handle enc_refinery_portal1
+encounter_handle bundle_c65adeef  # recorded sequences
 
 script init(): pass
 
@@ -21,3 +22,10 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(obj_s1_phase00_m1.reached() or enc_refinery_portal1.entered())
     obj_s1_phase00_m1.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_s1_phase00_m1.seq_is_up())
+    bundle_c65adeef.music_intro01.cue_start()
+# end of recorded sequences

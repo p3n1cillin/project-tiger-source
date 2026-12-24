@@ -55,7 +55,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `hello` | see below | first | loads and compiles the scripts, builds the session, answers `loaded` |
 | `start` | none | after the join apply is built | binds rows, runs load-time code, starts every `@startup` thread and the first phase; answers `ready` |
 | `tick` | `now`, `threads?` | every udt 5 stamp step | one script tick; answers rows etc., then `tick_done` |
-| `active_bundles` | `bundles[]` (hashes) | the current slice changes (udt 21) | only threads of these bundles run |
+| `active_bundles` | `bundles[]`, `passed[]` (hashes) | a player's slice set changes (udt 21), a host move, the start, a player leaves | only threads of `bundles` run (every present player's area); `bundles` answer `area_entered()`, `passed` (bundles every present player is in or beyond now: those it had first entered no later than the slice set it is in; it shrinks when somebody goes back, and a message replaces the one before) `area_passed()`. No `passed`: a lone player's, taken as `bundles` |
 | `event_start` | `bundle`, `event_id` | a public bubble's host starts one event of its rotation (stream G's `BubbleScriptBridge::start_event`) | the event's bundle joins the active set (all loaded bundles until `active_bundles` names a set), so its threads run; answers `event` |
 | `event_stop` | `bundle`, `event_id` | the event's time ran out or the instance goes away | the bundle leaves the active set, so its threads stop; its rows keep their values; answers `event` |
 | `players` | `players[]`: `{key, slot?, power?, team?, ready?}` | the membership roster changes | the roster the scripts see; until it is sent, the sidecar assumes one player who becomes ready on `player_spawned` |
@@ -190,7 +190,7 @@ message; this protocol adds it as the reply to `hello`.
 Each is sent only where the scripts used the verb, or with the setting named, so a change without them reads as before. A squad's
 `roster[]` goes out in every activity. The host writes the others only in the activities of `D1_AH_SCRIPTS_ROWS_ACTIVITIES`, the ones its row settings (`D1_AH_SCRIPTS_SQUAD_GENERATION`,
 `_HOP_ONS`, `_OBJECT_STATES`, `_ABILITIES`, `_CARRIERS`) are for, and starts the sidecar of any other one with those
-settings empty: there no verb of `row_reports.mjs` is installed, a player who spawns again does not change `all_dead`, and
+settings empty: there no verb of `row_reports.mjs` is installed but a bound trigger group's (`{ state, volume }`, in every activity), a player who spawns again does not change `all_dead`, and
 BullShcript's scheduler is left as it is.
 
 | `kind` | Field | From | Meaning |

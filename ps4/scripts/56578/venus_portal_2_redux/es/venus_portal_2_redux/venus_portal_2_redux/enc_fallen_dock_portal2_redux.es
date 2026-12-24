@@ -102,9 +102,6 @@ venus_portal_2_redux_squadwait cw_25
 venus_portal_2_redux_squadwait cw_26
 venus_portal_2_redux_squadwait cw_27
 venus_portal_2_redux_squadwait cw_28
-venus_portal_2_redux_squadwait cw_29
-venus_portal_2_redux_squadwait cw_30
-venus_portal_2_redux_squadwait cw_31
 venus_portal_2_redux_squadwait cw_32
 venus_portal_2_redux_squadwait cw_33
 venus_portal_2_redux_squadwait cw_34
@@ -121,6 +118,7 @@ venus_portal_2_redux_squadwait cw_44
 venus_portal_2_redux_squadwait cw_45
 venus_portal_2_redux_squadwait cw_46
 venus_portal_2_redux_squadwait cw_47
+encounter_handle bundle_da38da7b  # recorded sequences
 
 # The wait on a squad (ours, see venus_portal_2_redux_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -182,12 +180,6 @@ def carry_mark(sq):
         cw_27.mark()
     if sq == sq_wave02_taken_snipers:
         cw_28.mark()
-    if sq == sq_wave02_fallen_anchor:
-        cw_29.mark()
-    if sq == sq_wave02_fallen_fodder01:
-        cw_30.mark()
-    if sq == sq_wave02_fallen_fodder02:
-        cw_31.mark()
     if sq == sq_wave02_fallen_snipers:
         cw_32.mark()
     if sq == sq_wave03_hydra:
@@ -281,12 +273,6 @@ def squad_gone(sq):
         return cw_27.gone(sq_wave02_taken_fodder02, "sq_wave02_taken_fodder02", false, "")
     if sq == sq_wave02_taken_snipers:
         return cw_28.gone(sq_wave02_taken_snipers, "sq_wave02_taken_snipers", false, "")
-    if sq == sq_wave02_fallen_anchor:
-        return cw_29.gone(sq_wave02_fallen_anchor, "sq_wave02_fallen_anchor", false, "")
-    if sq == sq_wave02_fallen_fodder01:
-        return cw_30.gone(sq_wave02_fallen_fodder01, "sq_wave02_fallen_fodder01", false, "")
-    if sq == sq_wave02_fallen_fodder02:
-        return cw_31.gone(sq_wave02_fallen_fodder02, "sq_wave02_fallen_fodder02", false, "")
     if sq == sq_wave02_fallen_snipers:
         return cw_32.gone(sq_wave02_fallen_snipers, "sq_wave02_fallen_snipers", false, "")
     if sq == sq_wave03_hydra:
@@ -356,9 +342,6 @@ script carry_clock():
         held = cw_26.observe(sq_wave02_taken_fodder01, "sq_wave02_taken_fodder01", false, "") or held
         held = cw_27.observe(sq_wave02_taken_fodder02, "sq_wave02_taken_fodder02", false, "") or held
         held = cw_28.observe(sq_wave02_taken_snipers, "sq_wave02_taken_snipers", false, "") or held
-        held = cw_29.observe(sq_wave02_fallen_anchor, "sq_wave02_fallen_anchor", false, "") or held
-        held = cw_30.observe(sq_wave02_fallen_fodder01, "sq_wave02_fallen_fodder01", false, "") or held
-        held = cw_31.observe(sq_wave02_fallen_fodder02, "sq_wave02_fallen_fodder02", false, "") or held
         held = cw_32.observe(sq_wave02_fallen_snipers, "sq_wave02_fallen_snipers", false, "") or held
         held = cw_33.observe(sq_wave03_hydra, "sq_wave03_hydra", false, "") or held
         held = cw_34.observe(sq_wave03_harpies01, "sq_wave03_harpies01", false, "") or held
@@ -408,8 +391,10 @@ def begin_clear():
     sc_clear.wake()
 
 script sc_clear():
-    fight([sq_fallen01, sq_fallen02])
-    fight([sq_vex01, sq_vex02])
+    place_group([sq_fallen01, sq_fallen02])
+    place_group([sq_vex01, sq_vex02])
+    sleep_until(group_dead([sq_fallen01, sq_fallen02]))
+    sleep_until(group_dead([sq_vex01, sq_vex02]))
     fight([sq_vex_top, sq_vex_snipers])
     fight([sq_taken01, sq_taken02, sq_taken_top, sq_taken_snipers])
     clear_done = true
@@ -441,7 +426,7 @@ script sc_defend():
     fight([sq_wave01_taken_anchor, sq_wave01_taken_fodder01, sq_wave01_taken_fodder02, sq_wave01_taken_tier2, sq_wave01_fallen_anchor, sq_wave01_fallen_fodder01, sq_wave01_fallen_fodder02, sq_wave01_fallen_tier2])
     place_group([sq_cloud01, sq_cloud02])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     fight([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers])
-    fight([sq_wave02_taken_anchor, sq_wave02_taken_fodder01, sq_wave02_taken_fodder02, sq_wave02_taken_snipers, sq_wave02_fallen_anchor, sq_wave02_fallen_fodder01, sq_wave02_fallen_fodder02, sq_wave02_fallen_snipers])
+    fight([sq_wave02_taken_anchor, sq_wave02_taken_fodder01, sq_wave02_taken_fodder02, sq_wave02_taken_snipers, sq_wave02_fallen_snipers])
     place_group([sq_cloud03])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     fight([sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02])
     fight([sq_wave03_taken_anchor, sq_wave03_taken_fodder01, sq_wave03_taken_fodder02, sq_wave03_taken_tier2, sq_wave03_taken_turret01, sq_wave03_taken_turret02, sq_wave03_fallen_anchor, sq_wave03_fallen_fodder01, sq_wave03_fallen_fodder02, sq_wave03_fallen_tier2])
@@ -455,3 +440,11 @@ def defend_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_taken01.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_door_terminal.used())
+    sleep(2.4)
+    bundle_da38da7b.md_vns02_040_10.cue_start()
+# end of recorded sequences

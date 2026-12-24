@@ -13,6 +13,8 @@ squad sq_ruins_ledge02
 squad sq_ruins_ledge03
 squad sq_ruins_ledge04
 objective obj_ruins_strike_entrance
+trigger_volume sv_strike_boss
+trigger_group tg_strike_boss bind(sv_strike_boss)
 
 def arm_squad(sq):
     sq.set_objective(obj_ruins_strike_entrance)
@@ -66,3 +68,11 @@ script sc_ledge():
     pt_ledge.reset()
     sleep_until(pt_ledge.is_triggered())
     place_squads([sq_ruins_ledge01, sq_ruins_ledge02, sq_ruins_ledge03, sq_ruins_ledge04], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_ruins_ledge01.area_entered()
+
+# volume switches as a recording of the original does them
+def zones_boss():
+    tg_strike_boss.activate()

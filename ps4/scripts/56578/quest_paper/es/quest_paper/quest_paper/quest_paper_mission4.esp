@@ -18,6 +18,7 @@ nav_point ap_subway
 trigger_volume _tr_complete_subway_action_phase
 player_trigger pt_complete_subway_action_phase bind(_tr_complete_subway_action_phase)
 encounter_handle bundle_d1806916
+sequence _seq_way_to_subway_clear  # recorded sequences
 
 script init(): pass
 
@@ -31,3 +32,10 @@ script main():
     sleep_until(pt_complete_subway_action_phase.is_triggered() or bundle_d1806916.action_cleared())
     pf_obj_find_vekron._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_obj_find_vekron.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_find_vekron.seq_is_done())
+    _seq_way_to_subway_clear.cue_start()
+# end of recorded sequences

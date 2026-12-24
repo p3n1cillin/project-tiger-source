@@ -21,6 +21,7 @@ trigger_volume tv_dialog_roomentry
 player_trigger pt_dialog_roomentry bind(tv_dialog_roomentry)
 encounter_handle enc_mind_a_reliquary
 encounter_handle enc_crypt_reliquary
+encounter_handle bundle_43d0e587  # recorded sequences
 
 script init(): pass
 
@@ -53,3 +54,15 @@ script main():
     goto_mind_a.announce()
     sleep_until(goto_mind_a.reached())
     goto_mind_a.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(destructible_objective_mind_a.seq_is_done())
+    bundle_43d0e587.cds_rel_020_113.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(goto_carry_mind_a.seq_is_done())
+    bundle_43d0e587.cds_rel_030_10.cue_start()
+# end of recorded sequences

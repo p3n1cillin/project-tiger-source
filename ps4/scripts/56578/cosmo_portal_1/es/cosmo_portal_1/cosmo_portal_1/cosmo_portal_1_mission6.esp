@@ -13,6 +13,7 @@ cosmo_portal_1_objective obj_s1_phase05_m2
 nav_point ap_kill_guards01
 object o_cosmo_strike01_hangar_door01
 encounter_handle enc_ship_portal1
+encounter_handle bundle_c65adeef  # recorded sequences
 
 script init(): pass
 
@@ -32,3 +33,11 @@ script main():
     sleep_until(enc_ship_portal1.guards_cleared())
     obj_s1_phase05_m2._player_objective.nav_point_clear()  # waypoint: the live capture's
     obj_s1_phase05_m2.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_s1_phase05_m2.seq_is_done())
+    bundle_c65adeef.cue3.cue_mask(1)
+    bundle_c65adeef.cue3.cue_start()
+# end of recorded sequences

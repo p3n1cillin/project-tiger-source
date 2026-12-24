@@ -239,9 +239,10 @@ pub enum HostMsg {
     /// `D1_AH_SCRIPTS_MEMBER_STATES`: a passenger seat's B (udt 6 kind 0x25, `0x8080228D`): the generation the client committed
     /// and the passenger it holds (`null`: none).
     PassengerState { bundle: u32, type_index: i16, generation: i32, passenger: Option<serde_json::Value> },
-    /// The bundles whose threads run (a public bubble's, from stream G; a slice set's, as the
-    /// client enters it).
-    ActiveBundles { bundles: Vec<u32> },
+    /// The bundles whose threads run (a public bubble's, from stream G; those of every slice set a
+    /// present player is in), and `passed`: the bundles every present player is in or beyond now (the
+    /// scripts' `area_passed()`; it shrinks when somebody goes back, see [`Whereabouts::passed`]).
+    ActiveBundles { bundles: Vec<u32>, passed: Vec<u32> },
     /// One public event of a bundle starts: the bundle joins the active set.
     EventStart { bundle: u32, event_id: u32 },
     /// One public event stops: the bundle leaves the active set.
@@ -2198,6 +2199,16 @@ const CODEC_BACKOFF: Duration = Duration::from_secs(3);
 /// Ticks the sidecar may be behind (20 s at 10 Hz) before the clock waits for it.
 const MAX_TICKS_OUT: u64 = 200;
 
+/// The items still to come for the ACTIVITY REWARDS screen of the run that just completed.
+struct BoardItems {
+    /// The lines the store's file had at the completion: earlier grants.
+    seen: std::collections::HashSet<String>,
+    /// The players whose item is on the board.
+    shown: std::collections::HashSet<[u8; 8]>,
+    next: Option<Instant>,
+    until: Option<Instant>,
+}
+
 struct Run {
     activity: ScriptedActivity,
     link: Option<Box<dyn SidecarLink>>,
@@ -2246,6 +2257,8 @@ struct Run {
     score_unattributed_logged: bool,
     /// The scoreboard row was set at this time (the lifetime-7 spacing warning reads it).
     score_sent_at: Option<Instant>,
+    /// The rewards screen's items are being looked for: the store's lines from before this grant, and until when.
+    board_items: Option<BoardItems>,
     /// F52: device armings due (when, object), and the props already armed.
     device_arming: Vec<(Instant, RowKey)>,
     devices_armed: std::collections::HashSet<RowKey>,
@@ -2270,14 +2283,19 @@ struct Run {
     wire_disagreed: bool,
     /// Sidecar messages waiting for the pending lifetime value to go out (see [`Self::holds`]).
     held: VecDeque<SidecarMsg>,
-    /// The slice set whose bundles were last made active.
-    active_slice: Option<u32>,
+    /// Where each player is and has been, by player key (`None`: a lone client without one).
+    whereabouts: BTreeMap<Option<[u8; 8]>, Whereabouts>,
+    way: PartyWay,
+    /// The last `active_bundles` sent: both lists, sorted.
+    areas_sent: Option<(Vec<u32>, Vec<u32>)>,
     /// The slice set whose sensor list the row table serves (the start's at the join).
     list_slice: Option<u32>,
     /// Public slice sets already logged as listed by the public host (`D1_AH_SCRIPTS_PUBLIC_START_LIST`).
     public_slice_logged: Vec<u32>,
     /// The slice set the latest mission phase resolved to (`D1_AH_SCRIPTS_PUBLIC_START_LIST`).
     phase_slice: Option<u32>,
+    /// The region the latest mission phase runs in, of any activity: where a hard wipe's respawn puts the party.
+    phase_region: Option<u32>,
     /// `D1_AH_SCRIPTS_SKIP_STOP`: the held `cinematic_skipped`, its row (bundle, type index) and the
     /// time it goes to the scripts anyway.
     pending_skip: Option<(HostMsg, (u32, i16), Instant)>,
@@ -2521,10 +2539,56 @@ pub struct ScriptBridge {
     chests: std::collections::BTreeSet<u32>,
     /// `D1_AH_SCRIPTS_SCOREBOARD=1`: the kind-15 scoreboard row goes out at the completion.
     scoreboard: bool,
+    /// Where the player store names the items of its grants ([`crate::checkpoints::granted_file_for`]).
+    granted: Option<std::path::PathBuf>,
     /// `D1_AH_STATUS_FILE`: the live mission state as JSON for the lab bot (observes only; `None` = off).
     status: Option<crate::status_file::StatusFile>,
     /// `D1_AH_PUBLIC_AMBIENT`: this bridge runs a public instance's ambient world ([`Self::start_ambient_world`]).
     ambient: Option<AmbientRun>,
+}
+
+/// In which order the party first entered each slice set and each bundle: one order for everybody, so that a player who
+/// joined ahead and walks back into a set new to it is still behind the later ones.
+#[derive(Debug, Clone, Default)]
+struct PartyWay {
+    sets: BTreeMap<u32, u32>,
+    bundles: BTreeMap<u32, u32>,
+}
+
+/// Where one player is: the slice set (the last with bundles that it reported, or that the host moved it to), that set's
+/// place in the [`PartyWay`], and the bundles of all sets it has been in (a joiner: or that lay behind it when it came).
+#[derive(Debug, Clone, Default)]
+struct Whereabouts {
+    at: Option<u32>,
+    reached: u32,
+    been: std::collections::BTreeSet<u32>,
+}
+
+impl Whereabouts {
+    /// A player who joins a party: until its first report it has passed what the party has.
+    fn seeded(passed: &[u32]) -> Self {
+        Self { at: None, reached: u32::MAX, been: passed.iter().copied().collect() }
+    }
+
+    fn enter(&mut self, way: &mut PartyWay, set: u32, bundles: impl Iterator<Item = u32>) {
+        let next = way.sets.len() as u32 + 1;
+        self.reached = *way.sets.entry(set).or_insert(next);
+        for b in bundles {
+            way.bundles.entry(b).or_insert(self.reached);
+            self.been.insert(b);
+        }
+        // Its first report: what the party entered before this set lies behind it, though it was never there itself.
+        if self.at.is_none() {
+            self.been.extend(way.bundles.iter().filter(|(_, n)| **n <= self.reached).map(|(b, _)| *b));
+        }
+        self.at = Some(set);
+    }
+
+    /// The bundles it has been in that the party first entered no later than the set it is in now: back in an earlier
+    /// set, what came after it is ahead of the player again.
+    fn passed<'a>(&'a self, way: &'a PartyWay) -> impl Iterator<Item = u32> + 'a {
+        self.been.iter().copied().filter(|b| way.bundles.get(b).is_some_and(|n| *n <= self.reached))
+    }
 }
 
 /// A bridge that runs one public instance's ambient bundles: where its row changes go, and the
@@ -2839,6 +2903,7 @@ impl ScriptBridge {
             framework_events: Vec::new(),
             chests: crate::activity_driver::chest_incidents(),
             scoreboard: on(scoreboard_knob()),
+            granted: crate::checkpoints::granted_file_from_env(),
             status: if ambient { None } else { crate::status_file::StatusFile::from_env(Instant::now()) },
             ambient: None,
         }
@@ -3365,8 +3430,10 @@ impl ScriptBridge {
             );
             self.rows.request_full();
         }
+        // Before the start nothing counts: the start's region is everybody's.
         if self.run.as_ref().is_some_and(|r| r.started) {
-            self.send_active_bundles(region);
+            self.move_everyone(region);
+            self.send_active_bundles();
         }
     }
 
@@ -3394,6 +3461,12 @@ impl ScriptBridge {
                     }
                 }
                 self.join(activity_index, now);
+                // A joiner of a running party takes back nothing the party has passed.
+                let key = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE).and_then(|id| player_key_bytes(&CharacterRef { identity: id.to_vec() }));
+                if let (Some(run), Some(key)) = (self.run.as_mut().filter(|r| r.started), key) {
+                    let passed = run.areas_sent.as_ref().map_or(&[][..], |(_, p)| p.as_slice());
+                    run.whereabouts.entry(Some(key)).or_insert_with(|| Whereabouts::seeded(passed));
+                }
                 // Run fg2j: the served activity is the character's current one from the join, as
                 // the live host's profile push at the join named it (completed 0).
                 if let (Some(run), Some(id)) = (self.run.as_ref(), struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE)) {
@@ -3451,6 +3524,10 @@ impl ScriptBridge {
                                 run.believed_slice = Some(region);
                             }
                             run.left_host_move(region);
+                        }
+                        // A report of the set left behind by a move in flight is not where the player is.
+                        if !self.moving_elsewhere(region) {
+                            self.note_area(region);
                         }
                         self.activate_slice(region, now);
                     } else if region != 0x3FF {
@@ -3548,10 +3625,7 @@ impl ScriptBridge {
         // The new slice set's own list (generated tables): the live host sent its full list after
         // the move, with the rows' current values. A move to another slice set is in flight: the report is the old slice's. It changes
         // neither the list nor the active bundles, so the two stay on the move's target.
-        let moving_elsewhere = matches!(
-            self.run.as_ref().and_then(|r| r.arrival),
-            Some(Arrival::Moving { region: target, .. }) if target != region
-        );
+        let moving_elsewhere = self.moving_elsewhere(region);
         if !moving_elsewhere {
             self.relist_slice(region);
         }
@@ -3559,7 +3633,49 @@ impl ScriptBridge {
             self.arrived(region, now, "the client reports it (udt 21)");
         }
         if !moving_elsewhere && self.run.as_ref().is_some_and(|r| r.started) {
-            self.send_active_bundles(region);
+            self.send_active_bundles();
+        }
+    }
+
+    /// A move of the host's to another slice set is in flight.
+    fn moving_elsewhere(&self, region: u32) -> bool {
+        matches!(self.run.as_ref().and_then(|r| r.arrival), Some(Arrival::Moving { region: target, .. }) if target != region)
+    }
+
+    /// Player `who` is in slice set `region`. A set with no bundles of its own leaves the player where it was, and
+    /// during a hard wipe nobody goes anywhere: what is still reported is where the party died.
+    fn put(&mut self, who: Option<[u8; 8]>, region: u32) {
+        if self.wipe.is_some() {
+            return;
+        }
+        let Some(run) = self.run.as_mut() else { return };
+        let activity = &run.activity;
+        let Some(groups) = activity.slice_groups.get(&region).filter(|g| !g.is_empty()) else { return };
+        run.whereabouts.entry(who).or_default().enter(&mut run.way, region, groups.iter().map(|g| activity.bundle_of(*g)));
+    }
+
+    /// The reporting client is in slice set `region`. A report without a key is the lone player's.
+    fn note_area(&mut self, region: u32) {
+        if !self.run.as_ref().is_some_and(|r| r.started) {
+            return;
+        }
+        let who = self.reporter.or_else(|| {
+            let mut present = self.present();
+            present.next().filter(|_| present.next().is_none()).and_then(player_key_bytes)
+        });
+        self.put(who, region);
+    }
+
+    /// The host has everybody in slice set `region` (the start, a move's arrival).
+    fn move_everyone(&mut self, region: u32) {
+        let mut all: Vec<Option<[u8; 8]>> = self.present().map(player_key_bytes).collect();
+        if all.is_empty() {
+            all.push(None);
+        } else if let Some(run) = self.run.as_mut() {
+            run.whereabouts.remove(&None);
+        }
+        for who in all {
+            self.put(who, region);
         }
     }
 
@@ -3592,23 +3708,76 @@ impl ScriptBridge {
         true
     }
 
-    /// Make `region`'s bundles the active set (once per change). F44 (run agr24): BullShcript runs
-    /// every bundle until it is told the active set, and our client's reports of its first slice
-    /// sets (113, 112) carry no name hash, so none went out until the walk into 24. Every
+    /// The party is back after a hard wipe, each player where the respawn puts it: the set of the scripts' respawn point,
+    /// else the phase's, else the set it died in. A later report corrects a player who is elsewhere. What came after that
+    /// set is ahead again; from a set nobody has been in yet the way starts anew.
+    fn respawn_areas(&mut self) {
+        let Some(run) = self.run.as_ref() else { return };
+        let has = |r: &u32| run.activity.slice_groups.get(r).is_some_and(|g| !g.is_empty());
+        let set = run.respawn_point.flatten().map(|p| p.0).filter(has).or(run.phase_region.filter(has));
+        match set {
+            Some(set) => {
+                if let Some(run) = self.run.as_mut().filter(|r| !r.way.sets.contains_key(&set)) {
+                    run.way = PartyWay::default();
+                    run.whereabouts.values_mut().for_each(|p| p.been.clear());
+                }
+                self.move_everyone(set);
+            }
+            None => {
+                let died: Vec<_> = run.whereabouts.iter().filter_map(|(who, p)| Some((*who, p.at?))).collect();
+                for (who, at) in died {
+                    self.put(who, at);
+                }
+            }
+        }
+        self.send_active_bundles();
+    }
+
+    /// Make the bundles of every present player's slice set the active set, the reporting player's first, and
+    /// say which bundles every present player is in or beyond (once per change of either). F44 (run agr24):
+    /// BullShcript runs every bundle until it is told the active set, and our client's reports of its first
+    /// slice sets (113, 112) carry no name hash, so none went out until the walk into 24. Every
     /// encounter ran from the start: the hangar's `sc_hangar_main` placed its squads while the
     /// client was on the highway, and they never appeared in the hangar. The scripts' start now
     /// sends the start slice set's bundles before `start`, and a teleport's arrival its own.
-    fn send_active_bundles(&mut self, region: u32) {
-        let on = self.config.active_bundles;
+    fn send_active_bundles(&mut self) {
+        let (on, reporter) = (self.config.active_bundles && self.wipe.is_none(), self.reporter);
         let Some(run) = self.run.as_mut() else { return };
-        if !on || run.active_slice == Some(region) {
+        if !on {
             return;
         }
-        let Some(groups) = run.activity.slice_groups.get(&region).filter(|g| !g.is_empty()) else { return };
-        let bundles: Vec<u32> = groups.iter().map(|g| run.activity.bundle_of(*g)).collect();
-        run.active_slice = Some(region);
-        tracing::info!("script bridge: slice set {region} makes {} bundles active", bundles.len());
-        self.send(HostMsg::ActiveBundles { bundles });
+        let activity = &run.activity;
+        let of = |region: u32| activity.slice_groups.get(&region).into_iter().flatten().map(|g| activity.bundle_of(*g));
+        let gone = |who: &Option<[u8; 8]>| who.is_some_and(|k| self.left_players.contains(&k));
+        let mine = reporter.and_then(|k| run.whereabouts.get(&Some(k)));
+        let others = run.whereabouts.iter().filter(|(who, _)| !gone(who) && **who != reporter).map(|(_, p)| p);
+        let mut bundles: Vec<u32> = Vec::new();
+        for place in mine.filter(|_| !gone(&reporter)).into_iter().chain(others) {
+            let more: Vec<u32> = place.at.into_iter().flat_map(of).filter(|b| !bundles.contains(b)).collect();
+            bundles.extend(more);
+        }
+        if bundles.is_empty() {
+            return;
+        }
+        // Every present player, one that has reported nothing yet included (it has passed nothing).
+        let mut present: Vec<Option<[u8; 8]>> = present_of(&self.players, &self.left_players).map(player_key_bytes).collect();
+        if present.is_empty() {
+            present = run.whereabouts.keys().copied().collect();
+        }
+        let each: Vec<std::collections::BTreeSet<u32>> =
+            present.iter().map(|who| run.whereabouts.get(who).into_iter().flat_map(|p| p.passed(&run.way)).collect()).collect();
+        let passed: Vec<u32> = each.split_first().map_or_else(Vec::new, |(first, rest)| {
+            first.iter().filter(|b| rest.iter().all(|s| s.contains(b))).copied().collect()
+        });
+        let mut sorted = bundles.clone();
+        sorted.sort_unstable();
+        let now = Some((sorted, passed.clone()));
+        if run.areas_sent == now {
+            return;
+        }
+        run.areas_sent = now;
+        tracing::info!("script bridge: {} bundles active, every player in or beyond {}", bundles.len(), passed.len());
+        self.send(HostMsg::ActiveBundles { bundles, passed });
     }
 
     /// A decoded udt 6 update, in the instance's current epoch.
@@ -3965,6 +4134,7 @@ impl ScriptBridge {
             score: HashMap::new(),
             score_unattributed_logged: false,
             score_sent_at: None,
+            board_items: None,
             device_arming: Vec::new(),
             devices_armed: Default::default(),
             activity_flags: Vec::new(),
@@ -3977,10 +4147,13 @@ impl ScriptBridge {
             lifetime_sent: None,
             wire_disagreed: false,
             held: VecDeque::new(),
-            active_slice: None,
+            whereabouts: Default::default(),
+            way: Default::default(),
+            areas_sent: None,
             list_slice: start,
             public_slice_logged: Vec::new(),
             phase_slice: None,
+            phase_region: None,
             pending_skip: None,
             loot_materials: Default::default(),
             start_relisted: false,
@@ -4319,6 +4492,49 @@ impl ScriptBridge {
         }
     }
 
+    /// The ACTIVITY REWARDS screen shows what each player's grant gave: the board went out at the completion with no
+    /// items, and goes again once the store has named them, as the original's did (~3 s after lifetime 6 in private
+    /// captures of build 51539, ~27 s before lifetime 7). Looked at once a second, for 18 s; each player's item goes out
+    /// as soon as it is there, so one who got none holds nobody up.
+    fn board_items_due(&mut self, now: Instant) {
+        let Some(run) = self.run.as_mut() else { return };
+        let Some(board) = run.board_items.as_mut() else { return };
+        let until = *board.until.get_or_insert(now + Duration::from_secs(18));
+        if board.next.is_some_and(|next| now < next) {
+            return;
+        }
+        board.next = Some(now + Duration::from_secs(1));
+        if now >= until || run.lifetime_state >= 7 {
+            run.board_items = None;
+            return;
+        }
+        let text = self.granted.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+        let fresh: Vec<&str> = text.lines().filter(|l| !board.seen.contains(*l)).collect();
+        let hashes = [grant_hash(self.launched_playlist, run.activity.hash), run.activity.hash];
+        let mut items = Vec::new();
+        for c in &self.players {
+            let (Some(id), Ok(word)) = (crate::scoreboard_rows::native_identity(&c.identity), crate::reward_forward::target_word(&crate::reward_forward::target_of(c))) else { continue };
+            let found = hashes.iter().find_map(|h| fresh.iter().find_map(|l| l.strip_prefix(&format!("{word} {h:#010x} "))));
+            if let Some(element) = found.and_then(|x| d1_oracle::control::hex(x.trim()).ok()) {
+                if board.shown.insert(id) {
+                    items.push((id, element));
+                }
+            }
+        }
+        if board.shown.len() >= self.players.len() {
+            run.board_items = None;
+        }
+        if items.is_empty() {
+            return;
+        }
+        let key = RowKey { group: run.activity.lifetime.group, kind: crate::row_encoders::KIND_SCOREBOARD, index: 0 };
+        let Some(mut row) = self.rows.get(&key).cloned() else { return };
+        let Some((crate::scoreboard_rows::TAG, image)) = row.a.as_mut() else { return };
+        let shown = items.iter().filter(|(id, e)| crate::scoreboard_rows::set_reward(image, *id, e)).count();
+        self.rows.set(key, row);
+        tracing::info!("⭐ script bridge: scoreboard: the item of {shown} more of {} player(s) is on it", self.players.len());
+    }
+
     /// F52: the armings that are due: channel 2 (the position) goes to 1, animated.
     fn devices_due(&mut self, now: Instant) {
         let Some(run) = self.run.as_mut() else { return };
@@ -4552,11 +4768,13 @@ impl ScriptBridge {
             self.send_players();
             // F44: the start slice set's bundles are the active set before the scripts start.
             if let Some(region) = self.run.as_ref().and_then(|r| r.current_slice.or(r.believed_slice)) {
-                self.send_active_bundles(region);
+                self.move_everyone(region);
+                self.send_active_bundles();
             }
             // D1_AH_PUBLIC_AMBIENT: the region's bundle set is the active set.
             if let Some(bundles) = self.ambient.as_ref().map(|a| a.bundles.clone()) {
-                self.send(HostMsg::ActiveBundles { bundles });
+                let passed = self.run.as_ref().and_then(|r| r.areas_sent.as_ref()).map_or_else(Vec::new, |(_, p)| p.clone());
+                self.send(HostMsg::ActiveBundles { bundles, passed });
             }
             self.send(HostMsg::Start);
             let waiting: Vec<HostMsg> = self.run.as_mut().map(|r| r.before_start.drain(..).collect()).unwrap_or_default();
@@ -4719,11 +4937,15 @@ impl ScriptBridge {
     }
 
     fn wipe_end(&mut self, why: &str) {
-        if self.wipe.take().is_some() {
+        let over = self.wipe.take().is_some();
+        if over {
             tracing::info!("⭐ script bridge: the hard wipe is over: {why} (D1_AH_HARD_WIPE)");
         }
         self.wipe_dead = 0;
         self.dead_players.clear();
+        if over {
+            self.respawn_areas();
+        }
     }
 
     /// The joined players whose connection is still there.
@@ -4747,6 +4969,13 @@ impl ScriptBridge {
         self.wipe_dead = self.wipe_dead.min(before as u32 - 1);
         tracing::info!("script bridge: a player left; {} of {before} remain", before - 1);
         self.send_players();
+        // The leaver's area stops running, and what only it was short of is passed now.
+        if let Some(run) = self.run.as_mut() {
+            run.whereabouts.remove(&Some(player));
+        }
+        if self.run.as_ref().is_some_and(|r| r.started) {
+            self.send_active_bundles();
+        }
         if self.hard_wipe && self.wipe.is_none() {
             self.wipe_check(now);
         }
@@ -4841,6 +5070,7 @@ impl ScriptBridge {
                         run.move_reached = false;
                         run.moved_in = None;
                         run.cine_set = None;
+                        run.areas_sent = None;
                     }
                     self.set_lifetime();
                     self.queue_wipe_incident(known::RESTART_370.index, |c| Some(restart_body(c, key)));
@@ -5030,6 +5260,7 @@ impl ScriptBridge {
                 // list followed the client's own report (`activate_slice`). Run agr3's teleport
                 // into 24 reloaded the world under the player.
                 run.phase_now = Some(index);
+                run.phase_region = region;
                 let here = run.current_slice.or(run.believed_slice);
                 let walked = region.zip(here).filter(|&(r, c)| r != c && r >> 3 != c >> 3);
                 if let Some((r, c)) = walked {
@@ -5634,6 +5865,18 @@ impl ScriptBridge {
             return;
         }
         run.rewarded = true;
+        if let Some(p) = self.granted.as_ref().filter(|_| self.scoreboard && outcome == ActivityOutcome::Completed) {
+            // Unreadable, and not just absent: an earlier grant could not be told from this one's, so no item is shown.
+            run.board_items = match std::fs::read_to_string(p) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => None,
+                read => Some(BoardItems {
+                    seen: read.unwrap_or_default().lines().map(str::to_owned).collect(),
+                    shown: Default::default(),
+                    next: None,
+                    until: None,
+                }),
+            };
+        }
         let grant_hash = grant_hash(self.launched_playlist, run.activity.hash);
         let Ok(mut rewards) = self.config.rewards.lock() else {
             tracing::warn!("rewards for {}: the rewards service lock is poisoned", run.activity.activity);
@@ -5724,6 +5967,7 @@ impl ScriptBridge {
         self.link_senses();
         self.skip_due(now);
         self.devices_due(now);
+        self.board_items_due(now);
         self.list_retry_due(now);
         self.drive(now);
         self.wipe_due(now);
@@ -5891,7 +6135,7 @@ impl crate::public_events::BubbleScriptBridge for ScriptBridge {
             return Err("no scripted activity is running on this bridge".into());
         }
         self.host_id = host;
-        self.send(HostMsg::ActiveBundles { bundles: bundles.to_vec() });
+        self.send(HostMsg::ActiveBundles { bundles: bundles.to_vec(), passed: Vec::new() });
         Ok(())
     }
 
@@ -6951,7 +7195,7 @@ pub(crate) mod tests {
         let sent = log.lock().unwrap().sent.clone();
         assert!(matches!(&sent[0], HostMsg::Hello { activity, bundles_path: None, .. } if activity == "ambient_test_world"), "{sent:?}");
         let at = |m: &HostMsg| sent.iter().position(|s| s == m);
-        let (active, start) = (at(&HostMsg::ActiveBundles { bundles: bundles.to_vec() }), at(&HostMsg::Start));
+        let (active, start) = (at(&HostMsg::ActiveBundles { bundles: bundles.to_vec(), passed: Vec::new() }), at(&HostMsg::Start));
         assert!(active.is_some() && active < start, "the region's bundles are active before the scripts start: {sent:?}");
         let routed = inbox.lock().unwrap().rows.clone();
         let (key, row) = &routed[0];
@@ -7233,6 +7477,55 @@ pub(crate) mod tests {
         assert_eq!(s.bodies.len(), 1);
         drop(s);
         assert!(b.take_incident().is_some());
+    }
+
+    /// The item the store granted goes on the board after the results lifetime; an older grant's does not.
+    #[test]
+    fn the_scoreboard_goes_out_again_with_the_item_the_grant_gave() {
+        use crate::scoreboard_rows as sr;
+        let file = std::env::temp_dir().join(format!("d1-granted-{}", std::process::id()));
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, true);
+        b.granted = Some(file.clone());
+        let (mut t, mut wire) = (Instant::now(), Vec::new());
+        b.on_client_message(&join(7), 165, HOST, t);
+        let who = crate::reward_forward::target_word(&crate::reward_forward::target_of(&b.players[0])).unwrap();
+        let hash = b.run.as_ref().unwrap().activity.hash;
+        let line = |byte: &str| format!("{who} {hash:#010x} {}", byte.repeat(sr::ITEM_ELEMENT_SIZE));
+        std::fs::write(&file, line("11")).unwrap();
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        b.on_client_message(&slice(25), 165, HOST, t);
+        run_for(&mut b, &mut t, 9.5, &mut wire);
+        b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut wire);
+        b.on_client_message(&slice(26), 165, HOST, t);
+        run_for(&mut b, &mut t, 4.5, &mut wire);
+        b.on_client_message(&incident(891, None), 165, HOST, t);
+        for _ in 0..40 {
+            if b.run.as_ref().unwrap().lifetime_state < 6 {
+                run_for(&mut b, &mut t, 0.25, &mut wire);
+            }
+        }
+        assert_eq!(b.run.as_ref().unwrap().lifetime_state, 6);
+        let rewards = |shared: &Arc<Mutex<Shared>>| {
+            let image = scoreboard_frames(shared).pop().unwrap().1;
+            let row = sr::PLAYER_ROWS;
+            (u32_at(&image, row + sr::ROW_REWARD_COUNT), image[row + sr::ROW_REWARDS + sr::REWARD_PAYLOAD])
+        };
+        assert_eq!(rewards(&shared).0, 0, "an earlier grant's item is not this one's");
+        std::fs::write(&file, format!("{}\n{}", line("11"), line("22"))).unwrap();
+        // A second player whose grant gave nothing to show does not hold the first one's item up.
+        let mut other = b.players[0].clone();
+        other.identity.fill(9);
+        b.players.push(other);
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        assert_eq!(rewards(&shared), (1, 0x22));
+        assert!(b.run.as_ref().unwrap().board_items.is_some(), "the other player's item may still come");
+        let sent = scoreboard_frames(&shared).len();
+        run_for(&mut b, &mut t, 3.0, &mut wire);
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(scoreboard_frames(&shared).len(), sent, "the item goes out once");
+        assert!(b.run.as_ref().unwrap().board_items.is_none(), "the activity is over (a film ends its lifetime right away)");
     }
 
     #[test]
@@ -9246,6 +9539,141 @@ pub(crate) mod tests {
         assert_eq!(&s.bodies[0].1[0x68..0x70], [1, 0, 0, 0, 1, 0, 0, 0], "completion counters 1, 1");
     }
 
+    /// The `active_bundles` sent so far: (bundles, passed).
+    fn areas_sent(shared: &Arc<Mutex<Shared>>) -> Vec<(Vec<u32>, Vec<u32>)> {
+        let sent = shared.lock().unwrap().sent.clone();
+        sent.into_iter().filter_map(|m| match m { HostMsg::ActiveBundles { bundles, passed } => Some((bundles, passed)), _ => None }).collect()
+    }
+
+    /// A started run of `players` members whose slice sets 25 to 28 load these bundles.
+    fn split_run(shared: &Arc<Mutex<Shared>>, players: u8) -> (ScriptBridge, Instant, Vec<[u8; 8]>) {
+        let mut b = bridge(shared, false);
+        let mut t = Instant::now();
+        for n in 1..=players {
+            b.on_client_message(&join(n), 165, HOST, t);
+        }
+        b.run.as_mut().unwrap().activity.slice_groups =
+            HashMap::from([(25, vec![10, 11]), (26, vec![20]), (27, vec![30]), (28, vec![10, 40])]);
+        // the run starts in slice set 25
+        b.run.as_mut().unwrap().believed_slice = Some(25);
+        run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+        let keys = b.players.iter().map(|c| player_key_bytes(c).unwrap()).collect();
+        (b, t, keys)
+    }
+
+    /// What a player's report of `region` leaves the scripts with: the newest (bundles, passed).
+    fn report(shared: &Arc<Mutex<Shared>>, b: &mut ScriptBridge, who: [u8; 8], region: u32, t: Instant) -> (Vec<u32>, Vec<u32>) {
+        b.set_reporter(Some(who));
+        b.on_client_message(&slice(region), 165, HOST, t);
+        areas_sent(shared).pop().unwrap()
+    }
+
+    #[test]
+    fn a_lone_player_gets_each_slice_sets_bundles_as_before() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t, _) = split_run(&shared, 1);
+        // 29 loads nothing: the set before stays. The bundles are what a host that took the last report alone sent.
+        for region in [25, 25, 26, 29, 26, 25, 26] {
+            b.on_client_message(&slice(region), 165, HOST, t);
+        }
+        let want = [
+            (vec![10, 11], vec![10, 11]),
+            (vec![20], vec![10, 11, 20]),
+            (vec![10, 11], vec![10, 11]),
+            (vec![20], vec![10, 11, 20]),
+        ];
+        assert_eq!(areas_sent(&shared), want);
+    }
+
+    #[test]
+    fn passed_is_what_every_player_is_in_or_beyond() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t, k) = split_run(&shared, 2);
+        assert_eq!(areas_sent(&shared), [(vec![10, 11], vec![10, 11])], "the start is everybody's");
+        // One looks into 26 and walks back, then the other walks in: nothing of 26 is passed.
+        assert_eq!(report(&shared, &mut b, k[0], 26, t), (vec![20, 10, 11], vec![10, 11]));
+        assert_eq!(report(&shared, &mut b, k[0], 25, t), (vec![10, 11], vec![10, 11]));
+        assert_eq!(report(&shared, &mut b, k[1], 26, t), (vec![20, 10, 11], vec![10, 11]));
+        // The first goes in again: passed. And back out: not any more.
+        assert_eq!(report(&shared, &mut b, k[0], 26, t), (vec![20], vec![10, 11, 20]));
+        assert_eq!(report(&shared, &mut b, k[0], 25, t), (vec![10, 11, 20], vec![10, 11]));
+        report(&shared, &mut b, k[0], 26, t);
+        // A third joins: what the party has passed stays passed, and nothing more is until it has been there.
+        b.on_client_message(&join(3), 165, HOST, t);
+        let joiner = player_key_bytes(&b.players[2]).unwrap();
+        report(&shared, &mut b, k[0], 27, t);
+        assert_eq!(report(&shared, &mut b, k[1], 27, t), (vec![30], vec![10, 11, 20]));
+        // It leaves again: what the two are both beyond is passed.
+        b.player_left(joiner, t);
+        assert_eq!(areas_sent(&shared).pop().unwrap(), (vec![30], vec![10, 11, 20, 30]));
+        // Another joins ahead, straight into 27, and walks back into 26, which is new to it: 27 is ahead of it again.
+        b.on_client_message(&join(4), 165, HOST, t);
+        let ahead = player_key_bytes(&b.players[3]).unwrap();
+        report(&shared, &mut b, ahead, 27, t);
+        assert_eq!(report(&shared, &mut b, ahead, 26, t), (vec![20, 30], vec![10, 11, 20]));
+        b.player_left(ahead, t);
+        // The one behind leaves: its area stops.
+        assert_eq!(report(&shared, &mut b, k[0], 28, t).0, [10, 40, 30]);
+        b.player_left(k[1], t);
+        assert_eq!(areas_sent(&shared).pop().unwrap(), (vec![10, 40], vec![10, 11, 20, 30, 40]));
+    }
+
+    #[test]
+    fn a_player_who_joins_ahead_does_not_hold_the_areas_behind() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t, k) = split_run(&shared, 2);
+        // One is in 27, the other still in 25. A third joins and is first seen in 27, never in 26.
+        report(&shared, &mut b, k[0], 26, t);
+        report(&shared, &mut b, k[0], 27, t);
+        b.on_client_message(&join(3), 165, HOST, t);
+        let joiner = player_key_bytes(&b.players[2]).unwrap();
+        assert_eq!(report(&shared, &mut b, joiner, 27, t), (vec![30, 10, 11], vec![10, 11]));
+        // The one behind walks through 26: everybody is beyond it.
+        report(&shared, &mut b, k[1], 26, t);
+        assert_eq!(report(&shared, &mut b, k[1], 27, t), (vec![30], vec![10, 11, 20, 30]));
+    }
+
+    #[test]
+    fn a_host_move_takes_everybody_and_a_report_corrects_who_is_elsewhere() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, mut t, k) = split_run(&shared, 2);
+        report(&shared, &mut b, k[0], 26, t);
+        // A move nobody reports: the arrival timeout takes it as done for everybody.
+        b.run.as_mut().unwrap().arrival = Some(Arrival::Moving { region: 28, since: t });
+        run_for(&mut b, &mut t, ARRIVAL_TIMEOUT.as_secs_f32() + 1.0, &mut Vec::new());
+        assert_eq!(areas_sent(&shared).pop().unwrap(), (vec![10, 40], vec![10, 11, 40]));
+        // One never left 25: its report says so.
+        assert_eq!(report(&shared, &mut b, k[1], 25, t), (vec![10, 11, 40], vec![10, 11]));
+    }
+
+    #[test]
+    fn after_a_wipe_the_way_starts_where_the_party_respawns() {
+        // (the phase's region, where the party dies, the areas once it is back)
+        for (phase, died, back) in [
+            (25, 26, (vec![10, 11], vec![10, 11])),
+            (26, 26, (vec![20], vec![10, 11, 20])),
+            (99, 26, (vec![20], vec![10, 11, 20])),
+            // nobody has been in 28 yet: the way starts anew there
+            (28, 26, (vec![10, 40], vec![10, 40])),
+        ] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let (mut b, mut t, k) = split_run(&shared, 1);
+            run_for(&mut b, &mut t, 30.0, &mut Vec::new());
+            report(&shared, &mut b, k[0], died, t);
+            b.run.as_mut().unwrap().phase_region = Some(phase);
+            let start = b.rows.tick(t);
+            b.wipe = Some(Wipe { start: start.saturating_sub(WIPE_STEPS[WIPE_STEPS.len() - 1]), step: WIPE_STEPS.len() - 1 });
+            b.wipe_due(t);
+            assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe));
+            let sent = areas_sent(&shared).len();
+            // Still dead: the report of where it died counts for nothing.
+            b.on_client_message(&slice(died), 165, HOST, t);
+            assert_eq!(areas_sent(&shared).len(), sent);
+            b.wipe_end("test");
+            assert_eq!(areas_sent(&shared).pop().unwrap(), back, "phase {phase}");
+        }
+    }
+
     #[test]
     fn a_public_bubble_can_name_its_bundles_but_not_start_one_event() {
         use crate::public_events::BubbleScriptBridge;
@@ -9256,7 +9684,7 @@ pub(crate) mod tests {
         b.on_client_message(&join(1), 165, HOST, t);
         run_for(&mut b, &mut t, 1.0, &mut Vec::new());
         assert!(b.start_bundles(HOST, &[1, 2]).is_ok());
-        assert_eq!(shared.lock().unwrap().sent.last(), Some(&HostMsg::ActiveBundles { bundles: vec![1, 2] }));
+        assert_eq!(shared.lock().unwrap().sent.last(), Some(&HostMsg::ActiveBundles { bundles: vec![1, 2], passed: Vec::new() }));
         let event = crate::public_events::ScheduledEvent {
             id: 3, kind: crate::public_events::EventKind::Defend, activity_hash: 0, time_limit: Duration::from_secs(60),
         };
@@ -9715,7 +10143,7 @@ pub(crate) mod tests {
         {
             // F44: the start slice set's bundles go out before the scripts start, not at a report.
             let s = shared.lock().unwrap();
-            let active = s.sent.iter().position(|m| *m == HostMsg::ActiveBundles { bundles: vec![0x2FE7_DBE6, 0x4786_C0E0] });
+            let active = s.sent.iter().position(|m| matches!(m, HostMsg::ActiveBundles { bundles, .. } if bundles == &[0x2FE7_DBE6, 0x4786_C0E0]));
             let start = s.sent.iter().position(|m| matches!(m, HostMsg::Start));
             assert!(active.is_some() && active < start, "25's bundles are active before the start: {:?}", s.sent);
         }
@@ -11158,12 +11586,12 @@ pub(crate) mod tests {
         msg[0xB8..0xBC].copy_from_slice(&25u32.to_le_bytes());
         msg[0xBC..0xC0].copy_from_slice(&0x1234_5678u32.to_le_bytes());
         let bundles_before = shared.lock().unwrap().sent.iter().filter(|m| matches!(m, HostMsg::ActiveBundles { .. })).count();
-        let active_before = b.run.as_ref().unwrap().active_slice;
+        let active_before = b.run.as_ref().unwrap().areas_sent.clone();
         b.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: msg }, 165, HOST, t0);
         assert_eq!(b.run.as_ref().unwrap().list_slice, Some(26));
         // Nor does the old slice set's rows go out, or its bundles become the active set.
-        assert_eq!(b.run.as_ref().unwrap().active_slice, active_before);
-        assert_ne!(b.run.as_ref().unwrap().active_slice, Some(25));
+        assert_eq!(b.run.as_ref().unwrap().areas_sent, active_before);
+        assert!(b.run.as_ref().unwrap().whereabouts.values().all(|p| p.at != Some(25)));
         let bundles_after = shared.lock().unwrap().sent.iter().filter(|m| matches!(m, HostMsg::ActiveBundles { .. })).count();
         assert_eq!(bundles_after, bundles_before, "the ignored report sends no bundles");
         let old_rows = b.run.as_ref().unwrap().activity.slice_list(25).expect("slice set 25's list");
@@ -11201,7 +11629,7 @@ pub(crate) mod tests {
         run_for(&mut b, &mut t0, 4.0, &mut Vec::new());
         assert!(!b.holding_for_arrival(), "taken as arrived after the timeout");
         assert_eq!(b.run.as_ref().unwrap().list_slice, Some(26));
-        assert_ne!(b.run.as_ref().unwrap().active_slice, Some(25));
+        assert!(b.run.as_ref().unwrap().whereabouts.values().all(|p| p.at != Some(25)));
         assert!(b.rows.is_listed(&RowKey { group: CINE, kind: 6, index: 1 }));
     }
 

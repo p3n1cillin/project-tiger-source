@@ -67,8 +67,22 @@ mission_topknot_mission7 phase_topknot_goto_orb
 mission_topknot_mission8 phase_topknot_deadking_opening_orb
 mission_topknot_mission9 phase_topknot_deadking_closing_orb
 mission_topknot_mission10 phase_topknot_cri_outro
+encounter_handle bundle_71a2d9c5
+encounter_handle bundle_e57d6be6
+encounter_handle bundle_efe9269e
+encounter_handle bundle_a8d24bcb  # recorded sequences
 
 @startup()
 script ss_mission_topknot():
+    bundle_efe9269e.make_area()
+    bundle_e57d6be6.make_area()
+    bundle_71a2d9c5.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    bundle_a8d24bcb.top0010_dialogue.cue_start()
+# end of recorded sequences

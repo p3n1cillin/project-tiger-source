@@ -10,6 +10,7 @@
 
 @activity_bundle(0xe7880c24)
 act_venus_m07_northern_tides_interact pf_vex_node01
+encounter_handle bundle_3854b365  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -71,3 +72,11 @@ def node_disarm():
 script sc_node_scan():
     sleep(6)  # ours: the scan's length is not observed
     pf_vex_node01._object.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_vex_node01.used())
+    sleep(1.3)
+    bundle_3854b365.md_vn07_010_40.cue_start()
+# end of recorded sequences

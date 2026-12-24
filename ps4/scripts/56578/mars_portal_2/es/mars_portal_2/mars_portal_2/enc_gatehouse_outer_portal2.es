@@ -50,6 +50,7 @@ squad_member sq_arena_major__goliath
 mars_portal_2_squadwait cw_0
 mars_portal_2_squadwait cw_1
 mars_portal_2_squadwait cw_2
+encounter_handle bundle_83f52850  # recorded sequences
 
 # The wait on a squad (ours, see mars_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -161,9 +162,18 @@ def begin_arena():
     sc_arena.wake()
 
 script sc_arena():
-    place_group([sq_arena_major, sq_arena_dropship, sq_arena_anchor, sq_arena_support1, sq_arena_support2, sq_arena_support3])
+    place_group([sq_arena_major, sq_arena_dropship, sq_arena_anchor, sq_arena_support1, sq_arena_support2])
     wait_fall(sq_arena_major, sq_arena_major__goliath)
     arena_done = true
 
 def arena_cleared():
     return arena_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_arena_support1.was_reported_alive())
+    sleep_until(sq_arena_support1.alive_count() == 0)
+    sleep(2.5)
+    bundle_83f52850.mss02_020_040_trigger._dialog_sequence.cue_start()
+# end of recorded sequences

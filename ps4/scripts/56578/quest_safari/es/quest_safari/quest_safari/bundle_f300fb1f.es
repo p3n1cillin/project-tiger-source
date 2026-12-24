@@ -62,6 +62,7 @@ quest_safari_squadwait cw_11
 quest_safari_squadwait cw_12
 quest_safari_squadwait cw_13
 quest_safari_squadwait cw_14
+quest_safari_rec_vex_security_re vex_security_re  # recorded sequences
 
 # The wait on a squad (ours, see quest_safari_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -341,3 +342,12 @@ def is_captains_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_or_1_guard_a.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_or_1_guard_a.was_reported_alive())
+    sleep_until(sq_or_1_guard_a.alive_count() == 0)
+    sleep(0.8)
+    vex_security_re._sound.cue_start()
+# end of recorded sequences

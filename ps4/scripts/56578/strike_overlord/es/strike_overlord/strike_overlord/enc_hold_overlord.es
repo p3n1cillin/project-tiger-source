@@ -276,17 +276,17 @@ def hall_cleared():
 def begin_tank():
     sc_tank.wake()
 
-# The tank's guards first; the rear guard and the named squads when the party is at the back
-# (pt_anchor_back); the tank comes with its adds in three rounds.
+# The tank with its first guards, as in the recording; the rear guard and the named squads when the party is at the back
+# (pt_anchor_back), then the adds in three rounds.
 script sc_tank():
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_anchor_back.reset()
+    place_group([sq_tank])
     fight([sq_tank_sentries, sq_tank_frontguard])
     sleep_until(pt_anchor_back.is_triggered())
     fight([sq_tank_backguard, sq_named_gladiator, sq_named_centurion])
-    place_group([sq_tank])
     fight([sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c])
     fight([sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c])
     fight([sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c])

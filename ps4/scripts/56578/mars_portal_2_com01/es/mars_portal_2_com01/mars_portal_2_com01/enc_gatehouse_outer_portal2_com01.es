@@ -521,8 +521,11 @@ def begin_taken_outpost():
 
 script sc_taken_outpost():
     fight([sq_taken_outpost_garage, sq_taken_outpost_tower, sq_taken_outpost_platform_front, sq_taken_outpost_platform_side, sq_taken_outpost_sniper1, sq_taken_outpost_sniper3])
-    fight([sq_taken_outpost_wave1_platform_major, sq_taken_outpost_wave1_platform_support, sq_taken_outpost_wave1_fork_right, sq_taken_outpost_wave1_fork_left])
-    fight([sq_taken_outpost_wave2_behind_major, sq_taken_outpost_wave2_behind_support1, sq_taken_outpost_wave2_behind_support2, sq_taken_outpost_wave2_center_major, sq_taken_outpost_wave2_center_support])
+    place_group([sq_taken_outpost_wave1_platform_major, sq_taken_outpost_wave1_platform_support, sq_taken_outpost_wave1_fork_right, sq_taken_outpost_wave1_fork_left])
+    place_group([sq_taken_outpost_wave2_behind_major, sq_taken_outpost_wave2_behind_support1])
+    sleep_until(group_dead([sq_taken_outpost_wave1_platform_major, sq_taken_outpost_wave1_platform_support, sq_taken_outpost_wave1_fork_right, sq_taken_outpost_wave1_fork_left]))
+    place_group([sq_taken_outpost_wave2_behind_support2, sq_taken_outpost_wave2_center_major, sq_taken_outpost_wave2_center_support])
+    sleep_until(group_dead([sq_taken_outpost_wave2_behind_major, sq_taken_outpost_wave2_behind_support1, sq_taken_outpost_wave2_behind_support2, sq_taken_outpost_wave2_center_major, sq_taken_outpost_wave2_center_support]))
     fight([sq_taken_outpost_wave2_garage_major, sq_taken_outpost_wave2_garage_major_named, sq_taken_outpost_wave2_garage_support1, sq_taken_outpost_wave2_garage_support2])
     taken_outpost_done = true
 

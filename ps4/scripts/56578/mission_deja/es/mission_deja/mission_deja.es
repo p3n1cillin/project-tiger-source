@@ -68,8 +68,26 @@ mission_deja_mission8 goto_launchtubes_phase
 mission_deja_mission9 launchtubes_escape_a_phase
 mission_deja_mission10 launchtubes_escape_b_phase
 mission_deja_mission11 moonbay_phase
+device secret_door_device
+encounter_handle bundle_c1381be8
+encounter_handle bundle_28edd4dd  # recorded sequences
 
 @startup()
 script ss_mission_deja():
+    bundle_c1381be8.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_7():
+    secret_door_device.create()
+    secret_door_device.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    bundle_28edd4dd.dialog_10_sequence.cue_start()
+    bundle_28edd4dd.dialog_30_sequence.cue_start()
+    bundle_28edd4dd.dialog_33_sequence.cue_start()
+# end of recorded sequences

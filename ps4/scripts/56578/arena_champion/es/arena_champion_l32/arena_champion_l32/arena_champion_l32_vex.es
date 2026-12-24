@@ -17,8 +17,10 @@
 # touched then; the door is opened a few seconds before the cue.
 
 @activity_bundle(0xfbc128cc)
+bool r1_adds_due = false
 bool r2_twist_flag = false
 bool r4_twist_flag = false
+bool r5_adds_due = false
 object vex_door
 object teleport_2
 object teleport_3
@@ -307,10 +309,29 @@ def r1_pre():
     place_group([hobgoblin_sniper_squads[2]])
 
 def r1_cinematic():
+    r1_adds_due = false
     vex_intro.play()
+    r1_adds_timer.restart()
+
+script r1_adds_timer():
+    sleep(11)
+    r1_adds_due = true
+
+def r1_film_over():
+    return vex_intro.done()
+
+def r1_adds_time():
+    return r1_adds_due
 
 def r1_boss():
     place_group([sq_boss_1])
+
+def r1_boss_freeze():
+    sq_boss_1.activate_temperament("temper_freeze")
+
+def r1_boss_free():
+    sq_boss_1.deactivate_temperament("temper_freeze")
+    sq_boss_1.activate_temperament("0x9d133494")
 
 def r1_boss_down():
     return squads_dead([sq_boss_1], [])
@@ -415,10 +436,30 @@ def r5_exit():
     teleport_5.create()
 
 def r5_cinematic():
+    r5_adds_due = false
     vex_intro.play()
+    r5_adds_timer.restart()
+
+script r5_adds_timer():
+    sleep(11)
+    r5_adds_due = true
+
+def r5_film_over():
+    return vex_intro.done()
+
+def r5_adds_time():
+    return r5_adds_due
 
 def r5_boss():
     place_group([sq_boss_qodron])
+
+def r5_boss_freeze():
+    sq_boss_qodron.activate_temperament("temper_freeze")
+
+def r5_boss_free():
+    sq_boss_qodron.deactivate_temperament("temper_freeze")
+    sq_boss_qodron.activate_temperament("0x8c07e8d4")
+    sq_boss_qodron.activate_temperament("0x9d133494")
 
 def r5_boss_down():
     return squads_dead([sq_boss_qodron], [])

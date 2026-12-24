@@ -16,6 +16,7 @@ nav_point ap_pickup
 strike_tracker_objective pf_obj_kill_boss
 strike_tracker_carry pf_carry_initial
 encounter_handle strike_tracker_tracker
+encounter_handle bundle_de6a20d5  # recorded sequences
 
 script init(): pass
 
@@ -23,6 +24,7 @@ script complete(): pass
 
 script main():
     strike_tracker_tracker.show_arena()
+    strike_tracker_tracker.zones_arena()
     pf_obj_enter_tracker.announce()
     pf_obj_enter_tracker._player_objective.nav_point_activate(ap_boss)  # waypoint: the live capture's
     strike_tracker_tracker.arm_reveal()
@@ -34,6 +36,7 @@ script main():
     pf_carry_initial.arm()
     strike_tracker_tracker.begin_pickup()
     sleep_until(pf_carry_initial.used())
+    strike_tracker_tracker.zones_pickup()
     sleep_until(strike_tracker_tracker.pickup_cleared())
     strike_tracker_tracker.arm_relays()
     strike_tracker_tracker.begin_deliver()
@@ -45,5 +48,14 @@ script main():
     pf_obj_kill_boss._player_objective.nav_point_activate(ap_boss)  # waypoint: by analogy (ours)
     strike_tracker_tracker.begin_boss()
     sleep_until(strike_tracker_tracker.boss_cleared())
+    strike_tracker_tracker.zones_end()
     pf_obj_kill_boss._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_kill_boss.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_disrupt_power.seq_is_done())
+    sleep(1.2)
+    bundle_de6a20d5.vns_trk_060_015_seq.cue_start()
+# end of recorded sequences

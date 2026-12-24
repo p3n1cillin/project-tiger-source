@@ -23,6 +23,20 @@ const SQUAD_QUERIES = ["has_report", "was_reported_alive"];
 // What the generated squad waits (tools/strike-gen/carry.mjs) read besides the two queries: per writer, the squads' reported-at-0 times, the
 // world's "a squad has been reported alive" flag and the script clock.
 const waitStateByWriter = new WeakMap();
+// How long a squad's count must stay at 0 before a named member of it that was never reported dead is. In the hosted sessions'
+// logs of 22 Dec a boss or captain squad came back above 0 within a minute 25 times, after 17.9 s at most (a pooled captain's
+// flapped to 0 for up to 14.2 s; BullShcript notes that a teleporting boss dips too). The logs do not tell a dip from a new wave.
+const MEMBER_GONE_SECONDS = 30;
+
+// The client's own word that a named member died: it last said of him, alive until then, that he has no unit, its last count of
+// his squad is 0, and it counted the squad above 0 since the squad's latest placement. No kill has to be credited for it:
+// BullShcript reads a one-man squad as placed less credited kills, and a kill incident can have gone to another squad's drop
+// (kills_from_alive.mjs is first in, first out): The Summoning Pits' boss stood for the scripts after he died (24 Dec).
+function memberDied(state, member, squad) {
+  const said = state.members?.get(member);
+  // 2 s after it, so that an area being left can still take it back.
+  return said?.diedAt !== undefined && state.now() - said.diedAt >= 2 && said.diedAt >= (state.squadPlaced.get(squad) ?? 0) && state.up.has(squad) && state.lastCounts.get(squad) === 0;
+}
 
 export function bindSquadReports(runtime, reports, itemKey, assistReports, waitState) {
   const { writer } = runtime;
@@ -39,6 +53,9 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
       reports.delete(itemKey(row.bundle, row.typeIndex));
       assistReports?.delete(itemKey(row.bundle, row.typeIndex));
       waitState?.down.delete(itemKey(row.bundle, row.typeIndex));
+      waitState?.up?.delete(itemKey(row.bundle, row.typeIndex));
+      waitState?.memberDown?.delete(itemKey(row.bundle, row.typeIndex));
+      waitState?.squadPlaced?.set(itemKey(row.bundle, row.typeIndex), runtime.now);
       waitState?.stateOnly?.delete(itemKey(row.bundle, row.typeIndex));
     }
     return bodies(row, count, change);
@@ -68,6 +85,37 @@ export function bindDeviceReset(runtime) {
       state.deviceRevision = change.state.revision;
     }
     return restored(change);
+  };
+}
+
+// The recorded sequences' cues (tools/strike-gen/sequences.mjs). A cue's call is made once a run, and the journal is told of it
+// as already sent: a hard wipe does not count the cue's script among those that wrote (no encounter is built again because of
+// one), and the line is not made again. A looping piece whose stop has run is not started: the two hang on different events,
+// and it would never end. A cue's thread is not paused with its bundle, so an event is followed when it happens.
+const CUE_THREAD = /(^|\.)seq_cue_\d+$/;
+const cuesByWriter = new WeakMap();
+
+export function bindCues(runtime) {
+  const { journal, writer } = runtime;
+  const cues = {
+    done: new Set(),
+    quietly(call) {
+      const note = journal.note;
+      journal.note = (change) => journal.noteRestored(change);
+      try {
+        call();
+      } finally {
+        journal.note = note;
+      }
+    },
+  };
+  cuesByWriter.set(writer, cues);
+  const start = runtime.start.bind(runtime);
+  runtime.start = (...args) => {
+    const out = start(...args);
+    const runnable = runtime.scheduler.isRunnable;
+    runtime.scheduler.isRunnable = (thread) => CUE_THREAD.test(thread.name) || !runnable || runnable(thread);
+    return out;
   };
 }
 
@@ -130,6 +178,20 @@ export function installNatives56578(bs, log) {
         return true;
       }
     );
+    for (const [verb, plain] of [["cue_start", "start"], ["cue_stop", "stop"], ["cue_mask", "set_switch_mask"]]) {
+      if (bs.nativeRegistry.lookup(verb)) continue;
+      bs.nativeRegistry.verb(verb, (self, args) => {
+        const cues = cuesByWriter.get(self.writer);
+        if (!cues || !self.row) return true;
+        const row = `${self.row.bundle}:${self.row.typeIndex}`;
+        const once = `${row}:${verb}:${args[0] ?? ""}`;
+        if (cues.done.has(once)) return true;
+        cues.done.add(once);
+        if (plain === "start" && cues.done.has(`${row}:cue_stop:`) && self.rows.sequenceDuration?.(self.row) === 0) return true;
+        cues.quietly(() => bs.nativeRegistry.lookup(plain)(self, args, plain));
+        return true;
+      });
+    }
     // #1290 Queen's Ransom can capture the captain while his squad still stands.
     if (!bs.nativeRegistry.lookup("capture_enabled")) {
       bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");
@@ -154,8 +216,34 @@ export function installNatives56578(bs, log) {
     bs.nativeRegistry.rowVerb((self) => process.env.D1_AH_SCRIPTS_SQUAD_COUNTS === "1" && self.row?.typeId === self.types.Squad, (self, method) => {
       if (method !== "alive_count") return undefined;
       const state = waitStateByWriter.get(self.writer);
-      const at = state?.down.get(bs.api.itemKey(self.row.bundle, self.row.typeIndex));
+      const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+      // A squad at 0 in which a named member died by the client's own word, and none is said to be alive, is at 0 at once.
+      const mine = [...(state?.members ?? [])].filter(([, said]) => said.squad === key);
+      if (mine.some(([member]) => memberDied(state, member, key)) && !mine.some(([, said]) => said.alive)) return 0;
+      const at = state?.down.get(key);
       return at !== undefined && state.now() - at >= 3 ? 0 : undefined;
+    });
+    // is_alive() / alive_count() of a named member (D1_AH_SCRIPTS_SQUAD_COUNTS=1): false / 0 once the client has reported his
+    // squad above 0 since his latest placement and then at 0 for MEMBER_GONE_SECONDS in an active area, unless it last said that
+    // he himself is alive. A member of a squad with unnamed cells too has no row of his own go out, so the client never says that
+    // he died, and BullShcript then has him standing for ever (the refinery's captain, strike_starfish phase02, 24 Dec).
+    bs.nativeRegistry.rowVerb((self) => process.env.D1_AH_SCRIPTS_SQUAD_COUNTS === "1" && self.row?.typeId === self.types.Actor, (self, method) => {
+      const state = waitStateByWriter.get(self.writer);
+      if (!state?.members) return undefined;
+      const member = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+      const squad = self.rows.owningSquad(self.row);
+      const key = squad && bs.api.itemKey(squad.bundle, squad.typeIndex);
+      // The script places him: what was known of the one before goes, and BullShcript's own verb then runs.
+      // A place() of a member who stands places nobody new, and must not put the counts so far before his placement.
+      const stands = () => state.members.get(member)?.alive ?? state.lastCounts.get(key) > 0;
+      if (method === "respawn" || (method === "place" && !stands())) state.members.set(member, { placed: state.now() });
+      if ((method !== "is_alive" && method !== "alive_count") || !squad) return undefined;
+      const [up, down, said] = [state.up.get(key), state.memberDown.get(key), state.members.get(member)];
+      if (memberDied(state, member, key)) return method === "is_alive" ? false : 0;
+      if (said?.alive || up === undefined || up < (said?.placed ?? 0)) return undefined;
+      if (down?.at === undefined || state.now() - down.at < MEMBER_GONE_SECONDS) return undefined;
+      self.writer.notePoll(`${key}:member_gone`, `squad ${key}: named member gone with it`);
+      return method === "is_alive" ? false : 0;
     });
     // reports_flowing(): some squad of this world has been reported alive by the client (a hard wipe starts the world again). Proof that
     // the client's squad reports reach the host: a squad nobody ever reports is not then the same as a squad that is simply not reported.
@@ -183,6 +271,16 @@ export function installNatives56578(bs, log) {
         if (!self.row) return false;
         const answer = waitStateByWriter.get(self.writer)?.areas?.has(self.row.bundle >>> 0) === true;
         self.writer.notePoll(`${self.row.bundle}:area_entered`, `bundle ${self.row.bundle}:area_entered() -> ${answer}`);
+        return answer;
+      });
+    }
+    // area_passed(): every player is now in or beyond the slice sets that load this row's bundle (active_bundles' `passed`, which
+    // shrinks when somebody goes back): nobody is left behind it.
+    if (!bs.nativeRegistry.lookup("area_passed")) {
+      bs.nativeRegistry.verb("area_passed", (self) => {
+        if (!self.row) return false;
+        const answer = waitStateByWriter.get(self.writer)?.passed?.has(self.row.bundle >>> 0) === true;
+        self.writer.notePoll(`${self.row.bundle}:area_passed`, `bundle ${self.row.bundle}:area_passed() -> ${answer}`);
         return answer;
       });
     }

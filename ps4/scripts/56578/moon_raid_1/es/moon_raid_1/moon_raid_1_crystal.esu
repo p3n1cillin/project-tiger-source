@@ -15,5 +15,9 @@ def raise():
 def wake_up():
     o_crystal.set_device_position(1)
 
+# Crota's room is furnished: one run of the original has it at 0.75 from the start of that phase until the party stands there.
+def ready():
+    o_crystal.set_device_position(0.75)
+
 def rest():
     o_crystal.set_device_position(0)

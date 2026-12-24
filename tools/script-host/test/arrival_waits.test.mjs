@@ -81,8 +81,8 @@ const LEFT = [
     strike_starfish: "2 pt_wake_trash01, 6 obj_s1_phase05_m1",
     strike_tracker: "2 pf_find_charge, 5 strike_tracker_tracker.revealed()",
     strike_turtle_dlc03: "1 pf_tv_uppercitadel_entrance, 1 pt_spawn_gate_guards, 1 pf_tv_objective_entrance, 4 pf_tv_wormway_entrance, 5 pt_chamber_entrance01, 5 pt_loadboss01",
-    strike_vampire: "2 pt_to_moonthrone, 3 eye_trigger_volume_objective, 4 bay_trigger_volume_objective, 6 depot_trigger_volume_objective",
-    venus_portal_1: "1 engineering_bubble_objective, 3 trigger_volume_dig_site, 4 trigger_volume_ruins",
+    strike_vampire: "2 pt_to_moonthrone+bundle_b4046ff3.ketch_reached(), 3 eye_trigger_volume_objective, 4 bay_trigger_volume_objective, 6 depot_trigger_volume_objective",
+    venus_portal_1: "1 engineering_bubble_objective, 4 trigger_volume_ruins",
     venus_portal_2: "7 enc_technogod_portal2.at_coffin()",
     venus_portal_2_redux: "7 enc_technogod_portal2_redux.at_coffin()",
   }],
@@ -210,6 +210,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     // after a hard wipe everyone respawns behind: an area counts again only when the host reports it
     send({ type: "hard_wipe" });
     assert.equal(session.areas.size, 0);
+    assert.equal(session.passed.size, 0);
   });
 
   it("moves A Rising Tide on for a party already past the spot, and not in the area the spot lies in", { skip: !findBullshcript() && "no built BullShcript checkout" }, async () => {

@@ -73,7 +73,8 @@ describe("script text", () => {
 describe("waits end on the reference's condition", () => {
   it("no wait of the Grave or Oryx's Wisdom side is capped or ends on a count that was never reported", () => {
     for (const [w, file] of [[M3, "enc_lowercitadel_amb1.es"], [M3, "enc_wisdom_amb1.es"], [M3, "enc_strength_m3.es"], ["act_moon_m6_reactor", "enc_lowercitadel_amb1.es"]]) {
-      const s = text(w, file);
+      // a recorded sequence's cue is not a wait of the mission: nothing waits on it (tools/strike-gen/sequences.mjs)
+      const s = text(w, file).replace(/# recorded sequences \([\s\S]*?# end of recorded sequences/g, "");
       assert.ok(!/sleep_until_timeout\((?!boss\.is_alive)/.test(s), `${file} has no capped wait (the shared wait_fall helper is not used here)`);
       assert.ok(!/sleep_until\(sq_\w+\.alive_count\(\) == 0\)/.test(s), `${file} waits on a squad's fall through the shared wait`);
     }

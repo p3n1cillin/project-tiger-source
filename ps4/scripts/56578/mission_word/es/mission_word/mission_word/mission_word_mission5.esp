@@ -40,6 +40,7 @@ def done(o):
     o.clear()
 
 script main():
+    bundle_7af7ed6c.place_area_5()
     show(po_goto_fortress)
     po_goto_fortress.nav_point_activate(ap_goto_fortress)  # waypoint: by analogy (ours)
     pt_fortress.reset()

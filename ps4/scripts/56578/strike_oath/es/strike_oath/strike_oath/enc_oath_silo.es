@@ -10,9 +10,9 @@
 # fifteen add shank squads, and the scan object. The _b set of each stage is the Hive variant and
 # is not written. Authored from the row names; which room goes with which silo stage is the number
 # in its name, and the order inside a stage is ours. Not written: the chains, the ogre's
-# invulnerability hop-on, the pheromone clouds, the nanite colonies, the seventeen doors
-# (devices), the four boss points, the quarantine volume, the ammo drops and the squad groups (the
-# rows list no children).
+# invulnerability hop-on, the pheromone clouds, the seventeen doors (devices), the four boss
+# points, the quarantine volume, the ammo drops and the squad groups (the rows list no children).
+# The nanite colonies are made by objects.mjs.
 
 @activity_bundle("enc_oath_silo")
 bool silo_done = false
@@ -113,6 +113,9 @@ strike_oath_squadwait cw_47
 strike_oath_squadwait cw_48
 strike_oath_squadwait cw_49
 strike_oath_squadwait cw_50
+static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_d
+static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_e
+static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_f
 
 def arm_squad(sq):
     pass
@@ -494,3 +497,15 @@ script sc_scan_end():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_oath_silo1.area_entered()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_5():
+    nanite_colony_d[0].o_siva_tendril_cloud.create()
+    nanite_colony_d[1].o_siva_tendril_cloud.create()
+    nanite_colony_d[2].o_siva_tendril_cloud.create()
+    nanite_colony_e[0].o_siva_tendril_cloud.create()
+    nanite_colony_e[1].o_siva_tendril_cloud.create()
+    nanite_colony_e[2].o_siva_tendril_cloud.create()
+    nanite_colony_f[0].o_siva_tendril_cloud.create()
+    nanite_colony_f[1].o_siva_tendril_cloud.create()
+    nanite_colony_f[2].o_siva_tendril_cloud.create()

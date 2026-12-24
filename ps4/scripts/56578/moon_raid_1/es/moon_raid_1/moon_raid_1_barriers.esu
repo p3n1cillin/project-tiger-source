@@ -14,10 +14,17 @@ def raise():
     o_side_barrier.create()
     o_window_barrier.create()
 
+# The doors to the two halls.
 def shut(on):
     if on:
         o_side_barrier.set_device_position(1)
-        o_window_barrier.set_device_position(1)
     else:
         o_side_barrier.set_device_position(0)
+
+# The glass toward the arena. One run of the original shuts it with the doors and leaves it shut when they open: at Ir Yut
+# until she is dead, at Crota for the whole fight.
+def glass(on):
+    if on:
+        o_window_barrier.set_device_position(1)
+    else:
         o_window_barrier.set_device_position(0)

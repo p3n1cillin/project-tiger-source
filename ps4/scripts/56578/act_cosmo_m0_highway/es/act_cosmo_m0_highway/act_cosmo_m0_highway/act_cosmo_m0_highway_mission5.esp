@@ -16,6 +16,7 @@ act_cosmo_m0_highway_objective_nav obj_m0_m04
 encounter_handle bundle_9243dffb
 trigger_volume tv_obj_backup_adv
 player_trigger pt_obj_backup_adv bind(tv_obj_backup_adv)
+encounter_handle bundle_3c2f5ed5  # recorded sequences
 
 script init(): pass
 
@@ -26,3 +27,10 @@ script main():
     bundle_9243dffb.begin_graveyard()
     sleep_until(bundle_9243dffb.graveyard_cleared())
     obj_m0_m04.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_m0_m04.seq_is_done())
+    bundle_3c2f5ed5.seq_d_o5_10.cue_start()
+# end of recorded sequences

@@ -78,6 +78,7 @@ venus_portal_2_squadwait cw_22
 venus_portal_2_squadwait cw_23
 venus_portal_2_squadwait cw_24
 venus_portal_2_squadwait cw_25
+encounter_handle bundle_989f44bc  # recorded sequences
 
 # The wait on a squad (ours, see venus_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -256,14 +257,20 @@ def begin_fallen():
 
 script sc_fallen():
     fight([sq_fallen_init, sq_vex, sq_vex_snipers])
-    fight([sq_ledge01, sq_ledge02, sq_ledge_sniper01])
-    fight([sq_ledge03, sq_lower01, sq_ledge_sniper02])
-    fight([sq_shock_daggers01, sq_shock_daggers02])
-    fight([sq_shock_shanks01, sq_shock_shanks02])
+    place_group([sq_ledge01, sq_ledge02, sq_ledge_sniper01])
+    place_group([sq_ledge03, sq_ledge_sniper02])
+    sleep_until(group_dead([sq_ledge01, sq_ledge02, sq_ledge_sniper01]))
+    place_group([sq_lower01])
+    sleep_until(group_dead([sq_ledge03, sq_lower01, sq_ledge_sniper02]))
+    place_group([sq_shock_daggers01, sq_shock_daggers02])
+    place_group([sq_shock_shanks01, sq_shock_shanks02])
+    sleep_until(group_dead([sq_shock_daggers01, sq_shock_daggers02]))
+    sleep_until(group_dead([sq_shock_shanks01, sq_shock_shanks02]))
     place_group([sq_skiff01])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
-    fight([sq_drop01])
-    place_group([sq_skiff02])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
-    fight([sq_drop02])
+    place_group([sq_drop01])
+    place_group([sq_drop02])
+    sleep_until(group_dead([sq_drop01]))
+    sleep_until(group_dead([sq_drop02]))
     fallen_done = true
 
 def fallen_cleared():
@@ -291,10 +298,20 @@ script sc_boss():
     boss_done = true
 
 script sc_boss_waves():
-    fight([sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02])
-    fight([sq_boss_tier2_servitor, sq_boss_shanks_btm01, sq_boss_shanks_btm02])
+    place_group([sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02])
+    place_group([sq_boss_shanks_btm01, sq_boss_shanks_btm02])
+    sleep_until(group_dead([sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02]))
+    place_group([sq_boss_tier2_servitor])
+    sleep_until(group_dead([sq_boss_tier2_servitor, sq_boss_shanks_btm01, sq_boss_shanks_btm02]))
     fight([sq_boss_invis_vandals_top, sq_boss_invis_vandals_btm01, sq_boss_invis_vandals_btm02])
     fight([sq_boss_tier2_captains01, sq_boss_tier2_captains02])
 
 def boss_dead():
     return boss_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_boss__ultra_captain.was_reported_alive())
+    bundle_989f44bc.md_vns02_040_30.cue_start()
+# end of recorded sequences

@@ -454,7 +454,7 @@ The jobs and what they run:
 |---|---|---|
 | `python`, `python-windows` | unit tests of `server`, `scripts`, `tests`, `tools/content_capture` | `python -m pip install -r requirements.txt`, then `python -m unittest discover -s tests -p "test_*.py"` (once per folder) |
 | `rust-package-tools`, `rust-package-tools-windows` | package and platform tools, the tracer's synthetic tests | in `ps4/d1-server`: `cargo test --locked -p d1-pkg --bin d1-byte-scan --bin d1-platform --bin d1-pkg-header-audit` |
-| `rust-workspace`, `rust-workspace-windows` | the workspace tests (not `d1-activity-host`, `d1-pkg`, `d1-live`) | in `ps4/d1-server`: `cargo test --locked --no-fail-fast --workspace --exclude d1-activity-host --exclude d1-pkg --exclude d1-live`; on Windows `python tools/check.py --rust` (needs `protoc` and `LIBCLANG_PATH`) |
+| `rust-workspace`, `rust-workspace-windows` | the workspace tests (not `d1-pkg`, `d1-live`) | in `ps4/d1-server`: `cargo test --locked --no-fail-fast --workspace --exclude d1-pkg --exclude d1-live`; on Windows `python tools/check.py --rust` (needs `protoc` and `LIBCLANG_PATH`) |
 | `script-host` | the mission-script sidecar's Node tests | `D1_TIGER_DIR=<your tiger checkout> node --test` in `tools/script-host` |
 | `launcher-ui` | typecheck, tests and build of the React launcher | in `tools/launcher/ui`: `npm ci`, `npm run typecheck`, `npm test`, `npm run build` |
 | `inputs` | no game files, keys or files over 5 MB are added | review `git diff --name-only --diff-filter=A origin/main...HEAD` |

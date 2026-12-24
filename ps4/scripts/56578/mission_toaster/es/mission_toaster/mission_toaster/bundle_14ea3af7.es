@@ -67,6 +67,7 @@ mission_toaster_squadwait cw_22
 mission_toaster_squadwait cw_23
 mission_toaster_squadwait cw_24
 mission_toaster_squadwait cw_25
+encounter_handle bundle_24360d4c  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(defend_objective)
@@ -274,16 +275,17 @@ def begin_defence():
 # The squads in the eleven steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_defence():
     place_squads([guard1_squad, intruder1_squad], [])
+    place_group([guard2_squad, guard7_squad, intruder2_squad])
     sleep_until(squads_dead([guard1_squad, intruder1_squad], []))
-    place_squads([guard2_squad, guard7_squad, intruder2_squad], [])
     sleep_until(squads_dead([guard2_squad, guard7_squad, intruder2_squad], []))
     place_squads([guard3_squad, guard4_squad], [])
+    sleep_until_timeout(group_dead([guard3_squad, guard4_squad]), 30)  # read from recordings of the original, one observation
+    place_group([guard5_squad, guard6_squad])
     sleep_until(squads_dead([guard3_squad, guard4_squad], []))
-    place_squads([guard5_squad, guard6_squad], [])
     sleep_until(squads_dead([guard5_squad, guard6_squad], []))
     place_squads([taken_ultra_squad], [])
+    place_group([wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad])
     sleep_until(squads_dead([taken_ultra_squad], []))
-    place_squads([wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad], [])
     sleep_until(squads_dead([wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad], []))
     place_squads([wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad], [])
     sleep_until(squads_dead([wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad], []))
@@ -299,3 +301,11 @@ script sc_defence():
 
 def defence_cleared():
     return defence_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(taken_ultra_squad.was_reported_alive())
+    sleep(2)
+    bundle_24360d4c.tos0100_dialogue.cue_start()
+# end of recorded sequences

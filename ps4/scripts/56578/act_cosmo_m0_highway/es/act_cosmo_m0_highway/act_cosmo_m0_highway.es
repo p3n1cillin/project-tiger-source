@@ -57,8 +57,17 @@ act_cosmo_m0_highway_mission4 cosmo_m0_phase01b_breach
 act_cosmo_m0_highway_mission5 cosmo_m0_phase02_graveyard
 act_cosmo_m0_highway_mission6 cosmo_m0_phase03_hangar
 act_cosmo_m0_highway_mission7 cosmo_m0_phase04_outro
+encounter_handle bundle_3c2f5ed5  # recorded sequences
 
 @startup()
 script ss_act_cosmo_m0_highway():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    sleep(2.1)
+    bundle_3c2f5ed5.seq_d_o1_10.cue_start()
+# end of recorded sequences

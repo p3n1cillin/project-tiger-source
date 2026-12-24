@@ -107,8 +107,8 @@ def begin_transit():
 
 script sc_transit():
     place_squads([forward_a_squad, forward_b_squad], [])
+    place_group([rear_squad])
     sleep_until(squads_dead([forward_a_squad, forward_b_squad], []))
-    place_squads([rear_squad], [])
     sleep_until(squads_dead([rear_squad], []))
     transit_done = true
 

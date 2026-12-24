@@ -7,6 +7,7 @@
 
 venus_portal_2_redux_objective pf_clear_dock
 encounter_handle enc_fallen_dock_portal2_redux
+encounter_handle bundle_da38da7b  # recorded sequences
 
 script init(): pass
 
@@ -17,3 +18,10 @@ script main():
     enc_fallen_dock_portal2_redux.begin_clear()
     sleep_until(enc_fallen_dock_portal2_redux.clear_cleared())
     pf_clear_dock.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_clear_dock.seq_is_done())
+    bundle_da38da7b.md_vns02_020_20.cue_start()
+# end of recorded sequences

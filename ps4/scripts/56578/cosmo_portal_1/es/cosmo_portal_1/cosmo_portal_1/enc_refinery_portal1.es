@@ -93,7 +93,6 @@ cosmo_portal_1_squadwait cw_12
 cosmo_portal_1_squadwait cw_13
 cosmo_portal_1_squadwait cw_14
 cosmo_portal_1_squadwait cw_15
-cosmo_portal_1_squadwait cw_16
 cosmo_portal_1_squadwait cw_17
 cosmo_portal_1_squadwait cw_18
 cosmo_portal_1_squadwait cw_19
@@ -107,6 +106,7 @@ cosmo_portal_1_squadwait cw_26
 cosmo_portal_1_squadwait cw_27
 cosmo_portal_1_squadwait cw_28
 cosmo_portal_1_squadwait cw_29
+encounter_handle bundle_c65adeef  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -145,8 +145,6 @@ def carry_mark(sq):
         cw_14.mark()
     if sq == sq_objective_suppressors03:
         cw_15.mark()
-    if sq == sq_objective_fallen02a:
-        cw_16.mark()
     if sq == sq_objective_fallen02b:
         cw_17.mark()
     if sq == sq_objective_fallen02c:
@@ -208,8 +206,6 @@ def squad_gone(sq):
         return cw_14.gone(sq_objective_suppressors02, "sq_objective_suppressors02", false, "")
     if sq == sq_objective_suppressors03:
         return cw_15.gone(sq_objective_suppressors03, "sq_objective_suppressors03", false, "")
-    if sq == sq_objective_fallen02a:
-        return cw_16.gone(sq_objective_fallen02a, "sq_objective_fallen02a", false, "")
     if sq == sq_objective_fallen02b:
         return cw_17.gone(sq_objective_fallen02b, "sq_objective_fallen02b", false, "")
     if sq == sq_objective_fallen02c:
@@ -260,7 +256,6 @@ script carry_clock():
         held = cw_13.observe(sq_objective_suppressors01, "sq_objective_suppressors01", false, "") or held
         held = cw_14.observe(sq_objective_suppressors02, "sq_objective_suppressors02", false, "") or held
         held = cw_15.observe(sq_objective_suppressors03, "sq_objective_suppressors03", false, "") or held
-        held = cw_16.observe(sq_objective_fallen02a, "sq_objective_fallen02a", false, "") or held
         held = cw_17.observe(sq_objective_fallen02b, "sq_objective_fallen02b", false, "") or held
         held = cw_18.observe(sq_objective_fallen02c, "sq_objective_fallen02c", false, "") or held
         held = cw_19.observe(sq_objective_fallen02d, "sq_objective_fallen02d", false, "") or held
@@ -456,10 +451,6 @@ script sc_waves():
     o_laserweb_nutblock0102.delete_object()
     o_laserweb_behavior0102.delete_object()
     waves = 1
-    sq_objective_fallen02a.set_objective(obj_refinery_objective)
-    sq_objective_fallen02a.set_task("wave02a")
-    carry_mark(sq_objective_fallen02a)
-    sq_objective_fallen02a.place()
     sq_objective_fallen02b.set_objective(obj_refinery_objective)
     sq_objective_fallen02b.set_task("0x54B63915")
     carry_mark(sq_objective_fallen02b)
@@ -476,7 +467,7 @@ script sc_waves():
     sq_objective_fallen02e.set_task("0xE85AA53A")
     carry_mark(sq_objective_fallen02e)
     sq_objective_fallen02e.place()
-    sleep_until_timeout(squads_dead([sq_objective_fallen02a, sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], []), 240)  # stand-in, ours: capped
+    sleep_until_timeout(squads_dead([sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], []), 240)  # stand-in, ours: capped
     sleep(3)
     o_laserweb02.delete_object()
     o_laserweb_nutblock0201.delete_object()
@@ -545,3 +536,12 @@ def wave_count():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_trash01_hive01.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_playfight_hive01.was_reported_alive())
+    sleep_until(sq_playfight_hive01.alive_count() == 0)
+    sleep(0.8)
+    bundle_c65adeef.s01_xx45.cue_start()
+# end of recorded sequences

@@ -17,6 +17,7 @@ import { loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+import { recordedRows } from "./recorded_rows.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
@@ -73,6 +74,7 @@ async function replay(world, seconds) {
     phaseIndex: 0,
     scripts: synth.scripts,
   });
+  const recorded = recordedRows(world, bundles);
   const messages = [];
   const writes = []; // { key, position, t, interactable } in the order the host sends them
   const logs = []; // { t, text }
@@ -81,7 +83,7 @@ async function replay(world, seconds) {
       if (m.type === "log") logs.push({ t: t / session.tickHz, text: m.text });
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
-        if (c.kind !== "object" || !c.state?.device) continue;
+        if (c.kind !== "object" || !c.state?.device || recorded.has(`${c.item.bundle >>> 0}:${c.item.typeIndex}`)) continue;
         writes.push({ key: `${c.item.bundle}:${c.item.typeIndex}`, position: c.state.device.position, t: t / session.tickHz, interactable: Boolean(c.state.interactable) });
       }
     }

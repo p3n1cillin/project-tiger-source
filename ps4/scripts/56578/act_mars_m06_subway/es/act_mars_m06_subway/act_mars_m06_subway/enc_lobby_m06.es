@@ -163,7 +163,7 @@ def thinned(sq, size, n):
 # The lobby as lanes of beats (see beats.mjs): tasks, triggers and gaps are the 56578 reference notes' values. A cloud is placed, a second later lowers its
 # squads (the drop is a squad's placement) and leaves;
 def begin_south():
-    for sq in [sq_s_cloud1_support1, sq_s_cloud1_support2, sq_s_cloud2_support1, sq_s_cloud2_support2, sq_s_cloud3_support1, sq_s_back_support1, sq_s_back_support2, sq_s_back_support3]:
+    for sq in [sq_s_cloud1_support1, sq_s_cloud2_support1, sq_s_cloud2_support2, sq_s_cloud3_support1, sq_s_back_support1, sq_s_back_support2]:
         sq.set_objective(obj_lobby_m06_s)
     lane_s_one.wake()
     lane_s_two.wake()
@@ -230,7 +230,7 @@ script lane_s_rear():
     sq_s_back_support2.set_task("0x2B95E7DD")
 
 def begin_north():
-    for sq in [sq_n_plat_support1, sq_n_mezz_support1, sq_n_cloud1_support1, sq_n_cloud1_support2, sq_n_cloud1_support3, sq_n_cloud2_support1, sq_n_cloud2_support2, sq_n_cloud2_support3, sq_n_cloud2_support4, sq_n_pit_turret_support1]:
+    for sq in [sq_n_plat_support1, sq_n_mezz_support1, sq_n_cloud1_support1, sq_n_cloud1_support2, sq_n_cloud1_support3, sq_n_cloud2_support3, sq_n_cloud2_support4, sq_n_pit_turret_support1]:
         sq.set_objective(obj_lobby_m06_n)
     lane_n_plat.wake()
     lane_n_one.wake()

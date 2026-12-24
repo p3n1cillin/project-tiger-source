@@ -104,7 +104,7 @@ pub struct GrantDetails {
     pub reputation: Vec<(String, u32)>,
 }
 
-fn target_word(target: &GrantTarget) -> Result<String, String> {
+pub fn target_word(target: &GrantTarget) -> Result<String, String> {
     Ok(match target {
         GrantTarget::Identity(b) if b.len() == d1_mp::identity::MemberIdentity::SIZE => {
             format!("id:{}", b.iter().map(|x| format!("{x:02x}")).collect::<String>())

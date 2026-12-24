@@ -14,7 +14,8 @@
 @hard_wipe()
 act_moon_m1_launchtubes_objective pf_gen_obj_kill_all
 nav_point ap_kill_all
-trigger_group tg_moon_m1_door_so
+trigger_volume sv_moon_m1_door_so
+trigger_group tg_moon_m1_door_so bind(sv_moon_m1_door_so)
 encounter_handle bundle_43f9e8c0
 sequence seq_wave_announce
 

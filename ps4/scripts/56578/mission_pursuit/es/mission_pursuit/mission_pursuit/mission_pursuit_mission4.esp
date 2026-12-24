@@ -20,6 +20,7 @@ nav_point mesa_nav_point
 mission_pursuit_objective kill_pit_generic_objective
 nav_point pit_nav_point
 encounter_handle bundle_a4930efa
+encounter_handle mission_pursuit  # recorded sequences
 
 script init(): pass
 
@@ -36,3 +37,17 @@ script main():
     sleep_until(bundle_a4930efa.is_pit_cleared())
     kill_pit_generic_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     kill_pit_generic_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(kill_mesa_generic_objective.seq_is_done())
+    sleep(1.7)
+    mission_pursuit.skolas_flee_dialog.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(mission_pursuit.skolas_flee_dialog.is_done())
+    sleep(2.3)
+    mission_pursuit.mesa_dialog.cue_start()
+# end of recorded sequences

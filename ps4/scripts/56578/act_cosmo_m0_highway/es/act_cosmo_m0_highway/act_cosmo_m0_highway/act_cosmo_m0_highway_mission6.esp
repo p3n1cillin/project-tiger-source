@@ -18,6 +18,7 @@ act_cosmo_m0_highway_goto_nav obj_m0_m04a
 act_cosmo_m0_highway_objective obj_m0_m04b
 nav_point ap_obj_m0_m04b
 encounter_handle bundle_062dd95d
+encounter_handle bundle_3c2f5ed5  # recorded sequences
 
 script init(): pass
 
@@ -34,3 +35,10 @@ script main():
     sleep_until(bundle_062dd95d.fallen_cleared())
     obj_m0_m04b._player_objective.nav_point_clear()  # waypoint: the live capture's
     obj_m0_m04b.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_m0_m04a.seq_is_done())
+    bundle_3c2f5ed5.seq_d_o5_20.cue_start()
+# end of recorded sequences

@@ -222,9 +222,9 @@ def open_auto_door():
     for satellite in [o_hei_satellite_event_a01, o_hei_satellite_event_a02]:
         satellite.create()
         satellite.set_device_position(0)
-    for sq in [sq_fallen_corridor01a, sq_fallen_corridor01b, sq_fallen_corridor01c1, sq_fallen_corridor01c2, sq_fallen_corridor01d, sq_fallen_corridor02a, sq_fallen_corridor02b, sq_fallen_landing01, sq_fallen_flank01, sq_fallen_raised01, sq_fallen_controlentrance01, sq_fallen_controlentrance_shanks, sq_fallen_controlentrance_guards, sq_fallen_ctrlambush01, sq_fallen_ctrlambush02, sq_fallen_ctrlambush03]:
+    for sq in [sq_fallen_corridor01a, sq_fallen_corridor01b, sq_fallen_corridor01c1, sq_fallen_corridor01d, sq_fallen_corridor02a, sq_fallen_corridor02b, sq_fallen_landing01, sq_fallen_flank01, sq_fallen_raised01, sq_fallen_controlentrance01, sq_fallen_controlentrance_shanks, sq_fallen_controlentrance_guards, sq_fallen_ctrlambush01, sq_fallen_ctrlambush02, sq_fallen_ctrlambush03]:
         sq.set_objective(obj_dome_c_m4_fallen)
-    for sq in [sq_hive_assault_thrall[0], sq_hive_assault_thrall[1], sq_hive_assault_thrall_first1, sq_hive_assault_thrall_first2, sq_hive_assault_thrall_first3, sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_trooper02c, sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_trooper03d, sq_hive_assault_heavy01a, sq_hive_assault_heavy01b, sq_hive_assault_heavy02a, sq_hive_assault_heavy02b, sq_hive_assault_heavy03a, sq_hive_assault_heavy03b]:
+    for sq in [sq_hive_assault_thrall[0], sq_hive_assault_thrall[1], sq_hive_assault_thrall_first1, sq_hive_assault_thrall_first2, sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_heavy01a, sq_hive_assault_heavy02a, sq_hive_assault_heavy03a]:
         sq.set_objective(obj_dome_c_m4_hive)
     sq_fallen_corridor01a.set_task("0x3063824D")
     sq_fallen_corridor01b.set_task("0x2B7C851A")

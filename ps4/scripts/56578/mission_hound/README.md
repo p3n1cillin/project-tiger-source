@@ -115,6 +115,19 @@ rows are written, whatever the text above says of nav and action points.
 
 Ours: phases 1, 2, 3, 4 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
 
+## Objects placed for a step (ours)
+
+Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anything above that calls these rows not written. The
+rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
+reports a destroyed one, has not been seen in the game.
+
+- phase 4: `bunker_int_destruct_1.o_siva_tendril_cloud` (1), `bunker_int_destruct_2.o_siva_tendril_cloud` (1); the step also ends when the client reports all of `bunker_int_destruct_1.o_siva_tendril_cloud`, `bunker_int_destruct_2.o_siva_tendril_cloud` destroyed (where the client's object reports are read, today only in the raids, so not here)
+- phase 5: `turret_aagun_destruct_1.o_siva_tendril_cloud` (1), `turret_aagun_destruct_2.o_siva_tendril_cloud` (1), `turret_aagun_destruct_3.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_1.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_2.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_3.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_4.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_5.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_6.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_8.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_10.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_11.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_12.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_13.o_siva_tendril_cloud` (1), `hound_turret_siva_tendril_cloud_14.o_siva_tendril_cloud` (1), `hound_tendril_cloud_bunker01_1.o_siva_tendril_cloud` (1), `hound_tendril_cloud_bunker01_2.o_siva_tendril_cloud` (1), `hound_tendril_cloud_bunker02_1.o_siva_tendril_cloud` (1), `hound_tendril_cloud_bunker02_2.o_siva_tendril_cloud` (1), `hound_tendril_cloud_bunker03_1.o_siva_tendril_cloud` (1), `hound_tendril_cloud_bunker03_2.o_siva_tendril_cloud` (1); the step also ends when the client reports all of `turret_aagun_destruct_1.o_siva_tendril_cloud`, `turret_aagun_destruct_2.o_siva_tendril_cloud`, `turret_aagun_destruct_3.o_siva_tendril_cloud` destroyed (where the client's object reports are read, today only in the raids, so not here)
+
+Left out:
+
+- The shield barriers, the anti-air turrets and their guns, the ammo drops.
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `mission_hound_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

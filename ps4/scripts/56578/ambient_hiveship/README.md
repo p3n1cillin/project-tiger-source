@@ -112,3 +112,27 @@ the written groups (dropships), and:
 | 152 | pf_event_skirmish[0] | 14 | no objective of its own |
 
 Checked offline only (`tools/script-host/test/ambient_cosmo.test.mjs`). Nothing here is seen in the game yet.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of the patrol: `breech_door_device`, `wall_door_device`
+- start of the patrol: `bow_door_device`
+- start of the patrol: `cabal_screen_a`, `cabal_screen_b`, `hive_console_a`, `hive_console_b`, `lz_device`
+- start of the patrol: `stern_door_device`
+- start of the patrol: `gateway.gateway_device`
+- start of the patrol: `hull_door_device`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- `bundle_c0b675d3`, `sc_recorded`: off `ring_of_blood_aod_floor.remove_fire_debuff_toggle`, `ring_of_blood_aod_floor.safe_area_back_toggle`, `ring_of_blood_aod_floor.safe_area_left_toggle`, `ring_of_blood_aod_floor.safe_area_right_toggle`, `ring_of_blood_aod_floor.safe_area_middle_toggle`, `ring_of_blood_aod_floor.safe_area_bottom_toggle`, `arena_spawn_override_toggle`, `pit_high_spawn_override_toggle`, `pit_low_spawn_override_toggle`
+- not ordered, a fire floor the party walks on, whose cycle no script of ours runs: `ring_of_blood_aod_floor.fire_floor_back_toggle` on, `ring_of_blood_aod_floor.fire_floor_left_toggle` on, `ring_of_blood_aod_floor.fire_floor_right_toggle` on, `ring_of_blood_aod_floor.fire_floor_middle_toggle` on, `ring_of_blood_aod_floor.fire_floor_bottom_toggle` on, `ring_of_blood_aod_floor.center_left_toggle` on, `ring_of_blood_aod_floor.center_right_toggle` on, `ring_of_blood_aod_floor.bottom_left_toggle` on, `ring_of_blood_aod_floor.bottom_right_toggle` on, `ring_of_blood_aod_floor.stairs_left_toggle` on, `ring_of_blood_aod_floor.stairs_right_toggle` on, `ring_of_blood_aod_floor.top_volume_toggle` on, `ring_of_blood_aod_floor.fire_floor_back_toggle` off, `ring_of_blood_aod_floor.fire_floor_left_toggle` off, `ring_of_blood_aod_floor.fire_floor_right_toggle` off, `ring_of_blood_aod_floor.fire_floor_middle_toggle` off, `ring_of_blood_aod_floor.fire_floor_bottom_toggle` off, `ring_of_blood_aod_floor.center_left_toggle` off, `ring_of_blood_aod_floor.center_right_toggle` off, `ring_of_blood_aod_floor.bottom_left_toggle` off, `ring_of_blood_aod_floor.bottom_right_toggle` off, `ring_of_blood_aod_floor.stairs_left_toggle` off, `ring_of_blood_aod_floor.stairs_right_toggle` off, `ring_of_blood_aod_floor.top_volume_toggle` off
+- not ordered, switched by the original's public event, which our patrol does not run: `ring_of_blood_aod_floor.remove_fire_debuff_toggle` on, `arena_spawn_override_toggle` on, `pit_high_spawn_override_toggle` on, `pit_low_spawn_override_toggle` on, `dangerous_marked_trigger_toggle` on, `dangerous_marked_trigger_toggle` off

@@ -31,6 +31,7 @@ def done(o):
     o.clear()
 
 script main():
+    enc_turtle_uppercitadel_dlc03.place_area_2()
     pf_countdown_survive.announce()
     enc_turtle_uppercitadel_dlc03.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_turtle_uppercitadel_dlc03.begin_hall()

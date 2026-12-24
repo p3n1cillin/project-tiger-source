@@ -138,9 +138,29 @@ pub fn placeholder_yields(content: u16) -> Option<Vec<(u16, u32, u8)>> {
     if !enabled() || !std::env::var("D1_DISMANTLE_PLACEHOLDER").is_ok_and(|v| v == "1") {
         return None;
     }
-    let set = crate::tables::tables().items.get(&content)?.reward_set;
-    let y = crate::inventory_ops::placeholder_yields(set);
-    (!y.is_empty()).then(|| y.to_vec())
+    let y = yields_of(content);
+    (!y.is_empty()).then_some(y)
+}
+
+/// What an item gives back: `(content, quantity, bucket)`. Nothing for an engram, which is decrypted. Gear and Silver Dust items by
+/// [`crate::rewards::currencies::dismantle_yield`], which goes by the item's tier when its own reward set
+/// has no row (most Year 1 and event gear); anything else by its set's row alone.
+fn yields_of(content: u16) -> Vec<(u16, u32, u8)> {
+    let items = &crate::tables::tables().items;
+    if items.get(&content).is_some_and(|r| r.action == crate::tables::ItemAction::Decrypt) {
+        return Vec::new();
+    }
+    let def = crate::content::item_hash(content).and_then(|h| crate::rewards::tables::tables().items.get(&h));
+    let by_tier: Vec<_> = def.map(crate::rewards::currencies::dismantle_yield).unwrap_or_default().into_iter()
+        .filter_map(|(hash, n, _)| {
+            let ci = crate::content::item_index(hash)?;
+            Some((ci, n, items.get(&ci)?.bucket))
+        })
+        .collect();
+    if !by_tier.is_empty() {
+        return by_tier;
+    }
+    items.get(&content).map(|r| crate::inventory_ops::placeholder_yields(r.reward_set).to_vec()).unwrap_or_default()
 }
 
 /// A decoded request.
@@ -239,6 +259,7 @@ pub fn bridge_progressions() {
     let t = crate::tables::tables();
     let mut kept = Vec::new();
     let mut earned = Vec::new();
+    let level = crate::player_store::level_now();
     // XP edits the profile: not while another change works on a copy of it. The callers are ops, which may wait.
     let turn = crate::vendor::wait_save_turn();
     for ((chr, hash), amount) in pending {
@@ -259,6 +280,11 @@ pub fn bridge_progressions() {
         tracing::warn!("      ⭐ SOCIAL rewards -> player store: {amount} of {hash}: {r:?}");
     }
     drop(turn); // the subclass XP pushes, which waits for the client
+    if !earned.is_empty() {
+        if let Err(e) = crate::player_store::cards_follow_level(level) {
+            tracing::warn!("      the cards' level not changed: {e:#}");
+        }
+    }
     for amount in earned {
         crate::player_store::earn_subclass_xp(amount);
     }
@@ -283,6 +309,43 @@ pub fn bridge_progressions() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every weapon and piece of armour the game offers to dismantle gives something back, unless the
+    /// client names no reward set for it (the Gunsmith's free test weapons).
+    #[test]
+    fn all_gear_gives_its_materials_back() {
+        let items = &crate::tables::tables().items;
+        let gear = |b: u8| matches!(b, 0x02..=0x04 | 0x07..=0x0b);
+        let (mut with_row, mut by_tier, mut without) = (0, 0, Vec::new());
+        for (&ci, r) in items.iter().filter(|(_, r)| gear(r.bucket) && r.action == crate::tables::ItemAction::Shard && r.reward_set >= 0) {
+            match (crate::inventory_ops::placeholder_yields(r.reward_set).is_empty(), yields_of(ci).is_empty()) {
+                (_, true) => without.push((ci, r.tier, r.reward_set)),
+                (true, false) => by_tier += 1,
+                (false, false) => with_row += 1,
+            }
+        }
+        assert!(without.len() < 10, "nothing back: {without:?}");
+        assert!(with_row > 1500 && by_tier > 1500, "{with_row} by their own set, {by_tier} by their tier");
+        let test_weapon = items.iter().find(|(_, r)| r.bucket == 0x02 && r.tier == 2 && r.reward_set == -1).unwrap();
+        assert!(yields_of(*test_weapon.0).is_empty());
+        let paid: Vec<_> = items.iter().filter(|(ci, r)| r.action == crate::tables::ItemAction::Decrypt && !yields_of(**ci).is_empty()).collect();
+        assert!(paid.is_empty(), "engrams are decrypted, not dismantled: {paid:?}");
+    }
+
+    /// A Year 1 rare weapon and Legendary helmet name sets with no row of their own: Weapon Parts for the
+    /// one, Armor Materials and no Marks for the other.
+    #[test]
+    fn gear_without_a_row_of_its_own_gives_its_tiers() {
+        let items = &crate::tables::tables().items;
+        let of = |bucket: u8, tier: u8, set: i32| {
+            let ci = items.iter().filter(|(_, r)| (r.bucket, r.tier, r.reward_set) == (bucket, tier, set)).map(|(c, _)| *c).min().unwrap();
+            yields_of(ci)
+        };
+        assert_eq!(of(0x02, 4, 186), [(1604, 1, 0x05)]);
+        assert_eq!(of(0x07, 5, 174), [(4556, 3, 0x05)]);
+        assert_eq!(of(0x07, 5, 730), [(4548, 3, 0x23), (4556, 3, 0x05)]);
+        assert_eq!(of(0x24, 5, 732), [], "Legendary artifacts: no amount is known");
+    }
 
     #[test]
     fn rewards_xp_waits_for_the_save_in_progress() {

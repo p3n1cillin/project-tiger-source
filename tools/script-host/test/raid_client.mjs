@@ -43,7 +43,7 @@ export class World {
     this.logOn = log;
     this.now = 0; this.queue = []; this.out = [];
     this.squads = new Map(); this.actors = new Map(); this.objects = new Map(); this.filters = new Map(); this.hopOns = new Map();
-    this.seqs = new Map(); this.phase = undefined; this.lines = []; this.errors = []; this.rand = seed;
+    this.seqs = new Map(); this.cues = []; this.phase = undefined; this.lines = []; this.errors = []; this.rand = seed;
     this.sacrificeKills = true;    // a member that stood for its Conflux dies as the block takes it
     this.wiped = 0; this.lifetime = undefined; this.complete = false; this.deaths = 0;
     this.sidecar = new Sidecar({ write: (m) => this.onOut(m), logLua: true });
@@ -116,6 +116,10 @@ export class World {
     if (c.kind === "objectFilter") { this.filters.set(key, st.predicates ?? []); show(`FILTER ${(st.predicates ?? []).map((p) => (p.remove ? "-" : "+") + (p.item ? this.byKey.get(`${p.item.bundle >>> 0}:${p.item.typeIndex}`)?.name : p.kind)).join(" ") || "none"}`); return; }
     if (c.kind === "hopOn") { const was = this.hopOns.get(key) ?? {}; this.hopOns.set(key, { ...was, row, state: st, stripped: st.once ? was.stripped : false }); show(`HOPON ${st.players ? "every player" : st.filter ? (st.once ? "once, " : "") + "filter " + this.byKey.get(`${st.filter.bundle >>> 0}:${st.filter.typeIndex}`)?.name : "nothing"}`); return; }
     if (c.kind === "sequence") {
+      // a cue's parts, for the raids' music: {name, mask, id (of the running play, none at rest)}
+      const cue = { name: row.name, mask: st.pairs?.[0]?.name, id: st.playing?.id };
+      const last = this.cues.findLast((c) => c.name === cue.name);
+      if (cue.mask !== last?.mask || cue.id !== last?.id) this.cues.push(cue);
       const was = this.seqs.get(key);
       if (!!st.playing !== !!was) show(st.playing ? "SEQ play" : "SEQ stop");
       this.seqs.set(key, st.playing ? this.now : 0);

@@ -26,6 +26,8 @@ player_trigger gateway_activate_trigger bind(gateway_activate_volume)
 encounter_handle bundle_71a2d9c5
 encounter_handle bundle_92fe2532
 encounter_handle bundle_9caeadd0
+encounter_handle bundle_9e35e180
+encounter_handle bundle_a8d24bcb  # recorded sequences
 
 script init(): pass
 
@@ -39,6 +41,7 @@ script main():
     assault_gateway._player_objective.nav_point_clear()  # waypoint: the live capture's
     assault_gateway.finish()
     enter_gateway.announce()
+    bundle_9e35e180.open_recorded_2()
     bundle_92fe2532.open_gate()  # one run of the live capture creates it at 1 as this objective starts
     gateway_activate_trigger.reset()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
@@ -47,3 +50,10 @@ script main():
     sleep_until(enter_gateway.reached() or bundle_9caeadd0.entered())
     enter_gateway.finish()
     bundle_9caeadd0.rest_lures()  # ours: at 0 before the phase that moves them; the run shows them at 0 before it raises them
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(enter_gateway.seq_is_up())
+    bundle_a8d24bcb.top0030_dialogue.cue_start()
+# end of recorded sequences

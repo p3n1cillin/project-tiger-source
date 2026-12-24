@@ -10,6 +10,7 @@
 
 @activity_bundle(0x77e0c26a)
 act_mars_m05_warbase_interact pf_placement_button
+encounter_handle bundle_3d68033c  # recorded sequences
 
 def place_group(squads):
     for sq in squads:
@@ -65,3 +66,11 @@ def disarm_console():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return pf_placement_button._object.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_placement_button.used())
+    sleep(2.3)
+    bundle_3d68033c.seq_d_o1_s08.cue_start()
+# end of recorded sequences

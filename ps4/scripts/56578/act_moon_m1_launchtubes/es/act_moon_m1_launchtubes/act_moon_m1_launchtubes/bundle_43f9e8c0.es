@@ -277,19 +277,13 @@ def wait_fall(boss):
 # stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
     o_gate_exit_ketch.create()
-    o_gate_exit_ketch.set_device_position(1)
     o_gate_exit.create()
-    o_gate_exit.set_device_position(1)
     o_gate_intro.create()
     o_gate_intro.set_device_position(1)
     o_gate_blocker.create()
-    o_gate_blocker.set_device_position(1)
     o_gate_lock01.create()
-    o_gate_lock01.set_device_position(1)
     o_gate_lock02.create()
-    o_gate_lock02.set_device_position(1)
     o_gate_lock03.create()
-    o_gate_lock03.set_device_position(1)
 
 def begin_helipad():
     helipad.wake()

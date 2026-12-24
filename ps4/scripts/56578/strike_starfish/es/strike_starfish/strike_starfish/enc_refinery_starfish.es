@@ -11,9 +11,10 @@
 # not in the rows, and the variants are not written. Authored from the row names; the order, and
 # which squads belong to which phase, are ours (the number in a name is the round). Written: the
 # Ghost scan console (sp_placement_array) and its cage objects, and a task of the bundle's AI
-# objectives for each squad (lair_orders.mjs: which squad takes which is ours). Not written: the
-# laser webs, the Hive objects and bone traps, the tendril clouds, the six seraph turrets, the
-# doors (devices), the ammo drops and the squad groups (the rows list no children).
+# objectives for each squad (lair_orders.mjs: which squad takes which is ours). The tripwires and
+# tendril clouds are made by objects.mjs. Not written: the laser webs, the bone traps, the Hive
+# objects, the six seraph turrets, the doors (devices), the ammo drops and the squad groups (the
+# rows list no children).
 
 @activity_bundle("enc_refinery_starfish")
 bool trash_done = false
@@ -93,6 +94,9 @@ strike_starfish_squadwait cw_29
 strike_starfish_squadwait cw_30
 strike_starfish_squadwait cw_31
 strike_starfish_squadwait cw_32
+static_array<object, 6> o_fallen_tripwire
+static_array<object, 4> o_fallen_tripwire_behavior
+static_array<strike_starfish_area_o_siva_tendril_cloud, 21> o_siva_cloud_train
 
 def arm_squad(sq):
     pass
@@ -516,3 +520,37 @@ def objective_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_trash01_hive01.area_entered()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_2():
+    o_fallen_tripwire[0].create()
+    o_fallen_tripwire[1].create()
+    o_fallen_tripwire[2].create()
+    o_fallen_tripwire[3].create()
+    o_fallen_tripwire[4].create()
+    o_fallen_tripwire[5].create()
+    o_fallen_tripwire_behavior[0].create()
+    o_fallen_tripwire_behavior[1].create()
+    o_fallen_tripwire_behavior[2].create()
+    o_fallen_tripwire_behavior[3].create()
+    o_siva_cloud_train[0].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[1].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[2].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[3].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[4].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[5].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[6].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[7].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[8].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[9].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[10].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[11].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[12].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[13].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[14].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[15].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[16].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[17].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[18].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[19].o_siva_tendril_cloud.create()
+    o_siva_cloud_train[20].o_siva_tendril_cloud.create()

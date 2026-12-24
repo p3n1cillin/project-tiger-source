@@ -12,9 +12,10 @@
 # from the row names; which squad belongs to which phase, and the order inside a phase, are ours
 # (the rows say neither), set by analogy with the cosmo_portal_2 script of this project. Not
 # written: the dropships' flight (their pilots, enter and exit paths), the lasers' and blocking
-# grids' behaviour and their nutblocks, the shrieker spawn objects, the pheromone and tendril
-# clouds, the heavy and special ammo drops, the Ghost prefab, the squad groups (the rows list no
-# children), the AI objectives, the firing areas, the kill volume and the upstairs volume.
+# grids' behaviour and their nutblocks, the shrieker spawn objects, the pheromone clouds, the
+# heavy and special ammo drops, the Ghost prefab, the squad groups (the rows list no children),
+# the AI objectives, the firing areas, the kill volume and the upstairs volume. The tendril clouds
+# are made by objects.mjs.
 
 @activity_bundle("enc_dolphin_dome_c_dlc03")
 bool ground_done = false
@@ -217,6 +218,8 @@ strike_dolphin_dlc03_squadwait cw_90
 strike_dolphin_dlc03_squadwait cw_91
 strike_dolphin_dlc03_squadwait cw_92
 strike_dolphin_dlc03_squadwait cw_93
+static_array<strike_dolphin_dlc03_area_o_siva_tendril_cloud, 10> pf_base_siva_tendril_cloud
+static_array<strike_dolphin_dlc03_area_o_siva_tendril_cloud, 9> pf_array_siva_tendril_cloud
 
 def arm_squad(sq):
     pass
@@ -843,3 +846,28 @@ def end_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_fallen_initial01.area_entered()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_2():
+    pf_base_siva_tendril_cloud[0].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[1].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[2].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[3].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[4].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[5].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[6].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[7].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[8].o_siva_tendril_cloud.create()
+    pf_base_siva_tendril_cloud[9].o_siva_tendril_cloud.create()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_4():
+    pf_array_siva_tendril_cloud[0].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[1].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[2].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[3].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[4].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[5].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[6].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[7].o_siva_tendril_cloud.create()
+    pf_array_siva_tendril_cloud[8].o_siva_tendril_cloud.create()

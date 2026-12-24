@@ -18,6 +18,7 @@
 
 @activity_bundle(0xf937d0ec)
 bool r3_twist_flag = false
+bool r5_adds_due = false
 object cabal_door
 object field_4_door_object
 object teleport_2
@@ -313,10 +314,29 @@ def r5_exit():
     teleport_5.create()
 
 def r5_cinematic():
+    r5_adds_due = false
     cabal_intro.play()
+    r5_adds_timer.restart()
+
+script r5_adds_timer():
+    sleep(11)
+    r5_adds_due = true
+
+def r5_film_over():
+    return cabal_intro.done()
+
+def r5_adds_time():
+    return r5_adds_due
 
 def r5_boss():
     place_group([sq_boss])
+
+def r5_boss_freeze():
+    sq_boss.activate_temperament("temper_freeze")
+
+def r5_boss_free():
+    sq_boss.deactivate_temperament("temper_freeze")
+    sq_boss.activate_temperament("0x9d133494")
 
 def r5_boss_down():
     return squads_dead([sq_boss], [])

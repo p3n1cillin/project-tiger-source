@@ -38,7 +38,6 @@ squad sq_hive_major_wizard_boss
 objective helium_ai_objective
 quest_helium_squadwait cw_0
 quest_helium_squadwait cw_1
-quest_helium_squadwait cw_2
 quest_helium_squadwait cw_3
 quest_helium_squadwait cw_4
 quest_helium_squadwait cw_5
@@ -46,7 +45,6 @@ quest_helium_squadwait cw_6
 quest_helium_squadwait cw_7
 quest_helium_squadwait cw_8
 quest_helium_squadwait cw_9
-quest_helium_squadwait cw_10
 quest_helium_squadwait cw_11
 quest_helium_squadwait cw_12
 quest_helium_squadwait cw_13
@@ -65,8 +63,6 @@ def carry_mark(sq):
         cw_0.mark()
     if sq == sq_taken00:
         cw_1.mark()
-    if sq == sq_taken01:
-        cw_2.mark()
     if sq == sq_taken01a:
         cw_3.mark()
     if sq == sq_taken_thrall01:
@@ -81,8 +77,6 @@ def carry_mark(sq):
         cw_8.mark()
     if sq == sq_hive_wizard01:
         cw_9.mark()
-    if sq == sq_taken_thrall03:
-        cw_10.mark()
     if sq == sq_taken_thrall04:
         cw_11.mark()
     if sq == sq_taken_wizard02:
@@ -106,8 +100,6 @@ def squad_gone(sq):
         return cw_0.gone(sq_taken_thrall00, "sq_taken_thrall00", false, "")
     if sq == sq_taken00:
         return cw_1.gone(sq_taken00, "sq_taken00", false, "")
-    if sq == sq_taken01:
-        return cw_2.gone(sq_taken01, "sq_taken01", false, "")
     if sq == sq_taken01a:
         return cw_3.gone(sq_taken01a, "sq_taken01a", false, "")
     if sq == sq_taken_thrall01:
@@ -122,8 +114,6 @@ def squad_gone(sq):
         return cw_8.gone(sq_taken_wizard01, "sq_taken_wizard01", false, "")
     if sq == sq_hive_wizard01:
         return cw_9.gone(sq_hive_wizard01, "sq_hive_wizard01", false, "")
-    if sq == sq_taken_thrall03:
-        return cw_10.gone(sq_taken_thrall03, "sq_taken_thrall03", false, "")
     if sq == sq_taken_thrall04:
         return cw_11.gone(sq_taken_thrall04, "sq_taken_thrall04", false, "")
     if sq == sq_taken_wizard02:
@@ -150,7 +140,6 @@ script carry_clock():
         held = false
         held = cw_0.observe(sq_taken_thrall00, "sq_taken_thrall00", false, "") or held
         held = cw_1.observe(sq_taken00, "sq_taken00", false, "") or held
-        held = cw_2.observe(sq_taken01, "sq_taken01", false, "") or held
         held = cw_3.observe(sq_taken01a, "sq_taken01a", false, "") or held
         held = cw_4.observe(sq_taken_thrall01, "sq_taken_thrall01", false, "") or held
         held = cw_5.observe(sq_taken_thrall02, "sq_taken_thrall02", false, "") or held
@@ -158,7 +147,6 @@ script carry_clock():
         held = cw_7.observe(sq_hive_wizard00, "sq_hive_wizard00", false, "") or held
         held = cw_8.observe(sq_taken_wizard01, "sq_taken_wizard01", false, "") or held
         held = cw_9.observe(sq_hive_wizard01, "sq_hive_wizard01", false, "") or held
-        held = cw_10.observe(sq_taken_thrall03, "sq_taken_thrall03", false, "") or held
         held = cw_11.observe(sq_taken_thrall04, "sq_taken_thrall04", false, "") or held
         held = cw_12.observe(sq_taken_wizard02, "sq_taken_wizard02", false, "") or held
         held = cw_13.observe(sq_hive_wizard03, "sq_hive_wizard03", false, "") or held
@@ -230,12 +218,12 @@ def begin_ball():
 script sc_ball():
     place_squads([sq_taken_thrall00, sq_taken00], [])
     sleep_until(squads_dead([sq_taken_thrall00, sq_taken00], []))
-    place_squads([sq_taken01, sq_taken01a, sq_taken_thrall01, sq_taken_thrall02], [])
-    sleep_until(squads_dead([sq_taken01, sq_taken01a, sq_taken_thrall01, sq_taken_thrall02], []))
+    place_squads([sq_taken01a, sq_taken_thrall01, sq_taken_thrall02], [])
+    sleep_until(squads_dead([sq_taken01a, sq_taken_thrall01, sq_taken_thrall02], []))
     place_squads([sq_taken_wizard00, sq_hive_wizard00, sq_taken_wizard01, sq_hive_wizard01], [])
     sleep_until(squads_dead([sq_taken_wizard00, sq_hive_wizard00, sq_taken_wizard01, sq_hive_wizard01], []))
-    place_squads([sq_taken_thrall03, sq_taken_thrall04, sq_taken_wizard02, sq_hive_wizard03], [])
-    sleep_until(squads_dead([sq_taken_thrall03, sq_taken_thrall04, sq_taken_wizard02, sq_hive_wizard03], []))
+    place_squads([sq_taken_thrall04, sq_taken_wizard02, sq_hive_wizard03], [])
+    sleep_until(squads_dead([sq_taken_thrall04, sq_taken_wizard02, sq_hive_wizard03], []))
     place_squads([sq_taken_thrall05, sq_taken_wizard04, sq_taken_wizard05], [])
     device_taken_fx.set_device_position(0)
     sleep_until(squads_dead([sq_taken_thrall05, sq_taken_wizard04, sq_taken_wizard05], []))

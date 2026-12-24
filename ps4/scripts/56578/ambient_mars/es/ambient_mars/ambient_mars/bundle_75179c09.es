@@ -19,9 +19,11 @@ ambient_mars_group_2 sp_encounter_simple_dune
 ambient_mars_group_2 sp_encounter_simple_s_bunker_wave1
 ambient_mars_group_2 sp_encounter_simple_s_bunker_wave2
 ambient_mars_group_2 sp_encounter_simple_vex_lower
+object o_door
 
 @startup()
 script sc_ambient():
+    open_recorded()
     sp_encounter_simple_base_rear.arm()
     sp_encounter_simple_base_trench.arm()
     sp_encounter_simple_central.arm()
@@ -103,3 +105,8 @@ script sc_sp_encounter_simple_vex_lower():
     while true:
         sleep_until(sp_encounter_simple_vex_lower.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_encounter_simple_vex_lower.start()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded():
+    o_door.create()
+    o_door.set_device_position(1)

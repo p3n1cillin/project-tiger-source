@@ -14,6 +14,7 @@
 @activity_bundle(0xF5E6B957)
 device crux_door_device
 device hull_door_device
+encounter_handle bundle_d1edbe7a  # recorded sequences
 
 def place_group(squads):
     for sq in squads:
@@ -38,3 +39,10 @@ def open_hull():
 
 def open_crux():
     crux_door_device.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(crux_door_device.get_device_position() == 1)
+    bundle_d1edbe7a.seq_hss_ovr_020_70.cue_start()
+# end of recorded sequences

@@ -126,6 +126,21 @@ rows are written, whatever the text above says of nav and action points.
 
 Ours: phases 1, 2 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
 
+## Objects placed for a step (ours)
+
+Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anything above that calls these rows not written. The
+rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
+reports a destroyed one, has not been seen in the game.
+
+- phase 2: `nanite_colony_a[].o_siva_tendril_cloud` (3), `nanite_colony_b[].o_siva_tendril_cloud` (3), `nanite_colony_c[].o_siva_tendril_cloud` (3), `oath_bunker_tripwire[]` (10); the step also ends when the client reports all of `nanite_colony_a[].o_siva_tendril_cloud`, `nanite_colony_b[].o_siva_tendril_cloud`, `nanite_colony_c[].o_siva_tendril_cloud` destroyed (where the client's object reports are read, today only in the raids, so not here)
+- phase 5: `nanite_colony_d[].o_siva_tendril_cloud` (3), `nanite_colony_e[].o_siva_tendril_cloud` (3), `nanite_colony_f[].o_siva_tendril_cloud` (3)
+
+Left out:
+
+- bone traps: the rows name them the Hive's and no row ties one to the enemies a step places (18 rows)
+- pheromone clouds: the Hive's (the rows of The Wretched Eye name them so) and no row ties one to the enemies a step places (2 rows)
+- The punisher, the blocker and the doors, the three seraph turrets, the ammo drops.
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_oath_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

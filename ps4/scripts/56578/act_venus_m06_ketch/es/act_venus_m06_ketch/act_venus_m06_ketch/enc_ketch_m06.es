@@ -13,6 +13,7 @@
 
 @activity_bundle("enc_ketch_m06")
 bool throne_done = false
+bool throne_placed = false
 trigger_volume tv_hall
 player_trigger pt_hall bind(tv_hall)
 trigger_volume tv_right_mc
@@ -64,6 +65,10 @@ act_venus_m06_ketch_squadwait cw_15
 act_venus_m06_ketch_squadwait cw_16
 act_venus_m06_ketch_squadwait cw_17
 act_venus_m06_ketch_squadwait cw_18
+
+# his entrance, as a recording of the original orders it
+command_script cs_entrance_captain():
+    scripted_sequence("0xAC48BEB4")
 
 def arm_squad(sq):
     sq.set_objective(obj_ketch_m06)
@@ -265,9 +270,15 @@ script sc_throne():
     pt_throne.reset()
     sleep_until(pt_throne.is_triggered())
     place_squads([sq_throne_captain, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], [])
+    sleep(0.5)
+    sq_throne_captain__captain.execute(cs_entrance_captain())
+    throne_placed = true
     wait_fall(sq_throne_captain__captain)
     sleep_until(squads_dead([sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], []))
     throne_done = true
+
+def captain_placed():
+    return throne_placed
 
 def captain_dead():
     return throne_done

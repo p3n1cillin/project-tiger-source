@@ -1657,18 +1657,18 @@ pub const FIRST_ITEM_SOID: u64 = 0xD100_0000_0000_0601;
 
 /// Glimmer's 56578 content index (the account's slot 308 holds it).
 pub const GLIMMER_CONTENT: u16 = 869;
-/// ⭐ D1's Glimmer cap: 25,000 (the manifest's `maxStackSize`, `rewards::currencies::cap`; the
-/// live Tower capture's wallet stopped there, notes/d1-live-captures-patrol-tower-2026-11-06.md).
-/// Glimmer beyond it is lost, as in the game.
-pub const GLIMMER_CAP: u32 = 25_000;
+/// Silver Dust's 56578 content index. It lies in bucket 0x1d, among items that are no currency.
+const SILVER_DUST_CONTENT: u16 = 6189;
 
-/// `after` for `content` once its cap holds: a gain stops at the cap (a wallet already above it,
-/// from an older record, is not taken down), a spend is never changed.
+/// `after` for `content` once its cap holds: a gain of a currency or material (the wallet buckets 0x1f to 0x23, 0x05,
+/// and Silver Dust) stops at the item's `max_stack`, what is beyond it is lost (a wallet already above it, from an
+/// older record, is not taken down); a spend is never changed. Glimmer: 25,000, where the wallet of the live Tower
+/// capture stopped too (notes/d1-live-captures-patrol-tower-2026-11-06.md).
 pub fn capped(content: u16, have: u32, after: i64) -> i64 {
-    if content == GLIMMER_CONTENT && after > i64::from(have) {
-        after.min(i64::from(GLIMMER_CAP.max(have)))
-    } else {
-        after
+    let row = crate::tables::tables().items.get(&content).filter(|r| content == SILVER_DUST_CONTENT || matches!(r.bucket, 0x05 | 0x1f..=0x23));
+    match row {
+        Some(r) if after > i64::from(have) => after.min(i64::from(r.max_stack.max(have))),
+        _ => after,
     }
 }
 
@@ -2029,23 +2029,9 @@ impl PlayerStore for Store {
         }
         let c = self.chr_mut();
         let obj = c.profile_object.as_mut().ok_or_else(|| anyhow::anyhow!("character bucket {bucket:#x}: no decoded profile to put content {content} in"))?;
-        let slot = (first..first + n).filter(|s| profile_slot_fits(obj, *s)).find(|s| crate::vendor::profile_entry(obj, *s).0 == content)
-            .or_else(|| (delta > 0).then(|| (first..first + n).filter(|s| profile_slot_fits(obj, *s)).find(|s| crate::vendor::profile_entry(obj, *s).0 == 0xFFFF)).flatten())
-            .ok_or_else(|| anyhow::anyhow!("character bucket {bucket:#x}: no slot holds content {content} and none is free"))?;
-        let have = crate::vendor::profile_entry(obj, slot).1;
-        let after = i64::from(if crate::vendor::profile_entry(obj, slot).0 == content { have } else { 0 }) + delta;
-        anyhow::ensure!((0..=i64::from(u32::MAX)).contains(&after), "content {content}: {have} {delta:+} is out of range");
-        let e = crate::vendor::PROFILE_SLOTS + 32 * slot as usize;
-        if after == 0 {
-            // An emptied stack frees its slot, as a purchase's price does (vendor::apply).
-            obj[e..e + 2].copy_from_slice(&[0xFF, 0xFF]);
-        } else {
-            obj[e..e + 2].copy_from_slice(&content.to_le_bytes());
-        }
-        obj[e + 8..e + 16].fill(0);
-        obj[e + 0x10..e + 0x14].copy_from_slice(&(after as u32).to_le_bytes());
+        let after = add_profile_stack(obj, content, bucket, delta)?;
         c.profile_stale = true;
-        Ok(after as u32)
+        Ok(after)
     }
 
     fn deliver_instance(&mut self, content: u16, bucket: u8, soid: u64, element: &[u8]) -> anyhow::Result<u16> {
@@ -2103,6 +2089,24 @@ const PROFILE_SLOT_COUNT: u16 = 340;
 
 fn profile_slot_fits(obj: &[u8], slot: u16) -> bool {
     crate::vendor::PROFILE_SLOTS + 32 * slot as usize + 0x14 <= obj.len()
+}
+
+/// Add `delta` to the stack of `content` in a character bucket of a profile object. Returns what the slot holds then.
+pub(crate) fn add_profile_stack(obj: &mut [u8], content: u16, bucket: u8, delta: i64) -> anyhow::Result<u32> {
+    let (first, n) = crate::vendor::bucket(bucket).filter(|b| b.2 == 0).map(|b| (b.0, b.1))
+        .ok_or_else(|| anyhow::anyhow!("{bucket:#x} is no character bucket"))?;
+    let find = |want: u16| (first..first + n).filter(|s| profile_slot_fits(obj, *s)).find(|s| crate::vendor::profile_entry(obj, *s).0 == want);
+    let slot = find(content).or_else(|| (delta > 0).then(|| find(0xFFFF)).flatten())
+        .ok_or_else(|| anyhow::anyhow!("character bucket {bucket:#x}: no slot holds content {content} and none is free"))?;
+    let (held, have) = crate::vendor::profile_entry(obj, slot);
+    let after = i64::from(if held == content { have } else { 0 }) + delta;
+    anyhow::ensure!((0..=i64::from(u32::MAX)).contains(&after), "content {content}: {have} {delta:+} is out of range");
+    let e = crate::vendor::PROFILE_SLOTS + 32 * slot as usize;
+    // An emptied stack frees its slot, as a purchase's price does (vendor::apply).
+    obj[e..e + 2].copy_from_slice(&(if after == 0 { 0xFFFF } else { content }).to_le_bytes());
+    obj[e + 8..e + 16].fill(0);
+    obj[e + 0x10..e + 0x14].copy_from_slice(&(after as u32).to_le_bytes());
+    Ok(after as u32)
 }
 
 /// The store's view of a profile object.
@@ -2680,6 +2684,7 @@ pub fn grant_equipment(grant_peer: &[u8]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> 
     let (character, stored) = character_or_derived(&s, &oracle)?;
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     write_peer_level(&mut peer_obj, store_level(&s), store_gear_light(&s));
+    write_level_part(&mut peer_obj, PEER_LEVEL_PART_AT, store_level_part(&s));
     let class = peer_obj.get(0x0A).copied().unwrap_or(0);
     let list = grant_list_for_class(&peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES], &list, class, pickup_keeps_own_cards(create_if_new(), s.chr().created));
     let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
@@ -2687,6 +2692,7 @@ pub fn grant_equipment(grant_peer: &[u8]) -> anyhow::Result<(Vec<u8>, Vec<u8>)> 
     peer_obj[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES].copy_from_slice(&list);
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
     write_card_level(&mut char_obj, store_level(&s), store_gear_light(&s));
+    write_level_part(&mut char_obj, CARD_LEVEL_PART_AT, store_level_part(&s));
     drop_replaced_weapon_tables(&mut char_obj, shift, &list);
     char_obj
         .get_mut(CHARACTER_EQUIPMENT_AT..CHARACTER_EQUIPMENT_AT + EQUIPMENT_BYTES)
@@ -3374,6 +3380,16 @@ fn queue_loadout_push(peer: Vec<u8>, key: u64, character: Vec<u8>) -> anyhow::Re
     Ok(())
 }
 
+/// The peer view alone, for the next echo. A swap that still waits keeps its character object: the card
+/// here was made from the stored one, which has the swap. An empty character is not sent.
+fn queue_peer_push(peer: Vec<u8>, key: u64) -> anyhow::Result<()> {
+    let pk = player_push_key();
+    let mut waiting = loadout_pushes().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+    let character = waiting.remove(&pk).map(|(_, _, c)| c).unwrap_or_default();
+    waiting.insert(pk, (peer, key, character));
+    Ok(())
+}
+
 /// Whether anything waits to be pushed: the profile or account push file, or an equip's loadout.
 pub fn push_waiting() -> bool {
     let pk = player_push_key();
@@ -3530,10 +3546,12 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
         (peer_at, card.payload.clone(), key, character)
     };
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
-    let (level, light) = m.lock().ok().map(|s| (store_level(&s), store_gear_light(&s))).unwrap_or((None, None));
+    let (level, light, part) = m.lock().ok().map(|s| (store_level(&s), store_gear_light(&s), store_level_part(&s))).unwrap_or((None, None, None));
     write_peer_level(&mut peer_obj, level, light);
+    write_level_part(&mut peer_obj, PEER_LEVEL_PART_AT, part);
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
     write_card_level(&mut char_obj, level, light);
+    write_level_part(&mut char_obj, CARD_LEVEL_PART_AT, part);
     if let Some(l) = &look {
         anyhow::ensure!(write_look(&mut peer_obj, l) && write_look(&mut char_obj, l), "the stored objects are short");
     }
@@ -5857,11 +5875,38 @@ fn store_level(s: &Store) -> Option<u32> {
         .or_else(|| s.curves.by_name(progression::CHARACTER_LEVEL).map(|c| c.level(0)))
 }
 
+/// How far the store's character is to its next level, 0.0 to under 1.0: the experience bar. The game
+/// draws the bar of a Guardian below level 40 from the peer view ([`PEER_LEVEL_PART_AT`]) and not from
+/// the profile's XP; at level 40 it uses the profile's character_prestige entry, and this is 0.0.
+fn store_level_part(s: &Store) -> Option<f32> {
+    let curve = s.curves.by_name(progression::CHARACTER_LEVEL)?;
+    let xp = s.chr().summary.as_ref().and_then(|m| m.progressions.get(&curve.runtime_index?)).copied().unwrap_or(0);
+    Some(curve.part(xp.into()))
+}
+
+/// The experience bar's part (f32) in the decoded peer view and character object: the first word of
+/// the trailer after the block they share (`SHARED_TRAILER`).
+const PEER_LEVEL_PART_AT: usize = PEER_BLOCK_AT + SHARED_BLOCK;
+const CARD_LEVEL_PART_AT: usize = CARD_BLOCK_AT + SHARED_BLOCK;
+
+/// Write the experience bar's part at `at`; true when it changed.
+fn write_level_part(obj: &mut [u8], at: usize, part: Option<f32>) -> bool {
+    match (part, obj.get_mut(at..at + 4)) {
+        (Some(p), Some(w)) if *w != p.to_le_bytes() => {
+            w.copy_from_slice(&p.to_le_bytes());
+            true
+        }
+        _ => false,
+    }
+}
+
 /// 56578 decoded peer view (`0x808017FD`): the Light stat entry's value (stat table at +0x838, key 0
 /// = Light; notes/ps4-56578-level1-2026-11-02.md). The roster fixtures carry 385 here.
 const PEER_LIGHT_AT: usize = 0x83C;
 /// 56578 decoded roster card (`0x80801810`): Light, after the level at +0x10 (same note: 385 -> 5).
 const ROSTER_LIGHT_AT: usize = 0x14;
+/// The roster card's own experience bar, f32 (d1-oracle `roster::OFF_CARD_XP`): the plate friends see.
+const ROSTER_LEVEL_PART_AT: usize = 0x18;
 
 /// `D1_LIGHT_FROM_GEAR`: the character's Light from its equipped gear, the way the client sums stat 0
 /// when the profile carries no override. Each weighted equip index (curve 0's `slot_weights` in the
@@ -5939,8 +5984,8 @@ fn write_peer_level(obj: &mut [u8], level: Option<u32>, light: Option<u32>) {
 /// card) with the store character's level written in ([`card_with_level`]). Without a store, a level,
 /// or a decodable card, the payload goes out as it is.
 pub fn card_at_store_level(name: &str, payload: Vec<u8>) -> Vec<u8> {
-    let Some((Some(level), light, attacks)) = view(|s| (store_level(s), store_gear_light(s), store_attacks(s))) else { return payload };
-    match card_with_level(&crate::vendor::oracle_path(), name, &payload, level, light, &attacks) {
+    let Some((Some(level), part, light, attacks)) = view(|s| (store_level(s), store_level_part(s), store_gear_light(s), store_attacks(s))) else { return payload };
+    match card_with_level(&crate::vendor::oracle_path(), name, &payload, level, part, light, &attacks) {
         Ok(Some(encoded)) => encoded,
         Ok(None) => payload,
         Err(e) => {
@@ -5950,18 +5995,21 @@ pub fn card_at_store_level(name: &str, payload: Vec<u8>) -> Vec<u8> {
     }
 }
 
-/// Cards already checked for a level and Light: (name, payload hash, level, Light or u32::MAX).
-fn level_settled() -> &'static Mutex<std::collections::HashSet<(String, u64, u32, u32)>> {
-    static S: OnceLock<Mutex<std::collections::HashSet<(String, u64, u32, u32)>>> = OnceLock::new();
+/// Cards already checked for a level and Light: (name, payload hash, level, the experience bar's bits, Light or
+/// u32::MAX).
+type SettledCards = std::collections::HashSet<(String, u64, u32, u32, u32)>;
+fn level_settled() -> &'static Mutex<SettledCards> {
+    static S: OnceLock<Mutex<SettledCards>> = OnceLock::new();
     S.get_or_init(Default::default)
 }
 
-/// Re-encode a peer view (`f0t1-*`: level u32 at +0x30, f32 at +0x38, Light at [`PEER_LIGHT_AT`])
-/// or roster card (`f2t1-*`: level u32 at +0x10, Light at [`ROSTER_LIGHT_AT`]) so it carries `level`
-/// and, when given, `light` (`D1_LIGHT_FROM_GEAR`). Ok(None) when the card has neither tag or already
+/// Re-encode a peer view (`f0t1-*`: level u32 at +0x30, f32 at +0x38, Light at [`PEER_LIGHT_AT`], the
+/// experience bar at [`PEER_LEVEL_PART_AT`]) or roster card (`f2t1-*`: level u32 at +0x10, Light at
+/// [`ROSTER_LIGHT_AT`], the bar at [`ROSTER_LEVEL_PART_AT`]) so it carries `level` and, when given, `part` and `light`
+/// (`D1_LIGHT_FROM_GEAR`). Ok(None) when the card has neither tag or already
 /// carries them. The re-encoded card must read back what was written; any failure is an Err and the
 /// caller keeps the card as it was.
-fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: Option<u32>, attacks: &std::collections::HashMap<u64, u32>) -> anyhow::Result<Option<Vec<u8>>> {
+fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, part: Option<f32>, light: Option<u32>, attacks: &std::collections::HashMap<u64, u32>) -> anyhow::Result<Option<Vec<u8>>> {
     let (tag, at, float_at, light_at) = if name.starts_with("f0t1-") {
         (PEER_VIEW_TAG, 0x30usize, Some(0x38usize), PEER_LIGHT_AT)
     } else if name.starts_with("f2t1-") {
@@ -5980,6 +6028,7 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, light: 
     if let Some(l) = light {
         obj[light_at..light_at + 4].copy_from_slice(&l.to_le_bytes());
     }
+    write_level_part(&mut obj, if tag == PEER_VIEW_TAG { PEER_LEVEL_PART_AT } else { ROSTER_LEVEL_PART_AT }, part);
     if tag == PEER_VIEW_TAG {
         let cleared = clear_empty_weapon_objects(&mut obj);
         if cleared > 0 {
@@ -6024,14 +6073,15 @@ fn cards_following_level(s: &mut Store, mut cards: Vec<(String, Vec<u8>)>) -> Ve
         tracing::warn!("      ⛔ roster Light: the equipped gear's Light could not be worked out; the cards keep theirs");
     }
     let attacks = store_attacks(s);
-    let key_light = light.unwrap_or(u32::MAX);
+    let part = store_level_part(s);
+    let settled_at = (level, part.unwrap_or(0.0).to_bits(), light.unwrap_or(u32::MAX));
     let oracle = crate::vendor::oracle_path();
     let mut changed = Vec::new();
     for (name, payload) in cards.iter_mut() {
-        if level_settled().lock().map(|g| g.contains(&(name.clone(), payload_hash(payload), level, key_light))).unwrap_or(false) {
+        if level_settled().lock().map(|g| g.contains(&(name.clone(), payload_hash(payload), settled_at.0, settled_at.1, settled_at.2))).unwrap_or(false) {
             continue;
         }
-        match card_with_level(&oracle, name, payload, level, light, &attacks) {
+        match card_with_level(&oracle, name, payload, level, part, light, &attacks) {
             Ok(Some(encoded)) => {
                 match light {
                     Some(l) => tracing::warn!("      💾 roster level: {name} now carries level {level}, Light {l} (the equipped gear)"),
@@ -6045,7 +6095,7 @@ fn cards_following_level(s: &mut Store, mut cards: Vec<(String, Vec<u8>)>) -> Ve
             Err(e) => tracing::warn!("      ⛔ roster level: {name} kept as it was ({e:#})"),
         }
         if let Ok(mut g) = level_settled().lock() {
-            g.insert((name.clone(), payload_hash(payload), level, key_light));
+            g.insert((name.clone(), payload_hash(payload), settled_at.0, settled_at.1, settled_at.2));
         }
     }
     if !changed.is_empty() {
@@ -6144,7 +6194,8 @@ const CONTACT_LINK_AT: usize = 0x08;
 /// branch (`0x9A6451`): no emblem on the plate, while the roster rows (contact -> link key) drew it. Here the
 /// peer view and roster card (0/1, 2/1) take the profile SOID as their key and the contacts link to it, at
 /// serve time only (the store keeps its cards). All or nothing: a card that does not decode or encode leaves
-/// every card as stored. Each result is kept per (cards, profile SOID), so the codec runs once per change.
+/// every card as stored. The result for a full set is kept per (cards, profile SOID), so the codec runs once per
+/// change; a single pushed card is not kept (every kill makes a new one, for the experience bar).
 /// Behind `D1_ROSTER_CARDS_PROFILE_SOID=1`: one observation (10 Dec), unverified in game.
 /// With `account` the contacts are also keyed to it ([`own_account`]).
 fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
@@ -6156,7 +6207,8 @@ fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8
     let sig = (cards.iter().map(|(n, p)| (n.clone(), payload_hash(p))).collect::<Vec<_>>(), profile, account);
     static DONE: OnceLock<Mutex<std::collections::HashMap<(Vec<(String, u64)>, u64, Option<u64>), Vec<(String, Vec<u8>)>>>> = OnceLock::new();
     let done = DONE.get_or_init(Default::default);
-    if let Some(hit) = done.lock().ok().and_then(|d| d.get(&sig).cloned()) {
+    let keep = cards.len() > 1;
+    if let Some(hit) = done.lock().ok().filter(|_| keep).and_then(|d| d.get(&sig).cloned()) {
         return hit;
     }
     let oracle = crate::vendor::oracle_path();
@@ -6186,9 +6238,11 @@ fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8
     let out: anyhow::Result<Vec<_>> = cards.iter().map(|(n, p)| rekey(n, p)).collect();
     match out {
         Ok(out) => {
-            tracing::warn!("      ⭐ roster cards: served under the profile SOID {profile:#x} (stored link key {old:#x})");
-            if let Ok(mut d) = done.lock() {
-                d.insert(sig, out.clone());
+            if keep {
+                tracing::warn!("      ⭐ roster cards: served under the profile SOID {profile:#x} (stored link key {old:#x})");
+                if let Ok(mut d) = done.lock() {
+                    d.insert(sig, out.clone());
+                }
             }
             out
         }
@@ -7167,17 +7221,52 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             Err(e) => return Ok(format!("{what}; the cards' level not changed ({e:#})")),
         }
     }
+    if let Err(e) = card_follows_xp() {
+        return Ok(format!("{what}; the experience bar not moved ({e:#})"));
+    }
     Ok(what)
 }
 
-/// The client shows the level of its cards, which are otherwise sent at sign-in only: after a change from
-/// `before` they are sent again.
+/// The client shows the level and the experience bar of its cards, which are otherwise sent at sign-in
+/// only: after a change from `before` they are sent again, and after XP inside a level the peer view is.
 pub(crate) fn cards_follow_level(before: Option<u32>) -> anyhow::Result<()> {
     let level = view(store_level).flatten().unwrap_or(0);
     if before.is_some_and(|b| b != level) {
         set_card_level(level)?;
+        return Ok(());
     }
-    Ok(())
+    card_follows_xp().map(|_| ())
+}
+
+/// The experience bar: the stored peer view with the character's part of the level written in
+/// ([`store_level_part`]), queued for the game when it changed. Only the peer view goes (the character
+/// object is what re-equips the live player), and the game leaves the Guardian's gear alone when nothing
+/// but the bar differs. Read, encoded and stored under one lock, so a swap made meanwhile is not lost.
+fn card_follows_xp() -> anyhow::Result<bool> {
+    let Some(m) = current_store() else { return Ok(false) };
+    let oracle = crate::vendor::oracle_path();
+    let (peer, key) = {
+        let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        // A Guardian still being created keeps the cards it is given.
+        if s.pending_created {
+            return Ok(false);
+        }
+        let part = store_level_part(&s);
+        let Some(at) = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-")) else { return Ok(false) };
+        let card = &s.chr().roster[at];
+        let Some(key) = card.name.trim_end_matches(".bin").rsplit('-').next().and_then(|k| u64::from_str_radix(k, 16).ok()) else { return Ok(false) };
+        // Not through the decoded cache: every kill makes a new card.
+        let mut obj = crate::vendor::decode_object(&oracle, PEER_TAG, &card.payload, "xp-card")?;
+        if !write_level_part(&mut obj, PEER_LEVEL_PART_AT, part) {
+            return Ok(false);
+        }
+        let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, &obj, &crate::vendor::unique_name("xp-card"))?;
+        s.chr_mut().roster[at].payload = peer.clone();
+        s.touch("the experience bar");
+        (peer, key)
+    };
+    queue_peer_push(peer, key)?;
+    Ok(true)
 }
 
 /// The level on the peer view (+0x30 u32, +0x38 f32) and the character record (+0x68, +0x70), as the
@@ -7185,19 +7274,21 @@ pub(crate) fn cards_follow_level(before: Option<u32>) -> anyhow::Result<()> {
 fn set_card_level(level: u32) -> anyhow::Result<String> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off"))?;
     let oracle = crate::vendor::oracle_path();
-    let (peer_at, peer, key, (character, stored), light, attacks) = {
+    let (peer_at, peer, key, (character, stored), light, attacks, part) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let peer_at = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-"))
             .ok_or_else(|| anyhow::anyhow!("no stored peer card"))?;
         let card = &s.chr().roster[peer_at];
         let key = card.name.trim_end_matches(".bin").rsplit('-').next()
             .and_then(|k| u64::from_str_radix(k, 16).ok()).ok_or_else(|| anyhow::anyhow!("peer card has no key"))?;
-        (peer_at, card.payload.clone(), key, character_or_derived(&s, &oracle)?, store_gear_light(&s), store_attacks(&s))
+        (peer_at, card.payload.clone(), key, character_or_derived(&s, &oracle)?, store_gear_light(&s), store_attacks(&s), store_level_part(&s))
     };
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     let mut char_obj = decoded(&oracle, CARD_TAG, &character)?;
     write_peer_level(&mut peer_obj, Some(level), light);
     write_card_level(&mut char_obj, Some(level), light);
+    write_level_part(&mut peer_obj, PEER_LEVEL_PART_AT, part);
+    write_level_part(&mut char_obj, CARD_LEVEL_PART_AT, part);
     finish_weapon_tables(&mut peer_obj, 0, &attacks);
     finish_weapon_tables(&mut char_obj, CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT, &attacks);
     let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, &peer_obj, &crate::vendor::unique_name("level"))?;
@@ -7727,7 +7818,14 @@ pub(crate) fn target_store_in<'a>(
 /// pushes go to that player's own push files and connection.
 fn grant_for_player(g: &crate::rewards::remote::GrantCommand) -> anyhow::Result<String> {
     let (m, who) = target_store(&g.target)?;
-    crate::players::run_as(who, || run_grant(m, g))
+    crate::players::run_as(who, || {
+        let level = level_now();
+        let done = run_grant(m, g);
+        if let Err(e) = cards_follow_level(level) {
+            tracing::warn!("the cards' level not changed: {e:#}");
+        }
+        done
+    })
 }
 
 fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyhow::Result<String> {
@@ -7766,6 +7864,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             .filter_map(|id| s.chr().items.iter().find(|i| i.soid == *id).map(|i| (i.soid, i.element.clone())))
             .collect();
         let items = put_encoded(&mut s, &delivered, "rewards");
+        note_granted(g, &delivered);
         s.save(&format!("rewards: {}", summary.line))?;
         let after = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
         let wallet = after != before;
@@ -8057,7 +8156,41 @@ pub fn state_json(s: &Store) -> Value {
     })
 }
 
+/// The items of the last completed grants, for the ACTIVITY REWARDS screen: one line per grant, `<target> <activity
+/// hash> <decoded element, hex>` (`d1-activity-host`'s `checkpoints::granted_file_for` reads them back). A grant shows
+/// one item, the first weapon, armour piece or ship it gave: no private capture of the original (35) shows more, and
+/// none shows an engram or a currency.
+static GRANTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// [`GRANTED`] has a line its file does not have yet.
+static GRANTED_NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The file [`GRANTED`] goes to: `<control>` with the extension `granted`.
+pub fn granted_file_for(control: &Path) -> PathBuf {
+    control.with_extension("granted")
+}
+
+fn note_granted(g: &crate::rewards::remote::GrantCommand, items: &[(u64, Vec<u8>)]) {
+    if completion_index(g).is_none() {
+        return;
+    }
+    let content = |e: &[u8]| e.get(ITEM_CONTENT..ITEM_CONTENT + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let shown = items.iter().find(|(_, e)| content(e).is_some_and(crate::content::is_shown_as_reward));
+    let (Some((_, element)), Ok(mut lines)) = (shown, GRANTED.lock()) else { return };
+    let hex: String = element.iter().map(|b| format!("{b:02x}")).collect();
+    lines.push(format!("{} {:#010x} {hex}", g.target.word(), g.activity_hash));
+    let drop = lines.len().saturating_sub(64);
+    lines.drain(..drop);
+    GRANTED_NEW.store(true, std::sync::atomic::Ordering::Release);
+}
+
 fn write_state(control: &Path) {
+    if GRANTED_NEW.swap(false, std::sync::atomic::Ordering::AcqRel) {
+        let granted = GRANTED.lock().map(|l| l.join("\n")).unwrap_or_default();
+        if let Err(e) = atomic_write(&granted_file_for(control), granted.as_bytes()) {
+            GRANTED_NEW.store(true, std::sync::atomic::Ordering::Release);
+            tracing::warn!("      ⛔ player store granted file: {e:#}");
+        }
+    }
     let Some(text) = view(|s| serde_json::to_string_pretty(&state_json(s))) else { return };
     let r = text.map_err(anyhow::Error::from).and_then(|t| atomic_write(&state_file_for(control), t.as_bytes()));
     if let Err(e) = r {
@@ -9172,7 +9305,7 @@ mod tests {
     /// changed. Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
     #[test]
     fn re_encoded_cards_carry_the_level() {
-        assert!(card_with_level("unused", "f2t0-d100000000000001.bin", &[1, 2, 3], 1, None, &Default::default()).unwrap().is_none(), "not a card");
+        assert!(card_with_level("unused", "f2t0-d100000000000001.bin", &[1, 2, 3], 1, None, None, &Default::default()).unwrap().is_none(), "not a card");
         if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
             eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
             return;
@@ -9186,8 +9319,8 @@ mod tests {
         assert_eq!(&before0[0x30..0x34], &40u32.to_le_bytes(), "fixture peer level");
         assert_eq!(&before2[0x10..0x14], &40u32.to_le_bytes(), "fixture card level");
         let oracle = "unused: the native codec takes these";
-        let new0 = card_with_level(oracle, "f0t1-d100000000000501.bin", &f0, 1, None, &Default::default()).unwrap().expect("re-encoded");
-        let new2 = card_with_level(oracle, "f2t1-d100000000000501.bin", &f2, 1, None, &Default::default()).unwrap().expect("re-encoded");
+        let new0 = card_with_level(oracle, "f0t1-d100000000000501.bin", &f0, 1, None, None, &Default::default()).unwrap().expect("re-encoded");
+        let new2 = card_with_level(oracle, "f2t1-d100000000000501.bin", &f2, 1, None, None, &Default::default()).unwrap().expect("re-encoded");
         let (after0, after2) = (decode(PEER_VIEW_TAG, &new0), decode(ROSTER_CARD_TAG, &new2));
         let mut want0 = before0.clone();
         want0[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
@@ -9197,8 +9330,11 @@ mod tests {
         let mut want2 = before2.clone();
         want2[0x10..0x14].copy_from_slice(&1u32.to_le_bytes());
         assert_eq!(after2, want2, "roster card: only the level word changes");
-        assert!(card_with_level(oracle, "f0t1-d100000000000501.bin", &new0, 1, None, &Default::default()).unwrap().is_none(), "already at the level");
-        assert!(card_with_level(oracle, "f2t1-d100000000000501.bin", &new2, 1, None, &Default::default()).unwrap().is_none(), "already at the level");
+        let bar2 = decode(ROSTER_CARD_TAG, &card_with_level(oracle, "f2t1-d100000000000501.bin", &new2, 1, Some(0.5), None, &Default::default()).unwrap().expect("the bar moved"));
+        want2[ROSTER_LEVEL_PART_AT..ROSTER_LEVEL_PART_AT + 4].copy_from_slice(&0.5f32.to_le_bytes());
+        assert_eq!(bar2, want2, "roster card: only the experience bar changes");
+        assert!(card_with_level(oracle, "f0t1-d100000000000501.bin", &new0, 1, None, None, &Default::default()).unwrap().is_none(), "already at the level");
+        assert!(card_with_level(oracle, "f2t1-d100000000000501.bin", &new2, 1, None, None, &Default::default()).unwrap().is_none(), "already at the level");
     }
 
     /// D1_ROSTER_CARDS_PROFILE_SOID: the knob is on only for `1`; the queued loadout push is returned
@@ -10032,6 +10168,7 @@ mod tests {
         let cfg = Config::from_vars(var).expect("D1_STORE=1 in full-game.env");
         let control = cfg.control.clone().expect("D1_STORE_CONTROL: the activity host's checkpoints and grants");
         assert_eq!(state_file_for(&control), Path::new("run/store-control.state.json"));
+        assert_eq!(granted_file_for(&control), Path::new("run/store-control.granted"));
         assert_eq!(var("D1_REWARDS").as_deref(), Some("1"), "grants are applied (rewards::enabled)");
         // The responder's own knobs: every one it reads is in its startup table.
         let mut source = String::new();
@@ -10207,6 +10344,39 @@ mod tests {
         assert_eq!(v["checkpoints"]["15"], "1 the-bridge week=2965");
         assert_eq!(v["lockouts"]["15"]["the-abyss"], 2965);
         assert_eq!(state_file_for(Path::new("run/store-control.txt")), Path::new("run/store-control.state.json"));
+    }
+
+    /// The rewards screen's file: a completed activity's first item that is no engram, one line per grant.
+    #[test]
+    fn a_completed_grant_names_its_first_item_for_the_rewards_screen() {
+        let of = |line: &str| {
+            let Command::Grant(g) = parse_command(line).unwrap() else { panic!("{line}") };
+            g
+        };
+        let element = |content: u16| {
+            let mut e = vec![0u8; crate::rewards::item_instance::ELEMENT_BYTES];
+            e[ITEM_CONTENT..ITEM_CONTENT + 2].copy_from_slice(&content.to_le_bytes());
+            e
+        };
+        let engram = (0..u16::MAX).find(|c| crate::content::is_engram(*c)).expect("an engram");
+        let ship = crate::content::item_index(crate::rewards::ARCADIA_CLASS_JUMPSHIP).unwrap();
+        let emblem = (0..u16::MAX).find(|c| crate::content::bucket_of(*c) == Some(EMBLEM_BUCKET)).expect("an emblem");
+        let hash = crate::tables::tables().activities.values().next().unwrap().hash;
+        let mine = |g: &crate::rewards::remote::GrantCommand| {
+            GRANTED.lock().unwrap().iter().filter(|l| l.starts_with(&g.target.word())).cloned().collect::<Vec<_>>()
+        };
+        let done = of(&format!("grant 0xd1000000000ab001 {hash:#010x} completed source=script"));
+        note_granted(&done, &[(1, element(engram)), (4, element(emblem)), (2, element(ship)), (3, element(ship + 1))]);
+        let hex: String = element(ship).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(mine(&done), vec![format!("0xd1000000000ab001 {hash:#010x} {hex}")]);
+        for (n, line) in ["completed source=chest", "incomplete source=script"].iter().enumerate() {
+            let other = of(&format!("grant 0xd1000000000ab10{n} {hash:#010x} {line}"));
+            note_granted(&other, &[(2, element(ship))]);
+            assert!(mine(&other).is_empty(), "{line}");
+        }
+        let only_engrams = of(&format!("grant 0xd1000000000ab200 {hash:#010x} completed source=script"));
+        note_granted(&only_engrams, &[(1, element(engram))]);
+        assert!(mine(&only_engrams).is_empty());
     }
 
     #[test]
@@ -10835,7 +11005,7 @@ mod tests {
         s.record.account.slots.insert(308, (GLIMMER_CONTENT, 24_500));
         run(&mut s, Command::Activity(28));
         let paid = run(&mut s, Command::Complete(28));
-        assert_eq!((paid, s.currency(GLIMMER_CONTENT)), (Some(1_000), GLIMMER_CAP), "the cap holds");
+        assert_eq!((paid, s.currency(GLIMMER_CONTENT)), (Some(1_000), 25_000), "the cap holds");
         s.record.account.slots.clear();
         run(&mut s, Command::Activity(29));
         let paid = run(&mut s, Command::Complete(29));
@@ -11136,8 +11306,8 @@ mod tests {
         assert!(!s.any_created());
     }
 
-    /// A completion that levels the Guardian up queues the cards at the new level; one that does not
-    /// queues nothing. Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
+    /// A completion that levels the Guardian up queues the cards at the new level; XP inside a level, and
+    /// a kill, queue the peer card alone with the experience bar moved. Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
     #[test]
     fn a_level_up_sends_the_cards_again() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -11152,18 +11322,52 @@ mod tests {
         let _ = take_loadout_push();
         let set = run_command(Command::SetXp(0));
         let first = take_loadout_push();
-        let same = run_command(Command::Xp(1));
+        let same = run_command(Command::Xp(90));
+        let bar = take_loadout_push();
+        let was = std::env::var_os("D1_KILL_XP");
+        std::env::set_var("D1_KILL_XP", "20");
+        let killed = run_kill(m, 3);
+        match was {
+            Some(v) => std::env::set_var("D1_KILL_XP", v),
+            None => std::env::remove_var("D1_KILL_XP"),
+        }
+        let kill = take_loadout_push();
+        let still = card_follows_xp();
         let none = take_loadout_push();
         let up = run_command(Command::Complete(168));
         let pushed = take_loadout_push();
         let level = store_level(&m.lock().unwrap());
         TEST_STORE.with(|t| t.set(None));
         std::env::remove_var("D1_PROFILE_PUSH_FILE");
-        set.unwrap(); same.unwrap(); up.unwrap();
-        assert!(first.is_some() && none.is_none(), "set-xp pushes; XP inside a level does not");
-        let peer = d1_rsat::decode(u32::from_str_radix(&PEER_TAG[2..], 16).unwrap(), &pushed.expect("the level-up's cards").0).unwrap().object;
+        set.unwrap(); same.unwrap(); killed.unwrap(); up.unwrap();
+        let object = |p: &[u8]| d1_rsat::decode(u32::from_str_radix(&PEER_TAG[2..], 16).unwrap(), p).unwrap().object;
+        let part = |o: &[u8]| f32::from_le_bytes(o[PEER_LEVEL_PART_AT..PEER_LEVEL_PART_AT + 4].try_into().unwrap());
+        let first = object(&first.expect("set-xp pushes").0);
+        assert_eq!(part(&first), 0.0);
+        let (bar, _, character) = bar.expect("XP inside a level moves the bar");
+        assert!(character.is_empty(), "the character object, which re-equips the player, is not sent");
+        let bar = object(&bar);
+        assert_eq!(part(&bar), 0.1, "90 of the 900 XP to level 2");
+        let mut same_but_bar = bar.clone();
+        same_but_bar[PEER_LEVEL_PART_AT..PEER_LEVEL_PART_AT + 4].fill(0);
+        assert_eq!(same_but_bar, first, "nothing but the bar changes");
+        assert_eq!(part(&object(&kill.expect("three kills move the bar").0)), 150.0 / 900.0);
+        assert!(!still.unwrap() && none.is_none(), "no XP: nothing is sent");
+        let peer = object(&pushed.expect("the level-up's cards").0);
         assert!(level.unwrap() > 1);
         assert_eq!(peer[0x30..0x34], level.unwrap().to_le_bytes());
+    }
+
+    /// The bar's card does not drop a swap that still waits, nor its character object.
+    #[test]
+    fn the_experience_bar_keeps_a_waiting_swap() {
+        crate::players::run_as(Some(Identity { account: 0xD100_0000_0000_7A01, character: 0xD100_0000_0000_7A02, profile: 0xD100_0000_0000_7A03 }), || {
+            queue_loadout_push(vec![1], 0x501, vec![2]).unwrap();
+            queue_peer_push(vec![3], 0x501).unwrap();
+            assert_eq!(take_loadout_push().map(|p| p.2), Some(vec![2]));
+            queue_peer_push(vec![4], 0x501).unwrap();
+            assert_eq!(take_loadout_push().map(|p| p.2), Some(Vec::new()));
+        });
     }
 
     /// A rifle picked up mid-mission keeps its stat table (magazine, Optics) when the level-up sends
@@ -11717,7 +11921,7 @@ content_index	stats
             "the special weapon carries Optics (28)"
         );
         let oracle = "unused: the native codec takes these";
-        let served = card_with_level(oracle, "f0t1-d100000000000501.bin", &card, 1, None, &Default::default()).unwrap().expect("re-encoded");
+        let served = card_with_level(oracle, "f0t1-d100000000000501.bin", &card, 1, None, None, &Default::default()).unwrap().expect("re-encoded");
         let back = d1_rsat::decode(tag, &served).expect("native decode").object;
         assert_eq!(&back[special..special + WEAPON_TABLE_BYTES], &peer[special..special + WEAPON_TABLE_BYTES], "served filled");
     }

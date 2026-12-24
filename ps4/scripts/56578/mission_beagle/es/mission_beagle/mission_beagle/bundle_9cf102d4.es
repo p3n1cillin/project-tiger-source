@@ -46,6 +46,7 @@ mission_beagle_squadwait cw_15
 mission_beagle_squadwait cw_16
 mission_beagle_squadwait cw_17
 mission_beagle_squadwait cw_18
+mission_beagle_area_o_siva_tendril_cloud siva_tendril_cloud_1
 
 def arm_squad(sq):
     pass
@@ -243,3 +244,7 @@ def hostiles_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_initial_hive[0].area_entered()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_6():
+    siva_tendril_cloud_1.o_siva_tendril_cloud.create()

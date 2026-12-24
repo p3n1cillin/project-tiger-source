@@ -11,6 +11,7 @@ venus_portal_2_redux_objective_nav pf_open_door
 venus_portal_2_redux_objective pf_defend_ghost
 object o_fallen_door
 encounter_handle enc_fallen_dock_portal2_redux
+encounter_handle bundle_da38da7b  # recorded sequences
 
 script init(): pass
 
@@ -29,3 +30,27 @@ script main():
     sleep_until(enc_fallen_dock_portal2_redux.defend_cleared())
     enc_fallen_dock_portal2_redux.terminal_scanned()
     pf_defend_ghost.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_open_door.seq_is_done())
+    bundle_da38da7b.md_vns02_020_30.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_defend_ghost.seq_is_done())
+    bundle_da38da7b.md_vns02_020_40.cue_start()
+    bundle_da38da7b.venus_portal2_music_cue1.cue_stop()
+
+@startup()
+script seq_cue_3():
+    sleep_until(pf_open_door.seq_is_up())
+    bundle_da38da7b.venus_portal2_music_cue1.cue_start()
+    bundle_da38da7b.venus_portal2_music_cue1.cue_mask(1)
+
+@startup()
+script seq_cue_4():
+    sleep_until(pf_defend_ghost.seq_is_up())
+    bundle_da38da7b.venus_portal2_music_cue1.cue_mask(5)
+# end of recorded sequences

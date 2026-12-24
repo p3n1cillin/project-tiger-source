@@ -33,6 +33,7 @@ trigger_volume tv_enter_gate
 player_trigger pt_enter_gate bind(tv_enter_gate)
 trigger_volume tv_scan_first_statue
 player_trigger pt_scan_first_statue bind(tv_scan_first_statue)
+encounter_handle bundle_9368148a  # recorded sequences
 
 script init(): pass
 
@@ -62,3 +63,20 @@ script main():
     pf_obj_scan_other_statues.announce()
     sleep(10)  # open value: ours, nothing observed says what completes the other statues
     pf_obj_scan_other_statues.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_scout_rupture.seq_is_done())
+    bundle_9368148a._seq_get_to_rupture_first_time.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_obj_scan_first_statue.seq_is_done())
+    bundle_9368148a._seq_scan_statue_1.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(pf_obj_scan_other_statues.seq_is_done())
+    bundle_9368148a._seq_scan_statue_final_complete.cue_start()
+# end of recorded sequences

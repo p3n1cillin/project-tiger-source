@@ -87,7 +87,7 @@ The test also checks that every declared member (121 of them) is a row of its bu
 - Which task of the chamber's AI objective each wave squad is given, and which squad is retasked when, is one capture-timed run's reading: the ten tasks are the export's, the choice is open. The generator checks that each is a task of the objective.
 - The first objective waits on the Ghost's last Hellmouth line (a game condition, capped at 120 s, ours) and then a pause; no player condition is known for it. The capture-timed run clears it by the clock; this script does not copy that clock.
 - The device positions the anomaly's objects take (0.5 when the first wizard falls, 1 when the shard is used) are extrapolated from another mission's reading of a device (the Breach), not read from these objects. The gates take 1 to open and 0 to shut.
-- The route doors and gates of the approach and the launch tubes (`o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens them and what gives them their task is not in the rows. `o_m3_doors` is left closed (unknown).
+- The route doors and gates of the approach and the launch tubes (`o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`); those a recording of the original leaves at 0 are only made (`AT_REST` in `strike-gen/recorded_data.mjs`), each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens them and what gives them their task is not in the rows. `o_m3_doors` is left closed (unknown).
 - The rush gate moves when its trigger fires; if that trigger is never reported it moves when the ritual starts (stand-in, ours).
 - The kill objective counts the wizards' deaths; the activity host does not send kills, so it needs `D1_SCRIPTS_KILLS_FROM_ALIVE=1` in the sidecar (see `tools/script-host/README.md`: a derivation from enemy-status reports, not the client's kill report). The button needs `D1_AH_SCRIPTS_INTERACTABLE` on the activity host.
 
@@ -100,7 +100,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - Dialogue lines no phase starts (`seq_d_o1_s03`, `s05`, `s06`, `s07`, `s09`, `seq_d_o2_s02`, `s04`, `s052`) and the nine volumes beside them; checkpoints.
-- The Hellmouth interaction's four binding rows, the climax trigger group's volume and the hazard filter; the lasers, ghosts, orb, explosion and damage void objects of the chamber.
+- The Hellmouth interaction's four binding rows and the hazard filter; the lasers, ghosts, orb, explosion and damage void objects of the chamber.
 - The squads that run does not show change: in the launch tubes bundle the other court, hold-point, gate and end squads; in the Strength bundle the cave thrall, the annex ogre and the cutter; in the chamber bundle `sq_thrall`, `sq_thrall_intro`, `sq_thrall_exploders_a2` and `_b3` and `sq_minibosses_tier2`; the Lower Citadel and Wisdom bundles (not served in that run).
 - The triggers and monitors of the approach and the launch tubes, the firing areas and the squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
@@ -118,3 +118,11 @@ The compile tests need only BullShcript; the replays skip, saying so, without `D
 ## A party already past the spot (ours)
 
 Ours: phases 2, 3 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 7, `main`: on `phase_4_strength.tg_moon_m5_climax_so`

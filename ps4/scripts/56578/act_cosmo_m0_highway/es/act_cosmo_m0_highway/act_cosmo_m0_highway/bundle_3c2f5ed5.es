@@ -16,6 +16,14 @@ sequence seq_d_o2_50
 sequence seq_d_o2_70
 sequence seq_d_o2_80
 sequence seq_d_o2_90
+sequence seq_d_o1_10  # recorded sequences
+sequence seq_d_o3_10  # recorded sequences
+sequence seq_d_o3_30  # recorded sequences
+sequence seq_d_o4_30  # recorded sequences
+sequence seq_d_o4_40  # recorded sequences
+sequence seq_d_o4_45  # recorded sequences
+sequence seq_d_o5_10  # recorded sequences
+sequence seq_d_o5_20  # recorded sequences
 
 def arm_squad(sq):
     pass

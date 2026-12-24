@@ -167,7 +167,7 @@ const STRIKES = [
     binder: "0xf29221f5",
     regions: { launchtubes: 24, moonthrone: 64, moonbay: 56 },
     minMembers: 100,
-    doors: ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "bay_exit_door_object", "depot_entrance_door_object", "o_side_door"],
+    doors: ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "bay_exit_door_object", "depot_entrance_door_object"],  // o_side_door is made, never ordered, as recorded
   },
   {
     world: "mars_portal_3",
@@ -186,7 +186,7 @@ const STRIKES = [
     binder: "0xf29221f5",
     regions: { lowergarden: 104, uppergarden: 200, hypogeum: 88 },
     minMembers: 90,
-    doors: ["o_lowergarden_door", "o_door_lowergarden", "o_door_hypogeum", "o_door_x1", "o_door_x2", "o_door_y1", "o_door_y2"],
+    doors: ["o_lowergarden_door", "o_door_lowergarden", "o_door_hypogeum"],  // the x and y walls are made, never raised, as recorded
   },
   {
     world: "venus_portal_1",
@@ -253,6 +253,7 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle) {
         if (STAND_IN_ROW_TYPE[type]) continue;
         // an activity flag is on the players, bound by identifier: no row
         if (type === "activity_flag") continue;
+        if (/^(c_)?command_script$/.test(type)) continue; // the scripts' own, no row
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);

@@ -47,16 +47,12 @@ mars_portal_1_squadwait cw_0
 mars_portal_1_squadwait cw_1
 mars_portal_1_squadwait cw_2
 mars_portal_1_squadwait cw_3
-mars_portal_1_squadwait cw_4
 mars_portal_1_squadwait cw_5
 mars_portal_1_squadwait cw_6
 mars_portal_1_squadwait cw_7
-mars_portal_1_squadwait cw_8
 mars_portal_1_squadwait cw_9
 mars_portal_1_squadwait cw_10
 mars_portal_1_squadwait cw_11
-mars_portal_1_squadwait cw_12
-mars_portal_1_squadwait cw_13
 mars_portal_1_squadwait cw_14
 mars_portal_1_squadwait cw_15
 mars_portal_1_squadwait cw_16
@@ -71,6 +67,13 @@ mars_portal_1_squadwait cw_24
 mars_portal_1_squadwait cw_25
 
 # The wait on a squad (ours, see mars_portal_1_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object o_dummy_dn_ele_door_nw
+object o_dummy_dn_ele_door_se
+object o_dummy_door_atrium_to_dt_portal
+object o_dummy_up_ele_door_sw
+object o_dummy_door1
+object o_dummy_door2
+encounter_handle bundle_edfb1e57  # recorded sequences
 def carry_mark(sq):
     if sq == sq_office_cabal01:
         cw_0.mark()
@@ -80,26 +83,18 @@ def carry_mark(sq):
         cw_2.mark()
     if sq == sq_office_cabal04:
         cw_3.mark()
-    if sq == sq_gate01_cabal01a:
-        cw_4.mark()
     if sq == sq_gate01_cabal01b:
         cw_5.mark()
     if sq == sq_gate01_cabal02:
         cw_6.mark()
     if sq == sq_gate01_cabal03a:
         cw_7.mark()
-    if sq == sq_gate01_cabal03b:
-        cw_8.mark()
     if sq == sq_gate01_miniboss:
         cw_9.mark()
     if sq == sq_gate01_miniboss_helper01:
         cw_10.mark()
     if sq == sq_gate01_miniboss_helper02:
         cw_11.mark()
-    if sq == sq_atriumlower_cabal01a:
-        cw_12.mark()
-    if sq == sq_atriumlower_cabal01b:
-        cw_13.mark()
     if sq == sq_atriumlower_cabal02a:
         cw_14.mark()
     if sq == sq_atriumlower_cabal02b:
@@ -135,26 +130,18 @@ def squad_gone(sq):
         return cw_2.gone(sq_office_cabal03, "sq_office_cabal03", false, "")
     if sq == sq_office_cabal04:
         return cw_3.gone(sq_office_cabal04, "sq_office_cabal04", false, "")
-    if sq == sq_gate01_cabal01a:
-        return cw_4.gone(sq_gate01_cabal01a, "sq_gate01_cabal01a", false, "")
     if sq == sq_gate01_cabal01b:
         return cw_5.gone(sq_gate01_cabal01b, "sq_gate01_cabal01b", false, "")
     if sq == sq_gate01_cabal02:
         return cw_6.gone(sq_gate01_cabal02, "sq_gate01_cabal02", false, "")
     if sq == sq_gate01_cabal03a:
         return cw_7.gone(sq_gate01_cabal03a, "sq_gate01_cabal03a", false, "")
-    if sq == sq_gate01_cabal03b:
-        return cw_8.gone(sq_gate01_cabal03b, "sq_gate01_cabal03b", false, "")
     if sq == sq_gate01_miniboss:
         return cw_9.gone(sq_gate01_miniboss, "sq_gate01_miniboss", true, "a boss")
     if sq == sq_gate01_miniboss_helper01:
         return cw_10.gone(sq_gate01_miniboss_helper01, "sq_gate01_miniboss_helper01", false, "")
     if sq == sq_gate01_miniboss_helper02:
         return cw_11.gone(sq_gate01_miniboss_helper02, "sq_gate01_miniboss_helper02", false, "")
-    if sq == sq_atriumlower_cabal01a:
-        return cw_12.gone(sq_atriumlower_cabal01a, "sq_atriumlower_cabal01a", false, "")
-    if sq == sq_atriumlower_cabal01b:
-        return cw_13.gone(sq_atriumlower_cabal01b, "sq_atriumlower_cabal01b", false, "")
     if sq == sq_atriumlower_cabal02a:
         return cw_14.gone(sq_atriumlower_cabal02a, "sq_atriumlower_cabal02a", false, "")
     if sq == sq_atriumlower_cabal02b:
@@ -191,16 +178,12 @@ script carry_clock():
         held = cw_1.observe(sq_office_cabal02, "sq_office_cabal02", false, "") or held
         held = cw_2.observe(sq_office_cabal03, "sq_office_cabal03", false, "") or held
         held = cw_3.observe(sq_office_cabal04, "sq_office_cabal04", false, "") or held
-        held = cw_4.observe(sq_gate01_cabal01a, "sq_gate01_cabal01a", false, "") or held
         held = cw_5.observe(sq_gate01_cabal01b, "sq_gate01_cabal01b", false, "") or held
         held = cw_6.observe(sq_gate01_cabal02, "sq_gate01_cabal02", false, "") or held
         held = cw_7.observe(sq_gate01_cabal03a, "sq_gate01_cabal03a", false, "") or held
-        held = cw_8.observe(sq_gate01_cabal03b, "sq_gate01_cabal03b", false, "") or held
         held = cw_9.observe(sq_gate01_miniboss, "sq_gate01_miniboss", true, "a boss") or held
         held = cw_10.observe(sq_gate01_miniboss_helper01, "sq_gate01_miniboss_helper01", false, "") or held
         held = cw_11.observe(sq_gate01_miniboss_helper02, "sq_gate01_miniboss_helper02", false, "") or held
-        held = cw_12.observe(sq_atriumlower_cabal01a, "sq_atriumlower_cabal01a", false, "") or held
-        held = cw_13.observe(sq_atriumlower_cabal01b, "sq_atriumlower_cabal01b", false, "") or held
         held = cw_14.observe(sq_atriumlower_cabal02a, "sq_atriumlower_cabal02a", false, "") or held
         held = cw_15.observe(sq_atriumlower_cabal02b, "sq_atriumlower_cabal02b", false, "") or held
         held = cw_16.observe(sq_atriumupper_cabal01, "sq_atriumupper_cabal01", false, "") or held
@@ -243,9 +226,11 @@ def begin_first():
 script sc_first():
     fight([sq_office_cabal01, sq_office_cabal02])
     fight([sq_office_cabal03, sq_office_cabal04])
-    fight([sq_gate01_cabal01a, sq_gate01_cabal01b, sq_gate01_cabal02])
-    fight([sq_gate01_cabal03a, sq_gate01_cabal03b, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
-    fight([sq_atriumlower_cabal01a, sq_atriumlower_cabal01b])
+    place_group([sq_gate01_cabal01b, sq_gate01_cabal02])
+    place_group([sq_gate01_cabal03a])
+    sleep_until(group_dead([sq_gate01_cabal01b, sq_gate01_cabal02]))
+    place_group([sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
+    sleep_until(group_dead([sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02]))
     first_done = true
 
 def first_cleared():
@@ -276,10 +261,16 @@ def begin_second():
 
 # The second lower pair, the upper atrium, then the second gate and its mini-boss.
 script sc_second():
-    fight([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
-    fight([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
-    fight([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
-    fight([sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02])
+    place_group([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
+    place_group([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
+    sleep_until(group_dead([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b]))
+    sleep_until(group_dead([sq_atriumupper_cabal01, sq_atriumupper_cabal02]))
+    place_group([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
+    sleep_until_timeout(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b]), 10)  # read from recordings of the original, one observation
+    place_group([sq_gate02_cabal03, sq_gate02_cabal04])
+    sleep_until(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b]))
+    place_group([sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02])
+    sleep_until(group_dead([sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02]))
     second_done = true
 
 def second_cleared():
@@ -304,3 +295,51 @@ def end_scan_door2():
 
 def open_door2():
     pf_io_door2._object.delete_object()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_1():
+    o_dummy_dn_ele_door_nw.create()
+    o_dummy_dn_ele_door_nw.set_device_position(1)
+    o_dummy_dn_ele_door_se.create()
+    o_dummy_dn_ele_door_se.set_device_position(1)
+    o_dummy_door_atrium_to_dt_portal.create()
+    o_dummy_door_atrium_to_dt_portal.set_device_position(1)
+    o_dummy_up_ele_door_sw.create()
+    o_dummy_up_ele_door_sw.set_device_position(1)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_2():
+    o_dummy_door1.create()
+    o_dummy_door1.set_device_position(1)
+    o_dummy_door2.create()
+    o_dummy_door2.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_gate01_cabal01b.was_reported_alive())
+    sleep(1)
+    bundle_edfb1e57.mss01_020_020_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_io_door1.used())
+    sleep(0.4)
+    bundle_edfb1e57.mss01_020_030_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(pf_io_door2.used())
+    sleep(0.3)
+    bundle_edfb1e57.mss01_020_050_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(bundle_edfb1e57.mss01_020_050_trigger._dialog_sequence.is_done())
+    bundle_edfb1e57.mss01_020_060_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(bundle_edfb1e57.mss01_020_060_trigger._dialog_sequence.is_done())
+    bundle_edfb1e57.mss01_020_040_trigger._dialog_sequence.cue_start()
+# end of recorded sequences

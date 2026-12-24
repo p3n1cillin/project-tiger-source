@@ -79,6 +79,34 @@ pub const ROW_STAT_COUNT: usize = 0xC;
 pub const ROW_STATS: usize = 0x10;
 pub const ROW_STAT_CAPACITY: usize = 64;
 pub const ROW_REWARD_COUNT: usize = 0x110;
+/// A row's rewards: typed values, `0xE0` apart, the payload `0x10` in. In 35 private captures of the original
+/// (build 51539) a row named at most one, always an instanced item (weapon, armour, ship).
+pub const ROW_REWARDS: usize = 0x120;
+pub const REWARD_TAG: u32 = 0x8080_19A8;
+pub const REWARD_PAYLOAD: usize = 0x10;
+pub const REWARD_SIZE: usize = 200;
+/// The item element inside the payload, and its content index.
+pub const ITEM_ELEMENT_SIZE: usize = 0xB8;
+const ITEM_CONTENT_INDEX: usize = 0x24;
+
+/// Put `element` (a decoded `0x80801732` item) on the board as the reward of the player whose row names `id`.
+/// False when there is no such row or the element has another size.
+pub fn set_reward(b: &mut [u8], id: [u8; 8], element: &[u8]) -> bool {
+    let mut rows = (0..PLAYER_CAPACITY).map(|i| PLAYER_ROWS + PLAYER_STRIDE * i);
+    let Some(row) = rows.find(|r| b.len() >= SIZE && b[*r..r + 8] == id) else { return false };
+    if element.len() != ITEM_ELEMENT_SIZE {
+        return false;
+    }
+    let at = row + ROW_REWARDS;
+    put_i32(b, row + ROW_REWARD_COUNT, 1);
+    b[at..at + 4].copy_from_slice(&REWARD_TAG.to_le_bytes());
+    let p = at + REWARD_PAYLOAD;
+    b[p..p + REWARD_SIZE].fill(0);
+    b[p..p + ITEM_ELEMENT_SIZE].copy_from_slice(element);
+    b[p + 0xB8..p + 0xBC].copy_from_slice(&0x8000_0000u32.to_le_bytes());
+    b[p + 0xBC..p + 0xBE].copy_from_slice(&element[ITEM_CONTENT_INDEX..ITEM_CONTENT_INDEX + 2]);
+    true
+}
 
 pub const TEAM_COUNT: usize = 0x4A10;
 pub const TEAM_ROWS: usize = 0x4A14;
@@ -519,6 +547,36 @@ mod tests {
         assert_eq!(&b[CATEGORY..CATEGORY + 4], &NONE_HASH.to_le_bytes());
     }
 
+    /// The sample board's item element.
+    fn sample_item() -> Vec<u8> {
+        let text = include_str!("../../../../fixtures/56578/postgame/agr-postgame-scoreboard-arcadia-ratio30.draft.txt");
+        let hex = text.split_whitespace().find(|w| w.len() == 2 * SIZE).expect("the image");
+        let at = PLAYER_ROWS + ROW_REWARDS + REWARD_PAYLOAD;
+        let board = d1_oracle::control::hex(hex).unwrap();
+        assert_eq!(board[at - REWARD_PAYLOAD..at - REWARD_PAYLOAD + 4], REWARD_TAG.to_le_bytes());
+        board[at..at + ITEM_ELEMENT_SIZE].to_vec()
+    }
+
+    #[test]
+    fn a_reward_goes_on_its_own_players_row() {
+        let mut b = image(&state(), &Columns::default(), &ids);
+        let plain = b.clone();
+        let mut element = vec![0x5A; ITEM_ELEMENT_SIZE];
+        element[ITEM_CONTENT_INDEX..ITEM_CONTENT_INDEX + 2].copy_from_slice(&3518u16.to_le_bytes());
+        assert!(!set_reward(&mut b, [9; 8], &element), "no row names that player");
+        assert!(!set_reward(&mut b, ids("2").unwrap(), &element[1..]), "not an item element");
+        assert_eq!(b, plain);
+        assert!(set_reward(&mut b, ids("2").unwrap(), &element));
+        let row = PLAYER_ROWS + PLAYER_STRIDE;
+        let (count, tag, p) = (row + ROW_REWARD_COUNT, row + ROW_REWARDS, row + ROW_REWARDS + REWARD_PAYLOAD);
+        assert_eq!(b[count..count + 4], 1u32.to_le_bytes());
+        assert_eq!(b[tag..tag + 4], REWARD_TAG.to_le_bytes());
+        assert_eq!(b[p..p + ITEM_ELEMENT_SIZE], element);
+        assert_eq!(b[p + ITEM_ELEMENT_SIZE..p + REWARD_SIZE], [0, 0, 0, 0x80, 0xBE, 0x0D, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(b[..count], plain[..count], "the other row and this one's stats stay");
+        assert_eq!(b[p + REWARD_SIZE..], plain[p + REWARD_SIZE..]);
+    }
+
     #[test]
     fn a_column_file_names_slots_by_name_or_hash() {
         let c = Columns::parse("kills\n-\n0xcfc7f8d0 # deaths\nteam:\nscore\nglobal:\n").unwrap();
@@ -552,7 +610,8 @@ mod tests {
             eprintln!("SKIP the_images_encode_through_native_rsat: needs the owned eboot (D1_EBOOT)");
             return;
         }
-        let b = image(&state(), &Columns::default(), &ids);
+        let mut b = image(&state(), &Columns::default(), &ids);
+        assert!(set_reward(&mut b, ids("2").unwrap(), &sample_item()));
         let e = d1_rsat::encode(TAG, &b).expect("the scoreboard encodes natively");
         let d = d1_rsat::decode(TAG, &e.payload).expect("and decodes");
         assert_eq!(&d.object[..PLAYER_ROWS + PLAYER_STRIDE * 2], &b[..PLAYER_ROWS + PLAYER_STRIDE * 2], "player rows");

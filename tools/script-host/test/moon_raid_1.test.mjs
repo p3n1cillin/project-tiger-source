@@ -142,7 +142,7 @@ async function phaseRun(phaseIndex) {
   process.env.D1_AH_SCRIPTS_OBJECT_STATES = "1";
   const session = await ActivitySession.create({ activity: "moon_raid_1", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts });
   if (knob === undefined) delete process.env.D1_AH_SCRIPTS_OBJECT_STATES;
-  const seen = { phases: [], placed: new Set(), present: new Set(), raised: new Set(), power: new Map(), logs: [] };
+  const seen = { phases: [], placed: new Set(), present: new Set(), raised: new Set(), power: new Map(), zones: [], logs: [] };
   const take = (out) => {
     for (const m of out) {
       if (m.type === "phase") seen.phases.push(m.name);
@@ -152,6 +152,7 @@ async function phaseRun(phaseIndex) {
         const name = names.get(`${c.item.bundle >>> 0}:${c.item.typeIndex}`);
         if (c.kind === "squad" && c.state.placedAt != null) seen.placed.add(name);
         if (c.kind === "object" && c.state.present) seen.present.add(name);
+        if (c.kind === "triggerGroup") seen.zones.push([name, c.state.state, names.get(`${c.state.volume?.bundle >>> 0}:${c.state.volume?.typeIndex}`)]);
         if (c.kind === "object" && c.state.device?.position === 1) seen.raised.add(name);
         // The device command's first channel: its counter and whether the object is there.
         const [stamp, , value] = (c.kind === "object" && c.state.commands?.find((d) => d.device)?.device.channels[0]) || [0];
@@ -186,14 +187,18 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     assert.ok(pieces.every((p) => seen.power.get(p) === 0), "hidden");
     wait(20);
     assert.ok(pieces.every((p) => seen.power.get(p) === 0), "nothing before the plate");
+    const pit = (state) => ["raid1_hellmouth_descent_phase.t_kill_volume", state, "raid1_hellmouth_descent_phase.kv_toggleable"];
+    assert.deepEqual(seen.zones, [], "the pit's kill zone is left as it is until the plate");
     send("player_monitor", "raid1_hellmouth_descent_phase.pm_raid1_hellmouth_descent", { count: 1 });
     assert.deepEqual(pieces.map((p) => seen.power.get(p)), [1, 0, 0, 0, 0, 0, 0, 0]);
     send("player_monitor", "raid1_hellmouth_descent_phase.pm_raid1_hellmouth_descent", { count: 0 });
     wait(26);
     assert.deepEqual(pieces.map((p) => seen.power.get(p)), [1, 1, 1, 1, 1, 1, 1, 1]);
     assert.ok(!seen.raised.has(pieces[0]), "not raised before the last has had its 4 s");
+    assert.deepEqual(seen.zones, [pit(1)], "on from the plate, with its volume");
     wait(5);
     assert.ok(pieces.every((p) => seen.raised.has(p)));
+    assert.deepEqual(seen.zones, [pit(1), pit(0)], "off once the bridge stands, so a fall into the right place no longer kills");
     assert.deepEqual(failures(seen), []);
   });
 
@@ -314,6 +319,39 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
       assert.deepEqual([w.errors, w.wiped, w.phase], [[], 0, "raid1_lens_hall_phase"], `at ${w.now / 10} s`);
     });
   }
+
+  // The parts (switch masks) are those one run of the original sends; the party is lost once more in Crota's room.
+  it("the raid's cues send the original's parts, and the glass stays up while he is fought", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const P = await import("./moon_raid_1_parties.mjs");
+    const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
+    const parts = [P.bridge({ leave: 1 }), P.hall(), P.council({ slow: 1, stats: {} }), P.crota({ stats: {} })];
+    let since, wipedAt, sealedAt;
+    await w.start(PHASES.indexOf("raid1_lens_bridge_phase"));
+    await w.run(LIMIT_SECONDS, (world) => {
+      for (const part of parts) part(world);
+      if (world.phase !== "raid1_lens_finale_phase") return;
+      since ??= world.now;
+      if (wipedAt === undefined && world.now - since > 1000) { sealedAt = since; wipedAt = world.lines.length; world.dead = true; }
+    }, (world) => world.complete || world.errors.length > 0 || world.wiped > 9);
+    assert.deepEqual([w.errors, w.complete], [[], true]);
+    const tokens = (name) => w.cues.filter((c) => c.name === name)
+      .map((c) => ({ part: c.id === undefined ? "-" : String(c.mask), id: c.id }))
+      .filter((c, i, all) => c.part !== all[i - 1]?.part);
+    const played = (name) => tokens(name).map((c) => c.part).join(" ").replace(/^- /, "");
+    assert.match(played("cue2"), /^1( - 1)* -$/);
+    assert.match(played("cue3"), /^1 3 11 - 1 3 11 27( 59 27)*( 59)?( 11)? - 16( 48 16)*( 48)? -$/);
+    const cue3 = tokens("cue3");
+    const crota = cue3.findIndex((c) => c.part === "27");
+    assert.equal(cue3[crota].id, cue3[crota - 1].id, "Crota's fight goes on with the council's cue: no new start");
+    // the first try: the doors to the halls open again, the glass toward the arena does not
+    const fight = w.lines.slice(0, wipedAt).filter((l) => l.includes("barriers.o_") && Number.parseFloat(l) * 10 >= sealedAt);
+    const sealed = fight.findIndex((l) => l.includes("o_window_barrier") && l.includes("DEV 1.00"));
+    assert.ok(sealed >= 0 && fight.slice(sealed).some((l) => l.includes("o_side_barrier") && l.includes("DEV 0.00")), fight.join(" | "));
+    assert.ok(!fight.slice(sealed).some((l) => l.includes("o_window_barrier") && l.includes("DEV 0.00")), fight.join(" | "));
+    assert.ok(w.lines.some((l) => l.includes("crystal.o_crystal") && l.includes("DEV 0.75")), "the crystal waits at 0.75");
+    assert.ok(w.lines.some((l) => l.includes("sq_ultra_knight__boss") && l.includes("1(edc289e1")), "Crota is given his entrance");
+  });
 
   // The party is lost once where a totem is left alone, and once more by the end of Ir Yut's song.
   // The Hellmouth and the Abyss are not played here: the party begins at the bridge.

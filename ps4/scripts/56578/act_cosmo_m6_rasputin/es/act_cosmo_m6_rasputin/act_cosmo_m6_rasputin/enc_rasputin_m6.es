@@ -20,6 +20,7 @@ object o_door_minions02
 object o_door_minions01
 act_cosmo_m6_rasputin_squadwait cw_0
 act_cosmo_m6_rasputin_squadwait cw_1
+object o_core_lights
 
 def arm_squad(sq):
     pass
@@ -103,9 +104,7 @@ def wait_fall(boss):
 
 # stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
-    o_door_minions02.create()
     o_door_minions02.set_device_position(1)
-    o_door_minions01.create()
     o_door_minions01.set_device_position(1)
 
 def begin_boss():
@@ -117,3 +116,15 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_3():
+    o_core_lights.create()
+    o_core_lights.set_device_position(1)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_door_minions01.create()
+    o_door_minions01.set_device_position(1)
+    o_door_minions02.create()
+    o_door_minions02.set_device_position(1)

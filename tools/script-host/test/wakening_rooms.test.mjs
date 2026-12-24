@@ -91,7 +91,8 @@ describe("The Wakening on the content export", { skip }, () => {
       assert.ok(events.slice(0, second).includes(`door:${door}`), `${door} is opened before ${SECOND} begins`);
     }
     assert.ok(events.slice(0, second).includes("squad:sq_bowl_wizard_a"), "the first room's squads are placed before the second phase begins");
-    assert.ok(!events.slice(0, second).some((e) => /o_gate_(selection|rush)|sq_m7_exploder/.test(e)), "Strength's gates and exploders still wait for the second phase");
+    // Strength's gates are open from the area load in a recording of the original
+    assert.ok(!events.slice(0, second).some((e) => /sq_m7_exploder/.test(e)), "Strength's exploders still wait for the second phase");
     assert.ok(events.slice(second).some((e) => e === "door:o_gate_rush"), "Strength's gates open with the second phase");
   });
 });

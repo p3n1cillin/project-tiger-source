@@ -56,3 +56,13 @@ def wait_fall(boss):
 def place_cages():
     o_m02_antenna1_cage.create()
     o_m02_antenna2_cage.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_2():
+    o_m02_antenna2_cage.create()
+    o_m02_antenna2_cage.set_device_position(1)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_3():
+    o_m02_antenna1_cage.create()
+    o_m02_antenna1_cage.set_device_position(1)

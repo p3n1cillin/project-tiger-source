@@ -124,6 +124,18 @@ rows are written, whatever the text above says of nav and action points.
 
 Ours: phases 1, 3, 4 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
 
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- after `strike_tracker_tracker.show_arena()` in phase 5: off `t_kv_10`, `t_kv_20`, `t_kv_30`, `t_kv_40`, `t_kv_50`, `t_kv_60`, `t_kv_70`, `t_kv_80`, `t_kv_90`, `t_kv_100`, `t_kv_110`, `t_kv_120`, `t_kv_130`, `t_kv_140`, `t_kv_150`, `t_kv_160`, `t_kv_170`, `t_kv_180`, `t_kv_190`, `t_kv_200`, `t_kv_210`, `t_kv_220`, `t_kv_230`, `t_kv_240`, `t_kv_250`, `t_kv_260`, `t_kv_270`
+- after `sleep_until(pf_carry_initial.used())` in phase 5: off `t_kv_center`
+- after `sleep_until(strike_tracker_tracker.boss_cleared())` in phase 5: off `t_kv_stairs`
+- not ordered, moving kill zones, swept in time with the lasers: a mechanic our script does not run: `t_kv_10` on, `t_kv_20` on, `t_kv_30` on, `t_kv_40` on, `t_kv_50` on, `t_kv_60` on, `t_kv_70` on, `t_kv_80` on, `t_kv_90` on, `t_kv_100` on, `t_kv_110` on, `t_kv_120` on, `t_kv_130` on, `t_kv_140` on, `t_kv_150` on, `t_kv_160` on, `t_kv_170` on, `t_kv_180` on, `t_kv_190` on, `t_kv_200` on, `t_kv_210` on, `t_kv_220` on, `t_kv_230` on, `t_kv_240` on, `t_kv_250` on, `t_kv_260` on, `t_kv_270` on
+- not ordered, on when the party arrives, but whether somebody can then stand in it is not known: `t_kv_stairs` on, `t_kv_center` on
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_tracker_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.
