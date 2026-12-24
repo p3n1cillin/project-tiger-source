@@ -24,7 +24,7 @@ all: d1native gcndis gcnxlate
 d1native: src/d1preview.h src/input_timing.h
 
 .PHONY: check-interp
-check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/normalized_test build/event_queue_test build/render_guard_test build/stage_key_test build/audio_port_lifetime_test build/np_id_test build/swapchain_test build/video_gamma_test build/earlyz_test build/controls_replay_test build/sdl_lookup_test build/mouse_device_test build/win_compat_test
+check-interp: build/interp_test build/preview_test build/input_latency_test build/display_cap_test build/normalized_test build/event_queue_test build/kernel_hle_test build/render_guard_test build/stage_key_test build/audio_port_lifetime_test build/np_id_test build/swapchain_test build/video_gamma_test build/earlyz_test build/controls_replay_test build/sdl_lookup_test build/mouse_device_test build/win_compat_test
 	./build/win_compat_test
 	./build/controls_replay_test
 	./build/sdl_lookup_test
@@ -38,6 +38,7 @@ check-interp: build/interp_test build/preview_test build/input_latency_test buil
 	env -u D1_GCN_UNORM_PACK ./build/normalized_test
 	D1_GCN_UNORM_PACK=1 ./build/normalized_test unsigned
 	./build/event_queue_test
+	./build/kernel_hle_test
 	./build/np_id_test
 	./build/video_gamma_test
 	./build/render_guard_test
@@ -55,6 +56,10 @@ build/win_compat_test: tools/win_compat_test.c src/guest_fmt.h src/guest_time.h 
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $<
 
 build/event_queue_test: tools/event_queue_test.c src/hle_kernel.c src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -lm
+
+build/kernel_hle_test: tools/kernel_hle_test.c src/hle_kernel.c src/d1.h src/guest_time.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -lm
 
@@ -200,11 +205,11 @@ clean:
 CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
 # run by check-interp and check-settings on Linux, with rules of their own above
 CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test earlyz_test event_queue_test input_latency_test interp_test \
-    mouse_device_test normalized_test np_id_test preview_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test
+    kernel_hle_test mouse_device_test normalized_test np_id_test preview_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test
 CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
 ifeq ($(CHECK_PLATFORM),windows)
 # These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.
-CHECK_SKIP := longjmp_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test $(filter-out preview_test win_compat_test,$(CHECK_INTERP))
+CHECK_SKIP := longjmp_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
 CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
@@ -237,6 +242,9 @@ build/check/pad_select_test$(CHECK_SUFFIX): src/pad_select.h
 build/check/button_picture_test: src/d1prompts.c src/d1.h src/settings.h
 # Same-translation-unit tests retain only the offline functions they exercise.
 build/check/button_picture_test build/check/http_body_test build/check/net_bind_test build/check/render_guard_test build/check/shader_lookup_test build/check/shader_reuse_test: CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections
+build/check/kernel_hle_test.exe: src/hle_kernel.c src/d1.h src/guest_time.h src/win32.c
+build/check/kernel_hle_test.exe: CHECK_EXTRA := -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables
+build/check/kernel_hle_test.exe: CHECK_SOURCES := src/win32.c
 build/check/render_guard_test: CHECK_SOURCES := src/detour.c
 build/check/render_guard_test: CHECK_LIBS := -pthread -ldl
 build/check/render_guard_test: src/loader.c src/d1guard.c src/detour.c src/d1.h
