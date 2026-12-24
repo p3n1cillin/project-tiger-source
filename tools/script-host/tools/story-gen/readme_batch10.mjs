@@ -145,7 +145,7 @@ const AGR = {
   openList: "Open: the go-to-the-hangar objective; whether the weapon objective goes active; the conditions of every trigger; the intro's and the weapon's cinematics; the squads and objects that run never shows change.",
   notWritten: [
     "The dialogue and music sequences (`0x3c2f5ed5`) other than the Ghost's lines inside the Wall, the objectives' own incoming and completion lines beyond waiting on them.",
-    "The intro's cinematics, the weapon cinematic and its trigger, the gating trigger and volume, the wall monitor and the skeleton object.",
+    "The intro's cinematics, the weapon cinematic and its trigger, the gating trigger, the wall monitor and the skeleton object.",
     "The breach's 14 squads that never change in that run, its other objects (the cables, invisible light, tripwires and floor grates; the weapon chest is placed and the breach controls and lights are opened, below), its 21 triggers, the sequences and the ghost performance.",
     "The graveyard's squads that never change (the dropships and the drop-down), the ketch, signal flare and gantry objects, the ten triggers, the skiff passenger and the objective.",
     "The hangar's gating, exit and ship objects, the placement's filter, the four triggers and the objective; the highway bundle's ghost objects, ghost squad and performance, and its triggers.",

@@ -8,6 +8,18 @@
 
 device aod_floor_base_device
 static_array<device, 5> aod_floor_device
+trigger_volume remove_fire_debuff_volume
+trigger_group remove_fire_debuff_toggle bind(remove_fire_debuff_volume)
+trigger_volume safe_area_back_volume
+trigger_group safe_area_back_toggle bind(safe_area_back_volume)
+trigger_volume safe_area_left_volume
+trigger_group safe_area_left_toggle bind(safe_area_left_volume)
+trigger_volume safe_area_right_volume
+trigger_group safe_area_right_toggle bind(safe_area_right_volume)
+trigger_volume safe_area_middle_volume
+trigger_group safe_area_middle_toggle bind(safe_area_middle_volume)
+trigger_volume safe_area_bottom_volume
+trigger_group safe_area_bottom_toggle bind(safe_area_bottom_volume)
 
 def raise_floor():
     aod_floor_base_device.set_device_position(1)

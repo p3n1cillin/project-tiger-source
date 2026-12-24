@@ -134,7 +134,7 @@ const GRAVE = {
   openList: "Open: whether the client drops the key and reports its pickup (not yet seen in game); what the interaction's console does; the squads that run does not show change; the music and the wave announcements.",
   notWritten: [
     "The mission's dialogue and music sequences (the sequence bundle `e2388efa`, the music triggers' effect) and the objectives' own incoming and completion lines beyond waiting on them.",
-    "The interaction's encounter binding, the climax trigger group and its volume, the wave announcement sequence and every nav point.",
+    "The interaction's encounter binding, the wave announcement sequence and every nav point.",
     "The squads that run does not show change: the landing, hub and reactor squads, the rest of the bridge, the cutter, the wormway, the halls and first waves, the cave ledge, hall, annex, tower and bridge squads, the exploders 3 and 4, the shrieker and the remaining pushes.",
     "The gate and door objects beyond the four placed, the spawn and despawn triggers and monitors, the firing areas and the squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
@@ -184,7 +184,7 @@ const NIGHT = {
   openList: "Open: what the Hellmouth interactions are and what completes that objective; what the door device does in the cinematic; every pause from the capture-timed run; the task of each wave squad; the squads that run does not show change.",
   notWritten: [
     "Dialogue lines no phase starts (`seq_d_o1_s03`, `s05`, `s06`, `s07`, `s09`, `seq_d_o2_s02`, `s04`, `s052`) and the nine volumes beside them; checkpoints.",
-    "The Hellmouth interaction's four binding rows, the climax trigger group's volume and the hazard filter; the lasers, ghosts, orb, explosion and damage void objects of the chamber.",
+    "The Hellmouth interaction's four binding rows and the hazard filter; the lasers, ghosts, orb, explosion and damage void objects of the chamber.",
     "The squads that run does not show change: in the launch tubes bundle the other court, hold-point, gate and end squads; in the Strength bundle the cave thrall, the annex ogre and the cutter; in the chamber bundle `sq_thrall`, `sq_thrall_intro`, `sq_thrall_exploders_a2` and `_b3` and `sq_minibosses_tier2`; the Lower Citadel and Wisdom bundles (not served in that run).",
     "The triggers and monitors of the approach and the launch tubes, the firing areas and the squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,
@@ -304,7 +304,7 @@ const EYE = {
   notWritten: [
     "The mission's dialogue and music sequences (the sequence bundle `3854b365`), the roar sequence and the objectives' own incoming and completion lines beyond waiting on them.",
     "The Vex node's scan positions (its object is not moved when it is used), and those of the doors of mars_portal_1 and mars_portal_1_com01.",
-    "The Vex node's encounter binding, the boss pillar's AI objective, volume, firing area and monitor, the bubble and pillar monitors, the respawn trigger group and its volume, the nav points and action points.",
+    "The Vex node's encounter binding, the boss pillar's AI objective, volume, firing area and monitor, the bubble and pillar monitors, the nav points and action points.",
     "The invincible hop-on (`ho_invincible`) and the boss and clear filters, the warpgate's squad and its member, the minotaur roar object, the kill volumes, the candy objects.",
     "The squads that run does not show change: the pocket and gate snipers and reinforcements, the north tides snipers and hydra and the warp gate prefabs; the boss and hill harpies and snipers, the fourth boss goblin squad, the back transition squad and the bottom hill squad.",
     "The squad groups (the rows list no children).",

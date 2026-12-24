@@ -21,7 +21,8 @@
 # counter in the sequences script, which the reset does not rebuild) and the party resumes in the
 # same round with the same faction, twist and squads, without the airlock (ours). Not written: the
 # step-start incidents and the lifetime value between rounds (client and host details), the
-# airlock's nav point, the hop-ons and the field volumes.
+# airlock's nav point, the hop-ons and the field volumes (but the spawn override, switched off as
+# a recording does it).
 
 @hard_wipe()
 arena_champion_objective round_1_objective
@@ -37,12 +38,15 @@ encounter_handle arena_champion_vex
 encounter_handle arena_champion_cabal
 encounter_handle arena_champion_fallen
 encounter_handle arena_champion_sequences
+trigger_volume field_spawn_override_volume
+trigger_group field_spawn_override_volume_toggle bind(field_spawn_override_volume)
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    field_spawn_override_volume_toggle.deactivate()
     # the intro ran in pregame (see the intro phase): the rounds run active, and going active spawns the party
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     arena_champion_cabal.world_up()

@@ -155,6 +155,12 @@ cosmo_portal_2_squadwait cw_53
 # The wait on a squad (ours, see cosmo_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 object o_device_control_invisible
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+trigger_volume sv_strike_boss
+trigger_group tg_strike_boss bind(sv_strike_boss)
+
+# his entrance, as a recording of the original orders it
+command_script cs_entrance_wizard01():
+    scripted_sequence("0xC1D2964B")
 def squads_low(squads, groups, n):
     ok = true
     left = 0
@@ -556,6 +562,8 @@ def round_boss(n):
 script sc_boss():
     seq_wizard_laugh.start()
     place_group([sq_bossbattle_boss01])
+    sleep(6.75)
+    sq_bossbattle_boss01__wizard01.execute(cs_entrance_wizard01())
     wait_fall(sq_bossbattle_boss01__wizard01)
     for n in range(1, 6):
         place_group(round_squads(n))
@@ -588,3 +596,7 @@ def entered():
 def open_recorded_5():
     o_device_control_invisible.create()
     o_device_control_invisible.set_device_position(1)
+
+# volume switches as a recording of the original does them
+def zones_boss():
+    tg_strike_boss.activate()

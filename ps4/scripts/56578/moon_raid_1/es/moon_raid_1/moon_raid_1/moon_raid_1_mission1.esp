@@ -11,7 +11,9 @@
 # 4 s, whether or not anybody stays on it; 4 s after the last all eight rise, the
 # fall's cue begins, and the party walks off (pt_bridge_complete). The order and
 # the seconds are those of one run of the original. The phase's own bundle has no
-# squads. Not written: t_kill_volume, which that run sends, is not understood.
+# squads. The kill zone in the pit (t_kill_volume, bound to kv_toggleable) is switched
+# on when the party reaches the plate and off when the bridge is built, as that run
+# does; before anybody has ordered it, it kills already.
 
 moon_raid_1_objective raid1_hellmouth_descent_obj
 object invis_device_controller_sigil
@@ -21,6 +23,8 @@ player_trigger pt_raid1_hellmouth_descent bind(tv_raid1_hellmouth_descent)
 trigger_volume tv_bridge_complete
 player_trigger pt_bridge_complete bind(tv_bridge_complete)
 player_monitor pm_raid1_hellmouth_descent
+trigger_volume kv_toggleable
+trigger_group t_kill_volume bind(kv_toggleable)
 encounter_handle moon_raid_1_audio
 
 script init(): pass
@@ -42,6 +46,7 @@ script main():
     moon_raid_1_audio.arrive()
     raid1_hellmouth_descent_obj.announce()
     sleep_until(pm_raid1_hellmouth_descent.was_entered() or raid1_abyss_maze.entered())
+    t_kill_volume.activate()
     invis_device_controller_sigil.set_device_position(1)
     for i in range(0, 8):
         hellmouth_bridge.power(i)
@@ -49,6 +54,7 @@ script main():
         if not raid1_abyss_maze.entered():
             sleep_until_timeout(raid1_abyss_maze.entered(), 4)
     hellmouth_bridge.build()
+    t_kill_volume.deactivate()
     moon_raid_1_audio.fall()
     # or the Abyss: a tester's party that fell reached it without passing the bridge's end
     sleep_until(pt_bridge_complete.is_triggered() or raid1_abyss_maze.entered())

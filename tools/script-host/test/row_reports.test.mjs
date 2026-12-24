@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { RowReports, installRowReportVerbs, overCells, splitSquad } from "../src/row_reports.mjs";
+import { RowReports, installRowReportVerbs, installZoneVerbs, overCells, splitSquad } from "../src/row_reports.mjs";
 
 const types = { Squad: 1, Actor: 2, Objective: 3, Object: 4, Lifetime: 16, HopOn: 24, PlayerMonitor: 28, TriggerGroup: 30, Machine: 40 };
 const itemKey = (bundle, typeIndex) => `${bundle}:${typeIndex}`;
@@ -153,15 +153,22 @@ it("aims a hop-on at every player and adds every player to a filter", () => {
   ]);
 });
 
-it("sends a trigger group with the volume its script bound it to", () => {
-  const { call } = setup();
+it("sends a trigger group with the volume its script bound it to, without any row setting", () => {
   const sent = [];
-  const runtime = { writer: { set: (row, change) => sent.push(change) }, world: { at: () => undefined } };
-  new RowReports(runtime, types, itemKey);
-  assert.equal(call(rowOf(30), "activate", runtime.writer), undefined, "none bound: BullShcript's own verb");
+  const writer = { set: (row, change) => sent.push(change) };
+  const verbs = [];
+  const bs = { nativeRegistry: { rowVerb: (applies, handler) => verbs.push({ applies, handler }) } };
+  installZoneVerbs(bs);
+  installZoneVerbs(bs);
+  assert.equal(verbs.length, 1, "installed once per verb table");
+  const call = (method, more = {}) => {
+    const self = { row: rowOf(30), writer, types, ...more };
+    return verbs[0].applies(self) ? verbs[0].handler(self, method) : undefined;
+  };
+  assert.equal(call("activate"), undefined, "none bound: BullShcript's own verb");
   const bound = { watched: { ...rowOf(58, 3), name: "tv" } };
-  assert.equal(call(rowOf(30), "activate", runtime.writer, [], bound), true);
-  assert.equal(call(rowOf(30), "deactivate", runtime.writer, [], bound), true);
+  assert.equal(call("activate", bound), true);
+  assert.equal(call("deactivate", bound), true);
   const volume = { bundle: 9, typeId: 58, typeIndex: 3 };
   assert.deepEqual(sent, [
     { kind: "triggerGroup", state: { state: 1, volume } },

@@ -29,7 +29,8 @@
 
 @hard_wipe()
 act_moon_m5_strength_objective pf_gen_obj_jammer
-trigger_group tg_moon_m5_climax_so
+trigger_volume sv_moon_m5_climax_so
+trigger_group tg_moon_m5_climax_so bind(sv_moon_m5_climax_so)
 nav_point ap_obj_4_damage
 act_moon_m5_strength_kill_nav pf_objective_kill
 encounter_handle enc_strength_m5

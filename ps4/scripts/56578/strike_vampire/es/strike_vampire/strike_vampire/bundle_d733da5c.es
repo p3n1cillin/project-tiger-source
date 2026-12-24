@@ -58,6 +58,8 @@ strike_vampire_squadwait cw_12
 strike_vampire_squadwait cw_13
 strike_vampire_squadwait cw_14
 strike_vampire_squadwait cw_16
+trigger_volume sv_ketch_lt2
+trigger_group tg_ketch_lt2 bind(sv_ketch_lt2)
 
 def arm_squad(sq):
     sq.set_objective(obj_launchtubes_hive)
@@ -231,6 +233,7 @@ def begin_bowl():
     sc_bowl.wake()
 
 script sc_bowl():
+    tg_ketch_lt2.deactivate()
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
@@ -250,6 +253,7 @@ script sc_bowl():
     sq_pod_wizard.place()
     sleep_until(squads_dead([sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard], []))
     sleep_until(pt_tube.is_triggered())
+    tg_ketch_lt2.activate()
     fight([sq_tube_fallen01, sq_tube_hive01], [])
     sleep_until(pt_objective.is_triggered())
     fight([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen02], [])

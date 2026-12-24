@@ -8,9 +8,12 @@
 # plays the part its switch names (set_switch_mask, one bit a part, the first is
 # "start"). Two parts of cue1 are bound to the volumes of the fall and of the landing,
 # and so is falling: they are for who is in them. That gives cue1 to the Hellmouth and
-# the Abyss, and leaves cue2 the bridge and cue3 the two bosses. Which part belongs to
-# which moment is our reading (cue1's masks and moments are those one run of the original
-# sends); a cue goes on until the next part of the raid ends it.
+# the Abyss, and leaves cue2 the bridge and cue3 the two bosses. The masks and the moments
+# of all three are those one run of the original sends. cue3 is one piece over both bosses:
+# Ir Yut's end does not stop it, and Crota's fight goes on with it. After a wipe in Crota's
+# room the cues are at rest, and the next try starts cue3 anew, with parts of its own (a
+# phase reset would bring back what played when the phase started, so wiped() rests them).
+# cue2 is not stopped by the bridge's end: that wipe or the raid's end ends it.
 #
 # of_sword is not used: nothing in the rows says who it names.
 
@@ -20,6 +23,9 @@ sequence cue2
 sequence cue3
 sequence ascent
 sequence falling
+bool cue3_playing = false   # the council's cue3 is still on
+int cue3_parts = 27         # Crota's fight: 27 on the council's cue3, 16 on one started anew
+bool crota_begun = false    # Crota has been fought
 
 # The party stands before the pit.
 def arrive():
@@ -54,37 +60,47 @@ def bridge():
     cue2.set_switch_mask(1)
     cue2.start()
 
-def bridge_done():
-    cue2.stop()
-
 def council():
     cue3.set_switch_mask(1)
     cue3.start()
+    cue3_playing = true
 
-# Ir Yut sings.
+# The fight with Ir Yut begins.
 def song():
-    cue3.set_switch_mask(2)
+    cue3.set_switch_mask(3)
 
+# Her song is over, or she is dead (the run does not tell which).
 def song_ends():
-    cue3.set_switch_mask(1)
+    cue3.set_switch_mask(11)
 
-def council_done():
-    cue3.stop()
+# Crota's phase begins again.
+def wiped():
+    if crota_begun:
+        cue2.stop()
+        cue3.stop()
 
 def crota():
-    cue3.set_switch_mask(4)
-    cue3.start()
+    crota_begun = true
+    if cue3_playing:
+        cue3_parts = 27
+        cue3.set_switch_mask(cue3_parts)
+    else:
+        cue3_parts = 16
+        cue3.set_switch_mask(cue3_parts)
+        cue3.start()
+    cue3_playing = false
 
-# He has been on his knees twice.
-def crota_weakens():
-    cue3.set_switch_mask(8)
+# The Swordbearer is dead and his sword is out; and the sword is gone.
+def sword_out():
+    cue3.set_switch_mask(cue3_parts + 32)
 
-def crota_enraged():
-    cue3.set_switch_mask(16)
+def sword_gone():
+    cue3.set_switch_mask(cue3_parts)
 
 def crota_dead():
-    cue3.set_switch_mask(32)
+    cue3.stop()
     ascent.start()
 
 def crota_done():
+    cue2.stop()
     cue3.stop()

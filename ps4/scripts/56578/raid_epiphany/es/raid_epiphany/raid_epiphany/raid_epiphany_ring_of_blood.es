@@ -45,6 +45,7 @@ raid_epiphany_squadwait cw_1
 raid_epiphany_squadwait cw_2
 
 # The wait on a squad (ours, see raid_epiphany_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+raid_epiphany_rec_fire_floor fire_floor
 def carry_mark(sq):
     if sq == sq_portal_defenders_1:
         cw_0.mark()
@@ -94,6 +95,12 @@ def begin():
     sc_hall.wake()
 
 script sc_hall():
+    fire_floor.remove_fire_debuff_toggle.deactivate()
+    fire_floor.safe_area_back_toggle.deactivate()
+    fire_floor.safe_area_left_toggle.deactivate()
+    fire_floor.safe_area_right_toggle.deactivate()
+    fire_floor.safe_area_middle_toggle.deactivate()
+    fire_floor.safe_area_bottom_toggle.deactivate()
     for barrier in o_hallway_start_barriers:
         barrier.create()
     o_statue_barrier.create()
@@ -127,6 +134,19 @@ script sc_hall():
     # All six statues hum: the portal opens in the Court of Oryx and the
     # enemies come through (community (Destinypedia), unverified).
     teleporter_source.create()
+    fire_floor.remove_fire_debuff_toggle.activate()
+    fire_floor.fire_floor_back_toggle.deactivate()
+    fire_floor.fire_floor_left_toggle.deactivate()
+    fire_floor.fire_floor_right_toggle.deactivate()
+    fire_floor.fire_floor_middle_toggle.deactivate()
+    fire_floor.fire_floor_bottom_toggle.deactivate()
+    fire_floor.center_left_toggle.deactivate()
+    fire_floor.center_right_toggle.deactivate()
+    fire_floor.bottom_left_toggle.deactivate()
+    fire_floor.bottom_right_toggle.deactivate()
+    fire_floor.stairs_left_toggle.deactivate()
+    fire_floor.stairs_right_toggle.deactivate()
+    fire_floor.top_volume_toggle.deactivate()
     teleporter_source_extension.create()
     for dest in teleporter_destination:
         dest.create()

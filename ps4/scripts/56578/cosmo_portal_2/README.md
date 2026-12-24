@@ -174,3 +174,11 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 (`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - after `obj_r1_s2_strike2_phase04_m2.announce()` in `phase04`: `o_device_control_invisible`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- after `enc_dome_hive_portal2.begin_boss()` in phase 7: on `tg_strike_boss`

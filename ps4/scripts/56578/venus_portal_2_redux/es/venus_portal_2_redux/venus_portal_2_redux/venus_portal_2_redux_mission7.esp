@@ -11,7 +11,8 @@ venus_portal_2_redux_objective pf_summon_boss
 venus_portal_2_redux_objective pf_kill_archon
 venus_portal_2_redux_objective pf_summon_taken_boss
 venus_portal_2_redux_objective pf_kill_taken_boss
-trigger_group tg_boss_fight_respawn
+trigger_volume sv_boss_fight_respawn
+trigger_group tg_boss_fight_respawn bind(sv_boss_fight_respawn)
 encounter_handle enc_technogod_portal2_redux
 encounter_handle bundle_430a25d3
 
@@ -38,4 +39,5 @@ script main():
     bundle_430a25d3.open_recorded_7()
     enc_technogod_portal2_redux.begin_taken_boss()
     sleep_until(enc_technogod_portal2_redux.taken_boss_dead())
+    enc_technogod_portal2_redux.zones_end()
     pf_kill_taken_boss.finish()

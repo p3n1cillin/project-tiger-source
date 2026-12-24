@@ -95,7 +95,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's dialogue and music sequences, the cinematics' contents and the objectives' own incoming and completion lines beyond waiting on them.
-- The phases' trigger groups and volumes (`tg_m1_accel_combat`, `tg_moon_m1_door_so`, `tg_moon_m1_climax_so` and their volumes), the music triggers, `tv_obj_defend`, `tv_loot`, the wizard trigger's use, the action points and the objectives' phase-side objects and squads.
+- The music triggers, `tv_obj_defend`, `tv_loot`, the wizard trigger's use, the action points and the objectives' phase-side objects and squads.
 - The other drop squads, dropships, patrol objectives, audio sequences and kill volumes of the accelerator bundle; the exit gates, the spawn performance and prefabs, the friendly objective and the triggers of the launch tubes bundle.
 - The other slice bundles (patrols, chests, events, ambient squads of the world).
 - Checkpoints and rewards: not in the rows.
@@ -128,6 +128,16 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 (`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - after `bundle_c4e501ec.disarm_console()` in `phase_moonbase`: `o_m01_guardian_cage`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 2, `main`: on `phase_1_accelerator.tg_m1_accel_combat`
+- phase 7, `main`: on `phase_door_launchtubes.tg_moon_m1_door_so`
+- phase 8, `main`: on `phase_5_launchtubes.tg_moon_m1_climax_so`
 
 ## The wait on a squad (ours)
 

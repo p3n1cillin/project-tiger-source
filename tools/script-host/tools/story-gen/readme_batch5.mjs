@@ -184,7 +184,7 @@ const SPIRE = {
   openList: "Open: the invulnerability hop-on (`ho_ultra_invuln`: no verb of its type is known); the squads that run does not show change.",
   notWritten: [
     "The mission's music sequences (the bundle `0x3d68033c`), the alarm and wave announcement sequences and " + SEQ_LINE.replace("The mission's dialogue and music sequences and ", ""),
-    "The phases' climax trigger groups and their volumes, the ghost and Minotaur eye objects, the objectives' encounter bindings, nav points and action points.",
+    "The ghost and Minotaur eye objects, the objectives' encounter bindings, nav points and action points.",
     "`pt_bubble` of the warbase bundle (it has no volume of its own name there; the other two bubble triggers are declared and not waited on).",
     "The invulnerability hop-on `ho_ultra_invuln`, the key prefab's objects (laser, pillar, cable, eye), the boss arena volume, the squad groups, the control points and the filters.",
     "The squads that run does not show change, among them the Rubicon's bunkers, walls, courtyard and drop assault, the gatehouse's exit squads and the warbase's start, snipers and later last-line and pre-boss squads.",

@@ -968,3 +968,160 @@ export const LEFT_OUT = {
     "a moving part driven through partial positions": "act_moon_m6_reactor:sp_specops_reactor.o_reactor_core act_moon_m6_reactor:sp_specops_reactor.o_reactor_machine act_venus_m07_northern_tides:phase_northern_tides_boss.pf_boss_pillar.o_altar mars_portal_3:o_vex_block mars_portal_3:o_vex_block_1 mars_portal_3:o_vex_block_audio_1 mars_portal_3:o_vex_block_audio_2 mars_portal_3_com01:o_vex_block mars_portal_3_com01:o_vex_block_1 mars_portal_3_com01:o_vex_block_audio_1 mars_portal_3_com01:o_vex_block_audio_2 mission_paradox:timegate_device pvp_city_defense_carbon:quest_well_of_light00.o_well pvp_city_defense_carbon:quest_well_of_light01.o_well pvp_city_defense_carbon:quest_well_of_light02.o_well pvp_city_defense_carbon:quest_well_of_light03.o_well pvp_city_defense_carbon:quest_well_of_light04.o_well pvp_city_defense_carbon:quest_well_of_light05.o_well pvp_city_defense_carbon:quest_well_of_light06.o_well pvp_city_defense_carbon:quest_well_of_light07.o_well strike_tracker:d_center[0] strike_tracker:d_center[1] strike_tracker:d_wall[0] strike_tracker:d_wall[1] strike_vampire:o_teleporter_illum venus_portal_2:soul_coffin_prefab.o_soul_coffin",
   },
 };
+
+// The volume switches of a recording of the original (kill, damage and respawn zones, row kind 30): world, bundle, then
+// "row=volume:states" (the volume is beside the row, under the same prefix; states: 1 it was switched on, 0 off). A hand-made
+// list like RECORDED: a row missing from it is not checked. Vault of Glass's second group has no name in the content export.
+export const ZONES = {
+  act_cosmo_m0_highway: {
+    "0x992bb471": "cosmo_m0_phase01_breach.tg_m0_gating=sv_m0_gating:10",
+  },
+  act_moon_m1_launchtubes: {
+    "0x7029bd3d": "phase_door_launchtubes.tg_moon_m1_door_so=sv_moon_m1_door_so:10 phase_5_launchtubes.tg_moon_m1_climax_so=sv_moon_m1_climax_so:10 phase_1_accelerator.tg_m1_accel_combat=sv_m1_accel_combat:10",
+  },
+  act_moon_m3_lowercitadel: {
+    "0x952f313e": "phase_strength_b.tg_moon_m3_climax_so=sv_moon_m3_climax_so:10",
+  },
+  act_moon_m5_strength: {
+    "0x916e81ae": "phase_4_strength.tg_moon_m5_climax_so=sv_moon_m5_climax_so:10",
+  },
+  act_venus_m07_northern_tides: {
+    "0xd6817c89": "phase_northern_tides_boss.tg_boss_fight_respawn=sv_boss_fight_respawn:1",
+  },
+  act_mars_m05_warbase: {
+    "0x33ccb0f0": "phase_6_gatehouse.tg_mars_m5_gatehouse_climax_so=sv_mars_m5_gatehouse_climax_so:10 phase_7_5_warbase.tg_mars_m5_climax_1_so=sv_mars_m5_climax_1_so:10 phase_8_warbase.tg_mars_m5_climax_2_so=sv_mars_m5_climax_2_so:10",
+  },
+  act_venus_m06_ketch: {
+    "0x21d6e12f": "phase_ketch_kill_captain.tg_boss_fight_respawn=sv_boss_fight_respawn:1",
+  },
+  mission_touchdown: {
+    "0x9e7d3c02": "ring_of_blood_aod_floor.remove_fire_debuff_toggle=remove_fire_debuff_volume:0 ring_of_blood_aod_floor.fire_floor_back_toggle=fire_floor_back_volume:1 ring_of_blood_aod_floor.fire_floor_left_toggle=fire_floor_left_volume:1 ring_of_blood_aod_floor.fire_floor_right_toggle=fire_floor_right_volume:1 ring_of_blood_aod_floor.fire_floor_middle_toggle=fire_floor_middle_volume:1 ring_of_blood_aod_floor.fire_floor_bottom_toggle=fire_floor_bottom_volume:1 ring_of_blood_aod_floor.safe_area_back_toggle=safe_area_back_volume:0 ring_of_blood_aod_floor.safe_area_left_toggle=safe_area_left_volume:0 ring_of_blood_aod_floor.safe_area_right_toggle=safe_area_right_volume:0 ring_of_blood_aod_floor.safe_area_middle_toggle=safe_area_middle_volume:0 ring_of_blood_aod_floor.safe_area_bottom_toggle=safe_area_bottom_volume:0 ring_of_blood_aod_floor.center_left_toggle=fire_floor_center_left_volume:1 ring_of_blood_aod_floor.center_right_toggle=fire_floor_center_right_volume:1 ring_of_blood_aod_floor.bottom_left_toggle=fire_floor_bottom_left_volume:1 ring_of_blood_aod_floor.bottom_right_toggle=fire_floor_bottom_right_volume:1 ring_of_blood_aod_floor.stairs_left_toggle=fire_floor_stairs_left_volume:1 ring_of_blood_aod_floor.stairs_right_toggle=fire_floor_stairs_right_volume:1 ring_of_blood_aod_floor.top_volume_toggle=fire_floor_top_volume:1",
+  },
+  moon_raid_1: {
+    "0xf8b8a075": "raid1_hellmouth_descent_phase.t_kill_volume=kv_toggleable:10",
+  },
+  venus_portal_1: {
+    "0x9cf47ad5": "tg_strike_boss=sv_strike_boss:1",
+  },
+  venus_portal_2: {
+    "0x8f025a50": "phase_technogod_boss.tg_boss_fight_respawn=sv_boss_fight_respawn:1",
+  },
+  cosmo_portal_2: {
+    "0x74d68dd5": "tg_strike_boss=sv_strike_boss:1",
+  },
+  strike_vampire: {
+    "0xd733da5c": "tg_ketch_lt2=sv_ketch_lt2:10",
+  },
+  mission_microwave: {
+    "0x6bb0c6e1": "floor_low_toggle=floor_low_volume:10 floor_high_toggle=floor_high_volume:10",
+  },
+  ambient_hiveship: {
+    "0xc0b675d3": "ring_of_blood_aod_floor.remove_fire_debuff_toggle=remove_fire_debuff_volume:10 ring_of_blood_aod_floor.fire_floor_back_toggle=fire_floor_back_volume:10 ring_of_blood_aod_floor.fire_floor_left_toggle=fire_floor_left_volume:10 ring_of_blood_aod_floor.fire_floor_right_toggle=fire_floor_right_volume:10 ring_of_blood_aod_floor.fire_floor_middle_toggle=fire_floor_middle_volume:10 ring_of_blood_aod_floor.fire_floor_bottom_toggle=fire_floor_bottom_volume:10 ring_of_blood_aod_floor.safe_area_back_toggle=safe_area_back_volume:0 ring_of_blood_aod_floor.safe_area_left_toggle=safe_area_left_volume:0 ring_of_blood_aod_floor.safe_area_right_toggle=safe_area_right_volume:0 ring_of_blood_aod_floor.safe_area_middle_toggle=safe_area_middle_volume:0 ring_of_blood_aod_floor.safe_area_bottom_toggle=safe_area_bottom_volume:0 ring_of_blood_aod_floor.center_left_toggle=fire_floor_center_left_volume:10 ring_of_blood_aod_floor.center_right_toggle=fire_floor_center_right_volume:10 ring_of_blood_aod_floor.bottom_left_toggle=fire_floor_bottom_left_volume:10 ring_of_blood_aod_floor.bottom_right_toggle=fire_floor_bottom_right_volume:10 ring_of_blood_aod_floor.stairs_left_toggle=fire_floor_stairs_left_volume:10 ring_of_blood_aod_floor.stairs_right_toggle=fire_floor_stairs_right_volume:10 ring_of_blood_aod_floor.top_volume_toggle=fire_floor_top_volume:10 arena_spawn_override_toggle=arena_spawn_override_volume:10 pit_high_spawn_override_toggle=pit_high_spawn_override_volume:10 pit_low_spawn_override_toggle=pit_low_spawn_override_volume:10 dangerous_marked_trigger_toggle=dangerous_marked_trigger_volume:10",
+  },
+  strike_tracker: {
+    "0x9a907e17": "t_kv_stairs=kv_stairs:10 t_kv_10=kv_10:10 t_kv_20=kv_20:10 t_kv_30=kv_30:10 t_kv_40=kv_40:10 t_kv_50=kv_50:10 t_kv_60=kv_60:10 t_kv_70=kv_70:10 t_kv_80=kv_80:10 t_kv_90=kv_90:10 t_kv_100=kv_100:10 t_kv_110=kv_110:10 t_kv_120=kv_120:10 t_kv_130=kv_130:10 t_kv_140=kv_140:10 t_kv_150=kv_150:10 t_kv_160=kv_160:10 t_kv_170=kv_170:10 t_kv_180=kv_180:10 t_kv_190=kv_190:10 t_kv_200=kv_200:10 t_kv_210=kv_210:10 t_kv_220=kv_220:10 t_kv_230=kv_230:10 t_kv_240=kv_240:10 t_kv_250=kv_250:10 t_kv_260=kv_260:10 t_kv_270=kv_270:10 t_kv_center=kv_center:10",
+  },
+  arena_champion: {
+    "0x31c6d538": "phase_prison_main.field_spawn_override_volume_toggle=field_spawn_override_volume:0 phase_prison_treasure_room.ending_volume_toggle=sv_end:1",
+  },
+  venus_raid_1: {
+    "0xdaff45ea": "t_kill_obvious=kill_obvious:10",
+  },
+  venus_portal_2_redux: {
+    "0xcdf2d9b1": "phase_technogod_boss_redux.tg_boss_fight_respawn=sv_boss_fight_respawn:1",
+    "0xd2503051": "t_kv_sphere_top=kv_sphere_top:10 t_kv_sphere_mid=kv_sphere_mid:10 t_kv_sphere_low=kv_sphere_low:10 t_kv_sphere_bottom=kv_sphere_bottom:10",
+  },
+  raid_epiphany: {
+    "0x567c32f0": "fire_floor.remove_fire_debuff_toggle=remove_fire_debuff_volume:10 fire_floor.fire_floor_back_toggle=fire_floor_back_volume:10 fire_floor.fire_floor_left_toggle=fire_floor_left_volume:10 fire_floor.fire_floor_right_toggle=fire_floor_right_volume:10 fire_floor.fire_floor_middle_toggle=fire_floor_middle_volume:10 fire_floor.fire_floor_bottom_toggle=fire_floor_bottom_volume:10 fire_floor.safe_area_back_toggle=safe_area_back_volume:0 fire_floor.safe_area_left_toggle=safe_area_left_volume:0 fire_floor.safe_area_right_toggle=safe_area_right_volume:0 fire_floor.safe_area_middle_toggle=safe_area_middle_volume:0 fire_floor.safe_area_bottom_toggle=safe_area_bottom_volume:0 fire_floor.center_left_toggle=fire_floor_center_left_volume:10 fire_floor.center_right_toggle=fire_floor_center_right_volume:10 fire_floor.bottom_left_toggle=fire_floor_bottom_left_volume:10 fire_floor.bottom_right_toggle=fire_floor_bottom_right_volume:10 fire_floor.stairs_left_toggle=fire_floor_stairs_left_volume:10 fire_floor.stairs_right_toggle=fire_floor_stairs_right_volume:10 fire_floor.top_volume_toggle=fire_floor_top_volume:10",
+    "0xacae59ea": "control_phase.t_damage_dark=tv_damage_dark:10 control_phase.t_damage_light=tv_damage_light:10",
+    "0x3efcf2fc": "toggle_apply_dark=tv_trigger_dark:10 toggle_apply_light=tv_trigger_light:10",
+    "0xf8df2296": "t_phylactery_kill_volume=kv_phylactery:10",
+  },
+};
+
+// What recorded.mjs writes for them, one moment each: world, the file (a number: that phase's mission file; else a bundle's
+// script file), the script or method, the line of it the orders follow (none: first), the rows switched on, the rows
+// switched off, and, for a method of its own, the phase and line it is called after. A row is bound to its volume where it is
+// declared; an order the script already has is not written twice. The moment of ours that stands for the recorded one is ours.
+const kv = (from, to) => Array.from({ length: (to - from) / 10 + 1 }, (_, i) => `t_kv_${from + i * 10}`).join(" ");
+const under = (prefix, names) => names.split(" ").map((n) => `${prefix}.${n}`).join(" ");
+const toggles = (prefix, names) => under(prefix, names.split(" ").map((n) => `${n}_toggle`).join(" "));
+const FLOORS = "fire_floor_back fire_floor_left fire_floor_right fire_floor_middle fire_floor_bottom center_left center_right bottom_left bottom_right stairs_left stairs_right top_volume";
+const SAFE = "safe_area_back safe_area_left safe_area_right safe_area_middle safe_area_bottom";
+const PRISON = "phase_prison_treasure_room.ending_volume_toggle";
+
+export const ZONE_SITES = [
+  ["act_cosmo_m0_highway", 3, "main", "obj_investigate_wall.finish()", "cosmo_m0_phase01_breach.tg_m0_gating", ""],
+  ["act_cosmo_m0_highway", 3, "main", "obj_get_weapon.finish()", "", "cosmo_m0_phase01_breach.tg_m0_gating"],
+  ["act_moon_m1_launchtubes", 2, "main", undefined, "phase_1_accelerator.tg_m1_accel_combat", ""],
+  ["act_moon_m1_launchtubes", 7, "main", undefined, "phase_door_launchtubes.tg_moon_m1_door_so", ""],
+  ["act_moon_m1_launchtubes", 8, "main", undefined, "phase_5_launchtubes.tg_moon_m1_climax_so", ""],
+  ["act_moon_m3_lowercitadel", 4, "main", undefined, "phase_strength_b.tg_moon_m3_climax_so", ""],
+  ["act_moon_m5_strength", 7, "main", undefined, "phase_4_strength.tg_moon_m5_climax_so", ""],
+  ["act_venus_m07_northern_tides", 4, "main", "enc_north_tides_m07.begin_boss()", "phase_northern_tides_boss.tg_boss_fight_respawn", ""],
+  ["act_mars_m05_warbase", 5, "main", undefined, "phase_6_gatehouse.tg_mars_m5_gatehouse_climax_so", ""],
+  ["act_mars_m05_warbase", 5, "main", "pf_objective_button_door.finish()", "", "phase_6_gatehouse.tg_mars_m5_gatehouse_climax_so"],
+  ["act_mars_m05_warbase", 7, "main", undefined, "phase_7_5_warbase.tg_mars_m5_climax_1_so", ""],
+  ["act_mars_m05_warbase", 7, "main", "pf_gen_obj_clear.finish()", "", "phase_7_5_warbase.tg_mars_m5_climax_1_so"],
+  ["act_mars_m05_warbase", 8, "main", undefined, "phase_8_warbase.tg_mars_m5_climax_2_so", ""],
+  ["act_mars_m05_warbase", 8, "main", "pf_objective_button_c.finish()", "", "phase_8_warbase.tg_mars_m5_climax_2_so"],
+  ["act_venus_m06_ketch", 4, "main", "sleep_until(enc_ketch_m06.captain_placed())", "phase_ketch_kill_captain.tg_boss_fight_respawn", ""],
+  ["venus_portal_1", "enc_ruins_strike1", "zones_boss", undefined, "tg_strike_boss", "", [4, "enc_ruins_strike1.begin_ledge()"]],
+  ["venus_portal_2", 7, "main", undefined, "phase_technogod_boss.tg_boss_fight_respawn", ""],
+  ["cosmo_portal_2", "enc_dome_hive_portal2", "zones_boss", undefined, "tg_strike_boss", "", [7, "enc_dome_hive_portal2.begin_boss()"]],
+  ["strike_vampire", "bundle_d733da5c", "sc_bowl", undefined, "", "tg_ketch_lt2"],
+  ["strike_vampire", "bundle_d733da5c", "sc_bowl", "sleep_until(pt_tube.is_triggered())", "tg_ketch_lt2", ""],
+  ["strike_tracker", "strike_tracker_tracker", "zones_arena", undefined, "", kv(10, 270), [5, "strike_tracker_tracker.show_arena()"]],
+  ["strike_tracker", "strike_tracker_tracker", "zones_pickup", undefined, "", "t_kv_center", [5, "sleep_until(pf_carry_initial.used())"]],
+  ["strike_tracker", "strike_tracker_tracker", "zones_end", undefined, "", "t_kv_stairs", [5, "sleep_until(strike_tracker_tracker.boss_cleared())"]],
+  ["arena_champion", 2, "main", undefined, "", "phase_prison_main.field_spawn_override_volume_toggle"],
+  ["arena_champion", 3, "main", undefined, PRISON, ""],
+  ["venus_portal_2_redux", 7, "main", undefined, "phase_technogod_boss_redux.tg_boss_fight_respawn", ""],
+  ["venus_portal_2_redux", "enc_technogod_portal2_redux", "zones_end", undefined, "", "t_kv_sphere_top t_kv_sphere_mid t_kv_sphere_low t_kv_sphere_bottom", [7, "sleep_until(enc_technogod_portal2_redux.taken_boss_dead())"]],
+  ["mission_touchdown", "bundle_9e7d3c02", "begin_core", "ring_of_blood_aod_floor.raise_floor()", "", toggles("ring_of_blood_aod_floor", `remove_fire_debuff ${SAFE}`)],
+  ["ambient_hiveship", "bundle_c0b675d3", "sc_recorded", undefined, "", `${toggles("ring_of_blood_aod_floor", `remove_fire_debuff ${SAFE}`)} arena_spawn_override_toggle pit_high_spawn_override_toggle pit_low_spawn_override_toggle`],
+  ["raid_epiphany", "raid_epiphany_ring_of_blood", "sc_hall", undefined, "", toggles("fire_floor", `remove_fire_debuff ${SAFE}`)],
+  ["raid_epiphany", "raid_epiphany_ring_of_blood", "sc_hall", "teleporter_source.create()", "fire_floor.remove_fire_debuff_toggle", toggles("fire_floor", FLOORS)],
+  ["raid_epiphany", 3, "main", "sleep_until(light_deposits >= deposits_needed and dark_deposits >= deposits_needed)", "", under("control_phase", "t_damage_dark t_damage_light")],
+  ["raid_epiphany", "raid_epiphany_control", "begin", undefined, "toggle_apply_dark toggle_apply_light", ""],
+  ["raid_epiphany", "raid_epiphany_control", "reveal_chest", undefined, "", "toggle_apply_dark toggle_apply_light"],
+  ["raid_epiphany", "raid_epiphany_knight_boss", "sc_warpriest", "boss_dead = true", "", "t_phylactery_kill_volume"],
+];
+
+// A boss's entrance: the one-step command (scripted_sequence) a recording of the original gives him once he is there.
+// [world, script file, script, our step after which he is there, member, sequence, seconds after that step]
+export const ENTRANCES = [
+  // the original orders it when the fight begins (two runs, 111 and 173 s after it made him); ours makes him then
+  ["act_venus_m06_ketch", "enc_ketch_m06", "sc_throne", "place_squads([sq_throne_captain, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], [])", "sq_throne_captain__captain", "0xAC48BEB4", 0.5],
+  // one run: 6.75 s after she is placed, with her laugh
+  ["cosmo_portal_2", "enc_dome_hive_portal2", "sc_boss", "place_group([sq_bossbattle_boss01])", "sq_bossbattle_boss01__wizard01", "0xC1D2964B", 6.75],
+];
+
+// Why a recorded switch is not ordered: reason -> "world:row:state".
+const at = (world, names, state) => names.split(" ").map((n) => `${world}:${n}:${state}`).join(" ");
+export const ZONE_LEFT_OUT = {
+  "moving kill zones, swept in time with the lasers: a mechanic our script does not run": at("strike_tracker", kv(10, 270), 1),
+  "on when the party arrives, but whether somebody can then stand in it is not known": [
+    at("strike_tracker", "t_kv_stairs t_kv_center", 1),
+    at("venus_portal_2_redux", "t_kv_sphere_top t_kv_sphere_mid t_kv_sphere_low t_kv_sphere_bottom", 1),
+  ].join(" "),
+  "a damage zone, and whether somebody stands in it at that moment is not known": [
+    at("raid_epiphany", under("control_phase", "t_damage_dark t_damage_light"), 1),
+    at("raid_epiphany", "t_phylactery_kill_volume", 1),
+  ].join(" "),
+  "a fire floor the party walks on, whose cycle no script of ours runs": [
+    at("mission_touchdown", toggles("ring_of_blood_aod_floor", FLOORS), 1),
+    at("raid_epiphany", toggles("fire_floor", FLOORS), 1),
+    at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 1),
+    at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 0),
+  ].join(" "),
+  "cycles with the thermal vents, which our script does not run, and is not ordered when the party arrives": [
+    at("mission_microwave", "floor_low_toggle floor_high_toggle", 1),
+    at("mission_microwave", "floor_low_toggle floor_high_toggle", 0),
+  ].join(" "),
+  "switched by the original's public event, which our patrol does not run": [
+    at("ambient_hiveship", "ring_of_blood_aod_floor.remove_fire_debuff_toggle arena_spawn_override_toggle pit_high_spawn_override_toggle pit_low_spawn_override_toggle", 1),
+    at("ambient_hiveship", "dangerous_marked_trigger_toggle", 1),
+    at("ambient_hiveship", "dangerous_marked_trigger_toggle", 0),
+  ].join(" "),
+};

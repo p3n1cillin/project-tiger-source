@@ -197,6 +197,7 @@ script sc_song():
     sq_boss__cell_1.execute(cs_root())
     moon_raid_1_audio.song()
     sleep_until(at_record_time.is_expired(), 0.5)
+    moon_raid_1_audio.song_ends()
     while true:
         sq_boss__cell_1.execute(cs_wipe())
         sleep(45)
