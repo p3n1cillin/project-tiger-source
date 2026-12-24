@@ -9,6 +9,10 @@
 # Authored from the row names; the order is ours (the rows say neither). Not written: the candy
 # objects (explosive), the 33 firing areas and their influencers, the squad groups (the rows list
 # no children), the back volumes' use (pt_back_mc01, pt_back_mc02) and the bundle's AI objective.
+# The upper sniper and the back squad are placed with the task two recordings of the original show
+# for them; both recordings show the back squad dead before the objective ends, so it is waited
+# for, and one shows the sniper still alive, so it is not. Placing them this late in the order is
+# ours.
 
 @activity_bundle("enc_archive_m05")
 bool fight_done = false
@@ -144,8 +148,15 @@ script sc_fight():
     carry_mark(sq_downstairs_shanks)
     sq_downstairs_shanks.place()
     sleep_until(squads_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02], []))
-    place_squads([sq_upper_sniper], [])
-    fight([sq_anchor_vault01, sq_anchor_vault02, sq_back_mc], [])
+    arm_squad(sq_upper_sniper)
+    sq_upper_sniper.set_task("0x9FF81187")  # as recorded
+    sq_upper_sniper.place()
+    place_squads([sq_anchor_vault01, sq_anchor_vault02], [])
+    arm_squad(sq_back_mc)
+    sq_back_mc.set_task("0x5DD69983")  # as recorded
+    carry_mark(sq_back_mc)
+    sq_back_mc.place()
+    sleep_until(squads_dead([sq_anchor_vault01, sq_anchor_vault02, sq_back_mc], []))
     fight_done = true
 
 def cleared():

@@ -116,6 +116,10 @@ You need Windows, Python 3, the project's emulator build and the local servers, 
    Writing `stop` to `bodylab/brain-control.txt` ends it early.
 3. Optional: `py -3 lab/crucible-bots/bodylab/spawnscan.py 20` records the map's spawn points.
 
+`matchbots.py` does this by itself for every match you start, for as long as it runs. When a round goes wrong it writes why to `bodylab/matchbots.txt` and starts over; a
+brain run that ended with an error is written down with its last lines. A brain run that a closed game left behind is told to end before the next one begins (and ended
+after twelve seconds), and none of its helper programs opens a window over the game.
+
 ### In a strike (PvE)
 
 `brainsrun.py SECONDS pveonly follow map=WORLD route=RUN[:T0:T1][+RUN2...]` puts the bots on one team with you
