@@ -9,7 +9,7 @@
 // squad change that places bodies (bodies > 0 after none) on a squad that has an objective and no task is given one. THIS IS OURS, a
 // stand-in for whatever the original game chose, never the original's choice. A script's own set_task always wins (a change that
 // already carries a task is never touched). Rules, in order:
-//   known    D1_SCRIPTS_KNOWN_ORDERS: the objective and task the 56578 reference notes place this squad with (known-orders.tsv; needs no
+//   known    D1_SCRIPTS_KNOWN_ORDERS: the objective and task the 56578 reference notes or a live capture place this squad with (known-orders.tsv; needs no
 //            other knob). A squad placed there with none (-1) is left as its script placed it: no later rule runs for it. A script
 //            that names another objective than the table's falls to the rules below.
 //   name     the squad's row name (last dotted part, trailing [i] dropped, a leading sq_ removed; failing that, trailing digits and
@@ -361,7 +361,7 @@ export class DefaultTask {
     } else if ((hit = pickNearestTask(tasks, row, bodies, this.geometry))) {
       rule = "nearest";
     } else if (!this.first) {
-      this.log(`default-task: ${row.name} left as placed (rule first is off in this world)`);
+      this.log(`default-task: ${row.name} left as placed (no recorded order, and no rule finds one)`);
     } else if ((hit = pickFirstTask(tasks))) {
       rule = hit.noOptionData ? "first, export has no option data" : "first";
     }
