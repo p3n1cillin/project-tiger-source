@@ -12,7 +12,9 @@
 # unverified); the order of the stages is ours: the rows give the pieces
 # (grid levels 1 to 3, bridge, finale) but not their order, and the capture
 # reports nothing between the Hellmouth's end and the Bridge's start. The
-# seven chests are created with the maze (our reading: the chests are in it).
+# seven chests are created with the maze (our reading: the chests are in it), and
+# so are the lamps (the snare's protections, the six at the last bridge too), the
+# last bridge's pieces, hidden.
 # The plate at the sigil is live from the start, in its own thread: standing on
 # it builds the bridge whatever still lives, and no fight gates the way on
 # (ours). Each grid level and each thrall trigger stands on its own, in any
@@ -25,8 +27,11 @@
 # The grid triggers and the thrall triggers are declared without a volume: the
 # rows name the volumes (tv_grid_upper_level, tv_grid_mid_level, ...) but not
 # which belongs to which trigger.
-# Not written: the darkness snare's hostile object, the shrieker timer (sent
-# but never started in that run), the thrall spawn machines and the ho_ rows.
+# Not written: the darkness snare (that run sets ho_darkness_snare on of_darkness_snare as
+# the maze starts; nobody has seen what it does to a player here, or what takes it off, and
+# it could close the crossing), the shrieker timer (sent but never started in that run), the thrall
+# spawn machines, ho_kill and ho_invulnerable (that run puts neither on anybody we
+# can tell) and ai_avoidance_volume.
 
 @activity_bundle("raid1_abyss_maze")
 objective obj_grid
@@ -51,6 +56,10 @@ static_array<object, 7> o_chest_device_controller
 object o_door_device_controller
 object o_darkness_snare_protection
 static_array<object, 6> o_darkness_snare_protection_bridge
+sequence au_hive_wave_announce
+encounter_handle moon_raid_1_audio
+int first_knight_seconds = 22    # after the Abyss starts, in one run of the original; no trigger is seen
+int second_knight_seconds = 52   # after the first
 moon_raid_1_abyss_sigil finale_sigil
 trigger_volume tv_bridge
 player_monitor pm_bridge bind(tv_bridge)
@@ -128,6 +137,8 @@ def begin():
     sc_triggered_4.wake()
     sc_triggered_5.wake()
     sc_sigil.wake()
+    sc_knights.wake()
+    sc_audio.wake()
 
 # The thrall that wake as the party passes each trigger (paired by index,
 # ours).
@@ -153,15 +164,28 @@ script sc_triggered_5():
 
 script sc_abyss():
     o_darkness_snare_protection.create()
+    for obj in o_darkness_snare_protection_bridge:
+        obj.create()
+    au_hive_wave_announce.start()
     for i in range(0, 7):
         o_chest_device_controller[i].create()
         o_chest[i].create()
-    # That run has these three up from the start, with no placement of their
-    # own: the first thrall and the knights.
+    # That run has the first thrall up from the start.
     sq_thrall[0].place()
-    for sq in sq_knights:
-        carry_mark(sq)
-        sq.place()
+
+script sc_knights():
+    sleep(first_knight_seconds)
+    carry_mark(sq_knights[0])
+    sq_knights[0].place()
+    sleep(second_knight_seconds)
+    carry_mark(sq_knights[1])
+    sq_knights[1].place()
+
+# The landing's cue; the plate's is a later one and stays.
+script sc_audio():
+    sleep_until(entered() or finale_sigil.stood_on())
+    if not finale_sigil.stood_on():
+        moon_raid_1_audio.abyss()
 
 # The grid: three levels, a thrall squad as the party reaches each.
 script sc_grid_1():
@@ -177,18 +201,22 @@ script sc_grid_3():
     sq_thrall[3].place()
 
 # The finale's plate. That run opens the door and raises the sigil's controller
-# together, before its bridge builds; ours do both as the phase starts, so that
-# nobody is held. The ogres come as the plate is stood on, and the bridge's
-# thrall as soon as the bridge has risen.
+# together, some 20 s before its bridge builds. What it waited for is not seen;
+# ours waits for somebody in the finale's area, or on the plate, so that nobody is
+# held. The ogres come as the plate is stood on, and the bridge's thrall as soon as
+# the bridge has risen.
 script sc_sigil():
-    finale_sigil.raise()
+    finale_sigil.make()
     o_door_device_controller.create()
+    sleep_until(finale_sigil.specops_abyss_bridge.reached() or finale_sigil.stood_on())
+    finale_sigil.raise()
     o_door_device_controller.set_device_position(1)
     sleep_until(finale_sigil.stood_on())
     sq_ogres.place()
+    moon_raid_1_audio.abyss_finale()
+    au_hive_wave_announce.start()
     finale_sigil.specops_abyss_bridge.build()
-    for obj in o_darkness_snare_protection_bridge:
-        obj.create()
+    moon_raid_1_audio.abyss_bridge_built()
     carry_mark(sq_thrall_bridge)
     sq_thrall_bridge.place()
     sleep_until(group_dead([sq_thrall_bridge]))

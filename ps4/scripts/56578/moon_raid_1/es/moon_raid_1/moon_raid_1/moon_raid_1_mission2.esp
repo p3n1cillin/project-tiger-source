@@ -13,6 +13,7 @@ trigger_volume tv_phase_complete
 player_trigger pt_phase_complete bind(tv_phase_complete)
 encounter_handle raid1_abyss_maze
 encounter_handle raid1_lens_bridge
+encounter_handle moon_raid_1_audio
 
 script init(): pass
 
@@ -28,4 +29,5 @@ script main():
     # Either end volume: a party already there counts.
     # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_phase_complete.is_triggered() or raid1_abyss_maze.cleared() or raid1_lens_bridge.entered())
+    moon_raid_1_audio.abyss_done()
     raid1_abyss_maze_obj.finish()

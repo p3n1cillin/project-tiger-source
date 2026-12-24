@@ -217,6 +217,30 @@ it("puts a device at its position at once when a script says so, and moves it ag
   assert.equal(own.outgoing(change(0, 3)).state.commands, undefined);
 });
 
+it("sends a device's power as its first channel, one command with the position, until the object is made anew", () => {
+  const { commands } = setup();
+  const sent = [];
+  const notes = [];
+  const writer = { note: (line) => notes.push(line), send: (change) => sent.push(own.outgoing(change)) };
+  const own = new RowReports({ writer, world: { at: () => undefined } }, types, itemKey);
+  const self = { row: rowOf(4, 6), types, writer, path: "piece" };
+  const change = (incarnation, device) => ({ kind: "object", item: rowOf(4, 6), state: { incarnation, present: true, device } });
+  const channels = (out) => out.state.commands.map((c) => c.device.channels);
+  commands.set_device_power(self, [0]);
+  assert.deepEqual([sent.length, notes.length], [0, 1], "not made yet");
+  own.outgoing(change(1));
+  commands.set_device_power(self, [0]);
+  assert.deepEqual(channels(sent.at(-1)), [[[1, 0, 0], [0, 0, 0], [0, 0, 0]]], "hidden");
+  commands.set_device_power(self, [1]);
+  assert.deepEqual(channels(sent.at(-1)), [[[2, 0, 1], [0, 0, 0], [0, 0, 0]]], "there, the counter one up");
+  assert.deepEqual(channels(own.outgoing(change(1, { position: 1, revision: 3 }))), [[[2, 0, 1], [0, 0, 0], [3, 0, 1]]], "kept with a later position");
+  assert.equal(own.outgoing(change(2)).state.commands, undefined, "a new object");
+  own.forget(rowOf(4, 6));
+  own.outgoing(change(3));
+  commands.set_device_power(self, [0]);
+  assert.equal(channels(sent.at(-1))[0][0][0], 3, "the counter only goes up");
+});
+
 it("resets every task of an objective, not only its first", () => {
   const { call } = setup();
   const out = [];

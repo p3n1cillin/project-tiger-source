@@ -7,9 +7,9 @@
 # finale_sigil.specops_abyss_bridge.*): seven segments and the monitor over the
 # finale's area. Our name for the class.
 # One run of the live capture (its rows two places below 56578's here) makes the
-# segments unpowered, powers them one by one, about 8.6 s apart, and raises all
-# seven to 1 60 s after the first. We have no order for a device's power, so
-# ours makes each segment at the time that run powers it (our stand-in). Once
+# segments as the Abyss starts, unpowered and at 0, powers them one by one from the
+# plate, about 8.6 s apart, and raises all seven to 1 60 s after the first. Power is
+# how they are hidden and shown (our reading of the device's first channel). Once
 # begun it runs to the end: the run does not show what a player stepping off or
 # dying would do.
 
@@ -17,9 +17,19 @@ static_array<object, 7> o_bridge_segment
 trigger_volume tv_valid_finale_area
 player_monitor pm_valid_finale_area bind(tv_valid_finale_area)
 
-def build():
+def make():
     for segment in o_bridge_segment:
         segment.create()
+        segment.snap_device_position(0)
+        segment.set_device_power(0)
+
+# Somebody has been in the finale's area.
+def reached():
+    return pm_valid_finale_area.was_entered()
+
+def build():
+    for segment in o_bridge_segment:
+        segment.set_device_power(1)
         sleep(8.57)
     for segment in o_bridge_segment:
         segment.set_device_position(1)

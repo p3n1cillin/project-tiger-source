@@ -9,17 +9,18 @@
 #
 # Two Knights kneel before the throne, Boomers and Knights hold the two towers. When the
 # fight begins she begins her song, and when it is over so is everybody
-# (song_seconds). Nothing hurts her at first: a Wizard comes out on either side and a
-# Shrieker hangs in either hall, and with those four dead the room is open and she can
+# (song_seconds). Nothing hurts her at first: a Shrieker hangs in either hall from the
+# start, a Wizard comes out on one side and later on the other (the moments are those of
+# one run of the original), and with those four dead the room is open and she can
 # be killed. All the while Acolytes and Knights come on both sides, and Thrall once the
 # room is open. Who gets up to one of the halls has its own guards to deal with.
 #
 # From the rows: the squads with their places, the objectives and their tasks (sides,
 # halls and the room have each their own), the triggers, the timer, the effect and its
 # filter. Her two abilities are her character's ("root" and the one that kills). The flow
-# is the community's (Destinypedia, unverified). The counts and the seconds, and that the
-# timer is the song's, are ours: open values. Not written: sq_ogres, sq_ogre_acolytes,
-# sq_red_knight, sq_intro_knight_left and _right (what the community has for the raid's
+# is the community's (Destinypedia, unverified). The two Wizards' seconds are that run's;
+# the counts, the other seconds, and that the timer is the song's, are ours: open values.
+# Not written: sq_ogres, sq_ogre_acolytes, sq_red_knight, sq_intro_knight_left and _right (what the community has for the raid's
 # last version).
 
 @activity_bundle("raid1_lens_council")
@@ -99,9 +100,11 @@ trigger_volume tv_right_hall
 player_trigger pt_right_hall bind(tv_right_hall)
 encounter_handle moon_raid_1_audio
 int song_seconds = 150     # from the first shot to the end of her song
+int left_wizard_seconds = 31    # from the first shot, in one run of the original
+int right_wizard_seconds = 43   # after the left one
 int wave_seconds = 24
 int thrall_seconds = 14
-int crowded = 8            # no new wave while more than this many are left on a side
+int crowded = 8            # no new Thrall while more than this many are left
 bool here = false          # the room is furnished: the root puts the barriers up
 bool sealed = true         # it is shut
 bool started = false
@@ -122,6 +125,8 @@ def furnish():
     of_invulnerable.add(sq_boss__cell_1)
     ho_invulnerable.set_filter(of_invulnerable)
     put(sq_boss, obj_boss_room, 0)
+    put(sq_turret_left, obj_left_hall, 2)
+    put(sq_turret_right, obj_right_hall, 2)
     sq_kneeling_knight_1.activate_temperament("temper_raid_idle")
     sq_kneeling_knight_2.activate_temperament("temper_raid_idle")
     put(sq_kneeling_knight_1, obj_intro, 0)
@@ -146,6 +151,11 @@ def put(sq, row, task):
     sq.set_task(task)
     sq.respawn()
 
+# A squad's turn has come: only a squad that is gone comes back.
+def again(sq, row, task):
+    if sq.alive_count() == 0:
+        put(sq, row, task)
+
 # Somebody is out of the pit, and one of the two has noticed or is dead.
 def roused():
     return sq_kneeling_knight_1.is_engaged() or sq_kneeling_knight_2.is_engaged() or sq_kneeling_knight_1.alive_count() == 0 or sq_kneeling_knight_2.alive_count() == 0
@@ -158,10 +168,9 @@ script sc_fight():
     sq_kneeling_knight_2.deactivate_temperament("temper_raid_idle")
     sc_song.wake()
     sc_sides.wake()
-    sleep(8)
-    put(sq_turret_left, obj_left_hall, 2)
-    put(sq_turret_right, obj_right_hall, 2)
+    sleep(left_wizard_seconds)
     put(sq_left_wizard, obj_left_side, 2)
+    sleep(right_wizard_seconds)
     put(sq_right_wizard, obj_right_side, 4)
     sleep(2)
     sleep_until(guards() == 0, 0.5)
@@ -192,30 +201,26 @@ script sc_song():
         sq_boss__cell_1.execute(cs_wipe())
         sleep(45)
 
-def few_left():
-    n = sq_left_acolytes_1.alive_count() + sq_left_acolytes_2.alive_count() + sq_left_cleaver_1.alive_count() + sq_left_cleaver_2.alive_count()
-    return n + sq_right_acolytes_1.alive_count() + sq_right_acolytes_2.alive_count() + sq_right_cleaver_1.alive_count() + sq_right_cleaver_2.alive_count() <= crowded
-
+# The two sides, by turns: no squad waits for another (one run of the original places left and right within seconds).
 script sc_sides():
     turn = 0
     while true:
         if turn == 0:
-            put(sq_left_acolytes_1, obj_left_side, 3)
-            put(sq_right_acolytes_1, obj_right_side, 1)
+            again(sq_left_acolytes_1, obj_left_side, 3)
+            again(sq_right_acolytes_1, obj_right_side, 1)
         if turn == 1:
-            put(sq_left_cleaver_1, obj_left_side, 1)
-            put(sq_right_cleaver_1, obj_right_side, 2)
-            put(sq_top_cleaver_left, obj_top_cleavers, 0)
-            put(sq_top_cleaver_right, obj_top_cleavers, 1)
+            again(sq_left_cleaver_1, obj_left_side, 1)
+            again(sq_right_cleaver_1, obj_right_side, 2)
+            again(sq_top_cleaver_left, obj_top_cleavers, 0)
+            again(sq_top_cleaver_right, obj_top_cleavers, 1)
         if turn == 2:
-            put(sq_left_acolytes_2, obj_left_side, 4)
-            put(sq_right_acolytes_2, obj_right_side, 3)
+            again(sq_left_acolytes_2, obj_left_side, 4)
+            again(sq_right_acolytes_2, obj_right_side, 3)
         if turn == 3:
-            put(sq_left_cleaver_2, obj_left_side, 1)
-            put(sq_right_cleaver_2, obj_right_side, 2)
+            again(sq_left_cleaver_2, obj_left_side, 1)
+            again(sq_right_cleaver_2, obj_right_side, 2)
         turn = (turn + 1) % 4
         sleep(wave_seconds)
-        sleep_until(few_left(), 1)
 
 script sc_left_hall():
     sleep_until(started and pt_left_hall.is_triggered(), 0.5)

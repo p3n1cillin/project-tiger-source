@@ -7,8 +7,9 @@ the content export and what the content says of the characters and objects behin
 description of the raid. They are not Bungie's scripts and nothing here is copied from one. It is the raid's own folder: load it with
 `D1_SCRIPTS_DIR_FOR=moon_raid_1=<this folder>`.
 
-**What has been seen.** The replay below runs the scripts from the bridge on, on the content export and with a made-up client: no emulator, no game, no player. In the
-game (56578) the bridge, the hall and Ir Yut's part have each been played to their end once. What Ir Yut does when her song is over killed nobody there: open. Crota has
+**What has been seen.** The replay below runs the scripts, on the content export and with a made-up client: no emulator, no game, no player. In the
+game (56578) the bridge, the hall and Ir Yut's part have each been played to their end once, all with the scripts as
+they were before the opening and the seconds below were taken from the live capture. What Ir Yut does when her song is over killed nobody there: open. Crota has
 been fought and not beaten: he rises, goes from place to place, his Swordbearer comes, and the Oversoul is called when somebody falls. The three times it came down one
 Guardian fell two or three seconds later, not the party: open.
 
@@ -55,7 +56,8 @@ content) and that the bridge is over when the hall begins stand in `activities/d
 | Which encounter belongs to which phase, and which squads, objects, volumes, timers and effects it has | row (by their names) |
 | Where squads stand and what each of an objective's tasks is for | row: the places of the squads and of the tasks' firing areas |
 | How many of a squad come | ours where a row has one cell and no count; `@member_counts` names the ones we set |
-| Every number of seconds, every "no more than so many" | ours: open values, named constants at the top of each file. One is read from the notes' times: that the hall takes seconds, not minutes |
+| The seconds between the pieces of the Hellmouth's and the Abyss' bridge, the Abyss knights' 22 s and 52 s, the two Wizards, Crota's rise, the shut room and his time at a place | one run of the live capture |
+| Every other number of seconds, every "no more than so many" | ours: open values, named constants at the top of each file. One is read from the notes' times: that the hall takes seconds, not minutes |
 | What the sword is, who leaves it, that only it hurts a Gatekeeper, and Crota on his knee | row: it is in those characters and in the sword itself; no script does it |
 | The Hellmouth and the Abyss | what the headers of their files say |
 | The flow of the bridge, of Ir Yut's guards, of Crota's fight | community |
@@ -64,20 +66,25 @@ content) and that the bridge is over when the hall begins stand in `activities/d
 
 ## Open values worth a recording
 
-In the order they would change the scripts most: how long a piece of the lens bridge takes and whether the far plate answers to fewer than three; the length of
-Ir Yut's song and what starts it; the time between Swordbearers, how long Crota stays at each of his three places, and what makes him enrage; how many of each squad
-come and when the next do.
+In the order they would change the scripts most: what the Abyss' darkness snare does to a player, whether its lamps protect from it and what takes it off (not set
+until that is seen); whether the far plate of the lens bridge answers to fewer than three; the length of Ir Yut's song and what starts it; what brings Crota to his
+knee once his shield breaks; the time between Swordbearers and what makes him enrage; how many of each squad come and when the next do.
 
 ## Not written
 
 Each file ends its header with its own list. The larger things: the raid's last version (`sq_final_*`, `obj_finale`, `sq_ogres`, the Gatekeepers in Crota's room),
+the Abyss' darkness snare (`ho_darkness_snare`),
 Crota's performances (`perf_ultra_knight` has no names in the rows), the wall across the chasm (`o_nutblocker`), the `tv_no_rezzing_*` volumes, `o_ghost_hall_door`.
 
 ## Doors, bridges and the way to the third part
 
-One run of the live capture moves these, and the script orders them to 1 once they are made: the eight pieces of the Hellmouth's bridge, the seven of the
-Abyss' bridge, and the Abyss' sigil controller and door controller. The builds are timed as in that run: the Hellmouth's 32 s after its sigil, the Abyss'
-60 s after the plate. The run also powers the Abyss' pieces one by one, which we cannot order, so ours makes each of those then.
+One run of the live capture hides and shows the bridges' pieces with the device's first channel, which we read as its power
+(inferred from that run: 0 gone, 1 there); `set_device_power()` sends it. The Hellmouth's eight pieces are made as the phase
+starts, hidden at the descent, powered one every 4 s from the plate and then raised to 1. The Abyss' seven are made unpowered
+with the maze and powered one every 8.6 s from its plate. The lens bridge's seven are made unpowered, powered one every 3 s (ours)
+from a held plate, raised once all are there and unpowered when it falls. The Abyss' exit door and sigil controller rise when
+somebody is at the finale (ours: what that run waited for is not seen). The power needs the row knobs
+(`D1_AH_SCRIPTS_ROWS_ACTIVITIES`); without them the pieces are seen from the start and only rise.
 
 The Abyss ends at a wall. The server moves the party from there to the Bridge itself (`D1_AH_SCRIPTS_HOST_MOVES`), as the capture's server does.
 

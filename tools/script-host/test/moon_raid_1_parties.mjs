@@ -56,7 +56,7 @@ export const hall = ({ kps = 1.2, turret = 6 } = {}) => { let at, one, two; retu
 }; };
 
 // Ir Yut: out of the pit, the four that guard her from `first` seconds on, `each` seconds apart, then she (need seconds). slow=1: they never die, and she sings to the end, once.
-export const council = ({ kps = 1, first = 25, each = 8, need = 20, slow = 0, stats = {} } = {}) => fresh((w0) => {
+export const council = ({ kps = 1, first = 90, each = 8, need = 20, slow = 0, stats = {} } = {}) => fresh((w0) => {
   let at, open, wipeAt; const G = ["sq_turret_left", "sq_turret_right", "sq_left_wizard", "sq_right_wizard"];
   return (w) => {
     if (w.phase !== "raid1_lens_council_phase" || w.dead) return;
