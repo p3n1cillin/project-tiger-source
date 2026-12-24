@@ -92,8 +92,8 @@ const ITEM_CONTENT_INDEX: usize = 0x24;
 /// Put `element` (a decoded `0x80801732` item) on the board as the reward of the player whose row names `id`.
 /// False when there is no such row or the element has another size.
 pub fn set_reward(b: &mut [u8], id: [u8; 8], element: &[u8]) -> bool {
-    let rows = (0..PLAYER_CAPACITY).map(|i| PLAYER_ROWS + PLAYER_STRIDE * i);
-    let Some(row) = rows.filter(|r| b.len() >= SIZE && b[*r..r + 8] == id).next() else { return false };
+    let mut rows = (0..PLAYER_CAPACITY).map(|i| PLAYER_ROWS + PLAYER_STRIDE * i);
+    let Some(row) = rows.find(|r| b.len() >= SIZE && b[*r..r + 8] == id) else { return false };
     if element.len() != ITEM_ELEMENT_SIZE {
         return false;
     }
