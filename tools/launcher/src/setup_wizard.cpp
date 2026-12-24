@@ -36,6 +36,7 @@
 #include "report_upload.h"
 #include "ui_controls.h"
 #include "d1l/json.h"
+#include "d1l/preflight.h"
 #include "d1l/setup.h"
 #include "ui_draw.h"
 #include "win_util.h"
@@ -999,6 +1000,33 @@ std::vector<std::wstring> runFolderRoots() {
         if (const std::wstring v = d1lw::envVar(name); !v.empty()) roots.push_back(v);
     }
     return roots;
+}
+
+std::wstring dataFolder() { return runFolderRoots().front(); }
+
+std::vector<std::filesystem::path> cleanableStaging() {
+    if (!testerMode()) return {};
+    bool workspaceInEnv = false;
+    for (const wchar_t* name : {L"D1_STAGING", L"D1_WORKSPACE", L"D1_ROOT"}) workspaceInEnv = workspaceInEnv || !d1lw::envVar(name).empty();
+    const std::wstring file = pathsJsonFile();
+    std::string text;
+    bool present = false;
+    // A paths.json that is there but cannot be read (or is empty) may name a workspace: leave everything alone.
+    if (!file.empty() && (!readExisting(file, text, present) || (present && text.empty()))) return {};
+    return d1l::cleanableStaging(text, workspaceInEnv,
+                                 widen(d1l::defaultDataRoot(narrow(d1lw::envVar(L"LOCALAPPDATA")))),
+                                 file.empty() ? std::filesystem::path() : std::filesystem::path(file).parent_path());
+}
+
+std::filesystem::path sessionStaging() {
+    const std::wstring file = pathsJsonFile();
+    return d1l::sessionStaging(file.empty() ? std::string() : d1lw::readFile(file), d1lw::envVar(L"D1_STAGING"), d1lw::envVar(L"D1_WORKSPACE"),
+                               d1lw::envVar(L"D1_ROOT"), std::filesystem::path(file).parent_path());
+}
+
+std::filesystem::path emulatorFolder(const std::wstring& release) {
+    const std::wstring file = pathsJsonFile();
+    return d1l::emulatorFolder(d1lw::envVar(L"D1_SHADPS4"), release, file.empty() ? std::string() : d1lw::readFile(file));
 }
 
 namespace {

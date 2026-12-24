@@ -380,8 +380,48 @@ tower_npcs() { # $1 = the run folder
     export D1_AH_WORLD_TABLE="$table" D1_AH_SENSOR_AUTHORITY=3,1,0
 }
 
+# Refuses a start when the drive of the data folder, of the emulator or of the home folder has less than 1 GB free (on Windows: preflight.cpp).
+# Exit 77: the launcher starts anyway at the next Play, for what was refused (D1_DRIVE_ANYWAY=";mount|use;..."; a passed check
+# forgets it). A free space that cannot be read is skipped.
+check_drives() {
+    local pair use dir out free mount note="drive check:" full="" short="" seen="|"
+    for pair in "for its data|$D1_DATA" "for its data|$D1_DATA/runs" "to run|${D1_EMU:-}" "home|${HOME:-}"; do
+        use="${pair%%|*}"; dir="${pair#*|}"
+        while [[ ! -e "$dir" && "$dir" == */?* ]]; do dir="${dir%/*}"; done
+        out="$(df -Pk "$dir" 2>/dev/null | awk 'NR==2 && match($0, /-?[0-9]+ +[0-9]+% +/) { split(substr($0, RSTART), a, " "); print a[1]; print substr($0, RSTART + RLENGTH) }')" || out=""
+        free="${out%%$'\n'*}"; mount="${out#*$'\n'}"
+        if [[ ! "$free" =~ ^[0-9]+$ ]]; then note="$note $dir free space not readable, skipped ($use);"; continue; fi
+        if [[ "$use" == home ]]; then       # the home folder (settings, logs): only when it is on a drive of its own
+            [[ "$seen" != *"|$mount|"* ]] || continue
+            use="to run"
+        fi
+        seen="$seen$mount|"
+        note="$note $mount $((free / 1024)) MB free ($use);"
+        (( free < 1048576 )) || continue
+        short=1
+        [[ -n "$full" || "${D1_DRIVE_ANYWAY:-}" == *";$mount|$use;"* ]] ||
+            full="Drive $mount is almost full: $((free / 1024)) MB free. Destiny needs at least 1 GB there $use. Free some space first, or press Play again to try anyway."
+    done
+    if [[ -z "$short" ]]; then say "$note -> ok"
+    elif [[ -z "$full" ]]; then say "$note -> refused before; Play pressed again, starting anyway"
+    else
+        say "$note -> refused"
+        printf 'd1-mac: %s\n' "$full" >&2
+        exit 77
+    fi
+}
+
+# The launchers ask for this first, before any step of a Play (one-time setup included): old run folders out, then the drive check.
+cmd_pre_start() {
+    local tool="$HERE/d1_ui_bridge.py"
+    [[ -f "$tool" ]] || tool="$HERE/../linux/d1_ui_bridge.py"
+    python3 -I "$tool" clean "$D1_DATA" || say "old session folders: the clean-up did not run"
+    check_drives
+}
+
 cmd_run() {
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_drives
     check_version
     local bin; bin="$(bin_dir)"
     local want="${1:-orbit}"      # the session, for export_discord_knobs (the relay loop below reuses $1)
@@ -727,6 +767,7 @@ shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_drives
     check_version
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     # tower: on our servers the Tower is Mission 1's own start; the hosted set plays it and goes on to the Tower (relay --session tower).
@@ -1092,7 +1133,7 @@ cmd_running() {
 
 case "${1:-}" in
     prepare) cmd_prepare "${2:-}" ;; net-up) cmd_net_up ;; net-down) cmd_net_down ;;
-    config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;; status) cmd_status ;;
+    config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;; status) cmd_status ;; pre-start) cmd_pre_start ;;
     tune) cmd_tune "${2:-show}" "${3:-}" ;; perfcheck) cmd_perfcheck ;;
     store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;; items-env) cmd_items_env ;;
     *) sed -n '3,30p' "$0"; exit 2 ;;

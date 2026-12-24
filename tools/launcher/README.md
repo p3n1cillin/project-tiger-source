@@ -445,6 +445,17 @@ launcher also tries the allocation itself (a page-file-backed mapping of the nee
 refuses it, that is the same refusal, with the Windows error in the log. When the page-file growth cannot be read it
 logs a line in the events log and starts anyway.
 
+## Free space and old session folders
+
+Before a Play starts any script, the launcher removes old session folders and then checks the drive of its data folder and of the
+emulator: under 1 GB free it says which drive and stops (a second press of Play starts anyway).
+
+Removed: `full-game\` and `contained-boot\` folders in the staging folder named `<stamp>-play-<date>-<time>`, with their play-trace folder
+(on Linux and macOS, `runs/<stamp>[-hosted]`). Kept: the newest 10, the ones a bug report reads, the newest refused start and anything
+changed in the last 24 hours; with less than 5 GB free, only the newest 3 and the ones a bug report reads. Nothing is removed in a lab or
+developer workspace, and caches, player stores, saves and downloads are never touched. A Windows session also keeps only its newest 40
+screenshots.
+
 ## Updates while you play, and client knobs from the server
 
 **Background updates** (the tester release; `update.h`, `update_win.cpp`). While the launcher runs it asks the project's server for the

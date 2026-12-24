@@ -1254,6 +1254,8 @@ while (-not $emu.HasExited -and (Get-Date) -lt $end -and -not (Test-Path -Litera
     $script:EmuWindowSeen = $true
     if ((Get-Date) -ge $nextSnap) {
         $shot++; Snap $h (Join-Path $out ('frame-{0:D3}.png' -f $shot)); $nextSnap = (Get-Date).AddSeconds(15)
+        # A launcher session (play-<date>-<time>) keeps the newest 40: all of them, for hours, filled a tester's drive. A lab run keeps all.
+        if ($shot -gt 40 -and $Name -match '^play-\d{8}-\d{6}$') { Remove-Item -LiteralPath (Join-Path $out ('frame-{0:D3}.png' -f ($shot - 40))) -Force -ErrorAction SilentlyContinue }
     }
     if (-not $OperatorInput -and $taps -lt $TitleTaps -and
         (Get-Date) -ge $started.AddSeconds($TitleDelaySeconds + $taps * $TapIntervalSeconds)) {
