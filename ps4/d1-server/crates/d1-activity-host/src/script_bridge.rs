@@ -2205,8 +2205,8 @@ struct BoardItems {
     seen: std::collections::HashSet<String>,
     /// The players whose item is on the board.
     shown: std::collections::HashSet<[u8; 8]>,
-    next: Instant,
-    until: Instant,
+    next: Option<Instant>,
+    until: Option<Instant>,
 }
 
 struct Run {
@@ -2285,6 +2285,7 @@ struct Run {
     held: VecDeque<SidecarMsg>,
     /// Where each player is and has been, by player key (`None`: a lone client without one).
     whereabouts: BTreeMap<Option<[u8; 8]>, Whereabouts>,
+    way: PartyWay,
     /// The last `active_bundles` sent: both lists, sorted.
     areas_sent: Option<(Vec<u32>, Vec<u32>)>,
     /// The slice set whose sensor list the row table serves (the start's at the join).
@@ -2546,35 +2547,47 @@ pub struct ScriptBridge {
     ambient: Option<AmbientRun>,
 }
 
-/// The way of one player since the run started or the last hard wipe: the slice set it is in (the last with bundles
-/// that it reported, or that the host moved it to), and in which order it first entered each set and bundle.
+/// In which order the party first entered each slice set and each bundle: one order for everybody, so that a player who
+/// joined ahead and walks back into a set new to it is still behind the later ones.
 #[derive(Debug, Clone, Default)]
-struct Whereabouts {
-    at: Option<u32>,
+struct PartyWay {
     sets: BTreeMap<u32, u32>,
     bundles: BTreeMap<u32, u32>,
 }
 
+/// Where one player is: the slice set (the last with bundles that it reported, or that the host moved it to), that set's
+/// place in the [`PartyWay`], and the bundles of all sets it has been in (a joiner: or that lay behind it when it came).
+#[derive(Debug, Clone, Default)]
+struct Whereabouts {
+    at: Option<u32>,
+    reached: u32,
+    been: std::collections::BTreeSet<u32>,
+}
+
 impl Whereabouts {
-    /// A player who joins a party: what it has passed counts as entered before anything of the joiner's own.
+    /// A player who joins a party: until its first report it has passed what the party has.
     fn seeded(passed: &[u32]) -> Self {
-        Self { bundles: passed.iter().map(|b| (*b, 0)).collect(), ..Self::default() }
+        Self { at: None, reached: u32::MAX, been: passed.iter().copied().collect() }
     }
 
-    fn enter(&mut self, set: u32, bundles: impl Iterator<Item = u32>) {
-        let next = self.sets.len() as u32 + 1;
-        let n = *self.sets.entry(set).or_insert(next);
+    fn enter(&mut self, way: &mut PartyWay, set: u32, bundles: impl Iterator<Item = u32>) {
+        let next = way.sets.len() as u32 + 1;
+        self.reached = *way.sets.entry(set).or_insert(next);
         for b in bundles {
-            self.bundles.entry(b).or_insert(n);
+            way.bundles.entry(b).or_insert(self.reached);
+            self.been.insert(b);
+        }
+        // Its first report: what the party entered before this set lies behind it, though it was never there itself.
+        if self.at.is_none() {
+            self.been.extend(way.bundles.iter().filter(|(_, n)| **n <= self.reached).map(|(b, _)| *b));
         }
         self.at = Some(set);
     }
 
-    /// The bundles first entered no later than the set it is in now: back in an earlier set, what came after it is
-    /// ahead of the player again.
-    fn passed(&self) -> impl Iterator<Item = u32> + '_ {
-        let now = self.at.and_then(|set| self.sets.get(&set)).copied().unwrap_or(0);
-        self.bundles.iter().filter(move |(_, n)| **n <= now).map(|(b, _)| *b)
+    /// The bundles it has been in that the party first entered no later than the set it is in now: back in an earlier
+    /// set, what came after it is ahead of the player again.
+    fn passed<'a>(&'a self, way: &'a PartyWay) -> impl Iterator<Item = u32> + 'a {
+        self.been.iter().copied().filter(|b| way.bundles.get(b).is_some_and(|n| *n <= self.reached))
     }
 }
 
@@ -3638,7 +3651,7 @@ impl ScriptBridge {
         let Some(run) = self.run.as_mut() else { return };
         let activity = &run.activity;
         let Some(groups) = activity.slice_groups.get(&region).filter(|g| !g.is_empty()) else { return };
-        run.whereabouts.entry(who).or_default().enter(region, groups.iter().map(|g| activity.bundle_of(*g)));
+        run.whereabouts.entry(who).or_default().enter(&mut run.way, region, groups.iter().map(|g| activity.bundle_of(*g)));
     }
 
     /// The reporting client is in slice set `region`. A report without a key is the lone player's.
@@ -3695,14 +3708,21 @@ impl ScriptBridge {
         true
     }
 
-    /// The party is back after a hard wipe. Each player's way starts again where the respawn puts it: the set of the
-    /// scripts' respawn point, else the phase's, else the set it died in. A later report corrects a player who is elsewhere.
+    /// The party is back after a hard wipe, each player where the respawn puts it: the set of the scripts' respawn point,
+    /// else the phase's, else the set it died in. A later report corrects a player who is elsewhere. What came after that
+    /// set is ahead again; from a set nobody has been in yet the way starts anew.
     fn respawn_areas(&mut self) {
         let Some(run) = self.run.as_ref() else { return };
         let has = |r: &u32| run.activity.slice_groups.get(r).is_some_and(|g| !g.is_empty());
         let set = run.respawn_point.flatten().map(|p| p.0).filter(has).or(run.phase_region.filter(has));
         match set {
-            Some(set) => self.move_everyone(set),
+            Some(set) => {
+                if let Some(run) = self.run.as_mut().filter(|r| !r.way.sets.contains_key(&set)) {
+                    run.way = PartyWay::default();
+                    run.whereabouts.values_mut().for_each(|p| p.been.clear());
+                }
+                self.move_everyone(set);
+            }
             None => {
                 let died: Vec<_> = run.whereabouts.iter().filter_map(|(who, p)| Some((*who, p.at?))).collect();
                 for (who, at) in died {
@@ -3745,7 +3765,7 @@ impl ScriptBridge {
             present = run.whereabouts.keys().copied().collect();
         }
         let each: Vec<std::collections::BTreeSet<u32>> =
-            present.iter().map(|who| run.whereabouts.get(who).into_iter().flat_map(Whereabouts::passed).collect()).collect();
+            present.iter().map(|who| run.whereabouts.get(who).into_iter().flat_map(|p| p.passed(&run.way)).collect()).collect();
         let passed: Vec<u32> = each.split_first().map_or_else(Vec::new, |(first, rest)| {
             first.iter().filter(|b| rest.iter().all(|s| s.contains(b))).copied().collect()
         });
@@ -4128,6 +4148,7 @@ impl ScriptBridge {
             wire_disagreed: false,
             held: VecDeque::new(),
             whereabouts: Default::default(),
+            way: Default::default(),
             areas_sent: None,
             list_slice: start,
             public_slice_logged: Vec::new(),
@@ -4478,11 +4499,12 @@ impl ScriptBridge {
     fn board_items_due(&mut self, now: Instant) {
         let Some(run) = self.run.as_mut() else { return };
         let Some(board) = run.board_items.as_mut() else { return };
-        if now < board.next {
+        let until = *board.until.get_or_insert(now + Duration::from_secs(18));
+        if board.next.is_some_and(|next| now < next) {
             return;
         }
-        board.next = now + Duration::from_secs(1);
-        if now >= board.until || run.lifetime_state >= 7 {
+        board.next = Some(now + Duration::from_secs(1));
+        if now >= until || run.lifetime_state >= 7 {
             run.board_items = None;
             return;
         }
@@ -5048,11 +5070,6 @@ impl ScriptBridge {
                         run.move_reached = false;
                         run.moved_in = None;
                         run.cine_set = None;
-                        // Everyone respawns behind: every way starts again (`respawn_areas`, at the wipe's end).
-                        for place in run.whereabouts.values_mut() {
-                            place.sets.clear();
-                            place.bundles.clear();
-                        }
                         run.areas_sent = None;
                     }
                     self.set_lifetime();
@@ -5849,15 +5866,14 @@ impl ScriptBridge {
         }
         run.rewarded = true;
         if let Some(p) = self.granted.as_ref().filter(|_| self.scoreboard && outcome == ActivityOutcome::Completed) {
-            let now = Instant::now();
             // Unreadable, and not just absent: an earlier grant could not be told from this one's, so no item is shown.
             run.board_items = match std::fs::read_to_string(p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => None,
                 read => Some(BoardItems {
                     seen: read.unwrap_or_default().lines().map(str::to_owned).collect(),
                     shown: Default::default(),
-                    next: now + Duration::from_secs(1),
-                    until: now + Duration::from_secs(18),
+                    next: None,
+                    until: None,
                 }),
             };
         }
@@ -9592,10 +9608,31 @@ pub(crate) mod tests {
         // It leaves again: what the two are both beyond is passed.
         b.player_left(joiner, t);
         assert_eq!(areas_sent(&shared).pop().unwrap(), (vec![30], vec![10, 11, 20, 30]));
+        // Another joins ahead, straight into 27, and walks back into 26, which is new to it: 27 is ahead of it again.
+        b.on_client_message(&join(4), 165, HOST, t);
+        let ahead = player_key_bytes(&b.players[3]).unwrap();
+        report(&shared, &mut b, ahead, 27, t);
+        assert_eq!(report(&shared, &mut b, ahead, 26, t), (vec![20, 30], vec![10, 11, 20]));
+        b.player_left(ahead, t);
         // The one behind leaves: its area stops.
         assert_eq!(report(&shared, &mut b, k[0], 28, t).0, [10, 40, 30]);
         b.player_left(k[1], t);
         assert_eq!(areas_sent(&shared).pop().unwrap(), (vec![10, 40], vec![10, 11, 20, 30, 40]));
+    }
+
+    #[test]
+    fn a_player_who_joins_ahead_does_not_hold_the_areas_behind() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t, k) = split_run(&shared, 2);
+        // One is in 27, the other still in 25. A third joins and is first seen in 27, never in 26.
+        report(&shared, &mut b, k[0], 26, t);
+        report(&shared, &mut b, k[0], 27, t);
+        b.on_client_message(&join(3), 165, HOST, t);
+        let joiner = player_key_bytes(&b.players[2]).unwrap();
+        assert_eq!(report(&shared, &mut b, joiner, 27, t), (vec![30, 10, 11], vec![10, 11]));
+        // The one behind walks through 26: everybody is beyond it.
+        report(&shared, &mut b, k[1], 26, t);
+        assert_eq!(report(&shared, &mut b, k[1], 27, t), (vec![30], vec![10, 11, 20, 30]));
     }
 
     #[test]
@@ -9614,7 +9651,13 @@ pub(crate) mod tests {
     #[test]
     fn after_a_wipe_the_way_starts_where_the_party_respawns() {
         // (the phase's region, where the party dies, the areas once it is back)
-        for (phase, died, back) in [(25, 26, (vec![10, 11], vec![10, 11])), (26, 26, (vec![20], vec![20])), (99, 26, (vec![20], vec![20]))] {
+        for (phase, died, back) in [
+            (25, 26, (vec![10, 11], vec![10, 11])),
+            (26, 26, (vec![20], vec![10, 11, 20])),
+            (99, 26, (vec![20], vec![10, 11, 20])),
+            // nobody has been in 28 yet: the way starts anew there
+            (28, 26, (vec![10, 40], vec![10, 40])),
+        ] {
             let shared = Arc::new(Mutex::new(Shared::default()));
             let (mut b, mut t, k) = split_run(&shared, 1);
             run_for(&mut b, &mut t, 30.0, &mut Vec::new());

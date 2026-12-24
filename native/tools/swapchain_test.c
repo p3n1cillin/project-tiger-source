@@ -11,6 +11,8 @@ static uint64_t flags;
 static int handles[8], semaphore;
 
 D1Settings g_set;
+static u64 pages_gen = 1;
+u64 d1_gpu_pages_gen(void) { return pages_gen; }
 void d1_log(const char* fmt, ...) {}
 void d1_draw_lock(void) { assert(!locked); locked = 1; }
 void d1_draw_unlock(void) { assert(locked); locked = 0; }
@@ -66,7 +68,29 @@ static void check(VkResult first, VkResult second, int attempts) {
     assert(r == results[calls - 1]);
     assert(idx == (r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR ? 1 : UINT32_MAX));
 }
+// D1_DIRECT_VSHARP: an address only for a range wholly inside one shared import, and only while the maps are unchanged
+static void direct_address(void) {
+    u64 dev = 0;
+    vk.imp[0] = (struct Import){.va = 0x10000, .len = 0x8000, .dev = 0x900000};
+    vk.nimp = 1;
+    vk.imp_gen = pages_gen;
+    assert(!d1_vk_guest_dev(0x10100, 0x100, &dev) && dev == 0x900100);
+    assert(!d1_vk_guest_dev(0x17f00, 0x100, &dev) && d1_vk_guest_dev(0x17f00, 0x101, &dev));  // past the end
+    assert(d1_vk_guest_dev(0xfff0, 0x20, &dev) && d1_vk_guest_dev(0x18000, 4, &dev) && d1_vk_guest_dev(0x10000, ~0ull, &dev));
+    pages_gen++;  // unmapped or remapped since
+    assert(d1_vk_guest_dev(0x10100, 0x100, &dev));
+    vk.imp_gen = pages_gen;
+    vk.imp[0].mirror = 1;
+    assert(d1_vk_guest_dev(0x10100, 0x100, &dev));
+    vk.imp[0].mirror = 0;
+    geo.on = 1;
+    assert(d1_vk_guest_dev(0x10100, 0x100, &dev));
+    geo.on = 0;
+    vk.nimp = 0;
+}
+
 int main(void) {
+    direct_address();
     // which functions may be asked of vkGetDeviceProcAddr (a layer can answer for the others wrongly)
     assert(!device_level("vkGetPhysicalDeviceSurfaceSupportKHR") && !device_level("vkGetPhysicalDeviceFormatProperties"));
     assert(!device_level("vkEnumeratePhysicalDevices") && !device_level("vkCreateInstance") && !device_level("vkCreateDevice"));

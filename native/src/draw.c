@@ -183,6 +183,7 @@ static struct {
     u64 sh_dev;            // its device address
     u8* sh_gpu;            // the GPU's own memory: each batch's part is copied there before it is submitted
     int sh_ok;
+    u64 vsharp_direct;
     _Alignas(128) u32 sh_from, sh_to;  // the part of it the batch being recorded still has to copy there
     u64 stencil_copies, writebacks, wb_early;
     // guest memory the command stream wrote during this batch
@@ -1078,6 +1079,7 @@ static void wb_read(u64 a, u64 n) {
 // the memory a buffer descriptor names; 0: not one (a pair of pointers has no data format)
 static int vsharp_range(const u32* v, u64* a, u64* n) {
     if ((v[3] >> 30) || !(v[3] & 7) || !(v[3] >> 15 & 15)) return 0;
+    if (v[1] & 0x8000u) return 0;  // holds a device address (encode_direct)
     u32 stride = (v[1] >> 16) & 0x3fff;
     *a = v[0] | (u64)(v[1] & 0xffff) << 32;
     *n = (u64)v[2] * (stride ? stride : 1);
@@ -1235,7 +1237,7 @@ static int dma_dst_overlap(u64 a, u64 len) {
     return 0;
 }
 static int g_nstreams;
-static int snap_vsharp(u32* v);
+static int snap_vsharp(u32* v, int proven);
 // A descriptor table dumped by the constant engine. Flattened shaders took their copy of the
 // tables when their draws were recorded, so the dump just goes to game memory (the caller writes
 // it), as on the real GPU; where it went is remembered, so that a buffer a later draw reads there,
@@ -1365,12 +1367,44 @@ static void streams_bounds(void) {
         if (g_streams[i].b > g_shi) g_shi = g_streams[i].b;
     }
 }
+// A switch that is on only when set to 1: unset, 0 and anything else are off.
+static int env_on(const char* name) {
+    const char* e = getenv(name);
+    return e && !strcmp(e, "1");
+}
+// D1_DIRECT_VSHARP=1: shaders read buffers in the game's memory by device address, without the page table.
+int d1_draw_direct_vsharp(void) {
+    static int on = -1;
+    // (not with the split check: it compares blocks as the reader left them)
+    if (on < 0) on = env_on("D1_DIRECT_VSHARP") && !env_on("D1_DRAW_SPLIT_CHECK");
+    return on;
+}
+// Put the device address of the V#'s memory in place of its guest address, marked by address bit 47 (never set in a
+// guest address; GcnShaderIn.direct_vsharp). The shader reads nothing past the V#'s declared size and 16 bytes. 0: left as it
+// was, and the shader goes through the page table. Only on the thread that records the draw: the address is of the
+// maps as they are then.
+static int encode_direct(u32* v) {
+    if ((v[3] >> 30) || !(v[3] & 7) || v[2] > 0x1000000 || (v[1] & 0x8000u)) return 0;
+    u64 base = v[0] | (u64)(v[1] & 0xffff) << 32;
+    u32 stride = (v[1] >> 16) & 0x3fff;
+    u64 bytes = (u64)v[2] * (stride ? stride : 1), dev;
+    if (!base || (base & 3) || !bytes) return 0;
+    bytes = (bytes + 16 + 3) & ~3ull;  // the last record may be fetched past its stride (mem_loads_vsharp); whole dwords
+    if (bytes >> 32) return 0;
+    if (d1_vk_guest_dev(base, bytes, &dev) || (dev & 3) || dev + bytes >= 1ull << 47) return 0;
+    v[0] = (u32)dev;
+    v[1] = (v[1] & 0xffff0000u) | (u32)(dev >> 32) | 0x8000u;
+    D.vsharp_direct++;
+    return 1;
+}
 // A buffer descriptor (V#) at v whose memory is inside a command stream: copy that memory into
-// the shadow ring now and point the descriptor at the copy. Needs D.m held.
-static int snap_vsharp(u32* v) {
+// the shadow ring now and point the descriptor at the copy. proven: a shader is known to use v
+// as a V#, so memory that isn't copied may be read directly (encode_direct). Needs D.m held.
+static int snap_vsharp(u32* v, int proven) {
     // a buffer descriptor: type bits 0, a destination swizzle, a sane record count (pointer
     // pairs in user data can otherwise look like one)
     if ((v[3] >> 30) || !(v[3] & 7) || v[2] > 0x1000000) return 0;
+    if (v[1] & 0x8000u) return 0;  // already a device address
     u64 base = v[0] | (u64)(v[1] & 0xffff) << 32;
     if (!base || (base & 3)) return 0;
     P.n_snap++;
@@ -1378,10 +1412,10 @@ static int snap_vsharp(u32* v) {
     if (!room && g_ndumps) {
         u64 end = 0;
         gen = in_dump(base, &end);
-        if (!gen) return 0;
-        room = end - base;  // at least what the dump wrote; more if the memory after it is valid
+        if (gen) room = end - base;  // at least what the dump wrote; more if the memory after it is valid
     }
-    if (!room) return 0;
+    // (split: the recorder does this, direct_record; this thread is ahead of it, and of any remap)
+    if (!room) return proven && !d1_split && d1_draw_direct_vsharp() && encode_direct(v);
     if (d1_split ? d1_draw_dma_overlap(base, 16) : D.ndma && dma_dst_overlap(base, 16)) return 0;  // a DMA copy into it is still to run
     u32 stride = (v[1] >> 16) & 0x3fff;
     u64 bytes = (u64)v[2] * (stride ? stride : 1);
@@ -1494,10 +1528,11 @@ static u64 in_dump(u64 a, u64* end) {
     *end = g_dumps[k].b;
     return g_dumps[k].gen;
 }
-static void snap_user_vsharps(u32* u) {
-    if ((!g_nstreams && !g_ndumps) || !D.sh_ok) return;
+// proven: ShaderEnt.user_vsharp_mask
+static void snap_user_vsharps(u32* u, u16 proven) {
+    if (!D.sh_ok || (!g_nstreams && !g_ndumps && !(proven && d1_draw_direct_vsharp()))) return;
     for (int i = 0; i + 3 < 16; i++)
-        if (snap_vsharp(&u[i])) i += 3;
+        if (snap_vsharp(&u[i], proven >> i & 1)) i += 3;
 }
 
 // User data with 64-bit pointers into a dumped table: point them at the draw's own copy.
@@ -1916,10 +1951,14 @@ typedef struct {
     u32 prim, stream_index;       // stream_index: the index list is in a command stream
     u32 sh_to;                    // copies made so far, up to this draw's
     u32 buf_at, nbuf;             // DrawBufs, at data + buf_at
+    u32 ndirect;                  // DrawDirects, after them
     _Alignas(16) u32 data[];      // per stage: 8 words for each image, then 4 for each sampler
 } DrawMsg;
 static DrawBuf g_buf[2 * GCN_MAX_FLAT_VSHARP + 8];
 static u32 g_nbuf;
+typedef struct { u32 at, v[4]; } DrawDirect;  // a V# of a flat block (at: its place in the shadow buffer)
+static DrawDirect g_direct[2 * GCN_MAX_FLAT_VSHARP];
+static u32 g_ndirect;
 
 // ------------------------------------------------------------------------------------------
 // render targets
@@ -3890,7 +3929,7 @@ int d1_draw_flatten(void) { return D.sh_ok; }
 // sees memory at this point. Returns its guest address (0 if the shader has none).
 // The last block made for a shader in this batch: when the next draw's loads read the same
 // values, it reuses that block (and the buffer copies already made for it).
-static struct { const ShaderEnt* e; u64 batch, ga, dgen; u32* raw; u32 cap; } g_fc[4096];
+static struct { const ShaderEnt* e; u64 batch, ga, dgen, mgen; u32* raw; u32 cap; } g_fc[4096];  // mgen: the maps its device addresses are of
 static u32 g_flat_tmp[4096];
 // the dynamic state last set in the command buffer being recorded (GPU thread only)
 typedef struct {
@@ -4054,7 +4093,10 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
         if (g_nwb) for (int i = 0; i < e->nvsh; i++) wb_read_vsharp(blk + e->vsh[i]);
         for (int i = 0; i < e->nvsh; i++) geo_vsharp(blk + e->vsh[i]);
     }
-    if (g_fc[h].e == e && g_fc[h].batch == P.batch && g_fc[h].raw && (!g_fc[h].dgen || g_fc[h].dgen == g_dump_gen) &&
+    int direct = d1_draw_direct_vsharp(), queued = direct && d1_split;
+    u64 mgen = direct ? d1_gpu_pages_gen() : 0;
+    // queued: the recorder writes into the block, and needs the V#s as they are in it: a new one for every draw
+    if (!queued && g_fc[h].e == e && g_fc[h].batch == P.batch && g_fc[h].raw && (!g_fc[h].dgen || g_fc[h].dgen == g_dump_gen) && g_fc[h].mgen == mgen &&
         !memcmp(g_fc[h].raw, blk, e->flat_dwords * 4u)) {
         P.flat_reuse++;
         return g_fc[h].ga;
@@ -4080,17 +4122,36 @@ static u64 flat_fill(const ShaderEnt* e, const u32* user) {
     P.off += need;
     g_fc[h].ga = ga;
     g_fc[h].dgen = 0;
-    if (g_nstreams || g_ndumps) {
+    g_fc[h].mgen = mgen;
+    if (g_nstreams || g_ndumps || d1_draw_direct_vsharp()) {
         u64 before = P.dump_snaps;
-        for (int i = 0; i < e->nvsh; i++) snap_vsharp(blk + e->vsh[i]);
+        for (int i = 0; i < e->nvsh; i++) snap_vsharp(blk + e->vsh[i], 1);
         if (P.dump_snaps != before) g_fc[h].dgen = g_dump_gen;
     }
     memcpy(D.sh_map + at, blk, e->flat_dwords * 4u);
+    for (int i = 0; queued && i < e->nvsh; i++) {
+        DrawDirect* q = &g_direct[g_ndirect++];
+        q->at = at + e->vsh[i] * 4u;
+        memcpy(q->v, blk + e->vsh[i], 16);
+    }
     P.flat_fills++;
     P.flat_dwords_total += e->flat_dwords;
     return ga;
 }
 
+// The recorder's half of D1_DIRECT_VSHARP with a split: addresses taken now, from the current maps. A V# left
+// alone (copied, unmapped, or remapped and not yet imported) is read through the page table.
+static void direct_record(u32* user, u16 proven) {
+    for (int i = 0; i + 3 < 16; i++)
+        if (proven >> i & 1) { encode_direct(&user[i]); i += 3; }
+}
+static void direct_blocks(const DrawDirect* q, u32 n) {
+    u32 v[4];
+    for (u32 i = 0; i < n; i++) {
+        memcpy(v, q[i].v, 16);
+        if (encode_direct(v)) memcpy(D.sh_map + q[i].at, v, 8);
+    }
+}
 static void msg_buf(const u32* v, u64 flags) {
     u64 a, n;
     if (!vsharp_range(v, &a, &n)) return;
@@ -4118,15 +4179,17 @@ static u32 draw_prepare(DrawMsg* h, const u32* sh, const u32* uc, ShaderEnt* vs,
         h->buf_at += (u32)(stage_images(stages[s]) * 8 + stage_samplers(stages[s]) * 4);
     }
     h->stream_index = di->index_addr && in_stream(di->index_addr);
-    g_nbuf = 0;
+    g_nbuf = g_ndirect = 0;
     for (int i = 0; i < 16; i += 4) { msg_buf(&h->user[0][i], 0); msg_buf(&h->user[1][i], 0); }
-    snap_user_vsharps(h->user[0]); snap_user_vsharps(h->user[1]);
+    snap_user_vsharps(h->user[0], vs ? vs->user_vsharp_mask : 0);
+    snap_user_vsharps(h->user[1], ps ? ps->user_vsharp_mask : 0);
     redirect_user_dumps(h->user[0]); redirect_user_dumps(h->user[1]);
     h->flat[0] = flat_fill(vs, h->raw[0]);
     h->flat[1] = flat_fill(ps, h->raw[1]);
     h->nbuf = g_nbuf;
+    h->ndirect = g_ndirect;
     h->sh_to = P.off;
-    return (u32)(sizeof *h + h->buf_at * 4 + g_nbuf * sizeof(DrawBuf));
+    return (u32)(sizeof *h + h->buf_at * 4 + g_nbuf * sizeof(DrawBuf) + g_ndirect * sizeof(DrawDirect));
 }
 static void draw_fill(DrawMsg* m, const DrawMsg* h, const DrawImages* img) {
     *m = *h;
@@ -4139,6 +4202,7 @@ static void draw_fill(DrawMsg* m, const DrawMsg* h, const DrawImages* img) {
         for (int i = 0; i < ns; i++, w += 4) memcpy(w, g_smp[s][i], 16);
     }
     memcpy(w, g_buf, h->nbuf * sizeof(DrawBuf));
+    memcpy(w + h->nbuf * (sizeof(DrawBuf) / 4), g_direct, h->ndirect * sizeof(DrawDirect));
 }
 // D1_DRAW_SPLIT_CHECK=1: after each draw wait for the recorder, then read everything again, at the moment the draw
 // would have read it without a split, and compare that with what the recorder got, byte for byte. Slow.
@@ -4556,10 +4620,16 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
             for (u32 i = 0; i < m->nbuf; i++) if (bufs[i].n & BUF_GEO) d1vk_geo_use(bufs[i].a, bufs[i].n & ~(BUF_GEO | BUF_WB));
             memcpy(uv, m->user[0], 64); memcpy(up, m->user[1], 64);
             fv = m->flat[0]; fp = m->flat[1];
+            if (d1_draw_direct_vsharp()) {
+                direct_record(uv, vs ? vs->user_vsharp_mask : 0);
+                direct_record(up, ps ? ps->user_vsharp_mask : 0);
+                direct_blocks((const DrawDirect*)(bufs + m->nbuf), m->ndirect);
+            }
         } else {
             memcpy(uv, users[0], 64); memcpy(up, users[1], 64);
             for (int i = 0; i < 16; i += 4) { geo_vsharp(&uv[i]); geo_vsharp(&up[i]); }
-            if (D.sh_ok) { snap_user_vsharps(uv); snap_user_vsharps(up); }
+            snap_user_vsharps(uv, vs ? vs->user_vsharp_mask : 0);
+            snap_user_vsharps(up, ps ? ps->user_vsharp_mask : 0);
             if (D.sh_ok) { redirect_user_dumps(uv); redirect_user_dumps(up); }
             fv = flat_fill(vs, users[0]); fp = flat_fill(ps, users[1]);
         }
@@ -4883,7 +4953,7 @@ static void pcache_save(void) {
 
 int d1_draw_init(void) {
     D.dev = d1vk_device();
-    D.merge_passes = !getenv("D1_NO_PASS_MERGE");
+    D.merge_passes = !env_on("D1_NO_PASS_MERGE");
     for (int i = 0; i < NSLOT; i++) {
         Slot* sl = &D.slot[i];
         VkCommandPoolCreateInfo cpi = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, d1vk_queue_family()};
@@ -5066,6 +5136,8 @@ void d1_draw_stats(void) {
     if (d1_draw_flatten())
         d1_log("[draw] flattened loads: %lu per-draw blocks (%lu KB), %lu reused from the draw before, %lu without room; %lu table dumps went straight to game memory; %lu batches ended early for room",
                P.flat_fills, P.flat_dwords_total / 256, P.flat_reuse, P.flat_bad, P.ce_flat, D.why[7]);
+    if (d1_draw_flatten())
+        if (D.vsharp_direct) d1_log("[draw] D1_DIRECT_VSHARP: %lu buffer descriptors given a device address", D.vsharp_direct);
     if (d1_draw_flatten())
         d1_log("[draw] flattened draws: %lu with loads left reading tables from memory; %lu buffers read from table-dump memory copied at draws, %lu dumps copied for user-data pointers",
                g_unflat_draws, P.dump_snaps, P.dump_copies);

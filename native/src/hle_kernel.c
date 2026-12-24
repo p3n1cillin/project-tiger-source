@@ -1286,6 +1286,7 @@ static void gpu_pages_set(u64 va, u64 len, u64 phys) {
     }
     __atomic_add_fetch(&g_pages_gen, 1, __ATOMIC_RELEASE);
 }
+u64 d1_gpu_pages_gen(void) { return __atomic_load_n(&g_pages_gen, __ATOMIC_ACQUIRE); }
 // The current direct-memory maps (for Vulkan import); returns how many, sets *gen.
 int d1_gpu_regions(u64* gen, u64 (*out)[4], int max) {
     pthread_mutex_lock(&mem_lock);
