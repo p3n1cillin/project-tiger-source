@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { RowReports, installRowReportVerbs, overCells } from "../src/row_reports.mjs";
+import { RowReports, installRowReportVerbs, overCells, splitSquad } from "../src/row_reports.mjs";
 
 const types = { Squad: 1, Actor: 2, Objective: 3, Object: 4, Lifetime: 16, HopOn: 24, PlayerMonitor: 28, TriggerGroup: 30, Machine: 40 };
 const itemKey = (bundle, typeIndex) => `${bundle}:${typeIndex}`;
@@ -240,12 +240,11 @@ it("splits a squad's bodies over its cells as the content has them", () => {
   assert.deepEqual([4, 5].map((n) => overCells([1, 2], n)), [[1, 3], [2, 3]], "never fewer of a kind than before");
   assert.deepEqual(overCells([1, 1, 1, 1], 1), [1, 0, 0, 0]);
   assert.deepEqual(overCells([0, 0], 2), [2, 0]);
-  const cells = new Map([[itemKey(9, 5), [1, 2]]]);
-  const own = new RowReports({ writer: {}, world: { at: () => undefined } }, types, itemKey, undefined, cells);
-  const squad = (state, typeIndex = 5) => ({ kind: "squad", item: rowOf(1, typeIndex), state });
-  assert.deepEqual(own.outgoing(squad({ wave: 0, bodies: 3 })).state, { wave: 0, bodies: 3, roster: [1, 2] });
-  for (const other of [squad({ bodies: 3, roster: [3, 0] }), squad({ bodies: 0 }), squad({ wave: 0 }), squad({ bodies: 3 }, 6)]) {
-    assert.equal(own.outgoing(other), other, "the script's own counts, nobody, no order yet, one cell");
+  const squad = (state) => ({ kind: "squad", item: rowOf(1, 5), state });
+  assert.deepEqual(splitSquad(squad({ wave: 0, bodies: 3 }), [1, 2]).state, { wave: 0, bodies: 3, roster: [1, 2] });
+  for (const [other, cells] of [[{ bodies: 3, roster: [3, 0] }, [1, 2]], [{ bodies: 0 }, [1, 2]], [{ wave: 0 }, [1, 2]], [{ bodies: 3 }]]) {
+    const change = squad(other);
+    assert.equal(splitSquad(change, cells), change, "the script's own counts, nobody, no order yet, one cell");
   }
 });
 

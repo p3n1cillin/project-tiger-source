@@ -72,22 +72,27 @@ export function overCells(cells, bodies) {
   return out;
 }
 
+// A squad's change as it goes out, in every activity (D1_AH_SCRIPTS_SQUAD_CELLS). cells: the bodies each cell has in the
+// content, for a squad with more than one.
+export function splitSquad(change, cells) {
+  const { bodies, roster } = change.state ?? {};
+  return cells && bodies > 0 && roster === undefined ? { ...change, state: { ...change.state, roster: overCells(cells, bodies) } } : change;
+}
+
 // Whether any of the settings that D1_AH_SCRIPTS_ROWS_ACTIVITIES keeps to its activities is on in this one.
 export const rowsOn = () =>
-  ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "SQUAD_CELLS", "CARRIERS"].some((k) => process.env[`D1_AH_SCRIPTS_${k}`] === "1");
+  ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "CARRIERS"].some((k) => process.env[`D1_AH_SCRIPTS_${k}`] === "1");
 
 const byWriter = new WeakMap();
 const installed = new WeakSet();
 
 export class RowReports {
-  // named: which squad a named member is of (named_members.mjs), when the session keeps that. cells: the bodies each
-  // cell of a squad has in the content, by the squad's key, for the squads with more than one.
-  constructor(runtime, types, itemKey, named, cells = new Map()) {
+  // named: which squad a named member is of (named_members.mjs), when the session keeps that.
+  constructor(runtime, types, itemKey, named) {
     this.runtime = runtime;
     this.types = types;
     this.itemKey = itemKey;
     this.named = named;
-    this.cells = cells;
     this.clear();
     byWriter.set(runtime.writer, this);
   }
@@ -114,17 +119,11 @@ export class RowReports {
   }
 
   // A change as it goes out. An object: what can be carried has its command first, and a device that is to be at its
-  // position at once has its own in place of the one that moves it there. A squad of several cells: its bodies split over
-  // them. The lifetime: where the party comes back.
+  // position at once has its own in place of the one that moves it there. The lifetime: where the party comes back.
   outgoing(change) {
     if (change.kind === "lifetime") {
       this.lifetime = change;
       return this.respawnPoint === undefined ? change : { ...change, state: { ...change.state, respawnPoint: this.respawnPoint } };
-    }
-    if (change.kind === "squad") {
-      const cells = this.cells.get(this.itemKey(change.item.bundle, change.item.typeIndex));
-      const { bodies, roster } = change.state ?? {};
-      return cells && bodies > 0 && roster === undefined ? { ...change, state: { ...change.state, roster: overCells(cells, bodies) } } : change;
     }
     if (change.kind !== "object" || !change.state?.present) return change;
     const key = this.itemKey(change.item.bundle, change.item.typeIndex);

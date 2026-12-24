@@ -1088,11 +1088,10 @@ fn activity_list(v: Option<&str>) -> Vec<u32> {
 }
 
 /// The settings `D1_AH_SCRIPTS_ROWS_ACTIVITIES` keeps to its activities and the script sidecar reads as well.
-const ROW_SETTINGS: [&str; 6] = [
+const ROW_SETTINGS: [&str; 5] = [
     "D1_AH_SCRIPTS_SQUAD_GENERATION",
     "D1_AH_SCRIPTS_HOP_ONS",
     "D1_AH_SCRIPTS_OBJECT_STATES",
-    "D1_AH_SCRIPTS_SQUAD_CELLS",
     "D1_AH_SCRIPTS_ABILITIES",
     "D1_AH_SCRIPTS_CARRIERS",
 ];
