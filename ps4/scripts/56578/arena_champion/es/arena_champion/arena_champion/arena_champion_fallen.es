@@ -51,23 +51,6 @@ arena_champion_squadwait cw_12
 arena_champion_squadwait cw_13
 arena_champion_squadwait cw_14
 
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
-def squads_low(squads, groups, n):
-    ok = true
-    left = 0
-    for sq in squads:
-        if not squad_gone(sq):
-            if not sq.was_reported_alive():
-                ok = false
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            if not squad_gone(sq):
-                if not sq.was_reported_alive():
-                    ok = false
-                left = left + sq.alive_count()
-    return ok and left <= n
-
 def arm_squad(sq):
     sq.set_objective(main_objective)
     main_objective.add_squad(sq)
@@ -257,7 +240,7 @@ def r4_wave2():
     place_group([vandal_blade_squads[1], vandal_major_squads[0], captain_major_squads[1]])
 
 def r4_wave2_down():
-    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], vandal_squads[0], vandal_squads[1], servitor_squads[0], servitor_squads[1], servitor_major_squads[0], captain_major_squads[0], vandal_major_squads[0], captain_major_squads[1]], [vandal_blade_squads])
+    return squads_dead([vandal_blade_squads[1], vandal_major_squads[0], captain_major_squads[1]], [])
 
 def r4_wave3():
     place_group([servitor_major_squads[1], captain_major_squads[2]])
@@ -297,6 +280,3 @@ def dome_down():
 
 def dome_up():
     fallen_dome.set_device_position(1)
-
-def r4_wave1_low():
-    return squads_low([dreg_squads[0], dreg_squads[1], dreg_squads[2], vandal_squads[0], vandal_squads[1], vandal_blade_squads[0], servitor_squads[0], servitor_squads[1], servitor_major_squads[0], captain_major_squads[0]], [], 2)

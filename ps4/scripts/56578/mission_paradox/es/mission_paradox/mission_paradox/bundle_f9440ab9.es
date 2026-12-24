@@ -233,21 +233,23 @@ script sc_waves():
     wave_1_rear_squads[0].place()
     carry_mark(wave_1_rear_squads[1])
     wave_1_rear_squads[1].place()
-    sleep_until_timeout(squads_dead([sniper_squad], [wave_1_forward_squads, wave_1_rear_squads]), 220)  # read from recordings of the original, one observation
+    sleep_until(squads_dead([sniper_squad, wave_1_forward_squads[0], wave_1_forward_squads[1], wave_1_rear_squads[0], wave_1_rear_squads[1]], []))
     carry_mark(wave_2_forward_assault_squad)
     wave_2_forward_assault_squad.place()
     carry_mark(wave_2_forward_sniper_squad)
     wave_2_forward_sniper_squad.place()
-    sleep_until(squads_dead([sniper_squad, wave_2_forward_assault_squad, wave_2_forward_sniper_squad], [wave_1_forward_squads, wave_1_rear_squads]))
+    sleep_until_timeout(group_dead([wave_2_forward_assault_squad, wave_2_forward_sniper_squad]), 60)  # read from recordings of the original, one observation
     carry_mark(wave_2_rear_squads[0])
     wave_2_rear_squads[0].place()
+    sleep_until(squads_dead([wave_2_forward_assault_squad, wave_2_forward_sniper_squad], []))
     carry_mark(wave_2_rear_squads[1])
     wave_2_rear_squads[1].place()
-    sleep_until(squads_dead([wave_2_rear_squads[0], wave_2_rear_squads[1]], []))
+    sleep_until_timeout(squads_dead([], [wave_2_rear_squads]), 15)  # read from recordings of the original, one observation
     carry_mark(wave_3_forward_squads[0])
     wave_3_forward_squads[0].place()
     carry_mark(wave_3_forward_squads[1])
     wave_3_forward_squads[1].place()
+    sleep_until(squads_dead([wave_2_rear_squads[0], wave_2_rear_squads[1]], []))
     sleep_until(squads_dead([wave_3_forward_squads[0], wave_3_forward_squads[1]], []))
     carry_mark(wave_3_rear_squads[0])
     wave_3_rear_squads[0].place()
@@ -272,3 +274,7 @@ def waves_cleared():
 
 def boss_dead():
     return squads_dead([boss_squad], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sniper_squad.area_entered()

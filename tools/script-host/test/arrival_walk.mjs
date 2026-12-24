@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The walk arrival_waits.test.mjs does: every wait for a spot in the main() of every phase script of every world, and which later area
+// would prove that a party is past it (waits inside the encounter .es files are not walked). Text and the content export only.
+
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { bundlesPathFor } from "../src/session.mjs";
+import { SPOT_IN } from "../tools/strike-gen/arrival.mjs";
+
+export const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
+export const fnv = (s) => [...s].reduce((h, c) => (Math.imul(h, 0x01000193) ^ c.charCodeAt(0)) >>> 0, 0x811c9dc5);
+const groupOf = (name) => (name.startsWith("0x") ? Number(name) : /^bundle_[0-9a-f]{8}$/.test(name) ? parseInt(name.slice(7), 16) : fnv(name)) >>> 0;
+export const worlds = existsSync(SCRIPTS) ? readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es", w, `${w}.es`))) : [];
+const SPOT = /^[\w.\[\]]+\.(reached|is_triggered|was_entered|test_any_inside)\(\)$/;
+
+// Every phase: its place waits, and the bundles of the first later area that lies past them and proves itself. A bundle proves nothing
+// when an earlier phase's area or the slice the spot lies in loads it, or when the party may already be in a slice that loads it: the
+// script, up to the phase's last spot wait (earlier phases included), uses a bundle beyond its phase's areas, which the client serves
+// only from such a slice. `proof` is empty when there is none.
+export function phasesOf(world) {
+  const dir = join(SCRIPTS, world, "es", world);
+  const root = readFileSync(join(dir, `${world}.es`), "utf8");
+  const data = JSON.parse(readFileSync(bundlesPathFor(world), "utf8"));
+  const { slices } = data;
+  const region = [...root.matchAll(/^@phase\("(\w+)",\s*("?)(\w+)\2/gm)].map((m) => ({ name: m[1], hash: m[3].startsWith("0x") ? Number(m[3]) : fnv(m[3]) }));
+  const file = new Map([...root.matchAll(/^(\w+) (\w+)\r?$/gm)].map((m) => [m[2], m[1]]));
+  const own = new Map();
+  const rowBundles = new Map(); // row name -> the bundles that have a row of that name
+  for (const b of data.bundles) for (const r of b.rows) rowBundles.set(r.name, (rowBundles.get(r.name) ?? new Set()).add(Number(b.bundle) >>> 0));
+  for (const f of readdirSync(join(dir, world)).filter((f) => f.endsWith(".es"))) {
+    const text = readFileSync(join(dir, world, f), "utf8");
+    const at = /^@activity_bundle\(("?)(\w+)\1\)/m.exec(text);
+    if (at) own.set(f.slice(0, -3), { group: groupOf(at[2]), text });
+  }
+  const loads = (r) => slices.find((s) => s.region_hash === r.hash)?.bundles ?? [];
+  const used = new Set(); // bundles the phases so far have used
+  return region.flatMap((here, i) => {
+    const path = join(dir, world, `${file.get(here.name)}.esp`);
+    if (!existsSync(path)) return [];
+    const mission = readFileSync(path, "utf8");
+    // [the first phase whose area is past the spot, the slice set the spot lies in]
+    const [min, spotSlice] = SPOT_IN[`${world} ${i + 1}`] ?? [i + 2, undefined];
+    const waits = placeWaits(mission, own);
+    const lines = mainLines(mission);
+    const last = waits.length ? lines.findLastIndex((l) => l === `sleep_until(${waits.at(-1).cond})`) : lines.length;
+    const uses = (some) => {
+      for (const line of some) {
+        // an arrival term is what this rule decides, not evidence
+        for (const [, word] of line.replace(/( or )?\b\w+\.entered\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
+          if (own.has(word)) used.add(own.get(word).group);
+          else if (rowBundles.get(word)?.size === 1) used.add([...rowBundles.get(word)][0]);
+        }
+      }
+    };
+    uses(lines.slice(0, last));
+    const near = new Set(region.slice(0, i + 1).flatMap(loads));
+    const inSpot = new Set(slices.find((s) => s.slice_set === spotSlice)?.bundles ?? []);
+    for (const group of used) if (!near.has(group)) for (const s of slices) if (s.bundles.includes(group)) s.bundles.forEach((b) => inSpot.add(b));
+    const excluded = [...own].filter(([, e]) => inSpot.has(e.group)).map(([name]) => name);
+    uses(lines.slice(last));
+    let proof = [];
+    let at;
+    for (let j = min - 1; j < region.length && proof.length === 0; j++) {
+      const earlier = new Set(region.slice(0, j).flatMap(loads));
+      if (region[j].hash === here.hash) continue;
+      proof = [...own].filter(([, e]) => loads(region[j]).includes(e.group) && !earlier.has(e.group) && !inSpot.has(e.group)).map(([name]) => name);
+      at = j + 1;
+    }
+    return [{ phase: i + 1, proof, at: proof.length ? at : undefined, excluded, own, mission, path, waits }];
+  });
+}
+
+const mainLines = (mission) => mission.slice(mission.indexOf("script main():")).split(/\r?\n/).map((l) => l.replace(/\s*#.*$/, "").trim()).filter(Boolean);
+
+// The waits of a phase's main() that wait for a spot: { cond, key (the spots' names), last (only spot or timed waits follow) }.
+export function placeWaits(mission, own) {
+  const lines = mainLines(mission);
+  const spot = (c) => {
+    if (SPOT.test(c)) return true;
+    const call = /^(?:(\w+)\.)?(\w+)\(\)$/.exec(c);
+    const text = call && (call[1] ? own.get(call[1])?.text : mission);
+    const body = text && new RegExp(`^def ${call[2]}\\(\\):\\r?\\n    return (.+?)\\r?$`, "m").exec(text)?.[1];
+    return Boolean(body) && body.split(" or ").every(spot);
+  };
+  // every way out of the wait asks for a spot, alone or with something else (`spot.reached() and x.ready()`)
+  const place = (line) => {
+    const cond = /^sleep_until\((.*)\)$/.exec(line)?.[1];
+    const ways = cond?.split(" or ").filter((c) => !c.endsWith(".entered()"));
+    const spots = ways?.map((c) => c.split(" and ").find(spot));
+    return spots?.length && spots.every(Boolean) ? { cond, key: spots.map((c) => c.replace(SPOT, (all) => all.slice(0, all.lastIndexOf(".")))).join("+") } : undefined;
+  };
+  const waits = lines.filter((l) => /^(sleep_until|fight|while)\b/.test(l));
+  return waits.flatMap((line, k) => {
+    const found = place(line);
+    return found ? [{ ...found, last: waits.slice(k + 1).every(place) }] : [];
+  });
+}

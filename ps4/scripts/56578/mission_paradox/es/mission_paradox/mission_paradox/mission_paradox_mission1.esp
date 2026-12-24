@@ -23,6 +23,7 @@ mission_paradox_objective open_vault_objective
 nav_point gate_nav_point
 mission_paradox_objective explore_vault_objective
 encounter_handle bundle_795379bc
+encounter_handle bundle_f93d2241
 
 script init(): pass
 
@@ -39,9 +40,10 @@ script main():
     bundle_795379bc.open_gate()
     bundle_795379bc.arm_gate()
     baby_ruins_trigger.reset()
-    sleep_until(bundle_795379bc.gate_reached() or baby_ruins_trigger.is_triggered())  # ours: inferred from the row names
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(bundle_795379bc.gate_reached() or baby_ruins_trigger.is_triggered() or bundle_f93d2241.entered())  # ours: inferred from the row names
     open_vault_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     open_vault_objective.finish()
     explore_vault_objective.announce()
-    sleep_until(baby_ruins_trigger.is_triggered())
+    sleep_until(baby_ruins_trigger.is_triggered() or bundle_f93d2241.entered())
     explore_vault_objective.finish()

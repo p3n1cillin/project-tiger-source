@@ -16,6 +16,7 @@ player_monitor penthouse_monitor
 trigger_volume dialog_030_010_start_volume
 player_trigger dialog_030_010_start_trigger bind(dialog_030_010_start_volume)
 encounter_handle bundle_b3107af0
+encounter_handle bundle_88fb49f0
 
 script init(): pass
 
@@ -27,6 +28,7 @@ script main():
     pitbull_penthouse_goto_objective.announce()
     pitbull_penthouse_goto_objective._player_objective.nav_point_activate(pitbull_penthouse_goto_nav_point)  # waypoint: by analogy (ours)
     bundle_b3107af0.begin_courtyard()
-    sleep_until(penthouse_monitor.test_any_inside())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(penthouse_monitor.test_any_inside() or bundle_88fb49f0.entered())
     pitbull_penthouse_goto_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pitbull_penthouse_goto_objective.finish()

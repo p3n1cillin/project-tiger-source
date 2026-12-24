@@ -258,16 +258,19 @@ script sc_fallen():
     fight([sq_fallen_init, sq_vex, sq_vex_snipers])
     place_group([sq_ledge01, sq_ledge02, sq_ledge_sniper01])
     place_group([sq_ledge03, sq_ledge_sniper02])
-    place_group([sq_shock_daggers01, sq_shock_daggers02])
-    place_group([sq_shock_shanks01, sq_shock_shanks02])
     sleep_until(group_dead([sq_ledge01, sq_ledge02, sq_ledge_sniper01]))
     place_group([sq_lower01])
-    sleep_until(group_dead([sq_ledge03, sq_lower01, sq_ledge_sniper02, sq_shock_daggers01, sq_shock_daggers02, sq_shock_shanks01, sq_shock_shanks02]))
+    sleep_until(group_dead([sq_ledge03, sq_lower01, sq_ledge_sniper02]))
+    place_group([sq_shock_daggers01, sq_shock_daggers02])
+    place_group([sq_shock_shanks01, sq_shock_shanks02])
+    sleep_until(group_dead([sq_shock_daggers01, sq_shock_daggers02]))
+    sleep_until(group_dead([sq_shock_shanks01, sq_shock_shanks02]))
     place_group([sq_skiff01])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     place_group([sq_drop01])
     place_group([sq_drop02])
-    sleep_until(group_dead([sq_drop01, sq_drop02]))
+    sleep_until(group_dead([sq_drop01]))
     place_group([sq_skiff02])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
+    sleep_until(group_dead([sq_drop02]))
     fallen_done = true
 
 def fallen_cleared():

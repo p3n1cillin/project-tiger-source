@@ -169,13 +169,12 @@ script sc_outer():
     sleep_until(pt_enter_bubble.is_triggered())
     place_group([sq_outer_beast[0], sq_outer_beast[1], sq_outer_beast[2]])
     place_group([sq_outer_ring[0], sq_outer_ring[2]])
-    place_group([sq_outer_troll[0], sq_outer_troll[1], sq_outer_troll[4]])
     sleep_until(group_dead([sq_outer_beast[0], sq_outer_beast[1], sq_outer_beast[2]]))
     place_group([sq_outer_ring[1]])
     sleep_until_timeout(group_dead([sq_outer_ring[0], sq_outer_ring[1], sq_outer_ring[2]]), 85)  # read from recordings of the original, one observation
     place_group([sq_outer_troll[2]])
     sleep_until(group_dead([sq_outer_ring[0], sq_outer_ring[1], sq_outer_ring[2]]))
-    place_group([sq_outer_troll[3], sq_outer_troll[5]])
+    place_group([sq_outer_troll[0], sq_outer_troll[1], sq_outer_troll[3], sq_outer_troll[4], sq_outer_troll[5]])
     sleep_until(group_dead([sq_outer_troll[0], sq_outer_troll[1], sq_outer_troll[2], sq_outer_troll[3], sq_outer_troll[4], sq_outer_troll[5]]))
     outer_done = true
 

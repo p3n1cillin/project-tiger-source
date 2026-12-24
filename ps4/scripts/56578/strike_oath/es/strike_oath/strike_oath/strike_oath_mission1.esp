@@ -37,7 +37,7 @@ script main():
     enc_oath_bridge.begin_bridge()
     sleep_until(enc_oath_bridge.bridge_cleared())
     pt_talkytalky.reset()
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_talkytalky.is_triggered() or enc_oath_bunker.entered())
     pobj_gotobunker.nav_point_clear()  # waypoint: by analogy (ours)
     done(pobj_gotobunker)

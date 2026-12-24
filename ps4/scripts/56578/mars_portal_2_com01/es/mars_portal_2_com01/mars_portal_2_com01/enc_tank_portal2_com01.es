@@ -81,7 +81,7 @@ mars_portal_2_com01_squadwait cw_28
 mars_portal_2_com01_squadwait cw_29
 
 # The wait on a squad (ours, see mars_portal_2_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 def squads_low(squads, groups, n):
     ok = true
     left = 0
@@ -300,7 +300,8 @@ script sc_staging():
     fight([sq_staging_support2, sq_staging_support3])
     place_group([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center])
     place_group([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right])
-    sleep_until(group_dead([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center, sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right]))
+    sleep_until(group_dead([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center]))
+    sleep_until(group_dead([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right]))
     staging_done = true
 
 def staging_cleared():
@@ -328,8 +329,10 @@ script sc_repair():
     place_group([sq_repair_ultra_reinf_support2a])
     sleep_until(group_dead([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a]))
     place_group([sq_repair_ultra_reinf_support2])
+    place_group([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a])
     sleep_until(group_dead([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a]))
-    fight([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo])
+    place_group([sq_repair_ultra_reinf_ammo])
+    sleep_until(group_dead([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo]))
     fight([sq_tank_taken_middle_center_hold, sq_tank_taken_middle_center_hold_named, sq_tank_taken_exit])
     fight([sq_tank_taken_bossroom_anchor, sq_tank_taken_bossroom_fodder, sq_tank_cabal_bossroom_defenders])
     wait_fall(sq_repair_ultra_gladiator__ultra_gladiator)
@@ -337,3 +340,7 @@ script sc_repair():
 
 def repair_cleared():
     return repair_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_tank_taken_upper.area_entered()

@@ -490,3 +490,7 @@ script sc_scan_end():
     sleep_until(scan_use.is_active())
     sleep(6)  # ours: the scan's length is not observed
     o_scanogre.set_device_position(1)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_oath_silo1.area_entered()

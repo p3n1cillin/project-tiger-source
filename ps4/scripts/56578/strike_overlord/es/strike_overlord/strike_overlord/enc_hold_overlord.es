@@ -283,15 +283,13 @@ script sc_tank():
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_anchor_back.reset()
-    place_group([sq_tank_sentries, sq_tank_frontguard])
-    sleep_until_timeout(group_dead([sq_tank_sentries, sq_tank_frontguard]), 15)  # read from recordings of the original, one observation
-    place_group([sq_tank_backguard])
-    place_group([sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c])
-    place_group([sq_tank])
+    fight([sq_tank_sentries, sq_tank_frontguard])
     sleep_until(pt_anchor_back.is_triggered())
-    sleep_until(group_dead([sq_tank_sentries, sq_tank_frontguard]))
-    place_group([sq_named_gladiator, sq_named_centurion])
-    sleep_until(group_dead([sq_tank_backguard, sq_named_gladiator, sq_named_centurion, sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c]))
+    place_group([sq_tank_backguard, sq_named_gladiator, sq_named_centurion])
+    place_group([sq_tank])
+    place_group([sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c])
+    sleep_until(group_dead([sq_tank_backguard, sq_named_gladiator, sq_named_centurion]))
+    sleep_until(group_dead([sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c]))
     fight([sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c])
     fight([sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c])
     wait_fall(sq_tank__tank)

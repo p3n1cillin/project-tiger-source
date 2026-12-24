@@ -159,3 +159,7 @@ script sc_fight():
 
 def fight_cleared():
     return hold_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return _sq_front_room_floor_fodder.area_entered()

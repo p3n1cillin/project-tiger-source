@@ -141,23 +141,6 @@ cosmo_portal_2_squadwait cw_46
 cosmo_portal_2_squadwait cw_47
 
 # The wait on a squad (ours, see cosmo_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
-def squads_low(squads, groups, n):
-    ok = true
-    left = 0
-    for sq in squads:
-        if not squad_gone(sq):
-            if not sq.was_reported_alive():
-                ok = false
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            if not squad_gone(sq):
-                if not sq.was_reported_alive():
-                    ok = false
-                left = left + sq.alive_count()
-    return ok and left <= n
-
 def carry_mark(sq):
     if sq == sq_fallen_initial01:
         cw_0.mark()
@@ -456,12 +439,11 @@ def begin_ground():
 script sc_ground():
     place_group([sq_fallen_initial01, sq_fallen_captain01, sq_fallen_sniper01, sq_fallen_sniper02])
     place_group([sq_fallen_initial02, sq_fallen_captain02])
-    place_group([sq_fallen_initial03, sq_fallen_captain03])
-    place_group([sq_fallen_captain05])
     sleep_until(group_dead([sq_fallen_initial01, sq_fallen_captain01]))
     place_group([sq_fallen_initial02_major, sq_fallen_sniper03, sq_fallen_sniper04])
     sleep_until(group_dead([sq_fallen_initial02, sq_fallen_initial02_major, sq_fallen_captain02]))
-    place_group([sq_fallen_initial03_major, sq_fallen_captain03_major, sq_fallen_sniper05, sq_fallen_sniper06])
+    place_group([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major, sq_fallen_sniper05, sq_fallen_sniper06])
+    place_group([sq_fallen_captain05])
     sleep_until(group_dead([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major]))
     place_group([sq_fallen_captain04, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1])
     sleep_until(group_dead([sq_fallen_captain04, sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1]))
@@ -486,8 +468,9 @@ script sc_majors():
     place_group([sq_phase02_reinforce01_1])
     sleep_until(group_dead([sq_phase02_initial01, sq_phase02_initial02, sq_phase02_initial03, sq_phase02_initial04]))
     place_group([sq_objective_major00, sq_objective_major00_adds])
+    place_group([sq_phase02_reinforce02, sq_phase02_reinforce02_1])
     sleep_until(group_dead([sq_objective_major00, sq_objective_major00_adds]))
-    place_group([sq_objective_major01, sq_objective_major01_adds, sq_phase02_reinforce02, sq_phase02_reinforce02_1])
+    place_group([sq_objective_major01, sq_objective_major01_adds])
     sleep_until(group_dead([sq_objective_major01, sq_objective_major01_adds]))
     majors_done = true
 
@@ -503,10 +486,10 @@ script sc_array():
     sleep_until(group_dead([sq_objective_groundsquad01, sq_objective_groundsquad02]))
     place_group([sq_dropship_fallen01, sq_objective_dropsquad01, sq_objective_dropsquad02])
     sleep_until_timeout(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]), 45)  # read from recordings of the original, one observation
-    place_group([sq_objective_dropsquad03, sq_objective_dropsquad04])
-    place_group([sq_objective_dropsquad05, sq_objective_dropsquad06])
+    place_group([sq_objective_dropsquad03])
     sleep_until(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]))
-    place_group([sq_dropship_fallen02])
+    place_group([sq_dropship_fallen02, sq_objective_dropsquad04])
+    place_group([sq_objective_dropsquad05, sq_objective_dropsquad06])
     sleep_until(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]))
     place_group([sq_dropship_fallen03])
     sleep_until(group_dead([sq_objective_dropsquad05, sq_objective_dropsquad06]))
@@ -537,12 +520,9 @@ script sc_end():
     sleep_until(group_dead([sq_objective_endsquad]))
     sleep_until(pt_hivetrash01.is_triggered())
     place_group([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_fallen_trash00, sq_fallen_trash01, sq_fallen_trash02])
-    place_group([sq_hive_trash04, sq_hive_trash05, sq_hive_trash06])
-    sleep_until(squads_low([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_fallen_trash00, sq_fallen_trash01, sq_fallen_trash02], [], 2))
-    place_group([sq_fallen_trash05, sq_fallen_trash06])
-    sleep_until(pt_hivetrash02.is_triggered())
     sleep_until(group_dead([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_fallen_trash00, sq_fallen_trash01, sq_fallen_trash02]))
-    place_group([sq_hive_trash03, sq_fallen_trash03, sq_fallen_trash04, sq_fallen_trash_boss01, sq_fallen_trash_boss02])
+    sleep_until(pt_hivetrash02.is_triggered())
+    place_group([sq_hive_trash03, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash03, sq_fallen_trash04, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02])
     sleep_until(group_dead([sq_hive_trash03, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash03, sq_fallen_trash04, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02]))
     end_done = true
 

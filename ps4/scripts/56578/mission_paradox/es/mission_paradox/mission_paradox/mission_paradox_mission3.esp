@@ -23,6 +23,7 @@ trigger_volume gate_volume
 player_trigger gate_trigger bind(gate_volume)
 mission_paradox_objective destroy_taken_objective
 encounter_handle bundle_f93d2241
+encounter_handle bundle_f9440ab9
 
 script init(): pass
 
@@ -40,4 +41,5 @@ script main():
     bundle_f93d2241.drop_effect()
     destroy_taken_objective.finish()
     gate_trigger.reset()
-    sleep_until(gate_trigger.is_triggered())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(gate_trigger.is_triggered() or bundle_f9440ab9.entered())

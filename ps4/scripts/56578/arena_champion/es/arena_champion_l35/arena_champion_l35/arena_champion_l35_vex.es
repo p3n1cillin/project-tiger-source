@@ -214,7 +214,7 @@ def r2_wave3():
     place_group([minotaur_squads[1]])
 
 def r2_wave3_down():
-    return squads_dead([hobgoblin_squads[1], minotaur_squads[1]], [])
+    return squads_dead([minotaur_squads[1]], [])
 
 def r2_twist_begin():
     r2_twist.wake()

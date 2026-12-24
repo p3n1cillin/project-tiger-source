@@ -10,6 +10,7 @@
 # trigger never fires. The public instance's content in slice 96 is not ours and is not written.
 
 quest_infidel_goto_nav cliff_trigger_volume_objective
+encounter_handle bundle_bd3354e6
 
 script init(): pass
 
@@ -17,5 +18,6 @@ script complete(): pass
 
 script main():
     cliff_trigger_volume_objective.announce()
-    sleep_until(cliff_trigger_volume_objective.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(cliff_trigger_volume_objective.reached() or bundle_bd3354e6.entered())
     cliff_trigger_volume_objective.finish()

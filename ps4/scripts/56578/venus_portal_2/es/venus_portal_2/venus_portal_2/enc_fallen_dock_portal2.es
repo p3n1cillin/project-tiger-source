@@ -197,8 +197,9 @@ def begin_clear():
 script sc_clear():
     place_group([sq_fallen01, sq_fallen02])
     place_group([sq_vex01, sq_vex02])
-    place_group([sq_vex_top, sq_vex_snipers])
-    sleep_until(group_dead([sq_fallen01, sq_fallen02, sq_vex01, sq_vex02, sq_vex_top, sq_vex_snipers]))
+    sleep_until(group_dead([sq_fallen01, sq_fallen02]))
+    sleep_until(group_dead([sq_vex01, sq_vex02]))
+    fight([sq_vex_top, sq_vex_snipers])
     clear_done = true
 
 def clear_cleared():
@@ -227,9 +228,8 @@ script sc_defend():
     place_group([sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02])
     place_group([sq_cloud01, sq_cloud02])
     sleep_until(group_dead([sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02]))
-    place_group([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers])
-    place_group([sq_cloud03])
-    sleep_until(group_dead([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers]))
+    fight([sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers])
+    place_group([sq_cloud03])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     fight([sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02])
     place_group([sq_cloud04])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
     fight([sq_tier2_hobgoblins, sq_tier2_hydra])

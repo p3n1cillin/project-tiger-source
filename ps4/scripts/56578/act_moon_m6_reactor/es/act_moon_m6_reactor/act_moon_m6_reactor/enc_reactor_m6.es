@@ -292,3 +292,7 @@ def boss_cleared():
 
 def arm_reactor():
     sp_specops_reactor.arm()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_entry_trooper_a.area_entered()

@@ -13,6 +13,7 @@
 act_venus_m02_southern_tides_goto_area_nav ch2m2_enter_bubble
 act_venus_m02_southern_tides_objective_nav ch2m2_collect_loot
 location headlands
+encounter_handle enc_southern_tides_m02
 
 script init(): pass
 
@@ -25,7 +26,8 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     ch2m2_enter_bubble.announce()
-    sleep_until(ch2m2_enter_bubble.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(ch2m2_enter_bubble.reached() or enc_southern_tides_m02.entered())
     ch2m2_enter_bubble.finish()
     ch2m2_collect_loot.announce()
     sleep(10)  # open value: ours, nothing observed says what completes the loot objective

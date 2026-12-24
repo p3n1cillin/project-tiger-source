@@ -147,15 +147,17 @@ script sc_deck():
     pt_lockdown.reset()
     place_group([sq_performance01, sq_performance02, sq_performance03])
     place_group([sq_anchor, sq_guard01, sq_guard02])
-    place_group([sq_fodder01, sq_fodder02, sq_rabbit])
-    place_group([sq_rush])
     sleep_until(group_dead([sq_performance01, sq_performance02, sq_performance03]))
     place_group([sq_named_centurion])
     sleep_until(group_dead([sq_anchor, sq_named_centurion, sq_guard01, sq_guard02]))
-    place_group([sq_named_wizard])
-    sleep_until(group_dead([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard, sq_rush]))
+    fight([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard])
     sleep_until(pt_lockdown.is_triggered())
+    fight([sq_rush])
     deck_done = true
 
 def deck_cleared():
     return deck_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_performance01.area_entered()

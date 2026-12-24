@@ -382,3 +382,7 @@ script sc_shard():
     specops_moon_anomaly.o_traveler_shard.delete_object()
     sleep(11)  # open value: from one capture run
     specops_moon_anomaly.o_darkness.delete_object()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_dark_ritual.area_entered()

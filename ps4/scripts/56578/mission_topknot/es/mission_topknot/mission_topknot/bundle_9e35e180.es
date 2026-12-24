@@ -65,3 +65,7 @@ def wait_fall(boss):
 
 def place_courtyard():
     place_squads([summoner1_squad, summoner2_squad, summoner3_squad, sentry1_squad, sentry2_squad, sentry4_squad], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return summoner1_squad.area_entered()

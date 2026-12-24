@@ -78,23 +78,6 @@ strike_tracker_squadwait cw_31
 strike_tracker_squadwait cw_32
 strike_tracker_squadwait cw_33
 
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
-def squads_low(squads, groups, n):
-    ok = true
-    left = 0
-    for sq in squads:
-        if not squad_gone(sq):
-            if not sq.was_reported_alive():
-                ok = false
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            if not squad_gone(sq):
-                if not sq.was_reported_alive():
-                    ok = false
-                left = left + sq.alive_count()
-    return ok and left <= n
-
 def arm_squad(sq):
     sq.set_objective(obj_northern_tides)
 
@@ -348,17 +331,11 @@ script sc_approach():
     pt_trigger_lower_steps.reset()
     pt_trigger_upper_steps.reset()
     pt_cave_approach.reset()
-    place_squads([sq_vex_mid, sq_vex_sniper], [sq_vex_near, sq_vex_far, sq_vex_hill])
-    place_group([sq_cyclops_crush])
-    sleep_until(squads_dead([sq_vex_mid, sq_vex_sniper], [sq_vex_near, sq_vex_far, sq_vex_hill]))
+    fight([sq_vex_mid, sq_vex_sniper], [sq_vex_near, sq_vex_far, sq_vex_hill])
     sleep_until(pt_trigger_lower_steps.is_triggered())
-    place_squads([], [sq_cyclops])
-    sleep_until(squads_low([sq_cyclops_crush], [sq_cyclops], 2))
-    place_group([sq_skiff_trench])
+    fight([sq_cyclops_crush], [sq_cyclops])
     sleep_until(pt_trigger_upper_steps.is_triggered())
-    sleep_until(squads_dead([sq_cyclops_crush], [sq_cyclops]))
-    place_squads([sq_skiff_steps, sq_skiff_tank], [sq_taken, sq_steps_drop])
-    sleep_until(squads_dead([sq_skiff_trench, sq_skiff_steps, sq_skiff_tank], [sq_taken, sq_steps_drop]))
+    fight([sq_skiff_trench, sq_skiff_steps, sq_skiff_tank], [sq_taken, sq_steps_drop])
     sleep_until(pt_cave_approach.is_triggered())
     place_squads([sq_spider, sq_cave_captain, sq_cave_dreg0, sq_cave_dreg1, sq_cave_dreg2], [])
     wait_fall(sq_spider__tank)

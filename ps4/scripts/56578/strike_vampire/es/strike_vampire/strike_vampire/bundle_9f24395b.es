@@ -567,18 +567,11 @@ script sc_bay():
     overlook_player_trigger.reset()
     bay_player_trigger.reset()
     sleep_until(hall_player_trigger.is_triggered())
-    place_group([sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals])
-    place_group([sq_near_balcony_snipers])
-    place_group([sq_far_right_dregs, sq_front_right_captain, sq_mid_right_captain])
-    sleep_until_timeout(group_dead([sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals]), 305)  # read from recordings of the original, one observation
-    place_group([sq_far_balcony_sniper_center, sq_far_balcony_sniper_right])
+    fight([sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals], [])
     sleep_until(overlook_player_trigger.is_triggered())
-    sleep_until(group_dead([sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals]))
-    place_group([sq_far_balcony_sniper_left])
-    sleep_until(group_dead([sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right, sq_near_balcony_snipers]))
+    fight([sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right, sq_near_balcony_snipers], [])
     sleep_until(bay_player_trigger.is_triggered())
-    place_group([sq_front_right_vandals, sq_mid_right_vandals, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks])
-    sleep_until(group_dead([sq_front_right_vandals, sq_far_right_dregs, sq_mid_right_vandals, sq_front_right_captain, sq_mid_right_captain, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks]))
+    fight([sq_front_right_vandals, sq_far_right_dregs, sq_mid_right_vandals, sq_front_right_captain, sq_mid_right_captain, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks], [])
     bay_done = true
 
 def bay_cleared():

@@ -13,6 +13,7 @@
 act_cosmo_m6_rasputin_goto_nav sp_objective_goto
 encounter_handle bundle_51f665ba
 encounter_handle bundle_6071a5f0
+encounter_handle bundle_bc9a36c7
 
 script init(): pass
 
@@ -24,5 +25,6 @@ script main():
     sp_objective_goto.announce()
     bundle_51f665ba.place_tank()
     bundle_6071a5f0.place_road()
-    sleep_until(sp_objective_goto.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(sp_objective_goto.reached() or bundle_bc9a36c7.entered())
     sp_objective_goto.finish()

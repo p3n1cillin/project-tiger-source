@@ -283,3 +283,7 @@ def hydra_down():
 
 def upper_cleared():
     return pit_door_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_overlook_hobgoblin.area_entered()

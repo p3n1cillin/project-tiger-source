@@ -85,3 +85,7 @@ script sc_transept():
 
 def cleared():
     return spine_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return o_notch_boss.area_entered()

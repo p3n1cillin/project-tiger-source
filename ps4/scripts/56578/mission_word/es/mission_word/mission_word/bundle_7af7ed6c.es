@@ -223,3 +223,7 @@ def arm_intel():
 
 def hideout_reached():
     return pm_hideout.test_any_inside()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_fallen_defense[0].area_entered()

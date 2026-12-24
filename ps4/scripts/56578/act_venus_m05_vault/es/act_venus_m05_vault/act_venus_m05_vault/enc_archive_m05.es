@@ -143,13 +143,13 @@ script sc_fight():
     pt_archive01.reset()
     sleep_until(pt_archive01.is_triggered())
     place_squads([sq_downstairs01, sq_downstairs02], [])
-    arm_squad(sq_upper_sniper)
-    sq_upper_sniper.set_task("0x9FF81187")  # as recorded
-    sq_upper_sniper.place()
     arm_squad(sq_downstairs_shanks)
     sq_downstairs_shanks.set_task("0xDD2300F0")  # ours (name match)
     carry_mark(sq_downstairs_shanks)
     sq_downstairs_shanks.place()
+    arm_squad(sq_upper_sniper)
+    sq_upper_sniper.set_task("0x9FF81187")  # as recorded
+    sq_upper_sniper.place()
     sleep_until_timeout(group_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02]), 25)  # read from recordings of the original, one observation
     place_group([sq_anchor_vault01])
     sleep_until_timeout(group_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02]), 5)  # read from recordings of the original, one observation
@@ -158,8 +158,13 @@ script sc_fight():
     sq_back_mc.set_task("0x5DD69983")  # as recorded
     carry_mark(sq_back_mc)
     sq_back_mc.place()
-    sleep_until(group_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02, sq_anchor_vault01, sq_anchor_vault02, sq_back_mc]))
+    sleep_until(squads_dead([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02], []))
+    sleep_until(squads_dead([sq_anchor_vault01, sq_anchor_vault02, sq_back_mc], []))
     fight_done = true
 
 def cleared():
     return fight_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_downstairs_shanks.area_entered()

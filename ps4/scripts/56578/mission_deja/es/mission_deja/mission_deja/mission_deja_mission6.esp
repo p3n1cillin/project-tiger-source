@@ -28,6 +28,7 @@ device strength_door_d_device
 device strength_door_e_device
 device launchtubes_door_a_device
 encounter_handle bundle_63e75cfa
+encounter_handle bundle_f3b33635
 
 script init(): pass
 
@@ -45,6 +46,7 @@ script main():
     launchtubes_door_a_device.set_device_position(1)
     bundle_63e75cfa.begin_ambush()
     quarantine_trigger.reset()
-    sleep_until(quarantine_trigger.is_triggered())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(quarantine_trigger.is_triggered() or bundle_f3b33635.entered())
     pick_up_key_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     pick_up_key_objective.finish()

@@ -281,14 +281,14 @@ def begin_waves():
 script sc_waves():
     carry_mark(wave_1_skirmisher_squads[0])
     wave_1_skirmisher_squads[0].place()
-    carry_mark(wave_1_skirmisher_squads[3])
-    wave_1_skirmisher_squads[3].place()
-    carry_mark(wave_1_hunter_squads[0])
-    wave_1_hunter_squads[0].place()
     carry_mark(wave_1_skirmisher_squads[1])
     wave_1_skirmisher_squads[1].place()
     carry_mark(wave_1_skirmisher_squads[2])
     wave_1_skirmisher_squads[2].place()
+    carry_mark(wave_1_hunter_squads[0])
+    wave_1_hunter_squads[0].place()
+    carry_mark(wave_1_skirmisher_squads[3])
+    wave_1_skirmisher_squads[3].place()
     sleep_until(squads_dead([wave_1_skirmisher_squads[0], wave_1_skirmisher_squads[1], wave_1_skirmisher_squads[2]], []))
     carry_mark(wave_1_boss_squad)
     wave_1_boss_squad.place()
@@ -337,7 +337,8 @@ script sc_waves():
     wave_3_sniper_squads[2].place()
     carry_mark(wave_3_sniper_squads[3])
     wave_3_sniper_squads[3].place()
-    sleep_until(squads_dead([wave_3_secondary_squads[0]], [wave_3_primary_squads, wave_3_anchor_squads, wave_3_sniper_squads]))
+    sleep_until(squads_dead([wave_3_primary_squads[0], wave_3_primary_squads[1], wave_3_primary_squads[2], wave_3_anchor_squads[0], wave_3_anchor_squads[1], wave_3_anchor_squads[2], wave_3_sniper_squads[0], wave_3_sniper_squads[1]], []))
+    sleep_until(squads_dead([wave_3_primary_squads[3], wave_3_primary_squads[4], wave_3_primary_squads[5], wave_3_anchor_squads[3], wave_3_secondary_squads[0], wave_3_sniper_squads[2], wave_3_sniper_squads[3]], []))
     carry_mark(wave_3_secondary_squads[1])
     wave_3_secondary_squads[1].place()
     sleep_until(squads_dead([wave_3_secondary_squads[1]], []))
@@ -345,3 +346,7 @@ script sc_waves():
 
 def waves_cleared():
     return waves_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return wave_1_skirmisher_squads[0].area_entered()

@@ -281,7 +281,8 @@ def begin_second():
 script sc_second():
     place_group([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
     place_group([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
-    sleep_until(group_dead([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b, sq_atriumupper_cabal01, sq_atriumupper_cabal02]))
+    sleep_until(group_dead([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b]))
+    sleep_until(group_dead([sq_atriumupper_cabal01, sq_atriumupper_cabal02]))
     place_group([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
     sleep_until_timeout(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b]), 10)  # read from recordings of the original, one observation
     place_group([sq_gate02_cabal03, sq_gate02_cabal04])

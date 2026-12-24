@@ -234,19 +234,18 @@ def begin_approach():
     sc_approach.wake()
 
 script sc_approach():
-    place_group([sq_equipment01, sq_equipment02, sq_equipment03])
+    fight([sq_equipment01, sq_equipment02, sq_equipment03], [])
+    pt_hall.reset()
+    sleep_until(pt_hall.is_triggered())
+    place_squads([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03], [])
     arm_squad(sq_control_servitor)
     sq_control_servitor.set_task("0x2CC3F813")  # ours (name match)
     carry_mark(sq_control_servitor)
     sq_control_servitor.place()
-    place_group([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03])
-    sleep_until(group_dead([sq_equipment01, sq_equipment02, sq_equipment03]))
-    pt_hall.reset()
-    sleep_until(pt_hall.is_triggered())
+    sleep_until(squads_dead([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor], []))
     pt_right_mc.reset()
     sleep_until(pt_right_mc.is_triggered())
-    place_group([sq_control_right_mc])
-    sleep_until(group_dead([sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor, sq_control_right_mc]))
+    fight([sq_control_right_mc], [])
     pt_left_mc.reset()
     sleep_until(pt_left_mc.is_triggered())
     fight([sq_control_left_mc], [])
@@ -258,7 +257,6 @@ script sc_throne():
     pt_front_throne.reset()
     sleep_until(pt_front_throne.is_triggered())
     place_squads([sq_throne_front], [])
-    place_group([sq_throne_captain])
     arm_squad(sq_throne_back)
     sq_throne_back.set_task("0xA054CB6B")  # ours (name match)
     carry_mark(sq_throne_back)
@@ -266,10 +264,14 @@ script sc_throne():
     sleep_until(squads_dead([sq_throne_front, sq_throne_back], []))
     pt_throne.reset()
     sleep_until(pt_throne.is_triggered())
-    place_group([sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals])
+    place_squads([sq_throne_captain, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], [])
     wait_fall(sq_throne_captain__captain)
     sleep_until(squads_dead([sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], []))
     throne_done = true
 
 def captain_dead():
     return throne_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_equipment01.area_entered()

@@ -1,22 +1,25 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// A group arrives when the original sent it, not always "after everything before it is down". waves.tsv holds, for each pair of groups the
-// recordings of the original answer, how the later one came: with the earlier one (together), when few of it were left (few_left), after a
-// time with it still standing (time) or at a place with it still standing (trigger). applyWaves() moves the later group's placement forward
-// in the generated text and moves the wait on the earlier group back, so every squad that was waited for is still waited for. A row whose
-// `left` column names a reason is not changed. Ours: the 2 that are "few", and every case where the original's trigger is taken to be the one
-// our script already waits on. Each generator calls applyWaves() after writing; running it again changes nothing (hand-written worlds too).
+// A group arrives when the original sent it, not always "after everything before it is down". waves.tsv holds, for pairs of groups our scripts
+// held apart, how the later one came in recordings of the original: with the earlier one (together), when few of it were left (few_left), after a
+// time with it still standing (time) or at a place (trigger, never followed). applyWaves() does one thing to a followed pair: it places the later
+// group in front of the one full kill wait between the two (behind a new few-left or time limit on the earlier group where the row says so). No
+// wait is removed or weakened, and a placement never crosses a trigger, door, objective, flag, dialogue or area wait. A row whose `left` column
+// names a reason is not followed. waves.base.tsv keeps every followed block as it was before, so the test can redo the step. Ours: the 2 that
+// are "few". Each generator calls applyWaves() after writing; running it again changes nothing (hand-written worlds too).
 // test/waves_as_recorded.test.mjs walks every row.
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { splitTop } from "./carry.mjs";
 
 export const FEW = 2; // squads' members left (ours, from the recordings' "few")
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const DATA = fileURLToPath(new URL("waves.tsv", import.meta.url));
-const ORDER = ["together", "trigger", "time", "few_left"];
+const ORDER = ["together", "time", "few_left", "trigger"];
+export const BASE = fileURLToPath(new URL("waves.base.tsv", import.meta.url));
+const RECORDED = "read from recordings of the original";
 
 export function rows(file = DATA) {
   return readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).slice(1).map((l) => {
@@ -42,12 +45,14 @@ function refs(args, arrays) {
 }
 
 const UNIT = /^(?:carry_mark|arm_squad|order_squad)\(([\w[\]]+)\)$|^([\w[\]]+?)(?:__\w+)?\.(?:place|set_task|set_objective)\(.*\)$/;
-const GATE = /^(?:sleep\([\d.]+\)|\w+(?:\.\w+)?\.reset\(\)|print\(.*\)|sleep_until(?:_timeout)?\((?:[\w.]+\.(?:is_triggered|test_any_inside|test_all_inside|was_entered|entered|arrived)\(\)(?: or )?)+(?:, [\d.]+)?\))$/;
+// lines a placement may pass: they wait for nothing
+const NOTE = /^(?:\w+(?:\.\w+)?\.reset\(\)|print\(.*\))$/;
+const TRIGGER = /^sleep_until(?:_timeout)?\((?:[\w.]+\.(?:is_triggered|test_any_inside|test_all_inside|was_entered|entered|arrived)\(\)(?: or )?)+(?:, [\d.]+)?\)$/;
 
 // One top-level statement (its comment lines before it, its own line and what is indented under it) -> items
 function classify(lines, arrays) {
   const at = lines.findIndex((l) => !/^\s*#/.test(l) && l.trim());
-  if (at < 0) return [{ kind: "gate", squads: [], lines }];
+  if (at < 0) return [{ kind: "note", squads: [], lines }];
   const code = lines[at].replace(/\s+#.*$/, "").trim();
   const item = (kind, squads = [], more = {}) => ({ kind, squads, lines, ...more });
   let m = /^(fight|place_group|place_squads|place_arrays)\((.*)\)$/.exec(code);
@@ -69,14 +74,18 @@ function classify(lines, arrays) {
   if (m) {
     const [body, limit] = m[1] ? splitTop(m[2]) : [m[2]];
     const low = /^squads_low\((.*), \d+\)$/.exec(body);
-    if (low) return [item("eased", refs(low[1], arrays) ?? [])];
+    if (low) return [item("eased", refs(low[1], arrays) ?? [], { how: "few_left" })];
     const calls = [...body.matchAll(dead)];
     if (calls.length && !body.replace(dead, "").replace(/\band\b/g, "").trim()) {
       const squads = calls.map((c) => refs(c[1], arrays));
-      if (squads.every(Boolean)) return [item(limit === undefined ? "wait" : "eased", squads.flat())];
+      // a time limit of our own is the marked one; any other limit on a wait is a step like the rest
+      if (squads.every(Boolean)) {
+        if (limit === undefined) return [item("wait", squads.flat())];
+        if (lines[at].includes(RECORDED)) return [item("eased", squads.flat(), { how: "time", seconds: Number(limit) })];
+      }
     }
   }
-  return [item(GATE.test(code) ? "gate" : "barrier")];
+  return [item(TRIGGER.test(code) ? "trigger" : NOTE.test(code) ? "note" : "barrier")];
 }
 
 // text -> [{ head: [lines] } | { head, items }]: the bodies of the top-level defs and scripts as items
@@ -171,201 +180,197 @@ export function emit(parsed, text) {
       else if (it.how === "few_left") {
         const [a, g] = lists(it.squads, arrays);
         out.push(`    sleep_until(squads_low(${a}, ${g}, ${FEW}))`);
-      } else out.push(`    sleep_until_timeout(${dead(it.squads)}, ${it.seconds})  # read from recordings of the original, one observation`);
+      } else out.push(`    sleep_until_timeout(${dead(it.squads)}, ${it.seconds})  # ${RECORDED}, one observation`);
     }
     out.push(...(b.tail ?? []));
   }
   return out.join("\n");
 }
 
-const lowHelper = (kit) => `# Ours: the next group comes when ${FEW} or fewer of this one are left (see tools/strike-gen/waves.mjs).
+const lowHelper = `# Ours: the next group comes when ${FEW} or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 def squads_low(squads, groups, n):
     ok = true
     left = 0
     for sq in squads:
-${kit ? `        if not squad_gone(sq):
+        if not squad_gone(sq):
             if not sq.was_reported_alive():
                 ok = false
-            left = left + sq.alive_count()` : "        left = left + sq.alive_count()"}
+            left = left + sq.alive_count()
     for group in groups:
         for sq in group:
-${kit ? `            if not squad_gone(sq):
+            if not squad_gone(sq):
                 if not sq.was_reported_alive():
                     ok = false
-                left = left + sq.alive_count()` : "            left = left + sq.alive_count()"}
+                left = left + sq.alive_count()
     return ok and left <= n
 
 `;
 // before the first def or script (and its annotations)
-const addLow = (text) => (/^def squads_low\(/m.test(text) ? text : text.replace(/^(?:@\w+\(\)\n)*(?:def|script) /m, (m) => `${lowHelper(/^def squad_gone\(/m.test(text))}${m}`));
+const addLow = (text) => (/^def squads_low\(/m.test(text) ? text : text.replace(/^(?:@\w+\(\)\n)*(?:def|script) /m, (m) => `${lowHelper}${m}`));
 
 // ---- the rule -------------------------------------------------------------------------------------------------------------------------
-const boss = (text, ref) => /(^|_)(mini|m)?(boss|ultra)(_squad)?\d*(\[\d+\])?$/i.test(ref) || text.includes(`gone(${ref}, "${ref}", true,`);
-const has = (item, set) => item.squads.some((s) => set.has(s));
+export const flags = (text) => ({
+  boss: (ref) => /(^|_)(mini|m)?(boss|ultra)(_squad)?\d*(\[\d+\])?$/i.test(ref) || text.includes(`gone(${ref}, "${ref}", true,`),
+  kit: /^def squad_gone\(/m.test(text),
+});
+const placements = (items, squad) => items.flatMap((it, i) => (it.kind === "place" && it.squads.includes(squad) ? [i] : []));
 
-// Where one row stands in a parsed script: { done } when the later squad is already placed without a full wait on the earlier group,
-// { w, p, block } when a full kill wait stands between, else { why }.
-export function locate(parsed, row) {
-  const earlier = new Set(row.earlier);
-  const found = [];
-  for (const b of parsed.blocks) b.items.forEach((it, p) => { if (it.kind === "place" && it.squads.includes(row.later)) found.push({ block: b, p }); });
-  if (!found.length) return { why: "placed by the script's own helper, loop or branch" };
-  if (found.length > 1) return { why: "placed more than once" };
-  const { block, p } = found[0];
-  for (let i = p - 1; i >= 0; i--) {
-    const it = block.items[i];
-    if (it.kind === "eased" && has(it, earlier)) return { done: true, block, p };
-    if (it.kind === "wait" && has(it, earlier)) return { w: i, p, block };
-    if (it.kind === "place" && has(it, earlier)) return { done: true, block, p };
-    if (it.kind === "barrier" || it.kind === "wait" || it.kind === "eased") return { why: "a step between the two groups" };
-  }
-  return { why: "the earlier group is waited on elsewhere" };
+// Where one row stands in the items of the block that places its later squad: { done } when nothing but placements lies between the earlier
+// group's last placement and it (or it already stands behind the row's limit), { w, p, last } when the one full kill wait on the earlier group
+// does, else { why }.
+export function locate(items, row) {
+  const [p] = placements(items, row.later);
+  const at = row.earlier.map((s) => placements(items, s));
+  if (at.some((a) => !a.length)) return { why: "the earlier group is waited on elsewhere" };
+  if (at.some((a) => a.length > 1)) return { why: "placed more than once" };
+  const members = new Set(row.earlier);
+  const has = (it) => it.squads.some((s) => members.has(s));
+  const first = Math.min(...at.map((a) => a[0]));
+  const last = Math.max(...at.map((a) => a[0]));
+  if (last > p || (last === p && first !== p) || items.slice(first, last).some((it) => it.kind === "wait" && has(it))) return { why: "the earlier group is not placed at once" };
+  const steps = items.slice(last + 1, p).map((it, i) => ({ it, i: last + 1 + i })).filter(({ it }) => it.kind !== "place" && it.kind !== "note");
+  if (!steps.length) return { done: true };
+  if (steps.some(({ it }) => it.kind === "trigger")) return { why: "a trigger stands between" };
+  if (row.how === "trigger") return { why: "our script has no trigger between them" };
+  const waits = steps.filter(({ it }) => it.kind === "wait");
+  if (waits.length === 0 && row.how !== "together" && steps.every(({ it }) => it.kind === "eased")) return { done: true };
+  if (waits.length !== 1 || !has(waits[0].it) || steps.at(-1) !== waits[0]) return { why: "a step between the two groups" };
+  if (steps.length > 1 && (row.how === "together" || !steps.slice(0, -1).every(({ it }) => it.kind === "eased"))) return { why: "a step between the two groups" };
+  return { w: waits[0].i, p, last };
 }
 
-// Move the squads `moved` (all placed by the item at p, all waiting behind the wait at w). Returns a reason when the block is left as it is.
-function move(text, block, w, p, moved, earlier, how, seconds) {
-  const items = block.items.map((it) => ({ ...it }));
+// Places the squads `moved` (all placed by the item at p) in front of the kill wait at w. Returns the new items, or a reason.
+function move(items, { w, p, last }, moved, how, seconds, { boss, kit }) {
   const W = items[w];
   const P = items[p];
   const F = new Set(moved);
-  if (moved.some((s) => boss(text, s)) || (how !== "together" && W.squads.some((s) => boss(text, s)))) return "a boss or the last fight";
-  const E = W.squads;
-  const rest = P.squads.filter((s) => !F.has(s));
-  if (P.unit && P.squads.length !== moved.length) return "part of an array placed by one loop";
-  // where the earlier group's own squads are placed (those the recordings show the later ones with)
-  const e = items.findIndex((it, i) => i < p && it.kind === "place" && has(it, earlier));
-  const placeF = P.unit ? { ...P, moved: true } : { kind: "place", squads: moved, changed: true };
-  P.squads = rest;
-  P.changed = true;
-  if (!rest.length) items.splice(p, 1);
-  // the first full kill wait after the old placement, with no step between
-  const nextWait = () => {
-    for (let i = rest.length ? p + 1 : p; i < items.length; i++) {
-      if (items[i].kind === "wait") return i;
-      if (items[i].kind === "barrier" || items[i].kind === "eased") break;
-    }
-    return -1;
-  };
-  const add = (i, squads) => { items[i] = { ...items[i], squads: [...new Set([...squads, ...items[i].squads])], changed: true }; };
-  if (how === "together") {
-    // right beside them, before any place or wait that follows their placement
-    const at = e < 0 ? w : e + 1;
-    if (items.slice(at, w).some((it) => it.kind === "barrier")) return "a step between the two groups";
-    const n = nextWait();
-    // its own wait, when it held nothing but what moved, goes to the wait on the earlier group
-    if (!rest.length && n >= 0 && items[n].squads.every((s) => F.has(s))) {
-      add(w, items[n].squads);
-      items[w].squads = [...E, ...items[w].squads.filter((s) => !E.includes(s))];
-      items.splice(n, 1);
-    }
-    items.splice(at, 0, placeF);
-  } else {
-    if (how === "trigger") {
-      if (!items.slice(e < 0 ? w + 1 : e + 1, p).some((it) => it.kind === "gate" && it.lines.some((l) => l.includes(".is_triggered()")))) return "our script has no trigger between them";
-      if (rest.length) items.splice(p, 0, placeF, { kind: "wait", squads: E, changed: true });
-      else {
-        items.splice(p, 0, placeF);
-        const n = nextWait();
-        if (n < 0) return "no later wait to hold the earlier group";
-        add(n, E);
-      }
-      items.splice(w, 1);
-    } else {
-      // a second group by time counts from what this block already waited on the same earlier group
-      const waited = items.slice(0, w).reduce((n, it) => (it.how === "time" && it.squads.join() === E.join() ? n + it.seconds : n), 0);
-      if (rest.length) items.splice(p, 0, { kind: "wait", squads: E, changed: true });
-      else {
-        const n = nextWait();
-        if (n < 0) return "no later wait to hold the earlier group";
-        add(n, E);
-      }
-      const eased = { kind: "eased", how, seconds: seconds - waited, squads: E, changed: true, lines: W.pair ? [] : W.lines };
-      items.splice(w, 1, ...(how === "time" && eased.seconds <= 0 ? [placeF] : [eased, placeF]));
-    }
+  if (moved.some(boss) || (how !== "together" && W.squads.some(boss))) return { why: "a boss or the last fight" };
+  if (moved.some((s) => W.squads.includes(s))) return { why: "its own wait stands between" };
+  if (P.unit && P.squads.length !== moved.length) return { why: "part of an array placed by one loop" };
+  if (how === "few_left" && !kit) return { why: "no wait instance to count what is left" };
+  const insert = [];
+  if (how !== "together") {
+    const limits = items.slice(last + 1, w).filter((it) => it.kind === "eased");
+    if (limits.some((it) => it.how !== how || it.squads.join() !== W.squads.join())) return { why: "the group's wait already has another limit" };
+    // a second group by time counts from what the block already waited on the same earlier group
+    const waited = limits.reduce((n, it) => n + (it.seconds ?? 0), 0);
+    if (how === "few_left" ? !limits.length : seconds > waited) insert.push({ kind: "eased", how, ...(how === "time" ? { seconds: seconds - waited } : {}), squads: W.squads, changed: true });
   }
-  // a fight() the edit took apart is written from its items
-  block.items = items;
-  return "";
+  // one squad's own lines (or a loop's) move as they are: they give it its task
+  insert.push(P.unit ? P : { kind: "place", squads: moved, changed: true });
+  const out = [...items];
+  const rest = P.squads.filter((s) => !F.has(s));
+  if (rest.length) out[p] = { ...P, squads: rest, changed: true };
+  // a fight() that is taken apart is written from its items, its comment once
+  if (W.pair) out[w] = { ...W, lines: [] };
+  if (rest.length && P.pair && out[p + 1]?.pair === P.pair) out[p + 1] = { ...out[p + 1], lines: [] };
+  if (!rest.length) out.splice(p, 1);
+  out.splice(w, 0, ...insert);
+  return { items: out };
 }
 
-// One script's text with its rows applied, and what became of each row: "" (holds) or the reason it is not.
-export function applyRows(text, list) {
-  const parsed = parse(text);
+// The rows of one block applied to its items: { items, why: Map row -> "" or why it does not hold, changed, low }.
+export function applyItems(items, list, script) {
   const why = new Map();
-  const todo = new Set(list.filter((r) => !r.left));
-  let low = false;
+  const todo = new Set(list);
   let changed = false;
+  let low = false;
   while (todo.size) {
     const at = [];
     for (const r of todo) {
-      const where = locate(parsed, r);
+      const where = locate(items, r);
       if (where.done || where.why) {
         why.set(r, where.why ?? "");
         todo.delete(r);
-      } else at.push({ r, ...where, index: parsed.blocks.indexOf(where.block) });
+      } else at.push({ r, ...where });
     }
     if (!at.length) break;
-    at.sort((a, b) => a.index - b.index || a.p - b.p || ORDER.indexOf(a.r.how) - ORDER.indexOf(b.r.how) || a.r.seconds - b.r.seconds);
+    at.sort((a, b) => a.w - b.w || ORDER.indexOf(a.r.how) - ORDER.indexOf(b.r.how) || a.r.seconds - b.r.seconds || a.p - b.p);
     const first = at[0];
-    const batch = at.filter((a) => a.block === first.block && a.p === first.p && a.w === first.w && a.r.how === first.r.how && a.r.seconds === first.r.seconds && a.r.earlier.join() === first.r.earlier.join());
+    const key = (a) => [a.w, a.p, a.r.how, a.r.seconds, a.r.earlier.join()].join(" ");
+    const batch = at.filter((a) => key(a) === key(first));
     const moved = [...new Set(batch.map((a) => a.r.later))];
-    const reason = move(text, first.block, first.w, first.p, moved, new Set(first.r.earlier), first.r.how, first.r.seconds);
+    const done = move(items, first, moved, first.r.how, first.r.seconds, script);
     for (const a of batch) {
-      why.set(a.r, reason);
+      why.set(a.r, done.why ?? "");
       todo.delete(a.r);
     }
-    if (!reason) {
+    if (done.items) {
+      items = done.items;
       changed = true;
       low ||= first.r.how === "few_left";
     }
   }
-  let out = changed ? emit(parsed, text) : text;
-  if (low) out = addLow(out);
-  return { text: out, why };
+  return { items, why, changed, low };
 }
 
-// ---- Prison of Elders: the wait is in the phase script, the placements in the faction's -------------------------------------------------
-function arena(dir, script, list, why) {
-  const faction = `${dir}/${script}`;
-  const phase = `${dir}/${readdirSync(dir).find((f) => f.endsWith("_mission2.esp"))}`;
-  const handle = script.replace(/\.es$/, "");
+// ---- the blocks as they were (waves.base.tsv) ---------------------------------------------------------------------------------------
+// What the rule reads of a block: placements (neighbours as one), waits and limits with their squads, and the other steps by kind.
+export function normalize(items) {
+  const out = [];
+  for (const it of items) {
+    if (it.kind === "note") continue;
+    const prev = out.at(-1);
+    if (it.kind === "place" && prev?.kind === "place") prev.squads = [...new Set([...prev.squads, ...it.squads])].sort();
+    else out.push({ kind: it.kind, squads: [...it.squads].sort(), ...(it.how ? { how: it.how } : {}), ...(it.seconds ? { seconds: it.seconds } : {}) });
+  }
+  return out;
+}
+const KINDS = { place: "P", wait: "W", eased: "E", trigger: "T", barrier: "B", note: "N" };
+export const encode = (items) => items.map((it) => [KINDS[it.kind], it.how ?? "", it.seconds ?? "", it.squads.join(","), it.unit ?? ""].join(":")).join(";");
+export const decode = (text) => text.split(";").map((t) => {
+  const [k, how, seconds, squads, unit] = t.split(":");
+  return { kind: Object.keys(KINDS).find((n) => KINDS[n] === k), squads: squads ? squads.split(",") : [], ...(how ? { how } : {}), ...(seconds ? { seconds: Number(seconds) } : {}), ...(unit ? { unit } : {}) };
+});
+
+export function baseRows(file = BASE) {
+  if (!existsSync(file)) return new Map();
+  return new Map(readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).map((l) => {
+    const [world, script, head, items] = l.split("\t");
+    return [`${world}\t${script}\t${head}`, items];
+  }));
+}
+export function writeBase(map, file = BASE) {
+  const head = `# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Each script block that waves.tsv's followed rows touch, as it was before waves.mjs: world, script, the block's first line, its steps
+# (kind:how:seconds:squads:array loop; P place, W full wait, E limit, T trigger, B another step, N nothing). Written by waves.mjs.
+`;
+  writeFileSync(file, head + [...map].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, v]) => `${k}\t${v}\n`).join(""));
+}
+
+// One script's text with its rows applied: { text, why: Map row -> "" or why it does not hold, before: [[block head, items as they were]] }
+// for the blocks it changed.
+export function applyRows(text, list) {
+  const parsed = parse(text);
+  const script = flags(text);
+  const why = new Map();
+  const before = [];
+  const byBlock = new Map();
   for (const r of list) {
-    edit(faction, (text) => edit2(text, r));
-  }
-  function edit2(text, r) {
-    const waves = [...text.matchAll(/^def (r\d+)_wave(\d)\(\):\n(?:    .*\n)*?    (place_\w+\(.*\))$/gm)].map((m) => ({ round: m[1], k: Number(m[2]), squads: refs(m[3].slice(m[3].indexOf("(") + 1, -1), arraysOf(text)) }));
-    const later = waves.find((x) => x.squads.includes(r.later));
-    const before = later && waves.find((x) => x.round === later.round && x.k === later.k - 1 && x.squads.some((s) => r.earlier.includes(s)));
-    if (!before) return (why.set(r, "not the next wave of the same round"), text);
-    const { round } = later;
-    const [k, j] = [before.k, later.k];
-    let reason = "";
-    edit(phase, (p) => {
-      const wait = `sleep_until(${handle}.${round}_wave${k}_down())\n`;
-      const call = `${handle}.${round}_wave${j}()\n`;
-      const to = p.indexOf(call);
-      const from = p.lastIndexOf(wait, to);
-      if (from < 0) return p; // already eased
-      if (/_twist_done\(\)/.test(p.slice(from, to))) return ((reason = "a step between the two groups"), p);
-      if (r.how !== "few_left" && r.how !== "time") return ((reason = "not a shape of the arena's rounds"), p);
-      const eased = r.how === "few_left" ? `sleep_until(${handle}.${round}_wave${k}_low())\n` : `sleep_until_timeout(${handle}.${round}_wave${k}_down(), ${r.seconds})  # read from recordings of the original, one observation\n`;
-      return p.slice(0, from) + eased + p.slice(from + wait.length);
-    });
-    why.set(r, reason);
-    if (reason) return text;
-    const down = new RegExp(`^(def ${round}_wave${j}_down\\(\\):\\n    return )squads_dead\\((.*)\\)$`, "m");
-    const own = down.exec(text);
-    const all = [...new Set([...before.squads, ...later.squads])];
-    if (own && !refs(own[2], arraysOf(text)).includes(before.squads[0])) {
-      const [a, g] = lists(all, arraysOf(text));
-      text = text.replace(down, `$1squads_dead(${a}, ${g})`);
+    if (r.left) continue;
+    const found = parsed.blocks.flatMap((b) => placements(b.items, r.later).map(() => b));
+    if (found.length !== 1) {
+      why.set(r, found.length ? "placed more than once" : "placed by the script's own helper, loop or branch");
+      continue;
     }
-    if (r.how === "few_left" && !text.includes(`def ${round}_wave${k}_low():`)) {
-      const [a, g] = lists(before.squads, arraysOf(text));
-      text = `${addLow(text).replace(/\n+$/, "")}\n\ndef ${round}_wave${k}_low():\n    return squads_low(${a}, ${g}, ${FEW})\n`;
-    }
-    return text;
+    if (!byBlock.has(found[0])) byBlock.set(found[0], []);
+    byBlock.get(found[0]).push(r);
   }
+  let changed = false;
+  let low = false;
+  for (const [block, group] of byBlock) {
+    const done = applyItems(block.items, group, script);
+    for (const [r, reason] of done.why) why.set(r, reason);
+    if (!done.changed) continue;
+    before.push([block.head.at(-1), block.items]);
+    block.items = done.items;
+    changed = true;
+    low ||= done.low;
+  }
+  let out = changed ? emit(parsed, text) : text;
+  if (low) out = addLow(out);
+  return { text: out, why, before };
 }
 
 function edit(file, change) {
@@ -384,8 +389,9 @@ export function scriptDir(out, world, script) {
   return null;
 }
 
-// Applies every row to the scripts under `out`; returns Map row -> "" or why the row does not hold.
-export function applyWaves(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS, list = rows()) {
+// Applies every row to the scripts under `out`; returns Map row -> "" or why the row does not hold. A block it changes in the committed
+// scripts has its earlier form written to waves.base.tsv.
+export function applyWaves(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS, list = rows(), baseFile = out === SCRIPTS ? BASE : null) {
   const why = new Map();
   const byFile = new Map();
   for (const r of list) {
@@ -394,6 +400,8 @@ export function applyWaves(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS, list 
     if (!byFile.has(key)) byFile.set(key, []);
     byFile.get(key).push(r);
   }
+  const base = baseFile ? baseRows(baseFile) : null;
+  let stale = false;
   for (const [key, group] of byFile) {
     const [world, script] = key.split("\t");
     const dir = scriptDir(out, world, script);
@@ -401,14 +409,19 @@ export function applyWaves(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS, list 
       group.forEach((r) => why.set(r, "no such script"));
       continue;
     }
-    if (world === "arena_champion") arena(dir, script, group, why);
-    else {
-      edit(`${dir}/${script}`, (text) => {
-        const done = applyRows(text, group);
-        for (const [r, reason] of done.why) why.set(r, reason);
-        return done.text;
-      });
-    }
+    edit(`${dir}/${script}`, (text) => {
+      const done = applyRows(text, group);
+      for (const [r, reason] of done.why) why.set(r, reason);
+      for (const [head, items] of done.before) {
+        const id = `${key}\t${head}`;
+        if (base && base.get(id) !== encode(items)) {
+          base.set(id, encode(items));
+          stale = true;
+        }
+      }
+      return done.text;
+    });
   }
+  if (stale) writeBase(base, baseFile);
   return why;
 }

@@ -227,7 +227,8 @@ def begin_staging():
 script sc_staging():
     place_group([sq_staging_anchor1, sq_staging_support1])
     place_group([sq_staging_support2, sq_staging_support3])
-    sleep_until(group_dead([sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3]))
+    sleep_until(group_dead([sq_staging_anchor1, sq_staging_support1]))
+    sleep_until(group_dead([sq_staging_support2, sq_staging_support3]))
     staging_done = true
 
 def staging_cleared():
@@ -263,3 +264,7 @@ script sc_waves():
 
 def repair_cleared():
     return repair_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_staging_anchor1.area_entered()

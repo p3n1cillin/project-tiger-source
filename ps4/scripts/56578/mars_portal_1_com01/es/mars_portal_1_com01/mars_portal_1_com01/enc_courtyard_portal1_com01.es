@@ -90,7 +90,7 @@ mars_portal_1_com01_squadwait cw_30
 mars_portal_1_com01_squadwait cw_31
 
 # The wait on a squad (ours, see mars_portal_1_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 def squads_low(squads, groups, n):
     ok = true
     left = 0
@@ -380,3 +380,7 @@ script sc_boss():
 
 def boss_dead():
     return boss_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_courtyard_cabal01a.area_entered()

@@ -31,5 +31,5 @@ script main():
     obj_s1_phase04_m1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_s1_phase04_m1.finish()
     pt_d9_ship_entry.reset()
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_d9_ship_entry.is_triggered() or enc_ship_starfish.entered())

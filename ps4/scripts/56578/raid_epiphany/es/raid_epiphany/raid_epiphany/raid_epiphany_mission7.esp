@@ -20,6 +20,6 @@ script main():
     po_traps.announce()
     raid_epiphany_traps.begin()
     sleep_until(raid_epiphany_traps.cleared())
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pm_door_to_scepter_complete.test_any_inside() or raid_epiphany_scepter.entered())
     po_traps.finish()

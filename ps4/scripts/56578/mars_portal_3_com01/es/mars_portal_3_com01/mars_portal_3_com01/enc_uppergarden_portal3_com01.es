@@ -447,12 +447,9 @@ script sc_climb():
     fight([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2])
     sleep_until(pt_stair.is_triggered())
     fight([sq_hypo, sq_ledge, sq_pit, sq_annex])
-    place_group([sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d])
-    place_group([sq_bottom, sq_bottom_1])
-    sleep_until(group_dead([sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d]))
+    fight([sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d])
     sleep_until(pt_upper_stair.is_triggered())
-    place_group([sq_harpy1, sq_stair_upper])
-    sleep_until(group_dead([sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper]))
+    fight([sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper])
     climb_done = true
 
 def climb_cleared():

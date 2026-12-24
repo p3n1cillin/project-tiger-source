@@ -21,6 +21,7 @@ nav_point np_gate
 act_mars_m07_lowergarden_goto_nav sp_objective_gate
 encounter_handle enc_checkpoint_amb1
 encounter_handle bundle_866b68df
+encounter_handle enc_catacombs_m07
 
 script init(): pass
 
@@ -38,5 +39,6 @@ script main():
     sp_objective_kill._player_objective.nav_point_clear()  # waypoint: the live capture's
     sp_objective_kill.finish()
     sp_objective_gate.announce()
-    sleep_until(sp_objective_gate.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(sp_objective_gate.reached() or enc_catacombs_m07.entered())
     sp_objective_gate.finish()

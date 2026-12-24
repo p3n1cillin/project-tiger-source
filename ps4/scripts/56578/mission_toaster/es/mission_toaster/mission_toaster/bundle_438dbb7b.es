@@ -183,9 +183,9 @@ def begin_hold():
 script sc_hold():
     place_squads([guard01_squad, minion_hive01_squad, minion_hive02_squad, minion_hive03_squad, anchor_hive01_squad], [])
     place_group([guard02_squad])
-    place_group([officer01_squad, guard03_squad])
-    sleep_until(group_dead([guard01_squad, minion_hive01_squad, minion_hive02_squad, minion_hive03_squad, anchor_hive01_squad, guard02_squad]))
-    place_group([officer02_squad])
+    sleep_until(squads_dead([guard01_squad, minion_hive01_squad, minion_hive02_squad, minion_hive03_squad, anchor_hive01_squad], []))
+    sleep_until(squads_dead([guard02_squad], []))
+    place_squads([officer01_squad, officer02_squad, guard03_squad], [])
     sleep_until(squads_dead([officer01_squad, officer02_squad, guard03_squad], []))
     place_squads([minion_hive04_squad, minion_hive05_squad, minion_hive06_squad, anchor_hive02_squad], [])
     sleep_until(squads_dead([minion_hive04_squad, minion_hive05_squad, minion_hive06_squad, anchor_hive02_squad], []))

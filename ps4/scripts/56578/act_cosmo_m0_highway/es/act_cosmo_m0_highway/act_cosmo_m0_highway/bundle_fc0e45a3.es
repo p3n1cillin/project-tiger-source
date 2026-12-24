@@ -108,3 +108,7 @@ script sc_breach():
 
 def breach_cleared():
     return breach_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_fallen_first_vandal.area_entered()

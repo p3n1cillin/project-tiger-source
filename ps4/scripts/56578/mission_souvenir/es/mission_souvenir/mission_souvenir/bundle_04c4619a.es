@@ -294,11 +294,10 @@ def begin_bomb():
 # The Taken squads in the steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_bomb():
     place_squads([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad], [])
-    sleep_until_timeout(group_dead([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad]), 20)  # read from recordings of the original, one observation
-    place_group([taken_left_adds_squad, taken_right_adds_squad])
-    place_group([taken_right_squad])
-    sleep_until(group_dead([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad]))
-    place_group([taken_left_squad])
+    sleep_until(squads_dead([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad], []))
+    place_squads([taken_left_adds_squad, taken_right_adds_squad], [])
+    place_group([taken_right_squad, taken_left_squad])
+    sleep_until(squads_dead([taken_left_adds_squad, taken_right_adds_squad], []))
     sleep_until(squads_dead([taken_right_squad, taken_left_squad], []))
     place_squads([taken_left_tower_squad, taken_right_tower_squad], [])
     sleep_until(squads_dead([taken_left_tower_squad, taken_right_tower_squad], []))
@@ -316,3 +315,7 @@ def arm_teleports():
     teleport_point_1.create()
     teleport_point_2.create()
     teleport_point_3.create()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return taken_right_sniper_squad.area_entered()

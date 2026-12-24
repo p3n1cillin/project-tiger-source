@@ -18,6 +18,7 @@ mission_hound_objective bunker_goto_shield_obj
 mission_hound_objective bunker_destroy_generators_generic_obj
 mission_hound_goto_nav bunker_go_to_trenches_obj
 encounter_handle bundle_7aae6008
+encounter_handle bundle_56182075
 
 script init(): pass
 
@@ -37,5 +38,6 @@ script main():
     sleep_until(bundle_7aae6008.top_cleared())
     bunker_destroy_generators_generic_obj.finish()
     bunker_go_to_trenches_obj.announce()
-    sleep_until(bunker_go_to_trenches_obj.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(bunker_go_to_trenches_obj.reached() or bundle_56182075.entered())
     bunker_go_to_trenches_obj.finish()

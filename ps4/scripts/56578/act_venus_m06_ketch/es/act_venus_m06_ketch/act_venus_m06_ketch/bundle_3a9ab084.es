@@ -65,23 +65,6 @@ act_venus_m06_ketch_squadwait cw_17
 act_venus_m06_ketch_squadwait cw_18
 act_venus_m06_ketch_squadwait cw_19
 
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
-def squads_low(squads, groups, n):
-    ok = true
-    left = 0
-    for sq in squads:
-        if not squad_gone(sq):
-            if not sq.was_reported_alive():
-                ok = false
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            if not squad_gone(sq):
-                if not sq.was_reported_alive():
-                    ok = false
-                left = left + sq.alive_count()
-    return ok and left <= n
-
 def arm_squad(sq):
     sq.set_objective(obj_fallen_dock_m06)
 
@@ -259,37 +242,27 @@ script sc_fight():
     sq_den_entrance.set_task("0xDB04BEEB")  # ours (name match)
     carry_mark(sq_den_entrance)
     sq_den_entrance.place()
-    place_group([sq_dock01, sq_dock_sniper01])
+    sleep_until(squads_dead([sq_den_entrance], []))
+    pt_dock01.reset()
+    sleep_until(pt_dock01.is_triggered())
+    fight([sq_dock01, sq_dock02, sq_dock_sniper01], [])
+    pt_dock02.reset()
+    sleep_until(pt_dock02.is_triggered())
+    place_squads([sq_dock03, sq_dock04, sq_dock_sniper02], [])
     arm_squad(sq_dock_anchor)
     sq_dock_anchor.set_task("0x367DA784")  # ours (name match)
     carry_mark(sq_dock_anchor)
     sq_dock_anchor.place()
-    place_group([sq_bridge_sniper01, sq_bridge_sniper02])
-    place_group([sq_bay_sniper01, sq_bay_sniper02])
-    place_group([sq_dock04, sq_dock_sniper02])
-    sleep_until_timeout(group_dead([sq_den_entrance]), 15)  # read from recordings of the original, one observation
-    place_group([sq_dock02])
-    pt_dock01.reset()
-    sleep_until(pt_dock01.is_triggered())
-    sleep_until(group_dead([sq_den_entrance, sq_dock01, sq_dock02, sq_dock_sniper01]))
-    pt_dock02.reset()
-    sleep_until(pt_dock02.is_triggered())
-    place_group([sq_dock03])
+    sleep_until(squads_dead([sq_dock03, sq_dock04, sq_dock_anchor, sq_dock_sniper02], []))
     pt_dock03.reset()
     sleep_until(pt_dock03.is_triggered())
-    place_group([sq_bridge01])
-    sleep_until(squads_low([sq_dock03, sq_dock04, sq_dock_anchor, sq_dock_sniper02], [], 2))
-    place_group([sq_bridge02])
-    sleep_until(group_dead([sq_dock03, sq_dock04, sq_dock_anchor, sq_dock_sniper02]))
-    place_group([sq_bridge03])
-    sleep_until(group_dead([sq_bridge01, sq_bridge02, sq_bridge03, sq_bridge_sniper01, sq_bridge_sniper02]))
+    fight([sq_bridge01, sq_bridge02, sq_bridge03, sq_bridge_sniper01, sq_bridge_sniper02], [])
     pt_bay01.reset()
     sleep_until(pt_bay01.is_triggered())
-    place_group([sq_bay01, sq_bay02, sq_bay_captain, sq_bay_vandals])
+    fight([sq_bay01, sq_bay02, sq_bay_captain, sq_bay_vandals, sq_bay_sniper01, sq_bay_sniper02], [])
     pt_skiff.reset()
     sleep_until(pt_skiff.is_triggered())
-    place_group([sq_skiff])
-    sleep_until(group_dead([sq_bay01, sq_bay02, sq_bay_captain, sq_bay_vandals, sq_bay_sniper01, sq_bay_sniper02, sq_skiff]))
+    fight([sq_skiff], [])
     fight_done = true
 
 def cleared():

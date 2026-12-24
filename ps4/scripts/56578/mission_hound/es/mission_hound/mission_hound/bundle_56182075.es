@@ -369,3 +369,7 @@ script sc_tank():
 
 def tank_cleared():
     return tank_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return hound_trench_1_dreg_squad.area_entered()

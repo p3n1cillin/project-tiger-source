@@ -14,6 +14,7 @@
 mission_elevator_goto_nav goto_ship_trigger_volume_objective
 object door_controller_object
 encounter_handle bundle_4a0f2dd9
+encounter_handle bundle_9d6d5f70
 
 script init(): pass
 
@@ -27,5 +28,6 @@ script main():
     goto_ship_trigger_volume_objective.announce()
     door_controller_object.set_device_position(1)  # one run of the live capture shows it as this objective changes
     bundle_4a0f2dd9.begin_start()
-    sleep_until(goto_ship_trigger_volume_objective.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(goto_ship_trigger_volume_objective.reached() or bundle_9d6d5f70.entered())
     goto_ship_trigger_volume_objective.finish()

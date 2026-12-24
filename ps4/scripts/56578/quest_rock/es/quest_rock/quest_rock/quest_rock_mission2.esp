@@ -13,6 +13,7 @@ quest_rock_objective pf_obj_travel_to_st
 nav_point ap_travel
 location engineering
 player_trigger pt_engineering
+encounter_handle bundle_ff87b71e
 
 script init(): pass
 
@@ -25,6 +26,7 @@ script main():
     pf_obj_travel_to_st.announce()
     pf_obj_travel_to_st._player_objective.nav_point_activate(ap_travel)  # waypoint: by analogy (ours)
     pt_engineering.reset()
-    sleep_until(pt_engineering.is_triggered())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pt_engineering.is_triggered() or bundle_ff87b71e.entered())
     pf_obj_travel_to_st._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_travel_to_st.finish()

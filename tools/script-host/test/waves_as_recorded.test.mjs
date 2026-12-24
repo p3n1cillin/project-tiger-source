@@ -1,6 +1,7 @@
-// A group arrives when the original sent it (tools/strike-gen/waves.tsv): every row the scripts follow is walked in the committed script, and
-// in none does a full kill wait on the earlier group stand before the later squad's placement. A row the scripts do not follow names one of
-// the reasons below. Offline: it reads script text only and says nothing about how a fight plays in game.
+// A group arrives when the original sent it (tools/strike-gen/waves.tsv). waves.base.tsv keeps every followed block as it was before
+// tools/strike-gen/waves.mjs; the shipped block must be what the step makes of that and the table, every followed row must stand in it, and
+// no squad may lose its full wait. A row the scripts do not follow names one of the reasons below. Offline: it reads script text only and
+// says nothing about how a fight plays in game.
 
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -8,91 +9,117 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { applyWaves, rows, scriptDir } from "../tools/strike-gen/waves.mjs";
+import { applyItems, applyRows, applyWaves, baseRows, decode, flags, locate, normalize, parse, rows, scriptDir } from "../tools/strike-gen/waves.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
 // Why a row is not followed.
 const LEFT = new Set([
   "a boss or the last fight", // never moved
-  "a step between the two groups", // a named major's fall, an objective, a door or a flag stands between them
-  "the earlier group is waited on elsewhere", // by another thread
+  "a trigger stands between", // a placement never crosses a trigger or area wait
+  "a step between the two groups", // a named major's fall, an objective, a door, dialogue, a flag or another wait
+  "the earlier group is waited on elsewhere", // by another thread or block
+  "the earlier group is not placed at once",
   "placed by the script's own helper, loop or branch",
   "placed more than once",
   "our script has no trigger between them",
-  "no later wait to hold the earlier group",
-  "not the next wave of the same round", // Prison of Elders
+  "its own wait stands between",
+  "part of an array placed by one loop",
+  "no wait instance to count what is left",
+  "the group's wait already has another limit",
+  "too many at once", // more standing than the recordings show, or than 3 over before where they are not complete
+  "chain: not recorded standing together with a group before it",
+  "Prison of Elders: a round's waves follow its lines",
   "arena: the recording is of another level",
   "arena: a squad is used in an earlier round, its recorded birth is that one",
-  "chain: not recorded standing together with a group before it",
-  "chain: more standing at once than any recording shows",
   "raid scripts changed on another branch", // moon_raid_1, raid_promise
 ]);
 
 const read = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
-const escape = (s) => s.replace(/[[\]]/g, "\\$&");
-// a squad as a list may name it: itself, or the whole array it is an element of
-const named = (text, ref) => {
-  const base = ref.replace(/\[\d+\]$/, "");
-  const whole = base !== ref && new RegExp(`^static_array<squad, \\d+> ${base}$`, "m").test(text);
-  return new RegExp(`(?<![\\w.])(?:${escape(ref)}${whole ? `|${base}(?![\\w[])` : ""})(?![\\w[])`);
-};
+const all = rows();
+const followed = all.filter((r) => !r.left);
+const places = (items, squad) => items.some((it) => it.kind === "place" && it.squads.includes(squad));
+// the squads a block places and waits for in full afterwards
+const waited = (items) => new Set(items.flatMap((it, i) => (it.kind === "place" ? it.squads.filter((s) => items.slice(i + 1).some((w) => w.kind === "wait" && w.squads.includes(s))) : [])));
 
-// The line that holds the row back, or null: a full kill wait on an earlier squad above the later squad's placement, in its def or script.
-function held(text, row) {
-  const later = named(text, row.later);
-  const places = new RegExp(`^ +(?:place_group|place_squads|place_arrays|fight)\\(.*${later.source}|^ +${escape(row.later)}(?:__\\w+)?\\.place\\(\\)`);
-  const loop = new RegExp(`^ +for \\w+ in ${escape(row.later.replace(/\[\d+\]$/, ""))}:`);
-  for (const block of text.split(/^(?=(?:def|script) )/m)) {
-    const lines = block.split("\n");
-    const at = lines.findIndex((l) => places.test(l) || loop.test(l));
-    if (at < 0) continue;
-    return lines.slice(0, at).find((l) => /^ {4}(?:sleep_until\((?:group|squads)_dead\(|fight\()/.test(l) && row.earlier.some((e) => named(text, e).test(l))) ?? null;
-  }
-  return "not placed";
-}
+// every block of waves.base.tsv with its script as shipped
+const blocks = [...baseRows()].map(([key, encoded]) => {
+  const [world, script, head] = key.split("\t");
+  const text = read(join(scriptDir(SCRIPTS, world, script), script));
+  const shipped = parse(text).blocks.find((b) => b.head.at(-1) === head);
+  const base = decode(encoded);
+  return { name: `${world}/${script} ${head}`, world, script, text, base, shipped: shipped?.items ?? [], rows: followed.filter((r) => r.world === world && r.script === script && places(base, r.later)) };
+});
 
 describe("waves arrive when the original sent them", () => {
-  const all = rows();
-  const followed = all.filter((r) => !r.left);
-
   it("every row that is not followed names a listed reason", () => {
     assert.deepEqual([...new Set(all.filter((r) => r.left && !LEFT.has(r.left)).map((r) => r.left))], []);
-    assert.ok(followed.length >= 300, `${followed.length} rows followed`);
+    assert.ok(followed.length >= 150, `${followed.length} rows followed`);
   });
 
-  it("no followed pair is held back by a wait on the earlier group", () => {
-    const bad = [];
-    for (const r of followed.filter((r) => r.world !== "arena_champion")) {
-      const line = held(read(join(scriptDir(SCRIPTS, r.world, r.script), r.script)), r);
-      if (line) bad.push(`${r.world}/${r.script} ${r.later} after ${r.earlier.join("+")} (${r.how}): ${line.trim().slice(0, 80)}`);
-    }
+  it("every followed row has its block as it was", () => {
+    const has = (r) => blocks.some((b) => b.world === r.world && b.script === r.script && places(b.base, r.later));
+    assert.deepEqual(followed.filter((r) => !has(r)).map((r) => `${r.world}/${r.script} ${r.later}`), []);
+  });
+
+  it("each shipped block is what the step makes of the block as it was and the table", () => {
+    const bad = blocks.filter((b) => {
+      const made = applyItems(b.base, b.rows, flags(b.text));
+      return [...made.why.values()].some(Boolean) || JSON.stringify(normalize(made.items)) !== JSON.stringify(normalize(b.shipped));
+    });
+    assert.deepEqual(bad.map((b) => b.name), []);
+  });
+
+  it("every followed row stands in the shipped block", () => {
+    const bad = blocks.flatMap((b) => b.rows.filter((r) => !places(b.shipped, r.later) || !locate(b.shipped, r).done).map((r) => `${b.name} ${r.later}`));
     assert.deepEqual(bad, []);
   });
 
-  it("Prison of Elders: the round's next wave does not wait for the whole wave before it", () => {
-    for (const r of followed.filter((r) => r.world === "arena_champion")) {
-      const dir = scriptDir(SCRIPTS, r.world, r.script);
-      const faction = read(join(dir, r.script));
-      const wave = [...faction.matchAll(/^def (r\d+)_wave(\d)\(\):\n(?: {4}.*\n)*? {4}place_\w+\((.*)\)$/gm)].find((m) => named(faction, r.later).test(m[3]));
-      assert.ok(wave, `${r.script} ${r.later}`);
-      const phase = read(join(dir, readdirSync(dir).find((f) => f.endsWith("_mission2.esp"))));
-      const [handle, round, k] = [r.script.replace(/\.es$/, ""), wave[1], Number(wave[2])];
-      const to = phase.indexOf(`${handle}.${round}_wave${k}()`);
-      assert.ok(to > 0);
-      assert.ok(!phase.slice(0, to).includes(`sleep_until(${handle}.${round}_wave${k - 1}_down())`), `${r.script} ${round} wave ${k}`);
+  it("no squad that was waited for in full loses that wait", () => {
+    const bad = blocks.flatMap((b) => [...waited(b.base)].filter((s) => !waited(b.shipped).has(s)).map((s) => `${b.name} ${s}`));
+    assert.deepEqual(bad, []);
+  });
+
+  it("every limit on a group is followed by the full wait on it", () => {
+    const bad = [];
+    for (const f of readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => f.endsWith(".es"))) {
+      for (const b of parse(read(join(SCRIPTS, f))).blocks) {
+        (b.items ?? []).forEach((it, i) => {
+          if (it.kind === "eased" && !b.items.slice(i + 1).some((w) => w.kind === "wait" && it.squads.every((s) => w.squads.includes(s)))) bad.push(`${f} ${b.head.at(-1)}`);
+        });
+      }
     }
+    assert.deepEqual(bad, []);
   });
 
   it("every squad helper a script calls is one it defines", () => {
     const bad = [];
     for (const f of readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => f.endsWith(".es"))) {
       const text = read(join(SCRIPTS, f));
-      for (const helper of ["place_group", "place_squads", "group_dead", "squads_dead", "squads_low", "fight"]) {
+      for (const helper of ["place_group", "place_squads", "group_dead", "squads_dead", "squads_low", "squad_gone", "fight"]) {
         if (new RegExp(`^ .*(?<![\\w.])${helper}\\(`, "m").test(text) && !new RegExp(`^def ${helper}\\(`, "m").test(text)) bad.push(`${f}: ${helper}`);
       }
     }
     assert.deepEqual(bad, []);
+  });
+
+  it("a placement written squad by squad moves with its task", () => {
+    const text = `def place_group(squads):
+    pass
+
+script sc_fight():
+    place_group([sq_a])
+    sleep_until(group_dead([sq_a]))
+    arm_squad(sq_b)
+    sq_b.set_task("0x1")
+    sq_b.place()
+    sleep_until(group_dead([sq_b]))`;
+    const out = applyRows(text, [{ later: "sq_b", earlier: ["sq_a"], how: "together", seconds: 0, left: "" }]).text;
+    assert.ok(out.includes(`    place_group([sq_a])
+    arm_squad(sq_b)
+    sq_b.set_task("0x1")
+    sq_b.place()
+    sleep_until(group_dead([sq_a]))`), out);
   });
 
   it("applying the rows again changes nothing", () => {
@@ -100,7 +127,7 @@ describe("waves arrive when the original sent them", () => {
     try {
       cpSync(SCRIPTS, copy, { recursive: true });
       const why = applyWaves(copy, all);
-      assert.deepEqual([...why.values()].filter((w) => w && !LEFT.has(w)), []);
+      assert.deepEqual([...why].filter(([, w]) => w).map(([r, w]) => `${r.world} ${r.later}: ${w}`), []);
       const changed = readdirSync(SCRIPTS, { recursive: true }).map(String)
         .filter((f) => /\.(es|esu|esp)$/.test(f) && read(join(SCRIPTS, f)) !== read(join(copy, f)));
       assert.deepEqual(changed, []);

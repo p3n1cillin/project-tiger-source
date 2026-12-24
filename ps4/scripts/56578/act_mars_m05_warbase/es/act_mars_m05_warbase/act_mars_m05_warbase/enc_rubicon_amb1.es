@@ -73,3 +73,7 @@ script sc_rubicon():
     pt_countdown.reset()
     sleep_until(pt_countdown.is_triggered())
     place_squads([sq_countdown_1_a, sq_countdown_1_b, sq_countdown_1_c], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_second_floor_rear.area_entered()

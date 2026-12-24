@@ -190,13 +190,13 @@ def begin_fight():
 
 script sc_fight():
     place_group([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03])
-    place_group([sq_den_ledge01, sq_den_ledge02, sq_ledge_sniper01])
-    place_group([sq_major_vandals_rifle, sq_major_vandals_blade])
+    place_group([sq_den_ledge01, sq_den_ledge02])
     sleep_until(group_dead([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03]))
-    place_group([sq_den_ledge03, sq_ledge_sniper02, sq_vandal_shank_support])
-    sleep_until(group_dead([sq_den_ledge01, sq_den_ledge02, sq_den_ledge03, sq_ledge_sniper01, sq_ledge_sniper02, sq_vandal_shank_support, sq_major_vandals_rifle, sq_major_vandals_blade]))
+    place_group([sq_den_ledge03, sq_ledge_sniper01, sq_ledge_sniper02, sq_vandal_shank_support])
+    sleep_until(group_dead([sq_den_ledge01, sq_den_ledge02, sq_den_ledge03, sq_ledge_sniper01, sq_ledge_sniper02, sq_vandal_shank_support]))
     pt_vandals_advance.reset()
     sleep_until(pt_vandals_advance.is_triggered())
+    fight([sq_major_vandals_rifle, sq_major_vandals_blade], [])
     pt_top.reset()
     sleep_until(pt_top.is_triggered())
     fight([sq_den_top01], [])

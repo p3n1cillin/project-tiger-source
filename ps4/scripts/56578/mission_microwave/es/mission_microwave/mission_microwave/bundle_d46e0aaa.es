@@ -176,7 +176,8 @@ script sc_b():
     sleep_until(encounter_b_trigger.is_triggered())
     place_squads([encounter_b_centurion_squad], [encounter_b_knight_squads])
     place_group([encounter_b_phalanx_squad])
-    sleep_until(squads_dead([encounter_b_centurion_squad, encounter_b_phalanx_squad], [encounter_b_knight_squads]))
+    sleep_until(squads_dead([encounter_b_centurion_squad], [encounter_b_knight_squads]))
+    sleep_until(squads_dead([encounter_b_phalanx_squad], []))
     b_done = true
 
 def b_cleared():

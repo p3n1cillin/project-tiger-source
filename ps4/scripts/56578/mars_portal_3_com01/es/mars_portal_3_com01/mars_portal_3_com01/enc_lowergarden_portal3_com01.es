@@ -395,12 +395,9 @@ script sc_taken_kill():
     pt_lower_entrance_1.reset()
     pt_lower_entrance_2.reset()
     sleep_until(pt_lower_entrance_1.is_triggered())
-    place_group([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
-    place_group([sq_initial_taken_right])
-    sleep_until(group_dead([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center]))
+    fight([sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center])
     sleep_until(pt_lower_entrance_2.is_triggered())
-    place_group([sq_initial_taken_left, sq_taken_turret_left, sq_taken_turret_right])
-    sleep_until(group_dead([sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right]))
+    fight([sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right])
     taken_kill_done = true
 
 def taken_kill_cleared():
@@ -413,16 +410,8 @@ script sc_taken_polyps():
     pt_lower_center.reset()
     sleep_until(pt_lower_center.is_triggered())
     fight([sq_taken_polyp_a_1])
-    place_group([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3])
-    sleep_until_timeout(group_dead([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3]), 10)  # read from recordings of the original, one observation
-    place_group([sq_taken_stealth_b_1])
-    sleep_until_timeout(group_dead([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3]), 5)  # read from recordings of the original, one observation
-    place_group([sq_taken_stealth_b_3])
-    sleep_until_timeout(group_dead([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3]), 25)  # read from recordings of the original, one observation
-    place_group([sq_taken_sniper_b_3])
-    sleep_until(group_dead([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3]))
-    place_group([sq_taken_stealth_b_2, sq_taken_sniper_b_1, sq_taken_sniper_b_2])
-    sleep_until(group_dead([sq_taken_stealth_b_1, sq_taken_stealth_b_2, sq_taken_stealth_b_3, sq_taken_sniper_b_1, sq_taken_sniper_b_2, sq_taken_sniper_b_3]))
+    fight([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3])
+    fight([sq_taken_stealth_b_1, sq_taken_stealth_b_2, sq_taken_stealth_b_3, sq_taken_sniper_b_1, sq_taken_sniper_b_2, sq_taken_sniper_b_3])
     taken_polyps_done = true
 
 def taken_polyps_cleared():

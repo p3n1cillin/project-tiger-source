@@ -147,7 +147,7 @@ script main():
         arena_champion_cabal.r3_pre()
         sleep(7.5)
         arena_champion_cabal.r3_wave1()
-        sleep_until_timeout(arena_champion_cabal.r3_wave1_down(), 45)  # read from recordings of the original, one observation
+        sleep_until(arena_champion_cabal.r3_wave1_down())
         arena_champion_sequences.start_seq_wave_start_cabal()
         sleep(4)
         arena_champion_cabal.r3_wave2()
@@ -187,7 +187,7 @@ script main():
         arena_champion_sequences.start_music_cue()
         sleep(10)
         arena_champion_fallen.r4_wave1()
-        sleep_until(arena_champion_fallen.r4_wave1_low())
+        sleep_until(arena_champion_fallen.r4_wave1_down())
         arena_champion_sequences.start_seq_wave_start_fallen()
         sleep(4)
         arena_champion_fallen.r4_wave2()

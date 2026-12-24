@@ -202,18 +202,16 @@ def begin_cave():
 
 script sc_cave():
     place_group([sq_cave_entry_left_anchor, sq_cave_entry_left_support1])
-    place_group([sq_cave_entry_center_support1])
-    place_group([sq_cave_platform_center_anchor, sq_cave_platform_center_support1])
-    place_group([sq_cave_platform_left_support1])
-    place_group([sq_cave_exit_center_anchor, sq_cave_exit_support1])
     place_group([sq_cave_entry_center_anchor, sq_cave_entry_center_support2])
+    place_group([sq_cave_entry_center_support1])
     sleep_until(group_dead([sq_cave_entry_left_anchor, sq_cave_entry_left_support1]))
-    sleep_until_timeout(group_dead([sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2]), 15)  # read from recordings of the original, one observation
-    place_group([sq_cave_platform_center_support2])
-    sleep_until_timeout(group_dead([sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2, sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2]), 5)  # read from recordings of the original, one observation
+    sleep_until(group_dead([sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2]))
+    place_group([sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2])
+    place_group([sq_cave_platform_left_support1])
+    sleep_until(group_dead([sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2]))
     place_group([sq_cave_platform_left_anchor])
-    sleep_until(group_dead([sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2, sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2, sq_cave_platform_left_anchor, sq_cave_platform_left_support1]))
-    place_group([sq_cave_exit_support2])
+    place_group([sq_cave_exit_center_anchor, sq_cave_exit_support1, sq_cave_exit_support2])
+    sleep_until(group_dead([sq_cave_platform_left_anchor, sq_cave_platform_left_support1]))
     sleep_until(group_dead([sq_cave_exit_center_anchor, sq_cave_exit_support1, sq_cave_exit_support2]))
     fight([sq_cave_exit_back_anchor, sq_cave_exit_back_support1])
     cave_done = true

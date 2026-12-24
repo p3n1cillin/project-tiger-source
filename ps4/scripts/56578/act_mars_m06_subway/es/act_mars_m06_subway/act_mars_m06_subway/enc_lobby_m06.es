@@ -302,3 +302,7 @@ script lane_n_press():
     sleep(10)
     sq_n_cloud2_support3.set_task("0x6D75A9E7")
     sq_n_cloud2_support4.set_task("0x6D75A9E7")
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_s_cloud1_support1.area_entered()

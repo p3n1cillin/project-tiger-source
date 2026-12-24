@@ -252,7 +252,3 @@ def start_rumble():
 
 def stop_rumble():
     device_door_rumble.set_device_position(0)
-
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_warsat_wave1.area_entered()

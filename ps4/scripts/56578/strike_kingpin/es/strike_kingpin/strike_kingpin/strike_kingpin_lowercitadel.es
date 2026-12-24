@@ -25,7 +25,7 @@ strike_kingpin_squadwait cw_3
 strike_kingpin_squadwait cw_4
 
 # The wait on a squad (ours, see strike_kingpin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 def squads_low(squads, groups, n):
     ok = true
     left = 0
@@ -110,13 +110,18 @@ script sc_fight():
     sleep_until(pt_lc_enter.is_triggered())
     place_group([sq_landing])
     place_group([sq_taken[1]])
-    place_group([sq_taken[2]])
     sleep_until(group_dead([sq_landing]))
     place_group([sq_taken[0]])
     sleep_until(squads_low([sq_taken[0], sq_taken[1]], [], 2))
     place_group([sq_taken[3]])
-    sleep_until(group_dead([sq_taken[0], sq_taken[1], sq_taken[2], sq_taken[3]]))
+    sleep_until(group_dead([sq_taken[0], sq_taken[1]]))
+    place_group([sq_taken[2]])
+    sleep_until(group_dead([sq_taken[2], sq_taken[3]]))
     fight_done = true
 
 def fight_cleared():
     return fight_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_taken[0].area_entered()

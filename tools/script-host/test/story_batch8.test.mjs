@@ -401,7 +401,7 @@ describe("Last Rites: the abyss", () => {
     assert.match(bundle, /def close_ways\(\):\r?\n +bridge_device\.set_device_position\(0\)\r?\n +door_device\.set_device_position\(0\)/);
     const phase = read("mission_souvenir_mission1.esp");
     assert.match(phase, /^player_trigger exit_trigger bind\(exit_volume\)\r?$/m);
-    assert.match(phase, /close_ways\(\)[\s\S]*sleep\(30\)[\s\S]*open_door\(\)[\s\S]*sleep\(16\)[\s\S]*raise_bridge\(\)[\s\S]*exit_trigger\.reset\(\)\r?\n +sleep_until\(exit_trigger\.is_triggered\(\)\)\s*$/);
+    assert.match(phase, /close_ways\(\)[\s\S]*sleep\(30\)[\s\S]*open_door\(\)[\s\S]*sleep\(16\)[\s\S]*raise_bridge\(\)[\s\S]*exit_trigger\.reset\(\)\r?\n(?: +#.*\r?\n)? +sleep_until\(exit_trigger\.is_triggered\(\)(?: or \w+\.entered\(\))?\)\s*$/);
     assert.doesNotMatch(phase, /goto_lens_objective\.finish/);
     assert.match(read("mission_souvenir_mission2.esp"), /goto_lens_objective\.finish\(\)/);
   });
@@ -411,7 +411,7 @@ describe("Regicide: the wall gateway", () => {
   it("waits for its trigger, activates the gateway prefab, then waits for the party to enter", () => {
     const text = readFileSync(join(SCRIPTS, "mission_topknot/es/mission_topknot/mission_topknot/mission_topknot_mission2.esp"), "utf8");
     assert.match(text, /^player_trigger gateway_activate_trigger bind\(gateway_activate_volume\)$/m);
-    assert.match(text, /sleep_until\(gateway_activate_trigger\.is_triggered\(\) or enter_gateway\.reached\(\)\)[^\n]*\n +bundle_71a2d9c5\.activate_gateway\(\)\n +sleep_until\(enter_gateway\.reached\(\)\)/);
+    assert.match(text, /sleep_until\(gateway_activate_trigger\.is_triggered\(\) or enter_gateway\.reached\(\)[^\n]*\n +bundle_71a2d9c5\.activate_gateway\(\)\n +sleep_until\(enter_gateway\.reached\(\)/);
   });
 });
 
