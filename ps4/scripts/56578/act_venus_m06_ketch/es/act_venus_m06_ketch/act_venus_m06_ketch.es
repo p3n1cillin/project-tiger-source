@@ -49,10 +49,16 @@ act_venus_m06_ketch_mission2 phase_ketch_infiltrate
 act_venus_m06_ketch_mission3 phase_ketch_goto_throne
 act_venus_m06_ketch_mission4 phase_ketch_kill_captain
 act_venus_m06_ketch_mission5 phase_ketch_outro
+encounter_handle bundle_29cbd99a
+encounter_handle bundle_3a9ab084
+encounter_handle bundle_b63afda3
 encounter_handle bundle_9ed3bc2b  # recorded sequences
 
 @startup()
 script ss_act_venus_m06_ketch():
+    bundle_b63afda3.make_area()
+    bundle_3a9ab084.make_area()
+    bundle_29cbd99a.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

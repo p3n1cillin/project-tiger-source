@@ -63,10 +63,12 @@ act_moon_m1_launchtubes_mission6 phase_4_launchtubes
 act_moon_m1_launchtubes_mission7 phase_door_launchtubes
 act_moon_m1_launchtubes_mission8 phase_5_launchtubes
 act_moon_m1_launchtubes_mission9 phase_launchtubes_complete
+encounter_handle bundle_c4e501ec
 encounter_handle bundle_d66ce681  # recorded sequences
 
 @startup()
 script ss_act_moon_m1_launchtubes():
+    bundle_c4e501ec.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

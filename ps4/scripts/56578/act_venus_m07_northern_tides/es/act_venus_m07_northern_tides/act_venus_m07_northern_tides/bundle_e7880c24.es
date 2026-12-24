@@ -10,6 +10,7 @@
 
 @activity_bundle(0xe7880c24)
 act_venus_m07_northern_tides_interact pf_vex_node01
+static_array<object, 7> candy_dynamic_objects
 encounter_handle bundle_3854b365  # recorded sequences
 
 def arm_squad(sq):
@@ -72,6 +73,16 @@ def node_disarm():
 script sc_node_scan():
     sleep(6)  # ours: the scan's length is not observed
     pf_vex_node01._object.set_device_position(1)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    candy_dynamic_objects[0].create()
+    candy_dynamic_objects[1].create()
+    candy_dynamic_objects[2].create()
+    candy_dynamic_objects[3].create()
+    candy_dynamic_objects[4].create()
+    candy_dynamic_objects[5].create()
+    candy_dynamic_objects[6].create()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

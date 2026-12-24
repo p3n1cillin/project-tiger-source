@@ -45,8 +45,10 @@
 quest_radium_mission1 phase_radium_intro
 quest_radium_mission2 phase_radium_main
 quest_radium_mission3 phase_radium_boss
+encounter_handle bundle_96268dc5
 
 @startup()
 script ss_quest_radium():
+    bundle_96268dc5.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

@@ -44,9 +44,11 @@ act_cosmo_m6_rasputin_mission2 phase_rasputin_intro
 act_cosmo_m6_rasputin_mission3 phase_rasputin_boss
 act_cosmo_m6_rasputin_mission4 phase_rasputin_final
 encounter_handle enc_rasputin_m6
+encounter_handle bundle_96268dc5
 
 @startup()
 script ss_act_cosmo_m6_rasputin():
+    bundle_96268dc5.make_area()
     enc_rasputin_m6.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

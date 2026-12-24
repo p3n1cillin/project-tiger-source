@@ -49,10 +49,14 @@ act_moon_m4_uppercitadel_mission3 phase_m4_uppercitadel_goto
 act_moon_m4_uppercitadel_mission4 phase_m4_uppercitadel
 act_moon_m4_uppercitadel_mission5 phase_m4_uppercitadel_darkness
 act_moon_m4_uppercitadel_mission6 phase_m4_uppercitadel_close
+encounter_handle enc_hellmouth_amb1
+encounter_handle bundle_c91e47bb
 encounter_handle bundle_861cc3e2  # recorded sequences
 
 @startup()
 script ss_act_moon_m4_uppercitadel():
+    bundle_c91e47bb.make_area()
+    enc_hellmouth_amb1.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

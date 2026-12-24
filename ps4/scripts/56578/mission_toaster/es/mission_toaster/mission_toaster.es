@@ -48,10 +48,14 @@ mission_toaster_mission2 assassinate_hold_phase
 mission_toaster_mission3 infiltrate_deck_phase
 mission_toaster_mission4 defend_deck_phase
 mission_toaster_mission5 phase_toaster_outro
+encounter_handle bundle_30616f63
+encounter_handle bundle_586218df
 encounter_handle bundle_24360d4c  # recorded sequences
 
 @startup()
 script ss_mission_toaster():
+    bundle_586218df.make_area()
+    bundle_30616f63.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

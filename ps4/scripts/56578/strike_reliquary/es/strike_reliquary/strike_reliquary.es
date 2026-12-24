@@ -51,9 +51,11 @@ strike_reliquary_mission5 fodder_crypt_phase
 strike_reliquary_mission6 kill_crypt_phase
 strike_reliquary_mission7 cleanup_crypt_phase
 encounter_handle enc_crypt_reliquary
+encounter_handle bundle_96268dc5
 
 @startup()
 script ss_strike_reliquary():
+    bundle_96268dc5.make_area()
     enc_crypt_reliquary.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

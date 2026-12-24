@@ -48,10 +48,12 @@ mission_turing_mission3 chase_echo_mind_a_phase
 mission_turing_mission4 chase_echo_checkpoint_mind_a_phase
 mission_turing_mission5 clear_taken_mind_a_phase
 mission_turing_mission6 open_door_mind_a_phase
+encounter_handle bundle_96268dc5
 encounter_handle bundle_0e629db4  # recorded sequences
 
 @startup()
 script ss_mission_turing():
+    bundle_96268dc5.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

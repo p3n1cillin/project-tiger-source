@@ -19,6 +19,7 @@ act_mars_m07_lowergarden_squadwait cw_0
 act_mars_m07_lowergarden_squadwait cw_1
 
 # The wait on a squad (ours, see act_mars_m07_lowergarden_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+static_array<object, 10> can_objects_dynamic
 def carry_mark(sq):
     if sq == sq_bunker_psion_a:
         cw_0.mark()
@@ -103,3 +104,16 @@ script sc_bunker_psions():
 
 def bunker_cleared():
     return bunker_done
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    can_objects_dynamic[0].create()
+    can_objects_dynamic[1].create()
+    can_objects_dynamic[2].create()
+    can_objects_dynamic[3].create()
+    can_objects_dynamic[4].create()
+    can_objects_dynamic[5].create()
+    can_objects_dynamic[6].create()
+    can_objects_dynamic[7].create()
+    can_objects_dynamic[8].create()
+    can_objects_dynamic[9].create()

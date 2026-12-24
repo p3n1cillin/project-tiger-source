@@ -44,10 +44,12 @@
 act_cosmo_m1_dome_a_mission1 cosmo_m1_phase00_dome_a
 act_cosmo_m1_dome_a_mission2 cosmo_m1_phase01_dome_a
 act_cosmo_m1_dome_a_mission3 cosmo_m1_phase_end
+encounter_handle bundle_d7f68da0
 encounter_handle bundle_8bd80dbe  # recorded sequences
 
 @startup()
 script ss_act_cosmo_m1_dome_a():
+    bundle_d7f68da0.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

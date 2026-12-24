@@ -70,10 +70,22 @@ mission_topknot_mission10 phase_topknot_cri_outro
 encounter_handle bundle_71a2d9c5
 encounter_handle bundle_e57d6be6
 encounter_handle bundle_efe9269e
+encounter_handle bundle_1d3c9f81
+encounter_handle bundle_50e92c05
+encounter_handle bundle_6cfde22e
+encounter_handle bundle_7f1e0001
+encounter_handle bundle_9e5c0663
+encounter_handle bundle_abd45f37
 encounter_handle bundle_a8d24bcb  # recorded sequences
 
 @startup()
 script ss_mission_topknot():
+    bundle_abd45f37.make_area()
+    bundle_9e5c0663.make_area()
+    bundle_7f1e0001.make_area()
+    bundle_6cfde22e.make_area()
+    bundle_50e92c05.make_area()
+    bundle_1d3c9f81.make_area()
     bundle_efe9269e.make_area()
     bundle_e57d6be6.make_area()
     bundle_71a2d9c5.make_area()

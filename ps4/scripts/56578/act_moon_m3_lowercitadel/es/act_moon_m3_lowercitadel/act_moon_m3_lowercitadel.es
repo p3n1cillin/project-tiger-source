@@ -47,10 +47,14 @@ act_moon_m3_lowercitadel_mission2 phase_lowercitadel
 act_moon_m3_lowercitadel_mission3 phase_strength
 act_moon_m3_lowercitadel_mission4 phase_strength_b
 act_moon_m3_lowercitadel_mission5 phase_strength_complete
+encounter_handle enc_lowercitadel_amb1
+encounter_handle bundle_c91e47bb
 encounter_handle bundle_e2388efa  # recorded sequences
 
 @startup()
 script ss_act_moon_m3_lowercitadel():
+    bundle_c91e47bb.make_area()
+    enc_lowercitadel_amb1.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

@@ -28,7 +28,7 @@ const ALTAR = `${HDR.trim()}
 #
 # es\${W}\${W}_altar.esu
 #
-${comment(`The boss pillar as the phase keeps it (rows pf_boss_pillar.o_altar, pf_boss_pillar._volume and pf_boss_pillar.pm_volume; the pillar's AI objective and firing area are not written): the altar object, the volume the party stands in and the monitor over it, as the Black Garden raid's switch pillars keep theirs. The charge is 7 s of standing in the volume: the phase waits for held() and then 7 s (shortcut: a player who steps out meanwhile does not reset the charge; whether the original resets it is not known). Our name for the class.`)}
+${comment(`The boss pillar as the phase keeps it (rows pf_boss_pillar.o_altar, pf_boss_pillar._volume and pf_boss_pillar.pm_volume; the pillar's AI objective and firing area are not written): the altar object, the volume the party stands in and the monitor over it, as the Black Garden raid's switch pillars keep theirs. The charge is 7 s of standing in the volume: the phase waits for held() and then charge(), which shows it as a recording of the original does, position 0.1 once a second and 0 when done (shortcut: a player who steps out meanwhile does not reset the charge; whether the original resets it is not known). Our name for the class.`)}
 
 object o_altar
 trigger_volume _volume
@@ -39,6 +39,12 @@ def arm():
 
 def held():
     return pm_volume.test_any_inside()
+
+def charge():
+    for i in range(0, 7):
+        o_altar.set_device_position(0.1)
+        sleep(1)
+    o_altar.set_device_position(0)
 `;
 
 // no name was found for the tracker door's own bundle
@@ -122,7 +128,7 @@ ${VOICE}.top_of_steps_line()`,
 pf_summon_gatekeeper.announce()
 pf_boss_pillar.arm()
 sleep_until(pf_boss_pillar.held())
-sleep(7)
+pf_boss_pillar.charge()
 ${VOICE}.music_step(7)
 pf_summon_gatekeeper.finish()
 ${VOICE}.summon_line()

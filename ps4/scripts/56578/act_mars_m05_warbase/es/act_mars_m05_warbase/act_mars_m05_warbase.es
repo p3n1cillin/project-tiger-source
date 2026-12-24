@@ -59,10 +59,18 @@ act_mars_m05_warbase_mission6 phase_7_warbase_goto
 act_mars_m05_warbase_mission7 phase_7_5_warbase
 act_mars_m05_warbase_mission8 phase_8_warbase
 act_mars_m05_warbase_mission9 phase_warbase_complete
+encounter_handle enc_rubicon_amb1
+encounter_handle bundle_61f2c2cd
+encounter_handle bundle_77e0c26a
+encounter_handle enc_gatehouse_m05
 encounter_handle bundle_3d68033c  # recorded sequences
 
 @startup()
 script ss_act_mars_m05_warbase():
+    enc_gatehouse_m05.make_area()
+    bundle_77e0c26a.make_area()
+    bundle_61f2c2cd.make_area()
+    enc_rubicon_amb1.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

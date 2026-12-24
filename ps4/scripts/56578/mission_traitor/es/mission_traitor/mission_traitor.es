@@ -52,6 +52,10 @@ mission_traitor_mission3 phase_tower_cross
 mission_traitor_mission4 phase_tower_find
 mission_traitor_mission5 phase_tower_kill
 mission_traitor_mission6 phase_tower_outro
+encounter_handle bundle_253d3c66
+encounter_handle bundle_726e51de
+encounter_handle bundle_8a595800
+encounter_handle bundle_e7880c24
 sequence citadel_exit_dialog  # recorded sequences
 sequence landing_dialog  # recorded sequences
 sequence music_intro  # recorded sequences
@@ -59,6 +63,10 @@ sequence ruins_exit_dialog  # recorded sequences
 
 @startup()
 script ss_mission_traitor():
+    bundle_e7880c24.make_area()
+    bundle_8a595800.make_area()
+    bundle_726e51de.make_area()
+    bundle_253d3c66.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

@@ -305,6 +305,11 @@ def open_recorded_4():
     o_capacitor_a.create()
     o_capacitor_a.set_device_position(1)
 
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    sp_specops_reactor.o_reactor_core.create()
+    sp_specops_reactor.o_reactor_machine.create()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

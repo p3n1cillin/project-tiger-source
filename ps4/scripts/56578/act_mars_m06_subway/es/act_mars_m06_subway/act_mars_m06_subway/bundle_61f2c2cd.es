@@ -10,6 +10,7 @@
 
 @activity_bundle(0x61f2c2cd)
 act_mars_m06_subway_interact pf_placement_m06_interact
+static_array<object, 10> can_dynamics
 encounter_handle bundle_04e6ac69  # recorded sequences
 
 def place_group(squads):
@@ -62,6 +63,19 @@ def disarm_console():
     pf_placement_m06_interact.disarm()
     if pf_placement_m06_interact.used():
         pf_placement_m06_interact.scan(0.1, 6)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    can_dynamics[0].create()
+    can_dynamics[1].create()
+    can_dynamics[2].create()
+    can_dynamics[3].create()
+    can_dynamics[4].create()
+    can_dynamics[5].create()
+    can_dynamics[6].create()
+    can_dynamics[7].create()
+    can_dynamics[8].create()
+    can_dynamics[9].create()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

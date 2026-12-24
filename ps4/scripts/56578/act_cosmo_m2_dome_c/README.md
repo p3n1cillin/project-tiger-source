@@ -127,7 +127,7 @@ rows and their opening are recorded; the phase or step they are given in is ours
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
 (`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
-- start of `cosmo_m2_phase01_dry_sea`: `o_m02_antenna2_cage`
+- after `obj_m2_o2b.finish()` in `cosmo_m2_phase01_dry_sea`: `o_m02_antenna2_cage`
 - start of `cosmo_m2_phase02_dome_c`: `o_m02_antenna1_cage`
 
 ## The wait on a squad (ours)

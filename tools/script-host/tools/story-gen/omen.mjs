@@ -111,7 +111,7 @@ wall_door_device.set_device_position(1)  # one run of the live capture shows it 
       name: "goto_wall_phase",
       region: "hold",
       short: "goto the wall",
-      comment: `the walk to the Wall. One objective, _pf_obj_goto_wall (no trigger of its own), active in slice 96 and then in 152. That it is done when a player is at the wall is inferred from the phase's location (wall) and monitor (pm_wall): the wait is the monitor's count. The three triggers of the phase (pt_move_lure_front, pt_move_lure_rear, pt_start_wall_transition_music) are declared; the lure object and device and the music are not written, and what the triggers gate is not observed.`,
+      comment: `the walk to the Wall. One objective, _pf_obj_goto_wall (no trigger of its own), active in slice 96 and then in 152. That it is done when a player is at the wall is inferred from the phase's location (wall) and monitor (pm_wall): the wait is the monitor's count, or the wall's own entry volume (ours, for a monitor that does not report). The three triggers of the phase (pt_move_lure_front, pt_move_lure_rear, pt_start_wall_transition_music) are declared; the lure object and device and the music are not written, and what the triggers gate is not observed.`,
       objectives: ["_pf_obj_goto_wall"],
       decls: [
         ["location", "wall"], ["trigger_volume", "_tr_move_lure_front"], ["player_trigger", "pt_move_lure_front"],
@@ -123,7 +123,7 @@ wall_door_device.set_device_position(1)  # one run of the live capture shows it 
       body: `_pf_obj_goto_wall.announce()
 # that run opens the bow door later in this walk, as the party is all at the way out; no monitor of ours holds it, so it comes with the objective (inferred)
 ${BOW}.open_bow_door()
-sleep_until(pm_wall.get_count() > 0)
+sleep_until(pm_wall.get_count() > 0 or ${WALL}.wall_entered())
 _pf_obj_goto_wall.finish()`,
     },
     {

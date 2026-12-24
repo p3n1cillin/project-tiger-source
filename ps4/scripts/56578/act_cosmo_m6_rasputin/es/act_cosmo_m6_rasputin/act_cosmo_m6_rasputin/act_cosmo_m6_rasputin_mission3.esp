@@ -19,9 +19,10 @@ script init(): pass
 script complete(): pass
 
 script main():
-    enc_rasputin_m6.open_recorded_3()
+    enc_rasputin_m6.make_recorded_3()
     sp_objective_kill.announce()
     enc_rasputin_m6.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_rasputin_m6.begin_boss()
     sleep_until(enc_rasputin_m6.boss_cleared())
     sp_objective_kill.finish()
+    enc_rasputin_m6.open_recorded_3()

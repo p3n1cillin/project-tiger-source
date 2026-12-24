@@ -52,6 +52,7 @@ act_mars_m05_warbase_squadwait cw_4
 act_mars_m05_warbase_squadwait cw_5
 
 # The wait on a squad (ours, see act_mars_m05_warbase_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+static_array<object, 20> dynamics
 def carry_mark(sq):
     if sq == sq_wave_1_a:
         cw_0.mark()
@@ -241,3 +242,26 @@ def ambush_door_opened():
 
 def waves_cleared():
     return waves_done
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    dynamics[0].create()
+    dynamics[10].create()
+    dynamics[11].create()
+    dynamics[12].create()
+    dynamics[13].create()
+    dynamics[14].create()
+    dynamics[15].create()
+    dynamics[16].create()
+    dynamics[17].create()
+    dynamics[18].create()
+    dynamics[19].create()
+    dynamics[1].create()
+    dynamics[2].create()
+    dynamics[3].create()
+    dynamics[4].create()
+    dynamics[5].create()
+    dynamics[6].create()
+    dynamics[7].create()
+    dynamics[8].create()
+    dynamics[9].create()

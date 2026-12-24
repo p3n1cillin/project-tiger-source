@@ -50,10 +50,14 @@ act_mars_m01_valley_mission3 phase_plains_base
 act_mars_m01_valley_mission4 phase_checkpoint
 act_mars_m01_valley_mission5 phase_checkpoint_boss
 act_mars_m01_valley_mission6 phase_valley
+encounter_handle enc_checkpoint_m01
+encounter_handle bundle_61f2c2cd
 encounter_handle bundle_11b7a83e  # recorded sequences
 
 @startup()
 script ss_act_mars_m01_valley():
+    bundle_61f2c2cd.make_area()
+    enc_checkpoint_m01.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

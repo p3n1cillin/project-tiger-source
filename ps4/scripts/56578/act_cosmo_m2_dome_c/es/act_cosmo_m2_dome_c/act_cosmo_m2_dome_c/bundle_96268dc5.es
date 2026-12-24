@@ -12,6 +12,7 @@
 @activity_bundle(0x96268dc5)
 object o_m02_antenna1_cage
 object o_m02_antenna2_cage
+static_array<object, 10> candy_dynamic_objects
 
 def place_group(squads):
     for sq in squads:
@@ -61,12 +62,26 @@ def place_cages():
 def passed():
     return o_m02_antenna1_cage.area_passed()
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_2():
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_2():
     o_m02_antenna2_cage.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_2():
     o_m02_antenna2_cage.set_device_position(1)
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_3():
     o_m02_antenna1_cage.create()
     o_m02_antenna1_cage.set_device_position(1)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    candy_dynamic_objects[0].create()
+    candy_dynamic_objects[1].create()
+    candy_dynamic_objects[2].create()
+    candy_dynamic_objects[3].create()
+    candy_dynamic_objects[4].create()
+    candy_dynamic_objects[5].create()
+    candy_dynamic_objects[7].create()
+    candy_dynamic_objects[8].create()

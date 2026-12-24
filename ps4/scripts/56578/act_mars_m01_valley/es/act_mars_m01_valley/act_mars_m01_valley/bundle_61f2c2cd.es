@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\act_mars_m01_valley\act_mars_m01_valley\bundle_61f2c2cd.es
+#
+# The bundle 0x61f2c2cd, written only for the objects made as the mission starts.
+
+@activity_bundle(0x61f2c2cd)
+static_array<object, 10> can_dynamics
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    can_dynamics[0].create()
+    can_dynamics[1].create()
+    can_dynamics[2].create()
+    can_dynamics[3].create()
+    can_dynamics[4].create()
+    can_dynamics[5].create()
+    can_dynamics[6].create()
+    can_dynamics[7].create()
+    can_dynamics[8].create()
+    can_dynamics[9].create()

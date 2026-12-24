@@ -37,8 +37,14 @@ moon_portal_2_mission3 phase02
 moon_portal_2_mission4 phase03
 moon_portal_2_mission5 phase04
 moon_portal_2_mission6 phase05
+encounter_handle bundle_651ac41f
+encounter_handle enc_wormway_portal2
+encounter_handle bundle_bb01bfea
 
 @startup()
 script ss_moon_portal_2():
+    bundle_bb01bfea.make_area()
+    enc_wormway_portal2.make_area()
+    bundle_651ac41f.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

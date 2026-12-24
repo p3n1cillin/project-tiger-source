@@ -51,12 +51,21 @@ venus_portal_2_redux_mission5 phase_technogod_goto_redux
 venus_portal_2_redux_mission6 phase_technogod_objective_redux
 venus_portal_2_redux_mission7 phase_technogod_boss_redux
 venus_portal_2_redux_mission8 phase_technogod_outro_redux
+encounter_handle bundle_29cbd99a
+encounter_handle bundle_b63afda3
 encounter_handle bundle_da38da7b  # recorded sequences
 
 @startup()
 script ss_venus_portal_2_redux():
+    make_area()
+    bundle_b63afda3.make_area()
+    bundle_29cbd99a.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    phase_dock_defend_redux.o_fallen_door.create()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

@@ -35,9 +35,15 @@ venus_portal_1_mission3 dig_site_phase
 venus_portal_1_mission4 ruins_phase
 venus_portal_1_mission5 end_phase
 encounter_handle enc_dig_site_strike1
+encounter_handle bundle_8cc31436
+encounter_handle enc_engineering_strike1
+encounter_handle enc_ruins_strike1
 
 @startup()
 script ss_venus_portal_1():
+    enc_ruins_strike1.make_area()
+    enc_engineering_strike1.make_area()
+    bundle_8cc31436.make_area()
     enc_dig_site_strike1.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

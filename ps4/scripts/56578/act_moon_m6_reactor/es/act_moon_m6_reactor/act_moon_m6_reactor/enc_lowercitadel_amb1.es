@@ -35,6 +35,7 @@ player_trigger pt_wisdom_hall bind(tv_wisdom_hall)
 objective obj_lowercitadel_amb1
 c_command_script __cs
 act_moon_m6_reactor_squadwait cw_0
+static_array<object, 10> dynamics
 
 def arm_squad(sq):
     sq.set_objective(obj_lowercitadel_amb1)
@@ -189,3 +190,16 @@ script at_hall():
     sleep_until(pt_wisdom_hall.is_triggered())
     sleep(1)
     field(sq_hall_wisdom, "0xDE76F79F")
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    dynamics[0].create()
+    dynamics[1].create()
+    dynamics[2].create()
+    dynamics[3].create()
+    dynamics[4].create()
+    dynamics[5].create()
+    dynamics[6].create()
+    dynamics[7].create()
+    dynamics[8].create()
+    dynamics[9].create()

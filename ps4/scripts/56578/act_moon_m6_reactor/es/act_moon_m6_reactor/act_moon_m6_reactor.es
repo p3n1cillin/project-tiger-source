@@ -49,10 +49,16 @@ act_moon_m6_reactor_mission3 phase_wisdom
 act_moon_m6_reactor_mission4 phase_reactor
 act_moon_m6_reactor_mission5 phase_reactor_darkness
 act_moon_m6_reactor_mission6 phase_reactor_final
+encounter_handle enc_lowercitadel_amb1
+encounter_handle enc_reactor_m6
+encounter_handle bundle_bb01bfea
 encounter_handle bundle_917e8c7e  # recorded sequences
 
 @startup()
 script ss_act_moon_m6_reactor():
+    bundle_bb01bfea.make_area()
+    enc_reactor_m6.make_area()
+    enc_lowercitadel_amb1.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

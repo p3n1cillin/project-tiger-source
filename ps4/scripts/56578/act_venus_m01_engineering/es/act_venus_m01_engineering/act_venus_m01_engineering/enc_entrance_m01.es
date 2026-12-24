@@ -50,6 +50,7 @@ squad sq_def_anchor01
 squad sq_def_anchor02
 squad sq_cloud04
 act_venus_m01_engineering_interact pf_vex_block
+static_array<object, 15> candy_dynamic_objects
 
 def arm_squad(sq):
     sq.set_objective(obj_entrance_m01)
@@ -189,3 +190,21 @@ def place_anchors():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_dummies.area_passed()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    candy_dynamic_objects[0].create()
+    candy_dynamic_objects[10].create()
+    candy_dynamic_objects[11].create()
+    candy_dynamic_objects[12].create()
+    candy_dynamic_objects[13].create()
+    candy_dynamic_objects[14].create()
+    candy_dynamic_objects[1].create()
+    candy_dynamic_objects[2].create()
+    candy_dynamic_objects[3].create()
+    candy_dynamic_objects[4].create()
+    candy_dynamic_objects[5].create()
+    candy_dynamic_objects[6].create()
+    candy_dynamic_objects[7].create()
+    candy_dynamic_objects[8].create()
+    candy_dynamic_objects[9].create()
