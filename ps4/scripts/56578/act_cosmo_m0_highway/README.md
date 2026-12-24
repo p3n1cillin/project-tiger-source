@@ -95,7 +95,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 - The dialogue and music sequences (`0x3c2f5ed5`) other than the Ghost's lines inside the Wall, the objectives' own incoming and completion lines beyond waiting on them.
 - The intro's cinematics, the weapon cinematic and its trigger, the gating trigger and volume, the wall monitor and the skeleton object.
-- The breach's 14 squads that never change in that run, its objects (the controls, lights, cables, tripwires, grates and invisible light; the weapon chest is placed), its 21 triggers, the sequences and the ghost performance.
+- The breach's 14 squads that never change in that run, its other objects (the cables, invisible light, tripwires and floor grates; the weapon chest is placed and the breach controls and lights are opened, below), its 21 triggers, the sequences and the ghost performance.
 - The graveyard's squads that never change (the dropships and the drop-down), the ketch, signal flare and gantry objects, the ten triggers, the skiff passenger and the objective.
 - The hangar's gating, exit and ship objects, the placement's filter, the four triggers and the objective; the highway bundle's ghost objects, ghost squad and performance, and its triggers.
 - The squad groups (the rows list no children).
@@ -124,6 +124,15 @@ Ours: phases 2, 3, 4 ended on a spot on the way out. That wait now also ends whe
 ## A fight already left behind (ours)
 
 Ours: in phase 5 a wait on a fight, console or flag of an area also ends when the client reports a later area, one the mission has not used before: the area's own scripts stop running once no client is there, so the wait could never end. A squad left behind stays where it is, and a player who stayed can follow. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of `cosmo_m0_phase01b_breach`: `o_breach_control`, `o_breach_gating_lights`
 
 ## The wait on a squad (ours)
 

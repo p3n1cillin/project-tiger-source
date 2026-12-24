@@ -78,6 +78,7 @@ act_moon_m6_reactor_squadwait cw_9
 act_moon_m6_reactor_squadwait cw_10
 act_moon_m6_reactor_squadwait cw_11
 act_moon_m6_reactor_squadwait cw_12
+object o_capacitor_a
 
 def arm_squad(sq):
     sq.set_objective(obj_reactor_m6)
@@ -296,3 +297,8 @@ def arm_reactor():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_entry_trooper_a.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_4():
+    o_capacitor_a.create()
+    o_capacitor_a.set_device_position(1)

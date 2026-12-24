@@ -50,9 +50,7 @@ strike_pandora_squadwait cw_5
 strike_pandora_squadwait cw_6
 strike_pandora_squadwait cw_7
 strike_pandora_squadwait cw_8
-strike_pandora_squadwait cw_9
 strike_pandora_squadwait cw_10
-strike_pandora_squadwait cw_11
 strike_pandora_squadwait cw_12
 strike_pandora_squadwait cw_13
 strike_pandora_squadwait cw_14
@@ -81,12 +79,8 @@ def carry_mark(sq):
         cw_7.mark()
     if sq == sq_troopers1:
         cw_8.mark()
-    if sq == sq_troopers2:
-        cw_9.mark()
     if sq == sq_wizard1:
         cw_10.mark()
-    if sq == sq_wizard2:
-        cw_11.mark()
     if sq == sq_reinf_left:
         cw_12.mark()
     if sq == sq_reinf_right:
@@ -122,12 +116,8 @@ def squad_gone(sq):
         return cw_7.gone(sq_shadow_thrall2, "sq_shadow_thrall2", false, "")
     if sq == sq_troopers1:
         return cw_8.gone(sq_troopers1, "sq_troopers1", false, "")
-    if sq == sq_troopers2:
-        return cw_9.gone(sq_troopers2, "sq_troopers2", false, "")
     if sq == sq_wizard1:
         return cw_10.gone(sq_wizard1, "sq_wizard1", false, "")
-    if sq == sq_wizard2:
-        return cw_11.gone(sq_wizard2, "sq_wizard2", false, "")
     if sq == sq_reinf_left:
         return cw_12.gone(sq_reinf_left, "sq_reinf_left", false, "")
     if sq == sq_reinf_right:
@@ -159,9 +149,7 @@ script carry_clock():
         held = cw_6.observe(sq_shadow_thrall1, "sq_shadow_thrall1", false, "") or held
         held = cw_7.observe(sq_shadow_thrall2, "sq_shadow_thrall2", false, "") or held
         held = cw_8.observe(sq_troopers1, "sq_troopers1", false, "") or held
-        held = cw_9.observe(sq_troopers2, "sq_troopers2", false, "") or held
         held = cw_10.observe(sq_wizard1, "sq_wizard1", false, "") or held
-        held = cw_11.observe(sq_wizard2, "sq_wizard2", false, "") or held
         held = cw_12.observe(sq_reinf_left, "sq_reinf_left", false, "") or held
         held = cw_13.observe(sq_reinf_right, "sq_reinf_right", false, "") or held
         held = cw_14.observe(sq_anchor_wizard, "sq_anchor_wizard", false, "") or held
@@ -209,7 +197,7 @@ script sc_block():
     sleep_until(pt_spawn_thrall.is_triggered())
     fight([sq_thrall_from_soup, sq_shadow_thrall1, sq_shadow_thrall2])
     sleep_until(pt_second_spawn.is_triggered())
-    fight([sq_troopers1, sq_troopers2, sq_wizard1, sq_wizard2])
+    fight([sq_troopers1, sq_wizard1])
     sleep_until(pt_reinforce.is_triggered())
     fight([sq_reinf_left, sq_reinf_right, sq_anchor_wizard, sq_named_wizard, sq_named_knight, sq_lurkturret_left, sq_lurkturret_right])
     block_done = true

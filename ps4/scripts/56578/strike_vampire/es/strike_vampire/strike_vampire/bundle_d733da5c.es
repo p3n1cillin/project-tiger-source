@@ -57,7 +57,6 @@ strike_vampire_squadwait cw_11
 strike_vampire_squadwait cw_12
 strike_vampire_squadwait cw_13
 strike_vampire_squadwait cw_14
-strike_vampire_squadwait cw_15
 strike_vampire_squadwait cw_16
 
 def arm_squad(sq):
@@ -95,8 +94,6 @@ def carry_mark(sq):
         cw_13.mark()
     if sq == sq_tube_obj_hive03:
         cw_14.mark()
-    if sq == sq_tube_obj_fallen01:
-        cw_15.mark()
     if sq == sq_tube_obj_fallen02:
         cw_16.mark()
     pass
@@ -132,8 +129,6 @@ def squad_gone(sq):
         return cw_13.gone(sq_tube_obj_hive02, "sq_tube_obj_hive02", false, "")
     if sq == sq_tube_obj_hive03:
         return cw_14.gone(sq_tube_obj_hive03, "sq_tube_obj_hive03", false, "")
-    if sq == sq_tube_obj_fallen01:
-        return cw_15.gone(sq_tube_obj_fallen01, "sq_tube_obj_fallen01", false, "")
     if sq == sq_tube_obj_fallen02:
         return cw_16.gone(sq_tube_obj_fallen02, "sq_tube_obj_fallen02", false, "")
     return sq.alive_count() == 0
@@ -158,7 +153,6 @@ script carry_clock():
         held = cw_12.observe(sq_tube_obj_hive01, "sq_tube_obj_hive01", false, "") or held
         held = cw_13.observe(sq_tube_obj_hive02, "sq_tube_obj_hive02", false, "") or held
         held = cw_14.observe(sq_tube_obj_hive03, "sq_tube_obj_hive03", false, "") or held
-        held = cw_15.observe(sq_tube_obj_fallen01, "sq_tube_obj_fallen01", false, "") or held
         held = cw_16.observe(sq_tube_obj_fallen02, "sq_tube_obj_fallen02", false, "") or held
         if held:
             n = n + 1
@@ -258,7 +252,7 @@ script sc_bowl():
     sleep_until(pt_tube.is_triggered())
     fight([sq_tube_fallen01, sq_tube_hive01], [])
     sleep_until(pt_objective.is_triggered())
-    fight([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen01, sq_tube_obj_fallen02], [])
+    fight([sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen02], [])
     sleep_until(pt_arena_end.is_triggered())
     bowl_done = true
 

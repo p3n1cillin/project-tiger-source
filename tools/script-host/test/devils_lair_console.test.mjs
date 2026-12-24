@@ -132,7 +132,7 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     }
     assert.equal(rowsSent.size, 2);
     assert.equal(placed.size, 8);
-    assert.ok(t.waiting("sq_objective_fallen02a"), "the first web is down and the next wave is out");
+    assert.ok(t.waiting("sq_objective_fallen02b"), "the first web is down and the next wave is out");
   });
 
   it("releases at the cap on a squad that never dies", async () => {
@@ -145,7 +145,7 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     assert.ok(!t.waiting("sq_objective_suppressors01"), "held on the standing squad");
     // 240 s for 01c's release, 240 s for 01a-c, then the Shanks and the suppressors
     t.advance(240 * 2 + 90 + 240 + 30);
-    assert.ok(t.waiting("sq_objective_fallen02a"), "the first web is down and the next wave is out");
+    assert.ok(t.waiting("sq_objective_fallen02b"), "the first web is down and the next wave is out");
     assert.ok(!t.logs.some((l) => l.includes(`${stuck} fell`)), "with the survivor left");
   });
 

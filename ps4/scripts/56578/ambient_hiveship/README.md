@@ -112,3 +112,17 @@ the written groups (dropships), and:
 | 152 | pf_event_skirmish[0] | 14 | no objective of its own |
 
 Checked offline only (`tools/script-host/test/ambient_cosmo.test.mjs`). Nothing here is seen in the game yet.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of the patrol: `breech_door_device`, `wall_door_device`
+- start of the patrol: `bow_door_device`
+- start of the patrol: `cabal_screen_a`, `cabal_screen_b`, `hive_console_a`, `hive_console_b`, `lz_device`
+- start of the patrol: `stern_door_device`
+- start of the patrol: `gateway.gateway_device`
+- start of the patrol: `hull_door_device`

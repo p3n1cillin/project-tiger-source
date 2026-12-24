@@ -5,10 +5,11 @@
 #
 # The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The
 # eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door)
-# is opened with the eye. The boss starts at its volume or after 120 s (ours), and the boss room's
-# teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then;
-# when the game used it is not known. The order and which squad belongs to which phase are ours.
-# Not written: the bubble shield, the anti-cheese objects and the tank's teleport.
+# is made with the eye and, as in the recording of the original, never ordered. The boss starts at
+# its volume or after 120 s (ours), and the boss room's teleport of players
+# (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it
+# is not known. The order and which squad belongs to which phase are ours. Not written: the bubble
+# shield, the anti-cheese objects and the tank's teleport.
 
 @activity_bundle(0x9f24395b)
 bool eye_done = false
@@ -540,8 +541,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_eye():
-    o_side_door.create()
-    o_side_door.set_device_position(1)
+    o_side_door.create()  # never ordered in the recording of the original
     sc_eye.wake()
 
 script sc_eye():

@@ -58,6 +58,7 @@ player_trigger null_trigger
 player_trigger wall_trigger
 player_trigger breech_trigger
 mission_touchdown_floor ring_of_blood_aod_floor
+mission_touchdown_rec_core_gateway core_gateway
 
 def place_group(squads):
     for sq in squads:
@@ -249,3 +250,7 @@ def place_breech():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return intro_minion1_squad.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    core_gateway.o_core_gateway.create()

@@ -217,12 +217,6 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin_guard():
-    o_teleporter_destination.create()
-    o_teleporter_destination_1.create()
-    o_teleporter_destination_2.create()
-    o_teleporter_gravlift.create()
-    o_teleporter_phantom.create()
-    o_teleporter_illum.create()
     sc_guard.wake()
 
 script sc_guard():
@@ -244,11 +238,17 @@ def guard_cleared():
 def ships_cleared():
     return ships_done
 
+# armed as phase 2 begins, and not again: the party may be aboard before the boss is asked for
+def arm_ketch():
+    pt_ketch.reset()
+
+def ketch_reached():
+    return pt_ketch.is_triggered()
+
 def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    pt_ketch.reset()
     sleep_until_timeout(pt_ketch.is_triggered(), 180)  # open value: ours
     place_squads([sq_boss], [])
     wait_fall(sq_boss__boss)
@@ -260,3 +260,12 @@ def boss_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_captain.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_teleporter_destination.create()
+    o_teleporter_destination_1.create()
+    o_teleporter_destination_2.create()
+    o_teleporter_gravlift.create()
+    o_teleporter_illum.create()
+    o_teleporter_phantom.create()

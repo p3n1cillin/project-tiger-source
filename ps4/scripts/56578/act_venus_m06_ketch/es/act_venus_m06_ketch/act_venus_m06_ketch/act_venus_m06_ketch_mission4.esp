@@ -5,18 +5,22 @@
 #
 # Phase 4, phase_ketch_kill_captain: the throne room. One objective, kill the captain (squad
 # sq_throne_captain, member __captain, with the throne's squads and the captain's dregs, shanks
-# and vandals, ours). The phase's door object, lock-door monitor, boss volumes, respawn volume and
-# trigger group are not written.
+# and vandals, ours). The phase's door object is only opened; its lock-door monitor, boss volumes,
+# respawn volume and trigger group are not written.
 
 act_venus_m06_ketch_objective pf_kill_captain
 nav_point ap_boss
 encounter_handle enc_ketch_m06
+object o_door
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+    o_door.create()
+    o_door.set_device_position(1)
     pf_kill_captain.announce()
     pf_kill_captain._player_objective.nav_point_activate(ap_boss)  # waypoint: the live capture's
     enc_ketch_m06.begin_throne()

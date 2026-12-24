@@ -51,16 +51,18 @@ kill_bowl_generic_objective.finish()
 sleep_until(${LT}.exit_reached())`,
       }, doors("o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen", "o_gate_blocker")),
     phase("phase_moonthrone_main", "moonthrone", "the throne: to the ketch, the boss and his guard",
-      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or after 180 s with either still open (stand-in: the teleporter has not been seen to work, issue #952), and the boss, at the ketch volume or after 180 s.`,
+      `the moon throne. The crews fight from the start and advanced volumes; the teleporter's objects are placed with them. Then the ketch objective, done at its volume once the ships' crews are down, or after 180 s with either still open (stand-in from before the teleporter was made at the start; issue #952), and the boss, at the ketch volume or after 180 s.`,
       {
         objectives: ["ketch_trigger_volume_objective"],
         trigs: ["pt_to_moonthrone"],
         encs: [MT],
-        body: `sleep_until(pt_to_moonthrone.is_triggered())
+        body: `${MT}.arm_ketch()
+sleep_until(pt_to_moonthrone.is_triggered() or ${MT}.ketch_reached())
 ${MT}.begin_guard()
 ketch_trigger_volume_objective.announce()
-sleep_until(${MT}.guard_cleared())
-sleep_until_timeout(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared(), 180)  # open value: ours
+# the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
+sleep_until(${MT}.guard_cleared() or ${MT}.ketch_reached())
+sleep_until_timeout(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared() or ${MT}.ketch_reached(), 180)  # open value: ours
 ketch_trigger_volume_objective.finish()
 ${MT}.begin_boss()
 sleep_until(${MT}.boss_cleared())`,
@@ -195,6 +197,13 @@ def guard_cleared():
 def ships_cleared():
     return ships_done
 
+# armed as phase 2 begins, and not again: the party may be aboard before the boss is asked for
+def arm_ketch():
+    pt_ketch.reset()
+
+def ketch_reached():
+    return pt_ketch.is_triggered()
+
 def begin_boss():
     sc_boss.wake()
 
@@ -211,7 +220,7 @@ def boss_cleared():
     {
       bundle: MB,
       id: 0x9f24395b,
-      header: `The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door) is opened with the eye. The boss starts at its volume or after 120 s (ours), and the boss room's teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it is not known. The order and which squad belongs to which phase are ours. Not written: the bubble shield, the anti-cheese objects and the tank's teleport.`,
+      header: `The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door) is made with the eye and, as in the recording of the original, never ordered. The boss starts at its volume or after 120 s (ours), and the boss room's teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it is not known. The order and which squad belongs to which phase are ours. Not written: the bubble shield, the anti-cheese objects and the tank's teleport.`,
       body(e) {
         e.bools.push("eye_done = false", "bay_done = false", "tank_done = false", "chase_done = false", "boss_done = false", "end_done = false");
         e.trig("pt_eye_start:tv_eye_start", "hall_player_trigger:hall_trigger_volume", "overlook_player_trigger:overlook_trigger_volume", "bay_player_trigger:bay_trigger_volume", "depot_player_trigger:depot_trigger_volume", "pt_boss_trigger:tv_boss_trigger");
@@ -224,8 +233,7 @@ def boss_cleared():
         e.decl("object_filter", "of_teleport_boss");
         const escorts = [/^sq_boss_(right_vandal|right_shank|right_capt|left_dreg|left_sniper|left_maj_shank|left_capt)$/];
         return `def begin_eye():
-    o_side_door.create()
-    o_side_door.set_device_position(1)
+    o_side_door.create()  # never ordered in the recording of the original
     sc_eye.wake()
 
 script sc_eye():

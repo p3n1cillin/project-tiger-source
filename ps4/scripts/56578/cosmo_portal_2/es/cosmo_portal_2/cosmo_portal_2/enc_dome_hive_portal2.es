@@ -140,13 +140,10 @@ cosmo_portal_2_squadwait cw_36
 cosmo_portal_2_squadwait cw_37
 cosmo_portal_2_squadwait cw_38
 cosmo_portal_2_squadwait cw_39
-cosmo_portal_2_squadwait cw_40
-cosmo_portal_2_squadwait cw_41
 cosmo_portal_2_squadwait cw_42
 cosmo_portal_2_squadwait cw_43
 cosmo_portal_2_squadwait cw_44
 cosmo_portal_2_squadwait cw_45
-cosmo_portal_2_squadwait cw_46
 cosmo_portal_2_squadwait cw_47
 cosmo_portal_2_squadwait cw_48
 cosmo_portal_2_squadwait cw_49
@@ -156,6 +153,24 @@ cosmo_portal_2_squadwait cw_52
 cosmo_portal_2_squadwait cw_53
 
 # The wait on a squad (ours, see cosmo_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object o_device_control_invisible
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def carry_mark(sq):
     if sq == sq_ground_hive01:
         cw_0.mark()
@@ -237,10 +252,6 @@ def carry_mark(sq):
         cw_38.mark()
     if sq == sq_bossbattle_boomer4:
         cw_39.mark()
-    if sq == sq_bossbattle_boomer4_major:
-        cw_40.mark()
-    if sq == sq_bossbattle_wizard1_major:
-        cw_41.mark()
     if sq == sq_acolytes2:
         cw_42.mark()
     if sq == sq_bossbattle_knight04:
@@ -249,8 +260,6 @@ def carry_mark(sq):
         cw_44.mark()
     if sq == sq_bossbattle_hive04:
         cw_45.mark()
-    if sq == sq_bossbattle_exploder4:
-        cw_46.mark()
     if sq == sq_bossbattle_boomer5:
         cw_47.mark()
     if sq == sq_bossbattle_boomer5_major:
@@ -348,10 +357,6 @@ def squad_gone(sq):
         return cw_38.gone(sq_bossbattle_boomer3, "sq_bossbattle_boomer3", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boomer4:
         return cw_39.gone(sq_bossbattle_boomer4, "sq_bossbattle_boomer4", true, "in the last fight of this world, before its end")
-    if sq == sq_bossbattle_boomer4_major:
-        return cw_40.gone(sq_bossbattle_boomer4_major, "sq_bossbattle_boomer4_major", true, "in the last fight of this world, before its end")
-    if sq == sq_bossbattle_wizard1_major:
-        return cw_41.gone(sq_bossbattle_wizard1_major, "sq_bossbattle_wizard1_major", true, "in the last fight of this world, before its end")
     if sq == sq_acolytes2:
         return cw_42.gone(sq_acolytes2, "sq_acolytes2", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_knight04:
@@ -360,8 +365,6 @@ def squad_gone(sq):
         return cw_44.gone(sq_bossbattle_knight04x2, "sq_bossbattle_knight04x2", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_hive04:
         return cw_45.gone(sq_bossbattle_hive04, "sq_bossbattle_hive04", true, "in the last fight of this world, before its end")
-    if sq == sq_bossbattle_exploder4:
-        return cw_46.gone(sq_bossbattle_exploder4, "sq_bossbattle_exploder4", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boomer5:
         return cw_47.gone(sq_bossbattle_boomer5, "sq_bossbattle_boomer5", true, "in the last fight of this world, before its end")
     if sq == sq_bossbattle_boomer5_major:
@@ -424,13 +427,10 @@ script carry_clock():
         held = cw_37.observe(sq_bossbattle_melee3, "sq_bossbattle_melee3", true, "in the last fight of this world, before its end") or held
         held = cw_38.observe(sq_bossbattle_boomer3, "sq_bossbattle_boomer3", true, "in the last fight of this world, before its end") or held
         held = cw_39.observe(sq_bossbattle_boomer4, "sq_bossbattle_boomer4", true, "in the last fight of this world, before its end") or held
-        held = cw_40.observe(sq_bossbattle_boomer4_major, "sq_bossbattle_boomer4_major", true, "in the last fight of this world, before its end") or held
-        held = cw_41.observe(sq_bossbattle_wizard1_major, "sq_bossbattle_wizard1_major", true, "in the last fight of this world, before its end") or held
         held = cw_42.observe(sq_acolytes2, "sq_acolytes2", true, "in the last fight of this world, before its end") or held
         held = cw_43.observe(sq_bossbattle_knight04, "sq_bossbattle_knight04", true, "in the last fight of this world, before its end") or held
         held = cw_44.observe(sq_bossbattle_knight04x2, "sq_bossbattle_knight04x2", true, "in the last fight of this world, before its end") or held
         held = cw_45.observe(sq_bossbattle_hive04, "sq_bossbattle_hive04", true, "in the last fight of this world, before its end") or held
-        held = cw_46.observe(sq_bossbattle_exploder4, "sq_bossbattle_exploder4", true, "in the last fight of this world, before its end") or held
         held = cw_47.observe(sq_bossbattle_boomer5, "sq_bossbattle_boomer5", true, "in the last fight of this world, before its end") or held
         held = cw_48.observe(sq_bossbattle_boomer5_major, "sq_bossbattle_boomer5_major", true, "in the last fight of this world, before its end") or held
         held = cw_49.observe(sq_bossbattle_wizard2, "sq_bossbattle_wizard2", true, "in the last fight of this world, before its end") or held
@@ -492,8 +492,10 @@ def begin_ground():
 
 script sc_ground():
     place_group([sq_ground_hive01])
+    place_group([sq_ground_hive02])
+    sleep_until(squads_low([sq_ground_hive01], [], 2))
+    place_group([sq_ground_hive03])
     sleep_until(group_dead([sq_ground_hive01]))
-    place_group([sq_ground_hive02, sq_ground_hive03])
     sleep_until(group_dead([sq_ground_hive02, sq_ground_hive03]))
     place_group([sq_ground_reinforce])
     sleep_until(group_dead([sq_ground_reinforce]))
@@ -535,9 +537,9 @@ def round_squads(n):
     elif n == 2:
         return [sq_bossbattle_knight02, sq_bossbattle_knight02x2, sq_bossbattle_hive02, sq_bossbattle_exploder2, sq_bossbattle_melee2, sq_bossbattle_boomer2, sq_acolytes1]
     elif n == 3:
-        return [sq_bossbattle_knight03, sq_bossbattle_knight03x2, sq_bossbattle_hive03, sq_bossbattle_exploder3, sq_bossbattle_melee3, sq_bossbattle_boomer3, sq_bossbattle_boomer4, sq_bossbattle_boomer4_major, sq_bossbattle_wizard1_major, sq_acolytes2]
+        return [sq_bossbattle_knight03, sq_bossbattle_knight03x2, sq_bossbattle_hive03, sq_bossbattle_exploder3, sq_bossbattle_melee3, sq_bossbattle_boomer3, sq_bossbattle_boomer4, sq_acolytes2]
     elif n == 4:
-        return [sq_bossbattle_knight04, sq_bossbattle_knight04x2, sq_bossbattle_hive04, sq_bossbattle_exploder4, sq_bossbattle_boomer5, sq_bossbattle_boomer5_major, sq_bossbattle_wizard2, sq_acolytes3]
+        return [sq_bossbattle_knight04, sq_bossbattle_knight04x2, sq_bossbattle_hive04, sq_bossbattle_boomer5, sq_bossbattle_boomer5_major, sq_bossbattle_wizard2, sq_acolytes3]
     return [sq_bossbattle_boomer6, sq_bossbattle_boomer7, sq_bossbattle_wizard2_major]
 
 def round_boss(n):
@@ -581,3 +583,8 @@ def boss_dead():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_ground_hive01.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_5():
+    o_device_control_invisible.create()
+    o_device_control_invisible.set_device_position(1)

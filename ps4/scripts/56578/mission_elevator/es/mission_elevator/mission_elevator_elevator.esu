@@ -22,6 +22,7 @@ device d_elevator
 device d_door_top
 player_monitor pm_bottom
 player_monitor pm_top
+object o_elevator
 
 def open_bottom():
     d_door_bottom.set_device_position(1)

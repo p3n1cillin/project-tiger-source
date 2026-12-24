@@ -121,6 +121,15 @@ rows are written, whatever the text above says of nav and action points.
 
 Ours: in phase 2 a wait on a fight, console or flag of an area also ends when the client reports a later area, one the mission has not used before: the area's own scripts stop running once no client is there, so the wait could never end. A squad left behind stays where it is, and a player who stayed can follow. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
 
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of `infiltrate_breech_phase`: `cabal_screen_a`, `cabal_screen_b`, `hive_console_a`, `hive_console_b`
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `mission_toaster_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

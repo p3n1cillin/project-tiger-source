@@ -14,7 +14,6 @@ strike_tracker_goto_nav pf_find_charge
 strike_tracker_objective pf_get_charge
 strike_tracker_objective pf_bring_charge
 encounter_handle strike_tracker_southerntides
-encounter_handle strike_tracker_northerntides
 
 script init(): pass
 
@@ -39,6 +38,5 @@ script main():
     strike_tracker_southerntides.open_second_gate()
     sleep_until(strike_tracker_southerntides.delivered())
     strike_tracker_southerntides.open_last_gate()
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(strike_tracker_southerntides.timotaurs_cleared() or strike_tracker_northerntides.entered())
+    # two recordings of the original end it under 1 s after the last delivery: the timotaurs are fought on behind it (ours)
     pf_bring_charge.finish()

@@ -173,6 +173,15 @@ profile's `[sidecar]` section) and `D1_AH_SCRIPTS_ASSIST=15` run the strike's ow
 
 Ours: phase 2 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
 
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- after `pf_disable_turrets.finish()` in `overlord_crux_boss_phase`: `o_generator`
+
 ## A fight already left behind (ours)
 
 Ours: in phases 1, 2, 4 a wait on a fight, console or flag of an area also ends when the client reports a later area, one the mission has not used before: the area's own scripts stop running once no client is there, so the wait could never end. A squad left behind stays where it is, and a player who stayed can follow. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.

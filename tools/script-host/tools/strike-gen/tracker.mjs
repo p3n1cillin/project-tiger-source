@@ -56,7 +56,7 @@ sleep_until(${ST}.first_delivered())
 ${ST}.open_second_gate()
 sleep_until(${ST}.delivered())
 ${ST}.open_last_gate()
-sleep_until(${ST}.timotaurs_cleared())
+# two recordings of the original end it under 1 s after the last delivery: the timotaurs are fought on behind it (ours)
 pf_bring_charge.finish()`,
     },
     {
@@ -172,7 +172,7 @@ def at_gate():
       header: `The campus gates (d_door, devices): one run of the live capture opens the first right after the charge is picked up, the second right after a delivery at one of the first four points and the third right after a delivery at one of the second four, as the next objective is announced (capture). Ours: the second opens at the first delivery of the first set and the third once all are delivered. The Southern Tides: the encounter of gates_southerntides_phase, in the bundle ${ST} (slice set 168). The campus squads with their drops and snipers and the campus skiff, the charge zone's guards, Fallen and extras and the three charge skiffs, the timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets of four delivery points). Authored from the row names; the order is ours. The campus, charge-zone and extras squads exist in three variants (no suffix or _fallen, _vex and _taken): the Fallen set is placed and the other two are not written (which one a run uses is not in the rows). Not written: the Vex clouds, the warpgates, the Blight prefabs, the polyps, the ammo drops, the monitors, the firing areas and squad groups (the rows list no children).`,
       extraDecls: ["strike_tracker_carry pf_carry_object0", "static_array<strike_tracker_carry, 4> pf_carry_object1", "static_array<strike_tracker_carry, 4> pf_carry_object2"],
       body(e) {
-        e.bools.push("charge_done = false", "timotaurs_done = false");
+        e.bools.push("charge_done = false");
         e.decl("device", "d_door");
         return `def shut_gates():
     for gate in d_door:
@@ -238,11 +238,7 @@ def begin_timotaurs():
 
 script sc_timotaurs():
     sleep_until(charge_done)
-    ${e.F("sq_timotaur", "sq_wanderer")}
-    timotaurs_done = true
-
-def timotaurs_cleared():
-    return timotaurs_done`;
+    ${e.F("sq_timotaur", "sq_wanderer")}`;
       },
     },
     {

@@ -55,6 +55,7 @@ mars_portal_3_squadwait cw_14
 mars_portal_3_squadwait cw_15
 mars_portal_3_squadwait cw_16
 mars_portal_3_squadwait cw_17
+object vex_warp_gate_portal_a_1
 
 def arm_squad(sq):
     sq.set_objective(obj_hypogeum_portal3)
@@ -263,3 +264,7 @@ def boss_dead():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_entry_probe.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    vex_warp_gate_portal_a_1.create()

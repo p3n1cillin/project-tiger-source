@@ -19,12 +19,14 @@ mission_deja_objective escape_objective
 device launchtubes_door_a_device
 encounter_handle bundle_63e75cfa
 encounter_handle bundle_f3b33635
+encounter_handle mission_deja
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    mission_deja.open_recorded_7()
     escape_objective.announce()
     bundle_63e75cfa.open_doors_in_turn()
     launchtubes_door_a_device.set_device_position(1)

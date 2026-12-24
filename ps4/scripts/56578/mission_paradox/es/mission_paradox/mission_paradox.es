@@ -60,8 +60,10 @@ mission_paradox_mission5 pit_chase_phase
 mission_paradox_mission6 pit_boss_phase
 mission_paradox_mission7 pit_scan_phase
 mission_paradox_mission8 buffer_phase
+encounter_handle bundle_ed748528
 
 @startup()
 script ss_mission_paradox():
+    bundle_ed748528.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

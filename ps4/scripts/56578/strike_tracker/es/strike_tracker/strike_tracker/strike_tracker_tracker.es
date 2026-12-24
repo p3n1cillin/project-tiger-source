@@ -39,8 +39,6 @@ strike_tracker_carry pf_carry_270_90
 strike_tracker_carry pf_carry_270_180
 strike_tracker_squadwait cw_0
 strike_tracker_squadwait cw_1
-strike_tracker_squadwait cw_2
-strike_tracker_squadwait cw_3
 strike_tracker_squadwait cw_4
 strike_tracker_squadwait cw_5
 strike_tracker_squadwait cw_6
@@ -82,10 +80,6 @@ def carry_mark(sq):
         cw_0.mark()
     if sq == sq_sniper0:
         cw_1.mark()
-    if sq == sq_sniper1:
-        cw_2.mark()
-    if sq == sq_sniper2:
-        cw_3.mark()
     if sq == sq_initial_harpies[0]:
         cw_4.mark()
     if sq == sq_initial_harpies[1]:
@@ -155,10 +149,6 @@ def squad_gone(sq):
         return cw_0.gone(sq_initial_pickup_adds, "sq_initial_pickup_adds", false, "")
     if sq == sq_sniper0:
         return cw_1.gone(sq_sniper0, "sq_sniper0", false, "")
-    if sq == sq_sniper1:
-        return cw_2.gone(sq_sniper1, "sq_sniper1", false, "")
-    if sq == sq_sniper2:
-        return cw_3.gone(sq_sniper2, "sq_sniper2", false, "")
     if sq == sq_initial_harpies[0]:
         return cw_4.gone(sq_initial_harpies[0], "sq_initial_harpies[0]", false, "")
     if sq == sq_initial_harpies[1]:
@@ -231,8 +221,6 @@ script carry_clock():
         held = false
         held = cw_0.observe(sq_initial_pickup_adds, "sq_initial_pickup_adds", false, "") or held
         held = cw_1.observe(sq_sniper0, "sq_sniper0", false, "") or held
-        held = cw_2.observe(sq_sniper1, "sq_sniper1", false, "") or held
-        held = cw_3.observe(sq_sniper2, "sq_sniper2", false, "") or held
         held = cw_4.observe(sq_initial_harpies[0], "sq_initial_harpies[0]", false, "") or held
         held = cw_5.observe(sq_initial_harpies[1], "sq_initial_harpies[1]", false, "") or held
         held = cw_6.observe(sq_pickup_adds[0], "sq_pickup_adds[0]", false, "") or held
@@ -336,7 +324,7 @@ def begin_pickup():
     sc_pickup.wake()
 
 script sc_pickup():
-    fight([sq_initial_pickup_adds, sq_sniper0, sq_sniper1, sq_sniper2], [sq_initial_harpies])
+    fight([sq_initial_pickup_adds, sq_sniper0], [sq_initial_harpies])
     fight([], [sq_pickup_adds])
     pickup_done = true
 

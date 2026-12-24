@@ -40,7 +40,6 @@ act_venus_m06_ketch_squadwait cw_4
 act_venus_m06_ketch_squadwait cw_5
 act_venus_m06_ketch_squadwait cw_6
 act_venus_m06_ketch_squadwait cw_7
-act_venus_m06_ketch_squadwait cw_8
 act_venus_m06_ketch_squadwait cw_9
 act_venus_m06_ketch_squadwait cw_10
 act_venus_m06_ketch_squadwait cw_11
@@ -67,8 +66,6 @@ def carry_mark(sq):
         cw_6.mark()
     if sq == sq_ledge_sniper01:
         cw_7.mark()
-    if sq == sq_ledge_sniper02:
-        cw_8.mark()
     if sq == sq_vandal_shank_support:
         cw_9.mark()
     if sq == sq_major_vandals_rifle:
@@ -96,8 +93,6 @@ def squad_gone(sq):
         return cw_6.gone(sq_den_ledge03, "sq_den_ledge03", false, "")
     if sq == sq_ledge_sniper01:
         return cw_7.gone(sq_ledge_sniper01, "sq_ledge_sniper01", false, "")
-    if sq == sq_ledge_sniper02:
-        return cw_8.gone(sq_ledge_sniper02, "sq_ledge_sniper02", false, "")
     if sq == sq_vandal_shank_support:
         return cw_9.gone(sq_vandal_shank_support, "sq_vandal_shank_support", false, "")
     if sq == sq_major_vandals_rifle:
@@ -122,7 +117,6 @@ script carry_clock():
         held = cw_5.observe(sq_den_ledge02, "sq_den_ledge02", false, "") or held
         held = cw_6.observe(sq_den_ledge03, "sq_den_ledge03", false, "") or held
         held = cw_7.observe(sq_ledge_sniper01, "sq_ledge_sniper01", false, "") or held
-        held = cw_8.observe(sq_ledge_sniper02, "sq_ledge_sniper02", false, "") or held
         held = cw_9.observe(sq_vandal_shank_support, "sq_vandal_shank_support", false, "") or held
         held = cw_10.observe(sq_major_vandals_rifle, "sq_major_vandals_rifle", false, "") or held
         held = cw_11.observe(sq_major_vandals_blade, "sq_major_vandals_blade", false, "") or held
@@ -189,8 +183,11 @@ def begin_fight():
     sc_fight.wake()
 
 script sc_fight():
-    fight([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03], [])
-    fight([sq_den_ledge01, sq_den_ledge02, sq_den_ledge03, sq_ledge_sniper01, sq_ledge_sniper02, sq_vandal_shank_support], [])
+    place_group([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03])
+    place_group([sq_den_ledge01, sq_den_ledge02])
+    sleep_until(group_dead([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03]))
+    place_group([sq_den_ledge03, sq_ledge_sniper01, sq_vandal_shank_support])
+    sleep_until(group_dead([sq_den_ledge01, sq_den_ledge02, sq_den_ledge03, sq_ledge_sniper01, sq_vandal_shank_support]))
     pt_vandals_advance.reset()
     sleep_until(pt_vandals_advance.is_triggered())
     fight([sq_major_vandals_rifle, sq_major_vandals_blade], [])

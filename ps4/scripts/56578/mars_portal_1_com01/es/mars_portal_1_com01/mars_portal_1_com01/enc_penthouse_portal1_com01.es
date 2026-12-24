@@ -60,9 +60,7 @@ mars_portal_1_com01_squadwait cw_2
 mars_portal_1_com01_squadwait cw_3
 mars_portal_1_com01_squadwait cw_4
 mars_portal_1_com01_squadwait cw_5
-mars_portal_1_com01_squadwait cw_6
 mars_portal_1_com01_squadwait cw_7
-mars_portal_1_com01_squadwait cw_8
 mars_portal_1_com01_squadwait cw_9
 mars_portal_1_com01_squadwait cw_10
 mars_portal_1_com01_squadwait cw_11
@@ -111,12 +109,8 @@ def carry_mark(sq):
         cw_4.mark()
     if sq == sq_gate03_cabal01:
         cw_5.mark()
-    if sq == sq_gate03_cabal02:
-        cw_6.mark()
     if sq == sq_gate03_psion03:
         cw_7.mark()
-    if sq == sq_gate03_psion04:
-        cw_8.mark()
     if sq == sq_gate03_miniboss:
         cw_9.mark()
     if sq == sq_gate03_miniboss_helpers:
@@ -198,12 +192,8 @@ def squad_gone(sq):
         return cw_4.gone(sq_foyer_cabal05, "sq_foyer_cabal05", false, "")
     if sq == sq_gate03_cabal01:
         return cw_5.gone(sq_gate03_cabal01, "sq_gate03_cabal01", false, "")
-    if sq == sq_gate03_cabal02:
-        return cw_6.gone(sq_gate03_cabal02, "sq_gate03_cabal02", false, "")
     if sq == sq_gate03_psion03:
         return cw_7.gone(sq_gate03_psion03, "sq_gate03_psion03", false, "")
-    if sq == sq_gate03_psion04:
-        return cw_8.gone(sq_gate03_psion04, "sq_gate03_psion04", false, "")
     if sq == sq_gate03_miniboss:
         return cw_9.gone(sq_gate03_miniboss, "sq_gate03_miniboss", true, "a boss")
     if sq == sq_gate03_miniboss_helpers:
@@ -284,9 +274,7 @@ script carry_clock():
         held = cw_3.observe(sq_foyer_cabal04, "sq_foyer_cabal04", false, "") or held
         held = cw_4.observe(sq_foyer_cabal05, "sq_foyer_cabal05", false, "") or held
         held = cw_5.observe(sq_gate03_cabal01, "sq_gate03_cabal01", false, "") or held
-        held = cw_6.observe(sq_gate03_cabal02, "sq_gate03_cabal02", false, "") or held
         held = cw_7.observe(sq_gate03_psion03, "sq_gate03_psion03", false, "") or held
-        held = cw_8.observe(sq_gate03_psion04, "sq_gate03_psion04", false, "") or held
         held = cw_9.observe(sq_gate03_miniboss, "sq_gate03_miniboss", true, "a boss") or held
         held = cw_10.observe(sq_gate03_miniboss_helpers, "sq_gate03_miniboss_helpers", false, "") or held
         held = cw_11.observe(sq_foyer_cabal_intro, "sq_foyer_cabal_intro", false, "") or held
@@ -369,9 +357,11 @@ def begin_penthouse():
     sc_penthouse.wake()
 
 script sc_penthouse():
-    fight([sq_foyer_psion01, sq_foyer_psion02])
-    fight([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05])
-    fight([sq_gate03_cabal01, sq_gate03_cabal02, sq_gate03_psion03, sq_gate03_psion04])
+    place_group([sq_foyer_psion01, sq_foyer_psion02])
+    place_group([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05])
+    sleep_until(group_dead([sq_foyer_psion01, sq_foyer_psion02]))
+    sleep_until(group_dead([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05]))
+    fight([sq_gate03_cabal01, sq_gate03_psion03])
     fight([sq_gate03_miniboss, sq_gate03_miniboss_helpers])
     penthouse_done = true
 

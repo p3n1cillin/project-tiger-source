@@ -10,6 +10,7 @@
 act_mars_m03_penthouse_goto_area_nav pf_objective_downtown_goto
 location downtown
 encounter_handle bundle_4b13d95c
+encounter_handle bundle_75179c09
 
 script init(): pass
 
@@ -19,6 +20,7 @@ def user_import():
     pf_objective_downtown_goto.bind_area(downtown)
 
 script main():
+    bundle_75179c09.open_recorded_1()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_objective_downtown_goto.announce()

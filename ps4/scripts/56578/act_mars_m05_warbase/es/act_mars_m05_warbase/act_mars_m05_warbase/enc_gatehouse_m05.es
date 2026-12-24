@@ -13,8 +13,8 @@
 # mc_door_b) are created as the first wave is placed; the side doors go back to 0 as the second is
 # placed; the ambush door goes to 1 0.7 s after the door button is used (the reference does it as
 # the mini-boss is placed after the button) and the two extra doors are deleted. The mini-boss's
-# eye cage (o_minoeye_cage) and the warbase's cable, laser and eye key animation are cosmetic and
-# not written.
+# eye cage (o_minoeye_cage) and the warbase's cable and eye key are only opened; the laser and the
+# key animation are not written.
 
 @activity_bundle("enc_gatehouse_m05")
 bool waves_done = false

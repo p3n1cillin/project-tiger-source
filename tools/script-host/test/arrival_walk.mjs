@@ -48,8 +48,9 @@ export function phasesOf(world) {
     const last = waits.length ? lines.findLastIndex((l) => l === `sleep_until(${waits.at(-1).cond})`) : lines.length;
     const uses = (some) => {
       for (const line of some) {
-        // an arrival term is what this rule decides, not evidence
-        for (const [, word] of line.replace(/( or )?\b\w+\.entered\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
+        // an arrival term is what this rule decides, not evidence. Nor is a recorded order (recorded.mjs): the original gives some of
+        // them for a bundle the party's slice does not load (The Undying Mind's hypogeum doors, from the lower garden)
+        for (const [, word] of line.replace(/( or )?\b\w+\.entered\(\)|\b\w+\.(?:make|open)_recorded(?:_\d+)?\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
           if (own.has(word)) used.add(own.get(word).group);
           else if (rowBundles.get(word)?.size === 1) used.add([...rowBundles.get(word)][0]);
         }
