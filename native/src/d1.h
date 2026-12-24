@@ -81,13 +81,14 @@ u8* d1_near_alloc(u64 near, u32 n);
 void d1_code_poke(u64 addr, const void* bytes, u32 n);
 int d1_render_height(void);      // loader.c: what the game renders at: 1080, or the raised height it started with
 int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm));
-enum D1GuardReg { D1_GUARD_RDI, D1_GUARD_RCX, D1_GUARD_RAX };
+enum D1GuardReg { D1_GUARD_RDI, D1_GUARD_RCX, D1_GUARD_RAX, D1_GUARD_RSI };
 int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
                      const u8* compare, u32 clen, const u8* normal, u32 nlen, u64 normal_va,
                      const u8* skip_code, u32 slen, u64 skip_va, u64* counter);
 void d1_error_box(const char* text);   // input.c: an error box on both systems (SDL's on Linux)
 void d1_gpu_gone(const char* what, int vk_result) __attribute__((noreturn));   // vk.c: says so in a box and ends the game
 void d1_guards_install(void);       // d1guard.c
+int d1_guard_fault(u64 rip, u64* rax);  // from the crash handlers: 1 when the fault is handled and the game goes on
 void d1_prompts_install(void);      // d1prompts.c: keys and mouse buttons in the game's prompts
 void d1_prompts_input(int pad);     // which was used last: 0 keyboard or mouse, 1 the controller
 int d1_prompts_available(void);

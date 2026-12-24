@@ -733,6 +733,7 @@ static LONG CALLBACK crash_veh(EXCEPTION_POINTERS* ep) {
         code = 5;
     }
     }
+    if (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && d1_guard_fault(c->Rip, (u64*)&c->Rax)) return EXCEPTION_CONTINUE_EXECUTION;
     u64 fault = (er->ExceptionCode == EXCEPTION_ACCESS_VIOLATION || er->ExceptionCode == EXCEPTION_IN_PAGE_ERROR) &&
                         er->NumberParameters >= 2 ? (u64)er->ExceptionInformation[1] : 0;
     if (c->Rip < 0x10000) wild_jump_report(c);

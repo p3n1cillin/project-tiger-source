@@ -936,6 +936,7 @@ static void install_crash_handler(void) { d1w_install_crash_handler(); }
 static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     ucontext_t* uc = uctx;
     u64 rip = uc->uc_mcontext.gregs[REG_RIP];
+    if ((sig == SIGSEGV || sig == SIGBUS) && d1_guard_fault(rip, (u64*)&uc->uc_mcontext.gregs[REG_RAX])) return;
     char w[96], w2[96];
     const char* what = "";
     if (sig == SIGSEGV && rip && *(u8*)rip == 0xCD && ((u8*)rip)[1] == 0x41)

@@ -19,6 +19,8 @@ int main(void) {
     assert(fabsf((1 - a) * (1 - a) - (1 - k)) < 1e-5f && fabsf(d1_cursor_alpha(k, 1.0f / 30.0f) - k) < 1e-5f);
     assert(d1_cursor_alpha(k, 0.0f) == k && d1_cursor_alpha(1.0f, 0.02f) == 1.0f);
     assert(d1_rumble_scale(0) == 0 && d1_rumble_scale(128) == 0x8080 && d1_rumble_scale(255) == 0xFFFF);
+    assert(d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x00, 0x90}) && d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x40, 0x08}));
+    assert(!d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x40, 0x10}) && !d1_is_link_read((const unsigned char[]){0x8B, 0x00, 0x90, 0x90}));
     puts("rules_test: ok");
     return 0;
 }

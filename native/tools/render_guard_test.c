@@ -7,6 +7,8 @@
 #include "../src/d1guard.c"
 #include <assert.h>
 
+int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
+
 // Supply the loop's frame, count, list, index, and scratch vector. Replace
 // the fallthrough with ret and the rendering call's target with a recorder.
 extern u32 run_list(void* loop, void* list, u32* out);
@@ -47,6 +49,11 @@ int main(void) {
     assert(!unsetenv("D1_CRASH_GUARDS"));
     d1_guards_install();
     assert(g_counts && code[0x833411] == 0xE9);
+    // the render guards: every site's bytes are the real executable's
+    assert(code[0x935322] == 0xE9 && code[0x935341] == 0xE9 && code[0x7D6AA6] == 0xE9 && code[0x3458D3] == 0xE9);
+    u64 rax = 1;
+    assert(d1_guard_fault(base + 0x5D3C0, &rax) && *(u64*)rax == 0 && ((u64*)rax)[1] == 0);
+    assert(!d1_guard_fault(base + 0x5D3C1, &rax) && !d1_guard_fault(base + 0x6494E, &rax));
     assert(!guard_render_object(&unused));
 
     code[0x833465] = 0xC3;

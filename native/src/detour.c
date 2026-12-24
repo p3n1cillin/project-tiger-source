@@ -105,7 +105,7 @@ int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm)
 int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
                      const u8* compare, u32 clen, const u8* normal, u32 nlen, u64 normal_va,
                      const u8* skip_code, u32 slen, u64 skip_va, u64* counter) {
-    static const u8 test_reg[] = {[D1_GUARD_RDI] = 0xFF, [D1_GUARD_RCX] = 0xC9, [D1_GUARD_RAX] = 0xC0};
+    static const u8 test_reg[] = {[D1_GUARD_RDI] = 0xFF, [D1_GUARD_RCX] = 0xC9, [D1_GUARD_RAX] = 0xC0, [D1_GUARD_RSI] = 0xF6};
     if ((unsigned)reg >= sizeof test_reg || (clen && !compare)) return 0;
     u64 distance = nlen + 5ull + (clen ? clen + 2ull : 0);
     if (distance > 127) return 0;  // signed rel8

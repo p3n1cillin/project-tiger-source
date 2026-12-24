@@ -30,3 +30,8 @@ static inline float d1_cursor_alpha(float k, float dt) {
 
 // scePadSetVibration's motor strength (0..255) on SDL's scale (0..65535).
 static inline unsigned short d1_rumble_scale(unsigned char v) { return (unsigned short)(v * 0x101); }
+
+// The call-stack capture's link reads (d1guard.c): mov rax,[rax] or mov rax,[rax+8]. 1 for either.
+static inline int d1_is_link_read(const unsigned char* c) {
+    return c[0] == 0x48 && c[1] == 0x8B && (c[2] == 0x00 || (c[2] == 0x40 && c[3] == 0x08));
+}
