@@ -70,16 +70,12 @@ strike_reliquary_squadwait cw_2
 strike_reliquary_squadwait cw_3
 strike_reliquary_squadwait cw_4
 strike_reliquary_squadwait cw_5
-strike_reliquary_squadwait cw_6
-strike_reliquary_squadwait cw_7
 strike_reliquary_squadwait cw_8
 strike_reliquary_squadwait cw_9
 strike_reliquary_squadwait cw_10
 strike_reliquary_squadwait cw_11
 strike_reliquary_squadwait cw_12
 strike_reliquary_squadwait cw_13
-strike_reliquary_squadwait cw_14
-strike_reliquary_squadwait cw_15
 strike_reliquary_squadwait cw_16
 strike_reliquary_squadwait cw_17
 strike_reliquary_squadwait cw_18
@@ -107,10 +103,6 @@ def carry_mark(sq):
         cw_4.mark()
     if sq == sq_stage1_minigunners_5:
         cw_5.mark()
-    if sq == sq_stage1_minigunners_6:
-        cw_6.mark()
-    if sq == sq_stage1_minigunners_7:
-        cw_7.mark()
     if sq == sq_stage2_exploders:
         cw_8.mark()
     if sq == sq_stage2_exploders_1:
@@ -123,10 +115,6 @@ def carry_mark(sq):
         cw_12.mark()
     if sq == sq_stage2_exploders_5:
         cw_13.mark()
-    if sq == sq_stage2_exploders_6:
-        cw_14.mark()
-    if sq == sq_stage2_exploders_7:
-        cw_15.mark()
     if sq == sq_stage3_snipers:
         cw_16.mark()
     if sq == sq_stage3_snipers_1:
@@ -166,10 +154,6 @@ def squad_gone(sq):
         return cw_4.gone(sq_stage1_minigunners_4, "sq_stage1_minigunners_4", false, "")
     if sq == sq_stage1_minigunners_5:
         return cw_5.gone(sq_stage1_minigunners_5, "sq_stage1_minigunners_5", false, "")
-    if sq == sq_stage1_minigunners_6:
-        return cw_6.gone(sq_stage1_minigunners_6, "sq_stage1_minigunners_6", false, "")
-    if sq == sq_stage1_minigunners_7:
-        return cw_7.gone(sq_stage1_minigunners_7, "sq_stage1_minigunners_7", false, "")
     if sq == sq_stage2_exploders:
         return cw_8.gone(sq_stage2_exploders, "sq_stage2_exploders", false, "")
     if sq == sq_stage2_exploders_1:
@@ -182,10 +166,6 @@ def squad_gone(sq):
         return cw_12.gone(sq_stage2_exploders_4, "sq_stage2_exploders_4", false, "")
     if sq == sq_stage2_exploders_5:
         return cw_13.gone(sq_stage2_exploders_5, "sq_stage2_exploders_5", false, "")
-    if sq == sq_stage2_exploders_6:
-        return cw_14.gone(sq_stage2_exploders_6, "sq_stage2_exploders_6", false, "")
-    if sq == sq_stage2_exploders_7:
-        return cw_15.gone(sq_stage2_exploders_7, "sq_stage2_exploders_7", false, "")
     if sq == sq_stage3_snipers:
         return cw_16.gone(sq_stage3_snipers, "sq_stage3_snipers", false, "")
     if sq == sq_stage3_snipers_1:
@@ -224,16 +204,12 @@ script carry_clock():
         held = cw_3.observe(sq_stage1_minigunners_3, "sq_stage1_minigunners_3", false, "") or held
         held = cw_4.observe(sq_stage1_minigunners_4, "sq_stage1_minigunners_4", false, "") or held
         held = cw_5.observe(sq_stage1_minigunners_5, "sq_stage1_minigunners_5", false, "") or held
-        held = cw_6.observe(sq_stage1_minigunners_6, "sq_stage1_minigunners_6", false, "") or held
-        held = cw_7.observe(sq_stage1_minigunners_7, "sq_stage1_minigunners_7", false, "") or held
         held = cw_8.observe(sq_stage2_exploders, "sq_stage2_exploders", false, "") or held
         held = cw_9.observe(sq_stage2_exploders_1, "sq_stage2_exploders_1", false, "") or held
         held = cw_10.observe(sq_stage2_exploders_2, "sq_stage2_exploders_2", false, "") or held
         held = cw_11.observe(sq_stage2_exploders_3, "sq_stage2_exploders_3", false, "") or held
         held = cw_12.observe(sq_stage2_exploders_4, "sq_stage2_exploders_4", false, "") or held
         held = cw_13.observe(sq_stage2_exploders_5, "sq_stage2_exploders_5", false, "") or held
-        held = cw_14.observe(sq_stage2_exploders_6, "sq_stage2_exploders_6", false, "") or held
-        held = cw_15.observe(sq_stage2_exploders_7, "sq_stage2_exploders_7", false, "") or held
         held = cw_16.observe(sq_stage3_snipers, "sq_stage3_snipers", false, "") or held
         held = cw_17.observe(sq_stage3_snipers_1, "sq_stage3_snipers_1", false, "") or held
         held = cw_18.observe(sq_stage3_snipers_2, "sq_stage3_snipers_2", false, "") or held
@@ -282,8 +258,8 @@ def begin_fodder():
     sc_fodder.wake()
 
 script sc_fodder():
-    fight([sq_stage1_minigunners, sq_stage1_minigunners_1, sq_stage1_minigunners_2, sq_stage1_minigunners_3, sq_stage1_minigunners_4, sq_stage1_minigunners_5, sq_stage1_minigunners_6, sq_stage1_minigunners_7])
-    fight([sq_stage2_exploders, sq_stage2_exploders_1, sq_stage2_exploders_2, sq_stage2_exploders_3, sq_stage2_exploders_4, sq_stage2_exploders_5, sq_stage2_exploders_6, sq_stage2_exploders_7])
+    fight([sq_stage1_minigunners, sq_stage1_minigunners_1, sq_stage1_minigunners_2, sq_stage1_minigunners_3, sq_stage1_minigunners_4, sq_stage1_minigunners_5])
+    fight([sq_stage2_exploders, sq_stage2_exploders_1, sq_stage2_exploders_2, sq_stage2_exploders_3, sq_stage2_exploders_4, sq_stage2_exploders_5])
     fight([sq_stage3_snipers, sq_stage3_snipers_1, sq_stage3_snipers_2, sq_stage3_snipers_3, sq_stage3_snipers_4, sq_stage3_snipers_5])
     fodder_done = true
 

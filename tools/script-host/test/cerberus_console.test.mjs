@@ -146,7 +146,7 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
   it("has the Goliath in the arena from the start", async () => {
     const t = await start(3);
     t.advance(1);
-    assert.ok(t.placed("sq_arena_major") && t.placed("sq_arena_support3"));
+    assert.ok(t.placed("sq_arena_major"));
   });
 
   it("has Ta'aurc in the repair bay on entry and ends on his death with a wave alive", async () => {

@@ -104,10 +104,6 @@ strike_reliquary_squadwait cw_6
 strike_reliquary_squadwait cw_7
 strike_reliquary_squadwait cw_8
 strike_reliquary_squadwait cw_9
-strike_reliquary_squadwait cw_10
-strike_reliquary_squadwait cw_11
-strike_reliquary_squadwait cw_12
-strike_reliquary_squadwait cw_13
 strike_reliquary_squadwait cw_14
 strike_reliquary_squadwait cw_15
 strike_reliquary_squadwait cw_16
@@ -125,7 +121,6 @@ strike_reliquary_squadwait cw_27
 strike_reliquary_squadwait cw_28
 strike_reliquary_squadwait cw_29
 strike_reliquary_squadwait cw_30
-strike_reliquary_squadwait cw_31
 strike_reliquary_squadwait cw_32
 strike_reliquary_squadwait cw_33
 strike_reliquary_squadwait cw_34
@@ -162,14 +157,6 @@ def carry_mark(sq):
         cw_8.mark()
     if sq == sq_mind_a_fodder_anchor_2:
         cw_9.mark()
-    if sq == sq_mind_a_fodder_3:
-        cw_10.mark()
-    if sq == sq_mind_a_fodder_anchor_3:
-        cw_11.mark()
-    if sq == sq_mind_a_fodder_4:
-        cw_12.mark()
-    if sq == sq_mind_a_fodder_anchor_4:
-        cw_13.mark()
     if sq == sq_mind_a_hallway_shanks:
         cw_14.mark()
     if sq == sq_mind_a_vents:
@@ -204,8 +191,6 @@ def carry_mark(sq):
         cw_29.mark()
     if sq == sq_mind_a_arc_hall_2:
         cw_30.mark()
-    if sq == sq_mind_a_arc_hall_3:
-        cw_31.mark()
     if sq == sq_mind_a_arc_hall_4:
         cw_32.mark()
     if sq == sq_mind_a_arc_hall_5:
@@ -255,14 +240,6 @@ def squad_gone(sq):
         return cw_8.gone(sq_mind_a_fodder_2a, "sq_mind_a_fodder_2a", false, "")
     if sq == sq_mind_a_fodder_anchor_2:
         return cw_9.gone(sq_mind_a_fodder_anchor_2, "sq_mind_a_fodder_anchor_2", false, "")
-    if sq == sq_mind_a_fodder_3:
-        return cw_10.gone(sq_mind_a_fodder_3, "sq_mind_a_fodder_3", false, "")
-    if sq == sq_mind_a_fodder_anchor_3:
-        return cw_11.gone(sq_mind_a_fodder_anchor_3, "sq_mind_a_fodder_anchor_3", false, "")
-    if sq == sq_mind_a_fodder_4:
-        return cw_12.gone(sq_mind_a_fodder_4, "sq_mind_a_fodder_4", false, "")
-    if sq == sq_mind_a_fodder_anchor_4:
-        return cw_13.gone(sq_mind_a_fodder_anchor_4, "sq_mind_a_fodder_anchor_4", false, "")
     if sq == sq_mind_a_hallway_shanks:
         return cw_14.gone(sq_mind_a_hallway_shanks, "sq_mind_a_hallway_shanks", false, "")
     if sq == sq_mind_a_vents:
@@ -297,8 +274,6 @@ def squad_gone(sq):
         return cw_29.gone(sq_mind_a_arc_hall_1, "sq_mind_a_arc_hall_1", false, "")
     if sq == sq_mind_a_arc_hall_2:
         return cw_30.gone(sq_mind_a_arc_hall_2, "sq_mind_a_arc_hall_2", false, "")
-    if sq == sq_mind_a_arc_hall_3:
-        return cw_31.gone(sq_mind_a_arc_hall_3, "sq_mind_a_arc_hall_3", false, "")
     if sq == sq_mind_a_arc_hall_4:
         return cw_32.gone(sq_mind_a_arc_hall_4, "sq_mind_a_arc_hall_4", false, "")
     if sq == sq_mind_a_arc_hall_5:
@@ -343,10 +318,6 @@ script carry_clock():
         held = cw_7.observe(sq_mind_a_fodder_2, "sq_mind_a_fodder_2", false, "") or held
         held = cw_8.observe(sq_mind_a_fodder_2a, "sq_mind_a_fodder_2a", false, "") or held
         held = cw_9.observe(sq_mind_a_fodder_anchor_2, "sq_mind_a_fodder_anchor_2", false, "") or held
-        held = cw_10.observe(sq_mind_a_fodder_3, "sq_mind_a_fodder_3", false, "") or held
-        held = cw_11.observe(sq_mind_a_fodder_anchor_3, "sq_mind_a_fodder_anchor_3", false, "") or held
-        held = cw_12.observe(sq_mind_a_fodder_4, "sq_mind_a_fodder_4", false, "") or held
-        held = cw_13.observe(sq_mind_a_fodder_anchor_4, "sq_mind_a_fodder_anchor_4", false, "") or held
         held = cw_14.observe(sq_mind_a_hallway_shanks, "sq_mind_a_hallway_shanks", false, "") or held
         held = cw_15.observe(sq_mind_a_vents, "sq_mind_a_vents", false, "") or held
         held = cw_16.observe(sq_mind_a_vents_1, "sq_mind_a_vents_1", false, "") or held
@@ -364,7 +335,6 @@ script carry_clock():
         held = cw_28.observe(sq_mind_a_arc_hall, "sq_mind_a_arc_hall", false, "") or held
         held = cw_29.observe(sq_mind_a_arc_hall_1, "sq_mind_a_arc_hall_1", false, "") or held
         held = cw_30.observe(sq_mind_a_arc_hall_2, "sq_mind_a_arc_hall_2", false, "") or held
-        held = cw_31.observe(sq_mind_a_arc_hall_3, "sq_mind_a_arc_hall_3", false, "") or held
         held = cw_32.observe(sq_mind_a_arc_hall_4, "sq_mind_a_arc_hall_4", false, "") or held
         held = cw_33.observe(sq_mind_a_arc_hall_5, "sq_mind_a_arc_hall_5", false, "") or held
         held = cw_34.observe(sq_mind_a_fallen, "sq_mind_a_fallen", false, "") or held
@@ -407,7 +377,7 @@ def begin_fodder():
 script sc_fodder():
     pt_sq_mind_a_fodder.reset()
     sleep_until(pt_sq_mind_a_fodder.is_triggered())
-    fight([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_fodder_3, sq_mind_a_fodder_anchor_3, sq_mind_a_fodder_4, sq_mind_a_fodder_anchor_4])
+    fight([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2])
     fight([sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1])
     fodder_done = true
 
@@ -419,7 +389,7 @@ def begin_blight():
 
 script sc_blight():
     fight([sq_mind_a_blight, sq_mind_a_blight_1, sq_mind_a_blight_2, sq_mind_a_blight_2a, sq_mind_a_blight_anchor, sq_mind_a_blight_1_anchor, sq_mind_a_blight_2_anchor, sq_mind_a_blight_2_anchor_named, sq_mind_a_blight_2_anchor_thrall, sq_mind_a_blight_2_anchor_named_thrall, sq_mind_a_blight_turrets])
-    fight([sq_mind_a_arc_hall, sq_mind_a_arc_hall_1, sq_mind_a_arc_hall_2, sq_mind_a_arc_hall_3, sq_mind_a_arc_hall_4, sq_mind_a_arc_hall_5])
+    fight([sq_mind_a_arc_hall, sq_mind_a_arc_hall_1, sq_mind_a_arc_hall_2, sq_mind_a_arc_hall_4, sq_mind_a_arc_hall_5])
     blight_done = true
 
 def blight_cleared():
