@@ -292,6 +292,23 @@ class FakeRelease(unittest.TestCase):
         self.assertEqual(out['D1_AH_SCRIPTS_ASSIST'], '')
         self.assertTrue(out['D1_AH_SCRIPTS_SIDECAR'].startswith(str(self.node)))
 
+    def test_the_overlays_keep_the_profiles_script_settings(self):
+        # Our servers kept two old values of their own, which no lab run used any more.
+        real = (REPO / 'ps4' / 'profiles' / 'full-game.env').read_text(encoding='utf-8')
+        server = re.search(r'(?ms)^\[server\]$(.*?)^\[', real).group(1)
+        want = {k: v for k, v in re.findall(r'(?m)^(D1_AH_SCRIPTS\w*)=(.*)$', server) if '/' not in v}  # not the file paths
+        self.assertGreater(len(want), 20)
+        profile = self.cur / 'repo' / 'ps4' / 'profiles' / 'full-game.env'
+        before = profile.read_text(encoding='utf-8')
+        profile.write_text(real, encoding='utf-8')
+        try:
+            for name, args in (('d1-activity-env', ['180']), ('d1-orbit-env', [])):
+                r, out = self.overlay(name, *args, str(self.rendered))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual({k: out.get(k) for k, v in want.items() if out.get(k) != v}, {}, name)
+        finally:
+            profile.write_text(before, encoding='utf-8')
+
     def test_activity_overlay_names_the_ambient_worlds_only_with_their_knob(self):
         profile = self.cur / 'repo' / 'ps4' / 'profiles' / 'full-game.env'
         ambient = self.cur / 'repo' / 'ps4' / 'scripts' / '56578' / 'ambient_x'

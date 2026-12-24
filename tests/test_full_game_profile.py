@@ -190,7 +190,7 @@ class SharedDefaults(unittest.TestCase):
                 values = re.findall(r"^[^#\n]*D1_AH_SCRIPTS_START_DELAY'?\s*[=:]\s*'?([0-9.]+)", text, re.M)
                 found.update({(path.relative_to(REPO).as_posix(), v): v for v in values})
         self.assertEqual(set(found.values()), {'10'}, found)
-        self.assertLessEqual({'ps4/profiles/full-game.env', 'ps4/hosting/d1-activity-env', 'ps4/hosting/d1-orbit-env'}, {p for p, _ in found})
+        self.assertIn('ps4/profiles/full-game.env', {p for p, _ in found})
 
 
 @unittest.skipUnless(PWSH, 'pwsh is not installed')

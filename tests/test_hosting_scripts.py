@@ -262,7 +262,11 @@ class SlotDryRun(unittest.TestCase):
         idx = [e[0] for e in entries if e]
         self.assertTrue(all(re.fullmatch(r'[0-9]{1,5}', i) for i in idx), 'a first field that is not a decimal index')
         self.assertEqual(len(idx), len(set(idx)), 'a duplicate index')
-        self.assertIn('164', idx)
+        # The relay refuses an index that is not listed ("activity not offered"), so every pick of the launcher must be.
+        rows = (REPO / 'tools' / 'launcher' / 'activities.tsv').read_text(encoding='utf-8').splitlines()
+        offered = [r.split('\t')[0] for r in rows if r[:1].isdigit()]
+        self.assertGreater(len(offered), 60)
+        self.assertEqual([i for i in offered if i not in idx], [], 'offered by the launcher, refused by the server')
 
 
 @needs_bash
