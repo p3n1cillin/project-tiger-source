@@ -68,6 +68,10 @@ pub fn item_index(hash: u32) -> Option<u16> {
 pub fn is_engram(index: u16) -> bool {
     item_hash(index).and_then(|h| crate::rewards::tables::tables().items.get(&h)).is_some_and(|d| d.is_engram())
 }
+/// Content index `index` is an item the results screen shows ([`crate::rewards::tables::ItemDef::is_shown_as_reward`]).
+pub fn is_shown_as_reward(index: u16) -> bool {
+    item_hash(index).and_then(|h| crate::rewards::tables::tables().items.get(&h)).is_some_and(|d| d.is_shown_as_reward())
+}
 pub fn progression_index(hash: u32) -> Option<u16> {
     indices().progressions.get(&hash).copied()
 }
