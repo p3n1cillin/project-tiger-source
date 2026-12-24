@@ -20,6 +20,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_fc0e45a3.open_recorded_4()
     obj_goto_graveyard.announce()
     bundle_fc0e45a3.arm_chest()
     bundle_fc0e45a3.begin_breach()

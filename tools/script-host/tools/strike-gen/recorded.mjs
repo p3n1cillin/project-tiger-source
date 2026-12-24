@@ -1,0 +1,188 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Writes into the scripts the opening orders a recording of the original gives that nothing else in them gave (SITES in
+// recorded_data.mjs): each row is created and set to position 1 at the start of its phase, and is never set back. Every
+// generator calls applyRecorded() after writing, as with arrival.mjs; it also edits the hand-written worlds, and running it
+// again changes nothing. Needs the content export (D1_BUNDLES_DIR) for the row kinds; a world without one is left alone.
+
+import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { fnv1 } from "./h.mjs";
+import { SITES } from "./recorded_data.mjs";
+
+const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
+const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
+const NOTE = "# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours";
+const README_HEAD = "## Opening orders taken from a recording of the original";
+
+// reads a script as LF, writes it back with the line endings it had
+function edit(file, change) {
+  const raw = readFileSync(file, "utf8");
+  const crlf = raw.includes("\r\n");
+  const out = change(raw.replace(/\r\n/g, "\n"));
+  const text = crlf ? out.replace(/\n/g, "\r\n") : out;
+  if (text !== raw) writeFileSync(file, text);
+}
+
+const bundleOf = (text) => {
+  const m = /^@activity_bundle\(\s*(0x[0-9a-fA-F]+|"[^"]+")\s*\)/m.exec(text);
+  return !m ? undefined : m[1].startsWith("0x") ? Number(m[1]) >>> 0 : fnv1(m[1].slice(1, -1));
+};
+
+// declarations go after the last one of their kind of line, or after the header comment
+function declare(text, line, name) {
+  if (new RegExp(`^(static_array<\\w+, \\d+>|[a-z_0-9]+) ${name}( |$)`, "m").test(text)) return text;
+  const lines = text.split("\n");
+  const code = lines.findIndex((l) => /^(def|script|@startup|@hard_wipe)\b/.test(l));
+  let at = code < 0 ? lines.length : code;
+  while (at > 0 && lines[at - 1].trim() === "") at -= 1;
+  lines.splice(at, 0, line);
+  return lines.join("\n");
+}
+
+const orders = (refs, indent) => refs.flatMap((r) => [`${indent}${r}.create()`, `${indent}${r}.set_device_position(1)`]);
+
+// The orders of one bundle and phase, as a method of the bundle's script file.
+function method(text, name, refs) {
+  const block = `${NOTE}\ndef ${name}():\n${orders(refs, "    ").join("\n")}\n`;
+  const had = new RegExp(`(?:^# recorded opening orders.*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
+  return had.test(text) ? text.replace(had, () => block) : `${text.replace(/\n+$/, "")}\n\n${block}`;
+}
+
+// puts `lines` first in `script <name>():`, before any wait, so nothing is made shut and then opened
+function atStart(text, script, lines) {
+  const all = text.split("\n");
+  let at = all.findIndex((l) => l.startsWith(`script ${script}():`)) + 1;
+  if (at === 0) throw new Error(`no script ${script}`);
+  const missing = lines.filter((l) => !all.includes(l));
+  if (missing.length) all.splice(at, 0, ...missing);
+  return all.join("\n");
+}
+
+function addHandle(text, handle) {
+  if (new RegExp(`^encounter_handle ${handle}$`, "m").test(text)) return text;
+  const handles = [...text.matchAll(/^encounter_handle \w+$/gm)];
+  if (handles.length) {
+    const at = handles.at(-1).index + handles.at(-1)[0].length;
+    return `${text.slice(0, at)}\nencounter_handle ${handle}${text.slice(at)}`;
+  }
+  return text.replace(/\n*(?=(@hard_wipe\(\)\n)?[^\n]*script init\(\))/, `\nencounter_handle ${handle}\n\n`);
+}
+
+function applyWorld(out, world, variant, sites, rows) {
+  const top = path.join(out, world, "es", variant);
+  const dir = path.join(top, variant);
+  const root = readFileSync(path.join(top, `${variant}.es`), "utf8").replace(/\r\n/g, "\n");
+  // the root lists the phases' mission files in the order they are played
+  const missions = [...root.matchAll(/^(\w+) (\w+)$/gm)].filter((m) => m[1].startsWith(variant) && /_mission\d+$/.test(m[1])).map((m) => ({ cls: m[1], phase: m[2] }));
+  const files = new Map(); // bundle id -> the bundle's script file
+  if (existsSync(dir)) {
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".es")).sort()) {
+      const id = bundleOf(readFileSync(path.join(dir, f), "utf8"));
+      if (id !== undefined && !files.has(id)) files.set(id, path.join(dir, f));
+    }
+  }
+  // the activity's own bundle is the root's: what no phase holds is opened by its startup script
+  files.set(bundleOf(root), path.join(top, `${variant}.es`));
+  for (const [, num, bundle, names] of sites) {
+    const inPhase = []; // [mission file, row name]: rows of the phase itself
+    const inBundle = [];
+    for (const full of names.split(" ")) {
+      const dot = full.indexOf(".");
+      const own = missions.findIndex((m) => m.phase === full.slice(0, dot));
+      if (dot > 0 && own >= 0) inPhase.push([own, full.slice(dot + 1), `${missions[own].phase}.`]);
+      else inBundle.push(full);
+    }
+    const kind = (full) => (rows.get(`${bundle}:${full}`) === 22 ? "device" : "object");
+    const declaration = (full, leaf) => {
+      const array = /^(.*)\[\d+\]$/.exec(leaf);
+      if (!array) return [`${kind(full)} ${leaf}`, leaf];
+      const stem = full.replace(/\[\d+\]$/, "");
+      let size = 0;
+      while (rows.has(`${bundle}:${stem}[${size}]`)) size += 1;
+      return [`static_array<${kind(full)}, ${size}> ${array[1]}`, array[1]];
+    };
+    // a prefab's row (`prefix.leaf`): the prefab's class gets the member, and `text` an instance of the class
+    const prefabMember = (text, ref, full) => {
+      const dot = ref.lastIndexOf(".");
+      const prefix = ref.slice(0, dot);
+      const cls = new RegExp(`^(\\w+) ${prefix}$`, "m").exec(text)?.[1] ?? `${variant}_rec_${prefix}`;
+      const esu = path.join(top, `${cls}.esu`);
+      if (!existsSync(esu)) writeFileSync(esu, `${HDR}#\n# es\\${variant}\\${cls}.esu\n#\n# The rows ${prefix}.* that are written only to be opened.\n`);
+      edit(esu, (member) => `${declare(member.replace(/\n+$/, ""), ...declaration(full, ref.slice(dot + 1))).replace(/\n+$/, "")}\n`);
+      return declare(text, `${cls} ${prefix}`, prefix);
+    };
+    for (const m of new Set(inPhase.map(([k]) => k))) {
+      const mine = inPhase.filter(([k]) => k === m);
+      const leaves = mine.map(([, leaf]) => leaf);
+      edit(path.join(dir, `${missions[m].cls}.esp`), (text) => {
+        for (const [, leaf, prefix] of mine) {
+          const dot = leaf.indexOf(".");
+          if (dot < 0) text = declare(text, ...declaration(prefix + leaf, leaf));
+          else text = prefabMember(text, leaf, prefix + leaf);
+        }
+        return atStart(text, "main", [`    ${NOTE}`, ...orders(leaves, "    ")]);
+      });
+    }
+    if (!inBundle.length) continue;
+    const hex = bundle.toString(16).padStart(8, "0");
+    let file = files.get(bundle);
+    if (!file) {
+      file = path.join(dir, `bundle_${hex}.es`);
+      writeFileSync(file, `${HDR}#\n# es\\${variant}\\${variant}\\bundle_${hex}.es\n#\n# The bundle 0x${hex}, written only for the opening orders below.\n\n@activity_bundle(0x${hex})\n`);
+      files.set(bundle, file);
+    }
+    const stem = path.basename(file, ".es");
+    const open = num ? `open_recorded_${num}` : "open_recorded";
+    edit(file, (text) => {
+      const refs = [];
+      for (const full of inBundle) {
+        text = full.includes(".") ? prefabMember(text, full, full) : declare(text, ...declaration(full, full));
+        refs.push(full);
+      }
+      text = method(text, open, refs);
+      if (num) return text;
+      const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(text);
+      if (startup) return atStart(text, startup[1], [`    ${open}()`]);
+      return `${text.replace(/\n+$/, "")}\n\n@startup()\nscript sc_recorded():\n    ${open}()\n`;
+    });
+    if (!num) continue;
+    const mission = missions[num - 1];
+    if (!mission) throw new Error(`${variant}: no phase ${num}`);
+    edit(path.join(dir, `${mission.cls}.esp`), (text) => atStart(addHandle(text, stem), "main", [`    ${stem}.${open}()`]));
+  }
+  return missions;
+}
+
+function note(out, world, sites, missions) {
+  const file = path.join(out, world, "README.md");
+  if (!existsSync(file)) return;
+  edit(file, (text) => {
+    const lines = sites.map(([, num, , names]) =>
+      `- ${num ? `start of \`${missions[num - 1].phase}\`` : missions.length ? "start of the activity" : "start of the patrol"}: ${names.split(" ").map((n) => `\`${n}\``).join(", ")}`);
+    const block = `${README_HEAD}\n\nWritten by \`tools/script-host/tools/strike-gen/recorded.mjs\`. This replaces anything above that calls these rows not written. The\nrows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original\nsends later is left out. Recorded rows that are not ordered, and why: \`recorded_data.mjs\` (\`LEFT_OUT\`).\n\n${lines.join("\n")}\n`;
+    // only this section is replaced: another writer's sections may stand before or after it
+    const at = text.indexOf(README_HEAD);
+    if (at < 0) return `${text.replace(/\n+$/, "")}\n\n${block}`;
+    const next = text.indexOf("\n## ", at + README_HEAD.length);
+    return text.slice(0, at) + block + (next < 0 ? "" : text.slice(next));
+  });
+}
+
+export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
+  const exports = process.env.D1_BUNDLES_DIR ?? process.argv[2];
+  for (const world of new Set(SITES.map(([w]) => w))) {
+    const file = path.join(exports ?? "", `${world}.json`);
+    if (!existsSync(path.join(out, world, "es")) || !existsSync(file)) continue;
+    const rows = new Map(JSON.parse(readFileSync(file, "utf8")).bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle >>> 0}:${r.name}`, r.typeId])));
+    const sites = SITES.filter(([w]) => w === world);
+    let missions = [];
+    // Prison of Elders has a folder of scripts for each of its levels
+    for (const variant of readdirSync(path.join(out, world, "es")).filter((v) => v.startsWith(world))) missions = applyWorld(out, world, variant, sites, rows);
+    note(out, world, sites, missions);
+  }
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) applyRecorded();

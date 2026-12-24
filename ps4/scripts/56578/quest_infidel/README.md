@@ -47,7 +47,7 @@ The squad and object rows the scripts place are rows of the 56578 export; every 
 
 ## Bundle names
 
-Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the two encounter bundles, so each is a file named for its group id. The shared breach bundle (`0x4e11ec55`) and the other slice bundles are not written.
+Every group id of the export is the FNV-1 of a file name. The phase bundle is the world's own name; no name was found for the two encounter bundles, so each is a file named for its group id. Of the shared breach bundle (`0x4e11ec55`) only the barrier control and its lights are written; the other slice bundles are not.
 
 | Bundle | Group id | What it holds |
 |---|---|---|
@@ -92,7 +92,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 - The dialogue and music sequences, the graveyard exit, traps, escape and highway-enter volumes, the objectives' own incoming and completion lines beyond waiting on them.
 - The landing bundle's bridge, corridor, sniper and rear-landing squads, main squad and objective; the highway bundle's other intro squads, captain squad, dreg squads, skiff pilots' paths and placement trigger, the prefabs' objectives, monitors and volumes and the kill volumes.
-- The shared breach bundle (`0x4e11ec55`: the breach control and gating lights, the Fallen squad, `pt_bubble` and the kill volumes).
+- The rest of the shared breach bundle (`0x4e11ec55`: the Fallen squad, `pt_bubble` and the kill volumes); its breach control and gating lights are opened (below).
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 
@@ -111,6 +111,14 @@ The compile tests need only BullShcript; the replays skip, saying so, without `D
 Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
+
+- start of `phase_breach`: `o_breach_control`, `o_breach_gating_lights`
 
 ## The wait on a squad (ours)
 
