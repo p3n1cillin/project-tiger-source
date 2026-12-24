@@ -81,7 +81,7 @@ if ($TestPinVersion -or $TestPinSha256) {
 # this hash is of the file downloaded from https://www.python.org/ftp/python/<Version>/ and python.exe in it carries
 # a valid Python Software Foundation Authenticode signature. Bumping it means changing these two values together.
 # The native bundle's SDL3: the official libsdl-org release zip (https://github.com/libsdl-org/SDL/releases), SHA-256 of SDL3-<version>-win32-x64.zip.
-$Sdl = @{ Version = '3.4.8'; Sha256 = 'bba56c4fd0b2582928605614c620d217a2f1f98eb118df8b1c768af4b7159572' }
+$Sdl = @{ Version = '3.4.22'; Sha256 = '274a51d063f1e66dc4a529af80e52e5f9de382be3f045b84f0560d76b277f417' }
 $Python = @{ Version = '3.14.11'; Sha256 = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964' }
 if ($TestPythonSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestPythonSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }

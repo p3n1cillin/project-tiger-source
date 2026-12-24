@@ -279,7 +279,7 @@ jobs:
       - name: Fetch the pinned SDL3 (New-TesterRelease checks its hash)
         shell: pwsh
         run: |
-          Invoke-WebRequest https://github.com/libsdl-org/SDL/releases/download/release-3.4.8/SDL3-3.4.8-win32-x64.zip -OutFile ci-sdl3.zip
+          Invoke-WebRequest https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22-win32-x64.zip -OutFile ci-sdl3.zip
       - name: Assemble the tester zip
         shell: pwsh
         run: |

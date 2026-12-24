@@ -124,7 +124,7 @@ class RollingGate(unittest.TestCase):
     def test_native_bundle_is_built_pinned_and_passed(self):
         # The launcher's "Run without the emulator" needs bin/native in the zip (0.1.34 shipped without it).
         build = job_block(self.text, "build")
-        for needle in ("-NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip", "native/build-win.ps1", "SDL3-3.4.8-win32-x64.zip",
+        for needle in ("-NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip", "native/build-win.ps1", "SDL3-3.4.22-win32-x64.zip",
                        "bin/native/SDL3.dll", "bin/native/shadPS4.exe"):
             self.assertIn(needle, build)
         # downloads that are built from are pinned: the MinGW zip by SHA-256, the headers by commit
