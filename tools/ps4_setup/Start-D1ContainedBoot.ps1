@@ -619,8 +619,23 @@ function Get-D1PortHolderText($Listener) {
     } else { '' }
     "$($Listener.LocalAddress):$($Listener.LocalPort)$owner"
 }
-function Assert-D1ServerPortsFree([int]$LowPortOffset = 0) {
-    $busy = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in (80 + $LowPortOffset),(443 + $LowPortOffset),8080,8788,3075,31313,31315,32556 })
+function Get-D1ServerPorts([int]$LowPortOffset, [bool]$Move, [int[]]$Busy) {
+    # This PC: the host port of each of the game's server ports. With $Move (contained network, a game that reads D1_NET_MOVED_PORTS), one
+    # another program holds goes to the first free 20000 + P % 10000 + 100*i, as d1-relay --move-taken-ports does. P is the game's own port,
+    # so a moved one wins over the low-port offset. 8788 (the loadout editor's, which the game never dials) stays.
+    $ports = @{}
+    $moved = @(foreach ($p in 80, 443, 3075, 4110, 8080, 31313, 31315, 32556) {
+        $ports[$p] = if ($p -lt 1024) { $p + $LowPortOffset } else { $p }
+        if ($Move -and $ports[$p] -in $Busy) {
+            $q = 1..20 | ForEach-Object { 20000 + ($p % 10000) + 100 * $_ } | Where-Object { $_ -notin $Busy } | Select-Object -First 1
+            if ($q) { $ports[$p] = $q; "$p=$q" }
+        }
+    })
+    [pscustomobject]@{ Host = $ports; Moved = $moved }
+}
+function Assert-D1ServerPortsFree([int]$LowPortOffset = 0, [int[]]$Ports = @()) {
+    if (-not $Ports) { $all = (Get-D1ServerPorts $LowPortOffset $false @()).Host; $Ports = $all.Keys | Where-Object { $_ -ne 4110 } | ForEach-Object { $all[$_] } }
+    $busy = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in ($Ports + 8788) })
     if (-not $busy.Count) { return }
     # Name the program holding each port: a player's own proxy or dev server on 8080 is fixed by closing it, and the message
     # has to say which program that is.
@@ -821,6 +836,7 @@ if ($LowPortOffset -gt 0) { Write-D1BootProgress "${LowPortWhy}: ports 80/443 ar
 $MovePorts = [bool]($Contained -and (Test-D1ContainedCapable $exe 'D1_NET_MOVED_PORTS'))
 $relayRun = $null
 $taken = @()
+$serverPorts = Get-D1ServerPorts $LowPortOffset $false @()   # This PC moves held ones below
 $HostPorts = if ($Contained -and $HostPortsFallback) { Get-D1HostPortsList $LowPortOffset } else { '' }
 if ($HostPorts) {
     Write-D1BootProgress "contained host 127.77.0.2 isn't available (macOS loopback): using 127.0.0.1 with ports $HostPorts"
@@ -890,10 +906,15 @@ if ($NoServers) {
         }
     }
     if (-not (Test-Path -LiteralPath (Join-Path $out 'tls.key'))) { throw 'Lab certificate generation failed (pwsh 7.3 or newer writes it itself; older needs Git openssl)' }
-    Assert-D1ServerPortsFree $LowPortOffset
+    # Servers and emulator of one start only: a later emulator-only start would not know where they moved.
+    $serverPorts = Get-D1ServerPorts $LowPortOffset ($MovePorts -and -not $NoEmulator) @((Get-D1TcpListen).LocalPort)
+    $port = $serverPorts.Host
+    foreach ($m in $serverPorts.Moved) { $from, $to = $m -split '='; Write-Host "port $from is used by another program; Destiny uses $to instead" }
+    Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or $ActivityHost } | ForEach-Object { $port[$_] })
     # The servers listen on $target (the lab address, or the contained network's host side); what they tell the game is $LabIp either way.
     # With ports 80/443 moved (contained network only) both responders are told; the game still dials 80 and 443.
-    $portWords = @(if ($LowPortOffset -gt 0) { '--http-ports', "$(80 + $LowPortOffset),8080,31315,8788", '--tls-ports', "$(443 + $LowPortOffset),32556" })
+    $portWords = @(if ($LowPortOffset -gt 0 -or $serverPorts.Moved) { '--http-ports', "$($port[80]),$($port[8080]),$($port[31315]),8788", '--tls-ports', "$($port[443]),$($port[32556])" })
+    if ($port[3075] -ne 3075) { $portWords += '--bap-port', "$($port[3075])" }
     # The canonical responder knobs (same as wsl-servers-loopback.sh), transport pointed at the lab.
     $serverEnv = [ordered]@{
         # Binaries may have been built in another checkout. Do not let their compiled-in
@@ -933,7 +954,7 @@ if ($NoServers) {
     $serverEnv.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" } | Set-Content -LiteralPath (Join-Path $out 'server-environment.txt')
     # Quoted: Start-Process joins an argument list with blanks, and the run folder can have one (a user folder, no 8.3 name).
     $cert = @('--cert', (ConvertTo-D1ProcessArg (Join-Path $out 'tls.crt')), '--key', (ConvertTo-D1ProcessArg (Join-Path $out 'tls.key')))
-    $shadnetArgs = @('--bind', '127.0.0.1:31313')
+    $shadnetArgs = @('--bind', "127.0.0.1:$($port[31313])")
     if ($serverEnv['D1_MP'] -eq '1') {
         # Each player its own identity, and a way for the responder to push an invitation to a player.
         $shadnetArgs += '--identity-mode', 'per-client', '--push-bind', '127.0.0.1:31316'
@@ -941,13 +962,13 @@ if ($NoServers) {
     }
     # The emulator's own WebAPI (friend list) is configured on 127.0.0.1:31315. With D1_MP=1 the serving responder answers it too: the players'
     # sessions, invitations and presence must be where the games ask for each other's party. Otherwise a second responder does (below).
-    $webApi = @(if ($env:D1_MP -eq '1') { '--webapi-bind', '127.0.0.1:31315' })
+    $webApi = @(if ($env:D1_MP -eq '1') { '--webapi-bind', "127.0.0.1:$($port[31315])" })
     $winServers += Start-D1Server (Join-Path $bin 'shadnet-server.exe') $shadnetArgs (Join-Path $out 'shadnet.log') (Join-Path $out 'shadnet.err.log')
     $winServers += Start-D1Server (Join-Path $bin 'd1-responder.exe') (@('--bind', $target, '--npid', $npid) + $portWords + $cert + $webApi) `
         (Join-Path $out 'responder.log') (Join-Path $out 'responder.err.log')
     $ahProc = $null
     if ($ActivityHost) {
-        $ahArgs = @('serve', '--bind', "${target}:4110")
+        $ahArgs = @('serve', '--bind', "${target}:$($port[4110])")
         if ($Activity) { $ahArgs += @('--activity', (ConvertTo-D1ProcessArg $Activity)) }
         $ahProc = Start-D1Server (Join-Path $bin 'd1-activity-host.exe') $ahArgs (Join-Path $out 'activity-host.log') (Join-Path $out 'activity-host.err.log')
         $winServers += $ahProc
@@ -984,7 +1005,7 @@ if ($NoServers) {
     # 600 s is a judgement, not a measurement: on the lab PC the host listened 6-8 s after the other servers
     # (runs 20261206-204407 and sa39), and a tester's first start on a slower disk can take minutes.
     $deadline = (Get-Date).AddSeconds($(if ($ActivityHost) { 600 } else { 240 }))
-    $ahMessage = "The activity host did not start listening on ${target}:4110; see $(Join-Path $out 'activity-host.log') and activity-host.err.log"
+    $ahMessage = "The activity host did not start listening on ${target}:$($port[4110]); see $(Join-Path $out 'activity-host.log') and activity-host.err.log"
     $ahWaitNoted = $false
     # Without the NetTCPIP cmdlets (Wine) a listener's owner is unknown: readiness is then matched by address and port only.
     $ownersKnown = Test-D1Cmdlet 'Get-NetTCPConnection'
@@ -992,11 +1013,11 @@ if ($NoServers) {
     do {
         Start-Sleep -Milliseconds 300
         $listen = @(Get-D1TcpListen @($winServers.Id))
-        $ready = @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq (443 + $LowPortOffset) }).Count -and
-                 @($listen | Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -eq 31313 }).Count
+        $ready = @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq $port[443] }).Count -and
+                 @($listen | Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -eq $port[31313] }).Count
         if ($ActivityHost) {
-            $ahListening = if ($ownersKnown) { $ahProc -and @($listen | Where-Object { $_.OwningProcess -eq $ahProc.Id -and $_.LocalAddress -eq $target -and $_.LocalPort -eq 4110 }).Count }
-                           else { $ahProc -and @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq 4110 }).Count }
+            $ahListening = if ($ownersKnown) { $ahProc -and @($listen | Where-Object { $_.OwningProcess -eq $ahProc.Id -and $_.LocalAddress -eq $target -and $_.LocalPort -eq $port[4110] }).Count }
+                           else { $ahProc -and @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq $port[4110] }).Count }
             if ($ready -and -not $ahListening) {
                 if (-not $ahWaitNoted) { 'waiting for the activity host to finish starting...'; $ahWaitNoted = $true }
                 $ready = $false
@@ -1007,8 +1028,8 @@ if ($NoServers) {
         if ((Get-Date) -gt $deadline) {
             Stop-WinServers
             # Blame the activity host only when the other servers were up and it alone was missing.
-            $othersUp = @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq (443 + $LowPortOffset) }).Count -and
-                        @($listen | Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -eq 31313 }).Count
+            $othersUp = @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq $port[443] }).Count -and
+                        @($listen | Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -eq $port[31313] }).Count
             if ($ActivityHost -and -not $ahListening -and $othersUp) { throw $ahMessage }
             throw 'Windows servers did not become ready'
         }
@@ -1045,7 +1066,7 @@ $reach443 = $false
 $probe = $null
 try {
     $probe = New-Object Net.Sockets.TcpClient
-    $reach443 = [bool]($probe.ConnectAsync($target, 443 + $LowPortOffset).Wait(5000) -and $probe.Connected)
+    $reach443 = [bool]($probe.ConnectAsync($target, $serverPorts.Host[443]).Wait(5000) -and $probe.Connected)
 } catch { $reach443 = $false } finally { if ($probe) { try { $probe.Dispose() } catch { } } }
 $receipt.windowsReaches443 = [ordered]@{ address = $target; ok = $reach443 }
 Write-D1BootProgress 'reachability probe done'
@@ -1146,7 +1167,7 @@ else { Remove-Item -Path env:D1_NET_CONTAINED, env:D1_NET_HOSTS -ErrorAction Sil
 Set-D1NetLowPortEnv $(if ($Contained) { $LowPortOffset } else { 0 })
 if ($script:TogetherPeer) { $env:D1_NET_SELF = $script:TogetherPeer.Address }   # Play together: this tester's address in the shared set, and (below) their name there
 Set-D1NetHostPortsEnv $(if ($Contained) { $HostPorts } else { '' })
-Set-D1NetMovedPortsEnv $(if ($MovePorts -and $relayRun) { $relayRun.Moved })
+Set-D1NetMovedPortsEnv $(if (-not $MovePorts) { } elseif ($relayRun) { $relayRun.Moved } else { $serverPorts.Moved })
 # The D1 emulator ignores keyboard and mouse while its window is unfocused (D1_FOCUS_INPUT_GATE, on by default), so typing
 # in another window can't skip a cutscene. Lab runs drive the game with key messages posted to the window (d1-pad.ps1 -Post),
 # often with the desktop locked, so lab mode turns the gate off unless the caller set it. Tester mode keeps the default.

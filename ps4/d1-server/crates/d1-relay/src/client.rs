@@ -830,6 +830,23 @@ mod tests {
         assert!(std::net::TcpListener::bind(("127.0.0.3", moved[0].1)).is_err());
     }
 
+    /// With the low-port offset, P is the game's own port: what is held is P + offset, and the line names P.
+    #[tokio::test]
+    async fn a_moved_low_port_is_named_by_the_games_port_not_the_offset_one() {
+        let (mut cfg, held) = move_cfg(true);
+        let _held = std::net::TcpListener::bind(("127.0.0.1", held)).unwrap();
+        let p: u16 = 81;
+        cfg.low_port_offset = held - p;
+        cfg.ports = Arc::new(Allowlist {
+            role0: crate::ports::RolePorts { tcp: vec![p], udp: vec![] },
+            role1: crate::ports::RolePorts::default(),
+        });
+        let (_g, moved) = bind_all(&cfg, &watch::channel(None).1).unwrap();
+        assert_eq!(moved.len(), 1);
+        assert_eq!(moved[0].0, p);
+        assert!(moved_candidates(p).any(|q| q == moved[0].1));
+    }
+
     #[tokio::test]
     async fn without_the_flag_or_with_no_free_port_the_error_is_the_one_for_p() {
         let cur = watch::channel(None).1;

@@ -737,6 +737,18 @@ class LocalContainedBoot(BootBase):
             self.assertIn('--http-ports 20080,8080,31315,8788 --tls-ports 20443,32556', s)
         self.assertIn('ports 80/443 are moved +20000', (self.out / 'boot-progress.log').read_text())
 
+    def test_a_held_port_8080_moves_the_responders_and_tells_the_game(self):
+        emu = self.tmp / 'emu-moving.exe'
+        emu.write_bytes(Path(self.emu_capable).read_bytes() + b'D1_NET_LOW_PORT_OFFSET\0D1_NET_MOVED_PORTS\0')
+        out, servers = self.local(emu, '127.77.0.2', env={'FAKE_OTHER_8080': '1'})
+        self.assertIn('port 8080 is used by another program; Destiny uses 28180 instead', out)
+        responders = [s for s in servers if '--cert' in s]
+        self.assertEqual(len(responders), 2)
+        for s in responders:
+            self.assertIn('--http-ports 80,28180,31315,8788 --tls-ports 443,32556', s)
+            self.assertNotIn('--bap-port', s)
+        self.assertIn('D1_NET_MOVED_PORTS=8080=28180', self.seen.read_text())
+
     def test_emulator_only_uses_the_ports_our_running_servers_listen_on(self):
         emu = self.tmp / 'emu-low.exe'
         emu.write_bytes(Path(self.emu_capable).read_bytes() + b'D1_NET_LOW_PORT_OFFSET')
@@ -783,7 +795,7 @@ class BootProgressStatic(unittest.TestCase):
                      '$emuPsi.UseShellExecute = $false', 'Unblock-File -LiteralPath $exe'):
             self.assertIn(step, text[:launch], step)
         self.assertIn("'emulator start failed'", text)
-        self.assertIn('ConnectAsync($target, 443 + $LowPortOffset).Wait(5000)', text)
+        self.assertIn('ConnectAsync($target, $serverPorts.Host[443]).Wait(5000)', text)
 
 
 class PlayTogether(BootBase):

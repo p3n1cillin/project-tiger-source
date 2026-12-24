@@ -81,6 +81,16 @@ class MovedPorts(unittest.TestCase):
                     if log == tmp:
                         self.assertIn("port 8080 is used by another program; Destiny uses 28180 instead", r.stdout)
 
+    def test_this_pc_moves_held_ports_by_the_games_own_port(self):
+        sh = LINUX_SH.read_text(encoding="utf-8")
+        script = ('set -u\nPORT=3000\nsay() { echo "$*"; }\nOFFSET=20000; HOST_IP=127.77.0.2\n'
+                  'port_up() { case "$2" in 20080|8080|28180) return 0 ;; esac; return 1; }\n'
+                  + _func(sh, "server_ports") + '\n}\nserver_ports 1\necho "$MOVED_PORTS ${PORT[80]} ${PORT[443]} ${PORT[8080]}${PORT[0]:-}"\n'
+                  'server_ports 0\necho "off=$MOVED_PORTS ${PORT[80]} ${PORT[8080]}"\n')
+        r = subprocess.run([BASH, "-c", script], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.splitlines()[-2:], ["80=20180,8080=28280 20180 20443 28280", "off= 20080 8080"])
+
     def test_the_flag_is_passed_only_for_an_emulator_that_knows_the_variable(self):
         for path in (LINUX_SH, LINUX_SH.parents[1] / "macos" / "d1-mac.sh"):
             hosted = _func(path.read_text(encoding="utf-8"), "cmd_hosted")

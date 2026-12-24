@@ -305,7 +305,8 @@ class FakeRelay(unittest.TestCase):
         self.assertIn("Set-D1NetLowPortEnv $(if ($Contained) { $LowPortOffset } else { 0 })", text)
         self.assertIn("$(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset", text)
         self.assertIn('$_.LocalPort -eq (443 + $LowPortOffset)', text)
-        self.assertEqual(text.count('20000'), 1)
+        moving = text[text.index('function Get-D1ServerPorts'):text.index('function Assert-D1ServerPortsFree')]   # its own 20000: moved ports
+        self.assertEqual(text.count('20000') - moving.count('20000'), 1)
         # Windows: a program already on 80 or 443 (the system's HTTP service) moves them too, named in the log
         self.assertIn('$heldLow = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in 80,443 })', text)
         self.assertIn('Get-D1LowPortOffset -Force', text)
@@ -776,7 +777,7 @@ class ListenerScope(unittest.TestCase):
         # one definition of each, and the port list lives only there
         self.assertEqual(text.count('function Assert-D1ServerPortsFree'), 1)
         self.assertEqual(text.count('function Get-D1ListenerScope'), 1)
-        self.assertEqual(text.count('80 + $LowPortOffset),(443 + $LowPortOffset),8080,8788,3075,31313,31315,32556'), 1)
+        self.assertEqual(text.count('80, 443, 3075, 4110, 8080, 31313, 31315, 32556'), 1)
         # the relay is checked by its own pid, before the emulator, and stopped by it when it is outside
         self.assertIn('Get-D1ListenerScope @($relayRun.Process.Id)', hosted)
         self.assertRegex(hosted, r'if \(\$scope\.Outside\.Count\) \{ Stop-WinServers; throw')
