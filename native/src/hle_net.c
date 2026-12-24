@@ -95,7 +95,7 @@ static void moved_init(void) {
     const char* rd = getenv("D1_NET_REDIRECT");
     const char* e = getenv("D1_NET_MOVED_PORTS");
     struct in_addr a;
-    if (!rd || !e || !*e || inet_pton(AF_INET, rd, &a) != 1) return; // only on the contained network
+    if (!rd || !e || !e[strspn(e, " \t\r\n")] || inet_pton(AF_INET, rd, &a) != 1) return; // only on the contained network
     g_moved_relay = a.s_addr;
     if (inet_pton(AF_INET, guest_ip_env(), &a) == 1) g_moved_lab = a.s_addr;
     g_moved_bad = d1_moved_parse(e, &g_moved);
@@ -105,10 +105,12 @@ int d1_net_moved_init(void) {
     pthread_once(&moved_once, moved_init);
     return g_moved_bad;
 }
-// the host port for a connection or datagram to the relay (by either of its addresses), else unchanged
+// the relay's loop side (127.0.0.1: WebAPI, shadNet), its contained address, or the lab address the game knows it by
+static int moved_at_relay(u32 addr) { return addr == htonl(INADDR_LOOPBACK) || addr == g_moved_relay || addr == g_moved_lab; }
+// the host port for a connection or datagram to the relay, else unchanged
 u16 d1_net_moved_port(u32 addr, u16 port) {
     d1_net_moved_init();
-    return g_moved.n && (addr == g_moved_relay || addr == g_moved_lab) ? d1_moved_out(&g_moved, port) : port;
+    return g_moved.n && moved_at_relay(addr) ? d1_moved_out(&g_moved, port) : port;
 }
 // sockets bound to "any" (shown back as 0.0.0.0)
 static unsigned char bound_any[4096];
@@ -221,7 +223,7 @@ static void to_guest_addr(const struct sockaddr_in* h, u8* g, u32* glen) {
     u8 tmp[16] = {16, 2};
     u16 port = h->sin_port;
     d1_net_moved_init();
-    if (g_moved.n && h->sin_addr.s_addr == g_moved_relay) port = htons(d1_moved_in(&g_moved, ntohs(port)));
+    if (g_moved.n && moved_at_relay(h->sin_addr.s_addr)) port = htons(d1_moved_in(&g_moved, ntohs(port)));
     memcpy(tmp + 2, &port, 2);
     u32 ip = ntohl(h->sin_addr.s_addr);
     if (d1_net_self() && (ip & 0xFFFF0000u) == g_peer_host) ip = PEER_GUEST_NET | (ip & 0xFFFF);

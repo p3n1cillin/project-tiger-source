@@ -402,6 +402,15 @@ function Get-D1HostPortsList([int]$Offset) {
     $role0Tcp = 80, 443, 3075, 4110, 8080, 8788, 31315, 32556
     ($role0Tcp | ForEach-Object { if ($_ -lt 1024) { $_ + $Offset } else { $_ } }) -join ','
 }
+# The refusal for holders of 127.0.0.1 ports, and which holders still count once the relay has moved ports ("P=Q": P is the game's
+# port, so a low one is held at P + the offset).
+function Get-D1TakenRefusal($Taken) {
+    "Refusing: server ports already in use on 127.0.0.1: $(@($Taken | ForEach-Object { Get-D1PortHolderText $_ }) -join ' '). Close the program named, or restart the PC, then press Play again. If you can't close it, use Our servers instead (Settings): they need none of these ports."
+}
+function Get-D1StillTaken($Taken, [string[]]$Moved, [int]$Offset) {
+    $gone = @(foreach ($m in $Moved) { $p = [int]($m -split '=')[0]; if ($p -lt 1024) { $p + $Offset } else { $p } })
+    @($Taken | Where-Object { $_.LocalPort -notin $gone })
+}
 # The emulator's side: set only for a loopback host side, and never let one be inherited otherwise (as D1_NET_LOW_PORT_OFFSET).
 function Set-D1NetHostPortsEnv([string]$Ports) {
     if ($Ports) { $env:D1_NET_HOST_PORTS = $Ports }
@@ -801,13 +810,15 @@ if ($LowPortOffset -gt 0) { Write-D1BootProgress "${LowPortWhy}: ports 80/443 ar
 # A port another program holds: the relay opens a free one instead, for a game that can be told (D1_NET_MOVED_PORTS in its exe).
 $MovePorts = [bool]($Contained -and (Test-D1ContainedCapable $exe 'D1_NET_MOVED_PORTS'))
 $relayRun = $null
+$taken = @()
 $HostPorts = if ($Contained -and $HostPortsFallback) { Get-D1HostPortsList $LowPortOffset } else { '' }
 if ($HostPorts) {
     Write-D1BootProgress "contained host 127.77.0.2 isn't available (macOS loopback): using 127.0.0.1 with ports $HostPorts"
     # The relay listens on 127.0.0.1 then: another program on those ports would take the game's connections.
     $hp = @($HostPorts -split "," | ForEach-Object { [int]$_ })
     $taken = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in $hp -and $_.LocalAddress -in @('127.0.0.1', '0.0.0.0') })
-    if ($taken.Count -and -not $MovePorts) { throw "Refusing: server ports already in use on 127.0.0.1: $(@($taken | ForEach-Object { Get-D1PortHolderText $_ }) -join ' '). Close the program named, or restart the PC, then press Play again. If you can't close it, use Our servers instead (Settings): they need none of these ports." }
+    # With moving on, the relay says first which ports it left to their holders: the refusal comes after it started.
+    if ($taken.Count -and -not $MovePorts) { throw (Get-D1TakenRefusal $taken) }
 }
 # The hosted launcher passes the tester's Guardian name as D1_PLAYER_NAME; unset or not a valid name: the default (D1Guardian).
 # The emulator signs on with it (users.json) and the local responders are told it too (--npid): with D1_MP=1 only the
@@ -845,6 +856,8 @@ if ($NoServers) {
     $script:TogetherPeer = $relayRun.Peer
     if ($relayRun.Peer) { $npid = $relayRun.Peer.Player }   # the name this tester has in the shared set
     $receipt.hosted.relaySession = $relayRun.Session
+    $still = @(Get-D1StillTaken $taken $relayRun.Moved $LowPortOffset)
+    if ($still.Count) { Stop-WinServers; throw (Get-D1TakenRefusal $still) }
     # Only loopback and the lab address (the contained network's host address) may be listened on, as for the local servers; a relay
     # outside that is stopped by its pid.
     $scope = Get-D1ListenerScope @($relayRun.Process.Id) $(if ($Contained) { $ContainedHost } else { $LabIp })
