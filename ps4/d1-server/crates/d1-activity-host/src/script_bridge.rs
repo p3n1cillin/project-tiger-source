@@ -2205,8 +2205,8 @@ struct BoardItems {
     seen: std::collections::HashSet<String>,
     /// The players whose item is on the board.
     shown: std::collections::HashSet<[u8; 8]>,
-    next: Instant,
-    until: Instant,
+    next: Option<Instant>,
+    until: Option<Instant>,
 }
 
 struct Run {
@@ -2556,7 +2556,7 @@ struct PartyWay {
 }
 
 /// Where one player is: the slice set (the last with bundles that it reported, or that the host moved it to), that set's
-/// place in the [`PartyWay`], and the bundles of all sets it has been in.
+/// place in the [`PartyWay`], and the bundles of all sets it has been in (a joiner: or that lay behind it when it came).
 #[derive(Debug, Clone, Default)]
 struct Whereabouts {
     at: Option<u32>,
@@ -2576,6 +2576,10 @@ impl Whereabouts {
         for b in bundles {
             way.bundles.entry(b).or_insert(self.reached);
             self.been.insert(b);
+        }
+        // Its first report: what the party entered before this set lies behind it, though it was never there itself.
+        if self.at.is_none() {
+            self.been.extend(way.bundles.iter().filter(|(_, n)| **n <= self.reached).map(|(b, _)| *b));
         }
         self.at = Some(set);
     }
@@ -4495,11 +4499,12 @@ impl ScriptBridge {
     fn board_items_due(&mut self, now: Instant) {
         let Some(run) = self.run.as_mut() else { return };
         let Some(board) = run.board_items.as_mut() else { return };
-        if now < board.next {
+        let until = *board.until.get_or_insert(now + Duration::from_secs(18));
+        if board.next.is_some_and(|next| now < next) {
             return;
         }
-        board.next = now + Duration::from_secs(1);
-        if now >= board.until || run.lifetime_state >= 7 {
+        board.next = Some(now + Duration::from_secs(1));
+        if now >= until || run.lifetime_state >= 7 {
             run.board_items = None;
             return;
         }
@@ -5861,15 +5866,14 @@ impl ScriptBridge {
         }
         run.rewarded = true;
         if let Some(p) = self.granted.as_ref().filter(|_| self.scoreboard && outcome == ActivityOutcome::Completed) {
-            let now = Instant::now();
             // Unreadable, and not just absent: an earlier grant could not be told from this one's, so no item is shown.
             run.board_items = match std::fs::read_to_string(p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => None,
                 read => Some(BoardItems {
                     seen: read.unwrap_or_default().lines().map(str::to_owned).collect(),
                     shown: Default::default(),
-                    next: now + Duration::from_secs(1),
-                    until: now + Duration::from_secs(18),
+                    next: None,
+                    until: None,
                 }),
             };
         }
@@ -9614,6 +9618,21 @@ pub(crate) mod tests {
         assert_eq!(report(&shared, &mut b, k[0], 28, t).0, [10, 40, 30]);
         b.player_left(k[1], t);
         assert_eq!(areas_sent(&shared).pop().unwrap(), (vec![10, 40], vec![10, 11, 20, 30, 40]));
+    }
+
+    #[test]
+    fn a_player_who_joins_ahead_does_not_hold_the_areas_behind() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, t, k) = split_run(&shared, 2);
+        // One is in 27, the other still in 25. A third joins and is first seen in 27, never in 26.
+        report(&shared, &mut b, k[0], 26, t);
+        report(&shared, &mut b, k[0], 27, t);
+        b.on_client_message(&join(3), 165, HOST, t);
+        let joiner = player_key_bytes(&b.players[2]).unwrap();
+        assert_eq!(report(&shared, &mut b, joiner, 27, t), (vec![30, 10, 11], vec![10, 11]));
+        // The one behind walks through 26: everybody is beyond it.
+        report(&shared, &mut b, k[1], 26, t);
+        assert_eq!(report(&shared, &mut b, k[1], 27, t), (vec![30], vec![10, 11, 20, 30]));
     }
 
     #[test]
