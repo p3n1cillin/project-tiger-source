@@ -3428,6 +3428,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_PROGRESSION_CURVES", "<repo table>", "override ps4/fixtures/56578/progression/progression-curves.tsv (XP and rank curves)"),
     ("D1_VENDOR_RESETS", "<repo table>", "override ps4/fixtures/56578/progression/vendor-resets.tsv (vendor reset schedules)"),
     ("D1_ACTIVITY_REWARDS", "<repo table>", "override ps4/fixtures/56578/progression/activity-rewards.tsv (what completing an activity gives)"),
+    ("D1_ACTIVITY_GLIMMER", "0", "1 = completing Prison of Elders (activity indices 27-38) pays 1,000 Glimmer, up to the 25,000 cap, once per run (#1229: what the live captures show); needs D1_STORE=1"),
 ];
 
 fn escape_md_cell(s: &str) -> String {
