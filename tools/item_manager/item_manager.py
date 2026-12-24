@@ -45,6 +45,7 @@ REPO = os.path.dirname(os.path.dirname(HERE))  # tools/item_manager -> the repos
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "tools", "ps4_setup"))
 import d1paths  # noqa: E402
+import d1_platform  # noqa: E402
 
 
 def _local(*parts):
@@ -712,6 +713,37 @@ def encode(tag, obj, name):
 # ── tables ──────────────────────────────────────────────────────────────────────────────────
 MANIFEST = os.environ.get("D1_DIM_MANIFEST_DIR", os.path.join(DATA, "manifest"))
 ICONS = os.path.join(DATA, "icons")
+# Destiny Item Manager's page, built by tools/dim/build.py; served under /dim/ when the folder is there.
+DIM_DIR = os.environ.get("D1_DIM_DIR", os.path.join(DATA, "dim"))
+DIM_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+             ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".wasm": "application/wasm", ".svg": "image/svg+xml",
+             ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2"}
+# The page may only talk to and load from the address it came from.
+DIM_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
+           "connect-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+_DIM_MANIFEST = re.compile(r"/data/d1/manifests/d1-manifest-(base|strings-[a-z-]{2,5})\.json")
+
+
+def dim_file(path):
+    """(file, content type, extra headers) for a /dim/ page file or the definitions it asks for, or None."""
+    path = path.split("?", 1)[0]
+    found = _DIM_MANIFEST.fullmatch(path)
+    if found and os.path.isdir(DIM_DIR):  # the English strings stand in for the languages that are not downloaded
+        name = "base" if found[1] == "base" else "strings-en"
+        return os.path.join(MANIFEST, f"d1-manifest-{name}.json.gz"), "application/json", {"Content-Encoding": "gzip"}
+    if not (path == "/dim" or path.startswith("/dim/")) or not os.path.isfile(os.path.join(DIM_DIR, "index.html")):
+        return None
+    parts = [p for p in path[4:].split("/") if p]
+    if any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.\-]*", p) for p in parts):
+        return None
+    file = os.path.join(DIM_DIR, *parts)
+    if not os.path.isfile(file):
+        if parts and "." in parts[-1]:
+            return None
+        file = os.path.join(DIM_DIR, "index.html")  # the page's own routes
+    return file, DIM_TYPES.get(os.path.splitext(file)[1].lower(), "application/octet-stream"), {"Content-Security-Policy": DIM_CSP}
+
+
 DAMAGE = {1: "Kinetic", 2: "Arc", 3: "Solar", 4: "Void"}
 # Stats shown on the detail panel, in this order when the item has them.
 SHOWN_STATS = ["Attack", "Defense", "Light", "Impact", "Rate of Fire", "Range", "Stability", "Reload", "Magazine",
@@ -2231,12 +2263,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _send(self, code, body, kind="application/json"):
+    def _send(self, code, body, kind="application/json", headers=()):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in dict(headers).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -2308,6 +2342,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "no icon"})
                 with open(path, "rb") as f:
                     return self._send(200, f.read(), "image/png" if name.endswith(".png") else "image/jpeg")
+            page = dim_file(self.path)
+            if page and os.path.isfile(page[0]):
+                with open(page[0], "rb") as f:
+                    return self._send(200, f.read(), page[1], page[2])
+            if d1_platform.handles(self.path):
+                with LOCK:
+                    out = d1_platform.get(sys.modules[__name__], self.path)
+                return self._send(200, out)
             if self.path == "/api/items":
                 # An icon not yet on disk is fetched when the page asks for it (lazy_icon); the page
                 # shows the item's letters if that fails.
@@ -2372,7 +2414,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._send(400, {"ok": False, "error": "bad request"})
             with LOCK:
-                out = self._route(body)
+                out = d1_platform.post(sys.modules[__name__], self.path, body) if d1_platform.handles(self.path) else self._route(body)
             if out is None:
                 return self._send(404, {"error": "not found"})
             self._send(200, out)
