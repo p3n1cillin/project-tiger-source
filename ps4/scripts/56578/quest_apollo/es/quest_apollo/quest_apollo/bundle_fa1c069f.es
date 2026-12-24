@@ -194,6 +194,6 @@ script sc_garden():
 def garden_cleared():
     return garden_done
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return shade_squad.area_entered()
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return shade_squad.area_passed()

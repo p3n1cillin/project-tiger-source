@@ -184,6 +184,6 @@ script sc_action():
 def action_cleared():
     return action_done
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return _sq_enc_1_hydra.area_entered()
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return _sq_enc_1_hydra.area_passed()

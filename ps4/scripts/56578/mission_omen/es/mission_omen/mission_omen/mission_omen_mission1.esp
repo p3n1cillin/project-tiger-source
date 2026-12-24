@@ -48,8 +48,8 @@ script main():
     o_door_stern.set_device_position(0.95)
     stern_door_device.set_device_position(1)
     bundle_66bd8c9f.begin_fight()
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(bundle_66bd8c9f.fight_cleared() or bundle_1c988963.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_66bd8c9f.fight_cleared() or bundle_1c988963.passed())
     _pf_obj_weaken_cabal._player_objective.nav_point_clear()  # waypoint: the live capture's
     _pf_obj_weaken_cabal.finish()
     _pf_obj_enter_ship.announce()

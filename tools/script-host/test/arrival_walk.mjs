@@ -50,7 +50,7 @@ export function phasesOf(world) {
       for (const line of some) {
         // an arrival term is what this rule decides, not evidence. Nor is a recorded order (recorded.mjs): the original gives some of
         // them for a bundle the party's slice does not load (The Undying Mind's hypogeum doors, from the lower garden)
-        for (const [, word] of line.replace(/( or )?\b\w+\.entered\(\)|\b\w+\.(?:make|open)_recorded(?:_\d+)?\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
+        for (const [, word] of line.replace(/( or )?\b\w+\.(?:entered|passed)\(\)|\b\w+\.(?:make|open)_recorded(?:_\d+)?\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
           if (own.has(word)) used.add(own.get(word).group);
           else if (rowBundles.get(word)?.size === 1) used.add([...rowBundles.get(word)][0]);
         }
@@ -110,7 +110,7 @@ export function placeWaits(mission, own) {
   // every way out of the wait asks for a spot, alone or with something else (`spot.reached() and x.ready()`)
   const place = (line) => {
     const cond = /^sleep_until\((.*)\)$/.exec(line)?.[1];
-    const ways = cond?.split(" or ").filter((c) => !c.endsWith(".entered()"));
+    const ways = cond?.split(" or ").filter((c) => !/\.(entered|passed)\(\)$/.test(c));
     const spots = ways?.map((c) => c.split(" and ").find(spot));
     return spots?.length && spots.every(Boolean) ? { cond, key: spots.map((c) => c.replace(SPOT, (all) => all.slice(0, all.lastIndexOf(".")))).join("+") } : undefined;
   };
@@ -123,17 +123,17 @@ export function placeWaits(mission, own) {
 
 // The waits of a phase's main() that end by something in an area (a fight, console or flag of an encounter, or a console's use) and
 // could also end on arrival: untimed, not a spot wait, with a later area that does not load the encounter as well. { cond, key (what is
-// asked), areas (the encounters whose entered() the wait takes), proof }.
+// asked), areas (the encounters whose passed() or entered() the wait takes), proof }.
 export function fightWaits(phase) {
   const spots = new Set(phase.waits.map((w) => `sleep_until(${w.cond})`));
   return phase.lines.flatMap((line, k) => {
     const cond = /^sleep_until\((.*)\)$/.exec(line)?.[1];
     if (!cond || spots.has(line) || /cine|bookend/i.test(cond)) return [];
     const asked = [...cond.matchAll(/(?<![\w.])(\w+)((?:\.\w+)+)\(/g)].map((m) => [m[1], m[2].split(".").pop()])
-      .filter(([who, what]) => what !== "entered" && (phase.own.has(who) || /(^|_)used$/.test(what)));
+      .filter(([who, what]) => what !== "entered" && what !== "passed" && (phase.own.has(who) || /(^|_)used$/.test(what)));
     const { proof, loaded } = phase.proofs[k];
     if (!asked.length || !proof.length || asked.every(([who]) => phase.own.has(who) && loaded.has(phase.own.get(who).group))) return [];
-    const areas = [...cond.matchAll(/(\w+)\.entered\(\)/g)].map((m) => m[1]);
+    const areas = [...cond.matchAll(/(\w+)\.(?:entered|passed)\(\)/g)].map((m) => m[1]);
     return [{ cond, key: asked.map((a) => a[1]).join("+"), areas, proof }];
   });
 }

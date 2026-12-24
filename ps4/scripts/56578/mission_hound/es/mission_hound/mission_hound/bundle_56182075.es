@@ -373,3 +373,7 @@ def tank_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return hound_trench_1_dreg_squad.area_entered()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return hound_trench_1_dreg_squad.area_passed()

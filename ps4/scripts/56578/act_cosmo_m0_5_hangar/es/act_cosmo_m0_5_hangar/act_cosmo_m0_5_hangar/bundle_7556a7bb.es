@@ -207,6 +207,6 @@ script log_sq_amb_fallen_south_1():
             else:
                 print("restoration: sq_amb_fallen_south_1 has not been reported alive yet")
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_amb_fallen_north_2.area_entered()
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_amb_fallen_north_2.area_passed()

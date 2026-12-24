@@ -230,3 +230,7 @@ def closing_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return stage1_minion1_squad.area_entered()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return stage1_minion1_squad.area_passed()

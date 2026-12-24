@@ -274,13 +274,14 @@ const ABYSS = ["moon_raid_1", "raid1_abyss_maze", "def entered():\n    return pm
   "# The host makes a bundle active only for a slice set the client is in; the monitor is the second sign.\ndef entered():\n    return sq_thrall_bridge.area_entered() or pm_check_for_cheese_message.was_entered()"];
 
 const WHY = "# or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)";
-const WHY_FIGHT = "# or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)";
+const WHY_FIGHT = "# or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)";
 const ENTERED = (ref) => `# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.\ndef entered():\n    return ${ref}.area_entered()\n`;
+const PASSED = (ref) => `# Every player of the party has been here (with one player: it has been here).\ndef passed():\n    return ${ref}.area_passed()\n`;
 const ARRIVAL_HEAD = "## A party already past the spot (ours)";
 const FIGHT_HEAD = "## A fight already left behind (ours)";
 const SPOTS_ONLY = " No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files.";
 const fightNote = (phases) =>
-  `Ours: in ${phases.length === 1 ? `phase ${phases[0]}` : `phases ${phases.join(", ")}`} a wait on a fight, console or flag of an area also ends when the client reports a later area, one the mission has not used before: the area's own scripts stop running once no client is there, so the wait could never end. A squad left behind stays where it is, and a player who stayed can follow. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.`;
+  `Ours: in ${phases.length === 1 ? `phase ${phases[0]}` : `phases ${phases.join(", ")}`} a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.`;
 const arrivalNote = (phases) =>
   `Ours: ${phases.length === 1 ? `phase ${phases[0]}` : `phases ${phases.join(", ")}`} ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.`;
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
@@ -294,7 +295,8 @@ function edit(file, change) {
 }
 
 export function applyArrival(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
-  for (const [why, [world, phase, enc, squad, ...waits]] of [...SITES.map((s) => [WHY, s]), ...FIGHTS.map((s) => [WHY_FIGHT, s])]) {
+  // a spot takes entered() (any player), a fight left behind passed() (every player)
+  for (const [why, method, [world, phase, enc, squad, ...waits]] of [...SITES.map((s) => [WHY, "entered", s]), ...FIGHTS.map((s) => [WHY_FIGHT, "passed", s])]) {
     const dir = `${out}/${world}/es/${world}`;
     if (!existsSync(`${dir}/${world}.es`)) continue;
     const missions = [...readFileSync(`${dir}/${world}.es`, "utf8").matchAll(/^(\w+) \w+\r?$/gm)].map((m) => m[1]).filter((m) => m.startsWith(world));
@@ -307,7 +309,7 @@ export function applyArrival(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
         if (!at.length) throw new Error(`${world} phase ${phase}: no wait with ${wait}`);
         for (const k of at) {
           const [code, ...note] = lines[k].split("  #");
-          if (!code.includes(`${enc}.entered()`)) lines[k] = [code.trimEnd().replace(/\)$/, ` or ${enc}.entered())`), ...note].join("  #");
+          if (!code.includes(`${enc}.${method}()`)) lines[k] = [code.trimEnd().replace(/\)$/, ` or ${enc}.${method}())`), ...note].join("  #");
         }
         if (first && !lines.some((l) => l.trim() === why)) lines.splice(at[0], 0, /^\s*/.exec(lines[at[0]])[0] + why);
         first = false;
@@ -322,13 +324,13 @@ export function applyArrival(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
     });
     edit(`${dir}/${world}/${enc}.es`, (text) => {
       const has = /^def entered\(\):\n    return (.+)$/m.exec(text);
-      if (has?.[1].includes(".area_entered()")) return text;
+      if (method === "passed" ? /^def passed\(\):$/m.test(text) : has?.[1].includes(".area_entered()")) return text;
       const name = squad.split(".")[0]; // a squad, an object, or a row of a class instance
       const array = new RegExp(`^static_array<squad, \\d+> ${name}$`, "m").test(text);
       if (!array && !new RegExp(`^\\w+ ${name}$`, "m").test(text)) throw new Error(`${world}: ${enc} has no ${name}`);
       const ref = array ? `${squad}[0]` : squad;
-      // an encounter that already answered with a trigger of its own takes the area as the first sign
-      if (has) return text.replace(has[0], () => `def entered():\n    return ${ref}.area_entered() or ${has[1]}`);
+      if (method === "passed") return `${text.replace(/\n+$/, "")}\n\n${PASSED(ref)}`;
+      if (has) throw new Error(`${world}: ${enc} has an entered() of its own`);
       return `${text.replace(/\n+$/, "")}\n\n${ENTERED(ref)}`;
     });
   }

@@ -261,7 +261,7 @@ def wait_fall(boss):
 
 # The party is in the ruins.
 def entered():
-    return sq_ruins_ledge01.area_entered() or pt_ledge.is_triggered()
+    return pt_ledge.is_triggered()
 
 def begin_ledge():
     sc_ledge.wake()
@@ -302,3 +302,7 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_ruins_ledge01.area_passed()

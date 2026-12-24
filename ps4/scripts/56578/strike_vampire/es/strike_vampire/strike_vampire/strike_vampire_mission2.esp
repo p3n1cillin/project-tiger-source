@@ -26,8 +26,8 @@ script main():
     bundle_b4046ff3.begin_guard()
     ketch_trigger_volume_objective.announce()
     # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(bundle_b4046ff3.guard_cleared() or bundle_b4046ff3.ketch_reached() or bundle_9f24395b.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_b4046ff3.guard_cleared() or bundle_b4046ff3.ketch_reached() or bundle_9f24395b.passed())
     sleep_until_timeout(ketch_trigger_volume_objective.reached() and bundle_b4046ff3.ships_cleared() or bundle_b4046ff3.ketch_reached(), 180)  # open value: ours
     ketch_trigger_volume_objective.finish()
     bundle_b4046ff3.begin_boss()

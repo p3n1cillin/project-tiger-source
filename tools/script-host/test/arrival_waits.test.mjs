@@ -200,7 +200,7 @@ const HELD = [
 const HELD_OUT = new Set(HELD.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 
 describe("a party that left a fight behind is not held by it", { skip }, () => {
-  it("every wait on a fight, console or flag of an area also takes a later area's arrival, or is listed with why not", () => {
+  it("every wait on a fight, console or flag of an area also ends once all have passed to a later area, or is listed with why not", () => {
     const missing = [];
     const used = new Set();
     let covered = 0;
@@ -229,10 +229,52 @@ describe("a party that left a fight behind is not held by it", { skip }, () => {
       for (const wait of waits) {
         const at = phase.lines.flatMap((l, k) => (l.startsWith("sleep_until(") && l.includes(wait) ? [k] : []));
         assert.ok(at.length, `${world} phase ${number}: ${wait}`);
-        for (const k of at) assert.ok(phase.proofs[k].proof.includes(enc) && phase.lines[k].includes(`${enc}.entered()`), `${world} phase ${number}: ${enc} at ${phase.lines[k]}`);
+        for (const k of at) assert.ok(phase.proofs[k].proof.includes(enc) && phase.lines[k].includes(`${enc}.passed()`), `${world} phase ${number}: ${enc} at ${phase.lines[k]}`);
       }
-      assert.match(phase.own.get(enc).text, /def entered\(\):\r?\n {4}return [\w.[\]]+\.area_entered\(\)/, `${world} ${enc}`);
+      assert.match(phase.own.get(enc).text, /def passed\(\):\r?\n {4}return [\w.[\]]+\.area_passed\(\)/, `${world} ${enc}`);
     }
+  });
+});
+
+// A Strange Mind's bridge in a fireteam: the host's `bundles` are every player's area, its `passed` those all have been in.
+describe("a fight that one player of a fireteam ran past", { skip: skip || (!findBullshcript() && "no built BullShcript checkout") }, () => {
+  async function paradox() {
+    const bs = await loadBullshcript();
+    const file = bundlesPathFor("mission_paradox");
+    const bundles = readBundlesFile(file);
+    const { slices } = JSON.parse(readFileSync(file, "utf8"));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "mission_paradox")), bundles);
+    const session = await ActivitySession.create({ activity: "mission_paradox", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 2, scripts });
+    const phases = [];
+    const send = (msg) => phases.push(...session.handle(msg).filter((m) => m.type === "phase").map((m) => m.name));
+    const run = (seconds) => { for (let i = 0; i < seconds * 10; i++) send({ type: "tick", now: session.ticks + 1 }); };
+    const of = (...sets) => [...new Set(sets.flatMap((set) => slices.find((s) => s.slice_set === set).bundles))];
+    const at = (here, passed = here) => send({ type: "active_bundles", bundles: of(...here), passed: of(...passed) });
+    at([128]);
+    send({ type: "start" });
+    send({ type: "player_spawned", key: "0" });
+    run(10);
+    assert.ok(!phases.includes("pit_chase_phase"), `the bridge does not hold: ${phases}`);
+    return { at, run, phases };
+  }
+
+  it("goes on while one is still in it, and ends when all have passed", async () => {
+    const { at, run, phases } = await paradox();
+    at([136, 128], [128]); // one walks on, the other stays on the bridge
+    run(30);
+    assert.ok(!phases.includes("pit_chase_phase"), `the door shut on the fight: ${phases}`);
+    at([136], [128, 136]); // the other follows
+    run(20);
+    assert.ok(phases.includes("pit_chase_phase"), `${phases}`);
+  });
+
+  it("ends for the one ahead when the others leave the activity", async () => {
+    const { at, run, phases } = await paradox();
+    at([136, 128], [128]);
+    run(10);
+    at([136], [128, 136]); // the host's message once only the one ahead is present
+    run(20);
+    assert.ok(phases.includes("pit_chase_phase"), `${phases}`);
   });
 });
 

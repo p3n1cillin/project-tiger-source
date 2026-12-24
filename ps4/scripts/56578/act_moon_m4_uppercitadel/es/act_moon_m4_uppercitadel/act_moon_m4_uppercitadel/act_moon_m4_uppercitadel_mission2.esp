@@ -27,6 +27,6 @@ script main():
     pf_objective_hellmouth_henge_goto.finish()
     pf_objective_hellmouth_henge_kill.announce()
     enc_hellmouth_amb1.begin_henge()
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(enc_hellmouth_amb1.henge_cleared() or enc_uppercitadel_m4.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(enc_hellmouth_amb1.henge_cleared() or enc_uppercitadel_m4.passed())
     pf_objective_hellmouth_henge_kill.finish()

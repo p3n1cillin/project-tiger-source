@@ -37,6 +37,6 @@ script main():
     enc_gates_pandora.open_gate()
     enc_block_pandora.begin_block()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(pf_objective_block.reached() or enc_block_pandora.block_cleared() or enc_tower_pandora.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(pf_objective_block.reached() or enc_block_pandora.block_cleared() or enc_tower_pandora.passed())
     pf_objective_block.finish()

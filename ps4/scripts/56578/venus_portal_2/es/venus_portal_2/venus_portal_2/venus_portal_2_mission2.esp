@@ -26,6 +26,6 @@ script main():
     pf_goto_dock.announce()
     enc_thieves_den_portal2.begin_den()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(pt_dock_obj.is_triggered() or enc_thieves_den_portal2.den_cleared() or enc_technogod_portal2.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(pt_dock_obj.is_triggered() or enc_thieves_den_portal2.den_cleared() or enc_technogod_portal2.passed())
     pf_goto_dock.finish()

@@ -204,7 +204,7 @@ def begin_approach():
 
 # The party is at the dig site: a tester's session (23 December 2026) reported this volume first, and not the suicide one.
 def entered():
-    return sq_strike01.area_entered() or pt_dig_site_music.is_triggered()
+    return pt_dig_site_music.is_triggered()
 
 # The first waves, the suicide volume's, then the hydra volume's and the last ones. No group waits for another's deaths.
 script sc_approach():
@@ -239,3 +239,7 @@ script sc_pad():
 
 def pad_cleared():
     return pad_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_strike01.area_passed()

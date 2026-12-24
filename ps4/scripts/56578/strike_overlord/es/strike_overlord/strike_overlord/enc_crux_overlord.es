@@ -236,10 +236,6 @@ def controls_used():
         return false
     return true
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_boss_mortar.area_entered()
-
 # recorded opening orders: made as the phase starts, opened at the step below
 def make_recorded_6():
     o_generator.create()
@@ -247,3 +243,7 @@ def make_recorded_6():
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_6():
     o_generator.set_device_position(1)
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_boss_mortar.area_passed()

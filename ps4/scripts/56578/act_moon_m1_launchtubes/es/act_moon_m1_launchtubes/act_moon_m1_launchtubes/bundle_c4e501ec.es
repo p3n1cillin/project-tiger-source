@@ -68,10 +68,6 @@ def disarm_console():
     if pf_placement_m1_terminal.used():
         pf_placement_m1_terminal.scan(0.3, 10)
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return pf_placement_m1_terminal._object.area_entered()
-
 # recorded opening orders: made as the phase starts, opened at the step below
 def make_recorded_3():
     o_m01_guardian_cage.create()
@@ -79,3 +75,7 @@ def make_recorded_3():
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_3():
     o_m01_guardian_cage.set_device_position(1)
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return pf_placement_m1_terminal._object.area_passed()

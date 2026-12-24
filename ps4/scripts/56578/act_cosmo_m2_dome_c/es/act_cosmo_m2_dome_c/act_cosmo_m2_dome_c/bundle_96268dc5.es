@@ -57,10 +57,6 @@ def place_cages():
     o_m02_antenna1_cage.create()
     o_m02_antenna2_cage.create()
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return o_m02_antenna1_cage.area_entered()
-
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_2():
     o_m02_antenna2_cage.create()
@@ -70,3 +66,7 @@ def open_recorded_2():
 def open_recorded_3():
     o_m02_antenna1_cage.create()
     o_m02_antenna1_cage.set_device_position(1)
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return o_m02_antenna1_cage.area_passed()

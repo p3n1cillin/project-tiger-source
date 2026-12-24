@@ -36,6 +36,6 @@ script main():
     done(po_open)
     show(po_clues_collect)
     bundle_6387377f.begin_clues()
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(bundle_6387377f.clues_cleared() or bundle_7af7ed6c.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_6387377f.clues_cleared() or bundle_7af7ed6c.passed())
     done(po_clues_collect)

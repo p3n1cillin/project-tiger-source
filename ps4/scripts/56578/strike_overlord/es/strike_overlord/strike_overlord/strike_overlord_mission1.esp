@@ -36,6 +36,6 @@ script main():
     enc_doors_overlord.open_wall()
     enc_hold_overlord.begin_bay()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(pf_enter_hold.reached() or enc_hold_overlord.bay_cleared() or enc_deck_overlord.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(pf_enter_hold.reached() or enc_hold_overlord.bay_cleared() or enc_deck_overlord.passed())
     pf_enter_hold.finish()

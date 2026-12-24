@@ -308,6 +308,6 @@ script sc_boss_waves():
 def boss_dead():
     return boss_done
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_fallen_init.area_entered()
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_fallen_init.area_passed()

@@ -269,3 +269,7 @@ def make_area():
     o_teleporter_gravlift.create()
     o_teleporter_illum.create()
     o_teleporter_phantom.create()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_captain.area_passed()

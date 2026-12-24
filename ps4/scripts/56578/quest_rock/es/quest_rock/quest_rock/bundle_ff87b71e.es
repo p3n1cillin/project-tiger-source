@@ -217,3 +217,7 @@ def pit_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_hallways01.area_entered()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_hallways01.area_passed()

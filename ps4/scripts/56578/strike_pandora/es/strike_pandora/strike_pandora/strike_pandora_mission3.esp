@@ -34,6 +34,6 @@ script main():
     pf_obj_open_door.finish()
     pf_obj_cleanup.announce()
     enc_tower_pandora.begin_cleanup()
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(enc_tower_pandora.cleanup_cleared() or enc_cell_pandora.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(enc_tower_pandora.cleanup_cleared() or enc_cell_pandora.passed())
     pf_obj_cleanup.finish()

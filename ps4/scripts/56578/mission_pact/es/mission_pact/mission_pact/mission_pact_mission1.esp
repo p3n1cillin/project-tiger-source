@@ -39,7 +39,7 @@ script main():
     bundle_99f4fbfa.begin_cave()
     # A party can leave cave squads standing and walk on (a tester's run, 21 Dec: one of seven reported dead, then the
     # refinery's triggers fired with nothing placed there). The refinery's own spawn triggers end the cave phase too.
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(bundle_99f4fbfa.cave_cleared() or bundle_61b048de.party_arrived() or bundle_66c01eb9.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_99f4fbfa.cave_cleared() or bundle_61b048de.party_arrived() or bundle_66c01eb9.passed())
     obj_m7_o1b._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_m7_o1b.finish()

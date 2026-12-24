@@ -40,8 +40,8 @@ script main():
     pf_i_door.announce()
     enc_turtle_uppercitadel_dlc03.arm_console()
     pt_objective_door.reset()
-    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
-    sleep_until(enc_turtle_uppercitadel_dlc03.console_used() or pt_objective_door.is_triggered() or enc_turtle_lowercitadel_dlc03.entered())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(enc_turtle_uppercitadel_dlc03.console_used() or pt_objective_door.is_triggered() or enc_turtle_lowercitadel_dlc03.passed())
     sleep_until_timeout(enc_turtle_uppercitadel_dlc03.console_used(), 45)  # stand-in, ours: at most this long when no prompt shows
     enc_turtle_uppercitadel_dlc03.disarm_console()
     pf_i_door.finish()

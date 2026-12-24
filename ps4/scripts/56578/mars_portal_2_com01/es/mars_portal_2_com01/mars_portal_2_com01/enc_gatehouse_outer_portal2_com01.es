@@ -571,6 +571,6 @@ script sc_arena_boss():
 def arena_boss_dead():
     return arena_boss_done
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_taken_outpost_garage.area_entered()
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_taken_outpost_garage.area_passed()
