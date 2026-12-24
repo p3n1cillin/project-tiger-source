@@ -85,7 +85,8 @@ test("Nexus: engineering carries a missing objective squad, not a reported stand
   const count = n => report("engineering_phase.sq_objective04", "squad_alive", n);
   count(1); advance(180);
   assert.equal(phases.at(-1), "engineering_phase");
-  count(0); advance(30);
+  // the other two come once it has fallen; unreported, they are carried 60 s later
+  count(0); advance(90);
   assert.equal(phases.at(-1), "engineering_trans_phase");
 });
 

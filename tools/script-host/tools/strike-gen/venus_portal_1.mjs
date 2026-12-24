@@ -91,9 +91,15 @@ if not engineering_bubble_objective.reached():
 sleep_until(engineering_bubble_objective.reached())
 engineering_bubble_objective.finish()
 kill_squad_engineering.announce()
-place_all(${list(HOLD)})
+# the recording's order: the first squad, then the other two only after it has fallen (the third followed with no kill
+# between, and nothing recorded shows what brought it, so the two come together)
+place_all([sq_objective04])
 sleep(8)
-${[1, 2, 3].map((n) => `sleep_until(fallen(${list(HOLD)}) >= ${n})\nkill_squad_engineering.count(${n})`).join("\n")}
+sleep_until(fallen([sq_objective04]) >= 1)
+kill_squad_engineering.count(1)
+place_all([sq_objective05, sq_objective06])
+sleep(8)
+${[2, 3].map((n) => `sleep_until(fallen([sq_objective04, sq_objective05, sq_objective06]) >= ${n})\nkill_squad_engineering.count(${n})`).join("\n")}
 kill_squad_engineering.finish()
 o_portal_end_door.set_device_position(1)
 ${EN}.begin_floor2()`,

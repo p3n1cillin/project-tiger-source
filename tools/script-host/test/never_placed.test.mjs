@@ -29,6 +29,20 @@ test("every script of every world leaves out the groups the original never place
   assert.deepEqual(unused.map((r) => `${r.world} ${r.row}`), [], "listed groups no script declares");
 });
 
+// A squad with named members keeps its count at 0: its member rows' generation shows it was placed. These two have no count in any
+// recording, only that, so a list derived from counts alone holds them.
+test("a group shown only by its member rows is not left out", () => {
+  for (const [bundle, row] of [[0x8a595800, "sq_boss_skiff02"], [0x502ef696, "sq_chainroom_wave0_melee3"]]) {
+    assert.ok(!NEVER_PLACED.some((r) => r.bundle === bundle && r.row === row && r.status === "out"), row);
+    assert.ok(scripts.some(({ text }) => new RegExp(`\\b${row}(\\.place\\(\\)|[,\\]])`).test(text)), `${row} is placed`);
+  }
+});
+
+test("a phase script without its header is not passed over", () => {
+  const file = path.join(SCRIPTS, "venus_portal_1", "es", "venus_portal_1", "venus_portal_1", "venus_portal_1_mission1.esp");
+  assert.throws(() => neverPlacedIn(file, "script main():\n    pass\n"), /header/);
+});
+
 test("every listed group has a reason", () => {
   for (const r of NEVER_PLACED) assert.ok(["out", "kept"].includes(r.status) && r.reason && r.bundle, `${r.world} ${r.row}`);
 });

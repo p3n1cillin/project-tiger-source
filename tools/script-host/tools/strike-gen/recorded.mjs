@@ -13,7 +13,7 @@ export const NEVER_PLACED = readFileSync(TSV, "utf8").split(/\r?\n/).filter((l) 
   .map((l) => { const [bundle, world, row, status, reason] = l.split("\t"); return { bundle: Number(bundle), world, row, status, reason }; });
 
 // The script names to leave out of one file. A .es names its bundle in @activity_bundle; a phase's .esp has none: its rows are
-// <phase>.<name> of its world, and the phase is in the file's header or, else, the one the root script gives the file.
+// <phase>.<name> of its world, and the phase is in the file's header. An .esp without it, in a world with such rows, throws.
 export function neverPlacedIn(file, text) {
   const out = NEVER_PLACED.filter((r) => r.status === "out");
   if (!file.endsWith(".esp")) {
@@ -24,7 +24,9 @@ export function neverPlacedIn(file, text) {
   }
   const phase = /^# Phase \d+, (\w+)/m.exec(text)?.[1];
   const world = path.basename(path.dirname(file));
-  return out.filter((r) => r.world === world && r.row.startsWith(`${phase}.`)).map((r) => r.row.slice(phase.length + 1));
+  const rows = out.filter((r) => r.world === world && r.row.includes("."));
+  if (rows.length && !phase) throw new Error(`${file}: no "# Phase N, <name>" header`);
+  return rows.filter((r) => r.row.startsWith(`${phase}.`)).map((r) => r.row.slice(phase.length + 1));
 }
 
 export function dropNeverPlaced(file, text) {

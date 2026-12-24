@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Enemy groups no recording of the original shows placed, though the step they belong to was played: a sibling (same phase, or
 # same name apart from its numbers, or a later number of the same series) was placed. Every state row of these bundles in every
-# recording was decoded, and no client report has one of them alive. "out": the scripts neither place
+# recording was decoded; none has a count, no member row of theirs has a generation, and no client report has one alive. "out": the scripts neither place
 # nor wait for the group (tools/strike-gen/recorded.mjs). "kept": an
 # exception, with its reason. Groups whose step no recording shows as played are not listed: they stay.
 # bundle	world	row	status	reason
@@ -27,7 +27,6 @@
 0xf2d4113c	act_mars_m06_subway	sq_n_cloud2_support2	out	never placed in a step that was played
 0xf2d4113c	act_mars_m06_subway	sq_s_back_support3	out	never placed in a step that was played
 0xf2d4113c	act_mars_m06_subway	sq_s_cloud1_support2	out	never placed in a step that was played
-0x502ef696	act_moon_m4_uppercitadel	sq_chainroom_wave0_melee3	out	never placed in a step that was played
 0x4e2c28e6	act_venus_m02_southern_tides	sq_wave1_v2	out	never placed in a step that was played
 0x4e2c28e6	act_venus_m02_southern_tides	sq_wave1_v5	out	never placed in a step that was played
 0x4e2c28e6	act_venus_m02_southern_tides	sq_wave2_v2	out	never placed in a step that was played
@@ -160,7 +159,6 @@
 0xf3b33635	mission_deja	ambush_d_wave_3_hive_assault_squads[2]	kept	one entry of a pooled array the script places whole
 0x14d44d70	mission_omen	_sq_hive_ambient_pillar_1	out	never placed in a step that was played
 0x9405a5b0	mission_touchdown	hall1_h1_squad	out	never placed in a step that was played
-0x8a595800	mission_traitor	sq_boss_skiff02	out	never placed in a step that was played
 0x51d22aa9	moon_raid_1	sq_left_acolytes_1	kept	raid: which groups come depends on what the fireteam does and on hard mode; one recording each
 0x51d22aa9	moon_raid_1	sq_left_cleaver_2	kept	raid: which groups come depends on what the fireteam does and on hard mode; one recording each
 0x51d22aa9	moon_raid_1	sq_left_hall_acolytes_1	kept	raid: which groups come depends on what the fireteam does and on hard mode; one recording each
@@ -181,8 +179,8 @@
 0x45b25feb	quest_helium	sq_taken01	out	never placed in a step that was played
 0x45b25feb	quest_helium	sq_taken_thrall03	out	never placed in a step that was played
 0x1e92ac86	quest_nitrogen	sq_praetorians[20]	kept	one entry of a pooled array the script places whole
-0x941b9b76	quest_paper	subway_boss_phase._sq_boss_exploit_minotaur	out	never placed in a step that was played
-0x941b9b76	quest_paper	subway_boss_phase._sq_cloud_squad_exploit_minotaur	out	never placed in a step that was played
+0x941b9b76	quest_paper	subway_boss_phase._sq_boss_exploit_minotaur	kept	anti-exploit: by its name it answers an exploit, so a normal clear cannot show it
+0x941b9b76	quest_paper	subway_boss_phase._sq_cloud_squad_exploit_minotaur	kept	anti-exploit: by its name it answers an exploit, so a normal clear cannot show it
 0xe4ae268a	quest_peekaboo	l2_turret_squads[2]	kept	one entry of a pooled array the script places whole
 0x567c32f0	raid_epiphany	sq_bridge_interference[2]	kept	raid: which groups come depends on what the fireteam does and on hard mode; one recording each
 0x567c32f0	raid_epiphany	sq_bridge_interference[3]	kept	raid: which groups come depends on what the fireteam does and on hard mode; one recording each

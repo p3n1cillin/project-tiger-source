@@ -75,6 +75,7 @@ act_moon_m4_uppercitadel_squadwait cw_8
 act_moon_m4_uppercitadel_squadwait cw_9
 act_moon_m4_uppercitadel_squadwait cw_10
 act_moon_m4_uppercitadel_squadwait cw_11
+act_moon_m4_uppercitadel_squadwait cw_12
 act_moon_m4_uppercitadel_squadwait cw_13
 act_moon_m4_uppercitadel_squadwait cw_14
 act_moon_m4_uppercitadel_squadwait cw_15
@@ -126,6 +127,8 @@ def carry_mark(sq):
         cw_10.mark()
     if sq == sq_chainroom_wave0_melee2:
         cw_11.mark()
+    if sq == sq_chainroom_wave0_melee3:
+        cw_12.mark()
     if sq == sq_chainroom_wave0_melee4:
         cw_13.mark()
     if sq == sq_chainroom_wave0_melee5:
@@ -195,6 +198,8 @@ def squad_gone(sq):
         return cw_10.gone(sq_chainroom_wave0_melee1, "sq_chainroom_wave0_melee1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_melee2:
         return cw_11.gone(sq_chainroom_wave0_melee2, "sq_chainroom_wave0_melee2", true, "in the last fight of this world, before its end")
+    if sq == sq_chainroom_wave0_melee3:
+        return cw_12.gone(sq_chainroom_wave0_melee3, "sq_chainroom_wave0_melee3", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_melee4:
         return cw_13.gone(sq_chainroom_wave0_melee4, "sq_chainroom_wave0_melee4", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_melee5:
@@ -264,6 +269,7 @@ script carry_clock():
             held = cw_9.observe(sq_chainroom_anchor1, "sq_chainroom_anchor1", false, "") or held
         held = cw_10.observe(sq_chainroom_wave0_melee1, "sq_chainroom_wave0_melee1", true, "in the last fight of this world, before its end") or held
         held = cw_11.observe(sq_chainroom_wave0_melee2, "sq_chainroom_wave0_melee2", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_chainroom_wave0_melee3, "sq_chainroom_wave0_melee3", true, "in the last fight of this world, before its end") or held
         held = cw_13.observe(sq_chainroom_wave0_melee4, "sq_chainroom_wave0_melee4", true, "in the last fight of this world, before its end") or held
         held = cw_14.observe(sq_chainroom_wave0_melee5, "sq_chainroom_wave0_melee5", true, "in the last fight of this world, before its end") or held
         held = cw_15.observe(sq_chainroom_wave0_support1, "sq_chainroom_wave0_support1", true, "in the last fight of this world, before its end") or held
@@ -417,13 +423,14 @@ def begin_chainroom():
 script sc_chainroom():
     sq_chainroom_wave0_melee1.set_objective(obj_uppercitadel_m4_w0)
     sq_chainroom_wave0_melee2.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_melee3.set_objective(obj_uppercitadel_m4_w0)
     sq_chainroom_wave0_melee4.set_objective(obj_uppercitadel_m4_w0)
     sq_chainroom_wave0_melee5.set_objective(obj_uppercitadel_m4_w0)
     sq_chainroom_wave0_support1.set_objective(obj_uppercitadel_m4_w0)
     sq_chainroom_wave0_support2.set_objective(obj_uppercitadel_m4_w0)
     sq_chainroom_wave0_support3.set_objective(obj_uppercitadel_m4_w0)
     sq_chainroom_wave0_support4.set_objective(obj_uppercitadel_m4_w0)
-    fight([sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4], [])
+    fight([sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee3, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4], [])
     sq_chainroom_wave1_major1.set_objective(obj_uppercitadel_m4_w1)
     sq_chainroom_wave1_melee1.set_objective(obj_uppercitadel_m4_w1)
     sq_chainroom_wave1_melee2.set_objective(obj_uppercitadel_m4_w1)
