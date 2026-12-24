@@ -1192,7 +1192,7 @@ class FailurePaths(unittest.TestCase):
         self.assertGreater(text.index("Write-D1Status 'ready'", confirmed), confirmed)
         self.assertGreater(text.index("Write-D1Status 'ready'"), text.index('$emu = [Diagnostics.Process]::Start($emuPsi)'))
         session = SESSION.read_text(encoding='utf-8')
-        self.assertIn('Exit-Session 0 420', session)   # the relay's up to 300 s, the emulator's 30 s and the start around them
+        self.assertIn('Exit-Session 0 ($D1RelayReadySeconds + $D1EmulatorLineSeconds + 120)', session)   # test_agr_run_wait.py adds them up
 
     def test_agr_run_waits_longer_than_the_boot_trap_can_take(self):
         text = (SETUP / 'd1-agr-run.ps1').read_text(encoding='utf-8')

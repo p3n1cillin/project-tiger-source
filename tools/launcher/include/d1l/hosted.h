@@ -199,6 +199,9 @@ std::string keyNewGaveUpText();
 // and once the emulator has started.
 constexpr int kHostedSlowSeconds = 20;
 std::string hostedWaitDetail(long long secondsSinceStart, bool emulatorStarted);
+// The start screen's line once the boot wrote that the emulator is still preparing its graphics (`bootProgress`: the run's
+// boot-progress.log); "" until then. linux/d1-launcher.py shows the same sentence.
+std::string graphicsWaitDetail(std::string_view bootProgress);
 
 // --- the child's environment -----------------------------------------------------------------------------------------------
 constexpr const wchar_t* kRelayUrlEnv = L"D1_LAUNCHER_RELAY_URL";

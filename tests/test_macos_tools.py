@@ -373,7 +373,7 @@ class ContainedWaitTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             code = "\n".join(["set -euo pipefail", "".join(_func(text, n) + "\n}\n" for n in ("busy_deadline", *names)),
                               'say() { echo "$*"; }', 'die() { echo "$*"; exit 1; }', "kill() { return 0; }",
-                              "sleep() { SECONDS=$((SECONDS + 5)); }", "grep() { return 1; }", 'EMU_USER=none EMU_PID=1 LAB_IP=10.77.0.2 CONTAINED_HOST=127.77.0.2',
+                              "sleep() { SECONDS=$((SECONDS + 10)); }", "grep() { return 1; }", 'EMU_USER=none EMU_PID=1 LAB_IP=10.77.0.2 CONTAINED_HOST=127.77.0.2',
                               stubs, "confirm_contained ."])
             r = subprocess.run([find_bash(), "-c", code], cwd=tmp, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
         self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
@@ -396,6 +396,19 @@ class ContainedWaitTests(unittest.TestCase):
             with self.subTest(time=time, state=state):
                 stubs = f'ps() {{ if [[ "$2" == state= ]]; then echo {state}; else echo "{time}"; fi; }}'
                 self.check(self.wait(MAC_SH, stubs, ("emu_cpu", "confirm_contained")), limit, said)
+
+    def test_the_launchers_show_the_line_every_platform_writes(self):
+        """The boot (Windows) and the two shell scripts write the line; the launcher window of each shows the same sentence."""
+        said = "the emulator is still preparing its graphics"
+        for path in (LINUX_SH, MAC_SH):
+            self.assertIn(f'say "{said}"', path.read_text(encoding="utf-8"), path.name)
+        self.assertIn(f"Write-D1BootProgress '{said}'", (REPO / "tools/ps4_setup/Start-D1ContainedBoot.ps1").read_text(encoding="utf-8-sig"))
+        from test_launcher_live_updates import L     # linux/d1-launcher.py, the Linux and macOS window
+        shown = L.progress_for(said)
+        windows = (REPO / "tools/launcher/src/hosted.cpp").read_text(encoding="utf-8")
+        self.assertIn('find("still preparing its graphics")', windows)
+        self.assertIn(f'return "{shown}";', windows)
+        self.assertIn("d1l::graphicsWaitDetail(", (REPO / "tools/launcher/src/destiny_main.cpp").read_text(encoding="utf-8"))
 
     def test_linux_reads_the_proc_files(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -94,6 +94,30 @@ foreach ($c in @(@(110, 9, 0), @(110, 0.2, 0), @(20, 9, 0), @(895, 9, 0), @(110,
 }""")
         self.assertEqual(r.stdout.split(), ['140', '120', '120', '900', '140', '120', '900'], r.stderr)
 
+    def test_without_a_read_count_a_growing_log_stands_for_reading(self):
+        fn = function(BOOT.read_text(encoding='utf-8-sig'), 'Get-D1ReadsSince')
+        r = ps(fn + '\nforeach ($c in @(@(150, 100, 9, 9), @(100, 100, 50, 9), @(-1, 0, 4096, 0), @(0, 0, 4096, 4096))) '
+                    '{ Get-D1ReadsSince $c[0] $c[1] $c[2] $c[3] }')
+        self.assertEqual(r.stdout.split(), ['50', '0', '20', '0'], r.stderr)
+
+    @unittest.skipUnless(os.name == 'nt', 'GetProcessIoCounters is Windows')
+    def test_the_read_count_of_a_live_reading_process_grows(self):
+        fn = function(BOOT.read_text(encoding='utf-8-sig'), 'Get-D1ProcessReads')
+        with tempfile.TemporaryDirectory() as tmp:
+            f = Path(tmp) / 'shader'
+            f.write_bytes(b'x' * 100)
+            r = ps(fn + f"""
+$child = Start-Process -FilePath (Get-Process -Id $PID).Path -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-Command', "while (`$true) {{ `$null = [IO.File]::ReadAllBytes('{f}'); Start-Sleep -Milliseconds 20 }}"
+try {{
+    Start-Sleep 4; $a = Get-D1ProcessReads $child; Start-Sleep 3; $b = Get-D1ProcessReads $child
+    "$a $($b - $a)"
+}} finally {{ Stop-Process -Id $child.Id -Force; $child.WaitForExit(10000) | Out-Null }}
+Get-D1ProcessReads $null""")
+        first, grew, none = map(int, r.stdout.split())
+        self.assertGreater(first, 0, r.stderr)
+        self.assertGreaterEqual(grew, 20, r.stderr)
+        self.assertEqual(none, -1)
+
     def test_the_meaning_table(self):
         codes = ','.join(str(signed(c)) for c, _ in TABLE)
         lines = self.run_ps(f'foreach ($c in @({codes})) {{ "$c|" + (Get-D1EmulatorExitMeaning $c) }}')
