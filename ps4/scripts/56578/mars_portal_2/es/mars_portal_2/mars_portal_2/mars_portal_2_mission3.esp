@@ -10,6 +10,7 @@
 mars_portal_2_objective_nav pf_obj_gatehouse_outer_kill_squad
 encounter_handle enc_gatehouse_outer_portal2
 encounter_handle enc_tank_portal2
+encounter_handle bundle_83f52850  # recorded sequences
 
 script init(): pass
 
@@ -32,3 +33,11 @@ script main():
     sleep_until(enc_gatehouse_outer_portal2.guards_down() >= 3 or enc_tank_portal2.passed())
     pf_obj_gatehouse_outer_kill_squad.count(3)
     pf_obj_gatehouse_outer_kill_squad.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_gatehouse_outer_kill_squad.seq_is_done())
+    sleep(1.2)
+    bundle_83f52850.mss02_020_030_trigger._dialog_sequence.cue_start()
+# end of recorded sequences

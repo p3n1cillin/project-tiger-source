@@ -120,6 +120,7 @@ object o_dummy_door_atrium_to_dt_portal
 object o_dummy_up_ele_door_sw
 object o_dummy_door1
 object o_dummy_door2
+encounter_handle bundle_66ee139c  # recorded sequences
 def carry_mark(sq):
     if sq == sq_office_intro_faction_fight_taken:
         cw_0.mark()
@@ -492,3 +493,33 @@ def open_recorded_2():
     o_dummy_door1.set_device_position(1)
     o_dummy_door2.create()
     o_dummy_door2.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_gate01_cabal01b.was_reported_alive())
+    sleep(1)
+    bundle_66ee139c.mss01_020_020_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_io_door1.used())
+    sleep(0.9)
+    bundle_66ee139c.mss01_020_030_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(pf_io_door2.used())
+    sleep(0.9)
+    bundle_66ee139c.mss01_020_050_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(bundle_66ee139c.mss01_020_050_trigger._dialog_sequence.is_done())
+    bundle_66ee139c.mss01_020_060_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_5():
+    sleep_until(bundle_66ee139c.mss01_020_060_trigger._dialog_sequence.is_done())
+    bundle_66ee139c.mss01_020_040_trigger._dialog_sequence.cue_start()
+# end of recorded sequences

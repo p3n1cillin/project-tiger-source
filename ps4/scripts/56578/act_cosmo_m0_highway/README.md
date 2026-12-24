@@ -94,7 +94,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue and music sequences (`0x3c2f5ed5`) other than the Ghost's lines inside the Wall, the objectives' own incoming and completion lines beyond waiting on them.
-- The intro's cinematics, the weapon cinematic and its trigger, the gating trigger and volume, the wall monitor and the skeleton object.
+- The intro's cinematics, the weapon cinematic and its trigger, the gating trigger, the wall monitor and the skeleton object.
 - The breach's 14 squads that never change in that run, its other objects (the cables, invisible light, tripwires and floor grates; the weapon chest is placed and the breach controls and lights are opened, below), its 21 triggers, the sequences and the ghost performance.
 - The graveyard's squads that never change (the dropships and the drop-down), the ketch, signal flare and gantry objects, the ten triggers, the skiff passenger and the objective.
 - The hangar's gating, exit and ship objects, the placement's filter, the four triggers and the objective; the highway bundle's ghost objects, ghost squad and performance, and its triggers.
@@ -133,6 +133,15 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 (`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - start of `cosmo_m0_phase01b_breach`: `o_breach_control`, `o_breach_gating_lights`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 3, `main` after `obj_investigate_wall.finish()`: on `cosmo_m0_phase01_breach.tg_m0_gating`
+- phase 3, `main` after `obj_get_weapon.finish()`: off `cosmo_m0_phase01_breach.tg_m0_gating`
 
 ## The wait on a squad (ours)
 

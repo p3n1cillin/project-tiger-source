@@ -56,6 +56,8 @@ mission_hound_squadwait cw_13
 mission_hound_squadwait cw_14
 mission_hound_squadwait cw_15
 mission_hound_squadwait cw_16
+mission_hound_area_o_siva_tendril_cloud bunker_int_destruct_1
+mission_hound_area_o_siva_tendril_cloud bunker_int_destruct_2
 
 def arm_squad(sq):
     pass
@@ -252,3 +254,16 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return hound_bunker_ext_vandal_1_squad.area_passed()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_4():
+    bunker_int_destruct_1.o_siva_tendril_cloud.create()
+    bunker_int_destruct_2.o_siva_tendril_cloud.create()
+
+# objects of the area: all reported destroyed by the client
+def targets_gone_4():
+    if bunker_int_destruct_1.o_siva_tendril_cloud.is_alive():
+        return false
+    if bunker_int_destruct_2.o_siva_tendril_cloud.is_alive():
+        return false
+    return true

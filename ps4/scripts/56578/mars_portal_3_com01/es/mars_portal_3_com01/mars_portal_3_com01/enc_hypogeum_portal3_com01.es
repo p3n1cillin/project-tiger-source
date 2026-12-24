@@ -114,6 +114,7 @@ mars_portal_3_com01_squadwait cw_40
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 object vex_warp_gate_portal_a_1
+encounter_handle bundle_9c8b7f92  # recorded sequences
 def carry_mark(sq):
     if sq == sq_entry_probe:
         cw_0.mark()
@@ -387,3 +388,17 @@ def make_area():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_entry_probe.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_hypo_taken_right.was_reported_alive())
+    sleep_until(sq_hypo_taken_right.alive_count() == 0)
+    sleep(1)
+    bundle_9c8b7f92.seq_mars_portal3_cue2.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_boss__ultra_hydra.was_reported_alive())
+    bundle_9c8b7f92.seq_mars_portal3_cue2.cue_mask(2)
+# end of recorded sequences

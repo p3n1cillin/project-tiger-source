@@ -14,6 +14,7 @@ encounter_handle bundle_b4046ff3
 encounter_handle bundle_9f24395b
 trigger_volume tv_to_moonthrone
 player_trigger pt_to_moonthrone bind(tv_to_moonthrone)
+encounter_handle strike_vampire  # recorded sequences
 
 script init(): pass
 
@@ -32,3 +33,10 @@ script main():
     ketch_trigger_volume_objective.finish()
     bundle_b4046ff3.begin_boss()
     sleep_until(bundle_b4046ff3.boss_cleared())
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(ketch_trigger_volume_objective.seq_is_done())
+    strike_vampire.mns02_100_70.cue_start()
+# end of recorded sequences

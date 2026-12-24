@@ -32,6 +32,7 @@ squad sq_pit_cloud
 squad sq_foyer_minotaur_a
 squad sq_foyer_goblin_b
 squad sq_foyer_hobgoblin
+encounter_handle bundle_e44359c7  # recorded sequences
 
 def place_group(squads):
     for sq in squads:
@@ -97,3 +98,10 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_hall_goblin_a.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_hall_anchor_harpy.was_reported_alive())
+    bundle_e44359c7.seq_dialog_catacombs_statues.cue_stop()
+# end of recorded sequences

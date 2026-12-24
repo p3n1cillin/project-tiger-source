@@ -67,6 +67,7 @@ mission_toaster_squadwait cw_22
 mission_toaster_squadwait cw_23
 mission_toaster_squadwait cw_24
 mission_toaster_squadwait cw_25
+encounter_handle bundle_24360d4c  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(defend_objective)
@@ -304,3 +305,11 @@ def defence_cleared():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return guard1_squad.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(taken_ultra_squad.was_reported_alive())
+    sleep(2)
+    bundle_24360d4c.tos0100_dialogue.cue_start()
+# end of recorded sequences

@@ -128,16 +128,6 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 - start of `phase_ketch_infiltrate`: `phase_ketch_infiltrate.o_door`
 - start of `phase_ketch_kill_captain`: `phase_ketch_kill_captain.o_door`
 
-## Opening orders taken from a recording of the original
-
-Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
-again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
-
-- start of `phase_ketch_infiltrate`: `phase_ketch_infiltrate.o_door`
-- start of `phase_ketch_kill_captain`: `phase_ketch_kill_captain.o_door`
-
 ## Volume switches taken from a recording of the original
 
 Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its

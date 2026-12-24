@@ -261,6 +261,10 @@ def boss_cleared():
 def entered():
     return sq_captain.area_entered()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_captain.area_passed()
+
 # objects a recording of the original has from the moment the area loads: made as the mission starts
 def make_area():
     o_teleporter_destination.create()
@@ -269,7 +273,3 @@ def make_area():
     o_teleporter_gravlift.create()
     o_teleporter_illum.create()
     o_teleporter_phantom.create()
-
-# Every player of the party has been here (with one player: it has been here).
-def passed():
-    return sq_captain.area_passed()

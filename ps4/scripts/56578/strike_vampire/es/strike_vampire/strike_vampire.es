@@ -46,6 +46,12 @@ strike_vampire_mission7 phase_moonbay_boss
 strike_vampire_mission8 phase_moonbay_end
 encounter_handle bundle_26f3186d
 encounter_handle bundle_b4046ff3
+sequence mns02_100_120  # recorded sequences
+sequence mns02_100_20  # recorded sequences
+sequence mns02_100_50  # recorded sequences
+sequence mns02_100_70  # recorded sequences
+sequence mns02_100_90  # recorded sequences
+sequence music_intro  # recorded sequences
 
 @startup()
 script ss_strike_vampire():

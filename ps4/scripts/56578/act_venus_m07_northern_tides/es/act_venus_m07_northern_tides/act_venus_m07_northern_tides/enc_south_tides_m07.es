@@ -45,6 +45,7 @@ squad sq_gate05_goblins
 squad sq_gate06_harpies
 squad sq_gate05_anchor
 squad sq_gate03_goblins_b
+encounter_handle bundle_3854b365  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_south_tides_m07)
@@ -166,3 +167,18 @@ script sc_pocket():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_north_tides_hydra.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_pocket_goblins01.was_reported_alive())
+    sleep_until(sq_pocket_goblins01.alive_count() == 0)
+    sleep(2.5)
+    bundle_3854b365.md_vn07_020_30.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_pocket_goblins02.was_reported_alive())
+    sleep_until(sq_pocket_goblins02.alive_count() == 0)
+    bundle_3854b365.md_vn07_020_50.cue_start()
+# end of recorded sequences

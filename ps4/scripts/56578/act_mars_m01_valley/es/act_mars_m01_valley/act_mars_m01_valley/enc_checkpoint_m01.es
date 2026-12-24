@@ -61,6 +61,7 @@ act_mars_m01_valley_squadwait cw_0
 act_mars_m01_valley_squadwait cw_1
 act_mars_m01_valley_squadwait cw_2
 act_mars_m01_valley_squadwait cw_3
+encounter_handle bundle_11b7a83e  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m01_valley_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -265,3 +266,11 @@ def boss_cleared():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_road_front_legionary.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_placement_console.used())
+    sleep(1.9)
+    bundle_11b7a83e.seq_dialog_checkpoint_console_complete.cue_start()
+# end of recorded sequences
