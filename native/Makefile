@@ -282,6 +282,8 @@ build/check/render_guard_test: src/loader.c src/d1guard.c src/detour.c src/d1.h
 build/check/shader_reuse_test: CHECK_SOURCES := $(XLATE)
 build/check/shader_reuse_test: CHECK_LIBS := -pthread
 build/check/shader_reuse_test: src/render.c src/render_int.h src/d1.h src/gcn.h src/gcn_translate.h src/spirv.h $(XLATE)
+build/check/gcn_features_test$(CHECK_SUFFIX): CHECK_SOURCES := $(XLATE)
+build/check/gcn_features_test$(CHECK_SUFFIX): src/gcn.h src/gcn_translate.h src/spirv.h $(XLATE)
 build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_EXTRA := -DGCN_TILE_REFERENCE
 build/check/gcn_tile_test$(CHECK_SUFFIX): CHECK_SOURCES := src/gcn_tile.c
 build/check/gcn_tile_test$(CHECK_SUFFIX): src/gcn_tile.c src/gcn_tile.h
