@@ -260,7 +260,7 @@ mars_portal_1	enc_penthouse_portal1.es	sq_foyer_cabal03	sq_foyer_psion01+sq_foye
 mars_portal_1	enc_penthouse_portal1.es	sq_foyer_cabal04	sq_foyer_psion01+sq_foyer_psion02	together	0		5
 mars_portal_1	enc_penthouse_portal1.es	sq_foyer_cabal05	sq_foyer_psion01+sq_foyer_psion02	together	0		5
 mars_portal_1_com01	enc_atrium_portal1_com01.es	sq_gate01_cabal03a	sq_gate01_cabal01b+sq_gate01_cabal02	together	0		5
-mars_portal_1_com01	enc_atrium_portal1_com01.es	sq_gate02_cabal03	sq_gate02_cabal01+sq_gate02_cabal02a+sq_gate02_cabal02b	time	10		6
+mars_portal_1_com01	enc_atrium_portal1_com01.es	sq_gate02_cabal03	sq_gate02_cabal01+sq_gate02_cabal02a	time	10		6
 mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_dropship_cabal01	sq_gate04_psion03+sq_gate04_psion04	together	0	more at once than any recording shows
 mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_reinf_cabal01	sq_gate04_psion03+sq_gate04_psion04+sq_gate04_ammo_psions	time	20	more at once than any recording shows
 mars_portal_1_com01	enc_courtyard_portal1_com01.es	sq_gate04_flayer2	sq_gate04_flayer1	together	0	more at once than any recording shows
