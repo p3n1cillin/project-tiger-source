@@ -88,6 +88,8 @@ int d1_pointer_guard(u64 va, const u8* span, u32 site_len, enum D1GuardReg reg,
 void d1_error_box(const char* text);   // input.c: an error box on both systems (SDL's on Linux)
 void d1_gpu_gone(const char* what, int vk_result) __attribute__((noreturn));   // vk.c: says so in a box and ends the game
 void d1_guards_install(void);       // d1guard.c
+void d1_ammo_install(void);         // d1ammo.c: using an Ammo Synthesis fills that ammunition
+int d1_local_entity(u32* entity);   // d1tele.c: the local Guardian's entity handle
 int d1_guard_fault(u64 rip, u64* rax);  // from the crash handlers: 1 when the fault is handled and the game goes on
 void d1_prompts_install(void);      // d1prompts.c: keys and mouse buttons in the game's prompts
 void d1_prompts_input(int pad);     // which was used last: 0 keyboard or mouse, 1 the controller

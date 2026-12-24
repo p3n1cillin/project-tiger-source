@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// d1native: the Guardian's position and "teleport forward" (testing; F9 or F10 > Tester, on the Test servers).
+// d1native: the local Guardian, its position and "teleport forward" (testing; F9 or F10 > Tester, on the Test servers).
 //
 // The structures come from Project Tiger's findings for build 56578 (d1_teleport.cpp): the local
-// player is [[eboot+0x273EA80]+8]; its unit handle is at +0x644, resolved through the object table
+// player is one of the table at [[eboot+0x273EA80]+8] (local_player); its unit handle is at +0x644, resolved through the object table
 // at eboot+0x26897F0 (entries +8, stride 32 at +0x10, link mask at +0x28; the object's own handle
 // at +0x24). The unit's facing is the unit vectors at +0x230 and +0x3A0; its transform handle at
 // +0x2C indexes the transform table ([eboot+0x2692228], stride [eboot+0x2692230]: positions at
@@ -42,6 +42,31 @@ static int object(u32 handle, u64* out) {
     return 1;
 }
 
+// The player at this machine in [[eboot+0x273EA80]+8] (16 entries, 0x2AF0 apart): +0x34 is 0 for it and -1 for the
+// others. A lone player's can be -1 too (local servers): then the only Guardian in the table is ours.
+static int local_player(u64* out) {
+    u64 pool, data, only = 0;
+    u32 count = 0;
+    if (!RD(EB + 0x273EA80, pool) || !RD(pool + 8, data) || !data) return 0;
+    for (u64 i = 0; i < 16; i++) {
+        u64 player = data + i * 0x2AF0;
+        s32 controller;
+        u32 unit;
+        if (!RD(player + 0x34, controller) || !RD(player + 0x644, unit)) return 0;
+        if (!controller && unit) { *out = player; return 1; }
+        if (unit && unit != 0xFFFFFFFF) { only = player; count++; }
+    }
+    *out = only;
+    return count == 1;
+}
+
+int d1_local_entity(u32* entity) {
+    u64 player, unit;
+    u32 handle;
+    return local_player(&player) && RD(player + 0x644, handle) && handle && handle != 0xFFFFFFFF && object(handle, &unit) &&
+           RD(unit + 0x2C, *entity);
+}
+
 typedef struct { float x, y, z; } V3;
 static int unit_vec(V3 v) {
     if (!isfinite(v.x) || !isfinite(v.y) || !isfinite(v.z)) return 0;
@@ -51,11 +76,11 @@ static int unit_vec(V3 v) {
 
 // the unit, its transform record and its rigid body; 0 and a reason if any link is missing
 static const char* find(u64* unit_out, u64* tr_out, u64* rb_out) {
-    u64 pool, player, unit, tbase, handles, pe, ents, rb;
+    u64 player, unit, tbase, handles, pe, ents, rb;
     u32 uh, th, tstride, peh, owner;
     u8 flag;
     s32 idx, count;
-    if (!RD(EB + 0x273EA80, pool) || !RD(pool + 8, player) || !player) return "no player (loading?)";
+    if (!local_player(&player)) return "no player (loading?)";
     if (!RD(player + 0x644, uh) || !uh || uh == 0xFFFFFFFF) return "no unit (loading?)";
     if (!object(uh, &unit)) return "the unit's handle is stale";
     if (!RD(unit + 0x2C, th)) return "no transform handle";

@@ -21,6 +21,8 @@ int main(void) {
     assert(d1_rumble_scale(0) == 0 && d1_rumble_scale(128) == 0x8080 && d1_rumble_scale(255) == 0xFFFF);
     assert(d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x00, 0x90}) && d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x40, 0x08}));
     assert(!d1_is_link_read((const unsigned char[]){0x48, 0x8B, 0x40, 0x10}) && !d1_is_link_read((const unsigned char[]){0x8B, 0x00, 0x90, 0x90}));
+    assert(d1_ammo_kind(716) == 0 && d1_ammo_kind(718) == 1 && d1_ammo_kind(714) == 2 && d1_ammo_kind(715) == -1);
+
     // launcher 60, F10 120, launcher 90, launcher 60: each new value wins, an unchanged one keeps F10's
     assert(d1_env_value("60", "", 0, -1, -1, 60, 0) == 60);             // a fresh settings.ini
     assert(d1_env_value("60", "60", 1, 120, -1, 60, 60) == 120);        // F10's stays

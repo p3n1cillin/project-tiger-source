@@ -36,6 +36,9 @@ static inline int d1_is_link_read(const unsigned char* c) {
     return c[0] == 0x48 && c[1] == 0x8B && (c[2] == 0x00 || (c[2] == 0x40 && c[3] == 0x08));
 }
 
+// The ammunition an Ammo Synthesis item fills, by content index: 0 primary, 1 special, 2 heavy; -1 for any other item.
+static inline int d1_ammo_kind(unsigned short content) { return content == 716 ? 0 : content == 718 ? 1 : content == 714 ? 2 : -1; }
+
 // A setting both the launcher's environment and F10 set (settings.c). now / noted: the launcher's value at this start and
 // at the last one, "-" for none ("" noted: no note yet, a fresh or an earlier build's settings.ini). cur: settings.ini's
 // value or the default; was: the one in force before the launcher set it; of_now / of_noted: what now / noted stand for.
