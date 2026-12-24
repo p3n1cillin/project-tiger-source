@@ -9482,7 +9482,7 @@ pub(crate) mod tests {
         report(&shared, &mut b, k[0], 26, t);
         // A move nobody reports: the arrival timeout takes it as done for everybody.
         b.run.as_mut().unwrap().arrival = Some(Arrival::Moving { region: 28, since: t });
-        run_for(&mut b, &mut t, ARRIVAL_TIMEOUT.as_secs_f64() + 1.0, &mut Vec::new());
+        run_for(&mut b, &mut t, ARRIVAL_TIMEOUT.as_secs_f32() + 1.0, &mut Vec::new());
         assert_eq!(areas_sent(&shared).pop().unwrap(), (vec![10, 40], vec![10, 11, 40]));
         // One never left 25: its report says so.
         assert_eq!(report(&shared, &mut b, k[1], 25, t), (vec![10, 11, 40], vec![10, 11]));
