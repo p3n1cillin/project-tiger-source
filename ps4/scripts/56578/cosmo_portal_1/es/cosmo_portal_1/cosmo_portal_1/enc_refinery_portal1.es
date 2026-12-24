@@ -541,3 +541,7 @@ def scan_started():
 
 def wave_count():
     return waves
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_trash01_hive01.area_entered()

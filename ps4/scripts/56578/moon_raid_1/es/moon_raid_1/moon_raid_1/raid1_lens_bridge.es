@@ -474,3 +474,7 @@ script sc_last():
     sleep_until(sq_boss_left.alive_count() == 0 and sq_boss_right.alive_count() == 0)
     sleep(3)
     cleared_out = true
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_red_knight.area_entered()

@@ -31,5 +31,6 @@ script main():
     pf_obj_fight_taken.announce()
     strike_kingpin_lowercitadel.begin_fight()
     sleep_until(strike_kingpin_lowercitadel.fight_cleared())
-    sleep_until(pf_obj_fight_taken.reached())
+    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pf_obj_fight_taken.reached() or strike_kingpin_wisdom.entered())
     pf_obj_fight_taken.finish()

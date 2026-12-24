@@ -219,6 +219,9 @@ export class ActivitySession {
     this.reportFlow = { on: false };
     // Player monitors (item keys) the client has reported anyone in: what was_entered() answers. A hard wipe forgets them.
     this.entered = new Set();
+    // Bundles the host has made active (active_bundles: the slice sets any client has been in; the host does not say which), what
+    // area_entered() answers. A hard wipe empties it. The lab assist's own activations are not in it.
+    this.areas = new Set();
     // Squads the client never gave a live count but whose record state it reported (squad_state): key -> "up" after a state 2 or 3,
     // "down" after a later state 1. Only for squads with no squad_alive at all; a squad with counts is decided by its counts.
     this.stateOnly = new Map();
@@ -245,7 +248,7 @@ export class ActivitySession {
         if (change.kind === "squad" && squadCounts() && change.state?.placedAt != null) {
           const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
           if (this.sincePlaced.get(key)?.placedAt !== change.state.placedAt) {
-            this.sincePlaced.set(key, { placedAt: change.state.placedAt, up: false, counted: false });
+            this.sincePlaced.set(key, { placedAt: change.state.placedAt, up: false, down: false, counted: false });
             this.namedMembers?.placed(change.item);
           }
         }
@@ -309,7 +312,7 @@ export class ActivitySession {
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
-      down: this.squadDown, entered: this.entered, flow: this.reportFlow, stateOnly: this.stateOnly,
+      down: this.squadDown, entered: this.entered, areas: this.areas, flow: this.reportFlow, stateOnly: this.stateOnly,
     });
     bindDeviceReset(this.runtime);
     // Only in the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES: what the client reports of a row beyond what BullShcript keeps,
@@ -594,18 +597,23 @@ export class ActivitySession {
     const count = this.namedMembers && squadCounts() ? this.namedMembers.squadCount(row, rawCount) : rawCount;
     const key = this.api.itemKey(row.bundle, row.typeIndex);
     const since = this.sincePlaced.get(key);
-    if (since) since.counted = true;
+    if (since && count > 0) since.counted = true;
     const wasAlive = this.squadReports.get(key) === true;
     // A squad with a live count is decided by its counts from now on, even if its state came first (squad_state below).
     this.stateOnly.delete(key);
     // The report is written first: a count that rises from 0 reads as a new placement to the squad's body bookkeeping (natives56578.mjs
     // drops the history then), and the client's own report must stay in it.
+    // A squad that stood (state 2 or 3, then 1) and was never counted above 0 (killed before its first live report) was there: its 0 is a
+    // death, not "not spawned yet". One body stands in for it, or no wait that is never carried on would end.
+    const stood = count === 0 && since?.down === true && !since.counted;
+    if (stood) r.reportSquadAlive(row, 1);
     r.reportSquadAlive(row, count);
-    this.squadReports.set(key, count > 0 || wasAlive);
+    this.squadReports.set(key, count > 0 || wasAlive || stood);
     if (count > 0) {
       this.reportFlow.on = true;
       this.squadDown.delete(key);
-    } else if (wasAlive && !this.squadDown.has(key)) {
+    } else if ((wasAlive || stood) && !this.squadDown.has(key)) {
+      if (stood) this.reportFlow.on = true;
       this.squadDown.set(key, this.runtime.now);
     }
     this.kills?.onAlive(keyOf(row), count, this.now / this.tickHz);
@@ -643,6 +651,7 @@ export class ActivitySession {
           ...(this.assist?.extraBundles ?? []),
         ]);
         r.setActiveBundles(this.activeBundles);
+        for (const b of msg.bundles ?? []) this.areas.add(Number(b) >>> 0);
         break;
       case "event_start":
       case "event_stop":
@@ -704,6 +713,7 @@ export class ActivitySession {
         const since = squadCounts() ? this.sincePlaced.get(key) : undefined;
         if (since && (state === 2 || state === 3)) since.up = true;
         const zero = Boolean(since && state === 1 && since.up && !since.counted);
+        if (since) since.down = zero;
         // The state is taken as before, then (D1_AH_SCRIPTS_SQUAD_COUNTS) the client's count of 0 from it.
         stateOnly: {
           // squad_alive drops the stateOnly entry, so this leaves every squad that has a count (in any message order) to its counts.
@@ -727,7 +737,7 @@ export class ActivitySession {
           }
         }
         if (zero) {
-          this.log(`squad ${key}: state 1 after 2 or 3 with no count since its placement: the client's count of 0 from it`);
+          this.log(`squad ${key}: state 1 after 2 or 3 with no count above 0 since its placement: the client's count of 0 from it`);
           this.squadAlive(row, 0);
         }
         break;
@@ -875,6 +885,7 @@ export class ActivitySession {
         this.stateOnly.clear();
         this.reportFlow.on = false;
         this.entered.clear();
+        this.areas.clear(); // everyone respawns behind; an area counts again when the host next reports it
         this.namedMembers?.wiped();
         this.earlyTriggers?.wiped();
         this.consoles?.forget();

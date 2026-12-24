@@ -71,6 +71,7 @@ const spec = {
       encs: [EN],
       ...phaseWaits("obj_engineering_strike_phase", HOLD),
       body: `${READY}
+o_portal_end_door.create()  # stands shut until a step below opens it
 engineering_bubble_objective.announce()
 sleep_until_timeout(pt_engineering_entrance01.is_triggered(), 60)  # open value: ours
 ${EN}.begin_floor2()
@@ -78,14 +79,12 @@ place_all(${list(FLOOR1)})
 sleep_until_timeout(engineering_bubble_objective.reached(), 120)  # open value: ours
 if not engineering_bubble_objective.reached():
     # the door may stand before the volume
-    o_portal_end_door.create()
     o_portal_end_door.set_device_position(1)
 sleep_until(engineering_bubble_objective.reached())
 engineering_bubble_objective.finish()
 kill_squad_engineering.announce()
 fight(${list(HOLD)})
 kill_squad_engineering.finish()
-o_portal_end_door.create()
 o_portal_end_door.set_device_position(1)`,
     },
     {
@@ -151,6 +150,7 @@ set_activity_complete()`,
         e.trig("pt_dig_site_suicide:tv_dig_site_suicide", "pt_dig_site_hydra:tv_dig_site_hydra");
         e.obj("strike_door_device");
         return `def begin():
+    strike_door_device.create()  # stands shut until the dig site's last squads are down
     sc_dig.wake()
 
 script sc_dig():
@@ -160,7 +160,6 @@ script sc_dig():
     sleep_until_timeout(pt_dig_site_hydra.is_triggered(), 60)  # open value: ours
     ${e.P("sq_strike07", "sq_strike08", "sq_strike09", "sq_strike10")}
     sleep_until(${e.D("sq_strike07", "sq_strike08", "sq_strike09", "sq_strike10")})
-    strike_door_device.create()
     strike_door_device.set_device_position(1)
     open = true
 

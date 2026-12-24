@@ -182,8 +182,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def r2_door():
+def shut_doors():
     vex_door.create()
+
+def r2_door():
     vex_door.set_device_position(1)
 
 def r2_exit():

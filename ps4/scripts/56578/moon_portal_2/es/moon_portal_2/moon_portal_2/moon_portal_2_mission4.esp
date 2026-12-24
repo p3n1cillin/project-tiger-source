@@ -7,6 +7,7 @@
 # ones and are not this strike's.
 
 moon_portal_2_goto_nav pf_tv_wormway_entrance
+encounter_handle enc_wormway_portal2
 
 script init(): pass
 
@@ -14,5 +15,6 @@ script complete(): pass
 
 script main():
     pf_tv_wormway_entrance.announce()
-    sleep_until(pf_tv_wormway_entrance.reached())
+    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pf_tv_wormway_entrance.reached() or enc_wormway_portal2.entered())
     pf_tv_wormway_entrance.finish()

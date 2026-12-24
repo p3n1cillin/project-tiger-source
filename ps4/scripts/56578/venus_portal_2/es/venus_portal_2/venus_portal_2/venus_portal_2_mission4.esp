@@ -17,11 +17,11 @@ script init(): pass
 script complete(): pass
 
 script main():
+    o_fallen_door.create()  # stands shut until the terminal is used; a position written to a device never created does not open it
     pf_open_door.announce()
     enc_fallen_dock_portal2.arm_terminal()
     sleep_until(enc_fallen_dock_portal2.terminal_used())
     enc_fallen_dock_portal2.terminal_scan()
-    o_fallen_door.create()  # a position written to a device that was never created does not open it
     o_fallen_door.set_device_position(1)
     pf_open_door.finish()
     pf_defend_ghost.announce()

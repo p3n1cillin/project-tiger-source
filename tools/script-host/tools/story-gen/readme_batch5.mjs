@@ -222,7 +222,7 @@ const TIDE = {
     ["4", "`phase_m06_lobby_s`", "`lobby` (96)", "the south trigger", "`enc_lobby_m06`", "the south squads behind their triggers, the objective's own trigger"],
     ["5", "`phase_m06_lobby_n`", "`lobby` (96)", "the north trigger", "`enc_lobby_m06`", "the north squads behind their triggers, the objective's own trigger (after the south one: ours)"],
     ["6", "`phase_m06_subway_goto`", "`lobby` (96, then 176)", "goto the subway", "none", "the goto; the bubble monitor declared"],
-    ["7", "`phase_m06_subway`", "`subway` (176)", "kill the warp gates, clear", "`enc_subway_m06`", "the platform and gate squads behind their triggers, dead (ours); the last squad of the run, dead (ours)"],
+    ["7", "`phase_m06_subway`", "`subway` (176)", "kill the warp gates, clear", "`enc_subway_m06`", "the platform and gate squads behind their triggers, dead (ours); the last squad of the run, dead or after 60 s (it refills; ours)"],
     ["8", "`phase_m06_subway_close`", "`subway` (176)", "the subway interaction", "none", "the placement, used once; then a 3 s wait (open value, ours), `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: a phase's region is the slice its first objective is served in in that run.",

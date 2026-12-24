@@ -108,6 +108,7 @@ strike_pandora_squadwait cw_36
 strike_pandora_squadwait cw_37
 strike_pandora_squadwait cw_38
 strike_pandora_squadwait cw_39
+strike_pandora_squadwait cw_40
 
 # The wait on a squad (ours, see strike_pandora_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -183,14 +184,16 @@ def carry_mark(sq):
         cw_34.mark()
     if sq == sq_adds2:
         cw_35.mark()
-    if sq == sq_adds3:
+    if sq == sq_boss:
         cw_36.mark()
-    if sq == sq_adds4:
+    if sq == sq_adds3:
         cw_37.mark()
-    if sq == sq_adds5:
+    if sq == sq_adds4:
         cw_38.mark()
-    if sq == sq_adds6:
+    if sq == sq_adds5:
         cw_39.mark()
+    if sq == sq_adds6:
+        cw_40.mark()
     pass
 
 def squad_gone(sq):
@@ -266,14 +269,16 @@ def squad_gone(sq):
         return cw_34.gone(sq_inconcievable, "sq_inconcievable", true, "in the last fight of this world, before its end")
     if sq == sq_adds2:
         return cw_35.gone(sq_adds2, "sq_adds2", true, "in the last fight of this world, before its end")
+    if sq == sq_boss:
+        return cw_36.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     if sq == sq_adds3:
-        return cw_36.gone(sq_adds3, "sq_adds3", true, "in the last fight of this world, before its end")
+        return cw_37.gone(sq_adds3, "sq_adds3", true, "in the last fight of this world, before its end")
     if sq == sq_adds4:
-        return cw_37.gone(sq_adds4, "sq_adds4", true, "in the last fight of this world, before its end")
+        return cw_38.gone(sq_adds4, "sq_adds4", true, "in the last fight of this world, before its end")
     if sq == sq_adds5:
-        return cw_38.gone(sq_adds5, "sq_adds5", true, "in the last fight of this world, before its end")
+        return cw_39.gone(sq_adds5, "sq_adds5", true, "in the last fight of this world, before its end")
     if sq == sq_adds6:
-        return cw_39.gone(sq_adds6, "sq_adds6", true, "in the last fight of this world, before its end")
+        return cw_40.gone(sq_adds6, "sq_adds6", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -318,10 +323,11 @@ script carry_clock():
         held = cw_33.observe(sq_adds1, "sq_adds1", true, "in the last fight of this world, before its end") or held
         held = cw_34.observe(sq_inconcievable, "sq_inconcievable", true, "in the last fight of this world, before its end") or held
         held = cw_35.observe(sq_adds2, "sq_adds2", true, "in the last fight of this world, before its end") or held
-        held = cw_36.observe(sq_adds3, "sq_adds3", true, "in the last fight of this world, before its end") or held
-        held = cw_37.observe(sq_adds4, "sq_adds4", true, "in the last fight of this world, before its end") or held
-        held = cw_38.observe(sq_adds5, "sq_adds5", true, "in the last fight of this world, before its end") or held
-        held = cw_39.observe(sq_adds6, "sq_adds6", true, "in the last fight of this world, before its end") or held
+        held = cw_36.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_37.observe(sq_adds3, "sq_adds3", true, "in the last fight of this world, before its end") or held
+        held = cw_38.observe(sq_adds4, "sq_adds4", true, "in the last fight of this world, before its end") or held
+        held = cw_39.observe(sq_adds5, "sq_adds5", true, "in the last fight of this world, before its end") or held
+        held = cw_40.observe(sq_adds6, "sq_adds6", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -397,3 +403,7 @@ script sc_boss():
 
 def boss_dead():
     return boss_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_boss.area_entered()

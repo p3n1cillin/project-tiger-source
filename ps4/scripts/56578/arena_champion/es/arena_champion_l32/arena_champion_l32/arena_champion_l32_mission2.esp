@@ -40,6 +40,9 @@ script init(): pass
 script complete(): pass
 
 script main():
+    # the faction doors stand shut until their round opens them
+    arena_champion_l32_vex.shut_doors()
+    arena_champion_l32_fallen.shut_doors()
     # ---- round 1: vex boss (sq_boss_1)
     if arena_champion_l32_sequences.round_at() <= 1:
         arena_champion_l32_sequences.enter(1)

@@ -55,9 +55,9 @@ ${P(1)}_m1.finish()`,
       decls: [["object", "o_auto_door02"]],
       trigs: ["pt_temp_scan_codes01", "pt_dialog_70"],
       encs: [DC],
-      body: `# stand-in (ours): opens after 60 s anyway; created first, or the position does not open it
+      body: `o_auto_door02.create()  # stands shut until the step that opens it
+# stand-in (ours): opens after 60 s anyway
 sleep_until_timeout(pt_temp_scan_codes01.is_triggered(), 60)
-o_auto_door02.create()
 o_auto_door02.set_device_position(1)
 sleep_until(pt_dialog_70.is_triggered())
 ${P(2)}_m1.announce()
@@ -215,6 +215,7 @@ def array_cleared():
     return array_done
 
 def begin_end():
+    o_basement_door01.create()  # stands shut until the last squad is down
     sc_end.wake()
 
 # The last Fallen squad, then the Hive trash at the first trash volume and the rest,
@@ -223,7 +224,6 @@ script sc_end():
     ${e.P("sq_objective_endsquad")}
     # the way on opens before the fights that wait on a volume (stand-in: the moment and the 180 s are ours)
     sleep_until_timeout(${e.D("sq_objective_endsquad")}, 180)
-    o_basement_door01.create()
     o_basement_door01.set_device_position(1)
     sleep_until(${e.D("sq_objective_endsquad")})
     sleep_until(pt_hivetrash01.is_triggered())

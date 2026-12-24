@@ -14,6 +14,7 @@ player_trigger pt_enc_start bind(tv_enc_start)
 trigger_volume tv_rob_complete
 player_monitor pm_rob_complete bind(tv_rob_complete)
 encounter_handle raid_epiphany_ring_of_blood
+encounter_handle raid_epiphany_platforming
 
 script init(): pass
 
@@ -28,5 +29,6 @@ script main():
     raid_epiphany_ring_of_blood.begin()
     sleep_until(raid_epiphany_ring_of_blood.cleared())
     raid_epiphany_ring_of_blood.reveal_chest()
-    sleep_until(pm_rob_complete.test_any_inside())
+    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pm_rob_complete.test_any_inside() or raid_epiphany_platforming.entered())
     po_ring_of_blood.finish()

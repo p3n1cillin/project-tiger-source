@@ -30,16 +30,109 @@ squad sq_ledge_snipers
 squad sq_ledge_hydra
 squad sq_ledge_cloud
 squad_member sq_ledge_cloud__cloud
+venus_portal_2_squadwait cw_0
+venus_portal_2_squadwait cw_1
+venus_portal_2_squadwait cw_2
+venus_portal_2_squadwait cw_3
+venus_portal_2_squadwait cw_4
+venus_portal_2_squadwait cw_5
+venus_portal_2_squadwait cw_6
+venus_portal_2_squadwait cw_7
+venus_portal_2_squadwait cw_8
+venus_portal_2_squadwait cw_9
+venus_portal_2_squadwait cw_10
+venus_portal_2_squadwait cw_11
+
+# The wait on a squad (ours, see venus_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_entrance_fallen:
+        cw_0.mark()
+    if sq == sq_entrance_vex:
+        cw_1.mark()
+    if sq == sq_bottom_fallen:
+        cw_2.mark()
+    if sq == sq_bottom01:
+        cw_3.mark()
+    if sq == sq_bottom02:
+        cw_4.mark()
+    if sq == sq_snipers:
+        cw_5.mark()
+    if sq == sq_bottom_hydra:
+        cw_6.mark()
+    if sq == sq_bottom_anchor02:
+        cw_7.mark()
+    if sq == sq_ledge_fallen:
+        cw_8.mark()
+    if sq == sq_ledge_vex:
+        cw_9.mark()
+    if sq == sq_ledge_snipers:
+        cw_10.mark()
+    if sq == sq_ledge_hydra:
+        cw_11.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_entrance_fallen:
+        return cw_0.gone(sq_entrance_fallen, "sq_entrance_fallen", false, "")
+    if sq == sq_entrance_vex:
+        return cw_1.gone(sq_entrance_vex, "sq_entrance_vex", false, "")
+    if sq == sq_bottom_fallen:
+        return cw_2.gone(sq_bottom_fallen, "sq_bottom_fallen", false, "")
+    if sq == sq_bottom01:
+        return cw_3.gone(sq_bottom01, "sq_bottom01", false, "")
+    if sq == sq_bottom02:
+        return cw_4.gone(sq_bottom02, "sq_bottom02", false, "")
+    if sq == sq_snipers:
+        return cw_5.gone(sq_snipers, "sq_snipers", false, "")
+    if sq == sq_bottom_hydra:
+        return cw_6.gone(sq_bottom_hydra, "sq_bottom_hydra", false, "")
+    if sq == sq_bottom_anchor02:
+        return cw_7.gone(sq_bottom_anchor02, "sq_bottom_anchor02", false, "")
+    if sq == sq_ledge_fallen:
+        return cw_8.gone(sq_ledge_fallen, "sq_ledge_fallen", false, "")
+    if sq == sq_ledge_vex:
+        return cw_9.gone(sq_ledge_vex, "sq_ledge_vex", false, "")
+    if sq == sq_ledge_snipers:
+        return cw_10.gone(sq_ledge_snipers, "sq_ledge_snipers", false, "")
+    if sq == sq_ledge_hydra:
+        return cw_11.gone(sq_ledge_hydra, "sq_ledge_hydra", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_entrance_fallen, "sq_entrance_fallen", false, "") or held
+        held = cw_1.observe(sq_entrance_vex, "sq_entrance_vex", false, "") or held
+        held = cw_2.observe(sq_bottom_fallen, "sq_bottom_fallen", false, "") or held
+        held = cw_3.observe(sq_bottom01, "sq_bottom01", false, "") or held
+        held = cw_4.observe(sq_bottom02, "sq_bottom02", false, "") or held
+        held = cw_5.observe(sq_snipers, "sq_snipers", false, "") or held
+        held = cw_6.observe(sq_bottom_hydra, "sq_bottom_hydra", false, "") or held
+        held = cw_7.observe(sq_bottom_anchor02, "sq_bottom_anchor02", false, "") or held
+        held = cw_8.observe(sq_ledge_fallen, "sq_ledge_fallen", false, "") or held
+        held = cw_9.observe(sq_ledge_vex, "sq_ledge_vex", false, "") or held
+        held = cw_10.observe(sq_ledge_snipers, "sq_ledge_snipers", false, "") or held
+        held = cw_11.observe(sq_ledge_hydra, "sq_ledge_hydra", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("venus_portal_2: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):
@@ -64,11 +157,11 @@ script sc_den():
     fight([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers])
     sleep_until(pt_bottom_hydra.is_triggered())
     fight([sq_bottom_hydra, sq_bottom_anchor02])
-    wait_fall(sq_bottom_cloud__cloud)
+    # the cloud is placed and not waited on: the client never reports a transport fallen (ours)
     fight([sq_ledge_fallen, sq_ledge_vex, sq_ledge_snipers])
     fight([sq_ledge_hydra])
     place_group([sq_ledge_cloud])
-    wait_fall(sq_ledge_cloud__cloud)
+    # the cloud is placed and not waited on: the client never reports a transport fallen (ours)
     den_done = true
 
 def den_cleared():

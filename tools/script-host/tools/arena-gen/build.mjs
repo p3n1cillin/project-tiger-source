@@ -230,9 +230,11 @@ def finish():
       e.decl("object", field);
     }
     for (const t of ["teleport_2", "teleport_3", "teleport_4", "teleport_5"]) e.decl("object", t);
+    // A level that was not played has no captured door steps (steps.mjs): its faction door stands shut from the start of the rounds.
+    if (!spec.played) fn("shut_doors()", [`${door}.create()`]);
     for (const r of mine) {
       const p = `r${r.n}`;
-      fn(`${p}_door()`, [...(field ? [`${field}.create()`, `${field}.set_device_position(1)`] : []), `${door}.create()`, `${door}.set_device_position(1)`]);
+      fn(`${p}_door()`, field ? [`${field}.create()`, `${field}.set_device_position(1)`, `${door}.create()`, `${door}.set_device_position(1)`] : [`${door}.set_device_position(1)`]);
       fn(`${p}_exit()`, ["teleport_2.create()", "teleport_3.create()", "teleport_4.create()", "teleport_5.create()"]);
       if (r.pre) fn(`${p}_pre()`, [place(r.pre)]);
       const twist = r.twist ?? r.boss?.twist;
@@ -310,6 +312,7 @@ def enter(n):
   const D = (n) => `sleep_until(${SEQ}.done_${n}())`;
   const play = (n) => [S(n), D(n)];
   const main = spec.played ? ["# the intro ran in pregame (see the intro phase): the rounds run active, and going active spawns the party", "c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)"] : [];
+  if (!spec.played) main.push("# the faction doors stand shut until their round opens them", ...handles.map((h) => `${h}.shut_doors()`));
   const ind = "    ";
   rounds.forEach((r) => {
     const H = handle(r.faction);

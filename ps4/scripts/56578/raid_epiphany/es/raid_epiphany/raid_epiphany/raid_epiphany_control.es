@@ -77,3 +77,7 @@ def dark_brand_held():
 
 def reveal_chest():
     chest_reward.reveal()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_light_top.area_entered()

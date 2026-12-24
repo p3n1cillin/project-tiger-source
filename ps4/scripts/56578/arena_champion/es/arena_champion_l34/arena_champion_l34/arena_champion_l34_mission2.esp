@@ -40,6 +40,9 @@ script init(): pass
 script complete(): pass
 
 script main():
+    # the faction doors stand shut until their round opens them
+    arena_champion_l34_cabal.shut_doors()
+    arena_champion_l34_fallen.shut_doors()
     # ---- round 1: cabal
     if arena_champion_l34_sequences.round_at() <= 1:
         arena_champion_l34_sequences.enter(1)

@@ -26,7 +26,10 @@ const SECONDS = 7200;
 //  - act_cosmo_m1_dome_a: the last kill wait is wizard_dead(), a direct count read (alive_count() == 0) of one squad after wizard_seen(); it is not a
 //    squads_dead()/fight() wait, so it has no wait instance (the count is read as it is).
 //  - moon_portal_2: the last kill wait is boss_dead(), a flag the ogre's own flow sets, not a squads_dead() wait.
-const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "moon_portal_2"]);
+//  - mars_portal_2, mars_portal_3_com01, venus_portal_2, venus_portal_2_redux: the last kill wait is wait_fall() on the boss's own member, not a
+//    squad wait.
+//  - moon_raid_1, raid_epiphany, raid_promise: the last fight is the raid boss and what its mechanics count; no raid mechanic has a wait instance.
+const NO_KILL_WAIT = new Set(["act_cosmo_m1_dome_a", "act_mars_m06_subway", "mars_portal_2", "mars_portal_3_com01", "moon_portal_2", "moon_raid_1", "raid_epiphany", "raid_promise", "venus_portal_2", "venus_portal_2_redux"]);
 
 const walk = (dir) => readdirSync(dir, { recursive: true }).map((f) => join(dir, String(f))).filter((f) => /\.(es|esu|esp)$/.test(f));
 const worlds = existsSync(SCRIPTS)

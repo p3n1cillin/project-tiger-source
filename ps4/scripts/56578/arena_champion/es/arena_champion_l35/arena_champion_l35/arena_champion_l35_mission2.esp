@@ -43,6 +43,11 @@ script init(): pass
 script complete(): pass
 
 script main():
+    # the faction doors stand shut until their round opens them
+    arena_champion_l35_hive.shut_doors()
+    arena_champion_l35_vex.shut_doors()
+    arena_champion_l35_cabal.shut_doors()
+    arena_champion_l35_fallen.shut_doors()
     # ---- round 1: hive
     if arena_champion_l35_sequences.round_at() <= 1:
         arena_champion_l35_sequences.enter(1)

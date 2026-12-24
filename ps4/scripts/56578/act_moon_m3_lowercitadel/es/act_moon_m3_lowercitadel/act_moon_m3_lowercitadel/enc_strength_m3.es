@@ -6,15 +6,15 @@
 # Strength: the bundle enc_strength_m3 (slice set 88). The squads, tasks, delays and order are
 # taken from the 56578 reference notes' encounter (every task named is a task of obj_strength_m3
 # in the export), written here from tables. begin_kill() is the bubble: a second on and again a
-# second the console is created, the two guard squads go in on their task and the doors are
-# created and set to 1; the thrall and the entry guards go in a second after pt_intro_thrall, the
-# stairs squads three and six seconds after pt_guard_entry. The reference starts on the bubble
-# volume; the party has crossed it when the kill starts, so this starts at once (ours). The kill
-# is the two guards' deaths or pt_obj (the reference counts eight deaths). begin_interact() is the
-# guards being dead: the volume reset, the console created and, a second on, the doors.
-# begin_defend() is the console used, a table of waits and steps (the cage, the console at 0.3,
-# the spec ops marker, the doors, the squads in waves, the console at 1 at 77 s after the use, the
-# cage going a second later). The reference's cave squads are not placed.
+# second the console is created, the two guard squads go in on their task and the doors (standing
+# shut since shut_way()) are set to 1; the thrall and the entry guards go in a second after
+# pt_intro_thrall, the stairs squads three and six seconds after pt_guard_entry. The reference
+# starts on the bubble volume; the party has crossed it when the kill starts, so this starts at
+# once (ours). The kill is the two guards' deaths or pt_obj (the reference counts eight deaths).
+# begin_interact() is the guards being dead: the volume reset, the console created and, a second
+# on, the doors. begin_defend() is the console used, a table of waits and steps (the cage, the
+# console at 0.3, the spec ops marker, the doors, the squads in waves, the console at 1 at 77 s
+# after the use, the cage going a second later). The reference's cave squads are not placed.
 
 @activity_bundle("enc_strength_m3")
 bool kill_done = false
@@ -150,6 +150,11 @@ def field(sq, task):
     carry_mark(sq)
     sq.place()
 
+# a door made anew stands shut for a moment: one already ordered open is left as it is
+def make_door():
+    if o_m3_doors.get_device_position() != 1:
+        o_m3_doors.create()
+
 # the way stands shut until the kill starts: one run of the live capture shows it opening only after the goto is done
 def shut_way():
     o_m3_doors.create()
@@ -165,8 +170,7 @@ script open_fight():
     field(sq_m3_guard_front, "0xE44052CC")
     field(sq_m3_guard_rear, "0xE44052CC")
     pt_obj.reset()
-    o_m3_doors.create()
-    o_m3_doors.set_device_position(1)
+    o_m3_doors.set_device_position(1)  # shut since shut_way()
     at_intro.wake()
     at_stairs.wake()
     sleep_until(squads_dead([sq_m3_guard_front, sq_m3_guard_rear], []))
@@ -200,8 +204,8 @@ def begin_interact():
 script wake_console():
     pt_bubble.reset()
     o_m3_console_scan.create()
+    make_door()
     sleep(1)
-    o_m3_doors.create()
     o_m3_doors.set_device_position(1)  # open since the kill; again for a start at this phase
 
 def begin_defend():
@@ -217,7 +221,7 @@ script scan_run():
     sleep(1)
     pt_bubble.reset()
     sleep(2)
-    o_m3_doors.create()
+    make_door()
     sleep(2)
     field(sq_m3_rear, "0x4EA73E1E")
     field(sq_m3_thrall_a, "0xF705539D")

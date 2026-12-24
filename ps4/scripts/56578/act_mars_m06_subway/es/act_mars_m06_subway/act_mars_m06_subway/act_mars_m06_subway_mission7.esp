@@ -10,7 +10,8 @@
 # names, ours); the objective is done once they are dead (ours: the gates' own squads,
 # pf_warp_gate1 to 5, never changed in that run and are not written). The last squad that run
 # shows (sq_warpgate5_support_infinite) is placed as the clear starts and the clear is done once
-# it is dead (ours).
+# it is dead, or 60 s after it is placed: it refills by its name, and what ends the step in the
+# original is not in the game's data (ours).
 
 act_mars_m06_subway_objective_nav pf_objective_kill_warp_gates
 act_mars_m06_subway_objective pf_objective_generic_clear

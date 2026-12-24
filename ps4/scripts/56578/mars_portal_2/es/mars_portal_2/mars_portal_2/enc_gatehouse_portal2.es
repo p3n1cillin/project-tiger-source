@@ -30,6 +30,115 @@ squad sq_cave_exit_support1
 squad sq_cave_exit_support2
 squad sq_cave_exit_back_anchor
 squad sq_cave_exit_back_support1
+mars_portal_2_squadwait cw_0
+mars_portal_2_squadwait cw_1
+mars_portal_2_squadwait cw_2
+mars_portal_2_squadwait cw_3
+mars_portal_2_squadwait cw_4
+mars_portal_2_squadwait cw_5
+mars_portal_2_squadwait cw_6
+mars_portal_2_squadwait cw_7
+mars_portal_2_squadwait cw_8
+mars_portal_2_squadwait cw_9
+mars_portal_2_squadwait cw_10
+mars_portal_2_squadwait cw_11
+mars_portal_2_squadwait cw_12
+mars_portal_2_squadwait cw_13
+mars_portal_2_squadwait cw_14
+
+# The wait on a squad (ours, see mars_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_cave_entry_left_anchor:
+        cw_0.mark()
+    if sq == sq_cave_entry_left_support1:
+        cw_1.mark()
+    if sq == sq_cave_entry_center_anchor:
+        cw_2.mark()
+    if sq == sq_cave_entry_center_support1:
+        cw_3.mark()
+    if sq == sq_cave_entry_center_support2:
+        cw_4.mark()
+    if sq == sq_cave_platform_center_anchor:
+        cw_5.mark()
+    if sq == sq_cave_platform_center_support1:
+        cw_6.mark()
+    if sq == sq_cave_platform_center_support2:
+        cw_7.mark()
+    if sq == sq_cave_platform_left_anchor:
+        cw_8.mark()
+    if sq == sq_cave_platform_left_support1:
+        cw_9.mark()
+    if sq == sq_cave_exit_center_anchor:
+        cw_10.mark()
+    if sq == sq_cave_exit_support1:
+        cw_11.mark()
+    if sq == sq_cave_exit_support2:
+        cw_12.mark()
+    if sq == sq_cave_exit_back_anchor:
+        cw_13.mark()
+    if sq == sq_cave_exit_back_support1:
+        cw_14.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_cave_entry_left_anchor:
+        return cw_0.gone(sq_cave_entry_left_anchor, "sq_cave_entry_left_anchor", false, "")
+    if sq == sq_cave_entry_left_support1:
+        return cw_1.gone(sq_cave_entry_left_support1, "sq_cave_entry_left_support1", false, "")
+    if sq == sq_cave_entry_center_anchor:
+        return cw_2.gone(sq_cave_entry_center_anchor, "sq_cave_entry_center_anchor", false, "")
+    if sq == sq_cave_entry_center_support1:
+        return cw_3.gone(sq_cave_entry_center_support1, "sq_cave_entry_center_support1", false, "")
+    if sq == sq_cave_entry_center_support2:
+        return cw_4.gone(sq_cave_entry_center_support2, "sq_cave_entry_center_support2", false, "")
+    if sq == sq_cave_platform_center_anchor:
+        return cw_5.gone(sq_cave_platform_center_anchor, "sq_cave_platform_center_anchor", false, "")
+    if sq == sq_cave_platform_center_support1:
+        return cw_6.gone(sq_cave_platform_center_support1, "sq_cave_platform_center_support1", false, "")
+    if sq == sq_cave_platform_center_support2:
+        return cw_7.gone(sq_cave_platform_center_support2, "sq_cave_platform_center_support2", false, "")
+    if sq == sq_cave_platform_left_anchor:
+        return cw_8.gone(sq_cave_platform_left_anchor, "sq_cave_platform_left_anchor", false, "")
+    if sq == sq_cave_platform_left_support1:
+        return cw_9.gone(sq_cave_platform_left_support1, "sq_cave_platform_left_support1", false, "")
+    if sq == sq_cave_exit_center_anchor:
+        return cw_10.gone(sq_cave_exit_center_anchor, "sq_cave_exit_center_anchor", false, "")
+    if sq == sq_cave_exit_support1:
+        return cw_11.gone(sq_cave_exit_support1, "sq_cave_exit_support1", false, "")
+    if sq == sq_cave_exit_support2:
+        return cw_12.gone(sq_cave_exit_support2, "sq_cave_exit_support2", false, "")
+    if sq == sq_cave_exit_back_anchor:
+        return cw_13.gone(sq_cave_exit_back_anchor, "sq_cave_exit_back_anchor", false, "")
+    if sq == sq_cave_exit_back_support1:
+        return cw_14.gone(sq_cave_exit_back_support1, "sq_cave_exit_back_support1", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_cave_entry_left_anchor, "sq_cave_entry_left_anchor", false, "") or held
+        held = cw_1.observe(sq_cave_entry_left_support1, "sq_cave_entry_left_support1", false, "") or held
+        held = cw_2.observe(sq_cave_entry_center_anchor, "sq_cave_entry_center_anchor", false, "") or held
+        held = cw_3.observe(sq_cave_entry_center_support1, "sq_cave_entry_center_support1", false, "") or held
+        held = cw_4.observe(sq_cave_entry_center_support2, "sq_cave_entry_center_support2", false, "") or held
+        held = cw_5.observe(sq_cave_platform_center_anchor, "sq_cave_platform_center_anchor", false, "") or held
+        held = cw_6.observe(sq_cave_platform_center_support1, "sq_cave_platform_center_support1", false, "") or held
+        held = cw_7.observe(sq_cave_platform_center_support2, "sq_cave_platform_center_support2", false, "") or held
+        held = cw_8.observe(sq_cave_platform_left_anchor, "sq_cave_platform_left_anchor", false, "") or held
+        held = cw_9.observe(sq_cave_platform_left_support1, "sq_cave_platform_left_support1", false, "") or held
+        held = cw_10.observe(sq_cave_exit_center_anchor, "sq_cave_exit_center_anchor", false, "") or held
+        held = cw_11.observe(sq_cave_exit_support1, "sq_cave_exit_support1", false, "") or held
+        held = cw_12.observe(sq_cave_exit_support2, "sq_cave_exit_support2", false, "") or held
+        held = cw_13.observe(sq_cave_exit_back_anchor, "sq_cave_exit_back_anchor", false, "") or held
+        held = cw_14.observe(sq_cave_exit_back_support1, "sq_cave_exit_back_support1", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mars_portal_2: no squad report from the game yet in this world: waits hold")
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):
@@ -64,13 +173,15 @@ def order(sq):
 def place_group(squads):
     for sq in squads:
         order(sq)
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

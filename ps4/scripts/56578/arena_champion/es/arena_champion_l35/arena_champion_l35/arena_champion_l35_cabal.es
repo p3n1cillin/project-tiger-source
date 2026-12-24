@@ -185,8 +185,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def r3_door():
+def shut_doors():
     cabal_door.create()
+
+def r3_door():
     cabal_door.set_device_position(1)
 
 def r3_exit():

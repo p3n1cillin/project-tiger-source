@@ -227,3 +227,7 @@ script sc_rituals():
             sleep_until_timeout(not shielded, 2)
         else:
             expulsion_timer.stop()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_ultra_hydra.area_entered()

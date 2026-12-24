@@ -97,11 +97,14 @@ describe("Cerberus Vae III's console", { skip: !file && `D1_BUNDLES_DIR is not s
 // The fights (ours, from videos of the original): who is placed when, and what each phase waits for.
 describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not set to the content export folder holding ${W}.json` }, () => {
   const KILL = "phase02_gatehouse_outer_outpost.pf_obj_gatehouse_outer_kill_squad._player_objective";
-  // A death as the client reports it: a dead cell in the squad's tally and a count of 0 (a count alone leaves a named member up).
+  // A death as the client reports it: the squad alive, then a dead cell in its tally and a count of 0 (a count alone leaves a named
+  // member up), which the shared squad wait takes once it has held for 3 s.
   const fell = (t, squad) => {
+    t.tell("squad_alive", squad, { count: 1 });
+    t.advance(1);
     t.tell("squad_tally", squad, { tally: [1] });
     t.tell("squad_alive", squad, { count: 0 });
-    t.advance(2);
+    t.advance(6);
   };
   const counts = (t) => [...new Set(t.changes(KILL).map((c) => JSON.stringify(c.state.progress)).filter(Boolean))].length;
 
@@ -135,7 +138,7 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     t.tell("squad_alive", "sq_outpost_drop_anchor1", { count: 1 });
     t.advance(2);
     t.tell("squad_alive", "sq_outpost_drop_anchor1", { count: 0 });
-    t.advance(2);
+    t.advance(6);
     assert.ok(t.placed("sq_outpost_push_anchor2"));
     assert.equal(counts(t), 3, "2 of 3");
   });

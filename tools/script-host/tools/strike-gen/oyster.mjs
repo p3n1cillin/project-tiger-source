@@ -35,9 +35,11 @@ const spec = {
       encs: [LT],
       handles: [RUSH],
       decls: doorDecls(GATES),
-      body: `${READY}
+      // the gates stand (shut) before the wait for the players, so they are in the world when they open
+      body: `${GATES.map((n) => `${n}.create()`).join("\n")}
+${READY}
 ${RUSH}.open_rush_gate()
-${openDoors(GATES)}
+${GATES.map((n) => `${n}.set_device_position(1)`).join("\n")}
 kill_bowl_generic_objective.announce()
 ${LT}.begin_gateway()
 ${LT}.begin_bowl()

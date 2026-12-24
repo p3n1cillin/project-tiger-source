@@ -61,6 +61,38 @@ player_trigger pt_grid_level_1
 player_trigger pt_grid_level_2
 player_trigger pt_grid_level_3
 static_array<player_trigger, 6> pt_thrall_trigger
+moon_raid_1_squadwait cw_0
+
+# The wait on a squad (ours, see moon_raid_1_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_thrall_bridge:
+        cw_0.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_thrall_bridge:
+        return cw_0.gone(sq_thrall_bridge, "sq_thrall_bridge", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_thrall_bridge, "sq_thrall_bridge", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("moon_raid_1: no squad report from the game yet in this world: waits hold")
+
+def group_dead(squads):
+    ok = true
+    for sq in squads:
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 @startup()
 script ss_abyss():
@@ -128,6 +160,7 @@ script sc_abyss():
     # own: the first thrall and the knights.
     sq_thrall[0].place()
     for sq in sq_knights:
+        carry_mark(sq)
         sq.place()
 
 # The grid: three levels, a thrall squad as the party reaches each.
@@ -156,17 +189,20 @@ script sc_sigil():
     finale_sigil.specops_abyss_bridge.build()
     for obj in o_darkness_snare_protection_bridge:
         obj.create()
+    carry_mark(sq_thrall_bridge)
     sq_thrall_bridge.place()
-    sleep_until(sq_thrall_bridge.alive_count() == 0)
+    sleep_until(group_dead([sq_thrall_bridge]))
     # Ours: that run's build has two squads where 56578 has sq_knights and
     # sq_final_wizards. We read them as the knights (the row types cannot tell),
     # so nothing shows when the wizards come.
     for sq in sq_final_wizards:
+        carry_mark(sq)
         sq.place()
 
 # The party is in the Abyss: a tester's session (22 December 2026) entered this monitor 6 s after arriving.
+# The host makes a bundle active only for a slice set the client is in; the monitor is the second sign.
 def entered():
-    return pm_check_for_cheese_message.was_entered()
+    return sq_thrall_bridge.area_entered() or pm_check_for_cheese_message.was_entered()
 
 # The party is past the finale: it walked there, whatever still lives.
 def cleared():

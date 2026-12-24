@@ -40,16 +40,145 @@ squad sq_wave03_harpies02
 squad sq_cloud04
 squad sq_tier2_hobgoblins
 squad sq_tier2_hydra
+venus_portal_2_squadwait cw_0
+venus_portal_2_squadwait cw_1
+venus_portal_2_squadwait cw_2
+venus_portal_2_squadwait cw_3
+venus_portal_2_squadwait cw_4
+venus_portal_2_squadwait cw_5
+venus_portal_2_squadwait cw_6
+venus_portal_2_squadwait cw_7
+venus_portal_2_squadwait cw_8
+venus_portal_2_squadwait cw_9
+venus_portal_2_squadwait cw_10
+venus_portal_2_squadwait cw_11
+venus_portal_2_squadwait cw_12
+venus_portal_2_squadwait cw_13
+venus_portal_2_squadwait cw_14
+venus_portal_2_squadwait cw_15
+venus_portal_2_squadwait cw_16
+venus_portal_2_squadwait cw_17
+
+# The wait on a squad (ours, see venus_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_fallen01:
+        cw_0.mark()
+    if sq == sq_fallen02:
+        cw_1.mark()
+    if sq == sq_vex01:
+        cw_2.mark()
+    if sq == sq_vex02:
+        cw_3.mark()
+    if sq == sq_vex_top:
+        cw_4.mark()
+    if sq == sq_vex_snipers:
+        cw_5.mark()
+    if sq == sq_wave01_minotaur:
+        cw_6.mark()
+    if sq == sq_wave01_goblins01:
+        cw_7.mark()
+    if sq == sq_wave01_goblins02:
+        cw_8.mark()
+    if sq == sq_wave02_goblins01:
+        cw_9.mark()
+    if sq == sq_wave02_goblins02:
+        cw_10.mark()
+    if sq == sq_wave02_hobgoblins:
+        cw_11.mark()
+    if sq == sq_wave02_snipers:
+        cw_12.mark()
+    if sq == sq_wave03_hydra:
+        cw_13.mark()
+    if sq == sq_wave03_harpies01:
+        cw_14.mark()
+    if sq == sq_wave03_harpies02:
+        cw_15.mark()
+    if sq == sq_tier2_hobgoblins:
+        cw_16.mark()
+    if sq == sq_tier2_hydra:
+        cw_17.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_fallen01:
+        return cw_0.gone(sq_fallen01, "sq_fallen01", false, "")
+    if sq == sq_fallen02:
+        return cw_1.gone(sq_fallen02, "sq_fallen02", false, "")
+    if sq == sq_vex01:
+        return cw_2.gone(sq_vex01, "sq_vex01", false, "")
+    if sq == sq_vex02:
+        return cw_3.gone(sq_vex02, "sq_vex02", false, "")
+    if sq == sq_vex_top:
+        return cw_4.gone(sq_vex_top, "sq_vex_top", false, "")
+    if sq == sq_vex_snipers:
+        return cw_5.gone(sq_vex_snipers, "sq_vex_snipers", false, "")
+    if sq == sq_wave01_minotaur:
+        return cw_6.gone(sq_wave01_minotaur, "sq_wave01_minotaur", false, "")
+    if sq == sq_wave01_goblins01:
+        return cw_7.gone(sq_wave01_goblins01, "sq_wave01_goblins01", false, "")
+    if sq == sq_wave01_goblins02:
+        return cw_8.gone(sq_wave01_goblins02, "sq_wave01_goblins02", false, "")
+    if sq == sq_wave02_goblins01:
+        return cw_9.gone(sq_wave02_goblins01, "sq_wave02_goblins01", false, "")
+    if sq == sq_wave02_goblins02:
+        return cw_10.gone(sq_wave02_goblins02, "sq_wave02_goblins02", false, "")
+    if sq == sq_wave02_hobgoblins:
+        return cw_11.gone(sq_wave02_hobgoblins, "sq_wave02_hobgoblins", false, "")
+    if sq == sq_wave02_snipers:
+        return cw_12.gone(sq_wave02_snipers, "sq_wave02_snipers", false, "")
+    if sq == sq_wave03_hydra:
+        return cw_13.gone(sq_wave03_hydra, "sq_wave03_hydra", false, "")
+    if sq == sq_wave03_harpies01:
+        return cw_14.gone(sq_wave03_harpies01, "sq_wave03_harpies01", false, "")
+    if sq == sq_wave03_harpies02:
+        return cw_15.gone(sq_wave03_harpies02, "sq_wave03_harpies02", false, "")
+    if sq == sq_tier2_hobgoblins:
+        return cw_16.gone(sq_tier2_hobgoblins, "sq_tier2_hobgoblins", false, "")
+    if sq == sq_tier2_hydra:
+        return cw_17.gone(sq_tier2_hydra, "sq_tier2_hydra", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_fallen01, "sq_fallen01", false, "") or held
+        held = cw_1.observe(sq_fallen02, "sq_fallen02", false, "") or held
+        held = cw_2.observe(sq_vex01, "sq_vex01", false, "") or held
+        held = cw_3.observe(sq_vex02, "sq_vex02", false, "") or held
+        held = cw_4.observe(sq_vex_top, "sq_vex_top", false, "") or held
+        held = cw_5.observe(sq_vex_snipers, "sq_vex_snipers", false, "") or held
+        held = cw_6.observe(sq_wave01_minotaur, "sq_wave01_minotaur", false, "") or held
+        held = cw_7.observe(sq_wave01_goblins01, "sq_wave01_goblins01", false, "") or held
+        held = cw_8.observe(sq_wave01_goblins02, "sq_wave01_goblins02", false, "") or held
+        held = cw_9.observe(sq_wave02_goblins01, "sq_wave02_goblins01", false, "") or held
+        held = cw_10.observe(sq_wave02_goblins02, "sq_wave02_goblins02", false, "") or held
+        held = cw_11.observe(sq_wave02_hobgoblins, "sq_wave02_hobgoblins", false, "") or held
+        held = cw_12.observe(sq_wave02_snipers, "sq_wave02_snipers", false, "") or held
+        held = cw_13.observe(sq_wave03_hydra, "sq_wave03_hydra", false, "") or held
+        held = cw_14.observe(sq_wave03_harpies01, "sq_wave03_harpies01", false, "") or held
+        held = cw_15.observe(sq_wave03_harpies02, "sq_wave03_harpies02", false, "") or held
+        held = cw_16.observe(sq_tier2_hobgoblins, "sq_tier2_hobgoblins", false, "") or held
+        held = cw_17.observe(sq_tier2_hydra, "sq_tier2_hydra", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("venus_portal_2: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):
@@ -105,3 +234,7 @@ script sc_defend():
 
 def defend_cleared():
     return defend_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_fallen01.area_entered()

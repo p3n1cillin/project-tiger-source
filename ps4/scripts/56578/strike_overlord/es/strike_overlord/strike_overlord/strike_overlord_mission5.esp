@@ -9,6 +9,7 @@
 strike_overlord_goto_area_nav pf_enter_crux
 location crux
 encounter_handle enc_hull_overlord
+encounter_handle enc_crux_overlord
 
 script init(): pass
 
@@ -21,5 +22,6 @@ script main():
     pf_enter_crux.announce()
     enc_hull_overlord.open_hull()
     enc_hull_overlord.open_crux()
-    sleep_until(pf_enter_crux.reached())
+    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pf_enter_crux.reached() or enc_crux_overlord.entered())
     pf_enter_crux.finish()

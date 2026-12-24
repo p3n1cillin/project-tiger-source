@@ -171,6 +171,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin():
+    strike_door_device.create()  # stands shut until the dig site's last squads are down
     sc_dig.wake()
 
 script sc_dig():
@@ -182,7 +183,6 @@ script sc_dig():
     sleep_until_timeout(pt_dig_site_hydra.is_triggered(), 60)  # open value: ours
     place_squads([sq_strike07, sq_strike08, sq_strike09, sq_strike10], [])
     sleep_until(squads_dead([sq_strike07, sq_strike08, sq_strike09, sq_strike10], []))
-    strike_door_device.create()
     strike_door_device.set_device_position(1)
     open = true
 

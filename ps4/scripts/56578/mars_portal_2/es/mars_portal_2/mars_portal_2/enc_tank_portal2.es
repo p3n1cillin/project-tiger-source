@@ -39,6 +39,133 @@ squad sq_repair_ultra_reinf_support3
 squad sq_repair_ultra_reinf_support3a
 squad sq_repair_ultra_reinf_ammo
 squad_member sq_repair_ultra_gladiator__ultra_gladiator
+mars_portal_2_squadwait cw_0
+mars_portal_2_squadwait cw_1
+mars_portal_2_squadwait cw_2
+mars_portal_2_squadwait cw_3
+mars_portal_2_squadwait cw_4
+mars_portal_2_squadwait cw_5
+mars_portal_2_squadwait cw_6
+mars_portal_2_squadwait cw_7
+mars_portal_2_squadwait cw_8
+mars_portal_2_squadwait cw_9
+mars_portal_2_squadwait cw_10
+mars_portal_2_squadwait cw_11
+mars_portal_2_squadwait cw_12
+mars_portal_2_squadwait cw_13
+mars_portal_2_squadwait cw_14
+mars_portal_2_squadwait cw_15
+mars_portal_2_squadwait cw_16
+mars_portal_2_squadwait cw_17
+
+# The wait on a squad (ours, see mars_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_repair_resident_anchor1:
+        cw_0.mark()
+    if sq == sq_repair_resident_support1:
+        cw_1.mark()
+    if sq == sq_repair_resident_support2:
+        cw_2.mark()
+    if sq == sq_repair_ultra_support1:
+        cw_3.mark()
+    if sq == sq_repair_ultra_support1a:
+        cw_4.mark()
+    if sq == sq_repair_reinforce_support1:
+        cw_5.mark()
+    if sq == sq_repair_ultra_reinf_anchor1:
+        cw_6.mark()
+    if sq == sq_repair_ultra_reinf_support1:
+        cw_7.mark()
+    if sq == sq_repair_ultra_reinf_support1a:
+        cw_8.mark()
+    if sq == sq_repair_ultra_reinf_support2:
+        cw_9.mark()
+    if sq == sq_repair_ultra_reinf_support2a:
+        cw_10.mark()
+    if sq == sq_repair_ultra_reinf_support3:
+        cw_11.mark()
+    if sq == sq_repair_ultra_reinf_support3a:
+        cw_12.mark()
+    if sq == sq_repair_ultra_reinf_ammo:
+        cw_13.mark()
+    if sq == sq_staging_anchor1:
+        cw_14.mark()
+    if sq == sq_staging_support1:
+        cw_15.mark()
+    if sq == sq_staging_support2:
+        cw_16.mark()
+    if sq == sq_staging_support3:
+        cw_17.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_repair_resident_anchor1:
+        return cw_0.gone(sq_repair_resident_anchor1, "sq_repair_resident_anchor1", false, "")
+    if sq == sq_repair_resident_support1:
+        return cw_1.gone(sq_repair_resident_support1, "sq_repair_resident_support1", false, "")
+    if sq == sq_repair_resident_support2:
+        return cw_2.gone(sq_repair_resident_support2, "sq_repair_resident_support2", false, "")
+    if sq == sq_repair_ultra_support1:
+        return cw_3.gone(sq_repair_ultra_support1, "sq_repair_ultra_support1", false, "")
+    if sq == sq_repair_ultra_support1a:
+        return cw_4.gone(sq_repair_ultra_support1a, "sq_repair_ultra_support1a", false, "")
+    if sq == sq_repair_reinforce_support1:
+        return cw_5.gone(sq_repair_reinforce_support1, "sq_repair_reinforce_support1", false, "")
+    if sq == sq_repair_ultra_reinf_anchor1:
+        return cw_6.gone(sq_repair_ultra_reinf_anchor1, "sq_repair_ultra_reinf_anchor1", false, "")
+    if sq == sq_repair_ultra_reinf_support1:
+        return cw_7.gone(sq_repair_ultra_reinf_support1, "sq_repair_ultra_reinf_support1", false, "")
+    if sq == sq_repair_ultra_reinf_support1a:
+        return cw_8.gone(sq_repair_ultra_reinf_support1a, "sq_repair_ultra_reinf_support1a", false, "")
+    if sq == sq_repair_ultra_reinf_support2:
+        return cw_9.gone(sq_repair_ultra_reinf_support2, "sq_repair_ultra_reinf_support2", false, "")
+    if sq == sq_repair_ultra_reinf_support2a:
+        return cw_10.gone(sq_repair_ultra_reinf_support2a, "sq_repair_ultra_reinf_support2a", false, "")
+    if sq == sq_repair_ultra_reinf_support3:
+        return cw_11.gone(sq_repair_ultra_reinf_support3, "sq_repair_ultra_reinf_support3", false, "")
+    if sq == sq_repair_ultra_reinf_support3a:
+        return cw_12.gone(sq_repair_ultra_reinf_support3a, "sq_repair_ultra_reinf_support3a", false, "")
+    if sq == sq_repair_ultra_reinf_ammo:
+        return cw_13.gone(sq_repair_ultra_reinf_ammo, "sq_repair_ultra_reinf_ammo", false, "")
+    if sq == sq_staging_anchor1:
+        return cw_14.gone(sq_staging_anchor1, "sq_staging_anchor1", false, "")
+    if sq == sq_staging_support1:
+        return cw_15.gone(sq_staging_support1, "sq_staging_support1", false, "")
+    if sq == sq_staging_support2:
+        return cw_16.gone(sq_staging_support2, "sq_staging_support2", false, "")
+    if sq == sq_staging_support3:
+        return cw_17.gone(sq_staging_support3, "sq_staging_support3", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_repair_resident_anchor1, "sq_repair_resident_anchor1", false, "") or held
+        held = cw_1.observe(sq_repair_resident_support1, "sq_repair_resident_support1", false, "") or held
+        held = cw_2.observe(sq_repair_resident_support2, "sq_repair_resident_support2", false, "") or held
+        held = cw_3.observe(sq_repair_ultra_support1, "sq_repair_ultra_support1", false, "") or held
+        held = cw_4.observe(sq_repair_ultra_support1a, "sq_repair_ultra_support1a", false, "") or held
+        held = cw_5.observe(sq_repair_reinforce_support1, "sq_repair_reinforce_support1", false, "") or held
+        held = cw_6.observe(sq_repair_ultra_reinf_anchor1, "sq_repair_ultra_reinf_anchor1", false, "") or held
+        held = cw_7.observe(sq_repair_ultra_reinf_support1, "sq_repair_ultra_reinf_support1", false, "") or held
+        held = cw_8.observe(sq_repair_ultra_reinf_support1a, "sq_repair_ultra_reinf_support1a", false, "") or held
+        held = cw_9.observe(sq_repair_ultra_reinf_support2, "sq_repair_ultra_reinf_support2", false, "") or held
+        held = cw_10.observe(sq_repair_ultra_reinf_support2a, "sq_repair_ultra_reinf_support2a", false, "") or held
+        held = cw_11.observe(sq_repair_ultra_reinf_support3, "sq_repair_ultra_reinf_support3", false, "") or held
+        held = cw_12.observe(sq_repair_ultra_reinf_support3a, "sq_repair_ultra_reinf_support3a", false, "") or held
+        held = cw_13.observe(sq_repair_ultra_reinf_ammo, "sq_repair_ultra_reinf_ammo", false, "") or held
+        held = cw_14.observe(sq_staging_anchor1, "sq_staging_anchor1", false, "") or held
+        held = cw_15.observe(sq_staging_support1, "sq_staging_support1", false, "") or held
+        held = cw_16.observe(sq_staging_support2, "sq_staging_support2", false, "") or held
+        held = cw_17.observe(sq_staging_support3, "sq_staging_support3", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mars_portal_2: no squad report from the game yet in this world: waits hold")
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):
@@ -64,13 +191,15 @@ def order(sq):
 def place_group(squads):
     for sq in squads:
         order(sq)
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):
@@ -80,14 +209,14 @@ def fight(squads):
 # The boss is alone in its squad, so the squad's end counts too: a lost
 # member report cannot hold the strike. A named member can keep alive_count() up, so the
 # client's own count of 0, after it reported the squad alive, counts as well.
-def squad_gone(sq):
+def boss_gone(sq):
     return sq.alive_count() == 0 or (sq.was_reported_alive() and sq.count_at_firing_area() == 0)
 
 # A boss killed before it is seen standing must not hang the phase: wait
 # briefly for it to stand, then for it to fall, with no limit.
 def wait_fall(sq, boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
-    sleep_until(not boss.is_alive() or squad_gone(sq))
+    sleep_until(not boss.is_alive() or boss_gone(sq))
 
 def begin_staging():
     # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).

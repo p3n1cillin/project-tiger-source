@@ -68,16 +68,259 @@ squad sq_taken_anchor
 squad sq_taken_anchor_tier2
 squad sq_taken_heavy
 squad sq_taken_heavy_tier2
+venus_portal_2_redux_squadwait cw_0
+venus_portal_2_redux_squadwait cw_1
+venus_portal_2_redux_squadwait cw_2
+venus_portal_2_redux_squadwait cw_3
+venus_portal_2_redux_squadwait cw_4
+venus_portal_2_redux_squadwait cw_5
+venus_portal_2_redux_squadwait cw_6
+venus_portal_2_redux_squadwait cw_7
+venus_portal_2_redux_squadwait cw_8
+venus_portal_2_redux_squadwait cw_9
+venus_portal_2_redux_squadwait cw_10
+venus_portal_2_redux_squadwait cw_11
+venus_portal_2_redux_squadwait cw_12
+venus_portal_2_redux_squadwait cw_13
+venus_portal_2_redux_squadwait cw_14
+venus_portal_2_redux_squadwait cw_15
+venus_portal_2_redux_squadwait cw_16
+venus_portal_2_redux_squadwait cw_17
+venus_portal_2_redux_squadwait cw_18
+venus_portal_2_redux_squadwait cw_19
+venus_portal_2_redux_squadwait cw_20
+venus_portal_2_redux_squadwait cw_21
+venus_portal_2_redux_squadwait cw_22
+venus_portal_2_redux_squadwait cw_23
+venus_portal_2_redux_squadwait cw_24
+venus_portal_2_redux_squadwait cw_25
+venus_portal_2_redux_squadwait cw_26
+venus_portal_2_redux_squadwait cw_27
+venus_portal_2_redux_squadwait cw_28
+venus_portal_2_redux_squadwait cw_29
+venus_portal_2_redux_squadwait cw_30
+venus_portal_2_redux_squadwait cw_31
+venus_portal_2_redux_squadwait cw_32
+venus_portal_2_redux_squadwait cw_33
+venus_portal_2_redux_squadwait cw_34
+venus_portal_2_redux_squadwait cw_35
+venus_portal_2_redux_squadwait cw_36
+
+# The wait on a squad (ours, see venus_portal_2_redux_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_fallen_init:
+        cw_0.mark()
+    if sq == sq_vex:
+        cw_1.mark()
+    if sq == sq_ledge_sniper01:
+        cw_2.mark()
+    if sq == sq_ledge_sniper02:
+        cw_3.mark()
+    if sq == sq_shock_daggers01:
+        cw_4.mark()
+    if sq == sq_shock_daggers02:
+        cw_5.mark()
+    if sq == sq_shock_shanks01:
+        cw_6.mark()
+    if sq == sq_shock_shanks02:
+        cw_7.mark()
+    if sq == sq_init_taken:
+        cw_8.mark()
+    if sq == sq_taken_melee01:
+        cw_9.mark()
+    if sq == sq_taken_melee02:
+        cw_10.mark()
+    if sq == sq_taken_ranged01:
+        cw_11.mark()
+    if sq == sq_taken_ranged02:
+        cw_12.mark()
+    if sq == sq_taken_sniper01:
+        cw_13.mark()
+    if sq == sq_taken_sniper02:
+        cw_14.mark()
+    if sq == sq_taken_fodder_top01:
+        cw_15.mark()
+    if sq == sq_taken_fodder_top02:
+        cw_16.mark()
+    if sq == sq_taken_mid_fodder_top:
+        cw_17.mark()
+    if sq == sq_taken_fodder_btm01:
+        cw_18.mark()
+    if sq == sq_taken_fodder_btm02:
+        cw_19.mark()
+    if sq == sq_taken_mid_fodder_btm01:
+        cw_20.mark()
+    if sq == sq_taken_mid_fodder_btm02:
+        cw_21.mark()
+    if sq == sq_taken_anchor:
+        cw_22.mark()
+    if sq == sq_taken_anchor_tier2:
+        cw_23.mark()
+    if sq == sq_taken_heavy:
+        cw_24.mark()
+    if sq == sq_taken_heavy_tier2:
+        cw_25.mark()
+    if sq == sq_boss_servitor:
+        cw_26.mark()
+    if sq == sq_boss_shanks_top01:
+        cw_27.mark()
+    if sq == sq_boss_shanks_top02:
+        cw_28.mark()
+    if sq == sq_boss_servitor_tier2:
+        cw_29.mark()
+    if sq == sq_boss_shanks_btm01:
+        cw_30.mark()
+    if sq == sq_boss_shanks_btm02:
+        cw_31.mark()
+    if sq == sq_boss_invis_vandals_top:
+        cw_32.mark()
+    if sq == sq_boss_invis_vandals_btm01:
+        cw_33.mark()
+    if sq == sq_boss_invis_vandals_btm02:
+        cw_34.mark()
+    if sq == sq_boss_captains:
+        cw_35.mark()
+    if sq == sq_boss_captains_tier2:
+        cw_36.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_fallen_init:
+        return cw_0.gone(sq_fallen_init, "sq_fallen_init", false, "")
+    if sq == sq_vex:
+        return cw_1.gone(sq_vex, "sq_vex", false, "")
+    if sq == sq_ledge_sniper01:
+        return cw_2.gone(sq_ledge_sniper01, "sq_ledge_sniper01", false, "")
+    if sq == sq_ledge_sniper02:
+        return cw_3.gone(sq_ledge_sniper02, "sq_ledge_sniper02", false, "")
+    if sq == sq_shock_daggers01:
+        return cw_4.gone(sq_shock_daggers01, "sq_shock_daggers01", false, "")
+    if sq == sq_shock_daggers02:
+        return cw_5.gone(sq_shock_daggers02, "sq_shock_daggers02", false, "")
+    if sq == sq_shock_shanks01:
+        return cw_6.gone(sq_shock_shanks01, "sq_shock_shanks01", false, "")
+    if sq == sq_shock_shanks02:
+        return cw_7.gone(sq_shock_shanks02, "sq_shock_shanks02", false, "")
+    if sq == sq_init_taken:
+        return cw_8.gone(sq_init_taken, "sq_init_taken", false, "")
+    if sq == sq_taken_melee01:
+        return cw_9.gone(sq_taken_melee01, "sq_taken_melee01", false, "")
+    if sq == sq_taken_melee02:
+        return cw_10.gone(sq_taken_melee02, "sq_taken_melee02", false, "")
+    if sq == sq_taken_ranged01:
+        return cw_11.gone(sq_taken_ranged01, "sq_taken_ranged01", false, "")
+    if sq == sq_taken_ranged02:
+        return cw_12.gone(sq_taken_ranged02, "sq_taken_ranged02", false, "")
+    if sq == sq_taken_sniper01:
+        return cw_13.gone(sq_taken_sniper01, "sq_taken_sniper01", false, "")
+    if sq == sq_taken_sniper02:
+        return cw_14.gone(sq_taken_sniper02, "sq_taken_sniper02", false, "")
+    if sq == sq_taken_fodder_top01:
+        return cw_15.gone(sq_taken_fodder_top01, "sq_taken_fodder_top01", false, "")
+    if sq == sq_taken_fodder_top02:
+        return cw_16.gone(sq_taken_fodder_top02, "sq_taken_fodder_top02", false, "")
+    if sq == sq_taken_mid_fodder_top:
+        return cw_17.gone(sq_taken_mid_fodder_top, "sq_taken_mid_fodder_top", false, "")
+    if sq == sq_taken_fodder_btm01:
+        return cw_18.gone(sq_taken_fodder_btm01, "sq_taken_fodder_btm01", false, "")
+    if sq == sq_taken_fodder_btm02:
+        return cw_19.gone(sq_taken_fodder_btm02, "sq_taken_fodder_btm02", false, "")
+    if sq == sq_taken_mid_fodder_btm01:
+        return cw_20.gone(sq_taken_mid_fodder_btm01, "sq_taken_mid_fodder_btm01", false, "")
+    if sq == sq_taken_mid_fodder_btm02:
+        return cw_21.gone(sq_taken_mid_fodder_btm02, "sq_taken_mid_fodder_btm02", false, "")
+    if sq == sq_taken_anchor:
+        return cw_22.gone(sq_taken_anchor, "sq_taken_anchor", false, "")
+    if sq == sq_taken_anchor_tier2:
+        return cw_23.gone(sq_taken_anchor_tier2, "sq_taken_anchor_tier2", false, "")
+    if sq == sq_taken_heavy:
+        return cw_24.gone(sq_taken_heavy, "sq_taken_heavy", false, "")
+    if sq == sq_taken_heavy_tier2:
+        return cw_25.gone(sq_taken_heavy_tier2, "sq_taken_heavy_tier2", false, "")
+    if sq == sq_boss_servitor:
+        return cw_26.gone(sq_boss_servitor, "sq_boss_servitor", false, "")
+    if sq == sq_boss_shanks_top01:
+        return cw_27.gone(sq_boss_shanks_top01, "sq_boss_shanks_top01", false, "")
+    if sq == sq_boss_shanks_top02:
+        return cw_28.gone(sq_boss_shanks_top02, "sq_boss_shanks_top02", false, "")
+    if sq == sq_boss_servitor_tier2:
+        return cw_29.gone(sq_boss_servitor_tier2, "sq_boss_servitor_tier2", false, "")
+    if sq == sq_boss_shanks_btm01:
+        return cw_30.gone(sq_boss_shanks_btm01, "sq_boss_shanks_btm01", false, "")
+    if sq == sq_boss_shanks_btm02:
+        return cw_31.gone(sq_boss_shanks_btm02, "sq_boss_shanks_btm02", false, "")
+    if sq == sq_boss_invis_vandals_top:
+        return cw_32.gone(sq_boss_invis_vandals_top, "sq_boss_invis_vandals_top", false, "")
+    if sq == sq_boss_invis_vandals_btm01:
+        return cw_33.gone(sq_boss_invis_vandals_btm01, "sq_boss_invis_vandals_btm01", false, "")
+    if sq == sq_boss_invis_vandals_btm02:
+        return cw_34.gone(sq_boss_invis_vandals_btm02, "sq_boss_invis_vandals_btm02", false, "")
+    if sq == sq_boss_captains:
+        return cw_35.gone(sq_boss_captains, "sq_boss_captains", false, "")
+    if sq == sq_boss_captains_tier2:
+        return cw_36.gone(sq_boss_captains_tier2, "sq_boss_captains_tier2", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_fallen_init, "sq_fallen_init", false, "") or held
+        held = cw_1.observe(sq_vex, "sq_vex", false, "") or held
+        held = cw_2.observe(sq_ledge_sniper01, "sq_ledge_sniper01", false, "") or held
+        held = cw_3.observe(sq_ledge_sniper02, "sq_ledge_sniper02", false, "") or held
+        held = cw_4.observe(sq_shock_daggers01, "sq_shock_daggers01", false, "") or held
+        held = cw_5.observe(sq_shock_daggers02, "sq_shock_daggers02", false, "") or held
+        held = cw_6.observe(sq_shock_shanks01, "sq_shock_shanks01", false, "") or held
+        held = cw_7.observe(sq_shock_shanks02, "sq_shock_shanks02", false, "") or held
+        held = cw_8.observe(sq_init_taken, "sq_init_taken", false, "") or held
+        held = cw_9.observe(sq_taken_melee01, "sq_taken_melee01", false, "") or held
+        held = cw_10.observe(sq_taken_melee02, "sq_taken_melee02", false, "") or held
+        held = cw_11.observe(sq_taken_ranged01, "sq_taken_ranged01", false, "") or held
+        held = cw_12.observe(sq_taken_ranged02, "sq_taken_ranged02", false, "") or held
+        held = cw_13.observe(sq_taken_sniper01, "sq_taken_sniper01", false, "") or held
+        held = cw_14.observe(sq_taken_sniper02, "sq_taken_sniper02", false, "") or held
+        held = cw_15.observe(sq_taken_fodder_top01, "sq_taken_fodder_top01", false, "") or held
+        held = cw_16.observe(sq_taken_fodder_top02, "sq_taken_fodder_top02", false, "") or held
+        held = cw_17.observe(sq_taken_mid_fodder_top, "sq_taken_mid_fodder_top", false, "") or held
+        held = cw_18.observe(sq_taken_fodder_btm01, "sq_taken_fodder_btm01", false, "") or held
+        held = cw_19.observe(sq_taken_fodder_btm02, "sq_taken_fodder_btm02", false, "") or held
+        held = cw_20.observe(sq_taken_mid_fodder_btm01, "sq_taken_mid_fodder_btm01", false, "") or held
+        held = cw_21.observe(sq_taken_mid_fodder_btm02, "sq_taken_mid_fodder_btm02", false, "") or held
+        held = cw_22.observe(sq_taken_anchor, "sq_taken_anchor", false, "") or held
+        held = cw_23.observe(sq_taken_anchor_tier2, "sq_taken_anchor_tier2", false, "") or held
+        held = cw_24.observe(sq_taken_heavy, "sq_taken_heavy", false, "") or held
+        held = cw_25.observe(sq_taken_heavy_tier2, "sq_taken_heavy_tier2", false, "") or held
+        held = cw_26.observe(sq_boss_servitor, "sq_boss_servitor", false, "") or held
+        held = cw_27.observe(sq_boss_shanks_top01, "sq_boss_shanks_top01", false, "") or held
+        held = cw_28.observe(sq_boss_shanks_top02, "sq_boss_shanks_top02", false, "") or held
+        held = cw_29.observe(sq_boss_servitor_tier2, "sq_boss_servitor_tier2", false, "") or held
+        held = cw_30.observe(sq_boss_shanks_btm01, "sq_boss_shanks_btm01", false, "") or held
+        held = cw_31.observe(sq_boss_shanks_btm02, "sq_boss_shanks_btm02", false, "") or held
+        held = cw_32.observe(sq_boss_invis_vandals_top, "sq_boss_invis_vandals_top", false, "") or held
+        held = cw_33.observe(sq_boss_invis_vandals_btm01, "sq_boss_invis_vandals_btm01", false, "") or held
+        held = cw_34.observe(sq_boss_invis_vandals_btm02, "sq_boss_invis_vandals_btm02", false, "") or held
+        held = cw_35.observe(sq_boss_captains, "sq_boss_captains", false, "") or held
+        held = cw_36.observe(sq_boss_captains_tier2, "sq_boss_captains_tier2", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("venus_portal_2_redux: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

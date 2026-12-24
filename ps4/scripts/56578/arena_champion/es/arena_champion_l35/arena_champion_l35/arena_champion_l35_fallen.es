@@ -302,8 +302,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def r4_door():
+def shut_doors():
     fallen_door.create()
+
+def r4_door():
     fallen_door.set_device_position(1)
 
 def r4_exit():
@@ -346,7 +348,6 @@ script r4_twist():
     r4_twist_flag = true
 
 def r5_door():
-    fallen_door.create()
     fallen_door.set_device_position(1)
 
 def r5_exit():
@@ -374,7 +375,6 @@ def r5_adds_down():
     return squads_dead([dreg_squads[0], dreg_squads[1], shank_squads[0], vandal_squads[0], vandal_squads[1], servitor_major_squads[0], servitor_major_squads[1], servitor_major_squads[2], captain_squads[0], captain_squads[1], captain_blade_squads[0], captain_blade_squads[1]], [])
 
 def r6_door():
-    fallen_door.create()
     fallen_door.set_device_position(1)
 
 def r6_exit():

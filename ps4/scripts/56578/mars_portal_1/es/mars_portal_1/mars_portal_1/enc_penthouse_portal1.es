@@ -26,16 +26,103 @@ squad sq_gate03_psion03
 squad sq_gate03_psion04
 squad sq_gate03_miniboss
 squad sq_gate03_miniboss_helpers
+mars_portal_1_squadwait cw_0
+mars_portal_1_squadwait cw_1
+mars_portal_1_squadwait cw_2
+mars_portal_1_squadwait cw_3
+mars_portal_1_squadwait cw_4
+mars_portal_1_squadwait cw_5
+mars_portal_1_squadwait cw_6
+mars_portal_1_squadwait cw_7
+mars_portal_1_squadwait cw_8
+mars_portal_1_squadwait cw_9
+mars_portal_1_squadwait cw_10
+
+# The wait on a squad (ours, see mars_portal_1_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_foyer_psion01:
+        cw_0.mark()
+    if sq == sq_foyer_psion02:
+        cw_1.mark()
+    if sq == sq_foyer_cabal03:
+        cw_2.mark()
+    if sq == sq_foyer_cabal04:
+        cw_3.mark()
+    if sq == sq_foyer_cabal05:
+        cw_4.mark()
+    if sq == sq_gate03_cabal01:
+        cw_5.mark()
+    if sq == sq_gate03_cabal02:
+        cw_6.mark()
+    if sq == sq_gate03_psion03:
+        cw_7.mark()
+    if sq == sq_gate03_psion04:
+        cw_8.mark()
+    if sq == sq_gate03_miniboss:
+        cw_9.mark()
+    if sq == sq_gate03_miniboss_helpers:
+        cw_10.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_foyer_psion01:
+        return cw_0.gone(sq_foyer_psion01, "sq_foyer_psion01", false, "")
+    if sq == sq_foyer_psion02:
+        return cw_1.gone(sq_foyer_psion02, "sq_foyer_psion02", false, "")
+    if sq == sq_foyer_cabal03:
+        return cw_2.gone(sq_foyer_cabal03, "sq_foyer_cabal03", false, "")
+    if sq == sq_foyer_cabal04:
+        return cw_3.gone(sq_foyer_cabal04, "sq_foyer_cabal04", false, "")
+    if sq == sq_foyer_cabal05:
+        return cw_4.gone(sq_foyer_cabal05, "sq_foyer_cabal05", false, "")
+    if sq == sq_gate03_cabal01:
+        return cw_5.gone(sq_gate03_cabal01, "sq_gate03_cabal01", false, "")
+    if sq == sq_gate03_cabal02:
+        return cw_6.gone(sq_gate03_cabal02, "sq_gate03_cabal02", false, "")
+    if sq == sq_gate03_psion03:
+        return cw_7.gone(sq_gate03_psion03, "sq_gate03_psion03", false, "")
+    if sq == sq_gate03_psion04:
+        return cw_8.gone(sq_gate03_psion04, "sq_gate03_psion04", false, "")
+    if sq == sq_gate03_miniboss:
+        return cw_9.gone(sq_gate03_miniboss, "sq_gate03_miniboss", true, "a boss")
+    if sq == sq_gate03_miniboss_helpers:
+        return cw_10.gone(sq_gate03_miniboss_helpers, "sq_gate03_miniboss_helpers", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_foyer_psion01, "sq_foyer_psion01", false, "") or held
+        held = cw_1.observe(sq_foyer_psion02, "sq_foyer_psion02", false, "") or held
+        held = cw_2.observe(sq_foyer_cabal03, "sq_foyer_cabal03", false, "") or held
+        held = cw_3.observe(sq_foyer_cabal04, "sq_foyer_cabal04", false, "") or held
+        held = cw_4.observe(sq_foyer_cabal05, "sq_foyer_cabal05", false, "") or held
+        held = cw_5.observe(sq_gate03_cabal01, "sq_gate03_cabal01", false, "") or held
+        held = cw_6.observe(sq_gate03_cabal02, "sq_gate03_cabal02", false, "") or held
+        held = cw_7.observe(sq_gate03_psion03, "sq_gate03_psion03", false, "") or held
+        held = cw_8.observe(sq_gate03_psion04, "sq_gate03_psion04", false, "") or held
+        held = cw_9.observe(sq_gate03_miniboss, "sq_gate03_miniboss", true, "a boss") or held
+        held = cw_10.observe(sq_gate03_miniboss_helpers, "sq_gate03_miniboss_helpers", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("mars_portal_1: no squad report from the game yet in this world: waits hold")
 
 def place_group(squads):
     for sq in squads:
+        carry_mark(sq)
         sq.place()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # Place a group and wait for it to be dead.
 def fight(squads):

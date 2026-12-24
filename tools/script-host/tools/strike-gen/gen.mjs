@@ -18,3 +18,5 @@ import "./mars_portal_3.mjs";
 import "./venus_portal_1.mjs";
 import "./readme.mjs";
 import "./readme_last3.mjs";
+import { applyArrival } from "./arrival.mjs";
+applyArrival();

@@ -148,6 +148,15 @@ export function installNatives56578(bs, log) {
         return answer;
       });
     }
+    // alive_count() of a squad the client reported alive and then at 0 for 3 s is 0 (D1_AH_SCRIPTS_SQUAD_COUNTS=1, where a named member
+    // still reported alive keeps the count up: named_members.mjs). Without this a count of 0 with no tally reads as the placed body, and a
+    // direct read such as a warp gate's destroyed() never passes (act_mars_m06_subway, a tester's run on b93c131).
+    bs.nativeRegistry.rowVerb((self) => process.env.D1_AH_SCRIPTS_SQUAD_COUNTS === "1" && self.row?.typeId === self.types.Squad, (self, method) => {
+      if (method !== "alive_count") return undefined;
+      const state = waitStateByWriter.get(self.writer);
+      const at = state?.down.get(bs.api.itemKey(self.row.bundle, self.row.typeIndex));
+      return at !== undefined && state.now() - at >= 3 ? 0 : undefined;
+    });
     // reports_flowing(): some squad of this world has been reported alive by the client (a hard wipe starts the world again). Proof that
     // the client's squad reports reach the host: a squad nobody ever reports is not then the same as a squad that is simply not reported.
     if (!bs.nativeRegistry.lookup("reports_flowing")) {
@@ -164,6 +173,16 @@ export function installNatives56578(bs, log) {
         const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
         const answer = waitStateByWriter.get(self.writer)?.entered.has(key) === true;
         self.writer.notePoll(`${key}:was_entered`, `monitor ${key}:was_entered() -> ${answer}`);
+        return answer;
+      });
+    }
+    // area_entered(): the client has been in a slice set that loads this squad's bundle (the host's active_bundles): proof the party reached
+    // that area, whatever spot on the way it passed by. False until a host says which bundles are active.
+    if (!bs.nativeRegistry.lookup("area_entered")) {
+      bs.nativeRegistry.verb("area_entered", (self) => {
+        if (self.row?.typeId !== self.types.Squad) return false;
+        const answer = waitStateByWriter.get(self.writer)?.areas?.has(self.row.bundle >>> 0) === true;
+        self.writer.notePoll(`${self.row.bundle}:area_entered`, `bundle ${self.row.bundle}:area_entered() -> ${answer}`);
         return answer;
       });
     }

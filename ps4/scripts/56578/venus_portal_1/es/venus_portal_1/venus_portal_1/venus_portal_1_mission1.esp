@@ -133,6 +133,7 @@ def fight(squads):
 script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
+    o_portal_end_door.create()  # stands shut until a step below opens it
     engineering_bubble_objective.announce()
     pt_engineering_entrance01.reset()
     sleep_until_timeout(pt_engineering_entrance01.is_triggered(), 60)  # open value: ours
@@ -141,12 +142,10 @@ script main():
     sleep_until_timeout(engineering_bubble_objective.reached(), 120)  # open value: ours
     if not engineering_bubble_objective.reached():
         # the door may stand before the volume
-        o_portal_end_door.create()
         o_portal_end_door.set_device_position(1)
     sleep_until(engineering_bubble_objective.reached())
     engineering_bubble_objective.finish()
     kill_squad_engineering.announce()
     fight([sq_objective01, sq_objective02, sq_objective03, sq_objective04, sq_objective05, sq_objective06, sq_objective07, sq_objective08])
     kill_squad_engineering.finish()
-    o_portal_end_door.create()
     o_portal_end_door.set_device_position(1)

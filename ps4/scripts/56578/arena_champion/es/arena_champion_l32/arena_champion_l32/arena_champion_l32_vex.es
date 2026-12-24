@@ -291,8 +291,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def r1_door():
+def shut_doors():
     vex_door.create()
+
+def r1_door():
     vex_door.set_device_position(1)
 
 def r1_exit():
@@ -323,7 +325,6 @@ def r1_adds_down():
     return squads_dead([goblin_squads[0], goblin_squads[1], goblin_squads[2], hobgoblin_squads[0], hobgoblin_squads[1], hobgoblin_major_squads[0], hobgoblin_major_squads[1], hobgoblin_major_squads[2], harpy_squads[0]], [])
 
 def r2_door():
-    vex_door.create()
     vex_door.set_device_position(1)
 
 def r2_exit():
@@ -363,7 +364,6 @@ script r2_twist():
     r2_twist_flag = true
 
 def r4_door():
-    vex_door.create()
     vex_door.set_device_position(1)
 
 def r4_exit():
@@ -406,7 +406,6 @@ script r4_twist():
     r4_twist_flag = true
 
 def r5_door():
-    vex_door.create()
     vex_door.set_device_position(1)
 
 def r5_exit():

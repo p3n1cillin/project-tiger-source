@@ -19,23 +19,24 @@ object o_gate_exit_ketch
 object o_gate_exit_screen
 object o_gate_blocker
 encounter_handle bundle_d733da5c
+encounter_handle bundle_b4046ff3
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    o_gate_intro.create()
+    o_gate_exit.create()
+    o_gate_exit_ketch.create()
+    o_gate_exit_screen.create()
+    o_gate_blocker.create()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
-    o_gate_intro.create()
     o_gate_intro.set_device_position(1)
-    o_gate_exit.create()
     o_gate_exit.set_device_position(1)
-    o_gate_exit_ketch.create()
     o_gate_exit_ketch.set_device_position(1)
-    o_gate_exit_screen.create()
     o_gate_exit_screen.set_device_position(1)
-    o_gate_blocker.create()
     o_gate_blocker.set_device_position(1)
     kill_bowl_generic_objective.announce()
     kill_bowl_generic_objective._player_objective.nav_point_activate(ap_intro)  # waypoint: the live capture's
@@ -44,4 +45,5 @@ script main():
     sleep_until(bundle_d733da5c.bowl_cleared())
     kill_bowl_generic_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     kill_bowl_generic_objective.finish()
-    sleep_until(bundle_d733da5c.exit_reached())
+    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(bundle_d733da5c.exit_reached() or bundle_b4046ff3.entered())

@@ -40,6 +40,50 @@ object teleporter_source_extension
 static_array<object, 6> teleporter_destination
 raid_epiphany_chest chest_reward
 bool portal_cleared = false
+raid_epiphany_squadwait cw_0
+raid_epiphany_squadwait cw_1
+raid_epiphany_squadwait cw_2
+
+# The wait on a squad (ours, see raid_epiphany_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_portal_defenders_1:
+        cw_0.mark()
+    if sq == sq_portal_defenders_2:
+        cw_1.mark()
+    if sq == sq_portal_defenders_anchors:
+        cw_2.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_portal_defenders_1:
+        return cw_0.gone(sq_portal_defenders_1, "sq_portal_defenders_1", false, "")
+    if sq == sq_portal_defenders_2:
+        return cw_1.gone(sq_portal_defenders_2, "sq_portal_defenders_2", false, "")
+    if sq == sq_portal_defenders_anchors:
+        return cw_2.gone(sq_portal_defenders_anchors, "sq_portal_defenders_anchors", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_portal_defenders_1, "sq_portal_defenders_1", false, "") or held
+        held = cw_1.observe(sq_portal_defenders_2, "sq_portal_defenders_2", false, "") or held
+        held = cw_2.observe(sq_portal_defenders_anchors, "sq_portal_defenders_anchors", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("raid_epiphany: no squad report from the game yet in this world: waits hold")
+
+def group_dead(squads):
+    ok = true
+    for sq in squads:
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 @startup()
 script ss_ring_of_blood():
@@ -58,6 +102,7 @@ script sc_hall():
     sq_statue_anchors.place()
     sq_statue_turret.place()
     for sq in sq_constant_interference:
+        carry_mark(sq)
         sq.place()
     # The statues take their relics in pairs (three rounds of two, six statues
     # in all: community (Destinypedia), unverified). Which lock is which
@@ -68,11 +113,14 @@ script sc_hall():
         sleep_until(epiphany_statue_lock[round * 2].is_open() and epiphany_statue_lock[round * 2 + 1].is_open())
         if round == 0:
             for sq in sq_statue_defenders:
+                carry_mark(sq)
                 sq.place()
         elif round == 1:
             for sq in sq_statue_fodder:
+                carry_mark(sq)
                 sq.place()
             for sq in sq_statue_stair_guards:
+                carry_mark(sq)
                 sq.place()
         else:
             sq_statue_summon.place()
@@ -82,10 +130,13 @@ script sc_hall():
     teleporter_source_extension.create()
     for dest in teleporter_destination:
         dest.create()
+    carry_mark(sq_portal_defenders_1)
     sq_portal_defenders_1.place()
+    carry_mark(sq_portal_defenders_2)
     sq_portal_defenders_2.place()
+    carry_mark(sq_portal_defenders_anchors)
     sq_portal_defenders_anchors.place()
-    sleep_until(sq_portal_defenders_1.alive_count() == 0 and sq_portal_defenders_2.alive_count() == 0 and sq_portal_defenders_anchors.alive_count() == 0)
+    sleep_until(group_dead([sq_portal_defenders_1, sq_portal_defenders_2, sq_portal_defenders_anchors]))
     for barrier in o_hallway_end_barriers:
         barrier.delete_object()
     o_hallway_door_end.create()

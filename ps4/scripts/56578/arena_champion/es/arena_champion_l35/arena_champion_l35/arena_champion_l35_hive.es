@@ -179,8 +179,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def r1_door():
+def shut_doors():
     hive_door.create()
+
+def r1_door():
     hive_door.set_device_position(1)
 
 def r1_exit():

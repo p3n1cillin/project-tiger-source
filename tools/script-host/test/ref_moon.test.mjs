@@ -46,12 +46,12 @@ describe("script text", () => {
   it("The World's Grave's Strength squads go in on the reference's tasks and the scan runs its timeline", () => {
     const s = text(M3, "enc_strength_m3.es");
     inOrder(s, [
-      'field(sq_m3_guard_front, "0xE44052CC")', 'field(sq_m3_guard_rear, "0xE44052CC")', "o_m3_doors.create()", "o_m3_doors.set_device_position(1)",
+      'field(sq_m3_guard_front, "0xE44052CC")', 'field(sq_m3_guard_rear, "0xE44052CC")', "make_door()", "o_m3_doors.set_device_position(1)",
     ], s.indexOf("script open_fight"));
     inOrder(s, ['field(sq_m3_thrall_intro, "0x384EF6E2")', 'field(sq_m3_guard_entry, "0x90642075")'], s.indexOf("script at_intro"));
     inOrder(s, ["sleep(3)", 'field(sq_m3_thrall_stairs, "0xC951DCDD")', "sleep(3)", 'field(sq_m3_trooper_stairs, "0x36135323")'], s.indexOf("script at_stairs"));
     inOrder(s, [
-      "o_m3_console_cage.create()", "sleep(1)", "o_m3_console_scan.set_device_position(0.3)", "sleep(5)", "o_m3_spec_ops.create()", "sleep(1)", "sleep(2)", "o_m3_doors.create()", "sleep(2)",
+      "o_m3_console_cage.create()", "sleep(1)", "o_m3_console_scan.set_device_position(0.3)", "sleep(5)", "o_m3_spec_ops.create()", "sleep(1)", "sleep(2)", "make_door()", "sleep(2)",
       'field(sq_m3_rear, "0x4EA73E1E")', 'field(sq_m3_thrall_a, "0xF705539D")', "sleep(9)", 'field(sq_m3_push_a_a, "0x07FDAD6B")', "sleep(22)",
       'field(sq_m3_exploder1, "0xF705539D")', "sleep(3)", 'field(sq_m3_exploder2, "0xF705539D")', "sleep(13)", 'field(sq_m3_push_b_a, "0x07FDAD6B")', "sleep(19)",
       "o_m3_console_scan.set_device_position(1)", "o_m3_console_cage.set_device_position(1)", "sleep(1)", "o_m3_console_cage.delete_object()",

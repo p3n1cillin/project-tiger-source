@@ -55,6 +55,74 @@ player_trigger pt_canal_b_left_spawns
 player_trigger pt_mid_far_ambush
 player_trigger pt_mid_far_hive_spawners
 bool canal_done = false
+raid_epiphany_squadwait cw_0
+raid_epiphany_squadwait cw_1
+raid_epiphany_squadwait cw_2
+raid_epiphany_squadwait cw_3
+raid_epiphany_squadwait cw_4
+raid_epiphany_squadwait cw_5
+raid_epiphany_squadwait cw_6
+
+# The wait on a squad (ours, see raid_epiphany_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_mid_boomer:
+        cw_0.mark()
+    if sq == sq_mid_acolytes_right:
+        cw_1.mark()
+    if sq == sq_mid_acolytes_left:
+        cw_2.mark()
+    if sq == sq_mid_knights:
+        cw_3.mark()
+    if sq == sq_mid_cleaver_right:
+        cw_4.mark()
+    if sq == sq_mid_cleaver_left:
+        cw_5.mark()
+    if sq == sq_mid_shrieker:
+        cw_6.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_mid_boomer:
+        return cw_0.gone(sq_mid_boomer, "sq_mid_boomer", false, "")
+    if sq == sq_mid_acolytes_right:
+        return cw_1.gone(sq_mid_acolytes_right, "sq_mid_acolytes_right", false, "")
+    if sq == sq_mid_acolytes_left:
+        return cw_2.gone(sq_mid_acolytes_left, "sq_mid_acolytes_left", false, "")
+    if sq == sq_mid_knights:
+        return cw_3.gone(sq_mid_knights, "sq_mid_knights", false, "")
+    if sq == sq_mid_cleaver_right:
+        return cw_4.gone(sq_mid_cleaver_right, "sq_mid_cleaver_right", false, "")
+    if sq == sq_mid_cleaver_left:
+        return cw_5.gone(sq_mid_cleaver_left, "sq_mid_cleaver_left", false, "")
+    if sq == sq_mid_shrieker:
+        return cw_6.gone(sq_mid_shrieker, "sq_mid_shrieker", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_mid_boomer, "sq_mid_boomer", false, "") or held
+        held = cw_1.observe(sq_mid_acolytes_right, "sq_mid_acolytes_right", false, "") or held
+        held = cw_2.observe(sq_mid_acolytes_left, "sq_mid_acolytes_left", false, "") or held
+        held = cw_3.observe(sq_mid_knights, "sq_mid_knights", false, "") or held
+        held = cw_4.observe(sq_mid_cleaver_right, "sq_mid_cleaver_right", false, "") or held
+        held = cw_5.observe(sq_mid_cleaver_left, "sq_mid_cleaver_left", false, "") or held
+        held = cw_6.observe(sq_mid_shrieker, "sq_mid_shrieker", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("raid_epiphany: no squad report from the game yet in this world: waits hold")
+
+def group_dead(squads):
+    ok = true
+    for sq in squads:
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 @startup()
 script ss_platforming():
@@ -69,10 +137,7 @@ def begin():
     sc_canal.wake()
 
 def mid_clear():
-    for sq in [sq_mid_boomer, sq_mid_acolytes_right, sq_mid_acolytes_left, sq_mid_knights, sq_mid_cleaver_right, sq_mid_cleaver_left, sq_mid_shrieker]:
-        if sq.alive_count() > 0:
-            return false
-    return true
+    return group_dead([sq_mid_boomer, sq_mid_acolytes_right, sq_mid_acolytes_left, sq_mid_knights, sq_mid_cleaver_right, sq_mid_cleaver_left, sq_mid_shrieker])
 
 def plates_held():
     return pm_door_plate_front_left.test_any_inside() and pm_door_plate_front_right.test_any_inside() and pm_door_plate_back_left.test_any_inside() and pm_door_plate_back_right.test_any_inside()
@@ -81,6 +146,7 @@ script sc_canal():
     # The first cutter and the Hive that wait on it.
     no_canal_cutter_start.create()
     for sq in sq_start_knight:
+        carry_mark(sq)
         sq.place()
     hive_spawner_start_acolytes_1.spawn()
     hive_spawner_start_acolytes_2.spawn()
@@ -92,9 +158,11 @@ script sc_canal():
     no_canal_gravlift_a.create()
     pt_canal_b_right_spawns.reset()
     sleep_until(pt_canal_b_right_spawns.is_triggered())
+    carry_mark(sq_mid_acolytes_right)
     sq_mid_acolytes_right.place()
     pt_canal_b_left_spawns.reset()
     sleep_until(pt_canal_b_left_spawns.is_triggered())
+    carry_mark(sq_mid_acolytes_left)
     sq_mid_acolytes_left.place()
     sleep_until(pm_canal_cutter_start_b.test_any_inside())
     # Third stage, with the ambush at the far hall.
@@ -102,8 +170,11 @@ script sc_canal():
     pt_mid_far_ambush.reset()
     sleep_until(pt_mid_far_ambush.is_triggered())
     for sq in sq_mid_far_acolytes_hall:
+        carry_mark(sq)
         sq.place()
+    carry_mark(sq_mid_boomer)
     sq_mid_boomer.place()
+    carry_mark(sq_mid_shrieker)
     sq_mid_shrieker.place()
     pt_mid_far_hive_spawners.reset()
     sleep_until(pt_mid_far_hive_spawners.is_triggered())
@@ -112,8 +183,11 @@ script sc_canal():
     hive_spawner_mid_acolytes_3.spawn()
     hive_spawner_mid_acolytes_4.spawn()
     hive_spawner_mid_knights.spawn()
+    carry_mark(sq_mid_knights)
     sq_mid_knights.place()
+    carry_mark(sq_mid_cleaver_right)
     sq_mid_cleaver_right.place()
+    carry_mark(sq_mid_cleaver_left)
     sq_mid_cleaver_left.place()
     sleep_until(pm_canal_cutter_start_c.test_any_inside())
     sleep_until(mid_clear())
@@ -135,3 +209,7 @@ script sc_canal():
 
 def cleared():
     return canal_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_mid_boomer.area_entered()

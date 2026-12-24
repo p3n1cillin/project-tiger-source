@@ -210,3 +210,7 @@ def open_darkness():
 
 def raise_centerpiece():
     d_centerpiece.set_device_position(1)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_kingpin_boss.area_entered()

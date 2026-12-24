@@ -106,6 +106,8 @@ strike_kingpin_squadwait cw_43
 strike_kingpin_squadwait cw_44
 strike_kingpin_squadwait cw_45
 strike_kingpin_squadwait cw_46
+strike_kingpin_squadwait cw_47
+strike_kingpin_squadwait cw_48
 
 # The wait on a squad (ours, see strike_kingpin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -203,6 +205,10 @@ def carry_mark(sq):
         cw_45.mark()
     if sq == sq_cabal_psions[1]:
         cw_46.mark()
+    if sq == sq_harvester:
+        cw_47.mark()
+    if sq == sq_harvester_tank:
+        cw_48.mark()
     pass
 
 def squad_gone(sq):
@@ -300,6 +306,10 @@ def squad_gone(sq):
         return cw_45.gone(sq_cabal_psions[0], "sq_cabal_psions[0]", false, "")
     if sq == sq_cabal_psions[1]:
         return cw_46.gone(sq_cabal_psions[1], "sq_cabal_psions[1]", false, "")
+    if sq == sq_harvester:
+        return cw_47.skip("sq_harvester")
+    if sq == sq_harvester_tank:
+        return cw_48.skip("sq_harvester_tank")
     return sq.alive_count() == 0
 
 @startup()

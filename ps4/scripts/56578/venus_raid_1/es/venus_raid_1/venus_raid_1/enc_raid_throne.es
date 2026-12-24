@@ -170,3 +170,7 @@ script sc_unveil():
     glass_throne_plane.set_device_position(1)
     sleep(3)
     o_ultra_minotaur_fx.set_device_position(0.2)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_p_past_minotaur[0].area_entered()

@@ -13,14 +13,17 @@ const LT = "bundle_d733da5c";
 const MT = "bundle_b4046ff3";
 const MB = "bundle_9f24395b";
 
-// stand-in: a phase's own doors are created and opened as the phase starts and never shut
+// stand-in: a phase's own doors are created and opened as the phase starts and never shut. In the first phase they stand (shut) before the
+// wait for the players, so they are in the world when they open.
 const doors = (...names) => ({
   decls: names.map((n) => ["object", n]),
+  create: names.map((n) => `${n}.create()`).join("\n"),
+  open: names.map((n) => `${n}.set_device_position(1)`).join("\n"),
   text: names.map((n) => `${n}.create()\n${n}.set_device_position(1)`).join("\n"),
 });
 
 function phase(name, region, short, comment, { objectives = [], decls = [], body, ...rest }, door) {
-  return { name, region, short, comment, objectives, ...rest, decls: [...decls, ...(door?.decls ?? [])], body: !door ? body : body.startsWith(READY) ? body.replace(READY, () => `${READY}\n${door.text}`) : `${door.text}\n${body}` };
+  return { name, region, short, comment, objectives, ...rest, decls: [...decls, ...(door?.decls ?? [])], body: !door ? body : body.startsWith(READY) ? body.replace(READY, () => `${door.create}\n${READY}\n${door.open}`) : `${door.text}\n${body}` };
 }
 
 const BAY = doors("bay_entrance_door_object", "bay_exit_door_object", "depot_entrance_door_object");

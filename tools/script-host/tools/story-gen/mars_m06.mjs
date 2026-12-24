@@ -125,7 +125,7 @@ pf_objective_subway_goto.finish()`,
       name: "phase_m06_subway",
       region: "subway",
       short: "the warp gates, the clear",
-      comment: `the subway, slice 176. Two objectives in the order one run of the live capture shows them: kill the warp gates and a generic clear (neither has a trigger of its own). The platform and warp gate squads of ${SUB} (served in that run on the entry to 176, in that order) are placed as the first starts, behind the bundle's triggers (read from the names, ours); the objective is done once they are dead (ours: the gates' own squads, pf_warp_gate1 to 5, never changed in that run and are not written). The last squad that run shows (sq_warpgate5_support_infinite) is placed as the clear starts and the clear is done once it is dead (ours).`,
+      comment: `the subway, slice 176. Two objectives in the order one run of the live capture shows them: kill the warp gates and a generic clear (neither has a trigger of its own). The platform and warp gate squads of ${SUB} (served in that run on the entry to 176, in that order) are placed as the first starts, behind the bundle's triggers (read from the names, ours); the objective is done once they are dead (ours: the gates' own squads, pf_warp_gate1 to 5, never changed in that run and are not written). The last squad that run shows (sq_warpgate5_support_infinite) is placed as the clear starts and the clear is done once it is dead, or 60 s after it is placed: it refills by its name, and what ends the step in the original is not in the game's data (ours).`,
       objectives: ["pf_objective_kill_warp_gates", "pf_objective_generic_clear"],
       encs: [SUB],
       body: `pf_objective_kill_warp_gates.announce()
@@ -311,7 +311,7 @@ def gates_cleared():
 def begin_clear():
     ${beats(e, [["wake", "lane_clear"]])}
 
-${lane(e, "lane_clear", [["place", INFINITE], ["down", INFINITE], 3, ["flag", "clear_done"]])}
+${lane(e, "lane_clear", [["place", INFINITE], ["raw", `sleep_until_timeout(placed_${INFINITE} and ${e.D(INFINITE)}, 60)  # ours: it refills, so the clear does not wait for its end`], 3, ["flag", "clear_done"]])}
 
 def clear_cleared():
     return clear_done`;

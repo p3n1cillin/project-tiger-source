@@ -484,3 +484,7 @@ def open_main():
     device_mind_a_mainroom_lowertubes_3.set_device_position(0.65)
     device_mind_a_mainroom_uppertubes_3.set_device_position(1)
     device_mind_a_mainroom_cores_3.set_device_position(1)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_mind_a_fodder.area_entered()

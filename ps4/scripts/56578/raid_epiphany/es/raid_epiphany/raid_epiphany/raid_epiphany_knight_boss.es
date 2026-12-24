@@ -45,6 +45,169 @@ sequence seq_roar
 timer enrage_timer
 bool boss_dead = false
 bool oculus_done = false
+raid_epiphany_squadwait cw_0
+raid_epiphany_squadwait cw_1
+raid_epiphany_squadwait cw_2
+raid_epiphany_squadwait cw_3
+raid_epiphany_squadwait cw_4
+raid_epiphany_squadwait cw_5
+raid_epiphany_squadwait cw_6
+raid_epiphany_squadwait cw_7
+raid_epiphany_squadwait cw_8
+raid_epiphany_squadwait cw_9
+raid_epiphany_squadwait cw_10
+raid_epiphany_squadwait cw_11
+raid_epiphany_squadwait cw_12
+raid_epiphany_squadwait cw_13
+raid_epiphany_squadwait cw_14
+raid_epiphany_squadwait cw_15
+raid_epiphany_squadwait cw_16
+raid_epiphany_squadwait cw_17
+raid_epiphany_squadwait cw_18
+raid_epiphany_squadwait cw_19
+raid_epiphany_squadwait cw_20
+raid_epiphany_squadwait cw_21
+raid_epiphany_squadwait cw_22
+raid_epiphany_squadwait cw_23
+
+# The wait on a squad (ours, see raid_epiphany_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_wave_1_anchors_1[0]:
+        cw_0.mark()
+    if sq == sq_wave_1_anchors_1[1]:
+        cw_1.mark()
+    if sq == sq_wave_1_anchors_1[2]:
+        cw_2.mark()
+    if sq == sq_wave_1_anchors_2[0]:
+        cw_3.mark()
+    if sq == sq_wave_1_anchors_2[1]:
+        cw_4.mark()
+    if sq == sq_wave_1_anchors_2[2]:
+        cw_5.mark()
+    if sq == sq_wave_2_anchors_1[0]:
+        cw_6.mark()
+    if sq == sq_wave_2_anchors_1[1]:
+        cw_7.mark()
+    if sq == sq_wave_2_anchors_1[2]:
+        cw_8.mark()
+    if sq == sq_wave_2_anchors_2[0]:
+        cw_9.mark()
+    if sq == sq_wave_2_anchors_2[1]:
+        cw_10.mark()
+    if sq == sq_wave_2_anchors_2[2]:
+        cw_11.mark()
+    if sq == sq_wave_3_anchors_1[0]:
+        cw_12.mark()
+    if sq == sq_wave_3_anchors_1[1]:
+        cw_13.mark()
+    if sq == sq_wave_3_anchors_1[2]:
+        cw_14.mark()
+    if sq == sq_wave_3_anchors_2[0]:
+        cw_15.mark()
+    if sq == sq_wave_3_anchors_2[1]:
+        cw_16.mark()
+    if sq == sq_wave_3_anchors_2[2]:
+        cw_17.mark()
+    if sq == sq_wave_4_anchors_1[0]:
+        cw_18.mark()
+    if sq == sq_wave_4_anchors_1[1]:
+        cw_19.mark()
+    if sq == sq_wave_4_anchors_1[2]:
+        cw_20.mark()
+    if sq == sq_wave_4_anchors_2[0]:
+        cw_21.mark()
+    if sq == sq_wave_4_anchors_2[1]:
+        cw_22.mark()
+    if sq == sq_wave_4_anchors_2[2]:
+        cw_23.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_wave_1_anchors_1[0]:
+        return cw_0.gone(sq_wave_1_anchors_1[0], "sq_wave_1_anchors_1[0]", false, "")
+    if sq == sq_wave_1_anchors_1[1]:
+        return cw_1.gone(sq_wave_1_anchors_1[1], "sq_wave_1_anchors_1[1]", false, "")
+    if sq == sq_wave_1_anchors_1[2]:
+        return cw_2.gone(sq_wave_1_anchors_1[2], "sq_wave_1_anchors_1[2]", false, "")
+    if sq == sq_wave_1_anchors_2[0]:
+        return cw_3.gone(sq_wave_1_anchors_2[0], "sq_wave_1_anchors_2[0]", false, "")
+    if sq == sq_wave_1_anchors_2[1]:
+        return cw_4.gone(sq_wave_1_anchors_2[1], "sq_wave_1_anchors_2[1]", false, "")
+    if sq == sq_wave_1_anchors_2[2]:
+        return cw_5.gone(sq_wave_1_anchors_2[2], "sq_wave_1_anchors_2[2]", false, "")
+    if sq == sq_wave_2_anchors_1[0]:
+        return cw_6.gone(sq_wave_2_anchors_1[0], "sq_wave_2_anchors_1[0]", false, "")
+    if sq == sq_wave_2_anchors_1[1]:
+        return cw_7.gone(sq_wave_2_anchors_1[1], "sq_wave_2_anchors_1[1]", false, "")
+    if sq == sq_wave_2_anchors_1[2]:
+        return cw_8.gone(sq_wave_2_anchors_1[2], "sq_wave_2_anchors_1[2]", false, "")
+    if sq == sq_wave_2_anchors_2[0]:
+        return cw_9.gone(sq_wave_2_anchors_2[0], "sq_wave_2_anchors_2[0]", false, "")
+    if sq == sq_wave_2_anchors_2[1]:
+        return cw_10.gone(sq_wave_2_anchors_2[1], "sq_wave_2_anchors_2[1]", false, "")
+    if sq == sq_wave_2_anchors_2[2]:
+        return cw_11.gone(sq_wave_2_anchors_2[2], "sq_wave_2_anchors_2[2]", false, "")
+    if sq == sq_wave_3_anchors_1[0]:
+        return cw_12.gone(sq_wave_3_anchors_1[0], "sq_wave_3_anchors_1[0]", false, "")
+    if sq == sq_wave_3_anchors_1[1]:
+        return cw_13.gone(sq_wave_3_anchors_1[1], "sq_wave_3_anchors_1[1]", false, "")
+    if sq == sq_wave_3_anchors_1[2]:
+        return cw_14.gone(sq_wave_3_anchors_1[2], "sq_wave_3_anchors_1[2]", false, "")
+    if sq == sq_wave_3_anchors_2[0]:
+        return cw_15.gone(sq_wave_3_anchors_2[0], "sq_wave_3_anchors_2[0]", false, "")
+    if sq == sq_wave_3_anchors_2[1]:
+        return cw_16.gone(sq_wave_3_anchors_2[1], "sq_wave_3_anchors_2[1]", false, "")
+    if sq == sq_wave_3_anchors_2[2]:
+        return cw_17.gone(sq_wave_3_anchors_2[2], "sq_wave_3_anchors_2[2]", false, "")
+    if sq == sq_wave_4_anchors_1[0]:
+        return cw_18.gone(sq_wave_4_anchors_1[0], "sq_wave_4_anchors_1[0]", false, "")
+    if sq == sq_wave_4_anchors_1[1]:
+        return cw_19.gone(sq_wave_4_anchors_1[1], "sq_wave_4_anchors_1[1]", false, "")
+    if sq == sq_wave_4_anchors_1[2]:
+        return cw_20.gone(sq_wave_4_anchors_1[2], "sq_wave_4_anchors_1[2]", false, "")
+    if sq == sq_wave_4_anchors_2[0]:
+        return cw_21.gone(sq_wave_4_anchors_2[0], "sq_wave_4_anchors_2[0]", false, "")
+    if sq == sq_wave_4_anchors_2[1]:
+        return cw_22.gone(sq_wave_4_anchors_2[1], "sq_wave_4_anchors_2[1]", false, "")
+    if sq == sq_wave_4_anchors_2[2]:
+        return cw_23.gone(sq_wave_4_anchors_2[2], "sq_wave_4_anchors_2[2]", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_wave_1_anchors_1[0], "sq_wave_1_anchors_1[0]", false, "") or held
+        held = cw_1.observe(sq_wave_1_anchors_1[1], "sq_wave_1_anchors_1[1]", false, "") or held
+        held = cw_2.observe(sq_wave_1_anchors_1[2], "sq_wave_1_anchors_1[2]", false, "") or held
+        held = cw_3.observe(sq_wave_1_anchors_2[0], "sq_wave_1_anchors_2[0]", false, "") or held
+        held = cw_4.observe(sq_wave_1_anchors_2[1], "sq_wave_1_anchors_2[1]", false, "") or held
+        held = cw_5.observe(sq_wave_1_anchors_2[2], "sq_wave_1_anchors_2[2]", false, "") or held
+        held = cw_6.observe(sq_wave_2_anchors_1[0], "sq_wave_2_anchors_1[0]", false, "") or held
+        held = cw_7.observe(sq_wave_2_anchors_1[1], "sq_wave_2_anchors_1[1]", false, "") or held
+        held = cw_8.observe(sq_wave_2_anchors_1[2], "sq_wave_2_anchors_1[2]", false, "") or held
+        held = cw_9.observe(sq_wave_2_anchors_2[0], "sq_wave_2_anchors_2[0]", false, "") or held
+        held = cw_10.observe(sq_wave_2_anchors_2[1], "sq_wave_2_anchors_2[1]", false, "") or held
+        held = cw_11.observe(sq_wave_2_anchors_2[2], "sq_wave_2_anchors_2[2]", false, "") or held
+        held = cw_12.observe(sq_wave_3_anchors_1[0], "sq_wave_3_anchors_1[0]", false, "") or held
+        held = cw_13.observe(sq_wave_3_anchors_1[1], "sq_wave_3_anchors_1[1]", false, "") or held
+        held = cw_14.observe(sq_wave_3_anchors_1[2], "sq_wave_3_anchors_1[2]", false, "") or held
+        held = cw_15.observe(sq_wave_3_anchors_2[0], "sq_wave_3_anchors_2[0]", false, "") or held
+        held = cw_16.observe(sq_wave_3_anchors_2[1], "sq_wave_3_anchors_2[1]", false, "") or held
+        held = cw_17.observe(sq_wave_3_anchors_2[2], "sq_wave_3_anchors_2[2]", false, "") or held
+        held = cw_18.observe(sq_wave_4_anchors_1[0], "sq_wave_4_anchors_1[0]", false, "") or held
+        held = cw_19.observe(sq_wave_4_anchors_1[1], "sq_wave_4_anchors_1[1]", false, "") or held
+        held = cw_20.observe(sq_wave_4_anchors_1[2], "sq_wave_4_anchors_1[2]", false, "") or held
+        held = cw_21.observe(sq_wave_4_anchors_2[0], "sq_wave_4_anchors_2[0]", false, "") or held
+        held = cw_22.observe(sq_wave_4_anchors_2[1], "sq_wave_4_anchors_2[1]", false, "") or held
+        held = cw_23.observe(sq_wave_4_anchors_2[2], "sq_wave_4_anchors_2[2]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("raid_epiphany: no squad report from the game yet in this world: waits hold")
 
 @startup()
 script ss_knight_boss():
@@ -81,33 +244,42 @@ def plates_held():
     return monoliths[0].glyph_held() and monoliths[1].glyph_held() and monoliths[2].glyph_held()
 
 def group_dead(squads):
+    ok = true
     for sq in squads:
-        if sq.alive_count() > 0:
-            return false
-    return true
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 # One shooting round: its two anchor groups, its pair of trash squads and one
 # backfill squad (8 trash and 4 backfill squads over four waves).
 def place_wave(n):
     if n == 1:
         for sq in sq_wave_1_anchors_1:
+            carry_mark(sq)
             sq.place()
         for sq in sq_wave_1_anchors_2:
+            carry_mark(sq)
             sq.place()
     elif n == 2:
         for sq in sq_wave_2_anchors_1:
+            carry_mark(sq)
             sq.place()
         for sq in sq_wave_2_anchors_2:
+            carry_mark(sq)
             sq.place()
     elif n == 3:
         for sq in sq_wave_3_anchors_1:
+            carry_mark(sq)
             sq.place()
         for sq in sq_wave_3_anchors_2:
+            carry_mark(sq)
             sq.place()
     else:
         for sq in sq_wave_4_anchors_1:
+            carry_mark(sq)
             sq.place()
         for sq in sq_wave_4_anchors_2:
+            carry_mark(sq)
             sq.place()
     sq_wave_trash[(n - 1) * 2].place()
     sq_wave_trash[(n - 1) * 2 + 1].place()
@@ -132,8 +304,10 @@ script sc_warpriest():
     boss_spawner_object.create()
     sq_ultra_knight.place()
     for sq in sq_knight_guardian:
+        carry_mark(sq)
         sq.place()
     for sq in sq_glyph_guardian:
+        carry_mark(sq)
         sq.place()
     # community (Destinypedia), unverified: ten minutes; the sources also say
     # four shooting rounds, and disagree. The timer only runs here.

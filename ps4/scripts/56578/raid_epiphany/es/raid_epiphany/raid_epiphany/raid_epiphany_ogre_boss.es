@@ -32,6 +32,68 @@ sequence seq_wave_callout
 player_monitor pm_dark_artifact
 bool boss_dead = false
 int waves_done = 0
+raid_epiphany_squadwait cw_0
+raid_epiphany_squadwait cw_1
+raid_epiphany_squadwait cw_2
+raid_epiphany_squadwait cw_3
+raid_epiphany_squadwait cw_4
+raid_epiphany_squadwait cw_5
+
+# The wait on a squad (ours, see raid_epiphany_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+def carry_mark(sq):
+    if sq == sq_waves[0]:
+        cw_0.mark()
+    if sq == sq_waves[1]:
+        cw_1.mark()
+    if sq == sq_waves[2]:
+        cw_2.mark()
+    if sq == sq_waves[3]:
+        cw_3.mark()
+    if sq == sq_waves[4]:
+        cw_4.mark()
+    if sq == sq_waves[5]:
+        cw_5.mark()
+    pass
+
+def squad_gone(sq):
+    if sq == sq_waves[0]:
+        return cw_0.gone(sq_waves[0], "sq_waves[0]", false, "")
+    if sq == sq_waves[1]:
+        return cw_1.gone(sq_waves[1], "sq_waves[1]", false, "")
+    if sq == sq_waves[2]:
+        return cw_2.gone(sq_waves[2], "sq_waves[2]", false, "")
+    if sq == sq_waves[3]:
+        return cw_3.gone(sq_waves[3], "sq_waves[3]", false, "")
+    if sq == sq_waves[4]:
+        return cw_4.gone(sq_waves[4], "sq_waves[4]", false, "")
+    if sq == sq_waves[5]:
+        return cw_5.gone(sq_waves[5], "sq_waves[5]", false, "")
+    return sq.alive_count() == 0
+
+@startup()
+script carry_clock():
+    n = 0
+    while true:
+        sleep(1)
+        held = false
+        held = cw_0.observe(sq_waves[0], "sq_waves[0]", false, "") or held
+        held = cw_1.observe(sq_waves[1], "sq_waves[1]", false, "") or held
+        held = cw_2.observe(sq_waves[2], "sq_waves[2]", false, "") or held
+        held = cw_3.observe(sq_waves[3], "sq_waves[3]", false, "") or held
+        held = cw_4.observe(sq_waves[4], "sq_waves[4]", false, "") or held
+        held = cw_5.observe(sq_waves[5], "sq_waves[5]", false, "") or held
+        if held:
+            n = n + 1
+            if n >= 60:
+                n = 0
+                print("raid_epiphany: no squad report from the game yet in this world: waits hold")
+
+def group_dead(squads):
+    ok = true
+    for sq in squads:
+        if not squad_gone(sq):
+            ok = false
+    return ok
 
 @startup()
 script ss_ogre_boss():
@@ -59,21 +121,25 @@ script sc_golgoroth():
     o_chamber_spell_controller.create()
     sq_ultra_ogre.place()
     for sq in sq_denial_thrall:
+        carry_mark(sq)
         sq.place()
     for sq in sq_wizard:
+        carry_mark(sq)
         sq.place()
     boss_pool.raise()
     seq_wave_callout.start()
     # Six waves, one exploder squad with each (the bundle has six of both).
     for i in range(0, 6):
+        carry_mark(sq_waves[i])
         sq_waves[i].place()
         sq_exploders[i].place()
-        sleep_until(sq_waves[i].alive_count() == 0)
+        sleep_until(group_dead([sq_waves[i]]))
         waves_done = waves_done + 1
     # The Taken join him at about a quarter health (community (Destinypedia),
     # unverified).
     sleep_until(sq_ultra_ogre__boss.get_health_fraction() < 0.25)
     for sq in sq_denial_taken_thrall:
+        carry_mark(sq)
         sq.place()
     sleep_until(not sq_ultra_ogre__boss.is_alive())
     boss_dead = true
