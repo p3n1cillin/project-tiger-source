@@ -205,7 +205,7 @@ def r3_exit():
 def r3_cinematic():
     r3_adds_due = false
     fallen_intro.play()
-    r3_adds_timer.wake()
+    r3_adds_timer.restart()
 
 script r3_adds_timer():
     sleep(11)

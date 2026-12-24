@@ -254,7 +254,9 @@ def finish():
         if (b.first) { fn(`${p}_first()`, [place(b.first)]); fn(`${p}_first_down()`, [`return ${dead(b.first)}`]); }
         const cine = inst(cutscene, b.cinematic);
         e.bools.push(`${p}_adds_due = false`);
-        fn(`${p}_cinematic()`, [`${p}_adds_due = false`, `${cine}.play()`, `${p}_adds_timer.wake()`]);
+        fn(`${p}_cinematic()`, [`${p}_adds_due = false`, `${cine}.play()`, `${p}_adds_timer.restart()`]);
+        // restart, not wake: a hard wipe builds a faction's script again only if a thread of its own wrote a row, and this one writes
+        // none. Where nothing else did, the timer is still the old one, finished, and wake() would leave the adds never due.
         defs.push(`script ${p}_adds_timer():\n    sleep(${fmt(b.addsAt ?? OURS.addsAfterCue)})\n    ${p}_adds_due = true`);
         fn(`${p}_film_over()`, [`return ${cine}.done()`]);
         fn(`${p}_adds_time()`, [`return ${p}_adds_due`]);

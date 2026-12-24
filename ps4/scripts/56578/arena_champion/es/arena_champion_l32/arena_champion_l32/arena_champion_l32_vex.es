@@ -311,7 +311,7 @@ def r1_pre():
 def r1_cinematic():
     r1_adds_due = false
     vex_intro.play()
-    r1_adds_timer.wake()
+    r1_adds_timer.restart()
 
 script r1_adds_timer():
     sleep(11)
@@ -438,7 +438,7 @@ def r5_exit():
 def r5_cinematic():
     r5_adds_due = false
     vex_intro.play()
-    r5_adds_timer.wake()
+    r5_adds_timer.restart()
 
 script r5_adds_timer():
     sleep(11)

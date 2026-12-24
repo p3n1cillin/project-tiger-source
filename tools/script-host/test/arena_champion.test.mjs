@@ -383,6 +383,28 @@ describe("the boss films of Prison of Elders", { skip: skipReplay }, () => {
   });
 });
 
+// A hard wipe at any point of a boss round, for every film: during the film, after it, and well into the fight.
+describe("a hard wipe after a boss film's start", { skip: skipReplay }, () => {
+  it("still completes the level, for all films at +5, +40 and +75 s", async () => {
+    const stuck = [];
+    let runs = 0;
+    for (const spec of SPECS) {
+      const level = LEVELS.find((l) => l.dest === spec.dest);
+      const bossFilms = (run) => run.films.filter((f) => !/phase_prison_intro/.test(f.name));
+      const base = bossFilms(await replay(level, { filmAfter: 25 }));
+      for (const [i, film] of base.entries()) {
+        for (const after of [5, 40, 75]) {
+          runs += 1;
+          const run = await replay(level, { filmAfter: 25, wipeAt: film.at + after });
+          if (run.wipe.at === undefined || run.completeAt === undefined) stuck.push(`${spec.dest} film ${i + 1} +${after}`);
+        }
+      }
+    }
+    assert.equal(runs, 21, "7 films, 3 moments");
+    assert.deepEqual(stuck, []);
+  });
+});
+
 describe("a hard wipe in Prison of Elders", { skip: skipReplay }, () => {
   it("restarts the round it hit, with the same faction and twist, and the level still completes in order", async () => {
     const level = LEVELS.find((l) => l.level === 35);

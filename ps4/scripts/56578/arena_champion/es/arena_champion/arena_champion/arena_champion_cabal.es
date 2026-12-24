@@ -316,7 +316,7 @@ def r5_exit():
 def r5_cinematic():
     r5_adds_due = false
     cabal_intro.play()
-    r5_adds_timer.wake()
+    r5_adds_timer.restart()
 
 script r5_adds_timer():
     sleep(11)
