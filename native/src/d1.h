@@ -78,6 +78,10 @@ extern Module g_modules[MAX_MODULES];
 extern int g_num_modules;
 Module* d1_module_by_addr(u64 addr);
 u8* d1_near_alloc(u64 near, u32 n);
+u8* d1_near_rw_alloc(u64 near, u32 n);
+void d1_detour_track_code(u64 addr, u32 n);
+int d1_detour_seal(void);
+int d1_detour_is_sealed(void);
 void d1_code_poke(u64 addr, const void* bytes, u32 n);
 int d1_render_height(void);      // loader.c: what the game renders at: 1080, or the raised height it started with
 int d1_detour(u64 va, const u8* span, u32 len, void (*cb)(u64* regs, float* xmm));
@@ -90,6 +94,10 @@ void d1_gpu_gone(const char* what, int vk_result) __attribute__((noreturn));   /
 void d1_guards_install(void);       // d1guard.c
 void d1_ammo_install(void);         // d1ammo.c: using an Ammo Synthesis fills that ammunition
 int d1_local_entity(u32* entity);   // d1tele.c: the local Guardian's entity handle
+void d1_tele_install(void);         // d1tele.c: Game:Main tick hook for queued teleports
+void d1_tele_note_tick_hook(void);  // d1tele.c: notes an existing Game:Main tick caller
+int d1_tele_tick(void);             // d1tele.c: applies any queued teleport on Game:Main
+int d1_tele_status(char* out, int n);
 int d1_guard_fault(u64 rip, u64* rax);  // from the crash handlers: 1 when the fault is handled and the game goes on
 void d1_prompts_install(void);      // d1prompts.c: keys and mouse buttons in the game's prompts
 void d1_prompts_input(int pad);     // which was used last: 0 keyboard or mouse, 1 the controller
@@ -103,15 +111,17 @@ void d1_prompts_report(void);      // logs the symbols drawn as text (with a fra
 void d1_guards_poll(void);
 void d1_rate_boot(void);            // d1rate.c: fixed sim rate + decoupled render rate
 int d1_rate_sim(void);              // d1rate.c: fixed simulation tick rate (Hz)
+int d1_render_cap(void);            // host render limit, zero when uncapped or coupled
 int d1_interp_boot(void);           // d1interp.c: decoupled fixed-sim + interpolated render
 int d1_interp_enabled(void);
 void d1_cloth_tick_boot(void);      // d1interp.c: the cloth step without interpolation
 void d1_mouse_latch_tick(float* in_flight_yaw, float* in_flight_pitch, int reset_only); // d1mouse.c: Phase 4 late-latch
 #include "input_timing.h"
-#define D1_LATE_INPUT_TIMING 1
-typedef struct { u64 yaw_ns, pitch_ns; } MouseTiming;
-MouseTiming d1_mouse_pending_angles(float* pend_yaw, float* pend_pitch, float* in_flight_yaw,
+int d1_mouse_look_active(void);
+// Returns the look state's generation, which d1_mouse_refresh_angles checks.
+u64 d1_mouse_pending_angles(float* pend_yaw, float* pend_pitch, float* in_flight_yaw,
                                     float* in_flight_pitch, int* active_out);
+int d1_mouse_refresh_angles(u64 generation, float* yaw, float* pitch);
 typedef enum {
     D1_INPUT_DEV_NONE = 0,
     D1_INPUT_DEV_KBM = 1,
@@ -130,8 +140,12 @@ enum {
 int d1_mouse_vehicle_ctx(void);
 int d1_mouse_in_vehicle(void);
 int d1_mouse_in_sword(void);
-void d1_mouse_reset_timing(void);
-InputTiming d1_input_take_flip(u64 dcb_array);
+void d1_mouse_focus_lost(void);
+void d1_flip_submitted(u64 dcb_array, u64 gnm_ns);  // for late extraction
+#ifdef __linux__
+void d1_submit_irq(void);
+void d1_submit_eop(u64 gnm_ns, u64 addr, u32 value);
+#endif
 void d1_mem_hugepage_report(void);  // hle_kernel.c
 int d1_vk_device_early(void);       // vk.c
 int d1vk_dmem_back(u64 va, u64 len, int prot);
@@ -333,7 +347,7 @@ int* d1_guest_errno(void);
 int d1_vk_enabled(void);
 int d1_vk_init(void* window);
 int d1_vk_ready(void);
-int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch);
+int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timing);
 const char* const* d1_window_vk_extensions(u32* n);
 int d1_window_vk_surface(void* instance, void* surface_out);
 

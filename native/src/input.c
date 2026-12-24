@@ -1200,7 +1200,7 @@ static void update_relative(void) {
     g_rel = want;
     if (!want) {
         g_mb = 0;
-        d1_mouse_reset_timing();
+        d1_mouse_focus_lost();
     }
 }
 
