@@ -106,6 +106,8 @@ static void* (*pSDL_CreateColorCursor)(void*, int, int);
 static bool (*pSDL_SetCursor)(void*);
 static void* (*pSDL_GetDefaultCursor)(void);
 static void* g_d2_cursor;
+static bool (*pSDL_SavePNG)(void*, const char*);  // SDL 3.4+
+static bool (*pSDL_SaveBMP)(void*, const char*);
 static int local_url_port(const char* e);
 static bool (*pSDL_OpenURL)(const char*);
 static int fullscreen;
@@ -122,6 +124,30 @@ static void set_fullscreen(int on) {
         fullscreen = on;
         d1_log("[input] %s", on ? "fullscreen (F11 for a window)" : "windowed");
     } else d1_log("[input] fullscreen change failed: %s", pSDL_GetError());
+}
+
+#ifdef _WIN32
+// The user folder's path is in the PC's code page (getenv); SDL takes UTF-8. <windows.h> clashes with d1.h.
+__declspec(dllimport) int __stdcall MultiByteToWideChar(unsigned, unsigned long, const char*, int, wchar_t*, int);
+__declspec(dllimport) int __stdcall WideCharToMultiByte(unsigned, unsigned long, const wchar_t*, int, char*, int, const char*, int*);
+#endif
+const char* d1_input_picture_ext(void) { return pSDL_SavePNG ? "png" : "bmp"; }
+// w x h RGB triplets to a picture file (from any thread); 0 on success
+int d1_input_save_picture(const char* path, void* rgb, int w, int h) {
+    bool (*save)(void*, const char*) = pSDL_SavePNG ? pSDL_SavePNG : pSDL_SaveBMP;
+    if (!save || !pSDL_CreateSurfaceFrom || !pSDL_DestroySurface) return -1;
+#ifdef _WIN32
+    wchar_t wide[1024];
+    char utf8[3072];
+    if (!MultiByteToWideChar(0 /* CP_ACP */, 0, path, -1, wide, 1024) ||
+        !WideCharToMultiByte(65001 /* CP_UTF8 */, 0, wide, -1, utf8, sizeof utf8, NULL, NULL)) return -1;
+    path = utf8;
+#endif
+    void* surf = pSDL_CreateSurfaceFrom(w, h, 0x17101803u /* SDL_PIXELFORMAT_RGB24 */, rgb, w * 3);
+    if (!surf) return -1;
+    int ok = save(surf, path);
+    pSDL_DestroySurface(surf);
+    return ok ? 0 : -1;
 }
 
 static int load_sdl(void) {
@@ -151,6 +177,8 @@ static int load_sdl(void) {
     pSDL_SetCursor = dlsym(sdl, "SDL_SetCursor");
     pSDL_GetDefaultCursor = dlsym(sdl, "SDL_GetDefaultCursor");
     pSDL_OpenURL = dlsym(sdl, "SDL_OpenURL");
+    pSDL_SavePNG = dlsym(sdl, "SDL_SavePNG");
+    pSDL_SaveBMP = dlsym(sdl, "SDL_SaveBMP");
     pSDL_WaitEventTimeout = dlsym(sdl, "SDL_WaitEventTimeout");
     pSDL_RumbleGamepad = dlsym(sdl, "SDL_RumbleGamepad");
     {
@@ -645,9 +673,13 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
     int n = 0;
     const bool* k = pSDL_GetKeyboardState(&n);
     if (!k || n < 230) return;
-    // F12 captures the next frame's GPU work; F11 fullscreen on and off
+    // F12 takes a screenshot (D1_CAPTURE_KEY=1: captures the next frame's GPU work instead); F11 fullscreen on and off
     static bool f12_was, fs_was;
-    if (k[69] && !f12_was) d1_capture_request();
+    if (k[69] && !f12_was) {
+        const char* cap = getenv("D1_CAPTURE_KEY");
+        if (cap && !strcmp(cap, "1")) d1_capture_request();
+        else d1_shot_request();
+    }
     f12_was = k[69];
     if (k[68] && !fs_was) set_fullscreen(!fullscreen);
     fs_was = k[68];
@@ -1322,7 +1354,7 @@ shown:
 
     d1_log("[input] window open. F10: settings (keys, mouse, frame rate, FSR, field of view, volume). "
            "WASD move, mouse look, Space jump, Shift sprint, Ctrl crouch, R reload / E interact, C melee, Q grenade, "
-           "F super, 1/2/wheel switch weapon, 3 heavy, Tab Ghost, O orbit, F1/I or Esc character screen, F11 fullscreen, F12 capture");
+           "F super, 1/2/wheel switch weapon, 3 heavy, Tab Ghost, O orbit, F1/I or Esc character screen, F11 fullscreen, F12 screenshot");
     u8 ev[128];
     while (*game_running) {
         while (pSDL_PollEvent(ev)) {
