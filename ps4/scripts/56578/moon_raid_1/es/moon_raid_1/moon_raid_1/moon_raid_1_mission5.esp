@@ -26,6 +26,5 @@ script main():
     raid1_lens_council_obj.announce()
     raid1_lens_council.begin()
     sleep_until(raid1_lens_council.cleared())
-    moon_raid_1_audio.council_done()
     raid1_lens_council_obj.finish()
     sleep(4)

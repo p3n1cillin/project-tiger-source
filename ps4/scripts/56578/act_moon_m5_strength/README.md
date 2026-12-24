@@ -100,7 +100,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - Dialogue lines no phase starts (`seq_d_o1_s03`, `s05`, `s06`, `s07`, `s09`, `seq_d_o2_s02`, `s04`, `s052`) and the nine volumes beside them; checkpoints.
-- The Hellmouth interaction's four binding rows, the climax trigger group's volume and the hazard filter; the lasers, ghosts, orb, explosion and damage void objects of the chamber.
+- The Hellmouth interaction's four binding rows and the hazard filter; the lasers, ghosts, orb, explosion and damage void objects of the chamber.
 - The squads that run does not show change: in the launch tubes bundle the other court, hold-point, gate and end squads; in the Strength bundle the cave thrall, the annex ogre and the cutter; in the chamber bundle `sq_thrall`, `sq_thrall_intro`, `sq_thrall_exploders_a2` and `_b3` and `sq_minibosses_tier2`; the Lower Citadel and Wisdom bundles (not served in that run).
 - The triggers and monitors of the approach and the launch tubes, the firing areas and the squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
@@ -118,3 +118,11 @@ The compile tests need only BullShcript; the replays skip, saying so, without `D
 ## A party already past the spot (ours)
 
 Ours: phases 2, 3 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 7, `main`: on `phase_4_strength.tg_moon_m5_climax_so`

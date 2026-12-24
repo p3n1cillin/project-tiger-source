@@ -21,6 +21,8 @@ act_mars_m05_warbase_interact pf_placement_button_b
 act_mars_m05_warbase_interact pf_placement_button_c
 encounter_handle enc_warbase_m05
 object o_minoeye_cage
+trigger_volume sv_mars_m5_climax_2_so
+trigger_group tg_mars_m5_climax_2_so bind(sv_mars_m5_climax_2_so)
 
 script init(): pass
 
@@ -31,6 +33,7 @@ def user_import():
     pf_placement_button_c.bind_listener("0x0882B95C")
 
 script main():
+    tg_mars_m5_climax_2_so.activate()
     enc_warbase_m05.open_recorded_8()
     # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
     o_minoeye_cage.create()
@@ -51,3 +54,4 @@ script main():
     pf_placement_button_c.disarm()
     pf_placement_button_c.scan(0.1, 4)
     pf_objective_button_c.finish()
+    tg_mars_m5_climax_2_so.deactivate()

@@ -71,11 +71,12 @@ pf_goto_throne.finish()`,
       name: "phase_ketch_kill_captain",
       region: "ketch",
       short: "kill the captain",
-      comment: `the throne room. One objective, kill the captain (squad sq_throne_captain, member __captain, with the throne's squads and the captain's dregs, shanks and vandals, ours). The phase's door object is only opened; its lock-door monitor, boss volumes, respawn volume and trigger group are not written.`,
+      comment: `the throne room. One objective, kill the captain (squad sq_throne_captain, member __captain, with the throne's squads and the captain's dregs, shanks and vandals, ours). The phase's door object is only opened; its lock-door monitor and boss volumes are not written.`,
       objectives: ["pf_kill_captain"],
       encs: [KE],
       body: `pf_kill_captain.announce()
 ${KE}.begin_throne()
+sleep_until(${KE}.captain_placed())
 sleep_until(${KE}.captain_dead())
 pf_kill_captain.finish()`,
     },
@@ -149,7 +150,7 @@ def cleared():
       bundle: KE,
       header: `The ketch: the encounter of phase_ketch_goto_throne and phase_ketch_kill_captain, in the bundle ${KE} (slice set 88). The equipment, hall and control squads (the control room's anchor, servitor and two side squads), the throne's squads and the captain (squad sq_throne_captain, member __captain) with his dregs, shanks and vandals. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Not written: the candy objects (explosive), the squad groups (the rows list no children), the spawn volumes (pt_spawn01, pt_spawn02) and the encounter's AI objective.`,
       body(e) {
-        e.bools.push("throne_done = false");
+        e.bools.push("throne_done = false", "throne_placed = false");
         e.trig("pt_hall", "pt_right_mc", "pt_left_mc", "pt_front_throne", "pt_throne");
         e.member("sq_throne_captain__captain");
         return `def begin_approach():
@@ -172,9 +173,13 @@ script sc_throne():
     ${e.F("sq_throne_front", "sq_throne_back")}
     sleep_until(pt_throne.is_triggered())
     ${e.P("sq_throne_captain", /^sq_captain_/)}
+    throne_placed = true
     wait_fall(sq_throne_captain__captain)
     sleep_until(${e.D(/^sq_captain_/)})
     throne_done = true
+
+def captain_placed():
+    return throne_placed
 
 def captain_dead():
     return throne_done`;

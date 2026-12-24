@@ -126,6 +126,7 @@ def fight(squads):
 script main():
     trigger_volume_ruins.announce()
     enc_ruins_strike1.begin_ledge()
+    enc_ruins_strike1.zones_boss()
     sleep_until(trigger_volume_ruins.reached())
     trigger_volume_ruins.finish()
     kill_squad_ruins.announce()

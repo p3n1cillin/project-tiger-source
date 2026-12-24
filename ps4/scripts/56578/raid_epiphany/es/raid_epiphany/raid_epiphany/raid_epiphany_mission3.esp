@@ -26,6 +26,10 @@ encounter_handle raid_epiphany_control
 int deposits_needed = 10
 int light_deposits = 0
 int dark_deposits = 0
+trigger_volume tv_damage_dark
+trigger_group t_damage_dark bind(tv_damage_dark)
+trigger_volume tv_damage_light
+trigger_group t_damage_light bind(tv_damage_light)
 
 script init(): pass
 
@@ -43,6 +47,8 @@ script main():
     sc_light.wake()
     sc_dark.wake()
     sleep_until(light_deposits >= deposits_needed and dark_deposits >= deposits_needed)
+    t_damage_dark.deactivate()
+    t_damage_light.deactivate()
     no_control_gate_runes.set_device_position(1)
     raid_epiphany_control.reveal_chest()
     sleep_until(pm_quarantine_control.test_any_inside())

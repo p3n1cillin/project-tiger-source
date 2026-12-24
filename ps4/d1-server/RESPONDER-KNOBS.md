@@ -194,6 +194,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_VENDOR_RESETS` | `<repo table>` | override ps4/fixtures/56578/progression/vendor-resets.tsv (vendor reset schedules) |
 | `D1_ACTIVITY_REWARDS` | `<repo table>` | override ps4/fixtures/56578/progression/activity-rewards.tsv (what completing an activity gives) |
 | `D1_ACTIVITY_GLIMMER` | `0` | 1 = completing Prison of Elders (activity indices 27-38) pays 1,000 Glimmer, up to the 25,000 cap, once per run (#1229: what the live captures show); needs D1_STORE=1 |
+| `D1_PRESTIGE_MOTES` | `0` | 1 = every full bar of experience past level 40 (25,000) pays 5 Motes of Light (#1756: what the live captures show); needs D1_STORE=1 |
 | `D1_REWARDS` | `0` | 1 = stream M's reward and growth services answer grant_activity_rewards (placeholders labelled; see notes/ps4-56578-rewards-and-growth-2026-11-05.md) |
 | `D1_REWARDS_SEED` | `<time>` | fixed seed for every reward roll (decimal or 0x hex), so a grant can be replayed |
 | `D1_RAID_LOOT_DRAWS` | `0` | N = a raid encounter's loot list (an items= grant with source=encounter:) gives a Guardian N pieces of the gear its class can use and one of the other pieces (ship, Sparrow, shader, emblem), by a lot of its own for the week, and every stack; 0 = the whole list. Every other list is given whole |

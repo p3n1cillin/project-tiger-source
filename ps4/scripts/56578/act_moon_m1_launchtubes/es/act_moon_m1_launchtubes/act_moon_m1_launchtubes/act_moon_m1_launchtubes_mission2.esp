@@ -22,7 +22,8 @@ nav_point ap_obj_1
 act_moon_m1_launchtubes_objective_nav pf_objective_button_a
 act_moon_m1_launchtubes_objective pf_gen_obj_defend
 nav_point ap_obj_2
-trigger_group tg_m1_accel_combat
+trigger_volume sv_m1_accel_combat
+trigger_group tg_m1_accel_combat bind(sv_m1_accel_combat)
 act_moon_m1_launchtubes_interact pf_placement_button_a
 encounter_handle bundle_2495f541
 

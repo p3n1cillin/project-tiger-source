@@ -32,7 +32,6 @@ script main():
     raid1_lens_bridge_obj.announce()
     raid1_lens_bridge.begin()
     sleep_until(raid1_lens_bridge.cleared())
-    moon_raid_1_audio.bridge_done()
     no_exit_door.set_device_position(1)
     pt_raid1_lens_bridge_complete.reset()
     sleep_until(pt_raid1_lens_bridge_complete.is_triggered())

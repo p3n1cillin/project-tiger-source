@@ -23,6 +23,7 @@ script complete(): pass
 
 script main():
     strike_tracker_tracker.show_arena()
+    strike_tracker_tracker.zones_arena()
     pf_obj_enter_tracker.announce()
     pf_obj_enter_tracker._player_objective.nav_point_activate(ap_boss)  # waypoint: the live capture's
     strike_tracker_tracker.arm_reveal()
@@ -34,6 +35,7 @@ script main():
     pf_carry_initial.arm()
     strike_tracker_tracker.begin_pickup()
     sleep_until(pf_carry_initial.used())
+    strike_tracker_tracker.zones_pickup()
     sleep_until(strike_tracker_tracker.pickup_cleared())
     strike_tracker_tracker.arm_relays()
     strike_tracker_tracker.begin_deliver()
@@ -45,5 +47,6 @@ script main():
     pf_obj_kill_boss._player_objective.nav_point_activate(ap_boss)  # waypoint: by analogy (ours)
     strike_tracker_tracker.begin_boss()
     sleep_until(strike_tracker_tracker.boss_cleared())
+    strike_tracker_tracker.zones_end()
     pf_obj_kill_boss._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_kill_boss.finish()

@@ -108,6 +108,12 @@ def thinned(sq, size, n):
 # their objective as the core phase starts, and the node triggers are read by the phase.
 def begin_core():
     ring_of_blood_aod_floor.raise_floor()
+    ring_of_blood_aod_floor.remove_fire_debuff_toggle.deactivate()
+    ring_of_blood_aod_floor.safe_area_back_toggle.deactivate()
+    ring_of_blood_aod_floor.safe_area_left_toggle.deactivate()
+    ring_of_blood_aod_floor.safe_area_right_toggle.deactivate()
+    ring_of_blood_aod_floor.safe_area_middle_toggle.deactivate()
+    ring_of_blood_aod_floor.safe_area_bottom_toggle.deactivate()
     for sq in [intro_minion1_squad, wall_minion1_squad, wall_minion2_squad, breech_minion1_squad, breech_minion3_squad, breech_anchor1_squad, breech_anchor2_squad, breech_summon1_squad, breech_summon2_squad]:
         sq.set_objective(defend_objective)
     for sq in [shroud_transept_minion0_squad, shroud_transept_taken1_squad, wall_transept_minion0_squad, wall_transept_taken1_squad, breech_transept_minion0_squad, breech_transept_taken1_squad, null_transept_minion0_squad, null_transept_taken1_squad, gateway_minion1_squad, gateway_anchor1_squad, transept_h1_squad]:

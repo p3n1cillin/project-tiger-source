@@ -28,6 +28,7 @@ static void VOPC(int op, int s0, int v1) { W(0x7C000000u | op << 17 | v1 << 9 | 
 static void VOP3(int op, int vd, int s0, int s1, int s2) { W(0xD0000000u | op << 17 | vd); W(s0 | s1 << 9 | s2 << 18); }
 static void VINTRP(int op, int vd, int attr, int chan, int vs) { W(0xC8000000u | vd << 18 | op << 16 | attr << 10 | chan << 8 | vs); }
 static void DS(int op, int vd, int addr, int off) { W(0xD8000000u | op << 18 | off); W(addr | vd << 24); }
+static void MUBUF(int op, int vd, int vidx, int srsrc) { W(0xE0000000u | op << 18 | 1 << 13); W(vidx | vd << 8 | (srsrc / 4) << 16 | 128u << 24); }  // idxen
 static void EXP(int en, int tgt, int done, int v0, int v1, int v2, int v3) {
     W(0xF8000000u | 1 << 12 | done << 11 | tgt << 4 | en);
     W(v0 | v1 << 8 | v2 << 16 | v3 << 24);
@@ -72,6 +73,20 @@ static void build(void) {
     SMRD(10, 8, 4, 0);           // s_buffer_load_dwordx4 s[8:11], s[4:7], 0x0
     SOPP(12, 0x7f);
     VOP2(8, 4, 8, 4);            // v_mul_f32 v4, s8, v4
+    // Bounds of direct loads (D1_DIRECT_VSHARP=1 only: the table path knows no size). Each leaves z (v6) at 1.
+    if (getenv("X8")) {          // x8 on a 16 byte buffer: the first four dwords are read, the rest are zero
+        SMRD(11, 8, 4, 0);       // s_buffer_load_dwordx8 s[8:15], s[4:7], 0x0
+        VOP1(1, 6, 11);          // v_mov_b32 v6, s11   (1)
+        VOP2(3, 6, 12, 6);       // v_add_f32 v6, s12, v6   (the dword past the end)
+    }
+    if (getenv("VERTEX")) {      // stride 12, two records, four dwords each
+        VOP1(1, 30, K1);         // v_mov_b32 v30, 1
+        MUBUF(3, 20, 30, 4);     // buffer_load_format_xyzw v[20:23], v30, s[4:7]: the last record, past its stride
+        VOP1(1, 31, 130);        // v_mov_b32 v31, 2
+        MUBUF(3, 24, 31, 4);     // v[24:27]: index == num_records, zeros
+        VOP2(4, 6, V + 23, 22);  // v_sub_f32 v6, v23, v22   (9 - 8)
+        VOP2(3, 6, V + 24, 6);   // v_add_f32 v6, v24, v6
+    }
     VOPC(4, F1, 2);              // v_cmp_gt_f32 vcc, 1.0, v2   (pixel x < 1: splits every 2x2 quad)
     SOP1(36, 12, VCC);           // s_and_saveexec_b64 s[12:13], vcc
     SOPP(8, 6);                  // s_cbranch_execz +6
@@ -111,8 +126,10 @@ static uint32_t find_mem(VkPhysicalDevice pd, uint32_t bits, VkMemoryPropertyFla
 
 static GcnFlat g_flat[2][GCN_MAX_FLAT];
 static int g_nflat[2];
+static int opt_direct_vsharp(void) { const char* e = getenv("D1_DIRECT_VSHARP"); return e && !strcmp(e, "1"); }
 static VkShaderModule module(VkDevice dev, int stage, const uint32_t* code, int n) {
-    GcnShaderIn in = {.stage = stage, .code = code, .code_dwords = (size_t)n, .ps_input_ena = 0x302, .flatten = getenv("FLAT") != NULL};
+    GcnShaderIn in = {.stage = stage, .code = code, .code_dwords = (size_t)n, .ps_input_ena = 0x302,
+                      .flatten = getenv("FLAT") != NULL, .direct_vsharp = opt_direct_vsharp()};
     GcnShaderOut out;
     if (gcn_translate(&in, &out) || out.unsupported) {
         fprintf(stderr, "translate failed: %s %s\n", out.error, out.unsupported_list);
@@ -166,8 +183,11 @@ int main(int argc, char** argv) {
     vkGetDeviceQueue(dev, 0, 0, &q);
     if (argc > 1) return compile_capture(dev, argv[1]);
 
-    // "guest memory": one buffer, guest address 0x1000 = start of the buffer
-    VkBufferCreateInfo bci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, 0, 0, 0x5000,
+    // "guest memory": one 32 KiB buffer:
+    //   [0x0000..0x3fff] = guest VA 0x1000 (page 0): vsdata, PSTABLE V#, flat blocks, STRADDLE page 0
+    //   [0x4000..0x4fff] = guest VA 0x5000 (page 1): psdata (0x4000), STRADDLE/zero trap (0x4800)
+    //   [0x6000..0x7fff] = GPU page table
+    VkBufferCreateInfo bci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, 0, 0, 0x8000,
                               VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT};
     VkBuffer gbuf;
     CK(vkCreateBuffer(dev, &bci, 0, &gbuf));
@@ -180,10 +200,11 @@ int main(int argc, char** argv) {
     CK(vkAllocateMemory(dev, &mai, 0, &gmem));
     CK(vkBindBufferMemory(dev, gbuf, gmem, 0));
     float* g;
-    CK(vkMapMemory(dev, gmem, 0, 0x5000, 0, (void**)&g));
+    CK(vkMapMemory(dev, gmem, 0, 0x8000, 0, (void**)&g));
+    memset(g, 0, 0x8000);
     float vsdata[4] = {0.25f, 0.5f, 0.75f, 1.0f}, psdata[4] = {2, 2, 2, 1};
     memcpy(g, vsdata, 16);
-    memcpy(g + 4, psdata, 16);
+    memcpy((char*)g + 0x4000, psdata, 16);
     VkBufferDeviceAddressInfo bai = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, 0, gbuf};
     uint64_t gaddr = vkGetBufferDeviceAddress(dev, &bai);
 
@@ -261,22 +282,36 @@ int main(int argc, char** argv) {
     vkCmdBeginRenderPass(cb, &rpbi, VK_SUBPASS_CONTENTS_INLINE);
     vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe);
     uint8_t push[GCN_PUSH_SIZE] = {0};
-    // page table at guest buffer offset 2048 (only page 0 is used): device = guest + (gaddr - 0x1000)
-    uint64_t* table = (uint64_t*)((char*)g + 2048);
-    memset(table, 0, 2048);
-    table[0] = gaddr - 0x1000;  // guest 0x1000 = buffer start
-    uint64_t table_addr = gaddr + 2048;
+    // page table at guest buffer offset 0x6000: device = guest + table[guest >> 14]
+    uint64_t* table = (uint64_t*)((char*)g + 0x6000);
+    memset(table, 0, 0x2000);
+    table[0] = gaddr - 0x1000;  // page 0: guest 0x1000 = buffer start
+    uint64_t ps_dev = gaddr + 0x4000;
+    int direct_vsharp = opt_direct_vsharp() && ps_dev + 16 < (1ull << 47);
+    uint32_t vsharp[4] = {0x5000, 0, 16, 0};
+    float past[3] = {7, 8, 9};  // behind psdata: not to be seen by X8, seen by VERTEX's last record
+    memcpy((char*)g + 0x4010, past, sizeof past);
+    if (direct_vsharp) {
+        // Point page 1 at zeros (0x4800) so only a genuine direct-BDA load reads psdata (2.0f).
+        table[1] = (gaddr + 0x4800) - 0x5000;
+        vsharp[0] = (uint32_t)ps_dev;
+        vsharp[1] = (uint32_t)((ps_dev >> 32) & 0x7fffu) | 0x8000u;
+        if (getenv("VERTEX")) { vsharp[1] |= 12u << 16; vsharp[2] = 2; }
+    } else {
+        table[1] = ps_dev - 0x5000;  // page 1: guest 0x5000 = buffer offset 0x4000
+    }
+    uint64_t table_addr = gaddr + 0x6000;
     memcpy(push, &table_addr, 8);
     uint32_t vs_user[2] = {0x1000, 0};
-    uint32_t ps_user[8] = {0, 0, 0, 0, 0x1010, 0, 16, 0};  // s[4:7] = V# for guest 0x1010
+    uint32_t ps_user[8] = {0, 0, 0, 0, vsharp[0], vsharp[1], vsharp[2], vsharp[3]};  // s[4:7] = V# for psdata
     if (getenv("PSTABLE")) {  // the V# comes from a table at guest 0x1020 instead
-        uint32_t vs[4] = {0x1010, 0, 16, 0};
-        memcpy((char*)g + 0x20, vs, 16);
+        memcpy((char*)g + 0x20, vsharp, 16);
         memset(ps_user, 0, sizeof ps_user);
         ps_user[0] = 0x1020;
     }
     if (getenv("STRADDLE")) {  // the vertex shader's four dwords lie across two guest pages that are not next to each other
-        for (int i = 0x2f00; i < 0x5000; i += 4) g[i / 4] = 9;
+        for (int i = 0x2f00; i < 0x4000; i += 4) g[i / 4] = 9;
+        for (int i = 0x4800; i < 0x5000; i += 4) g[i / 4] = 9;
         memcpy((char*)g + 0x2ffc, vsdata, 4);
         memcpy((char*)g + 0x4800, vsdata + 1, 12);
         table[1] = gaddr + 0x4800 - 0x4000;
@@ -386,7 +421,8 @@ static int compile_capture(VkDevice dev, const char* dir) {
         size_t nd = 0;
         uint32_t* code = loadf(p, &nd);
         if (!code) continue;
-        GcnShaderIn in = {.stage = ps ? GCN_STAGE_PS : GCN_STAGE_VS, .code = code, .code_dwords = nd, .ps_input_ena = 0x302};
+        GcnShaderIn in = {.stage = ps ? GCN_STAGE_PS : GCN_STAGE_VS, .code = code, .code_dwords = nd, .ps_input_ena = 0x302,
+                          .direct_vsharp = opt_direct_vsharp()};
         GcnShaderOut out;
         n++;
         if (gcn_translate(&in, &out)) { printf("%s: translate failed\n", e->d_name); free(code); continue; }

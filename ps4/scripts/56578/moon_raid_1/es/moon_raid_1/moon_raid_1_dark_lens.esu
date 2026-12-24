@@ -19,8 +19,9 @@ def raise():
     o_lens_skybox.set_device_position(0)
     o_throne_static.create()
 
-# He gets up.
+# He gets up. One run of the original has the sky at 0.1 from then on.
 def throne_breaks():
+    o_lens_skybox.set_device_position(0.1)
     o_throne_static.delete_object()
     o_throne_animated.create()
     sleep(0.3)
@@ -42,4 +43,4 @@ def standing():
 
 def dismiss():
     o_lens_attack.delete_object()
-    o_lens_skybox.set_device_position(0)
+    o_lens_skybox.set_device_position(0.1)

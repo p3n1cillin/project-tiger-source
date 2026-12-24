@@ -8,7 +8,7 @@
 // D1_AH_SCRIPTS_OBJECT_STATES), and starts the sidecar of an activity that is not in
 // D1_AH_SCRIPTS_ROWS_ACTIVITIES with all of them empty. With none of them (rowsOn)
 // a session keeps nothing of this file: no verb of it is installed, and every row and
-// every verb is BullShcript's as before.
+// every verb is BullShcript's as before, but for a trigger group bound to a volume (installZoneVerbs, in every activity).
 //
 //   <squad>.count_at_firing_area()  how many stand at the firing area of the squad's task
 //   <squad>.is_engaged()            a member has seen somebody
@@ -312,14 +312,6 @@ function moreOf(bs, self, method, args) {
       if (method === "activate_temperament") return moreTemperaments(bs, self, args[0]);
       if (method === "place" || method === "respawn") reports.onPlacing?.(self.row, method);
       break;
-    case self.types.TriggerGroup:
-      if ((method === "activate" || method === "deactivate") && self.watched) {
-        const { bundle, typeId, typeIndex } = self.watched;
-        const state = { state: method === "activate" ? 1 : 0, volume: { bundle, typeId, typeIndex } };
-        self.writer.set(self.row, { kind: "triggerGroup", state }, `trigger group ${method}()`);
-        return true;
-      }
-      break;
     case self.types.Object:
       if (method === "set_device_position") reports.snapped.delete(reports.itemKey(self.row.bundle, self.row.typeIndex));
       break;
@@ -335,6 +327,25 @@ function moreOf(bs, self, method, args) {
     default:
   }
   return reports.answer(self, method);
+}
+
+const zoneVerbs = new WeakSet();
+
+// In every activity, not only those of D1_AH_SCRIPTS_ROWS_ACTIVITIES: activate() and deactivate() of a trigger group bound
+// to a volume name it. A group bound to none stays BullShcript's. Once per verb table, ahead of installRowReportVerbs.
+export function installZoneVerbs(bs) {
+  if (zoneVerbs.has(bs.nativeRegistry)) return;
+  zoneVerbs.add(bs.nativeRegistry);
+  bs.nativeRegistry.rowVerb(
+    (self) => self.row !== undefined && self.row.typeId === self.types.TriggerGroup && self.watched !== undefined,
+    (self, method) => {
+      if (method !== "activate" && method !== "deactivate") return undefined;
+      const { bundle, typeId, typeIndex } = self.watched;
+      const state = { state: method === "activate" ? 1 : 0, volume: { bundle, typeId, typeIndex } };
+      self.writer.set(self.row, { kind: "triggerGroup", state }, `trigger group ${method}()`);
+      return true;
+    }
+  );
 }
 
 // Once per verb table (it is shared by every runtime of a BullShcript checkout). An undefined answer goes on to
