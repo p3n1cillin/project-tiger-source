@@ -294,6 +294,7 @@ script lane_garage():
     o_sparrow_terminal_cage.set_device_position(1)
     sleep_until(sp_placement_control.used())
     sp_placement_control.disarm()
+    sp_placement_control.scan(0.1, 4)
     o_door.set_device_position(1)
     o_lights.set_device_position(1)
     garage_done = true
@@ -309,6 +310,7 @@ def vent_used():
 
 def vent_disarm():
     sp_placement_vent.disarm()
+    sp_placement_vent.scan(0.1, 3)
 
 def arm_control():
     sp_placement_control.arm()

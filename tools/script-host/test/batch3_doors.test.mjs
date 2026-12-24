@@ -112,12 +112,12 @@ describe("The Last Array's doors on the content export", { skip }, () => {
     assert.equal(logged(messages, /o_auto_door02 .*device position/).length, 1, "the auto door is written once");
     assert.equal(logged(messages, /o_hei_satellite_event_a01 .*device position/).length, 2, "satellite a01: 0, then 1");
     assert.equal(logged(messages, /o_hei_satellite_event_a02 .*device position/).length, 2, "satellite a02: 0, then 1");
-    assert.equal(logged(messages, /obj_placement_m4_o2\._object .*device position/).length, 1, "the console is written once");
+    assert.equal(logged(messages, /obj_placement_m4_o2\._object .*device position/).length, 2, "the console: 0.28, then 1");
     const pos = writes.map((w) => w.position);
     assert.ok(pos.includes(1), "a device reaches 1");
     assert.ok(pos.some((p) => Math.abs(p - 0.28) < 1e-6), "the console reaches 0.28");
     assert.ok(pos.some((p) => p === 0), "the satellites start at 0");
-    assert.equal(writes.length, 7, "gate, auto door, a01 and a02 at 0, console, a01 and a02 at 1");
+    assert.equal(writes.length, 8, "gate, auto door, a01 and a02 at 0, console, a01 and a02 at 1, console at 1");
     // the gate is open from the first phase's start, before anything else is written
     assert.equal(writes[0].position, 1);
     assert.ok(writes[0].t < 2, `the gate opens at the start (${writes[0].t})`);

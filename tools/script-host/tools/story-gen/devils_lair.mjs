@@ -236,6 +236,7 @@ ${drop(1)}
     sleep(2)
     o_ghost_scan_cage_orb.delete_object()
     o_ghost_scan_cage_cyln.delete_object()
+    sp_placement_array._object.set_device_position(1)  # the scan is done
     sleep(1)
 ${drop(2)}
     waves = 3

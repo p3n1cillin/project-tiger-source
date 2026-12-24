@@ -41,6 +41,7 @@ script main():
     pf_placement_button_door.arm()
     sleep_until(pf_placement_button_door.used())
     pf_placement_button_door.disarm()
+    pf_placement_button_door.scan(0.1, 2)
     enc_gatehouse_m05.begin_ambush_door()
     sleep_until(enc_gatehouse_m05.ambush_door_opened())
     pf_objective_button_door.finish()

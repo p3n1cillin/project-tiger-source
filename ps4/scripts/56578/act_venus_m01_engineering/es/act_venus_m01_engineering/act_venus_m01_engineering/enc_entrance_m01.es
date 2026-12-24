@@ -100,12 +100,14 @@ def wait_fall(boss):
 def arm_block():
     o_vex_block_network_a.create()
     pf_vex_block.arm()
+    pf_vex_block._object.set_device_position(0.1)  # it stands at 0.1 until it is used
 
 def block_used():
     return pf_vex_block.used()
 
 def block_disarm():
     pf_vex_block.disarm()
+    pf_vex_block.scan(0.1, 7)
 
 def begin_dummies():
     place_squads([sq_dummies], [])

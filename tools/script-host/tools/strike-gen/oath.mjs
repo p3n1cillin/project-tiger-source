@@ -212,6 +212,11 @@ def midboss_cleared():
       bundle: SI,
       header: `The silo: the encounter of phase_hubsilo and phase_boss, in the bundle ${SI} (slice set 128). Four silo stages, each with its rooms (stage 1: three silo squads and five room squads; stage 4 the last silo squad and rooms 4 and 5), the boss (Korvik, squad sq_oath_boss member __korvik, and the blind ogre, sq_oath_boss_1 member __blind_ogre) with five add squads and fifteen add shank squads, and the scan object. The _b set of each stage is the Hive variant and is not written. Authored from the row names; which room goes with which silo stage is the number in its name, and the order inside a stage is ours. Not written: the chains, the ogre's invulnerability hop-on, the pheromone clouds, the nanite colonies, the seventeen doors (devices), the four boss points, the quarantine volume, the ammo drops and the squad groups (the rows list no children).`,
       extraDecls: ["interactable scan_use"],
+      after: `# The Ghost's scan ends: the object goes to 1 after the use.
+script sc_scan_end():
+    sleep_until(scan_use.is_active())
+    sleep(6)  # ours: the scan's length is not observed
+    o_scanogre.set_device_position(1)`,
       body(e) {
         e.bools.push("silo_done = false", "boss_done = false");
         e.trig("pt_silo2", "pt_silo3", "pt_silo4");
@@ -240,6 +245,7 @@ def silo_cleared():
 def arm_scan():
     o_scanogre.create()
     scan_use.enable_all_players()
+    sc_scan_end.wake()
 
 def scanned():
     return scan_use.is_active()

@@ -3,6 +3,7 @@
 import { READY, build } from "../strike-gen/build.mjs";
 import { HDR, World, comment } from "../strike-gen/lib.mjs";
 import { CUTSCENE_CLASS } from "./batch4_common.mjs";
+import { SCAN_DEFS, SCAN_MEMBERS } from "./common.mjs";
 import { CUTTER_IN, CUTTER_OUT, SHIP_RUNTIME, awaitGone, flyIn, flyOut } from "./moon_ship.mjs";
 
 export const W = "act_moon_m5_strength";
@@ -282,6 +283,7 @@ object _object
 object_filter _object_filter
 activity_flag _activity_flag
 interactable _use
+${SCAN_MEMBERS}
 
 def user_import():
     _use.import_only_bind(_object)
@@ -301,6 +303,8 @@ def disarm():
 
 def used():
     return _use.is_active()
+
+${SCAN_DEFS}
 `;
 
 // ---- the audio bundle ---------------------------------------------------------------------------------------------------------
@@ -701,6 +705,7 @@ tg_moon_m5_climax_so.deactivate()`,
       body: `pf_objective_button_a.announce()
 pf_placement_button_a.arm()
 sleep_until(pf_objective_button_a.is_complete())
+pf_placement_button_a.scan(0.1, 9)
 sleep(${OV.pressToLine})  # open value: from one capture run
 ${AUDIO}.ending_line()
 sleep_until(${AUDIO}.ending_line_done())

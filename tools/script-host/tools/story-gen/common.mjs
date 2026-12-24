@@ -30,19 +30,19 @@ export function listenerBind(world, phaseBundle, phase, placement, listener, pla
 // has bind_listener (and says so). The other worlds' text is unchanged.
 // A console in a bundle that is not the phase's own: the instance and what the mission calls on it (the mission does the
 // waiting: a bundle's threads stop when the party leaves its slice).
-export const consoleEncounter = (world, bundle, id, placement, header) => ({
+export const consoleEncounter = (world, bundle, id, placement, header, scan) => ({
   bundle, id, header,
   extraDecls: [`${world}_interact ${placement}`],
-  body: () => consoleDefs(placement),
+  body: () => consoleDefs(placement, scan),
 });
-export const consoleDefs = (placement) => `def arm_console():
+export const consoleDefs = (placement, scan) => `def arm_console():
     ${placement}.arm()
 
 def console_used():
     return ${placement}.used()
 
 def disarm_console():
-    ${placement}.disarm()`;
+    ${placement}.disarm()${scan ? `\n    if ${placement}.used():\n        ${placement}.scan(${scan.join(", ")})` : ""}`;
 export const consoleWait = (bundle, cap = 180) => `${bundle}.arm_console()
 sleep_until_timeout(${bundle}.console_used(), ${cap})  # stand-in, ours: an unreported use never stops the mission
 ${bundle}.disarm_console()`;
@@ -54,6 +54,21 @@ sleep_until(${bundle}.console_used() or ${place})
 sleep_until_timeout(${bundle}.console_used(), 45)  # stand-in, ours: at most this long when no prompt shows
 ${bundle}.disarm_console()`;
 
+// The members and the methods of the Ghost's scan, for this class and for a world's own interaction class.
+export const SCAN_MEMBERS = `real scan_part = 0
+real scan_seconds = 0`;
+export const SCAN_DEFS = `# The Ghost's scan, as recordings of the original show it: the object goes to a part position when it is used and to 1 when
+# the scan is done. It runs on its own thread: no caller waits for it.
+def scan(part, seconds):
+    scan_part = part
+    scan_seconds = seconds
+    sc_scan.wake()
+
+script sc_scan():
+    _object.set_device_position(scan_part)
+    sleep(scan_seconds)
+    _object.set_device_position(1)`;
+
 export const INTERACT_CLASS = (world, what, opts = {}) => `${HDR.trim()}
 #
 # es\\${world}\\${world}_interact.esu
@@ -64,6 +79,7 @@ object _object
 object_filter _object_filter
 activity_flag _activity_flag
 interactable _use
+${SCAN_MEMBERS}
 
 def user_import():
     _use.import_only_bind(_object)
@@ -86,4 +102,6 @@ def disarm():
 
 def used():
     return _use.is_active()
+
+${SCAN_DEFS}
 `;

@@ -21,13 +21,13 @@
 # for it), so nothing is lowered and every squad is placed and appears at its own spawn points.
 # The auto door (o_auto_door02) is created open (device position 1) and the two satellite objects
 # at 0 as the mission starts (the values are the reference's, the place of the door ours); the
-# satellites go to 1 (3 s apart) once the terminal is made and the o2 console to 0.28 once used;
-# the console's and terminal's flicker is not written. Not written, since neither the rows nor the
-# reference notes say what places them: the other thrall elements (thrall[2] to [4]),
-# sq_hive_assault_thrall_first3, the other troopers and heavies (02c, 03d, heavy01b, 02b, 03b),
-# the sq_t2_* squads, the sniper squad (sq_fallen_sniper01), corridor01c2, the other spawn and
-# pressure monitors (pm_spawn_guards01, pm_hive_anchors_*), the action points, the kill volume and
-# the squad groups (trigger firing is never on the wire).
+# satellites go to 1 (3 s apart) once the terminal is made and the o2 console to 0.28 once used
+# and to 1 once the assault is down; the console's and terminal's flicker is not written. Not
+# written, since neither the rows nor the reference notes say what places them: the other thrall
+# elements (thrall[2] to [4]), sq_hive_assault_thrall_first3, the other troopers and heavies (02c,
+# 03d, heavy01b, 02b, 03b), the sq_t2_* squads, the sniper squad (sq_fallen_sniper01),
+# corridor01c2, the other spawn and pressure monitors (pm_spawn_guards01, pm_hive_anchors_*), the
+# action points, the kill volume and the squad groups (trigger firing is never on the wire).
 
 @activity_bundle("enc_dome_c_m4")
 object o_auto_door02
@@ -345,6 +345,10 @@ def begin_console():
 script sc_o2_console_state():
     sleep_until(obj_placement_m4_o2.used())  # ours: the console shows its state once a player has used it
     obj_placement_m4_o2._object.set_device_position(0.28)
+
+# the Ghost's scan ends once the assault is down: recordings of the original hold the part position through it
+def end_console():
+    obj_placement_m4_o2._object.set_device_position(1)
 
 def begin_assault():
     o_terminal_invis_device.create()

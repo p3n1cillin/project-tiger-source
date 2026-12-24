@@ -73,17 +73,17 @@ for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
       const squad = world.endsWith("com01") ? "sq_office_intro_faction_fight_cabal" : "sq_office_cabal01";
       assert.ok(t.offered("pf_io_door1"));
       assert.ok(!t.placed(squad), "no fight before the use");
-      const before = t.changes("pf_io_door1._object", 4).length;
+      const present = (run) => run.changes("pf_io_door1._object", 4).at(-1).state.present;
       t.use("pf_io_door1");
       t.advance(10);
       assert.ok(t.placed(squad), "the fight starts");
-      assert.equal(t.changes("pf_io_door1._object", 4).length, before, "the console's object stays during the fight");
+      assert.equal(present(t), true, "the console's object stays during the fight");
       t.advance(600);
-      assert.equal(t.changes("pf_io_door1._object", 4).length, before, "no fight ends while its enemies live");
+      assert.equal(present(t), true, "no fight ends while its enemies live");
       won.advance(30);
       won.use("pf_io_door1");
       won.advance(120);
-      assert.ok(won.changes("pf_io_door1._object", 4).length > before, "the console's object goes");
+      assert.equal(present(won), false, "the console's object goes");
     });
 
     // doors 2, 3 and 4, each from its own phase: the lab assist answers the volumes and squads, never a console
@@ -92,11 +92,10 @@ for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
         const t = await start(world, phase, { kinds: new Set(["squad", "trigger"]), seconds: 2 });
         for (let i = 0; i < 1200 && !t.offered(door); i++) t.advance(1);
         assert.ok(t.offered(door), "the console is offered");
-        const before = t.changes(`${door}._object`, 4).length;
         const dummy = door === "pf_io_door3" ? t.changes("o_dummy_door3").length : 0;
         t.use(door);
         t.advance(60); // well inside the 180 s limit
-        assert.ok(t.changes(`${door}._object`, 4).length > before, "the console's object goes");
+        assert.equal(t.changes(`${door}._object`, 4).at(-1).state.present, false, "the console's object goes");
         if (door === "pf_io_door3") assert.ok(t.changes("o_dummy_door3").length > dummy, "and o_dummy_door3");
         assert.ok(t.phases().some((n) => n.startsWith(next)), `${next} starts`);
       });

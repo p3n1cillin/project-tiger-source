@@ -13,6 +13,7 @@
 
 act_venus_m05_vault_objective_nav pf_po_vault_core
 act_venus_m05_vault_interact pf_ia_vault_core
+encounter_handle enc_vault_m05
 
 script init(): pass
 
@@ -21,9 +22,16 @@ script complete(): pass
 def user_import():
     pf_ia_vault_core.bind_listener("0x54B8D9F7")
 
+script sc_core_scanned():
+    sleep_until(enc_vault_m05.defended())
+    pf_ia_vault_core._object.set_device_position(1)
+
 script main():
     pf_po_vault_core.announce()
     pf_ia_vault_core.arm()
+    pf_ia_vault_core._object.set_device_position(0.5)  # it stands at 0.5 until it is used
     sleep_until(pf_ia_vault_core.used())
     pf_ia_vault_core.disarm()
+    pf_ia_vault_core._object.set_device_position(0.5)  # ordered again at the use
+    sc_core_scanned.wake()
     pf_po_vault_core.finish()

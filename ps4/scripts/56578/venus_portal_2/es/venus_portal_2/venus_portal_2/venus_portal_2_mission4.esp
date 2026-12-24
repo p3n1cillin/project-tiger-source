@@ -20,10 +20,12 @@ script main():
     pf_open_door.announce()
     enc_fallen_dock_portal2.arm_terminal()
     sleep_until(enc_fallen_dock_portal2.terminal_used())
+    enc_fallen_dock_portal2.terminal_scan()
     o_fallen_door.create()  # a position written to a device that was never created does not open it
     o_fallen_door.set_device_position(1)
     pf_open_door.finish()
     pf_defend_ghost.announce()
     enc_fallen_dock_portal2.begin_defend()
     sleep_until(enc_fallen_dock_portal2.defend_cleared())
+    enc_fallen_dock_portal2.terminal_scanned()
     pf_defend_ghost.finish()

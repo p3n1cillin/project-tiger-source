@@ -201,7 +201,7 @@ def begin_garage_control():
 ${lane(e, "lane_garage", [
   6, ["prop", "o_garage_holo_control", "create"], 14, ["prop", "o_sparrow_terminal_cage", "create"], ["prop", "o_garage_holo_control", 1], 3,
   ["prop", "o_sparrow_terminal_cage", 1],
-  ["raw", "sleep_until(sp_placement_control.used())"], ["raw", "sp_placement_control.disarm()"],
+  ["raw", "sleep_until(sp_placement_control.used())"], ["raw", "sp_placement_control.disarm()"], ["raw", "sp_placement_control.scan(0.1, 4)"],
   ["prop", "o_door", 1], ["prop", "o_lights", 1], ["flag", "garage_done"],
 ])}
 
@@ -216,6 +216,7 @@ def vent_used():
 
 def vent_disarm():
     sp_placement_vent.disarm()
+    sp_placement_vent.scan(0.1, 3)
 
 def arm_control():
     sp_placement_control.arm()
@@ -261,6 +262,7 @@ def console_used():
 
 def console_disarm():
     sp_placement_console.disarm()
+    sp_placement_console.scan(0.45, 4.5)
 
 def begin_boss():
     ${beats(e, [["wake", "lane_cage"], ["wake", "lane_boss"]])}
@@ -302,7 +304,7 @@ script sc_valley_rest():
     scp_specops_gate.stand()
     scp_specops_overload.stand()
 
-${consoleDefs("scp_placement_monitor")}`;
+${consoleDefs("scp_placement_monitor", [0.1, 14.5])}`;
       },
     },
   ],

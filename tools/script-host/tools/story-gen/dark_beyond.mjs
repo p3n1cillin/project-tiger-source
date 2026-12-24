@@ -97,6 +97,7 @@ pf_objective_button_a.announce()
 pf_placement_button_a.arm()
 sleep_until(pf_placement_button_a.used())
 pf_placement_button_a.disarm()
+pf_placement_button_a.scan(0.1, 4)
 ${ACC}.begin_false_start()
 sleep_until_timeout(${ACC}.west_ship_in(), ${SHIP_CAP})  # open value (ours): a safety net on the reference's wait for the dropship, which has no cap there; the ship is placed 13 s after the press and needs well under the rest to be seen
 sleep(2)
@@ -160,7 +161,9 @@ pf_placement_button_false.arm()
 sleep_until_timeout(pf_placement_button_false.used(), 180)  # stand-in, ours: an unreported use never stops the mission
 pf_placement_button_false.disarm()
 sleep(1)
-sleep(6)
+sleep(3)
+pf_placement_button_false._object.set_device_position(1)  # the recording has no part position for this one
+sleep(3)
 pf_objective_button_false.finish()`,
     },
 
@@ -238,7 +241,7 @@ set_activity_complete()`,
     },
   ],
   encounters: [
-    consoleEncounter(W, TERM, 0xc4e501ec, "pf_placement_m1_terminal", `The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 600 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`),
+    consoleEncounter(W, TERM, 0xc4e501ec, "pf_placement_m1_terminal", `The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 600 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`, [0.3, 10]),
     {
       bundle: ACC,
       id: 0x2495f541,

@@ -24,6 +24,10 @@ script complete(): pass
 def user_import():
     pf_ia_analyze.bind_listener("0x6F75442B")
 
+script sc_analyzed():
+    sleep(5)
+    pf_ia_analyze._object.set_device_position(1)
+
 script main():
     pf_po_analyze.announce()
     pt_dome.reset()
@@ -31,6 +35,7 @@ script main():
     pf_ia_analyze.arm()
     sleep_until(pf_ia_analyze.used())
     pf_ia_analyze.disarm()
+    pf_ia_analyze._object.set_device_position(0.5)  # 1 once the party is told to return
     pf_po_analyze.finish()
     pf_po_defend.announce()
     pf_po_defend._player_objective.nav_point_activate(pf_po_analyze._nav_point)  # waypoint: the live capture's
@@ -39,5 +44,6 @@ script main():
     pf_po_defend._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_po_defend.finish()
     pf_po_return.announce()
+    sc_analyzed.wake()
     sleep_until(pf_po_return.reached())
     pf_po_return.finish()

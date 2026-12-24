@@ -191,6 +191,8 @@ interact_zone.create()
 ${LINK}.arm()
 sleep_until_timeout(${LINK}.used(), 90)  # open value: ours, the prompt has not been seen in game, so the mission goes on
 ${LINK}.disarm()
+if ${LINK}.used():
+    ${LINK}._object.set_device_position(1)  # the recording has no part position for this one
 deploy_link.finish()
 interact_zone.delete_object()
 ${ASL}.link_deployed()`,

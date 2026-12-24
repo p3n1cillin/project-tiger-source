@@ -202,6 +202,7 @@ def console_used():
 
 def console_disarm():
     sp_placement_console.disarm()
+    sp_placement_console.scan(0.45, 4.5)
 
 def begin_boss():
     lane_cage.wake()

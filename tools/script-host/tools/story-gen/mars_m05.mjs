@@ -104,6 +104,7 @@ pf_objective_button_door.announce()
 pf_placement_button_door.arm()
 sleep_until(pf_placement_button_door.used())
 pf_placement_button_door.disarm()
+pf_placement_button_door.scan(0.1, 2)
 ${GATE}.begin_ambush_door()
 sleep_until(${GATE}.ambush_door_opened())
 pf_objective_button_door.finish()`,
@@ -148,6 +149,7 @@ pf_gen_obj_clear.finish()`,
 pf_placement_button_b.arm()
 sleep_until(pf_placement_button_b.used())
 pf_placement_button_b.disarm()
+pf_placement_button_b.scan(0.1, 4)
 pf_objective_button_b.finish()
 pf_kill_boss.announce()
 ${WAR}.begin_boss()
@@ -157,6 +159,7 @@ pf_objective_button_c.announce()
 pf_placement_button_c.arm()
 sleep_until(pf_placement_button_c.used())
 pf_placement_button_c.disarm()
+pf_placement_button_c.scan(0.1, 4)
 pf_objective_button_c.finish()`,
     },
     {
@@ -170,7 +173,7 @@ pf_objective_button_c.finish()`,
     },
   ],
   encounters: [
-    consoleEncounter(W, MESA, 0x77e0c26a, "pf_placement_button", `The mesa: the bundle 0x77e0c26a (slice set 112). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 180 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`),
+    consoleEncounter(W, MESA, 0x77e0c26a, "pf_placement_button", `The mesa: the bundle 0x77e0c26a (slice set 112). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 180 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`, [0.1, 1]),
     {
       bundle: RUB,
       header: `The Rubicon: the bundle ${RUB} (slice set 160). Written: the squads one run of the live capture shows activate on the entry to 160, in that order (the second floor's rear and cover squads, then the three countdown squads), and the three triggers (pt_bubble, pt_countdown, pt_psions, each behind a volume; the countdown trigger starts the countdown squads, read from the name, ours; the other two are declared and not waited on). The other squads of the bundle never changed in that run and are not placed; the dynamics, sequences, firing areas, drop assault paths and squad groups are not written.`,

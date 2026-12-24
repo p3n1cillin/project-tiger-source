@@ -109,6 +109,11 @@ def console_used():
 
 def disarm_console():
     pf_strike_ghost02.disarm()
+    if pf_strike_ghost02.used():
+        # the Ghost's scan: the values and the time between them are one run of the live capture's
+        pf_strike_ghost02._object.set_device_position(0.1)
+        sleep(0.6)
+        pf_strike_ghost02._object.set_device_position(1)
 
 def place_group(squads):
     for sq in squads:

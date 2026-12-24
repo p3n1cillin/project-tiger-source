@@ -80,6 +80,14 @@ def door3_used():
 def disarm_door3():
     pf_io_door3.disarm()
 
+# the Ghost's scan: a part position at the use and 1 when it is done (recordings of the original)
+def scan_door3():
+    if pf_io_door3.used():
+        pf_io_door3._object.set_device_position(0.1)
+
+def end_scan_door3():
+    pf_io_door3._object.set_device_position(1)
+
 def open_door3():
     pf_io_door3._object.delete_object()
     o_dummy_door3.delete_object()

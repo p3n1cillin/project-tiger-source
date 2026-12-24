@@ -162,7 +162,7 @@ set_activity_complete()`,
     },
   ],
   encounters: [
-    consoleEncounter(W, BG, 0x61f2c2cd, "pf_placement_m06_interact", `The battleground: the bundle 0x61f2c2cd (slice set 8). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 180 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`),
+    consoleEncounter(W, BG, 0x61f2c2cd, "pf_placement_m06_interact", `The battleground: the bundle 0x61f2c2cd (slice set 8). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 180 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`, [0.1, 6]),
     {
       bundle: LOB,
       header: `The lobby: the bundle ${LOB} (slice set 96). Written: the south and north squads one run of the live capture shows activate on the entry to 96, in that order, and the seven triggers (pt_s_cloud_spawn, pt_s_mid_spawn, pt_s_back_spawn, pt_n_plat_spawn, pt_n_plat_entered, pt_n_pit_approach, pt_n_pit_mid, each behind a volume; the cloud, back, platform and pit-approach triggers start groups, read from the names, ours; the rest are declared and not waited on). Not written: the squads that never changed in that run (sq_s_cloud3 and its support), the clouds' members, the squad groups, the firing areas and the lobby objectives' encounter rows.`,

@@ -23,3 +23,13 @@ def party_at_garage():
 
 def disarm_console():
     pf_obj_mesa_garage_placement.disarm()
+    if pf_obj_mesa_garage_placement.used():
+        sc_garage_scan.wake()
+
+# the Ghost's scan: the values and the times between them are the live capture's; nothing waits for it
+script sc_garage_scan():
+    pf_obj_mesa_garage_placement._object.set_device_position(0.1)
+    sleep(4.7)
+    pf_obj_mesa_garage_placement._object.set_device_position(0.89)
+    sleep(5)
+    pf_obj_mesa_garage_placement._object.set_device_position(1)

@@ -19,6 +19,7 @@ import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
 import { bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { NamedMembers } from "./named_members.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
+import { ConsoleScans } from "./console_scans.mjs";
 import { RowReports, installRowReportVerbs, rowsOn } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -285,6 +286,7 @@ export class ActivitySession {
         }
         this.kills?.onCleared(items);
         this.defaultTask?.reset();
+        this.consoles?.cleared(items);
         this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" });
       },
       onPhaseStarted: (decl) => this.phaseStarted(decl),
@@ -303,6 +305,9 @@ export class ActivitySession {
       types: this.types,
     });
     if (carriersOn()) dropsRunOn(this.runtime);
+    // The Ghost comes back at every console (src/console_scans.mjs).
+    this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
+      this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
       down: this.squadDown, entered: this.entered, flow: this.reportFlow, stateOnly: this.stateOnly,
     });
@@ -618,6 +623,7 @@ export class ActivitySession {
           this.now = Number(msg.now);
         }
         r.tick();
+        this.consoles?.tick(this.endedSent || r.activityEnded);
         this.assist?.scan();
         this.ticks += 1;
         this.collect();
@@ -833,12 +839,12 @@ export class ActivitySession {
           positionStamp: Number(msg.position_stamp ?? 0),
         });
         break;
-      case "interactable":
-        r.reportInteractableSense(item(msg), {
-          used: Boolean(msg.used),
-          usedStamp: Number(msg.used_stamp ?? 0),
-        });
+      case "interactable": {
+        const sense = { used: Boolean(msg.used), usedStamp: Number(msg.used_stamp ?? 0) };
+        r.reportInteractableSense(item(msg), sense);
+        this.consoles?.interactable(item(msg), sense);
         break;
+      }
       case "capturable":
         r.reportCapturableSense(item(msg), msg.sense ?? {});
         break;
@@ -850,7 +856,9 @@ export class ActivitySession {
         break;
       case "interaction": {
         const names = new Set((msg.names ?? []).map((n) => Number(n) >>> 0));
-        r.reportInteraction((n) => names.has(n >>> 0));
+        const report = () => r.reportInteraction((n) => names.has(n >>> 0));
+        if (this.consoles) this.consoles.interaction(report);
+        else report();
         break;
       }
       case "loot": {
@@ -869,6 +877,7 @@ export class ActivitySession {
         this.entered.clear();
         this.namedMembers?.wiped();
         this.earlyTriggers?.wiped();
+        this.consoles?.forget();
         r.resetCurrentPhase();
         this.kills?.reset();
         this.arena?.reset();

@@ -271,6 +271,13 @@ def arm_button():
 def button_used():
     return sp_placement_button.used()
 
+# the button's scan lasts until the boss: the part position at the use, 1 as the boss objective is done
+def button_scan():
+    sp_placement_button._object.set_device_position(0.1)
+
+def button_scanned():
+    sp_placement_button._object.set_device_position(1)
+
 def begin_boss():
     sc_boss.wake()
 

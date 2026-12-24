@@ -467,6 +467,7 @@ def silo_cleared():
 def arm_scan():
     o_scanogre.create()
     scan_use.enable_all_players()
+    sc_scan_end.wake()
 
 def scanned():
     return scan_use.is_active()
@@ -483,3 +484,9 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# The Ghost's scan ends: the object goes to 1 after the use.
+script sc_scan_end():
+    sleep_until(scan_use.is_active())
+    sleep(6)  # ours: the scan's length is not observed
+    o_scanogre.set_device_position(1)

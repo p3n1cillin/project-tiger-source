@@ -48,6 +48,18 @@ pf_po_enter_bubble.finish()`,
       instances: [[`${W}_interact`, "pf_ia_open_door"]],
       decls: [["object", "o_vault_door"]],
       encs: [AR],
+      defs: `script sc_open_scan():
+    pf_ia_open_door._object.set_device_position(0.2)
+    sleep(2)
+    pf_ia_open_door._object.set_device_position(0.4)
+    sleep(1)
+    pf_ia_open_door._object.set_device_position(0.2)
+    sleep(1)
+    pf_ia_open_door._object.set_device_position(0.4)
+    sleep(1)
+    pf_ia_open_door._object.set_device_position(0.5)
+    sleep(1)
+    pf_ia_open_door._object.set_device_position(1)`,
       body: `o_vault_door.create()  # stands shut until the interaction is used
 o_vault_door.set_device_position(0)
 pf_po_kill_fallen.announce()
@@ -58,6 +70,7 @@ pf_po_open_door.announce()
 pf_ia_open_door.arm()
 sleep_until(pf_ia_open_door.used())
 pf_ia_open_door.disarm()
+sc_open_scan.wake()
 o_vault_door.set_device_position(1)
 pf_po_open_door.finish()`,
     },
@@ -69,10 +82,18 @@ pf_po_open_door.finish()`,
       objectives: ["pf_po_vault_core"],
       instances: [[`${W}_interact`, "pf_ia_vault_core"]],
       userImport: bound("phase_goto_vault"),
+      encs: [VA],
+      // Both recordings: 0.5 at the arm and at the use, 1 only as the terminal's defence completes.
+      defs: `script sc_core_scanned():
+    sleep_until(${VA}.defended())
+    pf_ia_vault_core._object.set_device_position(1)`,
       body: `pf_po_vault_core.announce()
 pf_ia_vault_core.arm()
+pf_ia_vault_core._object.set_device_position(0.5)  # it stands at 0.5 until it is used
 sleep_until(pf_ia_vault_core.used())
 pf_ia_vault_core.disarm()
+pf_ia_vault_core._object.set_device_position(0.5)  # ordered again at the use
+sc_core_scanned.wake()
 pf_po_vault_core.finish()`,
     },
     {
@@ -92,11 +113,13 @@ pf_po_vault_repair1.announce()
 pf_ia_vault_repair1.arm()
 sleep_until(pf_ia_vault_repair1.used())
 pf_ia_vault_repair1.disarm()
+pf_ia_vault_repair1.scan(0.1, 6)
 pf_po_vault_repair1.finish()
 pf_po_vault_repair2.announce()
 pf_ia_vault_repair2.arm()
 sleep_until(pf_ia_vault_repair2.used())
 pf_ia_vault_repair2.disarm()
+pf_ia_vault_repair2.scan(0.1, 6)
 pf_po_vault_repair2.finish()
 pf_po_kill.announce()
 ${VA}.begin_kill()
@@ -104,8 +127,10 @@ sleep_until(${VA}.kill_cleared())
 pf_po_kill.finish()
 pf_po_vault_terminal.announce()
 pf_ia_vault_terminal.arm()
+pf_ia_vault_terminal._object.set_device_position(0.5)  # it stands at 0.5 until it is used
 sleep_until(pf_ia_vault_terminal.used())
 pf_ia_vault_terminal.disarm()
+pf_ia_vault_terminal.scan(0.5, 3)
 pf_po_vault_terminal.finish()`,
     },
     {

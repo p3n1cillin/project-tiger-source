@@ -36,4 +36,5 @@ script main():
     sp_objective_button.announce()
     enc_reactor_m6.arm_button()
     sleep_until(enc_reactor_m6.button_used())
+    enc_reactor_m6.button_scan()
     sp_objective_button.finish()

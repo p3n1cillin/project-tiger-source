@@ -64,3 +64,10 @@ def node_used():
 
 def node_disarm():
     pf_vex_node01.disarm()
+    if pf_vex_node01.used():
+        sc_node_scan.wake()
+
+# The Ghost's scan: recordings of the original order only the node's 1.
+script sc_node_scan():
+    sleep(6)  # ours: the scan's length is not observed
+    pf_vex_node01._object.set_device_position(1)

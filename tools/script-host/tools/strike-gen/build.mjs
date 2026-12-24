@@ -88,7 +88,7 @@ export function build(spec) {
     }
     const header = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${e.bundle}.es\n#\n${comment(e.header)}\n`;
     const helpers = handTuned ? (kit ? withKit(HELPERS, kit) : HELPERS) : armedHelpers(obj, noTasks, kit);
-    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls([...(e.extraDecls ?? []), ...(kit ? [kit.decls] : [])])}\n\n${helpers}${doorText}\n\n${body.trim()}\n`;
+    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls([...(e.extraDecls ?? []), ...(kit ? [kit.decls] : [])])}\n\n${helpers}${doorText}\n\n${body.trim()}${e.after ? `\n\n${e.after}` : ""}\n`;  // e.after stays out of handTuned's probe
     write(path.join(sub, `${e.bundle}.es`), text);
     stats.rows[e.bundle] = enc.rows.rows.length;
     stats.decls ??= {};

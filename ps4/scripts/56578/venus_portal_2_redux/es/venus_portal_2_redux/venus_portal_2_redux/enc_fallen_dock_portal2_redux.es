@@ -114,6 +114,13 @@ def arm_terminal():
 def terminal_used():
     return pf_door_terminal.used()
 
+# the terminal's scan lasts the defence: one run of the live capture has it at 0.4 from the use and at 1 when the defence is over
+def terminal_scan():
+    pf_door_terminal._object.set_device_position(0.4)
+
+def terminal_scanned():
+    pf_door_terminal._object.set_device_position(1)
+
 def begin_defend():
     sc_defend.wake()
 

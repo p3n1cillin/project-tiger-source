@@ -83,6 +83,14 @@ def door1_used():
 def disarm_door1():
     pf_io_door1.disarm()
 
+# the Ghost's scan: a part position at the use and 1 when it is done (recordings of the original)
+def scan_door1():
+    if pf_io_door1.used():
+        pf_io_door1._object.set_device_position(0.2)
+
+def end_scan_door1():
+    pf_io_door1._object.set_device_position(1)
+
 def open_door1():
     pf_io_door1._object.delete_object()
 
@@ -108,6 +116,14 @@ def door2_used():
 
 def disarm_door2():
     pf_io_door2.disarm()
+
+# the Ghost's scan: a part position at the use and 1 when it is done (recordings of the original)
+def scan_door2():
+    if pf_io_door2.used():
+        pf_io_door2._object.set_device_position(0.2)
+
+def end_scan_door2():
+    pf_io_door2._object.set_device_position(1)
 
 def open_door2():
     pf_io_door2._object.delete_object()

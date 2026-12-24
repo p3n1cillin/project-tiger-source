@@ -43,6 +43,10 @@ pobj_approach.finish()`,
       decls: [["object", "o_ghost_forge_interactable"], ["object", "o_ghost_hack"], ["object", "o_circle"], ["object", "o_countdown_hill"]],
       instances: [["interactable", "_use_forge"]],
       userImport: ["_use_forge.import_only_bind(o_ghost_forge_interactable)"],
+      defs: `# the Ghost's scan ends: the forge goes to 1 after the use
+script sc_forge_scan():
+    sleep(6)  # ours: the scan's length is not observed
+    o_ghost_forge_interactable.set_device_position(1)`,
       trigs: ["pt_locate"],
       encs: [HILL],
       body: `pobj_locate.announce()
@@ -52,6 +56,7 @@ pobj_defend.announce()
 o_ghost_forge_interactable.create()
 _use_forge.enable_all_players()
 sleep_until(_use_forge.is_active())
+sc_forge_scan.wake()
 o_ghost_hack.create()
 o_circle.create()
 o_countdown_hill.create()

@@ -64,3 +64,5 @@ def console_used():
 
 def disarm_console():
     pf_placement_m1_terminal.disarm()
+    if pf_placement_m1_terminal.used():
+        pf_placement_m1_terminal.scan(0.3, 10)

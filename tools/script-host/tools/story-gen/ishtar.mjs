@@ -72,17 +72,23 @@ pf_po_secure.finish()`,
       userImport: [listenerBind(W, W, "phase02", "pf_ia_analyze", "pf_po_analyze")].map((b) => b.line),
       trigs: ["pt_dome"],
       encs: [ST],
+      // One run of the live capture: the console reads 1 about 5 s after the return comes up.
+      defs: `script sc_analyzed():
+    sleep(5)
+    pf_ia_analyze._object.set_device_position(1)`,
       body: `pf_po_analyze.announce()
 sleep_until(pt_dome.is_triggered())
 pf_ia_analyze.arm()
 sleep_until(pf_ia_analyze.used())
 pf_ia_analyze.disarm()
+pf_ia_analyze._object.set_device_position(0.5)  # 1 once the party is told to return
 pf_po_analyze.finish()
 pf_po_defend.announce()
 ${ST}.begin_defend()
 sleep_until(${ST}.defended())
 pf_po_defend.finish()
 pf_po_return.announce()
+sc_analyzed.wake()
 sleep_until(pf_po_return.reached())
 pf_po_return.finish()`,
     },

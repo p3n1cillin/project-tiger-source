@@ -59,3 +59,5 @@ def console_used():
 
 def disarm_console():
     pf_placement_m03_button.disarm()
+    if pf_placement_m03_button.used():
+        pf_placement_m03_button.scan(0.89, 6)

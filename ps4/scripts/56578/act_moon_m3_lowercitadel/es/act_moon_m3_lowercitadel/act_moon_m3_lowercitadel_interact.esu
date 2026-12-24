@@ -18,6 +18,8 @@ object _object
 object_filter _object_filter
 activity_flag _activity_flag
 interactable _use
+real scan_part = 0
+real scan_seconds = 0
 
 def user_import():
     _use.import_only_bind(_object)
@@ -41,3 +43,15 @@ def disarm():
 
 def used():
     return _use.is_active()
+
+# The Ghost's scan, as recordings of the original show it: the object goes to a part position when it is used and to 1 when
+# the scan is done. It runs on its own thread: no caller waits for it.
+def scan(part, seconds):
+    scan_part = part
+    scan_seconds = seconds
+    sc_scan.wake()
+
+script sc_scan():
+    _object.set_device_position(scan_part)
+    sleep(scan_seconds)
+    _object.set_device_position(1)

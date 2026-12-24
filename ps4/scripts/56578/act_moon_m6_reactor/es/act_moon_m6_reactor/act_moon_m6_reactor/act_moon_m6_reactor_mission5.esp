@@ -23,5 +23,6 @@ script main():
     enc_reactor_m6.open_doors()
     enc_reactor_m6.begin_boss()
     sleep_until(enc_reactor_m6.boss_cleared())
+    enc_reactor_m6.button_scanned()
     sp_objective_boss._player_objective.nav_point_clear()  # waypoint: the live capture's
     sp_objective_boss.finish()

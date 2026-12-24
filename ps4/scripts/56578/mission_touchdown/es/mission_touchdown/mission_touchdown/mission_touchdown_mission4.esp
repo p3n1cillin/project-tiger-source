@@ -45,6 +45,8 @@ script main():
     deploy_link_placement.arm()
     sleep_until_timeout(deploy_link_placement.used(), 90)  # open value: ours, the prompt has not been seen in game, so the mission goes on
     deploy_link_placement.disarm()
+    if deploy_link_placement.used():
+        deploy_link_placement._object.set_device_position(1)  # the recording has no part position for this one
     deploy_link.finish()
     interact_zone.delete_object()
     bundle_0c6ea3a4.link_deployed()

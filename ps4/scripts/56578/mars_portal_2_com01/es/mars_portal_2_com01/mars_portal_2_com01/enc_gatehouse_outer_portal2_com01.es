@@ -123,6 +123,8 @@ def arm_placement():
 
 def disarm_placement():
     pf_obj_gatehouse_outer_outpost_placement.disarm()
+    if pf_obj_gatehouse_outer_outpost_placement.used():
+        pf_obj_gatehouse_outer_outpost_placement._object.set_device_position(1)  # the live capture has no part position for this one
 
 def placement_used():
     return pf_obj_gatehouse_outer_outpost_placement.used()
