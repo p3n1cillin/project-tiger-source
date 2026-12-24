@@ -1509,7 +1509,7 @@ impl ActivityInstance {
         // ── stream G hook ── the public instance hears which areas the client's game gave up.
         if let ClientMessage::Other { user_defined_type: 32, struct_image } = msg {
             if let (Some(p), Some(&block)) = (self.public.as_mut(), struct_image.first()) {
-                p.gave_up(block);
+                p.gave_up(block, now);
             }
         }
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
@@ -1517,10 +1517,6 @@ impl ActivityInstance {
             self.follow_slice_target(struct_image, now);
             self.track_target_search(struct_image, now);
             self.track_public_session(struct_image);
-            // Before the lists below, so one built from this report has the new sequence number.
-            if let Some(p) = self.public.as_mut() {
-                p.on_area_report(struct_image);
-            }
             // ── stream G hook ── a public instance learns its region from this report.
             let world = self.activity_name.clone();
             match self.public.as_mut().and_then(|p| p.on_slice_report(&world, struct_image, self.ah_id, Some(self.bubble_count as usize).filter(|&n| n > 0), now)) {
@@ -1970,6 +1966,7 @@ impl ActivityInstance {
     /// The areas this member runs of a shared social space, as a frame of authority alone
     /// (`init = 0`), after each list and whenever they change.
     fn cast_grant_due(&mut self, now: Instant) -> Option<AhPush> {
+        self.script_bridge.as_ref()?.give_back(now);
         let table = self.cast_table()??;
         let cast = self.cast.as_mut().filter(|c| c.sent.as_ref() != Some(&table))?;
         let (public, stamp) = (self.public.as_ref()?, self.sensor_stamp.as_mut()?);
@@ -6562,10 +6559,10 @@ mod tests {
         }
     }
 
-    /// An area the client gave up (udt 32) and comes back to is granted again with its next sequence
+    /// An area the client gave up (udt 32) is granted again shortly after with its next sequence
     /// number, and later lists keep it (Vault of Glass: area 28 stayed silent). Synthetic ids.
     #[test]
-    fn a_public_instance_grants_an_area_again_when_the_client_comes_back() {
+    fn a_public_instance_grants_an_area_again_when_the_client_gives_it_up() {
         use crate::public_host::*;
         use crate::public_registry::{InstanceKey, PublicRegistry};
         use std::sync::{Arc, Mutex};
@@ -6622,16 +6619,16 @@ mod tests {
         gave_up(&mut i, 28);
         gave_up(&mut i, 28);
         at(&mut i, 168);
-        assert!(!sent(&mut i, t1), "not while it is elsewhere");
-        // The answer to its report carries the grant; this one is not encoded.
+        assert!(!sent(&mut i, now + Duration::from_millis(300)), "not at once");
         fail.store(true, std::sync::atomic::Ordering::SeqCst);
+        assert!(!sent(&mut i, now + Duration::from_millis(500)), "the grant was not encoded");
+        assert_eq!(newest(), (1, 1, all));
+        assert!(!sent(&mut i, now + Duration::from_secs(1)), "tried again a second later");
+        let again = now + Duration::from_millis(1500);
+        assert!(sent(&mut i, again), "granted again, though it is elsewhere");
+        assert_eq!(newest(), (0, 2, 1 << 28), "that area alone, once for both reports");
         at(&mut i, 224);
-        assert_eq!(newest(), (1, 1, all), "the grant was not encoded");
-        assert!(!sent(&mut i, now + Duration::from_millis(500)), "not at once");
-        let again = now + Duration::from_secs(1);
-        assert!(sent(&mut i, again), "back: granted again");
-        assert_eq!(newest(), (0, 2, 1 << 28), "that area alone, once for the stay");
-        assert!(!sent(&mut i, again));
+        assert!(!sent(&mut i, again), "its return adds nothing");
         assert!(sent(&mut i, t1 + Duration::from_secs(10)), "the repeated list");
         assert_eq!(newest(), (1, 2, all), "it does not go back, and area 21 keeps its own");
         // Another instance starts at 1.
@@ -6744,7 +6741,7 @@ mod tests {
         assert!(runs(&b, 7) && runs(&b, 8), "the owner left: the rest is the other's");
         drop(b);
 
-        // An area given up and come back to gets its next number: alone, for the owner, and never for another.
+        // An area given up gets its next number shortly after: alone, for the owner, and never for another.
         let gave_up = |i: &mut ActivityInstance, area: u8| {
             i.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: vec![area, 0, 0, 0] }, now);
         };
@@ -6752,27 +6749,23 @@ mod tests {
         let seq = |i: &ActivityInstance| {
             i.cast_table().flatten().map_or(0, |t| if t.image[4 + 12] == 0 { 0 } else { u16::from_le_bytes([t.image[4 + 12 + 8], t.image[4 + 12 + 9]]) })
         };
+        let due = now + Duration::from_millis(500);
         let there_and_back = |i: &mut ActivityInstance| {
             in_area(i, 1);
             gave_up(i, 1);
             in_area(i, 2);
-            // What the answer to the last report carries for its game's rows.
-            in_area(i, 1)
-                .into_iter()
-                .filter_map(|p| match p.message {
-                    AhMessage::SensorAuthUpdate { payload } => payload.first().copied(),
-                    _ => None,
-                })
-                .collect::<Vec<_>>()
+            assert_eq!(sent(i, now + Duration::from_millis(300)), None, "not at once");
+            in_area(i, 1);
+            sent(i, due).and_then(|p| p.first().copied())
         };
         let mut c = member(2);
         c.heartbeat_due(later);
         assert!(sent(&mut c, later).is_some(), "its list");
         in_area(&mut c, 1);
         assert_eq!(c.cast_table(), None, "nothing given up yet");
-        assert_eq!(there_and_back(&mut c), [0], "the grant alone");
+        assert_eq!(there_and_back(&mut c), Some(0), "the grant alone");
         assert_eq!(seq(&c), 2);
-        assert_eq!(sent(&mut c, now), None, "once");
+        assert_eq!(sent(&mut c, due), None, "once");
         there_and_back(&mut c);
         assert_eq!(seq(&c), 3);
 
@@ -6782,8 +6775,19 @@ mod tests {
         there_and_back(&mut c);
         assert_eq!((seq(&c), seq(&d)), (4, 0), "the owner");
         in_area(&mut d, 1);
-        there_and_back(&mut d);
+        d.heartbeat_due(later);
+        while sent(&mut d, later).is_some() {} // its list and its share: from here on it is served
+        assert_eq!(there_and_back(&mut d), None);
         assert_eq!((seq(&c), seq(&d)), (4, 0), "not the owner: nothing");
+        // The owner gives the area up and leaves before it is due back: the other gets it, once.
+        in_area(&mut c, 1);
+        gave_up(&mut c, 1);
+        drop(c);
+        in_area(&mut d, 1);
+        let taken = seq(&d);
+        assert_ne!(taken, 0, "the other's now");
+        while sent(&mut d, due).is_some() {}
+        assert_eq!(seq(&d), taken, "nothing more is due");
     }
 
     fn join_with_world(world: ServedWorld, team0_set: Option<&[u16]>, image: &[u8]) -> Option<Vec<u8>> {
