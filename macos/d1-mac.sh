@@ -376,13 +376,13 @@ tower_npcs() { # $1 = the run folder
 # window just closes). A shell under Rosetta says x86_64 on an Apple chip too, so sysctl is asked. A version that cannot be read is let
 # through. Exit 77, as check_drives.
 check_macos() {
-    if [[ "$(uname -s)" == Darwin && "$(uname -m)" == x86_64 && "$(sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 &&
-          "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]]; then
+    if [[ "$(uname -s)" == Darwin && "$(uname -m)" == x86_64 && "$(PATH="$PATH:/usr/sbin" sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 &&
+          "$(PATH="$PATH:/usr/sbin" sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]]; then
         printf 'd1-mac: %s\n' "This Mac has an Intel processor. Project Tiger needs a Mac with an Apple chip (M1 or newer) and macOS 26 or newer." >&2
         exit 77
     fi
     local v; v="$(sw_vers -productVersion 2>/dev/null)" || v=""
-    [[ "${v%%.*}" =~ ^[0-9]+$ ]] && (( ${v%%.*} < 16 )) || return 0     # 15 was followed by 26; macOS 26 calls itself 16 to older programs
+    [[ "${v%%.*}" =~ ^[0-9]+$ ]] && [[ "$v" != 10.16* ]] && (( ${v%%.*} < 16 )) || return 0     # 15 was followed by 26, which calls itself 16 or 10.16 to older programs
     printf 'd1-mac: This Mac runs macOS %s. Project Tiger needs macOS 26 or newer: its graphics driver does not start on older versions. Update macOS, then press Play again.\n' "$v" >&2
     exit 77
 }

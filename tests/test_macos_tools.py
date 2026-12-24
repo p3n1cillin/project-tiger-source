@@ -330,7 +330,7 @@ class OldMacOsTests(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout), (77, ""), r.stderr)
         self.assertEqual(r.stderr.strip(), "d1-mac: This Mac runs macOS 15.7.7. Project Tiger needs macOS 26 or newer: its graphics "
                          "driver does not start on older versions. Update macOS, then press Play again.")
-        for version in ("26.0", "16.0", ""):
+        for version in ("26.0", "16.0", "10.16", ""):
             r = self.check(version)
             self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "started\n", ""), version)
         text = MAC_SH.read_text(encoding="utf-8")
