@@ -9,12 +9,13 @@
 
 #include "d1.h"
 #include "d1rules.h"
+#include "guest_time.h"
 #ifdef _WIN32
 #include "guest_fmt.h"
 #endif
 
 // ==========================================================================================
-// libSceLibcInternal: same x86-64 SysV ABI and struct tm layout as glibc, so forward directly
+// libSceLibcInternal: same x86-64 SysV ABI as glibc, so forward directly (struct tm: guest_time.h)
 // The Guardian name the game signs in as. Project Tiger's servers key the account (and its progress, unlocks
 // and what the Director lets you launch) on it, so it must be the same name the launcher gives the emulator:
 // D1_USER_NAME (set by d1native-emu.sh from D1_PLAYER_NAME or the emulator's users.json), else D1Guardian,
@@ -87,20 +88,13 @@ int li_fflush(void* f) { (void)f; fflush(stderr); return 0; }
 HLE(libSceLibcInternal, time)
 s64 li_time(s64* t) { s64 v = time(NULL); if (t) *t = v; return v; }
 HLE(libSceLibcInternal, gmtime)
-struct tm* li_gmtime(const s64* t) { time_t v = *t; return gmtime(&v); }
+GTm* li_gmtime(const s64* t) { static __thread GTm g; struct tm b; time_t v = *t; return guest_tm(&g, gmtime_r(&v, &b), v); }
 HLE(libSceLibcInternal, localtime)
-struct tm* li_localtime(const s64* t) { time_t v = *t; return localtime(&v); }
+GTm* li_localtime(const s64* t) { static __thread GTm g; struct tm b; time_t v = *t; return guest_tm(&g, localtime_r(&v, &b), v); }
 HLE(libSceLibcInternal, gmtime_s)
-struct tm* li_gmtime_s(const s64* t, struct tm* out) {
-    time_t v = *t;
-#ifdef _WIN32
-    return gmtime_s(out, &v) ? NULL : out;   // shortcut: struct tm has no tm_gmtoff/tm_zone here, unlike the PS4's
-#else
-    return gmtime_r(&v, out);
-#endif
-}
+GTm* li_gmtime_s(const s64* t, GTm* out) { struct tm b; time_t v = *t; return guest_tm(out, gmtime_r(&v, &b), v); }
 HLE(libSceLibcInternal, mktime)
-s64 li_mktime(struct tm* tm) { return mktime(tm); }
+s64 li_mktime(GTm* g) { s64 v = mktime(&g->t); if (v != -1) guest_tm(g, &g->t, v); return v; }
 HLE(libSceLibcInternal, __cxa_finalize)
 void li_cxa_finalize(void* d) { (void)d; }
 

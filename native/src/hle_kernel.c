@@ -28,6 +28,7 @@
 #include <x86intrin.h>
 
 #include "d1.h"
+#include "guest_time.h"
 
 void d1_install_altstack(void);
 
@@ -206,27 +207,32 @@ static int map_clock(int id) {
     }
 }
 HLE(libkernel, clock_gettime)
-int hle_clock_gettime(int id, struct timespec* ts) {
+int hle_clock_gettime(int id, GTime* ts) {
+    struct timespec t;
     int c = map_clock(id);
     if (c < 0) return posix_fail(EINVAL);
-    clock_gettime(c, ts);
+    clock_gettime(c, &t);
+    guest_ts(ts, t);
     return 0;
 }
 HLE(libScePosix, clock_gettime)
-int hle_posix_clock_gettime(int id, struct timespec* ts) { return hle_clock_gettime(id, ts); }
+int hle_posix_clock_gettime(int id, GTime* ts) { return hle_clock_gettime(id, ts); }
 HLE(libkernel)
-s32 sceKernelClockGettime(int id, struct timespec* ts) {
-    int c = map_clock(id);
-    if (c < 0) return KERR(BSD_EINVAL);
-    clock_gettime(c, ts);
-    return 0;
+s32 sceKernelClockGettime(int id, GTime* ts) {
+    return hle_clock_gettime(id, ts) ? KERR(BSD_EINVAL) : 0;
 }
 HLE(libkernel, gettimeofday)
-int hle_gettimeofday(struct timeval* tv, void* tz) { (void)tz; gettimeofday(tv, NULL); return 0; }
+int hle_gettimeofday(GTime* tv, void* tz) {
+    struct timeval t;
+    (void)tz;
+    gettimeofday(&t, NULL);
+    if (tv) guest_tv(tv, t);
+    return 0;
+}
 HLE(libScePosix, gettimeofday)
-int hle_posix_gettimeofday(struct timeval* tv, void* tz) { return hle_gettimeofday(tv, tz); }
+int hle_posix_gettimeofday(GTime* tv, void* tz) { return hle_gettimeofday(tv, tz); }
 HLE(libkernel)
-s32 sceKernelGettimeofday(struct timeval* tv) { gettimeofday(tv, NULL); return 0; }
+s32 sceKernelGettimeofday(GTime* tv) { return hle_gettimeofday(tv, NULL); }
 HLE(libkernel)
 s32 sceKernelGettimezone(void* tz) { if (tz) memset(tz, 0, 8); return 0; }
 
@@ -296,8 +302,11 @@ int hle_posix_usleep(u32 us) { WS("usleep", (us_sleep(us), 0)); return 0; }
 HLE(libkernel)
 s32 sceKernelSleep(u32 s) { sleep(s); return 0; }
 HLE(libkernel, nanosleep)
-int hle_nanosleep(const struct timespec* rq, struct timespec* rm) {
-    return WS("nanosleep", nanosleep(rq, rm)) ? posix_fail(errno) : 0;
+int hle_nanosleep(const struct timespec* rq, GTime* rm) {
+    struct timespec left = {0};
+    int r = WS("nanosleep", nanosleep(rq, &left)) ? posix_fail(errno) : 0;
+    if (r && rm && guest_errno == BSD_EINTR) guest_ts(rm, left);  // only a sleep that was cut short says what is left
+    return r;
 }
 
 static void abs_after_us(clockid_t c, u64 us, struct timespec* ts) {

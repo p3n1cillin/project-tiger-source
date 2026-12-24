@@ -35,6 +35,12 @@ int d1w_nanosleep(const struct timespec* rq, struct timespec* rm);
 #define clock_gettime d1w_clock_gettime
 #define clock_nanosleep d1w_clock_nanosleep
 #define nanosleep d1w_nanosleep
+static inline struct tm* d1w_gmtime(const time_t* t, struct tm* out) { return gmtime_s(out, t) ? NULL : out; }
+static inline struct tm* d1w_localtime(const time_t* t, struct tm* out) { return localtime_s(out, t) ? NULL : out; }
+#undef gmtime_r
+#undef localtime_r
+#define gmtime_r d1w_gmtime
+#define localtime_r d1w_localtime
 
 // ---- locks: Windows' own. winpthreads' timed waits overshoot: 1 ms took 11 ms and 3 ms took 6 (measured with the
 // 0.5 ms timer set), so a game thread that naps until its next frame overslept it.

@@ -27,6 +27,7 @@
 #include <unistd.h>
 
 #include "d1.h"
+#include "guest_time.h"
 
 #ifdef _WIN32
 #define D1_OSFD(f) ((int)d1n_native(f))  // OpenSSL wants the SOCKET
@@ -128,7 +129,11 @@ HLE(libSceNet)
 s32 sceNetPoolDestroy(s32 id) { return 0; }
 HLE(libSceNet)
 s32 sceNetGetMacAddress(u8* mac, s32 flags) {
-    static const u8 m[6] = {0x02, 0xd1, 0x4e, 0x41, 0x54, 0x01};
+    // The game tells the machines of a fireteam apart by this: with equal ones the second player loads for ever.
+    // Together: made from the player's address, as the emulator does.
+    u32 self = d1_net_self();
+    u8 m[6] = {0x02, 0xd1, 0x4e, 0x41, 0x54, 0x01};
+    if (self) { m[1] = 0; m[2] = (u8)(self >> 24); m[3] = (u8)(self >> 16); m[4] = (u8)(self >> 8); m[5] = (u8)self; }
     memcpy(mac, m, 6);
     return 0;
 }
@@ -1282,17 +1287,32 @@ int px_getpeername(int s, u8* a, u32* l) { return name_common(s, a, l, 1); }
 HLE(libScePosix, setsockopt)
 int px_setsockopt(int s, int level, int opt, const void* v, u32 len) {
     if (level == 0xffff && (opt == 0x1005 || opt == 0x1006)) {
-        if (setsockopt(s, SOL_SOCKET, opt == 0x1005 ? SO_SNDTIMEO : SO_RCVTIMEO, v, sizeof(struct timeval)))
+        if (!v || len < sizeof(GTime)) return px_fail(v ? EINVAL : EFAULT);
+        struct timeval tv = host_tv(v);
+        if (setsockopt(s, SOL_SOCKET, opt == 0x1005 ? SO_SNDTIMEO : SO_RCVTIMEO, &tv, sizeof tv))
             return px_fail(errno);
         return 0;
     }
     return px_ret(sceNetSetsockopt(s, level, opt, v, len));
 }
 HLE(libScePosix, getsockopt)
-int px_getsockopt(int s, int level, int opt, void* v, u32* len) { return px_ret(sceNetGetsockopt(s, level, opt, v, len)); }
-// FreeBSD and glibc agree on fd_set (a bit per descriptor, 1024 of them) and struct timeval
+int px_getsockopt(int s, int level, int opt, void* v, u32* len) {
+    if (level == 0xffff && (opt == 0x1005 || opt == 0x1006)) {
+        struct timeval tv;
+        socklen_t l = sizeof tv;
+        if (!v || !len || *len < sizeof(GTime)) return px_fail(v && len ? EINVAL : EFAULT);
+        if (getsockopt(s, SOL_SOCKET, opt == 0x1005 ? SO_SNDTIMEO : SO_RCVTIMEO, &tv, &l)) return px_fail(errno);
+        guest_tv(v, tv);
+        *len = sizeof(GTime);
+        return 0;
+    }
+    return px_ret(sceNetGetsockopt(s, level, opt, v, len));
+}
+// FreeBSD and glibc agree on fd_set (a bit per descriptor, 1024 of them)
 HLE(libScePosix, select)
-int px_select(int n, fd_set* r, fd_set* w, fd_set* e, struct timeval* tv) {
+int px_select(int n, fd_set* r, fd_set* w, fd_set* e, GTime* wait) {
+    struct timeval t, *tv = NULL;
+    if (wait) { t = host_tv(wait); tv = &t; }
 #ifdef _WIN32
     // the guest fd_set is a bit per descriptor; only sockets can be waited on (anything else counts as not ready)
     u8* gr = (u8*)r; u8* gw = (u8*)w;
@@ -1306,7 +1326,12 @@ int px_select(int n, fd_set* r, fd_set* w, fd_set* e, struct timeval* tv) {
     if (gr) memset(gr, 0, 128);
     if (gw) memset(gw, 0, 128);
     if (e) memset(e, 0, 128);
-    int res = WSAPoll(p, k, tv ? (int)(tv->tv_sec * 1000 + tv->tv_usec / 1000) : -1);
+    if (!k) { // Winsock refuses an empty list; select() with nothing to wait on is a sleep
+        if (!tv) return px_fail(EBADF); // without a limit: a socket that was closed meanwhile
+        nanosleep(&(struct timespec){tv->tv_sec, tv->tv_usec * 1000}, NULL);
+        return 0;
+    }
+    int res = WSAPoll(p, k, tv ? tv_ms(*tv) : -1);
     if (res < 0) return px_fail(EINVAL);
     res = 0;
     for (int i = 0; i < k; i++) {

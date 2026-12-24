@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The two parts of the Windows build that run anywhere: the game's printf formatter and the tick conversion.
+// The parts of the Windows build that run anywhere: the game's printf formatter, its time structures and the tick conversion.
 #ifdef NDEBUG
 #error This standalone regression requires assertions; compile with -UNDEBUG.
 #endif
 #include <assert.h>
+#include <dirent.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <string.h>
 
 #include "d1_ticks.h"
 #include "guest_fmt.h"
+#include "guest_time.h"
 
 static __attribute__((sysv_abi)) int fmt(char* b, size_t n, const char* f, ...) {
     __builtin_sysv_va_list ap;
@@ -18,6 +21,46 @@ static __attribute__((sysv_abi)) int fmt(char* b, size_t n, const char* f, ...) 
     return r;
 }
 #define IS(want, ...) do { int r = fmt(b, sizeof b, __VA_ARGS__); assert(!strcmp(b, want) && r == (int)strlen(want)); } while (0)
+
+// Windows' time structures are smaller than the game's (guest_time.h). So in what the game calls (src/hle_*.c) no parameter may be the
+// host's struct timeval, struct tm or time_t, nor a struct timespec it writes into (reading the game's is fine: the nanoseconds fit the
+// lower half), and nowhere there may a pointer be cast to one.
+static int host_time(const char* file) {
+    static char src[1 << 20], sig[4096];
+    static const char* const T[] = {"time_t", "struct timespec"};
+    static const char* const never[] = {"struct timeval*", "struct timeval const*", "sizeof(struct timeval", "struct tm*", "struct tm const*", "sizeof(struct tm)"};
+    int bad = 0;
+    size_t n = 0;
+    FILE* f = fopen(file, "rb");
+    assert(f);
+    for (int c; (c = fgetc(f)) != EOF;) { // comments go, runs of blanks become one
+        if (n > 0 && src[n - 1] == '/' && c == '/') { n--; while ((c = fgetc(f)) != EOF && c != '\n') {} }
+        if (c == ' ' || c == '\t' || c == '\r' || c == '\n') { if (n && src[n - 1] == ' ') continue; c = ' '; }
+        if (c == '*' && n && src[n - 1] == ' ') n--;
+        assert(n < sizeof src - 1);
+        src[n++] = (char)c;
+    }
+    src[n] = 0;
+    fclose(f);
+    for (int t = 0; t < 6; t++) // a pointer to one of Windows' own can only point at the game's memory
+        if (strstr(src, never[t])) fprintf(stderr, "%s: %s\n", file, never[t]), bad++;
+    for (int t = 0; t < 2; t++) {
+        size_t l = strlen(T[t]);
+        for (char* p = src; (p = strstr(p, "HLE(")); p++) { // the signature: from the name's ")" to the body
+            char* a = strchr(p, ')');
+            size_t len = a ? strcspn(a, "{;") : 0;
+            if (!len || len >= sizeof sig) continue;
+            memcpy(sig, a, len); sig[len] = 0;
+            for (char* q = sig; (q = strstr(q, T[t])); q += l)
+                if (q[l] == '*' || q[l] == ' ') if (t < 1 || q - sig < 6 || strncmp(q - 6, "const ", 6)) fprintf(stderr, "%s: %s\n", file, sig), bad++;
+        }
+        for (char* p = src; (p = strstr(p, T[t])); p += l) { // "(time_t*)", "(const struct timespec*)"
+            char* a = p - 6 >= src && !strncmp(p - 6, "const ", 6) ? p - 6 : p;
+            if (a > src && a[-1] == '(' && !strncmp(p + l + (p[l] == ' '), "*)", 2)) fprintf(stderr, "%s: cast %.40s\n", file, a - 1), bad++;
+        }
+    }
+    return bad;
+}
 
 int main(void) {
     char b[256];
@@ -46,4 +89,26 @@ int main(void) {
     assert(t.tv_sec == 30 * 86400 && t.tv_nsec == 123456700);
     d1_ticks_to_ts(400ull * 86400 * 3579545 + 3579544, 3579545, &t);
     assert(t.tv_sec == 400 * 86400 && t.tv_nsec == 999999720);
+
+    GTime g;
+    memset(&g, 0xa5, sizeof g);  // what the game's stack held before the call
+    guest_ts(&g, t);
+    assert(sizeof g == 16 && g.sec == 400 * 86400 && g.frac == 999999720);
+    memset(&g, 0xa5, sizeof g);
+    guest_tv(&g, (struct timeval){.tv_sec = 1798084939, .tv_usec = 999999});
+    assert(g.sec == 1798084939 && g.frac == 999999);
+    struct timeval h = host_tv(&(GTime){2, 250000});
+    assert(h.tv_sec == 2 && h.tv_usec == 250000);
+    int files = 0, bad = 0;
+    DIR* d = opendir("src");
+    assert(d);
+    for (struct dirent* e; (e = readdir(d));) {
+        size_t l = strlen(e->d_name);
+        char path[300];
+        if (strncmp(e->d_name, "hle_", 4) || strcmp(e->d_name + l - 2, ".c")) continue;
+        snprintf(path, sizeof path, "src/%s", e->d_name);
+        bad += host_time(path), files++;
+    }
+    closedir(d);
+    assert(files >= 5 && !bad);
 }

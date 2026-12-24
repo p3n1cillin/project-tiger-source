@@ -50,7 +50,7 @@ check-interp: build/interp_test build/preview_test build/input_latency_test buil
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
 	    env -i ./build/display_cap_test "$$tmp"
 
-build/win_compat_test: tools/win_compat_test.c src/guest_fmt.h src/d1_ticks.h
+build/win_compat_test: tools/win_compat_test.c src/guest_fmt.h src/guest_time.h src/d1_ticks.h $(wildcard src/hle_*.c)
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $<
 
