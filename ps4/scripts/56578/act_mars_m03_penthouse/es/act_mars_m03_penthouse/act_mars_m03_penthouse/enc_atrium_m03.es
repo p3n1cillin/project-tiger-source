@@ -174,7 +174,7 @@ def thinned(sq, size, n):
 # 56578: that build's folder holds only its header; the task hashes are rows of this build's objectives). The doors of the lift shafts and the portal start
 # open or shut by the table below, the first two office squads are out at once, the others at their triggers.
 def begin_office():
-    for sq in [sq_office_cabal_support1, sq_office_cabal_support2, sq_office_cabal_support3, sq_office_cabal_support4, sq_office_cabal_support5, sq_office_cabal_support6]:
+    for sq in [sq_office_cabal_support1, sq_office_cabal_support2, sq_office_cabal_support3, sq_office_cabal_support5]:
         sq.set_objective(obj_atrium_m03_office)
     o_dummy_door_low.set_device_position(1)
     o_dummy_up_ele_door_ne.create()
@@ -238,7 +238,7 @@ script lane_office_trail():
     sq_office_cabal_support2.set_task("0xE11B49CF")
 
 def begin_atrium():
-    for sq in [sq_atrium_dn_cabal_support1, sq_atrium_dn_cabal_support2, sq_atrium_dn_cabal_support3, sq_atrium_dn_cabal_support4, sq_atrium_dn_vex_cloud1, sq_atrium_dn_vex_cloud2, sq_atrium_dn_vex_anchor1, sq_atrium_dn_vex_support1, sq_atrium_dn_vex_support2, sq_atrium_up_cabal_anchor1, sq_atrium_up_cabal_support1, sq_atrium_up_cabal_support2, sq_atrium_up_cabal_support3]:
+    for sq in [sq_atrium_dn_cabal_support1, sq_atrium_dn_cabal_support3, sq_atrium_dn_cabal_support4, sq_atrium_dn_vex_cloud1, sq_atrium_dn_vex_cloud2, sq_atrium_dn_vex_anchor1, sq_atrium_dn_vex_support1, sq_atrium_dn_vex_support2, sq_atrium_up_cabal_anchor1, sq_atrium_up_cabal_support1, sq_atrium_up_cabal_support2, sq_atrium_up_cabal_support3]:
         sq.set_objective(obj_atrium_m03_atrium)
     lane_atrium_down.wake()
     lane_atrium_up.wake()

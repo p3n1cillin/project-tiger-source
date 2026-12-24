@@ -77,7 +77,6 @@ trigger_volume tv_lower_exit_1
 player_trigger pt_lower_exit_1 bind(tv_lower_exit_1)
 trigger_volume tv_lower_exit_2
 player_trigger pt_lower_exit_2 bind(tv_lower_exit_2)
-mars_portal_3_com01_squadwait cw_0
 mars_portal_3_com01_squadwait cw_1
 mars_portal_3_com01_squadwait cw_2
 mars_portal_3_com01_squadwait cw_3
@@ -102,13 +101,9 @@ mars_portal_3_com01_squadwait cw_21
 mars_portal_3_com01_squadwait cw_22
 mars_portal_3_com01_squadwait cw_23
 mars_portal_3_com01_squadwait cw_24
-mars_portal_3_com01_squadwait cw_25
 mars_portal_3_com01_squadwait cw_26
-mars_portal_3_com01_squadwait cw_27
-mars_portal_3_com01_squadwait cw_28
 mars_portal_3_com01_squadwait cw_29
 mars_portal_3_com01_squadwait cw_30
-mars_portal_3_com01_squadwait cw_31
 mars_portal_3_com01_squadwait cw_32
 mars_portal_3_com01_squadwait cw_33
 mars_portal_3_com01_squadwait cw_34
@@ -124,8 +119,6 @@ device d_original_door
 device d_taken_door
 object o_lowergarden_door
 def carry_mark(sq):
-    if sq == sq_initial_vex_left_1:
-        cw_0.mark()
     if sq == sq_initial_vex_left_2:
         cw_1.mark()
     if sq == sq_initial_vex_right_1:
@@ -174,20 +167,12 @@ def carry_mark(sq):
         cw_23.mark()
     if sq == sq_taken_stealth_b_1:
         cw_24.mark()
-    if sq == sq_taken_stealth_b_2:
-        cw_25.mark()
     if sq == sq_taken_stealth_b_3:
         cw_26.mark()
-    if sq == sq_taken_sniper_b_1:
-        cw_27.mark()
-    if sq == sq_taken_sniper_b_2:
-        cw_28.mark()
     if sq == sq_taken_sniper_b_3:
         cw_29.mark()
     if sq == sq_taken_blight_boss_1:
         cw_30.mark()
-    if sq == sq_taken_blight_boss_2:
-        cw_31.mark()
     if sq == sq_taken_exit_c_1:
         cw_32.mark()
     if sq == sq_taken_exit_c_2:
@@ -209,8 +194,6 @@ def carry_mark(sq):
     pass
 
 def squad_gone(sq):
-    if sq == sq_initial_vex_left_1:
-        return cw_0.gone(sq_initial_vex_left_1, "sq_initial_vex_left_1", false, "")
     if sq == sq_initial_vex_left_2:
         return cw_1.gone(sq_initial_vex_left_2, "sq_initial_vex_left_2", false, "")
     if sq == sq_initial_vex_right_1:
@@ -259,20 +242,12 @@ def squad_gone(sq):
         return cw_23.gone(sq_taken_turret_b_3, "sq_taken_turret_b_3", false, "")
     if sq == sq_taken_stealth_b_1:
         return cw_24.gone(sq_taken_stealth_b_1, "sq_taken_stealth_b_1", false, "")
-    if sq == sq_taken_stealth_b_2:
-        return cw_25.gone(sq_taken_stealth_b_2, "sq_taken_stealth_b_2", false, "")
     if sq == sq_taken_stealth_b_3:
         return cw_26.gone(sq_taken_stealth_b_3, "sq_taken_stealth_b_3", false, "")
-    if sq == sq_taken_sniper_b_1:
-        return cw_27.gone(sq_taken_sniper_b_1, "sq_taken_sniper_b_1", false, "")
-    if sq == sq_taken_sniper_b_2:
-        return cw_28.gone(sq_taken_sniper_b_2, "sq_taken_sniper_b_2", false, "")
     if sq == sq_taken_sniper_b_3:
         return cw_29.gone(sq_taken_sniper_b_3, "sq_taken_sniper_b_3", false, "")
     if sq == sq_taken_blight_boss_1:
         return cw_30.gone(sq_taken_blight_boss_1, "sq_taken_blight_boss_1", false, "")
-    if sq == sq_taken_blight_boss_2:
-        return cw_31.gone(sq_taken_blight_boss_2, "sq_taken_blight_boss_2", false, "")
     if sq == sq_taken_exit_c_1:
         return cw_32.gone(sq_taken_exit_c_1, "sq_taken_exit_c_1", false, "")
     if sq == sq_taken_exit_c_2:
@@ -299,7 +274,6 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_initial_vex_left_1, "sq_initial_vex_left_1", false, "") or held
         held = cw_1.observe(sq_initial_vex_left_2, "sq_initial_vex_left_2", false, "") or held
         held = cw_2.observe(sq_initial_vex_right_1, "sq_initial_vex_right_1", false, "") or held
         held = cw_3.observe(sq_initial_vex_right_2, "sq_initial_vex_right_2", false, "") or held
@@ -324,13 +298,9 @@ script carry_clock():
         held = cw_22.observe(sq_taken_polyp_b_3, "sq_taken_polyp_b_3", false, "") or held
         held = cw_23.observe(sq_taken_turret_b_3, "sq_taken_turret_b_3", false, "") or held
         held = cw_24.observe(sq_taken_stealth_b_1, "sq_taken_stealth_b_1", false, "") or held
-        held = cw_25.observe(sq_taken_stealth_b_2, "sq_taken_stealth_b_2", false, "") or held
         held = cw_26.observe(sq_taken_stealth_b_3, "sq_taken_stealth_b_3", false, "") or held
-        held = cw_27.observe(sq_taken_sniper_b_1, "sq_taken_sniper_b_1", false, "") or held
-        held = cw_28.observe(sq_taken_sniper_b_2, "sq_taken_sniper_b_2", false, "") or held
         held = cw_29.observe(sq_taken_sniper_b_3, "sq_taken_sniper_b_3", false, "") or held
         held = cw_30.observe(sq_taken_blight_boss_1, "sq_taken_blight_boss_1", false, "") or held
-        held = cw_31.observe(sq_taken_blight_boss_2, "sq_taken_blight_boss_2", false, "") or held
         held = cw_32.observe(sq_taken_exit_c_1, "sq_taken_exit_c_1", false, "") or held
         held = cw_33.observe(sq_taken_exit_c_2, "sq_taken_exit_c_2", false, "") or held
         held = cw_34.observe(sq_taken_exit_c_3, "sq_taken_exit_c_3", false, "") or held
@@ -377,7 +347,7 @@ def begin_lower():
 script sc_lower():
     pt_lower_approach.reset()
     sleep_until(pt_lower_approach.is_triggered())
-    fight([sq_initial_vex_left_1, sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper])
+    fight([sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper])
     fight([sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left])
     lower_done = true
 
@@ -414,7 +384,7 @@ script sc_taken_polyps():
     sleep_until(pt_lower_center.is_triggered())
     fight([sq_taken_polyp_a_1])
     fight([sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3])
-    fight([sq_taken_stealth_b_1, sq_taken_stealth_b_2, sq_taken_stealth_b_3, sq_taken_sniper_b_1, sq_taken_sniper_b_2, sq_taken_sniper_b_3])
+    fight([sq_taken_stealth_b_1, sq_taken_stealth_b_3, sq_taken_sniper_b_3])
     taken_polyps_done = true
 
 def taken_polyps_cleared():
@@ -430,7 +400,7 @@ script sc_taken_boss():
     pt_lower_exit_1.reset()
     pt_lower_exit_2.reset()
     sleep_until(pt_lower_exit_1.is_triggered())
-    fight([sq_taken_blight_boss_1, sq_taken_blight_boss_2])
+    fight([sq_taken_blight_boss_1])
     fight([sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3])
     sleep_until(pt_lower_exit_2.is_triggered())
     fight([sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2])

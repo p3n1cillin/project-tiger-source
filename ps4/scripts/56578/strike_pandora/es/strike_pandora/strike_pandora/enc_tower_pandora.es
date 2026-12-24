@@ -86,7 +86,6 @@ strike_pandora_squadwait cw_4
 strike_pandora_squadwait cw_5
 strike_pandora_squadwait cw_6
 strike_pandora_squadwait cw_7
-strike_pandora_squadwait cw_8
 strike_pandora_squadwait cw_9
 strike_pandora_squadwait cw_10
 strike_pandora_squadwait cw_11
@@ -123,8 +122,6 @@ strike_pandora_squadwait cw_41
 strike_pandora_squadwait cw_42
 strike_pandora_squadwait cw_43
 strike_pandora_squadwait cw_44
-strike_pandora_squadwait cw_45
-strike_pandora_squadwait cw_46
 
 # The wait on a squad (ours, see strike_pandora_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -144,8 +141,6 @@ def carry_mark(sq):
         cw_6.mark()
     if sq == sq_thrall1:
         cw_7.mark()
-    if sq == sq_thrall2:
-        cw_8.mark()
     if sq == sq_cutter:
         cw_9.mark()
     if sq == sq_cutter_1:
@@ -218,10 +213,6 @@ def carry_mark(sq):
         cw_43.mark()
     if sq == sq_sweeper1:
         cw_44.mark()
-    if sq == sq_sweeper2:
-        cw_45.mark()
-    if sq == sq_sweeper3:
-        cw_46.mark()
     pass
 
 def squad_gone(sq):
@@ -241,8 +232,6 @@ def squad_gone(sq):
         return cw_6.gone(sq_balcony2, "sq_balcony2", false, "")
     if sq == sq_thrall1:
         return cw_7.gone(sq_thrall1, "sq_thrall1", false, "")
-    if sq == sq_thrall2:
-        return cw_8.gone(sq_thrall2, "sq_thrall2", false, "")
     if sq == sq_cutter:
         return cw_9.skip("sq_cutter")
     if sq == sq_cutter_1:
@@ -315,10 +304,6 @@ def squad_gone(sq):
         return cw_43.gone(sq_after_door_turret, "sq_after_door_turret", false, "")
     if sq == sq_sweeper1:
         return cw_44.gone(sq_sweeper1, "sq_sweeper1", false, "")
-    if sq == sq_sweeper2:
-        return cw_45.gone(sq_sweeper2, "sq_sweeper2", false, "")
-    if sq == sq_sweeper3:
-        return cw_46.gone(sq_sweeper3, "sq_sweeper3", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -335,7 +320,6 @@ script carry_clock():
         held = cw_5.observe(sq_balcony1, "sq_balcony1", false, "") or held
         held = cw_6.observe(sq_balcony2, "sq_balcony2", false, "") or held
         held = cw_7.observe(sq_thrall1, "sq_thrall1", false, "") or held
-        held = cw_8.observe(sq_thrall2, "sq_thrall2", false, "") or held
         held = cw_13.observe(sq_left, "sq_left", false, "") or held
         held = cw_14.observe(sq_right, "sq_right", false, "") or held
         held = cw_15.observe(sq_left_wizard, "sq_left_wizard", false, "") or held
@@ -368,8 +352,6 @@ script carry_clock():
         held = cw_42.observe(sq_after_door_anchor, "sq_after_door_anchor", false, "") or held
         held = cw_43.observe(sq_after_door_turret, "sq_after_door_turret", false, "") or held
         held = cw_44.observe(sq_sweeper1, "sq_sweeper1", false, "") or held
-        held = cw_45.observe(sq_sweeper2, "sq_sweeper2", false, "") or held
-        held = cw_46.observe(sq_sweeper3, "sq_sweeper3", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -402,7 +384,7 @@ script sc_taken():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_players_advanced.reset()
     fight([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2])
-    fight([sq_balcony1, sq_balcony2, sq_thrall1, sq_thrall2])
+    fight([sq_balcony1, sq_balcony2, sq_thrall1])
     sleep_until(pt_players_advanced.is_triggered())
     fight([sq_cutter, sq_cutter_1, sq_cutter_2, sq_cutter_3, sq_left, sq_right, sq_left_wizard, sq_right_wizard])
     fight([sq_left_surge_wizard01, sq_left_surge_wizard02, sq_right_surge_wizard01, sq_right_surge_wizard02])
@@ -432,7 +414,7 @@ script sc_cleanup():
     pt_back_platform.reset()
     fight([sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret])
     sleep_until(pt_back_platform.is_triggered())
-    fight([sq_sweeper1, sq_sweeper2, sq_sweeper3])
+    fight([sq_sweeper1])
     cleanup_done = true
 
 def cleanup_cleared():

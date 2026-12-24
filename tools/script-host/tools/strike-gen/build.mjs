@@ -106,6 +106,7 @@ export function build(spec) {
       if (!ph.has(`${o}._player_objective`)) throw new Error(`${p.name}: no objective ${o}`);
       // p.loot: objectives whose _loot row the body enables; the material is the one on the objective's _squad row.
       f.loot = p.loot?.includes(o);
+      f.count = p.count?.[o];  // the HUD counter x/total the recording shows
       if (f.loot) {
         const material = ph.rows.byName.get(`${p.name}.${o}._squad`)?.importIdent;
         if (!ph.has(`${o}._loot`) || !material) throw new Error(`${p.name}: ${o} has no loot row and material`);

@@ -74,11 +74,9 @@ mars_portal_1_com01_squadwait cw_3
 mars_portal_1_com01_squadwait cw_4
 mars_portal_1_com01_squadwait cw_5
 mars_portal_1_com01_squadwait cw_6
-mars_portal_1_com01_squadwait cw_7
 mars_portal_1_com01_squadwait cw_8
 mars_portal_1_com01_squadwait cw_9
 mars_portal_1_com01_squadwait cw_10
-mars_portal_1_com01_squadwait cw_11
 mars_portal_1_com01_squadwait cw_12
 mars_portal_1_com01_squadwait cw_13
 mars_portal_1_com01_squadwait cw_14
@@ -106,12 +104,9 @@ mars_portal_1_com01_squadwait cw_35
 mars_portal_1_com01_squadwait cw_36
 mars_portal_1_com01_squadwait cw_37
 mars_portal_1_com01_squadwait cw_38
-mars_portal_1_com01_squadwait cw_39
 mars_portal_1_com01_squadwait cw_40
-mars_portal_1_com01_squadwait cw_41
 mars_portal_1_com01_squadwait cw_42
 mars_portal_1_com01_squadwait cw_43
-mars_portal_1_com01_squadwait cw_44
 mars_portal_1_com01_squadwait cw_45
 mars_portal_1_com01_squadwait cw_46
 mars_portal_1_com01_squadwait cw_47
@@ -140,16 +135,12 @@ def carry_mark(sq):
         cw_5.mark()
     if sq == sq_office_cabal04:
         cw_6.mark()
-    if sq == sq_gate01_cabal01a:
-        cw_7.mark()
     if sq == sq_gate01_cabal01b:
         cw_8.mark()
     if sq == sq_gate01_cabal02:
         cw_9.mark()
     if sq == sq_gate01_cabal03a:
         cw_10.mark()
-    if sq == sq_gate01_cabal03b:
-        cw_11.mark()
     if sq == sq_gate01_miniboss:
         cw_12.mark()
     if sq == sq_gate01_miniboss_helper01:
@@ -204,18 +195,12 @@ def carry_mark(sq):
         cw_37.mark()
     if sq == sq_gate02_cabal02a:
         cw_38.mark()
-    if sq == sq_gate02_cabal02b:
-        cw_39.mark()
     if sq == sq_gate02_cabal03:
         cw_40.mark()
-    if sq == sq_gate02_cabal04:
-        cw_41.mark()
     if sq == sq_gate02_miniboss:
         cw_42.mark()
     if sq == sq_gate02_miniboss_helper01:
         cw_43.mark()
-    if sq == sq_gate02_miniboss_helper02:
-        cw_44.mark()
     if sq == sq_atrium_named_major:
         cw_45.mark()
     if sq == sq_atrium_miniboss_taken:
@@ -243,16 +228,12 @@ def squad_gone(sq):
         return cw_5.gone(sq_office_cabal03, "sq_office_cabal03", false, "")
     if sq == sq_office_cabal04:
         return cw_6.gone(sq_office_cabal04, "sq_office_cabal04", false, "")
-    if sq == sq_gate01_cabal01a:
-        return cw_7.gone(sq_gate01_cabal01a, "sq_gate01_cabal01a", false, "")
     if sq == sq_gate01_cabal01b:
         return cw_8.gone(sq_gate01_cabal01b, "sq_gate01_cabal01b", false, "")
     if sq == sq_gate01_cabal02:
         return cw_9.gone(sq_gate01_cabal02, "sq_gate01_cabal02", false, "")
     if sq == sq_gate01_cabal03a:
         return cw_10.gone(sq_gate01_cabal03a, "sq_gate01_cabal03a", false, "")
-    if sq == sq_gate01_cabal03b:
-        return cw_11.gone(sq_gate01_cabal03b, "sq_gate01_cabal03b", false, "")
     if sq == sq_gate01_miniboss:
         return cw_12.gone(sq_gate01_miniboss, "sq_gate01_miniboss", true, "a boss")
     if sq == sq_gate01_miniboss_helper01:
@@ -307,18 +288,12 @@ def squad_gone(sq):
         return cw_37.gone(sq_gate02_cabal01, "sq_gate02_cabal01", false, "")
     if sq == sq_gate02_cabal02a:
         return cw_38.gone(sq_gate02_cabal02a, "sq_gate02_cabal02a", false, "")
-    if sq == sq_gate02_cabal02b:
-        return cw_39.gone(sq_gate02_cabal02b, "sq_gate02_cabal02b", false, "")
     if sq == sq_gate02_cabal03:
         return cw_40.gone(sq_gate02_cabal03, "sq_gate02_cabal03", false, "")
-    if sq == sq_gate02_cabal04:
-        return cw_41.gone(sq_gate02_cabal04, "sq_gate02_cabal04", false, "")
     if sq == sq_gate02_miniboss:
         return cw_42.gone(sq_gate02_miniboss, "sq_gate02_miniboss", true, "a boss")
     if sq == sq_gate02_miniboss_helper01:
         return cw_43.gone(sq_gate02_miniboss_helper01, "sq_gate02_miniboss_helper01", false, "")
-    if sq == sq_gate02_miniboss_helper02:
-        return cw_44.gone(sq_gate02_miniboss_helper02, "sq_gate02_miniboss_helper02", false, "")
     if sq == sq_atrium_named_major:
         return cw_45.gone(sq_atrium_named_major, "sq_atrium_named_major", false, "")
     if sq == sq_atrium_miniboss_taken:
@@ -344,11 +319,9 @@ script carry_clock():
         held = cw_4.observe(sq_office_cabal02, "sq_office_cabal02", false, "") or held
         held = cw_5.observe(sq_office_cabal03, "sq_office_cabal03", false, "") or held
         held = cw_6.observe(sq_office_cabal04, "sq_office_cabal04", false, "") or held
-        held = cw_7.observe(sq_gate01_cabal01a, "sq_gate01_cabal01a", false, "") or held
         held = cw_8.observe(sq_gate01_cabal01b, "sq_gate01_cabal01b", false, "") or held
         held = cw_9.observe(sq_gate01_cabal02, "sq_gate01_cabal02", false, "") or held
         held = cw_10.observe(sq_gate01_cabal03a, "sq_gate01_cabal03a", false, "") or held
-        held = cw_11.observe(sq_gate01_cabal03b, "sq_gate01_cabal03b", false, "") or held
         held = cw_12.observe(sq_gate01_miniboss, "sq_gate01_miniboss", true, "a boss") or held
         held = cw_13.observe(sq_gate01_miniboss_helper01, "sq_gate01_miniboss_helper01", false, "") or held
         held = cw_14.observe(sq_gate01_miniboss_helper02, "sq_gate01_miniboss_helper02", false, "") or held
@@ -376,12 +349,9 @@ script carry_clock():
         held = cw_36.observe(sq_atrium_upstairs_snipers_taken, "sq_atrium_upstairs_snipers_taken", false, "") or held
         held = cw_37.observe(sq_gate02_cabal01, "sq_gate02_cabal01", false, "") or held
         held = cw_38.observe(sq_gate02_cabal02a, "sq_gate02_cabal02a", false, "") or held
-        held = cw_39.observe(sq_gate02_cabal02b, "sq_gate02_cabal02b", false, "") or held
         held = cw_40.observe(sq_gate02_cabal03, "sq_gate02_cabal03", false, "") or held
-        held = cw_41.observe(sq_gate02_cabal04, "sq_gate02_cabal04", false, "") or held
         held = cw_42.observe(sq_gate02_miniboss, "sq_gate02_miniboss", true, "a boss") or held
         held = cw_43.observe(sq_gate02_miniboss_helper01, "sq_gate02_miniboss_helper01", false, "") or held
-        held = cw_44.observe(sq_gate02_miniboss_helper02, "sq_gate02_miniboss_helper02", false, "") or held
         held = cw_45.observe(sq_atrium_named_major, "sq_atrium_named_major", false, "") or held
         held = cw_46.observe(sq_atrium_miniboss_taken, "sq_atrium_miniboss_taken", false, "") or held
         held = cw_47.observe(sq_atrium_miniboss_support_taken[0], "sq_atrium_miniboss_support_taken[0]", false, "") or held
@@ -418,8 +388,8 @@ script sc_first():
     fight([sq_office_intro_faction_fight_taken, sq_office_intro_faction_fight_cabal, sq_office_intro_named_major])
     fight([sq_office_cabal01, sq_office_cabal02])
     fight([sq_office_cabal03, sq_office_cabal04])
-    fight([sq_gate01_cabal01a, sq_gate01_cabal01b, sq_gate01_cabal02])
-    fight([sq_gate01_cabal03a, sq_gate01_cabal03b, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
+    fight([sq_gate01_cabal01b, sq_gate01_cabal02])
+    fight([sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
     fight([sq_office_post_faction_fight_taken, sq_office_gate_rusher_taken_1, sq_office_gate_rusher_taken_2, sq_office_gate_mini_boss_taken])
     fight([sq_atriumlower_cabal01a, sq_atriumlower_cabal01b])
     first_done = true
@@ -457,8 +427,8 @@ script sc_second():
     fight([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
     fight([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
     fight([sq_atrium_upstairs_guards_taken_1, sq_atrium_upstairs_guards_taken_2, sq_atrium_upstairs_fodder_taken, sq_atrium_upstairs_rusher_taken_1, sq_atrium_upstairs_rusher_taken_2, sq_atrium_upstairs_snipers_taken])
-    fight([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
-    fight([sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02])
+    fight([sq_gate02_cabal01, sq_gate02_cabal02a])
+    fight([sq_gate02_cabal03, sq_gate02_miniboss, sq_gate02_miniboss_helper01])
     fight([sq_atrium_named_major, sq_atrium_miniboss_taken, sq_atrium_miniboss_support_taken[0], sq_atrium_miniboss_support_taken[1]])
     second_done = true
 

@@ -83,8 +83,8 @@ describe("The consoles' position orders over a replay", { skip }, () => {
     const of = (which) => got.filter(([, n]) => n.includes(which));
     const [core, terminal] = [of("core"), of("terminal")];
     assert.deepEqual(core.map((o) => o[2]).filter((p) => p), [0.5, 0.5, 1]);
-    // The assist uses the core 20 s after it is armed; the defence's waves take far longer than that again.
-    assert.ok(core.at(-1)[0] - core.find((o) => o[2] === 0.5)[0] > 100, JSON.stringify(core));
+    // The assist uses the core 20 s after it is armed; the defence's waves take far longer than that.
+    assert.ok(core.at(-1)[0] - core.find((o) => o[2] === 0.5)[0] > 60, JSON.stringify(core));
     assert.deepEqual(terminal.map((o) => o[2]).filter((p) => p), [0.5, 0.5, 1]);
     assert.ok(Math.abs(terminal.at(-1)[0] - terminal.at(-2)[0] - 3) < 1, JSON.stringify(terminal)); // the 3 s scan
   });

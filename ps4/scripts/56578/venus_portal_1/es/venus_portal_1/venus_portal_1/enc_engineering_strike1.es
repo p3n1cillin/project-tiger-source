@@ -3,8 +3,8 @@
 #
 # es\venus_portal_1\venus_portal_1\enc_engineering_strike1.es
 #
-# The engineering floor above: the second floor's Fallen, placed with the first floor's
-# (engineering_phase).
+# The engineering floor above: the second floor's Fallen, placed when the third engineering squad
+# falls (engineering_phase).
 
 @activity_bundle("enc_engineering_strike1")
 squad sq_floor2_fallen01
