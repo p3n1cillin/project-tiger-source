@@ -375,11 +375,8 @@ def minions_cleared():
     return minions_done
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_1():
-    o_core_lights.create()
-    o_core_lights.set_device_position(1)
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_3():
+    o_core_lights.create()
+    o_core_lights.set_device_position(0.5)
     o_rasputin_controls.create()
     o_rasputin_controls.set_device_position(1)

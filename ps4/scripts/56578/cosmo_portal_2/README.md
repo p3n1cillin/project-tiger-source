@@ -165,7 +165,7 @@ dead end: once the place is reached, the scan is waited on for 45 s at most. Not
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original
 sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
 
-- start of `phase03`: `o_device_control_invisible`
+- after `obj_r1_s2_strike2_phase04_m2.announce()` in `phase04`: `o_device_control_invisible`

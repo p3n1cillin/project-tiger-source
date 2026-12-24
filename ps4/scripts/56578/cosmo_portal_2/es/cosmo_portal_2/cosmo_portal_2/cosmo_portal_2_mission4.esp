@@ -10,7 +10,6 @@ cosmo_portal_2_objective obj_r1_s2_strike2_phase03_m1
 cosmo_portal_2_goto_area_nav obj_r1_s2_strike2_phase03_m2
 location array
 encounter_handle enc_dome_c_portal2
-encounter_handle enc_dome_hive_portal2
 
 script init(): pass
 
@@ -20,7 +19,6 @@ def user_import():
     obj_r1_s2_strike2_phase03_m2.bind_area(array)
 
 script main():
-    enc_dome_hive_portal2.open_recorded_4()
     obj_r1_s2_strike2_phase03_m1.announce()
     enc_dome_c_portal2.begin_array()
     sleep_until(enc_dome_c_portal2.array_cleared())

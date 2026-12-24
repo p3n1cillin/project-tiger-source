@@ -97,7 +97,7 @@ results only: nothing here says how the arena plays in game.
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original
 sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
 
-- start of the activity: `phase_prison_treasure_room.lighting_controller`, `phase_prison_treasure_room.o_chest_controller`
+- start of `phase_prison_treasure_room`: `phase_prison_treasure_room.lighting_controller`, `phase_prison_treasure_room.o_chest_controller`

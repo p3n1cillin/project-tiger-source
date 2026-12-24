@@ -162,11 +162,3 @@ the profile's `[sidecar]` section) and `D1_AH_SCRIPTS_ASSIST=15` run the strike'
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_reliquary_squadwait.esu` and in the `carry_clock` thread of each encounter script that waits on squads. A squad counts as fallen only after the client reported it alive (`was_reported_alive()`: a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill) and its count (`alive_count()` or `count_at_firing_area()`) has then read 0 for 3 s; a count above 0 in that time starts the 3 s again. A squad reported alive has no cap. A squad the client has not reported alive (never reported, or reported only at 0) more than 60 s after ITS OWN placement is carried on: the wait ends and the script writes one line, `strike_reliquary: the client never reported <squad> alive within 60 s of placing it, carrying on`, never earlier, never for a squad that is not placed, never twice; a new placement (after a hard wipe) starts the 60 s again. A boss (a one-member squad whose row name ends in `boss`, `boss_squad` or `miniboss`; ours, the export has no boss flag) is never carried on: the script says what it waits for every 60 s. Every wait writes a line when it starts and one naming what released it. The 3 s, 60 s and 60 s, the boss rule and the carry-on itself are open values of ours. A squad of this world that the scripts wait on in another way (a prefab class, a hand-written wait) is not covered. Offline results only: nothing here says how it plays in game.
-
-## Opening orders taken from a recording of the original
-
-Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
-sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
-
-- start of `access_minda_phase`: `device_crypt_lights_arenacenter`, `device_crypt_pillar_left`, `device_crypt_pillar_right`

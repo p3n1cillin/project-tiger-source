@@ -316,10 +316,3 @@ script patrol_handover():
     sq_pike_a.place()
     sleep(2)
     sq_pike_a.set_task("0x02BB4AA3")
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_2():
-    o_device_invis_a.create()
-    o_device_invis_a.set_device_position(1)
-    o_device_invis_b.create()
-    o_device_invis_b.set_device_position(1)

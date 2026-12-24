@@ -126,13 +126,11 @@ rows are written, whatever the text above says of nav and action points.
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original
 sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
 
-- start of the activity: `secret_door_device`
+- start of `strength_escape_b_phase`: `secret_door_device`
 - start of `goto_selection_phase`: `o_door_dummy`
-- start of `goto_selection_phase`: `entrance_door_device`
-- start of `goto_selection_phase`: `entrance_door_device`, `exit_door_device`
 
 ## The wait on a squad (ours)
 

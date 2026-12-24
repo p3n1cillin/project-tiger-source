@@ -10,11 +10,12 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { SITES } from "./recorded_data.mjs";
+import { SITES, VALUES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
-const NOTE = "# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours";
+const note_ = (moment) => `# recorded opening orders: the rows and that the original opens them are recorded; the moment (${moment}) is ours`;
+const NOTE = note_("this start");
 const README_HEAD = "## Opening orders taken from a recording of the original";
 
 // reads a script as LF, writes it back with the line endings it had
@@ -42,11 +43,11 @@ function declare(text, line, name) {
   return lines.join("\n");
 }
 
-const orders = (refs, indent) => refs.flatMap((r) => [`${indent}${r}.create()`, `${indent}${r}.set_device_position(1)`]);
+const orders = (refs, indent) => refs.flatMap(([ref, value]) => [`${indent}${ref}.create()`, `${indent}${ref}.set_device_position(${value})`]);
 
 // The orders of one bundle and phase, as a method of the bundle's script file.
-function method(text, name, refs) {
-  const block = `${NOTE}\ndef ${name}():\n${orders(refs, "    ").join("\n")}\n`;
+function method(text, name, refs, comment) {
+  const block = `${comment}\ndef ${name}():\n${orders(refs, "    ").join("\n")}\n`;
   const had = new RegExp(`(?:^# recorded opening orders.*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
   return had.test(text) ? text.replace(had, () => block) : `${text.replace(/\n+$/, "")}\n\n${block}`;
 }
@@ -60,6 +61,20 @@ function atStart(text, script, lines) {
   if (missing.length) all.splice(at, 0, ...missing);
   return all.join("\n");
 }
+
+// puts `lines` after the line `anchor` of `script <name>():`, the step of ours that is the recorded moment
+function afterStep(text, script, anchor, lines) {
+  const all = text.split("\n");
+  const start = all.findIndex((l) => l.startsWith(`script ${script}():`));
+  const at = start < 0 ? -1 : all.findIndex((l, i) => i > start && l.trim() === anchor);
+  if (at < 0) throw new Error(`no ${anchor} in script ${script}`);
+  const missing = lines.filter((l) => !all.includes(l));
+  if (missing.length) all.splice(at + 1, 0, ...missing);
+  return all.join("\n");
+}
+
+// `lines` first in main(), or after the step `after`
+const inMain = (text, after, lines) => (after ? afterStep(text, "main", after, lines) : atStart(text, "main", lines));
 
 function addHandle(text, handle) {
   if (new RegExp(`^encounter_handle ${handle}$`, "m").test(text)) return text;
@@ -86,13 +101,16 @@ function applyWorld(out, world, variant, sites, rows) {
   }
   // the activity's own bundle is the root's: what no phase holds is opened by its startup script
   files.set(bundleOf(root), path.join(top, `${variant}.es`));
-  for (const [, num, bundle, names] of sites) {
+  for (const [, num, bundle, names, after] of sites) {
     const inPhase = []; // [mission file, row name]: rows of the phase itself
     const inBundle = [];
     for (const full of names.split(" ")) {
       const dot = full.indexOf(".");
       const own = missions.findIndex((m) => m.phase === full.slice(0, dot));
-      if (dot > 0 && own >= 0) inPhase.push([own, full.slice(dot + 1), `${missions[own].phase}.`]);
+      if (dot > 0 && own >= 0) {
+        if (own + 1 !== num) throw new Error(`${variant}: ${full} is phase ${own + 1}, not ${num}`);
+        inPhase.push([own, full.slice(dot + 1), `${missions[own].phase}.`]);
+      }
       else inBundle.push(full);
     }
     const kind = (full) => (rows.get(`${bundle}:${full}`) === 22 ? "device" : "object");
@@ -116,14 +134,14 @@ function applyWorld(out, world, variant, sites, rows) {
     };
     for (const m of new Set(inPhase.map(([k]) => k))) {
       const mine = inPhase.filter(([k]) => k === m);
-      const leaves = mine.map(([, leaf]) => leaf);
+      const leaves = mine.map(([, leaf, prefix]) => [leaf, VALUES[`${world}:${prefix}${leaf}`] ?? 1]);
       edit(path.join(dir, `${missions[m].cls}.esp`), (text) => {
         for (const [, leaf, prefix] of mine) {
           const dot = leaf.indexOf(".");
           if (dot < 0) text = declare(text, ...declaration(prefix + leaf, leaf));
           else text = prefabMember(text, leaf, prefix + leaf);
         }
-        return atStart(text, "main", [`    ${NOTE}`, ...orders(leaves, "    ")]);
+        return inMain(text, after, [`    ${after ? note_("this step") : NOTE}`, ...orders(leaves, "    ")]);
       });
     }
     if (!inBundle.length) continue;
@@ -140,9 +158,9 @@ function applyWorld(out, world, variant, sites, rows) {
       const refs = [];
       for (const full of inBundle) {
         text = full.includes(".") ? prefabMember(text, full, full) : declare(text, ...declaration(full, full));
-        refs.push(full);
+        refs.push([full, VALUES[`${world}:${full}`] ?? 1]);
       }
-      text = method(text, open, refs);
+      text = method(text, open, refs, after ? note_("this step") : NOTE);
       if (num) return text;
       const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(text);
       if (startup) return atStart(text, startup[1], [`    ${open}()`]);
@@ -151,7 +169,7 @@ function applyWorld(out, world, variant, sites, rows) {
     if (!num) continue;
     const mission = missions[num - 1];
     if (!mission) throw new Error(`${variant}: no phase ${num}`);
-    edit(path.join(dir, `${mission.cls}.esp`), (text) => atStart(addHandle(text, stem), "main", [`    ${stem}.${open}()`]));
+    edit(path.join(dir, `${mission.cls}.esp`), (text) => inMain(addHandle(text, stem), after, [`    ${stem}.${open}()`]));
   }
   return missions;
 }
@@ -160,9 +178,12 @@ function note(out, world, sites, missions) {
   const file = path.join(out, world, "README.md");
   if (!existsSync(file)) return;
   edit(file, (text) => {
-    const lines = sites.map(([, num, , names]) =>
-      `- ${num ? `start of \`${missions[num - 1].phase}\`` : missions.length ? "start of the activity" : "start of the patrol"}: ${names.split(" ").map((n) => `\`${n}\``).join(", ")}`);
-    const block = `${README_HEAD}\n\nWritten by \`tools/script-host/tools/strike-gen/recorded.mjs\`. This replaces anything above that calls these rows not written. The\nrows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original\nsends later is left out. Recorded rows that are not ordered, and why: \`recorded_data.mjs\` (\`LEFT_OUT\`).\n\n${lines.join("\n")}\n`;
+    const when = (num, after) => {
+      if (!num) return missions.length ? "start of the activity" : "start of the patrol";
+      return after ? `after \`${after}\` in \`${missions[num - 1].phase}\`` : `start of \`${missions[num - 1].phase}\``;
+    };
+    const lines = sites.map(([, num, , names, after]) => `- ${when(num, after)}: ${names.split(" ").map((n) => `\`${n}\``).join(", ")}`);
+    const block = `${README_HEAD}\n\nWritten by \`tools/script-host/tools/strike-gen/recorded.mjs\`. This replaces anything above that calls these rows not written. The\nrows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original\nsends later is left out. Recorded rows that are not ordered, and why: \`recorded_data.mjs\` (\`LEFT_OUT\`).\n\n${lines.join("\n")}\n`;
     // only this section is replaced: another writer's sections may stand before or after it
     const at = text.indexOf(README_HEAD);
     if (at < 0) return `${text.replace(/\n+$/, "")}\n\n${block}`;

@@ -10,14 +10,12 @@ venus_portal_2_redux_objective pf_goto_thieves_den
 location thieves_den
 player_trigger pt_thieves_den bind(thieves_den)
 encounter_handle enc_fallen_dock_portal2_redux
-encounter_handle bundle_430a25d3
 
 script init(): pass
 
 script complete(): pass
 
 script main():
-    bundle_430a25d3.open_recorded_1()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_goto_thieves_den.announce()

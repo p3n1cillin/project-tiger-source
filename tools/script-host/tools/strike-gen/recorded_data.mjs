@@ -2,31 +2,38 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Rows a recording of the original orders to a position other than 0 (world, bundle group id, row names; nothing else is taken from it).
-// SITES are the ones recorded.mjs writes into the scripts, with the phase whose start orders them (0: at the start of a patrol world, or of the activity for a row of its own bundle);
-// which phase that is, is ours. LEFT_OUT is why a recorded row is not ordered. test/recorded_orders.test.mjs walks all of it.
+// SITES are the ones recorded.mjs writes into the scripts: world, phase, bundle, rows and, where the recorded moment is a step
+// of our script, the line of that phase's main() the order follows. Without one the rows are ordered first in the phase (0: as a
+// patrol world, or the activity, starts). Which phase or step that is, is ours; a row is never ordered in a phase before the one
+// its recorded order falls into. VALUES holds the recorded position where it is not 1. LEFT_OUT is why a row is not ordered.
+//
+// RECORDED is a hand-made list from the recordings, not generated from them: a row missing from it is not checked. Known to be
+// missing are recorded rows whose names the world's content export does not have: venus_raid_1's o_raid_bridge_door, its timed
+// blocks and vog_hard_mode_push*, and quest_peekaboo's command_lookout_phase.lure_object, shade_spawner_object and
+// taken_fx_object. test/recorded_orders.test.mjs walks the list.
 
 export const SITES = [
-  ["act_cosmo_m0_highway", 4, 0xfc0e45a3, "o_breach_control o_breach_gating_lights o_fallen_tripwire_1 o_fallen_tripwire_2 o_fallen_tripwire_3 o_fallen_tripwire_4 o_fallen_tripwire_5 o_fallen_tripwire_6 o_fallen_tripwire_7 o_floor_grate_2a o_floor_grate_2b"],
+  ["act_cosmo_m0_highway", 4, 0xfc0e45a3, "o_breach_control o_breach_gating_lights"],
   ["act_cosmo_m2_dome_c", 2, 0x96268dc5, "o_m02_antenna2_cage"],
   ["act_cosmo_m2_dome_c", 3, 0x96268dc5, "o_m02_antenna1_cage"],
   ["act_cosmo_m6_rasputin", 2, 0x60aa1f18, "o_rasputin_controls"],
   ["act_cosmo_m6_rasputin", 3, 0x60aa1f18, "o_core_lights"],
   ["act_mars_m01_valley", 6, 0x866b68df, "o_m01_monitor_cage"],
   ["act_mars_m03_penthouse", 1, 0x75179c09, "o_door"],
-  ["act_mars_m05_warbase", 0, 0x33ccb0f0, "phase_8_warbase.o_minoeye_cage"],
+  ["act_mars_m05_warbase", 8, 0x33ccb0f0, "phase_8_warbase.o_minoeye_cage"],
   ["act_mars_m05_warbase", 1, 0x75179c09, "o_door"],
   ["act_mars_m05_warbase", 7, 0xf305afe6, "specops_warbase_key.o_cable"],
   ["act_mars_m05_warbase", 8, 0xf305afe6, "specops_warbase_key.o_minotaur_eye"],
   ["act_mars_m06_subway", 1, 0x75179c09, "o_door"],
-  ["act_moon_m1_launchtubes", 2, 0x2495f541, "o_device_invis_a o_device_invis_b"],
-  ["act_moon_m1_launchtubes", 3, 0xc4e501ec, "o_m01_guardian_cage"],
+  ["act_moon_m1_launchtubes", 3, 0xc4e501ec, "o_m01_guardian_cage", "bundle_c4e501ec.disarm_console()"],
   ["act_moon_m3_lowercitadel", 1, 0x43f9e8c3, "o_gate_blocker o_gate_exit o_gate_intro"],
   ["act_moon_m6_reactor", 1, 0x26f3186d, "o_gate_rush"],
-  ["act_moon_m6_reactor", 4, 0x879f48fa, "o_capacitor_a o_capacitor_b"],
-  ["act_venus_m02_southern_tides", 0, 0x6d4a34f4, "phase02.o_m02_terminal_cage"],
+  ["act_moon_m6_reactor", 4, 0x879f48fa, "o_capacitor_a"],
+  ["act_venus_m02_southern_tides", 4, 0x6d4a34f4, "phase02.o_m02_terminal_cage"],
   ["act_venus_m02_southern_tides", 1, 0x22859cf8, "o_m1_sensor_cage_a"],
-  ["act_venus_m05_vault", 0, 0xfca39099, "light_seq_event1"],
-  ["act_venus_m06_ketch", 0, 0x21d6e12f, "phase_ketch_infiltrate.o_door phase_ketch_kill_captain.o_door"],
+  ["act_venus_m05_vault", 2, 0xfca39099, "light_seq_event1", "pf_po_open_door.announce()"],
+  ["act_venus_m06_ketch", 2, 0x21d6e12f, "phase_ketch_infiltrate.o_door"],
+  ["act_venus_m06_ketch", 4, 0x21d6e12f, "phase_ketch_kill_captain.o_door"],
   ["ambient_cosmo", 0, 0x4e11ec55, "o_breach_control o_breach_gating_lights"],
   ["ambient_cosmo", 0, 0x6071a5f0, "device_hive_shore_door"],
   ["ambient_cosmo", 0, 0x706f79f3, "o_door01"],
@@ -38,8 +45,8 @@ export const SITES = [
   ["ambient_hiveship", 0, 0xf5e6b957, "hull_door_device"],
   ["ambient_mars", 0, 0x75179c09, "o_door"],
   ["ambient_moon", 0, 0x43f9e8c3, "o_gate_blocker o_gate_exit o_gate_intro"],
-  ["arena_champion", 0, 0x31c6d538, "phase_prison_treasure_room.lighting_controller phase_prison_treasure_room.o_chest_controller"],
-  ["cosmo_portal_2", 4, 0x74d68dd5, "o_device_control_invisible"],
+  ["arena_champion", 3, 0x31c6d538, "phase_prison_treasure_room.lighting_controller phase_prison_treasure_room.o_chest_controller"],
+  ["cosmo_portal_2", 5, 0x74d68dd5, "o_device_control_invisible", "obj_r1_s2_strike2_phase04_m2.announce()"],
   ["mars_portal_1", 1, 0xaa6b799a, "o_dummy_dn_ele_door_nw o_dummy_dn_ele_door_se o_dummy_door_atrium_to_dt_portal o_dummy_up_ele_door_sw"],
   ["mars_portal_1", 2, 0xaa6b799a, "o_dummy_door1 o_dummy_door2"],
   ["mars_portal_1_com01", 1, 0x1fc59631, "o_dummy_dn_ele_door_nw o_dummy_dn_ele_door_se o_dummy_door_atrium_to_dt_portal o_dummy_up_ele_door_sw"],
@@ -48,31 +55,31 @@ export const SITES = [
   ["mars_portal_3_com01", 2, 0x0a9e846d, "d_original_door d_taken_door o_lowergarden_door"],
   ["mars_portal_3_com01", 2, 0xf61961aa, "d_door_hypogeum d_door_lowergarden"],
   ["mars_portal_3_com01", 3, 0xf61961aa, "d_door_x1"],
-  ["mission_deja", 0, 0xff0bf112, "secret_door_device"],
+  ["mission_deja", 7, 0xff0bf112, "secret_door_device"],
   ["mission_deja", 1, 0x78a23570, "o_door_dummy"],
-  ["mission_deja", 1, 0xd1250fdc, "entrance_door_device"],
-  ["mission_deja", 1, 0xd502800f, "entrance_door_device exit_door_device"],
   ["mission_destroyer", 1, 0x4e8d6ed0, "cabal_screen_a cabal_screen_b hive_console_a hive_console_b"],
-  ["mission_elevator", 0, 0x5bf0aa06, "climb_ball_phase.o_gantry_arm"],
-  ["mission_paradox", 0, 0x36f21793, "throne_chest_phase.door_device"],
-  ["mission_souvenir", 2, 0xb6cb0732, "bridge_device door_device"],
+  ["mission_elevator", 3, 0x5bf0aa06, "climb_ball_phase.o_gantry_arm"],
+  ["mission_souvenir", 2, 0xb6cb0732, "bridge_device", "lens_summon_bridge_objective.finish()"],
+  ["mission_souvenir", 3, 0xb6cb0732, "door_device"],
   ["mission_souvenir", 4, 0x04c4619a, "battleship_device"],
   ["mission_toaster", 1, 0x4e8d6ed0, "cabal_screen_a cabal_screen_b hive_console_a hive_console_b"],
   ["mission_topknot", 1, 0x4e8d6ed0, "cabal_screen_a cabal_screen_b hive_console_a hive_console_b"],
   ["mission_topknot", 2, 0x9e35e180, "shard_terminal_a"],
-  ["quest_helium", 0, 0x683d842a, "helium_ball_main_phase.o_gantry_arm"],
+  ["quest_helium", 1, 0x683d842a, "helium_ball_main_phase.o_gantry_arm"],
   ["quest_infidel", 2, 0x4e11ec55, "o_breach_control o_breach_gating_lights"],
   ["quest_nitrogen", 0, 0x12face9e, "o_door_lowergarden"],
-  ["quest_radium", 1, 0xc2348fd9, "o_core_lights"],
-  ["quest_radium", 3, 0xc2348fd9, "o_rasputin_controls"],
+  ["quest_radium", 3, 0xc2348fd9, "o_core_lights o_rasputin_controls"],
   ["quest_safari", 2, 0x726e51de, "vex_infinity_portal_gate"],
   ["strike_kingpin", 1, 0x43f9e8c3, "o_gate_blocker o_gate_exit o_gate_intro"],
-  ["strike_overlord", 6, 0xfe74a4d7, "o_generator"],
-  ["strike_reliquary", 4, 0xd420fc29, "device_crypt_lights_arenacenter device_crypt_pillar_left device_crypt_pillar_right"],
-  ["venus_portal_1", 4, 0x9cf47ad5, "o_aperture o_rings o_steps"],
-  ["venus_portal_2_redux", 1, 0x430a25d3, "d_centerpiece"],
+  ["strike_overlord", 6, 0xfe74a4d7, "o_generator", "pf_disable_turrets.finish()"],
   ["venus_portal_2_redux", 7, 0x430a25d3, "d_zerog"],
 ];
+
+// the recorded position, where it is not 1
+export const VALUES = {
+  "act_mars_m05_warbase:specops_warbase_key.o_minotaur_eye": 0.9,
+  "quest_radium:o_core_lights": 0.5,
+};
 
 export const RECORDED = {
   act_cosmo_m0_5_hangar: {
@@ -537,7 +544,18 @@ export const LEFT_OUT = {
     "ordered as the boss appears; whether on opens it or shuts the party in is not known": "mars_portal_3:o_containment_wall mars_portal_3_com01:o_containment_wall",
     "the script already opens it another way (it deletes it, or opens it through its own helper)": "cosmo_portal_1:o_ghost_scan_cage_cyln cosmo_portal_1:o_ghost_scan_cage_orb mars_portal_1:o_dummy_door3 mars_portal_1_com01:o_dummy_door3 mars_portal_2:o_mesa_gatehouse_door mars_portal_2:o_tank_door mars_portal_2_com01:o_mesa_gatehouse_door mars_portal_2_com01:o_tank_door moon_portal_2:o_gate_lock01 moon_portal_2:o_gate_lock02 moon_portal_2:o_gate_lock03",
     "its own prefab script drives it": "act_mars_m01_valley:scp_specops_overload.o_valley_cable",
-    "made at 1 and switched to 0 later: 0 may be the open state, so an order of 1 could shut the way": "act_mars_m01_valley:o_vex_block_network_a act_mars_m05_warbase:o_vex_block_network_a act_mars_m06_subway:o_vex_block_network_a act_mars_m07_lowergarden:o_vex_block_network_a act_venus_m01_engineering:o_vex_block_network_a act_venus_m07_northern_tides:o_vex_network_block_a ambient_mars:o_vex_block_network_a ambient_venus:o_vex_network_block_a mission_darksnow:airfield_door_device mission_darksnow:taken_door_device mission_traitor:o_vex_network_block_a quest_lithium:o_vex_block_network_a quest_paper:_object_vex_gate_lobby_main",
+    "made at 1 and switched to 0 later: 0 may be the open state, so an order of 1 could shut the way": "act_mars_m06_subway:o_vex_block_network_a act_venus_m01_engineering:o_vex_block_network_a ambient_mars:o_vex_block_network_a mission_darksnow:airfield_door_device mission_darksnow:taken_door_device quest_paper:_object_vex_gate_lobby_main",
+    "a vex block recorded at 1 and at 0 in no recording; whether 1 raises it across the way or clears it is not known": "act_venus_m07_northern_tides:o_vex_network_block_a ambient_venus:o_vex_network_block_a mission_traitor:o_vex_network_block_a",
+    "a vex block with no 0 in its own recording, but the same block goes back to 0 in other missions, so whether 1 blocks or clears is not known": "act_mars_m01_valley:o_vex_block_network_a act_mars_m05_warbase:o_vex_block_network_a act_mars_m07_lowergarden:o_vex_block_network_a quest_lithium:o_vex_block_network_a",
+    "raised one after another as a fight starts and read as armed, a trap": "act_cosmo_m0_highway:o_fallen_tripwire_1 act_cosmo_m0_highway:o_fallen_tripwire_2 act_cosmo_m0_highway:o_fallen_tripwire_3 act_cosmo_m0_highway:o_fallen_tripwire_4 act_cosmo_m0_highway:o_fallen_tripwire_5 act_cosmo_m0_highway:o_fallen_tripwire_6 act_cosmo_m0_highway:o_fallen_tripwire_7",
+    "ordered in the same chain as the tripwires, mid-fight; what it does is not known": "act_cosmo_m0_highway:o_floor_grate_2a act_cosmo_m0_highway:o_floor_grate_2b",
+    "the throne room's door at the secret chest objective, a reward we do not script": "mission_paradox:throne_chest_phase.door_device",
+    "the boss room's centre piece, moved as the boss fight comes; no step of ours is that moment": "venus_portal_2_redux:d_centerpiece",
+    "the state of a console while it is used, switched back afterwards": "act_moon_m1_launchtubes:o_device_invis_a act_moon_m1_launchtubes:o_device_invis_b",
+    "raised in the fight and lowered about two minutes later; no step of ours is either moment": "strike_reliquary:device_crypt_lights_arenacenter strike_reliquary:device_crypt_pillar_left strike_reliquary:device_crypt_pillar_right",
+    "raised between two objectives and set back to 0 at the next one; no step of ours is the first moment": "venus_portal_1:o_aperture venus_portal_1:o_rings venus_portal_1:o_steps",
+    "switched on mid-fight and off again 84 seconds later": "act_moon_m6_reactor:o_capacitor_b",
+    "ordered in the secret branch's clear-ketch objective, which we do not script": "mission_deja:entrance_door_device mission_deja:exit_door_device",
     "a console the script runs; a position written before its use is not known to be harmless": "strike_overlord:o_device_control_1 strike_overlord:o_device_control_2 strike_overlord:o_device_control_3 strike_overlord:o_device_control_4 strike_overlord:o_device_control_5 strike_overlord:o_device_control_6",
     "the progress of a scan, driven through partial positions": "act_cosmo_m4_dome_c:o_terminal_invis_device",
     "its script and test keep it uncreated: the reference notes never use it": "act_cosmo_m2_dome_c:o_sparrow_pod_cage",

@@ -72,11 +72,10 @@ device secret_door_device
 
 @startup()
 script ss_mission_deja():
-    open_recorded()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded():
+def open_recorded_7():
     secret_door_device.create()
     secret_door_device.set_device_position(1)

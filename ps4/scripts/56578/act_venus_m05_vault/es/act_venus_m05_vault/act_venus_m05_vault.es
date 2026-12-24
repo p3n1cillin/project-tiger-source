@@ -50,11 +50,10 @@ object light_seq_event1
 
 @startup()
 script ss_act_venus_m05_vault():
-    open_recorded()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded():
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_2():
     light_seq_event1.create()
     light_seq_event1.set_device_position(1)

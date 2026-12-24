@@ -79,7 +79,6 @@ act_moon_m6_reactor_squadwait cw_10
 act_moon_m6_reactor_squadwait cw_11
 act_moon_m6_reactor_squadwait cw_12
 object o_capacitor_a
-object o_capacitor_b
 
 def arm_squad(sq):
     sq.set_objective(obj_reactor_m6)
@@ -299,5 +298,3 @@ def arm_reactor():
 def open_recorded_4():
     o_capacitor_a.create()
     o_capacitor_a.set_device_position(1)
-    o_capacitor_b.create()
-    o_capacitor_b.set_device_position(1)

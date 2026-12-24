@@ -172,7 +172,7 @@ profile's `[sidecar]` section) and `D1_AH_SCRIPTS_ASSIST=15` run the strike's ow
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original
 sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
 
-- start of `overlord_crux_boss_phase`: `o_generator`
+- after `pf_disable_turrets.finish()` in `overlord_crux_boss_phase`: `o_generator`

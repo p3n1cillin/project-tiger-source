@@ -13,12 +13,14 @@
 trigger_volume end_volume
 player_trigger end_trigger bind(end_volume)
 mission_souvenir_objective lens_goto_funeral_objective
+encounter_handle bundle_b6cb0732
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    bundle_b6cb0732.open_recorded_3()
     lens_goto_funeral_objective.announce()
     end_trigger.reset()
     sleep_until(end_trigger.is_triggered())

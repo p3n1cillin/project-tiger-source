@@ -28,8 +28,6 @@ device strength_door_e_device
 encounter_handle bundle_f9ce1750
 encounter_handle bundle_63e75cfa
 encounter_handle bundle_78a23570
-encounter_handle bundle_d1250fdc
-encounter_handle bundle_d502800f
 
 script init(): pass
 
@@ -39,8 +37,6 @@ def user_import():
     selection_trigger.import_only_bind(selection)
 
 script main():
-    bundle_d502800f.open_recorded_1()
-    bundle_d1250fdc.open_recorded_1()
     bundle_78a23570.open_recorded_1()
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)

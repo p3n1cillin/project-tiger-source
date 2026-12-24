@@ -10,9 +10,9 @@
 # the seventh drop-down and left-wall squads, the eighth Fallen squad, the second and third garage
 # Vandal squads, the garage melee squad and the garage exit. They are placed one after the other,
 # not waited on (ours). Not written: the 14 squads that never change in that run, the other
-# objects but one (the cables among them; the breach controls, lights, tripwires and grates are
-# only opened, see below), the 21 triggers, the sequences and the performances: that run does not
-# show them change or nothing says what places them. The class's weapon chest
+# objects but one (the cables among them; the tripwires and floor grates; the breach controls and
+# lights are only opened, see below), the 21 triggers, the sequences and the performances: that
+# run does not show them change or nothing says what places them. The class's weapon chest
 # (o_chest_primary_weapon) is created as the breach begins (ours: that run does not show it
 # change).
 
@@ -38,15 +38,6 @@ squad sq_fallen_garage_exit
 objective obj_breach_fallen01
 object o_breach_control
 object o_breach_gating_lights
-object o_fallen_tripwire_1
-object o_fallen_tripwire_2
-object o_fallen_tripwire_3
-object o_fallen_tripwire_4
-object o_fallen_tripwire_5
-object o_fallen_tripwire_6
-object o_fallen_tripwire_7
-object o_floor_grate_2a
-object o_floor_grate_2b
 
 def arm_squad(sq):
     sq.set_objective(obj_breach_fallen01)
@@ -127,21 +118,3 @@ def open_recorded_4():
     o_breach_control.set_device_position(1)
     o_breach_gating_lights.create()
     o_breach_gating_lights.set_device_position(1)
-    o_fallen_tripwire_1.create()
-    o_fallen_tripwire_1.set_device_position(1)
-    o_fallen_tripwire_2.create()
-    o_fallen_tripwire_2.set_device_position(1)
-    o_fallen_tripwire_3.create()
-    o_fallen_tripwire_3.set_device_position(1)
-    o_fallen_tripwire_4.create()
-    o_fallen_tripwire_4.set_device_position(1)
-    o_fallen_tripwire_5.create()
-    o_fallen_tripwire_5.set_device_position(1)
-    o_fallen_tripwire_6.create()
-    o_fallen_tripwire_6.set_device_position(1)
-    o_fallen_tripwire_7.create()
-    o_fallen_tripwire_7.set_device_position(1)
-    o_floor_grate_2a.create()
-    o_floor_grate_2a.set_device_position(1)
-    o_floor_grate_2b.create()
-    o_floor_grate_2b.set_device_position(1)

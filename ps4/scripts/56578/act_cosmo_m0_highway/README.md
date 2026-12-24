@@ -95,7 +95,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 - The dialogue and music sequences (`0x3c2f5ed5`) other than the Ghost's lines inside the Wall, the objectives' own incoming and completion lines beyond waiting on them.
 - The intro's cinematics, the weapon cinematic and its trigger, the gating trigger and volume, the wall monitor and the skeleton object.
-- The breach's 14 squads that never change in that run, its other objects (the cables and invisible light; the weapon chest is placed and the controls, lights, tripwires and grates are opened, below), its 21 triggers, the sequences and the ghost performance.
+- The breach's 14 squads that never change in that run, its other objects (the cables, invisible light, tripwires and floor grates; the weapon chest is placed and the breach controls and lights are opened, below), its 21 triggers, the sequences and the ghost performance.
 - The graveyard's squads that never change (the dropships and the drop-down), the ketch, signal flare and gantry objects, the ten triggers, the skiff passenger and the objective.
 - The hangar's gating, exit and ship objects, the placement's filter, the four triggers and the objective; the highway bundle's ghost objects, ghost squad and performance, and its triggers.
 - The squad groups (the rows list no children).
@@ -120,10 +120,10 @@ rows are written, whatever the text above says of nav and action points.
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase they are given in is ours. None is closed again, so a closing order the original
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again, so a closing order the original
 sends later is left out. Recorded rows that are not ordered, and why: `recorded_data.mjs` (`LEFT_OUT`).
 
-- start of `cosmo_m0_phase01b_breach`: `o_breach_control`, `o_breach_gating_lights`, `o_fallen_tripwire_1`, `o_fallen_tripwire_2`, `o_fallen_tripwire_3`, `o_fallen_tripwire_4`, `o_fallen_tripwire_5`, `o_fallen_tripwire_6`, `o_fallen_tripwire_7`, `o_floor_grate_2a`, `o_floor_grate_2b`
+- start of `cosmo_m0_phase01b_breach`: `o_breach_control`, `o_breach_gating_lights`
 
 ## The wait on a squad (ours)
 

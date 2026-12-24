@@ -27,7 +27,6 @@ script init(): pass
 script complete(): pass
 
 script main():
-    enc_crux_overlord.open_recorded_6()
     enc_hull_overlord.open_crux()
     enc_arena_overlord.open_arena()
     pf_interact_boss_objective.announce()
@@ -43,6 +42,7 @@ script main():
     sleep_until(enc_crux_overlord.controls_used())
     pf_disable_turrets._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_disable_turrets.finish()
+    enc_crux_overlord.open_recorded_6()
     pf_kill_bosses.announce()
     sleep_until(enc_crux_overlord.bosses_dead())
     pf_kill_bosses.finish()

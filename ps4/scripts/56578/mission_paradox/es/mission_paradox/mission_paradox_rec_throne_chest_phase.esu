@@ -1,7 +1,0 @@
-# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
-# SPDX-License-Identifier: GPL-2.0-or-later
-#
-# es\mission_paradox\mission_paradox_rec_throne_chest_phase.esu
-#
-# The rows throne_chest_phase.* that are written only to be opened.
-device door_device

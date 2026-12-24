@@ -4,12 +4,11 @@
 # es\arena_champion_l35\arena_champion_l35\arena_champion_l35_mission3.esp
 #
 # Phase 3, phase_prison_treasure_room: the treasure room of Skolas's Revenge. The treasure room
-# objective starts, the chests are made (o_chest, o_chest_1, o_chest_2; the chest controller, the
-# floor door and the lighting controller are not written), the music cue and seq_treasure_room
-# play. Ours, a stand-in: the room ends when a player stands in its volume or the chest is used
-# (the capture does not show which; the lab assist releases either), and the activity is then
-# complete; the lifetime then ends the game after the results (30 follows the #506 scripts' usage,
-# unverified).
+# objective starts, the chests are made (o_chest, o_chest_1, o_chest_2; the chest and lighting
+# controllers are only opened), the music cue and seq_treasure_room play. Ours, a stand-in: the
+# room ends when a player stands in its volume or the chest is used (the capture does not show
+# which; the lab assist releases either), and the activity is then complete; the lifetime then
+# ends the game after the results (30 follows the #506 scripts' usage, unverified).
 
 arena_champion_l35_objective treasure_room
 object o_chest

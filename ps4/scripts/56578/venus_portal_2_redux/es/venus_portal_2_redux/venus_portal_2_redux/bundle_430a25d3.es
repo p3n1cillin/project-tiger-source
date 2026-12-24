@@ -6,14 +6,7 @@
 # The bundle 0x430a25d3, written only for the opening orders below.
 
 @activity_bundle(0x430a25d3)
-device d_centerpiece
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 device d_zerog
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_1():
-    d_centerpiece.create()
-    d_centerpiece.set_device_position(1)
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_7():
