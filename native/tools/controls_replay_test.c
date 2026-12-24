@@ -42,6 +42,7 @@ void d1_ui_mouse_move(float x,float y) { (void)x;(void)y; }
 void d1_ui_mouse_button(int b,int down) { (void)b;(void)down; }
 void d1_ui_wheel(float y) { (void)y; }
 void d1_capture_request(void) {}
+void d1_shot_request(void) {}
 void d1_log(const char *fmt,...) { (void)fmt; }
 int d1_ui_invite_key(int key,int down) { (void)key;(void)down;return 0; }
 void d1_ui_invite_poll(void) {}

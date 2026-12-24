@@ -19,6 +19,8 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <time.h>
 
 #include "gcn_translate.h"
 
@@ -161,7 +163,7 @@ static int make_swapchain(void) {
         .sType = VK_STRUCTURE_TYPE_SWAPCHAIN_CREATE_INFO_KHR, .surface = vk.surface, .minImageCount = n,
         .imageFormat = vk.sc_format, .imageColorSpace = VK_COLOR_SPACE_SRGB_NONLINEAR_KHR, .imageExtent = ext,
         .imageArrayLayers = 1, .imageUsage = VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT |
-            (shot_every() ? caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT : 0),
+            (caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT),  // F12 can ask for the picture at any time
         .imageSharingMode = VK_SHARING_MODE_EXCLUSIVE, .preTransform = caps.currentTransform,
         .compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR, .presentMode = vk.present_mode, .clipped = 1,
         .oldSwapchain = old};
@@ -1830,21 +1832,73 @@ int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timi
     if (!d1_vk_ready()) return -1;
     return present_frame(addr, w, h, pitch, timing);
 }
-static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u32 w, h; u64 next; int n, frame; } shot = {.frame = -1};
+static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u32 w, h; u64 next; int n, frame, every, key; } shot = {.frame = -1};
+// The F12 screenshot: one at a time, from the press until its file is written.
+enum { SHOT_IDLE, SHOT_ASKED, SHOT_BUSY };
+static atomic_int g_shot_key;
+void d1_shot_request(void) {
+    int idle = SHOT_IDLE;
+    atomic_compare_exchange_strong(&g_shot_key, &idle, SHOT_ASKED);
+}
+static void shot_unavailable(void) {
+    static int told;
+    if (!told++) d1_log("[shot] screenshots aren't available with this window's picture format");
+    atomic_store(&g_shot_key, SHOT_IDLE);
+}
+// 4-byte window pixels to RGB triplets; dst may be src
+static void shot_rgb(u8* dst, const u8* src, size_t n, int bgra) {
+    int r = bgra ? 2 : 0;
+    for (size_t i = 0; i < n; i++) {
+        u8 c0 = src[i * 4 + (size_t)r], c1 = src[i * 4 + 1], c2 = src[i * 4 + 2 - (size_t)r];
+        dst[i * 3] = c0; dst[i * 3 + 1] = c1; dst[i * 3 + 2] = c2;
+    }
+}
+typedef struct { u32 w, h; int bgra; u8 px[]; } ShotCopy;
+// <user folder>/screenshots/<date>_<time>[-n].png, written aside first so a half file never has that name
+static void* shot_write(void* arg) {
+    ShotCopy* s = arg;
+    shot_rgb(s->px, s->px, (size_t)s->w * s->h, s->bgra);
+    char dir[600], stamp[32], path[700], tmp[704];
+    snprintf(dir, sizeof dir, "%s/screenshots", g_userdir ? g_userdir : ".");
+    mkdir(dir, 0755);
+    time_t t = time(NULL);
+    struct tm tm;
+    strftime(stamp, sizeof stamp, "%Y-%m-%d_%H-%M-%S", localtime_r(&t, &tm));
+    const char* ext = d1_input_picture_ext();
+    snprintf(path, sizeof path, "%s/%s.%s", dir, stamp, ext);
+    for (int n = 2; !access(path, F_OK); n++) snprintf(path, sizeof path, "%s/%s-%d.%s", dir, stamp, n, ext);
+    snprintf(tmp, sizeof tmp, "%s.tmp", path);
+    if (!d1_input_save_picture(tmp, s->px, (int)s->w, (int)s->h) && !rename(tmp, path))
+        d1_log("[shot] saved %s", strrchr(path, '/') + 1);
+    else {
+        unlink(tmp);
+        d1_log("[shot] the screenshot could not be saved");
+    }
+    free(s);
+    atomic_store(&g_shot_key, SHOT_IDLE);
+    return NULL;
+}
 static void shot_record(VkCommandBuffer cb, int f, VkImage sc) {
     VkSurfaceCapabilitiesKHR caps;
-    if (!shot_every() || shot.frame >= 0 || pns() < shot.next) return;
-    int start = !shot.next;
-    shot.next = pns() + (u64)shot_every() * 1000000000ull;
-    if (start) return;  // the window is still empty
+    if (shot.frame >= 0) return;
+    int every = 0, asked = SHOT_ASKED;
+    if (shot_every() && pns() >= shot.next) {
+        every = shot.next != 0;  // at the start the window is still empty
+        shot.next = pns() + (u64)shot_every() * 1000000000ull;
+    }
+    int key = atomic_compare_exchange_strong(&g_shot_key, &asked, SHOT_BUSY);
+    if (!every && !key) return;
     if ((vk.sc_format != VK_FORMAT_B8G8R8A8_UNORM && vk.sc_format != VK_FORMAT_R8G8B8A8_UNORM) ||
-        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) || !(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) return;
+        vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) || !(caps.supportedUsageFlags & VK_IMAGE_USAGE_TRANSFER_SRC_BIT)) {
+        if (key) shot_unavailable();
+        return;
+    }
     VkDeviceSize size = (VkDeviceSize)vk.sc_extent.width * vk.sc_extent.height * 4;
     if (size > shot.size) {
         if (shot.buf) { vkDestroyBuffer(vk.dev, shot.buf, NULL); vkFreeMemory(vk.dev, shot.mem, NULL); }
         shot.buf = VK_NULL_HANDLE; shot.mem = VK_NULL_HANDLE; shot.size = 0;
         VkBufferCreateInfo ci = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
-        if (vkCreateBuffer(vk.dev, &ci, NULL, &shot.buf)) return;
+        if (vkCreateBuffer(vk.dev, &ci, NULL, &shot.buf)) goto fail;
         VkMemoryRequirements mr;
         vkGetBufferMemoryRequirements(vk.dev, shot.buf, &mr);
         VkMemoryPropertyFlags hv = VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT;
@@ -1852,30 +1906,51 @@ static void shot_record(VkCommandBuffer cb, int f, VkImage sc) {
         if (mt == ~0u) mt = find_mem(mr.memoryTypeBits, hv);
         VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, mt};
         if (vkAllocateMemory(vk.dev, &ai, NULL, &shot.mem) || vkBindBufferMemory(vk.dev, shot.buf, shot.mem, 0) ||
-            vkMapMemory(vk.dev, shot.mem, 0, VK_WHOLE_SIZE, 0, (void**)&shot.map)) return;
+            vkMapMemory(vk.dev, shot.mem, 0, VK_WHOLE_SIZE, 0, (void**)&shot.map)) goto fail;
         shot.size = size;
     }
     shot.w = vk.sc_extent.width; shot.h = vk.sc_extent.height; shot.frame = f;
+    shot.every = every; shot.key = key;
     barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT);
     VkBufferImageCopy c = {0, 0, 0, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, {0, 0, 0}, {shot.w, shot.h, 1}};
     vkCmdCopyImageToBuffer(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, shot.buf, 1, &c);
     VkMemoryBarrier hb = {VK_STRUCTURE_TYPE_MEMORY_BARRIER, NULL, VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_HOST_READ_BIT};
     vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_TRANSFER_BIT, VK_PIPELINE_STAGE_HOST_BIT, 0, 1, &hb, 0, NULL, 0, NULL);
     barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_ACCESS_TRANSFER_READ_BIT, VK_ACCESS_TRANSFER_WRITE_BIT);
+    return;
+fail:
+    if (key) {
+        d1_log("[shot] the screenshot could not be saved: no memory for the picture");
+        atomic_store(&g_shot_key, SHOT_IDLE);
+    }
 }
 static void shot_save(int f) {  // the GPU is through with frame slot f
     if (shot.frame != f) return;
     shot.frame = -1;
+    int bgra = vk.sc_format == VK_FORMAT_B8G8R8A8_UNORM;
+    if (shot.key) {  // only the copy happens here: converting and writing would stall the picture
+        ShotCopy* s = malloc(sizeof *s + (size_t)shot.w * shot.h * 4);
+        pthread_t t;
+        if (s) {
+            s->w = shot.w; s->h = shot.h; s->bgra = bgra;
+            memcpy(s->px, shot.map, (size_t)shot.w * shot.h * 4);
+        }
+        if (s && !pthread_create(&t, NULL, shot_write, s)) pthread_detach(t);
+        else {
+            free(s);
+            d1_log("[shot] the screenshot could not be saved: no memory for the picture");
+            atomic_store(&g_shot_key, SHOT_IDLE);
+        }
+    }
+    if (!shot.every) return;
     char path[600];
     snprintf(path, sizeof path, "%s/shot-%03d.ppm", g_userdir ? g_userdir : ".", ++shot.n);
     FILE* o = fopen(path, "wb");
     if (!o) return;
     fprintf(o, "P6 %u %u 255\n", shot.w, shot.h);
-    int r = vk.sc_format == VK_FORMAT_B8G8R8A8_UNORM ? 2 : 0;
     u8* line = malloc((size_t)shot.w * 3);
     for (u32 y = 0; line && y < shot.h; y++) {
-        const u8* p = shot.map + (size_t)y * shot.w * 4;
-        for (u32 x = 0; x < shot.w; x++) { line[x * 3] = p[x * 4 + (u32)r]; line[x * 3 + 1] = p[x * 4 + 1]; line[x * 3 + 2] = p[x * 4 + 2 - (u32)r]; }
+        shot_rgb(line, shot.map + (size_t)y * shot.w * 4, shot.w, bgra);
         fwrite(line, 3, shot.w, o);
     }
     free(line);
