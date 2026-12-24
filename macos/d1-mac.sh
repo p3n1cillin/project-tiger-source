@@ -23,8 +23,6 @@
 #
 # Per-run knobs (environment or mac.env):
 #   D1_MAC_EMU_ENV="K=V K=V"  extra emulator knobs after the profile's, e.g. "D1_FPS=30 D1_DRAW_STATS=1"
-#   D1_MAC_VK_ICD=FILE.json   another Vulkan driver (an x86_64 or universal one, e.g. the LunarG SDK's MoltenVK). On an Intel Mac
-#                        the release's bundled MoltenVK (bin/macos/moltenvk/) is the default; Apple Silicon uses KosmicKrisp
 #   D1_MAC_NET=auto|contained|lab  which network hosted uses. auto: the emulator's own contained network when its binary has one,
 #                        else the lab network that net-up makes
 #
@@ -100,12 +98,6 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 # files) and bin/macos/servers/ the six servers. They are used unless D1_USE_OWN=1 (a developer testing their own build).
 if [[ -f "$HERE/../RELEASE.txt" && -d "$HERE/../bin/macos" && "${D1_USE_OWN:-}" != 1 ]]; then
     D1_SRC="$(cd "$HERE/.." && pwd)"; D1_EMU="$D1_SRC/bin/macos"; D1_SERVER_BIN="$D1_EMU/servers"
-fi
-# An Intel Mac (x86_64): the bundled KosmicKrisp driver is for Apple GPUs, so use the bundled MoltenVK unless D1_MAC_VK_ICD is set.
-# The emulator is an x86_64 program: it runs natively here (no `arch` prefix), through Rosetta 2 on Apple Silicon.
-D1_MAC_VK_NOTE=""
-if [[ -z "${D1_MAC_VK_ICD:-}" && "$(uname -m)" == x86_64 && -f "${D1_EMU:-/nonexistent}/moltenvk/MoltenVK_icd.json" ]]; then
-    D1_MAC_VK_ICD="$D1_EMU/moltenvk/MoltenVK_icd.json"; D1_MAC_VK_NOTE=" (bundled MoltenVK: Intel Mac)"
 fi
 ELF="$D1_DATA/eboot-56578.elf"
 MANIFEST="$D1_DATA/manifest-56578.bin"
@@ -380,12 +372,17 @@ tower_npcs() { # $1 = the run folder
     export D1_AH_WORLD_TABLE="$table" D1_AH_SENSOR_AUTHORITY=3,1,0
 }
 
-# Refuses a start below macOS 26: the bundled graphics driver does not start there and the game window just closes. A player's own
-# driver (D1_MAC_VK_ICD, not the bundled one picked above) and a version that cannot be read are let through. Exit 77, as check_drives.
+# Refuses a start on an Intel Mac (the emulator ends at once there) and below macOS 26 (the graphics driver does not start and the game
+# window just closes). A shell under Rosetta says x86_64 on an Apple chip too, so sysctl is asked. A version that cannot be read is let
+# through. Exit 77, as check_drives.
 check_macos() {
-    [[ -z "${D1_MAC_VK_ICD:-}" || -n "${D1_MAC_VK_NOTE:-}" ]] || return 0
+    if [[ "$(uname -s)" == Darwin && "$(uname -m)" == x86_64 && "$(sysctl -n sysctl.proc_translated 2>/dev/null)" != 1 &&
+          "$(sysctl -n hw.optional.arm64 2>/dev/null)" != 1 ]]; then
+        printf 'd1-mac: %s\n' "This Mac has an Intel processor. Project Tiger needs a Mac with an Apple chip (M1 or newer) and macOS 26 or newer." >&2
+        exit 77
+    fi
     local v; v="$(sw_vers -productVersion 2>/dev/null)" || v=""
-    [[ "${v%%.*}" =~ ^[0-9]+$ ]] && (( ${v%%.*} < 26 )) || return 0
+    [[ "${v%%.*}" =~ ^[0-9]+$ ]] && (( ${v%%.*} < 16 )) || return 0     # 15 was followed by 26; macOS 26 calls itself 16 to older programs
     printf 'd1-mac: This Mac runs macOS %s. Project Tiger needs macOS 26 or newer: its graphics driver does not start on older versions. Update macOS, then press Play again.\n' "$v" >&2
     exit 77
 }
@@ -444,13 +441,6 @@ cmd_run() {
     has_hosts || die "hosts redirects missing: run d1-mac.sh net-up"
     [[ ! -s "$PF_TOKEN" ]] || die "the old pf rule is still active: run d1-mac.sh net-up again (it removes it)"
     command -v socat >/dev/null || die "socat is needed for the port 80/443 relays: brew install socat"
-    if [[ -n "${D1_MAC_VK_ICD:-}" ]]; then
-        local lib
-        lib="$(python3 -I -c 'import json,sys,os; p=sys.argv[1]; l=json.load(open(p))["ICD"]["library_path"]; print(l if os.path.isabs(l) or "/" not in l else os.path.normpath(os.path.join(os.path.dirname(p), l)))' "$D1_MAC_VK_ICD")" \
-            || die "D1_MAC_VK_ICD: cannot read $D1_MAC_VK_ICD"
-        [[ "$lib" != /* || "$(lipo -archs "$lib" 2>/dev/null)" == *x86_64* ]] \
-            || die "D1_MAC_VK_ICD: $lib has no x86_64 code (the emulator runs as x86_64; use a universal build such as the LunarG SDK's)"
-    fi
     say "sudo is needed for the two port relays (80 and 443 need root on macOS):"
     sudo -v || die "sudo refused"
     # Leftovers of an earlier run that ended without its cleanup (Terminal closed, Mac slept): only
@@ -615,12 +605,7 @@ EOF
       # framework registered an Xbox Elite Series 2 but passed none of its input. Override with SDL_JOYSTICK_MFI=1.
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
-      if [[ -n "${D1_MAC_VK_ICD:-}" ]]; then
-          export VK_DRIVER_FILES="$D1_MAC_VK_ICD" VK_ICD_FILENAMES="$D1_MAC_VK_ICD"
-          echo "d1-mac: Vulkan driver from $D1_MAC_VK_ICD$D1_MAC_VK_NOTE"
-      else
-          echo "d1-mac: Vulkan driver: KosmicKrisp (bundled)"
-      fi
+      echo "d1-mac: Vulkan driver: KosmicKrisp (bundled)"
       env | grep -E '^(D1_|VK_)' | sort > "$out/emulator-environment.txt"
       D1_GUEST_IP="$LAB_IP" exec ./shadps4 --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$out/emulator.log" 2>&1 & local emu=$!; pids+=($emu)
@@ -995,7 +980,6 @@ start_emulator_hosted() {
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
       export SDL_JOYSTICK_MFI="${SDL_JOYSTICK_MFI:-0}"   # see run: gamepads as HID devices
       for kv in ${D1_MAC_EMU_ENV:-}; do [[ "$kv" == *=* ]] && export "$kv"; done
-      if [[ -n "${D1_MAC_VK_ICD:-}" ]]; then export VK_DRIVER_FILES="$D1_MAC_VK_ICD" VK_ICD_FILENAMES="$D1_MAC_VK_ICD"; fi
       export D1_GUEST_IP="$LAB_IP"
       if [[ "$NET" == contained ]]; then
           # The emulator reads D1_NET_HOSTS as a plain path; it fails closed (refuses everything) on a bad value.
@@ -1053,9 +1037,9 @@ cmd_perfcheck() {
         find "$D1_EMU" -name intro-buildoptions.json -path '*kosmickrisp*' 2>/dev/null | head -n 1 | while read -r j; do
             python3 -I -c 'import json,sys; o={x["name"]:x["value"] for x in json.load(open(sys.argv[1]))}; print("KosmicKrisp (Mesa):", {k:o.get(k) for k in ("buildtype","optimization","debug","b_ndebug")})' "$j"
         done
-        echo "Vulkan driver file: $(lipo -archs "$D1_EMU/libvulkan_kosmickrisp.dylib" 2>/dev/null); this run: $(grep -m1 '^VK_DRIVER_FILES=' "$run/emulator-environment.txt" 2>/dev/null || echo 'KosmicKrisp (bundled)')"
+        echo "Vulkan driver file: $(lipo -archs "$D1_EMU/libvulkan_kosmickrisp.dylib" 2>/dev/null)"
         echo "# GPU / driver lines from the log"
-        grep -iE "kosmickrisp|moltenvk|Apple M[0-9]|Vulkan (instance|device|api)" "$run/emulator.log" | head -n 6 | cut -c1-200
+        grep -iE "kosmickrisp|Apple M[0-9]|Vulkan (instance|device|api)" "$run/emulator.log" | head -n 6 | cut -c1-200
         echo "# hitch watchdog (EU fix): $(grep -m1 -oE 'D1 hitch detector: [^;]*' "$run/emulator.log" || echo 'no line yet')"
         echo "# power"
         pmset -g | grep -iE "lowpowermode|powermode"; pmset -g batt | head -n 2; pmset -g therm | grep -i limit
@@ -1150,5 +1134,5 @@ case "${1:-}" in
     config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;; status) cmd_status ;; pre-start) cmd_pre_start ;;
     tune) cmd_tune "${2:-show}" "${3:-}" ;; perfcheck) cmd_perfcheck ;;
     store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;; items-env) cmd_items_env ;;
-    *) sed -n '3,30p' "$0"; exit 2 ;;
+    *) sed -n '3,28p' "$0"; exit 2 ;;
 esac

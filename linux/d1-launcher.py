@@ -782,9 +782,9 @@ def friendly(line):
     full = re.search(r"Drive .+ is almost full: .+", line)     # check_drives: shown as written, it names the drive
     if full:
         return "Not enough free space to start.", full.group(0)
-    old = re.search(r"This Mac runs macOS .+ or newer: .+", line)     # check_macos: shown as written
-    if old:
-        return "This macOS is too old.", old.group(0)
+    mac = re.search(r"This Mac (?:runs macOS|has an Intel processor).+macOS 26 or newer.*", line)     # check_macos: shown as written
+    if mac:
+        return "This Mac cannot run the game.", mac.group(0)
     for pat, title, advice in FRIENDLY:
         if re.search(pat, line):
             return title, advice
