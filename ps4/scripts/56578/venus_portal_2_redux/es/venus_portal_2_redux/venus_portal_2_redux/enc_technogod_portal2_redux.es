@@ -107,6 +107,14 @@ venus_portal_2_redux_squadwait cw_35
 venus_portal_2_redux_squadwait cw_36
 
 # The wait on a squad (ours, see venus_portal_2_redux_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+trigger_volume kv_sphere_top
+trigger_group t_kv_sphere_top bind(kv_sphere_top)
+trigger_volume kv_sphere_mid
+trigger_group t_kv_sphere_mid bind(kv_sphere_mid)
+trigger_volume kv_sphere_low
+trigger_group t_kv_sphere_low bind(kv_sphere_low)
+trigger_volume kv_sphere_bottom
+trigger_group t_kv_sphere_bottom bind(kv_sphere_bottom)
 def carry_mark(sq):
     if sq == sq_fallen_init:
         cw_0.mark()
@@ -351,10 +359,17 @@ def begin_taken():
     sc_taken.wake()
 
 script sc_taken():
-    fight([sq_init_taken, sq_taken_melee01, sq_taken_melee02])
-    fight([sq_taken_ranged01, sq_taken_ranged02, sq_taken_sniper01, sq_taken_sniper02])
-    fight([sq_taken_fodder_top01, sq_taken_fodder_top02, sq_taken_mid_fodder_top])
-    fight([sq_taken_fodder_btm01, sq_taken_fodder_btm02, sq_taken_mid_fodder_btm01, sq_taken_mid_fodder_btm02])
+    place_group([sq_init_taken, sq_taken_melee01, sq_taken_melee02])
+    place_group([sq_taken_ranged01, sq_taken_ranged02])
+    sleep_until(group_dead([sq_init_taken, sq_taken_melee01, sq_taken_melee02]))
+    place_group([sq_taken_sniper01, sq_taken_sniper02])
+    place_group([sq_taken_mid_fodder_top])
+    sleep_until(group_dead([sq_taken_ranged01, sq_taken_ranged02, sq_taken_sniper01, sq_taken_sniper02]))
+    place_group([sq_taken_fodder_top01, sq_taken_fodder_top02])
+    place_group([sq_taken_fodder_btm01, sq_taken_fodder_btm02])
+    sleep_until(group_dead([sq_taken_fodder_top01, sq_taken_fodder_top02, sq_taken_mid_fodder_top]))
+    place_group([sq_taken_mid_fodder_btm01, sq_taken_mid_fodder_btm02])
+    sleep_until(group_dead([sq_taken_fodder_btm01, sq_taken_fodder_btm02, sq_taken_mid_fodder_btm01, sq_taken_mid_fodder_btm02]))
     fight([sq_taken_anchor, sq_taken_anchor_tier2, sq_taken_heavy, sq_taken_heavy_tier2])
     taken_done = true
 
@@ -398,3 +413,14 @@ script sc_taken_boss():
 
 def taken_boss_dead():
     return taken_boss_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_boss.area_passed()
+
+# volume switches as a recording of the original does them
+def zones_end():
+    t_kv_sphere_top.deactivate()
+    t_kv_sphere_mid.deactivate()
+    t_kv_sphere_low.deactivate()
+    t_kv_sphere_bottom.deactivate()

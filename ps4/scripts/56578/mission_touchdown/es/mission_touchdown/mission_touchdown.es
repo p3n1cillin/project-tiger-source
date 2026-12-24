@@ -48,8 +48,10 @@ mission_touchdown_mission3 phase_touchdown_disable_core
 mission_touchdown_mission4 phase_touchdown_goto_breech
 mission_touchdown_mission5 phase_touchdown_secure_breech
 mission_touchdown_mission6 phase_touchdown_outro
+encounter_handle bundle_9e7d3c02
 
 @startup()
 script ss_mission_touchdown():
+    bundle_9e7d3c02.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

@@ -156,6 +156,8 @@ mars_portal_3_com01_squadwait cw_42
 mars_portal_3_com01_squadwait cw_43
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+device d_door_hypogeum
+device d_door_lowergarden
 def carry_mark(sq):
     if sq == sq_initial_taken_1:
         cw_0.mark()
@@ -422,8 +424,9 @@ object o_door_hypogeum
 object o_door_x1
 object o_door_y1
 
-# The way up and on stands open. Stand-in: when the original opened each door is not in the game's data, so all
-# four are opened as this encounter loads and never shut.
+# The way up and on stands open. Stand-in: when the original opened each door is not in the game's data, so two are
+# opened as this encounter loads and never shut. o_door_x1 and o_door_y1 are walls that 1 raises across the way: they
+# are only made. A recording of the non-Taken twin (mars_portal_3, the same door names) has them at 0 only.
 @startup()
 script sc_doors():
     o_door_lowergarden.create()
@@ -431,9 +434,7 @@ script sc_doors():
     o_door_hypogeum.create()
     o_door_hypogeum.set_device_position(1)
     o_door_x1.create()
-    o_door_x1.set_device_position(1)
     o_door_y1.create()
-    o_door_y1.set_device_position(1)
 
 def begin_climb():
     sc_climb.wake()
@@ -512,3 +513,14 @@ def interior_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_hypo.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_1():
+    d_door_hypogeum.create()
+    d_door_hypogeum.set_device_position(1)
+    d_door_lowergarden.create()
+    d_door_lowergarden.set_device_position(1)
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_hypo.area_passed()

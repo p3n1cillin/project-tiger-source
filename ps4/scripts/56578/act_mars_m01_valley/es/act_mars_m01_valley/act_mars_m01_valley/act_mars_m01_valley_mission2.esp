@@ -22,6 +22,7 @@ trigger_volume tv_control
 player_trigger pt_control bind(tv_control)
 trigger_volume tv_control_near
 player_trigger pt_control_near bind(tv_control_near)
+encounter_handle bundle_11b7a83e  # recorded sequences
 
 script init(): pass
 
@@ -44,3 +45,28 @@ script main():
     enc_plains_m01.begin_garage_control()
     sleep_until(enc_plains_m01.garage_opened())
     sp_objective_control.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_vent.seq_is_up())
+    sleep(1)
+    bundle_11b7a83e.seq_dialog_plains_intro.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sp_objective_vent.seq_is_done())
+    bundle_11b7a83e.seq_dialog_plains_vent_complete.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_11b7a83e.seq_dialog_plains_vent_complete.is_done())
+    sleep(2.7)
+    bundle_11b7a83e.seq_dialog_plains_control.cue_start()
+
+@startup()
+script seq_cue_4():
+    sleep_until(bundle_11b7a83e.seq_dialog_plains_intro.is_done())
+    sleep(0.3)
+    bundle_11b7a83e.seq_dialog_plains_dunes.cue_start()
+# end of recorded sequences

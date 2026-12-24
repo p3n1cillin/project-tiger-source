@@ -24,9 +24,9 @@
 #
 # Per-run knobs (environment or linux.env):
 #   D1_LINUX_EMU_ENV="K=V K=V"  extra emulator knobs after the profile's, e.g. "D1_FPS=30 D1_DRAW_STATS=1"
-#   D1_LINUX_NET=auto|contained|lab  which network the emulator uses. auto: run uses the lab network that net-up makes (the
-#                               contained network for This PC is untested: opt in with contained); hosted uses the emulator's
-#                               own contained network when its binary has one, else the lab network
+#   D1_LINUX_NET=auto|contained|lab  which network the emulator uses. auto: the emulator's own contained network when its
+#                               binary has one (This PC and hosted; nothing is set up on the system), else the lab network
+#                               that net-up makes
 #
 # Settings come from the environment or ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env (KEY=VALUE lines):
 #   D1_GAME        the base dump folder (holds eboot.bin, sce_sys, packages)
@@ -51,6 +51,8 @@
 #   D1_LAUNCHER_ITEMS_PORT=N  hosted: a free local port (1024-65535) for the item manager on our servers; the relay client listens on 127.0.0.1:N
 #                  when the server offers items and says so in RUN/relay-items.txt (N, none or cannot-bind). The launcher chooses it
 #   D1_LAUNCHER_TOWER_NPCS=0  This PC: turns off "Tower characters" (the characters of all three Tower areas, on by default)
+#   D1_PATROL_ENEMIES=1  This PC, Orbit: enemies on patrol (Cosmodrome, Moon, Venus, Mars, Dreadnaught), off by default.
+#                  The first start reads their groups from your own game files into $D1_DATA/content-56578 (some minutes, once)
 #   D1_LAUNCHER_FPS60=1   (the older D1_FPS60=1 still works) the 60 Hz engine clock client patch (ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml) instead of the stock 30 Hz one: the
 #                  launcher's "Frame rate above 30 (experimental)". Off by default: above 30 the first mission's Breach -> Divide
 #                  transition has a confirmed crash (project issue 662)
@@ -182,9 +184,8 @@ emu_has() { [[ -f "$EMU_GREP" ]] && grep -aq -- "$1" "$EMU_GREP"; }
 # Which network the emulator runs on: contained (its own, no root) or lab (alias + hosts redirects, net-up).
 NET=lab; OFFSET=0; HOST_IP="$LAB_IP"
 MOVED_PORTS=''   # P=Q[,...]: the ports another program holds, which the relay opened elsewhere
-choose_net() { # $1 = local (This PC: auto means lab) or hosted (auto means contained when the emulator has it)
-    local want="${D1_LINUX_NET:-auto}" kind="${1:-local}"
-    [[ "$want" != auto || "$kind" != local ]] || want=lab
+choose_net() { # auto means contained when the emulator has it (This PC and hosted alike)
+    local want="${D1_LINUX_NET:-auto}"
     case "$want" in auto|contained|lab) ;; *) say "d1-linux: D1_LINUX_NET must be auto, contained or lab" >&2; return 1 ;; esac
     if is_native_emu; then
         [[ "$want" != contained ]] || { say "d1-linux: D1_LINUX_NET=contained does not go with d1native: it has no contained network on Linux. Remove D1_LINUX_NET (d1native then uses the lab network, net-up), or play with the emulator" >&2; return 1; }
@@ -744,6 +745,27 @@ cmd_pre_start() {
     check_drives
 }
 
+# Patrol enemies: each public area runs its own ambient script (ps4/scripts/56578/ambient_*) in lab/script-runner, which needs nothing
+# but Python. The table of scripted missions is an empty one, so the missions play exactly as without this.
+patrol_enemies() { # $1 = the run folder, $2 = the servers' folder
+    local fix="$D1_SRC/ps4/fixtures/56578" runner="$D1_SRC/lab/script-runner" content="$D1_DATA/content-56578" w pkgs="" dirs=""
+    local worlds=(ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship)
+    [[ -f "$runner/tools/worldexport.py" ]] || { say "Patrol enemies: $runner is missing (update the checkout)"; return 1; }
+    [[ -x "$2/d1-oracle" ]] || { say "Patrol enemies: $2/d1-oracle is missing (cd $D1_SRC/ps4/d1-server && cargo build --release)"; return 1; }
+    [[ "$runner" != *[[:space:]]* ]] || { say "Patrol enemies: the path of $D1_SRC has a space, which the activity host cannot start the scripts from"; return 1; }
+    for w in "$D1_GAME/packages" "${D1_UPDATE:-}/packages"; do [[ -d "$w" ]] && pkgs="$pkgs${pkgs:+:}$w"; done
+    say "Patrol enemies: checking the enemy groups of ${#worlds[@]} planets (the first time they are read from your game files: some minutes)..."
+    python3 -I "$runner/tools/worldexport.py" "$2/d1-oracle" "$ELF" "$content" "$pkgs" "${worlds[@]}" >"$1/patrol-content.log" 2>&1 ||
+        { tail -n 5 "$1/patrol-content.log" >&2; say "Patrol enemies: the groups could not be read (see $1/patrol-content.log)"; return 1; }
+    tail -n 1 "$1/patrol-content.log"
+    for w in "${worlds[@]}"; do dirs="$dirs${dirs:+:}$D1_SRC/ps4/scripts/56578/$w"; done
+    echo "# no scripted mission (d1-linux.sh, D1_PATROL_ENEMIES)" >"$1/patrol-activities.txt"
+    export D1_AH_PUBLIC_AMBIENT=1 D1_AH_SCRIPTS=1 D1_AH_SCRIPTS_SIDECAR="python3 $runner/sidecar.py" D1_AH_SCRIPTS_ACTIVITIES="$1/patrol-activities.txt"
+    export D1_AH_SCRIPTS_SLICE_LISTS="$1/patrol-activities.txt"   # else the missions' step lists, several files, are read as one
+    export D1_AH_SCRIPTS_START_DELAY=10 D1_AH_SCRIPTS_INCIDENTS="$fix/incidents-56578.tsv" D1_AH_SCRIPTS_SLICE_STATES="$fix/scripts/slice-states.tsv"
+    export D1_SCRIPTS_DIR="$dirs" D1_BUNDLES_DIR="$content" D1_SCRIPTS_KNOWN_ORDERS=1 D1_SCRIPTS_NEAREST_ORDERS=1
+}
+
 cmd_run() {
     need D1_GAME; need D1_SRC; need D1_EMU
     check_drives
@@ -754,8 +776,8 @@ cmd_run() {
     for s in shadnet-server d1-responder d1-activity-host; do [[ -x "$bin/$s" ]] || die "missing $bin/$s: cd $D1_SRC/ps4/d1-server && cargo build --release"; done
     [[ -x "$EMU_EXE" ]] || die "no emulator at $EMU_EXE: build the emulator (linux/README.md)"
     has_cmd openssl || die "openssl is needed (a short-lived certificate for the sign-on names)"
-    choose_net local || exit 1
-    [[ "$NET" != contained ]] || say "NOTE: This PC on the emulator's contained network is untested (D1_LINUX_NET=contained); the lab network is the tried route."
+    choose_net || exit 1
+    [[ "$NET" != contained ]] || say "NOTE: This PC on the emulator's contained network is new on Linux; D1_LINUX_NET=lab (after net-up) is the older route."
     check_net
     # Leftovers of an earlier run that ended without its cleanup (terminal closed): only the pids that run wrote down.
     stop_leftovers "$bin"
@@ -833,6 +855,9 @@ EOF
     # its world table names that list for the two Tower rows. A failure costs the extra characters, never the session.
     if [[ "$want" == orbit && "${D1_LAUNCHER_TOWER_NPCS:-1}" != 0 ]]; then
         tower_npcs "$out" || say "Tower characters: not set up (the Tower keeps only its first area's characters)"
+    fi
+    if [[ "$want" == orbit && "${D1_PATROL_ENEMIES:-}" == 1 ]]; then
+        patrol_enemies "$out" "$bin" || say "Patrol enemies: off for this session"
     fi
     env | grep -E '^D1_' | sort > "$out/server-environment.txt"
 
@@ -1212,8 +1237,8 @@ cmd_status() {
     say "ports below 1024 for ordinary programs: $( low_ports_ok && echo yes || echo "no (start $(port_start))" ) (only needed for the lab network)"
     resolve_emu 2>/dev/null || true
     if [[ -n "${D1_EMU:-}" && -f "$EMU_EXE" ]]; then
-        choose_net hosted 2>/dev/null || true
-        say "emulator: $EMU_EXE; network for hosted: $NET$( (( OFFSET > 0 )) && echo ", ports 80/443 at +$OFFSET" ); for run (This PC): $( [[ "${D1_LINUX_NET:-auto}" == contained ]] && echo "contained (untested)" || echo lab )"
+        choose_net 2>/dev/null || true
+        say "emulator: $EMU_EXE; network: $NET$( (( OFFSET > 0 )) && echo ", ports 80/443 at +$OFFSET" )"
     else
         say "emulator: not found (set D1_EMU to the folder holding shadps4; linux/README.md says how to build it)"
     fi

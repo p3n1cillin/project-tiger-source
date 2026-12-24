@@ -170,15 +170,56 @@ static void test_emitters(void) {
 // what the handler's other cases call: none of them runs here
 void d1_log(const char* fmt, ...) { (void)fmt; }
 Module* d1_module_by_addr(u64 a) { (void)a; return NULL; }
+int d1_tele_tick(void) { return 0; }
 void d1_mouse_latch_tick(float* y, float* p, int reset) { (void)y; (void)p; (void)reset; }
-MouseTiming d1_mouse_pending_angles(float* a, float* b, float* c, float* d, int* on) {
-    *a = *b = *c = *d = 0; *on = 0; return (MouseTiming){0};
+int d1_mouse_look_active(void) { return 0; }
+int d1_mouse_refresh_angles(u64 m, float* y, float* p) { (void)m; (void)y; (void)p; return 0; }
+int d1_render_cap(void) { return 0; }
+int d1_rate_current(void) { return 0; }
+int d1_ui_open(void) { return 0; }
+u64 d1_mouse_pending_angles(float* a, float* b, float* c, float* d, int* on) {
+    *a = *b = *c = *d = 0; *on = 0; return 0;
+}
+
+static void test_capped_fp_alignment(void) {
+    // At 30 FPS cap (due = 1, slowly drifting alpha), mouse rotation consumed by the
+    // simulation tick is folded into the blended view so FP weapon root (aligned to the
+    // unrotated blended view) stays locked to FP_VIEW while late-latch rotates only the
+    // world view and obeys the +-1.4922565 pitch clamp.
+    CamPose prev = {.pos = {0, 0, 0}, .fwd = {1, 0, 0}, .up = {0, 0, 1}, .fov = 1.2f, .fp_fov = 0.9f};
+    CamPose cur = prev;
+    cur.pos[0] = 0.5f;
+    rotate_cam_late(&cur, 0.35f, 0.2f);
+
+    CamPose blended;
+    blend_mouse_cam(&prev, &cur, 0.25f, 0.35f, 0.2f, &blended);
+    assert(fabsf(blended.pos[0] - 0.125f) < 1e-5f);
+    near3(blended.fwd, cur.fwd);
+    near3(blended.up, cur.up);
+
+    // FP weapon root transformed via fp_frame(live=cur, view=blended) stays aligned to blended.
+    FpFrame fp;
+    fp_frame(&fp, &cur, &blended);
+    Xform root = pose(0), nodes[2] = {pose(0), pose(1)};
+    assert(camera_quat(&cur, root.q));
+    for (int j = 0; j < 3; j++) root.ps[j] = 0.4f * cur.fwd[j] - 0.2f * cur.up[j];
+    pkt_stash_put(77, frame, 40, 0.25f, &fp);
+    on_pose_owner(&(InterpRegs){.r14 = 77, .rcx = OWNER + 2 * MAX_SLOTS});
+    root = prepare(77, 100, 1, 0, root, nodes);
+    assert(fabsf(dot3(root.ps, blended.fwd) - 0.4f) < 1e-5f);
+    assert(fabsf(dot3(root.ps, blended.up) + 0.2f) < 1e-5f);
+
+    // Late-latch pitch past the hard stop clamps cleanly and reports pitched == 0 when saturated.
+    CamPose top = {.fwd = {1, 0, 0}, .up = {0, 0, 1}};
+    assert(rotate_cam_late(&top, 0.0f, 2.0f) == 1);
+    assert(fabsf(asinf(clampf(top.fwd[2], -1.0f, 1.0f)) - 1.4922565f) < 1e-5f);
+    assert(rotate_cam_late(&top, 0.0f, 0.5f) == 0);
 }
 
 // The trampoline keeps every YMM register whole, whatever the handler's host code does to them:
 // load ymm0-15, enter, vzeroupper (as host code may), leave, store them.
 static void test_trampoline_keeps_ymm(void) {
-    u8* code = mmap(NULL, 4096, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    u8* code = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     assert(code != MAP_FAILED);
     u8* w = code;
     for (int i = 0; i < 16; i++) {  // vmovdqu ymm_i, [rdi+32i]
@@ -193,6 +234,7 @@ static void test_trampoline_keeps_ymm(void) {
         w = put32(w, i * 32);
     }
     *w++ = 0xC3;
+    assert(mprotect(code, 4096, PROT_READ | PROT_EXEC) == 0);
     u8 in[512], out[512];
     for (int i = 0; i < 512; i++) in[i] = (u8)(i * 7 + 1);
     ((void (*)(const u8*, u8*))code)(in, out);
@@ -231,7 +273,6 @@ int main(void) {
     on_vis_after();
     on_fov_after(&fov);
     assert(vis[1] == 1.125f && fov == vis[1] && vis[2] == 0.8125f);
-
     // A new generation in the same slot starts fresh. An older draw cannot
     // resurrect its predecessor. Derived finger bones must not blend twice.
     extract(4, OWNER + MAX_SLOTS, 12, 0.5f);
@@ -251,6 +292,7 @@ int main(void) {
     assert(c_pose_misses == 1 && !pose_sample(1, SLOT, &sample, NULL));
     cnt_take(&c_pose_misses);
     test_swipes();
+    test_capped_fp_alignment();
     puts("rigid, particle attachment, pose ownership, packet reuse, ADS and swipe interpolation passed");
     return 0;
 }

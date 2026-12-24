@@ -328,7 +328,7 @@ Every flow below is read from row names and is labelled ours or inferred.`,
   unobserved: "`phase_ketch_outro` does",
   notWritten: [
     "The mission's dialogue and music sequences (the audio bundle's `md_vn06_*`, `venus_m06_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.",
-    "The door objects (`phase_ketch_infiltrate.o_door`, `phase_ketch_kill_captain.o_door`), the lock-door monitor and volume, the boss volumes, the respawn volume and trigger group, the major vandals' filter (`of_major_vandal`), the nav points and action points.",
+    "The door objects (`phase_ketch_infiltrate.o_door`, `phase_ketch_kill_captain.o_door`), the lock-door monitor and volume, the boss volumes, the major vandals' filter (`of_major_vandal`), the nav points and action points.",
     "The squad groups (the rows list no children), the candy objects, the skiff's control-point sets, the kill volumes, the spawn volumes of the ketch (`pt_spawn01`, `pt_spawn02`) and the encounters' AI objectives.",
     "The ambient, loot and materials bundles of the slice sets and the Venus public bundles shared with the siblings; the transit slice's own content.",
     "Checkpoints and rewards: not in the rows.",

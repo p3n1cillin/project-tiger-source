@@ -11,8 +11,8 @@
 # (the rows say neither), and so is which squad takes which task of the bundle's AI objectives
 # (lair_orders.mjs). Not written: the servitor's shield and invulnerability hop-ons, the soul
 # effects, the teleport points, the arena entry volume, the pit and air kill volumes, the
-# quarantine volume, the cheese-test monitors, the tendril clouds, the stim and ammo drops and the
-# squad groups (the rows list no children).
+# quarantine volume, the cheese-test monitors, the stim and ammo drops and the squad groups (the
+# rows list no children). The tendril clouds are made by objects.mjs.
 
 @activity_bundle("enc_ship_starfish")
 bool guards_done = false
@@ -78,6 +78,7 @@ strike_starfish_squadwait cw_25
 strike_starfish_squadwait cw_26
 strike_starfish_squadwait cw_27
 strike_starfish_squadwait cw_28
+static_array<strike_starfish_area_o_siva_tendril_cloud, 9> o_siva_cloud_ship
 
 def arm_squad(sq):
     pass
@@ -386,3 +387,15 @@ def boss_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_bossbattle_fallen01.area_entered()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_6():
+    o_siva_cloud_ship[0].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[1].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[2].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[3].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[4].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[5].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[6].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[7].o_siva_tendril_cloud.create()
+    o_siva_cloud_ship[8].o_siva_tendril_cloud.create()

@@ -302,3 +302,7 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_ruins_ledge01.area_passed()

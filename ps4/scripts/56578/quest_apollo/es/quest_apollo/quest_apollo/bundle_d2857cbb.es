@@ -161,3 +161,7 @@ script sc_subway():
 
 def subway_cleared():
     return subway_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return first_thrall_squad.area_passed()

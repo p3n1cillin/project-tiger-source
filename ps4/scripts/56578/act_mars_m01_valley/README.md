@@ -114,6 +114,19 @@ Where an objective has no navigation point row of its own, the phase scripts set
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
 
+## A fight already left behind (ours)
+
+Ours: in phase 3 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of `phase_valley`: `o_m01_monitor_cage`
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `act_mars_m01_valley_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

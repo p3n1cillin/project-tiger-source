@@ -93,7 +93,7 @@ Everything the scripts do about them is ours and labelled so above.
 
 - The mission's dialogue and music sequences (the sequence bundle `3854b365`), the roar sequence and the objectives' own incoming and completion lines beyond waiting on them.
 - The Vex node's scan positions (its object is not moved when it is used), and those of the doors of mars_portal_1 and mars_portal_1_com01.
-- The Vex node's encounter binding, the boss pillar's AI objective, volume, firing area and monitor, the bubble and pillar monitors, the respawn trigger group and its volume, the nav points and action points.
+- The Vex node's encounter binding, the boss pillar's AI objective, volume, firing area and monitor, the bubble and pillar monitors, the nav points and action points.
 - The invincible hop-on (`ho_invincible`) and the boss and clear filters, the warpgate's squad and its member, the minotaur roar object, the kill volumes, the candy objects.
 - The squads that run does not show change: the pocket and gate snipers and reinforcements, the north tides snipers and hydra and the warp gate prefabs; the boss and hill harpies and snipers, the fourth boss goblin squad, the back transition squad and the bottom hill squad.
 - The squad groups (the rows list no children).
@@ -117,7 +117,19 @@ rows are written, whatever the text above says of nav and action points.
 
 ## A party already past the spot (ours)
 
-Ours: phase 2 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+Ours: phase 2 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
+
+## A fight already left behind (ours)
+
+Ours: in phase 1 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 4, `main` after `enc_north_tides_m07.begin_boss()`: on `phase_northern_tides_boss.tg_boss_fight_respawn`
 
 ## The wait on a squad (ours)
 

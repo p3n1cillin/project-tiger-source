@@ -67,7 +67,7 @@ no network setup, no game-data preparation and no PowerShell install (`bin\pwsh`
    Cancel. Exit code 76 (a new key the VPS has not learned): every 15 s for at most 3 minutes, then the key dialog. Neither is a
    crash: no error dialog and no crash-report offer (`d1l::nextRetry`). Cancel during a countdown returns to Home at once.
 6. **Settings > Servers** (tester release): "Our servers (recommended)" or "This PC", written as `D1_SERVERS` in `launcher.env`;
-   "This PC" needs the one-time network setup and prepared game data (the steps below). The tab also has **Change key**.
+   "This PC" needs prepared game data (the steps below) and changes nothing in Windows. The tab also has **Change key**.
    Our servers are multiplayer only, as the original game is: every Play on Our servers (Home tiles, `--orbit` / `--mission1` / `--tower`,
    the Missions & strikes list) starts the session `together`, the shared server set where testers invite each other from the game's own
    roster. The test server (`D1_TEST_RELAY_URL`) keeps its own session choices, and has a **Play together** button for its own shared set
@@ -85,11 +85,12 @@ of the game is in the zip.
 1. Unzip anywhere and run `Destiny.exe`. With no game dump set, the **Setup** screen opens by itself and looks for the
    dump (it is also the **Setup** tile and the status pill at the top right of the home screen, to run it again).
    The home screen shows **one** primary button, the next step from the failing checks (`d1l::nextStepFor`):
-   **Find your game**, **Prepare game data**, **Set up the network (needs admin once)**, then **Play**.
+   **Find your game**, **Prepare game data**, then **Play**. The network steps below appear only with an older emulator, which
+   has no network of its own: **Set up the network (needs admin once)**.
    **Set up everything** (the big button at the top of Setup) does those steps in order and stops when one needs the tester:
-   it finds the game (`-FindGame`), runs **Prepare game data** (`-MakeManifest`), then the network setup (`d1-lab-net.cmd`, one
-   Windows administrator prompt), then checks again; a row of four marks (Find your game, Prepare game data, Set up the network,
-   Check everything) shows done, running and needs-you. Each step never repeats in one run (`d1l::guidedNext`), so a step that
+   it finds the game (`-FindGame`), runs **Prepare game data** (`-MakeManifest`), then, for an older emulator, the network
+   setup (`d1-lab-net.cmd`, one Windows administrator prompt), then checks again; a row of marks (Find your game, Prepare game
+   data, Set up the network when it is listed, Check everything) shows done, running and needs-you. Each step never repeats in one run (`d1l::guidedNext`), so a step that
    did not work stops the run with a plain sentence instead of looping. When every check passes, Setup closes by itself and the
    home screen opens with **Play** focused. Each step also has its own button (**Find my game**, **Prepare data**, **Set up
    network**, **Check again**) and its own **Fix** button on the failing check.
@@ -453,8 +454,8 @@ emulator: under 1 GB free it says which drive and stops (a second press of Play 
 Removed: `full-game\` and `contained-boot\` folders in the staging folder named `<stamp>-play-<date>-<time>`, with their play-trace folder
 (on Linux and macOS, `runs/<stamp>[-hosted]`). Kept: the newest 10, the ones a bug report reads, the newest refused start and anything
 changed in the last 24 hours; with less than 5 GB free, only the newest 3 and the ones a bug report reads. Nothing is removed in a lab or
-developer workspace, and caches, player stores, saves and downloads are never touched. A Windows session also keeps only its newest 40
-screenshots.
+developer workspace, and caches, player stores, saves and downloads are never touched.
+Players' sessions take no pictures of the window; only lab runs do.
 
 ## Updates while you play, and client knobs from the server
 

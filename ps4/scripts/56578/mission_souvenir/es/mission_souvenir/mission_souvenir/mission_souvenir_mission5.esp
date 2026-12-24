@@ -15,6 +15,7 @@
 mission_souvenir_objective survive_taken_objective
 encounter_handle bundle_04c4619a
 encounter_handle bundle_7cfedd66
+encounter_handle bundle_2879c98c  # recorded sequences
 
 script init(): pass
 
@@ -27,3 +28,11 @@ script main():
     bundle_04c4619a.begin_bomb()
     sleep_until(bundle_04c4619a.bomb_cleared())
     survive_taken_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(survive_taken_objective.seq_is_done())
+    sleep(2.1)
+    bundle_2879c98c.mnm_svr_010_181_sequence.cue_start()
+# end of recorded sequences

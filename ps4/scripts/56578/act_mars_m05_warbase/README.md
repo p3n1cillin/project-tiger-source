@@ -97,7 +97,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's music sequences (the bundle `0x3d68033c`), the alarm and wave announcement sequences and the objectives' own incoming and completion lines beyond waiting on them.
-- The phases' climax trigger groups and their volumes, the ghost and Minotaur eye objects, the objectives' encounter bindings, nav points and action points.
+- The ghost and Minotaur eye objects, the objectives' encounter bindings, nav points and action points.
 - `pt_bubble` of the warbase bundle (it has no volume of its own name there; the other two bubble triggers are declared and not waited on).
 - The invulnerability hop-on `ho_ultra_invuln`, the key prefab's objects (laser, pillar, cable, eye), the boss arena volume, the squad groups, the control points and the filters.
 - The squads that run does not show change, among them the Rubicon's bunkers, walls, courtyard and drop assault, the gatehouse's exit squads and the warbase's start, snipers and later last-line and pre-boss squads.
@@ -122,6 +122,30 @@ rows are written, whatever the text above says of nav and action points.
 ## A party already past the spot (ours)
 
 Ours: phases 1, 2, 4 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of `phase_8_warbase`: `phase_8_warbase.o_minoeye_cage`
+- start of `phase_1_rubicon_goto`: `o_door`
+- start of `phase_8_warbase`: `specops_warbase_key.o_minotaur_eye`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 5, `main`: on `phase_6_gatehouse.tg_mars_m5_gatehouse_climax_so`
+- phase 5, `main` after `pf_objective_button_door.finish()`: off `phase_6_gatehouse.tg_mars_m5_gatehouse_climax_so`
+- phase 7, `main`: on `phase_7_5_warbase.tg_mars_m5_climax_1_so`
+- phase 7, `main` after `pf_gen_obj_clear.finish()`: off `phase_7_5_warbase.tg_mars_m5_climax_1_so`
+- phase 8, `main`: on `phase_8_warbase.tg_mars_m5_climax_2_so`
+- phase 8, `main` after `pf_objective_button_c.finish()`: off `phase_8_warbase.tg_mars_m5_climax_2_so`
 
 ## The wait on a squad (ours)
 

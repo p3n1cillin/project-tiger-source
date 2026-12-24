@@ -10,6 +10,7 @@
 
 @activity_bundle(0x61f2c2cd)
 act_mars_m06_subway_interact pf_placement_m06_interact
+encounter_handle bundle_04e6ac69  # recorded sequences
 
 def place_group(squads):
     for sq in squads:
@@ -61,3 +62,11 @@ def disarm_console():
     pf_placement_m06_interact.disarm()
     if pf_placement_m06_interact.used():
         pf_placement_m06_interact.scan(0.1, 6)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_placement_m06_interact.used())
+    sleep(1.6)
+    bundle_04e6ac69.seq_d_bg_obj_s01.cue_start()
+# end of recorded sequences

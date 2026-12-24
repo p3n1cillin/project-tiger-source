@@ -47,4 +47,14 @@ the written groups (dropships), and:
 | 48 | pf_event_patrol[0] | 1 | no objective of its own |
 | 48 | pf_event_tank_drop[0] | 6 | no objective of its own |
 
-Checked offline only (`tools/script-host/test/ambient_cosmo.test.mjs`). Nothing here is seen in the game yet.
+Checked offline (`tools/script-host/test/ambient_cosmo.test.mjs`) and seen in the game on 24 December 2026, by one player on This PC
+([notes](../../../../notes/ps4-56578-patrol-enemies-2026-12-24.md)).
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of the patrol: `o_gate_blocker`, `o_gate_exit`, `o_gate_intro`

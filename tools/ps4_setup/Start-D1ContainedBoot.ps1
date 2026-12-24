@@ -75,6 +75,9 @@ param(
     # The relay's address is not a parameter: it is read from the environment variable D1_LAUNCHER_RELAY_URL (and removed from it at
     # once), so it is on no command line but d1-relay's own, and in no log or receipt.
     [switch]$Hosted,
+    # With -LabIp, local servers: use the emulator's contained network when it carries one (no adapter, hosts or firewall set up in
+    # Windows), as hosted play does. An older emulator, and Wine, keep the lab network. The launcher passes it for This PC.
+    [switch]$LocalContained,
     [string]$RelayKeyFile = '',
     [string]$RelayInstallId = '',
     [string]$RelayRelease = '',
@@ -325,24 +328,6 @@ function Write-D1BootProgress([string]$step) {
     try { Add-Content -LiteralPath (Join-Path $out 'boot-progress.log') -Value "$([DateTime]::UtcNow.ToString('o')) $step" -ErrorAction Stop } catch { }
 }
 
-# Wine or Proton on Linux: Wine's ntdll.dll exports wine_get_version, and Windows' own ntdll.dll does not. A Software\Wine
-# registry key alone is not proof: a real Windows PC can have one, left by another program (a tester on Windows 11 was refused
-# This PC because of it, 11 Dec 2026). If the export can't be checked, Wine's own environment variables decide. Asked once per run.
-function Test-D1Wine {
-    if ($null -ne $script:D1IsWine) { return $script:D1IsWine }
-    $script:D1IsWine = [bool]($env:WINEPREFIX -or $env:WINELOADER)
-    try {
-        if (-not ('D1Probe.Wine' -as [type])) {
-            Add-Type -Namespace D1Probe -Name Wine -MemberDefinition @'
-[DllImport("kernel32.dll", CharSet = CharSet.Ansi)] public static extern IntPtr GetModuleHandleA(string name);
-[DllImport("kernel32.dll", CharSet = CharSet.Ansi)] public static extern IntPtr GetProcAddress(IntPtr module, string name);
-'@
-        }
-        $ntdll = [D1Probe.Wine]::GetModuleHandleA('ntdll.dll')
-        if ($ntdll -ne [IntPtr]::Zero) { $script:D1IsWine = [D1Probe.Wine]::GetProcAddress($ntdll, 'wine_get_version') -ne [IntPtr]::Zero }
-    } catch { }
-    $script:D1IsWine
-}
 # Wine on a Mac (CrossOver, Whisky, Wine on Apple Silicon): Wine's ntdll exports wine_get_host_version, whose sysname is "Darwin" on
 # macOS; Wine also maps the Mac's root as drive Z:, where macOS keeps System\Library\CoreServices\SystemVersion.plist. Under Wine on a Mac
 # a probe bind of 127.77.0.2 can succeed and the relay's own bind then fail ("cannot bind 127.77.0.2:20080: Bad device type (os error 66)",
@@ -421,12 +406,12 @@ $exe = (Get-Item -LiteralPath $Emulator).FullName
 # Helpers only (the dot-sourced script runs nothing): the old network setup's block in the hosts file, and the plain words for a
 # Windows without the adapter classes ("Invalid class").
 . (Join-Path $PSScriptRoot 'd1-lab-net.ps1')
-# Hosted servers and an emulator that carries its own contained network (the ASCII string D1_NET_CONTAINED is in the exe): the
+# Hosted servers (or -LocalContained, local servers) and an emulator that carries its own contained network (the ASCII string D1_NET_CONTAINED is in the exe): the
 # emulator's network is the contained one (guest 10.77.0.2, host side 127.77.0.2, only the names of the hosts list resolve, everything
 # else is refused inside the emulator), so there is no lab adapter, firewall block or hosts redirect to check. The emulator must then
 # confirm that network in its log within $ContainedLineSeconds seconds, or it is stopped by its pid below. An older emulator, and every
-# local run, take the gates and addresses below as they always did.
-$Contained = [bool]($Hosted -and (Test-D1ContainedCapable $exe))
+# local run without -LocalContained, take the gates and addresses below as they always did.
+$Contained = [bool](($Hosted -or ($LocalContained -and $LabIp -and -not (Test-D1Wine))) -and (Test-D1ContainedCapable $exe))
 $ContainedHost = '127.77.0.2'
 $HostPortsFallback = $false
 # The emulator reads D1_NET_HOSTS as a narrow string: it needs a path of ASCII characters only (the path, or its 8.3 name).
@@ -439,7 +424,8 @@ if ($Contained) {
 # (D1_NET_HOST_PORTS in its exe) takes 127.0.0.1; an older one gets the refusal naming the alias.
 if ($Contained) {
     Write-D1BootProgress 'checking the contained host address'
-    $ContainedHost = Assert-D1ContainedHostBindable $ContainedHost (Test-D1ContainedCapable $exe 'D1_NET_HOST_PORTS')
+    # Local servers have no 127.0.0.1 fallback: their loopback responder is already there.
+    $ContainedHost = Assert-D1ContainedHostBindable $ContainedHost ($Hosted -and (Test-D1ContainedCapable $exe 'D1_NET_HOST_PORTS'))
     $HostPortsFallback = ($ContainedHost -eq '127.0.0.1')
 }
 # Where Windows reaches the servers: the contained host address, the lab address, or loopback.
@@ -538,9 +524,9 @@ $receipt = [ordered]@{
     checks = $checks
     mode = if ($NoEmulator) { 'servers only' } elseif ($NoServers) { 'emulator only' } else { 'servers and emulator' }
 }
-# Hosted servers: which network the emulator runs on (the contained one when its exe carries it, else the lab adapter's).
+# Hosted and contained starts: which network the emulator runs on (the contained one when its exe carries it, else the lab adapter's).
 if ($OldNetworkSetup) { $receipt.oldNetworkSetupInHosts = $true }
-if ($Hosted) { $receipt.network = if ($Contained) { [ordered]@{ kind = 'contained'; guest = $LabIp; host = $ContainedHost } } else { [ordered]@{ kind = 'lab adapter'; guest = $LabIp } } }
+if ($Hosted -or $Contained) { $receipt.network = if ($Contained) { [ordered]@{ kind = 'contained'; guest = $LabIp; host = $ContainedHost } } else { [ordered]@{ kind = 'lab adapter'; guest = $LabIp } } }
 $failed = @($checks.Keys | Where-Object { -not $checks[$_].pass })
 if ($failed.Count) {
     $receipt.refused = $failed
@@ -558,6 +544,17 @@ function Stop-WinServers {
     $alive = @($winServers | Where-Object { -not $_.HasExited } | ForEach-Object { $_.Id })
     "stopped $([DateTime]::UtcNow.ToString('o')): $(@($winServers.Id) -join ' ') alive=$($alive -join ' ')" |
         Set-Content -LiteralPath (Join-Path $out 'servers-stopped.txt')
+}
+# Starts one local server program (hidden, output in the two logs). When Windows refuses, those already started are stopped and the
+# program is named.
+function Start-D1Server([string]$Exe, [string[]]$Arguments, [string]$Log, [string]$ErrorLog) {
+    try {
+        Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru -WindowStyle Hidden -RedirectStandardOutput $Log -RedirectStandardError $ErrorLog -ErrorAction Stop
+    } catch {
+        $name = Split-Path $Exe -Leaf; $why = $_.Exception.Message
+        Stop-WinServers
+        throw (Get-D1BlockedStartHint $name $why "$name could not start: $why" $_.Exception)
+    }
 }
 # Hosted servers: starts d1-relay client and waits for its ready line. Returns the relay's process and session id.
 # On a refusal, a bind failure, an early exit or the timeout it stops the relay by its exact PID and throws the
@@ -622,8 +619,8 @@ function Get-D1PortHolderText($Listener) {
     } else { '' }
     "$($Listener.LocalAddress):$($Listener.LocalPort)$owner"
 }
-function Assert-D1ServerPortsFree {
-    $busy = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in 80,443,8080,8788,3075,31313,31315,32556 })
+function Assert-D1ServerPortsFree([int]$LowPortOffset = 0) {
+    $busy = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in (80 + $LowPortOffset),(443 + $LowPortOffset),8080,8788,3075,31313,31315,32556 })
     if (-not $busy.Count) { return }
     # Name the program holding each port: a player's own proxy or dev server on 8080 is fixed by closing it, and the message
     # has to say which program that is.
@@ -677,15 +674,23 @@ function Get-D1RelayLabWords([string]$LabAddr) {
     $loop = if ($LabAddr -eq '127.0.0.1') { '31313' } else { '31313,31315' }
     @('--lab-addr', $LabAddr, '--loop-ports', $loop)
 }
-# The refusal for a release program Windows would not start. "Access is denied" at process start is a security program, Windows
-# Security's Controlled folder access, or Smart App Control blocking the file, not a fault of the release; say which, when it can be read.
-function Get-D1BlockedStartHint([string]$Name, [string]$Message) {
-    if ($Message -notmatch 'denied|blocked|virus|0x80070005|0xC0000022') { return "Hosted servers: $Name could not start: $Message" }
+# The refusal for a release program Windows would not start. Access denied (5), a virus finding (225) or a policy (1260) at process
+# start is a security program, Windows Security's Controlled folder access, or Smart App Control blocking the file, not a fault of
+# the release. The code comes from the exception; Start-Process drops it and keeps only Windows' own text, which is compared in the
+# language of this Windows (English words last). The first line is what the launcher's window shows (tools/launcher/src/hosted.cpp
+# matches its start and refuses a line with a path), so Windows' text, which can name folders, goes on a second line.
+# $Otherwise is the text for any other reason.
+function Get-D1BlockedStartHint([string]$Name, [string]$Message, [string]$Otherwise = "Hosted servers: $Name could not start: $Message", $Exception = $null) {
+    $codes = 5, 225, 1260
+    $code = 0
+    for ($e = $Exception; $e; $e = $e.InnerException) { if ($e -is [ComponentModel.Win32Exception] -and $e.NativeErrorCode -in $codes) { $code = $e.NativeErrorCode; break } }
+    if (-not $code) { foreach ($c in $codes) { if ($Message.Contains([ComponentModel.Win32Exception]::new($c).Message.TrimEnd('.'))) { $code = $c; break } } }
+    if (-not $code -and $Message -notmatch 'denied|blocked|virus|0x80070005|0xC0000022') { return $Otherwise }
     $sac = $null
     try { $sac = (Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\CI\Policy' -Name VerifiedAndReputablePolicyState -ErrorAction Stop).VerifiedAndReputablePolicyState } catch { }
     $who = if ($sac -eq 1) { 'Smart App Control is on and blocks programs without a known signature' }
            else { 'a security program (or Windows Security''s Controlled folder access) blocked it' }
-    "Refusing: Windows would not start $Name ($Message): $who. Allow the release folder in your security program (or restore $Name from its quarantine), then press Play again. Smart App Control can't allow single programs: if it is on, Windows Security > App & browser control > Smart App Control settings decides."
+    "Refusing: Windows would not start $Name$(if ($code) { " (Windows error $code)" }): $who. Allow the release folder in your security program (or restore $Name from its quarantine), then press Play again. Smart App Control can't allow single programs: if it is on, Windows Security > App & browser control > Smart App Control settings decides.`nWindows said: $Message"
 }
 # What the relay client said about the items stream (stdout, after `ready`): the port it listens on, 'none' (the server does not offer it) or
 # 'cannot-bind' (the client could not bind the port). $null while it has said nothing. The last such line wins: a reconnect to a server that stopped offering items says so.
@@ -704,7 +709,7 @@ function Sync-D1RelayItems([string]$RunDir) {
     if ($null -eq $v) { return $null }
     $f = Join-Path $RunDir 'relay-items.txt'
     $old = if (Test-Path -LiteralPath $f) { (Get-Content -LiteralPath $f -Raw -ErrorAction SilentlyContinue) } else { $null }
-    if ($null -eq $old -or $old.Trim() -ne $v) { [IO.File]::WriteAllText($f, $v + "`n") }
+    if ($null -eq $old -or $old.Trim() -ne $v) { try { [IO.File]::WriteAllText($f, $v + "`n") } catch { } }   # the launcher may be reading it: the next round writes it
     $v
 }
 # The ports another program holds, which d1-relay --move-taken-ports opened elsewhere ("d1-relay: moved P=Q"): P=Q words.
@@ -740,7 +745,7 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
         $p = Start-Process -FilePath $Exe -ArgumentList ($relayArgs -join ' ') -PassThru -WindowStyle Hidden `
             -RedirectStandardOutput $outLog -RedirectStandardError $errLog -ErrorAction Stop
     } catch {
-        throw (Get-D1BlockedStartHint 'd1-relay.exe' $_.Exception.Message)
+        throw (Get-D1BlockedStartHint 'd1-relay.exe' $_.Exception.Message -Exception $_.Exception)
     }
     $p.Id | Set-Content -LiteralPath (Join-Path $RunDir 'relay.pid')
     function Read-RelayLines { @(foreach ($f in $outLog, $errLog) { if (Test-Path -LiteralPath $f) { Get-Content -LiteralPath $f -ErrorAction SilentlyContinue } }) }
@@ -797,7 +802,12 @@ function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$In
 # ports, and Linux then needs the sysctl the relay's bind refusal names.
 $LowPortOffset = if ($Contained) { Get-D1LowPortOffset } else { 0 }
 $LowPortWhy = 'Wine found'
-if ($Contained -and $LowPortOffset -eq 0) {
+if ($Contained -and $NoServers) {
+    # Emulator only: ports 80/443 are held by our own servers; take the ones they listen on.
+    $moved = Get-D1LowPortOffset -Force
+    $LowPortOffset = if (@(Get-D1TcpListen | Where-Object { $_.LocalAddress -eq $ContainedHost -and $_.LocalPort -eq (443 + $moved) }).Count) { $moved } else { 0 }
+    $LowPortWhy = 'the running servers listen there'
+} elseif ($Contained -and $LowPortOffset -eq 0) {
     # On Windows another program (often the system's HTTP service, pid 4) can hold port 80 or 443: move them as Wine does.
     $heldLow = @(Get-D1TcpListen | Where-Object { $_.LocalPort -in 80,443 })
     if ($heldLow.Count) { $LowPortOffset = Get-D1LowPortOffset -Force; $LowPortWhy = "held by another program: $(@($heldLow | ForEach-Object { Get-D1PortHolderText $_ }) -join ' ')" }
@@ -827,8 +837,8 @@ if ($HostPorts) {
 $npid = if ($env:D1_PLAYER_NAME -cmatch '^[A-Za-z0-9_-]{3,16}\z') { $env:D1_PLAYER_NAME } else { 'D1Guardian' }
 if ($NoServers) {
     # Emulator only: the servers of an earlier -NoEmulator run must already be listening.
-    $up = @(Get-D1TcpListen | Where-Object { $_.LocalAddress -eq $LabIp -and $_.LocalPort -eq (443 + $LowPortOffset) })
-    if (-not $up.Count) { throw "Refusing: -NoServers but nothing listens on ${LabIp}:$(443 + $LowPortOffset) (start the servers first)" }
+    $up = @(Get-D1TcpListen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq (443 + $LowPortOffset) })
+    if (-not $up.Count) { throw "Refusing: -NoServers but nothing listens on ${target}:$(443 + $LowPortOffset) (start the servers first)" }
     $receipt.serverPids = @($up.OwningProcess | Where-Object { $null -ne $_ } | Sort-Object -Unique)
 } elseif ($Hosted) {
     # Hosted servers: no local server starts here; the relay
@@ -880,7 +890,10 @@ if ($NoServers) {
         }
     }
     if (-not (Test-Path -LiteralPath (Join-Path $out 'tls.key'))) { throw 'Lab certificate generation failed (pwsh 7.3 or newer writes it itself; older needs Git openssl)' }
-    Assert-D1ServerPortsFree
+    Assert-D1ServerPortsFree $LowPortOffset
+    # The servers listen on $target (the lab address, or the contained network's host side); what they tell the game is $LabIp either way.
+    # With ports 80/443 moved (contained network only) both responders are told; the game still dials 80 and 443.
+    $portWords = @(if ($LowPortOffset -gt 0) { '--http-ports', "$(80 + $LowPortOffset),8080,31315,8788", '--tls-ports', "$(443 + $LowPortOffset),32556" })
     # The canonical responder knobs (same as wsl-servers-loopback.sh), transport pointed at the lab.
     $serverEnv = [ordered]@{
         # Binaries may have been built in another checkout. Do not let their compiled-in
@@ -929,16 +942,14 @@ if ($NoServers) {
     # The emulator's own WebAPI (friend list) is configured on 127.0.0.1:31315. With D1_MP=1 the serving responder answers it too: the players'
     # sessions, invitations and presence must be where the games ask for each other's party. Otherwise a second responder does (below).
     $webApi = @(if ($env:D1_MP -eq '1') { '--webapi-bind', '127.0.0.1:31315' })
-    $winServers += Start-Process -FilePath (Join-Path $bin 'shadnet-server.exe') -ArgumentList $shadnetArgs -PassThru -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $out 'shadnet.log') -RedirectStandardError (Join-Path $out 'shadnet.err.log')
-    $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', $LabIp, '--npid', $npid) + $cert + $webApi) -PassThru -WindowStyle Hidden `
-        -RedirectStandardOutput (Join-Path $out 'responder.log') -RedirectStandardError (Join-Path $out 'responder.err.log')
+    $winServers += Start-D1Server (Join-Path $bin 'shadnet-server.exe') $shadnetArgs (Join-Path $out 'shadnet.log') (Join-Path $out 'shadnet.err.log')
+    $winServers += Start-D1Server (Join-Path $bin 'd1-responder.exe') (@('--bind', $target, '--npid', $npid) + $portWords + $cert + $webApi) `
+        (Join-Path $out 'responder.log') (Join-Path $out 'responder.err.log')
     $ahProc = $null
     if ($ActivityHost) {
-        $ahArgs = @('serve', '--bind', "${LabIp}:4110")
+        $ahArgs = @('serve', '--bind', "${target}:4110")
         if ($Activity) { $ahArgs += @('--activity', (ConvertTo-D1ProcessArg $Activity)) }
-        $ahProc = Start-Process -FilePath (Join-Path $bin 'd1-activity-host.exe') -ArgumentList $ahArgs -PassThru -WindowStyle Hidden `
-            -RedirectStandardOutput (Join-Path $out 'activity-host.log') -RedirectStandardError (Join-Path $out 'activity-host.err.log')
+        $ahProc = Start-D1Server (Join-Path $bin 'd1-activity-host.exe') $ahArgs (Join-Path $out 'activity-host.log') (Join-Path $out 'activity-host.err.log')
         $winServers += $ahProc
     }
     if (-not $webApi) {
@@ -952,8 +963,8 @@ if ($NoServers) {
             if ($null -ne $v) { $kept[$k] = $v; Remove-Item -Path "env:$k" }
         }
         try {
-            $winServers += Start-Process -FilePath (Join-Path $bin 'd1-responder.exe') -ArgumentList (@('--bind', '127.0.0.1', '--npid', $npid) + $cert) -PassThru -WindowStyle Hidden `
-                -RedirectStandardOutput (Join-Path $out 'responder-loopback.log') -RedirectStandardError (Join-Path $out 'responder-loopback.err.log')
+            $winServers += Start-D1Server (Join-Path $bin 'd1-responder.exe') (@('--bind', '127.0.0.1', '--npid', $npid) + $portWords + $cert) `
+                (Join-Path $out 'responder-loopback.log') (Join-Path $out 'responder-loopback.err.log')
         } finally {
             foreach ($k in $kept.Keys) { Set-Item -Path "env:$k" -Value $kept[$k] }
         }
@@ -973,7 +984,7 @@ if ($NoServers) {
     # 600 s is a judgement, not a measurement: on the lab PC the host listened 6-8 s after the other servers
     # (runs 20261206-204407 and sa39), and a tester's first start on a slower disk can take minutes.
     $deadline = (Get-Date).AddSeconds($(if ($ActivityHost) { 600 } else { 240 }))
-    $ahMessage = "The activity host did not start listening on ${LabIp}:4110; see $(Join-Path $out 'activity-host.log') and activity-host.err.log"
+    $ahMessage = "The activity host did not start listening on ${target}:4110; see $(Join-Path $out 'activity-host.log') and activity-host.err.log"
     $ahWaitNoted = $false
     # Without the NetTCPIP cmdlets (Wine) a listener's owner is unknown: readiness is then matched by address and port only.
     $ownersKnown = Test-D1Cmdlet 'Get-NetTCPConnection'
@@ -981,11 +992,11 @@ if ($NoServers) {
     do {
         Start-Sleep -Milliseconds 300
         $listen = @(Get-D1TcpListen @($winServers.Id))
-        $ready = @($listen | Where-Object { $_.LocalAddress -eq $LabIp -and $_.LocalPort -eq 443 }).Count -and
+        $ready = @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq (443 + $LowPortOffset) }).Count -and
                  @($listen | Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -eq 31313 }).Count
         if ($ActivityHost) {
-            $ahListening = if ($ownersKnown) { $ahProc -and @($listen | Where-Object { $_.OwningProcess -eq $ahProc.Id -and $_.LocalAddress -eq $LabIp -and $_.LocalPort -eq 4110 }).Count }
-                           else { $ahProc -and @($listen | Where-Object { $_.LocalAddress -eq $LabIp -and $_.LocalPort -eq 4110 }).Count }
+            $ahListening = if ($ownersKnown) { $ahProc -and @($listen | Where-Object { $_.OwningProcess -eq $ahProc.Id -and $_.LocalAddress -eq $target -and $_.LocalPort -eq 4110 }).Count }
+                           else { $ahProc -and @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq 4110 }).Count }
             if ($ready -and -not $ahListening) {
                 if (-not $ahWaitNoted) { 'waiting for the activity host to finish starting...'; $ahWaitNoted = $true }
                 $ready = $false
@@ -996,14 +1007,14 @@ if ($NoServers) {
         if ((Get-Date) -gt $deadline) {
             Stop-WinServers
             # Blame the activity host only when the other servers were up and it alone was missing.
-            $othersUp = @($listen | Where-Object { $_.LocalAddress -eq $LabIp -and $_.LocalPort -eq 443 }).Count -and
+            $othersUp = @($listen | Where-Object { $_.LocalAddress -eq $target -and $_.LocalPort -eq (443 + $LowPortOffset) }).Count -and
                         @($listen | Where-Object { $_.LocalAddress -eq '127.0.0.1' -and $_.LocalPort -eq 31313 }).Count
             if ($ActivityHost -and -not $ahListening -and $othersUp) { throw $ahMessage }
             throw 'Windows servers did not become ready'
         }
     } until ($ready)
     if ($ownersKnown) {
-        $scope = Get-D1ListenerScope @($winServers.Id) $LabIp $listen
+        $scope = Get-D1ListenerScope @($winServers.Id) $target $listen
     } else {
         Write-D1Degrade 'listener scope not checked: the owner of a listener is unknown (Wine)'
         $scope = [pscustomobject]@{ Lines = @('not checked: the owner of a listener is unknown on this system'); Outside = @() }
@@ -1016,9 +1027,8 @@ if ($NoServers) {
 } else {
 $linuxOut = Linux $out
 $serverLog = Join-Path $out 'wsl-servers.console.log'
-$server = Start-Process -FilePath 'wsl.exe' -PassThru -WindowStyle Hidden `
-    -ArgumentList @('-d', $Distro, '-u', 'root', '--', 'bash', (Linux $ServerScript), $linuxOut, (Linux $Manifest), $target) `
-    -RedirectStandardOutput $serverLog -RedirectStandardError "$serverLog.err"
+$server = Start-D1Server 'wsl.exe' @('-d', $Distro, '-u', 'root', '--', 'bash', (Linux $ServerScript), $linuxOut, (Linux $Manifest), $target) `
+    $serverLog "$serverLog.err"
 $deadline = (Get-Date).AddSeconds(45)
 while (-not (Test-Path -LiteralPath (Join-Path $out 'servers.ready'))) {
     if ($server.HasExited -or (Get-Date) -gt $deadline) {
@@ -1075,13 +1085,13 @@ function Snap([IntPtr]$h, [string]$file) {
     if (-not [D1.Win]::GetWindowRect($h, [ref]$r)) { return }
     $w = $r.Right - $r.Left; $hh = $r.Bottom - $r.Top
     if ($w -le 0 -or $hh -le 0) { return }
-    $bmp = New-Object Drawing.Bitmap $w, $hh
-    $g = [Drawing.Graphics]::FromImage($bmp)
-    # A locked or disconnected session makes CopyFromScreen throw; a missing frame must never
-    # abort the run (and orphan the emulator and servers).
-    try { $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size); $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png) }
+    $bmp = $null; $g = $null
+    # A locked or disconnected session makes CopyFromScreen throw, a PC short of memory the bitmap
+    # itself ("Parameter is not valid"); a missing frame must never abort the run (and orphan the
+    # emulator and servers).
+    try { $bmp = New-Object Drawing.Bitmap $w, $hh; $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size); $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png) }
     catch { Add-Content -LiteralPath (Join-Path $out 'frames-skipped.log') "$([DateTime]::UtcNow.ToString('o')) $($_.Exception.Message)" }
-    finally { $g.Dispose(); $bmp.Dispose() }
+    finally { if ($g) { $g.Dispose() }; if ($bmp) { $bmp.Dispose() } }
 }
 function Tap([IntPtr]$h, [string]$key) {
     $vk = [uint32][Windows.Forms.Keys]::$key
@@ -1163,6 +1173,7 @@ if ($Contained) { Remove-Item -LiteralPath $shadLog -Force -ErrorAction Silently
 $started = Get-Date
 $emu = $null
 $emuStartError = $null
+$emuStartException = $null
 # Downloaded releases can carry Mark-of-the-Web (Zone.Identifier); clear it and start directly via
 # CreateProcess (UseShellExecute = $false) so SmartScreen cannot block inside ShellExecuteExW under a hidden host.
 Unblock-File -LiteralPath $exe -ErrorAction SilentlyContinue
@@ -1180,7 +1191,7 @@ try {
     $emuPsi.ArgumentList.Add('-g')
     $emuPsi.ArgumentList.Add($launch)
     $emu = [Diagnostics.Process]::Start($emuPsi)
-} catch { $emuStartError = $_.Exception.Message }
+} catch { $emuStartError = $_.Exception.Message; $emuStartException = $_.Exception }
 # Keeping the handle makes ExitCode readable once the emulator has ended; a failure here is not a failed start.
 if ($emu) { try { $null = $emu.Handle } catch { } }
 if (-not $emu) {
@@ -1191,7 +1202,7 @@ if (-not $emu) {
     $receipt.endedUtc = [DateTime]::UtcNow.ToString('o')
     if ($LabIp) { Stop-WinServers } else { New-Item -ItemType File -Path (Join-Path $out 'stop') -Force | Out-Null; $server.WaitForExit(30000) | Out-Null }
     $receipt | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $out 'receipt.json') -Encoding utf8
-    throw "The game's emulator did not start ($emuStartError)."
+    throw (Get-D1BlockedStartHint (Split-Path $exe -Leaf) $emuStartError "The game's emulator did not start ($emuStartError)." $emuStartException)
 }
 Write-D1BootProgress 'emulator started'
 $script:EmuStartedUtc = [DateTime]::UtcNow
@@ -1281,10 +1292,9 @@ while (-not $emu.HasExited -and (Get-Date) -lt $end -and -not (Test-Path -Litera
         continue
     }
     $script:EmuWindowSeen = $true
-    if ((Get-Date) -ge $nextSnap) {
+    # Only for lab runs: nothing reads the pictures of a launcher session (play-<date>-<time>), and each costs a player memory and time.
+    if ((Get-Date) -ge $nextSnap -and $Name -notmatch '^play-\d{8}-\d{6}$') {
         $shot++; Snap $h (Join-Path $out ('frame-{0:D3}.png' -f $shot)); $nextSnap = (Get-Date).AddSeconds(15)
-        # A launcher session (play-<date>-<time>) keeps the newest 40: all of them, for hours, filled a tester's drive. A lab run keeps all.
-        if ($shot -gt 40 -and $Name -match '^play-\d{8}-\d{6}$') { Remove-Item -LiteralPath (Join-Path $out ('frame-{0:D3}.png' -f ($shot - 40))) -Force -ErrorAction SilentlyContinue }
     }
     if (-not $OperatorInput -and $taps -lt $TitleTaps -and
         (Get-Date) -ge $started.AddSeconds($TitleDelaySeconds + $taps * $TapIntervalSeconds)) {

@@ -435,7 +435,8 @@ class OldRunTests(unittest.TestCase):
         gate = main[main.index("std::wstring driveGate("):main.index("std::wstring preflight(d1l::Session")]
         self.assertLess(gate.index("removeOldRuns"), gate.index("drivePreflight"))
         boot = (REPO / "tools" / "ps4_setup" / "Start-D1ContainedBoot.ps1").read_text(encoding="utf-8")
-        self.assertIn("if ($shot -gt 40 -and $Name -match '^play-\\d{8}-\\d{6}$')", boot)     # a lab run keeps every frame
+        self.assertIn("if ((Get-Date) -ge $nextSnap -and $Name -notmatch '^play-\\d{8}-\\d{6}$')", boot)     # pictures of the window: lab runs only
+        self.assertIn('try { $bmp = New-Object Drawing.Bitmap', boot)     # short of memory: the picture is skipped, the session goes on
 
 
 @unittest.skipUnless(BASH, "no bash to run d1-linux.sh / d1-mac.sh")

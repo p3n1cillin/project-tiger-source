@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-# Play-macOS.command: double-click to start Project Tiger on a Mac (Apple Silicon, or an Intel Mac that runs macOS 26: experimental).
+# Play-macOS.command: double-click to start Project Tiger on a Mac with an Apple chip and macOS 26 or newer.
 # A small menu around macos/d1-mac.sh: your game folder once, your tester key once, then play on our servers (the VPS).
 # Nothing here prints or logs your tester key or the servers' address.
 set +x
@@ -18,15 +18,10 @@ say() { printf '%s\n' "$*"; }
 pause() { read -r -p "Press Return to go back to the menu. " _; }
 
 if [[ "$(uname -s)" != Darwin ]]; then say "This starter is for macOS."; exit 1; fi
-if [[ "$(uname -m)" == x86_64 ]]; then
-    # an Intel Mac runs the x86_64 emulator natively (no Rosetta 2) and draws through the bundled MoltenVK
-    say "Intel Mac: experimental and untested. It needs macOS 26 (not every Intel Mac can run it); graphics go through MoltenVK."
-else
-    # Apple Silicon: the emulator is an x86_64 program, so it runs through Rosetta 2
-    if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
-        say "Installing Rosetta 2 (the emulator needs it; it asks for your password once)..."
-        softwareupdate --install-rosetta --agree-to-license || say "Rosetta 2 did not install. Later: softwareupdate --install-rosetta --agree-to-license"
-    fi
+# the emulator is an x86_64 program, so it runs through Rosetta 2 (an Intel Mac passes this test; d1-mac.sh refuses it at Play)
+if ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+    say "Installing Rosetta 2 (the emulator needs it; it asks for your password once)..."
+    softwareupdate --install-rosetta --agree-to-license || say "Rosetta 2 did not install. Later: softwareupdate --install-rosetta --agree-to-license"
 fi
 
 # The same launcher window as Windows and Linux (the React screen in Qt's web engine); the text menu below is the fallback without it.

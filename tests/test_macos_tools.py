@@ -6,6 +6,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -307,6 +308,59 @@ class MacOsHostedScriptTests(unittest.TestCase):
                 self.assertIn(expect, r.stderr, (args, r.stderr))
                 for stream in (r.stdout, r.stderr):
                     self.assertNotIn("sentinel", stream)
+
+
+@unittest.skipUnless(find_bash(), "no bash to run d1-linux.sh / d1-mac.sh")
+class OldMacOsTests(unittest.TestCase):
+    """check_macos of d1-mac.sh with a stand-in sw_vers, and the Mac's lines in a bug report."""
+
+    def check(self, version, machine="arm64", sysctl=""):
+        """sysctl: the one name that prints 1, as on an Apple chip."""
+        text = MAC_SH.read_text(encoding="utf-8")
+        start = text.index("check_macos() {")
+        code = "\n".join(["set -euo pipefail", 'sw_vers() { [[ -n "$V" ]] || return 127; printf "%s\\n" "$V"; }',
+                          'uname() { if [[ "$1" == -s ]]; then echo Darwin; else echo "$M"; fi; }',
+                          'sysctl() { [[ "$2" == "$S" ]] || return 1; echo 1; }',
+                          text[start:text.index("\n}\n", start) + 3], "check_macos", "echo started"])
+        env = dict(os.environ, V=version, M=machine, S=sysctl)
+        return subprocess.run([find_bash(), "-c", code], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+
+    def test_a_mac_below_26_is_told_so_and_the_game_does_not_start(self):
+        r = self.check("15.7.7")
+        self.assertEqual((r.returncode, r.stdout), (77, ""), r.stderr)
+        self.assertEqual(r.stderr.strip(), "d1-mac: This Mac runs macOS 15.7.7. Project Tiger needs macOS 26 or newer: its graphics "
+                         "driver does not start on older versions. Update macOS, then press Play again.")
+        for version in ("26.0", "16.0", "10.16", ""):
+            r = self.check(version)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "started\n", ""), version)
+        text = MAC_SH.read_text(encoding="utf-8")
+        for name in ("cmd_pre_start", "cmd_run", "cmd_hosted"):
+            start = text.index(name + "() {")
+            self.assertIn("\n    check_macos\n", text[start:text.index("\n}\n", start)], name)
+
+    def test_an_intel_mac_is_refused_and_rosetta_is_not_one(self):
+        r = self.check("26.0", "x86_64")
+        self.assertEqual((r.returncode, r.stdout), (77, ""), r.stderr)
+        self.assertEqual(r.stderr.strip(), "d1-mac: This Mac has an Intel processor. Project Tiger needs a Mac with an Apple chip (M1 or "
+                         "newer) and macOS 26 or newer.")
+        for name in ("sysctl.proc_translated", "hw.optional.arm64"):
+            r = self.check("26.0", "x86_64", name)
+            self.assertEqual((r.returncode, r.stdout), (0, "started\n"), name)
+
+    def test_a_mac_report_names_the_mac(self):
+        from test_launcher_live_updates import L
+        said = {"-productVersion": "15.7.7", "machdep.cpu.brand_string": "Apple M2", "hw.memsize": str(16 * 1024 ** 3)}
+        run = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, said[cmd[-1]] + "\n", "")
+        with mock.patch.object(L, "MAC", True), mock.patch.object(L.subprocess, "run", run), \
+                mock.patch.object(L.platform, "machine", return_value="arm64"):
+            files = dict(L.report_files(None, {}))
+        for line in ("os: macOS 15.7.7 (arm64)", "cpu: Apple M2", "ram: 16 GB"):
+            self.assertIn(line, files["system.txt"].splitlines())
+        self.assertNotIn("desktop:", files["system.txt"])
+        self.assertTrue(files["report.txt"].startswith("Project Tiger macOS launcher "))
+        for said in ("This Mac runs macOS 15.7.7. Project Tiger needs macOS 26 or newer: x.",
+                     "This Mac has an Intel processor. Project Tiger needs a Mac with an Apple chip (M1 or newer) and macOS 26 or newer."):
+            self.assertEqual(L.friendly("d1-mac: " + said), ("This Mac cannot run the game.", said))
 
 
 @unittest.skipUnless(find_bash(), "no bash to run d1-linux.sh / d1-mac.sh")

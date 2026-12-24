@@ -12,6 +12,7 @@
 
 act_cosmo_m2_dome_c_objective_nav obj_m2_o4b
 encounter_handle enc_dome_c_m2
+encounter_handle bundle_82945a01  # recorded sequences
 
 script init(): pass
 
@@ -26,3 +27,22 @@ script main():
     obj_m2_o4b.finish()
     sleep(1.2)  # the 56578 reference notes' timing
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_m2_o4b.seq_is_done())
+    sleep(2.8)
+    bundle_82945a01.seq_d_o2_s034.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(bundle_82945a01.seq_d_o2_s034.is_done())
+    sleep(2.7)
+    bundle_82945a01.seq_d_o2_s04.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_82945a01.seq_d_o2_s034.is_done())
+    bundle_82945a01.seq_cosmo2_rasputin.cue_start()
+# end of recorded sequences

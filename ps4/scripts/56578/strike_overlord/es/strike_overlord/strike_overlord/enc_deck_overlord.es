@@ -40,6 +40,7 @@ strike_overlord_squadwait cw_8
 strike_overlord_squadwait cw_9
 strike_overlord_squadwait cw_10
 strike_overlord_squadwait cw_11
+encounter_handle bundle_d1edbe7a  # recorded sequences
 
 # The wait on a squad (ours, see strike_overlord_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -145,8 +146,11 @@ script sc_deck():
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_lockdown.reset()
-    fight([sq_performance01, sq_performance02, sq_performance03])
-    fight([sq_anchor, sq_named_centurion, sq_guard01, sq_guard02])
+    place_group([sq_performance01, sq_performance02, sq_performance03])
+    place_group([sq_anchor, sq_guard01, sq_guard02])
+    sleep_until(group_dead([sq_performance01, sq_performance02, sq_performance03]))
+    place_group([sq_named_centurion])
+    sleep_until(group_dead([sq_anchor, sq_named_centurion, sq_guard01, sq_guard02]))
     fight([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard])
     sleep_until(pt_lockdown.is_triggered())
     fight([sq_rush])
@@ -158,3 +162,14 @@ def deck_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_performance01.area_entered()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_performance01.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_anchor.was_reported_alive())
+    bundle_d1edbe7a.seq_hss_ovr_020_65.cue_start()
+# end of recorded sequences

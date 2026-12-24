@@ -239,3 +239,7 @@ script sc_bosses():
 
 def bosses_dead():
     return bosses_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_fallen_lockerroom01.area_passed()

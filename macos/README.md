@@ -6,12 +6,8 @@
 
 `ProjectTiger-macos-<version>.zip` carries the emulator, the servers and this runner, so nothing needs building.
 
-- A Mac with **Apple Silicon** (M1 or later) and **macOS 26 or later** (the emulator is built for macOS 26). The emulator is an x86_64 program that runs through Rosetta 2
-  (the starter offers to install it; or `softwareupdate --install-rosetta --agree-to-license`).
-- **Intel Macs (x86_64) are experimental and untested on real hardware.** They need **macOS 26** (not every Intel Mac can run it). The
-  emulator is an x86_64 program, so it runs natively there (no Rosetta 2) and draws through the bundled MoltenVK instead of KosmicKrisp
-  (`bin/macos/moltenvk/`, chosen automatically on an Intel Mac; `D1_MAC_VK_ICD` overrides it). The six servers are universal binaries.
-  Upstream shadPS4 does not support Intel Macs, so expect problems.
+- A Mac with an **Apple chip** (M1 or newer) and **macOS 26 or newer**. **Intel Macs do not work.** The emulator is an x86_64 program that
+  runs through Rosetta 2 (the starter offers to install it; or `softwareupdate --install-rosetta --agree-to-license`).
 - Your own decrypted PS4 dump of Destiny build **56578** (package `01.33`). No game files ship in the zip.
 - For hosted play: your tester key (`/tester-key` in our Discord).
 
@@ -33,7 +29,7 @@ Local/contained runner and setup helper (`d1-mac.sh`) for macOS Apple Silicon ru
 - Your own decrypted PS4 dump of Destiny build **56578** (package `01.33`). No game files ship here.
 - Built server binaries in `$D1_SRC/ps4/d1-server/target/release` (`d1-responder`, `shadnet-server`, `d1-activity-host`, `d1-pkg`, `d1-oracle`).
 - Built emulator (`shadps4`, branch `d1`) at `$D1_EMU`.
-- `socat` for loopback ports `80`/`443` relays (`brew install socat`) and an x86_64/universal Vulkan ICD (such as the LunarG MoltenVK SDK) when using `D1_MAC_VK_ICD`.
+- `socat` for loopback ports `80`/`443` relays (`brew install socat`).
 - For controllers: add **Terminal** under **System Settings -> Privacy & Security -> Input Monitoring** and restart Terminal.
 
 ## Configuration and Usage

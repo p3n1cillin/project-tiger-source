@@ -21,6 +21,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_04c4619a.open_recorded_4()
     coffin_ghost_link_objective.announce()
     coffin_ghost_link_objective._player_objective.nav_point_activate(coffin_nav_point)  # waypoint: the live capture's
     sarcophagus_object.create()

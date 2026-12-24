@@ -756,3 +756,7 @@ script sc_end():
 
 def end_cleared():
     return end_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_eye_capt_bouncer.area_passed()

@@ -125,7 +125,26 @@ rows are written, whatever the text above says of nav and action points.
 
 ## A party already past the spot (ours)
 
-Ours: phases 1, 4 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+Ours: phases 1, 4 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
+
+## A fight already left behind (ours)
+
+Ours: in phases 2, 3, 4, 5 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
+
+## Objects placed for a step (ours)
+
+Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anything above that calls these rows not written. The
+rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
+reports a destroyed one, has not been seen in the game.
+
+- phase 2: `pf_base_siva_tendril_cloud[].o_siva_tendril_cloud` (10)
+- phase 4: `pf_array_siva_tendril_cloud[].o_siva_tendril_cloud` (9)
+- phase 7: `pf_siva_tendril_cloud[].o_siva_tendril_cloud` (7)
+
+Left out:
+
+- pheromone clouds: the Hive's (the rows of The Wretched Eye name them so) and no row ties one to the enemies a step places (17 rows)
+- a laser's behaviour object and blocker: no row switches it off (2 rows)
 
 ## The wait on a squad (ours)
 

@@ -59,6 +59,7 @@ moon_portal_2_squadwait cw_11
 moon_portal_2_squadwait cw_12
 moon_portal_2_squadwait cw_13
 moon_portal_2_squadwait cw_14
+encounter_handle bundle_62b032e4  # recorded sequences
 
 # The wait on a squad (ours, see moon_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -353,3 +354,16 @@ def first_roar():
 
 def second_roar():
     return pt_ogreroar02.is_triggered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_i_door_placement.used())
+    sleep(2.9)
+    bundle_62b032e4.mns01_020_020_trigger._dialog_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(o_scan_sphere_1.get_device_position() == 1)
+    bundle_62b032e4.mns01_030_010_trigger._dialog_sequence.cue_start()
+# end of recorded sequences

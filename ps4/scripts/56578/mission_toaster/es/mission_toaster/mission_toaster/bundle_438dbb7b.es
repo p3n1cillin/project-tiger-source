@@ -182,8 +182,8 @@ def begin_hold():
 # The squads in the four steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_hold():
     place_squads([guard01_squad, minion_hive01_squad, minion_hive02_squad, minion_hive03_squad, anchor_hive01_squad], [])
+    place_group([guard02_squad])
     sleep_until(squads_dead([guard01_squad, minion_hive01_squad, minion_hive02_squad, minion_hive03_squad, anchor_hive01_squad], []))
-    place_squads([guard02_squad], [])
     sleep_until(squads_dead([guard02_squad], []))
     place_squads([officer01_squad, officer02_squad, guard03_squad], [])
     sleep_until(squads_dead([officer01_squad, officer02_squad, guard03_squad], []))

@@ -23,6 +23,7 @@
 #include "gcn_translate.h"
 
 #include "vk_int.h"
+#include "d1pacer.h"
 #include "fsr.h"
 #include "settings.h"
 #include "ui.h"
@@ -1060,7 +1061,10 @@ void d1vk_set_extra_map(u64 va, u64 len, u64 dev) {
     sync_memory();
     pthread_mutex_unlock(&vk.lock);
 }
-static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_copy, g_dual_src, g_min_lod;
+static int g_bias_clamp, g_cache_control, g_depth_bounds, g_depth_copy, g_dual_src, g_min_lod, g_vs_features, g_storage_write, g_feedback_loop;
+int d1vk_vs_features(void) { return g_vs_features; }
+int d1vk_storage_write(void) { return g_storage_write; }
+int d1vk_feedback_loop(void) { return g_feedback_loop; }
 int d1vk_depth_bounds(void) { return g_depth_bounds; }
 int d1vk_cache_control(void) { return g_cache_control; }
 int d1vk_depth_copy(void) { return g_depth_copy; }  // copies between a depth and a colour image work
@@ -1078,6 +1082,24 @@ int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off) {
             return 0;
         }
     return -1;
+}
+// The device address of guest memory [addr, addr + len), for a shader to read without the page table (D1_DIRECT_VSHARP).
+// -1: not all inside one shared map; or the maps have changed since the imports were made, so an address from them could be
+// the old memory's; or only the page table knows where the data is (geometry cache, mirror). Any thread.
+int d1_vk_guest_dev(u64 addr, u64 len, u64* dev) {
+    if (geo.on) return -1;
+    int r = -1;
+    pthread_mutex_lock(&vk.lock);  // sync_memory changes the imports under it
+    if (vk.imp_gen == d1_gpu_pages_gen())
+        for (int i = 0; i < vk.nimp; i++) {  // shortcut: a linear search, as d1_vk_guest_buffer; sort if a profile shows it
+            const struct Import* m = &vk.imp[i];
+            if (addr < m->va || addr - m->va >= m->len || len > m->len - (addr - m->va) || m->mirror) continue;
+            *dev = m->dev + (addr - m->va);
+            r = 0;
+            break;
+        }
+    pthread_mutex_unlock(&vk.lock);
+    return r;
 }
 u64 d1vk_zero_page(void) { return vk.dummy_dev; }
 VkDevice d1vk_device(void) { return vk.dev; }
@@ -1201,8 +1223,15 @@ static int dev_init(void) {
     g_bias_clamp = have.features.depthBiasClamp;
     en.features.dualSrcBlend = have.features.dualSrcBlend;
     g_dual_src = have.features.dualSrcBlend;
+    en.features.shaderClipDistance = have.features.shaderClipDistance;
+    en.features.shaderCullDistance = have.features.shaderCullDistance;
+    en.features.largePoints = have.features.largePoints;
+    g_vs_features = (have.features.shaderClipDistance ? GCN_VS_CLIP : 0) | (have.features.shaderCullDistance ? GCN_VS_CULL : 0) |
+                    (have.features.largePoints ? GCN_VS_PSIZE : 0);
+    g_storage_write = d1_switch("D1_COMPUTE") && have.features.shaderStorageImageWriteWithoutFormat;
+    en.features.shaderStorageImageWriteWithoutFormat = g_storage_write;
     en.features.pipelineStatisticsQuery = have.features.pipelineStatisticsQuery;  // D1_GPU_PASSES=2
-    const char* dext[5] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
+    const char* dext[6] = {VK_KHR_SWAPCHAIN_EXTENSION_NAME, VK_EXT_EXTERNAL_MEMORY_HOST_EXTENSION_NAME};
     u32 ndext = 2;
     {   // GPU memory the driver owns, mapped into the game's address space (see d1vk_dmem_back)
         static VkExtensionProperties dx[512];
@@ -1221,6 +1250,22 @@ static int dev_init(void) {
             if (m8.on) { dext[ndext++] = "VK_KHR_maintenance8"; m8.next = en.pNext; en.pNext = &m8; g_depth_copy = 1; }
             d1_log("[vk] a depth buffer and a colour target hand over %s", g_depth_copy ? "directly" : "through a buffer");
         }
+#ifdef VK_EXT_attachment_feedback_loop_layout
+        // D1_FEEDBACK_LOOP=1: tell the driver when a draw samples an attachment it writes (off: nothing changes)
+        static VkPhysicalDeviceAttachmentFeedbackLoopLayoutFeaturesEXT fb = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_FEATURES_EXT};
+        if (d1_switch("D1_FEEDBACK_LOOP") && has_ext(dx, ndx, VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME)) {
+            VkPhysicalDeviceFeatures2 q = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FEATURES_2, .pNext = &fb};
+            vkGetPhysicalDeviceFeatures2(vk.pd, &q);
+            if (fb.attachmentFeedbackLoopLayout) {
+                dext[ndext++] = VK_EXT_ATTACHMENT_FEEDBACK_LOOP_LAYOUT_EXTENSION_NAME;
+                fb.pNext = en.pNext;
+                en.pNext = &fb;
+                g_feedback_loop = 1;
+            }
+            d1_log("[vk] D1_FEEDBACK_LOOP: %s", g_feedback_loop ? "on" : "not supported by this GPU");
+        }
+#endif
     }
     float prio = 1;
     VkDeviceQueueCreateInfo qci = {VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO, NULL, 0, vk.qfam, 1, &prio};
@@ -1322,7 +1367,7 @@ static int win_init(void) {
     return 0;
 }
 
-static int present_frame(u64 addr, u32 w, u32 h, u32 pitch);
+static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timing);
 // Called on the main thread once the window exists.
 int d1_vk_init(void* window) {
     vk.window = window;
@@ -1333,7 +1378,7 @@ int d1_vk_init(void* window) {
     }
     // Map the Wayland surface before handing exclusive use of the swapchain
     // and its acquire semaphores to the video thread.
-    present_frame(0, 0, 0, 0);
+    present_frame(0, 0, 0, 0, NULL);
     __atomic_store_n(&vk.ready, 1, __ATOMIC_RELEASE);
     return 0;
 }
@@ -1781,9 +1826,9 @@ static VkResult acquire_frame(int f, u32* idx) {
     return vkAcquireNextImageKHR(vk.dev, vk.sc, timeout, vk.acquired[f], VK_NULL_HANDLE, idx);
 }
 
-int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch) {
+int d1_vk_present(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timing) {
     if (!d1_vk_ready()) return -1;
-    return present_frame(addr, w, h, pitch);
+    return present_frame(addr, w, h, pitch, timing);
 }
 static struct { VkBuffer buf; VkDeviceMemory mem; u8* map; VkDeviceSize size; u32 w, h; u64 next; int n, frame; } shot = {.frame = -1};
 static void shot_record(VkCommandBuffer cb, int f, VkImage sc) {
@@ -1836,7 +1881,7 @@ static void shot_save(int f) {  // the GPU is through with frame slot f
     free(line);
     fclose(o);
 }
-static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
+static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTiming* timing) {
     u64 q0 = pns();
     // Waiting for the previous present and for a swapchain image happens before taking the
     // locks: holding the draw lock here would stop the GPU thread from recording meanwhile.
@@ -1844,30 +1889,42 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
     int f = vk.frame++ & 1;
     vkWaitForFences(vk.dev, 1, &vk.fence[f], 1, UINT64_MAX);
     shot_save(f);
+    int resize = 0;
     {   // the window changed size (fullscreen, a resize): Wayland doesn't say so through the
         // swapchain, so compare with the window and make a new one
         u32 ww, wh;
         if (!vk.sc) {
             if (rebuild_for_present()) return -1;
+            resize = 1;
         } else if (vk.sc_extent.width && d1_input_window_pixels(&ww, &wh) == 0 && (ww != vk.sc_extent.width || wh != vk.sc_extent.height)) {
             VkSurfaceCapabilitiesKHR caps;
-            if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) == VK_SUCCESS && caps.currentExtent.width == 0xFFFFFFFF)
+            if (vkGetPhysicalDeviceSurfaceCapabilitiesKHR(vk.pd, vk.surface, &caps) == VK_SUCCESS && caps.currentExtent.width == 0xFFFFFFFF) {
                 rebuild_for_present();
+                resize = 1;
+            }
         }
     }
     if (!vk.sc) return -1;
     u64 q1 = pns();
+    static _Thread_local PresentPacer pace;
+    u64 acq_start = q1;
+    // Pace BEFORE acquiring a swapchain image so we never sleep while holding an image idle.
+    if (!resize && vk.present_mode != VK_PRESENT_MODE_FIFO_KHR && addr && timing && !timing->backlog)
+        acq_start = d1_present_wait(&pace, q1, timing->gnm_ns, timing->video_ns);
+    else
+        d1_present_pacer_reset(&pace);
     u32 idx;
     VkResult r = acquire_frame(f, &idx);
     u64 q2 = pns();
     d1_draw_lock();  // lock order: draw lock, then queue lock
     pthread_mutex_lock(&vk.lock);
     u64 q3 = pns(), q4 = q3;
-    pt_fence += q1 - q0; pt_acq += q2 - q1; pt_lock += q3 - q2;
+    pt_fence += q1 - q0; pt_acq += q2 - acq_start; pt_lock += q3 - q2;
     int rc = -1;
-    if (r == VK_ERROR_OUT_OF_DATE_KHR) { make_swapchain(); goto out; }
+    if (r == VK_ERROR_OUT_OF_DATE_KHR) { pace.returned = 0; make_swapchain(); goto out; }
     if (r == VK_ERROR_DEVICE_LOST) d1_gpu_gone("acquiring a picture", r);
     if (r && r != VK_SUBOPTIMAL_KHR) {
+        pace.returned = 0;
         int stall = r == VK_TIMEOUT || r == VK_NOT_READY;
         if (!stall || !vk.acquire_stalled) d1_log("[vk] acquire failed: %d", r);  // every flip fails while stalled
         vk.acquire_stalled = stall;
@@ -1962,12 +2019,14 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
     VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &vk.sc_done[idx], 1, &vk.sc, &idx, NULL};
     q4 = pns();
     r = vkQueuePresentKHR(vk.q, &pi);
-    pt_pres += pns() - q4;
+    u64 presented = pns();
+    pt_pres += presented - q4;
     pt_rec += q4 - q3;
     pt_n++;
-    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) make_swapchain();
+    if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) { pace.returned = 0; make_swapchain(); }
     else if (r == VK_ERROR_DEVICE_LOST) d1_gpu_gone("presenting a picture", r);
-    else if (r) d1_log("[vk] present failed: %d", r);
+    else if (r) { pace.returned = 0; d1_log("[vk] present failed: %d", r); }
+    else pace.returned = presented;
     static int first;
     vk.shown |= shown;
     if (shown && !first++) d1_log("[vk] first display buffer shown (0x%lx, %ux%u)", addr, w, h);

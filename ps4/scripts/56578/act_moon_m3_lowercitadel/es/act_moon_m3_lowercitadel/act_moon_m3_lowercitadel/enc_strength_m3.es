@@ -52,6 +52,7 @@ object o_gate_selection
 object o_gate_selection_b
 act_moon_m3_lowercitadel_squadwait cw_0
 act_moon_m3_lowercitadel_squadwait cw_1
+encounter_handle bundle_e2388efa  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -136,13 +137,9 @@ def wait_fall(boss):
 # stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
     o_gate_rush.create()
-    o_gate_rush.set_device_position(1)
     o_gate_intro.create()
-    o_gate_intro.set_device_position(1)
     o_gate_selection.create()
-    o_gate_selection.set_device_position(1)
     o_gate_selection_b.create()
-    o_gate_selection_b.set_device_position(1)
 
 def field(sq, task):
     sq.set_objective(obj_strength_m3)
@@ -252,3 +249,12 @@ def scan_done():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_m3_guard_front.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_m3_push_a_a.was_reported_alive())
+    sleep_until(sq_m3_push_a_a.alive_count() == 0)
+    sleep(2.5)
+    bundle_e2388efa.seq_d_o2_s04.cue_start()
+# end of recorded sequences

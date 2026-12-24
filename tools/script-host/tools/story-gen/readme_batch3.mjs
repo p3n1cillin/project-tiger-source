@@ -269,7 +269,7 @@ const DARK_BEYOND = {
   openList: "Open: the two cinematic phases' places; what completes each button; what `pt_guardian_down`, `pt_wizard` and the trigger groups gate; the wizard spawn; the sequences.",
   notWritten: [
     "The mission's dialogue and music sequences, the cinematics' contents and the objectives' own incoming and completion lines beyond waiting on them.",
-    "The phases' trigger groups and volumes (`tg_m1_accel_combat`, `tg_moon_m1_door_so`, `tg_moon_m1_climax_so` and their volumes), the music triggers, `tv_obj_defend`, `tv_loot`, the wizard trigger's use, the action points and the objectives' phase-side objects and squads.",
+    "The music triggers, `tv_obj_defend`, `tv_loot`, the wizard trigger's use, the action points and the objectives' phase-side objects and squads.",
     "The other drop squads, dropships, patrol objectives, audio sequences and kill volumes of the accelerator bundle; the exit gates, the spawn performance and prefabs, the friendly objective and the triggers of the launch tubes bundle.",
     "The other slice bundles (patrols, chests, events, ambient squads of the world).",
     "Checkpoints and rewards: not in the rows.",

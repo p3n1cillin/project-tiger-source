@@ -69,10 +69,7 @@ void d1_ui_mouse_move(float x, float y) {
 // Called with g_um held when a key, mouse button, or scroll wheel completes a Controls rebind.
 static void commit_bind(u16 code) {
     int a = g_wait_bind / 2, slot = g_wait_bind % 2;
-    for (int i = 0; i < D1_NACT; i++)  // a bind already on another action moves here
-        for (int k = 0; k < 2; k++)
-            if (g_set.keys[i][k] == code) g_set.keys[i][k] = 0;
-    g_set.keys[a][slot] = code;
+    d1_keys_bind(a, slot, code);
     d1_settings_bump_keys_gen();
     g_dirty = 1;
     save_changes();
@@ -422,7 +419,16 @@ static void tab_video(void) {
         label(b, COL_DIM);
     } else {
         if (idx < 0 && cur) { char b[64]; snprintf(b, sizeof b, "Now %d (lowered by the guard)", cur); label(b, COL_DIM); }
-        checkbox("Lower the frame rate when the game can't keep real time", &g_set.fps_guard);
+        float ticks, speed;
+        d1_rate_stats(&ticks, &speed);  // guard rule 2 keeps the limit and steps once a drawn frame
+        if (g_set.fps_guard == 2 && ticks > 1 && ticks < 0.97f * cur) { char b[64]; snprintf(b, sizeof b, "Now %.0f", ticks); label(b, COL_DIM); }
+        // the box is off or on; on again is the rule that was on (2 also when the environment asks for it)
+        static int rule = 1;
+        const char* env = getenv("D1_FPS_GUARD");
+        int guard = g_set.fps_guard != 0;
+        if (g_set.fps_guard) rule = g_set.fps_guard;
+        else if (env && *env == '2') rule = 2;
+        if (checkbox("Lower the frame rate when the game can't keep real time", &guard)) g_set.fps_guard = guard ? rule : 0;
     }
     checkbox("Interpolated rendering: the game simulates at 30 Hz, the picture runs faster", &g_set.interp);
     if (g_set.interp != d1_interp_enabled())
@@ -478,14 +484,28 @@ static void tab_controls(int area_h) {
     int top = cy, rowh = g_line + U(8);
     int list_h = (area_h - g_line - U(36)) - top - (g_line + U(6)) - U(24);
     if (list_h < rowh) list_h = rowh;
-    int content = D1_NACT * rowh;
+    int content = (D1_NACT + 2) * rowh; // +2 for "Vehicles / Sparrow" and "Swords / Relics" subheadings
     if (over(cx, top, cw, list_h) && g_wheel != 0) g_scroll -= g_wheel * rowh;
     float maxs = (float)(content - list_h);
     if (g_scroll > maxs) g_scroll = maxs;
     if (g_scroll < 0) g_scroll = 0;
     int kw = U(150);
     for (int a = 0; a < D1_NACT; a++) {
-        int y = top + a * rowh - (int)g_scroll;
+        if (a == D1_KEY_VEH_FIRE) {
+            int hy = top + a * rowh - (int)g_scroll;
+            if (hy >= top - U(2) && hy + rowh <= top + list_h) {
+                text(cx, hy + U(6), "Vehicles / Sparrow (double-tap A/D to side-dodge)", COL_ACC);
+                fill(cx, hy + rowh - U(3), cw, 1, COL_LINE);
+            }
+        } else if (a == D1_KEY_SWORD_LIGHT) {
+            int hy = top + (a + 1) * rowh - (int)g_scroll;
+            if (hy >= top - U(2) && hy + rowh <= top + list_h) {
+                text(cx, hy + U(6), "Swords / Relics", COL_ACC);
+                fill(cx, hy + rowh - U(3), cw, 1, COL_LINE);
+            }
+        }
+        int row = a >= D1_KEY_SWORD_LIGHT ? a + 2 : (a >= D1_KEY_VEH_FIRE ? a + 1 : a);
+        int y = top + row * rowh - (int)g_scroll;
         if (y < top - U(2) || y + rowh > top + list_h) continue;
         text(cx, y + U(3), d1_actions[a].name, COL_TXT);
         for (int k = 0; k < 2; k++) {
@@ -494,7 +514,7 @@ static void tab_controls(int area_h) {
             const char* nm = waiting ? "press input..." : g_set.keys[a][k] ? d1_key_name(g_set.keys[a][k]) : "unbound";
             if (button_at(x, y, kw, rowh - U(6), nm, waiting)) g_wait_bind = a * 2 + k;
             if (over(x, y, kw, rowh - U(6)) && press1 && g_set.keys[a][k]) {
-                g_set.keys[a][k] = 0;
+                d1_keys_bind(a, k, 0);
                 d1_settings_bump_keys_gen();
                 g_dirty = 1;
             }
@@ -528,8 +548,16 @@ int d1_teleport_on(void);
 static char g_tele_status[160], g_items_status[256];
 static char g_url_request[256];
 float d1_ui_teleport_distance(void) { return g_set.teleport_distance; }
-void d1_ui_teleport_status(const char* s) { snprintf(g_tele_status, sizeof g_tele_status, "%s", s); }
-void d1_ui_items_status(const char* s) { snprintf(g_items_status, sizeof g_items_status, "%s", s); }
+void d1_ui_teleport_status(const char* s) {
+    pthread_mutex_lock(&g_um);
+    snprintf(g_tele_status, sizeof g_tele_status, "%s", s);
+    pthread_mutex_unlock(&g_um);
+}
+void d1_ui_items_status(const char* s) {
+    pthread_mutex_lock(&g_um);
+    snprintf(g_items_status, sizeof g_items_status, "%s", s);
+    pthread_mutex_unlock(&g_um);
+}
 // the address the main thread should open in the browser (empty: none)
 int d1_ui_take_url(char* out, int n) {
     pthread_mutex_lock(&g_um);
@@ -554,6 +582,7 @@ static void tab_tester(void) {
         if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);
         text(cx + U(256), cy + U(4), "Hotkey: F9", COL_DIM);
         cy += g_line + U(14);
+        d1_tele_status(g_tele_status, sizeof g_tele_status);
         if (g_tele_status[0]) label_wrap(g_tele_status, COL_DIM);
     }
     heading("Item manager");

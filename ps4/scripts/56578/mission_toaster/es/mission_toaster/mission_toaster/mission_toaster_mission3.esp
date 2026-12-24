@@ -11,6 +11,7 @@
 mission_toaster_goto_nav goto_volume_deck
 encounter_handle bundle_02a9932b
 encounter_handle bundle_f5e6b957
+encounter_handle bundle_24360d4c  # recorded sequences
 
 script init(): pass
 
@@ -24,3 +25,10 @@ script main():
     bundle_f5e6b957.open_deck()
     sleep_until(goto_volume_deck.reached())
     goto_volume_deck.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(goto_volume_deck.seq_is_up())
+    bundle_24360d4c.tos0085_dialogue.cue_start()
+# end of recorded sequences

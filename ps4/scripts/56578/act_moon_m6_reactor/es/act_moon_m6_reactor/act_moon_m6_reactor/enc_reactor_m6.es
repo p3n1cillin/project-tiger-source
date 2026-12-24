@@ -78,6 +78,9 @@ act_moon_m6_reactor_squadwait cw_9
 act_moon_m6_reactor_squadwait cw_10
 act_moon_m6_reactor_squadwait cw_11
 act_moon_m6_reactor_squadwait cw_12
+object o_capacitor_a
+sequence seq_ogre_announce  # recorded sequences
+encounter_handle bundle_917e8c7e  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_reactor_m6)
@@ -296,3 +299,28 @@ def arm_reactor():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_entry_trooper_a.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_4():
+    o_capacitor_a.create()
+    o_capacitor_a.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_storage_ogre.was_reported_alive())
+    seq_ogre_announce.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_chamber_trooper_a.was_reported_alive())
+    sleep_until(sq_chamber_trooper_a.alive_count() == 0)
+    sleep(0.6)
+    bundle_917e8c7e.seq_dialog_reactor_button.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sp_placement_button.used())
+    sleep(1.3)
+    bundle_917e8c7e.seq_dialog_reactor_button_complete.cue_start()
+# end of recorded sequences

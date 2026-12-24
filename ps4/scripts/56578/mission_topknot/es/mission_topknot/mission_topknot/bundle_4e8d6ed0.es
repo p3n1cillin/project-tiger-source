@@ -22,6 +22,10 @@ mission_topknot_patrol4 sp_enc_hi_plateau_a
 mission_topknot_patrol1_ship sp_enc_ca_ribs_a
 mission_topknot_patrol1 sp_pow_ca_ent_b
 mission_topknot_patrol3 sp_enc_ca_plateau_a
+object cabal_screen_a
+object cabal_screen_b
+object hive_console_a
+object hive_console_b
 
 def arm_squad(sq):
     pass
@@ -82,3 +86,14 @@ def place_patrols():
     sp_enc_ca_plateau_a.place_one(2)
     sp_enc_ca_plateau_a.place_one(1)
     sp_pow_ca_ribs_a.place_dropship()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_1():
+    cabal_screen_a.create()
+    cabal_screen_a.set_device_position(1)
+    cabal_screen_b.create()
+    cabal_screen_b.set_device_position(1)
+    hive_console_a.create()
+    hive_console_a.set_device_position(1)
+    hive_console_b.create()
+    hive_console_b.set_device_position(1)

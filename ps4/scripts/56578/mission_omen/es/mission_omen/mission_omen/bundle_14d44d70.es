@@ -56,6 +56,7 @@ mission_omen_squadwait cw_1
 mission_omen_squadwait cw_2
 mission_omen_squadwait cw_3
 mission_omen_squadwait cw_4
+encounter_handle bundle_9368148a  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -165,7 +166,6 @@ def place_entry():
     place_squads([_sq_hive_range_vs_rocksteady_a], [])
     place_squads([_sq_hive_range_vs_rocksteady_b], [])
     place_squads([_sq_hive_range_vs_rocksteady_b_anchor], [])
-    place_squads([_sq_hive_ambient_pillar_1], [])
     place_squads([_sq_hive_ambient_front], [])
     place_squads([_sq_hive_1_time_single_thrall_l], [])
     place_squads([_sq_hive_1_time_single_thrall_r], [])
@@ -210,3 +210,23 @@ def place_boss():
 
 def echo_dead():
     return squads_dead([_sq_echo], [])
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    pf_gateway.gateway_object.create()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(_sq_hive_portal_thrall_bot.was_reported_alive())
+    sleep_until(_sq_hive_portal_thrall_bot.alive_count() == 0)
+    sleep(1.9)
+    bundle_9368148a._seq_forget_about_thrall.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(_sq_hive_portal_thrall_bot.was_reported_alive())
+    sleep_until(_sq_hive_portal_thrall_bot.alive_count() == 0)
+    sleep(1)
+    bundle_9368148a._seq_get_through_reminder.cue_start()
+# end of recorded sequences

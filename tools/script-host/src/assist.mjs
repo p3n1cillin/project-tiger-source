@@ -313,7 +313,8 @@ export class Assist {
     for (const thread of this.session.runtime.scheduler.threads) {
       const gate = thread.gate;
       // a plain time gate (sleep) has a deadline: never assisted. A sleep_until_timeout is assisted as a sleep_until is.
-      if (!gate || gate.deadline !== undefined || !("phantomOnly" in gate) || this.gates.has(gate)) {
+      // a recorded sequence's cue only listens (tools/strike-gen/sequences.mjs): answering it would invent what the mission then sees
+      if (!gate || gate.deadline !== undefined || !("phantomOnly" in gate) || this.gates.has(gate) || /(^|\.)seq_cue_\d+$/.test(thread.name)) {
         continue;
       }
       this.gates.set(gate, { since: now });

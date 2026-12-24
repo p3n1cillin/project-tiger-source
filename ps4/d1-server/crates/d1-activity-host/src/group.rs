@@ -608,15 +608,16 @@ impl GroupLink {
 
     /// Only the elected physics host reports another member's kills. Resolve
     /// under the membership lock so a migration or slot reuse cannot redirect XP.
-    pub(crate) fn report_step_kills(&self, player: [u8; 8], kills: u32) {
+    /// Whether a member took them.
+    pub(crate) fn report_step_kills(&self, player: [u8; 8], kills: u32) -> bool {
         let mut groups = self.lock();
-        let Some(g) = self.host.and_then(|h| groups.groups.get_mut(&h)) else { return };
-        if self.slot.is_none() || g.physics_host != self.slot { return; }
-        if let Some(m) = g.members.values_mut().find(|m| m.conn != self.conn
+        let Some(g) = self.host.and_then(|h| groups.groups.get_mut(&h)) else { return false };
+        if self.slot.is_none() || g.physics_host != self.slot { return false; }
+        let Some(m) = g.members.values_mut().find(|m| m.conn != self.conn
             && crate::scoreboard_rows::native_identity(&m.identity) == Some(player))
-        {
-            m.step_kills = m.step_kills.saturating_add(kills);
-        }
+        else { return false };
+        m.step_kills = m.step_kills.saturating_add(kills);
+        true
     }
 
     pub(crate) fn take_step_kills(&self, player: [u8; 8]) -> u32 {

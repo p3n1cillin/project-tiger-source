@@ -48,7 +48,6 @@ act_venus_m06_ketch_squadwait cw_0
 act_venus_m06_ketch_squadwait cw_1
 act_venus_m06_ketch_squadwait cw_2
 act_venus_m06_ketch_squadwait cw_3
-act_venus_m06_ketch_squadwait cw_4
 act_venus_m06_ketch_squadwait cw_5
 act_venus_m06_ketch_squadwait cw_6
 act_venus_m06_ketch_squadwait cw_7
@@ -58,7 +57,6 @@ act_venus_m06_ketch_squadwait cw_10
 act_venus_m06_ketch_squadwait cw_11
 act_venus_m06_ketch_squadwait cw_12
 act_venus_m06_ketch_squadwait cw_13
-act_venus_m06_ketch_squadwait cw_14
 act_venus_m06_ketch_squadwait cw_15
 act_venus_m06_ketch_squadwait cw_16
 act_venus_m06_ketch_squadwait cw_17
@@ -78,8 +76,6 @@ def carry_mark(sq):
         cw_2.mark()
     if sq == sq_dock_sniper01:
         cw_3.mark()
-    if sq == sq_dock03:
-        cw_4.mark()
     if sq == sq_dock04:
         cw_5.mark()
     if sq == sq_dock_anchor:
@@ -98,8 +94,6 @@ def carry_mark(sq):
         cw_12.mark()
     if sq == sq_bay01:
         cw_13.mark()
-    if sq == sq_bay02:
-        cw_14.mark()
     if sq == sq_bay_captain:
         cw_15.mark()
     if sq == sq_bay_vandals:
@@ -121,8 +115,6 @@ def squad_gone(sq):
         return cw_2.gone(sq_dock02, "sq_dock02", false, "")
     if sq == sq_dock_sniper01:
         return cw_3.gone(sq_dock_sniper01, "sq_dock_sniper01", false, "")
-    if sq == sq_dock03:
-        return cw_4.gone(sq_dock03, "sq_dock03", false, "")
     if sq == sq_dock04:
         return cw_5.gone(sq_dock04, "sq_dock04", false, "")
     if sq == sq_dock_anchor:
@@ -141,8 +133,6 @@ def squad_gone(sq):
         return cw_12.gone(sq_bridge_sniper02, "sq_bridge_sniper02", false, "")
     if sq == sq_bay01:
         return cw_13.gone(sq_bay01, "sq_bay01", false, "")
-    if sq == sq_bay02:
-        return cw_14.gone(sq_bay02, "sq_bay02", false, "")
     if sq == sq_bay_captain:
         return cw_15.gone(sq_bay_captain, "sq_bay_captain", false, "")
     if sq == sq_bay_vandals:
@@ -165,7 +155,6 @@ script carry_clock():
         held = cw_1.observe(sq_dock01, "sq_dock01", false, "") or held
         held = cw_2.observe(sq_dock02, "sq_dock02", false, "") or held
         held = cw_3.observe(sq_dock_sniper01, "sq_dock_sniper01", false, "") or held
-        held = cw_4.observe(sq_dock03, "sq_dock03", false, "") or held
         held = cw_5.observe(sq_dock04, "sq_dock04", false, "") or held
         held = cw_6.observe(sq_dock_anchor, "sq_dock_anchor", false, "") or held
         held = cw_7.observe(sq_dock_sniper02, "sq_dock_sniper02", false, "") or held
@@ -175,7 +164,6 @@ script carry_clock():
         held = cw_11.observe(sq_bridge_sniper01, "sq_bridge_sniper01", false, "") or held
         held = cw_12.observe(sq_bridge_sniper02, "sq_bridge_sniper02", false, "") or held
         held = cw_13.observe(sq_bay01, "sq_bay01", false, "") or held
-        held = cw_14.observe(sq_bay02, "sq_bay02", false, "") or held
         held = cw_15.observe(sq_bay_captain, "sq_bay_captain", false, "") or held
         held = cw_16.observe(sq_bay_vandals, "sq_bay_vandals", false, "") or held
         held = cw_17.observe(sq_bay_sniper01, "sq_bay_sniper01", false, "") or held
@@ -248,18 +236,18 @@ script sc_fight():
     fight([sq_dock01, sq_dock02, sq_dock_sniper01], [])
     pt_dock02.reset()
     sleep_until(pt_dock02.is_triggered())
-    place_squads([sq_dock03, sq_dock04, sq_dock_sniper02], [])
+    place_squads([sq_dock04, sq_dock_sniper02], [])
     arm_squad(sq_dock_anchor)
     sq_dock_anchor.set_task("0x367DA784")  # ours (name match)
     carry_mark(sq_dock_anchor)
     sq_dock_anchor.place()
-    sleep_until(squads_dead([sq_dock03, sq_dock04, sq_dock_anchor, sq_dock_sniper02], []))
+    sleep_until(squads_dead([sq_dock04, sq_dock_anchor, sq_dock_sniper02], []))
     pt_dock03.reset()
     sleep_until(pt_dock03.is_triggered())
     fight([sq_bridge01, sq_bridge02, sq_bridge03, sq_bridge_sniper01, sq_bridge_sniper02], [])
     pt_bay01.reset()
     sleep_until(pt_bay01.is_triggered())
-    fight([sq_bay01, sq_bay02, sq_bay_captain, sq_bay_vandals, sq_bay_sniper01, sq_bay_sniper02], [])
+    fight([sq_bay01, sq_bay_captain, sq_bay_vandals, sq_bay_sniper01, sq_bay_sniper02], [])
     pt_skiff.reset()
     sleep_until(pt_skiff.is_triggered())
     fight([sq_skiff], [])
@@ -267,3 +255,7 @@ script sc_fight():
 
 def cleared():
     return fight_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_den_entrance.area_passed()

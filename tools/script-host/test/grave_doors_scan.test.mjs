@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The World's Grave (act_moon_m3_lowercitadel): the door object o_m3_doors is moved with the four gates, and the scan console
+// The World's Grave (act_moon_m3_lowercitadel): the door object o_m3_doors is moved (the four gates are made and never moved), and the scan console
 // o_m3_console_scan goes out as a device: created as the guards go in and again when they are dead, then moved to 0.3, and to 1 as the
-// reference's scan timeline ends. The door and the console follow the 56578 reference notes; the gates are a stand-in, ours. The text tests need nothing private; the replay needs
+// reference's scan timeline ends. The door and the console follow the 56578 reference notes; the gates stay at 0, as in a recording of the original. The text tests need nothing private; the replay needs
 // the content export (D1_BUNDLES_DIR) and skips without it. Offline: the host's object rows in a script replay with the lab
 // assist. Nothing here says a door opens or a console shows in game.
 
@@ -16,6 +16,7 @@ import { loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+import { recordedRows } from "./recorded_rows.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const W = "act_moon_m3_lowercitadel";
@@ -76,11 +77,12 @@ describe("The World's Grave on the content export", { skip }, () => {
       out.push(...o);
       if (o.some((m) => m.type === "activity_complete")) break;
     }
+    const recorded = recordedRows(W, bundles); // other bundles' rows of the same names
     const positions = new Map(); // row name -> device positions in the order sent
     for (const m of out) {
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
-        if (c.kind !== "object" || c.state?.device === undefined) continue;
+        if (c.kind !== "object" || c.state?.device === undefined || recorded.has(`${c.item.bundle >>> 0}:${c.item.typeIndex}`)) continue;
         const n = index.get(`${c.item.bundle}:${c.item.typeIndex}`);
         if (!positions.has(n)) positions.set(n, []);
         positions.get(n).push(c.state.device.position);
@@ -91,7 +93,7 @@ describe("The World's Grave on the content export", { skip }, () => {
     assert.equal(scan[0], Math.fround(0.3), "the scan console starts at 0.3 when the console is used");
     assert.equal(scan.at(-1), 1, "and ends scanned");
     assert.deepEqual(scan, [...scan].sort((x, y) => x - y), "its position only rises");
-    for (const g of ["rush", "intro", "selection", "selection_b"]) assert.deepEqual(positions.get(`o_gate_${g}`), [1], `gate ${g}`);
+    for (const g of ["rush", "intro", "selection", "selection_b"]) assert.equal(positions.get(`o_gate_${g}`), undefined, `gate ${g} is never moved, as recorded`);
     assert.ok(out.some((m) => m.type === "activity_complete"), "activity_complete");
   });
 });

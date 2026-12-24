@@ -34,7 +34,7 @@ For testers, in plain words:
 - Sandbox commands for a running mission exist for lab and test use (#1244, `D1_SANDBOX=1`, off by default; see [TESTING.md](TESTING.md)).
 - Shaders can be equipped from the menu and colour the armour in the world (#1186). Seen in the game on 19 December (build 56578, emulator cb540999), after a fresh sign-in too.
 - Deleting a Guardian does not work: the character screen offers no delete prompt (seen on 19 December). Making a new Guardian with **+** replaces the saved one.
-- On every mission, enemies do not spawn in public loads and Sparrows cannot be summoned. Gold Destination Chests pay again since 23 December (#1665): seen in our lab on Earth, not yet on the other planets (#1321). The special and heavy weapon slots open once a weapon for them is held (#993).
+- On every mission, enemies do not spawn in public loads. Sparrows can be ridden since 18 December (#1158); they still jitter above 30 fps (#1235). Gold Destination Chests pay again since 23 December (#1665): seen in our lab on Earth, not yet on the other planets (#1321). The special and heavy weapon slots open once a weapon for them is held (#993).
 - Doors that stay shut and enemies that stand still are known on nearly every mission. A fix for both is live on Our servers (#862) and has not yet been seen in game.
 - A saved Guardian can go from mission to mission in one session: start in Orbit, pick a mission in the Director, and hold **CONTINUE** (triangle) on the rewards screen to return to orbit. Seen in the game on 17 December (hosted lab run, build 56578, emulator release v0.1.23): The Dark Within, then Restoration. The rewards screen of a mission started directly from Missions & strikes still cannot be left (#808).
 - A saved Guardian gets its ship and primary weapon back at sign-in on Our servers (#1041). Seen in the game on 15 December (hosted lab run, build 56578): the saved Guardian's ship drawn in orbit. The primary weapon: the server log of a real sign-in shows the repair; not yet seen in hand.
@@ -42,7 +42,7 @@ For testers, in plain words:
 - You can run the same server set as Our servers on your own machine: the local servers kit in `ps4/hosting/` (#1043, #1044, #1046) and the launcher's `D1_LOCAL_RELAY_URL` loopback setting (#1045). The kit was run for real under Linux: the relay came up and sessions for Mission 1, orbit and the Tower reached ready; no game client connected. The launcher side has unit tests only and has not been seen in the launcher window.
 - The item manager on Our servers (hosted mode #1035, the launcher's Items button #1040, one item manager per session through the relay #1044): offline end to end under Linux through the relay client, with the page served and the guards working. Not switched on at Our servers; not seen in game.
 - Tester sessions of 14 and 15 December found more problems, kept in [KNOWN-ISSUES.md](KNOWN-ISSUES.md): a Moon mission (world `act_moon_m3_lowercitadel`) can complete when one rear squad falls, before its last fight is done (fix merged, #1053, not yet seen in game); a mission wait on a squad the game client never reports holds or is released by a cap, because the script host cannot yet tell "never reported" from "reported"; after "every player dead" nothing restarts the encounter (wipe handling is not wired for 56578; `D1_AH_HARD_WIPE` is off and its contract is from another build, untested); several story missions were left in early phases with no logged reason (`act_moon_m7_selection` waits on an objective trigger the client did not send in two sessions; `act_venus_m01_engineering` stops in its entrance phases). The rolling release of 15 December did not publish because its CI gate could not start CI (fixed, #1050; releases 0.1.29 to 0.1.31 published after it).
-- Reported by testers and not confirmed by us: Chamber of Night's final room, doors not opening in some missions, padlocked slots, Sparrows, "it's invisible".
+- Reported by testers and not confirmed by us: Chamber of Night's final room, doors not opening in some missions, padlocked slots, "it's invisible".
 
 **Status words.** These are the only words used for a mission's state, here and in the other status pages.
 
@@ -73,23 +73,23 @@ For testers, in plain words:
 | The Sword of Crota (178) | completes (played by a tester) | Ended once on Our servers on 23 December (server log). On 24 December it stopped for another tester at "Slaughter the Hive": the enemies at the overlook appeared only after the player had run past. A fix is being made. |
 | Chamber of Night (180) | completes (played by a tester) | Ends on Our servers (23 December, server log). The earlier findings (enemies short of the room, the Ogre's door late, no objective after it) have not been checked again one by one. |
 | Shrine of Oryx (182) | completes (played by a tester) | Ends on Our servers since the server update of 23 December (tester). Earlier the same day the last fight stopped at a group that stood still. |
-| A Stranger's Call (184) | plays partly: stalls at scan the conflux | The first two objectives complete on their own; the conflux does not spawn. |
+| A Stranger's Call (184) | completes (played by a tester) | Ends on Our servers (24 December, tester and server log), after the console fix #1698. Earlier the conflux had no prompt. |
 | Ishtar Collective (187) | completes (played by a tester) | Ends on Our servers (23 December, server log), on the tester's third try. Three Fallen could stay in their spawn room. |
-| The Archive (189) | plays partly: stalls at kill all fallen | A tester stopped here again on 23 December: the back group stood where it was placed. Fixed the same day (#1685; the mission ran whole in our lab), not yet played again. |
+| The Archive (189) | completes (played by a tester) | Ends on Our servers (24 December, tester and server log), after #1685 and #1698. Earlier the back group stood where it was placed. |
 | Eye of a Gate Lord (193) | completes (played by a tester) | Ends on Our servers (23 December, server log). Earlier notes: the first objectives complete on their own, and the boss comes as soon as the player steps on the plate. |
-| A Kell Rising (214) | plays partly: stalls at the first objective | The player cannot ride a heavy pike. Spawns too far ahead. Was a crash on load (#805). |
+| A Kell Rising (214) | completes (played by a tester) | Ends on Our servers (24 December, server log). Earlier notes: no heavy pike to ride, a spawn too far ahead. |
 | Queen's Ransom (218) | plays partly: stalls at skolas' capture | The Vex platforms work for a tester (23 December). The mission did not notice when Skolas was beaten; fixed in #1683 and seen in our lab (he is captured and the mission ends), not yet on Our servers. |
-| Wolves' Gambit (223) | plays partly: stalls at eliminate the fallen | Wrong spawn and first objective; no enemies spawn in Templar's Well. Was a crash on load (#805). |
-| The Coming War (235) | crashes on load | Crashes after the player walks forward for a short while. |
+| Wolves' Gambit (223) | completes (played by a tester) | Ends on Our servers (24 December, tester and server log). It could start in the wrong place until #1714. |
+| The Coming War (235) | plays partly: stalls at a closed door | Ended once on Our servers on 22 December (server log). On 24 December two players stood before a door near the start that did not open; the cause is not known. |
 | Scourge of Winter (191) | plays partly: stalls in the thieves' den | A tester stopped here on 23 December: two groups of the last wave stood where they were placed, and there were no waypoint markers. The groups have their recorded orders since #1686; the markers come with #1689. Not yet played again. |
 | Exclusion Zone (196) | plays partly: stalls at the first door | No interact prompt. |
-| The Buried City (198) | plays partly: stalls at the first objective | Reaching the Hollows does not update it. |
-| The Garden's Spire (200) | plays partly: stalls at locate the spire | The scan terminal has no prompt. |
-| A Rising Tide (202) | plays partly: stalls at reach the scablands | The first objective never updates. |
+| The Buried City (198) | completes (played by a tester) | Ends on Our servers (24 December, server log). |
+| The Garden's Spire (200) | completes (played by a tester) | Ends on Our servers (24 December, server log). Earlier the scan terminal had no prompt. |
+| A Rising Tide (202) | completes (played by a tester) | Ends on Our servers (24 December, tester). |
 | The Black Garden (204) | plays partly: stalls at the entrance | The portal never opens; no enemies in public loads. |
 | Siege of the Warmind (209) | completes (played by a tester) | Ends on Our servers (23 December, tester and server log). The bunker door opens since #1684. The last fight is not right yet: Omnigul stands there twice and both have to be killed; in the original there is one and she gets away (#928). |
-| The Ruling House (216) | plays partly: stalls after the Wolf Servitor | The kill did not count for the tester. Ran whole in the lab with the assist on 22 December; not yet played again. |
-| The Silent Fang (220) | plays partly: stalls in the final room | A closed gate; the final enemies are incomplete. |
+| The Ruling House (216) | completes (played by a tester) | Ends on Our servers (24 December, server log). Earlier the Wolf Servitor's kill did not count. |
+| The Silent Fang (220) | plays partly: stalls at a closed shutter | A large shutter in the dark hall stays shut, so the way on is closed. Fixed in #1751: walked through in our lab on 24 December, not yet on Our servers. |
 | Lost to Light (238) | loads only | Wrong place; Baxx spawns but is never taken; doors closed. |
 | Summoner's Circle (240) | loads only | Enemies are immune (the Missions & strikes Guardian is under-level). |
 | Cayde's Stash (241) | plays partly: stalls at the first objective | Wrong waypoint; the objective does not update. |
@@ -103,7 +103,7 @@ For testers, in plain words:
 | King of the Mountain (387) | not started | Refused then: "You do not have access to this activity". Since 17 December it starts in the lab on our servers (run kotm-b: the cutscene, then in control at Vostok Observatory with its objective); nobody has played it through. |
 | The Walls Come Down (389), The Plaguelands (391), Download Complete (393), The Iron Tomb (395) | loads only | Enemies are immune; 389 and 393 also start in the wrong place. |
 | Fallen S.A.B.E.R. (288) | plays partly: stalls at decrypt access codes | The interact object does not spawn. |
-| Shield Brothers (294) | plays partly: stalls at a closed door | Wrong waypoint and closed doors for the tester. Ran whole in the lab with the assist on 22 December (#1579); not yet played again. |
+| Shield Brothers (294) | plays partly: stalls in the hold | Tester, 24 December: the tank never appears, because our script placed it only after other groups were dead. Fixed in #1758, not yet seen in game. |
 
 Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a tester's Guardian made through the launcher played it to the Tower on 15 Dec, and each Guardian the same tester made from the in-game character screen got a black screen; since 17 December that way starts in the lab on our servers, up to the first rifle, run ng-f), Fear's Embrace, Bad Blood, Vestian Outpost (39, loads only in a lab run), the other strikes, and the raids. Where those ran whole it was in lab runs, completes with lab assist only (not a played mission).
 

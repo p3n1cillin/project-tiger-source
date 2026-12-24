@@ -106,10 +106,11 @@ encrypted: the same check as the Windows Setup. The packages are read once per c
 | `D1_LAUNCHER_WIDTH`, `D1_LAUNCHER_HEIGHT` | render size for `config` (blank is 1920x1080); the Windows launcher's names. The older `D1_WIDTH`, `D1_HEIGHT` still work. The launcher writes both, so an older launcher on the same file keeps the size and the 60 Hz clock; the new names win when they differ, so a change made in an older launcher is not picked up here |
 | `D1_FPS`, `D1_FULLSCREEN`, `D1_OVERLAY`, `D1_FPS_FAST_GUARD`, `D1_FPS_FLOOR`, `D1_MOUSE_*`, `D1_KBM_PROMPTS`, `D1_PC_LAYOUT`, `D1_PAD_KEEP_KEYBOARD` | passed on to the emulator when set (what `d1-launcher.py` writes; `D1_LINUX_EMU_ENV` does the same by hand) |
 | `D1_LAUNCHER_FPS60` | (the Windows name; `0` or blank is off, anything else on; the older `D1_FPS60=1` still works) the 60 Hz engine clock client patch instead of the stock 30 Hz one (the launcher's "Frame rate above 30 (experimental)"; the first mission's Breach to Divide transition can crash above 30, issue 662) |
+| `D1_PATROL_ENEMIES` | `1`: enemies on patrol in a This PC Orbit session (Cosmodrome, Moon, Venus, Mars, Dreadnaught). Off by default. The first start reads the enemy groups from your own game files into `$D1_DATA/content-56578` (some minutes, once; the log is `patrol-content.log` in the run folder) |
 | `D1_FPS=monitor` | "Match my monitor": the monitor's refresh rate minus 3 (30 to 1000), as on Windows. The launcher gives the rate at each start (`D1_LAUNCHER_MONITOR_HZ`, the monitor its window is on); run by hand without it, the default rate stays |
 | `D1_LINUX_EMU_ENV` | extra emulator knobs for one run, e.g. `"D1_FPS=30"` |
 | `SDL_VIDEODRIVER` | the emulator window's video driver. On a Wayland desktop with the NVIDIA driver (and XWayland running) a start sets `x11` itself, because the window can fail there ("Failed to create swapchain: ErrorSurfaceLostKHR"); set it yourself (e.g. `wayland`) to choose |
-| `D1_LINUX_NET` | `auto` (default: lab for `run`, contained for `hosted` when the emulator has it), `contained` or `lab`; see below |
+| `D1_LINUX_NET` | `auto` (default: contained when the emulator has it, else lab), `contained` or `lab`; see below |
 | `D1_PLAYER_NAME` | your Guardian's name (3 to 16 letters, digits, `_` or `-`; default `D1Guardian`): `config` and every start put it in `users.json` as the name the emulator signs in with. The launcher passes the name of your account on the project's servers for hosted runs |
 
 ## Play on This PC
@@ -169,11 +170,11 @@ when the folder has one.
 
 On a full set, `hosted` ends with exit code 75: wait a little and start again. An unknown key ends with 76 (the launcher's codes).
 
-## The network: the lab network for This PC, the contained one for hosted
+## The network: the emulator's own contained network, or the lab network
 
-**Decision: hosted play uses the emulator's own contained network when it has one, and then nothing is set up on the system.
-This PC (`run`) uses the lab network (`net-up`) unless you opt in to the contained one with `D1_LINUX_NET=contained`, which is
-untested.** The emulator (fork `src/core/net/d1_contained.cpp`, `d1_contained.h`) shows the game `10.77.0.2`, reaches the servers
+**Decision: This PC (`run`) and hosted play use the emulator's own contained network when it has one, and then nothing is set up
+on the system. This PC on it is new on Linux and has not been tried in the game; `D1_LINUX_NET=lab` (after `net-up`) is the older
+route.** The emulator (fork `src/core/net/d1_contained.cpp`, `d1_contained.h`) shows the game `10.77.0.2`, reaches the servers
 on `127.77.0.2` (all of `127.0.0.0/8` is loopback on Linux, so no alias is needed), resolves only the names in
 `tools/ps4_setup/d1-hosts.txt` (no `/etc/hosts` change) and refuses every other destination. With
 `D1_NET_LOW_PORT_OFFSET` it moves the game's ports 80 and 443 to 20080 and 20443 on the host, which is why no root, no
@@ -191,10 +192,8 @@ The script reads the emulator's binary for `D1_NET_CONTAINED` and `D1_NET_LOW_PO
 An emulator that also reads `D1_NET_MOVED_PORTS` gets one more thing on the contained network: when another program holds one
 of the relay's ports, the relay opens a free one (`--move-taken-ports`), the script says which, and the game is told.
 
-That table is `hosted` with `auto`. `run` with `auto` always takes the last row (the lab network, `net-up` first; it stops with
-that hint when `net-up` has not been run), because the contained network for local servers is **untested**: the Windows boot
-uses it for hosted play only (`Start-D1ContainedBoot.ps1:315`), it refuses This PC under Wine without the lab network (`Start-D1ContainedBoot.ps1:328-331`), and macOS uses the lab network too.
-`D1_LINUX_NET=contained` opts `run` in to the first two rows; `D1_LINUX_NET=lab` forces the last row for `hosted` too.
+That table is `run` and `hosted` with `auto`. `D1_LINUX_NET=contained` insists on the first two rows; `D1_LINUX_NET=lab` forces
+the last one. macOS This PC (`macos/d1-mac.sh run`) still uses the lab network.
 
 ### `net-up` and `net-down` (the lab network)
 

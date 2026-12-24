@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # make-macos-release.sh: turn a Windows tester release into the macOS release zip.
 #
-#   make-macos-release.sh --base <release folder or .zip> --servers <dir> --emulator <dir> [--moltenvk <dir>] [--out <zip>]
+#   make-macos-release.sh --base <release folder or .zip> --servers <dir> --emulator <dir> [--out <zip>]
 #
 #   --base      the normal (Windows) release. Everything in it is kept except the Windows-only parts.
 #   --servers   macOS builds (universal arm64 + x86_64 in the release) of d1-activity-host, d1-oracle, d1-pkg, d1-relay, d1-responder, shadnet-server
@@ -16,8 +16,6 @@
 #               launcher shows. Required unless --allow-missing; it goes to macos/ui/.
 #   --launcher-src folder with d1-launcher.py and d1_ui_bridge.py, the one launcher Linux and macOS share (default: ../linux of this script).
 #               They go to macos/.
-#   --moltenvk  folder with MoltenVK's libMoltenVK.dylib and MoltenVK_icd.json (and LICENSE, VERSION.txt if present): the Vulkan
-#               driver d1-mac.sh uses on an Intel Mac. It goes to bin/macos/moltenvk/. Optional here; the workflow always gives it.
 #   --emulator-commit the fork commit the emulator was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "macOS build" line
 #   --emulator-note   free text for a "macOS emulator" line (e.g. which release the emulator came from)
@@ -28,19 +26,18 @@
 #        and the current macos/ runner files. RELEASE.txt gains a "macOS build" line (line 1 stays as it was).
 #        SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
-# (help: lines 4-28)
+# (help: lines 4-26)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-base=""; servers=""; emu=""; mvk=""; out=""; msrc="$HERE"; lsrc="$HERE/../linux"; ui=""; allow=0; enote=""; ecommit=""
+base=""; servers=""; emu=""; out=""; msrc="$HERE"; lsrc="$HERE/../linux"; ui=""; allow=0; enote=""; ecommit=""
 while [[ $# -gt 0 ]]; do
-    case "$1" in --base|--servers|--emulator|--moltenvk|--out|--macos-src|--emulator-note|--emulator-commit|--ui-dist|--launcher-src)
+    case "$1" in --base|--servers|--emulator|--out|--macos-src|--emulator-note|--emulator-commit|--ui-dist|--launcher-src)
         [[ $# -ge 2 ]] || { echo "make-macos-release: $1 needs a value (see --help)" >&2; exit 2; } ;; esac
     case "$1" in
         --base) base="$2"; shift 2 ;; --servers) servers="$2"; shift 2 ;; --emulator) emu="$2"; shift 2 ;;
-        --moltenvk) mvk="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --macos-src) msrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
         --emulator-commit) ecommit="$2"; shift 2 ;; --ui-dist) ui="$2"; shift 2 ;; --launcher-src) lsrc="$2"; shift 2 ;;
-        -h|--help) sed -n '4,28p' "$0"; exit 0 ;;
+        -h|--help) sed -n '4,26p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -57,9 +54,6 @@ if [[ $allow -eq 0 ]]; then
     [[ -d "$emu" ]] || die "--emulator <dir> is required"
     emubin="$(find "$emu" -type f -name shadps4 | head -n 1)"
     [[ -n "$emubin" ]] || die "no shadps4 program in $emu"
-fi
-if [[ -n "$mvk" ]]; then
-    for f in libMoltenVK.dylib MoltenVK_icd.json; do [[ -f "$mvk/$f" ]] || die "missing: $mvk/$f"; done
 fi
 work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 if [[ -f "$base" ]]; then
@@ -107,14 +101,6 @@ if [[ $allow -eq 0 ]]; then
     # the emulator: the folder that holds shadps4, as it is (the Vulkan driver files sit beside the program)
     cp -R "$(dirname "$emubin")/." "$dst/bin/macos/"
     chmod 755 "$dst/bin/macos/shadps4"
-    if [[ -n "$mvk" ]]; then
-        mkdir -p "$dst/bin/macos/moltenvk"
-        for f in libMoltenVK.dylib MoltenVK_icd.json LICENSE VERSION.txt; do
-            [[ -f "$mvk/$f" ]] || continue
-            case "$f" in *.dylib) mode=755 ;; *) mode=644 ;; esac
-            install -m $mode "$mvk/$f" "$dst/bin/macos/moltenvk/$f"
-        done
-    fi
 else
     echo "placeholder: put the macOS server builds here" > "$dst/bin/macos/servers/PLACEHOLDER.txt"
     echo "placeholder: put shadps4 and its Vulkan files in bin/macos/" > "$dst/bin/macos/PLACEHOLDER.txt"

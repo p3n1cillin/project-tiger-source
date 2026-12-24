@@ -79,13 +79,13 @@ def hall_cleared():
 def begin_tank():
     sc_tank.wake()
 
-# The tank's guards first; the rear guard and the named squads when the party is at the back
-# (pt_anchor_back); the tank comes with its adds in three rounds.
+# The tank with its first guards, as in the recording; the rear guard and the named squads when the party is at the back
+# (pt_anchor_back), then the adds in three rounds.
 script sc_tank():
+    place_group(${L(tank)})
     fight(${L(guard)})
     sleep_until(pt_anchor_back.is_triggered())
     fight(${L(back)})
-    place_group(${L(tank)})
     fight(${L(adds1)})
     fight(${L(adds2)})
     fight(${L(adds3)})

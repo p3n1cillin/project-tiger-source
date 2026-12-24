@@ -18,6 +18,7 @@ mission_destroyer_objective_nav collect_loot
 encounter_handle bundle_b3cdc348
 encounter_handle bundle_50e92c05
 encounter_handle bundle_92fe2532
+encounter_handle bundle_eb839ccf  # recorded sequences
 
 script init(): pass
 
@@ -32,3 +33,10 @@ script main():
     sleep_until(bundle_b3cdc348.recon_cleared())
     sleep(10)  # open value: ours, nothing observed says what completes the loot count
     collect_loot.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(collect_loot.seq_is_done())
+    bundle_eb839ccf.dst0020_dialogue.cue_start()
+# end of recorded sequences

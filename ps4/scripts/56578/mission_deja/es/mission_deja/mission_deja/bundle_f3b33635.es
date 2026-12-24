@@ -326,14 +326,15 @@ def begin_d():
 
 script sc_d():
     place_squads([ambush_d_wave_1_anchor_squads[0], ambush_d_wave_1_anchor_squads[2]], [])
+    place_group([ambush_d_wave_1_anchor_squads[1]])
     sleep_until(squads_dead([ambush_d_wave_1_anchor_squads[0], ambush_d_wave_1_anchor_squads[2]], []))
-    place_squads([ambush_d_wave_1_anchor_squads[1]], [])
     sleep_until(squads_dead([ambush_d_wave_1_anchor_squads[1]], []))
     place_squads([ambush_d_wave_2_anchor_squads[0], ambush_d_wave_2_anchor_squads[1], ambush_d_wave_2_skirmisher_squads[0], ambush_d_wave_2_skirmisher_squads[1], ambush_d_wave_2_skirmisher_squads[2], ambush_d_wave_2_skirmisher_squads[3]], [])
     sleep_until(squads_dead([ambush_d_wave_2_anchor_squads[0], ambush_d_wave_2_anchor_squads[1], ambush_d_wave_2_skirmisher_squads[0], ambush_d_wave_2_skirmisher_squads[1], ambush_d_wave_2_skirmisher_squads[2], ambush_d_wave_2_skirmisher_squads[3]], []))
     place_squads([ambush_d_wave_3_hive_anchor_squads[0], ambush_d_wave_3_hive_anchor_squads[1], ambush_d_wave_3_hive_assault_squads[0]], [])
+    sleep_until_timeout(squads_dead([ambush_d_wave_3_hive_assault_squads[0]], [ambush_d_wave_3_hive_anchor_squads]), 10)  # read from recordings of the original, one observation
+    place_group([ambush_d_wave_3_hive_assault_squads[1]])
     sleep_until(squads_dead([ambush_d_wave_3_hive_anchor_squads[0], ambush_d_wave_3_hive_anchor_squads[1], ambush_d_wave_3_hive_assault_squads[0]], []))
-    place_squads([ambush_d_wave_3_hive_assault_squads[1]], [])
     sleep_until(squads_dead([ambush_d_wave_3_hive_assault_squads[1]], []))
     d_done = true
 
@@ -351,8 +352,8 @@ script sc_e():
     place_squads([ambush_d_wave_3_hive_assault_squads[2]], [])
     sleep_until(squads_dead([ambush_d_wave_3_hive_assault_squads[2]], []))
     place_squads([ambush_e_sniper_squads[0], ambush_e_sniper_squads[1], ambush_e_sniper_squads[2]], [])
+    place_squads([], [ambush_e_skirmisher_squads])
     sleep_until(squads_dead([ambush_e_sniper_squads[0], ambush_e_sniper_squads[1], ambush_e_sniper_squads[2]], []))
-    place_squads([ambush_e_skirmisher_squads[0], ambush_e_skirmisher_squads[1], ambush_e_skirmisher_squads[2]], [])
     sleep_until(squads_dead([ambush_e_skirmisher_squads[0], ambush_e_skirmisher_squads[1], ambush_e_skirmisher_squads[2]], []))
     place_squads([ambush_e_turret_squad], [])
     sleep_until(squads_dead([ambush_e_turret_squad], []))

@@ -21,8 +21,9 @@ const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
 const world = "act_cosmo_m1_dome_a";
 const DIR = join(SCRIPTS, world, "es", world, world);
 
-// the order the reference starts them in (from the party being ready), the first five at once
+// the order the reference starts them in (from the party being ready), the first five at once; the music cue is the recordings'
 const ORDER = [
+  "seq_m_cue1", // ready: the music, from recordings of the original (tools/strike-gen/sequences.tsv)
   "seq_d_o1_s018", "seq_d_o1_s02", "seq_d_o2_s015", "seq_d_o2_s04", "seq_m_intro", // ready
   "seq_d_o1_s015", // 1.5 s + 1.3 s after ready
   "seq_d_o2_s02", // the first objective reached
@@ -31,7 +32,7 @@ const ORDER = [
   "seq_d_o3_s012", // the third objective reached
 ];
 // reference lines that start from point triggers this script does not declare: never started here
-const SKIPPED = ["seq_d_o3_s01", "seq_d_o3_s016", "seq_d_o3_s05", "seq_m_outro", "seq_m_cue1"];
+const SKIPPED = ["seq_d_o3_s01", "seq_d_o3_s016", "seq_d_o3_s05", "seq_m_outro"];
 
 describe("The Dark Within's dialogue script text", () => {
   const phase = readFileSync(join(DIR, `${world}_mission1.esp`), "utf8");
@@ -113,7 +114,7 @@ describe("The Dark Within's dialogue on the content export", { skip }, () => {
     console.log(`# timeline (script seconds): ${played.map((p) => `${p.name}@${p.t.toFixed(1)}`).join(" ")}`);
     // the five ready lines share a tick, so their relative order is the order of their starts in the script
     assert.deepEqual(got, ORDER);
-    for (const p of played.filter((x) => x.name !== "seq_hive_wave_announce")) assert.ok(p.row.sequenceHasBlueprint && p.row.sequenceDurationSeconds > 0, `${p.name} has a blueprint and a duration`);
+    for (const p of played.filter((x) => x.name !== "seq_hive_wave_announce" && x.name !== "seq_m_cue1")) assert.ok(p.row.sequenceHasBlueprint && p.row.sequenceDurationSeconds > 0, `${p.name} has a blueprint and a duration`);
     const t = Object.fromEntries(played.map((p) => [p.name, p.t]));
     assert.ok(Math.abs(t.seq_d_o1_s015 - t.seq_d_o1_s018 - 2.8) < 0.5, "the first line 1.5 + 1.3 s after ready");
     assert.ok(t.seq_d_o2_s02 > t.seq_d_o1_s015 && t.seq_d_o2_s03 > t.seq_d_o2_s02 && t.seq_d_o3_s012 > t.seq_d_o2_s03);

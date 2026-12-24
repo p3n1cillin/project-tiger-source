@@ -239,3 +239,7 @@ script sc_captain():
 
 def captain_cleared():
     return captain_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_left.area_passed()

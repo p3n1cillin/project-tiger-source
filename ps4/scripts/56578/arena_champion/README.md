@@ -32,7 +32,8 @@ captures show 10 to 26 s); the round's objective; 8.2 s later `seq_round_N` (`se
 `seq_salutation` and `music_cue` (a final round has no faction line or salutation); wave 1 about 10 s after the cue; when it is down
 `seq_wave_start_<faction>`, wave 2 4 s later together with the twist (destroy: `*_destroy_objects_twist`; defend: `twist_disarm_*`; vip:
 `twist_vip_*`; each ends with `seq_success`), then wave 3, then `seq_round_end`. Round 1 never has a twist. A boss round plays the boss's
-intro cinematic and line at the cue, places the boss squad 4.5 s after it and its adds about 11 s after it. The treasure room:
+intro cinematic and line at the cue, places the boss squad 4.5 s after it, holds him still (`temper_freeze`) from about 3.1 s later
+until the film is reported over, lets him go and fades the screen back in at that moment (60 s at most, ours), and places the adds about 11 s after the cue, never before the film is over. The treasure room:
 the last airlock, `seq_victory`, the chests, `seq_treasure_room`; it ends when a player is in its volume or the chest is used (ours), and then
 sets the activity complete.
 
@@ -93,3 +94,21 @@ results only: nothing here says how the arena plays in game.
 - Open, not seen: a squad re-placed after a hard wipe at the same count may not be re-reported by the client; a never-carried squad would then hold.
 - Open, not changed: footage of the original shows a mission-end countdown of about 30 s after the complete banner (one observation); ours waits 3 s before set_activity_complete().
 - Every wait writes a line when it starts and one naming what released it. The 3 s, 60 s and 60 s, the boss and transport rules and the carry-on itself are open values of ours. No clock completes a mission or an objective. A squad of this world that the scripts wait on in another way (a hand-written wait) is not covered. Offline results only: nothing here says how it plays in game.
+
+## Opening orders taken from a recording of the original
+
+Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
+rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
+again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+
+- start of `phase_prison_treasure_room`: `phase_prison_treasure_room.lighting_controller`, `phase_prison_treasure_room.o_chest_controller`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 2, `main`: off `phase_prison_main.field_spawn_override_volume_toggle`
+- phase 3, `main`: on `phase_prison_treasure_room.ending_volume_toggle`

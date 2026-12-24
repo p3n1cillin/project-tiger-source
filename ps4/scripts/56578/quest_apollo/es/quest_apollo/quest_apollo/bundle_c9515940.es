@@ -189,3 +189,7 @@ script sc_b():
 
 def b_cleared():
     return b_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return encounter_a_spawn_owner_squad.area_passed()

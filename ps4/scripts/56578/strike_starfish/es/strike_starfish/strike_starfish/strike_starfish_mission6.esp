@@ -17,6 +17,7 @@ script init(): pass
 script complete(): pass
 
 script main():
+    enc_ship_starfish.place_area_6()
     obj_s1_phase05_m1.announce()
     sleep_until(obj_s1_phase05_m1.reached())
     obj_s1_phase05_m1.finish()

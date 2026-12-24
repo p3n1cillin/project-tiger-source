@@ -1599,9 +1599,11 @@ float keyBlock(ImDrawList* dl, float x, float y, float width) {
 void stepper(ImDrawList* dl, float x, float y, float width) {
     static const char* const kNames[4] = {"Find your game", "Prepare game data", "Set up the network", "Check everything"};
     static const d1l::GuidedStep kSteps[4] = {d1l::GuidedStep::FindGame, d1l::GuidedStep::PrepareData, d1l::GuidedStep::Network, d1l::GuidedStep::Verify};
-    // Local servers: the four steps. Hosted servers: the three of d1l::hostedSteps (the data and network jobs, when the script lists a check
-    // for them, count under "Check everything").
-    const int n = w.hosted ? 3 : 4;
+    // Local servers: the four steps, without the network one unless the script lists that check (an emulator with its own network needs
+    // none). Hosted servers: the three of d1l::hostedSteps (the data and network jobs, when the script lists a check for them, count under
+    // "Check everything").
+    const bool noNetwork = !w.hosted && !d1l::extraButtonsFor(w.checks).network;
+    const int n = w.hosted || noNetwork ? 3 : 4;
     const std::vector<d1l::StepMark> hostedMarks = w.hosted ? d1l::hostedSteps(w.checks, w.keySaved) : std::vector<d1l::StepMark>();
     const float col = width / static_cast<float>(n), r = S(14), cy = y + r;
     int running = w.busy ? stepOfJob(currentJob()) : -1;
@@ -1610,13 +1612,19 @@ void stepper(ImDrawList* dl, float x, float y, float width) {
         running = running < 0 ? -1 : running == 0 ? 0 : 2;
         need = need < 0 ? -1 : need == 0 ? 0 : need == 4 ? 1 : 2;
     }
+    // Without the network step, the check is the third mark.
+    const auto step = [noNetwork](int i) { return noNetwork && i == 2 ? 3 : i; };
+    if (noNetwork) {
+        running = running == 3 ? 2 : running;
+        need = need == 3 ? 2 : need;
+    }
     Badge badge[4];
     for (int i = 0; i < n; ++i) {
-        const bool done = i != running && (w.hosted ? hostedMarks[static_cast<size_t>(i)].done : d1l::guidedStepDone(w.checks, kSteps[i]));
+        const bool done = i != running && (w.hosted ? hostedMarks[static_cast<size_t>(i)].done : d1l::guidedStepDone(w.checks, kSteps[step(i)]));
         badge[i] = i == running ? Badge::Running : done ? Badge::Ok : need == i ? Badge::Warn : Badge::Pending;
     }
     for (int i = 0; i < n; ++i) {
-        const char* name = w.hosted ? hostedMarks[static_cast<size_t>(i)].name.c_str() : kNames[i];
+        const char* name = w.hosted ? hostedMarks[static_cast<size_t>(i)].name.c_str() : kNames[step(i)];
         const float cx = x + col * (static_cast<float>(i) + 0.5f);
         if (i + 1 < n) {  // the connector to the next mark: lit once this step is done
             const float nx = x + col * (static_cast<float>(i) + 1.5f);
@@ -1907,7 +1915,9 @@ bool draw(ImVec2 size) {
     y += S(56) + S(12);
     y += drawParagraph(dl, fonts.inter400, ds::caption, ImVec2(x0, y), colour::muted,
                        w.hosted ? "Finds your game and checks that everything is in place. You paste your key once."
-                                : "Finds your game, prepares its data and sets up the network. Windows asks for your permission once, for the network.",
+                                : d1l::extraButtonsFor(w.checks).network
+                                      ? "Finds your game, prepares its data and sets up the network. Windows asks for your permission once, for the network."
+                                      : "Finds your game and prepares its data. Nothing in Windows is changed.",
                        leftW, Align::Left, 1.45f) + S(16);
     stepper(dl, x0, y, leftW);
     y += S(14) * 2 + S(18) + S(14) + S(24);
@@ -1952,11 +1962,11 @@ bool draw(ImVec2 size) {
         float x = x0;
         const float ry = std::max(y + S(52), rowsTop);
         const char* labels[4] = {"Find my game", "Prepare data", "Set up network", "Check again"};
-        // Hosted servers: only the buttons for steps the script's list asks for (rule E); local: all four, as ever.
+        // Only the buttons for steps the script's list asks for (rule E); local servers always offer Prepare data.
         const d1l::ExtraButtons extra = d1l::extraButtonsFor(w.checks);
         int shownIdx[4], count = 0;
         for (int i = 0; i < 4; ++i) {
-            if (w.hosted && ((i == 1 && !extra.prepareData) || (i == 2 && !extra.network && !w.networkFailed))) continue;
+            if ((w.hosted && i == 1 && !extra.prepareData) || (i == 2 && !extra.network && !w.networkFailed)) continue;
             shownIdx[count++] = i;
         }
         const float gap = S(8), bw = (leftW - static_cast<float>(count - 1) * gap) / static_cast<float>(count);  // equal buttons across the column

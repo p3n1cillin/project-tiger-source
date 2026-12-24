@@ -35,6 +35,8 @@ param(
     # settings are passed explicitly (never read from the environment); the tester key is a file path, never the key.
     # The relay's address is not a parameter: it travels in the environment (D1_LAUNCHER_RELAY_URL), never as an argument.
     [switch]$Hosted,
+    # Local servers on the emulator's contained network (the launcher's This PC): passed on to d1-lab-served.ps1.
+    [switch]$LocalContained,
     [string]$RelayKeyFile = '',
     [string]$RelayInstallId = '',
     [string]$RelayRelease = '',
@@ -99,6 +101,7 @@ $served = @('-NoProfile', '-File', (Join-Path $PSScriptRoot 'd1-lab-served.ps1')
     '-UnlockFlags', $UnlockFlags,
     '-Extra', $x)
 if ($ClientPatch) { $served += '-ClientPatch', $ClientPatch }
+if ($LocalContained) { $served += '-LocalContained' }
 if ($Hosted) {
     $served += @('-Hosted', '-RelayKeyFile', $RelayKeyFile, '-RelayInstallId', $RelayInstallId, '-RelaySession', $RelaySession)
     if ($RelayActivity -gt 0) { $served += @('-RelayActivity', "$RelayActivity") }

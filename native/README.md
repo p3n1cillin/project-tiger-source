@@ -193,6 +193,7 @@ Useful environment variables:
 | `D1_WAIT_STATS=1` | log blocked time per HLE wait site and thread with the other stats (`[waitsite]`, `[waitthread]`); on Windows `[cpu]` lists per-thread CPU too |
 | `D1_NO_EARLYZ_OPT=1` | pixel shaders that change EXEC and export can discard again, so no early depth test for them (for A/B; not exactly the old behaviour: which shaders change EXEC is still worked out the new way) |
 | `D1_GPU_WINDOW=0` | keep per-draw data and the address table in system memory, instead of the part of the GPU's memory the CPU can write |
+| `D1_DIRECT_VSHARP=1` | shaders read vertices and constants in the game's memory by device address, without the address table, and only inside a buffer's declared size (off by default). Does nothing while the geometry cache is on (the Windows default), and not for the map `D1_GPU_MIRROR` keeps |
 | `D1_GEO_CACHE=<MB>` | Windows: how much of the GPU's memory keeps the pages draws read vertices and constants from, instead of fetching them from system memory every draw (default a fifth of it, at most 1024; `0`: off). Index buffers are bound from it too (`D1_GEO_INDEX=0`: from system memory). `[geo]` in the log every 10 s |
 | `D1_GPU_MIRROR=1` / `0` | Keep the game's largest map (the 2 GB the levels stream into) in the GPU's own memory instead of sharing it: the pages draws read are copied there before each batch. By default on Windows PCs with less than 12 GB of RAM and more than 5 GB of GPU memory, where the game's 3.4 GB don't fit in what Windows lets the GPU share. `[mirror]` in the log every 10 s |
 | `D1_GPU_PASSES=1` | log which render passes take the GPU's time (`[gpupass]`, with the other stats); `2` adds each pass's indices drawn, input vertices, vertex shader runs, primitives after clipping and fragment shader runs; `3` sums the time per pixel shader instead (more marks, so the total is a little higher) |
@@ -201,6 +202,8 @@ Useful environment variables:
 | `D1_DRAW_SPLIT=0` | one thread instead of two between the game's command buffers and Vulkan. By default `d1 GPU` reads the command buffers, tables and shaders, `d1 GPU draws` records, submits and signals, in the same order. That helps when this work limits the frame rate (`[timeline]` names the GPU thread), not the graphics card. `[split]` in the log every 10 s says how often the first had to wait for the second |
 | `D1_DRAW_SPLIT_AB=1` | turn the second thread on and off every 20 s in one run, to compare: `[split]` logs the frame rate of each stretch, and `[timeline]` lines say `split on`, `split off` or `split changed` |
 | `D1_DRAW_SPLIT_CHECK=1` | with both threads: read every draw a second time the way it is read without the split, and count the ones that differ (`[split] compared ...`). Slow |
+| `D1_COMPUTE=1` | run the game's compute shaders (experimental, off by default: none are run, only the SDK image copy). Each dispatch is waited for, so it is slow. A dispatch with anything not supported is not run at all and is named once in the log (`[compute]`) |
+| `D1_FEEDBACK_LOOP=1` | with `VK_EXT_attachment_feedback_loop_layout`: tell the driver when a draw samples a colour or depth buffer it also writes (experimental, off by default) |
 | `D1_PRESENT=immediate\|fifo\|mailbox` | choose the present mode (default mailbox, else immediate, else FIFO) |
 | `D1_PROMPTS_DEBUG=1` | show each button icon in the game's prompts as its code, e.g. `[E002]`, to find out which button it is |
 | `D1_USER_NAME=...` | the PSN name the game sees (default "Guardian") |
@@ -240,6 +243,22 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
 | L2 and R2 in menus | Z and X, or the keys set for Aim and Fire | L2, R2 |
 | triangle with no key on either weapon action | V (it can be held, unlike the wheel) | triangle |
 | emotes | arrow keys | d-pad |
+| Vehicle primary fire | your Fire key (left mouse button) | R2 |
+| Vehicle boost | your Aim key (right mouse button) | L2 |
+| Vehicle brake / roll | your Sprint key (Left Shift), on unarmed vehicles | R2 |
+| Vehicle dodge left | double-tap your move-left key (A) | L1 |
+| Vehicle dodge right | double-tap your move-right key (D) | R1 |
+| Exit vehicle | your Jump and Interact keys (Space, E) | square |
+| Sparrow horn | H and your Crouch key (Left Ctrl) | circle |
+| Sword light attack | your Fire key (left mouse button) | R1 |
+| Sword heavy attack | your Aim key (right mouse button) | R2 |
+| Sword block | your Melee key (C) | L2 |
+
+The vehicle rows apply while you ride, the sword rows while you hold a sword or relic. Until you set one of them in
+F10, it follows the key you have for the action named in its row, and it never takes a key you move with (other than
+the two dodges). Your other keys keep doing what
+they do on foot unless a row above has them there: R still leaves a vehicle when held, Q and C still dodge on one,
+and on an armed vehicle Sprint stays L3.
 
 **F10** opens the settings panel (keys and mouse go to the panel while it is open):
 - **Video**: render size (from the next start; the launcher's, when it gives one), frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
@@ -249,7 +268,8 @@ game's own tap / hold rules and the super's two-button chord work as on the cons
   and mouse play on or off.
 - **Audio**: volume.
 - **Controls**: every action's two keys: click one and press the new key (Esc cancels), right-click
-  clears it, "Restore default keys" puts the layout back. A key already on another action moves.
+  clears it, "Restore default keys" puts the layout back. A key already on another action that is used at the same time (on foot,
+  on a vehicle, with a sword) moves.
   **Buttons in the game's prompts** (above the keys): pictures of your keys and of the mouse, such as
   "Hold E to ..." and a left click for Select in menus, or the controller's icons. *Last used* follows
   whichever you touched last; prompts in menus change at once, ones in the world the next time they
@@ -281,7 +301,9 @@ whichever is pushed further.
 
 F10 saves general choices in `<user dir>/settings.ini` and KBM keybindings in Destiny-2-format
 `<user dir>/cvars.xml` (`~/.local/share/d1native`, mirrored to `settings.ini` as a fallback; note
-that 0.1.37 and earlier builds do not read `key.26`/`key.27` or mouse bind codes from `settings.ini`). Sliders save on
+that 0.1.37 and earlier builds do not read `key.26`+ or mouse bind codes from `settings.ini`).
+In cursor menus the arrow keys also move the cursor, unless you move with them, and a hold-triangle prompt such as
+the results screen's Continue is held with the right mouse button. Sliders save on
 release or panel close. F11 changes window mode for the current session only.
 What a launcher or the environment sets (`D1_FPS`, `D1_FPS_GUARD`, `D1_NATIVE_INTERP`, `D1_FSR`, `D1_FSR_SHARPNESS`,
 `D1_MOUSE_LOOK_SENS`, `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE`, `D1_OVERLAY`, `D1_KBM_PROMPTS`, `D1_FULLSCREEN`)
@@ -308,10 +330,18 @@ everything works as with it off.
 
 - `D1_SIM_FPS=60`: simulate 60 ticks a second instead of 30.
 - `D1_LATE_LATCH=0`: don't turn the drawn view by the mouse motion the next tick hasn't taken yet.
+- `D1_PRESENT_PACE=1..3` (default `0`, off): pace capped, non-FIFO presents (`1` early, `2` deadline,
+  `3` adaptive). A frame is never held past one capped period after the previous one.
+- `D1_PACER_SLEEP=1` (default off): sleep through part of the 3 ms busy-spin of the capped outer display loop.
+- `D1_MOUSE_REFRESH=1` (default off): when capped with late latching, read the pending mouse again at the
+  first-person view switch.
+- `D1_LATE_EXTRACT=1` or `2` (Linux, default off): defer the split-path view build to sample the camera
+  later (`2` aims at the next counter check, `1` at the slower of two recent frames). It spins at most 2 ms per view.
+- `D1_SUBMIT_WAKE=1` (Linux, default off): recheck the submit counter on graphics interrupts.
 - `D1_NO_EMITTER_INTERP=1`: particle attachments keep their tick positions (for A/B).
 
 The `[interp]` lines at start say which hooks went in. `make check-interp` runs the pose, preview,
-input-timing and settings checks on made-up records.
+display-pacer, input-timing and settings checks on made-up records.
 
 Closing the window stops the game and prints the summary.
 
@@ -536,9 +566,9 @@ to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<fr
 - GPU memory in 2 MiB pages (only with `D1_DMEM=host`): the graphics driver re-checks every page of the game's GPU memory on each submission, so every minute the log reports how much of it sits in 2 MiB pages (`[mem] GPU memory: ...`). Below 80%, d1native gathers it into 2 MiB pages in the background (MADV_COLLAPSE, Linux 6.1+; at most every 5 minutes). `D1_NO_COLLAPSE=1` leaves it alone.
 - `D1_FPS=N` (30..240): the game's frame rate, set at boot. Without it the patch file decides (60 with the lab-orbit 60 Hz patch, 30 without). Above 60 the 60 Hz patch's 60 fps cap on the present deadline is undone. The log shows `[rate] frame rate N` at start and, every 10 s, `[rate] last 10 s: ... frames/s, the engine at N ticks/s took X a second, game time Y x real`: game time below 1.00x means the engine can't simulate that many ticks a second there and the game runs in slow motion.
 - `D1_TEST_PUSH=1` (lab): 40 s after the game registers its web API push callbacks, hands it a friend push and then a presence push from a made-up friend, to exercise those callbacks when nobody else is online.
-- `D1_FPS_GUARD=1` / `0`: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. On by default above 60, off at 60 and below.
-- Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, and weapon shot intervals at rates that aren't multiples of 30. The loading spinner and the menu cursor's smoothing follow real time too, with or without interpolation, and so does the cloth step (`D1_CLOTH_FIX=0` alone leaves that one). `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
-- `D1_CLOCK_CONTINUITY=1`: keep the game's elapsed time (time of day) continuous when the frame rate is changed while it runs.
+- `D1_FPS_GUARD=0` / `1` / `2`: what happens when the PC can't hold the frame rate (no effect with interpolation). 1, the default: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. 2 (new, not yet the default): the frame limit stays, and while fewer frames are drawn the game takes one step a frame, with the step's length following the frames drawn, down to 30. Under 30 drawn it paces 30, two steps a frame, as rule 1 does (real time down to 15), and tries the limit again after 10 s at 30. At a time scale other than 1 it leaves the game as it is. The log shows `[rate] frame limit L: the clock steps N a second`. 0: off. The switch in F10 and the launcher is off (0) or on (1); 2 is set by `D1_FPS_GUARD=2` or `fps_guard = 2` in `settings.ini`.
+- Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, weapon shot intervals at rates that aren't multiples of 30, and the times in a grenade throw, which the game keeps in single bytes (at 144 the grenade never left the hand). The loading spinner and the menu cursor's smoothing follow real time too, with or without interpolation, and so does the cloth step (`D1_CLOTH_FIX=0` alone leaves that one). `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
+- `D1_CLOCK_CONTINUITY=0`: let a live frame-rate change (F10, the FPS guard) move the game's elapsed time, as it did before. By default time of day and the time already elapsed on running timers stay as they were. Timers the game stores as a deadline tick, or compares as raw tick counts, still run faster or slower after a change.
 - `D1_FLIP_IMMEDIATE=0`: present on a fixed 60 Hz timer as before. By default each frame is presented as it arrives, so the game's own pacing reaches the screen (the timer was 60.00 Hz against the game's 59.94, which dropped a frame every ~17 s, and capped every rate at 60).
 - `D1_FSR=0`: turn off FSR 1 upscaling. By default, when the window (fullscreen on a 1440p monitor, say) is larger than the game's 1080p picture, the picture is upscaled with AMD FidelityFX Super Resolution 1 (EASU edge-aware upscale, then RCAS sharpening) instead of a plain smooth stretch. `D1_FSR_SHARPNESS` sets the sharpening in stops: 0 is sharpest, 0.25 the default, 1-2 softer. The log shows `[vk] swapchain WxH` and `[vk] FSR output WxH` when it is in use.
 - `D1_FULLSCREEN=1` (any value but 0/false/no/off/windowed, so the launcher's `borderless` works; `D1N_FULLSCREEN` is the same setting under its own name): start in fullscreen (borderless, at the desktop's resolution). **F11** in the

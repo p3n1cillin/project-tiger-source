@@ -77,6 +77,7 @@ strike_tracker_squadwait cw_30
 strike_tracker_squadwait cw_31
 strike_tracker_squadwait cw_32
 strike_tracker_squadwait cw_33
+strike_tracker_rec_vex_mega_warpgate vex_mega_warpgate
 
 def arm_squad(sq):
     sq.set_objective(obj_northern_tides)
@@ -348,3 +349,7 @@ def approach_cleared():
 
 def at_gate():
     return pt_gate.is_triggered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    vex_mega_warpgate.warpgate_large_animated.create()

@@ -8,9 +8,9 @@
 # with sustain squads, and the wave boss: a wave-boss squad and two ogre squads with members
 # __ogre) and, not written, the Fallen set (the _fallen squads and the two hive_fallen mixes).
 # Authored from the row names; the order, and the number in a name as the round, are ours. Not
-# written: the three seraph turrets, the bone traps, the tendril clouds, the ogre-roar, room-b
-# spawn and fly-by volumes, the kill volume, the AI objectives and the squad groups (the rows list
-# no children).
+# written: the three seraph turrets, the bone traps, the ogre-roar, room-b spawn and fly-by
+# volumes, the kill volume, the AI objectives and the squad groups (the rows list no children).
+# The tendril clouds are made by objects.mjs.
 
 @activity_bundle("enc_turtle_uppercitadel_dlc03")
 bool hall_done = false
@@ -74,6 +74,7 @@ strike_turtle_dlc03_squadwait cw_19
 strike_turtle_dlc03_squadwait cw_20
 strike_turtle_dlc03_squadwait cw_21
 strike_turtle_dlc03_squadwait cw_22
+static_array<strike_turtle_dlc03_area_o_siva_tendril_cloud, 9> pf_siva_tendril_cloud
 
 def arm_squad(sq):
     pass
@@ -339,3 +340,15 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_2():
+    pf_siva_tendril_cloud[0].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[1].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[2].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[3].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[4].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[5].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[6].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[7].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[8].o_siva_tendril_cloud.create()

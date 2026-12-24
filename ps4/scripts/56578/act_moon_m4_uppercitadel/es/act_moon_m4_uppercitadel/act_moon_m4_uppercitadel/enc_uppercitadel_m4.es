@@ -97,6 +97,7 @@ act_moon_m4_uppercitadel_squadwait cw_30
 act_moon_m4_uppercitadel_squadwait cw_31
 act_moon_m4_uppercitadel_squadwait cw_32
 act_moon_m4_uppercitadel_squadwait cw_33
+encounter_handle bundle_861cc3e2  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -453,3 +454,41 @@ script sc_chainroom():
 
 def chainroom_cleared():
     return chainroom_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_overlook_support1.area_passed()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_chainroom_wave1_melee2.was_reported_alive())
+    sleep(2.9)
+    bundle_861cc3e2.seq_d_upperc_prince_arrive_s01.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_chainroom_support1.was_reported_alive())
+    sleep_until(sq_chainroom_support1.alive_count() == 0)
+    sleep(1.4)
+    bundle_861cc3e2.seq_m_climax_s01.cue_mask(1)
+    bundle_861cc3e2.seq_m_climax_s01.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_chainroom_wave0_support3.was_reported_alive())
+    sleep_until(sq_chainroom_wave0_support3.alive_count() == 0)
+    sleep(1.7)
+    bundle_861cc3e2.seq_m_climax_s01.cue_mask(15)
+
+@startup()
+script seq_cue_4():
+    sleep_until(sq_chainroom_wave3_support1.was_reported_alive())
+    bundle_861cc3e2.seq_m_climax_s01.cue_mask(31)
+
+@startup()
+script seq_cue_5():
+    sleep_until(sq_chainroom_wave0_melee1.was_reported_alive())
+    sleep(1)
+    bundle_861cc3e2.seq_m_climax_s01.cue_mask(7)
+# end of recorded sequences

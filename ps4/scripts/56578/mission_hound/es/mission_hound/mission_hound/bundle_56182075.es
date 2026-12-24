@@ -74,6 +74,27 @@ mission_hound_squadwait cw_26
 mission_hound_squadwait cw_27
 mission_hound_squadwait cw_28
 mission_hound_squadwait cw_29
+mission_hound_area_o_siva_tendril_cloud turret_aagun_destruct_1
+mission_hound_area_o_siva_tendril_cloud turret_aagun_destruct_2
+mission_hound_area_o_siva_tendril_cloud turret_aagun_destruct_3
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_1
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_2
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_3
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_4
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_5
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_6
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_8
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_10
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_11
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_12
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_13
+mission_hound_area_o_siva_tendril_cloud hound_turret_siva_tendril_cloud_14
+mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker01_1
+mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker01_2
+mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker02_1
+mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker02_2
+mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker03_1
+mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker03_2
 
 def arm_squad(sq):
     pass
@@ -373,3 +394,41 @@ def tank_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return hound_trench_1_dreg_squad.area_entered()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return hound_trench_1_dreg_squad.area_passed()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_5():
+    turret_aagun_destruct_1.o_siva_tendril_cloud.create()
+    turret_aagun_destruct_2.o_siva_tendril_cloud.create()
+    turret_aagun_destruct_3.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_1.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_2.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_3.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_4.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_5.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_6.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_8.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_10.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_11.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_12.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_13.o_siva_tendril_cloud.create()
+    hound_turret_siva_tendril_cloud_14.o_siva_tendril_cloud.create()
+    hound_tendril_cloud_bunker01_1.o_siva_tendril_cloud.create()
+    hound_tendril_cloud_bunker01_2.o_siva_tendril_cloud.create()
+    hound_tendril_cloud_bunker02_1.o_siva_tendril_cloud.create()
+    hound_tendril_cloud_bunker02_2.o_siva_tendril_cloud.create()
+    hound_tendril_cloud_bunker03_1.o_siva_tendril_cloud.create()
+    hound_tendril_cloud_bunker03_2.o_siva_tendril_cloud.create()
+
+# objects of the area: all reported destroyed by the client
+def targets_gone_5():
+    if turret_aagun_destruct_1.o_siva_tendril_cloud.is_alive():
+        return false
+    if turret_aagun_destruct_2.o_siva_tendril_cloud.is_alive():
+        return false
+    if turret_aagun_destruct_3.o_siva_tendril_cloud.is_alive():
+        return false
+    return true

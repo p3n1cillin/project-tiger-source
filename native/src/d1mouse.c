@@ -105,9 +105,8 @@ static const float k_recoil_eps = 1e-4f;
 static pthread_mutex_t g_mm = PTHREAD_MUTEX_INITIALIZER;
 static float g_dx, g_dy;
 static float g_in_flight_yaw, g_in_flight_pitch;  // Stage 2: consumed by on_look, awaiting camera tick snapshot
-// Bookkeeping follows the same two stages under g_mm. Director-absorbed
-// motion is no longer a late latch, even if the camera is still interpolating.
-static MouseTiming g_pending_time, g_flight_time;
+// Bumped whenever the look state changes: a camera sample older than that is not refreshed.
+static u64 g_mouse_generation;
 static float g_zoom_yaw = 1.0f, g_zoom_pitch = 1.0f;
 static int g_last_aiming;
 static u64 g_cursor_ms;       // last frame the active menu cursor update ran
@@ -115,6 +114,8 @@ static u64 g_cui_ms;          // last frame c_cui_manager::update ran
 static atomic_int g_cui_ui_mode;          // D1MouseUiMode published on Game:Main
 static atomic_int g_active_input_dev;     // explicit active input device (D1InputDevice)
 static atomic_int g_on_controller_layout; // 1 while Settings -> Button Layout screen is active
+static atomic_int g_vehicle_ctx;          // build 56578 0x746830 context mask (bx: 0x02..0x20 seated vehicle, 0x80 sword/relic)
+static _Atomic u64 g_vehicle_ctx_ms;      // timestamp of last 0x746A81 observation
 static u64 g_last_look_ms;    // last time player 0's look pass ran outside menus
 static int g_installed;
 static int g_cui_ok;
@@ -184,6 +185,23 @@ int d1_mouse_controller_layout_active(void) {
     return atomic_load_explicit(&g_on_controller_layout, memory_order_relaxed) != 0;
 }
 
+int d1_mouse_vehicle_ctx(void) {
+    u64 t = atomic_load_explicit(&g_vehicle_ctx_ms, memory_order_relaxed);
+    if (!t) return 0;
+    u64 now = now_ms();
+    if (now >= t && (now - t) > 250) return 0;
+    return atomic_load_explicit(&g_vehicle_ctx, memory_order_relaxed);
+}
+
+int d1_mouse_in_vehicle(void) {
+    return (d1_mouse_vehicle_ctx() & D1_VEH_CTX_MASK) != 0;
+}
+
+int d1_mouse_in_sword(void) {
+    int ctx = d1_mouse_vehicle_ctx();
+    return (ctx & D1_VEH_CTX_MASK) == 0 && (ctx & D1_SWORD_CTX_MASK) != 0;
+}
+
 static int kbm_active(void) {
     return g_set.mouse && d1_input_active_device() == D1_INPUT_DEV_KBM;
 }
@@ -197,31 +215,24 @@ static u64 look_state_base(void) {
 void d1_mouse_add(float dx, float dy) {
     if (!isfinite(dx) || !isfinite(dy)) return;
     if (dx == 0.0f && dy == 0.0f) return;
-    // Start at the SDL handler, before contending for g_mm. SDL event
-    // timestamps have their own epoch. Vulkan present uses CLOCK_MONOTONIC.
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    u64 ns = (u64)t.tv_sec * 1000000000ull + t.tv_nsec;
     pthread_mutex_lock(&g_mm);
-    if (dx) g_pending_time.yaw_ns = ns;
-    if (dy) g_pending_time.pitch_ns = ns;
     g_dx += dx;
     g_dy += dy;
     pthread_mutex_unlock(&g_mm);
 }
 
 // Focus or capture lost. Leave the game's raw counts and look state alone.
-void d1_mouse_reset_timing(void) {
+void d1_mouse_focus_lost(void) {
     pthread_mutex_lock(&g_mm);
-    g_pending_time = g_flight_time = (MouseTiming){0};
+    g_mouse_generation++;
     pthread_mutex_unlock(&g_mm);
 }
 
 static void clear_motion(void) {
     pthread_mutex_lock(&g_mm);
+    g_mouse_generation++;
     g_dx = g_dy = 0.0f;
     g_in_flight_yaw = g_in_flight_pitch = 0.0f;
-    g_pending_time = g_flight_time = (MouseTiming){0};
     pthread_mutex_unlock(&g_mm);
 }
 
@@ -364,8 +375,8 @@ int d1_mouse_menu(void) {
 // Phase 4 late-latch bridge (called by d1interp.c on camera director tick snapshots)
 void d1_mouse_latch_tick(float* in_flight_yaw, float* in_flight_pitch, int reset_only) {
     pthread_mutex_lock(&g_mm);
+    g_mouse_generation++;
     float y = g_in_flight_yaw, p = g_in_flight_pitch;
-    g_flight_time = (MouseTiming){0};
     g_in_flight_yaw = 0.0f;
     g_in_flight_pitch = 0.0f;
     pthread_mutex_unlock(&g_mm);
@@ -378,21 +389,28 @@ void d1_mouse_latch_tick(float* in_flight_yaw, float* in_flight_pitch, int reset
     }
 }
 
-MouseTiming d1_mouse_pending_angles(float* pend_yaw, float* pend_pitch, float* in_flight_yaw,
-                                    float* in_flight_pitch, int* active_out) {
+int d1_mouse_look_active(void) {
     u64 now = now_ms();
     u64 look_t = __atomic_load_n(&g_last_look_ms, __ATOMIC_RELAXED);
-    int active = g_native_look_ok && g_set.mouse && !d1_mouse_menu() && look_t && (now - look_t < 150);
-    if (!active) {
-        *pend_yaw = *pend_pitch = *in_flight_yaw = *in_flight_pitch = 0.0f;
-        *active_out = 0;
-        return (MouseTiming){0};
+    return g_native_look_ok && g_set.mouse && !d1_mouse_menu() && look_t && (now - look_t < 150);
+}
+
+static int sample_angles(float* pend_yaw, float* pend_pitch, float* in_flight_yaw,
+                         float* in_flight_pitch, u64* generation, int refresh) {
+    if (!d1_mouse_look_active()) return 0;
+    if (refresh) {
+        if (pthread_mutex_trylock(&g_mm)) return 0;
+        if (*generation != g_mouse_generation) {
+            pthread_mutex_unlock(&g_mm);
+            return 0;
+        }
+    } else {
+        pthread_mutex_lock(&g_mm);
     }
-    pthread_mutex_lock(&g_mm);
     float dx = g_dx, dy = g_dy;
     float ify = g_in_flight_yaw, ifp = g_in_flight_pitch;
     float zy = g_zoom_yaw, zp = g_zoom_pitch;
-    MouseTiming pending = g_pending_time, flight = g_flight_time;
+    *generation = g_mouse_generation;
     int aiming = g_last_aiming;
     pthread_mutex_unlock(&g_mm);
 
@@ -405,9 +423,25 @@ MouseTiming d1_mouse_pending_angles(float* pend_yaw, float* pend_pitch, float* i
     *pend_pitch = (g_set.invert_y ? dy : -dy) * rad * zp;
     *in_flight_yaw = ify;
     *in_flight_pitch = ifp;
-    *active_out = 1;
-    return (MouseTiming){*pend_yaw ? pending.yaw_ns : flight.yaw_ns,
-                         *pend_pitch ? pending.pitch_ns : flight.pitch_ns};
+    return 1;
+}
+
+u64 d1_mouse_pending_angles(float* pend_yaw, float* pend_pitch, float* in_flight_yaw,
+                            float* in_flight_pitch, int* active_out) {
+    u64 generation = 0;
+    *active_out = sample_angles(pend_yaw, pend_pitch, in_flight_yaw, in_flight_pitch, &generation, 0);
+    if (!*active_out) *pend_yaw = *pend_pitch = *in_flight_yaw = *in_flight_pitch = 0.0f;
+    return generation;
+}
+
+// Replace the whole prediction, including reversals to zero. Neither read
+// drains raw counts or changes what the next simulation tick will receive.
+int d1_mouse_refresh_angles(u64 generation, float* yaw, float* pitch) {
+    float py, pp, fy, fp;
+    if (!sample_angles(&py, &pp, &fy, &fp, &generation, 1)) return 0;
+    *yaw = fy + py;
+    *pitch = fp + pp;
+    return 1;
 }
 
 // Mirror of 0x994260 / 0x994290: read a CUI widget float property (1=x, 2=y, 3=w, 4=h).
@@ -880,10 +914,10 @@ static void on_cursor(u64* r, float* x) {
     u64 now = now_ms();
     u64 prev = __atomic_exchange_n(&g_cursor_ms, now, __ATOMIC_RELAXED);
     pthread_mutex_lock(&g_mm);
+    g_mouse_generation++;
     float dx = g_dx, dy = g_dy;
     g_dx = g_dy = 0.0f;
     g_in_flight_yaw = g_in_flight_pitch = 0.0f;
-    g_pending_time = g_flight_time = (MouseTiming){0};
     pthread_mutex_unlock(&g_mm);
     if (!d1_mem_valid(root + 0x350, 8)) return;
     float* xy = (float*)(root + 0x350);
@@ -1042,11 +1076,25 @@ static void on_kbm_gameplay_update(u64* r, float* x) {
 }
 
 // 0x746A81: return value packer of 0x746830 (live gameplay action-binding table selector).
-// Forces canonical Default layout (r12 = 1) and swap_l1l2 = 0 (al = 0) ONLY when KBM is active,
-// preserving vehicle/sparrow/turret context flags (bx). Controller and initial NONE states leave
-// the player's chosen PS4 Controller Button Layout and Swap L1/L2 setting unmodified.
+// Captures the live 16-bit context mask (bx: 0x01 on-foot, 0x02..0x20 seated vehicle, 0x80 sword/relic)
+// so KBM vehicle/Sparrow and sword/relic controls follow Destiny 1's own live mode cleanly. Forces
+// canonical Default layout (r12 = 1) and swap_l1l2 = 0 (al = 0) ONLY when KBM is active, preserving
+// vehicle/sparrow/turret context flags (bx). Controller and initial NONE states leave the player's
+// chosen PS4 Controller Button Layout and Swap L1/L2 setting unmodified.
 static void on_gameplay_layout_flags(u64* r, float* x) {
     (void)x;
+    int ctx = (int)(r[12] & 0xFFFFu);
+    int prev = atomic_exchange_explicit(&g_vehicle_ctx, ctx, memory_order_relaxed);
+    atomic_store_explicit(&g_vehicle_ctx_ms, now_ms(), memory_order_relaxed);
+    // Log transitions of gameplay control context (masking out 0x0040 social and 0x0100 UI bits).
+    int prev_mode = prev & ~0x0140;
+    int cur_mode = ctx & ~0x0140;
+    if (cur_mode != prev_mode) {
+        const char* kind = (cur_mode & D1_VEH_CTX_MASK) ? "vehicle"
+                         : (cur_mode & D1_SWORD_CTX_MASK) ? "sword/melee"
+                         : "on foot";
+        d1_log("[input] control context 0x%04x -> 0x%04x (%s)", prev_mode, cur_mode, kind);
+    }
     if (d1_input_active_device() != D1_INPUT_DEV_KBM) return;
     r[4] = 1ull;          // r12 = 1 << 0 (Default canonical action table)
     r[15] &= ~0xFFull;    // al = 0 (Swap L1/L2 & R1/R2 off for KBM)
@@ -1094,16 +1142,15 @@ static void on_look(u64* r, float* x) {
     if (!(dt > 0.0001f && dt <= 0.25f)) return;  // counts wait for the next valid tick
 
     __atomic_store_n(&g_last_look_ms, now_ms(), __ATOMIC_RELAXED);
-    int aiming = ((const u8*)r13)[2] != 0;
+    int aiming = !d1_mouse_in_vehicle() && !d1_mouse_in_sword() && (((const u8*)r13)[2] != 0);
     tl_lp.zoom_frame = rbp;
 
     // Drain Stage 1 counts and book Stage 2 in-flight angles atomically under g_mm so Phase 4
     // late-latch never observes a gap or double-count between Stage 1 and Stage 2.
     pthread_mutex_lock(&g_mm);
+    g_mouse_generation++;
     float dx = g_dx, dy = g_dy;
     g_dx = g_dy = 0.0f;
-    MouseTiming motion = g_pending_time;
-    g_pending_time = (MouseTiming){0};
     g_last_aiming = aiming;
     float est_zy = g_zoom_yaw, est_zp = g_zoom_pitch;
 
@@ -1137,8 +1184,6 @@ static void on_look(u64* r, float* x) {
         return;
     }
 
-    if (raw_yaw) g_flight_time.yaw_ns = motion.yaw_ns;
-    if (raw_pitch) g_flight_time.pitch_ns = motion.pitch_ns;
     g_in_flight_yaw += raw_yaw * est_zy;
     g_in_flight_pitch += raw_pitch * est_zp;
     pthread_mutex_unlock(&g_mm);
@@ -1185,6 +1230,7 @@ static void on_restore_look(u64* r, float* x) {
 
 static void update_zoom_estimate(float zy, float zp) {
     pthread_mutex_lock(&g_mm);
+    g_mouse_generation++;
     g_zoom_yaw = zy;
     g_zoom_pitch = zp;
     if (tl_lp.mouse_pass) {
@@ -1294,7 +1340,7 @@ static void on_look_rates(u64* r, float* x) {
     if (dx < -lim) dx = -lim;
     if (dy > lim) dy = lim;
     if (dy < -lim) dy = -lim;
-    int aiming = ((u8*)r13)[2] != 0;
+    int aiming = !d1_mouse_in_vehicle() && !d1_mouse_in_sword() && (((u8*)r13)[2] != 0);
     float sens = g_set.look_sens * (aiming ? g_set.ads_mult : 1.0f);
     float gain = 0.00025f * sens / dt;
     float* yaw = (float*)(r13 + 0x2CC);

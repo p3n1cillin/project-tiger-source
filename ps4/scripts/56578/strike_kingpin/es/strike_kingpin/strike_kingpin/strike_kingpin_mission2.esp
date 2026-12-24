@@ -16,6 +16,7 @@ strike_kingpin_objective pf_obj_cabal
 strike_kingpin_objective pf_obj_destroy_goliath
 strike_kingpin_beacon pf_fotc_turret
 encounter_handle strike_kingpin_wormway
+encounter_handle strike_kingpin_lowercitadel
 
 script init(): pass
 
@@ -39,7 +40,8 @@ script main():
     pf_obj_scan.finish()
     pf_obj_cabal.announce()
     strike_kingpin_wormway.begin_cabal()
-    sleep_until(strike_kingpin_wormway.cabal_cleared())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(strike_kingpin_wormway.cabal_cleared() or strike_kingpin_lowercitadel.passed())
     pf_obj_cabal.finish()
     pf_obj_destroy_goliath.announce()
     strike_kingpin_wormway.begin_goliath()

@@ -15,6 +15,7 @@ mission_elevator_goto_nav goto_ship_trigger_volume_objective
 object door_controller_object
 encounter_handle bundle_4a0f2dd9
 encounter_handle bundle_9d6d5f70
+encounter_handle bundle_1142d37d  # recorded sequences
 
 script init(): pass
 
@@ -31,3 +32,11 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(goto_ship_trigger_volume_objective.reached() or bundle_9d6d5f70.entered())
     goto_ship_trigger_volume_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(goto_ship_trigger_volume_objective.seq_is_done())
+    bundle_1142d37d.cdm_ele_010_020_dialogue_sequence.cue_start()
+    bundle_1142d37d.cdm_ele_010_020_dialogue_sequence.cue_stop()
+# end of recorded sequences

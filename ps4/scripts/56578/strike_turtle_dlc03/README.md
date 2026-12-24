@@ -121,6 +121,23 @@ Where an objective has no navigation point row of its own, the phase scripts set
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
 
+## A fight already left behind (ours)
+
+Ours: in phases 1, 2 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
+
+## Objects placed for a step (ours)
+
+Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anything above that calls these rows not written. The
+rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
+reports a destroyed one, has not been seen in the game.
+
+- phase 2: `pf_siva_tendril_cloud[].o_siva_tendril_cloud` (9)
+- phase 3: `pf_siva_tendril_cloud[].o_siva_tendril_cloud` (10)
+
+Left out:
+
+- bone traps: the rows name them the Hive's and no row ties one to the enemies a step places (28 rows)
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_turtle_dlc03_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

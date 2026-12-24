@@ -121,6 +121,7 @@ int main() {
         EXPECT(t.rfind("The start was refused:\n\nRefusing launch: network", 0) == 0);
         EXPECT(t.find("The Setup window opens next") != std::string::npos && t.find("The Setup window opens next") < t.find("The game did not start."));
         EXPECT(t.find("ignored") == std::string::npos && t.find("started: x") != std::string::npos && t.find("Full log: L.log") != std::string::npos);
+        EXPECT(startFailureText("Refusing: Windows would not start d1-responder.exe (Windows error 5): x\r\n", "", "tail", "L.log", true).find("Setup") == std::string::npos);  // Setup can't fix that and doesn't open
         const std::string lab = startFailureText("", "\x1b[31mboot died\x1b[0m\n", "tail", "L.log", false);
         EXPECT(lab.rfind("The start was refused:\n\nboot died", 0) == 0 && lab.find("Setup") == std::string::npos);
         EXPECT(startFailureText("", "", "tail", "L.log", true) == "The game did not start.\n\ntail\n\nFull log: L.log");

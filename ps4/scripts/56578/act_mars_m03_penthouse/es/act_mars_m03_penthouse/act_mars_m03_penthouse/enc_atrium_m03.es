@@ -80,6 +80,7 @@ act_mars_m03_penthouse_squadwait cw_0
 act_mars_m03_penthouse_squadwait cw_1
 act_mars_m03_penthouse_squadwait cw_2
 act_mars_m03_penthouse_squadwait cw_3
+encounter_handle bundle_c588d132  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m03_penthouse_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -174,25 +175,19 @@ def thinned(sq, size, n):
 # 56578: that build's folder holds only its header; the task hashes are rows of this build's objectives). The doors of the lift shafts and the portal start
 # open or shut by the table below, the first two office squads are out at once, the others at their triggers.
 def begin_office():
-    for sq in [sq_office_cabal_support1, sq_office_cabal_support2, sq_office_cabal_support3, sq_office_cabal_support4, sq_office_cabal_support5, sq_office_cabal_support6]:
+    for sq in [sq_office_cabal_support1, sq_office_cabal_support2, sq_office_cabal_support3, sq_office_cabal_support5]:
         sq.set_objective(obj_atrium_m03_office)
-    o_dummy_door_low.create()
     o_dummy_door_low.set_device_position(1)
     o_dummy_up_ele_door_ne.create()
     o_dummy_up_ele_door_ne.set_device_position(0)
     o_dummy_up_ele_door_nw.create()
     o_dummy_up_ele_door_nw.set_device_position(0)
-    o_dummy_up_ele_door_se.create()
     o_dummy_up_ele_door_se.set_device_position(1)
     o_dummy_up_ele_door_sw.create()
     o_dummy_up_ele_door_sw.set_device_position(0)
-    o_dummy_dn_ele_door_sw.create()
     o_dummy_dn_ele_door_sw.set_device_position(1)
-    o_dummy_dn_ele_door_ne.create()
     o_dummy_dn_ele_door_ne.set_device_position(1)
-    o_dummy_dn_ele_door_nw.create()
     o_dummy_dn_ele_door_nw.set_device_position(1)
-    o_dummy_dn_ele_door_se.create()
     o_dummy_dn_ele_door_se.set_device_position(1)
     o_dummy_door_atrium_to_dt_portal.create()
     o_dummy_door_atrium_to_dt_portal.set_device_position(0)
@@ -244,7 +239,7 @@ script lane_office_trail():
     sq_office_cabal_support2.set_task("0xE11B49CF")
 
 def begin_atrium():
-    for sq in [sq_atrium_dn_cabal_support1, sq_atrium_dn_cabal_support2, sq_atrium_dn_cabal_support3, sq_atrium_dn_cabal_support4, sq_atrium_dn_vex_cloud1, sq_atrium_dn_vex_cloud2, sq_atrium_dn_vex_anchor1, sq_atrium_dn_vex_support1, sq_atrium_dn_vex_support2, sq_atrium_up_cabal_anchor1, sq_atrium_up_cabal_support1, sq_atrium_up_cabal_support2, sq_atrium_up_cabal_support3]:
+    for sq in [sq_atrium_dn_cabal_support1, sq_atrium_dn_cabal_support3, sq_atrium_dn_cabal_support4, sq_atrium_dn_vex_cloud1, sq_atrium_dn_vex_cloud2, sq_atrium_dn_vex_anchor1, sq_atrium_dn_vex_support1, sq_atrium_dn_vex_support2, sq_atrium_up_cabal_anchor1, sq_atrium_up_cabal_support1, sq_atrium_up_cabal_support2, sq_atrium_up_cabal_support3]:
         sq.set_objective(obj_atrium_m03_atrium)
     lane_atrium_down.wake()
     lane_atrium_up.wake()
@@ -344,3 +339,26 @@ script lane_atrium_up():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_office_cabal_support1.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_dummy_dn_ele_door_ne.create()
+    o_dummy_dn_ele_door_ne.set_device_position(1)
+    o_dummy_dn_ele_door_nw.create()
+    o_dummy_dn_ele_door_nw.set_device_position(1)
+    o_dummy_dn_ele_door_se.create()
+    o_dummy_dn_ele_door_se.set_device_position(1)
+    o_dummy_dn_ele_door_sw.create()
+    o_dummy_dn_ele_door_sw.set_device_position(1)
+    o_dummy_door_low.create()
+    o_dummy_door_low.set_device_position(1)
+    o_dummy_up_ele_door_se.create()
+    o_dummy_up_ele_door_se.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_atrium_dn_cabal_support1.was_reported_alive())
+    sleep_until(sq_atrium_dn_cabal_support1.alive_count() == 0)
+    bundle_c588d132.seq_d_atrium_vex_s01.cue_start()
+# end of recorded sequences

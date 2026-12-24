@@ -14,6 +14,8 @@ act_venus_m06_ketch_objective pf_goto_thieves_den
 nav_point ap_thieves_den
 act_venus_m06_ketch_objective pf_kill_kell
 encounter_handle enc_thieves_den_m06
+encounter_handle bundle_3a9ab084
+encounter_handle bundle_9ed3bc2b  # recorded sequences
 
 script init(): pass
 
@@ -30,6 +32,20 @@ script main():
     pf_kill_kell.announce()
     pf_kill_kell._player_objective.nav_point_activate(ap_thieves_den)  # waypoint: the live capture's
     enc_thieves_den_m06.begin_fight()
-    sleep_until(enc_thieves_den_m06.cleared())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(enc_thieves_den_m06.cleared() or bundle_3a9ab084.passed())
     pf_kill_kell._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_kill_kell.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_goto_thieves_den.seq_is_up())
+    sleep(1.3)
+    bundle_9ed3bc2b.md_vn06_010_10.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_kill_kell.seq_is_done())
+    bundle_9ed3bc2b.md_vn06_010_36.cue_start()
+# end of recorded sequences

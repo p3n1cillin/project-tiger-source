@@ -469,8 +469,8 @@ class BootExit(thc.BootBase):
             self.skipTest('a real emulator or server is running (pids %s): the stand-in servers share their names' % ' '.join(busy))
         for name in ('shadnet-server.exe', 'd1-responder.exe'):
             shutil.copy(self.server_exe, self.lay.bin / name)
-        r, out = self.boot(self.emu_plain, hosted=False, life=0, extra_env={'FAKE_LISTEN_LOCAL': '1', 'FAKE_EMU_WINDOW': '0',
-                                                                            'FAKE_EMU_EXIT': str(signed(0xC0000005))})
+        r, out = self.boot(self.emu_plain, hosted=False, life=0, extra_env={'FAKE_LISTEN_LOCAL': '10.77.0.2', 'FAKE_BIN': self.tmp.name,
+                                                                            'FAKE_EMU_WINDOW': '0', 'FAKE_EMU_EXIT': str(signed(0xC0000005))})
         self.assertNotEqual(r.returncode, 0, out)
         self.expect_early_exit(out, 0xC0000005, 'crashed (access violation)')
         stopped = (self.out / 'servers-stopped.txt').read_text()

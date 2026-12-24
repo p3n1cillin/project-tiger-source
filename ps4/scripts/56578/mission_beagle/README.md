@@ -115,6 +115,19 @@ rows are written, whatever the text above says of nav and action points.
 
 Ours: phases 2, 3, 4, 5 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
 
+## Objects placed for a step (ours)
+
+Written by `tools/script-host/tools/strike-gen/objects.mjs`. This replaces anything above that calls these rows not written. The
+rows are the content's; that they are made and in which step is ours. Offline only: whether they appear, and whether the client
+reports a destroyed one, has not been seen in the game.
+
+- phase 6: `siva_tendril_cloud_1.o_siva_tendril_cloud` (1)
+
+Left out:
+
+- a laser wall and its blocker: nothing would remove them (2 rows)
+- The rocketyard's Hive attack object.
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `mission_beagle_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

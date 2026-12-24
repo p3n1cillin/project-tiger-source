@@ -19,6 +19,7 @@ mission_pursuit_objective kill_summit_generic_objective
 nav_point summit_nav_point
 object fallen_door_object
 encounter_handle bundle_53a9d3d7
+encounter_handle mission_pursuit  # recorded sequences
 
 script init(): pass
 
@@ -45,3 +46,11 @@ script main():
     sleep_until(bundle_53a9d3d7.is_summit_cleared())
     kill_summit_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_summit_generic_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(damage_skolas_generic_objective.seq_is_done())
+    sleep(2.6)
+    mission_pursuit.skolas_intro_dialog.cue_start()
+# end of recorded sequences

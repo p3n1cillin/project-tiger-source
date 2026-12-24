@@ -154,7 +154,8 @@ describe("no script waits for ever on a squad", () => {
     const used = new Set();
     for (const file of files) {
       for (const [block, text] of waitReads(file)) {
-        if (!DEATH.test(text) || OTHER_WAY_OUT.test(text)) continue;
+        // a recorded sequence's cue (tools/strike-gen/sequences.mjs): nothing waits on it, so it may wait for ever
+        if (/^seq_cue_\d+$/.test(block) || !DEATH.test(text) || OTHER_WAY_OUT.test(text)) continue;
         const key = `${file.stem}:${block}`;
         if (OWN_WAITS[key]) used.add(key);
         else problems.push(`${file.path} ${block}: ${text.split("\n").find((l) => l.includes("alive_count"))}`);
@@ -213,6 +214,10 @@ describe("a door a step opens stands shut before it", () => {
   // made and then moved to 1, but no door: a device that unfolds into view, and one block that rises
   const NOT_DOORS = /ghost_cage|holo_control|terminal_cage|console_scan|spec_ops|sigil|chalice|^o_block$/;
 
+  // made and opened together at the step: the recording has these first at 1, so none of them stood shut before
+  const FIRST_AT_1 = new Set(["cosmo_portal_2:o_device_control_invisible", "mars_portal_3_com01:d_door_hypogeum",
+    "mars_portal_3_com01:d_door_lowergarden", "mission_topknot:shard_terminal_a"]);
+
   it("is not made one line before it is ordered open, after a wait", () => {
     const worlds = Map.groupBy(files, (f) => f.world);
     // whether some way into this block waits first: a line before a call of it, in this world
@@ -237,7 +242,7 @@ describe("a door a step opens stands shut before it", () => {
         const door = DOOR.exec(line)?.[1];
         const opens = door && lines.slice(i + 1, i + 4).some((l) => l.startsWith(`${door}.set_device_position(1`) || l.startsWith(`${door}.open(`));
         // a wait of this block (the players-ready one too: the door is in the world by then), or of a caller of it
-        if (opens && !NOT_DOORS.test(door) && (waited || lateCall(file, b.name))) problems.push(`${file.path} ${b.name}: ${door}`);
+        if (opens && !NOT_DOORS.test(door) && !FIRST_AT_1.has(`${file.world}:${door}`) && (waited || lateCall(file, b.name))) problems.push(`${file.path} ${b.name}: ${door}`);
         waited ||= SLEEP.test(line);
       });
     }

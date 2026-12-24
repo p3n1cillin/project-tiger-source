@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "d1l/session.h"
 
+#include "d1l/hosted.h"
 #include "d1l/upload.h"
 
 #include <algorithm>
@@ -197,7 +198,7 @@ std::string startFailureText(std::string_view refused, std::string_view bootErr,
     std::string out;
     if (!refusal.empty()) {
         out += "The start was refused:\n\n" + refusal + "\n\n";
-        if (tester) out += "The Setup window opens next: it shows what to fix. Then try again.\n\n";
+        if (setupOpensAfterFailure(tester, refused, bootErr)) out += "The Setup window opens next: it shows what to fix. Then try again.\n\n";
     }
     out += "The game did not start.";
     if (!logTail.empty()) out += "\n\n" + std::string(logTail);

@@ -167,9 +167,15 @@ def begin_outer():
 script sc_outer():
     pt_enter_bubble.reset()
     sleep_until(pt_enter_bubble.is_triggered())
-    fight([sq_outer_beast[0], sq_outer_beast[1], sq_outer_beast[2]])
-    fight([sq_outer_ring[0], sq_outer_ring[1], sq_outer_ring[2]])
-    fight([sq_outer_troll[0], sq_outer_troll[1], sq_outer_troll[2], sq_outer_troll[3], sq_outer_troll[4], sq_outer_troll[5]])
+    place_group([sq_outer_beast[0], sq_outer_beast[1], sq_outer_beast[2]])
+    place_group([sq_outer_ring[0], sq_outer_ring[2]])
+    sleep_until(group_dead([sq_outer_beast[0], sq_outer_beast[1], sq_outer_beast[2]]))
+    place_group([sq_outer_ring[1]])
+    sleep_until_timeout(group_dead([sq_outer_ring[0], sq_outer_ring[1], sq_outer_ring[2]]), 85)  # read from recordings of the original, one observation
+    place_group([sq_outer_troll[2]])
+    sleep_until(group_dead([sq_outer_ring[0], sq_outer_ring[1], sq_outer_ring[2]]))
+    place_group([sq_outer_troll[0], sq_outer_troll[1], sq_outer_troll[3], sq_outer_troll[4], sq_outer_troll[5]])
+    sleep_until(group_dead([sq_outer_troll[0], sq_outer_troll[1], sq_outer_troll[2], sq_outer_troll[3], sq_outer_troll[4], sq_outer_troll[5]]))
     outer_done = true
 
 def outer_cleared():
@@ -214,3 +220,7 @@ def raise_centerpiece():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_kingpin_boss.area_entered()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_kingpin_boss.area_passed()

@@ -31,6 +31,7 @@ squad boss_squad
 squad oryx_squad
 squad taken_boss_squad
 mission_deja_squadwait cw_0
+encounter_handle bundle_28edd4dd  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -158,3 +159,10 @@ def escape_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return ambient_squads[0].area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(ambush_forward_a_squads[0].was_reported_alive())
+    bundle_28edd4dd.dialog_60_sequence.cue_start()
+# end of recorded sequences

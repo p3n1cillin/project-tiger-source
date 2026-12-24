@@ -12,11 +12,11 @@
 # anchors), the thralls and exploder thralls, and the last boss (sq_finalboss). Authored from the
 # row names (a wizard member and members named doppleganger); which squads come with which round,
 # and the order, are ours. Not written: the skiff's four commands, the reinforcement timer, the
-# pheromone and tendril clouds, the Hive lock and arena door controller objects, the boss's heavy
-# and special ammo drops, the invincibility and debuff-removal hop-ons, the Ghost prefab, the boss
-# room's volume, the teleport, the AI objectives (the witch intro, battle and doppelganger
-# objectives, the hill's, the adds' and the boss's), the debuff filter, the squad groups (the rows
-# list no children).
+# pheromone clouds, the Hive lock and arena door controller objects, the boss's heavy and special
+# ammo drops, the invincibility and debuff-removal hop-ons, the Ghost prefab, the boss room's
+# volume, the teleport, the AI objectives (the witch intro, battle and doppelganger objectives,
+# the hill's, the adds' and the boss's), the debuff filter, the squad groups (the rows list no
+# children). The tendril clouds are made by objects.mjs.
 
 @activity_bundle("enc_dolphin_dome_hive_dlc03")
 bool hillside_done = false
@@ -309,6 +309,7 @@ strike_dolphin_dlc03_squadwait cw_132
 strike_dolphin_dlc03_squadwait cw_133
 strike_dolphin_dlc03_squadwait cw_134
 strike_dolphin_dlc03_squadwait cw_135
+static_array<strike_dolphin_dlc03_area_o_siva_tendril_cloud, 7> pf_siva_tendril_cloud
 
 def arm_squad(sq):
     pass
@@ -1149,3 +1150,17 @@ script sc_boss():
 
 def boss_dead():
     return boss_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_ground_hive01.area_passed()
+
+# objects of the area: the rows are the content's, the step they are placed in is ours
+def place_area_7():
+    pf_siva_tendril_cloud[0].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[1].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[2].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[3].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[4].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[5].o_siva_tendril_cloud.create()
+    pf_siva_tendril_cloud[6].o_siva_tendril_cloud.create()

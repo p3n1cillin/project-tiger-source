@@ -168,7 +168,7 @@ class FakeRelay(unittest.TestCase):
             "$p = [int](Get-Content (Join-Path $env:RUN_DIR 'relay.pid')); \"ALIVE=$([bool](Get-Process -Id $p -ErrorAction SilentlyContinue))\"")
         drv = self.tmp / 'driver.ps1'
         drv.write_text(EXTRACT + body, encoding='utf-8')
-        env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Start-D1Relay,Get-D1RelayLabWords,Format-RelayArg,Get-D1BindHint,Test-D1Wine,Get-D1RelayItemsResult,Sync-D1RelayItems,Get-D1MovedPorts', 'D1_TEST_PATHS': str(PATHS), 'FAKE_EXE': str(self.exe),
+        env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Start-D1Relay,Get-D1RelayLabWords,Format-RelayArg,Get-D1BindHint,Get-D1RelayItemsResult,Sync-D1RelayItems,Get-D1MovedPorts', 'D1_TEST_PATHS': str(PATHS), 'FAKE_EXE': str(self.exe),
                'KEY_FILE': str(self.key), 'REL': release, 'RUN_DIR': str(self.run_dir), 'FAKE_MODE': mode,
                'FAKE_ARGS': str(self.args), 'FAKE_ITEMS_PORT': '50123'}
         r = run_pwsh(['-File', str(drv)], env)
@@ -292,7 +292,7 @@ class FakeRelay(unittest.TestCase):
             "Set-D1NetLowPortEnv (Get-D1LowPortOffset); \"win-env=[$env:D1_NET_LOW_PORT_OFFSET]\"\n")
         drv = self.tmp / 'offset.ps1'
         drv.write_text(EXTRACT + body, encoding='utf-8')
-        r = run_pwsh(['-File', str(drv)], {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Get-D1LowPortOffset,Set-D1NetLowPortEnv,Test-D1Wine'})
+        r = run_pwsh(['-File', str(drv)], {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Get-D1LowPortOffset,Set-D1NetLowPortEnv', 'D1_TEST_PATHS': str(PATHS)})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual(r.stdout.split(), ['wine=20000', 'wine-env=20000', 'win=0', 'win-env=[]'])
 
@@ -441,9 +441,9 @@ class Structure(unittest.TestCase):
         self.assertIn('RelaySession = $RelaySession', hosted)
         self.assertNotIn('$env:', hosted)   # the settings are parameters, not the environment
         self.assertNotIn('-ActivityHost', hosted)
-        # the local call is the one it was
+        # the local call: as it was, plus the switch passed on
         local = ("else {\n& (Join-Path $PSScriptRoot 'Start-D1ContainedBoot.ps1') -Name $Name -LabIp 10.77.0.2 -Minutes $Minutes "
-                 "-OperatorInput -ActivityHost `\n    -Activity $World -ClientPatch $ClientPatch @bootBin `\n    -ExtraServerEnv $envs")
+                 "-OperatorInput -ActivityHost `\n    -Activity $World -ClientPatch $ClientPatch @bootBin -LocalContained:$LocalContained `\n    -ExtraServerEnv $envs")
         self.assertIn(local, served)
         agr = (REPO / 'tools' / 'ps4_setup' / 'd1-agr-run.ps1').read_text(encoding='utf-8')
         self.assertIn('if (-not $Hosted -and -not (WaitForHost $HostTimeoutSeconds)) { exit 2 }', agr)
@@ -776,7 +776,7 @@ class ListenerScope(unittest.TestCase):
         # one definition of each, and the port list lives only there
         self.assertEqual(text.count('function Assert-D1ServerPortsFree'), 1)
         self.assertEqual(text.count('function Get-D1ListenerScope'), 1)
-        self.assertEqual(text.count('80,443,8080,8788,3075,31313,31315,32556'), 1)
+        self.assertEqual(text.count('80 + $LowPortOffset),(443 + $LowPortOffset),8080,8788,3075,31313,31315,32556'), 1)
         # the relay is checked by its own pid, before the emulator, and stopped by it when it is outside
         self.assertIn('Get-D1ListenerScope @($relayRun.Process.Id)', hosted)
         self.assertRegex(hosted, r'if \(\$scope\.Outside\.Count\) \{ Stop-WinServers; throw')

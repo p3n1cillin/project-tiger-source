@@ -21,6 +21,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -80,7 +81,7 @@ class P { [STAThread] static int Main(string[] a) {
   string seen = Environment.GetEnvironmentVariable("FAKE_EMU_SEEN");
   if (!string.IsNullOrEmpty(seen)) {
     string t = "pid=" + System.Diagnostics.Process.GetCurrentProcess().Id + "\n";
-    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE", "D1_NET_SELF", "D1_NET_MOVED_PORTS" })
+    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE", "D1_NET_SELF", "D1_NET_LOW_PORT_OFFSET", "D1_NET_MOVED_PORTS" })
       t += k + "=" + (Environment.GetEnvironmentVariable(k) ?? "<unset>") + "\n";
     File.WriteAllText(seen, t);
   }
@@ -95,6 +96,15 @@ class P { [STAThread] static int Main(string[] a) {
   while (DateTime.UtcNow < end) { Application.DoEvents(); Thread.Sleep(20); }
   int code; if (!int.TryParse(Environment.GetEnvironmentVariable("FAKE_EMU_EXIT"), out code)) code = 0;
   return code; } }
+'''
+
+# A stand-in local server: writes its command line beside itself, one file per process, and waits to be stopped.
+SERVER_CS = r'''
+using System; using System.IO; using System.Threading;
+class P { static int Main(string[] a) {
+  var me = System.Diagnostics.Process.GetCurrentProcess();
+  File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, me.ProcessName + "-" + me.Id + ".args"), string.Join(" ", a));
+  Thread.Sleep(120000); return 0; } }
 '''
 
 # The Windows network cmdlets the boot calls, as functions (a function beats a cmdlet of the same name). Each logs its name.
@@ -125,10 +135,15 @@ function Get-NetTCPConnection { [CmdletBinding()] param($State, $LocalPort)
     if ($env:FAKE_OTHER_8080) { [pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 8080; OwningProcess = 987654 } }
     $relay = @(Microsoft.PowerShell.Management\Get-Process -Name 'd1-relay' -ErrorAction SilentlyContinue)
     # Local servers (stand-in d1-responder / shadnet-server): the listeners a started set would have (lab address 443, loopback 31313).
-    $srv = @(Microsoft.PowerShell.Management\Get-Process -Name 'd1-responder', 'shadnet-server' -ErrorAction SilentlyContinue)
-    if ($srv.Count -and $env:FAKE_LISTEN_LOCAL) {
-        foreach ($s in $srv) { if ($s.ProcessName -eq 'shadnet-server') { [pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 31313; OwningProcess = $s.Id } } else { [pscustomobject]@{ LocalAddress = '10.77.0.2'; LocalPort = 443; OwningProcess = $s.Id } } }
-    }
+    if ($env:FAKE_OTHER_80) { [pscustomobject]@{ LocalAddress = '0.0.0.0'; LocalPort = 80; OwningProcess = 4 } }
+    if ($env:FAKE_RUNNING) { foreach ($l in $env:FAKE_RUNNING -split ',') { $a, $p = $l -split ':'; [pscustomobject]@{ LocalAddress = $a; LocalPort = [int]$p; OwningProcess = 4242 } } }
+    # Local servers (the stand-ins of this test's folder only): the listeners a started set would have.
+    $srv = @(Microsoft.PowerShell.Management\Get-Process -Name 'd1-responder', 'd1-activity-host', 'shadnet-server' -ErrorAction SilentlyContinue |
+        Where-Object { $env:FAKE_BIN -and $_.Path -like "*$($env:FAKE_BIN)*" })
+    if ($env:FAKE_LISTEN_LOCAL) {
+        foreach ($s in $srv) {
+            $a, $p = switch ($s.ProcessName) { 'shadnet-server' { '127.0.0.1', 31313 } 'd1-activity-host' { $env:FAKE_LISTEN_LOCAL, 4110 } default { $env:FAKE_LISTEN_LOCAL, $(if ($env:FAKE_OTHER_80) { 20443 } else { 443 }) } }
+            [pscustomobject]@{ LocalAddress = $a; LocalPort = [int]$p; OwningProcess = $s.Id } } }
     if ($relay.Count -and $env:FAKE_LISTEN) { foreach ($l in $env:FAKE_LISTEN -split ',') { $a, $p = $l -split ':'; [pscustomobject]@{ LocalAddress = $a; LocalPort = [int]$p; OwningProcess = $relay[0].Id } } } }
 function Get-NetUDPEndpoint { [CmdletBinding()] param() Log 'Get-NetUDPEndpoint'; @() }
 function Test-NetConnection { [CmdletBinding()] param($ComputerName, $Port) Log "Test-NetConnection $ComputerName"; [pscustomobject]@{ TcpTestSucceeded = $true } }
@@ -262,6 +277,12 @@ class ModeRule(unittest.TestCase):
 
     def hosted(self, r):
         return 'hosted servers: d1-relay.exe client' in r.stdout
+
+    def test_only_this_pc_sessions_ask_for_the_contained_network(self):
+        for session, word in (('orbit', 'LOCAL_CONTAINED=1'), ('mission1', '-LocalContained')):
+            for mode in ('local', 'hosted'):
+                r = self.dry(f'D1_SERVERS={mode}\n', True, session)
+                self.assertEqual(word in r.stdout, mode == 'local', (session, mode, r.stdout + r.stderr))
 
     def test_tester_mode_defaults_to_hosted_unless_the_file_says_otherwise(self):
         for session in ('orbit', 'mission1'):
@@ -663,6 +684,89 @@ class ContainedBoot(BootBase):
                     self.assertFalse(alive(relay_pid))
 
 
+class LocalContainedBoot(BootBase):
+    """This PC: local servers with -LocalContained. Stand-in servers and emulator; the network cmdlets are the file's doubles."""
+
+    GATES = ('Get-NetFirewallProfile', 'Get-NetFirewallRule', 'Get-NetAdapter', 'Get-NetIPAddress', 'Get-NetRoute')
+
+    def setUp(self):
+        super().setUp()
+        tools = Path(self._tools.name)
+        if not (tools / 'server.exe').exists():
+            compile_exe(SERVER_CS, tools / 'server.exe')
+        for name in ('d1-responder', 'd1-activity-host', 'shadnet-server'):
+            shutil.copy(tools / 'server.exe', self.lay.bin / f'{name}.exe')
+
+    def local(self, emu, listen, args=('-LocalContained', '-ActivityHost'), env=None):
+        r, out = self.boot(emu, hosted=False, extra_args=args,
+                           extra_env={'D1_LAUNCHER_RELAY_URL': '', 'FAKE_LISTEN_LOCAL': listen, 'FAKE_BIN': self.tmp.name, **(env or {})})
+        self.assertEqual(r.returncode, 0, out)
+        self.assertNotIn('BOOT-ERROR', out)
+        return out, [p.read_text() for p in self.lay.bin.glob('*.args')]
+
+    def binds(self, servers):
+        return sorted(re.search(r'--bind (\S+)', s).group(1) for s in servers)
+
+    def test_the_switch_and_a_capable_emulator_use_the_contained_network(self):
+        block = OldNetworkSetup.BLOCK.encode('ascii')
+        self.hosts.write_bytes(block)
+        out, servers = self.local(self.emu_capable, '127.77.0.2')
+        for gate in self.GATES:
+            self.assertNotIn(gate, self.called(), gate)
+        self.assertEqual(self.binds(servers), ['127.0.0.1', '127.0.0.1:31313', '127.77.0.2', '127.77.0.2:4110'])
+        self.assertFalse([s for s in servers if '--http-ports' in s or '--tls-ports' in s])
+        told = (self.out / 'server-environment.txt').read_text(encoding='utf-8-sig')   # what the game is told stays the guest's view
+        for knob in ('D1_IP', 'D1_BAP_IP', 'D1_CLIENT_IP'):
+            self.assertIn(f'{knob}=10.77.0.2', told)
+        seen = self.seen.read_text()
+        self.assertIn('D1_NET_CONTAINED=127.77.0.2', seen)
+        self.assertIn('D1_GUEST_IP=10.77.0.2', seen)
+        rc = self.receipt()
+        self.assertEqual(rc['network']['kind'], 'contained')
+        self.assertTrue(rc['containedNetworkConfirmed'])
+        self.assertIn('The old network setup is still on this PC', out)
+        self.assertEqual(self.hosts.read_bytes(), block)
+
+    def test_a_held_port_80_moves_both_responders(self):
+        emu = self.tmp / 'emu-low.exe'
+        emu.write_bytes(Path(self.emu_capable).read_bytes() + b'D1_NET_LOW_PORT_OFFSET')
+        _, servers = self.local(emu, '127.77.0.2', env={'FAKE_OTHER_80': '1'})
+        responders = [s for s in servers if '--cert' in s]
+        self.assertEqual(len(responders), 2)
+        for s in responders:
+            self.assertIn('--http-ports 20080,8080,31315,8788 --tls-ports 20443,32556', s)
+        self.assertIn('ports 80/443 are moved +20000', (self.out / 'boot-progress.log').read_text())
+
+    def test_emulator_only_uses_the_ports_our_running_servers_listen_on(self):
+        emu = self.tmp / 'emu-low.exe'
+        emu.write_bytes(Path(self.emu_capable).read_bytes() + b'D1_NET_LOW_PORT_OFFSET')
+        for ports, moved in (((80, 443), False), ((20080, 20443), True)):
+            running = ','.join(f'127.77.0.2:{p}' for p in ports)
+            self.out = self.tmp / f'run-{ports[0]}' / 'boot'
+            self.out.parent.mkdir()
+            self.seen.unlink(missing_ok=True)
+            r, out = self.boot(emu, hosted=False, extra_args=('-LocalContained', '-NoServers'),
+                               extra_env={'D1_LAUNCHER_RELAY_URL': '', 'FAKE_RUNNING': running})
+            self.assertEqual(r.returncode, 0, out)
+            self.assertNotIn('BOOT-ERROR', out)
+            self.assertEqual('D1_NET_LOW_PORT_OFFSET=20000' in self.seen.read_text(), moved, self.seen.read_text())
+
+    def test_the_switch_with_an_older_emulator_keeps_the_lab_network(self):
+        _, servers = self.local(self.emu_plain, '10.77.0.2')
+        for gate in self.GATES:
+            self.assertIn(gate, self.called(), gate)
+        self.assertEqual(self.binds(servers), ['10.77.0.2', '10.77.0.2:4110', '127.0.0.1', '127.0.0.1:31313'])
+        self.assertIn('D1_NET_CONTAINED=<unset>', self.seen.read_text())
+
+    def test_without_the_switch_a_capable_emulator_keeps_the_lab_network(self):
+        _, servers = self.local(self.emu_capable, '10.77.0.2', args=('-ActivityHost',))
+        for gate in self.GATES:
+            self.assertIn(gate, self.called(), gate)
+        self.assertEqual(self.binds(servers), ['10.77.0.2', '10.77.0.2:4110', '127.0.0.1', '127.0.0.1:31313'])
+        self.assertIn('D1_NET_CONTAINED=<unset>', self.seen.read_text())
+        self.assertNotIn('network', self.receipt())
+
+
 class BootProgressStatic(unittest.TestCase):
     """Offline: reads the script text."""
 
@@ -876,7 +980,7 @@ class Structure(unittest.TestCase):
         self.assertLess(gate, text.index('$taps = 0;'))   # the line is confirmed before the emulator is left to its loop
         self.assertIn('Stop-Process -Id $emu.Id -Force', text[gate:text.index('$taps = 0;')])
         # the block gates are skipped only when the line is the gate
-        self.assertIn('$Contained = [bool]($Hosted -and (Test-D1ContainedCapable $exe))', text)
+        self.assertIn('$Contained = [bool](($Hosted -or ($LocalContained -and $LabIp -and -not (Test-D1Wine))) -and (Test-D1ContainedCapable $exe))', text)
 
     def test_the_line_has_time_to_reach_the_log_file(self):
         # The emulator flushes its log only when a 4 KiB block fills; 30 s stopped warm-cache starts whose line was still in memory.
@@ -888,7 +992,7 @@ class Structure(unittest.TestCase):
 @unittest.skipUnless(PWSH and WINDOWS, 'pwsh on Windows')
 class TesterSetupLists(unittest.TestCase):
     HOSTED = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'emulator', 'emulator_config', 'relay']
-    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers', 'network']
+    LOCAL = ['pwsh', 'game', 'eboot_pin', 'param_sfo', 'packages', 'modules', 'manifest', 'eboot_elf', 'emulator', 'emulator_config', 'servers']
 
     def run_setup(self, lay, settings, capable, with_relay=True, hosts_text=''):
         exe = lay.emu / 'shadPS4.exe'
@@ -943,9 +1047,9 @@ class TesterSetupLists(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:   # the old emulator needs that block
             r, lines = self.run_setup(Layout(tmp), 'D1_SERVERS=hosted\n', capable=False, hosts_text=self.BLOCK)
             self.assertNotIn('old_network', [l['check'] for l in lines[1:]])
-        with tempfile.TemporaryDirectory() as tmp:   # This PC takes the lab network: its block is still needed
+        with tempfile.TemporaryDirectory() as tmp:   # This PC with a contained emulator needs no block either
             r, lines = self.run_setup(Layout(tmp), 'D1_SERVERS=local\n', capable=True, hosts_text=self.BLOCK)
-            self.assertNotIn('old_network', [l['check'] for l in lines[1:]])
+            self.assertIn('old_network', [l['check'] for l in lines[1:]])
 
     def test_a_missing_relay_fails_its_check_with_a_fix(self):
         from test_tester_mode import Layout
@@ -957,13 +1061,29 @@ class TesterSetupLists(unittest.TestCase):
             self.assertTrue(relay['fix'])
             self.assertEqual(r.returncode, 1)
 
-    def test_local_keeps_its_eleven_checks(self):
+    def test_this_pc_under_wine_fails_the_network_check_as_the_boot_refuses_it(self):
+        from test_tester_mode import Layout
+        with tempfile.TemporaryDirectory() as tmp:
+            tools = Path(tmp) / 'repo' / 'tools'
+            shutil.copytree(TESTER_SETUP.parents[1], tools, ignore=shutil.ignore_patterns('launcher', '__pycache__'))
+            with (tools / 'ps4_setup' / 'D1Paths.ps1').open('a', encoding='utf-8') as f:
+                f.write('\nfunction Test-D1Wine { $true }\n')
+            with mock.patch(f'{__name__}.TESTER_SETUP', tools / 'ps4_setup' / TESTER_SETUP.name):
+                _, lines = self.run_setup(Layout(tmp), 'D1_SERVERS=local\n', capable=True)
+        net = next(l for l in lines[1:] if l['check'] == 'network')
+        self.assertFalse(net['ok'])
+        self.assertIn('This PC needs Windows', net['fix'])
+
+    def test_local_checks_the_network_only_with_an_older_emulator(self):
         from test_tester_mode import Layout
         with tempfile.TemporaryDirectory() as tmp:
             lay = Layout(tmp)
             r, lines = self.run_setup(lay, 'D1_SERVERS=local\n', capable=True)
             self.assertEqual(lines[0], {'servers': 'local'})
             self.assertEqual([l['check'] for l in lines[1:]], self.LOCAL)
+        with tempfile.TemporaryDirectory() as tmp:
+            r, lines = self.run_setup(Layout(tmp), 'D1_SERVERS=local\n', capable=False)
+            self.assertEqual([l['check'] for l in lines[1:]], self.LOCAL + ['network'])
 
 
 class OldNetworkSetup(BootBase):

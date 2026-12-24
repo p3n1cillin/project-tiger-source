@@ -13,6 +13,7 @@ strike_reliquary_goto_area_nav trigger_bubble_objective_hive_shore
 location hive_shore
 encounter_handle enc_hive_shore_reliquary
 encounter_handle enc_mind_a_reliquary
+encounter_handle bundle_43d0e587  # recorded sequences
 
 script init(): pass
 
@@ -32,3 +33,10 @@ script main():
     enc_hive_shore_reliquary.open_shore_door()
     sleep_until(trigger_bubble_objective_hive_shore.reached() or enc_mind_a_reliquary.entered())
     trigger_bubble_objective_hive_shore.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(trigger_bubble_objective_hive_shore.seq_is_up())
+    bundle_43d0e587.cds_rel_010_20.cue_start()
+# end of recorded sequences

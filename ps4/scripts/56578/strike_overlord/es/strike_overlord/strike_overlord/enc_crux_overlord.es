@@ -65,6 +65,7 @@ strike_overlord_squadwait cw_13
 strike_overlord_squadwait cw_14
 
 # The wait on a squad (ours, see strike_overlord_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object o_generator
 def carry_mark(sq):
     if sq == sq_psions01:
         cw_0.mark()
@@ -234,3 +235,15 @@ def controls_used():
     if not _control6.is_active():
         return false
     return true
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_boss_mortar.area_passed()
+
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_6():
+    o_generator.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_6():
+    o_generator.set_device_position(1)
