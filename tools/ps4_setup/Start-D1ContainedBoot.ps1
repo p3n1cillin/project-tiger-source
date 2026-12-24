@@ -152,14 +152,30 @@ function Format-D1EmulatorExitLine([int]$ProcessId, [DateTime]$StartedUtc, [Date
 }
 # The refusal's text for an emulator that ended before it opened a window (it is the first line of boot-refused.txt; d1-agr-run.ps1
 # recognises it by its first words, "The game's emulator ").
-# The start's deadline while the emulator prepares its graphics: 30 s from now when it used at least 1 s of processor time since the
-# last look, never later than the limit; otherwise the deadline it had.
-function Get-D1BusyDeadline([datetime]$Deadline, [datetime]$Limit, [datetime]$Now, [double]$CpuSeconds) {
-    if ($CpuSeconds -lt 1) { return $Deadline }
+# The start's deadline while the emulator prepares its graphics: 30 s from now when it worked since the last look (at least 1 s of
+# processor time, or at least 20 reads: on a cold disk it mostly waits), never later than the limit; otherwise the deadline it had.
+function Get-D1BusyDeadline([datetime]$Deadline, [datetime]$Limit, [datetime]$Now, [double]$CpuSeconds, [long]$Reads = 0) {
+    if ($CpuSeconds -lt 1 -and $Reads -lt 20) { return $Deadline }
     $next = $Now.AddSeconds(30)
     if ($next -gt $Limit) { $next = $Limit }
     if ($next -gt $Deadline) { return $next }
     $Deadline
+}
+# The emulator's read calls so far (kernel32 GetProcessIoCounters on the handle the script holds); -1 when they cannot be read.
+# Wine and Proton do not count them (they fail or answer zeros).
+function Get-D1ProcessReads([Diagnostics.Process]$Process) {
+    try {
+        if (-not ('D1.Io' -as [type])) { Add-Type -Namespace D1 -Name Io -MemberDefinition '[DllImport("kernel32.dll")] public static extern bool GetProcessIoCounters(IntPtr process, ulong[] counters);' }
+        $c = [ulong[]]::new(6)   # IO_COUNTERS: the read, write and other operations, then the bytes of each
+        if ([D1.Io]::GetProcessIoCounters($Process.Handle, $c)) { return [long]$c[0] }
+    } catch { }
+    -1L
+}
+# The reads that count for one look. Without a read count (Wine) the emulator's log still growing stands for reading.
+function Get-D1ReadsSince([long]$Reads, [long]$ReadsSeen, [long]$LogLength, [long]$LogSeen) {
+    if ($Reads -gt 0) { return $Reads - $ReadsSeen }
+    if ($LogLength -gt $LogSeen) { return 20 }
+    0
 }
 function Get-D1EmulatorEndedText([int]$Seconds, [object]$Code) {
     if ($null -eq $Code) { return "The game's emulator closed $Seconds s after it started (its exit code could not be read). It did not open a window." }
@@ -874,7 +890,7 @@ if ($NoServers) {
     $receipt.serverBin = $bin
     # The relay's address is never written down (it is on d1-relay's own command line only).
     $receipt.hosted = [ordered]@{ relayUrl = '(hidden)'; release = $RelayRelease; session = $RelaySession }
-    $relayRun = Start-D1Relay $relayExe $RelayUrl $RelayKeyFile $RelayInstallId $RelayRelease $RelaySession $out 300 $(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset $RelayActivity $RelayItemsPort $MovePorts
+    $relayRun = Start-D1Relay $relayExe $RelayUrl $RelayKeyFile $RelayInstallId $RelayRelease $RelaySession $out $D1RelayReadySeconds $(if ($Contained) { $ContainedHost } else { '' }) $LowPortOffset $RelayActivity $RelayItemsPort $MovePorts
     # The launcher told the game where the item manager will be (D1_ITEMS_URL); without items on this server that address goes away before the emulator starts.
     if ($RelayItemsPort -gt 0 -and (Get-Content -LiteralPath (Join-Path $out 'relay-items.txt') -ErrorAction SilentlyContinue | Select-Object -First 1) -ne "$RelayItemsPort") { Remove-Item Env:D1_ITEMS_URL -ErrorAction SilentlyContinue }
     $script:RelayItemsDir = if ($RelayItemsPort -gt 0) { $out } else { $null }
@@ -1239,9 +1255,10 @@ if ($Contained) {
     # servers are stopped and the start fails.
     $wantLine = '^.*D1 contained network: 10\.77\.0\.2 -> 127\.77\.0\.2(?!\d).*$'
     $confirmed = $null
-    # Before that line the emulator rebuilds every saved shader, with no window. After a graphics driver update that takes minutes
-    # (R-FBR0JFM6), so while it keeps using the processor it gets up to 9 minutes (the relay ends an unused session at 10); an idle one gets no more than before.
-    $lineDeadline = $started.AddSeconds($ContainedLineSeconds); $busyLimit = $started.AddMinutes(9); $cpuSeen = 0.0; $cpuAt = Get-Date; $busySaid = $false
+    # Before that line the emulator reads and rebuilds every saved shader, with no window. That takes minutes after a graphics driver
+    # update (R-FBR0JFM6) or from a cold disk (R-Q3Q3M3GY), so while it keeps using the processor or reading files it gets up to
+    # 9 minutes (the relay ends an unused session at 10); an idle one gets no more than before.
+    $lineDeadline = $started.AddSeconds($ContainedLineSeconds); $busyLimit = $started.AddSeconds($D1EmulatorLineSeconds); $cpuSeen = 0.0; $readsSeen = 0L; $logText = ''; $logSeen = 0L; $cpuAt = Get-Date; $busySaid = $false
     while (-not $confirmed -and (Get-Date) -lt $lineDeadline -and -not $emu.HasExited) {
         Update-D1EmulatorWindow
         if (Test-Path -LiteralPath $shadLog -PathType Leaf) {
@@ -1256,12 +1273,14 @@ if ($Contained) {
         if ((Get-Date) -ge $cpuAt.AddSeconds(10)) {
             $cpuAt = Get-Date
             $cpu = try { $emu.Refresh(); $emu.TotalProcessorTime.TotalSeconds } catch { $cpuSeen }
-            $until = Get-D1BusyDeadline $lineDeadline $busyLimit $cpuAt ($cpu - $cpuSeen)
+            $reads = Get-D1ProcessReads $emu
+            $until = Get-D1BusyDeadline $lineDeadline $busyLimit $cpuAt ($cpu - $cpuSeen) (Get-D1ReadsSince $reads $readsSeen $logText.Length $logSeen)
             if ($until -gt $lineDeadline) {
                 $lineDeadline = $until
                 if (-not $busySaid) { $busySaid = $true; Write-D1BootProgress 'the emulator is still preparing its graphics' }
             }
-            $cpuSeen = $cpu
+            $cpuSeen = $cpu; $logSeen = $logText.Length
+            if ($reads -gt 0) { $readsSeen = $reads }
         }
     }
     if (-not $confirmed) {

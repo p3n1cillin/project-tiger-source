@@ -799,6 +799,7 @@ PROGRESS = [
     (r"relay ready", "Connected. Starting the game..."),
     (r"waiting for the servers", "Starting the local servers (this can take a while the first time)..."),
     (r"servers up", "Servers are up. Starting the game..."),
+    (r"still preparing its graphics", "The game is still preparing its graphics. This can take a few minutes."),
     (r"the emulator confirms its contained network", "Game started. Press X at the title."),
     (r"Entering state 'bootflow:", "Signing in..."),
     (r"Entering state 'setup:orbit", "In orbit."),

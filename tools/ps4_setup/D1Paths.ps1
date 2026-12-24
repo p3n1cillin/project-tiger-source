@@ -46,6 +46,10 @@ $script:D1PathLocations = [ordered]@{
     Elf         = @{ Key = 'eboot';       Parent = 'Manifest';  Below = 'later-56578-eboot.elf'; Sibling = $true }
 }
 $script:D1RepoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+# The limits of a start, in seconds, that the boot and the scripts waiting for it share: an outer wait is the sum of the inner ones
+# plus a margin. d1-linux.sh and d1-mac.sh repeat both numbers (tests/test_agr_run_wait.py holds them to these).
+$D1RelayReadySeconds = 300     # d1-relay's `ready` for a cold hosted set
+$D1EmulatorLineSeconds = 540   # the emulator's network line at the latest (it reads every saved shader first, from a cold disk)
 
 function Get-D1PathConfigFile {
     if ($env:D1_PATHS_CONFIG) { return $env:D1_PATHS_CONFIG }
