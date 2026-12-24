@@ -18,6 +18,7 @@
 
 mission_turing_goto_nav goto_rasputin_vendor
 encounter_handle bundle_a21381dc
+encounter_handle bundle_5e50029c
 
 script init(): pass
 
@@ -30,5 +31,6 @@ script main():
     goto_rasputin_vendor.announce()
     sleep(1)
     bundle_a21381dc.open_vendor_doors()
-    sleep_until(goto_rasputin_vendor.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(goto_rasputin_vendor.reached() or bundle_5e50029c.entered())
     goto_rasputin_vendor.finish()

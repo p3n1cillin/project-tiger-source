@@ -107,6 +107,10 @@ D1_BUNDLES_DIR=<content export> node tools/story-gen/gen.mjs        # regenerate
 
 The compile tests need only BullShcript; the replays skip, saying so, without `D1_BUNDLES_DIR`.
 
+## A party already past the spot (ours)
+
+Ours: phase 2 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `quest_safari_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

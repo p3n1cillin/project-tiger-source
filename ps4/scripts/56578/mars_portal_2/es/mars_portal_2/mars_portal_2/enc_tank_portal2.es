@@ -262,3 +262,7 @@ script sc_waves():
 
 def repair_cleared():
     return repair_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_staging_anchor1.area_entered()

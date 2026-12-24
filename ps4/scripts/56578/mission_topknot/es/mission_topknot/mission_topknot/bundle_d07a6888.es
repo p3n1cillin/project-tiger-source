@@ -226,3 +226,7 @@ script sc_closing():
 
 def closing_cleared():
     return closing_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return stage1_minion1_squad.area_entered()

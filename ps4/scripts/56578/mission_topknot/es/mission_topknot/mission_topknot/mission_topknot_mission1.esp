@@ -14,6 +14,7 @@
 mission_topknot_goto_nav goto_volume_wall
 encounter_handle bundle_4e8d6ed0
 encounter_handle bundle_6c4aec54
+encounter_handle bundle_9e35e180
 
 script init(): pass
 
@@ -27,5 +28,6 @@ script main():
     bundle_6c4aec54.open_stern_door()
     bundle_4e8d6ed0.open_landing_zone()
     bundle_4e8d6ed0.place_patrols()
-    sleep_until(goto_volume_wall.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(goto_volume_wall.reached() or bundle_9e35e180.entered())
     goto_volume_wall.finish()

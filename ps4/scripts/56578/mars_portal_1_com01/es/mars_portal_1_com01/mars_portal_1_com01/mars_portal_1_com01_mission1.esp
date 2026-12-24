@@ -21,6 +21,7 @@
 # STAND-INS (ours): once the party is at the entrance, each of the two volumes is waited on 30 s at most.
 
 mars_portal_1_com01_goto_nav pf_tv_entrance
+encounter_handle enc_penthouse_portal1_com01
 
 script init(): pass
 
@@ -36,7 +37,8 @@ script main():
     pt_atrium_initialize01.reset()
     pt_atrium_entrance01.reset()
     pf_tv_entrance.announce()
-    sleep_until(pf_tv_entrance.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pf_tv_entrance.reached() or enc_penthouse_portal1_com01.entered())
     pf_tv_entrance.finish()
     sleep_until_timeout(pt_atrium_initialize01.is_triggered(), 30)  # stand-in, ours: capped
     sleep_until_timeout(pt_atrium_entrance01.is_triggered(), 30)  # stand-in, ours: capped

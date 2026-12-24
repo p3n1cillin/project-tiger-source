@@ -11,6 +11,7 @@
 act_moon_m4_uppercitadel_goto_area_nav pf_objective_hellmouth_goto
 location hellmouth
 encounter_handle bundle_43f9e8c3
+encounter_handle enc_hellmouth_amb1
 
 script init(): pass
 
@@ -24,5 +25,6 @@ script main():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     bundle_43f9e8c3.open_gates()
     pf_objective_hellmouth_goto.announce()
-    sleep_until(pf_objective_hellmouth_goto.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pf_objective_hellmouth_goto.reached() or enc_hellmouth_amb1.entered())
     pf_objective_hellmouth_goto.finish()

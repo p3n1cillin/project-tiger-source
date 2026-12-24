@@ -10,7 +10,6 @@ strike_pandora_goto_area_nav pf_goto_cell
 location cell
 encounter_handle enc_tower_pandora
 encounter_handle enc_cell_doors_pandora
-encounter_handle enc_cell_pandora
 
 script init(): pass
 
@@ -23,6 +22,5 @@ script main():
     enc_cell_doors_pandora.close_ways()
     pf_goto_cell.announce()
     enc_tower_pandora.open_cell_door()
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
-    sleep_until(pf_goto_cell.reached() or enc_cell_pandora.entered())
+    sleep_until(pf_goto_cell.reached())
     pf_goto_cell.finish()

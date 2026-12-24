@@ -212,3 +212,7 @@ script sc_ship():
 
 def ship_cleared():
     return ship_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return exterior_ground_inf01_squad.area_entered()

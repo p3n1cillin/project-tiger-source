@@ -11,6 +11,7 @@
 mission_topknot_goto_nav goto_volume_shroud
 encounter_handle bundle_efe9269e
 encounter_handle bundle_e617722b
+encounter_handle bundle_d07a6888
 
 script init(): pass
 
@@ -21,5 +22,6 @@ script main():
     bundle_e617722b.open_outer_door()
     bundle_efe9269e.raise_bridge()
     goto_volume_shroud.announce()
-    sleep_until(goto_volume_shroud.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(goto_volume_shroud.reached() or bundle_d07a6888.entered())
     goto_volume_shroud.finish()

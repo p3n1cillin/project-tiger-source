@@ -228,3 +228,7 @@ script sc_henchmen():
 
 def henchmen_cleared():
     return henchmen_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return door_minion1_squad.area_entered()

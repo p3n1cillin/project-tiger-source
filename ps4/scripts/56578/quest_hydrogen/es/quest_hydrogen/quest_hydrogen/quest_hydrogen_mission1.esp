@@ -7,6 +7,7 @@
 # Fight the gatehouse boss and the numbered warbase waves. Reinforcement flights are not scripted.
 
 quest_hydrogen_goto_nav hydrogen_goto_gatehouse_objective
+encounter_handle bundle_c16fc9ec
 
 script init(): pass
 
@@ -16,5 +17,6 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     hydrogen_goto_gatehouse_objective.announce()
-    sleep_until(hydrogen_goto_gatehouse_objective.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(hydrogen_goto_gatehouse_objective.reached() or bundle_c16fc9ec.entered())
     hydrogen_goto_gatehouse_objective.finish()

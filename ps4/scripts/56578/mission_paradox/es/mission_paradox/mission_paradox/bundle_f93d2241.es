@@ -345,3 +345,7 @@ script sc_waves():
 
 def waves_cleared():
     return waves_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return wave_1_skirmisher_squads[0].area_entered()

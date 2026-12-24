@@ -340,3 +340,7 @@ script lane_atrium_up():
     placed_sq_atrium_up_cabal_anchor1 = true
     sleep_until(placed_sq_atrium_up_cabal_anchor1 and squads_dead([sq_atrium_up_cabal_anchor1], []))
     sq_atrium_up_cabal_anchor1.set_task("0x1AB5EF41")
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_office_cabal_support1.area_entered()

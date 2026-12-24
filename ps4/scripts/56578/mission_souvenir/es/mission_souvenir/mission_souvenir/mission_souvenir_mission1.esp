@@ -22,6 +22,7 @@ player_trigger exit_trigger bind(exit_volume)
 mission_souvenir_objective goto_lens_objective
 nav_point exit_nav_point
 encounter_handle bundle_23064a8e
+encounter_handle bundle_04c4619a
 
 script init(): pass
 
@@ -39,4 +40,5 @@ script main():
     sleep(16)
     bundle_23064a8e.raise_bridge()
     exit_trigger.reset()
-    sleep_until(exit_trigger.is_triggered())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(exit_trigger.is_triggered() or bundle_04c4619a.entered())

@@ -29,7 +29,7 @@ describe("script text", () => {
     const p = read(`${W}_mission1.esp`);
     const open = p.indexOf("enc_launchtubes_m7.open_doors()");
     const begin = p.indexOf("enc_launchtubes_m7.begin_tubes()");
-    const wait = p.indexOf("sleep_until(sp_objective_goto.reached())");
+    const wait = p.indexOf("sleep_until(sp_objective_goto.reached()");
     assert.ok(open > 0 && begin > open && wait > begin, "doors, then the watch, then the wait");
   });
   it("the second phase leaves the launch tubes alone and keeps Strength's gates and exploders", () => {

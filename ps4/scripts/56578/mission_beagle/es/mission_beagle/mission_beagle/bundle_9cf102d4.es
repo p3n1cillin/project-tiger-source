@@ -239,3 +239,7 @@ script sc_hostiles():
 
 def hostiles_cleared():
     return hostiles_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_initial_hive[0].area_entered()

@@ -15,6 +15,7 @@ act_cosmo_m2_dome_c_goto_nav obj_m2_o2a
 act_cosmo_m2_dome_c_objective_nav obj_m2_o2b
 location dry_sea
 encounter_handle bundle_96268dc5
+encounter_handle enc_dome_c_m2
 player_monitor pm_dry_sea
 
 script init(): pass
@@ -23,7 +24,8 @@ script complete(): pass
 
 script main():
     obj_m2_o2a.announce()
-    sleep_until(obj_m2_o2a.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(obj_m2_o2a.reached() or enc_dome_c_m2.entered())
     obj_m2_o2a.finish()
     obj_m2_o2b.announce()
     bundle_96268dc5.place_cages()

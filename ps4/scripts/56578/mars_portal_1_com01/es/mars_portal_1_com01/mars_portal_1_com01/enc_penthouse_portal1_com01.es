@@ -410,3 +410,7 @@ script sc_vex():
 
 def vex_cleared():
     return vex_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_foyer_psion01.area_entered()

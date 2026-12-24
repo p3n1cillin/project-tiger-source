@@ -99,3 +99,7 @@ script sc_alarm():
     sleep(shut_after)
     t_kill_obvious.activate()
     t_kill_vault.activate()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return reward_vault.area_entered()

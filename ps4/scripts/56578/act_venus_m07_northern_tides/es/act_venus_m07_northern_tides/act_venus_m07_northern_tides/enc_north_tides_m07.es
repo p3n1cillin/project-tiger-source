@@ -212,3 +212,7 @@ script sc_warpgate():
 
 def arm_warpgate():
     sc_warpgate.wake()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_transition_front.area_entered()

@@ -16,7 +16,6 @@ player_monitor pm_cavern02_encounter bind(tv_cavern02_encounter)
 encounter_handle enc_raid_cavern
 encounter_handle enc_raid_blocks
 encounter_handle enc_raid_music
-encounter_handle enc_raid_throne
 
 script init(): pass
 
@@ -38,5 +37,4 @@ script main():
     enc_raid_cavern.furnish()
     enc_raid_blocks.arm()
     pit_door.delete_object()
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
-    sleep_until(enc_raid_blocks.at_the_edge() or enc_raid_throne.entered())
+    sleep_until(enc_raid_blocks.at_the_edge())

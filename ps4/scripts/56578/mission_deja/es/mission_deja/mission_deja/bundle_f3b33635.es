@@ -371,3 +371,7 @@ script sc_f():
 
 def f_cleared():
     return f_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return ambush_d_wave_1_anchor_squads[0].area_entered()

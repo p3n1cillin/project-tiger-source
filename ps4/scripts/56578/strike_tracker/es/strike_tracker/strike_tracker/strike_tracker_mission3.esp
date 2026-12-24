@@ -16,6 +16,7 @@ location northern_tides
 encounter_handle strike_tracker_northerntides
 encounter_handle strike_tracker_southerntides
 encounter_handle bundle_2b7394fe
+encounter_handle strike_tracker_tracker
 
 script init(): pass
 
@@ -34,5 +35,6 @@ script main():
     pf_obj_goto_northerntides.finish()
     pf_tracker_door_obj.announce()
     sleep_until(strike_tracker_northerntides.approach_cleared())
-    sleep_until(strike_tracker_northerntides.at_gate())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(strike_tracker_northerntides.at_gate() or strike_tracker_tracker.entered())
     pf_tracker_door_obj.finish()

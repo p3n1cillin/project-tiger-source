@@ -137,3 +137,7 @@ def begin_outro():
 
 script sc_outro():
     place_squads([sq_m0_fallen_init, sq_m0_fallen_init_b], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_m0_fallen_gating.area_entered()

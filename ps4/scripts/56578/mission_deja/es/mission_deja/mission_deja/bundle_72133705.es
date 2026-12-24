@@ -154,3 +154,7 @@ script sc_escape():
 
 def escape_cleared():
     return escape_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return ambient_squads[0].area_entered()

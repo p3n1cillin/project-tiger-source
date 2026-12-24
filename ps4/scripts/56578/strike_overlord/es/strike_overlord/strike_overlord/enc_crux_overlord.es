@@ -234,7 +234,3 @@ def controls_used():
     if not _control6.is_active():
         return false
     return true
-
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_boss_mortar.area_entered()

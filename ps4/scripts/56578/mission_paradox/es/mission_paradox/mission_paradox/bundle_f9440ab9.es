@@ -272,3 +272,7 @@ def waves_cleared():
 
 def boss_dead():
     return squads_dead([boss_squad], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sniper_squad.area_entered()

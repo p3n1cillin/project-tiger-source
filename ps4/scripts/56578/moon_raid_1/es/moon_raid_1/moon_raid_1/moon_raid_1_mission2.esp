@@ -27,7 +27,7 @@ script main():
     raid1_abyss_maze_obj.announce()
     raid1_abyss_maze.begin()
     # Either end volume: a party already there counts.
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_phase_complete.is_triggered() or raid1_abyss_maze.cleared() or raid1_lens_bridge.entered())
     moon_raid_1_audio.abyss_done()
     raid1_abyss_maze_obj.finish()

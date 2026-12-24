@@ -315,3 +315,7 @@ def arm_teleports():
     teleport_point_1.create()
     teleport_point_2.create()
     teleport_point_3.create()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return taken_right_sniper_squad.area_entered()
