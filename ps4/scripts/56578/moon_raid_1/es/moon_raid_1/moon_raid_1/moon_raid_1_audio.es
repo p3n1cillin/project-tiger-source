@@ -9,7 +9,8 @@
 # "start"). Two parts of cue1 are bound to the volumes of the fall and of the landing,
 # and so is falling: they are for who is in them. That gives cue1 to the Hellmouth and
 # the Abyss, and leaves cue2 the bridge and cue3 the two bosses. Which part belongs to
-# which moment is our reading; a cue goes on until the next part of the raid ends it.
+# which moment is our reading (cue1's masks and moments are those one run of the original
+# sends); a cue goes on until the next part of the raid ends it.
 #
 # of_sword is not used: nothing in the rows says who it names.
 
@@ -30,17 +31,23 @@ def bridge_grows():
 
 # The way down is open: the fall and the landing have parts of their own.
 def fall():
-    cue1.set_switch_mask(12)
+    cue1.set_switch_mask(7)
     falling.start()
 
 def abyss():
-    falling.stop()
-    cue1.set_switch_mask(16)
+    cue1.set_switch_mask(15)
     cue1.start()
 
 # Somebody stands on the last plate.
 def abyss_finale():
-    cue1.set_switch_mask(32)
+    cue1.set_switch_mask(31)
+
+# The Abyss' last bridge stands.
+def abyss_bridge_built():
+    cue1.set_switch_mask(63)
+
+def abyss_done():
+    cue1.stop()
 
 def bridge():
     cue1.stop()

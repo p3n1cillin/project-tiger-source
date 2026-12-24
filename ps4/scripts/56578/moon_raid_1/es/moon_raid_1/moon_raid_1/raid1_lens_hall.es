@@ -73,17 +73,18 @@ def put(sq, row):
 
 script sc_hall():
     sleep_until(pt_enc_start.is_triggered(), 0.5)
+    # One run of the original places both Shriekers at once, and all the intro thrall.
     put(sq_turret[0], obj_hall_right)
+    put(sq_turret[1], obj_hall_left)
     put(sq_intro_thrall[0], obj_hall_right)
     put(sq_intro_thrall[3], obj_hall_right)
+    put(sq_intro_thrall[1], obj_hall_left)
+    put(sq_intro_thrall[2], obj_hall_left)
+    put(sq_intro_thrall[4], obj_hall_left)
     sc_waves.wake()
     sleep(1)
     sleep_until(sq_turret[0].alive_count() == 0, 0.5)
     no_wall_device_1.set_device_position(0)
-    put(sq_turret[1], obj_hall_left)
-    put(sq_intro_thrall[1], obj_hall_left)
-    put(sq_intro_thrall[2], obj_hall_left)
-    put(sq_intro_thrall[4], obj_hall_left)
     put(sq_dredge, obj_hall_left)
     sleep(1)
     sleep_until(sq_turret[1].alive_count() == 0, 0.5)

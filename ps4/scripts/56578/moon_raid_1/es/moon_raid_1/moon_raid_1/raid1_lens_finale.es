@@ -14,17 +14,22 @@
 # is what makes him immune when he gets up. The swords are the Swordbearer's, who comes
 # from the middle door again and again. In both towers a Boomer; Acolytes and Knights in
 # the halls and chambers; Thrall and Cursed Thrall run for the crystal room from both
-# sides. After every second sword two Ogres.
+# sides. After every second sword two Ogres. The rooms are all held from the start, as
+# one run of the original places them; each squad comes back on its own turn once it is
+# gone, and none waits for another's (the turns and their seconds are ours).
 #
 # When a Guardian falls the Oversoul is called (his "meteor_strike", and the thing in
 # the sky over him, which is a row of the root): shot down in time it does nothing, else
 # everybody dies of it (ho_meteor_impact). When his patience ends he comes for the
 # party and calls it again and again.
 #
+# From one run of the original: the seconds until he is placed, that the room stays shut
+# after that, and how long he stays at a place.
+#
 # From the rows: the squads with their places, his three places and the enraged one
 # (the objective's tasks), the timers by their names, the effects, the glyph, the
 # chalice, the monitor over the whole room. The flow is the community's (Destinypedia,
-# unverified). The counts and the seconds, and that a fall is seen by the count of the
+# unverified). The counts and the other seconds, and that a fall is seen by the count of the
 # monitor over the room, are ours: open values. Not written: perf_ultra_knight (its
 # performances have no names in the rows), ho_no_radar, pm_meteor_test, the balcony's
 # thrall (sq_thrall_upper) and the Gatekeepers (sq_knights_blue_*), which the community
@@ -82,8 +87,10 @@ sequence au_wave_announce
 encounter_handle moon_raid_1_audio
 int gather_seconds = 4     # everybody at the crystal for this long
 int wait_seconds = 45      # a party that leaves somebody behind begins after this
-int shut_seconds = 9       # the room stays shut while he gets up
-int place_seconds = 50     # how long he stays at one place
+int rise_seconds = 15      # from the start until he is placed: the throne first, in that run
+int appear_seconds = 15    # ours: the longest the room waits for him to be reported once it may open
+int shut_seconds = 9       # the room stays shut after that
+int place_seconds = 60     # how long he stays at one place (the recorded position timer)
 int first_sword = 25       # from the opening of the room to the first Swordbearer
 int sword_seconds = 38     # how long a sword lasts from its bearer's death
 int between_swords = 14    # and from its end to the next Swordbearer
@@ -92,7 +99,6 @@ int wave_seconds = 26
 int enrage_seconds = 540
 int patience = 6           # swords he bears before he loses it
 int oversoul_seconds = 12  # to shoot the Oversoul down
-int crowded = 10           # no new wave while more than this many are left
 bool here = false          # the room is furnished
 bool sealed = false        # the crystal room is shut (the root does it)
 bool lit = false           # the crystal is awake (the root does it)
@@ -123,6 +129,11 @@ def put(sq, row, task):
     sq.set_task(task)
     sq.respawn()
 
+# A squad's turn has come: only a squad that is gone comes back.
+def again(sq, row, task):
+    if sq.alive_count() == 0:
+        put(sq, row, task)
+
 # Everybody stands at the crystal; it is awake while somebody does.
 def gathered():
     seconds = 0
@@ -145,16 +156,23 @@ script sc_crota():
     moon_raid_1_audio.crota()
     au_wave_announce.start()
     risen = true
-    put(sq_ultra_knight, obj_ultra_knight, 4)
     put(sq_knights_boomer_left, obj_knights_boomer, 0)
     put(sq_knights_boomer_right, obj_knights_boomer, 1)
     put(sq_acolytes_left_hall_initial, obj_initial_assault, 13)
     put(sq_acolytes_right_hall_initial, obj_initial_assault, 10)
     put(sq_acolytes_center, obj_initial_assault, 14)
+    put(sq_knights_left_chamber, obj_initial_assault, 7)
+    put(sq_knights_right_chamber, obj_initial_assault, 4)
+    put(sq_acolytes_left_hall, obj_initial_assault, 11)
+    put(sq_acolytes_right_hall, obj_initial_assault, 8)
+    sleep(rise_seconds)
+    put(sq_ultra_knight, obj_ultra_knight, 4)
     start_encounter_timer.reset(shut_seconds)
     start_encounter_timer.start()
     sleep_until(start_encounter_timer.is_expired(), 0.25)
-    sleep_until(alive(), 0.5)  # slow to appear is not dead: nothing goes on before he was seen standing
+    # slow to appear is not dead: the chalice and the swords wait for the client to report him (his squad's count, or his
+    # own report). The wait ends by itself (ours), so a party is never left in the shut room.
+    sleep_until_timeout(sq_ultra_knight.was_reported_alive(), appear_seconds)
     ho_no_regen.keep_all_players()
     o_health_chalice.create()
     o_health_chalice.set_device_position(1)
@@ -219,36 +237,28 @@ script sc_ogres():
     put(sq_ogre_left, obj_ogres_and_thrall, 0)
     put(sq_ogre_right, obj_ogres_and_thrall, 0)
 
-def few_left():
-    n = sq_knights_left_chamber.alive_count() + sq_knights_right_chamber.alive_count() + sq_acolytes_center.alive_count()
-    n = n + sq_acolytes_left_hall.alive_count() + sq_acolytes_right_hall.alive_count() + sq_acolytes_left_hall_initial.alive_count() + sq_acolytes_right_hall_initial.alive_count()
-    for i in range(0, 5):
-        n = n + sq_thrall[i].alive_count()
-    return n <= crowded
-
 script sc_waves():
     turn = 0
     while true:
-        if turn == 0:
-            put(sq_thrall[0], obj_thrall_waves, 0)
-            put(sq_acolytes_right_hall, obj_initial_assault, 8)
-        if turn == 1:
-            put(sq_thrall[1], obj_thrall_waves, 1)
-            put(sq_knights_left_chamber, obj_initial_assault, 7)
-        if turn == 2:
-            put(sq_thrall[2], obj_thrall_waves, 2)
-            put(sq_acolytes_left_hall, obj_initial_assault, 11)
-        if turn == 3:
-            put(sq_thrall[3], obj_thrall_waves, 0)
-            put(sq_thrall[4], obj_thrall_waves, 1)
-        if turn == 4:
-            put(sq_knights_right_chamber, obj_initial_assault, 4)
-            put(sq_acolytes_center, obj_initial_assault, 14)
-        turn = (turn + 1) % 5
         wave_duration.reset(wave_seconds)
         wave_duration.start()
         sleep_until(wave_duration.is_expired(), 0.5)
-        sleep_until(few_left(), 1)
+        if turn == 0:
+            again(sq_thrall[0], obj_thrall_waves, 0)
+            again(sq_acolytes_right_hall, obj_initial_assault, 8)
+        if turn == 1:
+            again(sq_thrall[1], obj_thrall_waves, 1)
+            again(sq_knights_left_chamber, obj_initial_assault, 7)
+        if turn == 2:
+            again(sq_thrall[2], obj_thrall_waves, 2)
+            again(sq_acolytes_left_hall, obj_initial_assault, 11)
+        if turn == 3:
+            again(sq_thrall[3], obj_thrall_waves, 0)
+            again(sq_thrall[4], obj_thrall_waves, 1)
+        if turn == 4:
+            again(sq_knights_right_chamber, obj_initial_assault, 4)
+            again(sq_acolytes_center, obj_initial_assault, 14)
+        turn = (turn + 1) % 5
 
 script sc_boomer_left():
     while true:

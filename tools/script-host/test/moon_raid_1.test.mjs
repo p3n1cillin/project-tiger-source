@@ -105,7 +105,6 @@ describe("the Crota's End script folder", () => {
 describe("Crota's End's recorded doors and bridges", () => {
   const read = (f) => readFileSync(join(FOLDER, "es/moon_raid_1", f), "utf8");
   for (const [file, before, ...orders] of [
-    ["moon_raid_1_hellmouth_bridge.esu", "o_bridge_end.create()", "o_bridge_segment_a.set_device_position(1)", "o_bridge_end.set_device_position(1)"],
     ["moon_raid_1_abyss_bridge.esu", "segment.create()", "segment.set_device_position(1)"],
     ["moon_raid_1_abyss_sigil.esu", "o_sigil_controller.create()", "o_sigil_controller.set_device_position(1)"],
     ["moon_raid_1/moon_raid_1_mission1.esp", "invis_device_controller_sigil.create()", "invis_device_controller_sigil.set_device_position(1)"],
@@ -138,17 +137,25 @@ async function phaseRun(phaseIndex) {
     }
   }
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
+  // What the host sets for the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES: the row verbs (set_device_power among them).
+  const knob = process.env.D1_AH_SCRIPTS_OBJECT_STATES;
+  process.env.D1_AH_SCRIPTS_OBJECT_STATES = "1";
   const session = await ActivitySession.create({ activity: "moon_raid_1", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts });
-  const seen = { phases: [], placed: new Set(), present: new Set(), raised: new Set(), logs: [] };
+  if (knob === undefined) delete process.env.D1_AH_SCRIPTS_OBJECT_STATES;
+  const seen = { phases: [], placed: new Set(), present: new Set(), raised: new Set(), power: new Map(), logs: [] };
   const take = (out) => {
     for (const m of out) {
       if (m.type === "phase") seen.phases.push(m.name);
       if (m.type === "log") seen.logs.push(m.text);
+      if (m.type === "activity_complete") seen.complete = true;
       for (const c of m.type === "rows" ? m.changes : []) {
         const name = names.get(`${c.item.bundle >>> 0}:${c.item.typeIndex}`);
         if (c.kind === "squad" && c.state.placedAt != null) seen.placed.add(name);
         if (c.kind === "object" && c.state.present) seen.present.add(name);
         if (c.kind === "object" && c.state.device?.position === 1) seen.raised.add(name);
+        // The device command's first channel: its counter and whether the object is there.
+        const [stamp, , value] = (c.kind === "object" && c.state.commands?.find((d) => d.device)?.device.channels[0]) || [0];
+        if (stamp > 0) seen.power.set(name, value);
       }
     }
   };
@@ -164,17 +171,43 @@ async function phaseRun(phaseIndex) {
   take(session.handle({ type: "start" }));
   take(session.handle({ key: "0", type: "player_spawned" }));
   wait(30); // past the objective's incoming line
-  return { seen, send, wait };
+  return { seen, send, wait, session, row: (name) => rows.get(name) };
 }
 
 const failures = (seen) => seen.logs.filter((t) => /thread \S+ failed|is not a row/.test(t));
 
 describe("Crota's End's plates with the assist off", { skip: skipReplay }, () => {
+  it("the Hellmouth: the pieces are hidden at the descent, powered one every 4 s from the plate and then raised", async () => {
+    const { seen, send, wait } = await phaseRun(0);
+    const pieces = ["a", "b", "c", "d", "e", "f", "g"].map((l) => `raid1_hellmouth_descent_phase.hellmouth_bridge.o_bridge_segment_${l}`);
+    pieces.push("raid1_hellmouth_descent_phase.hellmouth_bridge.o_bridge_end");
+    assert.ok(pieces.every((p) => seen.present.has(p) && !seen.power.has(p)), "made as the phase starts");
+    send("trigger", "raid1_hellmouth_descent_phase.pt_raid1_hellmouth_descent");
+    assert.ok(pieces.every((p) => seen.power.get(p) === 0), "hidden");
+    wait(20);
+    assert.ok(pieces.every((p) => seen.power.get(p) === 0), "nothing before the plate");
+    send("player_monitor", "raid1_hellmouth_descent_phase.pm_raid1_hellmouth_descent", { count: 1 });
+    assert.deepEqual(pieces.map((p) => seen.power.get(p)), [1, 0, 0, 0, 0, 0, 0, 0]);
+    send("player_monitor", "raid1_hellmouth_descent_phase.pm_raid1_hellmouth_descent", { count: 0 });
+    wait(26);
+    assert.deepEqual(pieces.map((p) => seen.power.get(p)), [1, 1, 1, 1, 1, 1, 1, 1]);
+    assert.ok(!seen.raised.has(pieces[0]), "not raised before the last has had its 4 s");
+    wait(5);
+    assert.ok(pieces.every((p) => seen.raised.has(p)));
+    assert.deepEqual(failures(seen), []);
+  });
+
   it("the Abyss: levels out of order and thrall alive, the plate builds the bridge in 60 s and the party's walk ends the phase", async () => {
     const { seen, send, wait } = await phaseRun(1);
     const segments = [0, 1, 2, 3, 4, 5, 6].map((i) => `finale_sigil.specops_abyss_bridge.o_bridge_segment[${i}]`);
-    assert.ok(seen.raised.has("o_door_device_controller"), "the door is open from the start");
-    assert.ok(seen.placed.has("sq_thrall[0]") && seen.placed.has("sq_knights[1]"));
+    assert.ok(!seen.raised.has("o_door_device_controller"), "shut until somebody is at the finale");
+    assert.ok(seen.placed.has("sq_thrall[0]") && !seen.placed.has("sq_knights[1]"));
+    assert.ok(segments.every((s) => seen.present.has(s) && seen.power.get(s) === 0), "the bridge is there, unpowered");
+    assert.ok(seen.present.has("o_darkness_snare_protection_bridge[5]"), "the lamps are there from the start");
+    wait(45);
+    assert.ok(seen.placed.has("sq_knights[0]") && !seen.placed.has("sq_knights[1]"));
+    wait(50);
+    assert.ok(seen.placed.has("sq_knights[1]"));
     send("trigger", "pt_grid_level_2");
     assert.ok(seen.placed.has("sq_thrall[2]") && !seen.placed.has("sq_thrall[1]"), "level 2 before level 1");
     send("trigger", "pt_grid_level_1");
@@ -182,15 +215,14 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     send("trigger", "pt_thrall_trigger[4]");
     assert.ok(seen.placed.has("sq_thrall_triggered[4]"), "no order between the thrall triggers");
     for (const i of [0, 1, 2, 3]) send("squad_alive", `sq_thrall[${i}]`, { count: 1 });
-    assert.ok(segments.every((s) => !seen.present.has(s)), "no bridge before the plate");
     send("trigger", "finale_sigil.pt_sigil");
-    assert.ok(seen.placed.has("sq_ogres"));
-    assert.ok(seen.present.has(segments[0]) && !seen.present.has(segments[1]), "one segment at a time");
+    assert.ok(seen.placed.has("sq_ogres") && seen.raised.has("o_door_device_controller"));
+    assert.deepEqual([seen.power.get(segments[0]), seen.power.get(segments[1])], [1, 0], "one segment at a time");
     wait(45);
     assert.ok(segments.every((s) => !seen.raised.has(s)), "not raised before 60 s");
     assert.ok(!seen.placed.has("sq_thrall_bridge"));
     wait(15); // the client reports nothing more: the build finishes by itself
-    for (const segment of segments) assert.ok(seen.present.has(segment) && seen.raised.has(segment), segment);
+    for (const segment of segments) assert.ok(seen.power.get(segment) === 1 && seen.raised.has(segment), segment);
     assert.ok(seen.placed.has("sq_thrall_bridge"), "the bridge's thrall come once it has risen");
     const never = ["sq_shrieker[0]", "sq_shrieker_finale", "sq_knights_finale", "sq_ogre_farside", "sq_thrall_bridge_farside"];
     assert.deepEqual(never.filter((s) => seen.placed.has(s)), [], "what the recorded run never places");
@@ -199,6 +231,52 @@ describe("Crota's End's plates with the assist off", { skip: skipReplay }, () =>
     wait(30);
     assert.deepEqual(seen.phases.at(-1), "raid1_lens_bridge_phase");
     assert.deepEqual(failures(seen), []);
+  });
+});
+
+// The knobs of the sessions on Our servers that decide how a squad of named members is read.
+async function crotaPlaced(body) {
+  const knobs = ["D1_AH_SCRIPTS_SQUAD_COUNTS", "D1_AH_SCRIPTS_NAMED_SQUADS", "D1_AH_SCRIPTS_MEMBER_STATES"];
+  const before = knobs.map((k) => process.env[k]);
+  for (const k of knobs) process.env[k] = "1";
+  try {
+    const run = await phaseRun(5);
+    run.send("player_monitor", "pm_start_encounter_glyph", { count: 1 });
+    for (let s = 0; s < 90 && !run.seen.placed.has("sq_ultra_knight"); s += 1) run.wait(1);
+    assert.ok(run.seen.placed.has("sq_ultra_knight"), "he is placed");
+    assert.ok(!run.seen.present.has("o_health_chalice"), "the room is still shut");
+    await body(run);
+    assert.deepEqual(failures(run.seen), []);
+  } finally {
+    knobs.forEach((k, i) => (before[i] === undefined ? delete process.env[k] : (process.env[k] = before[i])));
+  }
+}
+
+describe("Crota's End's finale when the client does not count him", { skip: skipReplay }, () => {
+  it("only his own report: the room opens at the limit, and his report that he is gone ends the fight", async () => {
+    await crotaPlaced(async ({ seen, send, wait }) => {
+      send("actor_state", "sq_ultra_knight__boss", { generation: 1, cookie: 0, pc: 0, failed: false });
+      wait(10);
+      assert.ok(!seen.present.has("o_health_chalice"), "his own report is not his squad's count");
+      wait(15);
+      assert.ok(seen.present.has("o_health_chalice"));
+      assert.ok(!seen.complete);
+      send("actor_state", "sq_ultra_knight__boss", { generation: 1, cookie: 0, pc: 0, failed: true });
+      wait(5);
+      assert.ok(seen.complete, "the fight is over");
+    });
+  });
+
+  it("with no report of him at all the room opens after a wait of ours, and he is not dead", async () => {
+    await crotaPlaced(async ({ seen, wait }) => {
+      wait(15);
+      assert.ok(!seen.present.has("o_health_chalice"), "not at once");
+      wait(12);
+      assert.ok(seen.present.has("o_health_chalice"), "never left in the shut room");
+      wait(60);
+      assert.ok(seen.placed.has("sq_knights_red_center"), "the Swordbearer comes");
+      assert.ok(!seen.complete, "nobody killed him");
+    });
   });
 });
 

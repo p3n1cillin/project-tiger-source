@@ -11,8 +11,8 @@ The generated world table `worlds/bundles.tsv` lists the records of the other tw
 0x80c7a31a (group 0x8cc31436, plaza and underwatch, 18 squads) and bundle 0x80c7a2ee (group
 0x19d43443, hangar, 16 squads). This tool appends those records to the hand list and gives every
 new squad the record tail the Tower North squads have: one member wanted in the first two variants,
-generation 2, no encounter. Which variant of a vendor stands where is a guess. The values should come
-from a live Tower capture; until then this is the stand-in.
+generation 2, no encounter. Which variant of a vendor stands where is a guess. The squads in EMPTY get
+none: nobody stood there in any recording of the live Tower.
 
 --world-table OUT also writes a copy of `mission/world-table-tower.txt` whose Tower rows name the new
 list (the list's file name, so keep both files in one folder) and start on the plaza, the start slice
@@ -39,6 +39,9 @@ ACTIVITIES = 'worlds/activities.tsv'
 TOWER = 'city_tower_default1'
 DEFAULT_BUNDLES = ('0x80c7a31a', '0x80c7a2ee')
 NORTH_GROUP = '0x8d3f1166'
+# Ten recordings of the plaza and five of the hangar, 5 to 29 November 2026, weekdays and weekends: Xûr's
+# two other places, Eris Morn and one group of the hangar's Hunters. (Tower North's own are in the hand list.)
+EMPTY = {('0x8cc31436', 41), ('0x8cc31436', 44), ('0x19d43443', 9), ('0x19d43443', 38)}
 HEX = r'0x[0-9a-fA-F]+'
 RECORD = re.compile(rf'^({HEX}) ({HEX}) (\d+) ', re.I)
 TAIL = re.compile(rf'^{NORTH_GROUP} 0x1 \d+ 1 1 ({HEX} [0-9a-f]+)$', re.I)
@@ -85,7 +88,7 @@ def build(hand_lines, table_lines, bundles=DEFAULT_BUNDLES):
                 continue
             have.add(key)
             line = f'{group} 0x{int(p[0]):x} {p[1]} {p[2][0]} {p[2][1]}'
-            if int(p[0]) == 1:
+            if int(p[0]) == 1 and (group, int(p[1])) not in EMPTY:
                 line += f' {tail}'
                 squads += 1
             lines.append(line)

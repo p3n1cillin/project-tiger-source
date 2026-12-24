@@ -20,7 +20,7 @@ import { bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf
 import { NamedMembers } from "./named_members.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
-import { RowReports, installRowReportVerbs, rowsOn } from "./row_reports.mjs";
+import { RowReports, installRowReportVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
   lifetimeWirePhase,
@@ -68,7 +68,7 @@ const squadCounts = () => process.env.D1_AH_SCRIPTS_SQUAD_COUNTS === "1";
 // OPT-IN: Prison of Elders' timed twist objects, their disarms and the follow counters (src/arena_assist.mjs).
 const arenaAssist = () => process.env.D1_AH_SCRIPTS_ARENA_ASSIST === "1";
 // D1_AH_SCRIPTS_SQUAD_CELLS: a squad of several cells goes out with its bodies split over them as the content has them, not
-// as a sum, which the activity host sends as bodies of the first cell (row_reports.mjs, overCells).
+// as a sum, which the activity host sends as bodies of the first cell (row_reports.mjs, splitSquad).
 const splitSquads = () => process.env.D1_AH_SCRIPTS_SQUAD_CELLS === "1";
 
 // A thread that another one kills in the same tick: BullShcript's scheduler goes through a copy of its list
@@ -228,6 +228,7 @@ export class ActivitySession {
     // D1_AH_SCRIPTS_SQUAD_COUNTS: per squad, since its latest placedAt: did the client report it up (state 2 or 3), and
     // did it send a count. Key -> {placedAt, up, counted}.
     this.sincePlaced = new Map();
+    this.cells = splitSquads() ? this.squadCells() : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -241,6 +242,7 @@ export class ActivitySession {
         this.out.push({ active, hash: hash >>> 0, type: "activity_flag" }),
       onItemChange: (change) => {
         if (change.kind === "passenger" && memberStates()) change = this.passengerChange(change);
+        if (change.kind === "squad") change = splitSquad(change, this.cells?.get(this.api.itemKey(change.item.bundle, change.item.typeIndex)));
         change = this.rowReports?.outgoing(change) ?? change;
         this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
@@ -319,7 +321,7 @@ export class ActivitySession {
     // a killed thread that runs no more, and a player who lives again (lives()).
     if (rowsOn()) {
       stopKilledThreads(this.runtime.scheduler);
-      this.rowReports = new RowReports(this.runtime, this.types, this.api.itemKey, this.namedMembers, splitSquads() ? this.squadCells() : undefined);
+      this.rowReports = new RowReports(this.runtime, this.types, this.api.itemKey, this.namedMembers);
       // A member placed anew with its squad: what was reported of the one before says nothing of it.
       if (this.namedMembers) this.namedMembers.onPlaced = (bundle, typeIndex) => this.rowReports.members.delete(this.api.itemKey(bundle, typeIndex));
     }

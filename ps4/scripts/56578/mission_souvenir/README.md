@@ -42,7 +42,7 @@ its values are test targets, not constants, and no timing is taken from it (phas
 
 **The squads are the ones one run of the live capture shows change; which phase and objective each belongs to is ours.** The sentry group's ten squads (the six patrols, the three door patrols and the wizard, together) on the entry to 32; the funeral's wizard, catwalk, tower and pit patrols; the bomb's Taken squads in steps and the ultra ogre and centurion. The oryx, knight, worshipper, bouncer and failure squads and the anchors never change in that run and are not placed.
 
-**The abyss phase's devices are `capture`:** the bridge and door devices are created at position 0; the door goes to 1 about 30 s later and the bridge about 16 s after the door, in one run. That both are plain waits is inferred. The sixteen checkpoint triggers are armed (ours). The move to the lens is the activity host's (`D1_AH_SCRIPTS_INTRO_EXIT_MOVE=1`).
+**The abyss phase's devices are `capture`:** the bridge and door devices are created at position 0; the door goes to 1 about 30 s later and the bridge about 16 s after the door, in one run. That both are plain waits is inferred. The sixteen checkpoint triggers are armed (ours). The move to the lens is the activity host's, as in the capture (`D1_AH_SCRIPTS_HOST_MOVES`).
 
 **The five story objectives' rows (all but the bomb phase's) carry no phase prefix** (`goto_lens_objective._player_objective`): they belong to no phase by name. The script declares each in a phase file and the host binds a phase member under the phase's name and then bare; the placement is ours.
 

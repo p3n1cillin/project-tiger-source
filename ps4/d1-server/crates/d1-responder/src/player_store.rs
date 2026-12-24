@@ -3740,6 +3740,15 @@ fn apply_derived_perks(
         && specs.armor.iter().all(|(_, s)| !matches!(s, SlotInput::Failed));
     if char_ok {
         count += put_table(&mut peer, 0x798, 32, &derived.char_perks);
+        if let Some(options) = &derived.every_ability {
+            // 56578: the client's own builder (0x288500) appends an option with target 0xFF to this list, 32
+            // u32 at +0x164 of the 0x80801855 block at +0x30 (fields.tsv), and that block's constructor
+            // (0x1017c00) fills it with 0x811C9DC5. Where the list is read in play has not been found.
+            for k in 0..crate::perks::EVERY_ABILITY_OPTIONS {
+                let option = options.get(k).copied().unwrap_or(crate::perks::NO_SET);
+                peer[0x194 + 4 * k..0x198 + 4 * k].copy_from_slice(&option.to_le_bytes());
+            }
+        }
     } else {
         tracing::warn!("      ⛔ perks: an equipped subclass/armor item did not decode; the character perk table stays as it was");
     }
@@ -3787,6 +3796,9 @@ fn apply_derived_perks(
     peer_obj.copy_from_slice(&peer);
     if let Some(co) = char_obj {
         co[0x40 + shift..0x194 + shift].copy_from_slice(&peer[0x40..0x194]);
+        if char_ok && derived.every_ability.is_some() {
+            co[0x194 + shift..0x214 + shift].copy_from_slice(&peer[0x194..0x214]);
+        }
         co[0x798 + shift..0x8B8 + shift].copy_from_slice(&peer[0x798..0x8B8]);
     }
     Ok(count)
@@ -11662,6 +11674,7 @@ content_index	stats
         crate::perks::DerivedPerks {
             rows: Some(vec![(0, 2, opt_words)]),
             char_perks: vec![104, 101],
+            every_ability: None,
             primary: Some(vec![412, 404]),
             special: Some(vec![543]),
             heavy: Some(vec![435, 438]),
@@ -11779,6 +11792,43 @@ content_index	stats
     }
 
     #[test]
+    fn options_for_every_ability_fill_all_32_entries_and_mirror_to_the_character() {
+        use crate::perks::{SlotInput, NO_SET};
+        let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
+        let words = |b: &[u8], base: usize| -> Vec<u32> {
+            b[base + 0x194..base + 0x214].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect()
+        };
+        let apply = |every: Option<Vec<u32>>, specs: &crate::perks::NativePerkSpecs, peer: &mut [u8], char_obj: &mut [u8]| {
+            let mut derived = good_derived();
+            derived.every_ability = every;
+            apply_derived_perks(&derived, specs, peer, Some(char_obj)).unwrap();
+        };
+        let (mut peer, mut char_obj) = fresh_objects();
+        apply(Some(vec![7, 7, 9]), &all_ready_specs(), &mut peer, &mut char_obj);
+        let mut want = vec![NO_SET; 32];
+        want[..3].copy_from_slice(&[7, 7, 9]);
+        assert_eq!(words(&peer, 0), want);
+        assert_eq!(words(&char_obj, shift), want);
+        assert_eq!(peer[0x214], 0x5A, "nothing past the array");
+
+        // Unequipped: every entry back to the default.
+        apply(Some(Vec::new()), &all_ready_specs(), &mut peer, &mut char_obj);
+        assert_eq!(words(&peer, 0), vec![NO_SET; 32]);
+        assert_eq!(words(&char_obj, shift), vec![NO_SET; 32]);
+
+        // Knob off, or an equipped item that did not decode: both objects keep their bytes.
+        let mut failed = all_ready_specs();
+        failed.armor.push((3, SlotInput::Failed));
+        for (every, specs) in [(None, all_ready_specs()), (Some(vec![7]), failed)] {
+            let (mut peer, mut char_obj) = fresh_objects();
+            char_obj[0x194 + shift..0x214 + shift].fill(0x33);
+            apply(every, &specs, &mut peer, &mut char_obj);
+            assert_eq!(words(&peer, 0), vec![0x5A5A_5A5A; 32]);
+            assert_eq!(words(&char_obj, shift), vec![0x3333_3333; 32]);
+        }
+    }
+
+    #[test]
     fn native_apply_derived_perks_updates_f0t1_and_f3_consistently() {
         let (mut peer, mut char_obj) = fresh_objects();
         let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
@@ -11802,6 +11852,7 @@ content_index	stats
         let derived = crate::perks::DerivedPerks {
             rows: Some(vec![(0, 7, opt_words)]),
             char_perks: vec![42, 77],
+            every_ability: None,
             primary: Some(vec![202]),
             special: None,
             heavy: None,
