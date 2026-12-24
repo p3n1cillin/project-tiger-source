@@ -7346,16 +7346,14 @@ pub(crate) mod tests {
         let mut other = b.players[0].clone();
         other.identity.fill(9);
         b.players.push(other);
-        run_for(&mut b, &mut t, 3.0, &mut wire);
+        run_for(&mut b, &mut t, 0.75, &mut wire);
         assert_eq!(rewards(&shared), (1, 0x22));
+        assert!(b.run.as_ref().unwrap().board_items.is_some(), "the other player's item may still come");
         let sent = scoreboard_frames(&shared).len();
         run_for(&mut b, &mut t, 3.0, &mut wire);
-        assert_eq!(scoreboard_frames(&shared).len(), sent, "the item goes out once");
-        assert!(b.run.as_ref().unwrap().board_items.is_some(), "the other player's item may still come");
-        b.players.pop();
-        run_for(&mut b, &mut t, 1.5, &mut wire);
         let _ = std::fs::remove_file(&file);
-        assert!(b.run.as_ref().unwrap().board_items.is_none(), "every player's item is there: done");
+        assert_eq!(scoreboard_frames(&shared).len(), sent, "the item goes out once");
+        assert!(b.run.as_ref().unwrap().board_items.is_none(), "the activity is over (a film ends its lifetime right away)");
     }
 
     #[test]
