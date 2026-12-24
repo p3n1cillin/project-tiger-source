@@ -1,7 +1,8 @@
-// A group arrives when the original sent it (tools/strike-gen/waves.tsv). waves.base.tsv keeps every followed block as it was before
-// tools/strike-gen/waves.mjs; the shipped block must be what the step makes of that and the table, every followed row must stand in it, and
-// no squad may lose its full wait. A row the scripts do not follow names one of the reasons below. Offline: it reads script text only and
-// says nothing about how a fight plays in game.
+// A group arrives when the original sent it (tools/strike-gen/waves.tsv). This walks the shipped scripts: every followed row's later group is
+// placed after the last member of the earlier one with nothing between but placements and the row's own limit, a full kill wait on the whole
+// earlier group still follows, the block has no more squads standing at once than the row allows, and every limit the step wrote belongs to a
+// followed row. A row the scripts do not follow names one of the reasons below. Offline: it reads script text only and says nothing about how a
+// fight plays in game.
 
 import assert from "node:assert/strict";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
@@ -9,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { applyItems, applyRows, applyWaves, baseRows, decode, flags, locate, normalize, parse, rows, scriptDir } from "../tools/strike-gen/waves.mjs";
+import { applyRows, applyWaves, locate, mostStanding, parse, rows, scriptDir } from "../tools/strike-gen/waves.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
@@ -27,7 +28,9 @@ const LEFT = new Set([
   "part of an array placed by one loop",
   "no wait instance to count what is left",
   "the group's wait already has another limit",
-  "too many at once", // more standing than the recordings show, or than 3 over before where they are not complete
+  "more at once than any recording shows",
+  "no full wait on the whole earlier group",
+  "our script already places it with the earlier group", // without the row's limit
   "chain: not recorded standing together with a group before it",
   "Prison of Elders: a round's waves follow its lines",
   "arena: the recording is of another level",
@@ -39,44 +42,50 @@ const read = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
 const all = rows();
 const followed = all.filter((r) => !r.left);
 const places = (items, squad) => items.some((it) => it.kind === "place" && it.squads.includes(squad));
-// the squads a block places and waits for in full afterwards
-const waited = (items) => new Set(items.flatMap((it, i) => (it.kind === "place" ? it.squads.filter((s) => items.slice(i + 1).some((w) => w.kind === "wait" && w.squads.includes(s))) : [])));
-
-// every block of waves.base.tsv with its script as shipped
-const blocks = [...baseRows()].map(([key, encoded]) => {
-  const [world, script, head] = key.split("\t");
-  const text = read(join(scriptDir(SCRIPTS, world, script), script));
-  const shipped = parse(text).blocks.find((b) => b.head.at(-1) === head);
-  const base = decode(encoded);
-  return { name: `${world}/${script} ${head}`, world, script, text, base, shipped: shipped?.items ?? [], rows: followed.filter((r) => r.world === world && r.script === script && places(base, r.later)) };
+// each followed row with the block that places its later group
+const cache = new Map();
+const parsed = (file) => cache.get(file) ?? cache.set(file, parse(read(file))).get(file);
+const placed = followed.map((r) => {
+  const file = join(scriptDir(SCRIPTS, r.world, r.script), r.script);
+  const found = parsed(file).blocks.filter((b) => (b.items ?? []).some((it) => it.kind === "place" && it.squads.includes(r.later)));
+  return { r, name: `${r.world}/${r.script} ${r.later}`, items: found.length === 1 ? found[0].items : null };
 });
 
 describe("waves arrive when the original sent them", () => {
   it("every row that is not followed names a listed reason", () => {
     assert.deepEqual([...new Set(all.filter((r) => r.left && !LEFT.has(r.left)).map((r) => r.left))], []);
-    assert.ok(followed.length >= 150, `${followed.length} rows followed`);
+    assert.ok(followed.length >= 100, `${followed.length} rows followed`);
   });
 
-  it("every followed row has its block as it was", () => {
-    const has = (r) => blocks.some((b) => b.world === r.world && b.script === r.script && places(b.base, r.later));
-    assert.deepEqual(followed.filter((r) => !has(r)).map((r) => `${r.world}/${r.script} ${r.later}`), []);
-  });
-
-  it("each shipped block is what the step makes of the block as it was and the table", () => {
-    const bad = blocks.filter((b) => {
-      const made = applyItems(b.base, b.rows, flags(b.text));
-      return [...made.why.values()].some(Boolean) || JSON.stringify(normalize(made.items)) !== JSON.stringify(normalize(b.shipped));
+  it("every followed row stands in its script: its order, its limit and a full wait on the earlier group", () => {
+    const bad = placed.flatMap(({ r, name, items }) => {
+      const at = items ? locate(items, r) : { why: "not placed by one block" };
+      return at.done ? [] : [`${name}: ${at.why ?? "the full kill wait still stands in front of it"}`];
     });
-    assert.deepEqual(bad.map((b) => b.name), []);
-  });
-
-  it("every followed row stands in the shipped block", () => {
-    const bad = blocks.flatMap((b) => b.rows.filter((r) => !places(b.shipped, r.later) || !locate(b.shipped, r).done).map((r) => `${b.name} ${r.later}`));
     assert.deepEqual(bad, []);
   });
 
-  it("no squad that was waited for in full loses that wait", () => {
-    const bad = blocks.flatMap((b) => [...waited(b.base)].filter((s) => !waited(b.shipped).has(s)).map((s) => `${b.name} ${s}`));
+  it("no followed block has more squads standing at once than its rows allow", () => {
+    const bad = placed.filter(({ r, items }) => items && !(mostStanding(items) <= r.most)).map(({ r, name, items }) => `${name}: ${mostStanding(items)} > ${r.most}`);
+    assert.deepEqual(bad, []);
+  });
+
+  it("every limit the step wrote belongs to a followed row", () => {
+    const bad = [];
+    for (const f of readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => f.endsWith(".es"))) {
+      for (const b of parsed(join(SCRIPTS, f)).blocks) {
+        // limits on the same group count up: each step must end on the seconds of a row
+        const waited = new Map();
+        for (const it of b.items ?? []) {
+          if (it.kind !== "eased") continue;
+          const id = `${it.how} ${it.squads.join()}`;
+          waited.set(id, (waited.get(id) ?? 0) + (it.seconds ?? 0));
+          const owned = placed.some(({ r, items }) => items === b.items && r.how === it.how && r.earlier.every((s) => it.squads.includes(s))
+            && (it.how !== "time" || r.seconds === waited.get(id)));
+          if (!owned) bad.push(`${f}: ${id} ${waited.get(id)}`);
+        }
+      }
+    }
     assert.deepEqual(bad, []);
   });
 

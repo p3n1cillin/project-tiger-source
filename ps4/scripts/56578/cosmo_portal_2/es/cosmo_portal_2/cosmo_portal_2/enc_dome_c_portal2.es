@@ -489,9 +489,9 @@ script sc_array():
     place_group([sq_objective_dropsquad03])
     sleep_until(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]))
     place_group([sq_dropship_fallen02, sq_objective_dropsquad04])
-    place_group([sq_objective_dropsquad05, sq_objective_dropsquad06])
+    place_group([sq_objective_dropsquad05])
     sleep_until(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]))
-    place_group([sq_dropship_fallen03])
+    place_group([sq_dropship_fallen03, sq_objective_dropsquad06])
     sleep_until(group_dead([sq_objective_dropsquad05, sq_objective_dropsquad06]))
     array_done = true
 

@@ -203,11 +203,8 @@ def begin_back():
     sc_back.wake()
 
 script sc_back():
-    place_group([sq_back_anchor_ledge, sq_back_ledge, sq_back_taken_anchor_ledge, sq_back_taken_ledge, sq_back_fallen_anchor_ledge, sq_back_fallen_ledge])
-    place_group([sq_back_taken_anchor_bottom, sq_back_taken_bottom])
-    sleep_until(group_dead([sq_back_anchor_ledge, sq_back_ledge, sq_back_taken_anchor_ledge, sq_back_taken_ledge, sq_back_fallen_anchor_ledge, sq_back_fallen_ledge]))
-    place_group([sq_back_anchor_bottom, sq_back_bottom, sq_back_fallen_anchor_bottom, sq_back_fallen_bottom])
-    sleep_until(group_dead([sq_back_anchor_bottom, sq_back_bottom, sq_back_taken_anchor_bottom, sq_back_taken_bottom, sq_back_fallen_anchor_bottom, sq_back_fallen_bottom]))
+    fight([sq_back_anchor_ledge, sq_back_ledge, sq_back_taken_anchor_ledge, sq_back_taken_ledge, sq_back_fallen_anchor_ledge, sq_back_fallen_ledge])
+    fight([sq_back_anchor_bottom, sq_back_bottom, sq_back_taken_anchor_bottom, sq_back_taken_bottom, sq_back_fallen_anchor_bottom, sq_back_fallen_bottom])
     place_group([sq_mid_snipers, sq_mid_taken_snipers])
     place_group([sq_mid_taken01, sq_mid_taken02, sq_mid_taken_anchor])
     sleep_until(group_dead([sq_mid_snipers, sq_mid_taken_snipers]))

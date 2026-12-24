@@ -126,8 +126,9 @@ script sc_back():
     sleep_until(group_dead([sq_back_anchor_ledge, sq_back_ledge]))
     sleep_until(group_dead([sq_back_anchor_bottom, sq_back_bottom]))
     place_group([sq_center, sq_mid_snipers])
-    place_group([sq_mid01, sq_mid02, sq_mid_anchor])
+    place_group([sq_mid01, sq_mid02])
     sleep_until(group_dead([sq_center, sq_mid_snipers]))
+    place_group([sq_mid_anchor])
     sleep_until(group_dead([sq_mid01, sq_mid02, sq_mid_anchor]))
     back_done = true
 
