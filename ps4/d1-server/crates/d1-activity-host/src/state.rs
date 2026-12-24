@@ -1506,11 +1506,21 @@ impl ActivityInstance {
         // region record must name the target with the CLIENT'S token (+0x1F8).
         // Retries can advance it without changing the target: route6 reached 96/token 5
         // while the host's inferred next token was 4. The listener seeds these deltas.
+        // ── stream G hook ── the public instance hears which areas the client's game gave up.
+        if let ClientMessage::Other { user_defined_type: 32, struct_image } = msg {
+            if let (Some(p), Some(&block)) = (self.public.as_mut(), struct_image.first()) {
+                p.gave_up(block);
+            }
+        }
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
             self.track_current_slice(struct_image);
             self.follow_slice_target(struct_image, now);
             self.track_target_search(struct_image, now);
             self.track_public_session(struct_image);
+            // Before the lists below, so one built from this report has the new sequence number.
+            if let Some(p) = self.public.as_mut() {
+                p.on_area_report(struct_image);
+            }
             // ── stream G hook ── a public instance learns its region from this report.
             let world = self.activity_name.clone();
             match self.public.as_mut().and_then(|p| p.on_slice_report(&world, struct_image, self.ah_id, Some(self.bubble_count as usize).filter(|&n| n > 0), now)) {
@@ -2036,6 +2046,24 @@ impl ActivityInstance {
                     return Some(AhPush::new(self.ah_id, AhMessage::SensorAuthUpdate { payload }));
                 }
                 Err(e) => tracing::warn!("public instance {:#x}: the grant was not sent: {e}", self.ah_id),
+            }
+        }
+        if let Some((block, grant)) = public.take_renewal(now) {
+            let built = grant.and_then(|mut payload| {
+                let stamp = self.sensor_stamp.as_mut().ok_or("no stamp mode (D1_AH_SENSOR_STAMP)")?;
+                stamp.stamp_init(&mut payload, now, false, crate::codec::SchemaCodec::sensor_stamp_bit)?;
+                Ok(payload)
+            });
+            match built {
+                Ok(payload) => {
+                    self.sensors_sent += 1;
+                    self.last_pushed = now;
+                    return Some(AhPush::new(self.ah_id, AhMessage::SensorAuthUpdate { payload }));
+                }
+                Err(e) => {
+                    public.renewal_failed(block, now);
+                    tracing::warn!("public instance {:#x}: area {block} was not granted again, retried: {e}", self.ah_id);
+                }
             }
         }
         let clients = public.take_routed_delta();
@@ -6534,6 +6562,84 @@ mod tests {
         }
     }
 
+    /// An area the client gave up (udt 32) and comes back to is granted again with its next sequence
+    /// number, and later lists keep it (Vault of Glass: area 28 stayed silent). Synthetic ids.
+    #[test]
+    fn a_public_instance_grants_an_area_again_when_the_client_comes_back() {
+        use crate::public_host::*;
+        use crate::public_registry::{InstanceKey, PublicRegistry};
+        use std::sync::{Arc, Mutex};
+        let key = InstanceKey::Bubble { destination: crate::open_world::Destination::Venus, region: 224 };
+        let list = PublicRegionList::parse(key, "t", "0xeaaf16e2 0xc 0 1 0\n");
+        let tables: Arc<Mutex<Vec<d1_oracle::sensor::SensorAuthority>>> = Arc::default();
+        let t = tables.clone();
+        let fail = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let f = fail.clone();
+        let encode: PersonalEncoder = Arc::new(move |authority, _| {
+            if f.swap(false, std::sync::atomic::Ordering::SeqCst) {
+                return Err("synthetic".into());
+            }
+            t.lock().unwrap().extend(authority);
+            Ok(vec![0; 8])
+        });
+        let frames = std::collections::HashMap::from([(key, Ok(vec![0; 8]))]);
+        let (mut i, now) = instance();
+        i.set_public_host(PublicHost::new(Arc::new(frames), Arc::new(Mutex::new(PublicRegistry::new(1)))).with_personal_frames(&[list], encode));
+        i.set_sensor_stamp();
+        i.set_sensor_repeat(Duration::from_secs(10));
+        i.set_activity_name("ambient_venus");
+        i.bubble_count = 30;
+        let mut img = vec![0u8; 0x100];
+        img[JOIN_SESSION_TYPE] = 3;
+        img[JOIN_MISSION_HOST..JOIN_MISSION_HOST + 8].copy_from_slice(&0xD1A0_0000_0000_7F30u64.to_le_bytes());
+        img[JOIN_IDENTITY..JOIN_IDENTITY + 8].fill(0xAA);
+        let join = ClientMessage::from_struct_image(3, &img).unwrap();
+        let at = |i: &mut ActivityInstance, region: u32| {
+            let mut udt21 = vec![0u8; 0x220];
+            udt21[0xB8..0xBC].copy_from_slice(&region.to_le_bytes());
+            udt21[0xBC..0xC0].copy_from_slice(&1u32.to_le_bytes());
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: udt21 }, now);
+        };
+        let gave_up = |i: &mut ActivityInstance, area: u8| {
+            i.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: vec![area, 0, 0, 0] }, now);
+        };
+        // The sequence numbers of areas 21 and 28 in the newest table, and which areas it carries.
+        let newest = || {
+            let tables = tables.lock().unwrap();
+            let t = tables.last().expect("a table was sent");
+            let seq = |a: usize| u16::from_le_bytes([t.image[4 + 12 * a + 8], t.image[4 + 12 * a + 9]]);
+            (seq(21), seq(28), t.changed)
+        };
+        let sent = |i: &mut ActivityInstance, t| i.sensor_due(t).is_some();
+
+        i.on_client_message(&join, now);
+        at(&mut i, 224);
+        let t1 = now + Duration::from_secs(6);
+        i.heartbeat_due(t1).expect("heartbeat");
+        assert!(sent(&mut i, t1), "the full list");
+        let all = newest().2;
+        assert_eq!((newest().0, newest().1), (1, 1));
+        gave_up(&mut i, 28);
+        gave_up(&mut i, 28);
+        at(&mut i, 168);
+        assert!(!sent(&mut i, t1), "not while it is elsewhere");
+        // The answer to its report carries the grant; this one is not encoded.
+        fail.store(true, std::sync::atomic::Ordering::SeqCst);
+        at(&mut i, 224);
+        assert_eq!(newest(), (1, 1, all), "the grant was not encoded");
+        assert!(!sent(&mut i, now + Duration::from_millis(500)), "not at once");
+        let again = now + Duration::from_secs(1);
+        assert!(sent(&mut i, again), "back: granted again");
+        assert_eq!(newest(), (0, 2, 1 << 28), "that area alone, once for the stay");
+        assert!(!sent(&mut i, again));
+        assert!(sent(&mut i, t1 + Duration::from_secs(10)), "the repeated list");
+        assert_eq!(newest(), (1, 2, all), "it does not go back, and area 21 keeps its own");
+        // Another instance starts at 1.
+        i.on_client_message(&join, now);
+        at(&mut i, 224);
+        assert_eq!(newest(), (1, 1, all));
+    }
+
     /// `D1_AH_WORLDS_PLAYER_BUNDLE` at the join: a world's `personal` builder, called with the
     /// join's identity, replaces the startup frames; markers make an order mix-up fail.
     fn served_world(personal: Option<PersonalFrames>) -> ServedWorld {
@@ -6610,7 +6716,7 @@ mod tests {
             let mut udt21 = vec![0u8; 0x220];
             udt21[0xB8..0xBC].copy_from_slice(&(area << 3).to_le_bytes());
             udt21[0xBC..0xC0].copy_from_slice(&1u32.to_le_bytes());
-            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: udt21 }, now);
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: udt21 }, now)
         };
         let runs = |i: &ActivityInstance, area: usize| {
             let t = i.cast_table().expect("shared");
@@ -6636,6 +6742,48 @@ mod tests {
 
         drop(a);
         assert!(runs(&b, 7) && runs(&b, 8), "the owner left: the rest is the other's");
+        drop(b);
+
+        // An area given up and come back to gets its next number: alone, for the owner, and never for another.
+        let gave_up = |i: &mut ActivityInstance, area: u8| {
+            i.on_client_message(&ClientMessage::Other { user_defined_type: 32, struct_image: vec![area, 0, 0, 0] }, now);
+        };
+        // The member's number for area 1, 0 when it is not granted it.
+        let seq = |i: &ActivityInstance| {
+            i.cast_table().flatten().map_or(0, |t| if t.image[4 + 12] == 0 { 0 } else { u16::from_le_bytes([t.image[4 + 12 + 8], t.image[4 + 12 + 9]]) })
+        };
+        let there_and_back = |i: &mut ActivityInstance| {
+            in_area(i, 1);
+            gave_up(i, 1);
+            in_area(i, 2);
+            // What the answer to the last report carries for its game's rows.
+            in_area(i, 1)
+                .into_iter()
+                .filter_map(|p| match p.message {
+                    AhMessage::SensorAuthUpdate { payload } => payload.first().copied(),
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut c = member(2);
+        c.heartbeat_due(later);
+        assert!(sent(&mut c, later).is_some(), "its list");
+        in_area(&mut c, 1);
+        assert_eq!(c.cast_table(), None, "nothing given up yet");
+        assert_eq!(there_and_back(&mut c), [0], "the grant alone");
+        assert_eq!(seq(&c), 2);
+        assert_eq!(sent(&mut c, now), None, "once");
+        there_and_back(&mut c);
+        assert_eq!(seq(&c), 3);
+
+        let mut d = member(3);
+        in_area(&mut d, 3);
+        assert_eq!((seq(&c), seq(&d)), (3, 0), "the newcomer is granted nothing of it, and the number stands");
+        there_and_back(&mut c);
+        assert_eq!((seq(&c), seq(&d)), (4, 0), "the owner");
+        in_area(&mut d, 1);
+        there_and_back(&mut d);
+        assert_eq!((seq(&c), seq(&d)), (4, 0), "not the owner: nothing");
     }
 
     fn join_with_world(world: ServedWorld, team0_set: Option<&[u16]>, image: &[u8]) -> Option<Vec<u8>> {

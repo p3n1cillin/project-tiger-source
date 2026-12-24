@@ -906,6 +906,14 @@ pub struct PublicHost {
     serving_grown: bool,
     /// The bubble count the join grant covers, kept for the re-sent lists.
     join_bubbles: Option<usize>,
+    /// The areas the client's game gave up (udt 32) and has not come back to, a bit each; the slice set of its last
+    /// udt 21; the times each area was granted again; and those grants not sent yet.
+    gave_up: u64,
+    set: Option<Option<u32>>,
+    renewals: BTreeMap<usize, u16>,
+    renew_due: u64,
+    /// When a grant that could not be sent is tried again.
+    renew_retry: Option<Instant>,
 }
 
 impl std::fmt::Debug for PublicHost {
@@ -957,6 +965,11 @@ impl PublicHost {
             last_current: None,
             serving_grown: false,
             join_bubbles: None,
+            gave_up: 0,
+            set: None,
+            renewals: BTreeMap::new(),
+            renew_due: 0,
+            renew_retry: None,
         }
     }
 
@@ -979,11 +992,69 @@ impl PublicHost {
             return None;
         }
         let grant = self.grant_held_back.take()?;
+        let grant = self.renewed(grant);
         self.guest = false;
+        self.renew_due = 0;
         if let Some(b) = self.last_built.as_mut() {
             b.authority = Some(grant.clone());
         }
         Some(self.personal.as_ref().ok_or("no encoder on this public host".to_string()).and_then(|encode| encode(Some(grant), &[])))
+    }
+
+    /// udt 32: the client's game gave `block` up and takes it again only on a new sequence number
+    /// (`crate::shared_scripts`, #1306).
+    pub fn gave_up(&mut self, block: u8) {
+        if self.is_public_instance() && block < 64 {
+            self.gave_up |= 1 << block;
+        }
+    }
+
+    /// The client's udt 21: back in an area it gave up, that area is due again with its next sequence number.
+    pub fn on_area_report(&mut self, udt21: &[u8]) {
+        let Some(set) = crate::shared_scripts::current_set(udt21) else { return };
+        if self.set.replace(set) == Some(set) {
+            return;
+        }
+        let Some(block) = set.map(|set| set >> 3).filter(|b| *b < 64 && self.gave_up >> b & 1 == 1) else { return };
+        self.gave_up &= !(1 << block);
+        self.renew_due |= 1 << block;
+        let count = self.renewals.entry(block as usize).or_default();
+        *count = count.saturating_add(1);
+    }
+
+    /// One area due again and its frame of authority alone (the caller stamps it, `init = 0`). None for a
+    /// guest. One that is not sent goes back through [`Self::renewal_failed`].
+    pub fn take_renewal(&mut self, now: Instant) -> Option<(usize, Result<Vec<u8>, String>)> {
+        if self.guest || self.renew_due == 0 || self.renew_retry.is_some_and(|t| now < t) {
+            return None;
+        }
+        let block = self.renew_due.trailing_zeros() as usize;
+        self.renew_due &= self.renew_due - 1;
+        let machine = crate::row_encoders::machine_of_identity(&self.identity.identity)?;
+        // Only what the join grant covered.
+        self.join_bubbles.filter(|n| block < *n)?;
+        let table = self.renewed(d1_oracle::sensor::SensorAuthority::grant(machine, [block], 1, false));
+        tracing::info!("⭐ public instance {:#018x}: the client gave up area {block} and is in it again: granted again", self.host_id);
+        Some((block, self.encode_authority(table)))
+    }
+
+    /// The grant of `block` was not sent: due again in a second (later every half minute), with the same number.
+    pub fn renewal_failed(&mut self, block: usize, now: Instant) {
+        self.renew_due |= 1 << block;
+        let again = self.renew_retry.is_some_and(|t| now < t + std::time::Duration::from_secs(60));
+        let wait = if again { 30 } else { 1 };
+        self.renew_retry = Some(now + std::time::Duration::from_secs(wait));
+    }
+
+    /// `table` with the sequence number each area stands at: a list sent again must not go back.
+    fn renewed(&self, mut table: d1_oracle::sensor::SensorAuthority) -> d1_oracle::sensor::SensorAuthority {
+        for (&block, &count) in &self.renewals {
+            let e = 4 + 12 * block + 8;
+            if let Some(seq) = table.image.get_mut(e..e + 2).filter(|_| table.changed >> block & 1 == 1) {
+                seq.copy_from_slice(&count.saturating_add(1).to_le_bytes());
+            }
+        }
+        table
     }
 
     /// Put this connection's record back to the default and tell the shared list, once: a leave
@@ -1078,13 +1149,15 @@ impl PublicHost {
     /// not this connection's own frame (the shared one, a phase file's) or nothing is routed to
     /// it; the caller then keeps the plain repeat and [`Self::mark_routed_resend`].
     pub fn repeat_frame(&mut self, served: &[u8]) -> Option<Vec<u8>> {
-        if !self.routed.registered() {
+        if !self.routed.registered() && self.renewals.is_empty() {
             return None;
         }
         let encode = self.personal.clone()?;
         let built = self.last_built.as_ref().filter(|b| b.frame == served)?;
-        let (authority, mut clients) = (built.authority.clone(), built.clients.clone());
-        self.routed.overlay(self.host_id, &mut clients);
+        let (authority, mut clients) = (built.authority.clone().map(|a| self.renewed(a)), built.clients.clone());
+        if self.routed.registered() {
+            self.routed.overlay(self.host_id, &mut clients);
+        }
         match encode(authority, &clients) {
             Ok(frame) => Some(frame),
             Err(e) => {
@@ -1490,6 +1563,8 @@ impl PublicHost {
         }
         let role = role_of_join(join_request);
         self.role = Some(role);
+        // A new instance grants from 1 again.
+        (self.gave_up, self.set, self.renewals, self.renew_due, self.renew_retry) = (0, None, BTreeMap::new(), 0, None);
         self.character = character_of_join(join_request);
         self.identity = identity_of_join(join_request);
         crate::rewards::remember_identity(&self.identity);
@@ -1547,7 +1622,7 @@ impl PublicHost {
         let identity = self.identity.identity.clone();
         let authority = crate::row_encoders::machine_of_identity(&identity)
             .zip(bubbles)
-            .map(|(m, n)| d1_oracle::sensor::SensorAuthority::join_grant(m, n));
+            .map(|(m, n)| self.renewed(d1_oracle::sensor::SensorAuthority::join_grant(m, n)));
         let authority = if self.guest {
             self.grant_held_back = authority;
             None
@@ -1582,9 +1657,7 @@ impl PublicHost {
         }
         match encode(authority.clone(), &clients) {
             Ok(frame) => {
-                if self.routed.registered() {
-                    self.last_built = Some(LastBuilt { authority: authority.clone(), clients: clients.clone(), frame: frame.clone() });
-                }
+                self.last_built = Some(LastBuilt { authority: authority.clone(), clients: clients.clone(), frame: frame.clone() });
                 tracing::info!(
                     "⭐ public instance {host_id:#018x}: the client's own frame: {}, and its player record (F32)",
                     if authority.is_some() { "the join grant" } else if self.guest { "no grant (another member runs the world)" } else { "no grant (no bubble count)" }

@@ -8895,7 +8895,7 @@ pub(crate) mod tests {
     }
 
     /// A film's end moves the game inside its area: it gives the area up (udt 32) and is granted it again when it
-    /// arrives, alone or with another member. An area it gives up by leaving it is not.
+    /// arrives, alone or with another member. An area it gives up by leaving it is granted when it comes back.
     #[test]
     fn an_area_given_up_by_a_move_inside_it_is_granted_again() {
         use crate::shared_scripts::SharedScripts;
@@ -8923,7 +8923,11 @@ pub(crate) mod tests {
             };
             let first = step(&[slice(25)]);
             assert_eq!(step(&[slice(26)]), first, "nothing given up");
-            assert_eq!(step(&[gave_up(3), slice(33), slice(26)]), first, "area 3 left for area 4");
+            assert_eq!(step(&[gave_up(3), slice(33)]), first, "area 3 left for area 4");
+            // Vault of Glass, 24 Dec: an area left and come back to stayed silent unless granted again.
+            let back = [first[0] + 1, first[1]];
+            assert_eq!(step(&[slice(26)]), back, "back in area 3, {members} member(s)");
+            let first = back;
             let nothing = || ClientMessage::ClientAuthoritativeDataUpdate { struct_image: vec![0; 0x220] };
             assert_eq!(step(&[gave_up(3), nothing(), slice_unnamed(0), slice(26)]), first, "a last report from where it still is");
             assert_eq!(step(&[slice(25)]), [first[0] + 1, first[1]], "{members} member(s)");

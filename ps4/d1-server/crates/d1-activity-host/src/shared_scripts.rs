@@ -35,7 +35,7 @@
 //! Off (shared instances unset), each connection's handle is its own bridge, the instance of one
 //! member, and nothing changes.
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Instant;
 
@@ -93,7 +93,7 @@ struct Areas {
     /// The blocks each member was ever granted: only those need taking away.
     told: BTreeMap<u64, u128>,
     /// The slice set each member last reported (None between two), and the areas its game has given up (udt 32, a bit
-    /// each) since it came there.
+    /// each) and not yet come back to.
     set: BTreeMap<u64, Option<u32>>,
     gave_up: BTreeMap<u64, u64>,
     /// The area each member last reported, and its machine id.
@@ -147,6 +147,13 @@ impl Areas {
         changed
     }
 
+    /// Give `block` its next sequence number, if `member` owns it; whether it did.
+    fn renew(&mut self, member: u64, block: usize) -> bool {
+        let Some((_, seq)) = self.owner.get_mut(&block).filter(|(owner, _)| *owner == member) else { return false };
+        *seq = seq.wrapping_add(1).max(1);
+        true
+    }
+
     /// `member`'s table: its areas, and those taken from it. None when it was never granted any.
     fn table(&self, member: u64) -> Option<SensorAuthority> {
         let (base, told) = (self.base.as_ref()?, *self.told.get(&member)?);
@@ -186,21 +193,25 @@ struct Shared {
     areas: Areas,
     /// Two or more members shared the instance: the areas are granted by member.
     split: bool,
-    /// Two or more members were served the instance's unscripted world.
+    /// The instance's unscripted world has its table from [`ScriptHandle::cast_table`]: two or more
+    /// members were served it, or a member came back to an area of it that its game had given up.
     cast: bool,
+    /// Such areas of an unscripted world (member, area), due their next number.
+    renewals: BTreeSet<(u64, usize)>,
 }
 
 impl Shared {
-    /// A game that moves between two slice sets of one area (a film's end) gives the area up on the way out and does
-    /// not take it back by itself: from then on nothing in it lives, no enemy and no door (over 300 such moves in the
-    /// hosted logs, none with a squad report until the player had left the area and come back). It gets it again.
+    /// A game that moves between two slice sets of one area (a film's end), or leaves an area, gives it up and does
+    /// not take it back by itself: from then on nothing in it lives, no enemy and no door (over 300 such moves inside
+    /// an area in the hosted logs; and an area left and come back to stayed silent). It gets it again.
     fn renew(&mut self, member: u64, block: usize) {
         let granted = if !self.bridge.scripted() {
+            // A social space: [`ScriptHandle::cast_table`] has its table, and may not have loaded it yet.
+            self.renewals.insert((member, block));
             false
         } else if !self.split {
             self.bridge.renew_authority(member, block)
-        } else if let Some((_, seq)) = self.areas.owner.get_mut(&block).filter(|(owner, _)| *owner == member) {
-            *seq = seq.wrapping_add(1).max(1);
+        } else if self.areas.renew(member, block) {
             self.areas.table(member).map(|table| self.bridge.grant(member, table)).is_some()
         } else {
             false
@@ -280,7 +291,7 @@ impl std::fmt::Debug for ScriptHandle {
 impl ScriptHandle {
     /// A bridge of its own: the instance has one member.
     pub fn solo(bridge: ScriptBridge) -> Self {
-        let shared = Arc::new(Mutex::new(Shared { bridge, outboxes: BTreeMap::new(), next: 0, players: BTreeMap::new(), areas: Areas::default(), split: false, cast: false }));
+        let shared = Arc::new(Mutex::new(Shared { bridge, outboxes: BTreeMap::new(), next: 0, players: BTreeMap::new(), areas: Areas::default(), split: false, cast: false, renewals: BTreeSet::new() }));
         Self::attach(shared)
     }
 
@@ -347,6 +358,7 @@ impl ScriptHandle {
                     s.areas.machines.insert(member, machine.try_into().unwrap());
                     s.areas.gave_up.remove(&member);
                     s.areas.set.remove(&member);
+                    s.renewals.retain(|(m, _)| *m != member);
                 }
             }
             if let ClientMessage::Other { user_defined_type: 32, struct_image } = msg {
@@ -356,8 +368,10 @@ impl ScriptHandle {
             }
             if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
                 if let Some(set) = current_set(struct_image).filter(|set| s.areas.set.insert(member, *set) != Some(*set)) {
+                    // Only this area's bit: the one it left is owed until it is back there.
                     if let Some(block) = set.map(|set| set >> 3) {
-                        if s.areas.gave_up.remove(&member).is_some_and(|areas| areas >> block & 1 == 1) {
+                        if let Some(areas) = s.areas.gave_up.get_mut(&member).filter(|areas| **areas >> block & 1 == 1) {
+                            *areas &= !(1 << block);
                             s.renew(member, block as usize);
                         }
                     }
@@ -384,17 +398,23 @@ impl ScriptHandle {
     }
 
     /// The areas this member runs of an unscripted `world` whose list grants `base` (a social
-    /// space). `None`: the world was never shared, so the list goes out as built, table and all.
+    /// space). `None`: the world was never shared and no given-up area was come back to, so the
+    /// list goes out as built, table and all.
     /// `Some(None)`: it is shared and nothing was ever granted to this member.
     pub fn cast_table(&self, world: u64, base: &SensorAuthority) -> Option<Option<SensorAuthority>> {
         let member = self.member;
         self.with(|s| {
-            s.cast |= s.outboxes.len() > 1;
+            s.cast |= s.outboxes.len() > 1 || !s.renewals.is_empty();
             if !s.cast {
                 return None;
             }
             let present: Vec<u64> = s.outboxes.keys().copied().collect();
             s.areas.load(world, base, *present.first()?);
+            for (m, block) in std::mem::take(&mut s.renewals) {
+                if s.areas.renew(m, block) {
+                    tracing::info!("⭐ shared scripts: member {m} gave up area {block} and is in it again: granted again");
+                }
+            }
             s.areas.settle(&present);
             Some(s.areas.table(member))
         })
