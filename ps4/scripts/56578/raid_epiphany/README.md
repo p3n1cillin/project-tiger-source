@@ -188,3 +188,18 @@ thread, every assist logged.
 ## A party already past the spot (ours)
 
 Ours: phases 1, 2, 5, 7 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- `raid_epiphany_ring_of_blood`, `sc_hall`: off `fire_floor.remove_fire_debuff_toggle`, `fire_floor.safe_area_back_toggle`, `fire_floor.safe_area_left_toggle`, `fire_floor.safe_area_right_toggle`, `fire_floor.safe_area_middle_toggle`, `fire_floor.safe_area_bottom_toggle`
+- `raid_epiphany_ring_of_blood`, `sc_hall` after `teleporter_source.create()`: on `fire_floor.remove_fire_debuff_toggle`; off `fire_floor.fire_floor_back_toggle`, `fire_floor.fire_floor_left_toggle`, `fire_floor.fire_floor_right_toggle`, `fire_floor.fire_floor_middle_toggle`, `fire_floor.fire_floor_bottom_toggle`, `fire_floor.center_left_toggle`, `fire_floor.center_right_toggle`, `fire_floor.bottom_left_toggle`, `fire_floor.bottom_right_toggle`, `fire_floor.stairs_left_toggle`, `fire_floor.stairs_right_toggle`, `fire_floor.top_volume_toggle`
+- phase 3, `main` after `sleep_until(light_deposits >= deposits_needed and dark_deposits >= deposits_needed)`: off `control_phase.t_damage_dark`, `control_phase.t_damage_light`
+- `raid_epiphany_control`, `begin`: on `toggle_apply_dark`, `toggle_apply_light`
+- `raid_epiphany_control`, `reveal_chest`: off `toggle_apply_dark`, `toggle_apply_light`
+- `raid_epiphany_knight_boss`, `sc_warpriest` after `boss_dead = true`: off `t_phylactery_kill_volume`
+- not ordered, a damage zone, and whether somebody stands in it at that moment is not known: `control_phase.t_damage_dark` on, `control_phase.t_damage_light` on, `t_phylactery_kill_volume` on
+- not ordered, a fire floor the party walks on, whose cycle no script of ours runs: `fire_floor.fire_floor_back_toggle` on, `fire_floor.fire_floor_left_toggle` on, `fire_floor.fire_floor_right_toggle` on, `fire_floor.fire_floor_middle_toggle` on, `fire_floor.fire_floor_bottom_toggle` on, `fire_floor.center_left_toggle` on, `fire_floor.center_right_toggle` on, `fire_floor.bottom_left_toggle` on, `fire_floor.bottom_right_toggle` on, `fire_floor.stairs_left_toggle` on, `fire_floor.stairs_right_toggle` on, `fire_floor.top_volume_toggle` on

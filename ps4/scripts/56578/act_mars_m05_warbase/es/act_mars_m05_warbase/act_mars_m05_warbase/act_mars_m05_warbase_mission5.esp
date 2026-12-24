@@ -18,6 +18,8 @@ nav_point ap_gatehouse_wall
 act_mars_m05_warbase_objective_nav pf_objective_button_door
 act_mars_m05_warbase_interact pf_placement_button_door
 encounter_handle enc_gatehouse_m05
+trigger_volume sv_mars_m5_gatehouse_climax_so
+trigger_group tg_mars_m5_gatehouse_climax_so bind(sv_mars_m5_gatehouse_climax_so)
 
 script init(): pass
 
@@ -27,6 +29,7 @@ def user_import():
     pf_placement_button_door.bind_listener("0x5B54C09C")
 
 script main():
+    tg_mars_m5_gatehouse_climax_so.activate()
     enc_gatehouse_m05.place_doors()
     pf_trigger_wall.announce()
     sleep_until(pf_trigger_wall.reached())
@@ -45,3 +48,4 @@ script main():
     enc_gatehouse_m05.begin_ambush_door()
     sleep_until(enc_gatehouse_m05.ambush_door_opened())
     pf_objective_button_door.finish()
+    tg_mars_m5_gatehouse_climax_so.deactivate()

@@ -5,12 +5,13 @@
 // recorded_data.mjs): each row is created and set to position 1 at the start of its phase, and is never set back. Every
 // generator calls applyRecorded() after writing, as with arrival.mjs; it also edits the hand-written worlds, and running it
 // again changes nothing. Needs the content export (D1_BUNDLES_DIR) for the row kinds; a world without one is left alone.
+// It writes the volume switches of ZONE_SITES the same way: each trigger group bound to its volume, on or off at its moment.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES } from "./recorded_data.mjs";
+import { ENTRANCES, AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES, ZONE_LEFT_OUT, ZONE_SITES, ZONES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
@@ -49,7 +50,8 @@ function counts() {
 function declare(text, line, name) {
   if (new RegExp(`^(static_array<\\w+, \\d+>|[a-z_0-9]+) ${name}( |$)`, "m").test(text)) return text;
   const lines = text.split("\n");
-  const code = lines.findIndex((l) => /^(def|script|@startup|@hard_wipe)\b/.test(l));
+  // @hard_wipe() ends the declarations only right before a script; where it heads them it stays first
+  const code = lines.findIndex((l, i) => /^(def|script|@startup)\b/.test(l) || l.startsWith("@hard_wipe") && /^(def|script)\b/.test(lines[i + 1] ?? ""));
   let at = code < 0 ? lines.length : code;
   while (at > 0 && lines[at - 1].trim() === "") at -= 1;
   lines.splice(at, 0, line);
@@ -265,6 +267,120 @@ function applyWorld(out, world, variant, sites, rows, area) {
   return missions;
 }
 
+// the volume of each recorded row of a world: row -> "volume", and the states the recording switched it to
+export const zonesOf = (world) => new Map(Object.values(ZONES[world] ?? {}).flatMap((list) => list.split(" ").map((entry) => {
+  const [row, rest] = entry.split("=");
+  const [volume, states] = rest.split(":");
+  return [row, { volume, states }];
+})));
+
+// why a recorded switch is not ordered, or undefined
+export const zoneReason = (world, row, state) =>
+  Object.entries(ZONE_LEFT_OUT).find(([, list]) => list.split(" ").includes(`${world}:${row}:${state}`))?.[0];
+
+// declares `group` bound to `volume`, taking the place of a declaration that names no volume
+function bound(text, group, volume) {
+  const withVolume = new RegExp(`^trigger_volume ${volume}$`, "m").test(text) ? "" : `trigger_volume ${volume}\n`;
+  const plain = new RegExp(`^trigger_group ${group}$`, "m");
+  if (plain.test(text)) return text.replace(plain, `${withVolume}trigger_group ${group} bind(${volume})`);
+  if (new RegExp(`^trigger_group ${group} bind\\(`, "m").test(text)) return text;
+  if (withVolume) text = declare(text, `trigger_volume ${volume}`, volume);
+  return declare(text, `trigger_group ${group} bind(${volume})`, group);
+}
+
+// puts the statements `lines` after the line `after` of the script or method `name` (none: first), unless it has them; a
+// method that is not there is written
+function inBody(text, name, after, lines) {
+  const all = text.split("\n");
+  let start = all.findIndex((l) => new RegExp(`^(def|script) ${name}\\(`).test(l));
+  if (start < 0) {
+    if (name === "main" || after) throw new Error(`no script ${name}`);
+    return `${text.replace(/\n+$/, "")}\n\n# volume switches as a recording of the original does them\ndef ${name}():\n${lines.map((l) => `    ${l}`).join("\n")}\n`;
+  }
+  let end = start + 1;
+  while (end < all.length && (all[end].trim() === "" || /^\s/.test(all[end]))) end += 1;
+  const body = all.slice(start + 1, end).map((l) => l.trim());
+  const found = after ? body.indexOf(after) : -1;
+  if (after && found < 0) throw new Error(`no ${after} in ${name}`);
+  const indent = found < 0 ? "    " : /^\s*/.exec(all[start + 1 + found])[0];
+  all.splice(start + 2 + found, 0, ...lines.filter((l) => !body.includes(l)).map((l) => indent + l));
+  return all.join("\n");
+}
+
+// ENTRANCES: the command script among the file's declarations, and the member given it after our step
+function applyEntrances(out, world, variant) {
+  for (const [, file, script, after, member, sequence, seconds] of ENTRANCES.filter(([w]) => w === world)) {
+    edit(path.join(out, world, "es", variant, variant, `${file}.es`), (text) => {
+      const name = `cs_entrance_${member.slice(member.indexOf("__") + 2)}`;
+      if (text.includes(`command_script ${name}():`)) return text;
+      const all = declare(text, `\n# his entrance, as a recording of the original orders it\ncommand_script ${name}():\n    scripted_sequence("${sequence}")`, name).split("\n");
+      const start = all.findIndex((l) => l.startsWith(`script ${script}():`));
+      const at = start < 0 ? -1 : all.findIndex((l, i) => i > start && l.trim() === after);
+      if (at < 0) throw new Error(`no ${after} in script ${script}`);
+      all.splice(at + 1, 0, `    sleep(${seconds})`, `    ${member}.execute(${name}())`);
+      return all.join("\n");
+    });
+  }
+}
+
+// ZONE_SITES: binds each row to its volume and writes the switches, in one folder of scripts of a world
+function applyZones(out, world, variant) {
+  const top = path.join(out, world, "es", variant);
+  const rows = zonesOf(world);
+  for (const [, file, script, after, on, off, call] of ZONE_SITES.filter(([w]) => w === world)) {
+    const mission = typeof file === "number";
+    const target = path.join(top, variant, mission ? `${variant}_mission${file}.esp` : `${file}.es`);
+    const list = (names, verb) => names.split(" ").filter(Boolean).map((row) => [row, mission ? row.slice(row.indexOf(".") + 1) : row, verb]);
+    const orders_ = [...list(on, "activate"), ...list(off, "deactivate")];
+    edit(target, (text) => {
+      for (const [row, ref] of orders_) {
+        const { volume } = rows.get(row);
+        const dot = ref.lastIndexOf(".");
+        if (dot < 0) {
+          text = bound(text, ref, volume);
+          continue;
+        }
+        // a prefab's row: its class gets the two members
+        const prefix = ref.slice(0, dot);
+        const cls = new RegExp(`^(\\w+) ${prefix}$`, "m").exec(text)?.[1] ?? `${variant}_rec_${prefix}`;
+        const esu = path.join(top, `${cls}.esu`);
+        if (!existsSync(esu)) writeFileSync(esu, `${HDR}#\n# es\\${variant}\\${cls}.esu\n#\n# The rows ${prefix}.* that are written only to be switched.\n`);
+        edit(esu, (member) => `${bound(member.replace(/\n+$/, ""), ref.slice(dot + 1), volume).replace(/\n+$/, "")}\n`);
+        text = declare(text, `${cls} ${prefix}`, prefix);
+      }
+      return inBody(text, script, after, orders_.map(([, ref, verb]) => `${ref}.${verb}()`));
+    });
+    if (!call) continue;
+    const [num, anchor] = call;
+    edit(path.join(top, variant, `${variant}_mission${num}.esp`), (text) => inBody(addHandle(text, file), "main", anchor, [`${file}.${script}()`]));
+  }
+}
+
+const ZONE_HEAD = "## Volume switches taken from a recording of the original";
+
+function zoneNote(out, world) {
+  const file = path.join(out, world, "README.md");
+  const sites = ZONE_SITES.filter(([w]) => w === world);
+  if (!sites.length || !existsSync(file)) return;
+  edit(file, (text) => {
+    const code = (names) => names.split(" ").map((n) => `\`${n}\``).join(", ");
+    const lines = sites.map(([, f, script, after, on, off, call]) => {
+      const where = call ? `after \`${call[1]}\` in phase ${call[0]}`
+        : `${typeof f === "number" ? `phase ${f}` : `\`${f}\``}, \`${script}\`${after ? ` after \`${after}\`` : ""}`;
+      return `- ${where}: ${[on && `on ${code(on)}`, off && `off ${code(off)}`].filter(Boolean).join("; ")}`;
+    });
+    const left = Object.entries(ZONE_LEFT_OUT).flatMap(([why, list]) => {
+      const mine = list.split(" ").filter((e) => e.startsWith(`${world}:`)).map((e) => e.split(":"));
+      return mine.length ? [`- not ordered, ${why}: ${mine.map(([, row, state]) => `\`${row}\` ${state === "1" ? "on" : "off"}`).join(", ")}`] : [];
+    });
+    const block = `${ZONE_HEAD}\n\nKill, damage and respawn zones (trigger groups), written by \`tools/script-host/tools/strike-gen/recorded.mjs\`, each with its\nvolume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity\nonce its row settings are wanted (\`D1_AH_SCRIPTS_HOP_ONS\`).\n\n${[...lines, ...left].join("\n")}\n`;
+    const at = text.indexOf(ZONE_HEAD);
+    if (at < 0) return `${text.replace(/\n+$/, "")}\n\n${block}`;
+    const next = text.indexOf("\n## ", at + ZONE_HEAD.length);
+    return text.slice(0, at) + block + (next < 0 ? "" : text.slice(next));
+  });
+}
+
 function note(out, world, sites, missions) {
   const file = path.join(out, world, "README.md");
   if (!existsSync(file)) return;
@@ -285,15 +401,20 @@ function note(out, world, sites, missions) {
 
 export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
   const exports = process.env.D1_BUNDLES_DIR ?? process.argv[2];
-  for (const world of new Set([...SITES, ...AT_AREA].map(([w]) => w))) {
+  for (const world of new Set([...SITES, ...AT_AREA, ...ZONE_SITES, ...ENTRANCES].map(([w]) => w))) {
     const file = path.join(exports ?? "", `${world}.json`);
     if (!existsSync(path.join(out, world, "es")) || !existsSync(file)) continue;
     const rows = new Map(JSON.parse(readFileSync(file, "utf8")).bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle >>> 0}:${r.name}`, r.typeId])));
     const sites = SITES.filter(([w]) => w === world);
     let missions = [];
     // Prison of Elders has a folder of scripts for each of its levels
-    for (const variant of readdirSync(path.join(out, world, "es")).filter((v) => v.startsWith(world))) missions = applyWorld(out, world, variant, sites, rows, AT_AREA.filter(([w]) => w === world));
+    for (const variant of readdirSync(path.join(out, world, "es")).filter((v) => v.startsWith(world))) {
+      if (sites.length || AT_AREA.some(([w]) => w === world)) missions = applyWorld(out, world, variant, sites, rows, AT_AREA.filter(([w]) => w === world));
+      applyZones(out, world, variant);
+      applyEntrances(out, world, variant);
+    }
     if (sites.length) note(out, world, sites, missions);
+    zoneNote(out, world);
   }
 }
 

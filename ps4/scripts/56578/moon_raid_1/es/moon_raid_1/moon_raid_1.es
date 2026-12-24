@@ -61,19 +61,26 @@ script ss_crystal_room():
     dark_lens.raise()
     barriers.raise()
     shut = false
+    glass = false
     while true:
         want = raid1_lens_finale.sealed
+        pane = raid1_lens_finale.sealed or raid1_lens_finale.risen
         if raid1_lens_council.here and not raid1_lens_finale.here:
             want = raid1_lens_council.sealed
+            pane = not raid1_lens_council.silenced
         if want != shut:
             shut = want
             barriers.shut(shut)
+        if pane != glass:
+            glass = pane
+            barriers.glass(glass)
         sleep(0.25)
 
 @startup()
 script ss_crota():
     risen = false
     lit = false
+    ready = false
     while true:
         if raid1_lens_finale.risen != risen:
             risen = raid1_lens_finale.risen
@@ -81,10 +88,13 @@ script ss_crota():
                 dark_lens.throne_breaks()
             else:
                 dark_lens.throne_stands()
-        if raid1_lens_finale.lit != lit:
+        if raid1_lens_finale.lit != lit or raid1_lens_finale.here != ready:
             lit = raid1_lens_finale.lit
+            ready = raid1_lens_finale.here
             if lit:
                 crystal.wake_up()
+            elif ready:
+                crystal.ready()
             else:
                 crystal.rest()
         sleep(0.25)
