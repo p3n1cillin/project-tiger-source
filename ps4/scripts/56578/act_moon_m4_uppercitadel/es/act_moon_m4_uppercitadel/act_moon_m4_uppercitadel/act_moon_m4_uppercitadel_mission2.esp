@@ -15,6 +15,7 @@
 act_moon_m4_uppercitadel_goto_nav pf_objective_hellmouth_henge_goto
 act_moon_m4_uppercitadel_objective_nav pf_objective_hellmouth_henge_kill
 encounter_handle enc_hellmouth_amb1
+encounter_handle enc_uppercitadel_m4
 encounter_handle bundle_861cc3e2  # recorded sequences
 
 script init(): pass
@@ -27,7 +28,8 @@ script main():
     pf_objective_hellmouth_henge_goto.finish()
     pf_objective_hellmouth_henge_kill.announce()
     enc_hellmouth_amb1.begin_henge()
-    sleep_until(enc_hellmouth_amb1.henge_cleared())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(enc_hellmouth_amb1.henge_cleared() or enc_uppercitadel_m4.passed())
     pf_objective_hellmouth_henge_kill.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

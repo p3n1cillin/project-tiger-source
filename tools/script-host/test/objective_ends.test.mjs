@@ -14,8 +14,8 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scri
 
 // world, phase file number, objective, the event, the seconds after it, what is waited on instead when the event was never reported
 const ENDS = [
-  ["mars_portal_2", 1, "pf_obj_mesa_garage", "enc_gatehouse_portal2.begin_cave()", 3.2, "enc_gatehouse_portal2.cave_cleared()"],
-  ["mars_portal_2_com01", 1, "pf_obj_mesa_garage", "enc_gatehouse_portal2_com01.begin_cave()", 3.2, "enc_gatehouse_portal2_com01.cave_cleared()"],
+  ["mars_portal_2", 1, "pf_obj_mesa_garage", "enc_gatehouse_portal2.begin_cave()", 3.2, "enc_gatehouse_portal2.cave_cleared() or enc_gatehouse_outer_portal2.passed()"],
+  ["mars_portal_2_com01", 1, "pf_obj_mesa_garage", "enc_gatehouse_portal2_com01.begin_cave()", 3.2, "enc_gatehouse_portal2_com01.cave_cleared() or enc_gatehouse_outer_portal2_com01.passed()"],
   ["strike_tracker", 2, "pf_bring_charge", "strike_tracker_southerntides.open_last_gate()", 0],
   ["act_cosmo_m1_dome_a", 1, "obj_m1_o1b", "sleep_until(enc_dome_a_m1.placement_used())", 7],
 ];

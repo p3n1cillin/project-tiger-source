@@ -455,6 +455,10 @@ script sc_chainroom():
 def chainroom_cleared():
     return chainroom_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_overlook_support1.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

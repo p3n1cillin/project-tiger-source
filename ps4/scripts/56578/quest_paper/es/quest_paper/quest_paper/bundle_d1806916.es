@@ -183,3 +183,7 @@ script sc_action():
 
 def action_cleared():
     return action_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return _sq_enc_1_hydra.area_passed()

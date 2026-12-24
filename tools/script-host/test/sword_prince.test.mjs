@@ -27,7 +27,7 @@ const AHEAD = ["sq_overlook_support1", "sq_overlook_support3", "sq_chainroom_mel
 describe("The Sword of Crota henge kill script text", () => {
   it("places the henge waves and waits on them, with no 10 s stand-in", () => {
     const t = read(`${W}_mission2.esp`);
-    assert.match(t, /enc_hellmouth_amb1\.begin_henge\(\)\s+sleep_until\(enc_hellmouth_amb1\.henge_cleared\(\)\)/);
+    assert.match(t, /enc_hellmouth_amb1\.begin_henge\(\)\s+(?:#.*\s+)?sleep_until\(enc_hellmouth_amb1\.henge_cleared\(\) or enc_uppercitadel_m4\.passed\(\)\)/);
     assert.ok(!/sleep\(10\)/.test(t));
   });
   it("never carries on the prince's wave", () => {

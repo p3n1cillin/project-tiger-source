@@ -164,6 +164,10 @@ script sc_pocket():
     place_squads([sq_gate03_goblins_b], [])
     pocket_done = true
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_north_tides_hydra.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

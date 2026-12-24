@@ -185,3 +185,7 @@ def place_anchors():
     arm_squad(sq_cloud04)
     sq_cloud04.set_task("0x467E1EA9")  # ours (name match)
     sq_cloud04.place()
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_dummies.area_passed()

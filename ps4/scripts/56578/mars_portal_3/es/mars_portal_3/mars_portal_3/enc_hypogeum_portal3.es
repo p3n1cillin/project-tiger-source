@@ -262,6 +262,10 @@ script sc_adds():
 def boss_dead():
     return boss_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_entry_probe.area_passed()
+
 # objects a recording of the original has from the moment the area loads: made as the mission starts
 def make_area():
     vex_warp_gate_portal_a_1.create()

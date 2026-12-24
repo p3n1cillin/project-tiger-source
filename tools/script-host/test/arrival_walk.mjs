@@ -16,7 +16,7 @@ const groupOf = (name) => (name.startsWith("0x") ? Number(name) : /^bundle_[0-9a
 export const worlds = existsSync(SCRIPTS) ? readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es", w, `${w}.es`))) : [];
 const SPOT = /^[\w.\[\]]+\.(reached|is_triggered|was_entered|test_any_inside)\(\)$/;
 
-// Every phase: its place waits, and the bundles of the first later area that lies past them and proves itself. A bundle proves nothing
+// Every phase: its place waits, the lines of its main() with a proof each (`lines`, `proofs`), and the bundles of the first later area that lies past them and proves itself. A bundle proves nothing
 // when an earlier phase's area or the slice the spot lies in loads it, or when the party may already be in a slice that loads it: the
 // script, up to the phase's last spot wait (earlier phases included), uses a bundle beyond its phase's areas, which the client serves
 // only from such a slice. `proof` is empty when there is none.
@@ -50,13 +50,14 @@ export function phasesOf(world) {
       for (const line of some) {
         // an arrival term is what this rule decides, not evidence. Nor is a recorded order (recorded.mjs): the original gives some of
         // them for a bundle the party's slice does not load (The Undying Mind's hypogeum doors, from the lower garden)
-        for (const [, word] of line.replace(/( or )?\b\w+\.entered\(\)|\b\w+\.(?:make|open)_recorded(?:_\d+)?\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
+        for (const [, word] of line.replace(/( or )?\b\w+\.(?:entered|passed)\(\)|\b\w+\.(?:make|open)_recorded(?:_\d+)?\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
           if (own.has(word)) used.add(own.get(word).group);
           else if (rowBundles.get(word)?.size === 1) used.add([...rowBundles.get(word)][0]);
         }
       }
     };
     uses(lines.slice(0, last));
+    const before = new Set(used);
     const near = new Set(region.slice(0, i + 1).flatMap(loads));
     const inSpot = new Set(slices.find((s) => s.slice_set === spotSlice)?.bundles ?? []);
     for (const group of used) if (!near.has(group)) for (const s of slices) if (s.bundles.includes(group)) s.bundles.forEach((b) => inSpot.add(b));
@@ -70,11 +71,32 @@ export function phasesOf(world) {
       proof = [...own].filter(([, e]) => loads(region[j]).includes(e.group) && !earlier.has(e.group) && !inSpot.has(e.group)).map(([name]) => name);
       at = j + 1;
     }
-    return [{ phase: i + 1, proof, at: proof.length ? at : undefined, excluded, own, mission, path, waits }];
+    // the same for any other wait of main(): what the phases before and this one's lines up to it use is where the party may be
+    // The same answer for every line of main() (a wait on a fight, console or flag stands where the lines up to it put the party): the
+    // first later area that loads a bundle the party cannot be in yet. `loaded` is all that area loads.
+    const after = new Set(used);
+    const proofs = lines.map((_, k) => {
+      used.clear();
+      before.forEach((g) => used.add(g));
+      uses(lines.slice(0, k + 1));
+      const there = new Set(slices.find((s) => s.slice_set === spotSlice)?.bundles ?? []);
+      for (const group of used) if (!near.has(group)) for (const s of slices) if (s.bundles.includes(group)) s.bundles.forEach((b) => there.add(b));
+      for (let j = min - 1; j < region.length; j++) {
+        if (region[j].hash === here.hash) continue;
+        const earlier = new Set(region.slice(0, j).flatMap(loads));
+        const found = [...own].filter(([, e]) => loads(region[j]).includes(e.group) && !earlier.has(e.group) && !there.has(e.group)).map(([name]) => name);
+        if (found.length) return { proof: found, loaded: new Set(loads(region[j])) };
+      }
+      return { proof: [] };
+    });
+    used.clear();
+    after.forEach((g) => used.add(g));
+    return [{ phase: i + 1, proof, at: proof.length ? at : undefined, excluded, own, mission, path, waits, lines, proofs }];
   });
 }
 
-const mainLines = (mission) => mission.slice(mission.indexOf("script main():")).split(/\r?\n/).map((l) => l.replace(/\s*#.*$/, "").trim()).filter(Boolean);
+// (the recorded lines and sounds after it run beside it: a wait there holds nobody)
+const mainLines = (mission) => mission.slice(mission.indexOf("script main():")).split("\n# recorded sequences (")[0].split(/\r?\n/).map((l) => l.replace(/\s*#.*$/, "").trim()).filter(Boolean);
 
 // The waits of a phase's main() that wait for a spot: { cond, key (the spots' names), last (only spot or timed waits follow) }.
 export function placeWaits(mission, own) {
@@ -89,7 +111,7 @@ export function placeWaits(mission, own) {
   // every way out of the wait asks for a spot, alone or with something else (`spot.reached() and x.ready()`)
   const place = (line) => {
     const cond = /^sleep_until\((.*)\)$/.exec(line)?.[1];
-    const ways = cond?.split(" or ").filter((c) => !c.endsWith(".entered()"));
+    const ways = cond?.split(" or ").filter((c) => !/\.(entered|passed)\(\)$/.test(c));
     const spots = ways?.map((c) => c.split(" and ").find(spot));
     return spots?.length && spots.every(Boolean) ? { cond, key: spots.map((c) => c.replace(SPOT, (all) => all.slice(0, all.lastIndexOf(".")))).join("+") } : undefined;
   };
@@ -97,5 +119,22 @@ export function placeWaits(mission, own) {
   return waits.flatMap((line, k) => {
     const found = place(line);
     return found ? [{ ...found, last: waits.slice(k + 1).every(place) }] : [];
+  });
+}
+
+// The waits of a phase's main() that end by something in an area (a fight, console or flag of an encounter, or a console's use) and
+// could also end on arrival: untimed, not a spot wait, with a later area that does not load the encounter as well. { cond, key (what is
+// asked), areas (the encounters whose passed() or entered() the wait takes), proof }.
+export function fightWaits(phase) {
+  const spots = new Set(phase.waits.map((w) => `sleep_until(${w.cond})`));
+  return phase.lines.flatMap((line, k) => {
+    const cond = /^sleep_until\((.*)\)$/.exec(line)?.[1];
+    if (!cond || spots.has(line) || /cine|bookend/i.test(cond)) return [];
+    const asked = [...cond.matchAll(/(?<![\w.])(\w+)((?:\.\w+)+)\(/g)].map((m) => [m[1], m[2].split(".").pop()])
+      .filter(([who, what]) => what !== "entered" && what !== "passed" && (phase.own.has(who) || /(^|_)used$/.test(what)));
+    const { proof, loaded } = phase.proofs[k];
+    if (!asked.length || !proof.length || asked.every(([who]) => phase.own.has(who) && loaded.has(phase.own.get(who).group))) return [];
+    const areas = [...cond.matchAll(/(\w+)\.(?:entered|passed)\(\)/g)].map((m) => m[1]);
+    return [{ cond, key: asked.map((a) => a[1]).join("+"), areas, proof }];
   });
 }

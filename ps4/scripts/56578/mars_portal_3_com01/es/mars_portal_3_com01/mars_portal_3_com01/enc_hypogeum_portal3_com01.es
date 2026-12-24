@@ -385,6 +385,10 @@ def boss_dead():
 def make_area():
     vex_warp_gate_portal_a_1.create()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_entry_probe.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

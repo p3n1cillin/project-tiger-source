@@ -520,3 +520,7 @@ def open_recorded_1():
     d_door_hypogeum.set_device_position(1)
     d_door_lowergarden.create()
     d_door_lowergarden.set_device_position(1)
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_hypo.area_passed()

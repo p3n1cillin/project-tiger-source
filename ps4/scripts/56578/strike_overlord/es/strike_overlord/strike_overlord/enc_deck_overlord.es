@@ -163,6 +163,10 @@ def deck_cleared():
 def entered():
     return sq_performance01.area_entered()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_performance01.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

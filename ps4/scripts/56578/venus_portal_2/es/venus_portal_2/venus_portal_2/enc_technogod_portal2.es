@@ -309,6 +309,10 @@ script sc_boss_waves():
 def boss_dead():
     return boss_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_fallen_init.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

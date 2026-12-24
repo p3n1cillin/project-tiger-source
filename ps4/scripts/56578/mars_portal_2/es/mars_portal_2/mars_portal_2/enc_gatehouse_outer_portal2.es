@@ -169,6 +169,10 @@ script sc_arena():
 def arena_cleared():
     return arena_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_garage_anchor.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

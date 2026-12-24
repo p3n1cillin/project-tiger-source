@@ -25,7 +25,7 @@ const phase2 = readFileSync(join(SCRIPTS, W, "es", W, W, `${W}_mission2.esp`), "
 describe("The Black Garden, the valley (script text)", () => {
   it("the kill waits on the gate's defenders, not on the psions", () => {
     assert.match(phase2, /sleep_until\(sp_objective_goto\.reached\(\)\)\n {4}bundle_866b68df\.begin_gate\(\)/);
-    assert.match(phase2, /sp_objective_kill\.announce\(\)\n {4}sleep_until\(bundle_866b68df\.gate_cleared\(\)\)/);
+    assert.match(phase2, /sp_objective_kill\.announce\(\)\n(?: {4}#.*\n)? {4}sleep_until\(bundle_866b68df\.gate_cleared\(\) or enc_catacombs_m07\.passed\(\)\)/);
     assert.doesNotMatch(phase2, /bunker_cleared/);
     assert.match(phase2, /enc_checkpoint_amb1\.begin_bunker\(\)/);
   });

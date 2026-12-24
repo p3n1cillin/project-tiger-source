@@ -20,6 +20,7 @@ mission_topknot_objective kill_henchmen
 encounter_handle bundle_9caeadd0
 encounter_handle bundle_a8d24bcb
 encounter_handle bundle_e57d6be6
+encounter_handle bundle_d07a6888
 
 script init(): pass
 
@@ -41,6 +42,7 @@ script main():
     # one run of the live capture opens the tower gateway as the gladiator appears
     bundle_e57d6be6.open_gateway()
     # That run shuts it again as the arena anchor appears and after the henchmen; not written, so that nobody is shut out.
-    sleep_until(bundle_9caeadd0.henchmen_cleared())
+    # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_9caeadd0.henchmen_cleared() or bundle_d07a6888.passed())
     kill_henchmen._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_henchmen.finish()

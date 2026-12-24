@@ -414,6 +414,10 @@ script sc_taken_boss():
 def taken_boss_dead():
     return taken_boss_done
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_boss.area_passed()
+
 # volume switches as a recording of the original does them
 def zones_end():
     t_kv_sphere_top.deactivate()

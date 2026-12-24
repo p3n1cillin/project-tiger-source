@@ -95,6 +95,10 @@ script sc_catacombs():
 def entered():
     return sq_hall_goblin_a.area_entered()
 
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_hall_goblin_a.area_passed()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
