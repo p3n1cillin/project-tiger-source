@@ -456,6 +456,8 @@ What else runs:
 Settings (environment variables):
 
     D1_GPU=null        no Vulkan: the old info screen
+    D1_NO_ERROR_BOX=1  no error boxes, for unattended runs: the log line and the exit status stay. Without it the game
+                       says in a box when it has to stop, for example when the graphics card stops responding
     D1_VK_DEVICE=name  pick a GPU by part of its name
     D1_NO_XLATE=1      skip live shader translation (and drawing)
 - `D1_LOADS_ONE_LOOKUP=0`: shaders read the page table twice and pick an address per word for every load of

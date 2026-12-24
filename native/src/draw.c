@@ -539,7 +539,10 @@ static void slot_retire(Slot* sl) {
         d1_ftl_gpu_time(sl->tl, (u64)((ts[1] - ts[0]) * D.ts_period));
         gp_collect((int)(sl - D.slot));
     }
-    if (r) { d1_log("[draw] the GPU did not finish a batch (%d); rendering stops", r); D.ok = 0; }
+    if (r) {
+        hang_report(sl, "given up");
+        d1_gpu_gone("waiting for a batch of draws to finish", r);
+    }
     vkResetFences(D.dev, 1, &sl->fence);
     vkResetCommandPool(D.dev, sl->pool, 0);
     vkResetDescriptorPool(D.dev, sl->dpool, 0);
@@ -1038,8 +1041,11 @@ static void flush_locked_mode_(int wait) {
         sl->tl = tv;
         d1_ftl_qsubmit(tv);
         pthread_mutex_unlock(d1vk_lock());
-        if (r) { d1_log("[draw] submit failed: %d (rendering stops)", r); D.ok = 0; }
-        else sl->pending = 1;
+        if (r) {
+            d1_log("[draw] submit of batch %lu failed: draws %lu-%lu", tv, sl->first_draw, sl->first_draw + sl->ndraw);
+            d1_gpu_gone("submitting a batch of draws", r);
+        }
+        sl->pending = 1;
         D.recording = 0;
         D.flushes++;
         D.cur = (D.cur + 1) % NSLOT;
@@ -1091,6 +1097,7 @@ void d1_draw_wait_done(u64 v) {
         r = vkWaitSemaphores(D.dev, &wi, 8000000000ull);
     }
     D.tl_waits++;
+    if (r && r != VK_TIMEOUT) d1_gpu_gone("waiting for a frame to finish", r);
     if (r) d1_log("[draw] waiting for the GPU to finish a frame failed (%d)", r);
 }
 

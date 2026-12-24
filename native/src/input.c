@@ -1101,6 +1101,16 @@ int d1_window_vk_surface(void* instance, void* surface_out) {
     return 0;
 }
 
+void d1_error_box(const char* text) {
+#ifdef _WIN32
+    d1w_error_box(text);
+#else
+    bool (*box)(u32, const char*, const char*, void*) = sdl ? dlsym(sdl, "SDL_ShowSimpleMessageBox") : NULL;
+    const char* quiet = getenv("D1_NO_ERROR_BOX");  // unattended runs: nobody to close it
+    if ((quiet && !strcmp(quiet, "1")) || !box || !box(0x10 /* SDL_MESSAGEBOX_ERROR */, "Destiny", text, NULL)) d1_log("[input] no error box: %s", text);
+#endif
+}
+
 // Before the game starts: without SDL3 it would run on with no window and no input, and a launcher would wait for that window forever.
 void d1_input_check(void) {
     if (getenv("D1_NO_WINDOW") || load_sdl()) return;

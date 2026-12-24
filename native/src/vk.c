@@ -14,6 +14,7 @@
 #include <dlfcn.h>
 #include <errno.h>
 #include <math.h>
+#include <stdatomic.h>
 #include <sys/mman.h>
 #include <unistd.h>
 #include <stdlib.h>
@@ -95,6 +96,17 @@ int d1_vk_enabled(void) {
         static unsigned n_;                                                      \
         if (r_) { if (n_++ < 8) d1_log("[vk] %s failed: %d%s", #x, r_, n_ == 8 ? " (not said again)" : ""); return -1; } \
     } while (0)
+
+// A card that stopped, or a submit that failed, can't be recovered from and the picture would only freeze.
+// No exit summaries: they take renderer locks the calling thread may hold.
+void d1_gpu_gone(const char* what, int vk_result) {
+    static atomic_flag once = ATOMIC_FLAG_INIT;
+    if (atomic_flag_test_and_set(&once)) for (;;) sleep(1);  // the first caller's box is up; it ends the process
+    d1_log("[vk] the graphics card stopped responding (%s, VkResult %d): closing", what, vk_result);
+    d1_error_box("The graphics card stopped responding. Your progress is kept on the server. Start the game again; "
+                 "if it keeps happening, update the graphics driver and send a bug report from the launcher.");
+    _exit(1);
+}
 
 static u32 find_mem(u32 bits, VkMemoryPropertyFlags want) {
     for (u32 i = 0; i < vk.mp.memoryTypeCount; i++)
@@ -1850,6 +1862,7 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
     pt_fence += q1 - q0; pt_acq += q2 - q1; pt_lock += q3 - q2;
     int rc = -1;
     if (r == VK_ERROR_OUT_OF_DATE_KHR) { make_swapchain(); goto out; }
+    if (r == VK_ERROR_DEVICE_LOST) d1_gpu_gone("acquiring a picture", r);
     if (r && r != VK_SUBOPTIMAL_KHR) {
         int stall = r == VK_TIMEOUT || r == VK_NOT_READY;
         if (!stall || !vk.acquire_stalled) d1_log("[vk] acquire failed: %d", r);  // every flip fails while stalled
@@ -1941,7 +1954,7 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
     VkPipelineStageFlags ws = VK_PIPELINE_STAGE_TRANSFER_BIT;
     VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, NULL, 1, &vk.acquired[f], &ws, 1, &cb, 1, &vk.sc_done[idx]};
     r = vkQueueSubmit(vk.q, 1, &si, vk.fence[f]);
-    if (r) { d1_log("[vk] submit failed: %d", r); goto out; }
+    if (r) d1_gpu_gone("submitting the picture for the screen", r);  // its fence would never signal
     VkPresentInfoKHR pi = {VK_STRUCTURE_TYPE_PRESENT_INFO_KHR, NULL, 1, &vk.sc_done[idx], 1, &vk.sc, &idx, NULL};
     q4 = pns();
     r = vkQueuePresentKHR(vk.q, &pi);
@@ -1949,6 +1962,7 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch) {
     pt_rec += q4 - q3;
     pt_n++;
     if (r == VK_ERROR_OUT_OF_DATE_KHR || r == VK_SUBOPTIMAL_KHR) make_swapchain();
+    else if (r == VK_ERROR_DEVICE_LOST) d1_gpu_gone("presenting a picture", r);
     else if (r) d1_log("[vk] present failed: %d", r);
     static int first;
     vk.shown |= shown;
