@@ -37,7 +37,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, Weak};
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use crate::encounter_framework::Event;
 use crate::messages::ReplicateMembership as RM;
@@ -76,6 +76,11 @@ pub(crate) fn current_set(image: &[u8]) -> Option<Option<u32>> {
 const BLOCKS: usize = 65;
 const WORLD_BLOCK: usize = BLOCKS - 1;
 
+/// How long after a game gives an area up (udt 32) it gets it back. The original did so in 445 of 616 cases in the live
+/// captures, wherever the game was going, 0.29 s to 1.93 s later (median 0.42 s): before the game arrives and makes the
+/// area's objects.
+pub(crate) const GIVE_BACK: Duration = Duration::from_millis(400);
+
 /// Who owns each area of a shared world.
 ///
 /// The live hosts granted a lone player every area, and a player who joined another's instance only
@@ -92,10 +97,8 @@ struct Areas {
     owner: BTreeMap<usize, (u64, u16)>,
     /// The blocks each member was ever granted: only those need taking away.
     told: BTreeMap<u64, u128>,
-    /// The slice set each member last reported (None between two), and the areas its game has given up (udt 32, a bit
-    /// each) and not yet come back to.
-    set: BTreeMap<u64, Option<u32>>,
-    gave_up: BTreeMap<u64, u64>,
+    /// The areas a member's game has given up (udt 32), and when each is due back.
+    gave_up: BTreeMap<(u64, usize), Instant>,
     /// The area each member last reported, and its machine id.
     at: BTreeMap<u64, usize>,
     machines: BTreeMap<u64, [u8; 8]>,
@@ -194,7 +197,7 @@ struct Shared {
     /// Two or more members shared the instance: the areas are granted by member.
     split: bool,
     /// The instance's unscripted world has its table from [`ScriptHandle::cast_table`]: two or more
-    /// members were served it, or a member came back to an area of it that its game had given up.
+    /// members were served it, or a member's game gave up an area of it.
     cast: bool,
     /// Such areas of an unscripted world (member, area), due their next number.
     renewals: BTreeSet<(u64, usize)>,
@@ -203,7 +206,7 @@ struct Shared {
 impl Shared {
     /// A game that moves between two slice sets of one area (a film's end), or leaves an area, gives it up and does
     /// not take it back by itself: from then on nothing in it lives, no enemy and no door (over 300 such moves inside
-    /// an area in the hosted logs; and an area left and come back to stayed silent). It gets it again.
+    /// an area in the hosted logs; and an area left and come back to stayed silent). It gets it again ([`GIVE_BACK`]).
     fn renew(&mut self, member: u64, block: usize) {
         let granted = if !self.bridge.scripted() {
             // A social space: [`ScriptHandle::cast_table`] has its table, and may not have loaded it yet.
@@ -217,7 +220,16 @@ impl Shared {
             false
         };
         if granted {
-            tracing::info!("⭐ shared scripts: member {member} gave up area {block} and is in it again: granted again");
+            tracing::info!("⭐ shared scripts: member {member} gave up area {block}: granted again");
+        }
+    }
+
+    /// The areas given up that are due back by `now`.
+    fn give_back(&mut self, now: Instant) {
+        let due: Vec<(u64, usize)> = self.areas.gave_up.iter().filter(|(_, at)| **at <= now).map(|(k, _)| *k).collect();
+        for (member, block) in due {
+            self.areas.gave_up.remove(&(member, block));
+            self.renew(member, block);
         }
     }
 
@@ -356,25 +368,13 @@ impl ScriptHandle {
             if let ClientMessage::JoinRequest { struct_image } = msg {
                 if let Some(machine) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..RM::JOIN_REQUEST_IDENTITY + 8) {
                     s.areas.machines.insert(member, machine.try_into().unwrap());
-                    s.areas.gave_up.remove(&member);
-                    s.areas.set.remove(&member);
+                    s.areas.gave_up.retain(|(m, _), _| *m != member);
                     s.renewals.retain(|(m, _)| *m != member);
                 }
             }
             if let ClientMessage::Other { user_defined_type: 32, struct_image } = msg {
                 if let Some(block) = struct_image.first().filter(|b| **b < 64) {
-                    *s.areas.gave_up.entry(member).or_default() |= 1 << block;
-                }
-            }
-            if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
-                if let Some(set) = current_set(struct_image).filter(|set| s.areas.set.insert(member, *set) != Some(*set)) {
-                    // Only this area's bit: the one it left is owed until it is back there.
-                    if let Some(block) = set.map(|set| set >> 3) {
-                        if let Some(areas) = s.areas.gave_up.get_mut(&member).filter(|areas| **areas >> block & 1 == 1) {
-                            *areas &= !(1 << block);
-                            s.renew(member, block as usize);
-                        }
-                    }
+                    s.areas.gave_up.insert((member, usize::from(*block)), now + GIVE_BACK);
                 }
             }
             let alone = s.outboxes.len() < 2;
@@ -412,7 +412,7 @@ impl ScriptHandle {
             s.areas.load(world, base, *present.first()?);
             for (m, block) in std::mem::take(&mut s.renewals) {
                 if s.areas.renew(m, block) {
-                    tracing::info!("⭐ shared scripts: member {m} gave up area {block} and is in it again: granted again");
+                    tracing::info!("⭐ shared scripts: member {m} gave up area {block}: granted again");
                 }
             }
             s.areas.settle(&present);
@@ -469,11 +469,17 @@ impl ScriptHandle {
         self.with(|s| s.bridge.set_served_start(region));
     }
 
+    /// [`Shared::give_back`] for a social space, whose rows do not come through [`Self::sensor_due`].
+    pub fn give_back(&self, now: Instant) {
+        self.with(|s| s.give_back(now));
+    }
+
     /// See [`ScriptBridge::sensor_due`]: a frame the bridge built goes to every member; this
     /// returns this member's next one.
     pub fn sensor_due(&self, now: Instant) -> Option<Vec<u8>> {
         let member = self.member;
         self.with(|s| {
+            s.give_back(now);
             if let Some(frame) = s.bridge.sensor_due(now) {
                 // A list built before a second member came carries the table: the owner's alone.
                 let (first, carries) = (s.outboxes.keys().next().copied(), frame.get(1).is_some_and(|b| b & 0x80 != 0));

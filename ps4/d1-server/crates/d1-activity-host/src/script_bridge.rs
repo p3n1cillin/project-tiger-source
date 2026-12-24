@@ -8916,8 +8916,8 @@ pub(crate) mod tests {
         assert!(hear(t).iter().all(Vec::is_empty), "an orb, a material: no chest");
     }
 
-    /// A film's end moves the game inside its area: it gives the area up (udt 32) and is granted it again when it
-    /// arrives, alone or with another member. An area it gives up by leaving it is granted when it comes back.
+    /// An area the game gives up (udt 32), by leaving it or by a film's end that moves it inside the area, is granted
+    /// again shortly after, wherever the game is by then, alone or with another member.
     #[test]
     fn an_area_given_up_by_a_move_inside_it_is_granted_again() {
         use crate::shared_scripts::SharedScripts;
@@ -8930,11 +8930,11 @@ pub(crate) mod tests {
             for (h, n) in handles.iter().zip(7..) {
                 h.on_client_message(&join(n), 165, HOST, t);
             }
-            let mut step = |msgs: &[ClientMessage]| {
+            let mut step = |msgs: &[ClientMessage], ticks: u32| {
                 for m in msgs {
                     handles[0].on_client_message(m, 165, HOST, t);
                 }
-                for _ in 0..8 {
+                for _ in 0..ticks {
                     t += Duration::from_millis(250);
                     handles.iter().for_each(|h| drop(h.sensor_due(t)));
                 }
@@ -8943,18 +8943,16 @@ pub(crate) mod tests {
                 let table = s.frames.iter().rev().find_map(|p| p.authority.clone()).expect("a table was sent");
                 [3, 4].map(|area| u16::from_le_bytes([table.image[4 + 12 * area + 8], table.image[4 + 12 * area + 9]]))
             };
-            let first = step(&[slice(25)]);
-            assert_eq!(step(&[slice(26)]), first, "nothing given up");
-            assert_eq!(step(&[gave_up(3), slice(33)]), first, "area 3 left for area 4");
+            let first = step(&[slice(25)], 8);
+            let back = |times: u16| [first[0] + times, first[1]];
+            assert_eq!(step(&[slice(26)], 8), first, "nothing given up");
             // Vault of Glass, 24 Dec: an area left and come back to stayed silent unless granted again.
-            let back = [first[0] + 1, first[1]];
-            assert_eq!(step(&[slice(26)]), back, "back in area 3, {members} member(s)");
-            let first = back;
-            let nothing = || ClientMessage::ClientAuthoritativeDataUpdate { struct_image: vec![0; 0x220] };
-            assert_eq!(step(&[gave_up(3), nothing(), slice_unnamed(0), slice(26)]), first, "a last report from where it still is");
-            assert_eq!(step(&[slice(25)]), [first[0] + 1, first[1]], "{members} member(s)");
-            assert_eq!(step(&[slice(26)]), [first[0] + 1, first[1]], "once, and later tables keep it");
-            assert_eq!(step(&[gave_up(3), gave_up(5), slice(0x3FF), slice(26)]), [first[0] + 2, first[1]], "back to the same slice set");
+            assert_eq!(step(&[gave_up(3), slice(33)], 1), first, "area 3 left for area 4: not at once");
+            assert_eq!(step(&[], 1), back(1), "and not only when it is back, {members} member(s)");
+            assert_eq!(step(&[slice(26)], 8), back(1), "its return adds nothing");
+            assert_eq!(step(&[gave_up(3), gave_up(5), slice(0x3FF), slice(26)], 8), back(2), "a move inside it, {members} member(s)");
+            assert_eq!(step(&[gave_up(3), gave_up(3)], 8), back(3), "once for two reports together");
+            assert_eq!(step(&[slice(25)], 8), back(3), "later tables keep it");
         }
     }
 
