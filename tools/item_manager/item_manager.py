@@ -200,7 +200,9 @@ PKGDIR = os.environ.get("D1_PKGDIR") or (_GAME_PKG if _GAME_PKG and os.path.isdi
 # The responder's player store and its control and push files: set these to the values the
 # responder runs with (D1_STORE_DIR, D1_STORE_CONTROL, D1_PROFILE_PUSH_FILE), or leave them to be
 # found from the newest run folder.
-STORE_DIR = os.environ.get("D1_STORE_DIR") or _local("player-store")
+# A run that names no folder saves where the responder does by default (player_store.rs default_dir).
+STORE_DIR = os.environ.get("D1_STORE_DIR") or (
+    _local("player-store") if os.name == "nt" else os.path.join(os.path.expanduser("~"), ".d1reimagined", "player-store"))
 CONTROL = os.environ.get("D1_STORE_CONTROL", "")
 PUSH = os.environ.get("D1_PROFILE_PUSH_FILE", "")
 _INITIAL_STORE_DIR, _INITIAL_CONTROL, _INITIAL_PUSH = STORE_DIR, CONTROL, PUSH

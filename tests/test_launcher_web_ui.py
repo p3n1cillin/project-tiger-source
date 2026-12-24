@@ -9,6 +9,7 @@ nothing opens a window, a socket to the network or a game.
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -60,10 +61,10 @@ class Contract(unittest.TestCase):
         self.assertEqual(set(controls), ts_fields("ControlsSettings") | {"saved", "error"})
         self.assertEqual(set(B.controls_from_env({})), ts_fields("ControlsSettings"))
         self.assertEqual(set(json.loads(B.servers_message("hosted", "", True))["payload"]), ts_fields("ServersState"))
-        game = json.loads(B.game_message({}, True, False, mac=True))["payload"]
+        game = json.loads(B.game_message({}, True, False))["payload"]
         self.assertEqual(set(game), ts_fields("GameSettings") | {"unsupported", "saved", "error"})
         self.assertEqual(set(B.GAME_KEYS), ts_fields("GameSettings"))
-        self.assertEqual(game["unsupported"], re.findall(r'"(\w+)"', re.search(r"GAME_UNSUPPORTED = \[(.*?)\]", TS).group(1)))
+        self.assertLessEqual(set(game["unsupported"]), set(re.findall(r'"(\w+)"', re.search(r"GAME_UNSUPPORTED = \[(.*?)\]", TS).group(1))))
         known = set(re.findall(r'"(\w+)"', re.search(r"DISPLAY_UNSUPPORTED = \[(.*?)\]", TS).group(1)))
         for names in B.DISPLAY_UNSUPPORTED.values():
             self.assertLessEqual(set(names), known)
@@ -129,6 +130,72 @@ class Messages(unittest.TestCase):
         self.assertEqual(B.players_text('{"online": 7}'), "7 players online")
         self.assertEqual(B.players_text('{"online": -1}'), "")
         self.assertEqual(B.players_text("x"), "")
+
+    def test_a_copy_of_the_game_that_cannot_run_is_named_before_the_start(self):
+        elf = bytes.fromhex("7f454c46020101090000000000000000" "10fe3e0001000000") + bytes(30) + (56).to_bytes(2, "little") + bytes(8)
+        self_head = bytes.fromhex("4f153d1d00010112" "0101") + bytes(14) + (1).to_bytes(2, "little") + bytes(6)
+        with tempfile.TemporaryDirectory() as tmp:
+            game, update, table, cache = Path(tmp) / "G", Path(tmp) / "G-UPDATE", Path(tmp) / "table.txt", Path(tmp) / "cache.json"
+            table.write_text("# note\n0059 01\n", encoding="utf-8")
+
+            def check(tool=""):
+                return B.game_copy_check(str(game), str(update), str(cache), tool, str(table))
+            (game / "packages").mkdir(parents=True)
+            self.assertIn("no package files", check()[0])
+            (game / "packages" / "ps4_a_0059_0.pkg").write_bytes(b"x")
+            self.assertIn("ps4_client_bootstrap_unp4_0.pkg, ps4_ui_startup_unp4_0.pkg", check()[0])
+            (update / "packages").mkdir(parents=True)
+            for name in B.START_PACKAGES:
+                (update / "packages" / name).write_bytes(b"x")
+            self.assertIn("no sce_module folder", check()[0])
+            (game / "sce_module").mkdir()
+            (game / "sce_module" / "libc.prx").write_bytes(self_head + bytes(32) + elf)
+            self.assertIn("libscefios2.prx is missing", check()[0])
+            (game / "sce_module" / "libSceFios2.prx").write_bytes(b"encrypted" * 20)
+            self.assertIn("not fully decrypted", check()[0])
+            (update / "sce_module").mkdir()
+            (update / "sce_module" / "libSceFios2.prx").write_bytes(elf)        # the update's file takes the base's place
+            self.assertEqual(B.game_copy_check(str(game), "", str(cache), "", str(table))[0], "")      # Settings names no update folder: found by its name
+            stop, notes = check()
+            self.assertEqual((stop, len(notes)), ("", 2))
+            self.assertIn("could not be checked", notes[0])      # no d1-pkg here
+            self.assertIn("1 of the game's package files are missing", notes[1])
+            (game / "packages" / "ps4_a_0059_1.pkg").write_bytes(b"x")
+            for unused in ("G-patch", "elsewhere"):      # folders this start does not load from are not judged
+                (Path(tmp) / unused / "sce_module").mkdir(parents=True)
+                (Path(tmp) / unused / "sce_module" / "libc.prx").write_bytes(b"encrypted" * 20)
+            unchecked = ["The contents of the game's package files could not be checked."]
+            self.assertEqual(B.game_copy_check(str(game), str(Path(tmp) / "elsewhere"), str(cache), "", str(table)), ("", unchecked))
+            with patch.object(B, "module_ok", return_value=None):
+                self.assertIn("could not be read just now (first: libc.prx)", check()[1][0])
+            (Path(tmp) / "elsewhere" / "eboot.bin").write_bytes(b"x")
+            self.assertIn("missing from the packages folder",      # d1native runs the folder Settings names, not G-UPDATE
+                          B.game_copy_check(str(game), str(Path(tmp) / "elsewhere"), str(cache), "", str(table), native=True)[0])
+            done = subprocess.CompletedProcess([], 1, "DAMAGED ps4_a_0059_1.pkg\n", "")
+            with patch.object(B.subprocess, "run", return_value=done), patch.object(B.os, "access", return_value=True):
+                self.assertIn("1 of 5 game package files are damaged: ps4_a_0059_1.pkg", check("tool")[0])
+                self.assertFalse(cache.exists())
+            with patch.object(B.subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "", "")) as run, \
+                    patch.object(B.os, "access", return_value=True):
+                self.assertEqual((check("tool"), check("tool"), run.call_count), (("", []), ("", []), 1))       # looked into once
+            (Path(tmp) / "G-UPDATE.zar").write_bytes(b"x")
+            self.assertEqual(B.game_copy_check(str(game), "", str(cache), "", str(table)), ("", []))
+
+    def test_the_maintenance_notice_reads_as_on_windows(self):
+        self.assertEqual(B.parse_notice('{"version": 1, "start": 1000, "message": " Back soon. "}'), (1000, "Back soon."))
+        self.assertEqual(B.parse_notice('{"version": 1, "message": "Back soon."}'), (0, "Back soon."))
+        self.assertEqual(B.parse_notice('{"version": 1, "message": "Back at 10\\u00a0am"}'), (0, "Back at 10\u00a0am"))
+        for bad in ("x", "[]", '{"version": 1}', '{"version": 2, "message": "a"}', '{"version": true, "message": "a"}', '{"version": 1, "message": ""}',
+                    '{"version": 1, "start": -1, "message": "a"}', '{"version": 1, "start": 1.5, "message": "a"}',
+                    '{"version": 1, "message": "a\\nb"}', '{"version": 1, "message": "a\\u202eb"}', '{"version": 1, "message": "%s"}' % ("a" * 201)):
+            self.assertIsNone(B.parse_notice(bad), bad)
+        n = (10000, "Back soon.")
+        for now, text in ((10000 - 30, "18:00, in less than a minute"), (10000 - 61, "18:00, in 2 min"), (10000 - 3600, "18:00, in 1 h"),
+                          (10000 - 3660, "18:00, in 1 h 1 min"), (10000 - 90000, "18:00, in 1 d 1 h"), (10000, "now"), (10299, "now")):
+            self.assertEqual(B.notice_banner(n, now, "18:00"), f"Back soon. ({text})")
+        self.assertEqual(B.notice_banner((0, "Back soon."), 5), "Back soon.")
+        self.assertEqual((B.notice_banner(n, 10300), B.notice_banner(None, 0), B.notice_file_text(n, 10300)), ("", "", ""))
+        self.assertEqual(B.notice_file_text(n, 9000), "v1\n10000\nBack soon.\n")
         self.assertEqual(B.rotation_text('{"items":[{"kind":"Strike","name":"A"},{"name":"B"}]}'), "Strike: A; B")
         self.assertEqual(B.rotation_text('{"week_start":"2026-12-15T00:00","items":[]}'), "Rotation not published yet (week of 2026-12-15)")
         self.assertEqual(B.site_api_url("https://example.invalid/a/b?c", "/api/x", lambda u: True), "https://example.invalid/api/x")
@@ -527,7 +594,7 @@ class Host(unittest.TestCase):
 
     def test_macos_leaves_out_the_switches_its_script_does_not_read(self):
         mac = (ROOT / "macos" / "d1-mac.sh").read_text(encoding="utf-8")
-        gone = json.loads(B.game_message({}, True, L.native_folder({}) is not None, mac=True))["payload"]["unsupported"]
+        gone = json.loads(B.game_message({}, True, L.native_folder({}) is not None))["payload"]["unsupported"]
         for what, name in (("native", "D1_LAUNCHER_NATIVE"), ("towerNpcs", "D1_LAUNCHER_TOWER_NPCS")):
             self.assertEqual(what in gone, name not in mac, what)
         self.assertEqual(json.loads(B.game_message({}, True, True))["payload"]["unsupported"], [])

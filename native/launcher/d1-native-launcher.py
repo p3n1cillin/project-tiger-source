@@ -822,7 +822,7 @@ FRIENDLY = [
     (r"relay lookup failed", "Could not reach the project's servers.", "Check your internet connection and try again."),
     (r"no tester key", "There is no tester key yet.", "Paste your tester key on the Setup page."),
     (r"is not in the d1t_", "That does not look like a tester key.", "Copy it again from Discord (it starts with d1t_)."),
-    (r"servers are full|refused: server full|All places are taken", "The hosted servers are full.", "Waiting and retrying automatically."),
+    (r"servers are full|refused: server full|All places are taken", "The servers are full or being updated right now.", "Waiting and retrying automatically."),
     (r"still say 'unknown key'|refused: unknown key|Check your tester key", "The servers do not recognise this key.",
      "Get a new key with /tester-key in Discord and paste it on the Setup page."),
     (r"cannot bind", "The connection needs ports 80 and 443.", "Run Setup > Ports 80 and 443, then press Play again."),
@@ -4156,7 +4156,7 @@ class Launcher(QMainWindow):
             # d1-linux.sh exits 75 when every place on the project's servers is taken
             self.queue = []
             self.full_retries += 1
-            self.set_banner(f"The hosted servers are full. Trying again in 30 seconds (attempt {self.full_retries} of 8)...", "warn")
+            self.set_banner(f"The servers are full or being updated right now. Trying again in 30 seconds (attempt {self.full_retries} of 8)...", "warn")
             item = self.last_play
             QTimer.singleShot(30000, lambda: self.retry_play(item))
         elif code != 0:

@@ -101,6 +101,8 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 
 The emulator only loads an update folder named `<game folder>-UPDATE` (or `-patch`) next to the game folder. A start stops with the folder to
 rename when the program that would run is the old 1.00 one (the version label alone never stops it). Nothing is renamed or moved for you.
+A start also stops, and says what to copy again, when package or module files the game needs to start are missing, damaged or still
+encrypted: the same check as the Windows Setup. The packages are read once per copy (`package-check.json` in the data folder).
 | `D1_LAUNCHER_WIDTH`, `D1_LAUNCHER_HEIGHT` | render size for `config` (blank is 1920x1080); the Windows launcher's names. The older `D1_WIDTH`, `D1_HEIGHT` still work. The launcher writes both, so an older launcher on the same file keeps the size and the 60 Hz clock; the new names win when they differ, so a change made in an older launcher is not picked up here |
 | `D1_FPS`, `D1_FULLSCREEN`, `D1_OVERLAY`, `D1_FPS_FAST_GUARD`, `D1_FPS_FLOOR`, `D1_MOUSE_*`, `D1_KBM_PROMPTS`, `D1_PC_LAYOUT`, `D1_PAD_KEEP_KEYBOARD` | passed on to the emulator when set (what `d1-launcher.py` writes; `D1_LINUX_EMU_ENV` does the same by hand) |
 | `D1_LAUNCHER_FPS60` | (the Windows name; `0` or blank is off, anything else on; the older `D1_FPS60=1` still works) the 60 Hz engine clock client patch instead of the stock 30 Hz one (the launcher's "Frame rate above 30 (experimental)"; the first mission's Breach to Divide transition can crash above 30, issue 662) |

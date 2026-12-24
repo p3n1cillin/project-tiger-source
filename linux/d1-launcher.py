@@ -748,7 +748,7 @@ FRIENDLY = [
     (r"relay lookup failed", "Could not reach the project's servers.", "Check your internet connection and try again."),
     (r"no tester key", "There is no tester key yet.", "Paste your tester key on the Setup page."),
     (r"is not in the d1t_", "That does not look like a tester key.", "Copy it again from Discord (it starts with d1t_)."),
-    (r"servers are full|refused: server full|All places are taken", "The hosted servers are full.", "Waiting and retrying automatically."),
+    (r"servers are full|refused: server full|All places are taken", "The servers are full or being updated right now.", "Waiting and retrying automatically."),
     (r"still say 'unknown key'|refused: unknown key|Check your tester key", "The servers do not recognise this key.",
      "Get a new key with /tester-key in Discord and paste it on the Setup page."),
     (r"cannot bind", "The connection needs ports 80 and 443.", "Run Setup > Ports 80 and 443, then press Play again."),
@@ -1365,7 +1365,7 @@ def fetch_latest_text():
 def fetch_info():
     """The home's public info panels (players online, this week's rotation) from the site of the releases address; "" is not available."""
     base = os.environ.get(UPDATE_ENV) or UPDATE_URL
-    out = {"players": "", "rotation": "", "status": "Unreachable"}
+    out = {"players": "", "rotation": "", "status": "Unreachable", "notice": None}
 
     def get(path):
         url = bridge.site_api_url(base, path, url_allowed)
@@ -1376,6 +1376,8 @@ def fetch_info():
             return ""
     out["players"] = bridge.players_text(get(bridge.PLAYERS_PATH))
     out["rotation"] = bridge.rotation_text(get(bridge.ROTATION_PATH))
+    if os.environ.get("D1_NO_NOTICE") != "1":
+        out["notice"] = bridge.parse_notice(get(bridge.NOTICE_PATH))
     if out["players"]:
         out["status"] = "Online"
     return out
@@ -2136,6 +2138,7 @@ PENDING_MAX_ATTEMPTS = 3
 DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "d1reimagined"
 PENDING_DIR = DATA_DIR / "pending-reports"
 INSTALL_ID_FILE = DATA_DIR / "install-id.txt"
+NOTICE_FILE = DATA_DIR / "notice.txt"
 REPORT_LOGS = ("emulator.log", "relay.log", "relay.err.log", "responder.log", "responder.err.log", "responder-loopback.log",
                "responder-loopback.err.log", "shadnet.log", "shadnet.err.log", "activity-host.log", "activity-host.err.log")
 REPORT_NOTICE = ("Logs can contain details about your PC. User folders and the PC name are replaced before sending. "
@@ -3292,7 +3295,7 @@ class Launcher(QMainWindow):
         self.web, self.web_note, self.ui_up, self.ui_update, self.calls, self.test_relay = None, "", False, None, [], ""
         self.languages_scanning = False
         self.ui_mode, self.test_actions = None, []        # the last Play's mode; the Launcher menu's test-only entries
-        self.ui_info = {"players": "", "rotation": "", "status": ""}
+        self.ui_info = {"players": "", "rotation": "", "status": "", "notice": None}
         if QWebEngineView is None:
             self.web_note = WEB_MISSING
             return
@@ -3348,6 +3351,8 @@ class Launcher(QMainWindow):
 
     def set_ui_mode(self, mode):
         self.ui_mode = mode
+        os.environ["D1_NOTICE_FILE"] = str(NOTICE_FILE)
+        self.write_notice()
         self.ui_push()      # Missions & strikes is on or off with the mode
         os.environ["D1_LAUNCHER_SERVERS"] = mode        # d1-linux.sh / d1-mac.sh keep D1_TELEPORT only for test and test-this-pc
         for a in self.test_actions:
@@ -3387,7 +3392,11 @@ class Launcher(QMainWindow):
         env = read_env()
         lang = env.get("D1_LAUNCHER_LANGUAGE", "")
         why = "Missions & strikes belong to the Test server. Press Play on the Test server first." if bridge.test_refused(self.ui_mode) else ""
-        return bridge.info_message(i["rotation"], i["players"], i["status"], "", env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1,
+        notice = self.current_notice()
+        at = time.localtime(notice[0]) if notice else None
+        when = time.strftime("%H:%M" if at[:3] == time.localtime()[:3] else "%Y-%m-%d %H:%M", at) if at else ""
+        return bridge.info_message(i["rotation"], i["players"], i["status"], bridge.notice_banner(notice, time.time(), when),
+                                   env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1,
                                    setup="Setup", activities_why=why, languages=self.ui_languages(env))
 
     def ui_languages(self, env):
@@ -3418,7 +3427,25 @@ class Launcher(QMainWindow):
     def ui_poll_info(self):
         if update_check_disabled():
             return
-        self.ui_call(fetch_info, (), lambda r: (self.ui_info.update(r) if r else None, self.ui_push()))
+        self.ui_call(fetch_info, (), lambda r: (self.ui_info.update(r) if r else None, self.write_notice(), self.ui_push()))
+
+    def current_notice(self):
+        """The server's maintenance notice; a session on this PC is not held up by it."""
+        return None if self.ui_mode in ("this-pc", "test-this-pc") else self.ui_info["notice"]
+
+    def write_notice(self):
+        """The file the emulator shows the notice from (D1_NOTICE_FILE), kept current while the game runs."""
+        text = bridge.notice_file_text(self.current_notice(), time.time())
+        try:
+            if text:
+                NOTICE_FILE.parent.mkdir(parents=True, exist_ok=True)
+                tmp = NOTICE_FILE.with_suffix(".tmp")
+                tmp.write_text(text, encoding="utf-8", newline="\n")
+                tmp.replace(NOTICE_FILE)
+            else:
+                NOTICE_FILE.unlink(missing_ok=True)
+        except OSError as e:
+            self.say(f"the maintenance notice could not be handed to the game ({e.__class__.__name__})")
 
     # the ClientActions (bridge.HANDLERS): ui/ready
     def ui_ready(self, act):
@@ -3497,7 +3524,7 @@ class Launcher(QMainWindow):
     # settings/get-game and settings/save-game: the Game page, the same way
     def ui_get_game(self, act, saved=False, error=""):
         env = read_env()
-        self.ui_send(bridge.game_message(env, discord_on(env), native_folder(env) is not None, MAC, saved, error))
+        self.ui_send(bridge.game_message(env, discord_on(env), native_folder(env) is not None, saved, error))
 
     def ui_save_game(self, act):
         error = self.save_page({**bridge.game_to_env(act), **discord_lines(act["discord"], read_env())})
@@ -4572,7 +4599,7 @@ class Launcher(QMainWindow):
             # d1-linux.sh exits 75 when every place on the project's servers is taken
             self.queue = []
             self.full_retries += 1
-            self.set_banner(f"The hosted servers are full. Trying again in 30 seconds (attempt {self.full_retries} of 8)...", "warn")
+            self.set_banner(f"The servers are full or being updated right now. Trying again in 30 seconds (attempt {self.full_retries} of 8)...", "warn")
             item = self.last_play
             QTimer.singleShot(30000, lambda: self.retry_play(item))
         elif code != 0:

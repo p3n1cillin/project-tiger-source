@@ -18,6 +18,7 @@
 #   d1-mac.sh hosted [orbit|mission1 [ACTIVITY]|tower|together|test-together]  the same on our servers: d1-relay + emulator, no local servers
 #   d1-mac.sh tune fast [WxH]  speed settings in config.json: asynchronous, quieter logging and a lower
 #                        internal resolution (default 1280x720); tune default puts them back; tune show
+#   d1-mac.sh items-env  KEY=VALUE lines for tools/item_manager/item_manager.py (the launcher's Items button)
 #   d1-mac.sh perfcheck  while the game runs (second Terminal tab): where the time goes, saved to the run folder
 #
 # Per-run knobs (environment or mac.env):
@@ -67,6 +68,16 @@ END='# <<< D1 local redirects'
 CONF_DIR="$HOME/.config/d1reimagined"
 CONF="$CONF_DIR/mac.env"
 [[ -f "$CONF" ]] && set -a && . "$CONF" && set +a
+# One set of setting names on all three systems: the Windows launcher's (launcher.env). The older Linux names D1_FPS60, D1_WIDTH and
+# D1_HEIGHT still work when the new one is not set, so nobody loses a setting; the new one wins when both are.
+adopt_setting_names() {
+    if [[ -n "${D1_LAUNCHER_FPS60:-}" ]]; then
+        if [[ "$D1_LAUNCHER_FPS60" == 0 ]]; then D1_FPS60=""; else D1_FPS60=1; fi
+    fi
+    [[ -z "${D1_LAUNCHER_WIDTH:-}" ]] || D1_WIDTH="$D1_LAUNCHER_WIDTH"
+    [[ -z "${D1_LAUNCHER_HEIGHT:-}" ]] || D1_HEIGHT="$D1_LAUNCHER_HEIGHT"
+}
+adopt_setting_names
 # "Match my monitor" (D1_FPS=monitor, the Windows launcher's word): the cap is the monitor's refresh rate minus 3, 30 to 1000, so the present queue
 # stays empty (monitorFpsCap in tools/launcher/src/session.cpp). The launcher gives the rate for each start (D1_LAUNCHER_MONITOR_HZ); without a
 # known one (this script run by hand, or 0 or 1) there is no cap and the session's default stays. The emulator only ever sees a number.
@@ -151,6 +162,17 @@ check_version() {
         *) say "note: ${VERSION_TEXT:-Could not check the game version.} Starting anyway." ;;
     esac
     [[ ! -f "$PATCH" ]] || write_patch
+    [[ "$rc" != 0 ]] || check_copy      # the check knows the updated game's files only
+}
+# Stops a start of a copy of the game that is known not to run (files missing, damaged or still encrypted), as Setup does on Windows.
+check_copy() {
+    local out="" rc=0 line tool="$HERE/d1_ui_bridge.py"
+    [[ -f "$tool" ]] || tool="$HERE/../linux/d1_ui_bridge.py"
+    [[ -f "$D1_DATA/package-check.json" ]] || say "checking your copy of the game..."
+    out="$(python3 -I "$tool" copy "$D1_GAME" "$D1_UPDATE" "$D1_DATA/package-check.json" "$(bin_dir)/d1-pkg" \
+        "$D1_SRC/ps4/fixtures/56578/package-generations.txt")" || rc=$?
+    [[ "$rc" != 3 ]] || die "$out"
+    while IFS= read -r line; do [[ -z "$line" ]] || say "WARNING: $line"; done <<<"$out"
 }
 
 cmd_prepare() { # $1 = hosted: only the client patch
@@ -294,12 +316,19 @@ cmd_config() {
     [[ -f "$EMU_USER/users.json" ]] && cp "$EMU_USER/users.json" "$EMU_USER/users.json.d1-backup-$stamp"
     local npid=D1Guardian   # the Guardian's name, as the launcher passes it: 3 to 16 letters, digits, _ or -
     [[ "${D1_PLAYER_NAME:-}" =~ ^[A-Za-z0-9_-]{3,16}$ ]] && npid="$D1_PLAYER_NAME"
-    python3 -I - "$EMU_USER" "$D1_SRC/tools/ps4_setup/shadps4-config.d1.json" <<'PY'
-import json, sys, pathlib
+    D1_WIDTH="${D1_WIDTH:-}" D1_HEIGHT="${D1_HEIGHT:-}" python3 -I - "$EMU_USER" "$D1_SRC/tools/ps4_setup/shadps4-config.d1.json" <<'PY'
+import json, os, sys, pathlib
 user, tmpl = pathlib.Path(sys.argv[1]), json.load(open(sys.argv[2]))
 cfg_p = user / "config.json"; cfg = json.loads(cfg_p.read_text(encoding="utf-8-sig"))
 for sec, kv in tmpl.items():
     cfg.setdefault(sec, {}).update(kv)
+w, h = os.environ.get("D1_WIDTH", ""), os.environ.get("D1_HEIGHT", "")
+if w.isdigit() and h.isdigit() and (int(w), int(h)) != (1920, 1080):
+    cfg["D1Video"] = {**cfg.get("D1Video", {}), "width": int(w), "height": int(h)}   # F10's field of view and the rest stay; the render-size route (apply_emu_env sets D1_VIDEO=1)
+    print(f"ok: render size {w}x{h} (D1Video in config.json)")
+else:
+    for k in ("width", "height"):
+        cfg.get("D1Video", {}).pop(k, None)
 gen = cfg.get("General", {})
 for k in tmpl.get("Network", {}):   # the network keys live in Network only (d1/README.md)
     gen.pop(k, None)
@@ -334,6 +363,21 @@ apply_emu_env() {
     [[ "${D1_PC_LAYOUT:-}" != 0 ]] || unset D1_MOUSE_CURSOR D1_MOUSE_BUTTONS D1_MOUSE_LOOK D1_PAD_KEEP_KEYBOARD D1_KBM_PROMPTS
     export D1_VIDEO=1   # the in-game F10 panel at every render size, whatever the profile says, as on Windows
     export_discord_knobs
+}
+
+# Tower characters (#1091): the orbit session's world table names the Tower North hand list only, so the plaza's and the hangar's vendors are
+# missing when it goes to the Tower. Same steps as Start-D1Session.ps1: copy the fixtures' mission folder to the staging folder, make the
+# all-areas list and the table that names it (and starts on the plaza) with tools/ps4_setup/d1-tower-npcs.py, and set D1_AH_WORLD_TABLE and
+# D1_AH_SENSOR_AUTHORITY. Returns 1 (and sets nothing) when anything is missing or fails.
+tower_npcs() { # $1 = the run folder
+    local tool="$D1_SRC/tools/ps4_setup/d1-tower-npcs.py" fix="$D1_SRC/ps4/fixtures/56578" stage="$D1_DATA/staging/launcher"
+    local list=sensor-clients-city_tower_all-areas.txt table="$D1_DATA/staging/launcher/mission/world-table-cine-live.txt"
+    [[ -f "$tool" ]] || { say "Tower characters: $tool is missing (update the checkout)"; return 1; }
+    [[ -d "$fix/mission" ]] || return 1
+    rm -rf "$stage/mission"; mkdir -p "$stage" || return 1
+    cp -r "$fix/mission" "$stage/mission" || return 1
+    python3 -I "$tool" --out "$stage/mission/$list" --orbit-table "$table" --fixtures "$fix" >"$1/tower-npcs.log" 2>&1 || { say "Tower characters: d1-tower-npcs.py failed (see $1/tower-npcs.log)"; return 1; }
+    export D1_AH_WORLD_TABLE="$table" D1_AH_SENSOR_AUTHORITY=3,1,0
 }
 
 cmd_run() {
@@ -436,6 +480,12 @@ EOF
             [[ -f "$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv" ]] && export D1_STARTING_KIT="$D1_SRC/ps4/fixtures/56578/characters/starting-kit-retail.tsv"
         fi
     fi
+    # Settings "Tower characters" (on unless D1_LAUNCHER_TOWER_NPCS=0): the characters of all three Tower areas in an Orbit session, as the
+    # Windows launcher does (tools/launcher/Start-D1Session.ps1). A copy of the mission folder gets a list made by d1-tower-npcs.py and
+    # its world table names that list for the two Tower rows. A failure costs the extra characters, never the session.
+    if [[ "$want" == orbit && "${D1_LAUNCHER_TOWER_NPCS:-1}" != 0 ]]; then
+        tower_npcs "$out" || say "Tower characters: not set up (the Tower keeps only its first area's characters)"
+    fi
     env | grep -E '^D1_' | sort > "$out/server-environment.txt"
 
     cleanup() {
@@ -502,7 +552,7 @@ EOF
     for p in "${pids[@]}"; do renice -n 10 -p "$p" >/dev/null 2>&1 || true; done
     say "servers up (shadNet, responders, activity host for ${ACTIVITY:-its default}). Starting the game; press X at the title."
     apply_language
-
+    local patch; patch="$(client_patch)"
     ( cd "$D1_EMU"
       apply_emu_env "$out/profile/emulator.env"
       [[ "${D1_LAUNCHER_SERVERS:-}" == test* ]] || unset D1_TELEPORT      # the F10 teleport is a Test server feature (from the settings file and the environment alike)
@@ -517,7 +567,7 @@ EOF
           echo "d1-mac: Vulkan driver: KosmicKrisp (bundled)"
       fi
       env | grep -E '^(D1_|VK_)' | sort > "$out/emulator-environment.txt"
-      D1_GUEST_IP="$LAB_IP" exec ./shadps4 --show-fps -p "$PATCH" -g "$D1_GAME/eboot.bin" ) \
+      D1_GUEST_IP="$LAB_IP" exec ./shadps4 --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$out/emulator.log" 2>&1 & local emu=$!; pids+=($emu)
     # Progress, as the game logs it.
     tail -n +1 -F "$out/emulator.log" 2>/dev/null | grep --line-buffered -oE "(Entering state '[^']*'|for reason 'error\.[a-z_]+')" &
@@ -795,6 +845,16 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     wait "$EMU_PID" || true
 }
 
+# The client patch to start with: $PATCH, or with D1_FPS60=1 the 60 Hz one made the same way (AppVer matched the same way).
+client_patch() {
+    if [[ "${D1_FPS60:-}" == 1 ]]; then
+        local src="$D1_SRC/ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml" dst="$D1_DATA/d1-lab-orbit-60hz-0133.xml"
+        if [[ -f "$src" ]] && sed "s/AppVer=\"01\.00\"/AppVer=\"$APPVER\"/g" "$src" > "$dst"; then echo "$dst"; return 0; fi
+        echo "no 60 Hz client patch in this release: playing at the stock 30 Hz clock" >&2
+    fi
+    echo "$PATCH"
+}
+
 # Starts the emulator (background; its pid is $EMU_PID) with the profile's knobs. $1 = run folder, $2 = a file of KEY=VALUE lines.
 # The launcher's game language (D1_LAUNCHER_LANGUAGE: a PS4 system language id): General.console_language of the emulator's config.json, set
 # before each start, only when it differs. Written through a temporary file in the same folder (config.json.bak is kept once). Nothing set, or a
@@ -848,7 +908,8 @@ export_discord_knobs() { # the session and activity of the caller (cmd_hosted's 
 }
 
 start_emulator_hosted() {
-    local run="$1" envfile="$2"
+    local run="$1" envfile="$2" patch
+    patch="$(client_patch)"
     set_npid
     touch "$run/emu-started"
     apply_language
@@ -867,7 +928,7 @@ start_emulator_hosted() {
           unset D1_NET_CONTAINED D1_NET_HOSTS D1_NET_LOW_PORT_OFFSET
       fi
       env | grep -E '^(D1_|VK_|SDL_)' | grep -Ev '^(D1_PLAYER_NAME|D1_NET_SELF)=' | sort > "$run/emulator-environment.txt"
-      exec ./shadps4 --show-fps -p "$PATCH" -g "$D1_GAME/eboot.bin" ) \
+      exec ./shadps4 --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$run/emulator.log" 2>&1 &
     EMU_PID=$!
     pids+=("$EMU_PID")
@@ -964,6 +1025,20 @@ cmd_status() {
     done; done; true
 }
 
+# What tools/item_manager/item_manager.py needs to find this script's runs and the game's data (the launcher's Items button reads it;
+# by hand: env $(d1-mac.sh items-env) python3 tools/item_manager/item_manager.py). Only KEY=VALUE lines, nothing secret.
+cmd_items_env() {
+    need D1_SRC
+    printf 'D1_STAGING=%s\nD1_ORACLE=%s\nD1_EBOOT=%s\n' "$D1_DATA/runs" "$(bin_dir)/d1-oracle" "$ELF"
+    [[ -z "${D1_GAME:-}" ]] || printf 'D1_GAME=%s\n' "$D1_GAME"
+    # The oracle refuses to start without its build registry, and the item manager's talent-grid helper (a subclass's abilities, a weapon's
+    # perks) runs it: without these a subclass it gives has no talent grid ("the item has no talent grid"), so its abilities cannot follow.
+    printf 'D1_REPO=%s\nD1_BUILDS=%s\nD1_BUILD=later-56578\n' "$D1_SRC" "$D1_SRC/ps4/capture-rig/builds.json"
+    # The oracle reads the content from one packages folder: the update's (build 56578), else the game's.
+    if [[ -d "${D1_UPDATE:-}/packages" ]]; then printf 'D1_PKGDIR=%s\n' "$D1_UPDATE/packages"
+    elif [[ -n "${D1_GAME:-}" && -d "$D1_GAME/packages" ]]; then printf 'D1_PKGDIR=%s\n' "$D1_GAME/packages"; fi
+}
+
 # Where the This PC servers keep the Guardian: the session's profile D1_STORE_DIR (an empty one unsets it), else the environment's, else the
 # responder's default. The launcher's "Start over on This PC" (as d1-linux.sh store-dir).
 cmd_store_dir() {
@@ -997,6 +1072,6 @@ case "${1:-}" in
     prepare) cmd_prepare "${2:-}" ;; net-up) cmd_net_up ;; net-down) cmd_net_down ;;
     config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;; status) cmd_status ;;
     tune) cmd_tune "${2:-show}" "${3:-}" ;; perfcheck) cmd_perfcheck ;;
-    store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;;
+    store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;; items-env) cmd_items_env ;;
     *) sed -n '3,30p' "$0"; exit 2 ;;
 esac

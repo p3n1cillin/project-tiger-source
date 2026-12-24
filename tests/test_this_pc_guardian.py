@@ -127,6 +127,15 @@ class StoreDirAndRunningTests(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), f"{self.data.as_posix()}/staging/player-store-own")
 
+    def test_the_item_manager_is_left_to_find_the_guardian_of_the_session_that_runs(self):
+        # Naming a folder at its start tied it to This PC's Guardian; a Test server session on This PC started later has its own.
+        (self.home / ".d1reimagined" / "player-store").mkdir(parents=True)
+        for script in (LINUX_SH, MAC_SH):
+            r = subprocess.run([BASH, str(script), "items-env"], capture_output=True, text=True, env=self.env, stdin=subprocess.DEVNULL, timeout=60)
+            self.assertEqual(r.returncode, 0, (script.name, r.stderr))
+            self.assertIn(f"D1_STAGING={self.data.as_posix()}/runs\n", r.stdout)
+            self.assertNotIn("D1_STORE_DIR", r.stdout, script.name)
+
     def test_running_sees_the_servers_ports(self):
         self.assertEqual(self.sh("running").returncode, 1)
         s = socket.socket()

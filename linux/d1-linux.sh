@@ -234,6 +234,17 @@ check_version() {
         *) say "note: ${VERSION_TEXT:-Could not check the game version.} Starting anyway." ;;
     esac
     [[ ! -f "$PATCH" ]] || write_patch
+    [[ "$rc" != 0 ]] || check_copy      # the check knows the updated game's files only
+}
+# Stops a start of a copy of the game that is known not to run (files missing, damaged or still encrypted), as Setup does on Windows.
+check_copy() {
+    local out="" rc=0 line native="" tool="$HERE/d1_ui_bridge.py"
+    ! is_native_emu || native=native
+    [[ -f "$D1_DATA/package-check.json" ]] || say "checking your copy of the game..."
+    out="$(python3 -I "$tool" copy "$D1_GAME" "$D1_UPDATE" "$D1_DATA/package-check.json" "$(bin_dir)/d1-pkg" \
+        "$D1_SRC/ps4/fixtures/56578/package-generations.txt" $native)" || rc=$?
+    [[ "$rc" != 3 ]] || die "$out"
+    while IFS= read -r line; do [[ -z "$line" ]] || say "WARNING: $line"; done <<<"$out"
 }
 
 cmd_prepare() {
@@ -1089,14 +1100,6 @@ cmd_items_env() {
     # The oracle reads the content from one packages folder: the update's (build 56578), else the game's.
     if [[ -d "${D1_UPDATE:-}/packages" ]]; then printf 'D1_PKGDIR=%s\n' "$D1_UPDATE/packages"
     elif [[ -n "${D1_GAME:-}" && -d "$D1_GAME/packages" ]]; then printf 'D1_PKGDIR=%s\n' "$D1_GAME/packages"; fi
-    # A run that sets no D1_STORE_DIR saves Guardians where the responder defaults to on Linux (~/.d1reimagined/player-store), which is not
-    # where the item manager looks without being told. A run that sets its own folder (the full-game profile) is found from its run folder.
-    local newest set_dir=""
-    newest="$(ls -1d "$D1_DATA"/runs/*/ 2>/dev/null | grep -v -- '-hosted/$' | tail -1 || true)"
-    [[ -z "$newest" ]] || set_dir="$(cat "$newest/server-environment.txt" "$newest/profile/server.env" 2>/dev/null | grep '^D1_STORE_DIR=.' || true)"
-    if [[ -z "$set_dir" && -d "$HOME/.d1reimagined/player-store" ]]; then
-        printf 'D1_STORE_DIR=%s\n' "$HOME/.d1reimagined/player-store"
-    fi
 }
 
 # Where the This PC servers keep the Guardian for session $1 (orbit by default): the session's profile D1_STORE_DIR (the full-game profile

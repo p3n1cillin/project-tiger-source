@@ -118,6 +118,14 @@ class GameVersionTests(unittest.TestCase):
             if version is not None:
                 (tmp / name / "sce_sys" / "param.sfo").write_bytes(version if isinstance(version, bytes) else make_sfo(version))
 
+    def good_copy(self, folder: Path) -> None:
+        """What the start scripts' check of the copy needs beside eboot.bin (made up here: no game file)."""
+        module = (bytes.fromhex("7f454c46020101090000000000000000" "10fe3e0001000000") + bytes(30) + (56).to_bytes(2, "little") + bytes(8))
+        for sub, names in (("packages", self.bridge.START_PACKAGES), ("sce_module", self.bridge.REQUIRED_MODULES)):
+            (folder / sub).mkdir()
+            for name in names:
+                (folder / sub / name).write_bytes(module)
+
     OLD = ("01.00", "old")
     # folders, D1_UPDATE (a folder name or ""), native, state, patch label, words that must be in the message
     CASES = (
@@ -214,6 +222,17 @@ class GameVersionTests(unittest.TestCase):
             os.utime(eboot, ns=(before.st_atime_ns, before.st_mtime_ns + 10**9))
             self.assertEqual(self.bridge.eboot_build(str(eboot), cache), "")
 
+    def test_both_start_scripts_stop_a_copy_that_cannot_run(self):
+        for script, cmd in ((LINUX_SH, "hosted"), (LINUX_SH, "run"), (MAC_SH, "hosted"), (MAC_SH, "run")):
+            with self.subTest(script=script.name, cmd=cmd), tempfile.TemporaryDirectory() as tmp:
+                t = Path(tmp)
+                self.layout(t, {"app0": ("01.33", "new")})
+                self.good_copy(t / "app0")
+                (t / "app0" / "sce_module" / self.bridge.REQUIRED_MODULES[0]).write_bytes(b"encrypted" * 20)
+                r = self.run_script(t, script, cmd)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("not fully decrypted", r.stderr)
+
     def test_both_start_scripts_stop_the_old_game_and_label_the_patch(self):
         for folders, update, native, state, label, _words in self.CASES:
             if native:
@@ -222,6 +241,7 @@ class GameVersionTests(unittest.TestCase):
                 with self.subTest(script=script.name, cmd=cmd, folders=folders), tempfile.TemporaryDirectory() as tmp:
                     t = Path(tmp)
                     self.layout(t, folders)
+                    self.good_copy(t / "app0")
                     (t / "src" / "ps4" / "patches").mkdir(parents=True)
                     (t / "src" / "ps4" / "patches" / "CUSA00219-56578-lab-orbit.xml").write_text(STOCK_PATCH)
                     (t / "data").mkdir()

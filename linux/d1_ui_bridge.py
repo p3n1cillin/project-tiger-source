@@ -11,6 +11,7 @@ import json
 import os
 import re
 import struct
+import subprocess
 import sys
 import threading
 import unicodedata
@@ -55,6 +56,7 @@ LANGUAGES = (0, 1, 2, 3, 4, 5, 17)      # PS4 system language ids Destiny 1 ship
 PACKAGE_LOCALES = {1: 1, 2: 2, 3: 5, 4: 4, 5: 3, 6: 0, 7: 17}
 INFO_MAX = 16 * 1024
 PLAYERS_PATH, ROTATION_PATH, FRIENDS_URL = "/api/players-online", "/api/rotation", "https://d1reimagined.com/api/friends"
+NOTICE_PATH = "/api/notice"
 
 
 def clean_text(raw):
@@ -126,8 +128,8 @@ def parse_action(text):
 
 
 FULLSCREEN = ("", "off", "borderless", "exclusive")
-# What the start script does not apply yet (the page leaves the choice out): d1-mac.sh reads neither the render size nor the 60 Hz clock.
-DISPLAY_UNSUPPORTED = {"linux": (), "macos": ("size", "fps60")}
+# What a start script does not apply yet (the page leaves the choice out).
+DISPLAY_UNSUPPORTED = {"linux": (), "macos": ()}
 FPS_MONITOR = -2        # "Match my monitor": D1_FPS=monitor in the settings file (kFpsMatchMonitor on Windows)
 
 
@@ -313,21 +315,27 @@ def eboot_build(path, cache=""):
         return ""
 
 
-def game_version_check(game, update="", native=False, cache=""):
-    """(state, words for the player, APP_VER of the param.sfo the start loads or ""). state: "ok", "bad" (the old 1.00 program) or
-    "unknown" (cannot tell: the start goes on). The program decides; the APP_VER label only when the program names neither build.
+def start_folders(game, update="", native=False):
+    """(the update folder a start uses or "", every folder it loads from, the winning one first).
     `game` is taken as given: the emulator names the overlays after the path it is started with. It overlays <game>-UPDATE, else
     <game>-patch (a folder or a .zar), and <game>-mods on top, whatever D1_UPDATE says (fork src/core/file_sys/fs.cpp). d1native
     (`native`) runs the folder D1_UPDATE names when it holds eboot.bin (native/d1native-emu.sh)."""
+    used = next((d for d in (game + "-UPDATE", game + "-patch") if os.path.isdir(d)), "")
+    if native:
+        used = update or used
+        used = used if used and os.path.isfile(os.path.join(used, "eboot.bin")) else ""
+        return used, [used, game] if used else [game]
+    return used, [game + "-mods", used, game] if used else [game + "-mods", game]
+
+
+def game_version_check(game, update="", native=False, cache=""):
+    """(state, words for the player, APP_VER of the param.sfo the start loads or ""). state: "ok", "bad" (the old 1.00 program) or
+    "unknown" (cannot tell: the start goes on). The program decides; the APP_VER label only when the program names neither build."""
     game = game.rstrip("/" + os.sep)
     named = next((d for d in (game + "-UPDATE", game + "-patch") if os.path.isdir(d)), "")
+    used, folders = start_folders(game, update, native)
     if native:
-        used = update or named
-        used = used if used and os.path.isfile(os.path.join(used, "eboot.bin")) else ""
-        folders = [used or game]
-    else:
-        used = named
-        folders = [game + "-mods", used, game] if used else [game + "-mods", game]
+        folders = folders[:1]
     sfo = next((p for p in (os.path.join(f, "sce_sys", "param.sfo") for f in folders) if os.path.exists(p)), "")
     version = (sfo_app_ver(sfo) if sfo else None) or ""
     if not native:      # an update archive or a mods program cannot be judged: never refuse then
@@ -378,10 +386,10 @@ def controls_message(env, saved=False, error=""):
     return message("state/controls", {**controls_from_env(env), "saved": bool(saved), "error": sanitize(error)})
 
 
-def game_message(env, discord, has_native, mac=False, saved=False, error=""):
+def game_message(env, discord, has_native, saved=False, error=""):
     """The state/game message, as display_message. `discord`: the switch as the start scripts read it (discord_on in d1-launcher.py). The page
-    leaves out what is not there: d1native without its files, and on macOS the Tower characters (d1-mac.sh does not place them)."""
-    gone = [k for k, there in (("native", has_native), ("towerNpcs", not mac)) if not there]
+    leaves out what is not there: d1native without its files."""
+    gone = [] if has_native else ["native"]
     return message("state/game", {"discord": bool(discord), "native": env.get("D1_LAUNCHER_NATIVE") == "1", "towerNpcs": env.get("D1_LAUNCHER_TOWER_NPCS") != "0",
                                   "startItems": env.get("D1_LAUNCHER_START_ITEMS") == "1", "unsupported": gone, "saved": bool(saved), "error": sanitize(error)})
 
@@ -438,6 +446,55 @@ def _json_object(body):
     except (TypeError, ValueError):
         return None
     return doc if isinstance(doc, dict) else None
+
+
+def parse_notice(body):
+    """The server's maintenance notice as (start, message), None for none. The rules are the Windows launcher's (tools/launcher/src/notice.h):
+    {"version": 1, "start": <unix seconds UTC or 0>, "message": "..."}; a document that breaks one is dropped whole."""
+    doc = _json_object(body if len(body.encode("utf-8")) <= 4096 else "")
+    if doc is None or type(doc.get("version")) is not int or doc["version"] != 1:
+        return None
+    start, text = doc.get("start", 0), doc.get("message")
+    if type(start) is not int or not 0 <= start <= 99999999999 or not isinstance(text, str):
+        return None
+    text = text.strip()
+    # as notice.cpp: control characters, and the ones that reorder or hide text
+    if not text or len(text.encode("utf-8", "replace")) > 200 or re.search("[\x00-\x1f\x7f-\x9f\u200e\u200f\u202a-\u202e\u2066-\u2069\ud800-\udfff]", text):
+        return None
+    return start, text
+
+
+def notice_active(notice, now):
+    """Shown until five minutes after its start; for good while it gives no start."""
+    return notice is not None and (notice[0] == 0 or now < notice[0] + 300)
+
+
+def notice_banner(notice, now, local_time=""):
+    """The line the home shows ("" when there is nothing to show), worded as on Windows."""
+    if not notice_active(notice, now):
+        return ""
+    start, text = notice
+    if start == 0:
+        return text
+    left = start - now
+    if left <= 0:
+        return text + " (now)"
+    minutes = -(-int(left) // 60)
+    hours, days = minutes // 60, minutes // 1440
+    if left < 60:
+        when = "in less than a minute"
+    elif hours == 0:
+        when = f"in {minutes} min"
+    elif days == 0:
+        when = f"in {hours} h" + (f" {minutes % 60} min" if minutes % 60 else "")
+    else:
+        when = f"in {days} d" + (f" {hours % 24} h" if hours % 24 else "")
+    return f"{text} ({local_time + ', ' if local_time else ''}{when})"
+
+
+def notice_file_text(notice, now):
+    """What the emulator reads from D1_NOTICE_FILE; "" when there is no notice (the file goes away)."""
+    return f"v1\n{notice[0]}\n{notice[1]}\n" if notice_active(notice, now) else ""
 
 
 def players_text(body):
@@ -529,6 +586,115 @@ SHIM = """
 """
 
 
+# The same checks of the copy as the Windows Setup (tools/ps4_setup/d1-tester-setup.ps1, rows packages and modules), in its words.
+START_PACKAGES = ("ps4_client_bootstrap_unp4_0.pkg", "ps4_ui_startup_unp4_0.pkg", "ps4_ui_bootflow_unp4_0.pkg")
+REQUIRED_MODULES = ("libc.prx", "libscefios2.prx")
+GAME_MODULES = REQUIRED_MODULES + tuple(f"{n}.prx" for n in (
+    "libsceface", "libscesmart", "libscehand", "libsces3dconversion", "libsceheadtracker", "libscefacetracker", "libscehandtracker",
+    "libsceaudiolatencyestimation", "libscenptoolkit", "libscejobmanager", "libscenptoolkit2", "libscenpcppwebapi", "libscefontgsm"))
+COPY_AGAIN = "Make a full decrypted copy of your own game again, including the sce_module folder."
+
+
+def module_ok(path):
+    """Whether the emulator's loader takes this file (its header tests, fork src/core/loader/elf.cpp). None when it could not be read."""
+    try:
+        with open(path, "rb") as fh:
+            head = fh.read(32)
+            if len(head) < 32:
+                return False
+            at = 0
+            if head[:10] == bytes((0x4F, 0x15, 0x3D, 0x1D, 0, 1, 1, 0x12, 1, 1)):
+                at = 32 + 32 * int.from_bytes(head[24:26], "little")
+            fh.seek(at)
+            h = fh.read(64)
+    except OSError:
+        return None
+    def word(i, n=2):
+        return int.from_bytes(h[i:i + n], "little")
+    return (len(h) == 64 and h[:9] == b"\x7fELF\x02\x01\x01\x09\x00" and word(16) in (0xFE10, 0xFE18, 0xFE00) and word(18) == 0x3E
+            and word(20, 4) == 1 and word(54) == 56 and word(58) in (0, 64))
+
+
+def game_copy_check(game, update, cache, pkg_tool, table, native=False):
+    """(what stops this copy of the game or "", warnings). Nothing is said about an update kept in an archive: it cannot be looked into."""
+    game = game.rstrip("/" + os.sep)
+    if not native and any(os.path.isfile(game + s) for s in ("-UPDATE.zar", "-patch.zar", "-mods.zar")):
+        return "", []
+    folders = [d for d in reversed(start_folders(game, update, native)[1]) if os.path.isdir(d)]      # the later one wins below
+    warnings, dirs, packages, modules = [], [], {}, {}
+    for folder in folders:
+        for sub, suffixes, found in (("packages", (".pkg",), packages), ("sce_module", (".prx", ".sprx"), modules)):
+            try:
+                with os.scandir(os.path.join(folder, sub)) as entries:
+                    hits = [e for e in entries if e.name.lower().endswith(suffixes) and e.is_file()]
+                    found.update((os.path.join(folder, sub, e.name) if found is packages else e.name.lower(), e) for e in hits)
+            except OSError:
+                continue
+            if sub == "packages" and hits:
+                dirs.append(os.path.join(folder, sub))
+    names = {e.name.lower() for e in packages.values()}
+    if not packages:
+        return "Your copy of the game has no package files. It must include the packages folder beside eboot.bin.", []
+    missing = [n for n in START_PACKAGES if n not in names]
+    if missing:
+        return (f"{', '.join(missing)} missing from the packages folder; the game would close a few seconds after starting. "
+                "These files belong to the game's update. Copy the missing files from your own copy of the game, or copy it again."), []
+    if not modules:
+        return "Your copy of the game has no sce_module folder; the game would close a few seconds after starting. " + COPY_AGAIN, []
+    gone = [n for n in REQUIRED_MODULES if n not in modules]
+    if gone:
+        return f"{gone[0]} is missing from sce_module; the game would close a few seconds after starting. " + COPY_AGAIN, []
+    state = {n: module_ok(e.path) for n, e in modules.items()}
+    bad = sorted(n for n, ok in state.items() if ok is False)
+    stops = [n for n in bad if n in GAME_MODULES]
+    if stops:
+        return (f"{len(stops)} of {len(modules)} files in sce_module are not in a form the emulator can load (first: {stops[0]}). "
+                "The game copy is not fully decrypted or is damaged; the game would close a few seconds after starting. " + COPY_AGAIN), []
+    if bad:
+        warnings.append(f"{len(bad)} other file(s) in sce_module are not in a form the emulator can load (first: {bad[0]}). The game may still start.")
+    unread = sorted(n for n, ok in state.items() if ok is None)
+    if unread:
+        warnings.append(f"{len(unread)} file(s) in sce_module could not be read just now (first: {unread[0]}).")
+    stats = [e.stat() for e in packages.values()]
+    key = f"{len(stats)}|{sum(s.st_size for s in stats)}|{max(s.st_mtime_ns for s in stats)}"
+    try:
+        with open(cache, encoding="utf-8") as fh:
+            checked = json.load(fh)["passed"] == key
+    except (OSError, ValueError, TypeError, KeyError):
+        checked = False
+    if not checked:
+        try:
+            r = subprocess.run([pkg_tool, *(a for d in dirs for a in ("--dir", d)), "verify", "--sample"], capture_output=True, text=True, errors="replace")
+        except OSError:
+            r = None
+        damaged = [line[8:].strip() for line in (r.stdout + "\n" + r.stderr).splitlines() if line.startswith("DAMAGED ")] if r else []
+        if damaged:
+            return (f"{len(damaged)} of {len(stats)} game package files are damaged: {', '.join(damaged[:3])}{'...' if len(damaged) > 3 else ''}. "
+                    "Copy or dump the game again: these files do not match their own checksums."), []
+        if r is None or r.returncode != 0:
+            warnings.append("The contents of the game's package files could not be checked.")
+        else:
+            try:
+                with open(cache, "w", encoding="utf-8") as fh:
+                    json.dump({"passed": key}, fh)
+            except OSError:
+                pass
+    try:
+        with open(table, encoding="utf-8") as fh:
+            want = {f"{m[1]}_{g}" for m in (re.fullmatch(r"([0-9a-f]{4}) (\d+)", line.strip()) for line in fh) if m for g in m[2]}
+    except OSError:
+        want = set()
+    short = len(want - {f"{m[1]}_{m[2]}" for m in (re.search(r"_([0-9a-f]{4})_(\d+)\.pkg$", n) for n in names) if m})
+    if short:
+        warnings.append(f"{short} of the game's package files are missing. The copy probably stopped partway: copy the packages folders of the game "
+                        "and its update again from your own copy.")
+    return "", warnings
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["copy"]:      # the start scripts: copy GAME UPDATE CACHE PKG_TOOL TABLE [native]; exit 3 = this copy cannot start
+    stop, notes = game_copy_check(*sys.argv[2:7], native=sys.argv[7:] == ["native"])
+    print(stop or "\n".join(notes))
+    sys.exit(3 if stop else 0)
 if __name__ == "__main__":      # the start scripts: GAME UPDATE CACHE [native]; prints APP_VER then the words; exit 0 ok, 3 old game, 4 cannot tell
     state, words, label = game_version_check(sys.argv[1], sys.argv[2], sys.argv[4:] == ["native"], sys.argv[3])
     print(label)

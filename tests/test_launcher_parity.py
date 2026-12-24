@@ -210,9 +210,9 @@ class Parity(unittest.TestCase):
         self.assertEqual(mac - linux, set())
         self.assertIn("D1_LAUNCHER_TOWER_NPCS", mac)
         self.assertIn('self.script_cmd("items-env")', ui)
-        for path, reads_tower in (("linux/d1-linux.sh", True), ("macos/d1-mac.sh", False)):
-            shell = read(path)
-            self.assertEqual(bool(re.search(r"\$\{D1_LAUNCHER_TOWER_NPCS[:}]", shell)), reads_tower)
+        for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
+            for knob in ("D1_LAUNCHER_TOWER_NPCS", "D1_LAUNCHER_FPS60", "D1_LAUNCHER_WIDTH", "D1_LAUNCHER_HEIGHT"):
+                self.assertRegex(read(path), rf"\$\{{{knob}[:}}]", path)
 
     def test_unix_servers_get_the_games_packages(self):
         for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
@@ -226,7 +226,7 @@ class Parity(unittest.TestCase):
         linux = unix_commands(read("linux/d1-linux.sh"))
         mac = unix_commands(read("macos/d1-mac.sh"))
         self.assertTrue(linux & mac)
-        self.assertEqual(linux - mac, {"items-env"}, "Linux-only shell commands")
+        self.assertEqual(linux - mac, set(), "Linux-only shell commands")
         self.assertEqual(mac - linux, {"tune"}, "macOS-only shell commands")
         win = set(re.findall(r'_wcsicmp\(argv\[i\], L"(--[\w-]+)"', read("tools/launcher/src/destiny_main.cpp")))
         self.assertEqual(win, set("--report --dry-run --snapshot --terms --size --scale --orbit --mission1 --tower --activity --test".split()), "Review new or removed Windows-only command-line options")

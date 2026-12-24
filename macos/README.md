@@ -42,8 +42,12 @@ Settings can come from the environment or `~/.config/d1reimagined/mac.env` (`KEY
 - `D1_GAME`: path to base dump folder (`eboot.bin`, `sce_sys`, `packages`)
 - `D1_UPDATE`: update dump folder (defaults to `${D1_GAME}-UPDATE`, or `${D1_GAME}-patch`). The emulator only loads an update with one of these two names next to the game folder; a start stops with the folder to rename when the program that would run is the old 1.00 one. Nothing is renamed or moved for you.
 - `D1_SRC`: path to `project-tiger-source` checkout
+- `D1_LAUNCHER_WIDTH`, `D1_LAUNCHER_HEIGHT` (render size for `config`), `D1_LAUNCHER_FPS60=1` (the 60 Hz game clock), `D1_LAUNCHER_TOWER_NPCS=0` (This PC: only Tower North's characters): as in [linux/README.md](../linux/README.md)
 - `D1_EMU`: folder holding built `shadps4`
 - `D1_DATA`: output folder for generated files and run folders (defaults to `~/Library/Application Support/D1Reimagined`)
+
+A start also stops, and says what to copy again, when package or module files the game needs to start are missing, damaged or still
+encrypted: the same check as the Windows Setup. The packages are read once per copy (`package-check.json` in the data folder).
 
 Run order:
 1. `./macos/d1-mac.sh prepare` — unwraps `eboot.bin` (`d1-self-to-elf.py`), builds `manifest-56578.bin`, and writes the Orbit patch XML.
