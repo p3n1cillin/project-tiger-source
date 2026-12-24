@@ -6,6 +6,7 @@
 # Phase 5, phase_boss: the boss (pf_objective_kill_a). The phase ends when it is dead.
 
 mars_portal_3_objective pf_objective_kill_a
+nav_point np_kill
 encounter_handle enc_hypogeum_portal3
 
 script init(): pass
@@ -14,6 +15,8 @@ script complete(): pass
 
 script main():
     pf_objective_kill_a.announce()
+    pf_objective_kill_a._player_objective.nav_point_activate(np_kill)  # waypoint: the live capture's
     enc_hypogeum_portal3.begin_boss()
     sleep_until(enc_hypogeum_portal3.boss_dead())
+    pf_objective_kill_a._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_objective_kill_a.finish()

@@ -7,6 +7,7 @@
 # Fight the gatehouse boss and the numbered warbase waves. Reinforcement flights are not scripted.
 
 quest_hydrogen_objective hydrogen_main_gatehouse_objective
+nav_point ap
 device hydrogen_gatehouse_device
 device hydrogen_left_gatehouse_device
 device hydrogen_right_gatehouse_device
@@ -24,7 +25,9 @@ script main():
     hydrogen_left_gatehouse_device.set_device_position(1)
     hydrogen_right_gatehouse_device.set_device_position(1)
     hydrogen_main_gatehouse_objective.announce()
+    hydrogen_main_gatehouse_objective._player_objective.nav_point_activate(ap)  # waypoint: the live capture's
     bundle_844f6b71.begin_attack()
     sleep_until(bundle_844f6b71.attack_cleared())
+    hydrogen_main_gatehouse_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     hydrogen_main_gatehouse_objective.finish()
     hydrogen_gatehouse_device.set_device_position(1)

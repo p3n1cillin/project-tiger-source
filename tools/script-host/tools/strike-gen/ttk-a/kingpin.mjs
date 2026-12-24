@@ -256,7 +256,7 @@ ${LIVE}    strike_kingpin_wormway.open_start()
     sleep_until(pf_obj_goto_wormway_exit.reached())
     pf_obj_goto_wormway_exit.finish()
 `);
-mission(W, 2, 8, phases[1][0], "the wormway, after the exit phase (inferred, see the root). Four objectives in the order the rows name them: the beacon (pf_beacon_interact, an interaction with the phase's beacon prefab while the thralls come), the scan (pf_obj_scan), the Cabal (pf_obj_cabal) and the goliath (pf_obj_destroy_goliath). What each asks is our reading of its name; ap_plant_beacon is the phase's one nav point and is not used.",
+mission(W, 2, 8, phases[1][0], "the wormway, after the exit phase (inferred, see the root). Four objectives in the order the rows name them: the beacon (pf_beacon_interact, an interaction with the phase's beacon prefab while the thralls come), the scan (pf_obj_scan), the Cabal (pf_obj_cabal) and the goliath (pf_obj_destroy_goliath). What each asks is our reading of its name; ap_plant_beacon is the phase's one nav point.",
   `strike_kingpin_objective pf_beacon_interact
 strike_kingpin_objective pf_obj_scan
 strike_kingpin_objective pf_obj_cabal

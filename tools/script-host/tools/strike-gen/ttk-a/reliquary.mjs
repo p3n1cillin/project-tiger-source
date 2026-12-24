@@ -240,7 +240,7 @@ script main():
 def user_import():
     trigger_bubble_objective_mind_a.bind_area(mind_a)
 `);
-mission(W, 4, 7, phases[3][0], "Mind A. Four objectives in the order the capture shows them going active (Xbox 360, build 51539): the destructible (blight squads; its object row is an encounter binding and is not used), the carry to the exit (which ends in its volume), the containing of the fodder (generic_objective_contain1) and last a goto into the place (goto_mind_a). The order is capture, which puts the goto last where its name reads as first: whether it is a goto into the room or a marker of the end of the phase is open. What each objective asks is our reading of its name; the room-entry volume (pt_dialog_roomentry) is waited on before the fodder; the action points ap_contain_first and ap_contain_second and pt_bubble are not used.",
+mission(W, 4, 7, phases[3][0], "Mind A. Four objectives in the order the capture shows them going active (Xbox 360, build 51539): the destructible (blight squads; its object row is an encounter binding and is not used), the carry to the exit (which ends in its volume), the containing of the fodder (generic_objective_contain1) and last a goto into the place (goto_mind_a). The order is capture, which puts the goto last where its name reads as first: whether it is a goto into the room or a marker of the end of the phase is open. What each objective asks is our reading of its name; the room-entry volume (pt_dialog_roomentry) is waited on before the fodder; the action point ap_contain_second and pt_bubble are not used.",
   `strike_reliquary_goto goto_mind_a
 strike_reliquary_objective generic_objective_contain1
 strike_reliquary_objective destructible_objective_mind_a

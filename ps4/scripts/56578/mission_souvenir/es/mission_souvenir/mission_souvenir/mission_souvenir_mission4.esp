@@ -9,11 +9,11 @@
 # objects (ours). The funeral's squads (the bundle bundle_04c4619a, served with the sentry group
 # on the entry to slice 32; the wizard, then the catwalk, tower and pit patrols, in the order that
 # run shows them change) are placed as it starts (ours) and the objective is done once they are
-# dead (ours: nothing observed says what counts). The phase's Crota ghost link and nav point are
-# not written.
+# dead (ours: nothing observed says what counts). The phase's Crota ghost link is not written.
 
 object sarcophagus_object
 mission_souvenir_objective coffin_ghost_link_objective
+nav_point coffin_nav_point
 encounter_handle bundle_04c4619a
 
 script init(): pass
@@ -22,8 +22,10 @@ script complete(): pass
 
 script main():
     coffin_ghost_link_objective.announce()
+    coffin_ghost_link_objective._player_objective.nav_point_activate(coffin_nav_point)  # waypoint: the live capture's
     sarcophagus_object.create()
     bundle_04c4619a.arm_chants()
     bundle_04c4619a.begin_funeral()
     sleep_until(bundle_04c4619a.funeral_cleared())
+    coffin_ghost_link_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     coffin_ghost_link_objective.finish()

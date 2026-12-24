@@ -14,6 +14,7 @@
 
 mission_toaster_goto_nav goto_volume_hold
 mission_toaster_objective kill_ai
+nav_point kill_ai_point
 encounter_handle bundle_438dbb7b
 encounter_handle bundle_02a9932b
 
@@ -28,6 +29,8 @@ script main():
     sleep_until(goto_volume_hold.reached())
     goto_volume_hold.finish()
     kill_ai.announce()
+    kill_ai._player_objective.nav_point_activate(kill_ai_point)  # waypoint: by analogy (ours)
     bundle_438dbb7b.begin_hold()
     sleep_until(bundle_438dbb7b.hold_cleared())
+    kill_ai._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_ai.finish()

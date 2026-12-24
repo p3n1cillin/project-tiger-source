@@ -144,7 +144,9 @@ moments they change at are `capture` (one run); tying a moment inside a phase to
   generator of the crux, the slippery and ultra-health hop-ons.
 - The deck's retreat, hull and crux volumes (`pt_retreat01`, `pt_retreat02`, `pt_enter_hull`,
   `pt_enter_crux`), the dynamic objects and the racial loot.
-- The objectives' own object rows (encounter bindings), their nav points and the `navigation` rows;
+- The objectives' own object rows (encounter bindings) and the `navigation` rows. (Waypoints are written:
+  an objective's own nav point where it has one, and the phase's `_nav_point` for `pf_destroy_tank` and
+  `pf_disable_turrets`, as the live capture carries it. `pf_kill_bosses` has none.)
   `pf_interact_boss_placement`'s object filter is declared and unused.
 - The block's ambient layer (`enc_block_amb`, 552 rows: a blight and glyph encounter; no phase names it).
 

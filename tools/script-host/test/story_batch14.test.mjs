@@ -177,7 +177,8 @@ const STRIKES = [
     "bare": [
       "destroy_blights_objective",
       "kill_taken_objective",
-      "kill_wizards_objective"
+      "kill_wizards_objective",
+      "tunnel_nav_point"
     ]
   },
   {
@@ -317,7 +318,7 @@ const STRIKES = [
       "uppergarden_phase.kill_taken_objective",
       "uppergarden_scan_phase.scan_gate_objective",
     ],
-    bare: ["track_taken_objective", "chase_shade_objective", "kill_taken_objective", "scan_gate_objective"],
+    bare: ["track_taken_objective", "chase_shade_objective", "kill_taken_objective", "scan_gate_objective", "catacombs_nav_point", "boss_nav_point"],
     encounters: { bundle_4e9dfa65: 0x4e9dfa65, bundle_c9515940: 0xc9515940, bundle_d2857cbb: 0xd2857cbb, bundle_19c643d9: 0x19c643d9, bundle_fa1c069f: 0xfa1c069f },
     regions: { transit: [192], lobby: [96], subway: [176], catacombs: [32], uppergarden: [200] },
     minMembers: 10,

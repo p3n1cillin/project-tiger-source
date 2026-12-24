@@ -118,6 +118,12 @@ In the lab, the sidecar knob `D1_SCRIPTS_DIR_FOR=strike_oyster=<this folder>` (o
 `D1_AH_SCRIPTS_ASSIST=15` run the strike's own scripts for activity 555, the same way King's Fall and the Vault of
 Glass are loaded; no profile knob names it. Whether it runs in game has not been tried.
 
+## Waypoints
+
+Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of
+the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
+rows are written, whatever the text above says of nav and action points.
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_oyster_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

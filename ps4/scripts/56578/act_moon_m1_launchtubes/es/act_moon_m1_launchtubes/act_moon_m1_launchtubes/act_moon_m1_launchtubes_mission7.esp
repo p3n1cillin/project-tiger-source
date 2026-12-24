@@ -13,6 +13,7 @@
 
 @hard_wipe()
 act_moon_m1_launchtubes_objective pf_gen_obj_kill_all
+nav_point ap_kill_all
 trigger_group tg_moon_m1_door_so
 encounter_handle bundle_43f9e8c0
 sequence seq_wave_announce
@@ -28,7 +29,9 @@ script main():
     seq_wave_announce.start()
     sleep(3)
     pf_gen_obj_kill_all.announce()
+    pf_gen_obj_kill_all._player_objective.nav_point_activate(ap_kill_all)  # waypoint: the live capture's
     sleep_until(bundle_43f9e8c0.court_interior_reached())
     sleep(2)
+    pf_gen_obj_kill_all._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_gen_obj_kill_all.finish()
     tg_moon_m1_door_so.deactivate()

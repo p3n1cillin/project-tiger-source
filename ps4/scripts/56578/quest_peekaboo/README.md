@@ -6,6 +6,12 @@ Blighted Coven (261). Phase and wave order are ours, inferred from 56578 names a
 
 Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
 
+## Waypoints
+
+Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of
+the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
+rows are written, whatever the text above says of nav and action points.
+
 ## The wait on a squad (ours)
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `quest_peekaboo_squadwait.esu` and in the `carry_clock` thread of each script that waits on squads.

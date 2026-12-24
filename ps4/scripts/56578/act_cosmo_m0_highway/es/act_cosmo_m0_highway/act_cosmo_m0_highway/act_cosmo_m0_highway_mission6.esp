@@ -16,6 +16,7 @@
 
 act_cosmo_m0_highway_goto_nav obj_m0_m04a
 act_cosmo_m0_highway_objective obj_m0_m04b
+nav_point ap_obj_m0_m04b
 encounter_handle bundle_062dd95d
 
 script init(): pass
@@ -28,6 +29,8 @@ script main():
     sleep_until(obj_m0_m04a.reached())
     obj_m0_m04a.finish()
     obj_m0_m04b.announce()
+    obj_m0_m04b._player_objective.nav_point_activate(ap_obj_m0_m04b)  # waypoint: the live capture's
     bundle_062dd95d.begin_fallen()
     sleep_until(bundle_062dd95d.fallen_cleared())
+    obj_m0_m04b._player_objective.nav_point_clear()  # waypoint: the live capture's
     obj_m0_m04b.finish()

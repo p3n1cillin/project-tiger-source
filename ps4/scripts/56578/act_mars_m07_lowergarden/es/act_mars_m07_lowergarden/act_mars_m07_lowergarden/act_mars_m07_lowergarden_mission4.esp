@@ -17,6 +17,7 @@
 
 act_mars_m07_lowergarden_goto_nav sp_objective_pit
 act_mars_m07_lowergarden_objective sp_objective_kill
+nav_point np_pit
 encounter_handle enc_catacombs_m07
 encounter_handle enc_uppergarden_m07
 
@@ -30,6 +31,8 @@ script main():
     sleep_until(sp_objective_pit.reached())
     sp_objective_pit.finish()
     sp_objective_kill.announce()
+    sp_objective_kill._player_objective.nav_point_activate(np_pit)  # waypoint: the live capture's
     enc_uppergarden_m07.begin_upper()
     sleep_until(enc_uppergarden_m07.upper_cleared())
+    sp_objective_kill._player_objective.nav_point_clear()  # waypoint: the live capture's
     sp_objective_kill.finish()

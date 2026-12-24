@@ -13,10 +13,12 @@
 # and the servitor; then the turret Shanks, the major Vandals and the spear captain), each wave
 # once the one before is dead (ours). In that run the pit's squads change before the mesa's; here
 # the mesa's come first, following the objective order (open: which squads each objective counts
-# is ours). The den trigger volume of the phase and its nav points are not written.
+# is ours). The den trigger volume of the phase is not written.
 
 mission_pursuit_objective kill_mesa_generic_objective
+nav_point mesa_nav_point
 mission_pursuit_objective kill_pit_generic_objective
+nav_point pit_nav_point
 encounter_handle bundle_a4930efa
 
 script init(): pass
@@ -25,8 +27,12 @@ script complete(): pass
 
 script main():
     kill_mesa_generic_objective.announce()
+    kill_mesa_generic_objective._player_objective.nav_point_activate(mesa_nav_point)  # waypoint: by analogy (ours)
     sleep_until(bundle_a4930efa.is_mesa_cleared())
+    kill_mesa_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_mesa_generic_objective.finish()
     kill_pit_generic_objective.announce()
+    kill_pit_generic_objective._player_objective.nav_point_activate(pit_nav_point)  # waypoint: the live capture's
     sleep_until(bundle_a4930efa.is_pit_cleared())
+    kill_pit_generic_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     kill_pit_generic_objective.finish()

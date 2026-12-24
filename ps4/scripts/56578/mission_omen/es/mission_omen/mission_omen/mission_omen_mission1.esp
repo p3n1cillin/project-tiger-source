@@ -18,7 +18,9 @@
 # door (its object and its device) are ordered as one run of the live capture orders them.
 
 mission_omen_objective _pf_obj_weaken_cabal
+nav_point _ap_weaken_cabal
 mission_omen_objective _pf_obj_enter_ship
+nav_point _ap_front_ship_doors
 location hold
 trigger_volume _tr_approach_cabal_ship_sequence
 player_trigger pt_approach_cabal_ship_sequence bind(_tr_approach_cabal_ship_sequence)
@@ -38,6 +40,7 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     _pf_obj_weaken_cabal.announce()
+    _pf_obj_weaken_cabal._player_objective.nav_point_activate(_ap_weaken_cabal)  # waypoint: the live capture's
     breech_door_device.set_device_position(1)  # one run of the live capture creates it at 1 as the party arrives
     # one run of the live capture opens the stern door during the fight; where the Hive come from is not known, so it opens as the phase starts (0.95 is the recorded value)
     o_door_stern.create()
@@ -45,9 +48,12 @@ script main():
     stern_door_device.set_device_position(1)
     bundle_66bd8c9f.begin_fight()
     sleep_until(bundle_66bd8c9f.fight_cleared())
+    _pf_obj_weaken_cabal._player_objective.nav_point_clear()  # waypoint: the live capture's
     _pf_obj_weaken_cabal.finish()
     _pf_obj_enter_ship.announce()
+    _pf_obj_enter_ship._player_objective.nav_point_activate(_ap_front_ship_doors)  # waypoint: the live capture's
     bundle_66bd8c9f.place_advance()
     pt_start_next_phase_trigger.reset()
     sleep_until(pt_start_next_phase_trigger.is_triggered())
+    _pf_obj_enter_ship._player_objective.nav_point_clear()  # waypoint: the live capture's
     _pf_obj_enter_ship.finish()

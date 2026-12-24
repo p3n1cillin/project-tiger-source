@@ -9,6 +9,7 @@
 
 strike_starfish_goto_nav obj_s1_phase05_m1
 strike_starfish_objective obj_s1_phase05_m2
+nav_point ap_kill_guards01
 encounter_handle enc_ship_starfish
 
 script init(): pass
@@ -20,6 +21,8 @@ script main():
     sleep_until(obj_s1_phase05_m1.reached())
     obj_s1_phase05_m1.finish()
     obj_s1_phase05_m2.announce()
+    obj_s1_phase05_m2._player_objective.nav_point_activate(ap_kill_guards01)  # waypoint: by analogy (ours)
     enc_ship_starfish.begin_guards()
     sleep_until(enc_ship_starfish.guards_cleared())
+    obj_s1_phase05_m2._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_s1_phase05_m2.finish()

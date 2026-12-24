@@ -25,6 +25,7 @@
 # stun hop-on and look triggers are not written.
 
 mission_touchdown_objective goto_core
+nav_point breech_node_navpoint
 mission_touchdown_objective goto_core_fallback
 mission_touchdown_objective disable_shroud
 trigger_volume view_volume
@@ -69,6 +70,7 @@ script main():
     breech_light_device.set_device_position(0)
     breech_conduit_device.set_device_position(1)
     goto_core.announce()
+    goto_core._player_objective.nav_point_activate(breech_node_navpoint)  # waypoint: the live capture's
     passage_shell.create()
     wall_shell.create()
     breech_shell.create()
@@ -79,6 +81,7 @@ script main():
     fallback_trigger.reset()
     sleep_until(view_trigger.is_triggered() or fallback_trigger.is_triggered())
     bundle_9e7d3c02.after_view()
+    goto_core._player_objective.nav_point_clear()  # waypoint: the live capture's
     goto_core.finish()
     goto_core_fallback.finish()
     disable_shroud.announce()

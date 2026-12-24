@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { readmeNote } from "./markers.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,10 +12,12 @@ import { fnv1, load } from "./h.mjs";
 export const OUT = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 export const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
 
-export function write(file, text) {
+// last: applied to a script after the shared rules, which match the text as the specs wrote it
+export function write(file, text, last = (t) => t) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const clean = text.replace(/\r/g, "");
-  fs.writeFileSync(file, isScriptFile(file) ? strikeRules(file, armScript(clean)) : clean);
+  const note = path.basename(file) === "README.md" ? readmeNote(path.basename(path.dirname(file))) : "";
+  fs.writeFileSync(file, isScriptFile(file) ? last(strikeRules(file, armScript(clean))) : clean + note);
 }
 export const wrap = (text, width = 96) => {
   const out = [];

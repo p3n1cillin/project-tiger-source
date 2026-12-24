@@ -20,6 +20,7 @@
 location baby_ruins
 player_trigger baby_ruins_trigger
 mission_paradox_objective open_vault_objective
+nav_point gate_nav_point
 mission_paradox_objective explore_vault_objective
 encounter_handle bundle_795379bc
 
@@ -34,10 +35,12 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     open_vault_objective.announce()
+    open_vault_objective._player_objective.nav_point_activate(gate_nav_point)  # waypoint: the live capture's
     bundle_795379bc.open_gate()
     bundle_795379bc.arm_gate()
     baby_ruins_trigger.reset()
     sleep_until(bundle_795379bc.gate_reached() or baby_ruins_trigger.is_triggered())  # ours: inferred from the row names
+    open_vault_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     open_vault_objective.finish()
     explore_vault_objective.announce()
     sleep_until(baby_ruins_trigger.is_triggered())

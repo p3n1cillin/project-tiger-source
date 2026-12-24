@@ -19,6 +19,7 @@
 # the hop-on on would do is not known) and the wall monitor are not written.
 
 mission_topknot_objective assault_gateway
+nav_point wall_point
 mission_topknot_goto_nav enter_gateway
 trigger_volume gateway_activate_volume
 player_trigger gateway_activate_trigger bind(gateway_activate_volume)
@@ -32,8 +33,10 @@ script complete(): pass
 
 script main():
     assault_gateway.announce()
+    assault_gateway._player_objective.nav_point_activate(wall_point)  # waypoint: the live capture's
     bundle_71a2d9c5.begin_assault()
     sleep_until(bundle_71a2d9c5.assault_cleared())
+    assault_gateway._player_objective.nav_point_clear()  # waypoint: the live capture's
     assault_gateway.finish()
     enter_gateway.announce()
     bundle_92fe2532.open_gate()  # one run of the live capture creates it at 1 as this objective starts

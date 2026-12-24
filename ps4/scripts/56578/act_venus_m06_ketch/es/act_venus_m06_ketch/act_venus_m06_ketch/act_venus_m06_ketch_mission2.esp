@@ -6,11 +6,12 @@
 # Phase 2, phase_ketch_infiltrate: the dock and the ketch's hull. Two objectives in the capture's
 # order: goto the dock (done by the phase's goto volume, active in slice 184 and done on entering
 # 48) and infiltrate the ketch (the dock's squads, ours, then the party in the ketch's location
-# row, slice 88: the phase's pt_ketch is bound to it). The door object (o_door) and the phase's
-# action points are not written.
+# row, slice 88: the phase's pt_ketch is bound to it). The door object (o_door) is not written.
 
 act_venus_m06_ketch_objective pf_goto_dock
+nav_point ap_dock
 act_venus_m06_ketch_objective pf_infiltrate_ketch
+nav_point ap_ketch
 location ketch
 player_trigger pt_ketch
 encounter_handle bundle_3a9ab084
@@ -26,12 +27,16 @@ def user_import():
 
 script main():
     pf_goto_dock.announce()
+    pf_goto_dock._player_objective.nav_point_activate(ap_dock)  # waypoint: the live capture's
     pt_goto_dock.reset()
     sleep_until(pt_goto_dock.is_triggered())
+    pf_goto_dock._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_goto_dock.finish()
     pf_infiltrate_ketch.announce()
+    pf_infiltrate_ketch._player_objective.nav_point_activate(ap_ketch)  # waypoint: the live capture's
     bundle_3a9ab084.begin_fight()
     sleep_until(bundle_3a9ab084.cleared())
     pt_ketch.reset()
     sleep_until(pt_ketch.is_triggered())
+    pf_infiltrate_ketch._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_infiltrate_ketch.finish()

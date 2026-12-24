@@ -19,7 +19,8 @@ import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 const W = "act_mars_m07_lowergarden";
-const phase2 = readFileSync(join(SCRIPTS, W, "es", W, W, `${W}_mission2.esp`), "utf8");
+// without the waypoint lines (test/objective_markers.test.mjs), which follow an announce()
+const phase2 = readFileSync(join(SCRIPTS, W, "es", W, W, `${W}_mission2.esp`), "utf8").replace(/^.*\.nav_point_(?:activate|clear)\(.*\n/gm, "");
 
 describe("The Black Garden, the valley (script text)", () => {
   it("the kill waits on the gate's defenders, not on the psions", () => {

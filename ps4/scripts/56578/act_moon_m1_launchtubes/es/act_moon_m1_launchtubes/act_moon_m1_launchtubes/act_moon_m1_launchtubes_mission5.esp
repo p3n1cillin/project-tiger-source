@@ -9,10 +9,10 @@
 # ends seven seconds after the press: a second, then the music's switch, then six more; the
 # reference's audio sequences are not written). The encounter bundle bundle_43f9e8c0 wakes on
 # entering slice 25 (capture); its helipad squads (sq_hp_*) are placed as the first objective
-# starts (ours: the reference does not script them). The nav point ap_find_guardian is not
-# written: the objective's own is.
+# starts (ours: the reference does not script them).
 
 act_moon_m1_launchtubes_objective pf_gen_obj_find_guardian
+nav_point ap_find_guardian
 act_moon_m1_launchtubes_objective_nav pf_objective_button_false
 act_moon_m1_launchtubes_interact pf_placement_button_false
 encounter_handle bundle_43f9e8c0
@@ -28,11 +28,13 @@ def user_import():
 
 script main():
     pf_gen_obj_find_guardian.announce()
+    pf_gen_obj_find_guardian._player_objective.nav_point_activate(ap_find_guardian)  # waypoint: the live capture's
     bundle_43f9e8c0.open_doors()  # stand-in (ours): opened when the area's objective starts
     bundle_43f9e8c0.begin_helipad()
     pt_guardian_down.reset()
     sleep_until(pt_guardian_down.is_triggered())
     sleep(1)
+    pf_gen_obj_find_guardian._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_gen_obj_find_guardian.finish()
     pf_objective_button_false.announce()
     pf_placement_button_false.arm()

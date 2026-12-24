@@ -14,12 +14,13 @@
 # armed (ours). The phase ends when its exit trigger has fired (inferred from the row name;
 # trigger firing is never on the wire), and the next phase runs in the lens. Not written:
 # eris_squad (no script here places a standing squad that is not fought), the invisibility hop-on,
-# the state machine, the player filter, the kill and Eris volumes, the phase's nav point and the
-# abyss maze, abyss Eris and go-to-the-abyss objectives (never active in that run).
+# the state machine, the player filter, the kill and Eris volumes, the abyss maze, abyss Eris and
+# go-to-the-abyss objectives (never active in that run).
 
 trigger_volume exit_volume
 player_trigger exit_trigger bind(exit_volume)
 mission_souvenir_objective goto_lens_objective
+nav_point exit_nav_point
 encounter_handle bundle_23064a8e
 
 script init(): pass
@@ -30,6 +31,7 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     goto_lens_objective.announce()
+    goto_lens_objective._player_objective.nav_point_activate(exit_nav_point)  # waypoint: the live capture's
     bundle_23064a8e.close_ways()
     bundle_23064a8e.arm_checkpoints()
     sleep(30)

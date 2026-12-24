@@ -14,7 +14,9 @@
 
 mission_destroyer_goto_nav goto_carry
 mission_destroyer_objective get_key
+nav_point get_key_point
 mission_destroyer_objective place_key
+nav_point place_key_point
 encounter_handle bundle_b3cdc348
 encounter_handle bundle_92fe2532
 
@@ -29,9 +31,13 @@ script main():
     sleep_until(goto_carry.reached())
     goto_carry.finish()
     get_key.announce()
+    get_key._player_objective.nav_point_activate(get_key_point)  # waypoint: the live capture's
     sleep(10)  # open value: ours, nothing observed says what completes the key pick-up
+    get_key._player_objective.nav_point_clear()  # waypoint: the live capture's
     get_key.finish()
     place_key.announce()
+    place_key._player_objective.nav_point_activate(place_key_point)  # waypoint: the live capture's
     sleep(10)  # open value: ours, nothing observed says what completes the key placing
+    place_key._player_objective.nav_point_clear()  # waypoint: the live capture's
     place_key.finish()
     # One run of the live capture shuts the catacomb gate again as the key is placed; not written, so that nobody is shut out.

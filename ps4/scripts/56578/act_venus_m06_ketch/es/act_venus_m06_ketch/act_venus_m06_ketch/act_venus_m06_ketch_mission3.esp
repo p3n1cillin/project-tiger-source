@@ -5,9 +5,10 @@
 #
 # Phase 3, phase_ketch_goto_throne: the ketch's inside. One objective, goto the throne (the
 # phase's goto volume; the equipment, hall and control squads of the encounter are placed
-# meanwhile, ours). The phase's action point is not written.
+# meanwhile, ours).
 
 act_venus_m06_ketch_objective pf_goto_throne
+nav_point ap_throne
 encounter_handle enc_ketch_m06
 trigger_volume tv_goto_throne
 player_trigger pt_goto_throne bind(tv_goto_throne)
@@ -18,7 +19,9 @@ script complete(): pass
 
 script main():
     pf_goto_throne.announce()
+    pf_goto_throne._player_objective.nav_point_activate(ap_throne)  # waypoint: the live capture's
     enc_ketch_m06.begin_approach()
     pt_goto_throne.reset()
     sleep_until(pt_goto_throne.is_triggered())
+    pf_goto_throne._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_goto_throne.finish()

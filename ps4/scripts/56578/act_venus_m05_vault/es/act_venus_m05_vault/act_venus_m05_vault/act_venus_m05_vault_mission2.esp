@@ -13,6 +13,7 @@
 # Ghost's scan ends. The phase's two action points are not written.
 
 act_venus_m05_vault_objective pf_po_kill_fallen
+nav_point ap_kill_fallen
 act_venus_m05_vault_objective_nav pf_po_open_door
 object o_vault_door
 act_venus_m05_vault_interact pf_ia_open_door
@@ -26,8 +27,10 @@ script main():
     o_vault_door.create()  # stands shut until the interaction is used
     o_vault_door.set_device_position(0)
     pf_po_kill_fallen.announce()
+    pf_po_kill_fallen._player_objective.nav_point_activate(ap_kill_fallen)  # waypoint: the live capture's
     enc_archive_m05.begin_fight()
     sleep_until(enc_archive_m05.cleared())
+    pf_po_kill_fallen._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_po_kill_fallen.finish()
     pf_po_open_door.announce()
     pf_ia_open_door.arm()

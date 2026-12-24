@@ -3,7 +3,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
-import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, withKit, OUT, Phase, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
+import { clearMarkers, mark } from "./markers.mjs";
+import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, withKit, OUT, Phase, Rows, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
 
 const ind = (text, n = 4) => text.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
 
@@ -160,9 +161,10 @@ export function build(spec) {
     const head = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${spec.world}_mission${i + 1}.esp\n#\n${comment(`Phase ${i + 1}, ${p.name}: ${p.comment}`)}\n`;
     const ui = p.userImport?.length ? `\ndef user_import():\n${ind(p.userImport.join("\n"))}\n` : "";
     const text = `${head}\n${p.hardWipe ? "@hard_wipe()\n" : ""}${[...lines, ...trigLines].join("\n")}\n\nscript init(): pass\n\n${p.outro ? "script complete():\n    c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified" : "script complete(): pass"}\n${ui}${p.defs ? `\n${p.defs.trim()}\n` : ""}\nscript main():\n${ind(pbody)}\n`;
-    write(path.join(sub, `${spec.world}_mission${i + 1}.esp`), text);
+    write(path.join(sub, `${spec.world}_mission${i + 1}.esp`), text, (t) => mark(spec.world, p.name, t, ph.rows.byName));
   });
 
+  clearMarkers(spec.world, spec.phases.map((p, i) => ({ phase: p.name, file: path.join(sub, `${spec.world}_mission${i + 1}.esp`) })), new Rows(world.bundle(spec.phaseBundle)).byName);
   for (const [cls, text] of classes) write(path.join(root, `${cls}.esu`), text);
   for (const [cls, text] of spec.extraClasses ?? []) write(path.join(root, `${cls}.esu`), text);
   // a class of the spec that holds wait instances (a prefab class, story-gen/batch9_common.mjs) needs the world's wait class and README note

@@ -12,10 +12,11 @@ export function loadWorld(w) {
   const by = new Map(j.bundles.map((b) => [b.bundle >>> 0, b]));
   return { j, by };
 }
-export function write(path, text) {
+// last: applied to a script after the shared rules, which match the text as the specs wrote it
+export function write(path, text, last = (t) => t) {
   mkdirSync(dirname(path), { recursive: true });
   const clean = text.replace(/\n+$/, "\n");
-  writeFileSync(path, isScriptFile(path) ? strikeRules(path, armScript(clean)) : clean);
+  writeFileSync(path, isScriptFile(path) ? last(strikeRules(path, armScript(clean))) : clean);
 }
 export function wrapComment(text, width = 96) {
   const out = [];

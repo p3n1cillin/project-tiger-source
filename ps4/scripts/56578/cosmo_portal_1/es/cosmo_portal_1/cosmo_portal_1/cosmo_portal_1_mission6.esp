@@ -10,6 +10,7 @@
 
 cosmo_portal_1_goto_nav obj_s1_phase05_m1
 cosmo_portal_1_objective obj_s1_phase05_m2
+nav_point ap_kill_guards01
 object o_cosmo_strike01_hangar_door01
 encounter_handle enc_ship_portal1
 
@@ -26,6 +27,8 @@ script main():
     obj_s1_phase05_m1.finish()
     o_cosmo_strike01_hangar_door01.set_device_position(1)
     obj_s1_phase05_m2.announce()
+    obj_s1_phase05_m2._player_objective.nav_point_activate(ap_kill_guards01)  # waypoint: the live capture's
     enc_ship_portal1.begin_guards()
     sleep_until(enc_ship_portal1.guards_cleared())
+    obj_s1_phase05_m2._player_objective.nav_point_clear()  # waypoint: the live capture's
     obj_s1_phase05_m2.finish()

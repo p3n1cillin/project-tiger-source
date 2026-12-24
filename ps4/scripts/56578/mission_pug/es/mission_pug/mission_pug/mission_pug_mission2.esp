@@ -14,6 +14,7 @@
 # waited on. The gondola's AI objective and the gondola power box are not written.
 
 mission_pug_objective obj_goto_gondola
+nav_point nav_gondola
 squad sq_intro_shanks
 squad sq_study_dreg01
 squad sq_study_dreg02
@@ -112,6 +113,7 @@ def wait_fall(boss):
 
 script main():
     obj_goto_gondola.announce()
+    obj_goto_gondola._player_objective.nav_point_activate(nav_gondola)  # waypoint: by analogy (ours)
     place_group([sq_intro_shanks, sq_study_dreg01, sq_study_dreg02, sq_study_dreg03, sq_study_dreg04])
     pt_gondola_approach.reset()
     sleep_until(pt_gondola_approach.is_triggered())
@@ -119,4 +121,5 @@ script main():
     pt_gondola.reset()
     pt_gondola_broken.reset()
     sleep_until(pt_gondola.is_triggered() or pt_gondola_broken.is_triggered() or group_dead([sq_gondola_defense]))
+    obj_goto_gondola._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_goto_gondola.finish()

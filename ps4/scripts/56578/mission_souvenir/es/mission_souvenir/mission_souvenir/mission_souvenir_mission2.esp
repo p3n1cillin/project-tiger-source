@@ -38,6 +38,7 @@ script main():
     interior_trigger.reset()
     bridge_trigger.reset()
     sleep_until(interior_trigger.is_triggered() or bridge_trigger.is_triggered())
+    goto_lens_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     goto_lens_objective.finish()
     lens_get_key_objective.announce()
     carry_hive.arm()

@@ -133,7 +133,7 @@ const STRIKES = [
       "strength_escape_a_phase.pick_up_key_objective", "strength_escape_b_phase.escape_objective",
     ],
     // objective rows with no phase prefix: the host binds each phase member under the phase's name and then bare
-    bare: ["goto_selection_objective", "kill_boss_objective", "gather_shard_objective", "escape_objective", "pick_up_key_objective"],
+    bare: ["goto_selection_objective", "kill_boss_objective", "gather_shard_objective", "escape_objective", "pick_up_key_objective", "selection_nav_point"],
     encounters: { bundle_f9ce1750: 0xf9ce1750, bundle_63e75cfa: 0x63e75cfa, bundle_72133705: 0x72133705, bundle_f3b33635: 0xf3b33635 },
     regions: { lowercitadel: [40], selection: [80], strength: [88], launchtubes: [24] },
     minMembers: 10,

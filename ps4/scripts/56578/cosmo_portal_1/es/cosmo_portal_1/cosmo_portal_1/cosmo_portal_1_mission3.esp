@@ -10,6 +10,7 @@
 
 cosmo_portal_1_objective_nav obj_s1_phase02_m1
 player_objective po_repel_fallen01
+nav_point ap_alarm01
 encounter_handle enc_refinery_portal1
 sequence m02_alarm
 sequence m02_x20
@@ -31,6 +32,7 @@ script main():
     obj_s1_phase02_m1.finish()
     po_repel_fallen01.set_incoming()
     po_repel_fallen01.set_active()
+    po_repel_fallen01.nav_point_activate(ap_alarm01)  # waypoint: the live capture's
     po_repel_fallen01.progress_activate(0, 3)
     sleep_until(enc_refinery_portal1.wave_count() >= 1)
     po_repel_fallen01.progress_update(1)
@@ -40,6 +42,7 @@ script main():
     m02_x40.start()
     sleep_until(enc_refinery_portal1.wave_count() >= 3)
     po_repel_fallen01.progress_update(3)
+    po_repel_fallen01.nav_point_clear()  # waypoint: the live capture's
     po_repel_fallen01.set_complete()
     m02_x50.start()
     sleep_until_timeout(m02_x50.is_done(), 15)  # open value: ours

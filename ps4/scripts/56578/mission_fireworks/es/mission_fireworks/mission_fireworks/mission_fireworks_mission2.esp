@@ -12,9 +12,10 @@
 # countdown hill and the seven heavy ammunition objects are raised, then the right, the centre,
 # the centre's melee and the left waves (the encounter bundle's squads and skiffs, in the order of
 # the export's enemy objectives; ours), each once the one before is dead. The defend's progress,
-# warning and complete sequences, the nav point and the zone volume are not written.
+# warning and complete sequences, and the zone volume are not written.
 
 mission_fireworks_objective pobj_locate
+nav_point nav_locate
 mission_fireworks_objective pobj_defend
 object o_ghost_forge_interactable
 object o_ghost_hack
@@ -34,8 +35,10 @@ def user_import():
 
 script main():
     pobj_locate.announce()
+    pobj_locate._player_objective.nav_point_activate(nav_locate)  # waypoint: by analogy (ours)
     pt_locate.reset()
     sleep_until(pt_locate.is_triggered())
+    pobj_locate._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pobj_locate.finish()
     pobj_defend.announce()
     o_ghost_forge_interactable.create()

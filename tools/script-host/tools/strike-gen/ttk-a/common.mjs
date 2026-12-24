@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "../carry.mjs";
 import { fnv1 } from "../h.mjs";
+import { clearMarkers, mark } from "../markers.mjs";
 import { Bundle, HDR, OUT, loadWorld, write, wrapComment, HELPERS, WAIT_FALL } from "./lib.mjs";
 const BS = String.fromCharCode(92);
 
@@ -171,7 +172,7 @@ script ss_${W}():
 }
 export function mission(W, n, total, row, comment, decls, body, extra = "", end = false) {
   decls = useClasses(W, row, decls);
-  phaseTexts.set(W, [...(phaseTexts.get(W) ?? []), { n, body }]);
+  phaseTexts.set(W, [...(phaseTexts.get(W) ?? []), { n, row, body }]);
   write(`${OUT}/${W}/es/${W}/${W}/${W}_mission${n}.esp`, HDR + `#
 # es${BS}${W}${BS}${W}${BS}${W}_mission${n}.esp
 #
@@ -184,7 +185,7 @@ ${end ? `script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # convention from the #506 scripts, unverified` : "script complete(): pass"}
 ${extra}
 ${body.trim()}
-`);
+`, (t) => mark(W, row, t, names(W)));
 }
 // Device rows (type 22: doors, bridges, barriers): one def per order, { def name: [[row, position], ...] }. The positions are
 // the live capture's; they are sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1.
@@ -204,6 +205,7 @@ export function encounter(W, file, bundleExpr, comment, decls, body, { waitFall 
   pending.push({ W, file, bundleExpr, comment, decls, body, waitFall });
 }
 process.on("exit", () => {
+  for (const [W, list] of phaseTexts) clearMarkers(W, list.map(({ n, row }) => ({ phase: row, file: `${OUT}/${W}/es/${W}/${W}/${W}_mission${n}.esp` })), names(W));
   const byWorld = new Map();
   for (const e of pending) byWorld.set(e.W, [...(byWorld.get(e.W) ?? []), e]);
   for (const [W, list] of byWorld) {

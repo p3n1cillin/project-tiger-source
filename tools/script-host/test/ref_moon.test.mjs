@@ -151,7 +151,8 @@ describe("The Dark Beyond's script text", () => {
   it("the cinematic phase comes before the door phase, as the reference orders them", () => {
     const root = readFileSync(join(SCRIPTS, M1, "es", M1, `${M1}.es`), "utf8");
     assert.ok(root.indexOf("@phase(\"phase_4_launchtubes\"") < root.indexOf("@phase(\"phase_door_launchtubes\""));
-    const door = text(M1, `${M1}_mission7.esp`);
+    // without the waypoint lines (test/objective_markers.test.mjs), which sit between the lines the reference orders
+    const door = text(M1, `${M1}_mission7.esp`).replace(/^.*\.nav_point_(?:activate|clear)\(.*\n/gm, "");
     assert.match(door, /sleep\(4\)\n {4}tg_moon_m1_door_so\.activate\(\)\n {4}seq_wave_announce\.start\(\)\n {4}sleep\(3\)\n {4}pf_gen_obj_kill_all\.announce\(\)/);
     assert.match(door, /sleep_until\(bundle_43f9e8c0\.court_interior_reached\(\)\)\n {4}sleep\(2\)\n {4}pf_gen_obj_kill_all\.finish\(\)/);
     assert.ok(!/sleep\(3\)\n {4}set_activity_complete/.test(text(M1, `${M1}_mission9.esp`)), "the activity completes on the pickup");

@@ -143,7 +143,8 @@ they change at are `capture` (one run); tying a moment inside a phase to our eve
 - The squad groups, the firing areas and their sets, the spawn machines of the floor and ceiling thralls, the
   cheese guards of the wormway (read as protection against skipping the fight), the kill volumes and the
   Taken effect objects.
-- The objectives' own nav points, the HUD and the audio bundle.
+- The HUD and the audio bundle. (Waypoints are written: an objective's own nav point where it has one,
+  and `ap_plant_beacon` for `pf_beacon_interact`, by analogy.)
 
 ## Run it
 

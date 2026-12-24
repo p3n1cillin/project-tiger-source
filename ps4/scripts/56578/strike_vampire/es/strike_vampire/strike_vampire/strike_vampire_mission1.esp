@@ -12,6 +12,7 @@
 # opened at the start here.
 
 strike_vampire_objective kill_bowl_generic_objective
+nav_point ap_intro
 object o_gate_intro
 object o_gate_exit
 object o_gate_exit_ketch
@@ -37,8 +38,10 @@ script main():
     o_gate_blocker.create()
     o_gate_blocker.set_device_position(1)
     kill_bowl_generic_objective.announce()
+    kill_bowl_generic_objective._player_objective.nav_point_activate(ap_intro)  # waypoint: the live capture's
     bundle_d733da5c.begin_gateway()
     bundle_d733da5c.begin_bowl()
     sleep_until(bundle_d733da5c.bowl_cleared())
+    kill_bowl_generic_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     kill_bowl_generic_objective.finish()
     sleep_until(bundle_d733da5c.exit_reached())

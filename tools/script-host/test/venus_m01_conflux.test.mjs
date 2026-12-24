@@ -421,7 +421,8 @@ describe("Venus entrance without assist", { skip: skipReplay }, () => {
     assert.ok(r.objectives.some((o) => o.name.includes("pf_kill_vex") && o.state === 2 && o.tick < right));
     assert.ok(r.objectives.some((o) => o.name.includes("pf_resist_vex") && o.state === 1 && o.tick === right));
     for (const name of ["pf_kill_vex", "pf_resist_vex"]) {
-      const changes = r.objectives.filter((o) => o.name.includes(name));
+      // one entry per state: the waypoint calls resend the row
+      const changes = r.objectives.filter((o) => o.name.includes(name)).filter((o, i, all) => o.state !== all[i - 1]?.state);
       assert.ok(changes.some((o) => o.state === 2 && o.tick < r.placedAt("sq_def_anchor01")), JSON.stringify(changes));
       assert.deepEqual(changes.map((o) => o.state), [1, 2, 3, 0], "incoming, active, complete, clear");
       assert.ok(changes[2].tick >= cleared && changes[2].tick < closing, JSON.stringify(changes));

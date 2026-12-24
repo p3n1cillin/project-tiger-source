@@ -19,6 +19,7 @@
 location selection
 player_trigger selection_trigger
 mission_deja_objective goto_selection_objective
+nav_point selection_nav_point
 device strength_door_a_device
 device strength_door_b_device
 device strength_door_c_device
@@ -38,6 +39,7 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     goto_selection_objective.announce()
+    goto_selection_objective._player_objective.nav_point_activate(selection_nav_point)  # waypoint: the live capture's
     strength_door_a_device.set_device_position(1)
     strength_door_b_device.set_device_position(1)
     strength_door_c_device.set_device_position(1)
@@ -47,4 +49,5 @@ script main():
     bundle_63e75cfa.begin_ambient()
     selection_trigger.reset()
     sleep_until(selection_trigger.is_triggered())
+    goto_selection_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     goto_selection_objective.finish()

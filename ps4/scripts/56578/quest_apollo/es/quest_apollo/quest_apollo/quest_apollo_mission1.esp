@@ -14,6 +14,7 @@
 location lobby
 player_trigger lobby_trigger
 quest_apollo_objective track_taken_objective
+nav_point catacombs_nav_point
 encounter_handle bundle_4e9dfa65
 
 script init(): pass
@@ -27,7 +28,9 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     track_taken_objective.announce()
+    track_taken_objective._player_objective.nav_point_activate(catacombs_nav_point)  # waypoint: the live capture's
     bundle_4e9dfa65.begin_transit()
     lobby_trigger.reset()
     sleep_until(lobby_trigger.is_triggered() or bundle_4e9dfa65.transit_cleared())
+    track_taken_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     track_taken_objective.finish()

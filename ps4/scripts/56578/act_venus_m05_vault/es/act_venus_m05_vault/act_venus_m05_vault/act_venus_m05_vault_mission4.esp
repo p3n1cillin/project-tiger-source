@@ -36,8 +36,10 @@ def user_import():
 
 script main():
     pf_defend_terminal.announce()
+    pf_defend_terminal._player_objective.nav_point_activate(pf_po_vault_terminal._nav_point)  # waypoint: the live capture's
     enc_vault_m05.begin_defend()
     sleep_until(enc_vault_m05.defended())
+    pf_defend_terminal._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_defend_terminal.finish()
     pf_po_vault_repair1.announce()
     pf_ia_vault_repair1.arm()
@@ -50,8 +52,10 @@ script main():
     pf_ia_vault_repair2.disarm()
     pf_po_vault_repair2.finish()
     pf_po_kill.announce()
+    pf_po_kill._player_objective.nav_point_activate(pf_po_vault_terminal._nav_point)  # waypoint: the live capture's
     enc_vault_m05.begin_kill()
     sleep_until(enc_vault_m05.kill_cleared())
+    pf_po_kill._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_po_kill.finish()
     pf_po_vault_terminal.announce()
     pf_ia_vault_terminal.arm()

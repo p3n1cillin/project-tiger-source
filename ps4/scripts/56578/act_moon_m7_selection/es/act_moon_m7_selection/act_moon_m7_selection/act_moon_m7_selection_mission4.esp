@@ -13,9 +13,10 @@
 # and waited on too. Stand-in (ours): which actor is Crota and what kills him is not in our data,
 # so no boss is placed and the fight is these squads. The bundle holds two AI objectives
 # (obj_selection_m7 and obj_selection_m7_boss) and which squad belongs to which is not in the
-# rows, so no squad is pointed at either. The arena volume and its nav point are not written.
+# rows, so no squad is pointed at either. The arena volume is not written.
 
 act_moon_m7_selection_objective sp_objective_kill
+nav_point np_arena
 encounter_handle enc_selection_m7
 trigger_volume tv_crota
 player_trigger pt_crota bind(tv_crota)
@@ -26,8 +27,10 @@ script complete(): pass
 
 script main():
     sp_objective_kill.announce()
+    sp_objective_kill._player_objective.nav_point_activate(np_arena)  # waypoint: the live capture's
     pt_crota.reset()
     sleep_until(pt_crota.is_triggered())
     enc_selection_m7.begin_arena()
     sleep_until(enc_selection_m7.arena_cleared())
+    sp_objective_kill._player_objective.nav_point_clear()  # waypoint: the live capture's
     sp_objective_kill.finish()

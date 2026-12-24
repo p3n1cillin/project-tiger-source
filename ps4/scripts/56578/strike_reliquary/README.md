@@ -139,7 +139,9 @@ closing orders on the way (the Hive shore door to 0.45, the grenade blocker up) 
 - Mind A's carry object and its receptacles (`specops_carry_seraph`), the destructible placement and the arc
   fences; the crypt's covers, shank doors, capacitors, arcs and slide and freeze hop-ons.
 - The ghost scan (`ghost_scan_crypt`) and the two ghost lights of the pod door; the objectives' own object
-  rows (encounter bindings), their nav points, `pt_bubble` and the action points.
+  rows (encounter bindings), `pt_bubble` and the action points not used as waypoints. (Waypoints are
+  written: an objective's own nav point where it has one, `ap_hiveshore_warsat` as the live capture
+  carries it and `ap_contain_first` by analogy.)
 - The audio bundle.
 
 ## Run it

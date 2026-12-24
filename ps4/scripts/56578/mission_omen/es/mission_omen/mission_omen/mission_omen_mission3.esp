@@ -11,6 +11,7 @@
 # written, and what the triggers gate is not observed.
 
 mission_omen_objective _pf_obj_goto_wall
+nav_point _ap_wall
 location wall
 trigger_volume _tr_move_lure_front
 player_trigger pt_move_lure_front bind(_tr_move_lure_front)
@@ -27,7 +28,9 @@ script complete(): pass
 
 script main():
     _pf_obj_goto_wall.announce()
+    _pf_obj_goto_wall._player_objective.nav_point_activate(_ap_wall)  # waypoint: the live capture's
     # that run opens the bow door later in this walk, as the party is all at the way out; no monitor of ours holds it, so it comes with the objective (inferred)
     bundle_3fb99687.open_bow_door()
     sleep_until(pm_wall.get_count() > 0)
+    _pf_obj_goto_wall._player_objective.nav_point_clear()  # waypoint: the live capture's
     _pf_obj_goto_wall.finish()

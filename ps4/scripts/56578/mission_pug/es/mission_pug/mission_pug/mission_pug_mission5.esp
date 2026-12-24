@@ -16,6 +16,7 @@ mission_pug_objective obj_mountain_clear
 mission_pug_goto_nav obj_sepiks_investigate
 mission_pug_objective obj_kill_worshippers
 mission_pug_objective obj_sepiks_kill
+nav_point nav_sepiks
 squad sq_intro_stealth
 squad sq_intro_stealth_1
 squad sq_intro_stealth_2
@@ -245,6 +246,8 @@ script main():
     sleep_until(bundle_85519f31.worshippers_cleared())
     obj_kill_worshippers.finish()
     obj_sepiks_kill.announce()
+    obj_sepiks_kill._player_objective.nav_point_activate(nav_sepiks)  # waypoint: by analogy (ours)
     bundle_85519f31.begin_sepiks()
     sleep_until(bundle_85519f31.sepiks_cleared())
+    obj_sepiks_kill._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     obj_sepiks_kill.finish()

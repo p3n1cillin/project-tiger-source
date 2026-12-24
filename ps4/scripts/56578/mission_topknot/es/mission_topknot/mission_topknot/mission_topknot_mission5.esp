@@ -15,6 +15,7 @@
 # the look trigger and points are not written.
 
 mission_topknot_objective pursue_oryx_tower
+nav_point henchmen_point
 mission_topknot_objective kill_henchmen
 encounter_handle bundle_9caeadd0
 encounter_handle bundle_a8d24bcb
@@ -26,16 +27,20 @@ script complete(): pass
 
 script main():
     pursue_oryx_tower.announce()
+    pursue_oryx_tower._player_objective.nav_point_activate(henchmen_point)  # waypoint: the live capture's
     bundle_e57d6be6.open_arena_door()  # again, for a start at this phase (one run of the live capture shows it as this objective starts)
     bundle_e57d6be6.rest_gateway()
     bundle_9caeadd0.place_visage()
     sleep_until(bundle_a8d24bcb.oryx_line_crossed())
     # One run of the live capture shuts the arena door again after the visage appears; not written, so that nobody is shut out.
+    pursue_oryx_tower._player_objective.nav_point_clear()  # waypoint: the live capture's
     pursue_oryx_tower.finish()
     kill_henchmen.announce()
+    kill_henchmen._player_objective.nav_point_activate(henchmen_point)  # waypoint: by analogy (ours)
     bundle_9caeadd0.begin_henchmen()
     # one run of the live capture opens the tower gateway as the gladiator appears
     bundle_e57d6be6.open_gateway()
     # That run shuts it again as the arena anchor appears and after the henchmen; not written, so that nobody is shut out.
     sleep_until(bundle_9caeadd0.henchmen_cleared())
+    kill_henchmen._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_henchmen.finish()
