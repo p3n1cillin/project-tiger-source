@@ -2180,13 +2180,15 @@ void tick() {
                                   std::to_wstring(seconds) + L" s";
         // A hosted start can wait minutes on our servers with no emulator yet: say what it is waiting for (hosted.h).
         std::string waiting = app.hosted ? d1l::hostedWaitDetail(static_cast<long long>(seconds), !emulators.empty()) : std::string();
-        // The boot says in the run folder (or its boot\ folder) when the emulator takes long over its saved shaders.
+        // The boot says in the run folder (or its boot\ folder) when the emulator takes long over its saved shaders. That
+        // line goes before a notice: it is the one that explains the wait.
+        std::string graphics;
         if (!emulators.empty() && !app.runFolderLogged.empty()) {
             for (const wchar_t* sub : {L"\\boot-progress.log", L"\\boot\\boot-progress.log"}) {
-                if (waiting.empty()) waiting = d1l::graphicsWaitDetail(readFile(widen(app.runFolderLogged) + sub));
+                if (graphics.empty()) graphics = d1l::graphicsWaitDetail(readFile(widen(app.runFolderLogged) + sub));
             }
         }
-        setStatus(head, !app.notice.empty() ? app.notice : !waiting.empty() ? widen(waiting) : lastLogLine());
+        setStatus(head, !graphics.empty() ? widen(graphics) : !app.notice.empty() ? app.notice : !waiting.empty() ? widen(waiting) : lastLogLine());
     }
 
     // The session is over when the game window has closed (the emulator is gone), or when the start
