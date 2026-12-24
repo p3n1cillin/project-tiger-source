@@ -88,7 +88,6 @@ strike_reliquary_squadwait cw_24
 strike_reliquary_squadwait cw_25
 strike_reliquary_squadwait cw_26
 strike_reliquary_squadwait cw_27
-encounter_handle bundle_43d0e587  # recorded sequences
 
 # The wait on a squad (ours, see strike_reliquary_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -331,12 +330,3 @@ def entered():
 def make_area():
     o_crypt_entrance_door.create()
     o_crypt_entrance_door.set_device_position(1)
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(sq_intro_servitor_2.was_reported_alive())
-    sleep_until(sq_intro_servitor_2.alive_count() == 0)
-    sleep(2.9)
-    bundle_43d0e587.cds_rel_030_30.cue_start()
-# end of recorded sequences

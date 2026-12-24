@@ -164,12 +164,8 @@ loaded; no profile knob names it.
 
 ## A party already past the spot (ours)
 
-Ours: phase 1 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+Ours: phase 1 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
 
-## Volume switches taken from a recording of the original
+## A fight already left behind (ours)
 
-Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
-volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
-once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
-
-- phase 7, `main`: on `phase_technogod_boss.tg_boss_fight_respawn`
+Ours: in phases 2, 3 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.

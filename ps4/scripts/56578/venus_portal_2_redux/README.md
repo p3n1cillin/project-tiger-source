@@ -114,7 +114,11 @@ node --test test/strikes_redux_com01.test.mjs     # in tools/script-host; the re
 
 ## A party already past the spot (ours)
 
-Ours: phase 1 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+Ours: phase 1 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
+
+## A fight already left behind (ours)
+
+Ours: in phases 2, 3 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
 
 ## Opening orders taken from a recording of the original
 
@@ -124,13 +128,3 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 (`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - after `pf_kill_taken_boss.announce()` in `phase_technogod_boss_redux`: `d_zerog`
-
-## Volume switches taken from a recording of the original
-
-Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
-volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
-once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
-
-- phase 7, `main`: on `phase_technogod_boss_redux.tg_boss_fight_respawn`
-- after `sleep_until(enc_technogod_portal2_redux.taken_boss_dead())` in phase 7: off `t_kv_sphere_top`, `t_kv_sphere_mid`, `t_kv_sphere_low`, `t_kv_sphere_bottom`
-- not ordered, on when the party arrives, but whether somebody can then stand in it is not known: `t_kv_sphere_top` on, `t_kv_sphere_mid` on, `t_kv_sphere_low` on, `t_kv_sphere_bottom` on

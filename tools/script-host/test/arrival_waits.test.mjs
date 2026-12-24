@@ -14,8 +14,8 @@ import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
-import { SITES, SPOT_IN } from "../tools/strike-gen/arrival.mjs";
-import { SCRIPTS, fnv, phasesOf, worlds } from "./arrival_walk.mjs";
+import { FIGHTS, SITES, SPOT_IN } from "../tools/strike-gen/arrival.mjs";
+import { SCRIPTS, fightWaits, fnv, phasesOf, worlds } from "./arrival_walk.mjs";
 
 const skip = !bundlesPathFor("moon_raid_1") ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (skip) console.log(`# arrival_waits skipped: ${skip}`);
@@ -146,6 +146,227 @@ const LEFT = [
 ];
 const LEFT_OUT = new Set(LEFT.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 
+// Waits on a fight, console or flag left as they are: why, then per world "phase what, phase what". Raids and the Prison of Elders are
+// left out whole: their encounters are gates.
+const GATED = ["raid_epiphany", "raid_promise", "moon_raid_1", "venus_raid_1", "arena_champion"];
+const HELD = [
+  ["a boss or named target: its death is a step of its own", {
+    act_moon_m6_reactor: "2 baron_dead",
+    cosmo_portal_1: "5 tank_cleared",
+    mars_portal_1: "2 first_cleared, 4 second_cleared, 6 penthouse_cleared",
+    mars_portal_1_com01: "2 first_cleared, 4 second_cleared, 6 penthouse_cleared",
+    mars_portal_2: "4 arena_cleared",
+    mars_portal_2_com01: "3 push_cleared, 4 arena_cleared, 4 arena_boss_dead",
+    mars_portal_3: "3 cyclops_dead",
+    mars_portal_3_com01: "1 taken_boss_cleared, 3 cyclops_dead, 3 interior_cleared",
+    mission_darksnow: "4 knight_arrived, 4 knight_dead",
+    mission_deja: "3 boss_cleared",
+    mission_memory: "2 boss_cleared, 3 fake_cleared, 4 ambush_cleared",
+    mission_pursuit: "1 is_tank_done",
+    mission_word: "2 miniboss_cleared",
+    quest_hydrogen: "2 attack_cleared",
+    quest_oxygen: "2 attack_cleared",
+    strike_kingpin: "2 goliath_dead, 2 boss_dead",
+    strike_oath: "3 midboss_cleared",
+    strike_overlord: "3 tank_dead",
+    strike_oyster: "2 boss_cleared",
+    strike_starfish: "3 objective_cleared, 5 blast_cleared",
+    strike_tracker: "3 approach_cleared",
+    strike_turtle_dlc03: "2 boss_cleared, 3 lower_cleared",
+    strike_vampire: "2 boss_cleared",
+  }],
+  ["a hard-wipe room", { act_moon_m3_lowercitadel: "2 arena_cleared" }],
+  ["way closed: the script opens a door, lift or barrier on the way only after this wait, or after a later one of the phase", {
+    act_mars_m01_valley: "2 vent_used, 2 garage_opened",
+    act_mars_m05_warbase: "5 waves_cleared, 5 used, 5 ambush_door_opened",
+    act_mars_m07_lowergarden: "4 upper_cleared",
+    act_venus_m05_vault: "2 cleared, 2 used",
+    mars_portal_1_com01: "4 turrets_cleared",
+    mars_portal_3: "1 lower_cleared",
+    mission_pursuit: "2 is_skolas_fled, 2 is_summit_cleared",
+    mission_topknot: "2 assault_cleared",
+    mission_traitor: "2 is_vanguard_cleared, 2 elevator_used, 2 is_lift_up",
+    moon_portal_2: "1 door_used",
+    strike_dolphin_dlc03: "6 end_cleared",
+    strike_kingpin: "2 used, 2 floor_cleared, 2 scan_cleared",
+    strike_oyster: "2 throne_cleared",
+    strike_pandora: "3 one_used, 3 used, 3 door_cleared",
+    strike_reliquary: "3 door_used",
+    strike_tracker: "2 charge_taken, 2 first_delivered, 2 delivered",
+    venus_portal_2: "4 terminal_used, 4 defend_cleared",
+    venus_portal_2_redux: "4 terminal_used, 4 defend_cleared",
+  }],
+];
+const HELD_OUT = new Set(HELD.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
+
+describe("a party that left a fight behind is not held by it", { skip }, () => {
+  it("every wait on a fight, console or flag of an area also ends once all have passed to a later area, or is listed with why not", () => {
+    const missing = [];
+    const used = new Set();
+    let covered = 0;
+    for (const world of worlds) {
+      if (GATED.includes(world)) continue;
+      for (const phase of phasesOf(world)) {
+        for (const wait of fightWaits(phase)) {
+          const key = `${world} ${phase.phase} ${wait.key}`;
+          // a wait with a trigger of a later area of its own (strike_oyster) has its way on
+          if (wait.areas.length) covered += 1;
+          else if (HELD_OUT.has(key)) used.add(key);
+          else missing.push(`${key}: ${wait.cond} (${wait.proof.join(", ")} would prove arrival)`);
+        }
+      }
+    }
+    assert.deepEqual(missing, []);
+    assert.deepEqual([...HELD_OUT].filter((k) => !used.has(k)), [], "a place left out is gone or covered");
+    assert.ok(covered > 100, `covered ${covered}`);
+  });
+
+  it("asks an encounter whose area is new at that wait, and answers by its bundle", () => {
+    const phases = new Map();
+    for (const [world, number, enc, , ...waits] of FIGHTS) {
+      if (!phases.has(world)) phases.set(world, phasesOf(world));
+      const phase = phases.get(world).find((p) => p.phase === number);
+      for (const wait of waits) {
+        const at = phase.lines.flatMap((l, k) => (l.startsWith("sleep_until(") && l.includes(wait) ? [k] : []));
+        assert.ok(at.length, `${world} phase ${number}: ${wait}`);
+        for (const k of at) assert.ok(phase.proofs[k].proof.includes(enc) && phase.lines[k].includes(`${enc}.passed()`), `${world} phase ${number}: ${enc} at ${phase.lines[k]}`);
+      }
+      assert.match(phase.own.get(enc).text, /def passed\(\):\r?\n {4}return [\w.[\]]+\.area_passed\(\)/, `${world} ${enc}`);
+    }
+  });
+});
+
+// A Strange Mind's bridge in a fireteam: the host's `bundles` are every player's area, its `passed` those all are in or beyond.
+describe("a fight that one player of a fireteam ran past", { skip: skip || (!findBullshcript() && "no built BullShcript checkout") }, () => {
+  async function paradox() {
+    const bs = await loadBullshcript();
+    const file = bundlesPathFor("mission_paradox");
+    const bundles = readBundlesFile(file);
+    const { slices } = JSON.parse(readFileSync(file, "utf8"));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "mission_paradox")), bundles);
+    const session = await ActivitySession.create({ activity: "mission_paradox", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 2, scripts });
+    const phases = [];
+    const send = (msg) => phases.push(...session.handle(msg).filter((m) => m.type === "phase").map((m) => m.name));
+    const run = (seconds) => { for (let i = 0; i < seconds * 10; i++) send({ type: "tick", now: session.ticks + 1 }); };
+    const of = (...sets) => [...new Set(sets.flatMap((set) => slices.find((s) => s.slice_set === set).bundles))];
+    const at = (here, passed = here) => send({ type: "active_bundles", bundles: of(...here), passed: of(...passed) });
+    at([128]);
+    send({ type: "start" });
+    send({ type: "player_spawned", key: "0" });
+    run(10);
+    assert.ok(!phases.includes("pit_chase_phase"), `the bridge does not hold: ${phases}`);
+    return { at, run, phases };
+  }
+
+  it("goes on while one is still in it, and ends when all have passed", async () => {
+    const { at, run, phases } = await paradox();
+    at([136, 128], [128]); // one walks on, the other stays on the bridge
+    run(30);
+    assert.ok(!phases.includes("pit_chase_phase"), `the door shut on the fight: ${phases}`);
+    at([136], [128, 136]); // the other follows
+    run(20);
+    assert.ok(phases.includes("pit_chase_phase"), `${phases}`);
+  });
+
+  // A looks into the pit and goes back, then B walks in: both have been there, and A still fights on the bridge.
+  it("goes on after one has looked in and come back, though the other then walks in", async () => {
+    const { at, run, phases } = await paradox();
+    at([136, 128], [128]);
+    run(2);
+    at([128], [128]);
+    run(2);
+    at([136, 128], [128]); // the host's passed: A is not beyond the bridge
+    run(30);
+    assert.ok(!phases.includes("pit_chase_phase"), `the door shut on the fight: ${phases}`);
+    at([136], [128, 136]); // A goes in again
+    run(20);
+    assert.ok(phases.includes("pit_chase_phase"), `${phases}`);
+  });
+
+  it("ends for the one ahead when the others leave the activity", async () => {
+    const { at, run, phases } = await paradox();
+    at([136, 128], [128]);
+    run(10);
+    at([136], [128, 136]); // the host's message once only the one ahead is present
+    run(20);
+    assert.ok(phases.includes("pit_chase_phase"), `${phases}`);
+  });
+});
+
+// The Wretched Eye as a player met it: the bridge's last reinforcements are placed as the party walks on into the bunker.
+describe("The Wretched Eye's bridge", { skip: skip || (!findBullshcript() && "no built BullShcript checkout") }, () => {
+  async function bridge() {
+    const bs = await loadBullshcript();
+    const file = bundlesPathFor("strike_oath");
+    const bundles = readBundlesFile(file);
+    const { slices } = JSON.parse(readFileSync(file, "utf8"));
+    const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
+    const row = (name) => rows.find((r) => r.name === name) ?? rows.find((r) => r.name.endsWith(`.${name}`));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "strike_oath")), bundles);
+    const session = await ActivitySession.create({ activity: "strike_oath", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts });
+    const phases = [];
+    const lines = [];
+    const send = (msg) => {
+      for (const m of session.handle(msg)) {
+        if (m.type === "phase") phases.push(m.name);
+        else if (m.type === "log") lines.push(m.message ?? m.text);
+      }
+    };
+    const run = (seconds) => { for (let i = 0; i < seconds * 10; i++) send({ type: "tick", now: session.ticks + 1 }); };
+    const at = (set) => send({ type: "active_bundles", bundles: slices.find((s) => s.slice_set === set).bundles });
+    const item = (name) => ({ bundle: row(name).bundle, type_index: row(name).typeIndex });
+    const kill = (...names) => {
+      for (const name of names) send({ type: "squad_alive", ...item(name), count: 1 });
+      run(2);
+      for (const name of names) send({ type: "squad_alive", ...item(name), count: 0 });
+      run(8);
+    };
+    at(24);
+    send({ type: "start" });
+    send({ type: "player_spawned", key: "0" });
+    run(10);
+    kill("sq_oath_bridge_land", ...[0, 1, 2, 3].map((i) => `sq_oath_bridgedef[${i}]`), "sq_oath_bridgeatk[0]", "sq_oath_bridgeatk[1]");
+    send({ type: "trigger", ...item("pt_reinforce") });
+    run(2);
+    return { send, run, at, item, kill, phases };
+  }
+  const reinforcements = [0, 1, 2].map((i) => `sq_oath_bridgereinf[${i}]`);
+
+  it("starts the bunker for a party that walked in before the reinforcements were reported", async () => {
+    const { run, at, phases } = await bridge();
+    assert.ok(!phases.includes("phase_hubbunker"), `${phases}`);
+    at(32);
+    run(15); // well short of the 60 s after which a squad never reported is carried on
+    assert.ok(phases.includes("phase_hubbunker"), `${phases}`);
+    assert.equal(phases.filter((p) => p === "phase_hubbunker").length, 1);
+  });
+
+  it("is unchanged for a party that stays and fights", async () => {
+    const { send, run, item, kill, phases } = await bridge();
+    run(30);
+    assert.ok(!phases.includes("phase_hubbunker"), `${phases}`);
+    kill(...reinforcements);
+    send({ type: "trigger", ...item("pt_talkytalky") });
+    run(15);
+    assert.ok(phases.includes("phase_hubbunker"), `${phases}`);
+  });
+
+  it("counts the 60 s on for a party that comes back", async () => {
+    const { send, run, at, item, phases } = await bridge();
+    at(40); // away, and in no later area: the bridge's scripts stand still
+    run(120);
+    at(24);
+    run(30);
+    send({ type: "trigger", ...item("pt_talkytalky") });
+    run(5);
+    assert.ok(!phases.includes("phase_hubbunker"), `carried on too soon: ${phases}`);
+    run(60);
+    send({ type: "trigger", ...item("pt_talkytalky") });
+    run(5);
+    assert.ok(phases.includes("phase_hubbunker"), `${phases}`);
+  });
+});
+
 describe("a party already past a spot is not held by it", { skip }, () => {
   it("every spot wait also takes a later area's arrival, or is listed with why not", () => {
     const missing = [];
@@ -210,6 +431,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     // after a hard wipe everyone respawns behind: an area counts again only when the host reports it
     send({ type: "hard_wipe" });
     assert.equal(session.areas.size, 0);
+    assert.equal(session.passed.size, 0);
   });
 
   it("moves A Rising Tide on for a party already past the spot, and not in the area the spot lies in", { skip: !findBullshcript() && "no built BullShcript checkout" }, async () => {

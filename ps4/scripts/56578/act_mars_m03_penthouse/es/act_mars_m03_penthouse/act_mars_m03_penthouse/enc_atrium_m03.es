@@ -80,7 +80,6 @@ act_mars_m03_penthouse_squadwait cw_0
 act_mars_m03_penthouse_squadwait cw_1
 act_mars_m03_penthouse_squadwait cw_2
 act_mars_m03_penthouse_squadwait cw_3
-encounter_handle bundle_c588d132  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m03_penthouse_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -354,11 +353,3 @@ def make_area():
     o_dummy_door_low.set_device_position(1)
     o_dummy_up_ele_door_se.create()
     o_dummy_up_ele_door_se.set_device_position(1)
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(sq_atrium_dn_cabal_support1.was_reported_alive())
-    sleep_until(sq_atrium_dn_cabal_support1.alive_count() == 0)
-    bundle_c588d132.seq_d_atrium_vex_s01.cue_start()
-# end of recorded sequences

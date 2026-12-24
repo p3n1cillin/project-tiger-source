@@ -145,3 +145,7 @@ The compile tests need only BullShcript; the replays skip, saying so, without `D
 Where an objective has no navigation point row of its own, the phase scripts set its waypoint from another point row of
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
+
+## A fight already left behind (ours)
+
+Ours: in phase 2 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.

@@ -66,3 +66,7 @@ def open_recorded_2():
 def open_recorded_3():
     o_m02_antenna1_cage.create()
     o_m02_antenna1_cage.set_device_position(1)
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return o_m02_antenna1_cage.area_passed()

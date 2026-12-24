@@ -77,7 +77,6 @@ mission_souvenir_squadwait cw_20
 mission_souvenir_squadwait cw_21
 mission_souvenir_squadwait cw_22
 device battleship_device
-encounter_handle bundle_2879c98c  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -326,12 +325,3 @@ def entered():
 def open_recorded_4():
     battleship_device.create()
     battleship_device.set_device_position(1)
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(taken_right_thrall_squad.was_reported_alive())
-    sleep_until(taken_right_thrall_squad.alive_count() == 0)
-    sleep(1)
-    bundle_2879c98c.mnm_svr_010_180_sequence.cue_start()
-# end of recorded sequences

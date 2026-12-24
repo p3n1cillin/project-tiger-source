@@ -134,7 +134,6 @@ strike_reliquary_squadwait cw_41
 strike_reliquary_squadwait cw_42
 strike_reliquary_squadwait cw_43
 strike_reliquary_squadwait cw_44
-encounter_handle bundle_43d0e587  # recorded sequences
 
 # The wait on a squad (ours, see strike_reliquary_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -460,11 +459,6 @@ def open_main():
 def entered():
     return sq_mind_a_fodder.area_entered()
 
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(sq_mind_a_fallen_3b.was_reported_alive())
-    sleep_until(sq_mind_a_fallen_3b.alive_count() == 0)
-    sleep(2.2)
-    bundle_43d0e587.cds_rel_020_81.cue_start()
-# end of recorded sequences
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_mind_a_fodder.area_passed()

@@ -107,14 +107,6 @@ venus_portal_2_redux_squadwait cw_35
 venus_portal_2_redux_squadwait cw_36
 
 # The wait on a squad (ours, see venus_portal_2_redux_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-trigger_volume kv_sphere_top
-trigger_group t_kv_sphere_top bind(kv_sphere_top)
-trigger_volume kv_sphere_mid
-trigger_group t_kv_sphere_mid bind(kv_sphere_mid)
-trigger_volume kv_sphere_low
-trigger_group t_kv_sphere_low bind(kv_sphere_low)
-trigger_volume kv_sphere_bottom
-trigger_group t_kv_sphere_bottom bind(kv_sphere_bottom)
 def carry_mark(sq):
     if sq == sq_fallen_init:
         cw_0.mark()
@@ -414,9 +406,6 @@ script sc_taken_boss():
 def taken_boss_dead():
     return taken_boss_done
 
-# volume switches as a recording of the original does them
-def zones_end():
-    t_kv_sphere_top.deactivate()
-    t_kv_sphere_mid.deactivate()
-    t_kv_sphere_low.deactivate()
-    t_kv_sphere_bottom.deactivate()
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return sq_boss.area_passed()

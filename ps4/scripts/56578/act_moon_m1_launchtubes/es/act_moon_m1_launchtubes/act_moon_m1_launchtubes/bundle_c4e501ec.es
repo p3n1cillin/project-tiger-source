@@ -11,7 +11,6 @@
 @activity_bundle(0xc4e501ec)
 act_moon_m1_launchtubes_interact pf_placement_m1_terminal
 object o_m01_guardian_cage
-encounter_handle bundle_d66ce681  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -77,10 +76,6 @@ def make_recorded_3():
 def open_recorded_3():
     o_m01_guardian_cage.set_device_position(1)
 
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(pf_placement_m1_terminal.used())
-    sleep(2.1)
-    bundle_d66ce681.seq_d_o2_s05.cue_start()
-# end of recorded sequences
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return pf_placement_m1_terminal._object.area_passed()

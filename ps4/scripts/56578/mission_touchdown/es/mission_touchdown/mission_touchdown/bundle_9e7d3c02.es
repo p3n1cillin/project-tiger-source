@@ -59,7 +59,6 @@ player_trigger wall_trigger
 player_trigger breech_trigger
 mission_touchdown_floor ring_of_blood_aod_floor
 mission_touchdown_rec_core_gateway core_gateway
-encounter_handle bundle_5476e5b1  # recorded sequences
 
 def place_group(squads):
     for sq in squads:
@@ -109,12 +108,6 @@ def thinned(sq, size, n):
 # their objective as the core phase starts, and the node triggers are read by the phase.
 def begin_core():
     ring_of_blood_aod_floor.raise_floor()
-    ring_of_blood_aod_floor.remove_fire_debuff_toggle.deactivate()
-    ring_of_blood_aod_floor.safe_area_back_toggle.deactivate()
-    ring_of_blood_aod_floor.safe_area_left_toggle.deactivate()
-    ring_of_blood_aod_floor.safe_area_right_toggle.deactivate()
-    ring_of_blood_aod_floor.safe_area_middle_toggle.deactivate()
-    ring_of_blood_aod_floor.safe_area_bottom_toggle.deactivate()
     for sq in [intro_minion1_squad, wall_minion1_squad, wall_minion2_squad, breech_minion1_squad, breech_minion3_squad, breech_anchor1_squad, breech_anchor2_squad, breech_summon1_squad, breech_summon2_squad]:
         sq.set_objective(defend_objective)
     for sq in [shroud_transept_minion0_squad, shroud_transept_taken1_squad, wall_transept_minion0_squad, wall_transept_taken1_squad, breech_transept_minion0_squad, breech_transept_taken1_squad, null_transept_minion0_squad, null_transept_taken1_squad, gateway_minion1_squad, gateway_anchor1_squad, transept_h1_squad]:
@@ -261,12 +254,3 @@ def entered():
 # objects a recording of the original has from the moment the area loads: made as the mission starts
 def make_area():
     core_gateway.o_core_gateway.create()
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(breech_minion3_squad.was_reported_alive())
-    sleep_until(breech_minion3_squad.alive_count() == 0)
-    sleep(1.9)
-    bundle_5476e5b1.tch0066_ghost_dialogue.cue_start()
-# end of recorded sequences

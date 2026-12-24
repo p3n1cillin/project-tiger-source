@@ -91,7 +91,6 @@ act_venus_m02_southern_tides_squadwait cw_27
 act_venus_m02_southern_tides_squadwait cw_28
 act_venus_m02_southern_tides_squadwait cw_33
 act_venus_m02_southern_tides_squadwait cw_36
-encounter_handle bundle_7e8804eb  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_southern_tides_m02)
@@ -330,12 +329,3 @@ def defended():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_vexcloud_gate1.area_entered()
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(sq_fallen03.was_reported_alive())
-    sleep_until(sq_fallen03.alive_count() == 0)
-    sleep(1.2)
-    bundle_7e8804eb.seq_vn02_020_s020.cue_start()
-# end of recorded sequences

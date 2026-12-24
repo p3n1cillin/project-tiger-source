@@ -183,3 +183,7 @@ script sc_chase():
 
 def chase_cleared():
     return chase_done
+
+# Every player of the party has been here (with one player: it has been here).
+def passed():
+    return shade_squad.area_passed()

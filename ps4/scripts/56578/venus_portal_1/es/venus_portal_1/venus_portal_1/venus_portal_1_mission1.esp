@@ -42,7 +42,6 @@ venus_portal_1_squadwait cw_5
 encounter_handle enc_engineering_strike1
 trigger_volume tv_engineering_entrance01
 player_trigger pt_engineering_entrance01 bind(tv_engineering_entrance01)
-encounter_handle bundle_a8608b10  # recorded sequences
 
 script init(): pass
 
@@ -139,16 +138,3 @@ script main():
     kill_squad_engineering.finish()
     o_portal_end_door.set_device_position(1)
     enc_engineering_strike1.begin_floor2()
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(engineering_bubble_objective.seq_is_up())
-    bundle_a8608b10.intro.cue_start()
-    bundle_a8608b10.md_s1_m1_d020.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(engineering_bubble_objective.seq_is_done())
-    bundle_a8608b10.md_s1_m1_d030.cue_start()
-# end of recorded sequences
