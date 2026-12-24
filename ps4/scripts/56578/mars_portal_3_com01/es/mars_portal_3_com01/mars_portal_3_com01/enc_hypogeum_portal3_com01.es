@@ -337,8 +337,11 @@ script sc_entry():
     fight([sq_entry_probe, sq_entry_anchor, sq_entry_upper])
     fight([sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1])
     fight([sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5])
-    fight([sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate])
-    fight([sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left, sq_hypo_taken_sniper])
+    place_group([sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate])
+    place_group([sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left])
+    sleep_until(group_dead([sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate]))
+    place_group([sq_hypo_taken_sniper])
+    sleep_until(group_dead([sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left, sq_hypo_taken_sniper]))
     entry_done = true
 
 def entry_cleared():
@@ -361,8 +364,11 @@ script sc_boss():
     fight([sq_boss_intro01, sq_boss_intro02])
     sleep_until(pt_approach_boss_2.is_triggered())
     fight([sq_named_knight])
-    fight([sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a])
-    fight([sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2])
+    place_group([sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a])
+    place_group([sq_polyp_hypo_vex_b_2])
+    place_group([sq_polyp_hypo_taken_b_2])
+    sleep_until(group_dead([sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a]))
+    sleep_until(group_dead([sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2]))
     fight([sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2])
     fight([sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2])
     fight([sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e])

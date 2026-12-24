@@ -7766,6 +7766,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
             .filter_map(|id| s.chr().items.iter().find(|i| i.soid == *id).map(|i| (i.soid, i.element.clone())))
             .collect();
         let items = put_encoded(&mut s, &delivered, "rewards");
+        note_granted(g, &delivered);
         s.save(&format!("rewards: {}", summary.line))?;
         let after = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
         let wallet = after != before;
@@ -8057,7 +8058,41 @@ pub fn state_json(s: &Store) -> Value {
     })
 }
 
+/// The items of the last completed grants, for the ACTIVITY REWARDS screen: one line per grant, `<target> <activity
+/// hash> <decoded element, hex>` (`d1-activity-host`'s `checkpoints::granted_file_for` reads them back). A grant shows
+/// one item, the first weapon, armour piece or ship it gave: no private capture of the original (35) shows more, and
+/// none shows an engram or a currency.
+static GRANTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+/// [`GRANTED`] has a line its file does not have yet.
+static GRANTED_NEW: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The file [`GRANTED`] goes to: `<control>` with the extension `granted`.
+pub fn granted_file_for(control: &Path) -> PathBuf {
+    control.with_extension("granted")
+}
+
+fn note_granted(g: &crate::rewards::remote::GrantCommand, items: &[(u64, Vec<u8>)]) {
+    if completion_index(g).is_none() {
+        return;
+    }
+    let content = |e: &[u8]| e.get(ITEM_CONTENT..ITEM_CONTENT + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+    let shown = items.iter().find(|(_, e)| content(e).is_some_and(crate::content::is_shown_as_reward));
+    let (Some((_, element)), Ok(mut lines)) = (shown, GRANTED.lock()) else { return };
+    let hex: String = element.iter().map(|b| format!("{b:02x}")).collect();
+    lines.push(format!("{} {:#010x} {hex}", g.target.word(), g.activity_hash));
+    let drop = lines.len().saturating_sub(64);
+    lines.drain(..drop);
+    GRANTED_NEW.store(true, std::sync::atomic::Ordering::Release);
+}
+
 fn write_state(control: &Path) {
+    if GRANTED_NEW.swap(false, std::sync::atomic::Ordering::AcqRel) {
+        let granted = GRANTED.lock().map(|l| l.join("\n")).unwrap_or_default();
+        if let Err(e) = atomic_write(&granted_file_for(control), granted.as_bytes()) {
+            GRANTED_NEW.store(true, std::sync::atomic::Ordering::Release);
+            tracing::warn!("      ⛔ player store granted file: {e:#}");
+        }
+    }
     let Some(text) = view(|s| serde_json::to_string_pretty(&state_json(s))) else { return };
     let r = text.map_err(anyhow::Error::from).and_then(|t| atomic_write(&state_file_for(control), t.as_bytes()));
     if let Err(e) = r {
@@ -10032,6 +10067,7 @@ mod tests {
         let cfg = Config::from_vars(var).expect("D1_STORE=1 in full-game.env");
         let control = cfg.control.clone().expect("D1_STORE_CONTROL: the activity host's checkpoints and grants");
         assert_eq!(state_file_for(&control), Path::new("run/store-control.state.json"));
+        assert_eq!(granted_file_for(&control), Path::new("run/store-control.granted"));
         assert_eq!(var("D1_REWARDS").as_deref(), Some("1"), "grants are applied (rewards::enabled)");
         // The responder's own knobs: every one it reads is in its startup table.
         let mut source = String::new();
@@ -10207,6 +10243,39 @@ mod tests {
         assert_eq!(v["checkpoints"]["15"], "1 the-bridge week=2965");
         assert_eq!(v["lockouts"]["15"]["the-abyss"], 2965);
         assert_eq!(state_file_for(Path::new("run/store-control.txt")), Path::new("run/store-control.state.json"));
+    }
+
+    /// The rewards screen's file: a completed activity's first item that is no engram, one line per grant.
+    #[test]
+    fn a_completed_grant_names_its_first_item_for_the_rewards_screen() {
+        let of = |line: &str| {
+            let Command::Grant(g) = parse_command(line).unwrap() else { panic!("{line}") };
+            g
+        };
+        let element = |content: u16| {
+            let mut e = vec![0u8; crate::rewards::item_instance::ELEMENT_BYTES];
+            e[ITEM_CONTENT..ITEM_CONTENT + 2].copy_from_slice(&content.to_le_bytes());
+            e
+        };
+        let engram = (0..u16::MAX).find(|c| crate::content::is_engram(*c)).expect("an engram");
+        let ship = crate::content::item_index(crate::rewards::ARCADIA_CLASS_JUMPSHIP).unwrap();
+        let emblem = (0..u16::MAX).find(|c| crate::content::bucket_of(*c) == Some(EMBLEM_BUCKET)).expect("an emblem");
+        let hash = crate::tables::tables().activities.values().next().unwrap().hash;
+        let mine = |g: &crate::rewards::remote::GrantCommand| {
+            GRANTED.lock().unwrap().iter().filter(|l| l.starts_with(&g.target.word())).cloned().collect::<Vec<_>>()
+        };
+        let done = of(&format!("grant 0xd1000000000ab001 {hash:#010x} completed source=script"));
+        note_granted(&done, &[(1, element(engram)), (4, element(emblem)), (2, element(ship)), (3, element(ship + 1))]);
+        let hex: String = element(ship).iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(mine(&done), vec![format!("0xd1000000000ab001 {hash:#010x} {hex}")]);
+        for (n, line) in ["completed source=chest", "incomplete source=script"].iter().enumerate() {
+            let other = of(&format!("grant 0xd1000000000ab10{n} {hash:#010x} {line}"));
+            note_granted(&other, &[(2, element(ship))]);
+            assert!(mine(&other).is_empty(), "{line}");
+        }
+        let only_engrams = of(&format!("grant 0xd1000000000ab200 {hash:#010x} completed source=script"));
+        note_granted(&only_engrams, &[(1, element(engram))]);
+        assert!(mine(&only_engrams).is_empty());
     }
 
     #[test]

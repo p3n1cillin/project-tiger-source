@@ -32,7 +32,8 @@ captures show 10 to 26 s); the round's objective; 8.2 s later `seq_round_N` (`se
 `seq_salutation` and `music_cue` (a final round has no faction line or salutation); wave 1 about 10 s after the cue; when it is down
 `seq_wave_start_<faction>`, wave 2 4 s later together with the twist (destroy: `*_destroy_objects_twist`; defend: `twist_disarm_*`; vip:
 `twist_vip_*`; each ends with `seq_success`), then wave 3, then `seq_round_end`. Round 1 never has a twist. A boss round plays the boss's
-intro cinematic and line at the cue, places the boss squad 4.5 s after it and its adds about 11 s after it. The treasure room:
+intro cinematic and line at the cue, places the boss squad 4.5 s after it, holds him still (`temper_freeze`) from about 3.1 s later
+until the film is reported over, lets him go and fades the screen back in at that moment (60 s at most, ours), and places the adds about 11 s after the cue, never before the film is over. The treasure room:
 the last airlock, `seq_victory`, the chests, `seq_treasure_room`; it ends when a player is in its volume or the chest is used (ours), and then
 sets the activity complete.
 

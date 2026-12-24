@@ -17,6 +17,7 @@
 # seconds before the cue.
 
 @activity_bundle(0x983f4ca1)
+bool r3_adds_due = false
 object fallen_door
 object teleport_2
 object teleport_3
@@ -202,10 +203,29 @@ def r3_exit():
     teleport_5.create()
 
 def r3_cinematic():
+    r3_adds_due = false
     fallen_intro.play()
+    r3_adds_timer.restart()
+
+script r3_adds_timer():
+    sleep(11)
+    r3_adds_due = true
+
+def r3_film_over():
+    return fallen_intro.done()
+
+def r3_adds_time():
+    return r3_adds_due
 
 def r3_boss():
     place_group([sq_boss])
+
+def r3_boss_freeze():
+    sq_boss.activate_temperament("temper_freeze")
+
+def r3_boss_free():
+    sq_boss.deactivate_temperament("temper_freeze")
+    sq_boss.activate_temperament("0x9d133494")
 
 def r3_boss_down():
     return squads_dead([sq_boss], [])

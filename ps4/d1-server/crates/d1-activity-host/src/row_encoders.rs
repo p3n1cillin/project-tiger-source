@@ -2561,10 +2561,10 @@ mod object_timer_tests {
         assert_eq!(say(json!({"playing": {"id": 1, "startedAt": 9}, "pairs": mask(4)})), (2, 1, 4), "played again");
         assert_eq!(say(json!({"pairs": mask(4)})), (0xFF, 1, 4), "stopped");
         assert_eq!(say(json!({"pairs": [{"name": 9, "value": 10}]})).2, 4, "a state by name is not a mask: left as it was");
-        // Without the row knobs the row is what it was: no switch goes out.
-        let mut e = RowEncoders::new();
-        let mut plain = |state: Value| e.encode(key, "sequence", &state, None, CTX, &|_| None);
-        assert_eq!(plain(json!({"playing": {"id": 1, "startedAt": 5}, "pairs": mask(4)})), plain(json!({"playing": {"id": 1, "startedAt": 5}})));
+        // The same without the row knobs.
+        let state = json!({"playing": {"id": 1, "startedAt": 5}, "pairs": mask(4)});
+        let Encoded::Row(plain) = RowEncoders::new().encode(key, "sequence", &state, None, CTX, &|_| None) else { panic!("no row") };
+        assert_eq!(u32_at(&plain.a.expect("an image").1, 0xC), Some(4));
     }
 
     #[test]

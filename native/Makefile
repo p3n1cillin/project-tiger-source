@@ -89,7 +89,7 @@ build/stage_key_test: tools/stage_key_test.c src/render_int.h src/d1.h src/gcn_t
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -o $@ $<
 
-build/display_pacer_test: tools/display_pacer_test.c src/d1rate.c src/detour.c src/d1pacer.h src/d1rules.h src/d1.h src/settings.h
+build/display_pacer_test: tools/display_pacer_test.c src/d1rate.c src/d1ticks.h src/detour.c src/d1pacer.h src/d1rules.h src/d1.h src/settings.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -lm
 
@@ -219,7 +219,7 @@ CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test d
 CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
 ifeq ($(CHECK_PLATFORM),windows)
 # These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.
-CHECK_SKIP := longjmp_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
+CHECK_SKIP := longjmp_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test pass_merge_test staging_spill_test $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
 CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
@@ -249,7 +249,8 @@ run-offline-settings_path_test: build/check/settings_path_test
 build/check/http_body_test: src/hle_net.c
 build/check/shader_lookup_test: src/render.c
 build/check/pad_select_test$(CHECK_SUFFIX): src/pad_select.h
-build/check/rate_pacer_test$(CHECK_SUFFIX): src/d1rate.c src/d1pacer.h src/detour.c src/d1.h
+build/check/staging_spill_test$(CHECK_SUFFIX): src/tex_stage.h src/vk_int.h src/d1.h
+build/check/rate_pacer_test$(CHECK_SUFFIX): src/d1rate.c src/d1ticks.h src/d1pacer.h src/detour.c src/d1.h
 build/check/rate_pacer_test$(CHECK_SUFFIX): CHECK_SOURCES := src/detour.c
 build/check/rate_pacer_test$(CHECK_SUFFIX): CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables
 build/check/rate_pacer_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread -lm
@@ -257,7 +258,10 @@ ifeq ($(CHECK_PLATFORM),windows)
 build/check/rate_pacer_test.exe: CHECK_SOURCES := src/detour.c src/win32.c
 endif
 build/check/button_picture_test: src/d1prompts.c src/d1.h src/settings.h
+build/check/pass_merge_test: src/draw.c src/render_int.h src/vk_int.h src/spirv.h src/gcn_tile.h src/d1.h
 # Same-translation-unit tests retain only the offline functions they exercise.
+build/check/button_picture_test build/check/http_body_test build/check/net_bind_test build/check/pass_merge_test build/check/render_guard_test build/check/shader_lookup_test build/check/shader_reuse_test: CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections
+build/check/pass_merge_test: CHECK_LIBS := -pthread
 build/check/button_picture_test build/check/http_body_test build/check/net_bind_test build/check/render_guard_test build/check/shader_lookup_test build/check/shader_reuse_test: CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections
 build/check/code_poke_test$(CHECK_SUFFIX): src/detour.c src/trampoline.h src/d1.h
 build/check/code_poke_test$(CHECK_SUFFIX): CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables

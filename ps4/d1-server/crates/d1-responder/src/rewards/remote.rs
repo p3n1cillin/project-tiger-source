@@ -98,6 +98,14 @@ impl GrantTarget {
             Self::Identity(b) => d1_mp::identity::MemberIdentity::parse(b).map(|m| m.character.0),
         }
     }
+
+    /// As the grant line spells it (`d1-activity-host`'s `reward_forward::target_word`).
+    pub fn word(&self) -> String {
+        match self {
+            Self::Key(k) => format!("{k:#018x}"),
+            Self::Identity(b) => format!("id:{}", b.iter().map(|x| format!("{x:02x}")).collect::<String>()),
+        }
+    }
 }
 
 /// One `grant` line.

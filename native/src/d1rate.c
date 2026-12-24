@@ -36,6 +36,8 @@
 //                  buffer; at 60 a 100-200 ms press jumped 15-19% higher than on PS4
 //   ground window  0x4DABCB / 0x4DAC1B (<= 4 ticks after leaving the ground), 0x4D3D61 (starts 16)
 //   weapons        0x6FEF7D: whole-tick shot intervals at rates that are not multiples of 30
+//   grenade throw  0x37D250..0x380DE8 (action_impl_grenade): its ticks are signed bytes, too small above
+//                  60; counted in steps of at most 30 a second (d1ticks.h)
 //   loading spin   0x7E2CB0: both the boot heartbeat (28 ms loop) and main-loop overlay (per-frame
 //                  counter) drive the shader at 30 Hz units; now driven by CLOCK_MONOTONIC * 30
 //   menu cursor    0xA7E166: gamepad cursor smoothing applies a per-30Hz-frame alpha each frame;
@@ -49,7 +51,7 @@
 // D1_FPS_GUARD    1: when the engine can't simulate the rate (game time below real time), lower
 //                 it to what it achieves and try higher again later. Default on above 60.
 //                 Not used with interpolation.
-// D1_RATE_RULES=0 leaves the recoil, jump, ground-window, weapon, spinner and cursor rules alone.
+// D1_RATE_RULES=0 leaves the recoil, jump, ground-window, weapon, grenade, spinner and cursor rules alone.
 // D1_CLOTH_FIX=0 leaves the cloth step at 1/30 s when the simulation runs at the frame rate.
 // D1_FLIP_IMMEDIATE=0 presents on a 60 Hz timer as before, instead of as each frame arrives.
 // D1_PRESENT_PACE=1..3 paces capped non-FIFO presents (default 0: off).
@@ -64,6 +66,7 @@
 #include <x86intrin.h>
 
 #include "d1.h"
+#include "d1ticks.h"
 #include "d1pacer.h"
 #include "d1rules.h"
 #include "settings.h"
@@ -161,6 +164,41 @@ static void weapon_gate(u64* r, float* x) {
     if (!t30 || fabs(at30 - (double)t30) > 1e-5) return;
     u64 scaled = t30 * rate, frac = scaled % 30, n = (u64)shots;
     x[1 * 8] = (float)(scaled / 30 + (n * frac + 29) / 30 - ((n - 1) * frac + 29) / 30);
+}
+
+// grenade throw: rax (r[15]) holds a time in ticks about to be stored in a byte
+static void grenade_time(u64* r, float* x) {
+    (void)x;
+    r[15] = (u32)d1_ticks_to_steps((s32)r[15], clock_rate());
+}
+// ... and here the ticks of this update, about to be added to the byte that counts the throw
+static void grenade_count(u64* r, float* x) {
+    (void)x;
+    u64 c = gptr(CLOCK_PTR, 0x10);
+    if (c) r[15] = d1_steps_passed(*(volatile u32*)(c + 0xC), (u32)r[15], *(volatile u32*)(c + 4));
+}
+static const struct { u64 va; u8 len; u8 code[10]; } k_grenade[] = {
+    {0x37DA1E, 8, {0x41, 0x88, 0x84, 0x24, 0xE7, 0x01, 0x00, 0x00}},  // mov [r12+0x1E7], al: the start's length
+    {0x37E2C4, 8, {0x41, 0x88, 0x84, 0x24, 0xE9, 0x01, 0x00, 0x00}},  // the whole throw, from the animation
+    {0x37E2DC, 8, {0x41, 0x88, 0x84, 0x24, 0xEB, 0x01, 0x00, 0x00}},  // three moments in it
+    {0x37E2F4, 8, {0x41, 0x88, 0x84, 0x24, 0xE8, 0x01, 0x00, 0x00}},
+    {0x37E317, 8, {0x41, 0x88, 0x84, 0x24, 0xEA, 0x01, 0x00, 0x00}},
+    {0x37E339, 8, {0x41, 0x88, 0x84, 0x24, 0xEC, 0x01, 0x00, 0x00}},
+    {0x37E4D5, 8, {0x41, 0x88, 0x84, 0x24, 0xE7, 0x01, 0x00, 0x00}},  // the start's length by kind
+    {0x37E4E5, 8, {0x41, 0x88, 0x84, 0x24, 0xE8, 0x01, 0x00, 0x00}},
+    {0x37E506, 8, {0x41, 0x88, 0x84, 0x24, 0xE9, 0x01, 0x00, 0x00}},  // 2 s where the animation says nothing
+    {0x380493, 10, {0x44, 0x01, 0xF0, 0x41, 0x88, 0x87, 0xED, 0x01, 0x00, 0x00}},  // add eax, r14d; mov [r15+0x1ED], al
+    {0x38055E, 7, {0x31, 0xC9, 0x85, 0xC0, 0x0F, 0x49, 0xC8}},  // xor ecx, ecx; test eax, eax; cmovns ecx, eax
+};
+static void install_grenade(void) {
+    static const u8 s_count[] = {0x41, 0x0F, 0xB6, 0x8C, 0x24, 0xE6, 0x01, 0x00, 0x00};  // movzx ecx, [r12+0x1E6]
+    int ok = code_is(0x3806D0, s_count, 9);
+    for (u32 i = 0; i < sizeof k_grenade / sizeof *k_grenade; i++) ok &= code_is(k_grenade[i].va, k_grenade[i].code, k_grenade[i].len);
+    if (!ok) { d1_log("[rate] grenade rule not installed: unexpected code"); return; }
+    ok = d1_detour(0x3806D0, s_count, 9, grenade_count);
+    for (u32 i = 0; ok && i < sizeof k_grenade / sizeof *k_grenade; i++)
+        ok = d1_detour(k_grenade[i].va, k_grenade[i].code, k_grenade[i].len, grenade_time);
+    d1_log(ok ? "[rate] a grenade throw's times fit at any rate" : "[rate] grenade rule: a detour failed (partly installed)");
 }
 
 // loading spinner (0x7E2CB0): both the early boot heartbeat (28 ms sleep -> ~35.7 Hz) and the
@@ -264,7 +302,7 @@ static void install_rules(void) {
             d1_log("[rate] recoil follows 30 Hz kicks at any frame rate (D1_RECOIL_FIX=0 to leave it)");
         }
     }
-    if (!g_rules) { d1_log("[rate] D1_RATE_RULES=0: the jump, ground-window and weapon rules stay per tick"); return; }
+    if (!g_rules) { d1_log("[rate] D1_RATE_RULES=0: the jump, ground-window, weapon and grenade rules stay per tick"); return; }
     g_imm_ok = 1;
     for (unsigned i = 0; i < sizeof k_imm / sizeof *k_imm; i++)
         if (!code_is(k_imm[i].va - 3, k_imm[i].code, 4)) {
@@ -288,6 +326,7 @@ static void install_rules(void) {
     } else d1_log("[rate] jump rule not installed: unexpected code");
     if (code_is(0x6FEF7D, s_gate, 6) && d1_detour(0x6FEF7D, s_gate, 6, weapon_gate))
         d1_log("[rate] weapon intervals keep whole PS4 ticks at any rate");
+    install_grenade();
 }
 
 // ------------------------------------------------------------------------------------------

@@ -91,8 +91,11 @@ def begin_fight():
 script sc_fight():
     pt_lc_enter.reset()
     sleep_until(pt_lc_enter.is_triggered())
-    fight([sq_landing])
-    fight([sq_taken[0], sq_taken[1]])
+    place_group([sq_landing])
+    place_group([sq_taken[1]])
+    sleep_until(group_dead([sq_landing]))
+    place_group([sq_taken[0]])
+    sleep_until(group_dead([sq_taken[0], sq_taken[1]]))
     fight([sq_taken[2], sq_taken[3]])
     fight_done = true
 

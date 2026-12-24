@@ -256,13 +256,20 @@ def begin_fallen():
 
 script sc_fallen():
     fight([sq_fallen_init, sq_vex, sq_vex_snipers])
-    fight([sq_ledge01, sq_ledge02, sq_ledge_sniper01])
-    fight([sq_ledge03, sq_lower01, sq_ledge_sniper02])
-    fight([sq_shock_daggers01, sq_shock_daggers02])
-    fight([sq_shock_shanks01, sq_shock_shanks02])
+    place_group([sq_ledge01, sq_ledge02, sq_ledge_sniper01])
+    place_group([sq_ledge03, sq_ledge_sniper02])
+    sleep_until(group_dead([sq_ledge01, sq_ledge02, sq_ledge_sniper01]))
+    place_group([sq_lower01])
+    sleep_until(group_dead([sq_ledge03, sq_lower01, sq_ledge_sniper02]))
+    place_group([sq_shock_daggers01, sq_shock_daggers02])
+    place_group([sq_shock_shanks01, sq_shock_shanks02])
+    sleep_until(group_dead([sq_shock_daggers01, sq_shock_daggers02]))
+    sleep_until(group_dead([sq_shock_shanks01, sq_shock_shanks02]))
     place_group([sq_skiff01])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
-    fight([sq_drop01])
-    fight([sq_drop02])
+    place_group([sq_drop01])
+    place_group([sq_drop02])
+    sleep_until(group_dead([sq_drop01]))
+    sleep_until(group_dead([sq_drop02]))
     fallen_done = true
 
 def fallen_cleared():
@@ -290,8 +297,11 @@ script sc_boss():
     boss_done = true
 
 script sc_boss_waves():
-    fight([sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02])
-    fight([sq_boss_tier2_servitor, sq_boss_shanks_btm01, sq_boss_shanks_btm02])
+    place_group([sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02])
+    place_group([sq_boss_shanks_btm01, sq_boss_shanks_btm02])
+    sleep_until(group_dead([sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02]))
+    place_group([sq_boss_tier2_servitor])
+    sleep_until(group_dead([sq_boss_tier2_servitor, sq_boss_shanks_btm01, sq_boss_shanks_btm02]))
     fight([sq_boss_invis_vandals_top, sq_boss_invis_vandals_btm01, sq_boss_invis_vandals_btm02])
     fight([sq_boss_tier2_captains01, sq_boss_tier2_captains02])
 

@@ -2199,6 +2199,16 @@ const CODEC_BACKOFF: Duration = Duration::from_secs(3);
 /// Ticks the sidecar may be behind (20 s at 10 Hz) before the clock waits for it.
 const MAX_TICKS_OUT: u64 = 200;
 
+/// The items still to come for the ACTIVITY REWARDS screen of the run that just completed.
+struct BoardItems {
+    /// The lines the store's file had at the completion: earlier grants.
+    seen: std::collections::HashSet<String>,
+    /// The players whose item is on the board.
+    shown: std::collections::HashSet<[u8; 8]>,
+    next: Instant,
+    until: Instant,
+}
+
 struct Run {
     activity: ScriptedActivity,
     link: Option<Box<dyn SidecarLink>>,
@@ -2247,6 +2257,8 @@ struct Run {
     score_unattributed_logged: bool,
     /// The scoreboard row was set at this time (the lifetime-7 spacing warning reads it).
     score_sent_at: Option<Instant>,
+    /// The rewards screen's items are being looked for: the store's lines from before this grant, and until when.
+    board_items: Option<BoardItems>,
     /// F52: device armings due (when, object), and the props already armed.
     device_arming: Vec<(Instant, RowKey)>,
     devices_armed: std::collections::HashSet<RowKey>,
@@ -2527,6 +2539,8 @@ pub struct ScriptBridge {
     chests: std::collections::BTreeSet<u32>,
     /// `D1_AH_SCRIPTS_SCOREBOARD=1`: the kind-15 scoreboard row goes out at the completion.
     scoreboard: bool,
+    /// Where the player store names the items of its grants ([`crate::checkpoints::granted_file_for`]).
+    granted: Option<std::path::PathBuf>,
     /// `D1_AH_STATUS_FILE`: the live mission state as JSON for the lab bot (observes only; `None` = off).
     status: Option<crate::status_file::StatusFile>,
     /// `D1_AH_PUBLIC_AMBIENT`: this bridge runs a public instance's ambient world ([`Self::start_ambient_world`]).
@@ -2885,6 +2899,7 @@ impl ScriptBridge {
             framework_events: Vec::new(),
             chests: crate::activity_driver::chest_incidents(),
             scoreboard: on(scoreboard_knob()),
+            granted: crate::checkpoints::granted_file_from_env(),
             status: if ambient { None } else { crate::status_file::StatusFile::from_env(Instant::now()) },
             ambient: None,
         }
@@ -4115,6 +4130,7 @@ impl ScriptBridge {
             score: HashMap::new(),
             score_unattributed_logged: false,
             score_sent_at: None,
+            board_items: None,
             device_arming: Vec::new(),
             devices_armed: Default::default(),
             activity_flags: Vec::new(),
@@ -4470,6 +4486,48 @@ impl ScriptBridge {
         if queued > 0 {
             tracing::info!("⭐ script bridge: trigger {trigger} reported: {queued} props arm, 0.2 s apart, as the live host's tripwires (F52)");
         }
+    }
+
+    /// The ACTIVITY REWARDS screen shows what each player's grant gave: the board went out at the completion with no
+    /// items, and goes again once the store has named them, as the original's did (~3 s after lifetime 6 in private
+    /// captures of build 51539, ~27 s before lifetime 7). Looked at once a second, for 18 s; each player's item goes out
+    /// as soon as it is there, so one who got none holds nobody up.
+    fn board_items_due(&mut self, now: Instant) {
+        let Some(run) = self.run.as_mut() else { return };
+        let Some(board) = run.board_items.as_mut() else { return };
+        if now < board.next {
+            return;
+        }
+        board.next = now + Duration::from_secs(1);
+        if now >= board.until || run.lifetime_state >= 7 {
+            run.board_items = None;
+            return;
+        }
+        let text = self.granted.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+        let fresh: Vec<&str> = text.lines().filter(|l| !board.seen.contains(*l)).collect();
+        let hashes = [grant_hash(self.launched_playlist, run.activity.hash), run.activity.hash];
+        let mut items = Vec::new();
+        for c in &self.players {
+            let (Some(id), Ok(word)) = (crate::scoreboard_rows::native_identity(&c.identity), crate::reward_forward::target_word(&crate::reward_forward::target_of(c))) else { continue };
+            let found = hashes.iter().find_map(|h| fresh.iter().find_map(|l| l.strip_prefix(&format!("{word} {h:#010x} "))));
+            if let Some(element) = found.and_then(|x| d1_oracle::control::hex(x.trim()).ok()) {
+                if board.shown.insert(id) {
+                    items.push((id, element));
+                }
+            }
+        }
+        if board.shown.len() >= self.players.len() {
+            run.board_items = None;
+        }
+        if items.is_empty() {
+            return;
+        }
+        let key = RowKey { group: run.activity.lifetime.group, kind: crate::row_encoders::KIND_SCOREBOARD, index: 0 };
+        let Some(mut row) = self.rows.get(&key).cloned() else { return };
+        let Some((crate::scoreboard_rows::TAG, image)) = row.a.as_mut() else { return };
+        let shown = items.iter().filter(|(id, e)| crate::scoreboard_rows::set_reward(image, *id, e)).count();
+        self.rows.set(key, row);
+        tracing::info!("⭐ script bridge: scoreboard: the item of {shown} more of {} player(s) is on it", self.players.len());
     }
 
     /// F52: the armings that are due: channel 2 (the position) goes to 1, animated.
@@ -5802,6 +5860,19 @@ impl ScriptBridge {
             return;
         }
         run.rewarded = true;
+        if let Some(p) = self.granted.as_ref().filter(|_| self.scoreboard && outcome == ActivityOutcome::Completed) {
+            let now = Instant::now();
+            // Unreadable, and not just absent: an earlier grant could not be told from this one's, so no item is shown.
+            run.board_items = match std::fs::read_to_string(p) {
+                Err(e) if e.kind() != std::io::ErrorKind::NotFound => None,
+                read => Some(BoardItems {
+                    seen: read.unwrap_or_default().lines().map(str::to_owned).collect(),
+                    shown: Default::default(),
+                    next: now + Duration::from_secs(1),
+                    until: now + Duration::from_secs(18),
+                }),
+            };
+        }
         let grant_hash = grant_hash(self.launched_playlist, run.activity.hash);
         let Ok(mut rewards) = self.config.rewards.lock() else {
             tracing::warn!("rewards for {}: the rewards service lock is poisoned", run.activity.activity);
@@ -5892,6 +5963,7 @@ impl ScriptBridge {
         self.link_senses();
         self.skip_due(now);
         self.devices_due(now);
+        self.board_items_due(now);
         self.list_retry_due(now);
         self.drive(now);
         self.wipe_due(now);
@@ -7401,6 +7473,57 @@ pub(crate) mod tests {
         assert_eq!(s.bodies.len(), 1);
         drop(s);
         assert!(b.take_incident().is_some());
+    }
+
+    /// The item the store granted goes on the board after the results lifetime; an older grant's does not.
+    #[test]
+    fn the_scoreboard_goes_out_again_with_the_item_the_grant_gave() {
+        use crate::scoreboard_rows as sr;
+        let file = std::env::temp_dir().join(format!("d1-granted-{}", std::process::id()));
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = scoreboard_bridge(&shared, true);
+        b.granted = Some(file.clone());
+        let (mut t, mut wire) = (Instant::now(), Vec::new());
+        b.on_client_message(&join(7), 165, HOST, t);
+        let who = crate::reward_forward::target_word(&crate::reward_forward::target_of(&b.players[0])).unwrap();
+        let hash = b.run.as_ref().unwrap().activity.hash;
+        let line = |byte: &str| format!("{who} {hash:#010x} {}", byte.repeat(sr::ITEM_ELEMENT_SIZE));
+        std::fs::write(&file, line("11")).unwrap();
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        b.on_client_message(&slice(25), 165, HOST, t);
+        run_for(&mut b, &mut t, 9.5, &mut wire);
+        b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut wire);
+        b.on_client_message(&slice(26), 165, HOST, t);
+        run_for(&mut b, &mut t, 4.5, &mut wire);
+        b.on_client_message(&incident(891, None), 165, HOST, t);
+        for _ in 0..40 {
+            if b.run.as_ref().unwrap().lifetime_state < 6 {
+                run_for(&mut b, &mut t, 0.25, &mut wire);
+            }
+        }
+        assert_eq!(b.run.as_ref().unwrap().lifetime_state, 6);
+        let rewards = |shared: &Arc<Mutex<Shared>>| {
+            let image = scoreboard_frames(shared).pop().unwrap().1;
+            let row = sr::PLAYER_ROWS;
+            (u32_at(&image, row + sr::ROW_REWARD_COUNT), image[row + sr::ROW_REWARDS + sr::REWARD_PAYLOAD])
+        };
+        assert_eq!(rewards(&shared).0, 0, "an earlier grant's item is not this one's");
+        std::fs::write(&file, format!("{}\n{}", line("11"), line("22"))).unwrap();
+        // A second player whose grant gave nothing to show does not hold the first one's item up.
+        let mut other = b.players[0].clone();
+        other.identity.fill(9);
+        b.players.push(other);
+        run_for(&mut b, &mut t, 3.0, &mut wire);
+        assert_eq!(rewards(&shared), (1, 0x22));
+        let sent = scoreboard_frames(&shared).len();
+        run_for(&mut b, &mut t, 3.0, &mut wire);
+        assert_eq!(scoreboard_frames(&shared).len(), sent, "the item goes out once");
+        assert!(b.run.as_ref().unwrap().board_items.is_some(), "the other player's item may still come");
+        b.players.pop();
+        run_for(&mut b, &mut t, 1.5, &mut wire);
+        let _ = std::fs::remove_file(&file);
+        assert!(b.run.as_ref().unwrap().board_items.is_none(), "every player's item is there: done");
     }
 
     #[test]

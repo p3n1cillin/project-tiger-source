@@ -20,5 +20,7 @@ import "./readme.mjs";
 import "./readme_last3.mjs";
 import { applyArrival } from "./arrival.mjs";
 import { applyRecorded } from "./recorded.mjs";
+import { applyWaves } from "./waves.mjs";
 applyArrival();
 applyRecorded();
+applyWaves();
