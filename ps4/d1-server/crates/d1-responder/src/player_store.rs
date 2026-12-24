@@ -831,6 +831,8 @@ pub struct Store {
     pending_created: bool,
     /// Bumped by a 501 and by `start-over`: a look thread that began under an older one is discarded.
     generation: u64,
+    /// The activity whose completion last paid Glimmer, and when (`adopt_edit`).
+    glimmer_paid: Option<(u16, std::time::Instant)>,
 }
 
 /// What a vendor change (901, 403, 402) leaves: vendor.rs's state after it, encoded.
@@ -857,7 +859,7 @@ impl Store {
     #[allow(dead_code)] // an entry point for streams I, M, J and H; not called by the responder yet
     pub fn in_memory(id: Identity, src: &Sources) -> Store {
         Store { path: None, record: seed(src, id.account, id.character, id.profile), character: id.character,
-                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0 }
+                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None }
     }
 
     /// [`Store::open`] for a player named in `identities.json` (allocated on first sight).
@@ -905,7 +907,7 @@ impl Store {
                 .unwrap_or_else(|| seed(src, account, character, profile_soid))
         };
         let mut s = Store { path: Some(path), record, character, curves: Curves::load(), rewards: Rewards::load(),
-                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0 };
+                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None };
         if !s.record.characters.contains_key(&soid_key(character)) {
             let mut extra = BTreeMap::new();
             let chr = seed_character(src, Identity { account, character, profile: profile_soid }, &mut extra);
@@ -1670,6 +1672,52 @@ pub fn capped(content: u16, have: u32, after: i64) -> i64 {
     }
 }
 
+/// `D1_ACTIVITY_GLIMMER` (#1229): the Glimmer completing `activity` pays. Live captures of the original paid +1000 on
+/// completion in all four Prison of Elders captures (the level 28, 32, 34 and 35 versions): activity indices 27..=38
+/// are the versions at those levels (the level 41 and 42 ones were not captured). None paid a fixed amount for ending a
+/// story mission, a strike, a raid or a Crucible match. Patrol missions paid (most often +250), but the responder is
+/// told of no patrol mission's completion, so nothing pays them.
+fn completion_glimmer(activity: u16) -> Option<u32> {
+    let on = std::env::var("D1_ACTIVITY_GLIMMER").is_ok_and(|v| v == "1");
+    (on && matches!(activity, 27..=38)).then_some(1_000)
+}
+
+const GLIMMER_AGAIN: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// Serve and adopt a command's edited profile. A `complete` that is this run's first also pays the activity's
+/// [`completion_glimmer`] into the account, for the same save. The store's events and the Glimmer paid.
+/// A join between a run's completion and its rewards makes the run look new: no second payment for the same activity
+/// within [`GLIMMER_AGAIN`], shorter than any run.
+fn adopt_edit(s: &mut Store, cmd: &Command, encoded: &[u8], object: Vec<u8>) -> anyhow::Result<(Vec<String>, Option<u32>)> {
+    let due = match cmd {
+        Command::Complete(a) if !s.completed_this_run(*a) && !s.glimmer_paid.is_some_and(|(b, at)| b == *a && at.elapsed() < GLIMMER_AGAIN) => {
+            completion_glimmer(*a)
+        }
+        _ => None,
+    };
+    s.set_profile(encoded, "control");
+    let mut events = s.adopt_object(encoded, object)?;
+    // As a grant pays it, so a Guardian who never held any gets a slot for it.
+    let credit = |s: &mut Store, n: u32| {
+        let bucket = crate::content::bucket_of(GLIMMER_CONTENT).ok_or_else(|| anyhow::anyhow!("Glimmer has no bucket"))?;
+        s.deliver_stack(GLIMMER_CONTENT, bucket, i64::from(n))
+    };
+    let paid = due.and_then(|n| match credit(s, n) {
+        Ok(have) => {
+            events.push(format!("activity Glimmer +{n}: {have} held"));
+            if let Command::Complete(a) = cmd {
+                s.glimmer_paid = Some((*a, std::time::Instant::now()));
+            }
+            Some(n)
+        }
+        Err(e) => {
+            events.push(format!("⛔ activity Glimmer +{n} not paid: {e:#}"));
+            None
+        }
+    });
+    Ok((events, paid))
+}
+
 /// The persistent player store as the other streams see it: one account and the character signed
 /// on. [`Store`] implements it on disk ([`Store::open`]) or in memory ([`Store::in_memory`]);
 /// [`with_store`] lends the responder's. Mutators change the in-memory record only: an important
@@ -2022,7 +2070,7 @@ impl PlayerStore for Store {
             // F49 (run agr31): a weapon that reaches an empty weapon slot is equipped, as a pickup is
             // in the game: the loot cache's special weapon goes straight to the special slot ("Push
             // Triangle to swap to your special weapon"). Delivered unequipped, it did not show.
-            if (0x02..=0x04).contains(&bucket) {
+            if (0x02..=0x04).contains(&bucket) && !crate::content::is_engram(content) {
                 if let Some(index) = crate::vendor::equipped_index(bucket) {
                     let at = crate::progression::layout::EQUIPPED + 8 * index;
                     if obj.len() >= at + 8 && obj[at..at + 8] == [0u8; 8] {
@@ -4717,7 +4765,7 @@ pub fn drop_other_class_armour(profile: &mut [u8], class: u8) -> (Vec<DroppedIte
             let e = crate::store::PROFILE_SLOTS + 32 * slot as usize;
             let Some(x) = profile.get(e..e + 16) else { break };
             let content = u16::from_le_bytes([x[0], x[1]]);
-            if content == 0xFFFF {
+            if content == 0xFFFF || crate::content::is_engram(content) {
                 continue;
             }
             let foreign = gear_class(content).is_some_and(|c| c != class);
@@ -4825,7 +4873,7 @@ pub fn reequip_bucket(profile: &mut [u8], bucket: u8, index: usize, prefer: Opti
         let x = profile.get(e..e + 16)?;
         let content = u16::from_le_bytes([x[0], x[1]]);
         let instance = u64::from_le_bytes(x[8..16].try_into().ok()?);
-        (content != 0xFFFF && instance != 0).then_some((instance, content))
+        (content != 0xFFFF && instance != 0 && !crate::content::is_engram(content)).then_some((instance, content))
     }).collect();
     let pick = prefer.and_then(|p| held.iter().copied().find(|h| h.1 == p)).or_else(|| held.first().copied())?;
     profile[at..at + 8].copy_from_slice(&pick.0.to_le_bytes());
@@ -6064,7 +6112,7 @@ fn weapon_bucket_slots(bucket: u8) -> Option<std::ops::Range<u16>> {
 
 /// Open the weapon slots a decoded profile object holds an item for: the completion sub of a weapon
 /// bucket ([`crate::vendors::purchase::weapon_slot_sub`]) becomes 2 when the bucket holds an item
-/// (content not `0xFFFF`). An empty bucket and a sub already 2 are left alone. True when one changed.
+/// (content not `0xFFFF`, no engram). An empty bucket and a sub already 2 are left alone. True when one changed.
 pub fn unlock_slots(object: &mut [u8]) -> bool {
     if object.len() != layout::OBJECT_BYTES {
         return false;
@@ -6074,7 +6122,8 @@ pub fn unlock_slots(object: &mut [u8]) -> bool {
         let (Some(slots), Some((sub, _))) = (weapon_bucket_slots(bucket), crate::vendors::purchase::weapon_slot_sub(bucket)) else { continue };
         let held = slots.into_iter().any(|s| {
             let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * usize::from(s);
-            u16::from_le_bytes([object[e], object[e + 1]]) != 0xFFFF
+            let content = u16::from_le_bytes([object[e], object[e + 1]]);
+            content != 0xFFFF && !crate::content::is_engram(content)
         });
         let at = crate::store::PROFILE_COMPLETIONS + usize::from(sub);
         if held && object[at] != 2 {
@@ -7089,18 +7138,26 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             }
         }
     }
-    let events = {
+    let (events, glimmer) = {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        s.set_profile(&encoded, "control");
-        let events = s.adopt_object(&encoded, obj)?;
+        let adopted = adopt_edit(&mut s, &cmd, &encoded, obj)?;
         s.save(&format!("{cmd:?}: {what}"))?;
-        events
+        adopted
     };
     drop(ops);
     for e in &events {
         tracing::warn!("      💾 {e}");
     }
     write_push_with_item(&encoded, subclass.as_ref().map(|(i, e)| (*i, e.as_slice())))?;
+    // The balance is in the account object, not the profile: published as a grant's wallet is.
+    if let Some(n) = glimmer {
+        let what = format!("activity Glimmer +{n}");
+        if !crate::vendor::adopt_store_state(Vec::new(), &what) {
+            if let Err(e) = push_account(&what) {
+                tracing::warn!("      ⛔ {what}: saved, but the account was not pushed ({e:#})");
+            }
+        }
+    }
     // The client shows the level of its cards, which are otherwise sent at sign-in only: a completion
     // that levels the Guardian up sends them again.
     let level = view(store_level).flatten().unwrap_or(0);
@@ -10259,6 +10316,53 @@ mod tests {
         assert_eq!(names.len(), s.chr().roster.len(), "replaced by name, not duplicated");
     }
 
+    /// An engram for a weapon lies in the weapon's bucket, but no path takes it for a weapon: it is not equipped into
+    /// an empty slot and opens none, delivered, bought or given, or at sign-in.
+    #[test]
+    fn an_engram_is_never_taken_for_a_weapon() {
+        let _knob = crate::vendors::purchase::KNOB_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("engram-slot");
+        let mut s = open(&d.0, &lab_sources());
+        let mut obj = vec![0xFFu8; layout::OBJECT_BYTES];
+        obj[layout::COMPLETIONS..layout::COMPLETIONS + layout::COMPLETION_BYTES].fill(0);
+        obj[layout::EQUIPPED..layout::EQUIPPED + 8 * 16].fill(0);
+        s.chr_mut().profile_object = Some(obj);
+        let engram = |bucket: u8| {
+            let all = crate::rewards::tables::tables().items.values().filter(|d| d.is_engram() && d.instanced);
+            all.filter_map(|d| crate::content::item_index(d.hash)).filter(|c| crate::content::bucket_of(*c) == Some(bucket)).min().unwrap()
+        };
+        let mut shop = crate::store::tests::wire();
+        let mut held = Vec::new();
+        for (n, bucket) in [0x02u8, 0x03, 0x04].into_iter().enumerate() {
+            let content = engram(bucket);
+            held.push((0xD100_0000_0000_0B01 + n as u64, content, crate::vendor::equipped_index(bucket).unwrap()));
+            s.deliver_instance(content, bucket, 0xD100_0000_0000_0B01 + n as u64, b"engram").unwrap();
+            crate::vendors::purchase::deliver(&mut shop, s.character, content, true, bucket, 1, 1).unwrap();
+            let (sub, name) = crate::vendors::purchase::weapon_slot_sub(bucket).unwrap();
+            assert_ne!(crate::store::PlayerStore::completion(&shop, s.character, sub), 2, "{name} slot opened by a purchase");
+        }
+        let obj = s.chr_mut().profile_object.as_mut().unwrap();
+        assert!(!unlock_slots(obj), "sign-in opens nothing");
+        assert!(crate::vendor::equip_held_unequipped(obj).is_empty(), "sign-in equips nothing");
+        for bucket in [0x02u8, 0x03, 0x04] {
+            let (sub, name) = crate::vendors::purchase::weapon_slot_sub(bucket).unwrap();
+            assert_eq!(obj[layout::COMPLETIONS + usize::from(sub)], 0, "{name} slot opened");
+            let at = layout::EQUIPPED + 8 * crate::vendor::equipped_index(bucket).unwrap();
+            assert_eq!(obj[at..at + 8], [0; 8], "{name} engram equipped");
+            assert_eq!(reequip_bucket(obj, bucket, crate::vendor::equipped_index(bucket).unwrap(), None), None);
+        }
+        // A Guardian who got one equipped before: the sign-in takes it off, and leaves the engram in its bucket.
+        for (instance, _, index) in &held {
+            obj[layout::EQUIPPED + 8 * index..layout::EQUIPPED + 8 * index + 8].copy_from_slice(&instance.to_le_bytes());
+        }
+        let bag = crate::store::PROFILE_SLOTS..crate::store::PROFILE_SLOTS + 32 * 340;
+        let slots = obj[bag.clone()].to_vec();
+        assert_eq!(crate::vendor::take_off_engrams(obj), held);
+        assert_eq!(obj[layout::EQUIPPED..layout::EQUIPPED + 8 * 16], [0; 8 * 16]);
+        assert_eq!(obj[bag], slots, "every engram is still held");
+        assert!(crate::vendor::take_off_engrams(obj).is_empty(), "once");
+    }
+
     /// A loot drop is how a player finds their first special or heavy weapon: delivered into an
     /// empty weapon bucket, it opens that slot's padlock (completion sub 616 special, 614 heavy).
     #[test]
@@ -10696,6 +10800,47 @@ mod tests {
         assert_eq!(progression::activity_record(&obj), None);
         assert_eq!(seed_completed_from(Some("164, 165,x")), vec![164, 165]);
         assert!(seed_completed_from(None).is_empty());
+    }
+
+    /// `D1_ACTIVITY_GLIMMER` (#1229): a Prison of Elders completion pays once per run, up to the cap, only with
+    /// the knob on; a story mission and the commands that restore a completion pay nothing.
+    #[test]
+    fn completion_glimmer_is_paid_once_per_run() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let mut s = Store::in_memory(Identity::from_env(), &Sources::default());
+        s.record.account.slots.insert(308, (GLIMMER_CONTENT, 100));
+        let mut obj = vec![0u8; progression::layout::OBJECT_BYTES];
+        let mut n = 0u8;
+        let mut run = |s: &mut Store, cmd: Command| {
+            edit_profile(&mut obj, &cmd, s).unwrap();
+            n += 1;
+            let paid = adopt_edit(s, &cmd, &[n], obj.clone()).unwrap().1;
+            s.save("step").unwrap(); // a new revision, so a restart is later than the completion
+            paid
+        };
+        std::env::set_var("D1_ACTIVITY_GLIMMER", "");
+        run(&mut s, Command::Activity(27));
+        assert_eq!(run(&mut s, Command::Complete(27)), None, "empty is off");
+        assert_eq!(s.currency(GLIMMER_CONTENT), 100);
+        std::env::set_var("D1_ACTIVITY_GLIMMER", "1");
+        run(&mut s, Command::Activity(27));
+        assert_eq!(run(&mut s, Command::Complete(27)), Some(1_000));
+        assert_eq!(run(&mut s, Command::Complete(27)), None, "once per run");
+        run(&mut s, Command::Activity(27));
+        assert_eq!(run(&mut s, Command::Complete(27)), None, "a join before the rewards does not make a new run");
+        assert_eq!(run(&mut s, Command::CompleteAside(38)), None);
+        assert_eq!(s.currency(GLIMMER_CONTENT), 1_100);
+        run(&mut s, Command::Activity(168));
+        assert_eq!(run(&mut s, Command::Complete(168)), None, "a story mission");
+        s.record.account.slots.insert(308, (GLIMMER_CONTENT, 24_500));
+        run(&mut s, Command::Activity(28));
+        let paid = run(&mut s, Command::Complete(28));
+        assert_eq!((paid, s.currency(GLIMMER_CONTENT)), (Some(1_000), GLIMMER_CAP), "the cap holds");
+        s.record.account.slots.clear();
+        run(&mut s, Command::Activity(29));
+        let paid = run(&mut s, Command::Complete(29));
+        std::env::remove_var("D1_ACTIVITY_GLIMMER");
+        assert_eq!((paid, s.currency(GLIMMER_CONTENT)), (Some(1_000), 1_000), "a Guardian who never held any");
     }
 
     /// Run fg2h: the activity host's `completed TARGET HASH` line (the scripts' activity_complete)

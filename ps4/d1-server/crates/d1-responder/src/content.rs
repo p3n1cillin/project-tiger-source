@@ -63,6 +63,11 @@ pub fn item_hash(index: u16) -> Option<u32> {
 pub fn item_index(hash: u32) -> Option<u16> {
     indices().by_hash.get(&hash).copied()
 }
+/// Whether the item is an engram. One for a weapon lies in that weapon's bucket, but it is no weapon: it is never
+/// equipped and opens no slot.
+pub fn is_engram(index: u16) -> bool {
+    item_hash(index).and_then(|h| crate::rewards::tables::tables().items.get(&h)).is_some_and(|d| d.is_engram())
+}
 pub fn progression_index(hash: u32) -> Option<u16> {
     indices().progressions.get(&hash).copied()
 }

@@ -106,7 +106,7 @@ void d1_gpu_gone(const char* what, int vk_result) {
     d1_input_rumble_stop();
     d1_error_box("The graphics card stopped responding. Your progress is kept on the server. Start the game again; "
                  "if it keeps happening, update the graphics driver and send a bug report from the launcher.");
-    _exit(1);
+    d1_end_process(1);
 }
 
 static u32 find_mem(u32 bits, VkMemoryPropertyFlags want) {
@@ -1045,7 +1045,7 @@ static int sync_memory(void) {
         d1w_error_box("This PC can't share enough memory with the graphics card for the version without the emulator.\n\n"
                       "Close other programs and try again, or play with the emulator: in the launcher's Settings, switch off "
                       "\"Run without the emulator\".");
-        _exit(1);
+        d1_end_process(1);
     }
 #endif
     return 0;

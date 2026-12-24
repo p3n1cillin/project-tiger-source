@@ -37,6 +37,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -107,6 +108,7 @@ constexpr UINT kMsgChecked = WM_APP + 1;  // the file check finished
 constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' address finished (wParam: which request)
 constexpr UINT kMsgFriends = WM_APP + 4;  // a friends request of the web home finished (friendsReply())
 constexpr UINT kMsgAccount = WM_APP + 3;  // the request for the account (GET, or the PUT of the Guardian dialog) finished (wParam: which, lParam: 1 for a PUT)
+constexpr UINT kMsgCleaning = WM_APP + 6;   // old session folders are being removed (wParam 1) or done (0)
 constexpr UINT kMsgLanguages = WM_APP + 5;  // the scan of the game's packages finished (languagesReply)
 
 // Waiting: the servers said "full" (exit 75) or "new key" (exit 76): a countdown, then the script is started again.
@@ -146,6 +148,9 @@ struct App {
     // The emulator's files (config.json, the input_config ini files) while they are changed for the session.
     std::vector<std::unique_ptr<d1l::FileGuard>> guards;
     bool setupNeeded = false;  // tester mode: the preflight failed on something the setup window fixes
+    bool driveFull = false;  // checkResult is driveGate's refusal
+    std::string driveRefused;
+    std::set<std::string> driveAccepted;  // refusals the player has seen: the next Play goes ahead for them
     std::wstring gameWarning;  // set by the checking thread: game files that are online-only in OneDrive (non-blocking; shown as the notice)
     std::wstring notice;  // shown on the progress screen: a stale recovery ran, a setting was ignored
     // Presentation.
@@ -1272,10 +1277,36 @@ std::wstring dryRunChecks(d1l::Session s, std::wstring root, std::wstring pwsh) 
     return {};
 }
 
+// Before this Play starts any pwsh, which dies without a word on a full drive: old session folders out, then the drive check
+// (d1l/preflight.h). Empty = go on; else the refusal for the player. A second press of Play starts anyway for what was refused.
+std::wstring driveGate(const std::wstring& root) {
+    const std::filesystem::path data = d1l_wizard::dataFolder(), sessions = d1l_wizard::sessionStaging(), emulator = d1l_wizard::emulatorFolder(root);
+    const std::filesystem::path local = d1lw::envVar(L"LOCALAPPDATA");
+    const d1l::DriveReader read = [](const std::filesystem::path& folder, const char* use) { return d1_diag::readDrive(folder.wstring(), use); };
+    const std::vector<std::filesystem::path> staging = d1l_wizard::cleanableStaging();
+    if (!staging.empty()) {
+        const bool low = d1l::sessionDriveLow(d1l::startDrives(data, sessions, emulator, local, read));
+        PostMessageW(app.window, kMsgCleaning, 1, 0);
+        const d1l::CleanUp c = d1l::removeOldRuns(staging, low, std::filesystem::file_time_type::clock::now());
+        PostMessageW(app.window, kMsgCleaning, 0, 0);
+        logEvent(L"old session folders: removed " + std::to_wstring(c.removed) + L", " + std::to_wstring(c.bytes / (1024 * 1024)) + L" MB");
+    } else {
+        logEvent(L"old session folders: left alone (a lab or developer workspace, or paths.json could not be read)");
+    }
+    const d1l::Preflight p = d1l::drivePreflight(d1l::startDrives(data, sessions, emulator, local, read), app.driveAccepted);
+    logEvent(widen(p.log));
+    if (p.verdict == d1l::Verdict::Ok) app.driveAccepted.clear();  // it passed: a later refusal asks again
+    app.driveRefused = p.refusedBy;  // accepted only once the player has been shown it (checked())
+    return p.verdict == d1l::Verdict::Refuse ? widen(p.message) : std::wstring();
+}
+
 // Everything that can be checked before anything is started. Empty = ready. Runs on a worker thread. The local checks come first; on
 // the hosted servers the run then pauses (empty result, localChecked set) until the address is known, and the dry run follows.
 std::wstring preflight(d1l::Session s, std::wstring root, std::wstring pwsh) {
     if (!app.localChecked) {
+        const std::wstring full = driveGate(root);  // before localChecks, which starts pwsh
+        app.driveFull = !full.empty();
+        if (app.driveFull) return full;
         const std::wstring problem = localChecks(root, pwsh);
         if (!problem.empty()) return problem;
         app.localChecked = true;
@@ -1539,7 +1570,13 @@ void launch() {
 void beginChecks(d1l::Session s);
 
 void start(d1l::Session s, int activity = 0) {
-    if (app.phase != Phase::Choose || app.checking.load()) return;
+    if (app.phase != Phase::Choose) return;
+    if (app.checking.load()) {  // a cancelled check is still running (a big clean-up can take a while): say so
+        d1ui::modalShow("One moment", "Destiny is still finishing the last check (removing old session folders can take a while). Press Play again shortly.",
+                        {{"OK", 1, true}});
+        invalidate();
+        return;
+    }
     if (termsUndecided()) {  // no answer to the tester terms yet (also for a --orbit / --mission1 / --tower start): ask first, then this Play goes ahead
         app.playAfterTerms = {true, s, activity, app.testRequested, app.togetherRequested};
         app.testRequested = false;
@@ -2016,11 +2053,14 @@ void checked() {
         }
         if (what.size() > 400) what.resize(400);
         logEvent(std::wstring(L"setup check before the start failed") + (app.setupNeeded ? L" (the Setup window opens)" : L"") + L": " + widen(what));
-        setOutcome(L"the checks before the start failed");
+        setOutcome(app.driveFull ? L"the start was stopped before the script ran (a drive is almost full)" : L"the checks before the start failed");
         app.phase = Phase::Choose;
         showChoice(true);
         setStatus(L"Choose where to start");
-        if (app.setupNeeded) {
+        if (app.driveFull) {
+            app.driveAccepted.insert(app.driveRefused);
+            fail(app.checkResult, false, "drive-full", "Not enough free space to start");
+        } else if (app.setupNeeded) {
             setStatus(L"Setup is not finished", L"The Setup screen shows what to fix");
             d1l_wizard::open(app.window, app.root, app.pwsh, true);
         } else {
@@ -3153,6 +3193,9 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     case WM_TIMER:
         tick();
+        return 0;
+    case kMsgCleaning:
+        if (app.phase == Phase::Checking) setStatus(wp ? L"Removing old session folders\x2026" : L"Checking your files\x2026", describe(app.session));
         return 0;
     case kMsgChecked:
         checked();

@@ -11,6 +11,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -254,6 +255,187 @@ class GameVersionTests(unittest.TestCase):
                     if state != "bad":
                         self.assertIn("missing ", r.stderr)      # went on to the next check
                         self.assertEqual(patch.read_text(), STOCK_PATCH.replace("01.00", label or "01.33"))
+
+
+@unittest.skipUnless(BASH, "no bash to run d1-linux.sh / d1-mac.sh")
+class FullDriveTests(unittest.TestCase):
+    """check_drives, run for real with a stand-in df."""
+
+    def run_check(self, script: Path, data_kb, emu_kb, anyway="", runs_kb=None, home_kb=""):
+        code = "\n".join([
+            "set -euo pipefail",
+            "say() { printf '%s\\n' \"$*\"; }",
+            'df() { local kb=$EMU_KB at=/mnt/emu; [[ "$2" != "$D1_DATA" ]] || { kb=$DATA_KB; at="/mnt/my data"; }',
+            '  [[ "$2" != "$D1_DATA/runs" ]] || { kb=$RUNS_KB; at=/mnt/runs; }',
+            '  [[ "$2" != "$HOME" || -z "$HOME_KB" ]] || { kb=$HOME_KB; at=/mnt/home; }',
+            '  [[ -n "$kb" ]] || return 1; printf "Filesystem 1024-blocks Used Available Capacity Mounted on\\n/dev/x 9 9 %s 99%% %s\\n" "$kb" "$at"; }',
+            _func(script.read_text(encoding="utf-8"), "check_drives"),
+            "}",
+            "check_drives",
+            "echo started",
+        ])
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "runs").mkdir()
+            (Path(tmp) / "home").mkdir()
+            env = dict(os.environ, D1_DATA=".", D1_EMU="..", DATA_KB=str(data_kb), EMU_KB=str(emu_kb), D1_DRIVE_ANYWAY=anyway,
+                       RUNS_KB=str(data_kb if runs_kb is None else runs_kb), HOME="./home", HOME_KB=str(home_kb))
+            return subprocess.run([BASH, "-c", code], cwd=tmp, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+
+    def test_the_mac_menu_can_try_anyway_on_a_volume_named_drive(self):
+        menu = (REPO / "macos" / "Play-macOS.command").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            stub = Path(tmp) / "stub.sh"
+            stub.write_text("\n".join([
+                "#!/bin/sh",
+                '[ "$1" = pre-start ] || { echo "hosted ran"; exit 0; }',
+                'case "$D1_DRIVE_ANYWAY" in *";/Volumes/My Drive|for its data;"*) echo "drive check: -> refused before"; exit 0 ;; esac',
+                'echo "drive check: /Volumes/My Drive 12 MB free (for its data); -> refused"',
+                'echo "d1-mac: Drive /Volumes/My Drive is almost full: 12 MB free. Destiny needs at least 1 GB there for its data." >&2',
+                "exit 77", ""]), encoding="utf-8", newline="\n")
+            stub.chmod(0o755)
+            code = "\n".join(["say() { printf '%s\\n' \"$*\"; }", "pause() { :; }", "need_setup() { :; }", "SH=./stub.sh",
+                              _func(menu, "play"), "}", "play", "play"])
+            env = {k: v for k, v in os.environ.items() if not k.startswith("D1_")}
+            r = subprocess.run([BASH, "-c", code], cwd=tmp, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual(r.stdout.count("hosted ran"), 1, r.stdout + r.stderr)
+
+    def test_an_almost_full_drive_stops_the_start(self):
+        for script, name in ((LINUX_SH, "d1-linux"), (MAC_SH, "d1-mac")):
+            with self.subTest(script=name):
+                r = self.run_check(script, 12 * 1024, 5 << 20)
+                self.assertEqual(r.returncode, 77, r.stderr)
+                self.assertEqual(r.stderr.strip(), f"{name}: Drive /mnt/my data is almost full: 12 MB free. Destiny needs at least 1 GB there "
+                                 "for its data. Free some space first, or press Play again to try anyway.")
+                self.assertNotIn("started", r.stdout)
+                r = self.run_check(script, 1 << 20, 0)
+                self.assertIn("Drive /mnt/emu is almost full: 0 MB free. Destiny needs at least 1 GB there to run.", r.stderr)
+                for args, said in (((1 << 20, 1 << 20), "-> ok"), (("", 1 << 20), "not readable, skipped"),
+                                   ((0, 0, ";/mnt/my data|for its data;/mnt/runs|for its data;/mnt/emu|to run;"), "starting anyway")):
+                    r = self.run_check(script, *args)
+                    self.assertEqual((r.returncode, r.stderr), (0, ""), args)
+                    self.assertIn(said, r.stdout)
+                    self.assertEqual(len(r.stdout.splitlines()), 2, r.stdout)   # one log line, then the start goes on
+                # the session folders on their own drive; an accepted refusal covers only its own drive
+                r = self.run_check(script, 5 << 20, 5 << 20, runs_kb=1024)
+                self.assertIn("Drive /mnt/runs is almost full: 1 MB free.", r.stderr)
+                r = self.run_check(script, 0, 0, ";/mnt/my data|for its data;", runs_kb=5 << 20)
+                self.assertIn("Drive /mnt/emu is almost full", r.stderr)
+                r = self.run_check(script, 5 << 20, 5 << 20, home_kb=2048)      # the home folder on a drive of its own
+                self.assertIn("Drive /mnt/home is almost full: 2 MB free. Destiny needs at least 1 GB there to run.", r.stderr)
+                text = script.read_text(encoding="utf-8")
+                for cmd in ("cmd_run", "cmd_hosted"):
+                    self.assertIn("\n    check_drives\n", _func(text, cmd))
+
+
+class OldRunTests(unittest.TestCase):
+    """clean_old_runs (d1_ui_bridge.py) on a made-up tree, and the order: clean-up and drive check before anything of a Play."""
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+        self.bridge = load_mod("d1_ui_bridge_clean", "linux/d1_ui_bridge.py")
+        self.runs = self.tmp / "data" / "runs"
+        self.names = [f"202601{day:02d}-000000" + ("-hosted" if day % 2 else "") for day in range(1, 15)]
+        for name in self.names + ["content-cache", "my-run"]:
+            (self.runs / name).mkdir(parents=True)
+            (self.runs / name / "a.log").write_bytes(b"x" * 10)
+        (self.runs / self.names[1] / "boot-refused.txt").write_text("no")
+        at = time.time() - 600                                           # one time for all, so "changed last" is what a test sets
+        for p in self.runs.rglob("*"):
+            os.utime(p, (at, at))
+        self.env = {"HOME": str(self.tmp / "home")}
+
+    def clean(self, free, days=2, env=None, release=True):
+        root = self.tmp / ("release" if release else "checkout")
+        root.mkdir(exist_ok=True)
+        if release:
+            (root / "RELEASE.txt").write_text("tester release")
+        return self.bridge.clean_old_runs(self.tmp / "data", self.env if env is None else env, free=free, now=time.time() + days * 86400,
+                                          root=root)
+
+    def touch(self, name, ahead=3600):
+        at = time.time() + ahead
+        os.utime(self.runs / name / "a.log", (at, at))
+
+    def test_a_source_checkout_and_a_linked_runs_folder_are_left_alone(self):
+        before = self.left()
+        self.assertIn("not a release", self.clean(0, release=False))
+        with mock.patch.object(Path, "is_symlink", lambda p: p.name == "runs"):
+            self.assertIn("removed 0,", self.clean(0))
+        self.assertEqual(self.left(), before)
+
+    def test_the_run_changed_last_stays_and_the_runs_drive_counts(self):
+        self.touch(self.names[0])                                        # a clock set back: the oldest name, changed last
+        usage = lambda path: mock.Mock(free=1 << 30 if Path(path).name == "runs" else 50 << 30)
+        with mock.patch.object(self.bridge.shutil, "disk_usage", usage):
+            self.assertIn("removed 9,", self.clean(None))               # little space on the runs' drive: 3, refused, changed last
+        self.assertLessEqual({self.names[0], self.names[1], *self.names[11:]}, self.left())
+
+    def left(self):
+        return {p.name for p in self.runs.iterdir()}
+
+    def test_a_clock_set_back_keeps_this_sessions_run(self):
+        run = self.runs / "20250601-000000"
+        run.mkdir()
+        (run / "a.log").write_bytes(b"x")
+        then = time.mktime((2025, 6, 1, 0, 0, 0, 0, 0, -1))
+        os.utime(run / "a.log", (then, then))
+        os.utime(run, (then, then))
+        self.assertNotIn("removed 0,", self.clean(1 << 30, days=(then + 3600 - time.time()) / 86400))
+        self.assertIn(run.name, self.left())
+
+    def test_old_runs_go_and_the_rest_stays(self):
+        outside = self.tmp / "outside"
+        outside.mkdir()
+        (outside / "keep.txt").write_text("keep")
+        try:
+            os.symlink(outside, self.runs / "20250101-000000", target_is_directory=True)
+            os.symlink(outside, self.runs / self.names[0] / "link", target_is_directory=True)
+        except OSError:
+            pass                                                       # no right to make links here
+        self.assertEqual(self.clean(50 << 30, days=0), "old session folders: removed 0, 0 MB")       # all changed today
+        self.touch(self.names[-1])                                       # the newest is also the one changed last
+        self.assertIn("removed 3,", self.clean(50 << 30))
+        self.assertLessEqual({*self.names[4:], self.names[1], "content-cache", "my-run"}, self.left())
+        self.assertFalse(self.left() & {self.names[0], self.names[2], self.names[3]})
+        self.assertIn("removed 7,", self.clean(1 << 30, days=0))       # little space: the newest 3 and the refused start
+        self.assertLessEqual({*self.names[11:], self.names[1]}, self.left())
+        self.assertNotIn(self.names[10], self.left())
+        self.assertTrue((outside / "keep.txt").is_file())
+
+    def test_a_lab_or_developer_workspace_is_left_alone(self):
+        config = self.tmp / "home" / ".config" / "d1reimagined"
+        config.mkdir(parents=True)
+        before = self.left()
+        for env in ({**self.env, "D1_ROOT": "x"}, {**self.env, "D1_STAGING": "x"}, {**self.env, "D1_WORKSPACE": "x"}):
+            self.assertIn("left alone", self.clean(0, env=env))
+        for text in ('{"workspace": "w"}', '{"staging": "s"}', "not json"):
+            (config / "paths.json").write_text(text)
+            self.assertIn("left alone", self.clean(0))
+        self.assertEqual(self.left(), before)
+
+    def test_the_launchers_ask_before_anything_else(self):
+        for script in (LINUX_SH, MAC_SH):
+            text = script.read_text(encoding="utf-8")
+            body = _func(text, "cmd_pre_start")
+            self.assertLess(body.index('clean "$D1_DATA"'), body.index("check_drives"))
+            self.assertIn("pre-start) cmd_pre_start ;;", text)
+            for cmd in ("cmd_run", "cmd_hosted"):                      # the scripts a lab may use never clean
+                self.assertNotIn("pre_start", _func(text, cmd))
+        launcher = (REPO / "linux" / "d1-launcher.py").read_text(encoding="utf-8")
+        self.assertIn('items.insert(0, ("Free space check", self.script_cmd("pre-start")))', launcher)
+        menu = (REPO / "macos" / "Play-macOS.command").read_text(encoding="utf-8")
+        self.assertLess(menu.index('"$SH" pre-start'), menu.index('"$SH" hosted "$@"'))
+
+    def test_the_windows_launcher_checks_before_it_starts_pwsh(self):
+        main = (REPO / "tools" / "launcher" / "src" / "destiny_main.cpp").read_text(encoding="utf-8")
+        body = main[main.index("std::wstring preflight(d1l::Session"):]
+        self.assertLess(body.index("driveGate(root)"), body.index("localChecks(root, pwsh)"))
+        gate = main[main.index("std::wstring driveGate("):main.index("std::wstring preflight(d1l::Session")]
+        self.assertLess(gate.index("removeOldRuns"), gate.index("drivePreflight"))
+        boot = (REPO / "tools" / "ps4_setup" / "Start-D1ContainedBoot.ps1").read_text(encoding="utf-8")
+        self.assertIn("if ($shot -gt 40 -and $Name -match '^play-\\d{8}-\\d{6}$')", boot)     # a lab run keeps every frame
 
 
 @unittest.skipUnless(BASH, "no bash to run d1-linux.sh / d1-mac.sh")

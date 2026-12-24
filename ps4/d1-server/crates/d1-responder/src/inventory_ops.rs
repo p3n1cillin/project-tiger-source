@@ -91,7 +91,7 @@ pub fn unequip<S: PlayerStore + Clone>(s: &mut S, chr: CharacterId, instance: u6
     let eq = s.equipped(chr);
     let index = eq.iter().position(|x| *x == instance).ok_or_else(|| Refused::ItemUnequippable(format!("{instance:#x} is not equipped")))?;
     let must_hold = is_weapon(b) || is_armor(b) || b == 0x06 || b == 0x0e;
-    let next = s.slots(Owner::Character(chr), b).into_iter().flatten().find(|i| i.instance != 0 && i.instance != instance).map(|i| i.instance);
+    let next = s.slots(Owner::Character(chr), b).into_iter().flatten().find(|i| i.instance != 0 && i.instance != instance && !crate::content::is_engram(i.content)).map(|i| i.instance);
     let mut work = s.clone();
     let what = match (must_hold, next) {
         (true, None) => return Err(Refused::ItemUnequippable(format!("bucket {b:#x} must keep an equipped item"))),
