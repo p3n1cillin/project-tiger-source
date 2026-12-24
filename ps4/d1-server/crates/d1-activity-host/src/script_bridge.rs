@@ -9363,6 +9363,8 @@ pub(crate) mod tests {
         }
         b.run.as_mut().unwrap().activity.slice_groups =
             HashMap::from([(25, vec![10, 11]), (26, vec![20]), (27, vec![30]), (28, vec![10, 40])]);
+        // the run starts in slice set 25
+        b.run.as_mut().unwrap().believed_slice = Some(25);
         run_for(&mut b, &mut t, 1.0, &mut Vec::new());
         let keys = b.players.iter().map(|c| player_key_bytes(c).unwrap()).collect();
         (b, t, keys)
