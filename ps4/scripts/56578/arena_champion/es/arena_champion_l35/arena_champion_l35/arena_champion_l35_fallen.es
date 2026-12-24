@@ -18,6 +18,8 @@
 
 @activity_bundle(0x983f4ca1)
 bool r4_twist_flag = false
+bool r5_adds_due = false
+bool r6_adds_due = false
 bool r6_twist_flag = false
 object fallen_door
 object teleport_2
@@ -357,10 +359,29 @@ def r5_exit():
     teleport_5.create()
 
 def r5_cinematic():
+    r5_adds_due = false
     fallen_intro.play()
+    r5_adds_timer.wake()
+
+script r5_adds_timer():
+    sleep(11)
+    r5_adds_due = true
+
+def r5_film_over():
+    return fallen_intro.done()
+
+def r5_adds_time():
+    return r5_adds_due
 
 def r5_boss():
     place_group([sq_boss])
+
+def r5_boss_freeze():
+    sq_boss.activate_temperament("temper_freeze")
+
+def r5_boss_free():
+    sq_boss.deactivate_temperament("temper_freeze")
+    sq_boss.activate_temperament("0x9d133494")
 
 def r5_boss_down():
     return squads_dead([sq_boss], [])
@@ -390,10 +411,30 @@ def r6_first_down():
     return squads_dead([servitor_boss_squads[0], servitor_boss_squads[1]], [])
 
 def r6_cinematic():
+    r6_adds_due = false
     skolas_intro.play()
+    r6_adds_timer.wake()
+
+script r6_adds_timer():
+    sleep(31.9)
+    r6_adds_due = true
+
+def r6_film_over():
+    return skolas_intro.done()
+
+def r6_adds_time():
+    return r6_adds_due
 
 def r6_boss():
     place_group([sq_skolas])
+
+def r6_boss_freeze():
+    sq_skolas.activate_temperament("temper_freeze")
+
+def r6_boss_free():
+    sq_skolas.deactivate_temperament("temper_freeze")
+    sq_skolas.activate_temperament("0x2bebd471")
+    sq_skolas.activate_temperament("0x9d133494")
 
 def r6_boss_down():
     return squads_dead([sq_skolas], [])

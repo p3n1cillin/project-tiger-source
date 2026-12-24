@@ -19,6 +19,7 @@
 @activity_bundle(0x983f4ca1)
 bool r2_twist_flag = false
 bool r4_twist_flag = false
+bool r5_adds_due = false
 bool r5_twist_flag = false
 object fallen_door
 object teleport_2
@@ -421,10 +422,30 @@ def r5_exit():
     teleport_5.create()
 
 def r5_cinematic():
+    r5_adds_due = false
     fallen_intro.play()
+    r5_adds_timer.wake()
+
+script r5_adds_timer():
+    sleep(11)
+    r5_adds_due = true
+
+def r5_film_over():
+    return fallen_intro.done()
+
+def r5_adds_time():
+    return r5_adds_due
 
 def r5_boss():
     place_group([sq_boss_valik])
+
+def r5_boss_freeze():
+    sq_boss_valik.activate_temperament("temper_freeze")
+
+def r5_boss_free():
+    sq_boss_valik.deactivate_temperament("temper_freeze")
+    sq_boss_valik.activate_temperament("0xa599a8c3")
+    sq_boss_valik.activate_temperament("0x9d133494")
 
 def r5_boss_down():
     return squads_dead([sq_boss_valik], [])
