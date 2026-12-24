@@ -19,7 +19,6 @@
 
 @activity_bundle("strike_tracker_southerntides")
 bool charge_done = false
-bool timotaurs_done = false
 static_array<device, 3> d_door
 static_array<squad, 5> sq_campus
 squad sq_skiff_campus
@@ -420,10 +419,6 @@ def begin_timotaurs():
 script sc_timotaurs():
     sleep_until(charge_done)
     fight([sq_wanderer], [sq_timotaur])
-    timotaurs_done = true
-
-def timotaurs_cleared():
-    return timotaurs_done
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

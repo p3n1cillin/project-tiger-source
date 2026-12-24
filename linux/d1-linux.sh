@@ -51,6 +51,8 @@
 #   D1_LAUNCHER_ITEMS_PORT=N  hosted: a free local port (1024-65535) for the item manager on our servers; the relay client listens on 127.0.0.1:N
 #                  when the server offers items and says so in RUN/relay-items.txt (N, none or cannot-bind). The launcher chooses it
 #   D1_LAUNCHER_TOWER_NPCS=0  This PC: turns off "Tower characters" (the characters of all three Tower areas, on by default)
+#   D1_PATROL_ENEMIES=1  This PC, Orbit: enemies on patrol (Cosmodrome, Moon, Venus, Mars, Dreadnaught), off by default.
+#                  The first start reads their groups from your own game files into $D1_DATA/content-56578 (some minutes, once)
 #   D1_LAUNCHER_FPS60=1   (the older D1_FPS60=1 still works) the 60 Hz engine clock client patch (ps4/patches/CUSA00219-56578-lab-orbit-60hz.xml) instead of the stock 30 Hz one: the
 #                  launcher's "Frame rate above 30 (experimental)". Off by default: above 30 the first mission's Breach -> Divide
 #                  transition has a confirmed crash (project issue 662)
@@ -694,8 +696,68 @@ tower_npcs() { # $1 = the run folder
     export D1_AH_WORLD_TABLE="$table" D1_AH_SENSOR_AUTHORITY=3,1,0
 }
 
+# Refuses a start when the drive of the data folder, of the emulator or of the home folder has less than 1 GB free (on Windows: preflight.cpp).
+# Exit 77: the launcher starts anyway at the next Play, for what was refused (D1_DRIVE_ANYWAY=";mount|use;..."; a passed check
+# forgets it). A free space that cannot be read is skipped.
+check_drives() {
+    local pair use dir out free mount note="drive check:" full="" short="" seen="|"
+    for pair in "for its data|$D1_DATA" "for its data|$D1_DATA/runs" "to run|${D1_EMU:-}" "home|${HOME:-}"; do
+        use="${pair%%|*}"; dir="${pair#*|}"
+        while [[ ! -e "$dir" && "$dir" == */?* ]]; do dir="${dir%/*}"; done
+        out="$(df -Pk "$dir" 2>/dev/null | awk 'NR==2 && match($0, /-?[0-9]+ +[0-9]+% +/) { split(substr($0, RSTART), a, " "); print a[1]; print substr($0, RSTART + RLENGTH) }')" || out=""
+        free="${out%%$'\n'*}"; mount="${out#*$'\n'}"
+        if [[ ! "$free" =~ ^[0-9]+$ ]]; then note="$note $dir free space not readable, skipped ($use);"; continue; fi
+        if [[ "$use" == home ]]; then       # the home folder (settings, logs): only when it is on a drive of its own
+            [[ "$seen" != *"|$mount|"* ]] || continue
+            use="to run"
+        fi
+        seen="$seen$mount|"
+        note="$note $mount $((free / 1024)) MB free ($use);"
+        (( free < 1048576 )) || continue
+        short=1
+        [[ -n "$full" || "${D1_DRIVE_ANYWAY:-}" == *";$mount|$use;"* ]] ||
+            full="Drive $mount is almost full: $((free / 1024)) MB free. Destiny needs at least 1 GB there $use. Free some space first, or press Play again to try anyway."
+    done
+    if [[ -z "$short" ]]; then say "$note -> ok"
+    elif [[ -z "$full" ]]; then say "$note -> refused before; Play pressed again, starting anyway"
+    else
+        say "$note -> refused"
+        printf 'd1-linux: %s\n' "$full" >&2
+        exit 77
+    fi
+}
+
+# The launchers ask for this first, before any step of a Play (one-time setup included): old run folders out, then the drive check.
+cmd_pre_start() {
+    local tool="$HERE/d1_ui_bridge.py"
+    python3 -I "$tool" clean "$D1_DATA" || say "old session folders: the clean-up did not run"
+    check_drives
+}
+
+# Patrol enemies: each public area runs its own ambient script (ps4/scripts/56578/ambient_*) in lab/script-runner, which needs nothing
+# but Python. The table of scripted missions is an empty one, so the missions play exactly as without this.
+patrol_enemies() { # $1 = the run folder, $2 = the servers' folder
+    local fix="$D1_SRC/ps4/fixtures/56578" runner="$D1_SRC/lab/script-runner" content="$D1_DATA/content-56578" w pkgs="" dirs=""
+    local worlds=(ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship)
+    [[ -f "$runner/tools/worldexport.py" ]] || { say "Patrol enemies: $runner is missing (update the checkout)"; return 1; }
+    [[ -x "$2/d1-oracle" ]] || { say "Patrol enemies: $2/d1-oracle is missing (cd $D1_SRC/ps4/d1-server && cargo build --release)"; return 1; }
+    [[ "$runner" != *[[:space:]]* ]] || { say "Patrol enemies: the path of $D1_SRC has a space, which the activity host cannot start the scripts from"; return 1; }
+    for w in "$D1_GAME/packages" "${D1_UPDATE:-}/packages"; do [[ -d "$w" ]] && pkgs="$pkgs${pkgs:+:}$w"; done
+    say "Patrol enemies: checking the enemy groups of ${#worlds[@]} planets (the first time they are read from your game files: some minutes)..."
+    python3 -I "$runner/tools/worldexport.py" "$2/d1-oracle" "$ELF" "$content" "$pkgs" "${worlds[@]}" >"$1/patrol-content.log" 2>&1 ||
+        { tail -n 5 "$1/patrol-content.log" >&2; say "Patrol enemies: the groups could not be read (see $1/patrol-content.log)"; return 1; }
+    tail -n 1 "$1/patrol-content.log"
+    for w in "${worlds[@]}"; do dirs="$dirs${dirs:+:}$D1_SRC/ps4/scripts/56578/$w"; done
+    echo "# no scripted mission (d1-linux.sh, D1_PATROL_ENEMIES)" >"$1/patrol-activities.txt"
+    export D1_AH_PUBLIC_AMBIENT=1 D1_AH_SCRIPTS=1 D1_AH_SCRIPTS_SIDECAR="python3 $runner/sidecar.py" D1_AH_SCRIPTS_ACTIVITIES="$1/patrol-activities.txt"
+    export D1_AH_SCRIPTS_SLICE_LISTS="$1/patrol-activities.txt"   # else the missions' step lists, several files, are read as one
+    export D1_AH_SCRIPTS_START_DELAY=10 D1_AH_SCRIPTS_INCIDENTS="$fix/incidents-56578.tsv" D1_AH_SCRIPTS_SLICE_STATES="$fix/scripts/slice-states.tsv"
+    export D1_SCRIPTS_DIR="$dirs" D1_BUNDLES_DIR="$content" D1_SCRIPTS_KNOWN_ORDERS=1 D1_SCRIPTS_NEAREST_ORDERS=1
+}
+
 cmd_run() {
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_drives
     check_version
     local bin; bin="$(bin_dir)"
     resolve_emu
@@ -782,6 +844,9 @@ EOF
     # its world table names that list for the two Tower rows. A failure costs the extra characters, never the session.
     if [[ "$want" == orbit && "${D1_LAUNCHER_TOWER_NPCS:-1}" != 0 ]]; then
         tower_npcs "$out" || say "Tower characters: not set up (the Tower keeps only its first area's characters)"
+    fi
+    if [[ "$want" == orbit && "${D1_PATROL_ENEMIES:-}" == 1 ]]; then
+        patrol_enemies "$out" "$bin" || say "Patrol enemies: off for this session"
     fi
     env | grep -E '^D1_' | sort > "$out/server-environment.txt"
 
@@ -970,6 +1035,7 @@ native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native
 cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_drives
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"
     ! native_wanted || native_prepare
     resolve_emu
@@ -1179,7 +1245,7 @@ cmd_status() {
 case "${1:-}" in
     prepare) cmd_prepare "${2:-}" ;; net-up) cmd_net_up "${2:-}" ;; net-down) cmd_net_down ;;
     config) cmd_config ;; run) cmd_run "${2:-}" ;; hosted) cmd_hosted "${2:-orbit}" "${3:-}" ;;
-    status) cmd_status ;; perfcheck) cmd_perfcheck ;; items-env) cmd_items_env ;;
+    status) cmd_status ;; pre-start) cmd_pre_start ;; perfcheck) cmd_perfcheck ;; items-env) cmd_items_env ;;
     store-dir) cmd_store_dir "${2:-}" ;; running) cmd_running ;;
     *) sed -n '3,20p' "$0"; exit 2 ;;
 esac

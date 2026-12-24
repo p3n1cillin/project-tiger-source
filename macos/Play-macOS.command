@@ -60,7 +60,14 @@ need_setup() {
 }
 play() { # $1.. = arguments of: d1-mac.sh hosted
     need_setup || { pause; return; }
-    "$SH" hosted "$@"; pause
+    local out rc re='d1-mac: Drive (.+) is almost full: .* there (for its data|to run)\.'
+    out="$("$SH" pre-start 2>&1)"; rc=$?
+    say "$out"
+    [[ "$out" != *"-> ok"* ]] || unset D1_DRIVE_ANYWAY
+    # a drive is almost full: the next Play starts anyway, for that one
+    if (( rc == 77 )) && [[ "$out" =~ $re ]]; then export D1_DRIVE_ANYWAY="${D1_DRIVE_ANYWAY:-;}${BASH_REMATCH[1]}|${BASH_REMATCH[2]};"; fi
+    (( rc != 0 )) || "$SH" hosted "$@"
+    pause
 }
 
 while true; do

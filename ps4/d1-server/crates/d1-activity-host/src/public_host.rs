@@ -906,10 +906,9 @@ pub struct PublicHost {
     serving_grown: bool,
     /// The bubble count the join grant covers, kept for the re-sent lists.
     join_bubbles: Option<usize>,
-    /// The areas the client's game gave up (udt 32) and has not come back to, a bit each; the slice set of its last
-    /// udt 21; the times each area was granted again; and those grants not sent yet.
-    gave_up: u64,
-    set: Option<Option<u32>>,
+    /// The areas the client's game gave up (udt 32) and when each is due back; the times each area was granted again;
+    /// and those grants not sent yet.
+    gave_up: BTreeMap<usize, Instant>,
     renewals: BTreeMap<usize, u16>,
     renew_due: u64,
     /// When a grant that could not be sent is tried again.
@@ -965,8 +964,7 @@ impl PublicHost {
             last_current: None,
             serving_grown: false,
             join_bubbles: None,
-            gave_up: 0,
-            set: None,
+            gave_up: BTreeMap::new(),
             renewals: BTreeMap::new(),
             renew_due: 0,
             renew_retry: None,
@@ -1001,30 +999,23 @@ impl PublicHost {
         Some(self.personal.as_ref().ok_or("no encoder on this public host".to_string()).and_then(|encode| encode(Some(grant), &[])))
     }
 
-    /// udt 32: the client's game gave `block` up and takes it again only on a new sequence number
-    /// (`crate::shared_scripts`, #1306).
-    pub fn gave_up(&mut self, block: u8) {
+    /// udt 32: the client's game gave `block` up and takes it again only on a new sequence number. It is due back
+    /// [`crate::shared_scripts::GIVE_BACK`] later.
+    pub fn gave_up(&mut self, block: u8, now: Instant) {
         if self.is_public_instance() && block < 64 {
-            self.gave_up |= 1 << block;
+            self.gave_up.insert(usize::from(block), now + crate::shared_scripts::GIVE_BACK);
         }
-    }
-
-    /// The client's udt 21: back in an area it gave up, that area is due again with its next sequence number.
-    pub fn on_area_report(&mut self, udt21: &[u8]) {
-        let Some(set) = crate::shared_scripts::current_set(udt21) else { return };
-        if self.set.replace(set) == Some(set) {
-            return;
-        }
-        let Some(block) = set.map(|set| set >> 3).filter(|b| *b < 64 && self.gave_up >> b & 1 == 1) else { return };
-        self.gave_up &= !(1 << block);
-        self.renew_due |= 1 << block;
-        let count = self.renewals.entry(block as usize).or_default();
-        *count = count.saturating_add(1);
     }
 
     /// One area due again and its frame of authority alone (the caller stamps it, `init = 0`). None for a
     /// guest. One that is not sent goes back through [`Self::renewal_failed`].
     pub fn take_renewal(&mut self, now: Instant) -> Option<(usize, Result<Vec<u8>, String>)> {
+        while let Some(block) = self.gave_up.iter().find(|(_, at)| **at <= now).map(|(b, _)| *b) {
+            self.gave_up.remove(&block);
+            self.renew_due |= 1 << block;
+            let count = self.renewals.entry(block).or_default();
+            *count = count.saturating_add(1);
+        }
         if self.guest || self.renew_due == 0 || self.renew_retry.is_some_and(|t| now < t) {
             return None;
         }
@@ -1034,7 +1025,7 @@ impl PublicHost {
         // Only what the join grant covered.
         self.join_bubbles.filter(|n| block < *n)?;
         let table = self.renewed(d1_oracle::sensor::SensorAuthority::grant(machine, [block], 1, false));
-        tracing::info!("⭐ public instance {:#018x}: the client gave up area {block} and is in it again: granted again", self.host_id);
+        tracing::info!("⭐ public instance {:#018x}: the client gave up area {block}: granted again", self.host_id);
         Some((block, self.encode_authority(table)))
     }
 
@@ -1232,6 +1223,11 @@ impl PublicHost {
         self.ambient = Some(make);
         self.routed.ambient = true;
         self
+    }
+
+    /// `D1_AH_PUBLIC_AMBIENT` is on ([`Self::with_ambient_scripts`]).
+    pub fn runs_ambient(&self) -> bool {
+        self.ambient.is_some()
     }
 
     /// The ambient run of this connection's instance, for tests and the log.
@@ -1564,7 +1560,7 @@ impl PublicHost {
         let role = role_of_join(join_request);
         self.role = Some(role);
         // A new instance grants from 1 again.
-        (self.gave_up, self.set, self.renewals, self.renew_due, self.renew_retry) = (0, None, BTreeMap::new(), 0, None);
+        (self.gave_up, self.renewals, self.renew_due, self.renew_retry) = (BTreeMap::new(), BTreeMap::new(), 0, None);
         self.character = character_of_join(join_request);
         self.identity = identity_of_join(join_request);
         crate::rewards::remember_identity(&self.identity);

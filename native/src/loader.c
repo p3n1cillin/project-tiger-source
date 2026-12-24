@@ -62,6 +62,52 @@ void d1_log(const char* fmt, ...) {
     pthread_mutex_unlock(&log_lock);
 }
 
+// Every way out ends here. On Windows _exit stops the other threads and then runs every DLL's own clean-up, which can wait for one
+// of them for ever: the process is ended without it.
+void d1_end_process(int code) {
+#ifdef _WIN32
+    d1w_end_process(code);
+#endif
+    _exit(code);
+}
+
+// What an ending asks (the renderer, the pads, the log) can wait for a thread that waits for the one that is ending the game: seen
+// when the window was closed right after a change to windowed; 30 s later the game's own detector reported a crash. So one thread,
+// there from the start, ends the process when an ending takes too long. Not in the profile-gathering build: writing takes longer.
+static _Atomic long end_at;  // seconds, 0: the game is not ending
+static atomic_int end_code, end_watched;
+static long mono_s(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (long)t.tv_sec;
+}
+static void end_within(int secs, int code) {  // the earliest end asked for counts
+    long at = mono_s() + secs, was = atomic_load(&end_at);
+    while (!was || at < was)
+        if (atomic_compare_exchange_weak(&end_at, &was, at)) { atomic_store(&end_code, code); return; }
+}
+static void* end_watch(void* unused) {
+    (void)unused;
+    for (;;) {
+        sleep(1);
+        long at = atomic_load(&end_at);
+        if (!at || mono_s() < at) continue;
+        static const char said[] = "[run] the game's threads did not stop in time: ending the process\n";
+        if (write(fileno(stderr), said, sizeof said - 1) < 0) {}  // no lock: a thread that never comes back may hold it
+        d1_end_process(atomic_load(&end_code));
+    }
+}
+static void end_watch_start(void) {
+#ifndef D1_PGO_GEN
+    pthread_t t;
+    if (!pthread_create(&t, NULL, end_watch, NULL)) { pthread_detach(t); atomic_store(&end_watched, 1); }
+#endif
+}
+static void __attribute__((noreturn)) ending_already(int code) {  // another thread is at it: let it finish
+    if (!atomic_load(&end_watched)) d1_end_process(code);
+    for (;;) sleep(1);
+}
+
 static void die(const char* fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 static void die(const char* fmt, ...) {
     va_list ap;
@@ -70,7 +116,7 @@ static void die(const char* fmt, ...) {
     vfprintf(stderr, fmt, ap);
     fputc('\n', stderr);
     va_end(ap);
-    exit(1);
+    d1_end_process(1);
 }
 
 Module* d1_module_by_addr(u64 addr) {
@@ -129,7 +175,7 @@ static void* find_hle(const char* nid, const char* lib) {
         if (!strcmp(g_hle[i].nid, nid) && !strcmp(g_hle[i].lib, lib)) {
             if (!hle_trace_on || g_hle[i].data || i >= 4096) return g_hle[i].fn;
             if (!hle_thunks) {
-                hle_thunks = mmap(NULL, 4096 * 32, PROT_READ | PROT_WRITE | PROT_EXEC, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+                hle_thunks = mmap(NULL, 4096 * 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
                 if (hle_thunks == MAP_FAILED) die("trace thunks");
             }
             u8* p = hle_thunks + i * 32;
@@ -560,6 +606,7 @@ static int patch_tls_reads(Module* m) {
                 p[i] = 0xE9;
                 put32(p + i + 1, (s64)(u64)t - (s64)(u64)(p + i + 5));
                 memset(p + i + 5, 0x90, 4);
+                d1_detour_track_code((u64)(p + i), 9);
                 stubs++;
             }
             count++;
@@ -706,6 +753,7 @@ static void install_longjmp_guard(void) {
         return;
     }
     memcpy(f + 23, nop5, sizeof nop5);
+    d1_detour_track_code((u64)(f + 23), sizeof nop5);
 }
 
 static void install_guards(void) {
@@ -720,9 +768,9 @@ static void install_guards(void) {
         d1_log("[guard] Sparrow guard not installed: the code at eboot+0x7423df is not what build 56578 has");
         return;
     }
-    u8* t = d1_near_alloc(site, 64);
-    if (!t) { d1_log("[guard] Sparrow guard not installed: no room near the eboot"); return; }
-    u8* sink = t + 32;
+    u8* t = d1_near_alloc(site, 32);
+    u8* sink = d1_near_rw_alloc(site, 32);
+    if (!t || !sink) { d1_log("[guard] Sparrow guard not installed: no room near the eboot"); return; }
     memset(sink, 0, 32);
     u8 code[] = {0x4D, 0x85, 0xED,                    // test r13, r13
                  0x75, 0x07,                          // jnz +7
@@ -735,6 +783,7 @@ static void install_guards(void) {
     u8 j[5] = {0xE9};
     put32(j + 1, (s64)(u64)t - (s64)(site + 5));
     memcpy((void*)site, j, 5);
+    d1_detour_track_code(site, 5);
     d1_log("[guard] Sparrow guard installed at eboot+0x7423df (D1_SPARROW_GUARD=0 to leave it out)");
 }
 
@@ -902,12 +951,26 @@ void* hle___tls_get_addr(u64* idx) {
 
 // ------------------------------------------------------------------------------------------
 // crash handler
+
+// When the game stops itself, one thread writes the game's report (crash_info.txt: the reason) while the others trip over
+// what is already taken down. Such a thread waits here, or it would end the process before the reason is written.
+static _Atomic u64 game_reporter;  // 0: no report was begun
+static _Atomic long game_report_at;
+void d1_game_report_begun(void) { atomic_store(&game_report_at, mono_s()); atomic_store(&game_reporter, (u64)pthread_self()); }
+static void wait_for_game_report(void) {
+    u64 t = atomic_load(&game_reporter);
+    if (!t || t == (u64)pthread_self() || mono_s() - atomic_load(&game_report_at) > 30) return;  // or it wrote one earlier and went on
+    d1_log("thread \"%s\" fell while the game writes its own crash report: waiting up to 20 s for it", d1_thread_name());
+    for (int i = 0; i < 20; i++) sleep(1);  // the game ends the process itself when its report is done
+}
 #ifdef _WIN32
 void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64 rdi, u64 rsi, int code) {
     char w[96], w2[96];
     const char* note = "";
+    end_within(30, 128 + code);
+    wait_for_game_report();
     static atomic_int busy;   // a fault inside this handler must not start it again
-    if (atomic_exchange(&busy, 1)) _exit(128 + code);
+    if (atomic_exchange(&busy, 1)) ending_already(128 + code);
     if (rip && d1_module_by_addr(rip) && *(u8*)rip == 0xCD && ((u8*)rip)[1] == 0x41)
         note = " (int 0x41: the game hit one of its own assert traps)";
     if (rip && d1_module_by_addr(rip) && *(u8*)rip == 0x0F && ((u8*)rip)[1] == 0x0B)
@@ -937,6 +1000,8 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
     ucontext_t* uc = uctx;
     u64 rip = uc->uc_mcontext.gregs[REG_RIP];
     if ((sig == SIGSEGV || sig == SIGBUS) && d1_guard_fault(rip, (u64*)&uc->uc_mcontext.gregs[REG_RAX])) return;
+    end_within(30, 128 + sig);
+    wait_for_game_report();
     char w[96], w2[96];
     const char* what = "";
     if (sig == SIGSEGV && rip && *(u8*)rip == 0xCD && ((u8*)rip)[1] == 0x41)
@@ -1004,7 +1069,7 @@ static void show_game_crash_report(void) {
     if (!f) return;
     char line[512];
     int in_halt = 0;
-    d1_log("game crash report (%s):", best);
+    d1_log("game crash report (%s), written %ld s ago:", best, (long)(time(NULL) - st.st_mtime));
     while (fgets(line, sizeof line, f)) {
         line[strcspn(line, "\n")] = 0;
         if (!strncmp(line, "halt", 4)) in_halt = 1;
@@ -1050,7 +1115,9 @@ static void pgo_start(void) {
 
 void d1_exit_summary(int code) {
     static atomic_int once;
-    if (atomic_exchange(&once, 1)) _exit(code);
+    if (atomic_exchange(&once, 1)) ending_already(code);
+    end_within(5, code);
+    show_game_crash_report();                // first: the rest may wait for a lock the fallen thread holds
     if (code < 128) d1_input_rumble_stop();  // not from a crash handler
     d1_render_summary();
     StubInfo* copy = malloc(sizeof(StubInfo) * (num_stubs ? num_stubs : 1));
@@ -1059,7 +1126,6 @@ void d1_exit_summary(int code) {
     int called = 0;
     for (int i = 0; i < num_stubs; i++) called += atomic_load(&copy[i].calls) > 0;
     d1_log("\n==== d1native summary (exit code %d) ====", code);
-    show_game_crash_report();
     d1_gpu_summary();
     d1_log("unimplemented functions called: %d of %d stubbed imports", called, num_stubs);
     for (int i = 0; i < num_stubs; i++) {
@@ -1072,7 +1138,7 @@ void d1_exit_summary(int code) {
 #ifdef D1_PGO_GEN
     if (code < 128) pgo_flush();  // not from a crash handler
 #endif
-    _exit(code);
+    d1_end_process(code);
 }
 
 // ------------------------------------------------------------------------------------------
@@ -1271,7 +1337,7 @@ int main(int argc, char** argv) {
     snprintf(rpath, sizeof rpath, "%s/d1native-report.txt", udir);
     g_report = fopen(rpath, "w");
 
-    stub_code = mmap(NULL, MAX_STUBS * 32, PROT_READ | PROT_WRITE | PROT_EXEC,
+    stub_code = mmap(NULL, MAX_STUBS * 32, PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     measure_tsc();
     d1_log("d1native: game dir %s, user dir %s, TSC %.3f GHz", g_app0, g_userdir, tsc_freq / 1e9);
@@ -1319,11 +1385,22 @@ int main(int argc, char** argv) {
     apply_resolution();
     d1_guards_install();
     d1_rate_boot();
+    d1_tele_install();
     d1_mouse_install();  // after it: which look path depends on whether interpolation came up
     d1_prompts_install();
     d1_ammo_install();
     d1_shadnet_start();
+    if (stub_code) {
+        __builtin___clear_cache((char*)stub_code, (char*)stub_code + (size_t)num_stubs * 32);
+        if (mprotect(stub_code, MAX_STUBS * 32, PROT_READ | PROT_EXEC)) die("failed to seal stub page (W^X)");
+    }
+    if (hle_thunks) {
+        __builtin___clear_cache((char*)hle_thunks, (char*)hle_thunks + 4096 * 32);
+        if (mprotect(hle_thunks, 4096 * 32, PROT_READ | PROT_EXEC)) die("failed to seal trace thunk page (W^X)");
+    }
     for (int i = 0; i < g_num_modules; i++) protect_module(&g_modules[i]);
+    if (d1_detour_seal() != 0) die("failed to seal detour pages (W^X)");
+    end_watch_start();
     install_crash_handler();
 #ifdef D1_PGO_GEN
     pgo_start();

@@ -8,6 +8,7 @@
 
 #include <windows.h>
 
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -84,6 +85,13 @@ void requestDiscordSignIn();
 std::vector<d1l::CheckResult> lastChecks();
 // The launcher label that goes into the bug report ("Tester release 0.1.0").
 void setReleaseLabel(const std::string& label);
+// The data folder: paths.json "root", else %LOCALAPPDATA%\D1Reimagined.
+std::wstring dataFolder();
+// The Staging folders whose old session folders a Play may remove (d1l/preflight.h): none outside a tester release.
+std::vector<std::filesystem::path> cleanableStaging();
+// The session folders' Staging and the emulator's folder of a start, resolved without pwsh.
+std::filesystem::path sessionStaging();
+std::filesystem::path emulatorFolder(const std::wstring& release);
 // "Save bug report": writes the zip to the Desktop, opens the folder and says so (see bug_report.h). Shows its own messages.
 // It gathers on a worker thread (the window keeps drawing); the answer is shown when the main window gets kMsgReportSaved.
 void bugReport(HWND parent, const std::wstring& root);

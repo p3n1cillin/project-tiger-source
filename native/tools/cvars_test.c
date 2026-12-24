@@ -32,6 +32,105 @@ int main(void) {
     assert(g_set.keys[D1_KEY_FIRE][0] == D1_BIND_LMB && g_set.keys[D1_KEY_FIRE][1] == 0);
     assert(g_set.keys[D1_KEY_AIM][0] == D1_BIND_RMB && g_set.keys[D1_KEY_AIM][1] == 0);
     assert(g_set.keys[D1_KEY_R3][0] == D1_BIND_MMB && g_set.keys[D1_KEY_R3][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_FIRE][0] == D1_BIND_LMB && g_set.keys[D1_KEY_VEH_FIRE][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_BOOST][0] == D1_BIND_RMB && g_set.keys[D1_KEY_VEH_BOOST][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_BRAKE][0] == 225 && g_set.keys[D1_KEY_VEH_BRAKE][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_DODGE_L][0] == 4 && g_set.keys[D1_KEY_VEH_DODGE_L][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_DODGE_R][0] == 7 && g_set.keys[D1_KEY_VEH_DODGE_R][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_EXIT][0] == 44 && g_set.keys[D1_KEY_VEH_EXIT][1] == 8);
+    assert(g_set.keys[D1_KEY_VEH_HORN][0] == 11 && g_set.keys[D1_KEY_VEH_HORN][1] == 224);
+    assert(g_set.keys[D1_KEY_SWORD_LIGHT][0] == D1_BIND_LMB && g_set.keys[D1_KEY_SWORD_LIGHT][1] == 0);
+    assert(g_set.keys[D1_KEY_SWORD_HEAVY][0] == D1_BIND_RMB && g_set.keys[D1_KEY_SWORD_HEAVY][1] == 0);
+    assert(g_set.keys[D1_KEY_SWORD_BLOCK][0] == 6 && g_set.keys[D1_KEY_SWORD_BLOCK][1] == 0);
+
+    // Every action says where it is live; the vehicle and sword ones follow an on-foot key by default,
+    // match it at the defaults, and are in the README's key table.
+    static char readme[256 * 1024];
+    FILE* rf = fopen("README.md", "r");
+    assert(rf != NULL);
+    readme[fread(readme, 1, sizeof readme - 1, rf)] = 0;
+    fclose(rf);
+    for (int i = 0; i < D1_NACT; i++) {
+        const D1Action* a = &d1_actions[i];
+        assert(a->ctx && a->cvar);
+        assert(g_set.keys[i][0] == a->def[0] && g_set.keys[i][1] == a->def[1]);
+        if (i < D1_KEY_VEH_FIRE) continue;
+        assert(a->ctx == D1_CTX_VEH || a->ctx == D1_CTX_SWORD);
+        assert((a->from[0] || a->from[1]) && (g_set.follow >> i & 1));
+        assert(strstr(readme, a->name) != NULL);
+    }
+    d1_keys_follow();
+    for (int i = 0; i < D1_NACT; i++)
+        assert(g_set.keys[i][0] == d1_actions[i].def[0] && g_set.keys[i][1] == d1_actions[i].def[1]);
+
+    // A bind moves only off actions live at the same time.
+    d1_keys_bind(D1_KEY_FIRE, 1, D1_BIND_LMB);
+    assert(g_set.keys[D1_KEY_VEH_FIRE][1] == D1_BIND_LMB && g_set.keys[D1_KEY_SWORD_LIGHT][1] == D1_BIND_LMB);
+    d1_keys_bind(D1_KEY_VEH_HORN, 0, D1_BIND_LMB);
+    assert(g_set.keys[D1_KEY_FIRE][1] == D1_BIND_LMB && g_set.keys[D1_KEY_SWORD_LIGHT][1] == D1_BIND_LMB);
+    assert(g_set.keys[D1_KEY_VEH_FIRE][0] == 0 && g_set.keys[D1_KEY_VEH_FIRE][1] == 0);
+    d1_keys_bind(D1_KEY_FWD, 0, 8);  // E: off Interact, and so off Exit, which goes on following
+    assert(!g_set.keys[D1_KEY_INTERACT][0] && !g_set.keys[D1_KEY_VEH_EXIT][1]);
+    assert(g_set.follow >> D1_KEY_VEH_EXIT & 1);
+
+    // The horn's own H gives way to Exit, and comes back when H is free: it goes on following.
+    d1_settings_default_keys();
+    d1_keys_bind(D1_KEY_JUMP, 0, 11);
+    assert(g_set.keys[D1_KEY_VEH_EXIT][0] == 11 && !g_set.keys[D1_KEY_VEH_HORN][0]);
+    d1_keys_bind(D1_KEY_JUMP, 0, 44);
+    assert(g_set.keys[D1_KEY_VEH_HORN][0] == 11);
+    d1_keys_bind(D1_KEY_MENU, 1, 11);  // an action live everywhere
+    assert(!g_set.keys[D1_KEY_VEH_HORN][0] && (g_set.follow >> D1_KEY_VEH_HORN & 1));
+    d1_keys_bind(D1_KEY_MENU, 1, 0);
+    assert(g_set.keys[D1_KEY_VEH_HORN][0] == 11);
+
+    // Restore default keys also drops the other names' lines from a kept file.
+    char alias_xml[256];
+    snprintf(alias_xml, sizeof alias_xml, "%s/alias.xml", dir);
+    FILE* af = fopen(alias_xml, "w");
+    assert(af != NULL);
+    fputs("<cvars>\n<namespace name=\"key_bindings\">\n<cvar name=\"sword_light_attack\" value=\"g!unused\" />\n"
+          "<cvar name=\"sparrow_horn\" value=\"j!unused\" />\n</namespace>\n</cvars>\n", af);
+    fclose(af);
+    assert(d1_cvars_load(alias_xml) == 1 && g_set.keys[D1_KEY_SWORD_LIGHT][0] == 10);
+    d1_settings_default_keys();
+    assert(d1_cvars_save(alias_xml) == 0);
+    d1_settings_default_keys();
+    d1_cvars_load(alias_xml);
+    assert(g_set.keys[D1_KEY_SWORD_LIGHT][0] == D1_BIND_LMB && g_set.keys[D1_KEY_VEH_HORN][0] == 11);
+    unlink(alias_xml);
+    d1_settings_default_keys();
+
+    // Settings saved before these actions existed: following, saved as no line at all.
+    char old_xml[256];
+    snprintf(old_xml, sizeof old_xml, "%s/cvars.xml", dir);
+    FILE* of = fopen(old_xml, "w");
+    assert(of != NULL);
+    fputs("<cvars>\n<namespace name=\"key_bindings\">\n"
+          "<cvar name=\"move_forward\" value=\"e!unused\" />\n<cvar name=\"move_backward\" value=\"d!unused\" />\n"
+          "<cvar name=\"move_left\" value=\"s!unused\" />\n<cvar name=\"move_right\" value=\"f!unused\" />\n"
+          "<cvar name=\"block\" value=\"e!unused\" />\n"
+          "</namespace>\n</cvars>\n", of);
+    fclose(of);
+    d1_settings_load();
+    assert(g_set.keys[D1_KEY_VEH_EXIT][0] == 44 && g_set.keys[D1_KEY_VEH_EXIT][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_DODGE_L][0] == 22 && g_set.keys[D1_KEY_VEH_DODGE_R][0] == 9);
+    assert(g_set.keys[D1_KEY_SWORD_BLOCK][0] == 8);  // set explicitly: kept
+    g_set.volume = 70;
+    d1_keys_bind(D1_KEY_JUMP, 1, 10);
+    d1_settings_save();
+    static char saved[8192];
+    of = fopen(old_xml, "r");
+    assert(of != NULL);
+    saved[fread(saved, 1, sizeof saved - 1, of)] = 0;
+    fclose(of);
+    assert(strstr(saved, "\"block\"") && !strstr(saved, "vehicle_") && !strstr(saved, "light_attack"));
+    d1_settings_load();
+    assert(g_set.follow >> D1_KEY_VEH_EXIT & 1);
+    unlink(old_xml);
+    snprintf(old_xml, sizeof old_xml, "%s/settings.ini", dir);
+    unlink(old_xml);
+    d1_settings_load();
 
     // 2. Write a legacy settings.ini (with Enter/Backspace/E/M and custom F/V/Q) and verify
     //    automatic clean migration + cvars.xml creation.
@@ -255,9 +354,62 @@ int main(void) {
     assert(d1_settings_keys_gen() == gen1);
     assert(g_set.keys[D1_KEY_GRENADE][0] == 20 && g_set.keys[D1_KEY_SUPER][0] == 9);
 
+    // 6. Destiny 2 vehicle / Sparrow and Sword cvars round-trip and alias support (including Sparrow Horn).
+    f = fopen(xml_path, "w");
+    assert(f != NULL);
+    fprintf(f,
+            "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+            "<cvars>\n"
+            "  <namespace name=\"key_bindings\">\n"
+            "    <cvar name=\"melee\" value=\"v!unused\" />\n"
+            "    <cvar name=\"vehicle_fire_primary\" value=\"left_mouse_button!unused\" />\n"
+            "    <cvar name=\"vehicle_boost\" value=\"right_mouse_button!left_alt\" />\n"
+            "    <cvar name=\"vehicle_brake\" value=\"left_shift!unused\" />\n"
+            "    <cvar name=\"vehicle_dodge_left\" value=\"a!q\" />\n"
+            "    <cvar name=\"vehicle_dodge_right\" value=\"d!e\" />\n"
+            "    <cvar name=\"vehicle_exit\" value=\"space!e\" />\n"
+            "    <cvar name=\"sparrow_horn\" value=\"h!left_control\" />\n"
+            "    <cvar name=\"light_attack\" value=\"left_mouse_button!unused\" />\n"
+            "    <cvar name=\"heavy_attack\" value=\"right_mouse_button!unused\" />\n"
+            "    <cvar name=\"block\" value=\"c!mouse_button_4\" />\n"
+            "  </namespace>\n"
+            "</cvars>\n");
+    fclose(f);
+    assert(d1_cvars_load(xml_path) == 1);
+    assert(g_set.keys[D1_KEY_MELEE][0] == 25 && g_set.keys[D1_KEY_MELEE][1] == 0); // light_attack never clobbers melee!
+    assert(g_set.keys[D1_KEY_VEH_FIRE][0] == D1_BIND_LMB && g_set.keys[D1_KEY_VEH_FIRE][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_BOOST][0] == D1_BIND_RMB && g_set.keys[D1_KEY_VEH_BOOST][1] == 226);
+    assert(g_set.keys[D1_KEY_VEH_BRAKE][0] == 225 && g_set.keys[D1_KEY_VEH_BRAKE][1] == 0);
+    assert(g_set.keys[D1_KEY_VEH_DODGE_L][0] == 4 && g_set.keys[D1_KEY_VEH_DODGE_L][1] == 20);
+    assert(g_set.keys[D1_KEY_VEH_DODGE_R][0] == 7 && g_set.keys[D1_KEY_VEH_DODGE_R][1] == 8);
+    assert(g_set.keys[D1_KEY_VEH_EXIT][0] == 44 && g_set.keys[D1_KEY_VEH_EXIT][1] == 8);
+    assert(g_set.keys[D1_KEY_VEH_HORN][0] == 11 && g_set.keys[D1_KEY_VEH_HORN][1] == 224);
+    assert(g_set.keys[D1_KEY_SWORD_LIGHT][0] == D1_BIND_LMB && g_set.keys[D1_KEY_SWORD_LIGHT][1] == 0);
+    assert(g_set.keys[D1_KEY_SWORD_HEAVY][0] == D1_BIND_RMB && g_set.keys[D1_KEY_SWORD_HEAVY][1] == 0);
+    assert(g_set.keys[D1_KEY_SWORD_BLOCK][0] == 6 && g_set.keys[D1_KEY_SWORD_BLOCK][1] == D1_BIND_MB4);
+
+    // Save canonical cvars.xml and verify vehicle_* and sword cvars are written cleanly.
+    assert(d1_cvars_save(xml_path) == 0);
+    f = fopen(xml_path, "r");
+    assert(f != NULL);
+    char vbuf[8192];
+    size_t vlen = fread(vbuf, 1, sizeof vbuf - 1, f);
+    vbuf[vlen] = 0;
+    fclose(f);
+    assert(strstr(vbuf, "<cvar name=\"vehicle_primary_fire\" value=\"left_mouse_button!unused\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"vehicle_boost\" value=\"right_mouse_button!left_alt\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"vehicle_brake\" value=\"left_shift!unused\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"vehicle_dodge_left\" value=\"a!q\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"vehicle_dodge_right\" value=\"d!e\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"vehicle_exit\" value=\"space!e\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"vehicle_horn\" value=\"h!left_control\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"light_attack\" value=\"left_mouse_button!unused\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"heavy_attack\" value=\"right_mouse_button!unused\" />") != NULL);
+    assert(strstr(vbuf, "<cvar name=\"block\" value=\"c!mouse_button_4\" />") != NULL);
+
     unlink(ini_path);
     unlink(xml_path);
     rmdir(dir);
-    puts("Destiny 2 cvars.xml keybind and live hot-reload tests passed");
+    puts("Destiny 2 cvars.xml keybind, vehicle/Sparrow, Sword, and live hot-reload tests passed");
     return 0;
 }

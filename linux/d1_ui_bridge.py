@@ -10,10 +10,12 @@ Nothing here holds the tester key or the relay address: text that looks like eit
 import json
 import os
 import re
+import shutil
 import struct
 import subprocess
 import sys
 import threading
+import time
 import unicodedata
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -848,6 +850,63 @@ def game_copy_check(game, update, cache, pkg_tool, table, native=False):
     return "", warnings
 
 
+def lab_workspace(environ):
+    """True when run folders may be a lab's or a developer's (or that cannot be told): then none is removed."""
+    if any(environ.get(k) for k in ("D1_STAGING", "D1_WORKSPACE", "D1_ROOT")):
+        return True
+    config = environ.get("XDG_CONFIG_HOME") or os.path.join(environ.get("HOME") or str(Path.home()), ".config")
+    file = Path(environ.get("D1_PATHS_CONFIG") or os.path.join(config, "d1reimagined", "paths.json"))
+    try:
+        if not file.is_file():
+            return False
+        keys = json.loads(file.read_text(encoding="utf-8-sig"))
+        return "workspace" in keys or "staging" in keys
+    except (OSError, ValueError, TypeError):
+        return True
+
+
+def clean_old_runs(data, environ=os.environ, free=None, now=None, root=None):
+    """Removes old <data>/runs/<stamp>[-hosted] folders and returns the log line. The rule of tools/launcher/include/d1l/preflight.h:
+    kept are the newest 10 (which holds the ones a bug report reads), the newest refused start and anything changed in the last 24 h;
+    with less than 5 GB free only the newest 3 and the newest refused start. The most recently changed one and the latest one not
+    changed after now are always kept (a clock set back: this session's files carry the wrong time too). Links are never followed. Only a release cleans (RELEASE.txt above this file), never a source checkout."""
+    if not (Path(root or Path(__file__).resolve().parent.parent) / "RELEASE.txt").is_file():
+        return "old session folders: left alone (not a release)"
+    if lab_workspace(environ):
+        return "old session folders: left alone (a lab or developer workspace)"
+    runs = Path(data) / "runs"
+    removed = total = 0
+    if runs.is_dir() and not runs.is_symlink():
+        low = (shutil.disk_usage(runs).free if free is None else free) < 5 << 30
+        now = time.time() if now is None else now
+        day_ago = now - 86400
+        found = sorted((d for d in runs.iterdir() if re.fullmatch(r"[0-9]{8}-[0-9]{6}(-hosted)?", d.name)
+                        and not d.is_symlink() and d.is_dir()), key=lambda d: d.name, reverse=True)
+        refused = next((d for d in found if (d / "boot-refused.txt").is_file()), None)
+        def changed(run):
+            try:
+                return max(p.lstat().st_mtime for p in [run, *run.iterdir()])
+            except OSError:
+                return 0
+        latest = max(found, key=changed, default=None)
+        recent = max((d for d in found if changed(d) <= now), key=changed, default=None)
+        for run in found[3 if low else 10:]:
+            try:
+                if run in (refused, latest, recent) or (not low and changed(run) > day_ago):
+                    continue
+                size = sum(os.lstat(os.path.join(top, f)).st_size for top, _, files in os.walk(run) for f in files)
+            except OSError:
+                continue
+            shutil.rmtree(run, ignore_errors=True)
+            if not run.exists():
+                removed += 1
+                total += size
+    return f"old session folders: removed {removed}, {total >> 20} MB"
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["clean"]:     # the start scripts' pre-start: clean DATA
+    print(clean_old_runs(sys.argv[2]))
+    sys.exit(0)
 if __name__ == "__main__" and sys.argv[1:2] in (["lend-keys"], ["return-keys"]):      # the start scripts: lend-keys FOLDER INPUT_CONFIG; return-keys INPUT_CONFIG
     try:
         (lend_keys if sys.argv[1] == "lend-keys" else return_keys)(*sys.argv[2:])

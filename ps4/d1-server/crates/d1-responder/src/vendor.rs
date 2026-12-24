@@ -1464,7 +1464,7 @@ fn first_held(profile: &[u8], ordinal: u8) -> Option<(u64, u16)> {
         let entry = profile.get(e..e + 16)?;
         let content = u16::from_le_bytes([entry[0], entry[1]]);
         let instance = u64::from_le_bytes(entry[8..16].try_into().ok()?);
-        (content != 0xFFFF && instance != 0).then_some((instance, content))
+        (content != 0xFFFF && instance != 0 && !crate::content::is_engram(content)).then_some((instance, content))
     })
 }
 
@@ -1473,10 +1473,24 @@ fn holds_ship(profile: &[u8]) -> bool {
     first_held(profile, 0x0C).is_some()
 }
 
+/// Sign-on repair: an engram equipped as a weapon (an earlier server did that when the slot was empty) comes off and
+/// stays in its bucket. Returns `(engram, content, equipped index)`.
+pub(crate) fn take_off_engrams(profile: &mut [u8]) -> Vec<(u64, u16, usize)> {
+    let mut done = Vec::new();
+    for ordinal in 0x02..=0x04 {
+        let Some(at) = equipped_index(ordinal).map(|i| EQUIPPED + 8 * i) else { continue };
+        let Some(worn) = profile.get(at..at + 8).map(|b| u64::from_le_bytes(b.try_into().unwrap())) else { continue };
+        let Some((content, index)) = equipped_entry(profile, worn).filter(|(c, _)| crate::content::is_engram(*c)) else { continue };
+        profile[at..at + 8].fill(0);
+        done.push((worn, content, index));
+    }
+    done
+}
+
 /// Sign-on repair, step 2: for the ship and primary buckets whose equipped entry is empty (8 zero
 /// bytes) while a slot holds an instance, equip the first one ([`apply_equip`]). A filled entry or an
 /// empty bucket is left alone. Returns `(instance, content, equipped index)` for each one equipped.
-fn equip_held_unequipped(profile: &mut [u8]) -> Vec<(u64, u16, usize)> {
+pub(crate) fn equip_held_unequipped(profile: &mut [u8]) -> Vec<(u64, u16, usize)> {
     let mut done = Vec::new();
     for ordinal in REPAIR_BUCKETS {
         let Some(index) = equipped_index(ordinal) else { continue };
@@ -1514,7 +1528,7 @@ struct Record {
 
 /// The sign-on repair on the purchase state, all or nothing: the Arcadia backfill (when `backfill`:
 /// the knob is on and the record shows A Guardian Rises completed; only when the ship bucket is empty
-/// and [`crate::rewards::arcadia_already_held`] says the store has none), then
+/// and [`crate::rewards::arcadia_already_held`] says the store has none), then [`take_off_engrams`] and
 /// [`equip_held_unequipped`]. None when nothing needed repair; on an error the state is as it was.
 fn repair_state(
     st: &mut State,
@@ -1551,6 +1565,9 @@ fn repair_state(
                     }
                 }
             }
+        }
+        for (instance, content, index) in take_off_engrams(&mut st.profile) {
+            parts.push(format!("engram {instance:#x} (content {content}) taken off index {index}"));
         }
         for (instance, content, index) in equip_held_unequipped(&mut st.profile) {
             parts.push(format!("{instance:#x} (content {content}) equipped at index {index}"));

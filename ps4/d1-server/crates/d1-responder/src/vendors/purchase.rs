@@ -216,7 +216,7 @@ pub(crate) fn deliver<S: PlayerStore + ?Sized>(
     };
     let slot = store::give(work, owner, bucket, item.clone(), max_stack)
         .map_err(|e| Refusal { status: Status::NoInventorySpace, why: e })?;
-    if instanced && slot_unlock_enabled() {
+    if instanced && slot_unlock_enabled() && !crate::content::is_engram(content) {
         open_weapon_slot(work, chr, bucket, content);
     }
     Ok((item, slot))

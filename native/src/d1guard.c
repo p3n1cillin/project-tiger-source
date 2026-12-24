@@ -30,6 +30,9 @@
 //   stack walk     0x5D2EF..0x6494E: the game's call-stack capture follows rbp links without checking them.
 //                  A fault on a link read is taken as the end of the stack (d1_guard_fault, from the
 //                  crash handler).
+//   hitch halt     0x92A875 je 0x92AC1B: the thread BLOCK_DETECT ends the game when a watched job stands longer than its
+//                  limit (a disk or a driver on a PC can). The je becomes a jmp: the game's own report-only path, and the
+//                  game carries on when the job does. D1_HITCH_HALT=1 keeps the halt.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -135,10 +138,23 @@ static int render_guards(void) {
     return ok;
 }
 
+// -1: other bytes there, 1: kept, 0: left out
+static int hitch_halt(void) {
+    static const u8 test[12] = {0x48, 0x8B, 0x84, 0x24, 0xF0, 0, 0, 0, 0xF6, 0x40, 0x01, 0x01};  // mov rax,[rsp+0xF0]; test byte [rax+1],1
+    static const u8 je[6] = {0x0F, 0x84, 0xA0, 0x03, 0, 0}, jmp[6] = {0x90, 0xE9, 0xA0, 0x03, 0, 0};
+    u8* site = (u8*)(0x400000 + 0x92A875);
+    if (memcmp(site - sizeof test, test, sizeof test) || memcmp(site, je, sizeof je)) return -1;
+    const char* e = getenv("D1_HITCH_HALT");
+    if (e && *e == '1') return 1;
+    memcpy(site, jmp, sizeof jmp);
+    d1_detour_track_code((u64)site, sizeof jmp);
+    return 0;
+}
+
 void d1_guards_install(void) {
     const char* e = getenv("D1_CRASH_GUARDS");
     if (e && *e == '0') { d1_log("[guard] D1_CRASH_GUARDS=0: the crash guards are left out"); return; }
-    g_counts = (u64*)d1_near_alloc(0x400000 + 0x4CD7EA, 128);
+    g_counts = (u64*)d1_near_rw_alloc(0x400000 + 0x4CD7EA, 128);
     if (!g_counts) return;
     memset(g_counts, 0, 128);
     int ok = 0;
@@ -173,6 +189,7 @@ void d1_guards_install(void) {
         if (gi && *gi == '0') ok |= 16;
         else if (!memcmp((void*)(0x400000 + 0x4D14FD), cmp, 7) && !memcmp((void*)(0x400000 + 0x4D1504), je, 2)) {
             memcpy((void*)(0x400000 + 0x4D1504), nops, 2);
+            d1_detour_track_code(0x400000 + 0x4D1504, 2);
             ok |= 8;
         }
     }
@@ -208,10 +225,13 @@ void d1_guards_install(void) {
             u8 j[7] = {0xE9, 0, 0, 0, 0, 0x90, 0x90};
             d = (s32)((s64)(u64)t - (s64)(site + 5)); memcpy(j + 1, &d, 4);
             memcpy((void*)site, j, 7);
+            d1_detour_track_code(site, 7);
             ok |= 32;
         }
     }
     if (guard_render_object(&g_counts[4])) ok |= 64;
+    int h = hitch_halt();
+    d1_log("[guard] the game's halt on a long pause: %s", h < 0 ? "NOT FOUND" : h ? "kept (D1_HITCH_HALT=1)" : "left out");
     d1_log("[guard] crash guards: entity bucket %s, handle slot loop %s, handle slot object %s, ground probes %s, probe result store %s, render object lookup %s (D1_CRASH_GUARDS=0 to leave them out)",
            ok & 1 ? "on" : "NOT FOUND", ok & 2 ? "on" : "NOT FOUND", ok & 4 ? "on" : "NOT FOUND",
            ok & 8 ? "cast at once" : ok & 16 ? "background jobs (D1_GROUND_CAST_INLINE=0)" : "NOT FOUND", ok & 32 ? "on" : "NOT FOUND",

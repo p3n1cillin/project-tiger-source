@@ -695,7 +695,7 @@ function Sync-D1RelayItems([string]$RunDir) {
     if ($null -eq $v) { return $null }
     $f = Join-Path $RunDir 'relay-items.txt'
     $old = if (Test-Path -LiteralPath $f) { (Get-Content -LiteralPath $f -Raw -ErrorAction SilentlyContinue) } else { $null }
-    if ($null -eq $old -or $old.Trim() -ne $v) { [IO.File]::WriteAllText($f, $v + "`n") }
+    if ($null -eq $old -or $old.Trim() -ne $v) { try { [IO.File]::WriteAllText($f, $v + "`n") } catch { } }   # the launcher may be reading it: the next round writes it
     $v
 }
 function Start-D1Relay([string]$Exe, [string]$Url, [string]$KeyFile, [string]$InstallId, [string]$Release, [string]$Session, [string]$RunDir, [int]$TimeoutSeconds = 60, [string]$LabAddr = '', [int]$LowPortOffset = 0, [int]$Activity = 0, [int]$ItemsPort = 0) {
@@ -1047,13 +1047,13 @@ function Snap([IntPtr]$h, [string]$file) {
     if (-not [D1.Win]::GetWindowRect($h, [ref]$r)) { return }
     $w = $r.Right - $r.Left; $hh = $r.Bottom - $r.Top
     if ($w -le 0 -or $hh -le 0) { return }
-    $bmp = New-Object Drawing.Bitmap $w, $hh
-    $g = [Drawing.Graphics]::FromImage($bmp)
-    # A locked or disconnected session makes CopyFromScreen throw; a missing frame must never
-    # abort the run (and orphan the emulator and servers).
-    try { $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size); $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png) }
+    $bmp = $null; $g = $null
+    # A locked or disconnected session makes CopyFromScreen throw, a PC short of memory the bitmap
+    # itself ("Parameter is not valid"); a missing frame must never abort the run (and orphan the
+    # emulator and servers).
+    try { $bmp = New-Object Drawing.Bitmap $w, $hh; $g = [Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($r.Left, $r.Top, 0, 0, $bmp.Size); $bmp.Save($file, [Drawing.Imaging.ImageFormat]::Png) }
     catch { Add-Content -LiteralPath (Join-Path $out 'frames-skipped.log') "$([DateTime]::UtcNow.ToString('o')) $($_.Exception.Message)" }
-    finally { $g.Dispose(); $bmp.Dispose() }
+    finally { if ($g) { $g.Dispose() }; if ($bmp) { $bmp.Dispose() } }
 }
 function Tap([IntPtr]$h, [string]$key) {
     $vk = [uint32][Windows.Forms.Keys]::$key
@@ -1252,7 +1252,8 @@ while (-not $emu.HasExited -and (Get-Date) -lt $end -and -not (Test-Path -Litera
         continue
     }
     $script:EmuWindowSeen = $true
-    if ((Get-Date) -ge $nextSnap) {
+    # Only for lab runs: nothing reads the pictures of a launcher session (play-<date>-<time>), and each costs a player memory and time.
+    if ((Get-Date) -ge $nextSnap -and $Name -notmatch '^play-\d{8}-\d{6}$') {
         $shot++; Snap $h (Join-Path $out ('frame-{0:D3}.png' -f $shot)); $nextSnap = (Get-Date).AddSeconds(15)
     }
     if (-not $OperatorInput -and $taps -lt $TitleTaps -and

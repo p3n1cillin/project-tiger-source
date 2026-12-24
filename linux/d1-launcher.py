@@ -779,6 +779,9 @@ FRIENDLY = [
 
 
 def friendly(line):
+    full = re.search(r"Drive .+ is almost full: .+", line)     # check_drives: shown as written, it names the drive
+    if full:
+        return "Not enough free space to start.", full.group(0)
     for pat, title, advice in FRIENDLY:
         if re.search(pat, line):
             return title, advice
@@ -2977,6 +2980,7 @@ class Launcher(QMainWindow):
         self.problem = None
         self.stopping = False
         self.full_retries = 0
+        self.drive_anyway = ""     # D1_DRIVE_ANYWAY: the full drives a Play was refused for; the next one starts anyway for them
         self.last_play = None
         self.play_relay = ""      # the Test server address of the last Play ("" = not a Test server one)
         self.ask_cache = None
@@ -4544,6 +4548,8 @@ class Launcher(QMainWindow):
         if label.startswith("Play"):          # knobs the project's server serves (a client fix switch): only those the tester did not set
             for k, v in client_knobs_for_start(self.say).items():
                 env.insert(k, v)
+        if self.drive_anyway:
+            env.insert("D1_DRIVE_ANYWAY", self.drive_anyway)
         if self.test_relay and label.startswith("Play: project's servers"):    # the Test server choice: its own address, no request to the site
             env.insert("D1_LAUNCHER_RELAY_URL", self.test_relay)
         if label.startswith("Play"):
@@ -4601,6 +4607,8 @@ class Launcher(QMainWindow):
                 if self.current_label.startswith("Play: project's servers"):
                     self.hosted_run = self.last_run_folder
                 self.refresh_runs()
+            if line.startswith("drive check:") and line.endswith("-> ok"):
+                self.drive_anyway = ""            # it passed: a later refusal asks again
             fm = friendly(line)
             if fm:
                 self.problem = fm
@@ -4628,11 +4636,14 @@ class Launcher(QMainWindow):
             QTimer.singleShot(30000, lambda: self.retry_play(item))
         elif code != 0:
             self.queue = []
+            full = re.search(r"Drive (.+) is almost full: .* there (for its data|to run)\.", self.problem[1] if self.problem else "")
+            if code == 77 and full:                           # check_drives refused; 75, 76, 77 are not failures to report
+                self.drive_anyway = f"{self.drive_anyway or ';'}{full[1]}|{full[2]};"
             title, advice = self.problem or (f"\"{label}\" did not finish (exit {code}).",
                                              "Open Help / Diagnostics and copy the bug report.")
             self.set_banner(f"{title} {advice}", "bad")
             self.show_log.setChecked(True)
-            if label.startswith("Play") and code not in (75, 76):
+            if label.startswith("Play") and code not in (75, 76, 77):
                 answer = QMessageBox.question(
                     self, "Game session failed", f"{title}\n\n{advice}\n\nReview a report for this failed session?",
                 )
@@ -5052,6 +5063,7 @@ class Launcher(QMainWindow):
                                     + "\n  ".join(l for l, _ in items) + "\n\nDo it now, then start the game? "
                                     "You may be asked for your password.") != QMessageBox.StandardButton.Yes:
                 return
+        items.insert(0, ("Free space check", self.script_cmd("pre-start")))     # before the one-time setup steps
         if hosted and activity:
             items.append((f"Play: project's servers, {session} activity {activity}", self.script_cmd("hosted", session, str(activity))))
         elif hosted:

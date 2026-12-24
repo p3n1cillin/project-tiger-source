@@ -610,6 +610,22 @@ CommitReading readCommit() {
     return r;
 }
 
+d1l::DriveFree readDrive(const std::wstring& folder, const char* use) {
+    d1l::DriveFree f;
+    f.use = use;
+    std::filesystem::path dir(folder);
+    std::error_code ec;
+    while (!dir.empty() && !std::filesystem::exists(dir, ec) && dir != dir.parent_path()) dir = dir.parent_path();
+    wchar_t volume[MAX_PATH + 2] = L"";
+    std::wstring name = GetVolumePathNameW(dir.c_str(), volume, static_cast<DWORD>(std::size(volume))) ? std::wstring(volume) : dir.wstring();
+    while (!name.empty() && name.back() == L'\\') name.pop_back();
+    f.drive = narrow(name);
+    ULARGE_INTEGER freeToCaller{};
+    f.read = !dir.empty() && GetDiskFreeSpaceExW(dir.c_str(), &freeToCaller, nullptr, nullptr);
+    f.freeBytes = freeToCaller.QuadPart;
+    return f;
+}
+
 // --- Windows' event log -------------------------------------------------------------------------------------------------------------
 
 namespace {

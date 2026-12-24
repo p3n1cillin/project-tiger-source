@@ -62,6 +62,17 @@ L = load()
 
 
 class FailedPlayReportTests(unittest.TestCase):
+    def test_a_full_drive_is_said_in_full_and_the_next_play_starts_anyway(self):
+        line = "d1-mac: Drive / is almost full: 12 MB free. Destiny needs at least 1 GB there for its data. Free some space first, or press Play again to try anyway."
+        self.assertEqual(L.friendly(line), ("Not enough free space to start.", line.split(": ", 1)[1]))
+        w = unittest.mock.Mock(current_label="Play: local servers, orbit", stopping=False, queue=[], problem=L.friendly(line),
+                               drive_anyway="")
+        with unittest.mock.patch.object(L, "QMessageBox") as box:
+            L.Launcher.on_finished(w, 77, None)
+        self.assertEqual(w.drive_anyway, ";/|for its data;")
+        box.question.assert_not_called()     # not a failed session to report
+        box.warning.assert_called_once()
+
     def test_failed_to_start_is_handled_without_a_finished_signal(self):
         process = types.SimpleNamespace(errorString=lambda: "command not found")
         launcher = types.SimpleNamespace(
