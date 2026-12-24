@@ -76,6 +76,23 @@ arena_champion_l35_squadwait cw_26
 arena_champion_l35_squadwait cw_27
 arena_champion_l35_squadwait cw_28
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     sq.set_objective(main_objective)
     order_squad(sq)
@@ -325,13 +342,13 @@ def r4_wave2():
     place_group([vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]])
 
 def r4_wave2_down():
-    return squads_dead([vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]], [])
+    return squads_dead([dreg_squads[0], dreg_squads[1], dreg_squads[2], vandal_blade_squads[0], captain_major_squads[0], captain_major_squads[1], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]], [shank_squads, captain_squads, vandal_stealth_squads])
 
 def r4_wave3():
     place_group([captain_stealth_squads[0], captain_stealth_squads[1], captain_major_squads[2]])
 
 def r4_wave3_down():
-    return squads_dead([captain_stealth_squads[0], captain_stealth_squads[1], captain_major_squads[2]], [])
+    return squads_dead([vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0], captain_major_squads[2]], [vandal_stealth_squads, captain_stealth_squads])
 
 def r4_twist_begin():
     r4_twist.wake()
@@ -417,3 +434,6 @@ script r6_twist():
     twist_disarm_fallen.begin()
     twist_disarm_fallen.finish()
     r6_twist_flag = true
+
+def r4_wave2_low():
+    return squads_low([vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0]], [vandal_stealth_squads], 2)

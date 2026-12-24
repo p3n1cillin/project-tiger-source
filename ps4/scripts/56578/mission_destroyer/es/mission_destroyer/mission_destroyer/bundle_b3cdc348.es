@@ -417,11 +417,10 @@ def begin_recon():
 # The squads in the order one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_recon():
     place_squads([summoner1_squad, summoner2_squad, summoner3_squad], [])
-    sleep_until(squads_dead([summoner1_squad, summoner2_squad, summoner3_squad], []))
-    place_squads([mezzanine1_squad, mezzanine2_squad], [])
-    sleep_until(squads_dead([mezzanine1_squad, mezzanine2_squad], []))
-    place_squads([shadow1_squad, shadow2_squad], [])
-    sleep_until(squads_dead([shadow1_squad, shadow2_squad], []))
+    place_group([mezzanine1_squad, mezzanine2_squad])
+    sleep_until_timeout(group_dead([summoner1_squad, summoner2_squad, summoner3_squad, mezzanine1_squad, mezzanine2_squad]), 10)  # read from recordings of the original, one observation
+    place_group([shadow1_squad, shadow2_squad])
+    sleep_until(group_dead([summoner1_squad, summoner2_squad, summoner3_squad, mezzanine1_squad, mezzanine2_squad, shadow1_squad, shadow2_squad]))
     place_squads([shadow3_squad], [])
     sleep_until(squads_dead([shadow3_squad], []))
     place_squads([sentry1_squad, sentry2_squad], [])
@@ -436,11 +435,11 @@ def begin_contain():
 
 script sc_contain():
     place_squads([hound3_squad, hound4_squad], [])
-    sleep_until(squads_dead([hound3_squad, hound4_squad], []))
-    place_squads([hound5_squad, hound6_squad], [])
-    sleep_until(squads_dead([hound5_squad, hound6_squad], []))
-    place_squads([sentry3_squad], [])
-    sleep_until(squads_dead([sentry3_squad], []))
+    sleep_until_timeout(group_dead([hound3_squad, hound4_squad]), 20)  # read from recordings of the original, one observation
+    place_group([hound5_squad, hound6_squad])
+    sleep_until_timeout(group_dead([hound3_squad, hound4_squad, hound5_squad, hound6_squad]), 5)  # read from recordings of the original, one observation
+    place_group([sentry3_squad])
+    sleep_until(group_dead([hound3_squad, hound4_squad, hound5_squad, hound6_squad, sentry3_squad]))
     place_squads([sentry5_squad, sentry6_squad], [])
     sleep_until(squads_dead([sentry5_squad, sentry6_squad], []))
     contain_done = true
@@ -452,13 +451,10 @@ script sc_kraken():
     bubbling_tar.create()
     place_squads([kraken_squad], [])
     place_squads([swarm_s01_squad], [])
-    sleep_until(squads_dead([swarm_s01_squad], []))
-    place_squads([swarm_s02_squad], [])
-    sleep_until(squads_dead([swarm_s02_squad], []))
-    place_squads([swarm_s03_squad], [])
-    sleep_until(squads_dead([swarm_s03_squad], []))
-    place_squads([swarm_s04_squad], [])
-    sleep_until(squads_dead([swarm_s04_squad], []))
+    place_group([swarm_s02_squad])
+    place_group([swarm_s03_squad])
+    place_group([swarm_s04_squad])
+    sleep_until(group_dead([swarm_s01_squad, swarm_s02_squad, swarm_s03_squad, swarm_s04_squad]))
     place_squads([swarm_s05_squad], [])
     sleep_until(squads_dead([swarm_s05_squad], []))
     place_squads([swarm_s06_squad], [])

@@ -25,6 +25,23 @@ strike_kingpin_squadwait cw_3
 strike_kingpin_squadwait cw_4
 
 # The wait on a squad (ours, see strike_kingpin_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def carry_mark(sq):
     if sq == sq_landing:
         cw_0.mark()
@@ -91,9 +108,14 @@ def begin_fight():
 script sc_fight():
     pt_lc_enter.reset()
     sleep_until(pt_lc_enter.is_triggered())
-    fight([sq_landing])
-    fight([sq_taken[0], sq_taken[1]])
-    fight([sq_taken[2], sq_taken[3]])
+    place_group([sq_landing])
+    place_group([sq_taken[1]])
+    place_group([sq_taken[2]])
+    sleep_until(group_dead([sq_landing]))
+    place_group([sq_taken[0]])
+    sleep_until(squads_low([sq_taken[0], sq_taken[1]], [], 2))
+    place_group([sq_taken[3]])
+    sleep_until(group_dead([sq_taken[0], sq_taken[1], sq_taken[2], sq_taken[3]]))
     fight_done = true
 
 def fight_cleared():

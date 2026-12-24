@@ -175,13 +175,18 @@ def begin():
     sc_dig.wake()
 
 script sc_dig():
-    fight([sq_strike01, sq_strike02, sq_strike03, sq_strike04], [])
+    place_group([sq_strike01, sq_strike02, sq_strike03, sq_strike04])
+    place_group([sq_strike05b, sq_strike05c])
+    place_group([sq_strike10])
+    place_group([sq_strike05a, sq_strike06])
+    place_group([sq_strike08, sq_strike09])
+    sleep_until(group_dead([sq_strike01, sq_strike02, sq_strike03, sq_strike04]))
     pt_dig_site_suicide.reset()
     sleep_until_timeout(pt_dig_site_suicide.is_triggered(), 60)  # open value: ours
-    fight([sq_strike05a, sq_strike05b, sq_strike05c, sq_strike06], [])
+    sleep_until(group_dead([sq_strike05a, sq_strike05b, sq_strike05c, sq_strike06]))
     pt_dig_site_hydra.reset()
     sleep_until_timeout(pt_dig_site_hydra.is_triggered(), 60)  # open value: ours
-    place_squads([sq_strike07, sq_strike08, sq_strike09, sq_strike10], [])
+    place_group([sq_strike07])
     sleep_until(squads_dead([sq_strike07, sq_strike08, sq_strike09, sq_strike10], []))
     strike_door_device.set_device_position(1)
     open = true

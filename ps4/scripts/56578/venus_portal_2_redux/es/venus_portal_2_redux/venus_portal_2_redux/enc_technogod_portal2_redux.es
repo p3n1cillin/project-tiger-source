@@ -351,10 +351,17 @@ def begin_taken():
     sc_taken.wake()
 
 script sc_taken():
-    fight([sq_init_taken, sq_taken_melee01, sq_taken_melee02])
-    fight([sq_taken_ranged01, sq_taken_ranged02, sq_taken_sniper01, sq_taken_sniper02])
-    fight([sq_taken_fodder_top01, sq_taken_fodder_top02, sq_taken_mid_fodder_top])
-    fight([sq_taken_fodder_btm01, sq_taken_fodder_btm02, sq_taken_mid_fodder_btm01, sq_taken_mid_fodder_btm02])
+    place_group([sq_init_taken, sq_taken_melee01, sq_taken_melee02])
+    place_group([sq_taken_ranged01])
+    sleep_until(group_dead([sq_init_taken, sq_taken_melee01, sq_taken_melee02]))
+    place_group([sq_taken_ranged02, sq_taken_sniper01, sq_taken_sniper02])
+    place_group([sq_taken_mid_fodder_top])
+    place_group([sq_taken_mid_fodder_btm01, sq_taken_mid_fodder_btm02])
+    sleep_until(group_dead([sq_taken_ranged01, sq_taken_ranged02, sq_taken_sniper01, sq_taken_sniper02]))
+    place_group([sq_taken_fodder_top01, sq_taken_fodder_top02])
+    sleep_until(group_dead([sq_taken_fodder_top01, sq_taken_fodder_top02, sq_taken_mid_fodder_top]))
+    place_group([sq_taken_fodder_btm01, sq_taken_fodder_btm02])
+    sleep_until(group_dead([sq_taken_fodder_btm01, sq_taken_fodder_btm02, sq_taken_mid_fodder_btm01, sq_taken_mid_fodder_btm02]))
     fight([sq_taken_anchor, sq_taken_anchor_tier2, sq_taken_heavy, sq_taken_heavy_tier2])
     taken_done = true
 

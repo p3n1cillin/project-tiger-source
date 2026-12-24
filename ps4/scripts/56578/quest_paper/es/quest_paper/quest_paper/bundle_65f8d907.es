@@ -251,8 +251,10 @@ def begin_main():
 script sc_main():
     place_squads([_sq_dropship_squad_1, _sq_dropship_squad_2], [])
     place_squads([_sq_main_early_hobgoblin_snipers, _sq_main_hobgoblin_sniper_left, _sq_main_early_stair_base_phalanx, _sq_main_front_pit_phalanx], [])
+    place_group([_sq_main_center_centurion, _sq_main_side_psions])
+    place_group([_sq_main_goblin_core, _sq_main_minotaur_core])
     sleep_until(squads_dead([_sq_main_early_hobgoblin_snipers, _sq_main_hobgoblin_sniper_left, _sq_main_early_stair_base_phalanx, _sq_main_front_pit_phalanx], []))
-    place_squads([_sq_main_goblin_assault_left, _sq_main_goblin_assault_right, _sq_main_goblin_core, _sq_main_minotaur_core, _sq_main_center_centurion, _sq_main_side_psions], [])
+    place_group([_sq_main_goblin_assault_left, _sq_main_goblin_assault_right])
     sleep_until(squads_dead([_sq_main_goblin_assault_left, _sq_main_goblin_assault_right, _sq_main_goblin_core, _sq_main_minotaur_core, _sq_main_center_centurion, _sq_main_side_psions], []))
     place_squads([_sq_main_disciple_fodder_left, _sq_main_disciple_fodder_right], [_sq_main_disciple])
     sleep_until(squads_dead([_sq_main_disciple_fodder_left, _sq_main_disciple_fodder_right], [_sq_main_disciple]))

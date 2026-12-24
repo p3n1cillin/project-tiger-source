@@ -204,11 +204,18 @@ script sc_fight():
     pt_center.reset()
     pt_center_reactor.reset()
     sleep_until(pt_enter.is_triggered())
-    fight([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1]])
+    place_group([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1]])
+    place_group([sq_sneaky_sniper[0], sq_sneaky_sniper[1]])
+    sleep_until(group_dead([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1]]))
     sleep_until(pt_center.is_triggered())
-    fight([sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1]])
+    place_group([sq_accelerator[0], sq_accelerator[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1]])
+    place_group([sq_reactor_ripper])
+    sleep_until_timeout(group_dead([sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1]]), 5)  # read from recordings of the original, one observation
+    place_group([sq_reactor_revenant])
     sleep_until(pt_center_reactor.is_triggered())
-    fight([sq_reactor_revenant, sq_reactor_ripper, sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]])
+    sleep_until(group_dead([sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1]]))
+    place_group([sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]])
+    sleep_until(group_dead([sq_reactor_revenant, sq_reactor_ripper, sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]]))
     fight_done = true
 
 def fight_cleared():

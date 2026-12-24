@@ -362,11 +362,16 @@ script sc_guard():
     pt_guard_mid.reset()
     pt_guard_hall.reset()
     sleep_until(pt_guard_enter.is_triggered())
-    fight([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers])
+    place_group([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers])
+    place_group([sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_goalie_left, sq_turret_left])
+    place_group([sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4])
+    sleep_until(group_dead([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers]))
     sleep_until(pt_guard_mid.is_triggered())
-    fight([sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right])
+    place_group([sq_anchor_right, sq_goalie_right, sq_turret_right])
+    sleep_until(group_dead([sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right]))
     sleep_until(pt_guard_hall.is_triggered())
-    fight([sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard])
+    place_group([sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard])
+    sleep_until(group_dead([sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard]))
     guard_done = true
 
 def guard_cleared():

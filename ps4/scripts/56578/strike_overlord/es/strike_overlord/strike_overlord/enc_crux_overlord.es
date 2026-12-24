@@ -197,8 +197,10 @@ script sc_bosses():
     sleep_until(pt_crux_start.is_triggered())
     fight([sq_psions01, sq_psions02, sq_phalanx01, sq_enforcers_lite01, sq_enforcers_lite02])
     fight([sq_legionary01, sq_legionary02, sq_centurion01, sq_enforcers_heavy01, sq_enforcers_heavy02])
-    fight([sq_mixed01, sq_mixed02, sq_mixed03, sq_enforcers_anchor01, sq_enforcers_anchor02])
-    place_group([sq_boss_mortar, sq_boss_melee])
+    place_group([sq_mixed01, sq_mixed02, sq_mixed03, sq_enforcers_anchor01, sq_enforcers_anchor02])
+    place_group([sq_boss_melee])
+    sleep_until(group_dead([sq_mixed01, sq_mixed02, sq_mixed03, sq_enforcers_anchor01, sq_enforcers_anchor02]))
+    place_group([sq_boss_mortar])
     wait_fall(sq_boss_mortar__boss_mortar)
     wait_fall(sq_boss_melee__boss_melee)
     bosses_done = true

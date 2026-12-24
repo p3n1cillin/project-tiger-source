@@ -412,8 +412,11 @@ script sc_first():
     fight([sq_office_intro_faction_fight_taken, sq_office_intro_faction_fight_cabal, sq_office_intro_named_major])
     fight([sq_office_cabal01, sq_office_cabal02])
     fight([sq_office_cabal03, sq_office_cabal04])
-    fight([sq_gate01_cabal01a, sq_gate01_cabal01b, sq_gate01_cabal02])
-    fight([sq_gate01_cabal03a, sq_gate01_cabal03b, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
+    place_group([sq_gate01_cabal01a, sq_gate01_cabal01b, sq_gate01_cabal02])
+    place_group([sq_gate01_cabal03a])
+    sleep_until(group_dead([sq_gate01_cabal01a, sq_gate01_cabal01b, sq_gate01_cabal02]))
+    place_group([sq_gate01_cabal03b, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
+    sleep_until(group_dead([sq_gate01_cabal03a, sq_gate01_cabal03b, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02]))
     fight([sq_office_post_faction_fight_taken, sq_office_gate_rusher_taken_1, sq_office_gate_rusher_taken_2, sq_office_gate_mini_boss_taken])
     fight([sq_atriumlower_cabal01a, sq_atriumlower_cabal01b])
     first_done = true
@@ -451,8 +454,12 @@ script sc_second():
     fight([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
     fight([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
     fight([sq_atrium_upstairs_guards_taken_1, sq_atrium_upstairs_guards_taken_2, sq_atrium_upstairs_fodder_taken, sq_atrium_upstairs_rusher_taken_1, sq_atrium_upstairs_rusher_taken_2, sq_atrium_upstairs_snipers_taken])
-    fight([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
-    fight([sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02])
+    place_group([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
+    sleep_until_timeout(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b]), 10)  # read from recordings of the original, one observation
+    place_group([sq_gate02_cabal03])
+    sleep_until(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b]))
+    place_group([sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02])
+    sleep_until(group_dead([sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02]))
     fight([sq_atrium_named_major, sq_atrium_miniboss_taken, sq_atrium_miniboss_support_taken[0], sq_atrium_miniboss_support_taken[1]])
     second_done = true
 

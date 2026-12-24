@@ -23,5 +23,9 @@ for (const world of ["pandora", "reliquary", "overlord", "kingpin"]) {
 }
 // the specs write on exit, so this goes after them
 const { applyArrival } = await import("../arrival.mjs");
-process.on("exit", () => applyArrival());
+const { applyWaves } = await import("../waves.mjs");
+process.on("exit", () => {
+  applyArrival();
+  applyWaves();
+});
 console.log("regenerated the four strike folders");

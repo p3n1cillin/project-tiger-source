@@ -81,6 +81,23 @@ mars_portal_2_com01_squadwait cw_28
 mars_portal_2_com01_squadwait cw_29
 
 # The wait on a squad (ours, see mars_portal_2_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def carry_mark(sq):
     if sq == sq_repair_ultra_support1:
         cw_0.mark()
@@ -281,8 +298,9 @@ def begin_staging():
 script sc_staging():
     fight([sq_staging_anchor1, sq_staging_support1])
     fight([sq_staging_support2, sq_staging_support3])
-    fight([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center])
-    fight([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right])
+    place_group([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center])
+    place_group([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right])
+    sleep_until(group_dead([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center, sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right]))
     staging_done = true
 
 def staging_cleared():
@@ -301,9 +319,16 @@ def begin_repair():
 script sc_repair():
     fight([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2])
     place_group([sq_repair_ultra_gladiator, sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1])
+    place_group([sq_repair_ultra_reinf_support1a])
+    sleep_until_timeout(group_dead([sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1]), 40)  # read from recordings of the original, one observation
+    place_group([sq_repair_ultra_reinf_support1])
     sleep_until(group_dead([sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1]))
-    fight([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a])
-    fight([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a])
+    place_group([sq_repair_ultra_reinf_anchor1])
+    sleep_until(squads_low([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a], [], 2))
+    place_group([sq_repair_ultra_reinf_support2a])
+    sleep_until(group_dead([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a]))
+    place_group([sq_repair_ultra_reinf_support2])
+    sleep_until(group_dead([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a]))
     fight([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo])
     fight([sq_tank_taken_middle_center_hold, sq_tank_taken_middle_center_hold_named, sq_tank_taken_exit])
     fight([sq_tank_taken_bossroom_anchor, sq_tank_taken_bossroom_fodder, sq_tank_cabal_bossroom_defenders])

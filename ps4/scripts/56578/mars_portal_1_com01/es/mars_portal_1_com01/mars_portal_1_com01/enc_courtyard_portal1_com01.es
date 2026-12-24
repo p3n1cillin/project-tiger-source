@@ -90,6 +90,23 @@ mars_portal_1_com01_squadwait cw_30
 mars_portal_1_com01_squadwait cw_31
 
 # The wait on a squad (ours, see mars_portal_1_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def carry_mark(sq):
     if sq == sq_gate04_flayer3_minions:
         cw_0.mark()
@@ -322,9 +339,13 @@ def begin_courtyard():
     sc_courtyard.wake()
 
 script sc_courtyard():
-    fight([sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions])
-    place_group([sq_dropship_cabal01])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
-    fight([sq_reinf_cabal01, sq_reinf_cabal02])
+    place_group([sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions])
+    place_group([sq_dropship_cabal01])
+    sleep_until_timeout(group_dead([sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions]), 20)  # read from recordings of the original, one observation
+    place_group([sq_reinf_cabal01])
+    sleep_until(group_dead([sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions]))
+    place_group([sq_reinf_cabal02])
+    sleep_until(group_dead([sq_reinf_cabal01, sq_reinf_cabal02]))
     fight([sq_reinf_cabal03, sq_reinf_cabal04])
     courtyard_done = true
 
@@ -344,8 +365,13 @@ script sc_boss():
     o_psion_phase_in_device3.create()
     fight([sq_gate04_boss01, sq_gate04_boss02])
     fight([sq_gate04_boss03, sq_gate04_boss04])
-    fight([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2])
-    fight([sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2])
+    place_group([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2])
+    place_group([sq_gate04_flayer2])
+    sleep_until(squads_low([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2], [], 2))
+    place_group([sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_2])
+    sleep_until(group_dead([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2]))
+    place_group([sq_gate04_flayer2_minions_1])
+    sleep_until(group_dead([sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2]))
     place_group([sq_gate04_flayer3, sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
     sleep_until(group_dead([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2]))
     sleep_until(group_dead([sq_gate04_flayer3]))  # the last boss: its death ends the strike, no cap

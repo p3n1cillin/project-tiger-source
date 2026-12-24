@@ -156,6 +156,23 @@ cosmo_portal_2_squadwait cw_52
 cosmo_portal_2_squadwait cw_53
 
 # The wait on a squad (ours, see cosmo_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def carry_mark(sq):
     if sq == sq_ground_hive01:
         cw_0.mark()
@@ -492,9 +509,10 @@ def begin_ground():
 
 script sc_ground():
     place_group([sq_ground_hive01])
-    sleep_until(group_dead([sq_ground_hive01]))
-    place_group([sq_ground_hive02, sq_ground_hive03])
-    sleep_until(group_dead([sq_ground_hive02, sq_ground_hive03]))
+    place_group([sq_ground_hive02])
+    sleep_until(squads_low([sq_ground_hive01], [], 2))
+    place_group([sq_ground_hive03])
+    sleep_until(group_dead([sq_ground_hive01, sq_ground_hive02, sq_ground_hive03]))
     place_group([sq_ground_reinforce])
     sleep_until(group_dead([sq_ground_reinforce]))
 
@@ -511,12 +529,16 @@ script sc_hillside():
     pt_final_hillside.reset()
     sleep_until(pt_spawn_boss_attack01.is_triggered())
     place_group([sq_hillside_hive01, sq_hillside_hive02])
+    place_group([sq_hillside_hive04])
+    place_group([sq_hillside_reinforce])
+    place_group([sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06])
+    place_group([sq_hillside_hive03, sq_hillside_thrall01, sq_hillside_thrall03])
     sleep_until(group_dead([sq_hillside_hive01, sq_hillside_hive02]))
     sleep_until(pt_hill01.is_triggered())
-    place_group([sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers])
+    place_group([sq_hillside_thrall02, sq_hillside_cleavers])
     sleep_until(group_dead([sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers]))
     sleep_until(pt_spawn_boss_attack02.is_triggered())
-    place_group([sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce])
+    place_group([sq_hillside_wizards, sq_hillside_boomer01])
     sleep_until(group_dead([sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce]))
     sleep_until(pt_final_hillside.is_triggered())
     hillside_done = true

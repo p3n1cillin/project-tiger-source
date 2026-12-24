@@ -152,15 +152,19 @@ script sc_den():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_big_bottom.reset()
     pt_spawn_hall.reset()
-    fight([sq_entrance_fallen, sq_entrance_taken])
-    fight([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers])
+    place_group([sq_entrance_fallen, sq_entrance_taken])
+    place_group([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers])
+    sleep_until(group_dead([sq_entrance_fallen, sq_entrance_taken, sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers]))
     sleep_until(pt_big_bottom.is_triggered())
     fight([sq_bottom_taken_big])
     place_group([sq_bottom_cloud])
     # the cloud is placed and not waited on: the client never reports a transport fallen (ours)
     sleep_until(pt_spawn_hall.is_triggered())
-    fight([sq_taken_hall])
-    fight([sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers])
+    place_group([sq_taken_hall])
+    place_group([sq_ledge_taken_snipers])
+    sleep_until(group_dead([sq_taken_hall]))
+    place_group([sq_ledge_fallen, sq_ledge_taken])
+    sleep_until(group_dead([sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers]))
     den_done = true
 
 def den_cleared():

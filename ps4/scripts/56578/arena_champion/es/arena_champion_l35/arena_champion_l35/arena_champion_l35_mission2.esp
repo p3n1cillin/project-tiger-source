@@ -66,11 +66,11 @@ script main():
         arena_champion_l35_sequences.start_music_cue()
         sleep(10)
         arena_champion_l35_hive.r1_wave1()
-        sleep_until(arena_champion_l35_hive.r1_wave1_down())
+        sleep_until_timeout(arena_champion_l35_hive.r1_wave1_down(), 40)  # read from recordings of the original, one observation
         arena_champion_l35_sequences.start_seq_wave_start_hive()
         sleep(4)
         arena_champion_l35_hive.r1_wave2()
-        sleep_until(arena_champion_l35_hive.r1_wave2_down())
+        sleep_until(arena_champion_l35_hive.r1_wave2_low())
         arena_champion_l35_hive.r1_wave3()
         sleep_until(arena_champion_l35_hive.r1_wave3_down())
         arena_champion_l35_hive.r1_exit()
@@ -109,7 +109,7 @@ script main():
         arena_champion_l35_vex.r2_twist_begin()
         sleep_until(arena_champion_l35_vex.r2_twist_done())
         arena_champion_l35_sequences.start_seq_success()
-        sleep_until(arena_champion_l35_vex.r2_wave2_down())
+        sleep_until_timeout(arena_champion_l35_vex.r2_wave2_down(), 75)  # read from recordings of the original, one observation
         arena_champion_l35_vex.r2_wave3()
         sleep_until(arena_champion_l35_vex.r2_wave3_down())
         arena_champion_l35_vex.r2_exit()
@@ -140,7 +140,7 @@ script main():
         arena_champion_l35_cabal.r3_pre()
         sleep(7.5)
         arena_champion_l35_cabal.r3_wave1()
-        sleep_until(arena_champion_l35_cabal.r3_wave1_down())
+        sleep_until_timeout(arena_champion_l35_cabal.r3_wave1_down(), 70)  # read from recordings of the original, one observation
         arena_champion_l35_sequences.start_seq_wave_start_cabal()
         sleep(4)
         arena_champion_l35_cabal.r3_wave2()
@@ -148,7 +148,7 @@ script main():
         arena_champion_l35_cabal.r3_twist_begin()
         sleep_until(arena_champion_l35_cabal.r3_twist_done())
         arena_champion_l35_sequences.start_seq_success()
-        sleep_until(arena_champion_l35_cabal.r3_wave2_down())
+        sleep_until_timeout(arena_champion_l35_cabal.r3_wave2_down(), 65)  # read from recordings of the original, one observation
         arena_champion_l35_cabal.r3_wave3()
         sleep_until(arena_champion_l35_cabal.r3_wave3_down())
         arena_champion_l35_cabal.r3_exit()
@@ -177,7 +177,7 @@ script main():
         arena_champion_l35_sequences.start_music_cue()
         sleep(10)
         arena_champion_l35_fallen.r4_wave1()
-        sleep_until(arena_champion_l35_fallen.r4_wave1_down())
+        sleep_until_timeout(arena_champion_l35_fallen.r4_wave1_down(), 65)  # read from recordings of the original, one observation
         arena_champion_l35_sequences.start_seq_wave_start_fallen()
         sleep(4)
         arena_champion_l35_fallen.r4_wave2()
@@ -185,7 +185,7 @@ script main():
         arena_champion_l35_fallen.r4_twist_begin()
         sleep_until(arena_champion_l35_fallen.r4_twist_done())
         arena_champion_l35_sequences.start_seq_success()
-        sleep_until(arena_champion_l35_fallen.r4_wave2_down())
+        sleep_until(arena_champion_l35_fallen.r4_wave2_low())
         arena_champion_l35_fallen.r4_wave3()
         sleep_until(arena_champion_l35_fallen.r4_wave3_down())
         arena_champion_l35_fallen.r4_exit()

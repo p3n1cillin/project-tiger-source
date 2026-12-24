@@ -318,7 +318,7 @@ script begin_captains_0():
     captains_cleared = true
 
 script begin_captains_1():
-    sleep_until(squads_dead([sq_cap_add_1_a, sq_cap_add_1_b], []))
+    sleep_until_timeout(group_dead([sq_cap_add_1_a, sq_cap_add_1_b]), 15)  # read from recordings of the original, one observation
     sq_cap_add_2_a.set_objective(objective_finale)
     sq_cap_add_2_a.set_task("0x2B7C851C")
     carry_mark(sq_cap_add_2_a)
@@ -327,7 +327,7 @@ script begin_captains_1():
     sq_cap_add_2_b.set_task("0x8F0587DA")
     carry_mark(sq_cap_add_2_b)
     sq_cap_add_2_b.place()
-    sleep_until(squads_dead([sq_cap_add_2_a, sq_cap_add_2_b], []))
+    sleep_until(group_dead([sq_cap_add_1_a, sq_cap_add_1_b, sq_cap_add_2_a, sq_cap_add_2_b]))
     sq_cap_add_3_a.set_objective(objective_finale)
     sq_cap_add_3_a.set_task("0x8F0587DD")
     sq_cap_add_3_a.place()

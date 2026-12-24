@@ -265,7 +265,7 @@ def r3_wave2():
     place_group([phalanx_squads[1]])
 
 def r3_wave2_down():
-    return squads_dead([phalanx_squads[1]], [])
+    return squads_dead([psion_squads[0], psion_squads[1], phalanx_major_squads[0], centurion_squads[0]], [legionary_squads, phalanx_squads])
 
 def r3_wave3():
     place_group([psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0]])

@@ -49,6 +49,7 @@ for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
     const dir = join(SCRIPTS, world, "es", world, world);
     const limits = readdirSync(dir).filter((f) => /^enc_|_mission\d+\.esp$/.test(f)).sort()
       .flatMap((f) => readFileSync(join(dir, f), "utf8").match(/sleep_until_timeout\(.*$/gm) ?? [])
+      .filter((l) => !l.includes("read from recordings of the original")) // the next wave's time (waves.mjs): it ends no fight
       .map((l) => l.replace(/^sleep_until_timeout\(\w+\.(\w+)\(\), (\d+)\).*/s, "$1 $2"));
     assert.deepEqual(limits, ["is_triggered 30", "is_triggered 30", "door1_used 180", "door2_used 180", "door3_used 180", "door4_used 180"]);
   });

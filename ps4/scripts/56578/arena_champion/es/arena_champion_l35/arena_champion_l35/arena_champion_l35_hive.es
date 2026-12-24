@@ -44,6 +44,23 @@ arena_champion_l35_squadwait cw_9
 arena_champion_l35_squadwait cw_10
 arena_champion_l35_squadwait cw_11
 
+# Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs).
+def squads_low(squads, groups, n):
+    ok = true
+    left = 0
+    for sq in squads:
+        if not squad_gone(sq):
+            if not sq.was_reported_alive():
+                ok = false
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            if not squad_gone(sq):
+                if not sq.was_reported_alive():
+                    ok = false
+                left = left + sq.alive_count()
+    return ok and left <= n
+
 def arm_squad(sq):
     sq.set_objective(main_objective)
     order_squad(sq)
@@ -202,10 +219,13 @@ def r1_wave2():
     place_group([wizard_squads[0], knight_squads[0]])
 
 def r1_wave2_down():
-    return squads_dead([wizard_squads[0], knight_squads[0]], [])
+    return squads_dead([thrall_squads[0], thrall_squads[1], thrall_squads[2], acolyte_squads[0], acolyte_squads[1], acolyte_squads[2], ogre_squad_c, ogre_squad_d, wizard_squads[0], knight_squads[0]], [])
 
 def r1_wave3():
     place_group([wizard_major_squads[0], knight_squads[1]])
 
 def r1_wave3_down():
-    return squads_dead([wizard_major_squads[0], knight_squads[1]], [])
+    return squads_dead([wizard_squads[0], knight_squads[0], wizard_major_squads[0], knight_squads[1]], [])
+
+def r1_wave2_low():
+    return squads_low([wizard_squads[0], knight_squads[0]], [], 2)

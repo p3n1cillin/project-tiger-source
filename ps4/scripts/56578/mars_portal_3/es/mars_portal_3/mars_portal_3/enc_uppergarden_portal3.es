@@ -246,6 +246,14 @@ script sc_climb():
     pt_stair.reset()
     sleep_until_timeout(pt_stair.is_triggered(), 60)  # open value: ours
     place_squads([sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d], [])
+    arm_squad(sq_bottom_1)
+    sq_bottom_1.set_task("0x65E2C6DC")  # ours (name match)
+    carry_mark(sq_bottom_1)
+    sq_bottom_1.place()
+    arm_squad(sq_bottom)
+    sq_bottom.set_task("0xE864BA60")  # ours (name match)
+    carry_mark(sq_bottom)
+    sq_bottom.place()
     arm_squad(sq_hypo)
     sq_hypo.set_task("0xC47DE2B3")  # ours (name match)
     carry_mark(sq_hypo)
@@ -266,14 +274,6 @@ script sc_climb():
     pt_upper_stair.reset()
     sleep_until_timeout(pt_upper_stair.is_triggered(), 60)  # open value: ours
     place_squads([sq_harpy1, sq_stair_upper], [])
-    arm_squad(sq_bottom)
-    sq_bottom.set_task("0xE864BA60")  # ours (name match)
-    carry_mark(sq_bottom)
-    sq_bottom.place()
-    arm_squad(sq_bottom_1)
-    sq_bottom_1.set_task("0x65E2C6DC")  # ours (name match)
-    carry_mark(sq_bottom_1)
-    sq_bottom_1.place()
     sleep_until(squads_dead([sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper], []))
     climb_done = true
 

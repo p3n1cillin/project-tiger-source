@@ -211,13 +211,13 @@ def r3_wave2():
     place_group([psion_major_squads[0], centurion_squads[1]])
 
 def r3_wave2_down():
-    return squads_dead([psion_major_squads[0], centurion_squads[1]], [])
+    return squads_dead([legionary_squads[0], legionary_squads[1], legionary_squads[2], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0], centurion_major_squads[0], centurion_squads[1]], [psion_major_squads])
 
 def r3_wave3():
     place_group([phalanx_major_squads[1]])
 
 def r3_wave3_down():
-    return squads_dead([phalanx_major_squads[1]], [])
+    return squads_dead([centurion_squads[1], phalanx_major_squads[1]], [psion_major_squads])
 
 def r3_twist_begin():
     r3_twist.wake()
