@@ -24,6 +24,7 @@
 #include "render_int.h"
 #include "spirv.h"
 #include "vk_int.h"
+#include "target_pick.h"
 #include "tex_stage.h"
 #include "gcn_tile.h"
 #include <stdatomic.h>
@@ -2193,7 +2194,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
 static int res_raised(void);
 static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
     if (tw >= tg->w && th >= tg->h) return tg->view;
-    int whole = res_raised() && tw * 10 >= tg->w * 7 && th * 10 >= tg->h * 7;
+    int whole = target_raised_whole(tg->w, tg->h, tw, th, res_raised());
     if (tg->w >= 1024 && tg->h >= 512) {
         static int logged;
         if (logged < 30) {
@@ -2246,6 +2247,28 @@ static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
 }
 
 static VkFormat tex_format(u32 dfmt, u32 nfmt, u32* bpe, u32* blk);
+
+// The target a 2D texture reads. The game uses the same memory for a full-size and a half-size target within a frame,
+// so the newest one can have another size and row length than the texture: then it is the one with the texture's own.
+// (Taking the newest showed the upper left quarter of a full-size picture, enlarged, in the near blur.)
+static Target* sampled_target(u64 base, const u32 t[8]) {
+    Target* newest = find_target(base);
+    u32 pitch = ((t[4] >> 13) & 0x3fff) + 1, w = (t[2] & 0x3fff) + 1, h = ((t[2] >> 14) & 0x3fff) + 1;
+    if (!newest || target_newest_fits(newest->kw, newest->w, newest->h, pitch, w, h, res_raised())) return newest;
+    Target* own = NULL;
+    for (int i = tg_at(base, 0); i >= 0; i = tg_at(base, i + 1)) {
+        Target* c = &D.tg[i];
+        if (c->kw == pitch && c->w == w && c->h == h && !c->fresh && (!own || c->stamp > own->stamp)) own = c;
+    }
+    if (!own) return newest;
+    static int said;
+    if (said < 10) {
+        said++;
+        d1_log("[target] texture %ux%u at 0x%010lx reads the target of its own size, not the newer %ux%u one", w, h, base, newest->w, newest->h);
+    }
+    return own;
+}
+
 // The SDK's image-copy compute shader (image_load from one texture, image_store into another):
 // done as a GPU copy from the source render target into a target at the destination's address,
 // which later draws sample like any other target. Returns 0 when the copy was recorded.
@@ -2258,7 +2281,7 @@ int d1_draw_copy_rect(const u32 src[8], const u32 dst[8], u32 sx, u32 sy, u32 dx
     // the GPU uses 40-bit addresses: the T#'s top base-address bits can carry flags (0x40.. seen)
     u64 sa = (((u64)src[0] | (u64)(src[1] & 0xff) << 32) << 8) & ((1ull << 40) - 1);
     u64 da = (((u64)dst[0] | (u64)(dst[1] & 0xff) << 32) << 8) & ((1ull << 40) - 1);
-    Target* st = find_target(sa);
+    Target* st = sampled_target(sa, src);
     u32 bpe, blk;
     VkFormat df = tex_format((dst[1] >> 20) & 0x3f, (dst[1] >> 26) & 0xf, &bpe, &blk);
     u32 dw = (dst[2] & 0x3fff) + 1, dh = ((dst[2] >> 14) & 0x3fff) + 1;
@@ -3637,7 +3660,7 @@ static VkImageView texture_view(const GcnResource* r, const u32 t[8]) {
     int ph = type == 8 ? 0 : type == 10 ? 2 : type == 11 ? 3 : type == 12 ? 4 : type == 13 ? 5 : 1;
     if (ph == 1) {
         u64 base = ((u64)t[0] | (u64)(t[1] & 0xff) << 32) << 8;
-        Target* tg = find_target(base);
+        Target* tg = sampled_target(base, t);
         if (tg && !tg->fresh) sample_sync(tg);
         if (tg && !tg->fresh) return target_swizzled(tg, target_region_view(tg, (t[2] & 0x3fff) + 1, ((t[2] >> 14) & 0x3fff) + 1), t[3]);
     }
