@@ -49,6 +49,7 @@ if "%FAKE_MODE%"=="ready" (echo d1-relay: ready session=s-4242 slot=3& echo d1-r
 if "%FAKE_MODE%"=="items" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items port=%FAKE_ITEMS_PORT%& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
 if "%FAKE_MODE%"=="noitems" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items not offered& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
 if "%FAKE_MODE%"=="nobind" (echo d1-relay: ready session=s-4242 slot=3& echo d1-relay: items cannot bind& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
+if "%FAKE_MODE%"=="moved" (echo d1-relay: moved 80=20180& echo d1-relay: moved 8080=28180& echo d1-relay: ready session=s-4242 slot=3& (for /L %%i in (1,1,60) do ping -n 2 127.0.0.1 >nul)& exit /b 0)
 if "%FAKE_MODE%"=="refused" (echo d1-relay: refused: tester key not accepted& exit /b 3)
 if "%FAKE_MODE%"=="bind" (echo d1-relay: cannot bind 10.77.0.2:443: address in use 1>&2& exit /b 2)
 if "%FAKE_MODE%"=="denied" (echo d1-relay: cannot bind 127.77.0.2:80: Access denied. ^(os error 10013^) 1>&2& exit /b 2)
@@ -167,7 +168,7 @@ class FakeRelay(unittest.TestCase):
             "$p = [int](Get-Content (Join-Path $env:RUN_DIR 'relay.pid')); \"ALIVE=$([bool](Get-Process -Id $p -ErrorAction SilentlyContinue))\"")
         drv = self.tmp / 'driver.ps1'
         drv.write_text(EXTRACT + body, encoding='utf-8')
-        env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Start-D1Relay,Get-D1RelayLabWords,Format-RelayArg,Get-D1BindHint,Test-D1Wine,Get-D1RelayItemsResult,Sync-D1RelayItems', 'D1_TEST_PATHS': str(PATHS), 'FAKE_EXE': str(self.exe),
+        env = {'D1_TEST_SRC': str(BOOT), 'D1_TEST_FUNCS': 'Start-D1Relay,Get-D1RelayLabWords,Format-RelayArg,Get-D1BindHint,Test-D1Wine,Get-D1RelayItemsResult,Sync-D1RelayItems,Get-D1MovedPorts', 'D1_TEST_PATHS': str(PATHS), 'FAKE_EXE': str(self.exe),
                'KEY_FILE': str(self.key), 'REL': release, 'RUN_DIR': str(self.run_dir), 'FAKE_MODE': mode,
                'FAKE_ARGS': str(self.args), 'FAKE_ITEMS_PORT': '50123'}
         r = run_pwsh(['-File', str(drv)], env)
@@ -203,6 +204,14 @@ class FakeRelay(unittest.TestCase):
         for more in ("", " '127.77.0.2' 0", " '127.77.0.2'"):
             self.start('ready', release='0.1.4', more=more)
             self.assertNotIn('--low-port-offset', self.args.read_text(), more)
+
+    def test_moved_ports_are_asked_for_only_when_the_game_can_be_told_and_are_said_plainly(self):
+        out = self.start('moved', more=" '127.77.0.2' 0 0 0 $true")
+        self.assertIn('port 80 is used by another program; Destiny uses 20180 instead', out)
+        self.assertIn('port 8080 is used by another program; Destiny uses 28180 instead', out)
+        self.assertTrue(self.args.read_text().strip().endswith('--move-taken-ports'))
+        self.start('ready', more=" '127.77.0.2' 0 0 0 $false")
+        self.assertNotIn('--move-taken-ports', self.args.read_text())
 
     def test_the_activity_is_passed_to_the_relay_only_when_given(self):
         self.start('ready', release='0.1.4', more=" '' 0 168")

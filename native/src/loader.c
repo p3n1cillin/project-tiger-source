@@ -1291,6 +1291,7 @@ static const char* emu_style_start(int argc, char** argv) {
     const char* host = getenv("D1_NET_CONTAINED");
     if (host && *host) {
         if (!getenv("D1_NET_REDIRECT")) _putenv_s("D1_NET_REDIRECT", host);
+        if (d1_net_moved_init()) die("D1_NET_MOVED_PORTS is not P=Q[,P=Q...] (ports 1-65535, up to 16, none twice)");
         d1_log("D1 contained network: %s -> %s", getenv("D1_GUEST_IP") ? getenv("D1_GUEST_IP") : "10.77.0.2", host);
     }
     return upd;

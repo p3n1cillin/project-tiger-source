@@ -677,6 +677,7 @@ PY
 # ports; RELAY80 says whether root socat relays carry the guest's 80 and 443 to the relay's 20080 and 20443 (a program that is not
 # root cannot bind a specific address below 1024 on macOS, so the relay always listens above and the emulator or socat bridges).
 NET=lab; HOST_IP="$LAB_IP"; EMU_OFFSET=0; RELAY80=1
+MOVED_PORTS=''   # P=Q[,...]: the ports another program holds, which the relay opened elsewhere
 emu_has() { [[ -f "$D1_EMU/shadps4" ]] && grep -aq -- "$1" "$D1_EMU/shadps4"; }
 choose_net() {
     local want="${D1_MAC_NET:-auto}"
@@ -759,6 +760,15 @@ relay_peer_now() { # $1 = the run folder
     l="${l%$'\r'}"; l="${l%"${l##*[![:space:]]}"}"
     [[ "$l" =~ ^d1-relay:\ peer\ address=(10\.78\.0\.([1-9]|1[0-2]))\ player=([A-Za-z0-9_-]{1,16})$ ]] || return 0
     printf '%s %s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]}"
+}
+# "d1-relay: moved P=Q" lines (before `ready`): sets MOVED_PORTS and says each one.
+take_moved_ports() { # $1 = the run folder
+    local m
+    MOVED_PORTS=''
+    for m in $(sed -n 's/^d1-relay: moved \([0-9]\{1,5\}=[0-9]\{1,5\}\)[[:space:]]*$/\1/p' "$1/relay.log" 2>/dev/null); do
+        say "port ${m%=*} is used by another program; Destiny uses ${m#*=} instead"
+        MOVED_PORTS="${MOVED_PORTS:+$MOVED_PORTS,}$m"
+    done
 }
 TOGETHER_UNSUPPORTED="Our servers can't do Play together yet. Try again later."
 # Play together, on Our servers' set or the Test servers' own.
@@ -843,6 +853,9 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     _d1_relay_args+=(--low-port-offset "$LOW_PORT_OFFSET" --loop-ports 31313,31315)
     if [[ "$NET" == contained ]]; then _d1_relay_args+=(--lab-addr "$CONTAINED_HOST"); fi
     [[ -z "$activity" ]] || _d1_relay_args+=(--activity "$activity")
+    # A port another program holds: the relay opens a free one instead, for an emulator that can be told. Not beside the socat
+    # relays: they forward to the fixed 20080 and 20443.
+    if [[ "$NET" == contained ]] && (( ! RELAY80 )) && emu_has D1_NET_MOVED_PORTS; then _d1_relay_args+=(--move-taken-ports); fi
     # The address is on d1-relay's own command line and nowhere else.
     "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
@@ -882,6 +895,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
         need_own_address "${peer%% *}"
         export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"    # the game's address there; the name it signs in as (set_npid)
     fi
+    take_moved_ports "$out"
     say "relay ready (${line#d1-relay: ready }; network: $NET). Starting the game; press X at the title."
     start_emulator_hosted "$out" "$out/profile/emulator.env"
     if [[ "$NET" == contained ]]; then confirm_contained "$out"; fi
@@ -990,6 +1004,7 @@ start_emulator_hosted() {
       else
           unset D1_NET_CONTAINED D1_NET_HOSTS D1_NET_LOW_PORT_OFFSET
       fi
+      if [[ -n "${MOVED_PORTS:-}" ]]; then export D1_NET_MOVED_PORTS="$MOVED_PORTS"; else unset D1_NET_MOVED_PORTS; fi
       env | grep -E '^(D1_|VK_|SDL_)' | grep -Ev '^(D1_PLAYER_NAME|D1_NET_SELF)=' | sort > "$run/emulator-environment.txt"
       exec ./shadps4 --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$run/emulator.log" 2>&1 &

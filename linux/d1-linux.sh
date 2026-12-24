@@ -181,6 +181,7 @@ emu_has() { [[ -f "$EMU_GREP" ]] && grep -aq -- "$1" "$EMU_GREP"; }
 
 # Which network the emulator runs on: contained (its own, no root) or lab (alias + hosts redirects, net-up).
 NET=lab; OFFSET=0; HOST_IP="$LAB_IP"
+MOVED_PORTS=''   # P=Q[,...]: the ports another program holds, which the relay opened elsewhere
 choose_net() { # $1 = local (This PC: auto means lab) or hosted (auto means contained when the emulator has it)
     local want="${D1_LINUX_NET:-auto}" kind="${1:-local}"
     [[ "$want" != auto || "$kind" != local ]] || want=lab
@@ -607,11 +608,22 @@ start_emulator() {
       else
           unset D1_NET_CONTAINED D1_NET_HOSTS D1_NET_LOW_PORT_OFFSET
       fi
+      if [[ -n "${MOVED_PORTS:-}" ]]; then export D1_NET_MOVED_PORTS="$MOVED_PORTS"; else unset D1_NET_MOVED_PORTS; fi
       env | grep -E '^(D1_|VK_|SDL_)' | grep -Ev '^(D1_PLAYER_NAME|D1_NET_SELF)=' | sort > "$run/emulator-environment.txt"
       exec "$EMU_EXE" --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$run/emulator.log" 2>&1 &
     EMU_PID=$!
     pids+=("$EMU_PID")
+}
+
+# "d1-relay: moved P=Q" lines (before `ready`): sets MOVED_PORTS and says each one.
+take_moved_ports() { # $1 = the run folder
+    local m
+    MOVED_PORTS=''
+    for m in $(sed -n 's/^d1-relay: moved \([0-9]\{1,5\}=[0-9]\{1,5\}\)[[:space:]]*$/\1/p' "$1/relay.log" 2>/dev/null); do
+        say "port ${m%=*} is used by another program; Destiny uses ${m#*=} instead"
+        MOVED_PORTS="${MOVED_PORTS:+$MOVED_PORTS,}$m"
+    done
 }
 
 # The emulator must say it has the contained network, or it is stopped (its own refusals would otherwise go unseen).
@@ -1070,6 +1082,8 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     if [[ "$NET" == contained ]]; then _d1_relay_args+=(--lab-addr "$CONTAINED_HOST" --loop-ports 31313,31315); fi
     if (( OFFSET > 0 )); then _d1_relay_args+=(--low-port-offset "$OFFSET"); fi
     [[ -z "$activity" ]] || _d1_relay_args+=(--activity "$activity")
+    # A port another program holds: the relay opens a free one instead, for an emulator that can be told.
+    if [[ "$NET" == contained ]] && emu_has D1_NET_MOVED_PORTS; then _d1_relay_args+=(--move-taken-ports); fi
     # The launcher's port for the item manager on our servers (D1_LAUNCHER_ITEMS_PORT); an old answer in this folder is never this relay's.
     local items_port="${D1_LAUNCHER_ITEMS_PORT:-}"
     [[ "$items_port" =~ ^[0-9]{4,5}$ ]] && (( items_port >= 1024 && items_port <= 65535 )) || items_port=""
@@ -1106,6 +1120,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
         [[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"
         export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"    # the game's address there; the name it signs in as (set_npid)
     fi
+    take_moved_ports "$out"
     say "relay ready (${line#d1-relay: ready }; network: $NET). Starting the game; press X at the title."
     if [[ -n "$items_port" ]]; then
         # The items line follows `ready` at once; none within 2 s (an older relay client prints no line) means none.

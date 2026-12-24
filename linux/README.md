@@ -188,6 +188,9 @@ The script reads the emulator's binary for `D1_NET_CONTAINED` and `D1_NET_LOW_PO
 | has `D1_NET_CONTAINED` only | contained, ports 80 and 443 as they are | `net-up ports` once |
 | neither (an older build) | the lab network: `10.77.0.2` on `lo` and `/etc/hosts` redirects | `net-up` once |
 
+An emulator that also reads `D1_NET_MOVED_PORTS` gets one more thing on the contained network: when another program holds one
+of the relay's ports, the relay opens a free one (`--move-taken-ports`), the script says which, and the game is told.
+
 That table is `hosted` with `auto`. `run` with `auto` always takes the last row (the lab network, `net-up` first; it stops with
 that hint when `net-up` has not been run), because the contained network for local servers is **untested**: the Windows boot
 uses it for hosted play only (`Start-D1ContainedBoot.ps1:315`), it refuses This PC under Wine without the lab network (`Start-D1ContainedBoot.ps1:328-331`), and macOS uses the lab network too.

@@ -251,7 +251,8 @@ build/check/win_compat_test.exe: CHECK_EXTRA := -fno-asynchronous-unwind-tables
 build/check/udp_reset_test.exe: CHECK_SOURCES := src/win_net.c
 build/check/udp_reset_test.exe: src/win_net.c src/win32/netcompat.h
 build/check/rules_test$(CHECK_SUFFIX): src/d1rules.h
-build/check/net_bind_test: src/hle_net.c src/d1.h
+build/check/net_bind_test: src/hle_net.c src/d1.h src/d1_moved.h
+build/check/net_moved_test$(CHECK_SUFFIX): src/d1_moved.h
 build/check/net_bind_test: CHECK_LIBS := -pthread -ldl
 build/check/gcn_image_test$(CHECK_SUFFIX): CHECK_SOURCES := $(XLATE)
 build/check/gcn_image_test$(CHECK_SUFFIX): src/gcn_translate.h src/spirv.h src/gcn.h $(XLATE)

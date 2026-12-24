@@ -14,7 +14,7 @@ the relay only moves bytes. The launcher starts this client for hosted sessions.
 d1-relay client --url wss://HOST/relay/v1 (--key-file PATH | env D1_RELAY_KEY) \
     --install-id UUID --release STR --session orbit|mission1|tower \
     [--lab-addr 10.77.0.2] [--loop-addr 127.0.0.1] [--launcher-version V] \
-    [--ports allowlist.json] [--port-offset N] [--low-port-offset N] [--loop-ports 31313,31315] \
+    [--ports allowlist.json] [--port-offset N] [--low-port-offset N] [--move-taken-ports] [--loop-ports 31313,31315] \
     [--activity N] [--items-port PORT]
 ```
 
@@ -30,12 +30,18 @@ offset. Streams are still tagged with the original port, so the server side is u
 client listens on `127.0.0.1:PORT` (that address only) and carries each connection as one items stream
 to the tester's own server set. If the server does not offer it, the client does not listen and logs
 one line saying so.
-Bind failures print `d1-relay: cannot bind <addr>:<port>: <err>` to stderr and exit with code 2.
+`--move-taken-ports` (default off) is for a PC where another program holds one of the ports: each allowlisted
+port P that cannot be bound, on any address or protocol that needs it, is bound instead at one host port
+Q = 20000 + (P % 10000) + 100*i (i = 1..20, the first that binds everywhere), and said before `ready`. The
+boot scripts then set `D1_NET_MOVED_PORTS=P=Q[,...]` for a game that reads it, and pass the flag only then.
+Bind failures (with the flag: no Q binds either) print `d1-relay: cannot bind <addr>:<port>: <err>` to stderr and exit with code 2.
 
 Client stdout lines:
 
 - `d1-relay: ready session=<s> slot=<n>` once, after the first successful handshake
 - `d1-relay: refused: <error>` then exit 3
+- With `--move-taken-ports`, before `ready`: `d1-relay: moved P=Q`, one line per moved port (P the game's own
+  port, before any offset; Q the host port)
 - `d1-relay: ended: <text>` then exit 4: the server closed the session on purpose and the client does not
   reconnect (see "Close codes")
 - `d1-relay: reconnecting` before each retry (backoff 1, 2, 4 ... 30 s; local streams are closed)

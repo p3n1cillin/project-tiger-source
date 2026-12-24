@@ -59,6 +59,7 @@ class P { static int Main(string[] a) {
   if (mode == "unknownsession") { Console.WriteLine("d1-relay: refused: unknown session"); return 3; }
   string peer = Environment.GetEnvironmentVariable("FAKE_PEER");
   if (!string.IsNullOrEmpty(peer)) Console.WriteLine(peer);
+  if (Environment.GetEnvironmentVariable("FAKE_MOVED") == "1" && string.Join(" ", a).Contains("--move-taken-ports")) Console.WriteLine("d1-relay: moved 8080=28180");
   Console.WriteLine("d1-relay: ready session=s-4242 slot=3");
   Thread.Sleep(120000); return 0; } }
 '''
@@ -79,7 +80,7 @@ class P { [STAThread] static int Main(string[] a) {
   string seen = Environment.GetEnvironmentVariable("FAKE_EMU_SEEN");
   if (!string.IsNullOrEmpty(seen)) {
     string t = "pid=" + System.Diagnostics.Process.GetCurrentProcess().Id + "\n";
-    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE", "D1_NET_SELF" })
+    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE", "D1_NET_SELF", "D1_NET_MOVED_PORTS" })
       t += k + "=" + (Environment.GetEnvironmentVariable(k) ?? "<unset>") + "\n";
     File.WriteAllText(seen, t);
   }
@@ -168,6 +169,8 @@ class Base(unittest.TestCase):
         cls.relay_exe = compile_exe(RELAY_CS, t / 'd1-relay.exe')
         cls.emu_plain = compile_exe(EMU_CS, t / 'emu-plain.exe', refs=EMU_REFS)
         cls.emu_capable = compile_exe(EMU_CS, t / 'emu-capable.exe', capable=True, refs=EMU_REFS)
+        cls.emu_moving = t / 'emu-moving.exe'
+        cls.emu_moving.write_bytes(cls.emu_capable.read_bytes() + b'D1_NET_MOVED_PORTS\0')
 
     @classmethod
     def tearDownClass(cls):
@@ -558,6 +561,20 @@ class ContainedBoot(BootBase):
         self.assertEqual(r.returncode, 0, out)
         self.assert_address_only_in_relay_args(out)
         self.assertIn('url_in_env=False', self.relay_env.read_text())   # not even the relay's environment has it
+
+    def test_moved_ports_reach_an_emulator_that_knows_them_and_no_other(self):
+        ambient = {'D1_NET_MOVED_PORTS': '1=2', 'FAKE_MOVED': '1'}
+        r, out = self.boot(self.emu_moving, extra_env=ambient)
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn('--move-taken-ports', self.args_file.read_text())
+        self.assertIn('D1_NET_MOVED_PORTS=8080=28180', self.seen.read_text())
+        self.assertIn('port 8080 is used by another program; Destiny uses 28180 instead', out)
+
+    def test_an_emulator_without_moved_ports_is_started_as_before(self):
+        r, out = self.boot(self.emu_capable, extra_env={'D1_NET_MOVED_PORTS': '1=2', 'FAKE_MOVED': '1'})
+        self.assertEqual(r.returncode, 0, out)
+        self.assertNotIn('--move-taken-ports', self.args_file.read_text())
+        self.assertIn('D1_NET_MOVED_PORTS=<unset>', self.seen.read_text())
 
     def test_an_older_emulator_takes_the_lab_network_as_before(self):
         r, out = self.boot(self.emu_plain)
