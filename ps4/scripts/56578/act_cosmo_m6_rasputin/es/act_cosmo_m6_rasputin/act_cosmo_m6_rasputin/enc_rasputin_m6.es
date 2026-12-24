@@ -104,9 +104,7 @@ def wait_fall(boss):
 
 # stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
-    o_door_minions02.create()
     o_door_minions02.set_device_position(1)
-    o_door_minions01.create()
     o_door_minions01.set_device_position(1)
 
 def begin_boss():
@@ -123,3 +121,10 @@ def boss_cleared():
 def open_recorded_3():
     o_core_lights.create()
     o_core_lights.set_device_position(1)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_door_minions01.create()
+    o_door_minions01.set_device_position(1)
+    o_door_minions02.create()
+    o_door_minions02.set_device_position(1)

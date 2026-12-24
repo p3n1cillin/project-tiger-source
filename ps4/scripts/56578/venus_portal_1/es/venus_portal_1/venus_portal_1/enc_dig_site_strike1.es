@@ -171,7 +171,6 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def begin():
-    strike_door_device.create()  # stands shut until the dig site's last squads are down
     sc_dig.wake()
 
 script sc_dig():
@@ -188,3 +187,8 @@ script sc_dig():
 
 def door_open():
     return open
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    strike_door_device.create()
+    strike_door_device.set_device_position(1)

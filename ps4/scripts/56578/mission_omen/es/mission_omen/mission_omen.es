@@ -50,8 +50,10 @@ mission_omen_mission3 goto_wall_phase
 mission_omen_mission4 activate_rupture_phase
 mission_omen_mission5 contain_rupture_phase
 mission_omen_mission6 kill_gatekeeper_phase
+encounter_handle bundle_14d44d70
 
 @startup()
 script ss_mission_omen():
+    bundle_14d44d70.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

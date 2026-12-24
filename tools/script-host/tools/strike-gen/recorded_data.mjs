@@ -879,6 +879,36 @@ export const RECORDED = {
   },
 };
 
+// Passage objects (teleporters, lifts, warp gates, portals, bridges) and doors the original has at position 1 only, which
+// a recording of the original has from the moment the area loads: made as the mission starts (recorded.mjs). Each row is
+// [world, bundle, rows made, rows made and set to position 1].
+export const AT_AREA = [
+  ["act_cosmo_m6_rasputin", 0x60aa1f18, "", "o_door_minions01 o_door_minions02"],
+  ["act_mars_m03_penthouse", 0x338ed9cb, "", "o_dummy_dn_ele_door_ne o_dummy_dn_ele_door_nw o_dummy_dn_ele_door_se o_dummy_dn_ele_door_sw o_dummy_door_low o_dummy_up_ele_door_se"],
+  ["act_moon_m5_strength", 0x43f9e8c3, "", "o_gate_blocker o_gate_exit o_gate_intro"],
+  ["act_moon_m7_selection", 0x7da1d57c, "", "o_gate_intro o_gate_rush o_gate_selection o_gate_selection_b"],
+  ["cosmo_portal_2", 0x5485bb38, "", "o_basement_door01"],
+  ["mars_portal_2", 0x866b68df, "o_gate_teleport_large_start o_gate_teleport_start o_gate_teleport_start2 o_gate_teleport_start3", ""],
+  ["mars_portal_2_com01", 0x866b68df, "o_gate_teleport_large_start o_gate_teleport_start o_gate_teleport_start2 o_gate_teleport_start3", ""],
+  ["mars_portal_3", 0x66dc83e1, "", "o_door_hypogeum o_door_lowergarden"],
+  ["mars_portal_3", 0x8ea7860a, "vex_warp_gate_portal_a_1", ""],
+  ["mars_portal_3_com01", 0xd50aa1c1, "vex_warp_gate_portal_a_1", ""],
+  ["mission_deja", 0xc1381be8, "teleporter_object", ""],
+  ["mission_elevator", 0x9d6d5f70, "specops_ball_elevator_a.o_elevator specops_ball_elevator_b.o_elevator specops_ball_elevator_c.o_elevator", ""],
+  ["mission_omen", 0x14d44d70, "pf_gateway.gateway_object", ""],
+  ["mission_paradox", 0xed748528, "teleporter_destination_objects[0] teleporter_destination_objects[1] teleporter_destination_objects[2] teleporter_source_object", ""],
+  ["mission_topknot", 0x71a2d9c5, "wall_gateway.gateway_object", ""],
+  ["mission_topknot", 0xe57d6be6, "tower_gateway.gateway_object tower_gateway1_destination tower_gateway2_destination tower_gateway3_destination tower_gateway_source", ""],
+  ["mission_topknot", 0xefe9269e, "bridge00 bridge01 bridge02 bridge03 bridge04", ""],
+  ["mission_touchdown", 0x9e7d3c02, "core_gateway.o_core_gateway", ""],
+  ["quest_hydrogen", 0xc16fc9ec, "teleporter_object", ""],
+  ["strike_reliquary", 0xd420fc29, "", "o_crypt_entrance_door"],
+  ["strike_tracker", 0xebdaafc6, "vex_mega_warpgate.warpgate_large_animated", ""],
+  ["strike_vampire", 0x26f3186d, "", "o_gate_rush"],
+  ["strike_vampire", 0xb4046ff3, "o_teleporter_destination o_teleporter_destination_1 o_teleporter_destination_2 o_teleporter_gravlift o_teleporter_illum o_teleporter_phantom", ""],
+  ["venus_portal_1", 0x5de7d8e2, "", "strike_door_device"],
+];
+
 // Door rows a script makes and never orders: a recording of the original that runs past the step has them at position 0 only.
 // On some of them 1 raises a wall across the way.
 export const AT_REST = {

@@ -7,6 +7,7 @@
 # class.
 
 device d_door_bottom
+object o_elevator
 
 def open_bottom():
     d_door_bottom.set_device_position(1)

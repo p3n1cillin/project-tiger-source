@@ -47,8 +47,10 @@ act_moon_m7_selection_mission2 moon_m7_phase_selection
 act_moon_m7_selection_mission3 moon_m7_phase_selection_hall
 act_moon_m7_selection_mission4 moon_m7_phase_selection_boss
 act_moon_m7_selection_mission5 moon_m7_phase_selection_final
+encounter_handle enc_strength_m7
 
 @startup()
 script ss_act_moon_m7_selection():
+    enc_strength_m7.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

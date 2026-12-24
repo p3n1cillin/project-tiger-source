@@ -277,7 +277,6 @@ def wait_fall(boss):
 
 def begin_fodder():
     # the way into the crypt: stand-in, opened as the phase that walks in starts and never shut
-    o_crypt_entrance_door.create()
     o_crypt_entrance_door.set_device_position(1)
     sc_fodder.wake()
 
@@ -350,3 +349,8 @@ def lights_out():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_stage1_minigunners.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_crypt_entrance_door.create()
+    o_crypt_entrance_door.set_device_position(1)

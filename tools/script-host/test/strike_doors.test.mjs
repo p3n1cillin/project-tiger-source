@@ -15,11 +15,13 @@ const file = (world, name) => readFileSync(resolve(SCRIPTS, world, "es", world, 
 const DOORS = [
   ["venus_portal_2", "venus_portal_2_mission4.esp", ["o_fallen_door"]],
   ["venus_portal_2_redux", "venus_portal_2_redux_mission4.esp", ["o_fallen_door"]],
-  ["strike_reliquary", "enc_crypt_reliquary.es", ["o_crypt_entrance_door"]],
   ["mars_portal_3_com01", "enc_uppergarden_portal3_com01.es", ["o_door_lowergarden", "o_door_hypogeum", "o_door_x1", "o_door_y1"]],
 ];
 
 describe("strike doors", () => {
+  it("strike_reliquary makes its crypt entrance open as the mission starts, as recorded", () => {
+    assert.match(file("strike_reliquary", "enc_crypt_reliquary.es"), /def make_area\(\):\r?\n(    .*\r?\n)*    o_crypt_entrance_door\.create\(\)\r?\n    o_crypt_entrance_door\.set_device_position\(1\)/);
+  });
   for (const [world, name, doors] of DOORS) {
     it(`${world} creates and opens ${doors.join(", ")}`, () => {
       const text = file(world, name);

@@ -10,6 +10,10 @@
 @activity_bundle(0xe57d6be6)
 device tower_arena_door_device
 mission_topknot_gate tower_gateway
+object tower_gateway1_destination
+object tower_gateway2_destination
+object tower_gateway3_destination
+object tower_gateway_source
 
 def arm_squad(sq):
     pass
@@ -64,3 +68,11 @@ def rest_gateway():
 
 def open_gateway():
     tower_gateway.move(1)
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    tower_gateway.gateway_object.create()
+    tower_gateway1_destination.create()
+    tower_gateway2_destination.create()
+    tower_gateway3_destination.create()
+    tower_gateway_source.create()

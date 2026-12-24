@@ -201,3 +201,7 @@ script sc_assault():
 
 def assault_cleared():
     return assault_done
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    wall_gateway.gateway_object.create()

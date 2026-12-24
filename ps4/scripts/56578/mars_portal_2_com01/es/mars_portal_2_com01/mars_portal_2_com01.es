@@ -46,8 +46,10 @@ mars_portal_2_com01_mission4 phase03_gatehouse_outer_tank_com01
 mars_portal_2_com01_mission5 phase04_tank_goto_com01
 mars_portal_2_com01_mission6 phase05_tank_commander_com01
 mars_portal_2_com01_mission7 phase06_postgame_wrapup_com01
+encounter_handle bundle_866b68df
 
 @startup()
 script ss_mars_portal_2_com01():
+    bundle_866b68df.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

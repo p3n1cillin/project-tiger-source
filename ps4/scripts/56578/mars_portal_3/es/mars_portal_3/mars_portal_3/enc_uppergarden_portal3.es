@@ -219,9 +219,7 @@ def wait_fall(boss):
 
 # stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
-    o_door_lowergarden.create()
     o_door_lowergarden.set_device_position(1)
-    o_door_hypogeum.create()
     o_door_hypogeum.set_device_position(1)
     o_door_x1.create()
     o_door_x2.create()
@@ -342,3 +340,10 @@ def cyclops_dead():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_hypo.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_door_hypogeum.create()
+    o_door_hypogeum.set_device_position(1)
+    o_door_lowergarden.create()
+    o_door_lowergarden.set_device_position(1)

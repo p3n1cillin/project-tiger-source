@@ -176,23 +176,17 @@ def thinned(sq, size, n):
 def begin_office():
     for sq in [sq_office_cabal_support1, sq_office_cabal_support2, sq_office_cabal_support3, sq_office_cabal_support4, sq_office_cabal_support5, sq_office_cabal_support6]:
         sq.set_objective(obj_atrium_m03_office)
-    o_dummy_door_low.create()
     o_dummy_door_low.set_device_position(1)
     o_dummy_up_ele_door_ne.create()
     o_dummy_up_ele_door_ne.set_device_position(0)
     o_dummy_up_ele_door_nw.create()
     o_dummy_up_ele_door_nw.set_device_position(0)
-    o_dummy_up_ele_door_se.create()
     o_dummy_up_ele_door_se.set_device_position(1)
     o_dummy_up_ele_door_sw.create()
     o_dummy_up_ele_door_sw.set_device_position(0)
-    o_dummy_dn_ele_door_sw.create()
     o_dummy_dn_ele_door_sw.set_device_position(1)
-    o_dummy_dn_ele_door_ne.create()
     o_dummy_dn_ele_door_ne.set_device_position(1)
-    o_dummy_dn_ele_door_nw.create()
     o_dummy_dn_ele_door_nw.set_device_position(1)
-    o_dummy_dn_ele_door_se.create()
     o_dummy_dn_ele_door_se.set_device_position(1)
     o_dummy_door_atrium_to_dt_portal.create()
     o_dummy_door_atrium_to_dt_portal.set_device_position(0)
@@ -344,3 +338,18 @@ script lane_atrium_up():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_office_cabal_support1.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_dummy_dn_ele_door_ne.create()
+    o_dummy_dn_ele_door_ne.set_device_position(1)
+    o_dummy_dn_ele_door_nw.create()
+    o_dummy_dn_ele_door_nw.set_device_position(1)
+    o_dummy_dn_ele_door_se.create()
+    o_dummy_dn_ele_door_se.set_device_position(1)
+    o_dummy_dn_ele_door_sw.create()
+    o_dummy_dn_ele_door_sw.set_device_position(1)
+    o_dummy_door_low.create()
+    o_dummy_door_low.set_device_position(1)
+    o_dummy_up_ele_door_se.create()
+    o_dummy_up_ele_door_se.set_device_position(1)

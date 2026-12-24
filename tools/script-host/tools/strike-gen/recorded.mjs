@@ -10,7 +10,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES } from "./recorded_data.mjs";
+import { AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
@@ -63,7 +63,7 @@ const orders = (refs, indent) => refs.flatMap((r) => [...make([r], indent), ...o
 // The orders of one bundle and phase, as a method of the bundle's script file.
 function method(text, name, lines, comment) {
   const block = `${comment}\ndef ${name}():\n${lines.join("\n")}\n`;
-  const had = new RegExp(`(?:^# recorded opening orders.*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
+  const had = new RegExp(`(?:^# (?:recorded opening orders|objects a recording).*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
   return had.test(text) ? text.replace(had, () => block) : `${text.replace(/\n+$/, "")}\n\n${block}`;
 }
 
@@ -101,7 +101,93 @@ function addHandle(text, handle) {
   return text.replace(/\n*(?=(@hard_wipe\(\)\n)?[^\n]*script init\(\))/, `\nencounter_handle ${handle}\n\n`);
 }
 
-function applyWorld(out, world, variant, sites, rows) {
+// declares a row in a script's text, giving a prefab's row (`prefix.leaf`) its class
+function writers(top, variant, bundle, rows) {
+  const kind = (full) => (rows.get(`${bundle}:${full}`) === 22 ? "device" : "object");
+  const declaration = (full, leaf) => {
+    const array = /^(.*)\[\d+\]$/.exec(leaf);
+    if (!array) return [`${kind(full)} ${leaf}`, leaf];
+    const stem = full.replace(/\[\d+\]$/, "");
+    let size = 0;
+    while (rows.has(`${bundle}:${stem}[${size}]`)) size += 1;
+    return [`static_array<${kind(full)}, ${size}> ${array[1]}`, array[1]];
+  };
+  // a prefab's row (`prefix.leaf`): the prefab's class gets the member, and `text` an instance of the class
+  const prefabMember = (text, ref, full) => {
+    const dot = ref.lastIndexOf(".");
+    const prefix = ref.slice(0, dot);
+    const cls = new RegExp(`^(\\w+) ${prefix}$`, "m").exec(text)?.[1] ?? `${variant}_rec_${prefix}`;
+    const esu = path.join(top, `${cls}.esu`);
+    if (!existsSync(esu)) writeFileSync(esu, `${HDR}#\n# es\\${variant}\\${cls}.esu\n#\n# The rows ${prefix}.* that are written only to be opened.\n`);
+    edit(esu, (member) => `${declare(member.replace(/\n+$/, ""), ...declaration(full, ref.slice(dot + 1))).replace(/\n+$/, "")}\n`);
+    return declare(text, `${cls} ${prefix}`, prefix);
+  };
+  return { declaration, prefabMember };
+}
+
+const bundleFile = (dir, files, bundle, variant, why) => {
+  let file = files.get(bundle);
+  if (!file) {
+    const hex = bundle.toString(16).padStart(8, "0");
+    file = path.join(dir, `bundle_${hex}.es`);
+    writeFileSync(file, `${HDR}#\n# es\\${variant}\\${variant}\\bundle_${hex}.es\n#\n# The bundle 0x${hex}, written only for ${why}.\n\n@activity_bundle(0x${hex})\n`);
+    files.set(bundle, file);
+  }
+  return file;
+};
+
+// removes every other `<ref>.create()` of a script: a second create() makes the object anew, which the party would see
+function makeOnce(text, ref) {
+  const lines = text.split("\n");
+  let inside = "";
+  for (let i = 0; i < lines.length; i++) {
+    const head = /^(?:def|script) (\w+)\(/.exec(lines[i]);
+    if (head) inside = head[1];
+    if (inside === "make_area" || lines[i].split("#")[0].trim() !== `${ref}.create()`) continue;
+    const indent = lines[i].length - lines[i].trimStart().length;
+    const sibling = (l) => l !== undefined && l.trim() !== "" && l.length - l.trimStart().length >= indent;
+    if (sibling(lines[i - 1]) && !lines[i - 1].trimEnd().endsWith(":") || sibling(lines[i + 1])) lines.splice(i--, 1);
+    else lines[i] = `${" ".repeat(indent)}pass`;
+  }
+  return lines.join("\n");
+}
+
+// AT_AREA: a bundle's make_area(), called first by the activity's own startup script
+function applyArea(top, variant, sites, rows, files) {
+  const dir = path.join(top, variant);
+  const main = path.join(top, `${variant}.es`);
+  for (const [, bundle, shut, open] of sites) {
+    const file = bundleFile(dir, files, bundle, variant, "the objects made as the mission starts");
+    const { declaration, prefabMember } = writers(top, variant, bundle, rows);
+    const names = (list) => list.split(" ").filter(Boolean);
+    const all = [...names(shut), ...names(open)].sort();
+    const prefabs = new Set();
+    edit(file, (text) => {
+      for (const full of all) {
+        text = full.includes(".") ? prefabMember(text, full, full) : declare(text, ...declaration(full, full));
+        const dot = full.lastIndexOf(".");
+        if (dot > 0) {
+          const cls = new RegExp(`^(\\w+) ${full.slice(0, dot).replace(/[[\]]/g, "\\$&")}$`, "m").exec(text)?.[1];
+          if (cls) prefabs.add(`${cls}\n${full.slice(dot + 1)}`);
+        }
+        text = makeOnce(text, full);
+      }
+      const lines = all.flatMap((full) => [`    ${full}.create()`, ...(names(open).includes(full) ? [`    ${full}.set_device_position(1)`] : [])]);
+      return method(text, "make_area", lines, "# objects a recording of the original has from the moment the area loads: made as the mission starts");
+    });
+    for (const [cls, leaf] of [...prefabs].map((p) => p.split("\n"))) edit(path.join(top, `${cls}.esu`), (text) => makeOnce(text, leaf));
+    const stem = path.basename(file, ".es");
+    edit(main, (text) => {
+      const call = file === main ? "make_area()" : `${stem}.make_area()`;
+      const root = file === main ? text : declare(text, `encounter_handle ${stem}`, stem);
+      const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(root);
+      if (startup) return atStart(root, startup[1], [`    ${call}`]);
+      return `${root.replace(/\n+$/, "")}\n\n@startup()\nscript sc_recorded():\n    ${call}\n`;
+    });
+  }
+}
+
+function applyWorld(out, world, variant, sites, rows, area) {
   const top = path.join(out, world, "es", variant);
   const dir = path.join(top, variant);
   const root = readFileSync(path.join(top, `${variant}.es`), "utf8").replace(/\r\n/g, "\n");
@@ -128,25 +214,7 @@ function applyWorld(out, world, variant, sites, rows) {
       }
       else inBundle.push(full);
     }
-    const kind = (full) => (rows.get(`${bundle}:${full}`) === 22 ? "device" : "object");
-    const declaration = (full, leaf) => {
-      const array = /^(.*)\[\d+\]$/.exec(leaf);
-      if (!array) return [`${kind(full)} ${leaf}`, leaf];
-      const stem = full.replace(/\[\d+\]$/, "");
-      let size = 0;
-      while (rows.has(`${bundle}:${stem}[${size}]`)) size += 1;
-      return [`static_array<${kind(full)}, ${size}> ${array[1]}`, array[1]];
-    };
-    // a prefab's row (`prefix.leaf`): the prefab's class gets the member, and `text` an instance of the class
-    const prefabMember = (text, ref, full) => {
-      const dot = ref.lastIndexOf(".");
-      const prefix = ref.slice(0, dot);
-      const cls = new RegExp(`^(\\w+) ${prefix}$`, "m").exec(text)?.[1] ?? `${variant}_rec_${prefix}`;
-      const esu = path.join(top, `${cls}.esu`);
-      if (!existsSync(esu)) writeFileSync(esu, `${HDR}#\n# es\\${variant}\\${cls}.esu\n#\n# The rows ${prefix}.* that are written only to be opened.\n`);
-      edit(esu, (member) => `${declare(member.replace(/\n+$/, ""), ...declaration(full, ref.slice(dot + 1))).replace(/\n+$/, "")}\n`);
-      return declare(text, `${cls} ${prefix}`, prefix);
-    };
+    const { declaration, prefabMember } = writers(top, variant, bundle, rows);
     for (const m of new Set(inPhase.map(([k]) => k))) {
       const mine = inPhase.filter(([k]) => k === m);
       const leaves = mine.map(([, leaf, prefix]) => [leaf, VALUES[`${world}:${prefix}${leaf}`] ?? 1]);
@@ -161,12 +229,7 @@ function applyWorld(out, world, variant, sites, rows) {
     }
     if (!inBundle.length) continue;
     const hex = bundle.toString(16).padStart(8, "0");
-    let file = files.get(bundle);
-    if (!file) {
-      file = path.join(dir, `bundle_${hex}.es`);
-      writeFileSync(file, `${HDR}#\n# es\\${variant}\\${variant}\\bundle_${hex}.es\n#\n# The bundle 0x${hex}, written only for the opening orders below.\n\n@activity_bundle(0x${hex})\n`);
-      files.set(bundle, file);
-    }
+    const file = bundleFile(dir, files, bundle, variant, "the opening orders below");
     const stem = path.basename(file, ".es");
     const open = num ? `open_recorded_${num}` : "open_recorded";
     let early = [];
@@ -198,6 +261,7 @@ function applyWorld(out, world, variant, sites, rows) {
       return inMain(made, after, [`    ${stem}.${open}()`]);
     });
   }
+  applyArea(top, variant, area, rows, files);
   return missions;
 }
 
@@ -221,15 +285,15 @@ function note(out, world, sites, missions) {
 
 export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
   const exports = process.env.D1_BUNDLES_DIR ?? process.argv[2];
-  for (const world of new Set(SITES.map(([w]) => w))) {
+  for (const world of new Set([...SITES, ...AT_AREA].map(([w]) => w))) {
     const file = path.join(exports ?? "", `${world}.json`);
     if (!existsSync(path.join(out, world, "es")) || !existsSync(file)) continue;
     const rows = new Map(JSON.parse(readFileSync(file, "utf8")).bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle >>> 0}:${r.name}`, r.typeId])));
     const sites = SITES.filter(([w]) => w === world);
     let missions = [];
     // Prison of Elders has a folder of scripts for each of its levels
-    for (const variant of readdirSync(path.join(out, world, "es")).filter((v) => v.startsWith(world))) missions = applyWorld(out, world, variant, sites, rows);
-    note(out, world, sites, missions);
+    for (const variant of readdirSync(path.join(out, world, "es")).filter((v) => v.startsWith(world))) missions = applyWorld(out, world, variant, sites, rows, AT_AREA.filter(([w]) => w === world));
+    if (sites.length) note(out, world, sites, missions);
   }
 }
 
