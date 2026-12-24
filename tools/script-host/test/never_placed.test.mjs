@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// No script of any world places or waits for a group the original never placed (never-placed.tsv, tools/strike-gen/recorded.mjs).
+// No script of any world places or waits for a group the original never placed (never-placed.tsv, tools/strike-gen/never_placed.mjs).
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { NEVER_PLACED, dropNeverPlaced, neverPlacedIn } from "../tools/strike-gen/recorded.mjs";
+import { NEVER_PLACED, dropNeverPlaced, neverPlacedIn } from "../tools/strike-gen/never_placed.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578/", import.meta.url));
 const scripts = readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => /\.(es|esp)$/.test(f))

@@ -11,7 +11,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { neverPlacedIn } from "../tools/strike-gen/recorded.mjs";
+import { neverPlacedIn } from "../tools/strike-gen/never_placed.mjs";
 import { lairOrders } from "../tools/strike-gen/lair_orders.mjs";
 import { fnv1 } from "../tools/strike-gen/h.mjs";
 

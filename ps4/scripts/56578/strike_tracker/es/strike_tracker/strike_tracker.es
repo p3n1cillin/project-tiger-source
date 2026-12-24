@@ -48,8 +48,10 @@ strike_tracker_mission3 fallen_northerntides_phase
 strike_tracker_mission4 goto_tracker_phase
 strike_tracker_mission5 boss_tracker_phase
 strike_tracker_mission6 end_tracker_phase
+encounter_handle strike_tracker_northerntides
 
 @startup()
 script ss_strike_tracker():
+    strike_tracker_northerntides.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

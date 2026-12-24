@@ -19,4 +19,6 @@ import "./venus_portal_1.mjs";
 import "./readme.mjs";
 import "./readme_last3.mjs";
 import { applyArrival } from "./arrival.mjs";
+import { applyRecorded } from "./recorded.mjs";
 applyArrival();
+applyRecorded();

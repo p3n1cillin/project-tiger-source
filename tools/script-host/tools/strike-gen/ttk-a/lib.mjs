@@ -5,7 +5,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { armScript, isScriptFile } from "../arm.mjs";
 import { strikeRules } from "../goto-ends.mjs";
-import { dropNeverPlaced } from "../recorded.mjs";
+import { dropNeverPlaced } from "../never_placed.mjs";
 export const OUT = process.env.D1_STRIKE_GEN_OUT ?? resolve(dirname(fileURLToPath(import.meta.url)), "../../../../../ps4/scripts/56578");
 export const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
 export function loadWorld(w) {

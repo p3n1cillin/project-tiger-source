@@ -13,6 +13,7 @@ import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+import { recordedRows } from "./recorded_rows.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
@@ -78,6 +79,7 @@ async function orders(world) {
     bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0,
     scripts: synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles).scripts,
   });
+  const recorded = recordedRows(world, bundles);
   let phase;
   const seen = [];
   const take = (out) => {
@@ -85,6 +87,7 @@ async function orders(world) {
       if (m.type === "phase") phase = m.name;
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
+        if (recorded.has(`${c.item.bundle >>> 0}:${c.item.typeIndex}`)) continue;
         const position = (c.kind === "device" ? c.state : c.state.device)?.position; // a device row, or a placed object's device
         if (position !== undefined) seen.push([phase, c.item.bundle >>> 0, c.item.typeIndex, Math.round(position * 100) / 100]);
       }

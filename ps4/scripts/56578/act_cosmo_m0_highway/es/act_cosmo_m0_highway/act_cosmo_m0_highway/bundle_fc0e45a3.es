@@ -9,11 +9,12 @@
 # drop-down, the first and second Fallen squads, the sixth drop-down, floor and right-wall squads,
 # the seventh drop-down and left-wall squads, the eighth Fallen squad, the second and third garage
 # Vandal squads, the garage melee squad and the garage exit. They are placed one after the other,
-# not waited on (ours). Not written: the 14 squads that never change in that run, the objects but
-# one (the breach controls, lights, cables, tripwires and grates), the 21 triggers, the sequences
-# and the performances: that run does not show them change or nothing says what places them. The
-# class's weapon chest (o_chest_primary_weapon) is created as the breach begins (ours: that run
-# does not show it change).
+# not waited on (ours). Not written: the 14 squads that never change in that run, the other
+# objects but one (the cables among them; the tripwires and floor grates; the breach controls and
+# lights are only opened, see below), the 21 triggers, the sequences and the performances: that
+# run does not show them change or nothing says what places them. The class's weapon chest
+# (o_chest_primary_weapon) is created as the breach begins (ours: that run does not show it
+# change).
 
 @activity_bundle(0xfc0e45a3)
 bool breach_done = false
@@ -35,6 +36,8 @@ squad sq_fallen_garage_vandals_3
 squad sq_fallen_garage_melee
 squad sq_fallen_garage_exit
 objective obj_breach_fallen01
+object o_breach_control
+object o_breach_gating_lights
 
 def arm_squad(sq):
     sq.set_objective(obj_breach_fallen01)
@@ -112,3 +115,10 @@ def breach_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_fallen_first_vandal.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_4():
+    o_breach_control.create()
+    o_breach_control.set_device_position(1)
+    o_breach_gating_lights.create()
+    o_breach_gating_lights.set_device_position(1)

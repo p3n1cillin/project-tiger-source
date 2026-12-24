@@ -52,6 +52,7 @@ quest_hydrogen_squadwait cw_24
 quest_hydrogen_squadwait cw_25
 quest_hydrogen_squadwait cw_26
 quest_hydrogen_squadwait cw_27
+object teleporter_object
 
 def arm_squad(sq):
     pass
@@ -287,3 +288,7 @@ def attack_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return wave00_primary_squads[0].area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    teleporter_object.create()

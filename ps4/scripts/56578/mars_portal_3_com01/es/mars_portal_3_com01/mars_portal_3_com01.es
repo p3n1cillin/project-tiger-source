@@ -40,8 +40,17 @@ mars_portal_3_com01_mission3 phase_upper_uppergarden
 mars_portal_3_com01_mission4 phase_hypogeum
 mars_portal_3_com01_mission5 phase_boss
 mars_portal_3_com01_mission6 phase_end
+device lower_garden_door
+encounter_handle enc_hypogeum_portal3_com01
 
 @startup()
 script ss_mars_portal_3_com01():
+    enc_hypogeum_portal3_com01.make_area()
+    open_recorded()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded():
+    lower_garden_door.create()
+    lower_garden_door.set_device_position(1)

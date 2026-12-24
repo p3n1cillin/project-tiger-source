@@ -3,7 +3,7 @@
 # Enemy groups no recording of the original shows placed, though the step they belong to was played: a sibling (same phase, or
 # same name apart from its numbers, or a later number of the same series) was placed. Every state row of these bundles in every
 # recording was decoded; none has a count, no member row of theirs has a generation, and no client report has one alive. "out": the scripts neither place
-# nor wait for the group (tools/strike-gen/recorded.mjs). "kept": an
+# nor wait for the group (tools/strike-gen/never_placed.mjs). "kept": an
 # exception, with its reason. Groups whose step no recording shows as played are not listed: they stay.
 # bundle	world	row	status	reason
 0x85639451	act_cosmo_m2_dome_c	sq_fallen_wave03c	out	never placed in a step that was played

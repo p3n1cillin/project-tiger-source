@@ -153,6 +153,7 @@ cosmo_portal_2_squadwait cw_52
 cosmo_portal_2_squadwait cw_53
 
 # The wait on a squad (ours, see cosmo_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object o_device_control_invisible
 def carry_mark(sq):
     if sq == sq_ground_hive01:
         cw_0.mark()
@@ -563,3 +564,8 @@ def boss_dead():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_ground_hive01.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_5():
+    o_device_control_invisible.create()
+    o_device_control_invisible.set_device_position(1)

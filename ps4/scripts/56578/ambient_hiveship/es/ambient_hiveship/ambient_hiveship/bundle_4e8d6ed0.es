@@ -35,9 +35,15 @@ ambient_hiveship_group_1 sp_enc_hi_ribs_a
 ambient_hiveship_group_1 sp_enc_hi_ribs_b
 ambient_hiveship_group_2 sp_enc_hi_rift_a
 ambient_hiveship_group_2 sp_enc_hi_rift_b
+object cabal_screen_a
+object cabal_screen_b
+object hive_console_a
+object hive_console_b
+device lz_device
 
 @startup()
 script sc_ambient():
+    open_recorded()
     sp_enc_ca_champ_fill.arm()
     sp_enc_ca_champ_w_b.arm()
     sp_enc_ca_plateau_a.arm()
@@ -263,3 +269,16 @@ script sc_sp_enc_hi_rift_b():
     while true:
         sleep_until(sp_enc_hi_rift_b.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         sp_enc_hi_rift_b.start()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded():
+    cabal_screen_a.create()
+    cabal_screen_a.set_device_position(1)
+    cabal_screen_b.create()
+    cabal_screen_b.set_device_position(1)
+    hive_console_a.create()
+    hive_console_a.set_device_position(1)
+    hive_console_b.create()
+    hive_console_b.set_device_position(1)
+    lz_device.create()
+    lz_device.set_device_position(1)

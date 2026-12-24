@@ -22,6 +22,7 @@ script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
 
 script main():
+    bundle_c2348fd9.open_recorded_3()
     sp_objective_kill.announce()
     sp_objective_kill._player_objective.nav_point_activate(ap)  # waypoint: the live capture's
     bundle_c2348fd9.open_doors()  # stand-in (ours): opened when the area's objective starts

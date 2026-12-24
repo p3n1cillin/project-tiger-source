@@ -115,6 +115,9 @@ mars_portal_3_com01_squadwait cw_39
 mars_portal_3_com01_squadwait cw_40
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+device d_original_door
+device d_taken_door
+object o_lowergarden_door
 def carry_mark(sq):
     if sq == sq_initial_vex_left_2:
         cw_1.mark()
@@ -406,3 +409,15 @@ script sc_taken_boss():
 
 def taken_boss_cleared():
     return taken_boss_done
+
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_1():
+    d_original_door.create()
+    d_taken_door.create()
+    o_lowergarden_door.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_1():
+    d_original_door.set_device_position(1)
+    d_taken_door.set_device_position(1)
+    o_lowergarden_door.set_device_position(1)

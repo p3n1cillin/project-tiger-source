@@ -23,7 +23,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { NATIVE_ROW_TYPE, STAND_IN_ROW_TYPE, types56578 } from "../src/types56578.mjs";
-import { neverPlacedIn } from "../tools/strike-gen/recorded.mjs";
+import { neverPlacedIn } from "../tools/strike-gen/never_placed.mjs";
 import { clientReporter } from "../tools/test-support/client_reports.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));

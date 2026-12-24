@@ -113,6 +113,7 @@ mars_portal_3_com01_squadwait cw_39
 mars_portal_3_com01_squadwait cw_40
 
 # The wait on a squad (ours, see mars_portal_3_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+object vex_warp_gate_portal_a_1
 def carry_mark(sq):
     if sq == sq_entry_probe:
         cw_0.mark()
@@ -372,3 +373,7 @@ script sc_boss():
 
 def boss_dead():
     return boss_done
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    vex_warp_gate_portal_a_1.create()

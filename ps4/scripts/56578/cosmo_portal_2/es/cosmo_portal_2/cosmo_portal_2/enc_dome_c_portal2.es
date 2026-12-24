@@ -441,7 +441,6 @@ def array_cleared():
     return array_done
 
 def begin_end():
-    o_basement_door01.create()
     sc_end.wake()
 
 # The last Fallen squad, then the Hive trash at the first trash volume and the
@@ -474,3 +473,8 @@ def end_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_fallen_initial01.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made as the mission starts
+def make_area():
+    o_basement_door01.create()
+    o_basement_door01.set_device_position(1)

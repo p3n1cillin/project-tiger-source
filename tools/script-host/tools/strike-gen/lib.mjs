@@ -6,7 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { armScript, isScriptFile } from "./arm.mjs";
 import { strikeRules } from "./goto-ends.mjs";
-import { dropNeverPlaced } from "./recorded.mjs";
+import { dropNeverPlaced } from "./never_placed.mjs";
 import { fnv1, load } from "./h.mjs";
 
 // the committed scripts: <repo>/ps4/scripts/56578 (this file is <repo>/tools/script-host/tools/strike-gen/lib.mjs)

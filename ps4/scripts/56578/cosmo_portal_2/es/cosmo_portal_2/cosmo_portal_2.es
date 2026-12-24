@@ -58,9 +58,11 @@ cosmo_portal_2_mission8 phase07
 object o_dome_hive_gate01
 object o_arena_door01
 object o_arena_door02
+encounter_handle enc_dome_c_portal2
 
 @startup()
 script ss_cosmo_portal_2():
+    enc_dome_c_portal2.make_area()
     print("script startup")
     o_dome_hive_gate01.create()
     o_arena_door01.create()

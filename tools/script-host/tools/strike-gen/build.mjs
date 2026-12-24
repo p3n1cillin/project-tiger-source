@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
 import { clearMarkers, mark } from "./markers.mjs";
+import { AT_REST } from "./recorded_data.mjs";
 import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, withKit, OUT, Phase, Rows, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
 
 const ind = (text, n = 4) => text.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
@@ -78,7 +79,7 @@ export function build(spec) {
         doorsOf.add(e.bundle);
         const lines = doors.map((n) => (enc.rows.arrays.has(n)
           ? `    for door in ${n}:\n        door.create()\n        door.set_device_position(1)`
-          : `    ${n}.create()\n    ${n}.set_device_position(1)`));
+          : [`    ${n}.create()`, ...(AT_REST[`${spec.world}/${e.bundle}`]?.split(" ").includes(n) ? [] : [`    ${n}.set_device_position(1)`])].join("\n")));
         doorText = `\n\n# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows\ndef open_doors():\n${lines.join("\n")}`;
         if (e.lateDoors) {
           lateOf.add(e.bundle);

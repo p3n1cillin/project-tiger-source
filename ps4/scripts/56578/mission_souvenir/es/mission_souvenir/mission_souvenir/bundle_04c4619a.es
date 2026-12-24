@@ -76,6 +76,7 @@ mission_souvenir_squadwait cw_19
 mission_souvenir_squadwait cw_20
 mission_souvenir_squadwait cw_21
 mission_souvenir_squadwait cw_22
+device battleship_device
 
 def arm_squad(sq):
     pass
@@ -319,3 +320,8 @@ def arm_teleports():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return taken_right_sniper_squad.area_entered()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+def open_recorded_4():
+    battleship_device.create()
+    battleship_device.set_device_position(1)
