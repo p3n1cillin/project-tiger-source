@@ -211,7 +211,7 @@ def boss_cleared():
     {
       bundle: MB,
       id: 0x9f24395b,
-      header: `The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door) is opened with the eye. The boss starts at its volume or after 120 s (ours), and the boss room's teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it is not known. The order and which squad belongs to which phase are ours. Not written: the bubble shield, the anti-cheese objects and the tank's teleport.`,
+      header: `The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door) is made with the eye and, as in the recording of the original, never ordered. The boss starts at its volume or after 120 s (ours), and the boss room's teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it is not known. The order and which squad belongs to which phase are ours. Not written: the bubble shield, the anti-cheese objects and the tank's teleport.`,
       body(e) {
         e.bools.push("eye_done = false", "bay_done = false", "tank_done = false", "chase_done = false", "boss_done = false", "end_done = false");
         e.trig("pt_eye_start:tv_eye_start", "hall_player_trigger:hall_trigger_volume", "overlook_player_trigger:overlook_trigger_volume", "bay_player_trigger:bay_trigger_volume", "depot_player_trigger:depot_trigger_volume", "pt_boss_trigger:tv_boss_trigger");
@@ -224,8 +224,7 @@ def boss_cleared():
         e.decl("object_filter", "of_teleport_boss");
         const escorts = [/^sq_boss_(right_vandal|right_shank|right_capt|left_dreg|left_sniper|left_maj_shank|left_capt)$/];
         return `def begin_eye():
-    o_side_door.create()
-    o_side_door.set_device_position(1)
+    o_side_door.create()  # never ordered in the recording of the original
     sc_eye.wake()
 
 script sc_eye():

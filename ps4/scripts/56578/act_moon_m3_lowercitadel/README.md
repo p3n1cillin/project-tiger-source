@@ -80,7 +80,7 @@ The test also checks that every declared member (65 of them) is a row of its bun
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - The defence is the reference's timed scan: its steps, waves and gaps are the 56578 script's, the console reaches 1 about 77 s after the use and the objective ends when it does (the reference's own end condition, a device position); no squad is waited on.
-- The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
+- The route doors and gates (`o_door*`, `o_gate*`) go to device position 1 when the first phase that lists their encounter starts its objective (`open_doors`); those a recording of the original leaves at 0 are only made (`AT_REST` in `strike-gen/recorded_data.mjs`), and each encounter's squads are pointed at its one AI objective (`set_objective`), with a task when one task of that objective is named for the squad (`set_task`, FNV-1 of the squad's name without `sq_`). Stand-ins, ours: what opens a door and what gives a squad its objective is not in the rows.
 - `o_m3_doors` stands shut until the kill starts, as one run of the live capture shows it (the other route doors are our stand-in). The scan console `o_m3_console_scan` is created with the interaction and moved by the scan script once a player has used the placement object, through the reference's own positions (0.3, then 1).
 - Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture shows them activate and says no more).
 
@@ -123,7 +123,7 @@ Ours: phase 1 ended on a spot on the way out. That wait now also ends when the c
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 93 rows are written this way, in 36 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
+(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - start of `phase_wisdom`: `o_gate_blocker`, `o_gate_exit`, `o_gate_intro`
 

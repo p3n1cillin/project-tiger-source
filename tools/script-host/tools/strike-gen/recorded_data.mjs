@@ -52,7 +52,6 @@ export const SITES = [
   ["mars_portal_3_com01", 0, 0x0423ef61, "lower_garden_door"],
   ["mars_portal_3_com01", 1, 0x0a9e846d, "d_original_door d_taken_door o_lowergarden_door", "pf_objective_lower_taken_kill.announce()"],
   ["mars_portal_3_com01", 1, 0xf61961aa, "d_door_hypogeum d_door_lowergarden", "pf_objective_lower_taken_boss.announce()"],
-  ["mars_portal_3_com01", 2, 0xf61961aa, "d_door_x1"],
   ["mission_deja", 7, 0xff0bf112, "secret_door_device"],
   ["mission_deja", 1, 0x78a23570, "o_door_dummy"],
   ["mission_destroyer", 1, 0x4e8d6ed0, "cabal_screen_a cabal_screen_b hive_console_a hive_console_b"],
@@ -880,6 +879,15 @@ export const RECORDED = {
   },
 };
 
+// Door rows a script makes and never orders: a recording of the original that runs past the step has them at position 0 only.
+// On some of them 1 raises a wall across the way.
+export const AT_REST = {
+  "act_moon_m1_launchtubes/bundle_43f9e8c0": "o_gate_exit_ketch o_gate_exit o_gate_blocker o_gate_lock01 o_gate_lock02 o_gate_lock03",
+  "act_moon_m3_lowercitadel/enc_strength_m3": "o_gate_rush o_gate_intro o_gate_selection o_gate_selection_b",
+  "act_moon_m5_strength/enc_strength_m5": "o_gate_rush o_gate_intro o_gate_selection o_gate_selection_b",
+  "mars_portal_3/enc_uppergarden_portal3": "o_door_x1 o_door_x2 o_door_y1 o_door_y2",
+};
+
 export const LEFT_OUT = {
   // whole worlds
   worlds: {
@@ -924,6 +932,7 @@ export const LEFT_OUT = {
     "a console's state, set back to 0 later in the fight": "act_cosmo_m6_rasputin:o_rasputin_controls quest_radium:o_rasputin_controls",
     "switched on and back to 0 some five minutes later": "act_mars_m05_warbase:specops_warbase_key.o_cable",
     "switched on mid-fight and off again 84 seconds later": "act_moon_m6_reactor:o_capacitor_b",
+    "on it raises a wall across the way, lowered again 84 seconds later; no step of ours is either moment": "mars_portal_3_com01:d_door_x1",
     "ordered in the secret branch's clear-ketch objective, which we do not script": "mission_deja:entrance_door_device mission_deja:exit_door_device",
     "a console the script runs; a position written before its use is not known to be harmless": "strike_overlord:o_device_control_1 strike_overlord:o_device_control_2 strike_overlord:o_device_control_3 strike_overlord:o_device_control_4 strike_overlord:o_device_control_5 strike_overlord:o_device_control_6",
     "the progress of a scan, driven through partial positions": "act_cosmo_m4_dome_c:o_terminal_invis_device",

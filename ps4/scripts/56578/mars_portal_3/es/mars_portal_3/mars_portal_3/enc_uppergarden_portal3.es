@@ -224,13 +224,9 @@ def open_doors():
     o_door_hypogeum.create()
     o_door_hypogeum.set_device_position(1)
     o_door_x1.create()
-    o_door_x1.set_device_position(1)
     o_door_x2.create()
-    o_door_x2.set_device_position(1)
     o_door_y1.create()
-    o_door_y1.set_device_position(1)
     o_door_y2.create()
-    o_door_y2.set_device_position(1)
 
 def wave(squads):
     for sq in squads:

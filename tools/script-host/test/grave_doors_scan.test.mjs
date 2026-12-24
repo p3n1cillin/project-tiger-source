@@ -1,9 +1,9 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// The World's Grave (act_moon_m3_lowercitadel): the door object o_m3_doors is moved with the four gates, and the scan console
+// The World's Grave (act_moon_m3_lowercitadel): the door object o_m3_doors is moved (the four gates are made and never moved), and the scan console
 // o_m3_console_scan goes out as a device: created as the guards go in and again when they are dead, then moved to 0.3, and to 1 as the
-// reference's scan timeline ends. The door and the console follow the 56578 reference notes; the gates are a stand-in, ours. The text tests need nothing private; the replay needs
+// reference's scan timeline ends. The door and the console follow the 56578 reference notes; the gates stay at 0, as in a recording of the original. The text tests need nothing private; the replay needs
 // the content export (D1_BUNDLES_DIR) and skips without it. Offline: the host's object rows in a script replay with the lab
 // assist. Nothing here says a door opens or a console shows in game.
 
@@ -93,7 +93,7 @@ describe("The World's Grave on the content export", { skip }, () => {
     assert.equal(scan[0], Math.fround(0.3), "the scan console starts at 0.3 when the console is used");
     assert.equal(scan.at(-1), 1, "and ends scanned");
     assert.deepEqual(scan, [...scan].sort((x, y) => x - y), "its position only rises");
-    for (const g of ["rush", "intro", "selection", "selection_b"]) assert.deepEqual(positions.get(`o_gate_${g}`), [1], `gate ${g}`);
+    for (const g of ["rush", "intro", "selection", "selection_b"]) assert.equal(positions.get(`o_gate_${g}`), undefined, `gate ${g} is never moved, as recorded`);
     assert.ok(out.some((m) => m.type === "activity_complete"), "activity_complete");
   });
 });

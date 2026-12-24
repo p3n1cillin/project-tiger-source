@@ -136,13 +136,9 @@ def wait_fall(boss):
 # stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
     o_gate_rush.create()
-    o_gate_rush.set_device_position(1)
     o_gate_intro.create()
-    o_gate_intro.set_device_position(1)
     o_gate_selection.create()
-    o_gate_selection.set_device_position(1)
     o_gate_selection_b.create()
-    o_gate_selection_b.set_device_position(1)
 
 def field(sq, task):
     sq.set_objective(obj_strength_m3)

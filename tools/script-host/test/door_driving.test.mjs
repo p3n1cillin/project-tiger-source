@@ -17,6 +17,7 @@ import { loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
+import { AT_REST } from "../tools/strike-gen/recorded_data.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
@@ -43,7 +44,9 @@ describe("script text", () => {
       const body = t.slice(t.indexOf("def open_doors():"));
       for (const d of doors) {
         const c = body.indexOf(`${d}.create()`), p = body.indexOf(`${d}.set_device_position(1)`);
-        assert.ok(c >= 0 && p > c, `${d}: create, then position 1`);
+        // a gate the recording of the original never moves is made only
+        if (AT_REST[`${world}/${enc}`]?.split(" ").includes(d)) assert.ok(c >= 0 && p < 0, `${d}: created, never ordered`);
+        else assert.ok(c >= 0 && p > c, `${d}: create, then position 1`);
         assert.match(t, new RegExp(`^object ${d}$`, "m"));
       }
     });

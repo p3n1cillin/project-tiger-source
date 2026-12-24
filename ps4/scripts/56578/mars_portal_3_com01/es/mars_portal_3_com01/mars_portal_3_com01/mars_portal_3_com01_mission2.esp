@@ -16,7 +16,6 @@ script complete(): pass
 # run, where the fight beside it was never reported cleared and the phase never ended): the place
 # trigger is armed first and the phase ends on it alone; the encounter keeps running on its own thread.
 script main():
-    enc_uppergarden_portal3_com01.open_recorded_2()
     pf_objective_gate.announce()
     enc_uppergarden_portal3_com01.begin_climb()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
