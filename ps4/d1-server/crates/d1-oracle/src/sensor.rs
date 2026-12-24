@@ -83,16 +83,15 @@ pub const TAG_AUTHORITY: u32 = 0x8080_0CF7;
 /// three `(i32, i32, f32)` channels, in a prop state's command block (`0x808007D9` / `0x80800387`
 /// `+0x20` count, `+0x30` type, `+0x40` value). Channels 0-2 at `(1, 1, 1.0)` on The Breach's
 /// control and light props open the barrier to the starter rifle (01.24 JOIN210).
-/// `0x80801732`: the family-4/type-3 inventory element, carried as a post-game reward display
-/// entry in the kind-15 scoreboard's player row (`0x808008D0`). Without it the client's codec
-/// faults on the unresolved type (a negative `memset`); with it a one-reward scoreboard image
-/// round-trips byte-identical (2,388 bits).
+/// `0x808019A8`: an item on the ACTIVITY REWARDS screen, an entry of the kind-15 scoreboard's player row
+/// (`0x808008D0`): the item's own element (`0x80801732`) and what the tile draws. A bare `0x80801732` there
+/// encodes too, but the screen reads the entry as the longer type and draws a wrong picture.
 /// `0x80800004` (a 1-byte bool) and `0x80800007` (an i32 biased by `0x80000000`): the bool and int
 /// typed values of an activity option list (`0x8080533D`; entries `{u32 name; typed value}`). The
 /// client's well-known type table (`0x1997310`, cells from `0x28DB450`, bound by `0xEE100`) maps the
 /// bool cell to `0x80800004` and the int cell (`0x28DBD70`) to `0x80800007`; a bool entry is 66 bits
 /// and round-trips byte-identical (notes/ps4-56578-ghost-option-2026-11-08.md).
-pub const TYPED_VALUE_TYPES: &[u32] = &[0x8080_279A, 0x8080_1732, 0x8080_0004, 0x8080_0007];
+pub const TYPED_VALUE_TYPES: &[u32] = &[0x8080_279A, 0x8080_1732, 0x8080_19A8, 0x8080_0004, 0x8080_0007];
 /// `0x808027E9`: an object's countdown command (bool, the timer `0x80800AB3`, bool; 56578
 /// descriptor), which the activity host writes only behind `D1_AH_SCRIPTS_OBJECT_COUNTDOWN` (#1343) or,
 /// for the activities of `D1_AH_SCRIPTS_ROWS_ACTIVITIES`, `D1_AH_SCRIPTS_SQUAD_GENERATION`.
