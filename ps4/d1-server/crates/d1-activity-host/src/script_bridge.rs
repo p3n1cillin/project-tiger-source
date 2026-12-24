@@ -4088,6 +4088,8 @@ impl ScriptBridge {
         if let Some((mh, q)) = self.interaction_link.as_ref() {
             public_row_links().forget_if(*mh, Arc::as_ptr(q) as usize);
         }
+        // That may have dropped the fireteam's size with it: the next join tells it again.
+        self.party_told = None;
         self.wipe = None;
         self.wipe_armed = false;
         self.wipe_dead = 0;
@@ -7697,6 +7699,14 @@ pub(crate) mod tests {
         let late = PublicInboxRef::default();
         public_row_links().register(HOST, &late);
         assert_eq!(late.lock().unwrap().party, Some(1), "an instance made later is told too");
+        // A new run while no public instance is alive: one made afterwards still hears the size.
+        b.on_client_message(&join(8), 165, HOST, t);
+        drop((inbox, late));
+        b.on_client_message(&join(7), 166, HOST, t);
+        b.on_client_message(&join(8), 166, HOST, t);
+        let new = PublicInboxRef::default();
+        public_row_links().register(HOST, &new);
+        assert_eq!(new.lock().unwrap().party, Some(2), "a new run keeps it");
     }
 
     #[test]

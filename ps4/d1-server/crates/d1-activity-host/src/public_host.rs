@@ -599,6 +599,8 @@ pub struct PublicRows {
     flags: Vec<u32>,
     /// The fireteam's size as the mission said it (0: not said).
     party: u8,
+    /// The fireteam has had more than one player: its size is due again like any other value, also back at 1.
+    grouped: bool,
     /// The flags or the fireteam's size are due in the player row.
     flags_pending: bool,
     /// The client's own player row: the players group's record at its membership peer slot.
@@ -685,7 +687,7 @@ impl PublicRows {
         let due: Vec<RowKey> = self.routed.iter().filter(|k| self.values.contains_key(k)).copied().collect();
         self.dirty.extend(due);
         // The failed frame's overlay consumed a pending flag update: it is due again.
-        if (!self.flags.is_empty() || self.party > 1) && self.player.is_some_and(|k| self.values.contains_key(&k)) {
+        if (!self.flags.is_empty() || self.grouped) && self.player.is_some_and(|k| self.values.contains_key(&k)) {
             self.flags_pending = true;
             self.dirty.extend(self.player);
         }
@@ -738,6 +740,7 @@ impl PublicRows {
         }
         if let Some(n) = party {
             self.party = n;
+            self.grouped |= n > 1;
             self.flags_pending = true;
         }
         self.apply_flags(host_id);
@@ -835,7 +838,7 @@ impl PublicRows {
         self.dirty.extend(self.routed.iter().filter(|k| self.values.contains_key(k)).copied());
         if let Some(image) = self.own_image() {
             let team = crate::row_encoders::bundle_team(&image).is_some_and(|t| t != -1);
-            if !self.flags.is_empty() || team || self.party > 1 {
+            if !self.flags.is_empty() || team || self.grouped {
                 self.flags_pending |= !self.flags.is_empty();
                 self.dirty.extend(self.player);
             }
