@@ -76,7 +76,9 @@ void d1_ammo_install(void) {
     const char* opt = getenv("D1_AMMO_SYNTHESIS");
     if (opt && !strcmp(opt, "0")) return;
     static const u8 prologue[6] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57};  // push rbp; mov rbp, rsp; push r15 (both)
-    if (!d1_detour(0x6B3AA0, prologue, 6, on_player_tick) || !d1_detour(0x5525E0, prologue, 6, on_item_action))
+    // Many functions start like that and fill() calls three more unchecked: an instruction only 56578 has there names the build first.
+    static const u8 display[7] = {0x41, 0xC7, 0x85, 0xF8, 0x28, 0, 0};
+    if (!d1_module_by_addr(EB + 0x7E40CF) || memcmp((void*)(EB + 0x7E40CF), display, 7) || !d1_detour(0x6B3AA0, prologue, 6, on_player_tick) || !d1_detour(0x5525E0, prologue, 6, on_item_action))
         d1_log("[ammo] synthesis not hooked: unexpected code");
     else d1_log("[ammo] an Ammo Synthesis fills its ammunition");
 }
