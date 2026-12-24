@@ -1,0 +1,345 @@
+SPDX-FileCopyrightText: Destiny Item Manager contributors (context lines) and D1 Reimagined contributors
+SPDX-License-Identifier: MIT
+
+Against https://github.com/DestinyItemManager/DIM at the commit in build.py: the page talks to the address it came from,
+needs no sign-in (it is the Guardian this page belongs to), sends nothing elsewhere (analytics, error reports, sync,
+wish lists, extra descriptions, alerts off) and says what it is. `git apply` skips this text.
+
+diff --git a/config/feature-flags.ts b/config/feature-flags.ts
+index ac7bed2..5b2cd0f 100644
+--- a/config/feature-flags.ts
++++ b/config/feature-flags.ts
+@@ -19,7 +19,7 @@ export function makeFeatureFlags(env: {
+     debugSW: !env.release,
+     // Send exception reports to Sentry.io on beta/prod only
+-    sentry: !env.dev && !env.pr,
++    sentry: false,
+     // Community-curated wish lists
+-    wishLists: true,
++    wishLists: false,
+     // Show a banner for supporting a charitable cause
+     issueBanner: false,
+@@ -31,9 +31,9 @@ export function makeFeatureFlags(env: {
+     itemFeed: true,
+     // Clarity perk descriptions
+-    clarityDescriptions: true,
++    clarityDescriptions: false,
+     // Elgato Stream Deck integration
+-    elgatoStreamDeck: true,
++    elgatoStreamDeck: false,
+     // Warn when DIM Sync is off and you save some DIM-specific data
+-    warnNoSync: true,
++    warnNoSync: false,
+     // Expose the "Automatically add stat mods" Loadout Optimizer toggle
+     loAutoStatMods: true,
+@@ -55,5 +55,5 @@ export function makeFeatureFlags(env: {
+     editInGameLoadoutIdentifiers: false,
+     // Whether to sync DIM API data instead of loading everything
+-    dimApiSync: true,
++    dimApiSync: false,
+   };
+ }
+diff --git a/src/Index.tsx b/src/Index.tsx
+index d9de038..fdec455 100644
+--- a/src/Index.tsx
++++ b/src/Index.tsx
+@@ -22,7 +22,5 @@ import { StorageBroken, storageTest } from './StorageTest';
+ import Root from './app/Root';
+ import setupRateLimiter from './app/bungie-api/rate-limit-config';
+-import { initGoogleAnalytics } from './app/google';
+ import { createLanguageObserver, initi18n } from './app/i18n';
+-import registerServiceWorker from './app/register-service-worker';
+ import { safariTouchFix } from './app/safari-touch-fix';
+ import { createWishlistObserver } from './app/wishlists/observers';
+@@ -33,10 +31,6 @@ infoLog(
+ );
+ 
+-initGoogleAnalytics();
+ safariTouchFix();
+ 
+-if ($DIM_FLAVOR !== 'dev') {
+-  registerServiceWorker();
+-}
+ 
+ setupRateLimiter();
+diff --git a/src/app/App.tsx b/src/app/App.tsx
+index 22b02ee..a41fbb4 100644
+--- a/src/app/App.tsx
++++ b/src/app/App.tsx
+@@ -146,4 +146,15 @@ export default function App() {
+         <AutoRefresh />
+         <HotkeysCheatSheet />
++        <footer style={{ textAlign: 'center', fontSize: 12, opacity: 0.7, padding: 8 }}>
++          Item manager: unofficial, based on{' '}
++          <a href="https://github.com/DestinyItemManager/DIM" target="_blank" rel="noreferrer">
++            DIM
++          </a>{' '}
++          (
++          <a href="/dim/LICENSE.txt" target="_blank" rel="noreferrer">
++            MIT licence
++          </a>
++          ). <a href="/">Back to the item manager</a>
++        </footer>
+       </ClickOutsideRoot>
+     </div>
+diff --git a/src/app/accounts/platforms.ts b/src/app/accounts/platforms.ts
+index 445690b..ad1ba28 100644
+--- a/src/app/accounts/platforms.ts
++++ b/src/app/accounts/platforms.ts
+@@ -25,28 +25,17 @@ const loadAccountsFromIndexedDBAction: ThunkResult = dedupePromise(async (dispat
+  * Load data about available accounts.
+  */
+-export const getPlatforms: ThunkResult = dedupePromise(async (dispatch, getState) => {
+-  let realAccountsPromise: Promise<readonly DestinyAccount[]> | null = null;
+-  if (!getState().accounts.loaded) {
+-    // Kick off a load from bungie.net in the background
+-    realAccountsPromise = dispatch(loadAccountsFromBungieNet());
+-  }
+-
+-  if (!getState().accounts.loadedFromIDB) {
+-    try {
+-      await dispatch(loadAccountsFromIndexedDBAction);
+-    } catch (e) {
+-      errorLog('accounts', 'Unable to load accounts from IDB', e);
+-    }
+-  }
+-
+-  if (!accountsLoadedSelector(getState()) && realAccountsPromise) {
+-    // Fall back to Bungie.net
+-    try {
+-      await realAccountsPromise;
+-    } catch (e) {
+-      dispatch(actions.error(convertToError(e)));
+-      errorLog('accounts', 'Unable to load accounts from Bungie.net', e);
+-    }
+-  }
++// Item manager: no sign-in. The one account is the Guardian this page belongs to.
++export const getPlatforms: ThunkResult = dedupePromise(async (dispatch) => {
++  const account: DestinyAccount = {
++    displayName: 'Guardian',
++    originalPlatformType: 2,
++    membershipId: '1',
++    platformLabel: 'PlayStation',
++    destinyVersion: 1,
++    platforms: [2],
++    lastPlayed: new Date(0),
++  };
++  dispatch(actions.accountsLoaded([account]));
++  dispatch(actions.setCurrentAccount(account));
+ });
+ 
+@@ -107,5 +96,5 @@ function loadPlatforms(membershipId: string): ThunkResult<readonly DestinyAccoun
+ 
+ export function logOut(): ThunkResult {
+-  return async (dispatch) => {
++  return async () => {
+     removeToken();
+     deleteDimApiToken();
+@@ -114,5 +103,5 @@ export function logOut(): ThunkResult {
+     del('accounts'); // remove saved accounts from IDB
+ 
+-    dispatch(actions.loggedOut());
++    window.location.assign('/'); // item manager: there is nothing to sign out of
+   };
+ }
+diff --git a/src/app/accounts/reducer.ts b/src/app/accounts/reducer.ts
+index 79cbc02..55004ea 100644
+--- a/src/app/accounts/reducer.ts
++++ b/src/app/accounts/reducer.ts
+@@ -53,5 +53,5 @@ const initialState: AccountsState = {
+   loaded: false,
+   loadedFromIDB: false,
+-  needsLogin: !hasValidAuthTokens(),
++  needsLogin: false,
+   needsDeveloper:
+     !DIM_API_KEY ||
+diff --git a/src/app/bungie-api/bungie-api-utils.ts b/src/app/bungie-api/bungie-api-utils.ts
+index e564201..d922db6 100644
+--- a/src/app/bungie-api/bungie-api-utils.ts
++++ b/src/app/bungie-api/bungie-api-utils.ts
+@@ -6,5 +6,5 @@ export function bungieApiUpdate(path: string, data?: Record<string, any>): HttpC
+   return {
+     method: 'POST',
+-    url: `https://www.bungie.net${path}`,
++    url: path,
+     body: data,
+   };
+@@ -14,5 +14,5 @@ export function bungieApiQuery(path: string, params?: HttpQueryParams): HttpClie
+   return {
+     method: 'GET',
+-    url: `https://www.bungie.net${path}`,
++    url: path,
+     params,
+   };
+diff --git a/src/app/bungie-api/bungie-core-api.ts b/src/app/bungie-api/bungie-core-api.ts
+index 70bc0e2..1e2f2ca 100644
+--- a/src/app/bungie-api/bungie-core-api.ts
++++ b/src/app/bungie-api/bungie-core-api.ts
+@@ -5,5 +5,4 @@ import {
+   GlobalAlert,
+ } from 'bungie-api-ts/core';
+-import { unauthenticatedHttpClient } from './bungie-service-helper';
+ 
+ /**
+@@ -11,5 +10,5 @@ import { unauthenticatedHttpClient } from './bungie-service-helper';
+  */
+ export async function getGlobalAlerts(): Promise<GlobalAlert[]> {
+-  const response = await getGlobalAlertsApi(unauthenticatedHttpClient, {});
++  const response = { Response: [] as never[] };
+   return response.Response;
+ }
+@@ -19,5 +18,5 @@ export async function getGlobalAlerts(): Promise<GlobalAlert[]> {
+  */
+ export async function getBungieNetSettings(): Promise<CoreSettingsConfiguration> {
+-  const response = await getCommonSettings(unauthenticatedHttpClient);
++  const response = { Response: undefined as never };
+   return response.Response;
+ }
+diff --git a/src/app/bungie-api/bungie-service-helper.ts b/src/app/bungie-api/bungie-service-helper.ts
+index 1c01a60..23459ae 100644
+--- a/src/app/bungie-api/bungie-service-helper.ts
++++ b/src/app/bungie-api/bungie-service-helper.ts
+@@ -7,5 +7,5 @@ import { HttpClient, HttpClientConfig } from 'bungie-api-ts/http';
+ import { throttle } from 'es-toolkit';
+ import { DimItem } from '../inventory/item-types';
+-import { FatalTokenError, fetchWithBungieOAuth } from './authenticated-fetch';
++import { FatalTokenError } from './authenticated-fetch';
+ import { API_KEY } from './bungie-api-utils';
+ import {
+@@ -53,5 +53,5 @@ export const authenticatedHttpClient = dimErrorHandledHttpClient(
+     createHttpClient(
+       rateLimitedFetch(
+-        createFetchWithNonStoppingTimeout(fetchWithBungieOAuth, TIMEOUT, notifyTimeout),
++        createFetchWithNonStoppingTimeout(fetch, TIMEOUT, notifyTimeout),
+       ),
+       API_KEY,
+diff --git a/src/app/dim-api/actions.ts b/src/app/dim-api/actions.ts
+index 28e0782..420e806 100644
+--- a/src/app/dim-api/actions.ts
++++ b/src/app/dim-api/actions.ts
+@@ -133,5 +133,5 @@ function loadGlobalSettings(): ThunkResult {
+   return async (dispatch, getState) => {
+     // TODO: better to use a state machine (UNLOADED => LOADING => LOADED)
+-    if (!getState().dimApi.globalSettingsLoaded) {
++    if (!getState().dimApi.globalSettingsLoaded && $featureFlags.dimApiSync) {
+       try {
+         const globalSettings = await getGlobalSettings();
+diff --git a/src/app/dim-ui/BungieImage.tsx b/src/app/dim-ui/BungieImage.tsx
+index c5f9baf..c880d95 100644
+--- a/src/app/dim-ui/BungieImage.tsx
++++ b/src/app/dim-ui/BungieImage.tsx
+@@ -70,4 +70,5 @@ export function bungieNetPath(src: BungieImagePath): string {
+     return src.substr(1);
+   }
+-  return `https://www.bungie.net${src}`;
++  // Item manager: game icons come from its own /icon/ route; bundled files stay as they are.
++  return src.startsWith('/common/') || src.startsWith('/img/') ? `/icon/${src.split('/').pop()}` : src;
+ }
+diff --git a/src/app/inventory/store/d1-store-factory.ts b/src/app/inventory/store/d1-store-factory.ts
+index b2f7400..bcbb7d9 100644
+--- a/src/app/inventory/store/d1-store-factory.ts
++++ b/src/app/inventory/store/d1-store-factory.ts
+@@ -6,4 +6,5 @@ import {
+   D1VaultInventory,
+ } from 'app/destiny1/d1-manifest-types';
++import { bungieNetPath } from 'app/dim-ui/BungieImage';
+ import { t } from 'app/i18next-t';
+ import { infoLog } from 'app/utils/log';
+@@ -85,8 +86,8 @@ function makeCharacter(
+       className,
+     }),
+-    icon: `https://www.bungie.net/${character.emblemPath}`,
++    icon: bungieNetPath(character.emblemPath),
+     current: mostRecentLastPlayed.getTime() === lastPlayed.getTime(),
+     lastPlayed,
+-    background: `https://www.bungie.net/${character.backgroundPath}`,
++    background: bungieNetPath(character.backgroundPath),
+     level: character.characterLevel,
+     powerLevel: character.characterBase.powerLevel,
+diff --git a/src/app/utils/hooks.ts b/src/app/utils/hooks.ts
+index 9a2693e..ca751ca 100644
+--- a/src/app/utils/hooks.ts
++++ b/src/app/utils/hooks.ts
+@@ -107,7 +107,7 @@ export function usePageTitle(title: string, active?: boolean) {
+     if (active !== false) {
+       const titleElem = document.getElementsByTagName('title')[0];
+-      titleElem.textContent = `DIM - ${title}`;
++      titleElem.textContent = `Item manager (based on DIM) - ${title}`;
+       return () => {
+-        titleElem.textContent = `DIM`;
++        titleElem.textContent = `Item manager (based on DIM)`;
+       };
+     }
+diff --git a/src/index.html b/src/index.html
+index 8ccb221..30f20d5 100644
+--- a/src/index.html
++++ b/src/index.html
+@@ -6,34 +6,13 @@
+     <meta charset="utf-8" />
+     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+-    <title>DIM</title>
+-    <meta
+-      name="description"
+-      content="Swap items, check stats, and build the loadout to Become Legend with Destiny Item Manager."
+-    />
+-    <meta property="og:type" content="website" />
+-    <meta property="og:title" content="Destiny Item Manager" />
+-    <meta property="og:image" content="https://destinyitemmanager.com/images/inventory.jpg" />
+-    <meta name="twitter:card" content="summary_large_image" />
+-
++    <title>Item manager (based on DIM)</title>
+     <meta
+       name="viewport"
+       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+     />
+-    <link href="https://fonts.googleapis.com" rel="preconnect" crossorigin />
+-    <link href="https://fonts.gstatic.com" rel="preconnect" crossorigin />
+-    <link href="https://www.bungie.net" rel="preconnect" crossorigin />
+-    <link href="https://api.destinyitemmanager.com" rel="preconnect" crossorigin />
+-
+-    <link
+-      href="https://fonts.googleapis.com/css2?family=Open+Sans:wght@200;400;700&display=swap"
+-      rel="stylesheet"
+-      type="text/css"
+-    />
+-
+     <link rel="apple-touch-icon" sizes="180x180" href="<%= publicPath %>apple-touch-icon-6-2018.png" />
+     <link rel="icon" type="image/png" href="<%= publicPath %>favicon-32x32.png" sizes="32x32" />
+     <link rel="icon" type="image/png" href="<%= publicPath %>favicon-16x16.png" sizes="16x16" />
+     <link rel="shortcut icon" href="<%= publicPath %>favicon.ico">
+-    <link rel="manifest" href="<%= publicPath %>manifest-webapp.json" />
+     <link rel="mask-icon" href="<%= publicPath %>safari-pinned-tab.svg" color="#434444" />
+     <meta name="theme-color" content="#202034" />
+@@ -87,9 +66,5 @@
+       <div class="notloaded">
+         <p>
+-          DIM failed to load. Please follow our
+-          <a href="https://guide.dim.gg/Troubleshooting"
+-            >Troubleshooting Guide</a
+-          >
+-          to find a solution, and contact us if those steps don't work.
++          The page failed to load.
+         </p>
+         <pre id="errorreport"></pre>
+@@ -97,9 +72,5 @@
+     </div>
+     <div id="temp-container"></div>
+-    <a
+-      href="https://guide.dim.gg/Supported-Browsers"
+-      id="browser-warning"
+-    >
+-    </a>
++    <a id="browser-warning"></a>
+   </body>
+ </html>
+diff --git a/tsconfig.json b/tsconfig.json
+index 47d5dc6..111fc58 100644
+--- a/tsconfig.json
++++ b/tsconfig.json
+@@ -9,5 +9,5 @@
+     "jsx": "preserve",
+     "moduleResolution": "bundler",
+-    "noUnusedLocals": true,
++    "noUnusedLocals": false,
+     "noUnusedParameters": true,
+     "forceConsistentCasingInFileNames": true,

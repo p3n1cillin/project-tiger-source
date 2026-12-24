@@ -23,6 +23,7 @@ VAULT = {0x16: 4046403665, 0x17: 138197802, 0x18: 3003523923}  # account bucket 
 MARK_SLOTS, ACCOUNT_SLOTS = (278, 279), (308, 309, 310)  # currencies: character profile slots, account slots
 LOCK_AT = 0x18  # profile slot entry: bit 0 is the lock (responder vendor.rs refuses to dismantle it)
 ATTACK_STAT = 368428387  # the primary stat of weapons: only their other stats are the same for every copy
+LIGHT_STAT = 2391494160  # listed at 0 among a definition's stats: the copy's own number is its primary stat
 ROLL_AT, ROLL_BYTES, NODES_AT, NODE_COUNT = 0x7E, 8, 0x5A, 36
 
 
@@ -153,7 +154,7 @@ def item_row(m, t, content, soid, quantity, element, equipped=False, vault=False
         # A weapon's base stats are its definition's. Armour's Intellect / Discipline / Strength are rolled per
         # copy and not derived here, so none are claimed.
         stats = [{"statHash": s["statHash"], "value": s.get("value", 0), "maximumValue": 100}
-                 for s in (d.get("stats") or {}).values() if s["statHash"] != ATTACK_STAT]
+                 for s in (d.get("stats") or {}).values() if s["statHash"] not in (ATTACK_STAT, LIGHT_STAT)]
     row = {"itemHash": item_hash, "itemInstanceId": str(soid) if soid else "0", "isEquipped": equipped,
            "stackSize": max(1, quantity), "location": 2 if vault else 1, "bindStatus": 0, "itemLevel": 0, "qualityLevel": 0,
            "stats": stats, "canEquip": can_equip, "equipRequiredLevel": 0, "unlockFlagHashRequiredToEquip": 0,
