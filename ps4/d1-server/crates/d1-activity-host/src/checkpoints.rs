@@ -218,6 +218,20 @@ pub fn state_file_for(control: &std::path::Path) -> std::path::PathBuf {
     control.with_extension("state.json")
 }
 
+/// The file the responder names the items of its last completed grants in, beside the state file
+/// (`d1-responder`'s `player_store::granted_file_for`): `store-control.txt` -> `store-control.granted`.
+/// One line per grant: the grant's target word, the activity hash, the item's decoded element in hex.
+pub fn granted_file_for(control: &std::path::Path) -> std::path::PathBuf {
+    control.with_extension("granted")
+}
+
+/// [`granted_file_for`] with the store and its rewards on.
+pub fn granted_file_from_env() -> Option<std::path::PathBuf> {
+    let on = |k: &str| std::env::var(k).is_ok_and(|v| v.trim() == "1");
+    let control = std::env::var("D1_STORE_CONTROL").ok().filter(|p| !p.trim().is_empty() && on("D1_STORE") && on("D1_REWARDS"))?;
+    Some(granted_file_for(std::path::Path::new(&control)))
+}
+
 /// What the store's state file says about one character: `(checkpoints by index, lockouts by
 /// index then encounter)`.
 pub type StoreState = (HashMap<u16, String>, HashMap<u16, HashMap<String, u64>>);
