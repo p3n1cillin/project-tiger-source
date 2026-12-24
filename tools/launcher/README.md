@@ -453,8 +453,8 @@ emulator: under 1 GB free it says which drive and stops (a second press of Play 
 Removed: `full-game\` and `contained-boot\` folders in the staging folder named `<stamp>-play-<date>-<time>`, with their play-trace folder
 (on Linux and macOS, `runs/<stamp>[-hosted]`). Kept: the newest 10, the ones a bug report reads, the newest refused start and anything
 changed in the last 24 hours; with less than 5 GB free, only the newest 3 and the ones a bug report reads. Nothing is removed in a lab or
-developer workspace, and caches, player stores, saves and downloads are never touched. A Windows session also keeps only its newest 40
-screenshots.
+developer workspace, and caches, player stores, saves and downloads are never touched.
+Players' sessions take no pictures of the window; only lab runs do.
 
 ## Updates while you play, and client knobs from the server
 
