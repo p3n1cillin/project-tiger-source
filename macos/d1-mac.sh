@@ -1137,7 +1137,7 @@ cmd_store_dir() {
     printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}${D1_STORE_SUFFIX:-}"
 }
 
-# Exit 0 when a This PC session is running, from any source (its servers, or their ports taken by something), else 1.
+# Exit 0 when a This PC session is running, from any source (its servers), else 1.
 cmd_running() {
     local p
     for p in d1-responder shadnet-server d1-activity-host; do if pgrep -x "$p" >/dev/null 2>&1; then exit 0; fi; done
