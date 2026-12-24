@@ -56,6 +56,9 @@ object_filter of_relic_waypoint
 
 def arm():
     o_sword.create()
+
+def held():
+    return o_sword.is_held()
 `;
 
 // The Upper Citadel's first orders, task hashes of obj_uppercitadel_m4. Which squad, which task and when: one run of the live capture
@@ -150,7 +153,9 @@ sleep_until(${UC}.overlook_cleared())
 pf_objective_uppercitadel_clear.finish()
 pf_objective_uppercitadel_relic.announce()
 ${UC}.arm_relic()
-sleep(10)  # open value: ours, nothing observed says what completes the relic objective
+sleep_until_timeout(${UC}.relic_held(), 10)  # one run of the original ends it about 1 s after the pickup; the 10 s cap is ours (an unreported pickup)
+if ${UC}.relic_held():
+    sleep(1)
 pf_objective_uppercitadel_relic.finish()`,
     },
     {
@@ -268,6 +273,9 @@ def overlook_cleared():
 
 def arm_relic():
     pf_sword_relic.arm()
+
+def relic_held():
+    return pf_sword_relic.held()
 
 def begin_chainroom():
     sc_chainroom.wake()

@@ -5,13 +5,15 @@
 #
 # The dry sea: in the bundle 0x96268dc5 (no name found for it; the capture serves it from an area
 # host, and the bundle is in this world's export). Written: the two antenna cages
-# (o_m02_antenna1_cage, o_m02_antenna2_cage), created as obj_m2_o2b starts (ours). Not written:
-# the o2b placement (obj_m2_o2b_placement, its objects and filters) and the rest of the bundle,
-# which the capture does not tie to this mission's phases. Authored from the row names.
+# (o_m02_antenna1_cage, o_m02_antenna2_cage), created as obj_m2_o2b starts (ours), and the o2b
+# placement's two arrays (obj_m2_o2b_placement, its objects and filters), armed with them. Not
+# written: the rest of the bundle, which the capture does not tie to this mission's phases.
+# Authored from the row names.
 
 @activity_bundle(0x96268dc5)
 object o_m02_antenna1_cage
 object o_m02_antenna2_cage
+act_cosmo_m2_dome_c_interact_pair obj_m2_o2b_placement
 static_array<object, 10> candy_dynamic_objects
 
 def place_group(squads):
@@ -57,6 +59,21 @@ def wait_fall(boss):
 def place_cages():
     o_m02_antenna1_cage.create()
     o_m02_antenna2_cage.create()
+
+def arm_arrays():
+    obj_m2_o2b_placement.arm()
+
+def one_array_used():
+    return obj_m2_o2b_placement.one_used()
+
+def arrays_used():
+    return obj_m2_o2b_placement.used()
+
+def disarm_used_arrays():
+    obj_m2_o2b_placement.disarm_used()
+
+def disarm_arrays():
+    obj_m2_o2b_placement.disarm()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

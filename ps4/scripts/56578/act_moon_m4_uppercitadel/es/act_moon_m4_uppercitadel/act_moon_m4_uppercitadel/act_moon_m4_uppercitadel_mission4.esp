@@ -39,7 +39,9 @@ script main():
     pf_objective_uppercitadel_relic.announce()
     pf_objective_uppercitadel_relic._player_objective.nav_point_activate(ap_uppercitadel_sword)  # waypoint: the live capture's
     enc_uppercitadel_m4.arm_relic()
-    sleep(10)  # open value: ours, nothing observed says what completes the relic objective
+    sleep_until_timeout(enc_uppercitadel_m4.relic_held(), 10)  # one run of the original ends it about 1 s after the pickup; the 10 s cap is ours (an unreported pickup)
+    if enc_uppercitadel_m4.relic_held():
+        sleep(1)
     pf_objective_uppercitadel_relic._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_objective_uppercitadel_relic.finish()
 
