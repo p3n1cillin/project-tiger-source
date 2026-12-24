@@ -221,8 +221,8 @@ export class ActivitySession {
     // Player monitors (item keys) the client has reported anyone in: what was_entered() answers. A hard wipe forgets them.
     this.entered = new Set();
     // Bundles the host has made active (active_bundles: the slice sets any client has been in; the host does not say which), what
-    // area_entered() answers, and those every player has been in (its `passed`), what area_passed() answers. A hard wipe empties
-    // both. The lab assist's own activations are not in them.
+    // area_entered() answers. `passed`: those every player is in or beyond now (the last message's; it shrinks when somebody goes
+    // back), what area_passed() answers. A hard wipe empties both. The lab assist's own activations are not in them.
     this.areas = new Set();
     this.passed = new Set();
     // Squads the client never gave a live count but whose record state it reported (squad_state): key -> "up" after a state 2 or 3,
@@ -657,7 +657,8 @@ export class ActivitySession {
         ]);
         r.setActiveBundles(this.activeBundles);
         for (const b of msg.bundles ?? []) this.areas.add(Number(b) >>> 0);
-        // a message without `passed` speaks of a lone client: where it is, everybody has been
+        // the host's word of now, not a sum; a message without `passed` speaks of a lone client: where it is, everybody is
+        this.passed.clear();
         for (const b of msg.passed ?? msg.bundles ?? []) this.passed.add(Number(b) >>> 0);
         break;
       case "event_start":
