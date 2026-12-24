@@ -219,8 +219,10 @@ def begin_staging():
     sc_staging.wake()
 
 script sc_staging():
-    fight([sq_staging_anchor1, sq_staging_support1])
-    fight([sq_staging_support2, sq_staging_support3])
+    place_group([sq_staging_anchor1, sq_staging_support1])
+    place_group([sq_staging_support2, sq_staging_support3])
+    sleep_until(group_dead([sq_staging_anchor1, sq_staging_support1]))
+    sleep_until(group_dead([sq_staging_support2, sq_staging_support3]))
     staging_done = true
 
 def staging_cleared():

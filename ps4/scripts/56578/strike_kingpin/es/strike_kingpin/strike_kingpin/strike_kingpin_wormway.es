@@ -410,8 +410,11 @@ def begin_scan():
     sc_scan.wake()
 
 script sc_scan():
-    fight([sq_exploders[0], sq_exploders[1], sq_door_ogre])
-    fight([sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2], sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5]])
+    place_group([sq_exploders[0], sq_exploders[1], sq_door_ogre])
+    place_group([sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2]])
+    sleep_until(group_dead([sq_exploders[0], sq_exploders[1], sq_door_ogre]))
+    place_group([sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5]])
+    sleep_until(group_dead([sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2], sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5]]))
     fight([sq_shrieker0, sq_shrieker1, sq_shrieker2, sq_shrieker3])
     scan_done = true
 

@@ -225,8 +225,11 @@ def begin_first():
 script sc_first():
     fight([sq_office_cabal01, sq_office_cabal02])
     fight([sq_office_cabal03, sq_office_cabal04])
-    fight([sq_gate01_cabal01b, sq_gate01_cabal02])
-    fight([sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
+    place_group([sq_gate01_cabal01b, sq_gate01_cabal02])
+    place_group([sq_gate01_cabal03a])
+    sleep_until(group_dead([sq_gate01_cabal01b, sq_gate01_cabal02]))
+    place_group([sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02])
+    sleep_until(group_dead([sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02]))
     first_done = true
 
 def first_cleared():
@@ -257,10 +260,16 @@ def begin_second():
 
 # The second lower pair, the upper atrium, then the second gate and its mini-boss.
 script sc_second():
-    fight([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
-    fight([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
-    fight([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
-    fight([sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02])
+    place_group([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b])
+    place_group([sq_atriumupper_cabal01, sq_atriumupper_cabal02])
+    sleep_until(group_dead([sq_atriumlower_cabal02a, sq_atriumlower_cabal02b]))
+    sleep_until(group_dead([sq_atriumupper_cabal01, sq_atriumupper_cabal02]))
+    place_group([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b])
+    sleep_until_timeout(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b]), 10)  # read from recordings of the original, one observation
+    place_group([sq_gate02_cabal03, sq_gate02_cabal04])
+    sleep_until(group_dead([sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b]))
+    place_group([sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02])
+    sleep_until(group_dead([sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02]))
     second_done = true
 
 def second_cleared():

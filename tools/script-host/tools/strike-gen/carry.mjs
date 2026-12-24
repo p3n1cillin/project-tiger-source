@@ -188,7 +188,7 @@ def gone(sq, label, never, why):
 }
 
 // Splits "a, b[0], c" at the commas that are not inside brackets or parentheses.
-function splitTop(text) {
+export function splitTop(text) {
   const out = [];
   let depth = 0;
   let cur = "";
