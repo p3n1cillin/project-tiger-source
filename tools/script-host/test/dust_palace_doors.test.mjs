@@ -6,6 +6,7 @@
 // leads to its fight and its door, no console blocks the strike, and no fight or walk is cut short.
 // Offline: nothing here says a prompt shows or the strike works in game.
 import assert from "node:assert/strict";
+import { parse } from "../tools/strike-gen/waves.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
@@ -44,11 +45,18 @@ async function start(world, phaseIndex = 0, assist) {
   return { advance, changes, offered, phases, placed, use };
 }
 
+// a script's time limits, without the next wave's (tools/strike-gen/waves.mjs) where a full wait on the same squads still follows in the block
+function limitsOf(text) {
+  const next = new Set(parse(text).blocks.flatMap((b) => (b.items ?? []).flatMap((it, i) =>
+    (it.how === "time" && b.items.slice(i + 1).some((w) => w.kind === "wait" && it.squads.every((s) => w.squads.includes(s))) ? it.lines.map((l) => l.trim()) : []))));
+  return (text.match(/sleep_until_timeout\(.*$/gm) ?? []).filter((l) => !next.has(l));
+}
+
 for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
   it(`${world}: only an unused console and phase 0's two arrival volumes have a limit`, () => {
     const dir = join(SCRIPTS, world, "es", world, world);
     const limits = readdirSync(dir).filter((f) => /^enc_|_mission\d+\.esp$/.test(f)).sort()
-      .flatMap((f) => readFileSync(join(dir, f), "utf8").match(/sleep_until_timeout\(.*$/gm) ?? [])
+      .flatMap((f) => limitsOf(readFileSync(join(dir, f), "utf8").replace(/\r\n/g, "\n")))
       .map((l) => l.replace(/^sleep_until_timeout\(\w+\.(\w+)\(\), (\d+)\).*/s, "$1 $2"));
     assert.deepEqual(limits, ["is_triggered 30", "is_triggered 30", "door1_used 180", "door2_used 180", "door3_used 180", "door4_used 180"]);
   });

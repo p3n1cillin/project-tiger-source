@@ -145,8 +145,11 @@ script sc_deck():
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_lockdown.reset()
-    fight([sq_performance01, sq_performance02, sq_performance03])
-    fight([sq_anchor, sq_named_centurion, sq_guard01, sq_guard02])
+    place_group([sq_performance01, sq_performance02, sq_performance03])
+    place_group([sq_anchor, sq_guard01, sq_guard02])
+    sleep_until(group_dead([sq_performance01, sq_performance02, sq_performance03]))
+    place_group([sq_named_centurion])
+    sleep_until(group_dead([sq_anchor, sq_named_centurion, sq_guard01, sq_guard02]))
     fight([sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard])
     sleep_until(pt_lockdown.is_triggered())
     fight([sq_rush])

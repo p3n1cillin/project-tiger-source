@@ -390,12 +390,14 @@ def begin_ground():
 # shanks; the snipers come two at a time with the first three rounds.
 script sc_ground():
     place_group([sq_fallen_initial01, sq_fallen_captain01, sq_fallen_sniper01, sq_fallen_sniper02])
+    place_group([sq_fallen_initial02, sq_fallen_captain02])
     sleep_until(group_dead([sq_fallen_initial01, sq_fallen_captain01]))
-    place_group([sq_fallen_initial02, sq_fallen_initial02_major, sq_fallen_captain02, sq_fallen_sniper03, sq_fallen_sniper04])
+    place_group([sq_fallen_initial02_major, sq_fallen_sniper03, sq_fallen_sniper04])
     sleep_until(group_dead([sq_fallen_initial02, sq_fallen_initial02_major, sq_fallen_captain02]))
     place_group([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major, sq_fallen_sniper05, sq_fallen_sniper06])
+    place_group([sq_fallen_captain05])
     sleep_until(group_dead([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major]))
-    place_group([sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1])
+    place_group([sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1])
     sleep_until(group_dead([sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1]))
     o_fallen_laser01.delete_object()
     o_fallen_laser02.delete_object()
@@ -412,10 +414,15 @@ def begin_majors():
 
 script sc_majors():
     place_group([sq_phase02_initial01, sq_phase02_initial02, sq_phase02_initial03, sq_phase02_initial04])
+    sleep_until_timeout(group_dead([sq_phase02_initial01, sq_phase02_initial02, sq_phase02_initial03, sq_phase02_initial04]), 65)  # read from recordings of the original, one observation
+    place_group([sq_phase02_reinforce01])
+    sleep_until_timeout(group_dead([sq_phase02_initial01, sq_phase02_initial02, sq_phase02_initial03, sq_phase02_initial04]), 5)  # read from recordings of the original, one observation
+    place_group([sq_phase02_reinforce01_1])
     sleep_until(group_dead([sq_phase02_initial01, sq_phase02_initial02, sq_phase02_initial03, sq_phase02_initial04]))
-    place_group([sq_objective_major00, sq_objective_major00_adds, sq_phase02_reinforce01, sq_phase02_reinforce01_1])
+    place_group([sq_objective_major00, sq_objective_major00_adds])
+    place_group([sq_phase02_reinforce02, sq_phase02_reinforce02_1])
     sleep_until(group_dead([sq_objective_major00, sq_objective_major00_adds]))
-    place_group([sq_objective_major01_adds, sq_phase02_reinforce02, sq_phase02_reinforce02_1])
+    place_group([sq_objective_major01_adds])
     sleep_until(group_dead([sq_objective_major01_adds]))
     majors_done = true
 
@@ -430,10 +437,13 @@ script sc_array():
     place_group([sq_objective_groundsquad01, sq_objective_groundsquad02])
     sleep_until(group_dead([sq_objective_groundsquad01, sq_objective_groundsquad02]))
     place_group([sq_dropship_fallen01, sq_objective_dropsquad01, sq_objective_dropsquad02])
+    sleep_until_timeout(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]), 45)  # read from recordings of the original, one observation
+    place_group([sq_objective_dropsquad03])
     sleep_until(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]))
-    place_group([sq_objective_dropsquad03, sq_objective_dropsquad04])
+    place_group([sq_objective_dropsquad04])
+    place_group([sq_objective_dropsquad05])
     sleep_until(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]))
-    place_group([sq_objective_dropsquad05, sq_objective_dropsquad06])
+    place_group([sq_objective_dropsquad06])
     sleep_until(group_dead([sq_objective_dropsquad05, sq_objective_dropsquad06]))
     array_done = true
 

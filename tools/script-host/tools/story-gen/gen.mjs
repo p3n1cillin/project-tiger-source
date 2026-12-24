@@ -8,6 +8,7 @@
 //   D1_BUNDLES_DIR=<export> node tools/story-gen/gen.mjs     (or the export folder as the first argument)
 import { applyArrival } from "../strike-gen/arrival.mjs";
 import { applyRecorded } from "../strike-gen/recorded.mjs";
+import { applyWaves } from "../strike-gen/waves.mjs";
 import { build } from "../strike-gen/build.mjs";
 import { spec as archive } from "./archive.mjs";
 import { spec as buried } from "./buried.mjs";
@@ -40,4 +41,5 @@ devilsReadme();
 Object.assign(stats, batch2(), batch3(), batch4(), batch5(), batch6(), batch7(), batch8(), batch9(), batch10(), batch11(), batch12(), batch13(), batch14(), ambient());
 applyArrival();
 applyRecorded();
+applyWaves();
 console.log(JSON.stringify(stats));
