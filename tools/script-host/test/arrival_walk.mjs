@@ -95,7 +95,8 @@ export function phasesOf(world) {
   });
 }
 
-const mainLines = (mission) => mission.slice(mission.indexOf("script main():")).split(/\r?\n/).map((l) => l.replace(/\s*#.*$/, "").trim()).filter(Boolean);
+// (the recorded lines and sounds after it run beside it: a wait there holds nobody)
+const mainLines = (mission) => mission.slice(mission.indexOf("script main():")).split("\n# recorded sequences (")[0].split(/\r?\n/).map((l) => l.replace(/\s*#.*$/, "").trim()).filter(Boolean);
 
 // The waits of a phase's main() that wait for a spot: { cond, key (the spots' names), last (only spot or timed waits follow) }.
 export function placeWaits(mission, own) {
