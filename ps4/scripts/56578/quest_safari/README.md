@@ -107,6 +107,10 @@ D1_BUNDLES_DIR=<content export> node tools/story-gen/gen.mjs        # regenerate
 
 The compile tests need only BullShcript; the replays skip, saying so, without `D1_BUNDLES_DIR`.
 
+## A party already past the spot (ours)
+
+Ours: phase 2 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The

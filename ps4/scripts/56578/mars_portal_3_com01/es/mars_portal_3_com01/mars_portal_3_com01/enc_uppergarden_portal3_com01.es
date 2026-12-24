@@ -516,14 +516,11 @@ def interior_cleared():
 def entered():
     return sq_hypo.area_entered()
 
-# recorded opening orders: made as the phase starts, opened at the step below
-def make_recorded_1():
-    d_door_hypogeum.create()
-    d_door_lowergarden.create()
-
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_1():
+    d_door_hypogeum.create()
     d_door_hypogeum.set_device_position(1)
+    d_door_lowergarden.create()
     d_door_lowergarden.set_device_position(1)
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours

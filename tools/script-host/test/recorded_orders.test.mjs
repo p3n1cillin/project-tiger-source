@@ -16,7 +16,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { reason } from "../tools/strike-gen/recorded.mjs";
-import { RECORDED, SITES } from "../tools/strike-gen/recorded_data.mjs";
+import { AT_ZERO, RECORDED, SITES } from "../tools/strike-gen/recorded_data.mjs";
 import { fnv1 } from "../tools/strike-gen/h.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
@@ -91,17 +91,34 @@ function placement(world, variant, [, num, bundle, names, after]) {
       continue;
     }
     const method = num ? `open_recorded_${num}` : "open_recorded";
+    const row = full.replace(/[.[\]]/g, "\\$&");
+    const bodyOf = (code, name) => new RegExp(`^def ${name}\\(\\):\\n((?: .*\\n)*)`, "m").exec(code)?.[1] ?? "";
     const home = scripts.find((f) => f.endsWith(".es") && bundleOf(read(f)) === bundle
-      && new RegExp(`^def ${method}\\(\\):\\n(?: .*\\n)*? +${full.replace(/[.[\]]/g, "\\$&")}\\.set_device_position\\(`, "m").test(read(f)));
+      && new RegExp(`^ +${row}\\.set_device_position\\(`, "m").test(bodyOf(read(f), method)));
     if (!home) { wrong.push(`${full}: no ${method}() of its bundle orders it`); continue; }
+    const creates = (name) => new RegExp(`^ +${row}\\.create\\(\\)`, "m").test(bodyOf(read(home), name));
     if (!num) {
+      if (!creates(method)) wrong.push(`${full}: ${method}() does not make it`);
       if (!read(home).includes(`\n    ${method}()\n`)) wrong.push(`${full}: ${method}() is not called as the world starts`);
       continue;
     }
-    const call = `${basename(home, ".es")}.${method}()`;
-    const callers = scripts.filter((f) => read(f).split("\n").some((l) => l.trim() === call)).map((f) => basename(f));
     const [cls] = missions[num - 1];
-    if (callers.join() !== `${cls}.esp` || !follows(main(mission(cls)), call)) wrong.push(`${full}: ${call} is called by [${callers}], not by phase ${num}`);
+    const calledByPhase = (name) => {
+      const call = `${basename(home, ".es")}.${name}()`;
+      const callers = scripts.filter((f) => read(f).split("\n").some((l) => l.trim() === call)).map((f) => basename(f));
+      if (callers.join() !== `${cls}.esp`) wrong.push(`${full}: ${call} is called by [${callers}], not by phase ${num}`);
+      return call;
+    };
+    if (!follows(main(mission(cls)), calledByPhase(method))) wrong.push(`${full}: ${method}() is not called in main() of phase ${num}${after ? ` after ${after}` : ""}`);
+    // a row the recordings have at 0 is made as the phase starts, before any wait; any other is made where it is opened
+    const made = `make_recorded_${num}`;
+    const early = Boolean(after) && (AT_ZERO[world]?.[`0x${bundle.toString(16).padStart(8, "0")}`]?.split(" ").includes(full) ?? false);
+    if (creates(made) !== early || creates(method) === early) wrong.push(`${full}: ${early ? `not made by ${made}() ahead of its step` : `not made by ${method}() as it is opened`}`);
+    if (early) {
+      const lines = main(mission(cls));
+      const at = lines.indexOf(calledByPhase(made));
+      if (at < 0 || lines.slice(0, at).some((l) => /\bsleep(?:_until(?:_timeout)?)?\(/.test(l))) wrong.push(`${full}: ${made}() is not called as phase ${num} starts`);
+    }
   }
   return wrong;
 }

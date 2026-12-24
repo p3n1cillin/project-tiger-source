@@ -109,3 +109,7 @@ def place_entry():
 
 def entry_cleared():
     return squads_dead([entry_upper_sniper_squad, entry_lower_sniper_squad], [])
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return entry_upper_sniper_squad.area_entered()

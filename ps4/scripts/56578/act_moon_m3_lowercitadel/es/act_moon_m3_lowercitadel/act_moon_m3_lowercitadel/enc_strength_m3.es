@@ -248,3 +248,7 @@ def spec_ops_up():
 
 def scan_done():
     return o_m3_console_scan.get_device_position() >= 1
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_m3_guard_front.area_entered()

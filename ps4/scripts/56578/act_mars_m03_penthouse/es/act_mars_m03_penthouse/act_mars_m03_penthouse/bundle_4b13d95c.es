@@ -61,3 +61,7 @@ def disarm_console():
     pf_placement_m03_button.disarm()
     if pf_placement_m03_button.used():
         pf_placement_m03_button.scan(0.89, 6)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return pf_placement_m03_button._object.area_entered()

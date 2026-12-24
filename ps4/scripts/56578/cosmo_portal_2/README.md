@@ -162,6 +162,10 @@ dead end: once the place is reached, the scan is waited on for 45 s at most. Not
 - Open, not changed: footage of the original shows a mission-end countdown of about 30 s after the complete banner (one observation); ours waits 3 s before set_activity_complete().
 - Every wait writes a line when it starts and one naming what released it. The 3 s, 60 s and 60 s, the boss and transport rules and the carry-on itself are open values of ours. No clock completes a mission or an objective. A squad of this world that the scripts wait on in another way (a hand-written wait) is not covered. Offline results only: nothing here says how it plays in game.
 
+## A party already past the spot (ours)
+
+Ours: phases 1, 4 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
@@ -169,4 +173,4 @@ rows and their opening are recorded; the phase or step they are given in is ours
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
 (`LEFT_OUT`). In all worlds: 93 rows are written this way, in 36 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
 
-- after `obj_r1_s2_strike2_phase04_m2.announce()` in `phase04` (made as the phase starts): `o_device_control_invisible`
+- after `obj_r1_s2_strike2_phase04_m2.announce()` in `phase04`: `o_device_control_invisible`

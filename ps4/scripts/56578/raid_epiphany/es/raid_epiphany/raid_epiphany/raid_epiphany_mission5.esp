@@ -15,6 +15,7 @@ player_monitor pm_chamber_end
 object no_secret_door
 object no_chest_door_a
 encounter_handle raid_epiphany_chamber
+encounter_handle raid_epiphany_traps
 
 script init(): pass
 
@@ -26,9 +27,10 @@ script main():
     sleep_until(raid_epiphany_chamber.cleared())
     s_first_lock_opened.start()
     for plate in pm_plate:
-        sleep_until(plate.test_any_inside())
+        # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+        sleep_until(plate.test_any_inside() or raid_epiphany_traps.entered())
     s_door_opened.start()
     no_chest_door_a.create()
     no_secret_door.create()
-    sleep_until(pm_chamber_end.test_any_inside())
+    sleep_until(pm_chamber_end.test_any_inside() or raid_epiphany_traps.entered())
     po_defeat_minibosses.finish()

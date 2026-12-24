@@ -230,3 +230,7 @@ script lane_hall_a():
     hall_anchor_phalanx_squad01.set_task("hall_psion_back")
     hall_anchor_phalanx_squad01.place()
     placed_hall_anchor_phalanx_squad01 = true
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return init_psion_squad01.area_entered()

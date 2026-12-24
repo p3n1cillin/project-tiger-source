@@ -43,7 +43,7 @@ script main():
     kill_bowl_generic_objective._player_objective.nav_point_activate(ap_intro)  # waypoint: by analogy (ours)
     bundle_6e792092.begin_gateway()
     bundle_6e792092.begin_bowl()
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(bundle_6e792092.bowl_cleared() or bundle_6e792092.exit_reached() or bundle_cc212d95.entered())  # a party that left the bowl is not held up by what it left alive
     kill_bowl_generic_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_bowl_generic_objective.finish()

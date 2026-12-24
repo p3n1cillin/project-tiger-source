@@ -176,11 +176,11 @@ export function installNatives56578(bs, log) {
         return answer;
       });
     }
-    // area_entered(): the client has been in a slice set that loads this squad's bundle (the host's active_bundles): proof the party reached
+    // area_entered(): the client has been in a slice set that loads this row's bundle (the host's active_bundles): proof the party reached
     // that area, whatever spot on the way it passed by. False until a host says which bundles are active.
     if (!bs.nativeRegistry.lookup("area_entered")) {
       bs.nativeRegistry.verb("area_entered", (self) => {
-        if (self.row?.typeId !== self.types.Squad) return false;
+        if (!self.row) return false;
         const answer = waitStateByWriter.get(self.writer)?.areas?.has(self.row.bundle >>> 0) === true;
         self.writer.notePoll(`${self.row.bundle}:area_entered`, `bundle ${self.row.bundle}:area_entered() -> ${answer}`);
         return answer;

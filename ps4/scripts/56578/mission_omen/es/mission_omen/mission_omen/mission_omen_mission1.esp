@@ -30,6 +30,7 @@ device breech_door_device
 object o_door_stern
 device stern_door_device
 encounter_handle bundle_66bd8c9f
+encounter_handle bundle_1c988963
 player_monitor pm_hold
 
 script init(): pass
@@ -54,6 +55,7 @@ script main():
     _pf_obj_enter_ship._player_objective.nav_point_activate(_ap_front_ship_doors)  # waypoint: the live capture's
     bundle_66bd8c9f.place_advance()
     pt_start_next_phase_trigger.reset()
-    sleep_until(pt_start_next_phase_trigger.is_triggered())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pt_start_next_phase_trigger.is_triggered() or bundle_1c988963.entered())
     _pf_obj_enter_ship._player_objective.nav_point_clear()  # waypoint: the live capture's
     _pf_obj_enter_ship.finish()

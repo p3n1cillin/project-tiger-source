@@ -17,5 +17,5 @@ script complete(): pass
 script main():
     raid_epiphany_platforming.begin()
     sleep_until(raid_epiphany_platforming.cleared())
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(raid_epiphany_platforming.pm_encounter_complete.test_any_inside() or raid_epiphany_control.entered())

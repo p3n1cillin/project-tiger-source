@@ -141,3 +141,7 @@ script sc_graveyard():
 
 def graveyard_cleared():
     return graveyard_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_fallen_m0_drop_1.area_entered()

@@ -24,7 +24,6 @@ player_trigger pt_dialog_30 bind(tv_dialog_30)
 trigger_volume tv_strike2_phase04
 player_trigger pt_strike2_phase04 bind(tv_strike2_phase04)
 script main():
-    enc_dome_hive_portal2.make_recorded_5()
     pt_dialog_30.reset()
     sleep_until(pt_dialog_30.is_triggered())
     obj_r1_s2_strike2_phase04_m1.announce()

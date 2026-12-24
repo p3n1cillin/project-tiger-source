@@ -67,10 +67,11 @@ def wait_fall(boss):
 def place_courtyard():
     place_squads([summoner1_squad, summoner2_squad, summoner3_squad, sentry1_squad, sentry2_squad, sentry4_squad], [])
 
-# recorded opening orders: made as the phase starts, opened at the step below
-def make_recorded_2():
-    shard_terminal_a.create()
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return summoner1_squad.area_entered()
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_2():
+    shard_terminal_a.create()
     shard_terminal_a.set_device_position(1)

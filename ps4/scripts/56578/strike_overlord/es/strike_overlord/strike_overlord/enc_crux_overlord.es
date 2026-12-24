@@ -236,10 +236,6 @@ def controls_used():
         return false
     return true
 
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_boss_mortar.area_entered()
-
 # recorded opening orders: made as the phase starts, opened at the step below
 def make_recorded_6():
     o_generator.create()

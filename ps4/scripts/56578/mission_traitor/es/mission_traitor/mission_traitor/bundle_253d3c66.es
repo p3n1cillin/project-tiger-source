@@ -225,3 +225,7 @@ script begin_lift_0():
 
 def is_lift_up():
     return lift_up
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_fallen_btm01.area_entered()

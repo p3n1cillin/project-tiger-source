@@ -62,6 +62,6 @@ script main():
     sc_scare_drop.wake()
     sc_scare_exit.wake()
     pt_complete_phase.reset()
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pt_complete_phase.is_triggered() or raid_promise_horizon.entered())
     po_nest_exit.finish()

@@ -163,3 +163,7 @@ script sc_penthouse():
 
 def penthouse_cleared():
     return penthouse_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_foyer_psion01.area_entered()

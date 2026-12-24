@@ -25,6 +25,7 @@ trigger_volume fallback_volume
 player_trigger objective_fallback_trigger bind(fallback_volume)
 encounter_handle bundle_9405a5b0
 encounter_handle bundle_9e35e180
+encounter_handle bundle_9e7d3c02
 
 script init(): pass
 
@@ -35,12 +36,13 @@ script main():
     bundle_9405a5b0.place_caves()
     bundle_9e35e180.place_courtyard()
     find_path.announce()
-    sleep_until(find_path.reached())
+    sleep_until(find_path.reached() or bundle_9e7d3c02.entered())
     find_path.finish()
     goto_core.announce()
     objective_fallback_trigger.reset()
-    sleep_until(objective_fallback_trigger.is_triggered())
+    sleep_until(objective_fallback_trigger.is_triggered() or bundle_9e7d3c02.entered())
     goto_core.finish()
     goto_core_fallback.announce()
-    sleep_until(goto_core_fallback.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(goto_core_fallback.reached() or bundle_9e7d3c02.entered())
     goto_core_fallback.finish()

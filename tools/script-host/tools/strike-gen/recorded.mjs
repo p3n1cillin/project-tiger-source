@@ -10,7 +10,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { LEFT_OUT, RECORDED, SITES, VALUES } from "./recorded_data.mjs";
+import { AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
@@ -169,16 +169,21 @@ function applyWorld(out, world, variant, sites, rows) {
     }
     const stem = path.basename(file, ".es");
     const open = num ? `open_recorded_${num}` : "open_recorded";
+    let early = [];
     edit(file, (text) => {
       const refs = [];
       for (const full of inBundle) {
         text = full.includes(".") ? prefabMember(text, full, full) : declare(text, ...declaration(full, full));
         refs.push([full, VALUES[`${world}:${full}`] ?? 1]);
       }
-      // opened at a step: made first, as the phase starts, so that a door stands shut until then and is not made as it opens
+      const atZero = AT_ZERO[world]?.[`0x${hex}`]?.split(" ") ?? [];
+      early = after ? refs.filter(([full]) => atZero.includes(full)) : [];
+      // opened at a step: a row the recordings have at 0 is made first, as the phase starts, so that a door stands shut until then;
+      // one they first have open is made and opened at the step
       if (after) {
-        text = method(text, `make_recorded_${num}`, make(refs, "    "), "# recorded opening orders: made as the phase starts, opened at the step below");
-        text = method(text, open, open_(refs, "    "), note_("this step"));
+        if (early.length) text = method(text, `make_recorded_${num}`, make(early, "    "), "# recorded opening orders: made as the phase starts, opened at the step below");
+        const atStep = refs.flatMap((r) => (early.includes(r) ? open_([r], "    ") : orders([r], "    ")));
+        text = method(text, open, atStep, note_("this step"));
       } else text = method(text, open, orders(refs, "    "), NOTE);
       if (num) return text;
       const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(text);
@@ -189,7 +194,7 @@ function applyWorld(out, world, variant, sites, rows) {
     const mission = missions[num - 1];
     if (!mission) throw new Error(`${variant}: no phase ${num}`);
     edit(path.join(dir, `${mission.cls}.esp`), (text) => {
-      const made = after ? atStart(addHandle(text, stem), "main", [`    ${stem}.make_recorded_${num}()`]) : addHandle(text, stem);
+      const made = early.length ? atStart(addHandle(text, stem), "main", [`    ${stem}.make_recorded_${num}()`]) : addHandle(text, stem);
       return inMain(made, after, [`    ${stem}.${open}()`]);
     });
   }
@@ -202,7 +207,7 @@ function note(out, world, sites, missions) {
   edit(file, (text) => {
     const when = (num, after) => {
       if (!num) return missions.length ? "start of the activity" : "start of the patrol";
-      return after ? `after \`${after}\` in \`${missions[num - 1].phase}\` (made as the phase starts)` : `start of \`${missions[num - 1].phase}\``;
+      return after ? `after \`${after}\` in \`${missions[num - 1].phase}\`` : `start of \`${missions[num - 1].phase}\``;
     };
     const lines = sites.map(([, num, , names, after]) => `- ${when(num, after)}: ${names.split(" ").map((n) => `\`${n}\``).join(", ")}`);
     const block = `${README_HEAD}\n\nWritten by \`tools/script-host/tools/strike-gen/recorded.mjs\`. This replaces anything above that calls these rows not written. The\nrows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts\nagain later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: \`recorded_data.mjs\`\n(\`LEFT_OUT\`). ${counts()}\n\n${lines.join("\n")}\n`;

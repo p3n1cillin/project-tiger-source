@@ -579,10 +579,11 @@ def round_boss_squad(n):
 def boss_dead():
     return boss_done
 
-# recorded opening orders: made as the phase starts, opened at the step below
-def make_recorded_5():
-    o_device_control_invisible.create()
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_ground_hive01.area_entered()
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_5():
+    o_device_control_invisible.create()
     o_device_control_invisible.set_device_position(1)

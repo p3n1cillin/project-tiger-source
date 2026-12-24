@@ -11,6 +11,7 @@
 player_objective pobj_hubbunker
 player_objective pobj_gotomidboss
 encounter_handle enc_oath_bunker
+encounter_handle enc_oath_silo
 
 script init(): pass
 
@@ -32,5 +33,6 @@ script main():
     sleep_until(enc_oath_bunker.inside_cleared())
     done(pobj_hubbunker)
     show(pobj_gotomidboss)
-    sleep_until(enc_oath_bunker.at_inner_door())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(enc_oath_bunker.at_inner_door() or enc_oath_silo.entered())
     done(pobj_gotomidboss)

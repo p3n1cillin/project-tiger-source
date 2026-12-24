@@ -47,10 +47,10 @@ describe("The Dark Within's dialogue script text", () => {
       "bundle_8bd80dbe.begin_lines()",
       "bundle_8bd80dbe.first_line()",
       "obj_m1_o1a.announce()",
-      "sleep_until(obj_m1_o1a.reached())",
+      "sleep_until(obj_m1_o1a.reached()",
       "bundle_8bd80dbe.door_line()",
       "bundle_8bd80dbe.stop_early_lines()",
-      "sleep_until(obj_m1_o1c.reached())",
+      "sleep_until(obj_m1_o1c.reached()",
       "bundle_8bd80dbe.basement_line()",
     ].map((s) => at(s, main));
     assert.deepEqual(order, [...order].sort((a, b) => a - b));

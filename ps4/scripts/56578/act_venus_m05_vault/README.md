@@ -111,6 +111,10 @@ Where an objective has no navigation point row of its own, the phase scripts set
 the phase, as listed in `tools/script-host/tools/strike-gen/markers.mjs` (the live capture's, or ours by analogy). Those
 rows are written, whatever the text above says of nav and action points.
 
+## A party already past the spot (ours)
+
+Ours: phase 1 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
@@ -118,7 +122,7 @@ rows and their opening are recorded; the phase or step they are given in is ours
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
 (`LEFT_OUT`). In all worlds: 93 rows are written this way, in 36 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
 
-- after `pf_po_open_door.announce()` in `phase_archive_objective01` (made as the phase starts): `light_seq_event1`
+- after `pf_po_open_door.announce()` in `phase_archive_objective01`: `light_seq_event1`
 
 ## The wait on a squad (ours)
 

@@ -169,6 +169,10 @@ profile's `[sidecar]` section) and `D1_AH_SCRIPTS_ASSIST=15` run the strike's ow
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (`squads_dead()` and `fight()`) go through one shared rule, written in `strike_overlord_squadwait.esu` and in the `carry_clock` thread of each encounter script that waits on squads. A squad counts as fallen only after the client reported it alive (`was_reported_alive()`: a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill) and its count (`alive_count()` or `count_at_firing_area()`) has then read 0 for 3 s; a count above 0 in that time starts the 3 s again. A squad reported alive has no cap. A squad the client has not reported alive (never reported, or reported only at 0) more than 60 s after ITS OWN placement is carried on: the wait ends and the script writes one line, `strike_overlord: the client never reported <squad> alive within 60 s of placing it, carrying on`, never earlier, never for a squad that is not placed, never twice; a new placement (after a hard wipe) starts the 60 s again. A boss (a one-member squad whose row name ends in `boss`, `boss_squad` or `miniboss`; ours, the export has no boss flag) is never carried on: the script says what it waits for every 60 s. Every wait writes a line when it starts and one naming what released it. The 3 s, 60 s and 60 s, the boss rule and the carry-on itself are open values of ours. A squad of this world that the scripts wait on in another way (a prefab class, a hand-written wait) is not covered. Offline results only: nothing here says how it plays in game.
 
+## A party already past the spot (ours)
+
+Ours: phase 2 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+
 ## Opening orders taken from a recording of the original
 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
@@ -176,4 +180,4 @@ rows and their opening are recorded; the phase or step they are given in is ours
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
 (`LEFT_OUT`). In all worlds: 93 rows are written this way, in 36 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
 
-- after `pf_disable_turrets.finish()` in `overlord_crux_boss_phase` (made as the phase starts): `o_generator`
+- after `pf_disable_turrets.finish()` in `overlord_crux_boss_phase`: `o_generator`

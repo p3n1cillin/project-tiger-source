@@ -317,6 +317,10 @@ def arm_teleports():
     teleport_point_2.create()
     teleport_point_3.create()
 
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return taken_right_sniper_squad.area_entered()
+
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_4():
     battleship_device.create()

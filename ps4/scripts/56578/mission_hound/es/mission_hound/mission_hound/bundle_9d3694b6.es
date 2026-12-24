@@ -210,3 +210,7 @@ script sc_interior():
 
 def interior_cleared():
     return interior_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return hound_foundry_skiff_1_squad.area_entered()

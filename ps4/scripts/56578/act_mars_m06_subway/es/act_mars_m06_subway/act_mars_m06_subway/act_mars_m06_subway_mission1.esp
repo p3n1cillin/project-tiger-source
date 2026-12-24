@@ -10,6 +10,7 @@
 
 act_mars_m06_subway_goto_area_nav pf_objective_battleground_goto
 location battleground
+encounter_handle enc_lobby_m06
 encounter_handle bundle_75179c09
 
 script init(): pass
@@ -24,5 +25,6 @@ script main():
     sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_objective_battleground_goto.announce()
-    sleep_until(pf_objective_battleground_goto.reached())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pf_objective_battleground_goto.reached() or enc_lobby_m06.entered())
     pf_objective_battleground_goto.finish()

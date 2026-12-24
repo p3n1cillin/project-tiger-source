@@ -370,7 +370,7 @@ describe("Paradox: the vault and the scan wait on the player", () => {
   const read = (n) => readFileSync(join(SCRIPTS, `mission_paradox/es/mission_paradox/mission_paradox/mission_paradox_mission${n}.esp`), "utf8").replace(/^.*\.nav_point_(?:activate|clear)\(.*\n/gm, "");
 
   it("the vault objective arms the gate trigger and waits for the gate trigger, or the baby ruins, not for a timer", () => {
-    assert.match(read(1), /sleep_until\(bundle_795379bc\.gate_reached\(\) or baby_ruins_trigger\.is_triggered\(\)\)[^\n]*\n +open_vault_objective\.finish\(\)/);
+    assert.match(read(1), /sleep_until\(bundle_795379bc\.gate_reached\(\) or baby_ruins_trigger\.is_triggered\(\)(?: or \w+\.entered\(\))?\)[^\n]*\n +open_vault_objective\.finish\(\)/);
     assert.match(read(1), /bundle_795379bc\.arm_gate\(\)/);
     assert.ok(!read(1).includes("sleep(10)"));
   });

@@ -85,3 +85,7 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_moon_m4_uppercitadel: no squad report from the game yet in this world: waits hold")
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return pf_encounter_simple_henge_wave1_a._squad[0].area_entered()

@@ -346,3 +346,7 @@ def lights_out():
     device_crypt_lights_arenaleft_ceiling.set_device_position(0)
     device_crypt_lights_arenaleft_pillar.set_device_position(0)
     device_crypt_lights_arenaleft_pillar_1.set_device_position(0)
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_stage1_minigunners.area_entered()

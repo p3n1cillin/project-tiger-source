@@ -337,3 +337,7 @@ script begin_captains_1():
 
 def is_captains_cleared():
     return captains_cleared
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_or_1_guard_a.area_entered()

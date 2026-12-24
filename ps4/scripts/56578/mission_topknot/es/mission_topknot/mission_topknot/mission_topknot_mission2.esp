@@ -33,7 +33,6 @@ script init(): pass
 script complete(): pass
 
 script main():
-    bundle_9e35e180.make_recorded_2()
     assault_gateway.announce()
     assault_gateway._player_objective.nav_point_activate(wall_point)  # waypoint: the live capture's
     bundle_71a2d9c5.begin_assault()
@@ -44,8 +43,9 @@ script main():
     bundle_9e35e180.open_recorded_2()
     bundle_92fe2532.open_gate()  # one run of the live capture creates it at 1 as this objective starts
     gateway_activate_trigger.reset()
-    sleep_until(gateway_activate_trigger.is_triggered() or enter_gateway.reached())  # ours: inferred from the row names
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(gateway_activate_trigger.is_triggered() or enter_gateway.reached() or bundle_9caeadd0.entered())  # ours: inferred from the row names
     bundle_71a2d9c5.activate_gateway()
-    sleep_until(enter_gateway.reached())
+    sleep_until(enter_gateway.reached() or bundle_9caeadd0.entered())
     enter_gateway.finish()
     bundle_9caeadd0.rest_lures()  # ours: at 0 before the phase that moves them; the run shows them at 0 before it raises them

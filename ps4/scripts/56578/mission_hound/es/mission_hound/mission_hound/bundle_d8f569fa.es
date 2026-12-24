@@ -126,3 +126,7 @@ script sc_bluff():
 
 def bluff_cleared():
     return bluff_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return hound_bluff_ext_vandal_2_squad.area_entered()

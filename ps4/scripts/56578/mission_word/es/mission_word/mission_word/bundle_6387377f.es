@@ -148,3 +148,7 @@ script sc_clues():
 
 def clues_cleared():
     return clues_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_dock_hive[0].area_entered()

@@ -66,7 +66,7 @@ script main():
     po_guard_caves.announce()
     sc_ambient.wake()
     sc_puzzle.wake()
-    # or the next area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pm_air_lock_1.test_any_inside() or raid_promise_guard.entered())
     sleep_until(pm_air_lock_2.test_any_inside() or raid_promise_guard.entered())
     sleep_until(pm_air_lock_3.test_any_inside() or raid_promise_guard.entered())

@@ -15,6 +15,7 @@ nav_point ap_ketch
 location ketch
 player_trigger pt_ketch
 encounter_handle bundle_3a9ab084
+encounter_handle enc_ketch_m06
 trigger_volume tv_goto_dock
 player_trigger pt_goto_dock bind(tv_goto_dock)
 object o_door
@@ -41,6 +42,7 @@ script main():
     bundle_3a9ab084.begin_fight()
     sleep_until(bundle_3a9ab084.cleared())
     pt_ketch.reset()
-    sleep_until(pt_ketch.is_triggered())
+    # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
+    sleep_until(pt_ketch.is_triggered() or enc_ketch_m06.entered())
     pf_infiltrate_ketch._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_infiltrate_ketch.finish()
