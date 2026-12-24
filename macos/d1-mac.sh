@@ -454,9 +454,12 @@ cmd_run() {
         pkill -f "$bin/(d1-responder|shadnet-server|d1-activity-host)" 2>/dev/null || true
         sleep 2
     fi
-    local busy="" a p
+    local busy="" a p who
     for a in "$LAB_IP" 127.0.0.1; do for p in 80 443 8080 8443 8788 3075 31313 31315 32556; do
-        port_up "$a" "$p" && busy="$busy $a:$p"
+        port_up "$a" "$p" || continue
+        # the program's name where lsof can see it (a program of the same user)
+        who="$(PATH="$PATH:/usr/sbin" lsof -nP -iTCP:"$p" -sTCP:LISTEN -Fpc 2>/dev/null | awk '/^p/ { pid = substr($0, 2) } /^c/ && !n++ { print " (" substr($0, 2) ", pid " pid ")" }')" || who=""
+        busy="$busy $a:$p$who"
     done; done
     [[ -z "$busy" ]] || die "server ports already in use:$busy (an earlier run still going? pkill -f d1-responder; pkill -f shadnet-server)"
 
