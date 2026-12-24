@@ -236,7 +236,7 @@ describe("a party that left a fight behind is not held by it", { skip }, () => {
   });
 });
 
-// A Strange Mind's bridge in a fireteam: the host's `bundles` are every player's area, its `passed` those all have been in.
+// A Strange Mind's bridge in a fireteam: the host's `bundles` are every player's area, its `passed` those all are in or beyond.
 describe("a fight that one player of a fireteam ran past", { skip: skip || (!findBullshcript() && "no built BullShcript checkout") }, () => {
   async function paradox() {
     const bs = await loadBullshcript();
@@ -264,6 +264,21 @@ describe("a fight that one player of a fireteam ran past", { skip: skip || (!fin
     run(30);
     assert.ok(!phases.includes("pit_chase_phase"), `the door shut on the fight: ${phases}`);
     at([136], [128, 136]); // the other follows
+    run(20);
+    assert.ok(phases.includes("pit_chase_phase"), `${phases}`);
+  });
+
+  // A looks into the pit and goes back, then B walks in: both have been there, and A still fights on the bridge.
+  it("goes on after one has looked in and come back, though the other then walks in", async () => {
+    const { at, run, phases } = await paradox();
+    at([136, 128], [128]);
+    run(2);
+    at([128], [128]);
+    run(2);
+    at([136, 128], [128]); // the host's passed: A is not beyond the bridge
+    run(30);
+    assert.ok(!phases.includes("pit_chase_phase"), `the door shut on the fight: ${phases}`);
+    at([136], [128, 136]); // A goes in again
     run(20);
     assert.ok(phases.includes("pit_chase_phase"), `${phases}`);
   });
