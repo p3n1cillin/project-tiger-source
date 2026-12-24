@@ -53,7 +53,8 @@ impl ItemDef {
         self.instanced && GEAR_STATS.contains(&self.primary_stat)
     }
 
-    /// What the original's results screen shows: a weapon, a piece of armour or a ship.
+    /// What the results screen shows: a weapon, a piece of armour (with [`Self::is_gear`], so a Ghost shell or an artifact too) or
+    /// a ship.
     pub fn is_shown_as_reward(&self) -> bool {
         !self.is_engram() && (self.is_gear() || self.bucket == SHIP_BUCKET)
     }
