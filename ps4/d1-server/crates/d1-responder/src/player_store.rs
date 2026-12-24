@@ -2022,7 +2022,7 @@ impl PlayerStore for Store {
             // F49 (run agr31): a weapon that reaches an empty weapon slot is equipped, as a pickup is
             // in the game: the loot cache's special weapon goes straight to the special slot ("Push
             // Triangle to swap to your special weapon"). Delivered unequipped, it did not show.
-            if (0x02..=0x04).contains(&bucket) {
+            if (0x02..=0x04).contains(&bucket) && !crate::content::is_engram(content) {
                 if let Some(index) = crate::vendor::equipped_index(bucket) {
                     let at = crate::progression::layout::EQUIPPED + 8 * index;
                     if obj.len() >= at + 8 && obj[at..at + 8] == [0u8; 8] {
@@ -4717,7 +4717,7 @@ pub fn drop_other_class_armour(profile: &mut [u8], class: u8) -> (Vec<DroppedIte
             let e = crate::store::PROFILE_SLOTS + 32 * slot as usize;
             let Some(x) = profile.get(e..e + 16) else { break };
             let content = u16::from_le_bytes([x[0], x[1]]);
-            if content == 0xFFFF {
+            if content == 0xFFFF || crate::content::is_engram(content) {
                 continue;
             }
             let foreign = gear_class(content).is_some_and(|c| c != class);
@@ -4825,7 +4825,7 @@ pub fn reequip_bucket(profile: &mut [u8], bucket: u8, index: usize, prefer: Opti
         let x = profile.get(e..e + 16)?;
         let content = u16::from_le_bytes([x[0], x[1]]);
         let instance = u64::from_le_bytes(x[8..16].try_into().ok()?);
-        (content != 0xFFFF && instance != 0).then_some((instance, content))
+        (content != 0xFFFF && instance != 0 && !crate::content::is_engram(content)).then_some((instance, content))
     }).collect();
     let pick = prefer.and_then(|p| held.iter().copied().find(|h| h.1 == p)).or_else(|| held.first().copied())?;
     profile[at..at + 8].copy_from_slice(&pick.0.to_le_bytes());
@@ -6064,7 +6064,7 @@ fn weapon_bucket_slots(bucket: u8) -> Option<std::ops::Range<u16>> {
 
 /// Open the weapon slots a decoded profile object holds an item for: the completion sub of a weapon
 /// bucket ([`crate::vendors::purchase::weapon_slot_sub`]) becomes 2 when the bucket holds an item
-/// (content not `0xFFFF`). An empty bucket and a sub already 2 are left alone. True when one changed.
+/// (content not `0xFFFF`, no engram). An empty bucket and a sub already 2 are left alone. True when one changed.
 pub fn unlock_slots(object: &mut [u8]) -> bool {
     if object.len() != layout::OBJECT_BYTES {
         return false;
@@ -6074,7 +6074,8 @@ pub fn unlock_slots(object: &mut [u8]) -> bool {
         let (Some(slots), Some((sub, _))) = (weapon_bucket_slots(bucket), crate::vendors::purchase::weapon_slot_sub(bucket)) else { continue };
         let held = slots.into_iter().any(|s| {
             let e = layout::ITEM_SLOTS + layout::ITEM_SLOT_STRIDE * usize::from(s);
-            u16::from_le_bytes([object[e], object[e + 1]]) != 0xFFFF
+            let content = u16::from_le_bytes([object[e], object[e + 1]]);
+            content != 0xFFFF && !crate::content::is_engram(content)
         });
         let at = crate::store::PROFILE_COMPLETIONS + usize::from(sub);
         if held && object[at] != 2 {
@@ -10257,6 +10258,53 @@ mod tests {
         assert_eq!(names, sorted);
         names.dedup();
         assert_eq!(names.len(), s.chr().roster.len(), "replaced by name, not duplicated");
+    }
+
+    /// An engram for a weapon lies in the weapon's bucket, but no path takes it for a weapon: it is not equipped into
+    /// an empty slot and opens none, delivered, bought or given, or at sign-in.
+    #[test]
+    fn an_engram_is_never_taken_for_a_weapon() {
+        let _knob = crate::vendors::purchase::KNOB_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("engram-slot");
+        let mut s = open(&d.0, &lab_sources());
+        let mut obj = vec![0xFFu8; layout::OBJECT_BYTES];
+        obj[layout::COMPLETIONS..layout::COMPLETIONS + layout::COMPLETION_BYTES].fill(0);
+        obj[layout::EQUIPPED..layout::EQUIPPED + 8 * 16].fill(0);
+        s.chr_mut().profile_object = Some(obj);
+        let engram = |bucket: u8| {
+            let all = crate::rewards::tables::tables().items.values().filter(|d| d.is_engram() && d.instanced);
+            all.filter_map(|d| crate::content::item_index(d.hash)).filter(|c| crate::content::bucket_of(*c) == Some(bucket)).min().unwrap()
+        };
+        let mut shop = crate::store::tests::wire();
+        let mut held = Vec::new();
+        for (n, bucket) in [0x02u8, 0x03, 0x04].into_iter().enumerate() {
+            let content = engram(bucket);
+            held.push((0xD100_0000_0000_0B01 + n as u64, content, crate::vendor::equipped_index(bucket).unwrap()));
+            s.deliver_instance(content, bucket, 0xD100_0000_0000_0B01 + n as u64, b"engram").unwrap();
+            crate::vendors::purchase::deliver(&mut shop, s.character, content, true, bucket, 1, 1).unwrap();
+            let (sub, name) = crate::vendors::purchase::weapon_slot_sub(bucket).unwrap();
+            assert_ne!(crate::store::PlayerStore::completion(&shop, s.character, sub), 2, "{name} slot opened by a purchase");
+        }
+        let obj = s.chr_mut().profile_object.as_mut().unwrap();
+        assert!(!unlock_slots(obj), "sign-in opens nothing");
+        assert!(crate::vendor::equip_held_unequipped(obj).is_empty(), "sign-in equips nothing");
+        for bucket in [0x02u8, 0x03, 0x04] {
+            let (sub, name) = crate::vendors::purchase::weapon_slot_sub(bucket).unwrap();
+            assert_eq!(obj[layout::COMPLETIONS + usize::from(sub)], 0, "{name} slot opened");
+            let at = layout::EQUIPPED + 8 * crate::vendor::equipped_index(bucket).unwrap();
+            assert_eq!(obj[at..at + 8], [0; 8], "{name} engram equipped");
+            assert_eq!(reequip_bucket(obj, bucket, crate::vendor::equipped_index(bucket).unwrap(), None), None);
+        }
+        // A Guardian who got one equipped before: the sign-in takes it off, and leaves the engram in its bucket.
+        for (instance, _, index) in &held {
+            obj[layout::EQUIPPED + 8 * index..layout::EQUIPPED + 8 * index + 8].copy_from_slice(&instance.to_le_bytes());
+        }
+        let bag = crate::store::PROFILE_SLOTS..crate::store::PROFILE_SLOTS + 32 * 340;
+        let slots = obj[bag.clone()].to_vec();
+        assert_eq!(crate::vendor::take_off_engrams(obj), held);
+        assert_eq!(obj[layout::EQUIPPED..layout::EQUIPPED + 8 * 16], [0; 8 * 16]);
+        assert_eq!(obj[bag], slots, "every engram is still held");
+        assert!(crate::vendor::take_off_engrams(obj).is_empty(), "once");
     }
 
     /// A loot drop is how a player finds their first special or heavy weapon: delivered into an
