@@ -14,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <unistd.h>
 
 #include "d1.h"
 #include "settings.h"
@@ -262,12 +263,24 @@ static inline u32 blend(u32 dst, u32 src_argb, int a) {
     u32 g = ((dst & 0xFF00) * (255 - a) + (s & 0xFF00) * a) >> 8 & 0xFF00;
     return 0xFF000000u | rb | g;
 }
+// The next character as the font has it (ASCII): dashes and quotes as their plain forms, any other
+// letter outside it as one '?'.
+static int next_char(const char** s) {
+    const u8* p = (const u8*)*s;
+    int c = *p++;
+    if (c >= 0xC0) {
+        int e2 = c == 0xE2 && p[0] == 0x80 ? p[1] : 0;
+        while ((*p & 0xC0) == 0x80) p++;
+        c = e2 >= 0x90 && e2 <= 0x95 ? '-' : e2 == 0x98 || e2 == 0x99 ? '\'' : e2 == 0x9C || e2 == 0x9D ? '"' : '?';
+    } else if (c < 32 || c >= 127) c = '?';
+    *s = (const char*)p;
+    return c;
+}
 static int text_w(const char* s) {
     if (!g_font_ok) return (int)strlen(s) * g_px / 2;
     float x = 0, y = 0;
-    for (; *s; s++) {
-        int c = (u8)*s;
-        if (c < 32 || c >= 128) c = '?';
+    while (*s) {
+        int c = next_char(&s);
         stbtt_aligned_quad q;
         stbtt_GetBakedQuad(g_chars, g_aw, g_ah, c - 32, &x, &y, &q, 1);
     }
@@ -277,9 +290,8 @@ static int text_w(const char* s) {
 static void text(int x, int y, const char* s, u32 argb) {
     if (!g_font_ok) return;
     float fx = (float)x, fy = (float)y + g_px * 0.8f;
-    for (; *s; s++) {
-        int c = (u8)*s;
-        if (c < 32 || c >= 128) c = '?';
+    while (*s) {
+        int c = next_char(&s);
         stbtt_aligned_quad q;
         stbtt_GetBakedQuad(g_chars, g_aw, g_ah, c - 32, &fx, &fy, &q, 1);
         int x0 = (int)q.x0, y0 = (int)q.y0, w = (int)(q.x1 - q.x0), h = (int)(q.y1 - q.y0);
@@ -601,6 +613,85 @@ void d1_ui_invite_poll(void) {
         d1_invite_accept(inv.invitation);
     }
 }
+// ---- the server maintenance notice: D1_NOTICE_FILE, which the launcher keeps current ----
+// Three lines: "v1", the start in unix seconds (0: no time), the message (at most 200 bytes).
+static pthread_mutex_t g_maint_m = PTHREAD_MUTEX_INITIALIZER;
+static char g_maint[201];
+static long long g_maint_start;
+int d1_maint_parse(const char* s, long long* start, char msg[201]) {
+    long long at;
+    int used = 0;
+    if (sscanf(s, "v1%*[\r\n]%18lld%*[\r\n]%n", &at, &used) != 1 || !used || at < 0) return 0;
+    size_t n = strcspn(s + used, "\r\n");
+    if (!n || n > 200 || strspn(s + used + n, "\r\n") != strlen(s + used + n)) return 0;
+    memcpy(msg, s + used, n);
+    msg[n] = 0;
+    *start = at;
+    return 1;
+}
+// the text beside "Server maintenance"; 0 when the notice is over (5 minutes after its start)
+int d1_maint_when(long long start, long long now, char* out, int n) {
+    long long left = start - now, m = left / 60;
+    out[0] = 0;
+    if (start <= 0) return 1;
+    if (left <= -300) return 0;
+    if (left <= 0) snprintf(out, n, "now");
+    else if (left < 60) snprintf(out, n, "in %lld s", left);
+    else if (m < 60) snprintf(out, n, "in %lld min", m);
+    else snprintf(out, n, "in %lld h %lld min", m / 60, m % 60);
+    return 1;
+}
+static void* maint_thread(void* path) {
+    for (int misses = 0;; sleep(1)) {
+        char buf[512], msg[201] = "";
+        long long start = 0;
+#ifdef _WIN32
+        FILE* f = _wfopen(path, L"rb");      // the path holds the Windows user's name
+#else
+        FILE* f = fopen(path, "rb");
+#endif
+        buf[f ? fread(buf, 1, sizeof buf - 1, f) : 0] = 0;
+        if (f) fclose(f);
+        // the launcher replaces the file by renaming: one failed read may be that moment
+        if (!d1_maint_parse(buf, &start, msg) && ++misses < 2) continue;
+        if (msg[0]) misses = 0;
+        pthread_mutex_lock(&g_maint_m);
+        memcpy(g_maint, msg, sizeof g_maint);
+        g_maint_start = start;
+        pthread_mutex_unlock(&g_maint_m);
+    }
+    return NULL;
+}
+// what to show now; 0: nothing
+static int maint_current(char msg[201], char* when, int n) {
+    static int started;
+#ifdef _WIN32
+    wchar_t* path = _wgetenv(L"D1_NOTICE_FILE");
+#else
+    char* path = getenv("D1_NOTICE_FILE");
+#endif
+    if (!path || !path[0]) return 0;
+    if (!started) {
+        pthread_t t;
+        started = 1;
+        if (!pthread_create(&t, NULL, maint_thread, path)) pthread_detach(t);
+    }
+    pthread_mutex_lock(&g_maint_m);
+    memcpy(msg, g_maint, sizeof g_maint);
+    long long start = g_maint_start;
+    pthread_mutex_unlock(&g_maint_m);
+    return msg[0] && d1_maint_when(start, (long long)time(NULL), when, n);
+}
+static int draw_maint(int w, int h, const char* msg, const char* when) {
+    fill(0, 0, w, h, COL_BG);
+    fill(0, 0, w, U(3), COL_ACC);
+    cx = U(14); cw = w - U(28); cy = U(10);
+    text(cx, cy, "Server maintenance", COL_ACC);
+    text(cx + text_w("Server maintenance") + U(10), cy, when, COL_TXT);
+    cy += g_line;
+    label_wrap(msg, COL_TXT);
+    return cy + U(8) < h ? cy + U(8) : h;
+}
 static int draw_notice(int w, const D1Invite* inv) {
     char a[96], b[96];
     snprintf(a, sizeof a, "%s invited you to their fireteam", inv->from[0] ? inv->from : "A Guardian");
@@ -686,13 +777,21 @@ static int draw_stats(int w) {
 }
 
 #include "ui.h"
+// Whether there is anything to draw: the panel, the stats box, an invitation or the maintenance notice.
+int d1_ui_showing(void) {
+    D1Invite inv;
+    char msg[201], when[32];
+    return d1_ui_open() || g_set.stats || notice_current(&inv) || maint_current(msg, when, sizeof when);
+}
 // Draws what is showing into buf (at most cap bytes), in the window's pixel format; returns the
 // number of rectangles to copy to the window image.
 int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, int max) {
     int open = d1_ui_open();
     D1Invite inv;
     int notice = !open && notice_current(&inv);
-    if ((!open && !g_set.stats && !notice) || win_w < 320 || win_h < 240 || max < 3) return 0;
+    char mmsg[201], mwhen[32];
+    int maint = maint_current(mmsg, mwhen, sizeof mwhen);
+    if ((!open && !g_set.stats && !notice && !maint) || win_w < 320 || win_h < 240 || max < 4) return 0;
     S = win_h / 1080.0f;
     if (S < 0.7f) S = 0.7f;
     font_bake((int)(19 * S + 0.5f));
@@ -717,6 +816,21 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
             int h = draw_notice(nw, &inv);
             out[nr++] = (UiRect){U(16), U(16), nw, h, off};
             off += ((u64)nw * h * 4 + 255) & ~255ull;
+        }
+    }
+    if (maint && !open) {
+        int mw = U(520), mh = 7 * g_line + U(18);
+        if (mw > win_w - 20) mw = win_w - 20;
+        if (off + (u64)mw * mh * 4 <= cap) {
+            C = (u32*)(buf + off); CW = mw; CH = mh;
+            memset(C, 0, (size_t)mw * mh * 4);
+            int h = draw_maint(mw, mh, mmsg, mwhen);
+            int x = (win_w - mw) / 2, y = U(16);
+            for (int i = 0; i < nr; i++)      // below the invitation or the stats box in a small window
+                if (x < out[i].x + out[i].w && out[i].x < x + mw && y < out[i].y + out[i].h) y = out[i].y + out[i].h + U(8);
+            if (y + h > win_h) h = win_h - y;
+            if (h > 0) out[nr++] = (UiRect){x, y, mw, h, off};
+            off += ((u64)mw * h * 4 + 255) & ~255ull;
         }
     }
     if (!open) return nr;

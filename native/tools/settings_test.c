@@ -36,6 +36,18 @@ int main(void) {
     d1_settings_load();
     assert(g_set.stats == 0);
 
+    // the maintenance notice: the file the launcher writes, and the time beside its title
+    long long at = 0;
+    char msg[201], when[32];
+    assert(d1_maint_parse("v1\n1000\nServers restart\n", &at, msg) && at == 1000 && !strcmp(msg, "Servers restart"));
+    assert(d1_maint_parse("v1\r\n0\r\nHello", &at, msg) && at == 0 && !strcmp(msg, "Hello"));
+    static const char* const bad[] = {"", "v2\n0\nx", "v1\nsoon\nx", "v1\n0\n", "v1\n0\nx\ny", "v1\n-5\nx"};
+    for (int i = 0; i < 6; i++) assert(!d1_maint_parse(bad[i], &at, msg));
+    static const struct { long long start, now; int show; const char* text; } times[] = {
+        {0, 50, 1, ""}, {8000, 500, 1, "in 2 h 5 min"}, {1000, 280, 1, "in 12 min"}, {1000, 955, 1, "in 45 s"},
+        {1000, 1299, 1, "now"}, {1000, 1300, 0, ""}};
+    for (int i = 0; i < 6; i++) assert(d1_maint_when(times[i].start, times[i].now, when, sizeof when) == times[i].show && !strcmp(when, times[i].text));
+
     // the launcher's "Keyboard keys in the game's prompts": off is the controller, on is F10's choice or the last used
     static const int prompts[3][3] = {{0, 2, 0}, {1, 2, 1}, {2, 2, 0}};  // saved, with it off, with it on
     for (int i = 0; i < 3; i++) {
