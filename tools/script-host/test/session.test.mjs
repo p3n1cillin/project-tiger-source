@@ -279,6 +279,14 @@ script ss_test_areas():
     assert.deepEqual(said, ["one is there", "all have been there"]);
   });
 
+  it("takes the newest passed for the whole of it, so one who goes back takes it back", async () => {
+    const { send, said, far } = await play();
+    send({ type: "active_bundles", bundles: [far, 1], passed: [1] });
+    send({ type: "active_bundles", bundles: [1], passed: [1] });
+    send({ type: "active_bundles", bundles: [far, 1], passed: [1] });
+    assert.deepEqual(said, ["one is there"]);
+  });
+
   it("takes a message without passed as a lone player's", async () => {
     const { send, said, far } = await play();
     send({ type: "active_bundles", bundles: [far] });

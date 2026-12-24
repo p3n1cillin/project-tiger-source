@@ -186,8 +186,8 @@ export function installNatives56578(bs, log) {
         return answer;
       });
     }
-    // area_passed(): every player has been in a slice set that loads this row's bundle (active_bundles' `passed`): nobody is left
-    // behind it. With one player it is area_entered().
+    // area_passed(): every player is now in or beyond the slice sets that load this row's bundle (active_bundles' `passed`, which
+    // shrinks when somebody goes back): nobody is left behind it.
     if (!bs.nativeRegistry.lookup("area_passed")) {
       bs.nativeRegistry.verb("area_passed", (self) => {
         if (!self.row) return false;
