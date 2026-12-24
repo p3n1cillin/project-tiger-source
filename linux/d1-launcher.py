@@ -1165,7 +1165,7 @@ def start_over_done(aside):
 
 
 def local_session_running(script):
-    """True when a This PC session is running from any source (d1-linux.sh running: its pid file, or the servers' ports in use)."""
+    """True when a This PC session is running from any source (d1-linux.sh running: its pid file, or one of our servers)."""
     try:
         return subprocess.run(["bash", str(script), "running"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.SubprocessError):

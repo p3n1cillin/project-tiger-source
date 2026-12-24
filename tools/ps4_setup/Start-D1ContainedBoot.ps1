@@ -910,7 +910,7 @@ if ($NoServers) {
     $serverPorts = Get-D1ServerPorts $LowPortOffset ($MovePorts -and -not $NoEmulator) @((Get-D1TcpListen).LocalPort)
     $port = $serverPorts.Host
     foreach ($m in $serverPorts.Moved) { $from, $to = $m -split '='; Write-Host "port $from is used by another program; Destiny uses $to instead" }
-    Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or $ActivityHost } | ForEach-Object { $port[$_] })
+    Assert-D1ServerPortsFree $LowPortOffset @($port.Keys | Where-Object { $_ -ne 4110 -or ($ActivityHost -and $MovePorts -and -not $NoEmulator) } | ForEach-Object { $port[$_] })
     # The servers listen on $target (the lab address, or the contained network's host side); what they tell the game is $LabIp either way.
     # With ports 80/443 moved (contained network only) both responders are told; the game still dials 80 and 443.
     $portWords = @(if ($LowPortOffset -gt 0 -or $serverPorts.Moved) { '--http-ports', "$($port[80]),$($port[8080]),$($port[31315]),8788", '--tls-ports', "$($port[443]),$($port[32556])" })

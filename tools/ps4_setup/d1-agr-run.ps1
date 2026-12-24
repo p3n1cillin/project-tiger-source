@@ -212,17 +212,18 @@ function WaitForHost($seconds) {
     $deadline = (Get-Date).AddSeconds($seconds)
     while ((Get-Date) -lt $deadline) {
         Stop-IfHostedFailed
-        foreach ($listener in @(Get-NetTCPConnection -LocalPort 4110 -State Listen -ErrorAction SilentlyContinue)) {
+        # Any port: with 4110 held by another program the boot moves the host to another one.
+        foreach ($listener in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) {
             $server = Get-Process -Id $listener.OwningProcess -ErrorAction SilentlyContinue
             if ($server -and $server.StartTime -ge $runStartedAt -and
                 $server.Path -eq $hostExe) {
-                Say "activity host ready (pid $($server.Id), port 4110)" | Out-Host
+                Say "activity host ready (pid $($server.Id), port $($listener.LocalPort))" | Out-Host
                 return $true
             }
         }
         Start-Sleep 3
     }
-    Say 'TIMEOUT waiting for this run''s activity host on port 4110' | Out-Host
+    Say 'TIMEOUT waiting for this run''s activity host to listen' | Out-Host
     return $false
 }
 # The state the client says it is in now: the newest "Entering state" line of this start's log ($null when there is none yet).

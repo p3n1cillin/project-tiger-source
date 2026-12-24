@@ -1243,16 +1243,15 @@ cmd_store_dir() {
     printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}${D1_STORE_SUFFIX:-}"
 }
 
-# Exit 0 when a This PC session is running, from any source (this script's pid file, or the servers' ports taken by something), else 1.
+# Exit 0 when a This PC session is running, from any source (this script's pid file, or one of our servers), else 1. Another program
+# on one of our ports is not a session. The kernel cuts a process name to 15 characters.
 cmd_running() {
-    local owner a p
+    local owner
     if [[ -s "$PIDFILE" ]]; then
         owner="$(head -n 1 "$PIDFILE")"
         if [[ "$owner" =~ ^[0-9]+$ ]] && pid_is "$owner" "d1-linux.sh"; then exit 0; fi
     fi
-    for a in "$LAB_IP" 127.0.0.1; do for p in 31313 31315 32556 4110; do
-        if port_up "$a" "$p"; then exit 0; fi
-    done; done
+    if grep -qxE 'd1-responder|shadnet-server|d1-activity-hos' /proc/[0-9]*/comm 2>/dev/null; then exit 0; fi
     exit 1
 }
 

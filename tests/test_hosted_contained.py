@@ -133,6 +133,7 @@ function Get-NetRoute { [CmdletBinding()] param($InterfaceIndex, $DestinationPre
 function Get-NetTCPConnection { [CmdletBinding()] param($State, $LocalPort)
     Log 'Get-NetTCPConnection'
     if ($env:FAKE_OTHER_8080) { [pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 8080; OwningProcess = 987654 } }
+    if ($env:FAKE_OTHER_4110) { [pscustomobject]@{ LocalAddress = '192.0.2.7'; LocalPort = 4110; OwningProcess = 987654 } }
     $relay = @(Microsoft.PowerShell.Management\Get-Process -Name 'd1-relay' -ErrorAction SilentlyContinue)
     # Local servers (stand-in d1-responder / shadnet-server): the listeners a started set would have (lab address 443, loopback 31313).
     if ($env:FAKE_OTHER_80) { [pscustomobject]@{ LocalAddress = '0.0.0.0'; LocalPort = 80; OwningProcess = 4 } }
@@ -748,6 +749,9 @@ class LocalContainedBoot(BootBase):
             self.assertIn('--http-ports 80,28180,31315,8788 --tls-ports 443,32556', s)
             self.assertNotIn('--bap-port', s)
         self.assertIn('D1_NET_MOVED_PORTS=8080=28180', self.seen.read_text())
+
+    def test_an_older_emulator_does_not_refuse_for_4110_on_another_address(self):
+        self.local(self.emu_capable, '127.77.0.2', env={'FAKE_OTHER_4110': '1'})
 
     def test_emulator_only_uses_the_ports_our_running_servers_listen_on(self):
         emu = self.tmp / 'emu-low.exe'

@@ -56,6 +56,16 @@ class WaitReturnsOnlyTheAnswer(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stdout + r.stderr)
                 self.assertNotIn('went on', r.stdout)
 
+    def test_the_host_is_found_on_whatever_port_it_listens(self):
+        r, _ = self.run_with(
+            "$hostExe = 'C:/x/d1-activity-host.exe'\n"
+            "function Get-NetTCPConnection { param($State, $LocalPort, $ErrorAction)\n"
+            "    if (-not $LocalPort -or $LocalPort -eq 24210) { [pscustomobject]@{ LocalPort = 24210; OwningProcess = 7 } } }\n"
+            "function Get-Process { param($Id, $ErrorAction) [pscustomobject]@{ Id = $Id; StartTime = (Get-Date); Path = $hostExe } }\n"
+            '$r = @(WaitForHost 2); "value=$($r[-1])"')
+        self.assertIn('value=True', r.stdout, r.stdout + r.stderr)
+        self.assertIn('port 24210', r.stdout)
+
     def test_every_say_in_a_wait_function_stays_off_the_return_value(self):
         text = AGR.read_text(encoding='utf-8')
         for name in ('WaitFor', 'WaitForHost'):
