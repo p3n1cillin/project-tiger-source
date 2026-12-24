@@ -2599,7 +2599,7 @@ mod tests {
             a.tick(now);
         }
         let sent = sidecar.lock().unwrap().sent.clone();
-        assert!(sent.iter().any(|m| matches!(m, HostMsg::ActiveBundles { bundles } if bundles.contains(&0x1234))), "{sent:?}");
+        assert!(sent.iter().any(|m| matches!(m, HostMsg::ActiveBundles { bundles, .. } if bundles.contains(&0x1234))), "{sent:?}");
     }
 
     #[test]

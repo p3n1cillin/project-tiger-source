@@ -416,6 +416,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     // after a hard wipe everyone respawns behind: an area counts again only when the host reports it
     send({ type: "hard_wipe" });
     assert.equal(session.areas.size, 0);
+    assert.equal(session.passed.size, 0);
   });
 
   it("moves A Rising Tide on for a party already past the spot, and not in the area the spot lies in", { skip: !findBullshcript() && "no built BullShcript checkout" }, async () => {

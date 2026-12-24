@@ -221,8 +221,10 @@ export class ActivitySession {
     // Player monitors (item keys) the client has reported anyone in: what was_entered() answers. A hard wipe forgets them.
     this.entered = new Set();
     // Bundles the host has made active (active_bundles: the slice sets any client has been in; the host does not say which), what
-    // area_entered() answers. A hard wipe empties it. The lab assist's own activations are not in it.
+    // area_entered() answers, and those every player has been in (its `passed`), what area_passed() answers. A hard wipe empties
+    // both. The lab assist's own activations are not in them.
     this.areas = new Set();
+    this.passed = new Set();
     // Squads the client never gave a live count but whose record state it reported (squad_state): key -> "up" after a state 2 or 3,
     // "down" after a later state 1. Only for squads with no squad_alive at all; a squad with counts is decided by its counts.
     this.stateOnly = new Map();
@@ -315,7 +317,7 @@ export class ActivitySession {
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
-      down: this.squadDown, entered: this.entered, areas: this.areas, flow: this.reportFlow, stateOnly: this.stateOnly,
+      down: this.squadDown, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly,
     });
     bindDeviceReset(this.runtime);
     // Only in the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES: what the client reports of a row beyond what BullShcript keeps,
@@ -655,6 +657,8 @@ export class ActivitySession {
         ]);
         r.setActiveBundles(this.activeBundles);
         for (const b of msg.bundles ?? []) this.areas.add(Number(b) >>> 0);
+        // a message without `passed` speaks of a lone client: where it is, everybody has been
+        for (const b of msg.passed ?? msg.bundles ?? []) this.passed.add(Number(b) >>> 0);
         break;
       case "event_start":
       case "event_stop":
@@ -889,6 +893,7 @@ export class ActivitySession {
         this.reportFlow.on = false;
         this.entered.clear();
         this.areas.clear(); // everyone respawns behind; an area counts again when the host next reports it
+        this.passed.clear();
         this.namedMembers?.wiped();
         this.earlyTriggers?.wiped();
         this.consoles?.forget();
