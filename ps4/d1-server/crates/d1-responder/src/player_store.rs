@@ -5905,6 +5905,8 @@ fn write_level_part(obj: &mut [u8], at: usize, part: Option<f32>) -> bool {
 const PEER_LIGHT_AT: usize = 0x83C;
 /// 56578 decoded roster card (`0x80801810`): Light, after the level at +0x10 (same note: 385 -> 5).
 const ROSTER_LIGHT_AT: usize = 0x14;
+/// The roster card's own experience bar, f32 (d1-oracle `roster::OFF_CARD_XP`): the plate friends see.
+const ROSTER_LEVEL_PART_AT: usize = 0x18;
 
 /// `D1_LIGHT_FROM_GEAR`: the character's Light from its equipped gear, the way the client sums stat 0
 /// when the profile carries no override. Each weighted equip index (curve 0's `slot_weights` in the
@@ -6003,7 +6005,7 @@ fn level_settled() -> &'static Mutex<SettledCards> {
 
 /// Re-encode a peer view (`f0t1-*`: level u32 at +0x30, f32 at +0x38, Light at [`PEER_LIGHT_AT`], the
 /// experience bar at [`PEER_LEVEL_PART_AT`]) or roster card (`f2t1-*`: level u32 at +0x10, Light at
-/// [`ROSTER_LIGHT_AT`]) so it carries `level` and, when given, `part` (peer view only) and `light`
+/// [`ROSTER_LIGHT_AT`], the bar at [`ROSTER_LEVEL_PART_AT`]) so it carries `level` and, when given, `part` and `light`
 /// (`D1_LIGHT_FROM_GEAR`). Ok(None) when the card has neither tag or already
 /// carries them. The re-encoded card must read back what was written; any failure is an Err and the
 /// caller keeps the card as it was.
@@ -6026,8 +6028,8 @@ fn card_with_level(oracle: &str, name: &str, payload: &[u8], level: u32, part: O
     if let Some(l) = light {
         obj[light_at..light_at + 4].copy_from_slice(&l.to_le_bytes());
     }
+    write_level_part(&mut obj, if tag == PEER_VIEW_TAG { PEER_LEVEL_PART_AT } else { ROSTER_LEVEL_PART_AT }, part);
     if tag == PEER_VIEW_TAG {
-        write_level_part(&mut obj, PEER_LEVEL_PART_AT, part);
         let cleared = clear_empty_weapon_objects(&mut obj);
         if cleared > 0 {
             tracing::info!("      ⭐ empty hands: {cleared} empty weapon entries of {name} named the Ghost; cleared");
@@ -6192,7 +6194,8 @@ const CONTACT_LINK_AT: usize = 0x08;
 /// branch (`0x9A6451`): no emblem on the plate, while the roster rows (contact -> link key) drew it. Here the
 /// peer view and roster card (0/1, 2/1) take the profile SOID as their key and the contacts link to it, at
 /// serve time only (the store keeps its cards). All or nothing: a card that does not decode or encode leaves
-/// every card as stored. Each result is kept per (cards, profile SOID), so the codec runs once per change.
+/// every card as stored. The result for a full set is kept per (cards, profile SOID), so the codec runs once per
+/// change; a single pushed card is not kept (every kill makes a new one, for the experience bar).
 /// Behind `D1_ROSTER_CARDS_PROFILE_SOID=1`: one observation (10 Dec), unverified in game.
 /// With `account` the contacts are also keyed to it ([`own_account`]).
 fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
@@ -6204,7 +6207,8 @@ fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8
     let sig = (cards.iter().map(|(n, p)| (n.clone(), payload_hash(p))).collect::<Vec<_>>(), profile, account);
     static DONE: OnceLock<Mutex<std::collections::HashMap<(Vec<(String, u64)>, u64, Option<u64>), Vec<(String, Vec<u8>)>>>> = OnceLock::new();
     let done = DONE.get_or_init(Default::default);
-    if let Some(hit) = done.lock().ok().and_then(|d| d.get(&sig).cloned()) {
+    let keep = cards.len() > 1;
+    if let Some(hit) = done.lock().ok().filter(|_| keep).and_then(|d| d.get(&sig).cloned()) {
         return hit;
     }
     let oracle = crate::vendor::oracle_path();
@@ -6234,9 +6238,11 @@ fn cards_keyed_to(profile: u64, account: Option<u64>, cards: Vec<(String, Vec<u8
     let out: anyhow::Result<Vec<_>> = cards.iter().map(|(n, p)| rekey(n, p)).collect();
     match out {
         Ok(out) => {
-            tracing::warn!("      ⭐ roster cards: served under the profile SOID {profile:#x} (stored link key {old:#x})");
-            if let Ok(mut d) = done.lock() {
-                d.insert(sig, out.clone());
+            if keep {
+                tracing::warn!("      ⭐ roster cards: served under the profile SOID {profile:#x} (stored link key {old:#x})");
+                if let Ok(mut d) = done.lock() {
+                    d.insert(sig, out.clone());
+                }
             }
             out
         }
@@ -9324,6 +9330,9 @@ mod tests {
         let mut want2 = before2.clone();
         want2[0x10..0x14].copy_from_slice(&1u32.to_le_bytes());
         assert_eq!(after2, want2, "roster card: only the level word changes");
+        let bar2 = decode(ROSTER_CARD_TAG, &card_with_level(oracle, "f2t1-d100000000000501.bin", &new2, 1, Some(0.5), None, &Default::default()).unwrap().expect("the bar moved"));
+        want2[ROSTER_LEVEL_PART_AT..ROSTER_LEVEL_PART_AT + 4].copy_from_slice(&0.5f32.to_le_bytes());
+        assert_eq!(bar2, want2, "roster card: only the experience bar changes");
         assert!(card_with_level(oracle, "f0t1-d100000000000501.bin", &new0, 1, None, None, &Default::default()).unwrap().is_none(), "already at the level");
         assert!(card_with_level(oracle, "f2t1-d100000000000501.bin", &new2, 1, None, None, &Default::default()).unwrap().is_none(), "already at the level");
     }
