@@ -380,6 +380,16 @@ tower_npcs() { # $1 = the run folder
     export D1_AH_WORLD_TABLE="$table" D1_AH_SENSOR_AUTHORITY=3,1,0
 }
 
+# Refuses a start below macOS 26: the bundled graphics driver does not start there and the game window just closes. A player's own
+# driver (D1_MAC_VK_ICD, not the bundled one picked above) and a version that cannot be read are let through. Exit 77, as check_drives.
+check_macos() {
+    [[ -z "${D1_MAC_VK_ICD:-}" || -n "${D1_MAC_VK_NOTE:-}" ]] || return 0
+    local v; v="$(sw_vers -productVersion 2>/dev/null)" || v=""
+    [[ "${v%%.*}" =~ ^[0-9]+$ ]] && (( ${v%%.*} < 26 )) || return 0
+    printf 'd1-mac: This Mac runs macOS %s. Project Tiger needs macOS 26 or newer: its graphics driver does not start on older versions. Update macOS, then press Play again.\n' "$v" >&2
+    exit 77
+}
+
 # Refuses a start when the drive of the data folder, of the emulator or of the home folder has less than 1 GB free (on Windows: preflight.cpp).
 # Exit 77: the launcher starts anyway at the next Play, for what was refused (D1_DRIVE_ANYWAY=";mount|use;..."; a passed check
 # forgets it). A free space that cannot be read is skipped.
@@ -411,8 +421,10 @@ check_drives() {
     fi
 }
 
-# The launchers ask for this first, before any step of a Play (one-time setup included): old run folders out, then the drive check.
+# The launchers ask for this first, before any step of a Play (one-time setup included): the macOS version, old run folders out, then
+# the drive check.
 cmd_pre_start() {
+    check_macos
     local tool="$HERE/d1_ui_bridge.py"
     [[ -f "$tool" ]] || tool="$HERE/../linux/d1_ui_bridge.py"
     python3 -I "$tool" clean "$D1_DATA" || say "old session folders: the clean-up did not run"
@@ -421,6 +433,7 @@ cmd_pre_start() {
 
 cmd_run() {
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_macos
     check_drives
     check_version
     local bin; bin="$(bin_dir)"
@@ -767,6 +780,7 @@ shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = an activity index (mission1 only)
     set +x
     need D1_GAME; need D1_SRC; need D1_EMU
+    check_macos
     check_drives
     check_version
     local session="${1:-orbit}" activity="${2:-}" bin; bin="$(bin_dir)"

@@ -6,6 +6,7 @@ import struct
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -307,6 +308,47 @@ class MacOsHostedScriptTests(unittest.TestCase):
                 self.assertIn(expect, r.stderr, (args, r.stderr))
                 for stream in (r.stdout, r.stderr):
                     self.assertNotIn("sentinel", stream)
+
+
+@unittest.skipUnless(find_bash(), "no bash to run d1-linux.sh / d1-mac.sh")
+class OldMacOsTests(unittest.TestCase):
+    """check_macos of d1-mac.sh with a stand-in sw_vers, and the Mac's lines in a bug report."""
+
+    def check(self, version, icd="", note=""):
+        text = MAC_SH.read_text(encoding="utf-8")
+        start = text.index("check_macos() {")
+        code = "\n".join(["set -euo pipefail", 'sw_vers() { [[ -n "$V" ]] || return 127; printf "%s\\n" "$V"; }',
+                          text[start:text.index("\n}\n", start) + 3], "check_macos", "echo started"])
+        env = dict(os.environ, V=version, D1_MAC_VK_ICD=icd, D1_MAC_VK_NOTE=note)
+        return subprocess.run([find_bash(), "-c", code], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+
+    def test_a_mac_below_26_is_told_so_and_the_game_does_not_start(self):
+        r = self.check("15.7.7")
+        self.assertEqual((r.returncode, r.stdout), (77, ""), r.stderr)
+        self.assertEqual(r.stderr.strip(), "d1-mac: This Mac runs macOS 15.7.7. Project Tiger needs macOS 26 or newer: its graphics "
+                         "driver does not start on older versions. Update macOS, then press Play again.")
+        self.assertEqual(self.check("15.7.7", "moltenvk.json", " (bundled MoltenVK: Intel Mac)").returncode, 77)
+        for args in (("26.0",), ("",), ("15.7.7", "own.json")):
+            r = self.check(*args)
+            self.assertEqual((r.returncode, r.stdout, r.stderr), (0, "started\n", ""), args)
+        text = MAC_SH.read_text(encoding="utf-8")
+        for name in ("cmd_pre_start", "cmd_run", "cmd_hosted"):
+            start = text.index(name + "() {")
+            self.assertIn("\n    check_macos\n", text[start:text.index("\n}\n", start)], name)
+
+    def test_a_mac_report_names_the_mac(self):
+        from test_launcher_live_updates import L
+        said = {"-productVersion": "15.7.7", "machdep.cpu.brand_string": "Apple M2", "hw.memsize": str(16 * 1024 ** 3)}
+        run = lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, said[cmd[-1]] + "\n", "")
+        with mock.patch.object(L, "MAC", True), mock.patch.object(L.subprocess, "run", run), \
+                mock.patch.object(L.platform, "machine", return_value="arm64"):
+            files = dict(L.report_files(None, {}))
+        for line in ("os: macOS 15.7.7 (arm64)", "cpu: Apple M2", "ram: 16 GB"):
+            self.assertIn(line, files["system.txt"].splitlines())
+        self.assertNotIn("desktop:", files["system.txt"])
+        self.assertTrue(files["report.txt"].startswith("Project Tiger macOS launcher "))
+        self.assertEqual(L.friendly("d1-mac: This Mac runs macOS 15.7.7. Project Tiger needs macOS 26 or newer: x.")[0],
+                         "This macOS is too old.")
 
 
 @unittest.skipUnless(find_bash(), "no bash to run d1-linux.sh / d1-mac.sh")

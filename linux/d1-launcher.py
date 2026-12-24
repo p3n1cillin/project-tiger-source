@@ -782,6 +782,9 @@ def friendly(line):
     full = re.search(r"Drive .+ is almost full: .+", line)     # check_drives: shown as written, it names the drive
     if full:
         return "Not enough free space to start.", full.group(0)
+    old = re.search(r"This Mac runs macOS .+ or newer: .+", line)     # check_macos: shown as written
+    if old:
+        return "This macOS is too old.", old.group(0)
     for pat, title, advice in FRIENDLY:
         if re.search(pat, line):
             return title, advice
@@ -859,7 +862,7 @@ def grep_lines(path, pattern, n):
 
 
 def build_report(run, env):
-    lines = [f"Project Tiger Linux launcher {VERSION}", f"date: {time.strftime('%Y-%m-%d %H:%M:%S %z')}",
+    lines = [f"Project Tiger {'macOS' if MAC else 'Linux'} launcher {VERSION}", f"date: {time.strftime('%Y-%m-%d %H:%M:%S %z')}",
              f"system: {platform.platform()}"]
     try:
         for l in Path("/etc/os-release").read_text().splitlines():
@@ -2184,6 +2187,14 @@ def install_id():
     return v
 
 
+def mac_output(*cmd):
+    """The output of one of macOS's own tools, "" when it cannot be read."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
 def pc_facts():
     """The release, the emulator commit, the OS, the CPU and the RAM for the report's meta."""
     facts = {"release": "", "emulator_rev": "", "os": "", "cpu": "", "ram_gb": 0}
@@ -2195,6 +2206,12 @@ def pc_facts():
         facts["emulator_rev"] = m[1] if m else ""
     except OSError:
         pass
+    if MAC:
+        facts["os"] = f"macOS {mac_output('sw_vers', '-productVersion') or 'unknown'} ({platform.machine()})"
+        facts["cpu"] = mac_output("sysctl", "-n", "machdep.cpu.brand_string")
+        size = mac_output("sysctl", "-n", "hw.memsize")
+        facts["ram_gb"] = round(int(size) / 1024 ** 3) if size.isdigit() else 0
+        return facts
     pretty = ""
     try:
         for l in Path("/etc/os-release").read_text().splitlines():
@@ -2258,8 +2275,9 @@ def report_files(run, env, *, launcher_log=""):
                 emu_text = text
             out.append((name, scrub_report(("[the first part of this log is left out: it is longer than the report allows]\n" if cut else "") + text)))
     sysl = [f"release: {facts['release'] or 'unknown'}", f"emulator commit: {facts['emulator_rev'] or 'unknown'}", f"os: {facts['os']}",
-            f"cpu: {facts['cpu'] or 'unknown'}", f"ram: {facts['ram_gb']} GB", f"gpu: {gpu_from_log(emu_text) or 'unknown'}",
-            f"desktop: {os.environ.get('XDG_CURRENT_DESKTOP', 'unknown')} ({os.environ.get('XDG_SESSION_TYPE', 'unknown')})"]
+            f"cpu: {facts['cpu'] or 'unknown'}", f"ram: {facts['ram_gb']} GB", f"gpu: {gpu_from_log(emu_text) or 'unknown'}"]
+    if not MAC:
+        sysl.append(f"desktop: {os.environ.get('XDG_CURRENT_DESKTOP', 'unknown')} ({os.environ.get('XDG_SESSION_TYPE', 'unknown')})")
     out.insert(0, ("system.txt", scrub_report("\n".join(sysl) + "\n")))
     out.insert(0, ("report.txt", scrub_report(build_report(run, env))))
     if launcher_log:
