@@ -475,8 +475,11 @@ pub const DEVICE_AT_REST: [(i32, i32, f32); 3] = [(0, 0, 1.0), (0, 0, 0.0), (0, 
 pub const DEVICE_ARMED: [(i32, i32, f32); 3] = [(0, 0, 1.0), (0, 0, 0.0), (1, 0, 1.0)];
 
 /// ⭐ The mission-interactable command (`D1_AH_SCRIPTS_INTERACTABLE`): the typed value
-/// `0x80802140` of an object's command list, 20 bytes: `+0` i8 mode (1 = enabled for the filter's
-/// players, 2 = disabled), `+4` the filter row's reference, `+0xC` i32, `+0x10` bool.
+/// `0x80802140` of an object's command list, 20 bytes: `+0` i8 mode (1 = off but for the filter's
+/// players, 2 = on but for them, 0 = as it is), `+4` the filter row's reference or none, `+0xC` i32, the arming's
+/// stamp, `+0x10` bool. With the none reference 2 is on for everyone and 1 is off: the client's own check
+/// (56578 `0x3C572E`) turns the mode round for a player the filter holds, and private captures (build 51539)
+/// alternate the two on an object used more than once, the stamp rising by one.
 pub const TAG_INTERACTABLE_COMMAND: u32 = 0x8080_2140;
 /// An object's timer command (#1343): the clock a timed object (a mine to disarm, a sync plate) shows.
 /// Layout from build 56578's descriptor (`schemas.tsv` / `fields.tsv`): `0x808027E9`, 36 bytes, is
@@ -718,9 +721,9 @@ pub fn set_object_commands(image: &mut [u8], cmds: &[Value]) -> bool {
 }
 
 /// ⭐ Make an object image (`0x808007D9`) an interactable placement: two commands. Slot 0 is the
-/// mission-interactable command (`mode`, the filter's reference, `+0xC` 0, `+0x10` false), slot 1
-/// the device command `device`. The image's other fields stay. False when it is too short.
-pub fn set_interactable_commands(image: &mut [u8], mode: i8, filter: MappedRef, device: [(i32, i32, f32); 3]) -> bool {
+/// mission-interactable command (`mode`, the filter's reference or none, the arming's `stamp`, `+0x10` false),
+/// slot 1 the device command `device`. The image's other fields stay. False when it is too short.
+pub fn set_interactable_commands(image: &mut [u8], mode: i8, filter: Option<MappedRef>, stamp: u32, device: [(i32, i32, f32); 3]) -> bool {
     let second = COMMAND_FIRST + COMMAND_STRIDE;
     if image.len() < second + 0x10 + 36 {
         return false;
@@ -731,7 +734,8 @@ pub fn set_interactable_commands(image: &mut [u8], mode: i8, filter: MappedRef, 
     }
     put_u32(image, COMMAND_FIRST, TAG_INTERACTABLE_COMMAND);
     image[COMMAND_FIRST + 0x10] = mode as u8;
-    put_ref(image, COMMAND_FIRST + 0x14, Some(filter));
+    put_ref(image, COMMAND_FIRST + 0x14, filter);
+    put_u32(image, COMMAND_FIRST + 0x1C, stamp);
     put_u32(image, second, TAG_DEVICE_COMMAND);
     put_device_payload(image, second + 0x10, device);
     true
@@ -1593,18 +1597,19 @@ impl RowEncoders {
                 let known: &[&str] = if self.interactable { &["incarnation", "present", "device", "interactable", "countdown", "objectTimer"] } else { &["incarnation", "present", "device", "countdown", "objectTimer"] };
                 self.note_fields_rows(kind, state, known, &["commands"]);
                 // D1_AH_SCRIPTS_INTERACTABLE: the placement's mission-interactable command, from
-                // the script's own set_enabled_player_filter / set_disabled_player_filter.
-                let mut placement: Option<(i8, MappedRef)> = None;
+                // the script's own set_enabled_player_filter / set_disabled_player_filter / enable_all_players / clear.
+                let mut placement: Option<(i8, Option<MappedRef>, u32)> = None;
                 if self.interactable {
                     if let Some(i) = state.get("interactable").filter(|i| !i.is_null()) {
-                        match i.get("filter").and_then(map) {
-                            Some(f) => {
-                                // BullShcript's `enabled` with a filter is the exclude form: false =
-                                // enabled for the filter's players (mode 1), true = disabled (mode 2).
-                                let mode = if i.get("enabled").and_then(Value::as_bool).unwrap_or(false) { 2 } else { 1 };
-                                placement = Some((mode, f));
-                            }
-                            None => self.not_encoded(kind, "interactable (no filter)"),
+                        // BullShcript's `enabled` is what it is for players no filter names: with a filter, the exclude form.
+                        let mode = if i.get("enabled").and_then(Value::as_bool).unwrap_or(false) { 2 } else { 1 };
+                        let stamp = i.get("used").and_then(|u| u.get("stamp")).and_then(Value::as_u64).unwrap_or(0) as u32;
+                        match i.get("filter").filter(|f| !f.is_null()) {
+                            Some(f) => match map(f) {
+                                Some(f) => placement = Some((mode, Some(f), stamp)),
+                                None => self.not_encoded(kind, "interactable (its filter is no row here)"),
+                            },
+                            None => placement = Some((mode, None, stamp)),
                         }
                     }
                 }
@@ -1646,7 +1651,7 @@ impl RowEncoders {
                     if !set_object_commands(&mut image, cmds) {
                         self.not_encoded(kind, "commands (the object image is too short)");
                     }
-                } else if let Some((mode, filter)) = placement {
+                } else if let Some((mode, filter, stamp)) = placement {
                     // Slot 0 the interactable, slot 1 the device command (at rest unless the script
                     // moved it).
                     let mut channels = DEVICE_AT_REST;
@@ -1654,12 +1659,20 @@ impl RowEncoders {
                         let revision = d.get("revision").and_then(Value::as_u64).unwrap_or(1) as u32;
                         channels[2] = (revision as i32, 0, d.get("position").and_then(Value::as_f64).unwrap_or(0.0) as f32);
                     }
-                    if !set_interactable_commands(&mut image, mode, filter, channels) {
+                    if !set_interactable_commands(&mut image, mode, filter, stamp, channels) {
                         return Encoded::Unsupported("the object image is too short for its command list".into());
                     }
-                    let filter_key = RowKey { group: filter.group, kind: filter.kind, index: filter.index };
-                    self.placements.insert(key, filter_key);
-                    self.note_placement(key, filter_key);
+                    if let Some(f) = filter {
+                        let filter_key = RowKey { group: f.group, kind: f.kind, index: f.index };
+                        self.placements.insert(key, filter_key);
+                        self.note_placement(key, filter_key);
+                    } else {
+                        self.placements.remove(&key);
+                        // Once per arming, like the filters' line: a device move writes the row again.
+                        if self.placements_logged.insert((key, RowKey { group: stamp, kind: mode as u8, index: 0 })) {
+                            tracing::info!("⭐ script bridge: placement {key} {} for everyone (stamp {stamp})", if mode == 2 { "interactable" } else { "off" });
+                        }
+                    }
                 } else if let Some(d) = state.get("device") {
                     let position = d.get("position").and_then(Value::as_f64).unwrap_or(0.0);
                     let revision = d.get("revision").and_then(Value::as_u64).unwrap_or(1) as u32;
@@ -3456,6 +3469,31 @@ mod tests {
         assert_eq!(f32::from_le_bytes(dev[0x80 + 0x20..0x80 + 0x24].try_into().unwrap()), 1.0);
     }
 
+    /// `enable_all_players()`: mode 2 with the none reference; `clear()`: mode 1 and the next stamp.
+    #[test]
+    fn a_placement_without_a_filter_is_for_everyone_or_off() {
+        let mut e = RowEncoders::new();
+        e.set_interactable(true);
+        let mut payload = |interactable: Value| {
+            let state = json!({"incarnation": 1, "present": true, "interactable": interactable});
+            let img = image(&e.encode(PLACEMENT, "object", &state, None, CTX, &map_filter)).to_vec();
+            assert_eq!((u32le(&img, 0x20), u32le(&img, 0x30), u32le(&img, 0x70)), (2, 0x8080_2140, 0x8080_279A));
+            img[0x40..0x54].to_vec()
+        };
+        let none = [0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF];
+        let want = |mode: u8, stamp: u8| [&[mode, 0, 0, 0][..], &none, &[stamp, 0, 0, 0], &[0; 4]].concat();
+        assert_eq!(payload(json!({"enabled": true, "used": {"stamp": 0, "value": false}})), want(2, 0));
+        assert_eq!(payload(json!({"enabled": false, "filter": null, "used": {"stamp": 1, "value": false}})), want(1, 1));
+        assert_eq!(payload(json!({"enabled": true, "used": {"stamp": 1, "value": false}})), want(2, 1), "armed again");
+        // A filter's re-arming carries the stamp too; one that names no row is not sent as "everyone".
+        let mut filtered = interactable_state(false);
+        filtered["interactable"]["used"]["stamp"] = json!(3);
+        let img = image(&e.encode(PLACEMENT, "object", &filtered, None, CTX, &map_filter)).to_vec();
+        assert_eq!((img[0x40], u32le(&img, 0x4C)), (1, 3));
+        let img = image(&e.encode(PLACEMENT, "object", &interactable_state(false), None, CTX, &|_: &Value| None)).to_vec();
+        assert_eq!(u32le(&img, 0x20), 0, "no command");
+    }
+
     #[test]
     fn a_filter_holds_the_flag_predicate() {
         let mut e = RowEncoders::new();
@@ -3660,6 +3698,8 @@ mod tests {
         let mut e = RowEncoders::new();
         e.set_interactable(true);
         let object = image(&e.encode(PLACEMENT, "object", &interactable_state(false), None, CTX, &map_filter)).to_vec();
+        let everyone = json!({"incarnation": 1, "present": true, "interactable": {"enabled": true, "used": {"stamp": 2, "value": false}}});
+        let everyone = image(&e.encode(PLACEMENT, "object", &everyone, None, CTX, &map_filter)).to_vec();
         let filter = image(&e.encode(
             FILTER,
             "objectFilter",
@@ -3673,6 +3713,7 @@ mod tests {
         set_player_flags(&mut player, &[FLAG]);
         let cases: Vec<(u32, Vec<u8>, Vec<(usize, usize)>)> = vec![
             (TAG_OBJECT, object, vec![(0x20, 4), (0x30, 4), (0x40, 1), (0x44, 4), (0x48, 1), (0x4A, 2), (0x4C, 4), (0x50, 1), (0x70, 4), (0x80, 36)]),
+            (TAG_OBJECT, everyone, vec![(0x20, 4), (0x30, 4), (0x40, 1), (0x44, 5), (0x4A, 2), (0x4C, 4), (0x50, 1), (0x70, 4), (0x80, 36)]),
             (TAG_OBJECT_FILTER, filter, vec![(0, 4), (0x10, 4), (0x20, 1), (0x24, 4)]),
             (TAG_PLAYER_BUNDLE, player, vec![(0x40, 8), (0x4C, 4), (0x50, 4), (0x54, 4), (0x70, 4)]),
         ];
