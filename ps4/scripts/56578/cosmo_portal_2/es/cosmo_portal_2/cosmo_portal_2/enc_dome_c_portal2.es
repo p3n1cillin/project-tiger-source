@@ -100,7 +100,6 @@ cosmo_portal_2_squadwait cw_5
 cosmo_portal_2_squadwait cw_6
 cosmo_portal_2_squadwait cw_7
 cosmo_portal_2_squadwait cw_8
-cosmo_portal_2_squadwait cw_9
 cosmo_portal_2_squadwait cw_10
 cosmo_portal_2_squadwait cw_11
 cosmo_portal_2_squadwait cw_12
@@ -112,7 +111,6 @@ cosmo_portal_2_squadwait cw_17
 cosmo_portal_2_squadwait cw_18
 cosmo_portal_2_squadwait cw_19
 cosmo_portal_2_squadwait cw_20
-cosmo_portal_2_squadwait cw_21
 cosmo_portal_2_squadwait cw_22
 cosmo_portal_2_squadwait cw_23
 cosmo_portal_2_squadwait cw_24
@@ -126,15 +124,9 @@ cosmo_portal_2_squadwait cw_31
 cosmo_portal_2_squadwait cw_32
 cosmo_portal_2_squadwait cw_33
 cosmo_portal_2_squadwait cw_34
-cosmo_portal_2_squadwait cw_35
-cosmo_portal_2_squadwait cw_36
-cosmo_portal_2_squadwait cw_37
-cosmo_portal_2_squadwait cw_38
 cosmo_portal_2_squadwait cw_39
 cosmo_portal_2_squadwait cw_40
 cosmo_portal_2_squadwait cw_41
-cosmo_portal_2_squadwait cw_42
-cosmo_portal_2_squadwait cw_43
 cosmo_portal_2_squadwait cw_44
 cosmo_portal_2_squadwait cw_45
 cosmo_portal_2_squadwait cw_46
@@ -160,8 +152,6 @@ def carry_mark(sq):
         cw_7.mark()
     if sq == sq_fallen_captain03_major:
         cw_8.mark()
-    if sq == sq_fallen_captain04:
-        cw_9.mark()
     if sq == sq_fallen_captain05:
         cw_10.mark()
     if sq == sq_fallen_shanks:
@@ -184,8 +174,6 @@ def carry_mark(sq):
         cw_19.mark()
     if sq == sq_objective_major00_adds:
         cw_20.mark()
-    if sq == sq_objective_major01:
-        cw_21.mark()
     if sq == sq_objective_major01_adds:
         cw_22.mark()
     if sq == sq_objective_groundsquad01:
@@ -212,24 +200,12 @@ def carry_mark(sq):
         cw_33.mark()
     if sq == sq_hive_trash02:
         cw_34.mark()
-    if sq == sq_fallen_trash00:
-        cw_35.mark()
-    if sq == sq_fallen_trash01:
-        cw_36.mark()
-    if sq == sq_fallen_trash02:
-        cw_37.mark()
-    if sq == sq_hive_trash03:
-        cw_38.mark()
     if sq == sq_hive_trash04:
         cw_39.mark()
     if sq == sq_hive_trash05:
         cw_40.mark()
     if sq == sq_hive_trash06:
         cw_41.mark()
-    if sq == sq_fallen_trash03:
-        cw_42.mark()
-    if sq == sq_fallen_trash04:
-        cw_43.mark()
     if sq == sq_fallen_trash05:
         cw_44.mark()
     if sq == sq_fallen_trash06:
@@ -259,8 +235,6 @@ def squad_gone(sq):
         return cw_7.gone(sq_fallen_captain03, "sq_fallen_captain03", false, "")
     if sq == sq_fallen_captain03_major:
         return cw_8.gone(sq_fallen_captain03_major, "sq_fallen_captain03_major", false, "")
-    if sq == sq_fallen_captain04:
-        return cw_9.gone(sq_fallen_captain04, "sq_fallen_captain04", false, "")
     if sq == sq_fallen_captain05:
         return cw_10.gone(sq_fallen_captain05, "sq_fallen_captain05", false, "")
     if sq == sq_fallen_shanks:
@@ -283,8 +257,6 @@ def squad_gone(sq):
         return cw_19.gone(sq_objective_major00, "sq_objective_major00", false, "")
     if sq == sq_objective_major00_adds:
         return cw_20.gone(sq_objective_major00_adds, "sq_objective_major00_adds", false, "")
-    if sq == sq_objective_major01:
-        return cw_21.gone(sq_objective_major01, "sq_objective_major01", false, "")
     if sq == sq_objective_major01_adds:
         return cw_22.gone(sq_objective_major01_adds, "sq_objective_major01_adds", false, "")
     if sq == sq_objective_groundsquad01:
@@ -311,24 +283,12 @@ def squad_gone(sq):
         return cw_33.gone(sq_hive_trash01, "sq_hive_trash01", false, "")
     if sq == sq_hive_trash02:
         return cw_34.gone(sq_hive_trash02, "sq_hive_trash02", false, "")
-    if sq == sq_fallen_trash00:
-        return cw_35.gone(sq_fallen_trash00, "sq_fallen_trash00", false, "")
-    if sq == sq_fallen_trash01:
-        return cw_36.gone(sq_fallen_trash01, "sq_fallen_trash01", false, "")
-    if sq == sq_fallen_trash02:
-        return cw_37.gone(sq_fallen_trash02, "sq_fallen_trash02", false, "")
-    if sq == sq_hive_trash03:
-        return cw_38.gone(sq_hive_trash03, "sq_hive_trash03", false, "")
     if sq == sq_hive_trash04:
         return cw_39.gone(sq_hive_trash04, "sq_hive_trash04", false, "")
     if sq == sq_hive_trash05:
         return cw_40.gone(sq_hive_trash05, "sq_hive_trash05", false, "")
     if sq == sq_hive_trash06:
         return cw_41.gone(sq_hive_trash06, "sq_hive_trash06", false, "")
-    if sq == sq_fallen_trash03:
-        return cw_42.gone(sq_fallen_trash03, "sq_fallen_trash03", false, "")
-    if sq == sq_fallen_trash04:
-        return cw_43.gone(sq_fallen_trash04, "sq_fallen_trash04", false, "")
     if sq == sq_fallen_trash05:
         return cw_44.gone(sq_fallen_trash05, "sq_fallen_trash05", false, "")
     if sq == sq_fallen_trash06:
@@ -354,7 +314,6 @@ script carry_clock():
         held = cw_6.observe(sq_fallen_initial03_major, "sq_fallen_initial03_major", false, "") or held
         held = cw_7.observe(sq_fallen_captain03, "sq_fallen_captain03", false, "") or held
         held = cw_8.observe(sq_fallen_captain03_major, "sq_fallen_captain03_major", false, "") or held
-        held = cw_9.observe(sq_fallen_captain04, "sq_fallen_captain04", false, "") or held
         held = cw_10.observe(sq_fallen_captain05, "sq_fallen_captain05", false, "") or held
         held = cw_11.observe(sq_fallen_shanks, "sq_fallen_shanks", false, "") or held
         held = cw_12.observe(sq_fallen_shanks_1, "sq_fallen_shanks_1", false, "") or held
@@ -366,7 +325,6 @@ script carry_clock():
         held = cw_18.observe(sq_phase02_initial04, "sq_phase02_initial04", false, "") or held
         held = cw_19.observe(sq_objective_major00, "sq_objective_major00", false, "") or held
         held = cw_20.observe(sq_objective_major00_adds, "sq_objective_major00_adds", false, "") or held
-        held = cw_21.observe(sq_objective_major01, "sq_objective_major01", false, "") or held
         held = cw_22.observe(sq_objective_major01_adds, "sq_objective_major01_adds", false, "") or held
         held = cw_23.observe(sq_objective_groundsquad01, "sq_objective_groundsquad01", false, "") or held
         held = cw_24.observe(sq_objective_groundsquad02, "sq_objective_groundsquad02", false, "") or held
@@ -380,15 +338,9 @@ script carry_clock():
         held = cw_32.observe(sq_hive_trash00, "sq_hive_trash00", false, "") or held
         held = cw_33.observe(sq_hive_trash01, "sq_hive_trash01", false, "") or held
         held = cw_34.observe(sq_hive_trash02, "sq_hive_trash02", false, "") or held
-        held = cw_35.observe(sq_fallen_trash00, "sq_fallen_trash00", false, "") or held
-        held = cw_36.observe(sq_fallen_trash01, "sq_fallen_trash01", false, "") or held
-        held = cw_37.observe(sq_fallen_trash02, "sq_fallen_trash02", false, "") or held
-        held = cw_38.observe(sq_hive_trash03, "sq_hive_trash03", false, "") or held
         held = cw_39.observe(sq_hive_trash04, "sq_hive_trash04", false, "") or held
         held = cw_40.observe(sq_hive_trash05, "sq_hive_trash05", false, "") or held
         held = cw_41.observe(sq_hive_trash06, "sq_hive_trash06", false, "") or held
-        held = cw_42.observe(sq_fallen_trash03, "sq_fallen_trash03", false, "") or held
-        held = cw_43.observe(sq_fallen_trash04, "sq_fallen_trash04", false, "") or held
         held = cw_44.observe(sq_fallen_trash05, "sq_fallen_trash05", false, "") or held
         held = cw_45.observe(sq_fallen_trash06, "sq_fallen_trash06", false, "") or held
         held = cw_46.observe(sq_fallen_trash_boss01, "sq_fallen_trash_boss01", false, "") or held
@@ -443,8 +395,8 @@ script sc_ground():
     sleep_until(group_dead([sq_fallen_initial02, sq_fallen_initial02_major, sq_fallen_captain02]))
     place_group([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major, sq_fallen_sniper05, sq_fallen_sniper06])
     sleep_until(group_dead([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major]))
-    place_group([sq_fallen_captain04, sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1])
-    sleep_until(group_dead([sq_fallen_captain04, sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1]))
+    place_group([sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1])
+    sleep_until(group_dead([sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1]))
     o_fallen_laser01.delete_object()
     o_fallen_laser02.delete_object()
     o_fallen_laser03.delete_object()
@@ -463,8 +415,8 @@ script sc_majors():
     sleep_until(group_dead([sq_phase02_initial01, sq_phase02_initial02, sq_phase02_initial03, sq_phase02_initial04]))
     place_group([sq_objective_major00, sq_objective_major00_adds, sq_phase02_reinforce01, sq_phase02_reinforce01_1])
     sleep_until(group_dead([sq_objective_major00, sq_objective_major00_adds]))
-    place_group([sq_objective_major01, sq_objective_major01_adds, sq_phase02_reinforce02, sq_phase02_reinforce02_1])
-    sleep_until(group_dead([sq_objective_major01, sq_objective_major01_adds]))
+    place_group([sq_objective_major01_adds, sq_phase02_reinforce02, sq_phase02_reinforce02_1])
+    sleep_until(group_dead([sq_objective_major01_adds]))
     majors_done = true
 
 def majors_cleared():
@@ -479,9 +431,9 @@ script sc_array():
     sleep_until(group_dead([sq_objective_groundsquad01, sq_objective_groundsquad02]))
     place_group([sq_dropship_fallen01, sq_objective_dropsquad01, sq_objective_dropsquad02])
     sleep_until(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]))
-    place_group([sq_dropship_fallen02, sq_objective_dropsquad03, sq_objective_dropsquad04])
+    place_group([sq_objective_dropsquad03, sq_objective_dropsquad04])
     sleep_until(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]))
-    place_group([sq_dropship_fallen03, sq_objective_dropsquad05, sq_objective_dropsquad06])
+    place_group([sq_objective_dropsquad05, sq_objective_dropsquad06])
     sleep_until(group_dead([sq_objective_dropsquad05, sq_objective_dropsquad06]))
     array_done = true
 
@@ -509,11 +461,11 @@ script sc_end():
     o_basement_door01.set_device_position(1)
     sleep_until(group_dead([sq_objective_endsquad]))
     sleep_until(pt_hivetrash01.is_triggered())
-    place_group([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_fallen_trash00, sq_fallen_trash01, sq_fallen_trash02])
-    sleep_until(group_dead([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_fallen_trash00, sq_fallen_trash01, sq_fallen_trash02]))
+    place_group([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02])
+    sleep_until(group_dead([sq_hive_trash00, sq_hive_trash01, sq_hive_trash02]))
     sleep_until(pt_hivetrash02.is_triggered())
-    place_group([sq_hive_trash03, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash03, sq_fallen_trash04, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02])
-    sleep_until(group_dead([sq_hive_trash03, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash03, sq_fallen_trash04, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02]))
+    place_group([sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02])
+    sleep_until(group_dead([sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02]))
     end_done = true
 
 def end_cleared():

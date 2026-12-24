@@ -165,7 +165,6 @@ def place_entry():
     place_squads([_sq_hive_range_vs_rocksteady_a], [])
     place_squads([_sq_hive_range_vs_rocksteady_b], [])
     place_squads([_sq_hive_range_vs_rocksteady_b_anchor], [])
-    place_squads([_sq_hive_ambient_pillar_1], [])
     place_squads([_sq_hive_ambient_front], [])
     place_squads([_sq_hive_1_time_single_thrall_l], [])
     place_squads([_sq_hive_1_time_single_thrall_r], [])

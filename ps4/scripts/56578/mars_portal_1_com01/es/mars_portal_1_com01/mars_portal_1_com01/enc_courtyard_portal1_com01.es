@@ -86,7 +86,6 @@ mars_portal_1_com01_squadwait cw_26
 mars_portal_1_com01_squadwait cw_27
 mars_portal_1_com01_squadwait cw_28
 mars_portal_1_com01_squadwait cw_29
-mars_portal_1_com01_squadwait cw_30
 mars_portal_1_com01_squadwait cw_31
 
 # The wait on a squad (ours, see mars_portal_1_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -151,8 +150,6 @@ def carry_mark(sq):
         cw_28.mark()
     if sq == sq_gate04_flayer2_minions:
         cw_29.mark()
-    if sq == sq_gate04_flayer2_minions_1:
-        cw_30.mark()
     if sq == sq_gate04_flayer2_minions_2:
         cw_31.mark()
     pass
@@ -218,8 +215,6 @@ def squad_gone(sq):
         return cw_28.gone(sq_gate04_flayer2, "sq_gate04_flayer2", false, "")
     if sq == sq_gate04_flayer2_minions:
         return cw_29.gone(sq_gate04_flayer2_minions, "sq_gate04_flayer2_minions", false, "")
-    if sq == sq_gate04_flayer2_minions_1:
-        return cw_30.gone(sq_gate04_flayer2_minions_1, "sq_gate04_flayer2_minions_1", false, "")
     if sq == sq_gate04_flayer2_minions_2:
         return cw_31.gone(sq_gate04_flayer2_minions_2, "sq_gate04_flayer2_minions_2", false, "")
     return sq.alive_count() == 0
@@ -260,7 +255,6 @@ script carry_clock():
         held = cw_27.observe(sq_gate04_flayer1_minions_2, "sq_gate04_flayer1_minions_2", false, "") or held
         held = cw_28.observe(sq_gate04_flayer2, "sq_gate04_flayer2", false, "") or held
         held = cw_29.observe(sq_gate04_flayer2_minions, "sq_gate04_flayer2_minions", false, "") or held
-        held = cw_30.observe(sq_gate04_flayer2_minions_1, "sq_gate04_flayer2_minions_1", false, "") or held
         held = cw_31.observe(sq_gate04_flayer2_minions_2, "sq_gate04_flayer2_minions_2", false, "") or held
         if held:
             n = n + 1
@@ -345,7 +339,7 @@ script sc_boss():
     fight([sq_gate04_boss01, sq_gate04_boss02])
     fight([sq_gate04_boss03, sq_gate04_boss04])
     fight([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2])
-    fight([sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2])
+    fight([sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_2])
     place_group([sq_gate04_flayer3, sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
     sleep_until(group_dead([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2]))
     sleep_until(group_dead([sq_gate04_flayer3]))  # the last boss: its death ends the strike, no cap

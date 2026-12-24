@@ -23,6 +23,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { NATIVE_ROW_TYPE, STAND_IN_ROW_TYPE, types56578 } from "../src/types56578.mjs";
+import { neverPlacedIn } from "../tools/strike-gen/recorded.mjs";
 import { clientReporter } from "../tools/test-support/client_reports.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -621,7 +622,8 @@ for (const strike of STRIKES) {
         for (const m of text.matchAll(/^(?:squad|object) (\w+)$/gm)) declared.push(m[1]);
         // an array is placed whole: every element changes
         for (const m of text.matchAll(/^static_array<(?:squad|object), (\d+)> (\w+)$/gm)) for (let n = 0; n < Number(m[1]); n++) declared.push(`${m[2]}[${n}]`);
-        for (const name of declared) {
+        const left = neverPlacedIn(`${world}/${world}_mission${i + 1}.esp`, text);
+        for (const name of declared.filter((n) => !left.includes(n))) {
           const row = phaseRows.find((r) => r.name === `${phase}.${name}`);
           assert.ok(row, `${phase}.${name} is a row of the phase bundle`);
           assert.ok(phaseChanged.has(row.typeIndex), `${phase}: ${name} is placed`);
@@ -657,13 +659,15 @@ for (const strike of STRIKES) {
           }
           assert.ok(members > 0, `${name}: the class of ${inst} declares members`);
         };
+        const left = neverPlacedIn(`${name}.es`, text);  // never placed by the original
         for (const line of head.split(/\r?\n/)) {
           const one = /^(?:squad|object) (\S+)$/.exec(line);
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
           const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
           const prefabs = new RegExp(`^static_array<${world}_(\\w+), (\\d+)> (\\S+)$`).exec(line);
-          if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
+          if (one && !left.includes(one[1])) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a class instance is checked member by member)
+          else if (one) continue;
           else if (many) for (let i = 0; i < Number(many[1]); i++) assert.ok(rows.includes(`${many[2]}[${i}]`), `${name}: ${many[2]}[${i}] is placed`);
           else if (prefab) instance(prefab[1], prefab[2]);
           else if (prefabs) for (let i = 0; i < Number(prefabs[2]); i++) instance(prefabs[1], `${prefabs[3]}[${i}]`);

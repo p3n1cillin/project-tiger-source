@@ -83,7 +83,6 @@ def place_caves():
     bridge04_device.set_device_position(1)
     bridge05_device.set_device_position(1)
     cave2_h1_squad.set_objective(infiltrate_objective)
-    hall1_h1_squad.set_objective(infiltrate_objective)
     lane_shroud.wake()
     lane_lures.wake()
 
@@ -93,8 +92,6 @@ script lane_shroud():
     cave2_h1_squad.set_task("0x88697CA4")
     cave2_h1_squad.place()
     placed_cave2_h1_squad = true
-    hall1_h1_squad.set_task("0xC73B9F5D")
-    hall1_h1_squad.place()
     placed_hall1_h1_squad = true
 
 script lane_lures():

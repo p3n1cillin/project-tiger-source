@@ -172,7 +172,7 @@ def begin_pipe_room():
     obj_placement_m2_o3a.arm()
     for sq in [sq_fallen_piperoom01a, sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_piperoom02b, sq_fallen_piperoom_reinf01]:
         sq.set_objective(obj_fallen_dome_c_m2_piperoom)
-    for sq in [sq_fallen_guards01, sq_fallen_guards02a, sq_fallen_guards02b, sq_fallen_guards02c, sq_fallen_guards02d, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_t2_fallen_wave02a, sq_fallen_wave02b, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03a, sq_fallen_wave03b, sq_fallen_wave03c]:
+    for sq in [sq_fallen_guards01, sq_fallen_guards02a, sq_fallen_guards02b, sq_fallen_guards02c, sq_fallen_guards02d, sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_t2_fallen_wave02a, sq_fallen_wave02b, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03a, sq_fallen_wave03b]:
         sq.set_objective(obj_fallen_dome_c_m2_guards)
     run_pipe_room.wake()
     sc_guards_trigger01.wake()
@@ -202,7 +202,7 @@ script run_pipe_room():
     place_squads([sq_fallen_piperoom_reinf01], [])
     sleep(5.3)
     sq_fallen_piperoom_reinf01.set_task("0x2B7C851D")
-    place_squads([sq_t2_fallen_wave02a, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03c], [])
+    place_squads([sq_t2_fallen_wave02a, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e], [])
 
 # the guards' hall wakes as the party reaches each trigger, whatever the pipe room is doing
 script sc_guards_trigger01():
@@ -272,7 +272,6 @@ script run_waves():
     sleep(2.7)
     sq_fallen_wave03b.set_task("0x2C9B98FD")
     place_squads([sq_fallen_wave03b], [])
-    sq_fallen_wave03c.set_task("0x2C9B98FD")
     sleep_until(squads_dead([sq_fallen_wave03a], []))
     sq_fallen_wave03a.set_task("0x91058B27")
     sq_fallen_wave03b.set_task("0x91058B27")
