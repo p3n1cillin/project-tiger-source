@@ -20,7 +20,7 @@ import { bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf
 import { NamedMembers } from "./named_members.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
-import { RowReports, installRowReportVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
+import { RowReports, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
   lifetimeWirePhase,
@@ -102,6 +102,7 @@ export class ActivitySession {
     this.emit = options.emit;
     this.types = types56578(this.api.ActivityBundleItemType);
     this.stubs = installNatives56578(bs, (line) => this.log(line));
+    installZoneVerbs(bs);
     if (rowsOn()) installRowReportVerbs(bs);
     this.activity =
       scripts.activity(options.activity) ??

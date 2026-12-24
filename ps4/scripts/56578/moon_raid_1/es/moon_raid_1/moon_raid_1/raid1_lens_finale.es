@@ -93,6 +93,7 @@ int shut_seconds = 9       # the room stays shut after that
 int place_seconds = 60     # how long he stays at one place (the recorded position timer)
 int first_sword = 25       # from the opening of the room to the first Swordbearer
 int sword_seconds = 38     # how long a sword lasts from its bearer's death
+int sword_cue_seconds = 3  # from his death to the cue's part for the sword (2.5 s in that run)
 int between_swords = 14    # and from its end to the next Swordbearer
 int boomer_seconds = 60
 int wave_seconds = 26
@@ -107,6 +108,10 @@ int oversoul = 0           # 0 nothing, 1 called, 2 shot down, 3 it came down (r
 bool enraged = false
 bool crota_dead = false
 int swords = 0
+
+# His entrance, as one run of the original orders it in both its tries.
+command_script cs_entrance():
+    scripted_sequence("0xEDC289E1")
 
 command_script cs_oversoul():
     ability("spell_casting", "meteor_strike")
@@ -167,6 +172,8 @@ script sc_crota():
     put(sq_acolytes_right_hall, obj_initial_assault, 8)
     sleep(rise_seconds)
     put(sq_ultra_knight, obj_ultra_knight, 4)
+    sleep(0.5)    # the original orders it 0.5 to 0.6 s after placing him
+    sq_ultra_knight__boss.execute(cs_entrance())
     start_encounter_timer.reset(shut_seconds)
     start_encounter_timer.start()
     sleep_until(start_encounter_timer.is_expired(), 0.25)
@@ -225,9 +232,10 @@ script sc_swords():
         sleep(1)
         sleep_until(sq_knights_red_center.alive_count() == 0, 0.5)
         swords = swords + 1
-        if swords == 3:
-            moon_raid_1_audio.crota_weakens()
-        sleep(sword_seconds)
+        sleep(sword_cue_seconds)
+        moon_raid_1_audio.sword_out()
+        sleep(sword_seconds - sword_cue_seconds)
+        moon_raid_1_audio.sword_gone()
         if swords % 2 == 0:
             sc_ogres.restart()
         sleep(between_swords)
@@ -303,7 +311,6 @@ def call_oversoul():
 script sc_rage():
     sleep_until(ultra_knight_enrage_timer.is_expired() or swords > patience, 0.5)
     enraged = true
-    moon_raid_1_audio.crota_enraged()
     sq_ultra_knight.set_task(0)
     while true:
         sleep(8)

@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\raid_epiphany\raid_epiphany_rec_fire_floor.esu
+#
+# The rows fire_floor.* that are written only to be switched.
+trigger_volume remove_fire_debuff_volume
+trigger_group remove_fire_debuff_toggle bind(remove_fire_debuff_volume)
+trigger_volume safe_area_back_volume
+trigger_group safe_area_back_toggle bind(safe_area_back_volume)
+trigger_volume safe_area_left_volume
+trigger_group safe_area_left_toggle bind(safe_area_left_volume)
+trigger_volume safe_area_right_volume
+trigger_group safe_area_right_toggle bind(safe_area_right_volume)
+trigger_volume safe_area_middle_volume
+trigger_group safe_area_middle_toggle bind(safe_area_middle_volume)
+trigger_volume safe_area_bottom_volume
+trigger_group safe_area_bottom_toggle bind(safe_area_bottom_volume)
+trigger_volume fire_floor_back_volume
+trigger_group fire_floor_back_toggle bind(fire_floor_back_volume)
+trigger_volume fire_floor_left_volume
+trigger_group fire_floor_left_toggle bind(fire_floor_left_volume)
+trigger_volume fire_floor_right_volume
+trigger_group fire_floor_right_toggle bind(fire_floor_right_volume)
+trigger_volume fire_floor_middle_volume
+trigger_group fire_floor_middle_toggle bind(fire_floor_middle_volume)
+trigger_volume fire_floor_bottom_volume
+trigger_group fire_floor_bottom_toggle bind(fire_floor_bottom_volume)
+trigger_volume fire_floor_center_left_volume
+trigger_group center_left_toggle bind(fire_floor_center_left_volume)
+trigger_volume fire_floor_center_right_volume
+trigger_group center_right_toggle bind(fire_floor_center_right_volume)
+trigger_volume fire_floor_bottom_left_volume
+trigger_group bottom_left_toggle bind(fire_floor_bottom_left_volume)
+trigger_volume fire_floor_bottom_right_volume
+trigger_group bottom_right_toggle bind(fire_floor_bottom_right_volume)
+trigger_volume fire_floor_stairs_left_volume
+trigger_group stairs_left_toggle bind(fire_floor_stairs_left_volume)
+trigger_volume fire_floor_stairs_right_volume
+trigger_group stairs_right_toggle bind(fire_floor_stairs_right_volume)
+trigger_volume fire_floor_top_volume
+trigger_group top_volume_toggle bind(fire_floor_top_volume)

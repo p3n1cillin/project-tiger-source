@@ -21,7 +21,8 @@
 # counter in the sequences script, which the reset does not rebuild) and the party resumes in the
 # same round with the same faction, twist and squads, without the airlock (ours). Not written: the
 # step-start incidents and the lifetime value between rounds (client and host details), the
-# airlock's nav point, the hop-ons and the field volumes.
+# airlock's nav point, the hop-ons and the field volumes (but the spawn override, switched off as
+# a recording does it).
 
 @hard_wipe()
 arena_champion_l35_objective round_1_objective
@@ -38,12 +39,15 @@ encounter_handle arena_champion_l35_vex
 encounter_handle arena_champion_l35_cabal
 encounter_handle arena_champion_l35_fallen
 encounter_handle arena_champion_l35_sequences
+trigger_volume field_spawn_override_volume
+trigger_group field_spawn_override_volume_toggle bind(field_spawn_override_volume)
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    field_spawn_override_volume_toggle.deactivate()
     # the faction doors stand shut until their round opens them
     arena_champion_l35_hive.shut_doors()
     arena_champion_l35_vex.shut_doors()

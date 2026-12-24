@@ -89,7 +89,7 @@ Everything the scripts do about them is ours and labelled so above.
 ## Not written
 
 - The mission's dialogue and music sequences (the audio bundle's `md_vn06_*`, `venus_m06_*` rows) and the phase objectives' own incoming and completion lines beyond waiting on them.
-- The door objects (`phase_ketch_infiltrate.o_door`, `phase_ketch_kill_captain.o_door`), the lock-door monitor and volume, the boss volumes, the respawn volume and trigger group, the major vandals' filter (`of_major_vandal`), the nav points and action points.
+- The door objects (`phase_ketch_infiltrate.o_door`, `phase_ketch_kill_captain.o_door`), the lock-door monitor and volume, the boss volumes, the major vandals' filter (`of_major_vandal`), the nav points and action points.
 - The squad groups (the rows list no children), the candy objects, the skiff's control-point sets, the kill volumes, the spawn volumes of the ketch (`pt_spawn01`, `pt_spawn02`) and the encounters' AI objectives.
 - The ambient, loot and materials bundles of the slice sets and the Venus public bundles shared with the siblings; the transit slice's own content.
 - Checkpoints and rewards: not in the rows.
@@ -123,6 +123,14 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 
 - start of `phase_ketch_infiltrate`: `phase_ketch_infiltrate.o_door`
 - start of `phase_ketch_kill_captain`: `phase_ketch_kill_captain.o_door`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 4, `main` after `sleep_until(enc_ketch_m06.captain_placed())`: on `phase_ketch_kill_captain.tg_boss_fight_respawn`
 
 ## The wait on a squad (ours)
 

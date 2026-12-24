@@ -1186,8 +1186,8 @@ impl RowEncoders {
     }
 
     /// The row knobs hold here: what else the scripts of the activities in `D1_AH_SCRIPTS_ROWS_ACTIVITIES` need of a row goes
-    /// out as well (a member's behaviour, the volume of a trigger group). Everywhere else each row is
-    /// what it was without them.
+    /// out as well (a member's behaviour). Everywhere else each row is what it was without them, but for a trigger group's
+    /// volume, which goes out in every activity once the settings are wanted.
     pub fn rows(&self) -> bool {
         self.squad_generation || self.hop_ons
     }
@@ -1951,7 +1951,9 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_TRIGGER_GROUP) {
                     return e;
                 }
-                self.note_fields_rows(kind, state, &["state"], &["volume"]);
+                // The volume goes out wherever the row settings are wanted, in any activity: a zone without it switches nothing.
+                let binds = self.rows_wanted.0 || self.rows_wanted.1;
+                self.note_fields(kind, state, if binds { &["state", "volume"] } else { &["state"] });
                 let v = state.get("state").and_then(Value::as_i64).unwrap_or(-1);
                 if !(-1..=2).contains(&v) {
                     return Encoded::Unsupported(format!("trigger group state {v} does not fit the 2-bit field (-1..2)"));
@@ -1962,7 +1964,7 @@ impl RowEncoders {
                     b
                 });
                 // The volume the script bound to the group: the row's content names none.
-                if let Some(volume) = state.get("volume").filter(|v| self.rows() && !v.is_null()).and_then(map) {
+                if let Some(volume) = state.get("volume").filter(|v| binds && !v.is_null()).and_then(map) {
                     put_ref(&mut image, 0, Some(volume));
                 }
                 image[8] = v as i8 as u8;
@@ -2842,6 +2844,22 @@ mod hop_on_tests {
         let bound = json!({"state": 1, "volume": item(KIND_VOLUME, 3)});
         assert_eq!(image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", bound), image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", json!({"state": 1})), "without the row knobs the row is what it was");
         assert!(matches!(e.encode(RowKey { group: 7, kind: KIND_SAFE_ZONE, index: 1 }, "safeZone", &json!({}), None, CTX, &map), Encoded::Unsupported(_)));
+    }
+
+    #[test]
+    fn a_bound_zone_goes_out_with_its_volume_in_every_activity() {
+        let mut e = RowEncoders::new();
+        e.set_hop_ons(true);
+        e.set_rows_activities(vec![12, 13]);
+        e.for_activity(302);
+        assert!(!e.rows(), "an activity the list does not name");
+        let bound = json!({"state": 1, "volume": item(KIND_VOLUME, 3)});
+        let i = image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", bound.clone());
+        assert_eq!((u32_at(&i, 0), i[4], i[8]), (Some(7), KIND_VOLUME, 1));
+        e.set_hop_ons(false);
+        e.set_squad_generation(false);
+        e.for_activity(302);
+        assert_eq!(image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", bound), image(&mut e, KIND_TRIGGER_GROUP, "triggerGroup", json!({"state": 1})), "nothing wanted: as before");
     }
 
     #[test]

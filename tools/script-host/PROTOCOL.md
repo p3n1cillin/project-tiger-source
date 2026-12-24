@@ -190,7 +190,7 @@ message; this protocol adds it as the reply to `hello`.
 Each is sent only where the scripts used the verb, or with the setting named, so a change without them reads as before. A squad's
 `roster[]` goes out in every activity. The host writes the others only in the activities of `D1_AH_SCRIPTS_ROWS_ACTIVITIES`, the ones its row settings (`D1_AH_SCRIPTS_SQUAD_GENERATION`,
 `_HOP_ONS`, `_OBJECT_STATES`, `_ABILITIES`, `_CARRIERS`) are for, and starts the sidecar of any other one with those
-settings empty: there no verb of `row_reports.mjs` is installed, a player who spawns again does not change `all_dead`, and
+settings empty: there no verb of `row_reports.mjs` is installed but a bound trigger group's (`{ state, volume }`, in every activity), a player who spawns again does not change `all_dead`, and
 BullShcript's scheduler is left as it is.
 
 | `kind` | Field | From | Meaning |

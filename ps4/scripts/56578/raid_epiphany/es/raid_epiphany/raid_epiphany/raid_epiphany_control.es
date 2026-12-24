@@ -34,6 +34,10 @@ player_monitor pm_aura_light_check
 player_monitor pm_aura_dark_check
 player_monitor pm_objective
 raid_epiphany_chest chest_reward
+trigger_volume tv_trigger_dark
+trigger_group toggle_apply_dark bind(tv_trigger_dark)
+trigger_volume tv_trigger_light
+trigger_group toggle_apply_light bind(tv_trigger_light)
 
 @startup()
 script ss_control():
@@ -49,6 +53,8 @@ script ss_control():
 # The Acolytes and Adepts in the middle, the worshippers, and the Hive that
 # stand on each side (community (Destinypedia), unverified).
 def begin():
+    toggle_apply_dark.activate()
+    toggle_apply_light.activate()
     no_light_sphere.create()
     no_dark_sphere.create()
     no_aura_light_monitor.create()
@@ -76,6 +82,8 @@ def dark_brand_held():
     return pm_aura_dark.test_any_inside()
 
 def reveal_chest():
+    toggle_apply_dark.deactivate()
+    toggle_apply_light.deactivate()
     chest_reward.reveal()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.

@@ -24,5 +24,6 @@ script main():
     pt_awaken_boss01.reset()
     sleep_until(pt_awaken_boss01.is_triggered())
     enc_dome_hive_portal2.begin_boss()
+    enc_dome_hive_portal2.zones_boss()
     sleep_until(enc_dome_hive_portal2.boss_dead())
     obj_r1_s2_strike2_phase05_m2.finish()

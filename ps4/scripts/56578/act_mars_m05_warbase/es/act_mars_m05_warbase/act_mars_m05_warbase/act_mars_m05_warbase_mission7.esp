@@ -15,12 +15,15 @@ act_mars_m05_warbase_goto_nav pf_trigger_ascend
 act_mars_m05_warbase_objective pf_gen_obj_clear
 nav_point ap_clear_obj
 encounter_handle enc_warbase_m05
+trigger_volume sv_mars_m5_climax_1_so
+trigger_group tg_mars_m5_climax_1_so bind(sv_mars_m5_climax_1_so)
 
 script init(): pass
 
 script complete(): pass
 
 script main():
+    tg_mars_m5_climax_1_so.activate()
     pf_trigger_ascend.announce()
     enc_warbase_m05.begin_bridge()
     sleep_until(pf_trigger_ascend.reached())
@@ -30,3 +33,4 @@ script main():
     sleep_until(enc_warbase_m05.bridge_cleared())
     pf_gen_obj_clear._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_gen_obj_clear.finish()
+    tg_mars_m5_climax_1_so.deactivate()

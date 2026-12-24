@@ -71,6 +71,8 @@ raid_epiphany_squadwait cw_22
 raid_epiphany_squadwait cw_23
 
 # The wait on a squad (ours, see raid_epiphany_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+trigger_volume kv_phylactery
+trigger_group t_phylactery_kill_volume bind(kv_phylactery)
 def carry_mark(sq):
     if sq == sq_wave_1_anchors_1[0]:
         cw_0.mark()
@@ -325,6 +327,7 @@ script sc_warpriest():
             monoliths[n - 1].spend()
     sleep_until(not sq_ultra_knight__boss.is_alive())
     boss_dead = true
+    t_phylactery_kill_volume.deactivate()
     oculus_done = true
 
 def cleared():

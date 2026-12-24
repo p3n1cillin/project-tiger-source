@@ -5,11 +5,13 @@
 #
 # Phase 6, raid1_lens_finale_phase: Crota (raid1_lens_finale), in the room of the last
 # phase, a zone nobody respawns in. He is there when the whole party has stood at the
-# crystal; his death completes the raid and the lifetime ends the game. Not written:
-# o_invisible_device_controller_prison, which nothing in the rows ties to anything.
+# crystal; his death completes the raid and the lifetime ends the game. As the phase
+# starts, o_invisible_device_controller_prison is made and set to 1, as one run of the
+# original does in both its tries (what it drives is not known).
 
 @hard_wipe()
 moon_raid_1_objective raid1_lens_finale_obj
+object o_invisible_device_controller_prison
 encounter_handle raid1_lens_bridge
 encounter_handle raid1_lens_finale
 encounter_handle moon_raid_1_audio
@@ -23,9 +25,12 @@ script complete():
     moon_raid_1_audio.crota_done()
 
 script main():
+    moon_raid_1_audio.wiped()
     c_lifetime_script_utilities.get_lifetime_sensor().set_respawn_point(32, "lens_finale_spawn")
     raid1_lens_bridge.behind()
     raid1_lens_finale.furnish()
+    o_invisible_device_controller_prison.create()
+    o_invisible_device_controller_prison.set_device_position(1)
     raid1_lens_finale_obj.announce()
     raid1_lens_finale.begin()
     sleep_until(raid1_lens_finale.cleared())

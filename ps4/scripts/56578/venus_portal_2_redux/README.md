@@ -124,3 +124,13 @@ again later stays open, as an open door blocks nothing. Recorded rows that are n
 (`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - after `pf_kill_taken_boss.announce()` in `phase_technogod_boss_redux`: `d_zerog`
+
+## Volume switches taken from a recording of the original
+
+Kill, damage and respawn zones (trigger groups), written by `tools/script-host/tools/strike-gen/recorded.mjs`, each with its
+volume. The switch is recorded; the moment of ours that stands for it is ours. The host sends the volume in every activity
+once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
+
+- phase 7, `main`: on `phase_technogod_boss_redux.tg_boss_fight_respawn`
+- after `sleep_until(enc_technogod_portal2_redux.taken_boss_dead())` in phase 7: off `t_kv_sphere_top`, `t_kv_sphere_mid`, `t_kv_sphere_low`, `t_kv_sphere_bottom`
+- not ordered, on when the party arrives, but whether somebody can then stand in it is not known: `t_kv_sphere_top` on, `t_kv_sphere_mid` on, `t_kv_sphere_low` on, `t_kv_sphere_bottom` on
