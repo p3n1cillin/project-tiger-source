@@ -61,9 +61,24 @@ mission_paradox_mission6 pit_boss_phase
 mission_paradox_mission7 pit_scan_phase
 mission_paradox_mission8 buffer_phase
 encounter_handle bundle_ed748528
+sequence dialog_11_sequence  # recorded sequences
+sequence dialog_00_sequence  # recorded sequences
 
 @startup()
 script ss_mission_paradox():
     bundle_ed748528.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_player_script_utilities.all_players_are_ready())
+    dialog_11_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(dialog_11_sequence.is_done())
+    sleep(1.6)
+    dialog_00_sequence.cue_start()
+# end of recorded sequences

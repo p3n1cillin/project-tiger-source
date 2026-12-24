@@ -48,6 +48,7 @@ squad _sq_meditate_site_3_initial
 mission_marathon_warlock_squadwait cw_0
 mission_marathon_warlock_squadwait cw_1
 mission_marathon_warlock_squadwait cw_2
+sequence _seq_second_meditation_begin  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -206,3 +207,12 @@ script sc_waves():
 
 def waves_cleared():
     return waves_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(_sq_meditate_site_1_initial.was_reported_alive())
+    sleep_until(_sq_meditate_site_1_initial.alive_count() == 0)
+    sleep(1.4)
+    _seq_second_meditation_begin.cue_start()
+# end of recorded sequences

@@ -131,6 +131,7 @@ cosmo_portal_2_squadwait cw_44
 cosmo_portal_2_squadwait cw_45
 cosmo_portal_2_squadwait cw_46
 cosmo_portal_2_squadwait cw_47
+encounter_handle bundle_63a7c9c8  # recorded sequences
 
 # The wait on a squad (ours, see cosmo_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -488,3 +489,26 @@ def entered():
 def make_area():
     o_basement_door01.create()
     o_basement_door01.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_fallen_stealth.was_reported_alive())
+    sleep_until(sq_fallen_stealth.alive_count() == 0)
+    sleep(0.7)
+    bundle_63a7c9c8.md_010_42.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_hive_trash04.was_reported_alive())
+    sleep_until(sq_hive_trash04.alive_count() == 0)
+    sleep(0.6)
+    bundle_63a7c9c8.md_010_43.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(sq_objective_major00.was_reported_alive())
+    sleep_until(sq_objective_major00.alive_count() == 0)
+    sleep(1.5)
+    bundle_63a7c9c8.md_020_10.cue_start()
+# end of recorded sequences

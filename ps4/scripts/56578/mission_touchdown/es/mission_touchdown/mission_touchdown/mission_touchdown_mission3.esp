@@ -53,6 +53,7 @@ player_trigger wall_node_capture_trigger bind(wall_node_capture_volume)
 encounter_handle bundle_45de78dc
 encounter_handle bundle_9e7d3c02
 encounter_handle bundle_4612a11e
+encounter_handle bundle_5476e5b1  # recorded sequences
 
 script init(): pass
 
@@ -115,3 +116,16 @@ script main():
     sleep(3)
     bundle_4612a11e.open_breech_door()
     disable_shroud.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(goto_core_fallback.seq_is_done())
+    bundle_5476e5b1.tch0060_ghost_dialogue.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(disable_shroud.seq_is_done())
+    sleep(1.9)
+    bundle_5476e5b1.tch0101_ghost_dialogue.cue_start()
+# end of recorded sequences

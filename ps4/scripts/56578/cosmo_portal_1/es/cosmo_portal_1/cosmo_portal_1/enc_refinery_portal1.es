@@ -106,6 +106,7 @@ cosmo_portal_1_squadwait cw_26
 cosmo_portal_1_squadwait cw_27
 cosmo_portal_1_squadwait cw_28
 cosmo_portal_1_squadwait cw_29
+encounter_handle bundle_c65adeef  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -535,3 +536,12 @@ def wave_count():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_trash01_hive01.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_playfight_hive01.was_reported_alive())
+    sleep_until(sq_playfight_hive01.alive_count() == 0)
+    sleep(0.8)
+    bundle_c65adeef.s01_xx45.cue_start()
+# end of recorded sequences

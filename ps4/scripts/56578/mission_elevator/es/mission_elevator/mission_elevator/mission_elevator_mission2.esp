@@ -32,6 +32,7 @@ encounter_handle bundle_4a0f2dd9
 encounter_handle bundle_73410941
 encounter_handle bundle_9d6d5f70
 player_monitor ball_monitor
+encounter_handle bundle_1142d37d  # recorded sequences
 
 script init(): pass
 
@@ -60,3 +61,24 @@ script main():
     sleep_until(bundle_9d6d5f70.gantry_cleared())
     gantry_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     gantry_objective.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(goto_ball.seq_is_up())
+    bundle_1142d37d.cdm_ele_010_030_dialogue_sequence.cue_start()
+    bundle_1142d37d.cdm_ele_010_050_dialogue_sequence.cue_start()
+    bundle_1142d37d.cdm_ele_010_052_dialogue_sequence.cue_start()
+    bundle_1142d37d.cdm_ele_010_070_dialogue_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(gantry_objective.seq_is_up())
+    bundle_1142d37d.cdm_ele_010_120_dialogue_sequence.cue_start()
+    bundle_1142d37d.cdm_ele_010_130_dialogue_sequence.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(gantry_objective.seq_is_done())
+    bundle_1142d37d.cdm_ele_010_130_dialogue_sequence.cue_stop()
+# end of recorded sequences

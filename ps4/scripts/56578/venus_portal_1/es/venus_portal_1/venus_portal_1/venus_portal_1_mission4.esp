@@ -37,6 +37,7 @@ venus_portal_1_squadwait cw_6
 venus_portal_1_squadwait cw_8
 venus_portal_1_squadwait cw_9
 encounter_handle enc_ruins_strike1
+encounter_handle bundle_a8608b10  # recorded sequences
 
 script init(): pass
 
@@ -137,3 +138,11 @@ script main():
     # The final squad needs a live report and sustained fall; missing reports do not award the kill.
     sleep_until(squad_gone(sq_boss))
     kill_squad_ruins.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(trigger_volume_ruins.seq_is_done())
+    sleep(1.2)
+    bundle_a8608b10.md_s1_m3_d010_trigger._dialog_sequence.cue_start()
+# end of recorded sequences

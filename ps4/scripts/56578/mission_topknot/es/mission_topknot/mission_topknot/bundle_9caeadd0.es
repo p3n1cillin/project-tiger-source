@@ -44,6 +44,7 @@ mission_topknot_squadwait cw_9
 mission_topknot_squadwait cw_10
 mission_topknot_squadwait cw_11
 mission_topknot_squadwait cw_12
+encounter_handle bundle_a8d24bcb  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -232,3 +233,11 @@ def henchmen_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return door_minion1_squad.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(visage_squad.was_reported_alive())
+    sleep(0.9)
+    bundle_a8d24bcb.top0080_dialogue.cue_start()
+# end of recorded sequences

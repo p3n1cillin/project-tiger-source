@@ -16,6 +16,7 @@ act_moon_m6_reactor_objective sp_objective_kill
 nav_point np_chamber
 act_moon_m6_reactor_objective_nav sp_objective_button
 encounter_handle enc_reactor_m6
+encounter_handle bundle_917e8c7e  # recorded sequences
 
 script init(): pass
 
@@ -39,3 +40,10 @@ script main():
     sleep_until(enc_reactor_m6.button_used())
     enc_reactor_m6.button_scan()
     sp_objective_button.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_goto.seq_is_up())
+    bundle_917e8c7e.seq_dialog_reactor_entry.cue_start()
+# end of recorded sequences

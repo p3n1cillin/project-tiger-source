@@ -22,6 +22,7 @@ act_mars_m07_lowergarden_goto_nav sp_objective_gate
 encounter_handle enc_checkpoint_amb1
 encounter_handle bundle_866b68df
 encounter_handle enc_catacombs_m07
+encounter_handle bundle_e44359c7  # recorded sequences
 
 script init(): pass
 
@@ -42,3 +43,10 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(sp_objective_gate.reached() or enc_catacombs_m07.entered())
     sp_objective_gate.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sp_objective_gate.seq_is_done())
+    bundle_e44359c7.seq_dialog_valley_gate.cue_stop()
+# end of recorded sequences

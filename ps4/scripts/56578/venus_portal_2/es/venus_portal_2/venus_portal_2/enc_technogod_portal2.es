@@ -78,6 +78,7 @@ venus_portal_2_squadwait cw_22
 venus_portal_2_squadwait cw_23
 venus_portal_2_squadwait cw_24
 venus_portal_2_squadwait cw_25
+encounter_handle bundle_989f44bc  # recorded sequences
 
 # The wait on a squad (ours, see venus_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -307,3 +308,10 @@ script sc_boss_waves():
 
 def boss_dead():
     return boss_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_boss__ultra_captain.was_reported_alive())
+    bundle_989f44bc.md_vns02_040_30.cue_start()
+# end of recorded sequences

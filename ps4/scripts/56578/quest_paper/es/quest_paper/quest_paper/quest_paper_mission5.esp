@@ -26,6 +26,7 @@ squad _sq_cloud_squad_exploit_minotaur
 squad _sq_cloud_squad_boss_reinforcement
 squad _sq_cloud_squad_boss
 squad_member _sq_boss__boss
+sequence _seq_boss_spawning  # recorded sequences
 
 script init(): pass
 
@@ -82,3 +83,10 @@ script main():
     pf_obj_kill_vekron.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(_sq_cloud_squad_boss.was_reported_alive())
+    _seq_boss_spawning.cue_start()
+# end of recorded sequences

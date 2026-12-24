@@ -11,6 +11,7 @@ venus_portal_2_objective_nav pf_open_door
 venus_portal_2_objective pf_defend_ghost
 object o_fallen_door
 encounter_handle enc_fallen_dock_portal2
+encounter_handle bundle_989f44bc  # recorded sequences
 
 script init(): pass
 
@@ -29,3 +30,15 @@ script main():
     sleep_until(enc_fallen_dock_portal2.defend_cleared())
     enc_fallen_dock_portal2.terminal_scanned()
     pf_defend_ghost.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_open_door.seq_is_done())
+    bundle_989f44bc.md_vns02_020_30.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_defend_ghost.seq_is_done())
+    bundle_989f44bc.md_vns02_020_40.cue_start()
+# end of recorded sequences

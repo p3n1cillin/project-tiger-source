@@ -64,6 +64,7 @@ act_cosmo_m2_dome_c_squadwait cw_3
 act_cosmo_m2_dome_c_squadwait cw_4
 act_cosmo_m2_dome_c_squadwait cw_5
 act_cosmo_m2_dome_c_squadwait cw_6
+encounter_handle bundle_82945a01  # recorded sequences
 
 # The wait on a squad (ours, see act_cosmo_m2_dome_c_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -292,3 +293,18 @@ def o4b_destroyed():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_fallen_piperoom01a.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_placement_m2_o3a.used())
+    sleep(2.4)
+    bundle_82945a01.seq_d_o2_s01.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_fallen_piperoom_reinf01.was_reported_alive())
+    sleep_until(sq_fallen_piperoom_reinf01.alive_count() == 0)
+    sleep(40.7)
+    bundle_82945a01.seq_d_o2_s005.cue_stop()
+# end of recorded sequences

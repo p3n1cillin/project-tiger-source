@@ -59,6 +59,7 @@ player_trigger wall_trigger
 player_trigger breech_trigger
 mission_touchdown_floor ring_of_blood_aod_floor
 mission_touchdown_rec_core_gateway core_gateway
+encounter_handle bundle_5476e5b1  # recorded sequences
 
 def place_group(squads):
     for sq in squads:
@@ -260,3 +261,12 @@ def entered():
 # objects a recording of the original has from the moment the area loads: made as the mission starts
 def make_area():
     core_gateway.o_core_gateway.create()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(breech_minion3_squad.was_reported_alive())
+    sleep_until(breech_minion3_squad.alive_count() == 0)
+    sleep(1.9)
+    bundle_5476e5b1.tch0066_ghost_dialogue.cue_start()
+# end of recorded sequences

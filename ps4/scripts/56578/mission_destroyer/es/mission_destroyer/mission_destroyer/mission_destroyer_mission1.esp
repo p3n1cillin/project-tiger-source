@@ -16,6 +16,7 @@ encounter_handle bundle_4e8d6ed0
 encounter_handle bundle_6c4aec54
 encounter_handle bundle_3fb99687
 encounter_handle bundle_92fe2532
+encounter_handle bundle_eb839ccf  # recorded sequences
 
 script init(): pass
 
@@ -36,3 +37,10 @@ script main():
     bundle_92fe2532.open_gate()
     sleep_until(goto_bubble_block.reached())
     goto_bubble_block.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(goto_bubble_block.seq_is_up())
+    bundle_eb839ccf.dst0010_dialogue.cue_start()
+# end of recorded sequences

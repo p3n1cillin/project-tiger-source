@@ -87,6 +87,7 @@ mars_portal_1_com01_squadwait cw_27
 mars_portal_1_com01_squadwait cw_28
 mars_portal_1_com01_squadwait cw_29
 mars_portal_1_com01_squadwait cw_31
+encounter_handle bundle_66ee139c  # recorded sequences
 
 # The wait on a squad (ours, see mars_portal_1_com01_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -352,3 +353,11 @@ def boss_dead():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_courtyard_cabal01a.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_courtyard_cabal01a.was_reported_alive())
+    sleep(2.5)
+    bundle_66ee139c.mss01_040_010_trigger._dialog_sequence.cue_start()
+# end of recorded sequences

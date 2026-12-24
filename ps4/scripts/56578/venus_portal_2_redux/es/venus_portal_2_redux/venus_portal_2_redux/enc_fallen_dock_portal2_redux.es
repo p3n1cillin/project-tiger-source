@@ -118,6 +118,7 @@ venus_portal_2_redux_squadwait cw_44
 venus_portal_2_redux_squadwait cw_45
 venus_portal_2_redux_squadwait cw_46
 venus_portal_2_redux_squadwait cw_47
+encounter_handle bundle_da38da7b  # recorded sequences
 
 # The wait on a squad (ours, see venus_portal_2_redux_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -439,3 +440,11 @@ def defend_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_taken01.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_door_terminal.used())
+    sleep(2.4)
+    bundle_da38da7b.md_vns02_040_10.cue_start()
+# end of recorded sequences

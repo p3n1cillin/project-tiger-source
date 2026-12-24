@@ -38,6 +38,7 @@ squad sq_fallen_garage_exit
 objective obj_breach_fallen01
 object o_breach_control
 object o_breach_gating_lights
+encounter_handle bundle_3c2f5ed5  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_breach_fallen01)
@@ -122,3 +123,12 @@ def open_recorded_4():
     o_breach_control.set_device_position(1)
     o_breach_gating_lights.create()
     o_breach_gating_lights.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_fallen_first_vandal.was_reported_alive())
+    sleep_until(sq_fallen_first_vandal.alive_count() == 0)
+    sleep(3)
+    bundle_3c2f5ed5.seq_d_o3_10.cue_start()
+# end of recorded sequences

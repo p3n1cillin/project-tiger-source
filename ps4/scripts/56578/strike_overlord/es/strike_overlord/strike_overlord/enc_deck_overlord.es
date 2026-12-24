@@ -40,6 +40,7 @@ strike_overlord_squadwait cw_8
 strike_overlord_squadwait cw_9
 strike_overlord_squadwait cw_10
 strike_overlord_squadwait cw_11
+encounter_handle bundle_d1edbe7a  # recorded sequences
 
 # The wait on a squad (ours, see strike_overlord_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -161,3 +162,10 @@ def deck_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_performance01.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_anchor.was_reported_alive())
+    bundle_d1edbe7a.seq_hss_ovr_020_65.cue_start()
+# end of recorded sequences

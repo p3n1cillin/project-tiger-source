@@ -14,6 +14,7 @@ encounter_handle enc_ketch_m06
 object o_door
 trigger_volume sv_boss_fight_respawn
 trigger_group tg_boss_fight_respawn bind(sv_boss_fight_respawn)
+encounter_handle bundle_9ed3bc2b  # recorded sequences
 
 script init(): pass
 
@@ -31,3 +32,11 @@ script main():
     sleep_until(enc_ketch_m06.captain_dead())
     pf_kill_captain._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_kill_captain.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(o_door.get_device_position() == 1)
+    sleep(3.7)
+    bundle_9ed3bc2b.md_vn06_020_20.cue_stop()
+# end of recorded sequences

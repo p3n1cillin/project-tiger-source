@@ -76,6 +76,7 @@ act_venus_m05_vault_squadwait cw_31
 act_venus_m05_vault_squadwait cw_32
 act_venus_m05_vault_squadwait cw_34
 act_venus_m05_vault_squadwait cw_36
+encounter_handle bundle_a7fdba00  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_vault_m05)
@@ -265,3 +266,12 @@ script sc_kill():
 
 def kill_cleared():
     return kill_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_wave4_f1.was_reported_alive())
+    sleep_until(sq_wave4_f1.alive_count() == 0)
+    sleep(2.1)
+    bundle_a7fdba00.seq_act_venus_m5_cue2_music.cue_mask(7)
+# end of recorded sequences

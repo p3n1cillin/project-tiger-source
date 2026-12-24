@@ -15,6 +15,7 @@ device orb_flame_door_device
 encounter_handle bundle_efe9269e
 encounter_handle bundle_d07a6888
 encounter_handle bundle_e617722b
+encounter_handle bundle_a8d24bcb  # recorded sequences
 
 script init(): pass
 
@@ -31,3 +32,10 @@ script main():
     sleep_until(goto_volume_orb.reached())
     goto_volume_orb.finish()
     bundle_efe9269e.place_door()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(goto_volume_orb.seq_is_done())
+    bundle_a8d24bcb.top0150_dialogue.cue_start()
+# end of recorded sequences

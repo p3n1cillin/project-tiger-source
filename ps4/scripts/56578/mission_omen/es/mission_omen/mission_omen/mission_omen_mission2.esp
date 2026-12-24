@@ -18,6 +18,7 @@ device breech_door_device
 device wall_door_device
 encounter_handle bundle_1c988963
 encounter_handle bundle_3fb99687
+encounter_handle bundle_9368148a  # recorded sequences
 
 script init(): pass
 
@@ -35,3 +36,10 @@ script main():
     _pf_obj_use_computer._player_objective.nav_point_clear()  # waypoint: the live capture's
     _pf_obj_use_computer.finish()
     wall_door_device.set_device_position(1)  # one run of the live capture shows it as this objective ends and the walk to the Wall starts
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(_pf_obj_use_computer.seq_is_done())
+    bundle_9368148a._seq_enter_cabal_ship.cue_start()
+# end of recorded sequences

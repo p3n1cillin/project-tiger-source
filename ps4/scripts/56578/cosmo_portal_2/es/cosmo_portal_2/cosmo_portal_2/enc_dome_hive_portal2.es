@@ -157,6 +157,7 @@ object o_device_control_invisible
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 trigger_volume sv_strike_boss
 trigger_group tg_strike_boss bind(sv_strike_boss)
+encounter_handle bundle_63a7c9c8  # recorded sequences
 
 # his entrance, as a recording of the original orders it
 command_script cs_entrance_wizard01():
@@ -600,3 +601,11 @@ def open_recorded_5():
 # volume switches as a recording of the original does them
 def zones_boss():
     tg_strike_boss.activate()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_strike_ghost02.used())
+    sleep(1)
+    bundle_63a7c9c8.md_020_40.cue_start()
+# end of recorded sequences

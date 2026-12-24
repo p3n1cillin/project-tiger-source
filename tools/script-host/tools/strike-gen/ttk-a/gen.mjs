@@ -25,9 +25,11 @@ for (const world of ["pandora", "reliquary", "overlord", "kingpin"]) {
 const { applyArrival } = await import("../arrival.mjs");
 const { applyRecorded } = await import("../recorded.mjs");
 const { applyWaves } = await import("../waves.mjs");
+const { applySequences } = await import("../sequences.mjs");
 process.on("exit", () => {
   applyArrival();
   applyRecorded();
   applyWaves();
+  applySequences();
 });
 console.log("regenerated the four strike folders");

@@ -71,6 +71,37 @@ export function bindDeviceReset(runtime) {
   };
 }
 
+// The recorded sequences' cues (tools/strike-gen/sequences.mjs). A cue's call is made once a run, and the journal is told of it
+// as already sent: a hard wipe does not count the cue's script among those that wrote (no encounter is built again because of
+// one), and the line is not made again. A looping piece whose stop has run is not started: the two hang on different events,
+// and it would never end. A cue's thread is not paused with its bundle, so an event is followed when it happens.
+const CUE_THREAD = /(^|\.)seq_cue_\d+$/;
+const cuesByWriter = new WeakMap();
+
+export function bindCues(runtime) {
+  const { journal, writer } = runtime;
+  const cues = {
+    done: new Set(),
+    quietly(call) {
+      const note = journal.note;
+      journal.note = (change) => journal.noteRestored(change);
+      try {
+        call();
+      } finally {
+        journal.note = note;
+      }
+    },
+  };
+  cuesByWriter.set(writer, cues);
+  const start = runtime.start.bind(runtime);
+  runtime.start = (...args) => {
+    const out = start(...args);
+    const runnable = runtime.scheduler.isRunnable;
+    runtime.scheduler.isRunnable = (thread) => CUE_THREAD.test(thread.name) || !runnable || runnable(thread);
+    return out;
+  };
+}
+
 // The verbs, with what they answer and what is known. From the coverage
 // report (tools/coverage.mjs): each was called by a 56578 activity and
 // answered by nobody.
@@ -130,6 +161,20 @@ export function installNatives56578(bs, log) {
         return true;
       }
     );
+    for (const [verb, plain] of [["cue_start", "start"], ["cue_stop", "stop"], ["cue_mask", "set_switch_mask"]]) {
+      if (bs.nativeRegistry.lookup(verb)) continue;
+      bs.nativeRegistry.verb(verb, (self, args) => {
+        const cues = cuesByWriter.get(self.writer);
+        if (!cues || !self.row) return true;
+        const row = `${self.row.bundle}:${self.row.typeIndex}`;
+        const once = `${row}:${verb}:${args[0] ?? ""}`;
+        if (cues.done.has(once)) return true;
+        cues.done.add(once);
+        if (plain === "start" && cues.done.has(`${row}:cue_stop:`) && self.rows.sequenceDuration?.(self.row) === 0) return true;
+        cues.quietly(() => bs.nativeRegistry.lookup(plain)(self, args, plain));
+        return true;
+      });
+    }
     // #1290 Queen's Ransom can capture the captain while his squad still stands.
     if (!bs.nativeRegistry.lookup("capture_enabled")) {
       bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");

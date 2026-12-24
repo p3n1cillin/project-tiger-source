@@ -15,6 +15,7 @@ location mind_a
 encounter_handle enc_hive_shore_reliquary
 encounter_handle enc_mind_a_reliquary
 encounter_handle enc_crypt_reliquary
+encounter_handle bundle_43d0e587  # recorded sequences
 
 script init(): pass
 
@@ -38,3 +39,11 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(trigger_bubble_objective_mind_a.reached() or enc_crypt_reliquary.entered())
     trigger_bubble_objective_mind_a.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(trigger_bubble_objective_mind_a.seq_is_done())
+    sleep(2.2)
+    bundle_43d0e587.cds_rel_020_70.cue_start()
+# end of recorded sequences

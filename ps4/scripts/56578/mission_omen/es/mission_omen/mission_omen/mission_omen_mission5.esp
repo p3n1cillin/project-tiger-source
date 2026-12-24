@@ -22,6 +22,7 @@ trigger_volume tv_gate
 player_trigger pt_gate bind(tv_gate)
 trigger_volume tv_enter_gate
 player_trigger pt_enter_gate bind(tv_enter_gate)
+encounter_handle bundle_9368148a  # recorded sequences
 
 script init(): pass
 
@@ -47,3 +48,23 @@ script main():
     sleep_until(pt_enter_gate.is_triggered())
     pf_obj_enter_rupture._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_obj_enter_rupture.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_approach_rupture.seq_is_done())
+    sleep(1)
+    bundle_9368148a._seq_approach_rupture.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(pf_obj_enter_rupture.seq_is_done())
+    sleep(0.9)
+    bundle_9368148a._seq_rupture_repels_players.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(bundle_9368148a._seq_approach_rupture.is_done())
+    sleep(2.6)
+    bundle_9368148a._seq_thrall_spilling_out.cue_start()
+# end of recorded sequences

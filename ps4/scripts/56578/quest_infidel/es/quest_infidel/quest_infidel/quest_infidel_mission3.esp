@@ -25,6 +25,7 @@ nav_point cliff_nav_point
 quest_infidel_objective final_wave
 encounter_handle bundle_bf1d6e1a
 encounter_handle bundle_bd3354e6
+encounter_handle quest_infidel  # recorded sequences
 
 script init(): pass
 
@@ -45,3 +46,10 @@ script main():
     bundle_bd3354e6.begin_final()
     sleep_until(bundle_bd3354e6.final_cleared())
     final_wave.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(final_wave.seq_is_done())
+    quest_infidel.fang_dialog.cue_start()
+# end of recorded sequences

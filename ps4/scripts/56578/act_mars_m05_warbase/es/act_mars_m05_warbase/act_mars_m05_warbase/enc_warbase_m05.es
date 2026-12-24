@@ -81,6 +81,7 @@ act_mars_m05_warbase_squadwait cw_8
 
 # The wait on a squad (ours, see act_mars_m05_warbase_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 act_mars_m05_warbase_rec_specops_warbase_key specops_warbase_key
+encounter_handle bundle_3d68033c  # recorded sequences
 def carry_mark(sq):
     if sq == sq_bridge_a_a:
         cw_0.mark()
@@ -305,3 +306,20 @@ def entered():
 def open_recorded_8():
     specops_warbase_key.o_minotaur_eye.create()
     specops_warbase_key.o_minotaur_eye.set_device_position(0.9)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_preboss2.was_reported_alive())
+    sleep_until(sq_preboss2.alive_count() == 0)
+    sleep(3)
+    bundle_3d68033c.seq_d_o3_s07.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_preboss2.was_reported_alive())
+    sleep_until(sq_preboss2.alive_count() == 0)
+    sleep(1.3)
+    bundle_3d68033c.seq_music_warbase.cue_mask(1)
+    bundle_3d68033c.seq_music_warbase.cue_start()
+# end of recorded sequences

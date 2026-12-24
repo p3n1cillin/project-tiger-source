@@ -110,6 +110,7 @@ mission_destroyer_squadwait cw_42
 mission_destroyer_squadwait cw_43
 mission_destroyer_squadwait cw_44
 mission_destroyer_squadwait cw_45
+encounter_handle bundle_eb839ccf  # recorded sequences
 
 # Ours: the next group comes when 2 or fewer of this one are left (see tools/strike-gen/waves.mjs). A squad counts once reported.
 def squads_low(squads, groups, n):
@@ -521,3 +522,10 @@ script sc_kraken():
 
 def kraken_cleared():
     return kraken_done
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(swarm_s13_squad.was_reported_alive())
+    bundle_eb839ccf.dst0050_dialogue.cue_start()
+# end of recorded sequences

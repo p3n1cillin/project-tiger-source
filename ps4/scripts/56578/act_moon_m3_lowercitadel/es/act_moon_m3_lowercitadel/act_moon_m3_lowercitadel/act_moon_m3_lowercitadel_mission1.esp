@@ -18,6 +18,7 @@ location lowercitadel
 encounter_handle enc_wisdom_amb1
 encounter_handle enc_strength_m3
 encounter_handle bundle_43f9e8c3
+encounter_handle bundle_e2388efa  # recorded sequences
 
 script init(): pass
 
@@ -36,3 +37,11 @@ script main():
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(pf_objective_goto.reached() or enc_strength_m3.entered())
     pf_objective_goto.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_objective_goto.seq_is_up())
+    sleep(1)
+    bundle_e2388efa.seq_d_o1_s01.cue_start()
+# end of recorded sequences

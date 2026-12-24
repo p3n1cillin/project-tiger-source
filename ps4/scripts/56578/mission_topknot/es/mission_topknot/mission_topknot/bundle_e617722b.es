@@ -8,6 +8,7 @@
 
 @activity_bundle(0xe617722b)
 device orb_outter_door_device
+encounter_handle bundle_a8d24bcb  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -56,3 +57,11 @@ def wait_fall(boss):
 
 def open_outer_door():
     orb_outter_door_device.set_device_position(1)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(orb_outter_door_device.get_device_position() == 1)
+    sleep(2.6)
+    bundle_a8d24bcb.top0145_dialogue.cue_start()
+# end of recorded sequences

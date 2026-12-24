@@ -13,6 +13,7 @@
 act_cosmo_m2_dome_c_objective_nav obj_m2_o3
 encounter_handle enc_dome_c_m2
 encounter_handle bundle_96268dc5
+encounter_handle bundle_82945a01  # recorded sequences
 
 script init(): pass
 
@@ -25,3 +26,10 @@ script main():
     sleep_until(enc_dome_c_m2.o3a_used())
     enc_dome_c_m2.disarm_o3a()
     obj_m2_o3.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_m2_o3.seq_is_up())
+    bundle_82945a01.seq_d_o2_s005.cue_start()
+# end of recorded sequences

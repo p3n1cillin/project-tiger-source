@@ -153,6 +153,7 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
   const standIn = []; // { at, bundle, type_index, done? }: the stand-in player's disarms (see take)
   const films = []; // { at, name, bundle, type_index, over, done? }: each film's start and when the client reports it over
   const tempers = []; // { at, name, temperaments }: a squad's behaviour as it goes out, when it changes
+  const playing = new Map(); // sequence row -> the id it plays; a part change sends the same id again
   const take = (out) => {
     messages.push(...out);
     for (const m of out) {
@@ -164,7 +165,11 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
           films.push({ at, name, bundle: c.item.bundle, type_index: c.item.typeIndex, over: at + (/phase_prison_intro/.test(name) ? 0 : filmAfter) });
         }
         if (c.kind === "squad" && c.state.temperaments && String(tempers.findLast((t) => t.name === name)?.temperaments ?? []) !== String(c.state.temperaments)) tempers.push({ at, name, temperaments: [...c.state.temperaments] });
-        if (c.kind === "sequence" && c.state.playing) tokens.push({ at, token: `seq:${name}` });
+        if (c.kind === "sequence" && c.state.playing) {
+          const row = `${c.item.bundle}:${c.item.typeIndex}`;
+          if (playing.get(row) !== c.state.playing.id) tokens.push({ at, token: `seq:${name}` });
+          playing.set(row, c.state.playing.id);
+        } else if (c.kind === "sequence") playing.delete(`${c.item.bundle}:${c.item.typeIndex}`);
         else if (c.kind === "cinematic" && c.state.playing) tokens.push({ at, token: `cin:${name.replace(/\.?_cinematic$/, "").replace(/^phase_prison_intro\./, "")}` });
         else if (c.kind === "playerObjective" && c.state.state === 2) {
           // A twist's progress update sends its active objective again: one token per objective step.
@@ -192,6 +197,7 @@ async function replay(level, { wipeAt, filmAfter } = {}) {
       wiped = true;
       wipe.at = session.runtime.now;
       wipe.tokens = tokens.length;
+      playing.clear(); // the wipe sets the rows back, ids with them
       wipe.placed = placed.length;
       for (const f of films) f.done = true; // the wiped run's film is never reported
       take(session.handle({ type: "hard_wipe" }));

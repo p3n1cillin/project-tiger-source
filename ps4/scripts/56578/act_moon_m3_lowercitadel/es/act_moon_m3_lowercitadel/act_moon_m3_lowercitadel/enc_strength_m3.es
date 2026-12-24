@@ -52,6 +52,7 @@ object o_gate_selection
 object o_gate_selection_b
 act_moon_m3_lowercitadel_squadwait cw_0
 act_moon_m3_lowercitadel_squadwait cw_1
+encounter_handle bundle_e2388efa  # recorded sequences
 
 def arm_squad(sq):
     pass
@@ -248,3 +249,12 @@ def scan_done():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_m3_guard_front.area_entered()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_m3_push_a_a.was_reported_alive())
+    sleep_until(sq_m3_push_a_a.alive_count() == 0)
+    sleep(2.5)
+    bundle_e2388efa.seq_d_o2_s04.cue_start()
+# end of recorded sequences

@@ -16,6 +16,7 @@ nav_point ap_pickup
 strike_tracker_objective pf_obj_kill_boss
 strike_tracker_carry pf_carry_initial
 encounter_handle strike_tracker_tracker
+encounter_handle bundle_de6a20d5  # recorded sequences
 
 script init(): pass
 
@@ -50,3 +51,11 @@ script main():
     strike_tracker_tracker.zones_end()
     pf_obj_kill_boss._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     pf_obj_kill_boss.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_obj_disrupt_power.seq_is_done())
+    sleep(1.2)
+    bundle_de6a20d5.vns_trk_060_015_seq.cue_start()
+# end of recorded sequences

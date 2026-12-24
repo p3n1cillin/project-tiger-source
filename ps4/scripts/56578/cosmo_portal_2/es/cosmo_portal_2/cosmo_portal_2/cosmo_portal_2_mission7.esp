@@ -11,6 +11,7 @@ cosmo_portal_2_objective obj_r1_s2_strike2_phase05_m2
 encounter_handle enc_dome_hive_portal2
 
 bool dome_open = false  # the root opens the dome's doors on it
+encounter_handle bundle_63a7c9c8  # recorded sequences
 
 script init(): pass
 
@@ -27,3 +28,10 @@ script main():
     enc_dome_hive_portal2.zones_boss()
     sleep_until(enc_dome_hive_portal2.boss_dead())
     obj_r1_s2_strike2_phase05_m2.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(obj_r1_s2_strike2_phase05_m2.seq_is_done())
+    bundle_63a7c9c8.md_020_100.cue_start()
+# end of recorded sequences

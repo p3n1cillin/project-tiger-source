@@ -68,6 +68,7 @@ act_mars_m01_valley_squadwait cw_8
 act_mars_m01_valley_squadwait cw_9
 act_mars_m01_valley_squadwait cw_10
 act_mars_m01_valley_squadwait cw_11
+encounter_handle bundle_11b7a83e  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m01_valley_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -317,3 +318,11 @@ def arm_control():
 
 def control_used():
     return sp_placement_control.used()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_base_legionary_c.was_reported_alive())
+    sleep_until(sq_base_legionary_c.alive_count() == 0)
+    bundle_11b7a83e.seq_dialog_plains_base_arrive.cue_start()
+# end of recorded sequences

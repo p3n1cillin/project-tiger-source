@@ -11,6 +11,7 @@ nav_point ap_penthouse_major
 encounter_handle enc_penthouse_m03
 trigger_volume tv_penthouse_major_spawn
 player_trigger pt_penthouse_major_spawn bind(tv_penthouse_major_spawn)
+encounter_handle bundle_c588d132  # recorded sequences
 
 script init(): pass
 
@@ -27,3 +28,11 @@ script main():
     sleep(2)
     pf_objective_penthouse_generic._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_objective_penthouse_generic.finish()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(pf_objective_penthouse_generic.seq_is_done())
+    sleep(1)
+    bundle_c588d132.seq_d_penthouse_travel_s01.cue_start()
+# end of recorded sequences

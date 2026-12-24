@@ -56,6 +56,7 @@ mars_portal_3_squadwait cw_15
 mars_portal_3_squadwait cw_16
 mars_portal_3_squadwait cw_17
 object vex_warp_gate_portal_a_1
+encounter_handle bundle_26b38439  # recorded sequences
 
 def arm_squad(sq):
     sq.set_objective(obj_hypogeum_portal3)
@@ -264,3 +265,17 @@ def boss_dead():
 # objects a recording of the original has from the moment the area loads: made as the mission starts
 def make_area():
     vex_warp_gate_portal_a_1.create()
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(sq_boss_intro02.was_reported_alive())
+    sleep_until(sq_boss_intro02.alive_count() == 0)
+    sleep(0.7)
+    bundle_26b38439.seq_mars_portal3_cue2.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(sq_boss__ultra_hydra.was_reported_alive())
+    bundle_26b38439.seq_mars_portal3_cue2.cue_mask(2)
+# end of recorded sequences

@@ -154,7 +154,8 @@ describe("no script waits for ever on a squad", () => {
     const used = new Set();
     for (const file of files) {
       for (const [block, text] of waitReads(file)) {
-        if (!DEATH.test(text) || OTHER_WAY_OUT.test(text)) continue;
+        // a recorded sequence's cue (tools/strike-gen/sequences.mjs): nothing waits on it, so it may wait for ever
+        if (/^seq_cue_\d+$/.test(block) || !DEATH.test(text) || OTHER_WAY_OUT.test(text)) continue;
         const key = `${file.stem}:${block}`;
         if (OWN_WAITS[key]) used.add(key);
         else problems.push(`${file.path} ${block}: ${text.split("\n").find((l) => l.includes("alive_count"))}`);
