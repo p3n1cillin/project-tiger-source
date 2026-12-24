@@ -422,8 +422,26 @@ pub fn mirror_player_state(a: &mut [u8], b: &[u8]) {
     if a.len() == PLAYER_BUNDLE_LEN && b.len() == PLAYER_BUNDLE_LEN {
         a[0..4].copy_from_slice(&b[0..4]);
         a[8..0x0D].copy_from_slice(&b[8..0x0D]);
-        a[0x48] = a[0x48] & !1 | b[9] & 1;
+        // Alone it is 0 until the player is in the world, then 1; a fireteam's size stays.
+        if a[PLAYER_PARTY] < 2 {
+            a[PLAYER_PARTY] = b[9] & 1;
+        }
     }
+}
+
+/// How many players the fireteam has (u8). The client asks it how long a dead player waits before it may
+/// come back by itself (56578 `0x3DD790`, from the activity's own options): alone at once, from two players
+/// on 5 s, and 30 s in a darkness zone, so that a teammate can revive it. The recordings: 1 alone, 2 from
+/// the moment a second player joined (two patrols), 5 in the Vault of Glass.
+pub const PLAYER_PARTY: usize = 0x48;
+
+/// Say in a player bundle's A image that the fireteam has `n` players; whether that changed it.
+pub fn set_player_party(image: &mut [u8], n: u8) -> bool {
+    let changed = image.len() == PLAYER_BUNDLE_LEN && image[PLAYER_PARTY] != n && (n > 1 || image[PLAYER_PARTY] > 1);
+    if changed {
+        image[PLAYER_PARTY] = n;
+    }
+    changed
 }
 pub const PLAYER_BUNDLE_LEN: usize = 0x78;
 
@@ -2919,6 +2937,10 @@ mod tests {
         assert_eq!((&a[0..4], &a[8..0x0D], a[0x48]), (&b[0..4], &b[8..0x0D], 1));
         let rest = |v: &[u8]| [&v[4..8], &v[0x0D..0x48], &v[0x49..]].concat();
         assert_eq!(rest(&a), rest(&before));
+        assert!(set_player_party(&mut a, 3) && !set_player_party(&mut a, 3));
+        mirror_player_state(&mut a, &b);
+        assert_eq!(a[PLAYER_PARTY], 3, "a fireteam's size is not overwritten");
+        assert!(set_player_party(&mut a, 1) && !set_player_party(&mut a, 0));
         mirror_player_state(&mut a, &b[..8]);
         assert_eq!(a[0], 7, "a short report changes nothing");
     }

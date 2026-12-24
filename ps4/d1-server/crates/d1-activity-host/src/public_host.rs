@@ -597,6 +597,9 @@ pub struct PublicRows {
     /// The keys the bridge actually routed (a re-send repeats these, not the seeded player row).
     routed: BTreeSet<RowKey>,
     flags: Vec<u32>,
+    /// The fireteam's size as the mission said it (0: not said).
+    party: u8,
+    /// The flags or the fireteam's size are due in the player row.
     flags_pending: bool,
     /// The client's own player row: the players group's record at its membership peer slot.
     player: Option<RowKey>,
@@ -682,7 +685,7 @@ impl PublicRows {
         let due: Vec<RowKey> = self.routed.iter().filter(|k| self.values.contains_key(k)).copied().collect();
         self.dirty.extend(due);
         // The failed frame's overlay consumed a pending flag update: it is due again.
-        if !self.flags.is_empty() && self.player.is_some_and(|k| self.values.contains_key(&k)) {
+        if (!self.flags.is_empty() || self.party > 1) && self.player.is_some_and(|k| self.values.contains_key(&k)) {
             self.flags_pending = true;
             self.dirty.extend(self.player);
         }
@@ -690,10 +693,10 @@ impl PublicRows {
 
     /// Take what the bridge routed since the last call.
     fn drain(&mut self, host_id: u64) {
-        let (rows, flags) = {
+        let (rows, flags, party) = {
             let mut i = self.inbox.lock().unwrap_or_else(|e| e.into_inner());
-            let PublicInbox { rows, flags } = &mut *i;
-            (std::mem::take(rows), flags.take())
+            let PublicInbox { rows, flags, party } = &mut *i;
+            (std::mem::take(rows), flags.take(), party.take())
         };
         // The instance's own ambient run's rows (never its flags: those are the mission's).
         let ambient_rows = if self.ambient_registered {
@@ -733,10 +736,14 @@ impl PublicRows {
             self.flags = f;
             self.flags_pending = true;
         }
+        if let Some(n) = party {
+            self.party = n;
+            self.flags_pending = true;
+        }
         self.apply_flags(host_id);
     }
 
-    /// Put the flag list into the player row (`+0x4C` count, `+0x50` hashes, capacity 8).
+    /// Put the flag list (`+0x4C` count, `+0x50` hashes, capacity 8) and the fireteam's size into the player row.
     fn apply_flags(&mut self, host_id: u64) {
         if !self.flags_pending {
             return;
@@ -746,10 +753,11 @@ impl PublicRows {
         self.flags_pending = false;
         let Some((_, image)) = row.a.as_mut() else { return };
         let Some(n) = crate::row_encoders::set_player_flags(image, &self.flags) else { return };
+        crate::row_encoders::set_player_party(image, self.party);
         if self.values.get(&key) == Some(&row) {
             return;
         }
-        tracing::info!("⭐ public instance {host_id:#x}: player row flags {n} (mission host {:#x})", self.mission_host);
+        tracing::info!("⭐ public instance {host_id:#x}: player row flags {n}, fireteam of {} (mission host {:#x})", self.party, self.mission_host);
         self.values.insert(key, row);
         self.dirty.insert(key);
     }
@@ -821,13 +829,13 @@ impl PublicRows {
     }
 
     /// The client's replica was just reset to the list's defaults by a full re-send: every routed
-    /// value (and the player row, when it carries flags or a team) is due again. Returns how many
+    /// value (and the player row, when it carries flags, a team or a fireteam's size) is due again. Returns how many
     /// rows are due; with none of them it is a no-op.
     fn mark_resend(&mut self) -> usize {
         self.dirty.extend(self.routed.iter().filter(|k| self.values.contains_key(k)).copied());
         if let Some(image) = self.own_image() {
             let team = crate::row_encoders::bundle_team(&image).is_some_and(|t| t != -1);
-            if !self.flags.is_empty() || team {
+            if !self.flags.is_empty() || team || self.party > 1 {
                 self.flags_pending |= !self.flags.is_empty();
                 self.dirty.extend(self.player);
             }
@@ -2700,6 +2708,14 @@ mod tests {
         assert_eq!(d.len(), 1);
         assert_eq!((d[0].name_sub, flags_in(&d[0])), (1, (1, 0x1234_0001)));
         assert!(d[0].b_value.is_none());
+        // A second player joins B's fireteam: B's record says so, to both, and still after a full list.
+        crate::script_bridge::public_row_links().route_party(mb, 2);
+        for m in [&mut b, &mut a] {
+            let d = m.take_routed_delta();
+            assert_eq!((d.len(), d[0].name_sub, d[0].a_value.as_ref().unwrap().1[0x48]), (1, 1, 2));
+        }
+        b.mark_routed_resend();
+        assert!(b.take_routed_delta().iter().any(|c| c.name_sub == 1 && c.a_value.as_ref().unwrap().1[0x48] == 2));
         // A's mission sets one: A's record 0 gets it, and B is told.
         crate::script_bridge::public_row_links().route_flags(ma, 2, &[0x1234_0002]);
         let d = a.take_routed_delta();
