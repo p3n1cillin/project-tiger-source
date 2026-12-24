@@ -9385,7 +9385,7 @@ pub(crate) mod tests {
     #[test]
     fn a_split_fireteam_keeps_every_area_running_and_passes_what_all_have_been_in() {
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let (mut b, mut t, k) = split_run(&shared, 2);
+        let (mut b, t, k) = split_run(&shared, 2);
         let report = |b: &mut ScriptBridge, who: [u8; 8], region: u32, t: Instant| {
             b.set_reporter(Some(who));
             b.on_client_message(&slice(region), 165, HOST, t);
