@@ -33,9 +33,9 @@
 //! starts from that row's list, every record with its value, the bridge's own rows merged in
 //! ([`ScriptedActivity::merge_world_list`]), and its lifetime starts at the list's `@phase`, else
 //! 0, the live first value; never the launch phase `D1_AH_SENSOR_PHASE` (lab-base's 3 only arms
-//! the sensor path). The scripts start [`DEFAULT_START_DELAY_S`] seconds later (a stand-in: the
-//! client reports nothing when its initial slice set has loaded), and client events before then
-//! wait for the start. A phase in the slice set the client loads at the join asks for no teleport.
+//! the sensor path). The scripts start [`DEFAULT_START_DELAY_S`] seconds after the client answered it
+//! (a stand-in), once the client has reported the start slice set as its own, and client events before
+//! then wait for the start. A phase in the slice set the client loads at the join asks for no teleport.
 //! The note: notes/ps4-56578-script-bridge-2026-11-05.md, "The first integrated run".
 
 //! # What each message does here
@@ -100,12 +100,14 @@ pub const TICK_HZ: u32 = 10;
 /// The lifetime value every live mission starts at, at the join and at each world load (52 live
 /// captures; notes/ps4-56578-wire-catalog-2026-11-05.md).
 pub const LIVE_FIRST_LIFETIME: i8 = 0;
-/// `D1_AH_SCRIPTS_START_DELAY`'s default, in seconds: the scripts start this long after the first
-/// full list went out. ⚠ A STAND-IN cushion, not a retail rule: the client sends nothing on the
-/// wire when its initial slice set has loaded (runs fg2 and fg3b, 6 November: between the first
-/// full list and the first cinematic there are only keepalives and the 60 s `high_water` beacon),
-/// and the working step schedule (`cine-reveal-steps.txt`) waited 60 s before pregame.
-pub const DEFAULT_START_DELAY_S: f64 = 60.0;
+/// `D1_AH_SCRIPTS_START_DELAY`'s default, in seconds: the scripts start this long after the client
+/// answered the first full list and reported the start slice set as its own (udt 21). ⚠ A STAND-IN
+/// cushion, not a retail rule: the report does not say that loading has ended. The picture stays black
+/// until the scripts start. It was 60 s for everyone.
+pub const DEFAULT_START_DELAY_S: f64 = 10.0;
+/// A client that has not reported the start slice set, or a player who gave no sign of being ready,
+/// is waited for this many start delays: at the default, the 60 s every start had before.
+pub const UNREPORTED_DELAYS: u32 = 6;
 /// `D1_AH_SCRIPTS_ARRIVAL_CUSHION`'s default, in seconds: how long the script clock stays held after
 /// the client is taken to have arrived in the slice set a phase moved it to. ⚠ A STAND-IN, like the
 /// start cushion (run fg2e, 6 November: a play 4 s after the move to 26 never started; the step
@@ -1525,8 +1527,9 @@ pub struct ScriptConfig {
     /// has slice tables; `D1_AH_SCRIPTS_ACTIVE_BUNDLES=0` turns it off).
     pub active_bundles: bool,
     /// `D1_AH_SCRIPTS_START_DELAY` (seconds, default [`DEFAULT_START_DELAY_S`]): how long after
-    /// the first full list the scripts start (`players`, `start`, and so their first phase, region
-    /// move and lifetime change). ⚠ A stand-in cushion: no client "loaded" signal is known.
+    /// the client's answer to the first full list (without `D1_AH_SCRIPTS_LIST_RETRY`: after the
+    /// list) the scripts start (`players`, `start`, and so their first phase, region move and lifetime
+    /// change). ⚠ A stand-in cushion: no client "loading has ended" signal is known.
     pub start_delay: Duration,
     /// `D1_AH_SCRIPTS_ARRIVAL_CUSHION` (seconds, default [`DEFAULT_ARRIVAL_CUSHION_S`]): after a
     /// phase moves the client, the script clock is held until the client arrives (its udt 21
@@ -2114,9 +2117,10 @@ impl ScriptConfig {
         let arrival_cushion = arrival_cushion_from(std::env::var("D1_AH_SCRIPTS_ARRIVAL_CUSHION").ok().as_deref())?;
         let list_retry = list_retry_from(std::env::var("D1_AH_SCRIPTS_LIST_RETRY").ok().as_deref())?;
         tracing::info!(
-            "script bridge: the scripts start {:.0} s after the first full list (D1_AH_SCRIPTS_START_DELAY; \
-             ⚠ a stand-in cushion: the client sends no 'loaded' signal on the wire)",
-            start_delay.as_secs_f64()
+            "script bridge: the scripts start {:.0} s after the client's answer to the first full list, {:.0} s when it has not \
+             reported the start slice set (D1_AH_SCRIPTS_START_DELAY; ⚠ a stand-in cushion)",
+            start_delay.as_secs_f64(),
+            (start_delay * UNREPORTED_DELAYS).as_secs_f64()
         );
         let assist = match AssistKnob::from_env() {
             Ok(a) => a,
@@ -2223,6 +2227,8 @@ struct Run {
     /// 56), so `current_slice` (named reports only) is rarely set; the mission host's relist for a
     /// phase's slice set keys on this (`D1_AH_SCRIPTS_PUBLIC_START_LIST`).
     reported_slice: Option<u32>,
+    /// The slice set the client's last report puts it in, set 0 included (`shared_scripts::current_set`).
+    client_set: Option<u32>,
     /// F42: world-loot rows already announced in this run.
     loot_announced: std::collections::BTreeSet<RowKey>,
     /// F49: the loot cache's special weapon was granted in this run.
@@ -3034,10 +3040,10 @@ impl ScriptBridge {
         }
     }
 
-    /// The safety net: a player with no second sense one cushion after its first (or, with none of
-    /// its own, after the first of any player) is ready anyway.
+    /// The safety net: a player with no second sense [`UNREPORTED_DELAYS`] start delays after its first
+    /// (or, with none of its own, after the first of any player) is ready anyway.
     fn ready_fallback(&mut self, now: Instant) {
-        let delay = self.config.start_delay;
+        let delay = self.config.start_delay * UNREPORTED_DELAYS;
         let Some(run) = self.run.as_mut() else { return };
         let Some(any_at) = run.row_sense_at.filter(|_| run.started && run.ready_by_sense) else { return };
         let late: Vec<String> = self
@@ -3404,6 +3410,9 @@ impl ScriptBridge {
                             );
                         }
                     }
+                }
+                if let (Some(run), Some(set)) = (self.run.as_mut(), crate::shared_scripts::current_set(struct_image)) {
+                    run.client_set = set;
                 }
                 if let (Some(index), Some(hash)) = (u(0xB8), u(0xBC)) {
                     let region = index & 0x3FF;
@@ -3927,6 +3936,7 @@ impl ScriptBridge {
             rewarded: false,
             current_slice: None,
             reported_slice: None,
+            client_set: None,
             loot_announced: Default::default(),
             special_weapon_granted: false,
             score: HashMap::new(),
@@ -4484,10 +4494,12 @@ impl ScriptBridge {
             return;
         }
         // Start once the sidecar has loaded the scripts, the world's full list has gone out, and
-        // the start cushion after it has passed (D1_AH_SCRIPTS_START_DELAY, a stand-in: the client
-        // sends no "loaded" signal; run fg2 started at once, during the initial slice load, and
-        // never left it). Until then the world's own list stands, lifetime 0, and heartbeats run.
-        let delay = self.config.start_delay;
+        // the start cushion after it has passed (D1_AH_SCRIPTS_START_DELAY, a stand-in: run fg2
+        // started at once, during the initial slice load, and never left it). Until then the world's own list stands, lifetime 0, and heartbeats run.
+        // The short wait is for a client that says it is in the start slice set; an answer alone can come before that.
+        let start = self.served_start.or(run.activity.start);
+        let here = start.is_some() && run.client_set == start;
+        let delay = self.config.start_delay * if here || self.config.list_retry.is_none() { 1 } else { UNREPORTED_DELAYS };
         let anchor = if self.config.list_retry.is_some() { run.sensed_at } else { run.full_at };
         let cushion_over = anchor.is_some_and(|t| now >= t + delay) || (self.start_on_sense && self.ready_on_sense && run.row_sense_at.is_some());
         if !run.started && run.loaded && self.rows.full_delivered() && !cushion_over && !run.start_held_logged {
@@ -7984,8 +7996,8 @@ pub(crate) mod tests {
 
     #[test]
     fn the_start_delay_knob_reads_seconds() {
-        assert_eq!(start_delay_from(None), Ok(Duration::from_secs(60)), "a 60 s stand-in by default");
-        assert_eq!(start_delay_from(Some(" ")), Ok(Duration::from_secs(60)));
+        assert_eq!(start_delay_from(None), Ok(Duration::from_secs(10)), "a 10 s stand-in by default");
+        assert_eq!(start_delay_from(Some(" ")), Ok(Duration::from_secs(10)));
         assert_eq!(start_delay_from(Some("0")), Ok(Duration::ZERO));
         assert_eq!(start_delay_from(Some("2.5")), Ok(Duration::from_millis(2500)));
         assert!(start_delay_from(Some("-1")).is_err());
@@ -8503,7 +8515,7 @@ pub(crate) mod tests {
         let fulls = |s: &Arc<Mutex<Shared>>| s.lock().unwrap().frames.iter().filter(|p| p.full).count();
         let started = |s: &Arc<Mutex<Shared>>| s.lock().unwrap().sent.iter().any(|m| matches!(m, HostMsg::Start));
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::from_secs(60));
+        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::from_secs(10));
         Arc::get_mut(&mut b.config).unwrap().list_retry = Some(Duration::from_secs(10));
         b.set_served_start(Some(25));
         let mut t = Instant::now();
@@ -8531,11 +8543,11 @@ pub(crate) mod tests {
         }
         assert!(!started(&shared));
         run_for(&mut b, &mut t, 2.0, &mut wire);
-        assert!(started(&shared), "60 s after the client's first udt 6");
+        assert!(started(&shared), "60 s after the client's first udt 6: it never reported the start slice set");
 
         // Never answered: five re-sends, then the cushion counts anyway.
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::from_secs(60));
+        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::from_secs(10));
         Arc::get_mut(&mut b.config).unwrap().list_retry = Some(Duration::from_secs(10));
         let mut t = Instant::now();
         b.on_client_message(&join(2), 165, HOST, t);
@@ -8547,6 +8559,49 @@ pub(crate) mod tests {
         assert!(!started(&shared));
         run_for(&mut b, &mut t, 35.0, &mut Vec::new());
         assert!(started(&shared), "the cushion after the last re-send");
+    }
+
+    /// The start delay itself is for a client that reports the start slice set as its own; one that
+    /// reports another set waits as long as one that reports none.
+    #[test]
+    fn a_client_in_the_start_slice_set_waits_one_start_delay() {
+        let started = |s: &Arc<Mutex<Shared>>| s.lock().unwrap().sent.iter().any(|m| matches!(m, HostMsg::Start));
+        let named = |region: u32| {
+            let ClientMessage::ClientAuthoritativeDataUpdate { mut struct_image } = slice_unnamed(region) else { unreachable!() };
+            struct_image[0xBC..0xC0].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+            ClientMessage::ClientAuthoritativeDataUpdate { struct_image }
+        };
+        // Set 0 has the empty name too; the target back at "none" with its token spent tells it from the unset record.
+        let mut image = vec![0u8; 0x200];
+        image[0xBC..0xC0].copy_from_slice(&0x811C_9DC5u32.to_le_bytes());
+        image[0x158..0x15C].copy_from_slice(&0x3FFu32.to_le_bytes());
+        image[0x1F8] = 1;
+        let arrived_in_0 = ClientMessage::ClientAuthoritativeDataUpdate { struct_image: image };
+        for (start, report, at_ten) in [
+            (25, slice_unnamed(25), true),
+            (25, slice_unnamed(24), false),
+            (25, named(25), true),
+            (25, named(24), false),
+            (0, slice_unnamed(0), false), // what a client that is nowhere yet reports
+            (0, arrived_in_0, true),
+        ] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::from_secs(10));
+            Arc::get_mut(&mut b.config).unwrap().list_retry = Some(Duration::from_secs(10));
+            b.set_served_start(Some(start));
+            let mut t = Instant::now();
+            let mut wire = Vec::new();
+            b.on_client_message(&join(2), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.25, &mut wire);
+            b.on_client_message(&report, 165, HOST, t);
+            b.client_sensed(t);
+            run_for(&mut b, &mut t, 9.5, &mut wire);
+            assert!(!started(&shared), "{report:?}: not before 10 s");
+            run_for(&mut b, &mut t, 1.0, &mut wire);
+            assert_eq!(started(&shared), at_ten, "{report:?} at 10 s");
+            run_for(&mut b, &mut t, 50.0, &mut wire);
+            assert!(started(&shared), "{report:?} at 60 s");
+        }
     }
 
     /// The client's first udt 21 report with no udt 6 yet: the full list goes out once more, even
@@ -9972,7 +10027,7 @@ pub(crate) mod tests {
     // ── D1_AH_SCRIPTS_READY_ON_SENSE: ready on the client's second, changed sense of its player row ──
 
     fn ready_bridge(shared: &Arc<Mutex<Shared>>, on: bool) -> ScriptBridge {
-        let mut b = bridge_delayed(shared, false, false, profile_reveal(true), Duration::from_secs(60));
+        let mut b = bridge_delayed(shared, false, false, profile_reveal(true), Duration::from_secs(10));
         b.set_ready_on_sense(on);
         b.set_start_on_sense(on);
         b
@@ -10015,9 +10070,9 @@ pub(crate) mod tests {
         b.client_sensed(t);
         let rows = row_sense(&b, 0);
         b.player_row_sense(KEY1, &rows, t);
-        run_for(&mut b, &mut t, 30.0, &mut wire);
+        run_for(&mut b, &mut t, 5.0, &mut wire);
         assert!(!start_sent(&shared), "the sense changes nothing: the cushion still counts");
-        run_for(&mut b, &mut t, 31.0, &mut wire);
+        run_for(&mut b, &mut t, 6.0, &mut wire);
         assert!(start_sent(&shared));
         assert_eq!(players_sent(&shared), vec![vec![(KEY1.to_string(), true)]], "ready at the start, as ever");
     }
@@ -10065,9 +10120,9 @@ pub(crate) mod tests {
         run_for(&mut b, &mut t, 1.0, &mut wire);
         let first = row_sense(&b, 0);
         b.player_row_sense(KEY1, &first, t);
-        run_for(&mut b, &mut t, 30.0, &mut wire);
+        run_for(&mut b, &mut t, 5.0, &mut wire);
         assert!(!start_sent(&shared), "the first sense does not start the scripts: the cushion still counts");
-        run_for(&mut b, &mut t, 31.0, &mut wire);
+        run_for(&mut b, &mut t, 6.0, &mut wire);
         assert!(start_sent(&shared), "started once the cushion passed");
         assert_eq!(players_sent(&shared), vec![vec![(KEY1.to_string(), false)]], "not ready at the start");
         // No second sense: the stand-in ready counts from the start, not from the first sense.
@@ -10075,7 +10130,7 @@ pub(crate) mod tests {
         while t < started + Duration::from_secs(55) {
             run_for(&mut b, &mut t, 1.0, &mut wire);
         }
-        assert_eq!(players_sent(&shared).len(), 1, "the stand-in ready waits a cushion after the start");
+        assert_eq!(players_sent(&shared).len(), 1, "the stand-in ready waits six start delays after the start");
         run_for(&mut b, &mut t, 10.0, &mut wire);
         assert_eq!(players_sent(&shared), vec![vec![(KEY1.to_string(), false)], vec![(KEY1.to_string(), true)]]);
         // A changed second sense instead (a fresh bridge): ready at once, before any stand-in.
@@ -10087,7 +10142,7 @@ pub(crate) mod tests {
         run_for(&mut b, &mut t, 1.0, &mut wire);
         let first = row_sense(&b, 0);
         b.player_row_sense(KEY1, &first, t);
-        run_for(&mut b, &mut t, 62.0, &mut wire);
+        run_for(&mut b, &mut t, 12.0, &mut wire);
         assert_eq!(players_sent(&shared), vec![vec![(KEY1.to_string(), false)]]);
         let second = row_sense(&b, 8);
         b.player_row_sense(KEY1, &second, t);
@@ -10132,7 +10187,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn with_no_second_sense_the_player_is_ready_one_cushion_after_the_first() {
+    fn with_no_second_sense_the_player_is_ready_six_start_delays_after_the_first() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut b = ready_bridge(&shared, true);
         let (mut t, mut wire) = (Instant::now(), Vec::new());

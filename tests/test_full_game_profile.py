@@ -170,6 +170,29 @@ class Baseline(unittest.TestCase):
 PWSH = shutil.which('pwsh')
 
 
+class SharedDefaults(unittest.TestCase):
+    """What a mission gets must not depend on where it is played."""
+
+    def test_our_servers_have_every_script_setting_of_the_profile(self):
+        section = (PROFILES / 'full-game.env').read_text(encoding='utf-8').split('\n[sidecar]\n')[1].split('\n[')[0]
+        want = {line for line in section.splitlines() if re.fullmatch(r'D1_SCRIPTS_\w+=[^$]+', line)}
+        self.assertIn('D1_SCRIPTS_KNOWN_ORDERS=1', want)
+        for name in ('mission1', 'orbit', 'tower'):       # the others are laid over one of these
+            path = REPO / 'ps4' / 'hosting' / 'sessions' / f'{name}.env'
+            with self.subTest(session=name):
+                self.assertEqual(want - set(path.read_text(encoding='utf-8').splitlines()), set())
+
+    def test_every_place_a_mission_starts_from_waits_the_same(self):
+        found = {}
+        for top in ('ps4/profiles', 'ps4/hosting', 'tools/launcher', 'linux', 'macos', 'native'):
+            for path in (p for p in (REPO / top).rglob('*') if p.is_file() and p.suffix in ('', '.env', '.sh', '.py')):
+                text = path.read_text(encoding='utf-8', errors='replace')
+                values = re.findall(r"^[^#\n]*D1_AH_SCRIPTS_START_DELAY'?\s*[=:]\s*'?([0-9.]+)", text, re.M)
+                found.update({(path.relative_to(REPO).as_posix(), v): v for v in values})
+        self.assertEqual(set(found.values()), {'10'}, found)
+        self.assertLessEqual({'ps4/profiles/full-game.env', 'ps4/hosting/d1-activity-env', 'ps4/hosting/d1-orbit-env'}, {p for p, _ in found})
+
+
 @unittest.skipUnless(PWSH, 'pwsh is not installed')
 class DryRun(unittest.TestCase):
     def run_dry(self, *args):

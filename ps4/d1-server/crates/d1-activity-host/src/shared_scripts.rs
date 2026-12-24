@@ -65,7 +65,7 @@ fn reported_area(msg: &ClientMessage) -> Option<u32> {
 
 /// The slice set a udt 21 says the game is in: Some(None) between two; None when it does not say (a delta without
 /// that record, or the unset record, told from slice set 0 as `State::track_current_slice` does).
-fn current_set(image: &[u8]) -> Option<Option<u32>> {
+pub(crate) fn current_set(image: &[u8]) -> Option<Option<u32>> {
     let u = |o: usize| image.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
     let (index, hash, target) = (u(0xB8)? & 0x3FF, u(0xBC)?, u(0x158)? & 0x3FF);
     let unset = index == 0 && hash == 0x811C_9DC5 && (target != 0x3FF || image.get(0x1F8) == Some(&0));
