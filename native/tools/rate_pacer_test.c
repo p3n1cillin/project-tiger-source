@@ -32,9 +32,92 @@ static int test_wait(int id, int flags, const struct timespec* t, struct timespe
 #include "../src/d1rate.c"
 
 void d1_log(const char* fmt, ...) { (void)fmt; }
+D1Settings g_set;
+int d1_mem_valid(u64 a, u64 n) { (void)n; return a != 0; }
 Module* d1_module_by_addr(u64 a) { static Module m; (void)a; return &m; }
 
 static u64 rel32_target(u64 next) { s32 d; memcpy(&d, (void*)(next - 4), 4); return next + (s64)d; }
+
+// Guard rule 2 on synthetic engine globals: cadence table, clock, clock state, world and the override byte.
+static u8 world[0x3000], clk[0x40], state[0x40], table[0x80];
+static void map_page(u64 va) {
+    u8* at = (u8*)((EB + va) & ~0xfffull);
+    assert(mmap(at, 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) == at);
+}
+static void draw(double fps, double seconds) {
+    for (double s = 0; s < seconds; s += 1 / fps) follow_frame((float)(1 / fps));
+}
+static u32 rate_at(const u8* p) { u32 v; memcpy(&v, p, 4); return v; }
+static int byte_set(void) { return *(u8*)(EB + OVERRIDE_BYTE); }
+static int paced(void) { return (int)rate_at(table + 0x38); }
+static int ticking(void) { return (int)rate_at(clk + 4); }
+// seconds drawn at fps until the pacing is `pace`
+static double until(double fps, int pace) {
+    double s = 0;
+    for (; paced() != pace && s < 100; s += 1 / fps) follow_frame((float)(1 / fps));
+    return s;
+}
+static void follow_rule(void) {
+    map_page(OVERRIDE_BYTE);
+    map_page(CADENCE_PTR);  // the three clock pointers share it
+    map_page(WORLD_PTR);
+    void* p[] = {table, clk, state, world};
+    const u64 at[] = {CADENCE_PTR, CLOCK_PTR, STATE_PTR, WORLD_PTR};
+    for (int i = 0; i < 4; i++) memcpy((void*)(EB + at[i]), &p[i], 8);
+    const u32 sixty = 60;
+    const float one = 1, half = 0.5f;
+    memcpy(table + 0x38, &sixty, 4);
+    memcpy(clk + 4, &sixty, 4);
+    memcpy(state + 4, &one, 4);
+    g_decoupled = 0;
+    g_target = 60;
+    g_follow_ok = 1;
+    g_set.fps_guard = 2;
+
+    // 0x906E00: true only with [w+0x2B48] != 0, [w] == 0 and [w+1] != 0
+    static const u8 rows[][4] = {{0, 0, 1, 0}, {1, 1, 1, 0}, {1, 0, 0, 0}, {1, 0, 1, 1}};  // +0x2B48, +0, +1: runs
+    for (int i = 0; i < 4; i++) {
+        world[0x2B48] = rows[i][0], world[0] = rows[i][1], world[1] = rows[i][2];
+        assert(world_runs() == rows[i][3]);
+        draw(45, 2);
+        assert(byte_set() == rows[i][3] && ticking() == (rows[i][3] ? 45 : 60) && paced() == 60);
+    }
+    clk[0] = 1, state[0] = 2;  // paused
+    draw(45, 0.5);
+    assert(!byte_set() && ticking() == 45 && d1_rate_current() == 60);
+    state[0] = 0;
+    draw(45, 0.5);
+    assert(byte_set());
+
+    // no tick allowed: none, and no time; else the one tick goes to the count and step too
+    for (int cap = 0; cap < 2; cap++) {
+        u64 r[16] = {0};
+        float x[128] = {0}, frame[16] = {0};
+        frame[2] = 1.0f / 45;  // [rbp-0x38]
+        r[11] = (u64)(uintptr_t)frame + 2 * 4 + 0x38, r[12] = 1, r[3] = (u64)cap, r[2] = 2;
+        on_clock_outputs(r, x);
+        assert(r[12] == (u64)cap && r[2] == (u64)cap && x[16] == (cap ? 1.0f / 45 : 0) && frame[2] == x[16]);
+    }
+
+    memcpy(state + 4, &half, 4);  // slow motion: the limit, as without the rule
+    draw(45, 0.1);
+    assert(!byte_set() && ticking() == 60);
+    memcpy(state + 4, &one, 4);
+
+    draw(20, 3);  // under 30: rule 1's 30, pacing too
+    assert(!byte_set() && paced() == 30 && ticking() == 30 && d1_rate_current() == 60);
+    double held = until(30, 60);  // held: the limit is tried again after 10 s
+    assert(held > 9 && held < 13);
+    assert(until(30, 30) < 2 && g_low_wait == 20);  // nothing more drawn: back, and the next try waits twice as long
+    held = until(30, 60);
+    assert(held > 19 && held < 23);
+    draw(45, 3);
+    assert(paced() == 60 && ticking() == 45 && byte_set());
+
+    g_set.fps_guard = 0;  // switched off while following
+    draw(45, 0.1);
+    assert(!byte_set() && ticking() == 60 && paced() == 60);
+}
 
 int main(void) {
     u8* at = (u8*)(EB + 0x594000);
@@ -77,6 +160,7 @@ int main(void) {
     now_ns = t + period - 2000000;
     u64 end = d1_present_wait(&p, now_ns, t + period - 4000000, now_ns - 50000);
     assert(p.result == PACE_WAIT && end > t + period - 2000000 && end <= t + period);
+    follow_rule();
     puts("rate_pacer_test: PASS");
     return 0;
 }

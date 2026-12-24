@@ -28,6 +28,54 @@ static inline float d1_cursor_alpha(float k, float dt) {
     return k > 0.0f && k < 1.0f && dt > 0.0f ? 1.0f - powf(1.0f - k, d * 30.0f) : k;
 }
 
+// FPS guard rule 2 (d1rate.c): while the PC draws fewer frames than the limit, the engine takes one tick a frame (its
+// fixed-clock mode) and the tick length follows the frames drawn. The pacing keeps the limit, which is how the rate comes back.
+// Under 30 d1rate.c hands over to rule 1's 30 (pacing too, two ticks a frame: real time down to 15).
+#define D1_FOLLOW_BUCKETS 4
+typedef struct { unsigned limit, n, next, count; double fps, secs, frames[D1_FOLLOW_BUCKETS], span[D1_FOLLOW_BUCKETS]; } D1Follow;
+// One drawn frame of dt seconds -> the ticks a second the clock should run at (now: clock). Zero *f while it stands still.
+static inline unsigned d1_follow_frame(D1Follow* f, unsigned limit, unsigned clock, double dt) {
+    if (f->limit != limit) *f = (D1Follow){.limit = limit};
+    if (!(dt > 0) || dt > 0.25) return clock;  // one very long frame says nothing about the rate
+    f->secs += dt;
+    if (++f->count, f->secs < 0.25) return clock;
+    unsigned last = f->next, prev = (last + D1_FOLLOW_BUCKETS - 1) % D1_FOLLOW_BUCKETS;
+    f->frames[last] = f->count;
+    f->span[last] = f->secs;
+    f->next = (last + 1) % D1_FOLLOW_BUCKETS;
+    f->count = 0;
+    f->secs = 0;
+    double latest = f->frames[last] / f->span[last], fps = latest;
+    if (f->n < D1_FOLLOW_BUCKETS) f->n++;
+    if (clock < limit && latest > clock * 1.15) {
+        // clearly faster: follow at once, the game runs fast until then
+        for (int i = 0; i < D1_FOLLOW_BUCKETS; i++) f->frames[i] = f->frames[last], f->span[i] = f->span[last];
+        f->n = D1_FOLLOW_BUCKETS;
+    } else {
+        if (f->n < D1_FOLLOW_BUCKETS) return clock;
+        double sorted[D1_FOLLOW_BUCKETS];
+        for (int i = 0; i < D1_FOLLOW_BUCKETS; i++) {
+            double r = f->frames[i] / f->span[i];
+            int j = i;
+            for (; j && sorted[j - 1] > r; j--) sorted[j] = sorted[j - 1];
+            sorted[j] = r;
+        }
+        // buckets well under the median hold a hitch, not a level the PC draws at
+        double sum = 0, time = 0;
+        for (int i = 0; i < D1_FOLLOW_BUCKETS; i++)
+            if (f->frames[i] / f->span[i] >= 0.85 * sorted[D1_FOLLOW_BUCKETS / 2]) sum += f->frames[i], time += f->span[i];
+        fps = sum / time;
+    }
+    f->fps = fps;  // the frames drawn; 0 until the window is full
+    // the limit itself draws 0.999 of its number: leave it only under 0.97 (two buckets running), come back from 0.98
+    double bar = 0.97 * limit;
+    if (fps >= bar && (clock >= limit || fps >= 0.98 * limit)) return limit;
+    if (clock >= limit && (latest >= bar || f->frames[prev] / f->span[prev] >= bar)) return clock;
+    unsigned low = limit < 30 ? limit : 30, want = (unsigned)(fps + 0.5);
+    want = want < low ? low : want > limit ? limit : want;
+    return clock >= limit || want == low || fabs(fps - clock) >= 0.75 ? want : clock;
+}
+
 // scePadSetVibration's motor strength (0..255) on SDL's scale (0..65535).
 static inline unsigned short d1_rumble_scale(unsigned char v) { return (unsigned short)(v * 0x101); }
 

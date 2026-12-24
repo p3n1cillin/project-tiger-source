@@ -55,7 +55,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `hello` | see below | first | loads and compiles the scripts, builds the session, answers `loaded` |
 | `start` | none | after the join apply is built | binds rows, runs load-time code, starts every `@startup` thread and the first phase; answers `ready` |
 | `tick` | `now`, `threads?` | every udt 5 stamp step | one script tick; answers rows etc., then `tick_done` |
-| `active_bundles` | `bundles[]` (hashes) | the current slice changes (udt 21) | only threads of these bundles run |
+| `active_bundles` | `bundles[]`, `passed[]` (hashes) | a player's slice set changes (udt 21), a host move, the start, a player leaves | only threads of `bundles` run (every present player's area); `bundles` answer `area_entered()`, `passed` (bundles every present player is in or beyond now: those it had first entered no later than the slice set it is in; it shrinks when somebody goes back, and a message replaces the one before) `area_passed()`. No `passed`: a lone player's, taken as `bundles` |
 | `event_start` | `bundle`, `event_id` | a public bubble's host starts one event of its rotation (stream G's `BubbleScriptBridge::start_event`) | the event's bundle joins the active set (all loaded bundles until `active_bundles` names a set), so its threads run; answers `event` |
 | `event_stop` | `bundle`, `event_id` | the event's time ran out or the instance goes away | the bundle leaves the active set, so its threads stop; its rows keep their values; answers `event` |
 | `players` | `players[]`: `{key, slot?, power?, team?, ready?}` | the membership roster changes | the roster the scripts see; until it is sent, the sidecar assumes one player who becomes ready on `player_spawned` |

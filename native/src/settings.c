@@ -599,6 +599,7 @@ static float from_env(int i, const char* e, float was) {
     int on = *e != '0';
     switch (i) {
     case E_FPS: return (float)atoi(e);
+    case E_FPS_GUARD: return *e == '2' ? 2 : (float)on;
     case E_FSR_SHARP: case E_LOOK: case E_ADS: return (float)atof(e);
     case E_STATS: return !on ? 0 : was ? was : 2;
     // off is the controller's buttons; on is the choice made in F10 (or, when that was the controller, the last used)

@@ -1176,7 +1176,7 @@ fn apply_dismantle(st: &mut State, instance: u64, content: u16, yields: &[(u16, 
                 .or_else(|| (first..first + n).find(|s| !account.contains_key(s)))
                 .ok_or_else(|| anyhow::anyhow!("account bucket {b:#x} is full"))?;
             let have = account.get(&at).map(|x| x.1).unwrap_or(0);
-            // The Glimmer cap (player_store::GLIMMER_CAP): what is over it is lost.
+            // What is over the currency's cap is lost.
             let after = crate::player_store::capped(*ci, have, i64::from(have) + i64::from(*q)) as u32;
             account.insert(at, (*ci, after));
         } else {
@@ -1184,9 +1184,10 @@ fn apply_dismantle(st: &mut State, instance: u64, content: u16, yields: &[(u16, 
                 .or_else(|| (first..first + n).find(|s| profile_entry(&profile, *s).0 == 0xFFFF))
                 .ok_or_else(|| anyhow::anyhow!("bucket {b:#x} is full"))?;
             let have = profile_entry(&profile, at).1;
+            let after = crate::player_store::capped(*ci, have, i64::from(have) + i64::from(*q)) as u32;
             let x = PROFILE_SLOTS + 32 * at as usize;
             profile[x..x + 2].copy_from_slice(&ci.to_le_bytes());
-            profile[x + 0x10..x + 0x14].copy_from_slice(&(have + q).to_le_bytes());
+            profile[x + 0x10..x + 0x14].copy_from_slice(&after.to_le_bytes());
         }
     }
     st.profile = profile;
@@ -2039,7 +2040,8 @@ mod tests {
         assert_eq!(s.account[&308], (869, 25_000));
         assert_eq!(crate::player_store::capped(869, 30_000, 30_031), 30_000, "an older wallet over the cap is not taken down");
         assert_eq!(crate::player_store::capped(869, 25_000, 24_000), 24_000, "a spend is a spend");
-        assert_eq!(crate::player_store::capped(4548, 199, 230), 230, "other caps are the rewards' own");
+        assert_eq!(crate::player_store::capped(4548, 199, 230), 200, "Legendary Marks stop at 200");
+        assert_eq!(crate::player_store::capped(6189, 250, 255), 250, "Silver Dust stops at 250");
     }
 
     #[test]

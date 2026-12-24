@@ -74,7 +74,7 @@ enum { SPARE_L2, SPARE_R2, SPARE_TRIANGLE };
 u16 d1_spare_key(int button);  // a key for a pad button that may have none (L2 and R2: in menus only); 0 when it is taken
 
 typedef struct {
-    int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: lower it when the engine can't keep up
+    int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: 0 off, else on (D1_FPS_GUARD, d1rate.c)
     int interp;                   // interpolated rendering (d1interp.c), taken at start
     int fullscreen;               // -1 follows the launcher's window mode
     float teleport_distance;      // F10 > Tester, metres

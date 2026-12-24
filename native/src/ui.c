@@ -419,7 +419,16 @@ static void tab_video(void) {
         label(b, COL_DIM);
     } else {
         if (idx < 0 && cur) { char b[64]; snprintf(b, sizeof b, "Now %d (lowered by the guard)", cur); label(b, COL_DIM); }
-        checkbox("Lower the frame rate when the game can't keep real time", &g_set.fps_guard);
+        float ticks, speed;
+        d1_rate_stats(&ticks, &speed);  // guard rule 2 keeps the limit and steps once a drawn frame
+        if (g_set.fps_guard == 2 && ticks > 1 && ticks < 0.97f * cur) { char b[64]; snprintf(b, sizeof b, "Now %.0f", ticks); label(b, COL_DIM); }
+        // the box is off or on; on again is the rule that was on (2 also when the environment asks for it)
+        static int rule = 1;
+        const char* env = getenv("D1_FPS_GUARD");
+        int guard = g_set.fps_guard != 0;
+        if (g_set.fps_guard) rule = g_set.fps_guard;
+        else if (env && *env == '2') rule = 2;
+        if (checkbox("Lower the frame rate when the game can't keep real time", &guard)) g_set.fps_guard = guard ? rule : 0;
     }
     checkbox("Interpolated rendering: the game simulates at 30 Hz, the picture runs faster", &g_set.interp);
     if (g_set.interp != d1_interp_enabled())
