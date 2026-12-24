@@ -128,7 +128,7 @@ class StartFlowLimits(unittest.TestCase):
 
     def test_hosted_keeps_its_own_limit_and_never_waits_for_a_local_host(self):
         r = self.run_flow(hosted=True)
-        self.assertIn("bootflow:start'|480", r.stdout)
+        self.assertIn("bootflow:start'|900", r.stdout)
         self.assertNotIn('HOST ', r.stdout)
 
     def test_the_other_limits(self):

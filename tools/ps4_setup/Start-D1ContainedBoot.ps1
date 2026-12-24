@@ -152,10 +152,10 @@ function Format-D1EmulatorExitLine([int]$ProcessId, [DateTime]$StartedUtc, [Date
 }
 # The refusal's text for an emulator that ended before it opened a window (it is the first line of boot-refused.txt; d1-agr-run.ps1
 # recognises it by its first words, "The game's emulator ").
-# The start's deadline while the emulator prepares its graphics: 30 s from now when it used at least 1 s of processor time since the
-# last look, never later than the limit; otherwise the deadline it had.
-function Get-D1BusyDeadline([datetime]$Deadline, [datetime]$Limit, [datetime]$Now, [double]$CpuSeconds) {
-    if ($CpuSeconds -lt 1) { return $Deadline }
+# The start's deadline while the emulator prepares its graphics: 30 s from now when it worked since the last look (at least 1 s of
+# processor time, or at least 20 reads: on a cold disk it mostly waits), never later than the limit; otherwise the deadline it had.
+function Get-D1BusyDeadline([datetime]$Deadline, [datetime]$Limit, [datetime]$Now, [double]$CpuSeconds, [long]$Reads = 0) {
+    if ($CpuSeconds -lt 1 -and $Reads -lt 20) { return $Deadline }
     $next = $Now.AddSeconds(30)
     if ($next -gt $Limit) { $next = $Limit }
     if ($next -gt $Deadline) { return $next }
@@ -1189,9 +1189,10 @@ if ($Contained) {
     # servers are stopped and the start fails.
     $wantLine = '^.*D1 contained network: 10\.77\.0\.2 -> 127\.77\.0\.2(?!\d).*$'
     $confirmed = $null
-    # Before that line the emulator rebuilds every saved shader, with no window. After a graphics driver update that takes minutes
-    # (R-FBR0JFM6), so while it keeps using the processor it gets up to 9 minutes (the relay ends an unused session at 10); an idle one gets no more than before.
-    $lineDeadline = $started.AddSeconds($ContainedLineSeconds); $busyLimit = $started.AddMinutes(9); $cpuSeen = 0.0; $cpuAt = Get-Date; $busySaid = $false
+    # Before that line the emulator reads and rebuilds every saved shader, with no window. That takes minutes after a graphics driver
+    # update (R-FBR0JFM6) or from a cold disk (R-Q3Q3M3GY), so while it keeps using the processor or reading files it gets up to
+    # 9 minutes (the relay ends an unused session at 10); an idle one gets no more than before.
+    $lineDeadline = $started.AddSeconds($ContainedLineSeconds); $busyLimit = $started.AddMinutes(9); $cpuSeen = 0.0; $readsSeen = 0L; $cpuAt = Get-Date; $busySaid = $false
     while (-not $confirmed -and (Get-Date) -lt $lineDeadline -and -not $emu.HasExited) {
         Update-D1EmulatorWindow
         if (Test-Path -LiteralPath $shadLog -PathType Leaf) {
@@ -1206,12 +1207,14 @@ if ($Contained) {
         if ((Get-Date) -ge $cpuAt.AddSeconds(10)) {
             $cpuAt = Get-Date
             $cpu = try { $emu.Refresh(); $emu.TotalProcessorTime.TotalSeconds } catch { $cpuSeen }
-            $until = Get-D1BusyDeadline $lineDeadline $busyLimit $cpuAt ($cpu - $cpuSeen)
+            # A query that fails counts as not reading.
+            $reads = try { [long](Get-CimInstance Win32_Process -Filter "ProcessId=$($emu.Id)" -Property ReadOperationCount -OperationTimeoutSec 5 -ErrorAction Stop).ReadOperationCount } catch { $readsSeen }
+            $until = Get-D1BusyDeadline $lineDeadline $busyLimit $cpuAt ($cpu - $cpuSeen) ($reads - $readsSeen)
             if ($until -gt $lineDeadline) {
                 $lineDeadline = $until
                 if (-not $busySaid) { $busySaid = $true; Write-D1BootProgress 'the emulator is still preparing its graphics' }
             }
-            $cpuSeen = $cpu
+            $cpuSeen = $cpu; $readsSeen = $reads
         }
     }
     if (-not $confirmed) {

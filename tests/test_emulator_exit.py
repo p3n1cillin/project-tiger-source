@@ -89,10 +89,10 @@ class PureFunctions(unittest.TestCase):
         fn = function(BOOT.read_text(encoding='utf-8-sig'), 'Get-D1BusyDeadline')
         r = ps(fn + """
 $t = [datetime]'2026-12-17T12:00:00'; $d = $t.AddSeconds(120); $max = $t.AddMinutes(15)
-foreach ($c in @(@(110, 9), @(110, 0.2), @(20, 9), @(895, 9))) {
-    [int]((Get-D1BusyDeadline $d $max $t.AddSeconds($c[0]) $c[1]) - $t).TotalSeconds
+foreach ($c in @(@(110, 9, 0), @(110, 0.2, 0), @(20, 9, 0), @(895, 9, 0), @(110, 0, 20), @(110, 0.2, 19), @(895, 0, 500))) {
+    [int]((Get-D1BusyDeadline $d $max $t.AddSeconds($c[0]) $c[1] $c[2]) - $t).TotalSeconds
 }""")
-        self.assertEqual(r.stdout.split(), ['140', '120', '120', '900'], r.stderr)
+        self.assertEqual(r.stdout.split(), ['140', '120', '120', '900', '140', '120', '900'], r.stderr)
 
     def test_the_meaning_table(self):
         codes = ','.join(str(signed(c)) for c, _ in TABLE)

@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import re
 from pathlib import Path
 import shutil
 import struct
@@ -361,6 +362,48 @@ class OldMacOsTests(unittest.TestCase):
         for said in ("This Mac runs macOS 15.7.7. Project Tiger needs macOS 26 or newer: x.",
                      "This Mac has an Intel processor. Project Tiger needs a Mac with an Apple chip (M1 or newer) and macOS 26 or newer."):
             self.assertEqual(L.friendly("d1-mac: " + said), ("This Mac cannot run the game.", said))
+
+
+@unittest.skipUnless(find_bash(), "no bash to run d1-linux.sh / d1-mac.sh")
+class ContainedWaitTests(unittest.TestCase):
+    """confirm_contained of d1-linux.sh and d1-mac.sh with a stand-in clock and emulator: 120 s, more while it works, 540 at most."""
+
+    def wait(self, script: Path, stubs: str, names) -> tuple:
+        text = script.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as tmp:
+            code = "\n".join(["set -euo pipefail", "".join(_func(text, n) + "\n}\n" for n in ("busy_deadline", *names)),
+                              'say() { echo "$*"; }', 'die() { echo "$*"; exit 1; }', "kill() { return 0; }",
+                              "sleep() { SECONDS=$((SECONDS + 5)); }", "grep() { return 1; }", 'EMU_USER=none EMU_PID=1 LAB_IP=10.77.0.2 CONTAINED_HOST=127.77.0.2',
+                              stubs, "confirm_contained ."])
+            r = subprocess.run([find_bash(), "-c", code], cwd=tmp, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=120)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        seconds = int(re.search(r"did not confirm its contained network in (\d+) s and was stopped", r.stdout).group(1))
+        return seconds, r.stdout.count("still preparing its graphics")
+
+    def check(self, got, limit, said):
+        self.assertGreaterEqual(got[0], limit)
+        self.assertLess(got[0], limit + 15)   # the machine's own seconds count too
+        self.assertEqual(got[1], said)
+
+    def test_linux(self):
+        for work, limit, said in (("$((SECONDS * 100)) 0", 540, 1), ("0 $((SECONDS * 5))", 540, 1), ("5 5", 120, 0)):
+            with self.subTest(work=work):
+                self.check(self.wait(LINUX_SH, f'emu_work() {{ echo "{work}"; }}', ("confirm_contained",)), limit, said)
+
+    def test_macos(self):
+        for time, state, limit, said in (('$((SECONDS / 60)):$((SECONDS % 60)).00', "S", 540, 1), ("0:00.05", "U", 540, 1),
+                                         ("0:00.05", "S", 120, 0)):
+            with self.subTest(time=time, state=state):
+                stubs = f'ps() {{ if [[ "$2" == state= ]]; then echo {state}; else echo "{time}"; fi; }}'
+                self.check(self.wait(MAC_SH, stubs, ("emu_cpu", "confirm_contained")), limit, said)
+
+    def test_linux_reads_the_proc_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, "stat").write_bytes(b"7 (a (b) c) S 1 7 7 0 -1 0 0 0 0 0 250 50 0 0 20 0\n")
+            Path(tmp, "io").write_bytes(b"rchar: 9\nsyscr: 42\nsyscw: 1\n")
+            code = "set -euo pipefail\n" + _func(LINUX_SH.read_text(encoding="utf-8"), "emu_work") + "\n}\nemu_work .\nemu_work none\n"
+            r = subprocess.run([find_bash(), "-c", code], cwd=tmp, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual(r.stdout.split("\n")[:2], ["300 42", "0 0"], r.stderr)
 
 
 @unittest.skipUnless(find_bash(), "no bash to run d1-linux.sh / d1-mac.sh")

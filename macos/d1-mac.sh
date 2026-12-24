@@ -995,21 +995,47 @@ start_emulator_hosted() {
     pids+=("$EMU_PID")
 }
 
+# The emulator's processor time so far in 1/100 s ("1:02.50" from ps); 0 when it cannot be read.
+emu_cpu() { # $1 = its pid
+    { LC_ALL=C ps -o time= -p "$1" 2>/dev/null || true; } | LC_ALL=C awk -F: '{ for (i = 1; i <= NF; i++) n = n * 60 + $i } END { printf "%d\n", n * 100 }'
+}
+# The start's deadline, in seconds after the start, as Get-D1BusyDeadline of Start-D1ContainedBoot.ps1: 30 s from now when the
+# emulator worked since the last look, never later than 9 minutes (the relay ends an unused session at 10); else the one it had.
+busy_deadline() { # $1 = the deadline, $2 = now, $3 = 1 when it worked
+    local next=$(( $2 + 30 ))
+    (( next <= 540 )) || next=540
+    if (( $3 && next > $1 )); then echo "$next"; else echo "$1"; fi
+}
+
 # The emulator must say it has the contained network, or it is stopped (its own refusals would otherwise go unseen).
-confirm_contained() { # $1 = run folder; waits up to 120 s
+# Before that line it reads every saved shader, which takes minutes from a cold disk, so a working one gets more than 120 s.
+confirm_contained() { # $1 = run folder; waits 120 s, up to 540 while the emulator works
     # The host address must end there: 127.77.0.2 is not 127.77.0.20.
     local run="$1" t=0 log="$EMU_USER/log/shad_log.txt"
+    local start=$SECONDS deadline=120 look=10 said=0 work cpu=0 disk=0 c
     local want="D1 contained network: ${LAB_IP//./\\.} -> ${CONTAINED_HOST//./\\.}([^0-9]|\$)"
-    while (( t < 120 )); do
+    while :; do
         if grep -qE "$want" "$run/emulator.log" 2>/dev/null ||
            { [[ "$log" -nt "$run/emu-started" ]] && grep -qE "$want" "$log" 2>/dev/null; }; then
             say "ok: the emulator confirms its contained network ($LAB_IP -> $CONTAINED_HOST)"; return 0
         fi
         kill -0 "$EMU_PID" 2>/dev/null || die "the emulator exited before it confirmed its contained network; see $run/emulator.log"
-        sleep 1; t=$((t + 1))
+        t=$(( SECONDS - start ))
+        # macOS has no cheap read counter: the state U (waiting for the disk), looked at every second, stands for reading.
+        [[ "$(ps -o state= -p "$EMU_PID" 2>/dev/null || true)" != *U* ]] || disk=1
+        if (( t >= look )); then
+            look=$(( t + 10 ))
+            c="$(emu_cpu "$EMU_PID")"
+            work=0; (( c - cpu >= 100 || disk )) && work=1
+            cpu=$c disk=0
+            deadline="$(busy_deadline "$deadline" "$t" "$work")"
+            if (( deadline > 120 && ! said )); then said=1; say "the emulator is still preparing its graphics"; fi
+        fi
+        (( t < deadline )) || break
+        sleep 1
     done
     kill "$EMU_PID" 2>/dev/null || true
-    die "the emulator did not confirm its contained network in 120 s and was stopped; see $run/emulator.log"
+    die "the emulator did not confirm its contained network in $t s and was stopped; see $run/emulator.log"
 }
 
 # Progress as the game logs it, polled (no tail -F, so no orphan to clean up).
