@@ -17,11 +17,11 @@ const W = "mars_portal_2";
 const FOLDER = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578", W);
 const file = bundlesPathFor(W);
 
-async function start(phaseIndex = 0, assist) {
+async function start(phaseIndex = 0, assist, world = W) {
   const bs = await loadBullshcript();
-  const bundles = readBundlesFile(file);
-  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, FOLDER), bundles);
-  const s = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts, assist });
+  const bundles = readBundlesFile(bundlesPathFor(world));
+  const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, resolve(FOLDER, "..", world)), bundles);
+  const s = await ActivitySession.create({ activity: world, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts, assist });
   const sent = [];
   const take = (out) => sent.push(...out);
   take(s.handle({ type: "start" }));
@@ -81,6 +81,24 @@ describe("Cerberus Vae III's console", { skip: !file && `D1_BUNDLES_DIR is not s
     assert.ok(!t.placed(FIRST), "not just before");
     t.advance(6);
     assert.ok(t.placed(FIRST), "just after");
+  });
+
+  for (const world of [W, `${W}_com01`]) it(`${world}: ends the garage's objective shortly after the use, with the cave fight behind the next phase`, async () => {
+    const t = await start(0, undefined, world);
+    t.advance(30);
+    t.use("pf_obj_mesa_garage_placement");
+    t.advance(2);
+    assert.ok(!t.phases().some((p) => p.startsWith("phase01_gatehouse_outer_goto")), "not at once");
+    t.advance(3);
+    assert.ok(t.phases().some((p) => p.startsWith("phase01_gatehouse_outer_goto")), "3.2 s after the use, with the cave alive");
+    for (const name of ["sq_cave_entry_left_anchor", "sq_cave_entry_left_support1"]) {
+      t.tell("squad_alive", name, { count: 1 });
+      t.advance(1);
+      t.tell("squad_tally", name, { tally: [1] });
+      t.tell("squad_alive", name, { count: 0 });
+      t.advance(6);
+    }
+    assert.ok(t.placed("sq_cave_entry_center_anchor"), "the cave's next group still comes");
   });
 
   it("never starts the next wave on a live fight", async () => {

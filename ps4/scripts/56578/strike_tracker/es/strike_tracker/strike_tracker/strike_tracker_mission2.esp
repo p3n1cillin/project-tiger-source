@@ -38,5 +38,5 @@ script main():
     strike_tracker_southerntides.open_second_gate()
     sleep_until(strike_tracker_southerntides.delivered())
     strike_tracker_southerntides.open_last_gate()
-    sleep_until(strike_tracker_southerntides.timotaurs_cleared())
+    # two recordings of the original end it under 1 s after the last delivery: the timotaurs are fought on behind it (ours)
     pf_bring_charge.finish()

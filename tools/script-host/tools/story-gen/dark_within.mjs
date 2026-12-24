@@ -69,8 +69,9 @@ ${LINES}.stop_early_lines()
 obj_m1_o1b.announce()
 ${HIVE}.begin_basement()
 sleep_until(${HIVE}.placement_used())
-sleep(12)  # ours: gameplay videos of the original show the next objective 12 to 24 s after the Ghost is used; the shortest
+sleep(7)  # one run of the live capture (two intervals): the objective ends about 7 s after the Ghost is used
 obj_m1_o1b.finish()
+sleep(5)  # the same run: the next objective follows 5 s later
 obj_m1_o1c.announce()
 sleep_until(obj_m1_o1c.reached())
 ${LINES}.basement_line()
