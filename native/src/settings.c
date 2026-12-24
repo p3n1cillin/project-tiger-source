@@ -30,41 +30,108 @@
 #define B_SQUARE 0x8000
 #define B_TOUCHPAD 0x100000
 
+// Where an action is live. On-foot actions stay live with a sword or relic, except the gun's own three.
+#define GUN  D1_CTX_FOOT
+#define FOOT (D1_CTX_FOOT | D1_CTX_SWORD)
+#define VEH  D1_CTX_VEH
+#define SWD  D1_CTX_SWORD
+#define ALL  (D1_CTX_FOOT | D1_CTX_VEH | D1_CTX_SWORD)
 const D1Action d1_actions[D1_NACT] = {
-    {"Move forward",        "move_forward",                      0,             AX_LY, -1, {26, 0}},            // W
-    {"Move back",           "move_backward",                     0,             AX_LY,  1, {22, 0}},            // S
-    {"Move left",           "move_left",                         0,             AX_LX, -1, {4, 0}},             // A
-    {"Move right",          "move_right",                        0,             AX_LX,  1, {7, 0}},             // D
-    {"Jump",                "jump",                              B_CROSS,       0,      0, {44, 0}},            // Space
-    {"Sprint",              "toggle_sprint",                     B_L3,          0,      0, {225, 0}},           // Left Shift
-    {"Crouch",              "hold_crouch",                       B_CIRCLE,      0,      0, {224, 0}},           // Left Ctrl
-    {"Reload",              "reload",                            B_SQUARE,      0,      0, {21, 0}},            // R
-    {"Melee",               "melee",                             B_R1,          0,      0, {6, 0}},             // C
-    {"Grenade",             "grenade",                           B_L1,          0,      0, {20, 0}},            // Q
-    {"Super",               "super",                             B_L1 | B_R1,   0,      0, {9, 0}},             // F
-    {"Switch weapon",       "primary_weapon",                    B_TRIANGLE,    0,      0, {30, 31}},           // 1, 2
-    {"Heavy weapon (hold)", "heavy_weapon",                      B_TRIANGLE,    0,      0, {32, 0}},            // 3
-    {"Fire",                "fire",                              B_R2,          0,      0, {D1_BIND_LMB, 0}},   // Left Mouse Button
-    {"Aim",                 "aim_down_sights",                   B_L2,          0,      0, {D1_BIND_RMB, 0}},   // Right Mouse Button
-    {"Highlight / R3",      "highlight_player",                  B_R3,          0,      0, {D1_BIND_MMB, 0}},   // Middle Mouse Button
-    {"Character / menu",    "open_start_menu_character_screen",  B_OPTIONS,     0,      0, {58, 12}},           // F1, I
-    {"Ghost / Director",    "ui_open_director",                  B_TOUCHPAD,    0,      0, {43, 0}},            // Tab
-    {"Emote up",            "emote_1",                           B_UP,          0,      0, {82, 0}},            // Up
-    {"Emote down",          "emote_2",                           B_DOWN,        0,      0, {81, 0}},            // Down
-    {"Emote left",          "emote_3",                           B_LEFT,        0,      0, {80, 0}},            // Left
-    {"Emote right",         "emote_4",                           B_RIGHT,       0,      0, {79, 0}},            // Right
-    {"Look up (keys)",      "look_up",                           0,             AX_RY, -1, {0, 0}},
-    {"Look down (keys)",    "look_down",                         0,             AX_RY,  1, {0, 0}},
-    {"Look left (keys)",    "look_left",                         0,             AX_RX, -1, {0, 0}},
-    {"Look right (keys)",   "look_right",                        0,             AX_RX,  1, {0, 0}},
-    {"Interact",            "interact",                          B_SQUARE,      0,      0, {8, 0}},             // E
-    {"Return to Orbit",     "return_to_orbit",                   0,             0,      0, {18, 0}},            // O
+    {"Move forward",        "move_forward",                      0,             AX_LY, -1, {26, 0}, ALL},            // W
+    {"Move back",           "move_backward",                     0,             AX_LY,  1, {22, 0}, ALL},            // S
+    {"Move left",           "move_left",                         0,             AX_LX, -1, {4, 0}, ALL},             // A
+    {"Move right",          "move_right",                        0,             AX_LX,  1, {7, 0}, ALL},             // D
+    {"Jump",                "jump",                              B_CROSS,       0,      0, {44, 0}, FOOT},            // Space
+    {"Sprint",              "toggle_sprint",                     B_L3,          0,      0, {225, 0}, FOOT},           // Left Shift
+    {"Crouch",              "hold_crouch",                       B_CIRCLE,      0,      0, {224, 0}, FOOT},           // Left Ctrl
+    {"Reload",              "reload",                            B_SQUARE,      0,      0, {21, 0}, FOOT},            // R
+    {"Melee",               "melee",                             B_R1,          0,      0, {6, 0}, GUN},             // C
+    {"Grenade",             "grenade",                           B_L1,          0,      0, {20, 0}, FOOT},            // Q
+    {"Super",               "super",                             B_L1 | B_R1,   0,      0, {9, 0}, FOOT},             // F
+    {"Switch weapon",       "primary_weapon",                    B_TRIANGLE,    0,      0, {30, 31}, FOOT},           // 1, 2
+    {"Heavy weapon (hold)", "heavy_weapon",                      B_TRIANGLE,    0,      0, {32, 0}, FOOT},            // 3
+    {"Fire",                "fire",                              B_R2,          0,      0, {D1_BIND_LMB, 0}, GUN},   // Left Mouse Button
+    {"Aim",                 "aim_down_sights",                   B_L2,          0,      0, {D1_BIND_RMB, 0}, GUN},   // Right Mouse Button
+    {"Highlight / R3",      "highlight_player",                  B_R3,          0,      0, {D1_BIND_MMB, 0}, ALL},   // Middle Mouse Button
+    {"Character / menu",    "open_start_menu_character_screen",  B_OPTIONS,     0,      0, {58, 12}, ALL},           // F1, I
+    {"Ghost / Director",    "ui_open_director",                  B_TOUCHPAD,    0,      0, {43, 0}, ALL},            // Tab
+    {"Emote up",            "emote_1",                           B_UP,          0,      0, {82, 0}, ALL},            // Up
+    {"Emote down",          "emote_2",                           B_DOWN,        0,      0, {81, 0}, ALL},            // Down
+    {"Emote left",          "emote_3",                           B_LEFT,        0,      0, {80, 0}, ALL},            // Left
+    {"Emote right",         "emote_4",                           B_RIGHT,       0,      0, {79, 0}, ALL},            // Right
+    {"Look up (keys)",      "look_up",                           0,             AX_RY, -1, {0, 0}, ALL},
+    {"Look down (keys)",    "look_down",                         0,             AX_RY,  1, {0, 0}, ALL},
+    {"Look left (keys)",    "look_left",                         0,             AX_RX, -1, {0, 0}, ALL},
+    {"Look right (keys)",   "look_right",                        0,             AX_RX,  1, {0, 0}, ALL},
+    {"Interact",            "interact",                          B_SQUARE,      0,      0, {8, 0}, FOOT},             // E
+    {"Return to Orbit",     "return_to_orbit",                   0,             0,      0, {18, 0}, ALL},            // O
+    {"Vehicle primary fire","vehicle_primary_fire",              B_R2,          0,      0, {D1_BIND_LMB, 0}, VEH, {D1_KEY_FIRE, D1_KEY_FIRE}},   // Left Mouse Button
+    {"Vehicle boost",       "vehicle_boost",                     B_L2,          0,      0, {D1_BIND_RMB, 0}, VEH, {D1_KEY_AIM, D1_KEY_AIM}},   // Right Mouse Button
+    {"Vehicle brake / roll","vehicle_brake",                     B_R2,          0,      0, {225, 0}, VEH, {D1_KEY_SPRINT, D1_KEY_SPRINT}},           // Left Shift
+    {"Vehicle dodge left",  "vehicle_dodge_left",                B_L1,          0,      0, {4, 0}, VEH, {D1_KEY_LEFT, D1_KEY_LEFT}},             // A (double-tap)
+    {"Vehicle dodge right", "vehicle_dodge_right",               B_R1,          0,      0, {7, 0}, VEH, {D1_KEY_RIGHT, D1_KEY_RIGHT}},             // D (double-tap)
+    {"Exit vehicle",        "vehicle_exit",                      B_SQUARE,      0,      0, {44, 8}, VEH, {D1_KEY_JUMP, D1_KEY_INTERACT}},            // Space, E
+    {"Sparrow horn",        "vehicle_horn",                      B_CIRCLE,      0,      0, {11, 224}, VEH, {0, D1_KEY_CROUCH}},          // H, Left Ctrl
+    {"Sword light attack",  "light_attack",                      B_R1,          0,      0, {D1_BIND_LMB, 0}, SWD, {D1_KEY_FIRE, D1_KEY_FIRE}},   // Left Mouse Button
+    {"Sword heavy attack",  "heavy_attack",                      B_R2,          0,      0, {D1_BIND_RMB, 0}, SWD, {D1_KEY_AIM, D1_KEY_AIM}},   // Right Mouse Button
+    {"Sword block",         "block",                             B_L2,          0,      0, {6, 0}, SWD, {D1_KEY_MELEE, D1_KEY_MELEE}},             // C
 };
+#undef GUN
+#undef FOOT
+#undef VEH
+#undef SWD
+#undef ALL
 
 D1Settings g_set;
 
 void d1_settings_default_keys(void) {
-    for (int i = 0; i < D1_NACT; i++) { g_set.keys[i][0] = d1_actions[i].def[0]; g_set.keys[i][1] = d1_actions[i].def[1]; }
+    g_set.follow = 0;
+    for (int i = 0; i < D1_NACT; i++) {
+        g_set.keys[i][0] = d1_actions[i].def[0];
+        g_set.keys[i][1] = d1_actions[i].def[1];
+        if (d1_actions[i].from[0] || d1_actions[i].from[1]) g_set.follow |= 1ull << i;
+    }
+}
+int d1_key_moves(u16 code) {
+    for (int m = D1_KEY_FWD; m <= D1_KEY_RIGHT; m++)
+        if (code && (g_set.keys[m][0] == code || g_set.keys[m][1] == code)) return 1;
+    return 0;
+}
+void d1_keys_follow(void) {
+    for (int a = 0; a < D1_NACT; a++) {
+        if (!(g_set.follow >> a & 1)) continue;
+        const D1Action* ac = &d1_actions[a];
+        for (int k = 0; k < 2; k++) {
+            int src = ac->from[k], same = ac->from[0] == ac->from[1];
+            u16 code = !src ? ac->def[k] : same ? g_set.keys[src][k] : g_set.keys[src][0] ? g_set.keys[src][0] : g_set.keys[src][1];
+            // a key the player moves with is not taken; the dodges are taps of the steering keys themselves
+            if (src != D1_KEY_LEFT && src != D1_KEY_RIGHT && d1_key_moves(code)) code = 0;
+            // nor is a default of its own (the horn's H) that anything else live on a vehicle has
+            for (int i = 0; !src && code && i < D1_NACT; i++)
+                if (i != a && d1_actions[i].ctx != D1_CTX_SWORD && (g_set.keys[i][0] == code || g_set.keys[i][1] == code)) code = 0;
+            g_set.keys[a][k] = code;
+        }
+    }
+}
+void d1_keys_bind(int a, int slot, u16 code) {
+    g_set.follow &= ~(1ull << a);
+    if (!code) g_set.keys[a][slot] = 0;
+    // A bind moves here from the actions live at the same time: first from the player's own, then, once the
+    // followers have dropped what their on-foot action lost, from any follower that still has it.
+    for (int pass = 0; code && pass < 2; pass++) {
+        for (int i = 0; i < D1_NACT; i++) {
+            if (!(d1_actions[i].ctx & d1_actions[a].ctx) || (int)(g_set.follow >> i & 1) != pass) continue;
+            for (int k = 0; k < 2; k++)
+                // (a follower of the action just bound has the key because of it, and keeps it)
+                if (g_set.keys[i][k] == code && !(pass && a && d1_actions[i].from[k] == a)) {
+                    g_set.keys[i][k] = 0;
+                    g_set.follow &= ~(1ull << i);
+                }
+        }
+        g_set.keys[a][slot] = code;
+        d1_keys_follow();
+    }
+    d1_keys_follow();
 }
 // Pad buttons that can be left without a keyboard key. In menus the left and right mouse buttons
 // are Select and Inspect, so L2 ("Show Damage Types") and R2 get Z and X there unless Aim and Fire
@@ -79,7 +146,7 @@ u16 d1_spare_key(int button) {
     else if (b[1] && !d1_bind_is_mouse(b[1])) own = b[1];
     u16 sc = spare[button].key;
     if (own) return own;
-    for (int i = 0; i < D1_NACT; i++) if (g_set.keys[i][0] == sc || g_set.keys[i][1] == sc) return 0;
+    for (int i = 0; i < D1_KEY_VEH_FIRE; i++) if (g_set.keys[i][0] == sc || g_set.keys[i][1] == sc) return 0;
     return sc;
 }
 void d1_settings_default_mouse(void) {
@@ -204,9 +271,15 @@ static int cvar_alias_action(const char* name) {
     // cvar was not set and the alias carries a non-empty binding (never unbinding via "unused").
     if (!strcmp(name, "toggle_crouch")) return D1_KEY_CROUCH;
     if (!strcmp(name, "hold_sprint")) return D1_KEY_SPRINT;
-    if (!strcmp(name, "light_attack") || !strcmp(name, "charged_melee") || !strcmp(name, "uncharged_melee")) return D1_KEY_MELEE;
+    if (!strcmp(name, "charged_melee") || !strcmp(name, "uncharged_melee")) return D1_KEY_MELEE;
     if (!strcmp(name, "special_weapon") || !strcmp(name, "switch_weapons")) return D1_KEY_SWITCH;
     if (!strcmp(name, "ui_open_start_menu_settings_top")) return D1_KEY_MENU;
+    if (!strcmp(name, "vehicle_fire_primary")) return D1_KEY_VEH_FIRE;
+    if (!strcmp(name, "vehicle_secondary_fire") || !strcmp(name, "vehicle_fire_secondary")) return D1_KEY_VEH_BOOST;
+    if (!strcmp(name, "sparrow_horn")) return D1_KEY_VEH_HORN;
+    if (!strcmp(name, "sword_light_attack")) return D1_KEY_SWORD_LIGHT;
+    if (!strcmp(name, "sword_heavy_attack")) return D1_KEY_SWORD_HEAVY;
+    if (!strcmp(name, "sword_block") || !strcmp(name, "guard")) return D1_KEY_SWORD_BLOCK;
     return -1;
 }
 
@@ -219,6 +292,13 @@ static int g_cvars_damaged;
 static int g_keys_newer; // 1 when settings.ini holds newer bindings than a read-only/locked cvars.xml
 static u16 g_saved_keys[D1_NACT][2];
 static int g_saved_keys_valid;
+static u64 g_saved_follow;
+
+static void note_saved_keys(void) {
+    memcpy(g_saved_keys, g_set.keys, sizeof g_saved_keys);
+    g_saved_follow = g_set.follow;
+    g_saved_keys_valid = 1;
+}
 
 u64 d1_settings_keys_gen(void) {
     return atomic_load_explicit(&g_keys_gen, memory_order_acquire);
@@ -241,7 +321,7 @@ static void cvars_note_stamp(const char* path) {
     g_cvars_stamp_valid = 1;
 }
 
-static int cvars_parse_into(const char* path, u16 keys[D1_NACT][2]) {
+static int cvars_parse_into(const char* path, u16 keys[D1_NACT][2], u64* follow) {
     if (!path || !*path) return 0;
     FILE* f = fopen(path, "r");
     if (!f) return 0;
@@ -279,10 +359,12 @@ static int cvars_parse_into(const char* path, u16 keys[D1_NACT][2]) {
             keys[act][0] = k0;
             keys[act][1] = k1;
             seen_canonical[act] = 1;
+            *follow &= ~(1ull << act);
             loaded++;
         } else if (!seen_canonical[act] && (k0 || k1)) {
             keys[act][0] = k0;
             keys[act][1] = k1;
+            *follow &= ~(1ull << act);
             loaded++;
         }
     }
@@ -293,11 +375,13 @@ static int cvars_parse_into(const char* path, u16 keys[D1_NACT][2]) {
 int d1_cvars_load(const char* path) {
     u16 tmp[D1_NACT][2];
     memcpy(tmp, g_set.keys, sizeof tmp);
-    int loaded = cvars_parse_into(path, tmp);
+    u64 follow = g_set.follow;
+    int loaded = cvars_parse_into(path, tmp, &follow);
     if (loaded > 0) {
         memcpy(g_set.keys, tmp, sizeof tmp);
-        memcpy(g_saved_keys, g_set.keys, sizeof g_saved_keys);
-        g_saved_keys_valid = 1;
+        g_set.follow = follow;
+        d1_keys_follow();
+        note_saved_keys();
         g_cvars_damaged = 0;
         cvars_note_stamp(path);
         d1_settings_bump_keys_gen();
@@ -323,17 +407,21 @@ int d1_cvars_poll_reload(void) {
         return 0;
     u16 tmp[D1_NACT][2];
     memcpy(tmp, g_set.keys, sizeof tmp);
-    int loaded = cvars_parse_into(cp, tmp);
+    u64 follow = g_set.follow;
+    int loaded = cvars_parse_into(cp, tmp, &follow);
     if (loaded <= 0) return 0; // mid-write or invalid file: keep existing live binds intact
     g_cvars_mtime = st.st_mtime;
     g_cvars_mtim_nsec = nsec;
     g_cvars_size = st.st_size;
     g_cvars_stamp_valid = 1;
     g_cvars_damaged = 0;
-    if (memcmp(tmp, g_set.keys, sizeof tmp) != 0) {
-        memcpy(g_set.keys, tmp, sizeof tmp);
-        memcpy(g_saved_keys, g_set.keys, sizeof g_saved_keys);
-        g_saved_keys_valid = 1;
+    u16 before[D1_NACT][2];
+    memcpy(before, g_set.keys, sizeof before);
+    memcpy(g_set.keys, tmp, sizeof tmp);
+    g_set.follow = follow;
+    d1_keys_follow();
+    if (memcmp(before, g_set.keys, sizeof before) != 0) {
+        note_saved_keys();
         d1_settings_bump_keys_gen();
         d1_log("[settings] reloaded %s (%d key bindings)", cp, loaded);
         return 1;
@@ -342,6 +430,7 @@ int d1_cvars_poll_reload(void) {
 }
 
 static void write_cvar_line(FILE* f, const char* indent, int act) {
+    if (g_set.follow >> act & 1) return;  // not the player's: no line, so it goes on following
     char k0[24], k1[24];
     snprintf(k0, sizeof k0, "%s", d1_cvar_key_token(g_set.keys[act][0]));
     snprintf(k1, sizeof k1, "%s", d1_cvar_key_token(g_set.keys[act][1]));
@@ -412,7 +501,8 @@ int d1_cvars_save(const char* path) {
             if (in_keys && strstr(line, "<cvar")) {
                 char name[96] = "";
                 if (xml_extract_attr(line, "name", name, sizeof name)) {
-                    int act = cvar_canonical_action(name);
+                    int act = cvar_canonical_action(name), alias = act < 0 ? cvar_alias_action(name) : -1;
+                    if (alias >= 0 && (g_set.follow >> alias & 1)) continue;  // it would bind the action again
                     if (act >= 0 && !written[act]) {
                         char indent[32] = "    ";
                         size_t il = 0;
@@ -447,8 +537,7 @@ int d1_cvars_save(const char* path) {
         remove(tmp);
         return -1;
     }
-    memcpy(g_saved_keys, g_set.keys, sizeof g_saved_keys);
-    g_saved_keys_valid = 1;
+    note_saved_keys();
     g_cvars_damaged = 0;
     cvars_note_stamp(path);
     return 0;
@@ -580,6 +669,7 @@ void d1_settings_load(void) {
                 if (a >= 0 && a < D1_NACT && sscanf(v, "%u %u", &k0, &k1) >= 1) {
                     g_set.keys[a][0] = (u16)k0;
                     g_set.keys[a][1] = (u16)k1;
+                    g_set.follow &= ~(1ull << a);
                     had_legacy_keys = 1;
                 }
             }
@@ -649,10 +739,8 @@ void d1_settings_load(void) {
         if (g_userdir && cn >= 0 && (size_t)cn < sizeof cp)
             d1_cvars_save(cp);
     }
-    if (!g_keys_newer) {
-        memcpy(g_saved_keys, g_set.keys, sizeof g_saved_keys);
-        g_saved_keys_valid = 1;
-    }
+    d1_keys_follow();
+    if (!g_keys_newer) note_saved_keys();
     if (!have_fps) g_set.fps = -1;  // -1: default to patch rate; 0: uncapped
     // the environment's (the launcher's) values win when new
     if (g_set.stats < 0 || g_set.stats > 2) g_set.stats = 0;
@@ -723,7 +811,7 @@ static void write_ini(void) {
     // Keep writing key.N lines to settings.ini as a fallback/mirror (protects against read-only
     // or damaged cvars.xml and lets older builds read bindings back).
     for (int i = 0; i < D1_NACT; i++)
-        fprintf(f, "key.%d = %u %u\n", i, (unsigned)g_set.keys[i][0], (unsigned)g_set.keys[i][1]);
+        if (!(g_set.follow >> i & 1)) fprintf(f, "key.%d = %u %u\n", i, (unsigned)g_set.keys[i][0], (unsigned)g_set.keys[i][1]);
     int failed = ferror(f);
     if (fclose(f) || failed || rename(tmp, p)) {
         d1_log("[settings] could not save %s", p);
@@ -738,7 +826,8 @@ void d1_settings_save(void) {
     int n = snprintf(p, sizeof p, "%s/settings.ini", dir);
     if (n < 0 || (size_t)n >= sizeof p) return;
 
-    int keys_changed = !g_saved_keys_valid || memcmp(g_saved_keys, g_set.keys, sizeof g_saved_keys) != 0;
+    int keys_changed = !g_saved_keys_valid || g_saved_follow != g_set.follow ||
+                       memcmp(g_saved_keys, g_set.keys, sizeof g_saved_keys) != 0;
     int cn = snprintf(cp, sizeof cp, "%s/cvars.xml", dir);
     if (!g_cvars_damaged && cn >= 0 && (size_t)cn < sizeof cp) {
         struct stat st;

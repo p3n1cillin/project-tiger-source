@@ -299,6 +299,10 @@ static u64 g_modal_click_until;   // a modal button click pulses its PS4 button 
 static u32 g_modal_click_btn;
 static float g_modal_last_nx = 0.5f, g_modal_last_ny = 0.5f;
 static int g_blocked;             // keys held when the panel closed: ignored until all are released
+static int g_was_veh, g_veh_sq_stale; // square held since before mounting is ignored until let go: it would dismount
+static int g_veh_dtap_prev[2];        // vehicle side-dodge double-tap state (0=left, 1=right)
+static u64 g_veh_dtap_last_ms[2];
+static u64 g_veh_dtap_pulse_until[2];
 
 // Render an 8x8-supersampled Destiny 2 two-piece metallic chevron pointer into RGBA32 pixels.
 // Matches Destiny 2's sleek white/cool-silver split arrowhead + lower parallel chevron accent
@@ -466,17 +470,97 @@ static int bind_down(u16 code, const bool* k, int n, u32 mb, int wheel_dir) {
     }
 }
 
-static int any_action_uses_bind(u16 code) {
-    for (int a = 0; a < D1_NACT; a++)
+// 1 when a vehicle action has the key (the brake is off on an armed vehicle: the weapon has R2)
+static int veh_uses(u16 code, int armed) {
+    for (int a = 0; a <= D1_KEY_VEH_HORN; a++)
+        if ((d1_actions[a].ctx & D1_CTX_VEH) && !(a == D1_KEY_VEH_BRAKE && armed) &&
+            (g_set.keys[a][0] == code || g_set.keys[a][1] == code)) return 1;
+    return 0;
+}
+
+static int sword_uses(u16 code) {
+    for (int a = D1_KEY_SWORD_LIGHT; a <= D1_KEY_SWORD_BLOCK; a++)
         if (g_set.keys[a][0] == code || g_set.keys[a][1] == code) return 1;
     return 0;
 }
 
+// An on-foot key keeps its on-foot meaning on a vehicle or with a sword, unless it has another one there:
+// any vehicle action's key on a vehicle; a sword action's key for the gun's own Fire, Aim and Melee.
+static int on_foot_taken(int a, u16 code, int in_veh, int armed, int in_sword) {
+    if (in_veh) return !(d1_actions[a].ctx & D1_CTX_VEH) && veh_uses(code, armed);
+    return in_sword && d1_actions[a].ctx == D1_CTX_FOOT && sword_uses(code);
+}
+
+static int any_action_uses_bind(u16 code, int in_veh, int armed, int in_sword) {
+    for (int a = 0; a < D1_KEY_VEH_FIRE; a++)
+        if (g_set.keys[a][0] == code || g_set.keys[a][1] == code) return 1;
+    return (in_veh && veh_uses(code, armed)) || (in_sword && sword_uses(code));
+}
+
+static void veh_dtap_reset(void) {
+    g_veh_dtap_prev[0] = g_veh_dtap_prev[1] = 0;
+    g_veh_dtap_last_ms[0] = g_veh_dtap_last_ms[1] = 0;
+    g_veh_dtap_pulse_until[0] = g_veh_dtap_pulse_until[1] = 0;
+}
+
+// Vehicle side-dodge helper: when a dodge bind shares its key with the corresponding steer key
+// (Destiny 2 default: A / D), a double-tap within 260 ms pulses L1 / R1 for 90 ms (~3 sim ticks)
+// so single taps steer smoothly. Dedicated dodge keys (e.g. Q / C / Mouse 4) trigger immediately.
+static int veh_dodge_down(int dir, const bool* k, int n, u32 mb, u64 now) {
+    int act = dir ? D1_KEY_VEH_DODGE_R : D1_KEY_VEH_DODGE_L;
+    int steer = dir ? D1_KEY_RIGHT : D1_KEY_LEFT;
+    int shared_down = 0, direct_down = 0;
+    for (int j = 0; j < 2; j++) {
+        u16 code = g_set.keys[act][j];
+        if (!code) continue;
+        int is_shared = (code == g_set.keys[steer][0] || code == g_set.keys[steer][1]);
+        if (is_shared) shared_down |= bind_down(code, k, n, mb, 0);
+        else direct_down |= bind_down(code, k, n, mb, 0);
+    }
+    if (shared_down && !g_veh_dtap_prev[dir]) {
+        if (g_veh_dtap_last_ms[dir] && now >= g_veh_dtap_last_ms[dir] &&
+            (now - g_veh_dtap_last_ms[dir]) <= 260) {
+            g_veh_dtap_pulse_until[dir] = now + 90;
+            g_veh_dtap_last_ms[dir] = 0;
+        } else {
+            g_veh_dtap_last_ms[dir] = now;
+        }
+    }
+    g_veh_dtap_prev[dir] = shared_down;
+    return direct_down || (now < g_veh_dtap_pulse_until[dir]);
+}
+
 static void queue_wheel_bind(u16 wbind, u32 steps) {
     int matched = 0;
+    int in_veh = d1_mouse_in_vehicle();
+    int in_sword = !in_veh && d1_mouse_in_sword();
+    int armed = d1_mouse_vehicle_ctx() & D1_VEH_CTX_ARMED;
     u32 pad_btn = 0;
     for (int a = 0; a < D1_NACT; a++) {
         if (g_set.keys[a][0] != wbind && g_set.keys[a][1] != wbind) continue;
+        if (a >= D1_KEY_SWORD_LIGHT) {
+            if (!in_sword) continue;
+            matched = 1;
+            if (a == D1_KEY_SWORD_LIGHT)      { g_kbm_tap_seq[D1_ACT_MELEE] += steps; pad_btn |= B_R1; }
+            else if (a == D1_KEY_SWORD_HEAVY) { g_kbm_tap_seq[D1_ACT_FIRE]  += steps; pad_btn |= B_R2; }
+            else                              { g_kbm_tap_seq[D1_ACT_AIM]   += steps; pad_btn |= B_L2; }
+            continue;
+        }
+        if (a >= D1_KEY_VEH_FIRE) {
+            if (!in_veh || (a == D1_KEY_VEH_BRAKE && armed)) continue;
+            matched = 1;
+            switch (a) {
+            case D1_KEY_VEH_FIRE:
+            case D1_KEY_VEH_BRAKE:   g_kbm_tap_seq[D1_ACT_FIRE]    += steps; pad_btn |= B_R2; break;
+            case D1_KEY_VEH_BOOST:   g_kbm_tap_seq[D1_ACT_AIM]     += steps; pad_btn |= B_L2; break;
+            case D1_KEY_VEH_DODGE_L: g_kbm_tap_seq[D1_ACT_GRENADE] += steps; pad_btn |= B_L1; break;
+            case D1_KEY_VEH_DODGE_R: g_kbm_tap_seq[D1_ACT_MELEE]   += steps; pad_btn |= B_R1; break;
+            case D1_KEY_VEH_EXIT:    g_kbm_tap_seq[D1_ACT_RELOAD]  += steps; pad_btn |= B_SQUARE; break;
+            case D1_KEY_VEH_HORN:    g_kbm_tap_seq[D1_ACT_CROUCH]  += steps; pad_btn |= B_CIRCLE; break;
+            }
+            continue;
+        }
+        if (on_foot_taken(a, wbind, in_veh, armed, in_sword)) continue;
         matched = 1;
         switch (a) {
         case D1_KEY_JUMP:     g_kbm_tap_seq[D1_ACT_JUMP]     += steps; pad_btn |= B_CROSS; break;
@@ -595,9 +679,13 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
         // c_input_abstraction canonical action slots, completely separate from PadState and immune to
         // in-game PS4 Controller Button Layout presets). Only menu/Ghost openers (OPTIONS/TOUCHPAD)
         // also pass to ui_pad so CUI can open overlays from gameplay.
-        for (int a = 0; a < D1_NACT; a++) {
+        int in_veh = d1_mouse_in_vehicle();
+        int in_sword = !in_veh && d1_mouse_in_sword();
+        int armed = d1_mouse_vehicle_ctx() & D1_VEH_CTX_ARMED;
+        for (int a = 0; a < D1_KEY_VEH_FIRE; a++) {
             u16 k0 = g_set.keys[a][0], k1 = g_set.keys[a][1];
-            if (!bind_down(k0, k, n, mb, 0) && !bind_down(k1, k, n, mb, 0)) continue;
+            if (!(bind_down(k0, k, n, mb, 0) && !on_foot_taken(a, k0, in_veh, armed, in_sword)) &&
+                !(bind_down(k1, k, n, mb, 0) && !on_foot_taken(a, k1, in_veh, armed, in_sword))) continue;
             kbm_used = 1;
             switch (a) {
             case D1_KEY_FWD:      gp->move_fb += 1.0f; break;
@@ -644,6 +732,45 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
             case D1_KEY_LOOK_RT:  gp->look_kx -= 1.0f; break;
             }
         }
+        if (in_veh) {
+            for (int a = D1_KEY_VEH_FIRE; a <= D1_KEY_VEH_HORN; a++) {
+                u16 k0 = g_set.keys[a][0], k1 = g_set.keys[a][1];
+                if (!bind_down(k0, k, n, mb, 0) && !bind_down(k1, k, n, mb, 0)) continue;
+                switch (a) {
+                case D1_KEY_VEH_FIRE:  gp->actions |= (1u << D1_ACT_FIRE);   kbm_used = 1; break;
+                case D1_KEY_VEH_BOOST: gp->actions |= (1u << D1_ACT_AIM);    kbm_used = 1; break;
+                case D1_KEY_VEH_BRAKE: if (!armed) { gp->actions |= (1u << D1_ACT_FIRE); kbm_used = 1; } break;
+                case D1_KEY_VEH_EXIT:  gp->actions |= (1u << D1_ACT_RELOAD); kbm_used = 1; break;
+                case D1_KEY_VEH_HORN:  gp->actions |= (1u << D1_ACT_CROUCH); kbm_used = 1; break;
+                }
+            }
+            if (veh_dodge_down(0, k, n, mb, now)) { gp->actions |= (1u << D1_ACT_GRENADE); kbm_used = 1; }
+            if (veh_dodge_down(1, k, n, mb, now)) { gp->actions |= (1u << D1_ACT_MELEE);   kbm_used = 1; }
+        } else {
+            veh_dtap_reset();
+            if (in_sword) {
+                for (int a = D1_KEY_SWORD_LIGHT; a <= D1_KEY_SWORD_BLOCK; a++) {
+                    u16 k0 = g_set.keys[a][0], k1 = g_set.keys[a][1];
+                    if (!bind_down(k0, k, n, mb, 0) && !bind_down(k1, k, n, mb, 0)) continue;
+                    kbm_used = 1;
+                    if (a == D1_KEY_SWORD_LIGHT)      gp->actions |= (1u << D1_ACT_MELEE);
+                    else if (a == D1_KEY_SWORD_HEAVY) gp->actions |= (1u << D1_ACT_FIRE);
+                    else if (a == D1_KEY_SWORD_BLOCK) gp->actions |= (1u << D1_ACT_AIM);
+                }
+            }
+        }
+
+        u16 tri = d1_spare_key(SPARE_TRIANGLE);
+        if (tri && tri < n && k[tri] && !(in_veh && veh_uses(tri, armed))) { gp->actions |= (1u << D1_ACT_SWITCH); kbm_used = 1; }
+        if (g_set.mouse) {
+            if ((mb & 8) && !any_action_uses_bind(D1_BIND_MB4, in_veh, armed, in_sword)) gp->actions |= (1u << D1_ACT_RELOAD);
+            if ((mb & 16) && !any_action_uses_bind(D1_BIND_MB5, in_veh, armed, in_sword)) gp->actions |= (1u << D1_ACT_CROUCH);
+        }
+        // Exit, Reload, Interact and Mouse 4 all press square on a vehicle.
+        if (in_veh && !g_was_veh) g_veh_sq_stale = 1;
+        g_was_veh = in_veh;
+        if (!(gp->actions & (1u << D1_ACT_RELOAD))) g_veh_sq_stale = 0;
+        else if (in_veh && g_veh_sq_stale) gp->actions &= ~(1u << D1_ACT_RELOAD);
 
         if (gp->move_fb != 0.0f && gp->move_lr != 0.0f) {
             gp->move_fb *= 0.70710678f;
@@ -653,12 +780,6 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
             gp->actions |= (1u << D1_ACT_OPTIONS);
             ui_pad->buttons |= B_OPTIONS;
             kbm_used = 1;
-        }
-        u16 tri = d1_spare_key(SPARE_TRIANGLE);
-        if (tri && tri < n && k[tri]) { gp->actions |= (1u << D1_ACT_SWITCH); kbm_used = 1; }
-        if (g_set.mouse) {
-            if ((mb & 8) && !any_action_uses_bind(D1_BIND_MB4)) gp->actions |= (1u << D1_ACT_RELOAD);
-            if ((mb & 16) && !any_action_uses_bind(D1_BIND_MB5)) gp->actions |= (1u << D1_ACT_CROUCH);
         }
         int cur_move = (gp->move_fb > 0.25f ? 1 : 0) | (gp->move_fb < -0.25f ? 2 : 0) |
                        (gp->move_lr > 0.25f ? 4 : 0) | (gp->move_lr < -0.25f ? 8 : 0) |
@@ -683,8 +804,9 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
     }
 
     // Blocking UI (cursor menus, modal dialogs, splash screen): route clean Destiny 2 PC UI
-    // controls to CUI without leaking gameplay binds (Ctrl/Space/Q/F/V/1/2/3) or controller presets.
-    for (int a = 0; a < D1_NACT; a++) {
+    // controls to CUI without leaking gameplay/vehicle binds (Ctrl/Space/Q/F/H) or controller presets.
+    veh_dtap_reset();
+    for (int a = 0; a < D1_KEY_VEH_FIRE; a++) {
         const D1Action* ac = &d1_actions[a];
         // On PC keyboard, Crouch (Ctrl / B_CIRCLE) NEVER cancels menus, prompts, or countdowns
         // (only Esc does), and Jump (Space / B_CROSS) NEVER clicks/confirms (Enter / LMB do).
@@ -692,13 +814,16 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
         if (ui_mode == D1_UI_MODE_CURSOR && g_set.mouse) {
             // Destiny 2 PC menu rules:
             // - Melee (8), Grenade (9), Super (10) do NOT switch menu tabs (only A/D do).
-            // - Weapon switches (11, 12: 1/2/3) do NOT open item inspect (RMB does).
+            // - Weapon switches (11, 12) do NOT open item inspect by themselves (RMB, and the spare Triangle key, do).
+            // - Arrow keys move the menu cursor via lx/ly below; emotes on any other key stay the D-pad.
             // - Fire (13), Aim (14), R3 (15) mouse buttons are handled explicitly below.
             if (a == D1_KEY_MELEE || a == D1_KEY_GRENADE || a == D1_KEY_SUPER ||
                 a == D1_KEY_SWITCH || a == D1_KEY_HEAVY) continue;
         }
         u16 k0 = g_set.keys[a][0], k1 = g_set.keys[a][1];
         int hit = (k0 && k0 < (u16)n && k[k0]) || (k1 && k1 < (u16)n && k[k1]);
+        if (ui_mode == D1_UI_MODE_CURSOR && g_set.mouse && a >= D1_KEY_EMOTE_UP && a <= D1_KEY_EMOTE_RT)  // not by a cursor arrow
+            hit = (k0 && k0 < (u16)n && k[k0] && (k0 < 79 || k0 > 82)) || (k1 && k1 < (u16)n && k[k1] && (k1 < 79 || k1 > 82));
         if (!hit) continue;
         kbm_used = 1;
         if (ui_mode == D1_UI_MODE_CURSOR && g_set.mouse && (ac->axis == AX_LX || ac->axis == AX_LY)) {
@@ -742,6 +867,13 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
     }
     if (g_set.mouse) {
         if (ui_mode == D1_UI_MODE_CURSOR) {
+            // Arrow keys nudge the menu cursor (left stick) so keyboard-only users are never stuck
+            // on cursor screens such as Character Select when mouse play is enabled. Arrows that move
+            // the player keep their movement meaning here.
+            int left = k[80] && !d1_key_moves(80), right = k[79] && !d1_key_moves(79);
+            int up = k[82] && !d1_key_moves(82), down = k[81] && !d1_key_moves(81);
+            if (left != right) { ui_pad->lx = left ? 0 : 255; kbm_used = 1; }
+            if (up != down) { ui_pad->ly = up ? 0 : 255; kbm_used = 1; }
             // Destiny 2 PC cursor menus: LMB = select/confirm, RMB = inspect/details (never closes menu).
             if (mb & 1) ui_pad->buttons |= B_CROSS;
             if (mb & 4) ui_pad->buttons |= B_TRIANGLE;
@@ -760,12 +892,13 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
         }
     }
     (void)kbm_used;
-    int ui_edge = (ui_pad->buttons & ~g_kbm_prev_ui) != 0;
-    int ui_held = (ui_pad->buttons != 0) || ((mb & 31) != 0);
+    int ui_stick = (ui_pad->lx != 128 ? 1 : 0) | (ui_pad->ly != 128 ? 2 : 0);
+    int ui_edge = ((ui_pad->buttons & ~g_kbm_prev_ui) != 0) || ((ui_stick & ~g_kbm_prev_move) != 0);
+    int ui_held = (ui_pad->buttons != 0) || (ui_stick != 0) || ((mb & 31) != 0);
     g_kbm_held = ui_held;
     g_kbm_prev_ui = ui_pad->buttons;
     g_kbm_prev_act = 0;
-    g_kbm_prev_move = 0;
+    g_kbm_prev_move = ui_stick;
     if (ui_edge) g_kbm_want_switch = 1;
     if (!ui_held) g_kbm_want_switch = 0;
     if (g_kbm_want_switch) {

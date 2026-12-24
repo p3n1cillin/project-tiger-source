@@ -121,6 +121,15 @@ void d1_input_note_device(D1InputDevice dev);
 D1InputDevice d1_input_active_device(void);
 int d1_mouse_kbm_gp_active(void);
 int d1_mouse_controller_layout_active(void);
+enum {
+    D1_VEH_CTX_MASK   = 0x3E, // build 56578 0x746830 seated vehicle context bits (0x02..0x20)
+    D1_VEH_CTX_ARMED  = 0x10, // the vehicle has a weapon
+    // Known: build 56578 0x745C38 treats 0x80 and 0x01 (on foot) as one group. Assumed: it means a sword or relic is held.
+    D1_SWORD_CTX_MASK = 0x80,
+};
+int d1_mouse_vehicle_ctx(void);
+int d1_mouse_in_vehicle(void);
+int d1_mouse_in_sword(void);
 void d1_mouse_reset_timing(void);
 InputTiming d1_input_take_flip(u64 dcb_array);
 void d1_mem_hugepage_report(void);  // hle_kernel.c
