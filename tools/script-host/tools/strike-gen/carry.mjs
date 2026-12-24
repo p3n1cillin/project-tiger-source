@@ -314,7 +314,10 @@ export function finalSquads(phases, encounters) {
 }
 
 // The bundle's side: declarations, the helpers (squad_gone, carry_mark) and the clock thread, for the given slots [{ref, row, mode, why}].
-export function bundleKit(world, slots) {
+// after (optional): { flag, squads }, a script bool of the bundle and the squads whose observe() is not called, and so whose never-reported
+// clock does not start, until it is true (squads placed long before anybody is meant to reach them). gone() reads the client's reports
+// itself, so a squad reported alive and fallen before then still counts.
+export function bundleKit(world, slots, after) {
   const cls = className(world);
   const lines = [];
   slots.forEach((s, k) => lines.push(`${cls} cw_${k}`));
@@ -337,7 +340,10 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-${clock.map((s) => `        held = ${call(s, slots.indexOf(s), "observe")} or held`).join("\n")}
+${clock.map((s) => {
+    const line = `held = ${call(s, slots.indexOf(s), "observe")} or held`;
+    return after?.squads.includes(s.ref) ? `        if ${after.flag}:\n            ${line}` : `        ${line}`;
+  }).join("\n")}
         if held:
             n = n + 1
             if n >= ${OV.logEvery}:

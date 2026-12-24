@@ -4,8 +4,9 @@
 # es\act_moon_m4_uppercitadel\act_moon_m4_uppercitadel\act_moon_m4_uppercitadel_mission5.esp
 #
 # Phase 5, phase_m4_uppercitadel_darkness: the chain room. One objective, kill (the phase's own
-# squad row, type 61, is not written): the chain room's anchor, melee and support squads and its
-# four waves, from the encounter bundle (the order is ours).
+# squad row, type 61, is not written): the chain room's four waves, from the encounter bundle (the
+# order is ours; the room's own squads came with phase_m4_uppercitadel). They start with the
+# objective, behind no volume.
 
 act_moon_m4_uppercitadel_objective_nav pf_objective_uppercitadel_kill
 encounter_handle enc_uppercitadel_m4

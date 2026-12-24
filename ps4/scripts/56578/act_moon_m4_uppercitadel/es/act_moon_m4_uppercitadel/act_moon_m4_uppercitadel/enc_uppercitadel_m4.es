@@ -7,30 +7,31 @@
 # the bundle enc_uppercitadel_m4 (slice set 96). The overlook's anchor (with a knight) and
 # supports, the chain room's anchor (with a wizard), melee and support squads and its four waves,
 # and the sword prefab (sp_shared_uppercitadel_simple and the encounter's AI objectives are not
-# written). Authored from the row names; the order, and which squads come at which volume, are
-# ours (the rows say neither). Not written: the doors and gate locks (objects), the relic
-# container (om_relic_container and its volume), the wizard's spawn performance, the kill volumes,
-# the squad groups (the rows list no children), the overlook exit volume and the sword's shatter
-# hop-on.
+# written). The overlook's and the chain room's own squads, their tasks and when they are placed
+# are from one run of the live capture (Xbox 360, build 51539); sq_overlook_support4, which that
+# run never places, is not placed. The waves are authored from the row names, and their order is
+# ours (the rows say none). Not written: the doors and gate locks (objects), the relic container
+# (om_relic_container and its volume), the wizard's spawn performance, the kill volumes, the squad
+# groups (the rows list no children), the overlook exit volume and the sword's shatter hop-on.
 
 @activity_bundle("enc_uppercitadel_m4")
 bool overlook_done = false
 bool chainroom_done = false
-trigger_volume tv_chainroom_enter
-player_trigger pt_chainroom_enter bind(tv_chainroom_enter)
+bool clear_announced = false
 trigger_volume tv_chainroom_pool_approach
 player_trigger pt_chainroom_pool_approach bind(tv_chainroom_pool_approach)
-squad sq_overlook_anchor1
 squad sq_overlook_support1
+objective obj_uppercitadel_m4
 squad sq_overlook_support3
-squad sq_overlook_support4
-squad sq_chainroom_anchor1
 squad sq_chainroom_melee1
 squad sq_chainroom_melee2
 squad sq_chainroom_support1
 squad sq_chainroom_support2
 squad sq_chainroom_support3
 squad sq_chainroom_support4
+squad sq_overlook_anchor1
+squad sq_chainroom_anchor1
+objective obj_uppercitadel_m4_w0
 squad sq_chainroom_wave0_melee1
 squad sq_chainroom_wave0_melee2
 squad sq_chainroom_wave0_melee3
@@ -40,14 +41,17 @@ squad sq_chainroom_wave0_support1
 squad sq_chainroom_wave0_support2
 squad sq_chainroom_wave0_support3
 squad sq_chainroom_wave0_support4
+objective obj_uppercitadel_m4_w1
 squad sq_chainroom_wave1_major1
 squad sq_chainroom_wave1_melee1
 squad sq_chainroom_wave1_melee2
 squad sq_chainroom_wave1_melee3
+objective obj_uppercitadel_m4_w2
 squad sq_chainroom_wave2_major1
 squad sq_chainroom_wave2_support1
 squad sq_chainroom_wave2_support2
 squad sq_chainroom_wave2_support3
+objective obj_uppercitadel_m4_w3
 squad sq_chainroom_wave3_major1
 squad sq_chainroom_wave3_melee1
 squad sq_chainroom_wave3_melee2
@@ -93,156 +97,151 @@ act_moon_m4_uppercitadel_squadwait cw_30
 act_moon_m4_uppercitadel_squadwait cw_31
 act_moon_m4_uppercitadel_squadwait cw_32
 act_moon_m4_uppercitadel_squadwait cw_33
-act_moon_m4_uppercitadel_squadwait cw_34
 
 def arm_squad(sq):
     pass
 
 # The wait on a squad (ours, see act_moon_m4_uppercitadel_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_overlook_anchor1:
-        cw_0.mark()
     if sq == sq_overlook_support1:
-        cw_1.mark()
+        cw_0.mark()
     if sq == sq_overlook_support3:
-        cw_2.mark()
-    if sq == sq_overlook_support4:
-        cw_3.mark()
-    if sq == sq_chainroom_anchor1:
-        cw_4.mark()
+        cw_1.mark()
     if sq == sq_chainroom_melee1:
-        cw_5.mark()
+        cw_2.mark()
     if sq == sq_chainroom_melee2:
-        cw_6.mark()
+        cw_3.mark()
     if sq == sq_chainroom_support1:
-        cw_7.mark()
+        cw_4.mark()
     if sq == sq_chainroom_support2:
-        cw_8.mark()
+        cw_5.mark()
     if sq == sq_chainroom_support3:
-        cw_9.mark()
+        cw_6.mark()
     if sq == sq_chainroom_support4:
-        cw_10.mark()
+        cw_7.mark()
+    if sq == sq_overlook_anchor1:
+        cw_8.mark()
+    if sq == sq_chainroom_anchor1:
+        cw_9.mark()
     if sq == sq_chainroom_wave0_melee1:
-        cw_11.mark()
+        cw_10.mark()
     if sq == sq_chainroom_wave0_melee2:
-        cw_12.mark()
+        cw_11.mark()
     if sq == sq_chainroom_wave0_melee3:
-        cw_13.mark()
+        cw_12.mark()
     if sq == sq_chainroom_wave0_melee4:
-        cw_14.mark()
+        cw_13.mark()
     if sq == sq_chainroom_wave0_melee5:
-        cw_15.mark()
+        cw_14.mark()
     if sq == sq_chainroom_wave0_support1:
-        cw_16.mark()
+        cw_15.mark()
     if sq == sq_chainroom_wave0_support2:
-        cw_17.mark()
+        cw_16.mark()
     if sq == sq_chainroom_wave0_support3:
-        cw_18.mark()
+        cw_17.mark()
     if sq == sq_chainroom_wave0_support4:
-        cw_19.mark()
+        cw_18.mark()
     if sq == sq_chainroom_wave1_major1:
-        cw_20.mark()
+        cw_19.mark()
     if sq == sq_chainroom_wave1_melee1:
-        cw_21.mark()
+        cw_20.mark()
     if sq == sq_chainroom_wave1_melee2:
-        cw_22.mark()
+        cw_21.mark()
     if sq == sq_chainroom_wave1_melee3:
-        cw_23.mark()
+        cw_22.mark()
     if sq == sq_chainroom_wave2_major1:
-        cw_24.mark()
+        cw_23.mark()
     if sq == sq_chainroom_wave2_support1:
-        cw_25.mark()
+        cw_24.mark()
     if sq == sq_chainroom_wave2_support2:
-        cw_26.mark()
+        cw_25.mark()
     if sq == sq_chainroom_wave2_support3:
-        cw_27.mark()
+        cw_26.mark()
     if sq == sq_chainroom_wave3_major1:
-        cw_28.mark()
+        cw_27.mark()
     if sq == sq_chainroom_wave3_melee1:
-        cw_29.mark()
+        cw_28.mark()
     if sq == sq_chainroom_wave3_melee2:
-        cw_30.mark()
+        cw_29.mark()
     if sq == sq_chainroom_wave3_melee3:
-        cw_31.mark()
+        cw_30.mark()
     if sq == sq_chainroom_wave3_support1:
-        cw_32.mark()
+        cw_31.mark()
     if sq == sq_chainroom_wave3_support2:
-        cw_33.mark()
+        cw_32.mark()
     if sq == sq_chainroom_wave3_support3:
-        cw_34.mark()
+        cw_33.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_overlook_anchor1:
-        return cw_0.gone(sq_overlook_anchor1, "sq_overlook_anchor1", false, "")
     if sq == sq_overlook_support1:
-        return cw_1.gone(sq_overlook_support1, "sq_overlook_support1", false, "")
+        return cw_0.gone(sq_overlook_support1, "sq_overlook_support1", false, "")
     if sq == sq_overlook_support3:
-        return cw_2.gone(sq_overlook_support3, "sq_overlook_support3", false, "")
-    if sq == sq_overlook_support4:
-        return cw_3.gone(sq_overlook_support4, "sq_overlook_support4", false, "")
-    if sq == sq_chainroom_anchor1:
-        return cw_4.gone(sq_chainroom_anchor1, "sq_chainroom_anchor1", false, "")
+        return cw_1.gone(sq_overlook_support3, "sq_overlook_support3", false, "")
     if sq == sq_chainroom_melee1:
-        return cw_5.gone(sq_chainroom_melee1, "sq_chainroom_melee1", false, "")
+        return cw_2.gone(sq_chainroom_melee1, "sq_chainroom_melee1", false, "")
     if sq == sq_chainroom_melee2:
-        return cw_6.gone(sq_chainroom_melee2, "sq_chainroom_melee2", false, "")
+        return cw_3.gone(sq_chainroom_melee2, "sq_chainroom_melee2", false, "")
     if sq == sq_chainroom_support1:
-        return cw_7.gone(sq_chainroom_support1, "sq_chainroom_support1", false, "")
+        return cw_4.gone(sq_chainroom_support1, "sq_chainroom_support1", false, "")
     if sq == sq_chainroom_support2:
-        return cw_8.gone(sq_chainroom_support2, "sq_chainroom_support2", false, "")
+        return cw_5.gone(sq_chainroom_support2, "sq_chainroom_support2", false, "")
     if sq == sq_chainroom_support3:
-        return cw_9.gone(sq_chainroom_support3, "sq_chainroom_support3", false, "")
+        return cw_6.gone(sq_chainroom_support3, "sq_chainroom_support3", false, "")
     if sq == sq_chainroom_support4:
-        return cw_10.gone(sq_chainroom_support4, "sq_chainroom_support4", false, "")
+        return cw_7.gone(sq_chainroom_support4, "sq_chainroom_support4", false, "")
+    if sq == sq_overlook_anchor1:
+        return cw_8.gone(sq_overlook_anchor1, "sq_overlook_anchor1", false, "")
+    if sq == sq_chainroom_anchor1:
+        return cw_9.gone(sq_chainroom_anchor1, "sq_chainroom_anchor1", false, "")
     if sq == sq_chainroom_wave0_melee1:
-        return cw_11.gone(sq_chainroom_wave0_melee1, "sq_chainroom_wave0_melee1", true, "in the last fight of this world, before its end")
+        return cw_10.gone(sq_chainroom_wave0_melee1, "sq_chainroom_wave0_melee1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_melee2:
-        return cw_12.gone(sq_chainroom_wave0_melee2, "sq_chainroom_wave0_melee2", true, "in the last fight of this world, before its end")
+        return cw_11.gone(sq_chainroom_wave0_melee2, "sq_chainroom_wave0_melee2", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_melee3:
-        return cw_13.gone(sq_chainroom_wave0_melee3, "sq_chainroom_wave0_melee3", true, "in the last fight of this world, before its end")
+        return cw_12.gone(sq_chainroom_wave0_melee3, "sq_chainroom_wave0_melee3", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_melee4:
-        return cw_14.gone(sq_chainroom_wave0_melee4, "sq_chainroom_wave0_melee4", true, "in the last fight of this world, before its end")
+        return cw_13.gone(sq_chainroom_wave0_melee4, "sq_chainroom_wave0_melee4", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_melee5:
-        return cw_15.gone(sq_chainroom_wave0_melee5, "sq_chainroom_wave0_melee5", true, "in the last fight of this world, before its end")
+        return cw_14.gone(sq_chainroom_wave0_melee5, "sq_chainroom_wave0_melee5", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_support1:
-        return cw_16.gone(sq_chainroom_wave0_support1, "sq_chainroom_wave0_support1", true, "in the last fight of this world, before its end")
+        return cw_15.gone(sq_chainroom_wave0_support1, "sq_chainroom_wave0_support1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_support2:
-        return cw_17.gone(sq_chainroom_wave0_support2, "sq_chainroom_wave0_support2", true, "in the last fight of this world, before its end")
+        return cw_16.gone(sq_chainroom_wave0_support2, "sq_chainroom_wave0_support2", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_support3:
-        return cw_18.gone(sq_chainroom_wave0_support3, "sq_chainroom_wave0_support3", true, "in the last fight of this world, before its end")
+        return cw_17.gone(sq_chainroom_wave0_support3, "sq_chainroom_wave0_support3", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave0_support4:
-        return cw_19.gone(sq_chainroom_wave0_support4, "sq_chainroom_wave0_support4", true, "in the last fight of this world, before its end")
+        return cw_18.gone(sq_chainroom_wave0_support4, "sq_chainroom_wave0_support4", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave1_major1:
-        return cw_20.gone(sq_chainroom_wave1_major1, "sq_chainroom_wave1_major1", true, "in the last fight of this world, before its end")
+        return cw_19.gone(sq_chainroom_wave1_major1, "sq_chainroom_wave1_major1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave1_melee1:
-        return cw_21.gone(sq_chainroom_wave1_melee1, "sq_chainroom_wave1_melee1", true, "in the last fight of this world, before its end")
+        return cw_20.gone(sq_chainroom_wave1_melee1, "sq_chainroom_wave1_melee1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave1_melee2:
-        return cw_22.gone(sq_chainroom_wave1_melee2, "sq_chainroom_wave1_melee2", true, "in the last fight of this world, before its end")
+        return cw_21.gone(sq_chainroom_wave1_melee2, "sq_chainroom_wave1_melee2", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave1_melee3:
-        return cw_23.gone(sq_chainroom_wave1_melee3, "sq_chainroom_wave1_melee3", true, "in the last fight of this world, before its end")
+        return cw_22.gone(sq_chainroom_wave1_melee3, "sq_chainroom_wave1_melee3", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave2_major1:
-        return cw_24.gone(sq_chainroom_wave2_major1, "sq_chainroom_wave2_major1", true, "in the last fight of this world, before its end")
+        return cw_23.gone(sq_chainroom_wave2_major1, "sq_chainroom_wave2_major1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave2_support1:
-        return cw_25.gone(sq_chainroom_wave2_support1, "sq_chainroom_wave2_support1", true, "in the last fight of this world, before its end")
+        return cw_24.gone(sq_chainroom_wave2_support1, "sq_chainroom_wave2_support1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave2_support2:
-        return cw_26.gone(sq_chainroom_wave2_support2, "sq_chainroom_wave2_support2", true, "in the last fight of this world, before its end")
+        return cw_25.gone(sq_chainroom_wave2_support2, "sq_chainroom_wave2_support2", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave2_support3:
-        return cw_27.gone(sq_chainroom_wave2_support3, "sq_chainroom_wave2_support3", true, "in the last fight of this world, before its end")
+        return cw_26.gone(sq_chainroom_wave2_support3, "sq_chainroom_wave2_support3", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave3_major1:
-        return cw_28.gone(sq_chainroom_wave3_major1, "sq_chainroom_wave3_major1", true, "in the last fight of this world, before its end")
+        return cw_27.gone(sq_chainroom_wave3_major1, "sq_chainroom_wave3_major1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave3_melee1:
-        return cw_29.gone(sq_chainroom_wave3_melee1, "sq_chainroom_wave3_melee1", true, "in the last fight of this world, before its end")
+        return cw_28.gone(sq_chainroom_wave3_melee1, "sq_chainroom_wave3_melee1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave3_melee2:
-        return cw_30.gone(sq_chainroom_wave3_melee2, "sq_chainroom_wave3_melee2", true, "in the last fight of this world, before its end")
+        return cw_29.gone(sq_chainroom_wave3_melee2, "sq_chainroom_wave3_melee2", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave3_melee3:
-        return cw_31.gone(sq_chainroom_wave3_melee3, "sq_chainroom_wave3_melee3", true, "in the last fight of this world, before its end")
+        return cw_30.gone(sq_chainroom_wave3_melee3, "sq_chainroom_wave3_melee3", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave3_support1:
-        return cw_32.gone(sq_chainroom_wave3_support1, "sq_chainroom_wave3_support1", true, "in the last fight of this world, before its end")
+        return cw_31.gone(sq_chainroom_wave3_support1, "sq_chainroom_wave3_support1", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave3_support2:
-        return cw_33.gone(sq_chainroom_wave3_support2, "sq_chainroom_wave3_support2", true, "in the last fight of this world, before its end")
+        return cw_32.gone(sq_chainroom_wave3_support2, "sq_chainroom_wave3_support2", true, "in the last fight of this world, before its end")
     if sq == sq_chainroom_wave3_support3:
-        return cw_34.gone(sq_chainroom_wave3_support3, "sq_chainroom_wave3_support3", true, "in the last fight of this world, before its end")
+        return cw_33.gone(sq_chainroom_wave3_support3, "sq_chainroom_wave3_support3", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -251,41 +250,47 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_overlook_anchor1, "sq_overlook_anchor1", false, "") or held
-        held = cw_1.observe(sq_overlook_support1, "sq_overlook_support1", false, "") or held
-        held = cw_2.observe(sq_overlook_support3, "sq_overlook_support3", false, "") or held
-        held = cw_3.observe(sq_overlook_support4, "sq_overlook_support4", false, "") or held
-        held = cw_4.observe(sq_chainroom_anchor1, "sq_chainroom_anchor1", false, "") or held
-        held = cw_5.observe(sq_chainroom_melee1, "sq_chainroom_melee1", false, "") or held
-        held = cw_6.observe(sq_chainroom_melee2, "sq_chainroom_melee2", false, "") or held
-        held = cw_7.observe(sq_chainroom_support1, "sq_chainroom_support1", false, "") or held
-        held = cw_8.observe(sq_chainroom_support2, "sq_chainroom_support2", false, "") or held
-        held = cw_9.observe(sq_chainroom_support3, "sq_chainroom_support3", false, "") or held
-        held = cw_10.observe(sq_chainroom_support4, "sq_chainroom_support4", false, "") or held
-        held = cw_11.observe(sq_chainroom_wave0_melee1, "sq_chainroom_wave0_melee1", true, "in the last fight of this world, before its end") or held
-        held = cw_12.observe(sq_chainroom_wave0_melee2, "sq_chainroom_wave0_melee2", true, "in the last fight of this world, before its end") or held
-        held = cw_13.observe(sq_chainroom_wave0_melee3, "sq_chainroom_wave0_melee3", true, "in the last fight of this world, before its end") or held
-        held = cw_14.observe(sq_chainroom_wave0_melee4, "sq_chainroom_wave0_melee4", true, "in the last fight of this world, before its end") or held
-        held = cw_15.observe(sq_chainroom_wave0_melee5, "sq_chainroom_wave0_melee5", true, "in the last fight of this world, before its end") or held
-        held = cw_16.observe(sq_chainroom_wave0_support1, "sq_chainroom_wave0_support1", true, "in the last fight of this world, before its end") or held
-        held = cw_17.observe(sq_chainroom_wave0_support2, "sq_chainroom_wave0_support2", true, "in the last fight of this world, before its end") or held
-        held = cw_18.observe(sq_chainroom_wave0_support3, "sq_chainroom_wave0_support3", true, "in the last fight of this world, before its end") or held
-        held = cw_19.observe(sq_chainroom_wave0_support4, "sq_chainroom_wave0_support4", true, "in the last fight of this world, before its end") or held
-        held = cw_20.observe(sq_chainroom_wave1_major1, "sq_chainroom_wave1_major1", true, "in the last fight of this world, before its end") or held
-        held = cw_21.observe(sq_chainroom_wave1_melee1, "sq_chainroom_wave1_melee1", true, "in the last fight of this world, before its end") or held
-        held = cw_22.observe(sq_chainroom_wave1_melee2, "sq_chainroom_wave1_melee2", true, "in the last fight of this world, before its end") or held
-        held = cw_23.observe(sq_chainroom_wave1_melee3, "sq_chainroom_wave1_melee3", true, "in the last fight of this world, before its end") or held
-        held = cw_24.observe(sq_chainroom_wave2_major1, "sq_chainroom_wave2_major1", true, "in the last fight of this world, before its end") or held
-        held = cw_25.observe(sq_chainroom_wave2_support1, "sq_chainroom_wave2_support1", true, "in the last fight of this world, before its end") or held
-        held = cw_26.observe(sq_chainroom_wave2_support2, "sq_chainroom_wave2_support2", true, "in the last fight of this world, before its end") or held
-        held = cw_27.observe(sq_chainroom_wave2_support3, "sq_chainroom_wave2_support3", true, "in the last fight of this world, before its end") or held
-        held = cw_28.observe(sq_chainroom_wave3_major1, "sq_chainroom_wave3_major1", true, "in the last fight of this world, before its end") or held
-        held = cw_29.observe(sq_chainroom_wave3_melee1, "sq_chainroom_wave3_melee1", true, "in the last fight of this world, before its end") or held
-        held = cw_30.observe(sq_chainroom_wave3_melee2, "sq_chainroom_wave3_melee2", true, "in the last fight of this world, before its end") or held
-        held = cw_31.observe(sq_chainroom_wave3_melee3, "sq_chainroom_wave3_melee3", true, "in the last fight of this world, before its end") or held
-        held = cw_32.observe(sq_chainroom_wave3_support1, "sq_chainroom_wave3_support1", true, "in the last fight of this world, before its end") or held
-        held = cw_33.observe(sq_chainroom_wave3_support2, "sq_chainroom_wave3_support2", true, "in the last fight of this world, before its end") or held
-        held = cw_34.observe(sq_chainroom_wave3_support3, "sq_chainroom_wave3_support3", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_overlook_support1, "sq_overlook_support1", false, "") or held
+        held = cw_1.observe(sq_overlook_support3, "sq_overlook_support3", false, "") or held
+        if clear_announced:
+            held = cw_2.observe(sq_chainroom_melee1, "sq_chainroom_melee1", false, "") or held
+        if clear_announced:
+            held = cw_3.observe(sq_chainroom_melee2, "sq_chainroom_melee2", false, "") or held
+        if clear_announced:
+            held = cw_4.observe(sq_chainroom_support1, "sq_chainroom_support1", false, "") or held
+        if clear_announced:
+            held = cw_5.observe(sq_chainroom_support2, "sq_chainroom_support2", false, "") or held
+        if clear_announced:
+            held = cw_6.observe(sq_chainroom_support3, "sq_chainroom_support3", false, "") or held
+        if clear_announced:
+            held = cw_7.observe(sq_chainroom_support4, "sq_chainroom_support4", false, "") or held
+        held = cw_8.observe(sq_overlook_anchor1, "sq_overlook_anchor1", false, "") or held
+        if clear_announced:
+            held = cw_9.observe(sq_chainroom_anchor1, "sq_chainroom_anchor1", false, "") or held
+        held = cw_10.observe(sq_chainroom_wave0_melee1, "sq_chainroom_wave0_melee1", true, "in the last fight of this world, before its end") or held
+        held = cw_11.observe(sq_chainroom_wave0_melee2, "sq_chainroom_wave0_melee2", true, "in the last fight of this world, before its end") or held
+        held = cw_12.observe(sq_chainroom_wave0_melee3, "sq_chainroom_wave0_melee3", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_chainroom_wave0_melee4, "sq_chainroom_wave0_melee4", true, "in the last fight of this world, before its end") or held
+        held = cw_14.observe(sq_chainroom_wave0_melee5, "sq_chainroom_wave0_melee5", true, "in the last fight of this world, before its end") or held
+        held = cw_15.observe(sq_chainroom_wave0_support1, "sq_chainroom_wave0_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_16.observe(sq_chainroom_wave0_support2, "sq_chainroom_wave0_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_17.observe(sq_chainroom_wave0_support3, "sq_chainroom_wave0_support3", true, "in the last fight of this world, before its end") or held
+        held = cw_18.observe(sq_chainroom_wave0_support4, "sq_chainroom_wave0_support4", true, "in the last fight of this world, before its end") or held
+        held = cw_19.observe(sq_chainroom_wave1_major1, "sq_chainroom_wave1_major1", true, "in the last fight of this world, before its end") or held
+        held = cw_20.observe(sq_chainroom_wave1_melee1, "sq_chainroom_wave1_melee1", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_chainroom_wave1_melee2, "sq_chainroom_wave1_melee2", true, "in the last fight of this world, before its end") or held
+        held = cw_22.observe(sq_chainroom_wave1_melee3, "sq_chainroom_wave1_melee3", true, "in the last fight of this world, before its end") or held
+        held = cw_23.observe(sq_chainroom_wave2_major1, "sq_chainroom_wave2_major1", true, "in the last fight of this world, before its end") or held
+        held = cw_24.observe(sq_chainroom_wave2_support1, "sq_chainroom_wave2_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_25.observe(sq_chainroom_wave2_support2, "sq_chainroom_wave2_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_26.observe(sq_chainroom_wave2_support3, "sq_chainroom_wave2_support3", true, "in the last fight of this world, before its end") or held
+        held = cw_27.observe(sq_chainroom_wave3_major1, "sq_chainroom_wave3_major1", true, "in the last fight of this world, before its end") or held
+        held = cw_28.observe(sq_chainroom_wave3_melee1, "sq_chainroom_wave3_melee1", true, "in the last fight of this world, before its end") or held
+        held = cw_29.observe(sq_chainroom_wave3_melee2, "sq_chainroom_wave3_melee2", true, "in the last fight of this world, before its end") or held
+        held = cw_30.observe(sq_chainroom_wave3_melee3, "sq_chainroom_wave3_melee3", true, "in the last fight of this world, before its end") or held
+        held = cw_31.observe(sq_chainroom_wave3_support1, "sq_chainroom_wave3_support1", true, "in the last fight of this world, before its end") or held
+        held = cw_32.observe(sq_chainroom_wave3_support2, "sq_chainroom_wave3_support2", true, "in the last fight of this world, before its end") or held
+        held = cw_33.observe(sq_chainroom_wave3_support3, "sq_chainroom_wave3_support3", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -352,9 +357,58 @@ def open_doors():
 def begin_overlook():
     sc_overlook.wake()
 
+# Squads, tasks, the 5 s and the pool approach: one run of the live capture. Ours: the anchor also comes once the others are down,
+# and the step ends when all have fallen.
 script sc_overlook():
-    fight([sq_overlook_anchor1, sq_overlook_support1, sq_overlook_support3, sq_overlook_support4], [])
+    pt_chainroom_pool_approach.reset()
+    sq_overlook_support1.set_objective(obj_uppercitadel_m4)
+    sq_overlook_support1.set_task("0xA5A04008")
+    carry_mark(sq_overlook_support1)
+    sq_overlook_support1.place()
+    sq_overlook_support3.set_objective(obj_uppercitadel_m4)
+    sq_overlook_support3.set_task("0xA5A0400A")
+    carry_mark(sq_overlook_support3)
+    sq_overlook_support3.place()
+    sq_chainroom_melee1.set_objective(obj_uppercitadel_m4)
+    sq_chainroom_melee1.set_task("0x25436735")
+    carry_mark(sq_chainroom_melee1)
+    sq_chainroom_melee1.place()
+    sq_chainroom_melee2.set_objective(obj_uppercitadel_m4)
+    sq_chainroom_melee2.set_task("0x25436735")
+    carry_mark(sq_chainroom_melee2)
+    sq_chainroom_melee2.place()
+    sq_chainroom_support1.set_objective(obj_uppercitadel_m4)
+    sq_chainroom_support1.set_task("0xCC745A08")
+    carry_mark(sq_chainroom_support1)
+    sq_chainroom_support1.place()
+    sq_chainroom_support2.set_objective(obj_uppercitadel_m4)
+    sq_chainroom_support2.set_task("0x7D237AE7")
+    carry_mark(sq_chainroom_support2)
+    sq_chainroom_support2.place()
+    sq_chainroom_support3.set_objective(obj_uppercitadel_m4)
+    sq_chainroom_support3.set_task("0xFA914CCB")
+    carry_mark(sq_chainroom_support3)
+    sq_chainroom_support3.place()
+    sq_chainroom_support4.set_objective(obj_uppercitadel_m4)
+    sq_chainroom_support4.set_task("0x4AA815B4")
+    carry_mark(sq_chainroom_support4)
+    sq_chainroom_support4.place()
+    sleep(5)
+    sq_overlook_anchor1.set_objective(obj_uppercitadel_m4)
+    sq_overlook_anchor1.set_task("0xA6DEBB1A")
+    carry_mark(sq_overlook_anchor1)
+    sq_overlook_anchor1.place()
+    sleep_until(pt_chainroom_pool_approach.is_triggered() or squads_dead([sq_overlook_support1, sq_overlook_support3, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4, sq_overlook_anchor1], []))
+    sq_chainroom_anchor1.set_objective(obj_uppercitadel_m4)
+    sq_chainroom_anchor1.set_task("0x0832341E")
+    carry_mark(sq_chainroom_anchor1)
+    sq_chainroom_anchor1.place()
+    sleep_until(squads_dead([sq_overlook_support1, sq_overlook_support3, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4, sq_overlook_anchor1, sq_chainroom_anchor1], []))
     overlook_done = true
+
+# the chain room's squads count towards "never reported" from here (act_moon_m4_uppercitadel_squadwait.esu)
+def count_chainroom():
+    clear_announced = true
 
 def overlook_cleared():
     return overlook_done
@@ -365,16 +419,35 @@ def arm_relic():
 def begin_chainroom():
     sc_chainroom.wake()
 
-# The room's own squads at its entry, then the four waves once the party is at the pool.
+# The four waves, one after the other, each on its own objective (the capture).
 script sc_chainroom():
-    pt_chainroom_enter.reset()
-    sleep_until(pt_chainroom_enter.is_triggered())
-    fight([sq_chainroom_anchor1, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4], [])
-    pt_chainroom_pool_approach.reset()
-    sleep_until(pt_chainroom_pool_approach.is_triggered())
+    sq_chainroom_wave0_melee1.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_melee2.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_melee3.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_melee4.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_melee5.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_support1.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_support2.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_support3.set_objective(obj_uppercitadel_m4_w0)
+    sq_chainroom_wave0_support4.set_objective(obj_uppercitadel_m4_w0)
     fight([sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee3, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4], [])
+    sq_chainroom_wave1_major1.set_objective(obj_uppercitadel_m4_w1)
+    sq_chainroom_wave1_melee1.set_objective(obj_uppercitadel_m4_w1)
+    sq_chainroom_wave1_melee2.set_objective(obj_uppercitadel_m4_w1)
+    sq_chainroom_wave1_melee3.set_objective(obj_uppercitadel_m4_w1)
     fight([sq_chainroom_wave1_major1, sq_chainroom_wave1_melee1, sq_chainroom_wave1_melee2, sq_chainroom_wave1_melee3], [])
+    sq_chainroom_wave2_major1.set_objective(obj_uppercitadel_m4_w2)
+    sq_chainroom_wave2_support1.set_objective(obj_uppercitadel_m4_w2)
+    sq_chainroom_wave2_support2.set_objective(obj_uppercitadel_m4_w2)
+    sq_chainroom_wave2_support3.set_objective(obj_uppercitadel_m4_w2)
     fight([sq_chainroom_wave2_major1, sq_chainroom_wave2_support1, sq_chainroom_wave2_support2, sq_chainroom_wave2_support3], [])
+    sq_chainroom_wave3_major1.set_objective(obj_uppercitadel_m4_w3)
+    sq_chainroom_wave3_melee1.set_objective(obj_uppercitadel_m4_w3)
+    sq_chainroom_wave3_melee2.set_objective(obj_uppercitadel_m4_w3)
+    sq_chainroom_wave3_melee3.set_objective(obj_uppercitadel_m4_w3)
+    sq_chainroom_wave3_support1.set_objective(obj_uppercitadel_m4_w3)
+    sq_chainroom_wave3_support2.set_objective(obj_uppercitadel_m4_w3)
+    sq_chainroom_wave3_support3.set_objective(obj_uppercitadel_m4_w3)
     fight([sq_chainroom_wave3_major1, sq_chainroom_wave3_melee1, sq_chainroom_wave3_melee2, sq_chainroom_wave3_melee3, sq_chainroom_wave3_support1, sq_chainroom_wave3_support2, sq_chainroom_wave3_support3], [])
     chainroom_done = true
 

@@ -60,7 +60,7 @@ export function build(spec) {
     const slots = waitedSquads(body, enc.rows.arrays).filter((n) => enc.rows.has(n)).map((ref) => ({ ref, row: enc.rows.byName.get(ref) })).filter((x) => hasMembers(x.row))
       .map((x) => ({ ...x, ...slotMode(x, finals.get(e.bundle), NAMED_TARGETS[spec.world]) }));
     if (!EXEMPT_WORLDS.has(spec.world)) noteSlots(spec.world, e.bundle, slots);
-    const kit = slots.length && !EXEMPT_WORLDS.has(spec.world) ? bundleKit(spec.world, slots) : null;
+    const kit = slots.length && !EXEMPT_WORLDS.has(spec.world) ? bundleKit(spec.world, slots, e.clockAfter) : null;
     if (kit) {
       const marked = new Set(slots.map((x) => x.ref));
       body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
