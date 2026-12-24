@@ -246,8 +246,8 @@ $TeleportWaitSeconds = $(if ($NoAutoSkip) { 1800 } else { 600 })
 Start-Sleep 20
 Publish-BootFolder   # the boot's folder usually exists by now; the waits below ask again
 if ($Hosted) {
-    # The relay may need 300 s for a cold set of servers, the emulator 30 s for its network line, then the game has to start.
-    if (@(WaitFor "Entering state 'bootflow:start'" 480)[-1] -ne $true) {
+    # The relay's wait for a cold set of servers, then the emulator's for its network line (D1Paths.ps1), then 240 s for the game to start.
+    if (@(WaitFor "Entering state 'bootflow:start'" ($D1RelayReadySeconds + $D1EmulatorLineSeconds + 240))[-1] -ne $true) {
         # The boot ends itself, its emulator and its relay when its stop file appears.
         Get-ChildItem -LiteralPath (Get-D1Path Staging 'contained-boot') -Directory -Filter "*-$Name" -ErrorAction SilentlyContinue |
             Where-Object { $_.CreationTime -ge $runStartedAt.AddSeconds(-5) } |
