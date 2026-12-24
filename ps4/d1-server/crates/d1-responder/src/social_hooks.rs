@@ -239,6 +239,7 @@ pub fn bridge_progressions() {
     let t = crate::tables::tables();
     let mut kept = Vec::new();
     let mut earned = Vec::new();
+    let level = crate::player_store::level_now();
     // XP edits the profile: not while another change works on a copy of it. The callers are ops, which may wait.
     let turn = crate::vendor::wait_save_turn();
     for ((chr, hash), amount) in pending {
@@ -259,6 +260,11 @@ pub fn bridge_progressions() {
         tracing::warn!("      ⭐ SOCIAL rewards -> player store: {amount} of {hash}: {r:?}");
     }
     drop(turn); // the subclass XP pushes, which waits for the client
+    if !earned.is_empty() {
+        if let Err(e) = crate::player_store::cards_follow_level(level) {
+            tracing::warn!("      the cards' level not changed: {e:#}");
+        }
+    }
     for amount in earned {
         crate::player_store::earn_subclass_xp(amount);
     }
