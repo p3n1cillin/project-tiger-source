@@ -2204,8 +2204,8 @@ struct BoardItems {
     seen: std::collections::HashSet<String>,
     /// The players whose item is on the board.
     shown: std::collections::HashSet<[u8; 8]>,
-    next: Instant,
-    until: Instant,
+    next: Option<Instant>,
+    until: Option<Instant>,
 }
 
 struct Run {
@@ -4342,11 +4342,12 @@ impl ScriptBridge {
     fn board_items_due(&mut self, now: Instant) {
         let Some(run) = self.run.as_mut() else { return };
         let Some(board) = run.board_items.as_mut() else { return };
-        if now < board.next {
+        let until = *board.until.get_or_insert(now + Duration::from_secs(18));
+        if board.next.is_some_and(|next| now < next) {
             return;
         }
-        board.next = now + Duration::from_secs(1);
-        if now >= board.until || run.lifetime_state >= 7 {
+        board.next = Some(now + Duration::from_secs(1));
+        if now >= until || run.lifetime_state >= 7 {
             run.board_items = None;
             return;
         }
@@ -5693,15 +5694,14 @@ impl ScriptBridge {
         }
         run.rewarded = true;
         if let Some(p) = self.granted.as_ref().filter(|_| self.scoreboard && outcome == ActivityOutcome::Completed) {
-            let now = Instant::now();
             // Unreadable, and not just absent: an earlier grant could not be told from this one's, so no item is shown.
             run.board_items = match std::fs::read_to_string(p) {
                 Err(e) if e.kind() != std::io::ErrorKind::NotFound => None,
                 read => Some(BoardItems {
                     seen: read.unwrap_or_default().lines().map(str::to_owned).collect(),
                     shown: Default::default(),
-                    next: now + Duration::from_secs(1),
-                    until: now + Duration::from_secs(18),
+                    next: None,
+                    until: None,
                 }),
             };
         }
