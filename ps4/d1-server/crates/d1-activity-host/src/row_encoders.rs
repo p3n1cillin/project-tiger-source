@@ -1635,12 +1635,13 @@ impl RowEncoders {
                 });
                 // F41: a device's position. The step schedule's activation of the Breach props
                 // (agr-b-activate-c.txt, from the 01.24 reference, JOIN210: the command that opens the
-                // grey barrier) is `+4` = 1 and one command in the block at `+0x20`: count 1 at
+                // grey barrier) is one command in the block at `+0x20`: count 1 at
                 // `+0x20`, the typed value `0x8080279A` at `+0x30`, and its three (i32, i32, f32)
                 // channels at `+0x40`, each (1, 1, 1.0). The light-up sets o_breach_control and
                 // o_breach_gating_lights to position 1 with BullShcript's stamp (`revision`) 1.
-                // ⚠ Inferred beyond those values: `+4` and each channel's first i32 carry the stamp,
-                // the second the position as an integer, the float the position.
+                // ⚠ Inferred beyond those values: each channel's first i32 carries the stamp, the
+                // second the position as an integer, the float the position. `+4` is not a stamp but
+                // which of the object's places it appears at (56578 0x124af7): it stays as served.
                 if let Some(cmds) = state.get("commands").and_then(Value::as_array).filter(|c| rows && !c.is_empty()) {
                     // What the scripts of the raid add to an object: a device that is there at once, what makes it one to carry.
                     if !set_object_commands(&mut image, cmds) {
@@ -1652,7 +1653,6 @@ impl RowEncoders {
                     let mut channels = DEVICE_AT_REST;
                     if let Some(d) = state.get("device") {
                         let revision = d.get("revision").and_then(Value::as_u64).unwrap_or(1) as u32;
-                        put_u32(&mut image, 4, revision);
                         channels[2] = (revision as i32, 0, d.get("position").and_then(Value::as_f64).unwrap_or(0.0) as f32);
                     }
                     if !set_interactable_commands(&mut image, mode, filter, channels) {
@@ -1665,7 +1665,6 @@ impl RowEncoders {
                     let position = d.get("position").and_then(Value::as_f64).unwrap_or(0.0);
                     let revision = d.get("revision").and_then(Value::as_u64).unwrap_or(1) as u32;
                     if image.len() >= DEVICE_COMMAND_END {
-                        put_u32(&mut image, 4, revision);
                         // 8 November (F52's reading of the live 2017 capture with its own layout):
                         // the live host's set_device_position(1) on o_breach_control and the gating
                         // lights changed only channel 2 (the position), to (1, 0, 1.0); the others
@@ -3032,7 +3031,14 @@ mod tests {
         assert_eq!((u32_at(image(&named), 0x2C), &image(&named)[0x30..0x34]), (Some(2), &[0u8, 0, 3, 0][..]), "the roster wins over bodies");
 
         let ob = e.encode(RowKey { group: 1, kind: 4, index: 2 }, "object", &json!({"incarnation": 3, "present": true, "device": {"position": 1, "revision": 1}}), None, CTX, &no_map);
-        assert_eq!(&image(&ob)[0..0x14], &hex("030000000100000001000000c59d1c81ff00ffff"), "the stamp at +4 (F41)");
+        assert_eq!(&image(&ob)[0..0x14], &hex("030000000000000001000000c59d1c81ff00ffff"));
+        // `+4` is which of its places the object appears at: a device's stamp never goes there.
+        let mut third = image(&ob).to_vec();
+        put_u32(&mut third, 4, 2);
+        let held = Row { has_a: true, has_b: false, a: Some((TAG_OBJECT, third)), b: None };
+        let moved = json!({"incarnation": 3, "present": true, "device": {"position": 0, "revision": 7}});
+        let moved = e.encode(RowKey { group: 1, kind: 4, index: 2 }, "object", &moved, Some(&held), CTX, &no_map);
+        assert_eq!((u32_at(image(&moved), 4), u32_at(image(&moved), 0x58)), (Some(2), Some(7)));
         // The live 2017 host's command from +0x20 to the third channel: channels 0 and 1 at rest,
         // channel 2 = (revision, 0, position).
         assert_eq!(
