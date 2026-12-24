@@ -13,6 +13,7 @@
 
 quest_rock_objective_nav pf_obj_find_antenna
 encounter_handle bundle_7e4ce41d
+encounter_handle bundle_ff87b71e
 
 script init(): pass
 
@@ -22,12 +23,13 @@ script main():
     pf_obj_find_antenna.announce()
     bundle_7e4ce41d.raise_antenna()
     bundle_7e4ce41d.begin_antenna()
-    sleep_until(bundle_7e4ce41d.antenna_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(bundle_7e4ce41d.antenna_cleared() or bundle_ff87b71e.entered())
     bundle_7e4ce41d.begin_upstairs()
-    sleep_until(bundle_7e4ce41d.upstairs_cleared())
+    sleep_until(bundle_7e4ce41d.upstairs_cleared() or bundle_ff87b71e.entered())
     bundle_7e4ce41d.arm_antenna()
-    sleep_until(bundle_7e4ce41d.antenna_used())
+    sleep_until(bundle_7e4ce41d.antenna_used() or bundle_ff87b71e.entered())
     bundle_7e4ce41d.antenna_disarm()
     bundle_7e4ce41d.begin_leaving()
-    sleep_until(bundle_7e4ce41d.leaving_cleared())
+    sleep_until(bundle_7e4ce41d.leaving_cleared() or bundle_ff87b71e.entered())
     pf_obj_find_antenna.finish()

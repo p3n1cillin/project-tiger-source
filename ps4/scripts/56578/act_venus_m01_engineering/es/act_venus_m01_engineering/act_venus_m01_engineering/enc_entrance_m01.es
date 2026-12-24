@@ -185,3 +185,7 @@ def place_anchors():
     arm_squad(sq_cloud04)
     sq_cloud04.set_task("0x467E1EA9")  # ours (name match)
     sq_cloud04.place()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_dummies.area_entered()

@@ -25,6 +25,7 @@ nav_point ap_obj_2
 trigger_group tg_m1_accel_combat
 act_moon_m1_launchtubes_interact pf_placement_button_a
 encounter_handle bundle_2495f541
+encounter_handle bundle_c4e501ec
 
 script init(): pass
 
@@ -42,7 +43,8 @@ script main():
     pf_gen_obj_explore.finish()
     pf_objective_button_a.announce()
     pf_placement_button_a.arm()
-    sleep_until(pf_placement_button_a.used())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(pf_placement_button_a.used() or bundle_c4e501ec.entered())
     pf_placement_button_a.disarm()
     pf_placement_button_a.scan(0.1, 4)
     bundle_2495f541.begin_false_start()
@@ -52,8 +54,8 @@ script main():
     pf_gen_obj_defend.announce()
     pf_gen_obj_defend._player_objective.nav_point_activate(ap_obj_2)  # waypoint: the live capture's
     tg_m1_accel_combat.activate()
-    sleep_until(bundle_2495f541.drop_d_seen())
-    sleep_until(bundle_2495f541.defend_cleared())
+    sleep_until(bundle_2495f541.drop_d_seen() or bundle_c4e501ec.entered())
+    sleep_until(bundle_2495f541.defend_cleared() or bundle_c4e501ec.entered())
     sleep(2)
     tg_m1_accel_combat.deactivate()
     sleep(2)

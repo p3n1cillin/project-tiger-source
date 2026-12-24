@@ -165,4 +165,8 @@ the profile's `[sidecar]` section) and `D1_AH_SCRIPTS_ASSIST=15` run the strike'
 
 ## A party already past the spot (ours)
 
-Ours: phases 1, 3 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. No timer, and no earlier fight or console wait is touched. Only waits in the phase scripts are covered, not those inside the encounter files. Offline results only: nothing here says how it plays in game.
+Ours: phases 1, 3 ended on a spot on the way out. That wait now also ends when the client reports a later area past the spot (the host says which area bundles are active), so a party that ran or fell past the spot is not held. Offline results only: nothing here says how it plays in game.
+
+## A fight already left behind (ours)
+
+Ours: in phase 2 a wait on a fight, console or flag of an area also ends when the client reports a later area, one the mission has not used before: the area's own scripts stop running once no client is there, so the wait could never end. A squad left behind stays where it is, and a player who stayed can follow. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.

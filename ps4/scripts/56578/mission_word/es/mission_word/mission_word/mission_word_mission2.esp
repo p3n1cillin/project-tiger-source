@@ -20,6 +20,7 @@ player_objective po_key_gather
 trigger_volume tv_tanker_skirmish
 player_trigger pt_tanker_skrimish bind(tv_tanker_skirmish)
 encounter_handle bundle_d1b72768
+encounter_handle bundle_7af7ed6c
 
 script init(): pass
 
@@ -41,7 +42,8 @@ script main():
     done(po_start)
     show(po_key)
     bundle_d1b72768.begin_underdock()
-    sleep_until(bundle_d1b72768.underdock_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(bundle_d1b72768.underdock_cleared() or bundle_7af7ed6c.entered())
     done(po_key)
     show(po_key_miniboss)
     bundle_d1b72768.begin_miniboss()

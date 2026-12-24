@@ -162,3 +162,7 @@ script sc_pocket():
     sq_gate05_anchor.place()
     place_squads([sq_gate03_goblins_b], [])
     pocket_done = true
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_north_tides_hydra.area_entered()

@@ -11,6 +11,7 @@
 
 strike_vampire_goto_nav ketch_trigger_volume_objective
 encounter_handle bundle_b4046ff3
+encounter_handle bundle_9f24395b
 trigger_volume tv_to_moonthrone
 player_trigger pt_to_moonthrone bind(tv_to_moonthrone)
 
@@ -23,7 +24,8 @@ script main():
     sleep_until(pt_to_moonthrone.is_triggered())
     bundle_b4046ff3.begin_guard()
     ketch_trigger_volume_objective.announce()
-    sleep_until(bundle_b4046ff3.guard_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(bundle_b4046ff3.guard_cleared() or bundle_9f24395b.entered())
     sleep_until_timeout(ketch_trigger_volume_objective.reached() and bundle_b4046ff3.ships_cleared(), 180)  # open value: ours
     ketch_trigger_volume_objective.finish()
     bundle_b4046ff3.begin_boss()

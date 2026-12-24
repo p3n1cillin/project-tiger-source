@@ -12,6 +12,7 @@ mars_portal_3_com01_objective pf_objective_cyclops
 mars_portal_3_com01_goto_nav pf_objective_taken_int
 mars_portal_3_com01_objective_nav pf_objective_taken_necro
 encounter_handle enc_uppergarden_portal3_com01
+encounter_handle enc_hypogeum_portal3_com01
 
 script init(): pass
 
@@ -20,7 +21,8 @@ script complete(): pass
 script main():
     pf_objective_kill.announce()
     enc_uppergarden_portal3_com01.begin_exterior()
-    sleep_until(enc_uppergarden_portal3_com01.exterior_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(enc_uppergarden_portal3_com01.exterior_cleared() or enc_hypogeum_portal3_com01.entered())
     pf_objective_kill.finish()
     pf_objective_cyclops.announce()
     enc_uppergarden_portal3_com01.begin_cyclops()

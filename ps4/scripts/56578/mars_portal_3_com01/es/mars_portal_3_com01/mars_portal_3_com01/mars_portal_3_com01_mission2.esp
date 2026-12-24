@@ -7,6 +7,7 @@
 # stairs) ride with the walk, as in phase 4 (ours).
 mars_portal_3_com01_goto_nav pf_objective_gate
 encounter_handle enc_uppergarden_portal3_com01
+encounter_handle enc_hypogeum_portal3_com01
 
 script init(): pass
 
@@ -19,5 +20,6 @@ script main():
     pf_objective_gate.announce()
     enc_uppergarden_portal3_com01.begin_climb()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
-    sleep_until(pf_objective_gate.reached() or enc_uppergarden_portal3_com01.climb_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(pf_objective_gate.reached() or enc_uppergarden_portal3_com01.climb_cleared() or enc_hypogeum_portal3_com01.entered())
     pf_objective_gate.finish()

@@ -348,3 +348,7 @@ def approach_cleared():
 
 def at_gate():
     return pt_gate.is_triggered()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_vex_mid.area_entered()

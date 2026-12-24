@@ -11,6 +11,7 @@ venus_portal_2_redux_objective pf_goto_dock
 location dock
 player_trigger pt_dock_obj bind(dock)
 encounter_handle enc_thieves_den_portal2_redux
+encounter_handle enc_technogod_portal2_redux
 
 script init(): pass
 
@@ -24,5 +25,6 @@ script main():
     pf_goto_dock.announce()
     enc_thieves_den_portal2_redux.begin_den()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
-    sleep_until(pt_dock_obj.is_triggered() or enc_thieves_den_portal2_redux.den_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(pt_dock_obj.is_triggered() or enc_thieves_den_portal2_redux.den_cleared() or enc_technogod_portal2_redux.entered())
     pf_goto_dock.finish()

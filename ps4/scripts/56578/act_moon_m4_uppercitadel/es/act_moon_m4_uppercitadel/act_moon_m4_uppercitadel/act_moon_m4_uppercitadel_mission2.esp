@@ -15,6 +15,7 @@
 act_moon_m4_uppercitadel_goto_nav pf_objective_hellmouth_henge_goto
 act_moon_m4_uppercitadel_objective_nav pf_objective_hellmouth_henge_kill
 encounter_handle enc_hellmouth_amb1
+encounter_handle enc_uppercitadel_m4
 
 script init(): pass
 
@@ -26,5 +27,6 @@ script main():
     pf_objective_hellmouth_henge_goto.finish()
     pf_objective_hellmouth_henge_kill.announce()
     enc_hellmouth_amb1.begin_henge()
-    sleep_until(enc_hellmouth_amb1.henge_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(enc_hellmouth_amb1.henge_cleared() or enc_uppercitadel_m4.entered())
     pf_objective_hellmouth_henge_kill.finish()

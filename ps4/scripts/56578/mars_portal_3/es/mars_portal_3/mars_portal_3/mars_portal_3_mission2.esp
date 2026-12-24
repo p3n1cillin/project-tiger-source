@@ -8,6 +8,7 @@
 
 mars_portal_3_goto_nav pf_objective_gate
 encounter_handle enc_uppergarden_portal3
+encounter_handle enc_hypogeum_portal3
 
 script init(): pass
 
@@ -17,5 +18,6 @@ script main():
     pf_objective_gate.announce()
     enc_uppergarden_portal3.open_doors()  # stand-in (ours): opened when the area's objective starts
     enc_uppergarden_portal3.begin_climb()
-    sleep_until(pf_objective_gate.reached() or enc_uppergarden_portal3.climb_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(pf_objective_gate.reached() or enc_uppergarden_portal3.climb_cleared() or enc_hypogeum_portal3.entered())
     pf_objective_gate.finish()

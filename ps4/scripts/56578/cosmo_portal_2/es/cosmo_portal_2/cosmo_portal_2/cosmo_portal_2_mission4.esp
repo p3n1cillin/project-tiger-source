@@ -22,7 +22,8 @@ def user_import():
 script main():
     obj_r1_s2_strike2_phase03_m1.announce()
     enc_dome_c_portal2.begin_array()
-    sleep_until(enc_dome_c_portal2.array_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(enc_dome_c_portal2.array_cleared() or enc_dome_hive_portal2.entered())
     obj_r1_s2_strike2_phase03_m1.finish()
     obj_r1_s2_strike2_phase03_m2.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)

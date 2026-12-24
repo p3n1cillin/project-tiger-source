@@ -18,6 +18,7 @@
 mars_portal_2_com01_objective_nav pf_obj_mesa_garage
 encounter_handle enc_gatehouse_portal2_com01
 encounter_handle bundle_77e0c26a
+encounter_handle enc_gatehouse_outer_portal2_com01
 
 script init(): pass
 
@@ -36,5 +37,6 @@ script main():
     bundle_77e0c26a.disarm_console()
     enc_gatehouse_portal2_com01.open_door()
     enc_gatehouse_portal2_com01.begin_cave()
-    sleep_until(enc_gatehouse_portal2_com01.cave_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(enc_gatehouse_portal2_com01.cave_cleared() or enc_gatehouse_outer_portal2_com01.entered())
     pf_obj_mesa_garage.finish()

@@ -13,6 +13,7 @@
 
 quest_apollo_objective chase_shade_objective
 encounter_handle bundle_19c643d9
+encounter_handle bundle_fa1c069f
 
 script init(): pass
 
@@ -21,5 +22,6 @@ script complete(): pass
 script main():
     chase_shade_objective.announce()
     bundle_19c643d9.begin_chase()
-    sleep_until(bundle_19c643d9.chase_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(bundle_19c643d9.chase_cleared() or bundle_fa1c069f.entered())
     chase_shade_objective.finish()

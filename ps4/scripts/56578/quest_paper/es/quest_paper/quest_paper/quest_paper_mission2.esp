@@ -16,6 +16,7 @@ nav_point ap_lobby
 location lobby
 player_trigger pt_lobby
 encounter_handle bundle_65f8d907
+encounter_handle bundle_d1806916
 
 script init(): pass
 
@@ -29,6 +30,7 @@ script main():
     pf_obj_goto_lobby._player_objective.nav_point_activate(ap_lobby)  # waypoint: the live capture's
     bundle_65f8d907.begin_front()
     pt_lobby.reset()
-    sleep_until(pt_lobby.is_triggered() or bundle_65f8d907.front_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(pt_lobby.is_triggered() or bundle_65f8d907.front_cleared() or bundle_d1806916.entered())
     pf_obj_goto_lobby._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_obj_goto_lobby.finish()

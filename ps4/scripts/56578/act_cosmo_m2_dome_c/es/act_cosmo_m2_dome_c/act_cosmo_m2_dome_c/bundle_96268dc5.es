@@ -56,3 +56,7 @@ def wait_fall(boss):
 def place_cages():
     o_m02_antenna1_cage.create()
     o_m02_antenna2_cage.create()
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return o_m02_antenna1_cage.area_entered()

@@ -20,6 +20,7 @@ location delta_n
 encounter_handle bundle_a2f66e1a
 encounter_handle bundle_51f665ba
 encounter_handle bundle_6071a5f0
+encounter_handle bundle_96268dc5
 player_monitor pm_delta_n
 
 script init(): pass
@@ -33,6 +34,7 @@ script main():
     bundle_a2f66e1a.arm_grid()
     bundle_51f665ba.place_tank()
     bundle_6071a5f0.place_road()
-    sleep_until(bundle_a2f66e1a.grid_used() or pm_delta_n.test_any_inside())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(bundle_a2f66e1a.grid_used() or pm_delta_n.test_any_inside() or bundle_96268dc5.entered())
     bundle_a2f66e1a.disarm_grid()
     obj_m2_o1.finish()

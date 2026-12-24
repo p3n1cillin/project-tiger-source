@@ -239,3 +239,7 @@ script sc_captain():
 
 def captain_cleared():
     return captain_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_left.area_entered()

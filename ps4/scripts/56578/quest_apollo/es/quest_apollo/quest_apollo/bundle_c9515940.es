@@ -189,3 +189,7 @@ script sc_b():
 
 def b_cleared():
     return b_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return encounter_a_spawn_owner_squad.area_entered()

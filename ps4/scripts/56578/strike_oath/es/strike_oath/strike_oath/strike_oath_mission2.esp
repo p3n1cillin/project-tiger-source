@@ -28,9 +28,10 @@ def done(o):
 script main():
     show(pobj_hubbunker)
     enc_oath_bunker.begin_outside()
-    sleep_until(enc_oath_bunker.outside_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(enc_oath_bunker.outside_cleared() or enc_oath_silo.entered())
     enc_oath_bunker.begin_inside()
-    sleep_until(enc_oath_bunker.inside_cleared())
+    sleep_until(enc_oath_bunker.inside_cleared() or enc_oath_silo.entered())
     done(pobj_hubbunker)
     show(pobj_gotomidboss)
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)

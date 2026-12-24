@@ -14,6 +14,7 @@
 
 act_cosmo_m0_highway_objective_nav obj_m0_m04
 encounter_handle bundle_9243dffb
+encounter_handle bundle_062dd95d
 trigger_volume tv_obj_backup_adv
 player_trigger pt_obj_backup_adv bind(tv_obj_backup_adv)
 
@@ -24,5 +25,6 @@ script complete(): pass
 script main():
     obj_m0_m04.announce()
     bundle_9243dffb.begin_graveyard()
-    sleep_until(bundle_9243dffb.graveyard_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(bundle_9243dffb.graveyard_cleared() or bundle_062dd95d.entered())
     obj_m0_m04.finish()

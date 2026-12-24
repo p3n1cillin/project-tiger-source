@@ -14,6 +14,7 @@ strike_pandora_objective pf_obj_open_door
 strike_pandora_objective pf_obj_cleanup
 encounter_handle enc_tower_pandora
 encounter_handle enc_gates_pandora
+encounter_handle enc_cell_pandora
 
 script init(): pass
 
@@ -33,5 +34,6 @@ script main():
     pf_obj_open_door.finish()
     pf_obj_cleanup.announce()
     enc_tower_pandora.begin_cleanup()
-    sleep_until(enc_tower_pandora.cleanup_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(enc_tower_pandora.cleanup_cleared() or enc_cell_pandora.entered())
     pf_obj_cleanup.finish()

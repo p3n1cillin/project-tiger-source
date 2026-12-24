@@ -629,3 +629,7 @@ script sc_end():
 
 def end_cleared():
     return end_done
+
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_eye_capt_bouncer.area_entered()

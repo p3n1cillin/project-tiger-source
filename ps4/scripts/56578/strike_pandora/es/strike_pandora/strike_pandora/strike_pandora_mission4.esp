@@ -9,6 +9,7 @@
 
 strike_pandora_objective pf_obj_crypt_keepers
 encounter_handle enc_tower_pandora
+encounter_handle enc_cell_pandora
 
 script init(): pass
 
@@ -18,5 +19,6 @@ script main():
     pf_obj_crypt_keepers.announce()
     enc_tower_pandora.arena_third()
     enc_tower_pandora.begin_taken()
-    sleep_until(enc_tower_pandora.taken_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(enc_tower_pandora.taken_cleared() or enc_cell_pandora.entered())
     pf_obj_crypt_keepers.finish()

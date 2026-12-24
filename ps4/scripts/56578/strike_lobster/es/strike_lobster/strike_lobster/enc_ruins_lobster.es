@@ -261,7 +261,7 @@ def wait_fall(boss):
 
 # The party is in the ruins.
 def entered():
-    return pt_ledge.is_triggered()
+    return sq_ruins_ledge01.area_entered() or pt_ledge.is_triggered()
 
 def begin_ledge():
     sc_ledge.wake()

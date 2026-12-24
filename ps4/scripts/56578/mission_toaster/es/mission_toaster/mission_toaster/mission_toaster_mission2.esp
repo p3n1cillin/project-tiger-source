@@ -17,6 +17,7 @@ mission_toaster_objective kill_ai
 nav_point kill_ai_point
 encounter_handle bundle_438dbb7b
 encounter_handle bundle_02a9932b
+encounter_handle bundle_14ea3af7
 
 script init(): pass
 
@@ -31,6 +32,7 @@ script main():
     kill_ai.announce()
     kill_ai._player_objective.nav_point_activate(kill_ai_point)  # waypoint: by analogy (ours)
     bundle_438dbb7b.begin_hold()
-    sleep_until(bundle_438dbb7b.hold_cleared())
+    # or a later area: these scripts stop once the party has left their area, so a wait left behind there would never end (ours)
+    sleep_until(bundle_438dbb7b.hold_cleared() or bundle_14ea3af7.entered())
     kill_ai._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     kill_ai.finish()
