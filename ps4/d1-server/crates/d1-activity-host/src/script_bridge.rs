@@ -113,6 +113,9 @@ pub const UNREPORTED_DELAYS: u32 = 6;
 /// start cushion (run fg2e, 6 November: a play 4 s after the move to 26 never started; the step
 /// schedule's played 900 s after it).
 pub const DEFAULT_ARRIVAL_CUSHION_S: f64 = 20.0;
+/// The hold ends this long after every present player answered the new slice set's list with a udt 6 (3.2 s at
+/// most after the arrival in 122 of 124 hosted moves, 22-24 December); the cushion is for a player who never does.
+pub const ARRIVAL_ANSWERED: Duration = Duration::from_secs(2);
 /// A move with no arrival seen (no udt 21 report, no teleport finished) is taken as arrived after
 /// this long, so the scripts never stop for good.
 pub const ARRIVAL_TIMEOUT: Duration = Duration::from_secs(120);
@@ -2357,6 +2360,8 @@ struct Run {
     /// A phase moved the client to another slice set: the script clock is held until it arrives
     /// and the arrival cushion has passed (run fg2e).
     arrival: Option<Arrival>,
+    /// Who answered the list of the arrival's slice set (see [`ARRIVAL_ANSWERED`]).
+    arrival_answers: std::collections::BTreeSet<Option<[u8; 8]>>,
 }
 
 /// The script clock's hold after a phase's move (see [`ScriptConfig::arrival_cushion`]).
@@ -3364,7 +3369,19 @@ impl ScriptBridge {
     /// is its answer to it, the closest "the client took the list" signal there is (fg3b 0.2 s
     /// after its first list, fg2e 11 s; fg2 and fg2f never, and neither started).
     pub fn client_sensed(&mut self, now: Instant) {
+        self.client_sensed_by(None, now);
+    }
+
+    /// [`Self::client_sensed`] from the player `who`.
+    pub fn client_sensed_by(&mut self, who: Option<[u8; 8]>, now: Instant) {
+        let (players, delivered) = (self.present().count().max(1), self.rows.full_delivered());
         let Some(run) = self.run.as_mut() else { return };
+        if let Some(Arrival::Cushion { region, until }) = run.arrival {
+            if delivered && run.arrival_answers.insert(who) && run.arrival_answers.len() >= players && now + ARRIVAL_ANSWERED < until {
+                run.arrival = Some(Arrival::Cushion { region, until: now + ARRIVAL_ANSWERED });
+                tracing::info!("script bridge: every player answered the list of slice set {region}; the script clock runs in {} s", ARRIVAL_ANSWERED.as_secs());
+            }
+        }
         if run.sensed_at.is_none() {
             run.sensed_at = Some(now);
             tracing::info!(
@@ -3421,6 +3438,7 @@ impl ScriptBridge {
             run.move_reached = true;
         }
         run.arrival = Some(Arrival::Cushion { region, until: now + cushion });
+        run.arrival_answers.clear();
         let secs = cushion.as_secs_f64();
         if self.relist_slice(region) {
             tracing::info!("script bridge: arrival in slice set {region} ({how}); its list was restored, the script clock runs in {secs:.0} s");
@@ -4179,6 +4197,7 @@ impl ScriptBridge {
             phase_now: None,
             before_start: VecDeque::new(),
             arrival: None,
+            arrival_answers: Default::default(),
         });
     }
 
@@ -8622,6 +8641,41 @@ pub(crate) mod tests {
         assert!(b.holding_for_arrival());
         run_for(&mut b, &mut t, 2.0, &mut Vec::new());
         assert!(!b.holding_for_arrival(), "taken as arrived after the timeout");
+    }
+
+    /// The hold after a move ends once every player answered the new list, not after the whole cushion; a report
+    /// from before the list went out is no answer, and one silent player leaves the cushion as it is.
+    #[test]
+    fn the_hold_after_a_move_ends_when_every_player_answered() {
+        for players in [1u8, 2] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+            Arc::get_mut(&mut b.config).unwrap().arrival_cushion = Duration::from_secs(20);
+            b.set_served_start(Some(25));
+            let mut t = Instant::now();
+            for p in 0..players {
+                b.on_client_message(&join(3 + p), 165, HOST, t);
+            }
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            assert!(b.holding_for_arrival());
+            b.on_client_message(&slice(26), 165, HOST, t);
+            for p in 0..players {
+                b.client_sensed_by(Some([3 + p; 8]), t);
+            }
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            assert!(b.holding_for_arrival(), "{players}: sent before the list went out");
+            b.client_sensed_by(Some([3; 8]), t);
+            b.client_sensed_by(Some([3; 8]), t);
+            run_for(&mut b, &mut t, 1.5, &mut Vec::new());
+            assert!(b.holding_for_arrival(), "{players}: two seconds after the answer");
+            run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+            assert_eq!(b.holding_for_arrival(), players == 2, "{players}: the second player has not answered");
+            b.client_sensed_by(Some([4; 8]), t);
+            run_for(&mut b, &mut t, 2.5, &mut Vec::new());
+            assert!(!b.holding_for_arrival());
+        }
     }
 
     /// F37 (run agr3): the live host moved the client only within its bubble; a phase in another
