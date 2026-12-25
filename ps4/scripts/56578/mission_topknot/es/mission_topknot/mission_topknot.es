@@ -67,11 +67,16 @@ mission_topknot_mission7 phase_topknot_goto_orb
 mission_topknot_mission8 phase_topknot_deadking_opening_orb
 mission_topknot_mission9 phase_topknot_deadking_closing_orb
 mission_topknot_mission10 phase_topknot_cri_outro
+
+# flags every player holds for the whole activity (recorded; no name found for them)
+activity_flag player1_activity_flag
 encounter_handle bundle_a8d24bcb  # recorded sequences
 
 @startup()
 script ss_mission_topknot():
     print("script startup")
+    player1_activity_flag.import_only_bind("0xC92E4063")
+    player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

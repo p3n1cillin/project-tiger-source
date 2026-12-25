@@ -68,12 +68,17 @@ mission_deja_mission8 goto_launchtubes_phase
 mission_deja_mission9 launchtubes_escape_a_phase
 mission_deja_mission10 launchtubes_escape_b_phase
 mission_deja_mission11 moonbay_phase
+
+# flags every player holds for the whole activity (recorded; no name found for them)
+activity_flag player1_activity_flag
 device secret_door_device
 encounter_handle bundle_28edd4dd  # recorded sequences
 
 @startup()
 script ss_mission_deja():
     print("script startup")
+    player1_activity_flag.import_only_bind("0xBDD1A3EA")
+    player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours

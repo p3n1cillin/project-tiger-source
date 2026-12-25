@@ -48,7 +48,12 @@ mission_elevator_mission3 climb_ball_phase
 mission_elevator_mission4 boss_ball_phase
 mission_elevator_mission5 get_item_ball_phase
 
+# flags every player holds for the whole activity (recorded; no name found for them)
+activity_flag player1_activity_flag
+
 @startup()
 script ss_mission_elevator():
     print("script startup")
+    player1_activity_flag.import_only_bind("0x785D7FBE")
+    player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
