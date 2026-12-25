@@ -70,6 +70,26 @@ static int swap_in(const char* tmp, const char* path) {
     return wide(tmp, a) && wide(path, b) && MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
 }
 
+static unsigned long process(void) {
+    return GetCurrentProcessId();
+}
+
+intptr_t d1os_file_lock(const char* path) {
+    char name[D1OS_PATH];
+    wchar_t w[D1OS_PATH];
+    if (snprintf(name, sizeof name, "%s.lock", path) >= (int)sizeof name || !wide(name, w)) return -1;
+    for (int i = 0; i < 100; i++) {
+        HANDLE h = CreateFileW(w, GENERIC_WRITE, 0, NULL, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (h != INVALID_HANDLE_VALUE) return (intptr_t)h;
+        Sleep(10);
+    }
+    return -1;
+}
+
+void d1os_file_unlock(intptr_t lock) {
+    CloseHandle((HANDLE)lock);
+}
+
 void d1os_folders(const char* dir, void (*fn)(void*, const char*), void* user) {
     char pattern[D1OS_PATH], name[D1OS_PATH];
     wchar_t w[D1OS_PATH];
@@ -87,7 +107,9 @@ void d1os_folders(const char* dir, void (*fn)(void*, const char*), void* user) {
 
 #else
 #include <dirent.h>
+#include <fcntl.h>
 #include <pthread.h>
+#include <sys/file.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -126,7 +148,7 @@ int d1os_stat(const char* path, long long* size, long long* stamp) {
     *stamp = (long long)s.st_mtim.tv_sec * 1000000000 + s.st_mtim.tv_nsec;
 #endif
     /* a swapped-in file is a new one even within the clock's grain */
-    *stamp ^= (long long)s.st_ino << 20;
+    *stamp = (long long)((unsigned long long)*stamp ^ (unsigned long long)s.st_ino << 20);
     return 1;
 }
 
@@ -135,6 +157,27 @@ int d1os_stat(const char* path, long long* size, long long* stamp) {
 
 static int swap_in(const char* tmp, const char* path) {
     return rename(tmp, path) == 0;
+}
+
+static unsigned long process(void) {
+    return (unsigned long)getpid();
+}
+
+intptr_t d1os_file_lock(const char* path) {
+    char name[D1OS_PATH];
+    if (snprintf(name, sizeof name, "%s.lock", path) >= (int)sizeof name) return -1;
+    int fd = open(name, O_RDWR | O_CREAT, 0600);
+    if (fd < 0) return -1;
+    for (int i = 0; i < 100; i++) {
+        if (!flock(fd, LOCK_EX | LOCK_NB)) return fd;
+        usleep(10000);
+    }
+    close(fd);
+    return -1;
+}
+
+void d1os_file_unlock(intptr_t lock) {
+    close((int)lock);
 }
 
 void d1os_folders(const char* dir, void (*fn)(void*, const char*), void* user) {
@@ -169,9 +212,14 @@ char* d1os_read(const char* path, size_t max, size_t* n) {
     return data;
 }
 
+int d1os_keep(const char* path, const char* suffix) {
+    char to[D1OS_PATH];
+    return snprintf(to, sizeof to, "%s%s", path, suffix) < (int)sizeof to && swap_in(path, to);
+}
+
 int d1os_replace(const char* path, const char* data, size_t n) {
     char tmp[D1OS_PATH];
-    if (snprintf(tmp, sizeof tmp, "%s.new", path) >= (int)sizeof tmp) return 0;
+    if (snprintf(tmp, sizeof tmp, "%s.%lu.new", path, process()) >= (int)sizeof tmp) return 0;
     FILE* f = OPEN_WRITE(tmp);
     if (!f) return 0;
     int ok = fwrite(data, 1, n, f) == n;

@@ -348,7 +348,6 @@ these before starting the game:
 | --- | --- |
 | `D1_MODS_STATE` | the file that remembers switches and settings; without it mods are off |
 | `D1_MODS_DIR` | the mods that came with the game (the `mods` folder of this checkout) |
-| `D1_USER_MODS_DIR` | your own mods |
 | `D1_MODS_SERVER` | the server's name, for mods that only run on some |
 
 Chat needs a shadNet sign-in (below) to a server that passes messages on. It stays shut on the title and

@@ -6,10 +6,8 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
 
 - The native game shows a switch for each mod on its F10 page (**Mods**). Switches in the launcher come in
   the next step, and so does mod support in the emulator.
-- The mods that come with a release are in its `mods` folder. Mods you got elsewhere go in the `mods` folder
-  of your own user data, one folder per mod.
-- **On Our servers only the release's own mods run**, so everybody plays by the same rules. Your own mods work
-  on Test servers and on This PC.
+- **Only the mods that come with a release run.** They are in its `mods` folder. Player-made mods come later:
+  they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
 - A mod only draws on the screen, reads the keys you press and talks to the server you play on. It cannot read
   or write your files, start programs or reach the internet on its own, and it is told nothing about enemies or
   positions.
@@ -33,7 +31,8 @@ Type `/g `, `/f ` or `/w name ` to switch to global, fireteam or a whisper; `/r 
 ## For mod authors
 
 A mod is a folder named after its id (`a-z`, `0-9`, `-`), with a `mod.json` ([schema](schema/mod.schema.json),
-[the chat mod's](chat/mod.json)) and a script. A whole `main.js`:
+[the chat mod's](chat/mod.json)) and a script. A whole `main.js`, with this in its `mod.json`
+`"settings": [{"key": "hide", "type": "key", "label": "Hide", "default": "f8"}]`:
 
 ```js
 // shows how long you have been in the game, and hides on a key press
@@ -75,10 +74,15 @@ Events: `key` gets `{key, code, down, repeat, shift, ctrl, alt}` (`key` is a nam
 `page_up`; `code` is the SDL scancode), `text` gets the typed characters, `wheel` a number (up is positive),
 `net` the server's object. Return `true` from `key`, `text` or `wheel` to keep it from the game.
 
+A mod sees keys only while it holds the keyboard (`mod.input.capture(true)`), and the keys named by its own
+settings of type `key`. It sees no text or wheel without the keyboard. F10 and Esc are the game's: a mod
+never sees F10, and Esc (or leaving the window) gives the keyboard back before the mod hears an `escape`.
+`mod.join` takes only the session and invitation the server has just sent your mod, once.
+
 ### Limits
 
-32 MB of memory, 256 KB of stack and 4 ms for each event. Three times too slow within a minute, or one error
-you did not catch, switches the mod off until the game is restarted. No `eval`, `Function`, `import`, files,
+32 MB of memory and 256 KB of stack. Aim for under 4 ms for each event: three events over 20 ms within a
+minute, one over 100 ms (it is stopped there), or one error you did not catch, switches the mod off until the game is restarted. No `eval`, `Function`, `import`, files,
 network, processes or `Date`. A file above 1 MB, a link that leads out of the folder, or a `mod.json` that is
 not complete refuses the mod, with the reason in the log and on the F10 page. At most 64 mods.
 

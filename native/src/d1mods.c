@@ -52,11 +52,10 @@ static const char* env_utf8(const char* name, char out[1024]) {
 }
 
 void d1_mods_start(void) {
-    static char mods[1024], user[1024], state[1024], server[1024];
+    static char mods[1024], state[1024], server[1024];
     const char* file = env_utf8("D1_MODS_STATE", state);
     if (!file || !*file) return;
-    int n = d1mod_start(&k_host, env_utf8("D1_MODS_DIR", mods), env_utf8("D1_USER_MODS_DIR", user), file,
-                        env_utf8("D1_MODS_SERVER", server));
+    int n = d1mod_start(&k_host, env_utf8("D1_MODS_DIR", mods), NULL, file, env_utf8("D1_MODS_SERVER", server));
     if (n < 0) {
         d1_log("[mods] could not start");
         return;
@@ -84,6 +83,12 @@ int d1_mods_key(u16 scancode, int down, int repeat, u16 sdl_mod) {
     if (!down) g_held_back[scancode] = false;
     else if (used && !repeat) g_held_back[scancode] = true;
     return used;
+}
+
+void d1_mods_focus(int focused) {
+    if (!d1_mods_on()) return;
+    d1mod_focus(focused);
+    if (!focused) memset(g_held_back, 0, sizeof g_held_back);
 }
 
 void d1_mods_mask(bool* keys, int n) {

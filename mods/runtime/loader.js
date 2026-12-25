@@ -13,7 +13,7 @@
         case 'bool': return typeof v === 'boolean';
         case 'choice': return def.options.includes(v);
         case 'number': return Number.isFinite(v) && v >= def.min && v <= def.max;
-        case 'key': return typeof v === 'string' && isKey(v);
+        case 'key': return typeof v === 'string' && v !== 'escape' && v !== 'f10' && isKey(v);
         case 'text': return typeof v === 'string' && v.length <= 256;
         }
         return false;
@@ -103,6 +103,21 @@
             if (!object(own(s.settings, id))) s.settings[id] = {};
             s.settings[id][key] = value;
             return JSON.stringify(s);
+        },
+        // the keys a mod sees without holding the keyboard: what its key settings name
+        opens: (values, defs) => {
+            const v = JSON.parse(values);
+            const keys = JSON.parse(defs).filter(d => d.type === 'key').map(d => v[d.key]);
+            if (keys.includes('enter')) keys.push('numpad_enter');
+            return '|' + keys.join('|') + '|';
+        },
+        // a join the server sends: "session\x1finvitation", or nothing
+        invite: json => {
+            const o = JSON.parse(json);
+            const fits = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max &&
+                !/[\x00-\x1f]/.test(v);
+            return object(o) && o.op === 'join' && fits(o.session, 45) && fits(o.invitation, 60)
+                ? o.session + '\x1f' + o.invitation : '';
         },
         address: (json, id) => {
             const o = JSON.parse(json);

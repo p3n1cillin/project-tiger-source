@@ -28,9 +28,15 @@ let muted = null; // names, when the server sends them
 
 const hidden = () => mod.game.where === 'title' || mod.game.where === 'loading';
 
+// one space between words, so that no line can be laid out to look like several
+const tidy = s => String(s).replace(/\s+/g, ' ').trim();
+
 function add(line, at) {
-    if (line.id !== undefined && lines.some(l => l.id === line.id)) return;
-    lines.push({ id: line.id, ch: COLOUR[line.ch] ? line.ch : 'system', from: line.from, title: line.title, text: String(line.text), at });
+    const text = tidy(line.text);
+    // ids start again when the server does, so the time and the words count too
+    if (line.id !== undefined && lines.some(l => l.id === line.id && l.t === line.t && l.text === text)) return;
+    lines.push({ id: line.id, t: line.t, ch: COLOUR[line.ch] ? line.ch : 'system', from: line.from && tidy(line.from),
+                 title: line.title && tidy(line.title), text, at });
     if (lines.length > KEPT) lines.shift();
     if (scroll > 0) scroll = Math.min(scroll + 1, Math.max(0, lines.length - SHOWN));
 }
@@ -212,11 +218,13 @@ mod.on('net', m => {
     }
 });
 
-// rows of text no wider than width; long words are broken
+// rows of text no wider than width; long words are broken. Rows after the first are drawn
+// indented, so room is left for that
 function wrap(text, size, width) {
     const rows = [];
     let row = '';
-    for (let word of text.split(' ')) {
+    width -= size;
+    for (let word of tidy(text).split(' ')) {
         const joined = row ? row + ' ' + word : word;
         if (mod.draw.width(size, joined) <= width) {
             row = joined;
@@ -295,7 +303,7 @@ mod.on('draw', () => {
     if (refusal && now < refusal.until) {
         const rows = wrap(refusal.text, size, width);
         y -= rows.length * row;
-        rows.forEach((text, i) => write(x, y + i * row, size, COLOUR.refused, text, 1));
+        rows.forEach((text, i) => write(x + (i ? size : 0), y + i * row, size, COLOUR.refused, text, 1));
     }
 
     if (open && visible.length) {
@@ -305,7 +313,7 @@ mod.on('draw', () => {
     for (const [line, alpha] of visible) {
         const rows = measured(line, size, width);
         y -= rows.length * row;
-        rows.forEach((text, i) => write(x, y + i * row, size, COLOUR[line.ch], text, alpha));
+        rows.forEach((text, i) => write(x + (i ? size : 0), y + i * row, size, COLOUR[line.ch], text, alpha));
     }
 
     if (!open && unread) write(x, y - row, size * 0.9, COLOUR.system, unread + TEXT.unread + mod.keyName('open'), 1);

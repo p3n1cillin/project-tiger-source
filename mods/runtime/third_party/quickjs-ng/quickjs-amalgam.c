@@ -21182,6 +21182,9 @@ static no_inline __exception int __js_poll_interrupts(JSContext *ctx)
     ctx->interrupt_counter = JS_INTERRUPT_COUNTER_INIT;
     if (rt->interrupt_handler) {
         if (rt->interrupt_handler(ctx, rt->interrupt_opaque)) {
+            /* d1mod: every later poll asks again, so no loop outlives the stop (a promise
+               executor turns this throw into a rejection and its caller runs on) */
+            ctx->interrupt_counter = 0;
             JS_ThrowInterrupted(ctx);
             return -1;
         }
@@ -31231,6 +31234,7 @@ static JSValue js_call_c_function(JSContext *ctx, JSValueConst func_obj,
         abort();
     }
 
+    ctx->interrupt_counter = 0; /* d1mod: a built-in can be slow, so look at the clock after each */
     rt->current_stack_frame = sf->prev_frame;
     return ret_val;
 }
@@ -58458,6 +58462,8 @@ static JSValue js_array_join(JSContext *ctx, JSValueConst this_val,
     string_buffer_init(ctx, b, 0);
 
     for(i = 0; i < n; i++) {
+        if (js_poll_interrupts(ctx)) /* d1mod: a length can be billions */
+            goto fail;
         if (i > 0) {
             if (c >= 0) {
                 string_buffer_putc8(b, c);

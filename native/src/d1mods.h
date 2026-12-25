@@ -11,6 +11,7 @@ int d1_mods_on(void);       // the runtime is running (a mods file was given)
 int d1_mods_captured(void); // a mod's text box has the keyboard: the game gets no keys or mouse
 // a key from the window (sdl_mod: SDL's modifier bits); 1: the game must not see it
 int d1_mods_key(u16 scancode, int down, int repeat, u16 sdl_mod);
+void d1_mods_focus(int focused); // the window got or lost the keyboard
 // takes the consumed keys out of the keyboard state the game is given
 void d1_mods_mask(bool* held, int n);
 void d1_mods_text(const char* utf8);

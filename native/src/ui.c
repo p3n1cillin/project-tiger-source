@@ -833,6 +833,7 @@ static void tab_mods(int area_h) {
     }
     int n = d1mod_list(list, 64);
     label("A mod is extra: each is off until you switch it on. Changes apply at once.", COL_DIM);
+    label("These came with the game. Player-made mods come later.", COL_DIM);
     if (!n) { label("No mods found.", COL_DIM); return; }
     // the list scrolls: it is drawn into its own strip of the panel
     int top = cy + U(4), height = area_h - g_line - U(40) - top;
@@ -858,7 +859,6 @@ static void tab_mods(int area_h) {
         if (m->problem[0]) label_wrap(m->problem, COL_ACC);
         if (strcmp(g_mod_open, m->id)) continue;
         if (m->description[0]) label_wrap(m->description, COL_DIM);
-        if (m->own) label("From your own mods folder.", COL_DIM);
         g_mod_sets = d1mod_settings(m->id, g_mod_set, 32);
         if (g_mod_sets > 32) g_mod_sets = 32;
         mod_settings();

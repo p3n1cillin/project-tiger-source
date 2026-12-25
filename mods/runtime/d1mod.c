@@ -18,8 +18,12 @@
 #define MAX_FILE (1 << 20)
 #define MEMORY_LIMIT (32 << 20)
 #define STACK_LIMIT (256 << 10)
-#define BUDGET 0.004      /* seconds for one callback */
-#define LOAD_BUDGET 0.100 /* seconds for a mod's first run */
+/* Seconds, by the wall clock. A callback is meant to take under 4 ms; over SLOW counts against
+ * the mod (a busy PC can hold any call up for a few ms), and at STOP it is cut off for good. */
+#define SLOW 0.020
+#define STOP 0.100
+#define LOAD_STOP 0.500 /* a mod's first run */
+#define JOIN_GAP 3.0    /* seconds between two joins */
 #define QUEUE 64
 #define NET_IN 16384
 #define NET_OUT 4096
@@ -33,6 +37,9 @@ typedef struct {
     char main[128];
     char* defs;     /* its settings, as mod.json describes them */
     char* settings; /* their values */
+    char* opens;    /* "|enter|y|": the keys it sees without holding the keyboard */
+    char session[48], invitation[64]; /* the join the server last sent it, unused */
+    double joined_at;
     int bad;        /* refused, or not for these servers: never runs */
     int dead;       /* switched off for errors, for this session */
     JSRuntime* rt;
@@ -69,8 +76,9 @@ static struct {
     double swallow_until;
     char notice[160];
     double notice_until; /* 0: starts with the next frame */
-    double deadline;
+    double begun, deadline, stop_after;
     int interrupted;
+    int taking; /* the host is taking the keyboard back */
     JSRuntime* tool_rt;
     JSContext* tool;
     JSValue loader;
@@ -86,13 +94,23 @@ static void say(const char* mod, const char* fmt, ...) {
     char line[512];
     va_list ap;
     va_start(ap, fmt);
-    vsnprintf(line, sizeof line, fmt, ap);
+    int n = vsnprintf(line, sizeof line, fmt, ap);
     va_end(ap);
+    if (n >= (int)sizeof line) { /* drop a character the end cut in two */
+        size_t at = sizeof line - 2;
+        while (at && ((unsigned char)line[at] & 0xc0) == 0x80) at--;
+        if ((unsigned char)line[at] >= 0xc0) line[at] = 0;
+    }
     if (G.host.log) G.host.log(G.host.user, mod, line);
 }
 
+/* cuts at a character, never inside one */
 static void copy(char* to, size_t cap, const char* from) {
-    snprintf(to, cap, "%s", from ? from : "");
+    size_t n = from ? strlen(from) : 0;
+    if (n >= cap)
+        for (n = cap - 1; n && ((unsigned char)from[n] & 0xc0) == 0x80; n--) {}
+    if (n) memcpy(to, from, n);
+    to[n] = 0;
 }
 
 static char* dup_string(const char* s) {
@@ -174,8 +192,9 @@ static void clean_text(const char* s, size_t n, char* out, size_t cap) {
         size_t add_n = (size_t)len;
         if (!ok) add = "\xef\xbf\xbd", add_n = 3, len = 1;
         else if (cp < 0x20 || (cp >= 0x7f && cp < 0xa0) || cp == 0x2028 || cp == 0x2029) add = " ", add_n = 1;
-        else if (cp == 0x61c || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e) ||
-                 (cp >= 0x2060 && cp <= 0x2069) || cp == 0xfeff)
+        else if (cp == 0xad || cp == 0x61c || cp == 0x115f || cp == 0x1160 || (cp >= 0x200b && cp <= 0x200f) ||
+                 (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x2069) || cp == 0x3164 || cp == 0xfeff ||
+                 cp == 0xffa0 || (cp >= 0xe0000 && cp <= 0xe007f))
             add_n = 0;
         if (o + add_n >= cap) break;
         memcpy(out + o, add, add_n);
@@ -302,8 +321,9 @@ static int text_arg(JSContext* c, JSValueConst v, char out[TEXT_BYTES]) {
     return 1;
 }
 
+/* a call that is being stopped gets nothing more done */
 static int may_draw(Mod* m) {
-    return G.drawing && m->draws++ < MAX_DRAWS;
+    return G.drawing && !G.interrupted && m->draws++ < MAX_DRAWS;
 }
 
 static JSValue h_now(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
@@ -368,7 +388,7 @@ static JSValue h_capture(JSContext* c, JSValueConst self, int argc, JSValueConst
     Mod* m = mod_of(c);
     if (!JS_ToBool(c, argv[0])) {
         release(m);
-    } else if (!G.capture) {
+    } else if (!G.capture && !G.taking && !G.interrupted) {
         G.capture = m;
         if (G.host.capture) G.host.capture(G.host.user, 1);
     }
@@ -389,7 +409,7 @@ static int allowed(double* left, double* at, double rate, double burst) {
 static JSValue h_send(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
     Mod* m = mod_of(c);
     int sent = 0;
-    if (!allowed(&m->send_left, &m->send_at, 10, 20)) return JS_FALSE;
+    if (G.interrupted || !allowed(&m->send_left, &m->send_at, 10, 20)) return JS_FALSE;
     JSValue json = JS_JSONStringify(c, argv[0], JS_UNDEFINED, JS_UNDEFINED);
     if (JS_IsException(json)) return json;
     size_t n = 0;
@@ -405,12 +425,20 @@ static JSValue h_send(JSContext* c, JSValueConst self, int argc, JSValueConst* a
     return JS_NewBool(c, sent);
 }
 
+/* only what the server sent this mod, once: a mod can't name a fireteam of its own */
 static JSValue h_join(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
-    const char* session = JS_ToCString(c, argv[0]);
-    const char* invitation = JS_ToCString(c, argv[1]);
+    Mod* m = mod_of(c);
+    size_t a = 0, b = 0;
+    const char* session = JS_ToCStringLen(c, &a, argv[0]);
+    const char* invitation = JS_ToCStringLen(c, &b, argv[1]);
     int ok = 0;
-    if (session && invitation && G.host.join) {
-        say(mod_of(c)->info.id, "joining a fireteam");
+    double t = d1os_clock();
+    if (session && invitation && G.host.join && !G.interrupted && m->session[0] && a == strlen(m->session) &&
+        !strcmp(session, m->session) && b == strlen(m->invitation) && !strcmp(invitation, m->invitation) &&
+        (!m->joined_at || t - m->joined_at >= JOIN_GAP)) {
+        m->session[0] = 0;
+        m->joined_at = t;
+        say(m->info.id, "joining a fireteam");
         ok = G.host.join(G.host.user, session, invitation);
     }
     JS_FreeCString(c, session);
@@ -429,7 +457,7 @@ static JSValue h_log(JSContext* c, JSValueConst self, int argc, JSValueConst* ar
 /* ---- running a mod ---- */
 
 static int interrupt(JSContext* c, void* opaque) {
-    if (!G.deadline || d1os_clock() <= G.deadline) return 0;
+    if (!G.interrupted && (!G.deadline || d1os_clock() <= G.deadline)) return 0;
     G.interrupted = 1;
     return 1;
 }
@@ -463,37 +491,45 @@ static void switch_off(Mod* m, const char* why) {
 
 static void overrun(Mod* m) {
     double t = d1os_clock();
-    say(m->info.id, "took longer than %d ms and was stopped", (int)(BUDGET * 1000));
+    say(m->info.id, "took longer than %d ms", (int)(SLOW * 1000));
     memmove(m->overrun, m->overrun + 1, 2 * sizeof *m->overrun);
     m->overrun[2] = t;
     if (++m->overruns >= 3 && t - m->overrun[0] <= 60) switch_off(m, "too slow three times in a minute");
 }
 
-static void begin(Mod* m, double budget) {
+static void begin(Mod* m, double stop) {
     JS_UpdateStackTop(m->rt);
     m->unhandled = 0;
     G.interrupted = 0;
-    G.deadline = d1os_clock() + budget;
+    G.begun = d1os_clock();
+    G.stop_after = stop;
+    G.deadline = G.begun + stop;
 }
 
 /* runs what promises queued, then judges the call: failed is an exception left in the engine */
 static void finish(Mod* m, int failed) {
     char why[256] = "a promise was rejected";
-    if (failed) exception_text(m->ctx, why, sizeof why);
+    if (failed && !G.interrupted) exception_text(m->ctx, why, sizeof why);
     while (!failed && !G.interrupted && JS_IsJobPending(m->rt)) {
         JSContext* c;
         if (d1os_clock() > G.deadline) G.interrupted = 1;
         else if (JS_ExecutePendingJob(m->rt, &c) < 0) failed = 1, exception_text(c, why, sizeof why);
     }
+    /* the time counts however the call got there: one slow built-in asks nothing in between.
+     * Nothing of a stopped mod runs again; freeing its engine drops what it had queued. */
+    double took = d1os_clock() - G.begun;
+    int stopped = G.interrupted || took > G.stop_after;
     G.deadline = 0;
-    if (G.interrupted) overrun(m);
+    G.interrupted = 0;
+    if (stopped) switch_off(m, "it did not stop in time");
     else if (failed || m->unhandled > 0) switch_off(m, why);
+    else if (took > SLOW && G.stop_after == STOP) overrun(m);
 }
 
 /* calls the mod's event functions; consumes arg; 1 when one returned true */
 static int emit(Mod* m, const char* event, JSValue arg) {
     int used = 0;
-    begin(m, BUDGET);
+    begin(m, STOP);
     JSValue argv[2] = {JS_NewString(m->ctx, event), arg};
     JSValue r = JS_Call(m->ctx, m->emit, JS_UNDEFINED, 2, argv);
     int failed = JS_IsException(r);
@@ -583,6 +619,7 @@ static void load(Mod* m) {
     m->emit = JS_UNDEFINED;
     m->info.running = 1;
     m->overruns = 0;
+    m->session[0] = 0;
     m->send_left = m->log_left = 20;
     m->send_at = m->log_at = d1os_clock();
 
@@ -612,13 +649,11 @@ static void load(Mod* m) {
     emit_json(m, "settings", m->settings);
     if (m->rt) emit_game(m);
     if (m->rt) {
-        begin(m, LOAD_BUDGET);
+        begin(m, LOAD_STOP);
         JSValue r = JS_Eval(c, script, n, m->main, JS_EVAL_TYPE_GLOBAL);
         int failed = JS_IsException(r);
         JS_FreeValue(c, r);
         finish(m, failed);
-        /* half loaded is not loaded */
-        if (m->rt && G.interrupted) switch_off(m, "it took too long to start");
     }
     free(script);
     if (m->rt && G.net_up) emit(m, "connected", JS_UNDEFINED);
@@ -651,7 +686,8 @@ static int by_name(const void* a, const void* b) {
 static void property(JSValueConst o, const char* name, char* out, size_t cap) {
     JSValue v = JS_GetPropertyStr(G.tool, o, name);
     const char* s = JS_ToCString(G.tool, v);
-    copy(out, cap, s);
+    if (s) clean_text(s, strlen(s), out, cap);
+    else out[0] = 0;
     JS_FreeCString(G.tool, s);
     JS_FreeValue(G.tool, v);
 }
@@ -744,6 +780,8 @@ static void apply(void) {
         if (settings && (!m->settings || strcmp(settings, m->settings))) {
             free(m->settings);
             m->settings = settings;
+            free(m->opens);
+            m->opens = tool("opens", settings, m->defs, NULL, NULL, 0);
             if (m->rt) emit_json(m, "settings", m->settings);
         } else {
             free(settings);
@@ -813,6 +851,23 @@ static void push(const char* json, size_t n, int up) {
     d1os_unlock(D1OS_QUEUE);
 }
 
+static void remember_invite(Mod* m, const char* json) {
+    char* r = tool("invite", json, NULL, NULL, NULL, 0);
+    char* cut = r ? strchr(r, '\x1f') : NULL;
+    if (cut) {
+        *cut = 0;
+        char clean[64];
+        clean_text(r, strlen(r), clean, sizeof clean);
+        int ok = !strcmp(clean, r) && strlen(r) < sizeof m->session;
+        clean_text(cut + 1, strlen(cut + 1), clean, sizeof clean);
+        if (ok && !strcmp(clean, cut + 1)) {
+            copy(m->session, sizeof m->session, r);
+            copy(m->invitation, sizeof m->invitation, cut + 1);
+        }
+    }
+    free(r);
+}
+
 static void drain(void) {
     static Item item[QUEUE];
     d1os_lock(D1OS_QUEUE);
@@ -825,6 +880,7 @@ static void drain(void) {
         if (!item[k].json) {
             if (G.net_up == item[k].up) continue;
             G.net_up = item[k].up;
+            for (int i = 0; i < G.count; i++) G.mods[i].session[0] = 0;
             for (int i = 0; i < G.count; i++)
                 if (G.mods[i].rt) emit(&G.mods[i], G.net_up ? "connected" : "disconnected", JS_UNDEFINED);
             continue;
@@ -833,7 +889,10 @@ static void drain(void) {
         if (!to) say("mods", "a message from the server was not understood");
         for (int i = 0; to && i < G.count; i++) {
             Mod* m = &G.mods[i];
-            if (m->rt && (*to ? !strcmp(to, m->info.id) : !m->info.own)) emit_json(m, "net", item[k].json);
+            if (m->rt && (*to ? !strcmp(to, m->info.id) : !m->info.own)) {
+                remember_invite(m, item[k].json);
+                emit_json(m, "net", item[k].json);
+            }
         }
         free(to);
         free(item[k].json);
@@ -852,6 +911,7 @@ static void stop_locked(void) {
         stop_mod(&G.mods[i]);
         free(G.mods[i].defs);
         free(G.mods[i].settings);
+        free(G.mods[i].opens);
     }
     if (G.tool) {
         JS_UpdateStackTop(G.tool_rt);
@@ -887,7 +947,13 @@ int d1mod_start(const D1ModHost* host, const char* mods, const char* user_mods, 
             Q.open = 1;
             d1os_unlock(D1OS_QUEUE);
             scan(mods, 0);
+#ifdef D1MOD_PLAYER_MODS
+            /* for developing the runtime only, no release sets it: a hostile script can't be
+             * held inside the game's process, so player-made mods wait for one of their own */
             scan(user_mods, 1);
+#else
+            (void)user_mods;
+#endif
             G.state = read_state();
             apply();
             for (int i = 0; i < G.count; i++) running += G.mods[i].rt != NULL;
@@ -951,12 +1017,15 @@ out:
     d1os_unlock(D1OS_API);
 }
 
-/* the mod holding the keyboard, else every mod until one uses the event; arg is made per mod */
-static int offer(const char* event, JSValue (*make)(JSContext*, const void*), const void* data) {
+/* the mod holding the keyboard; without one, only a key that a mod's settings name reaches it
+ * (key: its token), and nothing else does. arg is made per mod */
+static int offer(const char* event, const char* key, JSValue (*make)(JSContext*, const void*), const void* data) {
     Mod* owner = G.capture;
+    char name[32];
+    snprintf(name, sizeof name, "|%s|", key ? key : "");
     for (int i = 0; i < G.count; i++) {
         Mod* m = &G.mods[i];
-        if (!m->rt || (owner && m != owner)) continue;
+        if (!m->rt || (owner ? m != owner : !key || !m->opens || !strstr(m->opens, name))) continue;
         JS_UpdateStackTop(m->rt);
         if (emit(m, event, make(m->ctx, data))) return 1;
     }
@@ -990,21 +1059,55 @@ static JSValue make_number(JSContext* c, const void* data) {
     return JS_NewFloat64(c, *(const float*)data);
 }
 
+/* Escape and lost focus: the keyboard goes back first, then the mod is told with an Escape so it
+ * closes its box; it can't take the keyboard again while it is told */
+static void take_back(void) {
+    Mod* m = G.capture;
+    if (!m) return;
+    release(m);
+    Key k = {41, 1, 0, 0};
+    G.taking = 1;
+    JS_UpdateStackTop(m->rt);
+    emit(m, "key", make_key(m->ctx, &k));
+    G.taking = 0;
+}
+
+void d1mod_focus(int focused) {
+    d1os_lock(D1OS_API);
+    if (G.started && !focused) {
+        take_back();
+        memset(G.keys, 0, sizeof G.keys); /* their releases go elsewhere */
+        G.swallow = 0;
+    }
+    d1os_unlock(D1OS_API);
+}
+
 int d1mod_key(int scancode, int down, int mods_held) {
     int consumed = 0;
     d1os_lock(D1OS_API);
-    if (G.started && scancode > 0 && scancode < 512) {
+    /* F10 is the host's and no mod sees it; so is Escape */
+    if (G.started && scancode > 0 && scancode < 512 && scancode != 67) {
         unsigned char* state = &G.keys[scancode];
         Key k = {scancode, !!down, mods_held, down && *state};
-        if (down) {
+        char token[24];
+        key_token(scancode, token);
+        if (scancode == 41) {
+            if (down && G.capture) {
+                take_back();
+                *state = 2;
+            } else if (down && !*state) {
+                *state = 1;
+            }
+            consumed = *state == 2;
+            if (!down) *state = 0;
+        } else if (down) {
             if (!k.repeat) G.swallow = 0;
             Mod* before = G.capture;
-            int used = offer("key", make_key, &k);
+            int used = offer("key", token, make_key, &k);
             consumed = used || before || G.capture || *state == 2;
             if (!k.repeat) *state = consumed ? 2 : 1;
             if (!before && G.capture) {
-                char token[24], label[24];
-                key_token(scancode, token);
+                char label[24];
                 key_label(token, label);
                 if (scancode == 44) G.swallow = ' ';
                 else if (label[0] && !label[1]) G.swallow = token[1] ? label[0] : token[0];
@@ -1013,7 +1116,7 @@ int d1mod_key(int scancode, int down, int mods_held) {
         } else {
             consumed = *state == 2;
             *state = 0;
-            offer("key", make_key, &k);
+            offer("key", token, make_key, &k);
         }
     }
     d1os_unlock(D1OS_API);
@@ -1031,7 +1134,7 @@ int d1mod_text(const char* utf8) {
             consumed = 1;
         } else {
             Mod* before = G.capture;
-            consumed = (*s && offer("text", make_string, s)) || before;
+            consumed = (*s && offer("text", NULL, make_string, s)) || before;
         }
         G.swallow = 0;
     }
@@ -1044,7 +1147,7 @@ int d1mod_wheel(float dy) {
     d1os_lock(D1OS_API);
     if (G.started) {
         Mod* before = G.capture;
-        consumed = offer("wheel", make_number, &dy) || before;
+        consumed = offer("wheel", NULL, make_number, &dy) || before;
     }
     d1os_unlock(D1OS_API);
     return consumed;
@@ -1108,40 +1211,46 @@ int d1mod_settings(const char* id, D1ModSetting* out, int max) {
     return count;
 }
 
-/* writes mods.json (next, which is consumed) and applies it */
-static void save(char* next) {
-    if (!d1os_replace(G.state_path, next, strlen(next))) say("mods", "mods.json could not be saved");
+/* mods.json read, changed by loader.js's fn and written, under a lock that other games on this PC
+ * respect; then applied. A damaged file is kept beside as mods.json.damaged. 1 when changed. */
+static int change(const char* fn, const char* id, const char* a, const char* b, const char* d) {
+    intptr_t lock = d1os_file_lock(G.state_path);
+    if (lock < 0) {
+        say("mods", "mods.json is in use and was not changed");
+        return 0;
+    }
+    char* now = read_state();
+    const char* in[5] = {now, id, a, b, d};
+    char* next = now ? tool_all(fn, in, NULL, 0) : NULL;
+    if (next) {
+        if (!tool_true("readable", now, NULL) && !d1os_keep(G.state_path, ".damaged")) {
+            free(next); /* better unchanged than lost */
+            next = NULL;
+        } else if (!d1os_replace(G.state_path, next, strlen(next))) {
+            say("mods", "mods.json could not be saved");
+        }
+    }
+    d1os_file_unlock(lock);
+    free(now);
+    if (!next) return 0;
     d1os_stat(G.state_path, &G.state_size, &G.state_stamp);
     free(G.state);
     G.state = next;
     apply();
+    return 1;
 }
 
 int d1mod_set_setting(const char* id, const char* key, const char* json_value) {
     int done = 0;
     d1os_lock(D1OS_API);
     Mod* m = find(id);
-    if (m && m->defs && key && json_value) {
-        char* now = read_state();
-        const char* in[5] = {now, m->info.id, key, json_value, m->defs};
-        char* next = now ? tool_all("choose", in, NULL, 0) : NULL;
-        free(now);
-        if (next) {
-            save(next);
-            done = 1;
-        }
-    }
+    if (m && m->defs && key && json_value) done = change("choose", m->info.id, key, json_value, m->defs);
     d1os_unlock(D1OS_API);
     return done;
 }
 
 void d1mod_set_on(const char* id, int on) {
     d1os_lock(D1OS_API);
-    if (find(id)) {
-        char* now = read_state();
-        char* next = now ? tool("write", now, id, on ? "1" : "", NULL, 0) : NULL;
-        free(now);
-        if (next) save(next);
-    }
+    if (find(id)) change("write", id, on ? "1" : "", NULL, NULL);
     d1os_unlock(D1OS_API);
 }

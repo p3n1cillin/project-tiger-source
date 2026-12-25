@@ -160,7 +160,7 @@ The WebView2 Evergreen Runtime is supplied by Windows, not downloaded by this bu
 ## The mod runtime (`mods/runtime/`)
 
 - [quickjs-ng](https://github.com/quickjs-ng/quickjs) 0.19.0 (MIT; Fabrice Bellard, Charlie Gordon, Ben Noordhuis,
-  Saúl Ibarra Corretgé and contributors): the script engine that runs mods, vendored unmodified from the project's
+  Saúl Ibarra Corretgé and contributors): the script engine that runs mods, vendored, with a few marked changes of ours, from the project's
   official release amalgam in `mods/runtime/third_party/quickjs-ng/`, with its licence and checksums there. It is
   compiled into whatever links the runtime.
 

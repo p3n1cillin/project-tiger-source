@@ -41,6 +41,7 @@ void d1_mods_stop(void) {}
 int d1_mods_captured(void) { return 0; }
 int d1_mods_key(u16 sc,int down,int repeat,u16 mod) { (void)sc;(void)down;(void)repeat;(void)mod;return 0; }
 void d1_mods_mask(bool *k,int n) { (void)k;(void)n; }
+void d1_mods_focus(int f) { (void)f; }
 void d1_mods_text(const char *s) { (void)s; }
 int d1_mods_wheel(float y) { (void)y;return 0; }
 int d1_ui_typing(void) { return 0; }

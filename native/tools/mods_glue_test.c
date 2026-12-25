@@ -91,7 +91,6 @@ int main(void) {
     fputs("{\"v\":1,\"on\":{\"chat\":true},\"settings\":{}}", f);
     fclose(f);
     setenv("D1_MODS_DIR", "../mods", 1);
-    setenv("D1_USER_MODS_DIR", "build/mods_glue/own", 1);
     setenv("D1_MODS_STATE", "build/mods_glue/mods.json", 1);
 
     pSDL_GetKeyboardState = key_state;
@@ -168,6 +167,21 @@ int main(void) {
     press(41);
     release(41);
     assert(!d1_mods_captured());
+
+    // losing the window closes the box and forgets the held keys
+    d1_mods_net_state(1);
+    d1_mods_frame(1920, 1080);
+    d1_mods_stop();
+    d1_mods_start();
+    d1_mods_frame(1920, 1080);
+    press(40);
+    assert(d1_mods_captured());
+    u32 lost = 0x20F;
+    u8 ev[128] = {0};
+    memcpy(ev, &lost, 4);
+    handle_event(ev);
+    assert(!d1_mods_captured());
+    keys[40] = 0;
 
     d1_mods_stop();
     assert(!d1_mods_on());

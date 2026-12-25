@@ -29,7 +29,8 @@ typedef struct {
     void (*clip)(void*, float x, float y, float w, float h); /* w<=0: none */
     void (*log)(void*, const char* mod, const char* line);
     int (*send)(void*, const char* json, size_t n); /* to the server, 1 = accepted */
-    /* a mod's text box has the keyboard: the game gets no keys, no movement stays held */
+    /* a mod's text box has the keyboard: the game gets no keys, no movement stays held. Called with
+     * the library locked, from any thread: only note it, and do window or input calls later */
     void (*capture)(void*, int on);
     /* as if the player had accepted that invitation */
     int (*join)(void*, const char* session, const char* invitation);
@@ -69,7 +70,8 @@ typedef struct {
     char option[8][32];
 } D1ModSetting;
 
-/* mods: the release's folder; user_mods: the player's (may be NULL); state_file: mods.json
+/* mods: the release's folder; user_mods: the player's (ignored unless built with D1MOD_PLAYER_MODS,
+ * which no release is); state_file: mods.json
  * (NULL or empty: no mods, nothing is loaded); server: "our", "test" or "this-pc" (anything
  * else counts as "our"). The host struct is copied. Returns the number of mods running, or -1.
  * A change to state_file is picked up within a second (d1mod_frame). */
@@ -77,9 +79,13 @@ int d1mod_start(const D1ModHost* host, const char* mods, const char* user_mods, 
                 const char* server);
 /* runs timers, then every mod's draw */
 void d1mod_frame(float w, float h, float ui_scale, double now, const D1ModGame* game);
-/* scancode: SDL scancode. 1 = consumed (don't give it to the game). The key-up of a key whose
+/* A mod sees keys only while it holds the keyboard, and the keys its own key settings name. F10 is
+ * never offered; Escape gives the keyboard back before the mod hears of it.
+ * scancode: SDL scancode. 1 = consumed (don't give it to the game). The key-up of a key whose
  * key-down the game got is never consumed. */
 int d1mod_key(int scancode, int down, int mods_held);
+/* the window lost (0) or got (1) the keyboard: on 0 a mod's box is closed and held keys forgotten */
+void d1mod_focus(int focused);
 int d1mod_text(const char* utf8); /* 1 = consumed */
 int d1mod_wheel(float dy);        /* dy > 0: wheel up. 1 = consumed */
 /* from the server, any thread: queued (at most 64 wait, 16 KB each). A message with "mod":"<id>"

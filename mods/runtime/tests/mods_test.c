@@ -52,6 +52,10 @@ static float text_width(void* u, float size, const char* s) {
 }
 static void clip(void* u, float x, float y, float w, float h) {}
 static void logged(void* u, const char* mod, const char* line) {
+    if (!strcmp(line, "slow"))
+        for (double until = d1os_clock() + 0.035; d1os_clock() < until;) {}
+    if (!strcmp(line, "stuck"))
+        for (double until = d1os_clock() + 0.15; d1os_clock() < until;) {}
     note("log %s: %s\n", mod, line);
 }
 static int send_json(void* u, const char* json, size_t n) {
@@ -202,10 +206,7 @@ static void limits(void) {
     SAW("switched off until the game is restarted: Error: boom");
     SAW("capture 0");
     CHECK(!info("bomb").running && !info("deep").running && !info("thrower").running && !info("rejects").running);
-    CHECK(info("loop").running && info("promises").running); /* one overrun is forgiven */
-    frame(1);
-    frame(1);
-    CHECK(!info("loop").running && !info("promises").running);
+    CHECK(!info("loop").running && !info("promises").running); /* stopped once, off for good */
     SAW("stopped working and was switched off.");
     clear();
     frame(1);
@@ -303,14 +304,13 @@ static void manifests(void) {
     NOT_SAW("log noname: ran");
     SAW("release ran");
     NOT_SAW("own ran");
-    SAW("same id is already there");
     NOT_SAW("mine ran");
-    CHECK(strstr(info("mine").problem, "Our servers"));
+    CHECK(!info("mine").id[0]); /* the player's folder is not read */
     NOT_SAW("asleep ran"); /* switched off: none of its code runs */
     CHECK(!info("asleep").on && !info("asleep").running);
     NOT_SAW("home ran");
-    CHECK(start(r, u, "this-pc", "mine home") == 2);
-    SAW("mine ran");
+    CHECK(start(r, u, "this-pc", "mine home") == 1);
+    NOT_SAW("mine ran");
     SAW("home ran");
     /* no state file: nothing at all */
     d1mod_stop();
@@ -408,7 +408,9 @@ static void prompt(const char* settings_c) {
 
     /* every key name the game's settings use means the same key here */
     const char* r = folder("keys");
-    mod(r, "keys", "mod.on('key', e => { if (e.down) mod.join(e.code + '=' + e.key + ';', mod.keyName(e.key)); });");
+    mod(r, "keys", "let last = ''; mod.input.capture(true);\n"
+                   "mod.on('key', e => { if (e.down) last = e.code + '=' + e.key + ';' + mod.keyName(e.key); });\n"
+                   "mod.on('draw', () => mod.draw.text(0, 0, 10, -1, last));");
     start(r, NULL, "test", "keys");
     size_t n;
     char* source = d1os_read(settings_c, 1 << 22, &n);
@@ -420,8 +422,10 @@ static void prompt(const char* settings_c) {
         int code;
         char token[32], want[64];
         if (sscanf(at, "{%d, \"%31[^\"]\"}", &code, token) != 2 || !code) continue;
-        clear();
+        if (code == 41 || code == 67) continue; /* Esc and F10 are the game's */
         press(code);
+        clear();
+        frame(0.1);
         snprintf(want, sizeof want, "%d=%s;", code, token);
         check(strstr(out, want) != NULL, want, __LINE__);
         seen++;
@@ -429,9 +433,13 @@ static void prompt(const char* settings_c) {
     CHECK(seen > 30);
     clear();
     press(4);
+    clear();
+    frame(0.1);
+    SAW("4=a;A|");
     press(58);
-    SAW("join 4=a; A");
-    SAW("join 58=f1; F1");
+    clear();
+    frame(0.1);
+    SAW("58=f1;F1|");
     free(source);
 }
 
@@ -448,7 +456,9 @@ static void documented(void) {
     if (to) snprintf(script, sizeof script, "%.*s", (int)(to - from - 5), from + 5);
     free(doc);
     const char* r = folder("example");
-    mod(r, "example", script);
+    manifest_mod(r, "example",
+                 manifest("example", "settings", "[{\"key\":\"hide\",\"type\":\"key\",\"label\":\"Hide\",\"default\":\"f8\"}]"),
+                 script);
     CHECK(start(r, NULL, "test", "example") == 1);
     frame(0.1);
     frame(1);
@@ -462,7 +472,7 @@ static void documented(void) {
 /* ---- the chat mod ---- */
 
 #define STATE "{\"op\":\"state\",\"you\":{\"name\":\"You\",\"title\":null,\"admin\":0}," \
-              "\"channels\":[\"fireteam\",\"global\"],\"fireteam\":2,\"muted\":0}"
+              "\"channels\":[\"fireteam\",\"global\"],\"fireteam\":2}"
 
 static void line(int id, const char* ch, const char* from, const char* body) {
     char json[1024];
@@ -496,6 +506,7 @@ static void chat(void) {
 
     /* keys while closed pass; a key already held stays the game's */
     CHECK(d1mod_key(W, 1, 0) == 0);
+    CHECK(d1mod_text("w") == 0 && d1mod_wheel(1) == 0 && press(ESC) == 0 && press(67) == 0);
     clear();
     CHECK(d1mod_key(ENTER, 1, 0) == 1);
     SAW("capture 1");
@@ -706,6 +717,135 @@ static void chat(void) {
     SAW("You have muted: Ada, Bo|");
 }
 
+static void reviewed(void) {
+    /* 1: a promise executor turns the stop into a rejection; the loop around it must not run on */
+    const char* r = folder("swallow");
+    mod(r, "exec", "mod.on('draw', () => { for (;;) { new Promise(() => { for (;;); }); } });");
+    mod(r, "atload", "for (;;) { new Promise(() => { for (;;); }); }");
+    mod(r, "nested", "mod.on('draw', () => { for (;;) { try { new Promise(() => new Promise(() => { for (;;); })); } catch (e) {} } });");
+    mod(r, "each", "mod.on('draw', () => { Array.prototype.forEach.call({ length: 2 ** 40, 0: 1 }, () => {}); "
+                   "for (;;) { [1, 2].forEach(async () => { for (;;); }); } });");
+    mod(r, "after", "mod.on('draw', () => { new Promise(() => { for (;;); }); mod.net.send({ late: 1 }); "
+                    "mod.input.capture(true); for (;;); });");
+    mod(r, "upper", "mod.on('draw', () => { const s = 'x'.repeat(1 << 23); for (;;) s.toUpperCase(); });");
+    mod(r, "join", "mod.on('draw', () => { Array.prototype.join.call({ length: 2 ** 31 }, ''); });");
+    double began = d1os_clock();
+    start(r, NULL, "test", "upper join");
+    frame(1);
+    CHECK(!info("upper").running && !info("join").running);
+    start(r, NULL, "test", "atload");
+    CHECK(!info("atload").running);
+    start(r, NULL, "test", "exec nested each after");
+    frame(1);
+    CHECK(d1os_clock() - began < 5);
+    CHECK(!info("exec").running && !info("nested").running && !info("each").running && !info("after").running);
+    NOT_SAW("send ");
+    NOT_SAW("capture 1");
+
+    /* 3: time counts even when nothing interrupts; a call far over is the last one */
+    r = folder("slow");
+    mod(r, "slow", "mod.on('draw', () => mod.log('slow'));");
+    mod(r, "stuck", "mod.on('draw', () => mod.log('stuck'));");
+    start(r, NULL, "test", "slow stuck");
+    frame(1);
+    CHECK(info("slow").running && !info("stuck").running);
+    frame(1);
+    CHECK(info("slow").running);
+    frame(1);
+    CHECK(!info("slow").running);
+
+    /* 4: Esc and F10 are the host's, and a lost window gives the keyboard back */
+    r = folder("grab");
+    mod(r, "grab", "mod.input.capture(true);\n"
+                   "mod.on('key', e => { mod.log('saw', e.key, mod.input.capture(true)); return true; });");
+    start(r, NULL, "test", "grab");
+    clear();
+    CHECK(d1mod_key(67, 1, 0) == 0 && d1mod_key(67, 0, 0) == 0);
+    NOT_SAW("saw");
+    CHECK(d1mod_key(ESC, 1, 0) == 1);
+    SAW("capture 0");
+    SAW("saw escape false");
+    CHECK(d1mod_key(ESC, 0, 0) == 1 && press(ESC) == 0);
+    clear();
+    CHECK(press(W) == 0); /* 9: without the keyboard it sees nothing */
+    NOT_SAW("saw");
+    start(r, NULL, "test", "grab");
+    CHECK(d1mod_key(W, 1, 0) == 1);
+    clear();
+    d1mod_focus(0);
+    SAW("capture 0");
+    d1mod_focus(1);
+    CHECK(d1mod_key(W, 0, 0) == 0); /* forgotten */
+
+    /* 5: joining */
+    r = folder("join");
+    mod(r, "join", "mod.on('draw', () => { for (let i = 0; i < 50; i++) mod.join('made' + i, '\\u202e\\ud800\\u0000x'); });\n"
+                   "mod.on('net', m => { mod.log('r', mod.join(m.session + '\\u0000', m.invitation), mod.join(m.session, 'other'),\n"
+                   "  mod.join(m.session, m.invitation), mod.join(m.session, m.invitation)); });");
+    start(r, NULL, "test", "join");
+    frame(0.1);
+    NOT_SAW("join made");
+    net("{\"op\":\"join\",\"session\":\"s1\",\"invitation\":\"i1\"}");
+    frame(0.1);
+    SAW("log join: r false false true false");
+    clear();
+    net("{\"op\":\"join\",\"session\":\"s2\",\"invitation\":\"i2\"}");
+    frame(0.1);
+    NOT_SAW("join s2 i2"); /* too soon after the last */
+
+    /* 6: mods.json */
+    r = folder("files");
+    mod(r, "aa", "");
+    start(r, NULL, "test", "");
+    put(state, "{ damaged");
+    d1mod_set_on("aa", 1);
+    char path[700];
+    snprintf(path, sizeof path, "%s.damaged", state);
+    size_t n;
+    char* kept = d1os_read(path, 4096, &n);
+    CHECK(kept && !strcmp(kept, "{ damaged"));
+    free(kept);
+    CHECK(info("aa").running);
+    intptr_t lock = d1os_file_lock(state);
+    CHECK(lock >= 0);
+    clear();
+    d1mod_set_on("aa", 0);
+    SAW("mods.json is in use");
+    CHECK(info("aa").on);
+    d1os_file_unlock(lock);
+    d1mod_set_on("aa", 0);
+    CHECK(!info("aa").on);
+
+    /* 8: cut between characters, and names are cleaned */
+    char name[200] = "\"a\\u202e\\u3164\\u00ad\\udb40\\udc41", want[64] = "a";
+    for (int i = 0; i < 30; i++) strcat(name, "\xe3\x81\x82");
+    strcat(name, "\"");
+    for (int i = 0; i < 20; i++) strcat(want, "\xe3\x81\x82");
+    r = folder("names");
+    manifest_mod(r, "utf", manifest("utf", "name", name), "");
+    start(r, NULL, "test", "utf");
+    CHECK(!strcmp(info("utf").name, want));
+
+    /* 7 and 9: in the chat */
+    chat_start();
+    net(STATE);
+    line(1, "global", "Ada", "first");
+    line(1, "global", "Ada", "first");
+    net("{\"op\":\"line\",\"id\":1,\"ch\":\"global\",\"from\":\"Ada\",\"text\":\"after a restart\",\"t\":9}");
+    line(2, "global", "Ada", "wide        [Admin]:        gap\\u3164\\u00ad.");
+    char words[600] = "";
+    for (int i = 0; i < 40; i++) strcat(words, "word ");
+    line(3, "global", "Ada", words);
+    frame(0.1);
+    clear();
+    frame(0.1);
+    CHECK(count(" 48 Ada: first|") == 1);
+    SAW("Ada: after a restart|");
+    SAW("Ada: wide [Admin]: gap.|");
+    SAW(" 48 Ada: word");
+    SAW(" 66 word word"); /* the second row stands in by one letter's size */
+}
+
 int main(int argc, char** argv) {
     if (argc < 4) {
         fprintf(stderr, "usage: mods_test <mods folder> <scratch folder> <native/src/settings.c>\n");
@@ -722,6 +862,7 @@ int main(int argc, char** argv) {
     switching();
     documented();
     chat();
+    reviewed();
     d1mod_stop();
     printf("mods_test: %d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

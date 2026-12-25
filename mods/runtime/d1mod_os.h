@@ -5,6 +5,7 @@
 #define D1MOD_OS_H
 
 #include <stddef.h>
+#include <stdint.h>
 
 #define D1OS_PATH 1024
 
@@ -22,6 +23,11 @@ int d1os_kind(const char* path);
 int d1os_stat(const char* path, long long* size, long long* stamp);
 /* the whole file, zero-ended, to free(); NULL when unreadable or over max bytes (then *n > max) */
 char* d1os_read(const char* path, size_t max, size_t* n);
+/* holds path + ".lock" against every other process; below 0 when another kept it for a second */
+intptr_t d1os_file_lock(const char* path);
+void d1os_file_unlock(intptr_t lock);
+/* renames path to path + suffix */
+int d1os_keep(const char* path, const char* suffix);
 /* writes beside the file, then swaps it in */
 int d1os_replace(const char* path, const char* data, size_t n);
 /* calls fn with every folder (or link to one) in dir */
