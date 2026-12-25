@@ -2542,6 +2542,10 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         // sign-in past the client's investment timeout (lab run lg1: 34 s).
                                                                         let mut filled = Vec::new();
                                                                         for (i, (key, raw, name)) in items.into_iter().enumerate() {
+                                                                            if player_store::is_raw_element(key, &raw) {
+                                                                                warn!("      ⛔ inventory item {i}: {key:#018x} is not encoded; not served, the client would drop the connection");
+                                                                                continue;
+                                                                            }
                                                                             // A store item filled here is stored filled too, so the 801/802
                                                                             // handlers read the grid the client was served.
                                                                             let before = (name == "player store" && rewards::item_instance::grids_on_serve()).then(|| raw.clone());
@@ -2978,8 +2982,8 @@ fn inspect_summary(chr: &[u8], items: usize) -> String {
     )
 }
 
-/// The stored elements an inspect may send: an empty one fails the client's whole answer (pony, #1371), so it
-/// is dropped here and its slot is blanked like any other unsent item.
+/// The stored elements an inspect may send: an empty one fails the client's whole answer (pony, #1371), and an
+/// element that is not encoded ends the connection, so both are dropped here and the slot is blanked like any other unsent item.
 fn inspect_sendable(stored: Vec<(u64, Vec<u8>)>) -> Vec<(u64, Vec<u8>)> {
     stored
         .into_iter()
@@ -2987,7 +2991,11 @@ fn inspect_sendable(stored: Vec<(u64, Vec<u8>)>) -> Vec<(u64, Vec<u8>)> {
             if e.is_empty() {
                 warn!("      ⛔ INSPECT: stored item {soid:#018x} is empty; not sent, its slot is blanked");
             }
-            !e.is_empty()
+            let raw = player_store::is_raw_element(*soid, e);
+            if raw {
+                warn!("      ⛔ INSPECT: stored item {soid:#018x} is not encoded; not sent, its slot is blanked");
+            }
+            !e.is_empty() && !raw
         })
         .collect()
 }
@@ -7644,7 +7652,9 @@ mod character_lifecycle_dispatch_tests {
     #[test]
     fn inspect_skips_an_empty_stored_element_and_blanks_its_slot() {
         let (a, b) = (0xD100_0000_0000_0A01u64, 0xD100_0000_0000_0A02u64);
-        let stored = inspect_sendable(vec![(a, vec![1]), (b, vec![])]);
+        let mut raw = vec![0u8; rewards::item_instance::ELEMENT_BYTES];
+        raw[..8].copy_from_slice(&(b + 1).to_le_bytes());
+        let stored = inspect_sendable(vec![(a, vec![1]), (b, vec![]), (b + 1, raw)]);
         assert_eq!(stored, vec![(a, vec![1])]);
         let mut peer = vec![0u8; 2632];
         for i in 0..INSPECT_SLOTS {

@@ -133,7 +133,6 @@ static char g_mod_open[33];
 static D1ModSetting g_mod_set[32];
 static int g_mod_sets;
 static int g_mod_unsaved; // the last change could not be written
-static float g_mod_scroll;
 static void json_text(const char* s, char* out, size_t cap) {
     size_t n = 0;
     out[n++] = '"';
@@ -829,7 +828,7 @@ static void mod_settings(void) {
         }
     }
 }
-static void tab_mods(int area_h) {
+static void tab_mods(void) {
     static D1ModInfo list[64];
     if (!d1_mods_on()) {
         label_wrap("No mods: the game found no mods folder beside it.", COL_DIM);
@@ -838,18 +837,9 @@ static void tab_mods(int area_h) {
     int n = d1mod_list(list, 64);
     label("A mod is extra: each is off until you switch it on. Changes apply at once.", COL_DIM);
     label("These came with the game. Player-made mods come later.", COL_DIM);
-    if (g_mod_unsaved) label_wrap("Not saved: mods.json could not be written. The change lasts until you close the game.", COL_ACC);
+    if (g_mod_unsaved) label_wrap("Not saved: this change may be gone when you start the game again (mods.json could not be written).", COL_ACC);
     if (!n) { label("No mods found.", COL_DIM); return; }
-    // the list scrolls: it is drawn into its own strip of the panel
-    int top = cy + U(4), height = area_h - g_line - U(40) - top;
-    if (height < g_line) return;
-    u32* canvas = C;
-    int canvas_h = CH, mouse_y = my;
-    if (over(0, top, CW, height) && g_wheel != 0) g_mod_scroll -= g_wheel * (g_line + U(8)) * 2;
-    my = my >= top && my < top + height ? my - top : -10000;
-    C += (size_t)top * CW;
-    CH = height;
-    cy = -(int)g_mod_scroll;
+    cy += U(4);
     for (int i = 0; i < n && i < 64; i++) {
         D1ModInfo* m = &list[i];
         int open = !strcmp(g_mod_open, m->id), h = g_line + U(6);
@@ -869,12 +859,6 @@ static void tab_mods(int area_h) {
         mod_settings();
         cy += U(8);
     }
-    float max = cy + g_mod_scroll - height;
-    if (g_mod_scroll > max) g_mod_scroll = max;
-    if (g_mod_scroll < 0) g_mod_scroll = 0;
-    C = canvas;
-    CH = canvas_h;
-    my = mouse_y;
 }
 
 // ---- Tester: position, teleport, item manager ----
@@ -1155,6 +1139,31 @@ int d1_ui_showing(void) {
 }
 // Draws what is showing into buf (at most cap bytes), in the window's pixel format; returns the
 // number of rectangles to copy to the window image.
+// A tab drawn into its own strip of the panel, height pixels from the layout cursor on: what does not fit is
+// reached with the wheel, and nothing is drawn or clicked outside the strip.
+static void scrolled(void (*tab)(void), float* scroll, int height) {
+    u32* canvas = C;
+    int canvas_h = CH, mouse_y = my, top = cy;
+    if (height < g_line) return;
+    if (over(0, top, CW, height)) *scroll -= g_wheel * (g_line + U(8)) * 2;
+    if (*scroll < 0) *scroll = 0;
+    my = my >= top && my < top + height ? my - top : -10000;
+    C += (size_t)top * CW;
+    CH = height;
+    cy = -(int)*scroll;
+    tab();
+    int content = cy + (int)*scroll, most = content > height ? content - height : 0;
+    if (most) {
+        int bh = height * height / content, at = (int)*scroll > most ? most : (int)*scroll;
+        fill(cx + cw + U(10), 0, U(4), height, COL_W);
+        fill(cx + cw + U(10), (int)((float)at / most * (height - bh)), U(4), bh, COL_DIM);
+    }
+    if (*scroll > most) *scroll = (float)most;
+    C = canvas;
+    CH = canvas_h;
+    my = mouse_y;
+}
+
 int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, int max) {
     int open = d1_ui_open();
     D1Invite inv;
@@ -1234,18 +1243,12 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
             g_wait_bind = g_wait_mod = g_type_mod = -1;
         }
     cx = U(24); cw = pw - U(48); cy = ty + g_line + U(20);
-    switch (g_tab) {
-    case 0: tab_video(); break;
-    case 1: tab_mouse(); break;
-    case 2: tab_audio(); break;
-    case 3: tab_controls(ph); break;
-    case 4: tab_overlay(); break;
-    case 5: tab_mods(ph); break;
-    default: tab_tester(); break;
-    }
+    int by = ph - g_line - U(24), bh = g_line + U(8);  // the bottom row
+    static void (*const draw[])(void) = {tab_video, tab_mouse, tab_audio, NULL, tab_overlay, tab_mods, tab_tester};
+    static float scroll[7];
+    if (draw[g_tab]) scrolled(draw[g_tab], &scroll[g_tab], by - U(16) - cy);
+    else tab_controls(ph);  // scrolls its list under its own fixed rows
     g_wheel = 0;
-    // bottom row
-    int by = ph - g_line - U(24), bh = g_line + U(8);
     fill(0, by - U(12), pw, 1, COL_LINE);
     if (button_at(U(18), by, U(170), bh, g_exit_armed ? "Click to confirm" : "Exit game", g_exit_armed)) {
         if (g_exit_armed) g_exit_request = 1;  // the main thread exits

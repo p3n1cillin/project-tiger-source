@@ -19,7 +19,7 @@ const COLOUR = { fireteam: 0x5cb3ffff, global: 0xffffffff, whisper: 0xff80d5ff, 
 const SIZE = { Small: 15, Medium: 18, Large: 22 };
 const SHOWN = 6, KEPT = 200, FADE = 10, MAX = 200, COUNT_FROM = 160;
 // longer than anything the server writes: a longer one is dropped, as is anything of another shape
-const LONG = 2000, NAME = 100;
+const LONG = 800, NAME = 100;
 const isText = (v, max = LONG) => typeof v === 'string' && v.length <= max;
 const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isName = v => v === undefined || v === null || isText(v, NAME);
