@@ -55,6 +55,9 @@ pub struct ClientConfig {
     /// First two octets of the addresses the game uses between players (`<net>.0.N`); only with the
     /// `together` session. Another value lets two games share one PC (lab).
     pub peer_net: [u8; 2],
+    /// Where the player's Discord status is written (`D1_DISCORD_STATUS_FILE`). None: the server is
+    /// not asked for it.
+    pub status_file: Option<std::path::PathBuf>,
 }
 
 /// The address block the fork emulator's games talk to each other on.
@@ -520,6 +523,7 @@ async fn handshake(cfg: &ClientConfig, sink: &mut BoxSink, stream: &mut BoxStrea
         launcher_version: cfg.launcher_version.clone(),
         release: cfg.release.clone(),
         activity: cfg.activity,
+        status: cfg.status_file.is_some(),
     };
     if sink.send(WsOut::Text(serde_json::to_string(&hello).unwrap())).await.is_err() {
         return Handshake::Failed("send failed".into());
@@ -575,6 +579,8 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
     let mut backoff = 1u64;
     let mut announced = false;
     let mut busy_since: Option<tokio::time::Instant> = None;
+    // one writer across reconnects, so an unchanged status is not rewritten
+    let status = cfg.status_file.clone().map(crate::status::file_writer);
     loop {
         let attempt = async {
             let (mut sink, mut stream) = match connect(&cfg.url).await {
@@ -646,6 +652,9 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                     advertised.then_some(0),
                     peers.clone().map(PeerLink::Client),
                 );
+                if let Some(write) = &status {
+                    let _ = mux.on_status.set(write.clone());
+                }
                 // install the session before announcing it: a connection accepted after Ready must find it
                 let _ = cur_tx.send(Some(mux.clone()));
                 if peer.is_some() && peer != peer_told {
@@ -661,6 +670,9 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 }
                 let end = pump(mux, stream, sink, out_rx, None).await;
                 let _ = cur_tx.send(None);
+                if let Some(write) = &status {
+                    write(&[]); // nobody vouches for the activity now
+                }
                 tracing::warn!(%session, ?end, "relay session ended");
                 if let Some(why) = terminal(&end) {
                     return ClientError::Ended(why.into());
@@ -789,6 +801,7 @@ mod tests {
             activity: None,
             items_port: None,
             peer_net: DEFAULT_PEER_NET,
+            status_file: None,
         };
         (cfg, p)
     }

@@ -36,25 +36,37 @@ real rows, places and walk map. All of it stays on your computer, outside the re
 node tools/script-host/tools/export-bundles.mjs <your packages folder> <an export folder outside the repository>
 ```
 
-Set `D1_BUNDLES_DIR` to that export folder and start the sandbox again. A world's map is then one button on the page
-("Make the map"), or
+Set `D1_BUNDLES_DIR` to that export folder and start the sandbox again. A world's map and its level are then one button
+on the page ("Make the map"), or
 
 ```sh
 python tools/ps4_setup/d1-sandbox-map.py <world>
+python tools/ps4_setup/d1-sandbox-geometry.py <world>
 ```
 
-which needs Python and the variables named at the top of that file (`D1_NAV_PACKAGES` for your packages). Its unpacker
-is a Windows program by default; on Linux and macOS `D1_TIGER_UNPACK` names yours, and `D1_OODLE_DIR` the folder of its
-library. The page
-says in one line what is still missing. Maps and drafts are kept under `<user data>/ProjectTiger/sandbox`
-(`%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux, `~/Library/Application Support` on macOS); `D1_SANDBOX_DATA`
-moves that folder, `D1_SANDBOX_MAPS` or `--maps` the maps.
+The first makes the walk map and the places, the second the level itself (`<world>.glb`): the game's own buildings,
+terrain and rocks, one flat colour per material. A level takes some seconds and at most 60 MB. Where a world is larger,
+it uses the game's lower detail, then leaves out small pieces, then what is farthest from the walk map. Sky, water,
+decals, characters and placed objects are not in it. A colour is the average of the material's first
+colour texture; where that texture holds masks rather than colours, the surface is drawn a neutral grey-brown.
+
+| | Needs for the map | Needs for the level as well |
+|---|---|---|
+| Windows | Python, `D1_NAV_PACKAGES` (your packages), the unpacker `D1_TIGER_UNPACK`, `D1_OODLE_DIR` with `oo2core_3_win64.dll` | [Rust](https://rustup.rs/) |
+| Linux | the same, with an unpacker built for Linux and `liblinoodle3.so` in `D1_OODLE_DIR` | Rust |
+| macOS | the same, with an unpacker built for macOS | not possible yet: we know no Oodle library for macOS |
+
+The variables are described at the top of `d1-navmesh.py`. Without a level the 3D view shows the walk map, and the page
+says in one line why. Maps, levels and drafts are kept under `<user data>/ProjectTiger/sandbox` (`%LOCALAPPDATA%` on
+Windows, `~/.local/share` on Linux, `~/Library/Application Support` on macOS); `D1_SANDBOX_DATA` moves that folder,
+`D1_SANDBOX_MAPS` or `--maps` the maps. They are game data: never add them to the repository.
 
 ## Look at a mission
 
 Pick a world and **Open**. **Play** with **Auto player** on walks the mission by itself. In the 3D view drag to orbit,
 right-drag to look around, W A S D Q E to fly (Shift faster), F to centre on the selection; click walks there,
-Shift-click puts the player there. **Camera** follows the player, walks like the player or looks from above; **Cut
+Shift-click puts the player there (both by the walk map, also while only the level is shown). **Show** switches between
+the level, the walk map and both; **Area** shows one part of the world. **Camera** follows the player, walks like the player or looks from above; **Cut
 above** takes off roofs. The strip at the bottom is the mission as steps (**Go** plays up to one). On the right: what
 the scripts wait for, findings and the timeline. The lists on the left have a button for everything that can be done by
 hand.
@@ -79,7 +91,10 @@ node tools/script-host/tools/sandbox.mjs --world <world> --auto --json
 It prints one line per finding and a summary. `--from N` starts at step N, `--limit S` stops after S simulated seconds.
 
 **Export as mod** writes `<user data>/ProjectTiger/mods/<name>/` (`mod.json` and the mission's scripts) for your own
-This PC or local Test server. Nothing loads mission mods yet.
+This PC or local Test server. To play it there, start the server with `D1_SCRIPTS_MOD=<that folder>` in its
+environment (mission scripts on, as for any scripted activity): the mod's world then runs the mod's scripts, every other
+world its own. The script host says so in its log; a missing or broken mod leaves the normal scripts and says why.
+Shared hosted sets never load a mod. Not yet tried in a running game.
 
 ## Turn a change into a pull request
 

@@ -483,6 +483,16 @@ impl GroupLink {
         self.host
     }
 
+    /// The players of this member's fireteam in the instance, this one included (the Discord status).
+    pub fn fireteam_size(&self) -> usize {
+        let Some(host) = self.host else { return 1 };
+        let groups = self.lock();
+        let Some(g) = groups.get(host) else { return 1 };
+        let team = g.members().find(|m| m.conn == self.conn).map_or(0, Member::fireteam);
+        let n = g.members().filter(|m| team != 0 && m.fireteam() == team).count();
+        n.max(1)
+    }
+
     /// The startup request for `host` announced these peers ([`InstanceGroups::reserve`]).
     pub fn reserve_startup(&self, host: u64, peers: &[Identity]) {
         self.lock().reserve(host, peers, true);

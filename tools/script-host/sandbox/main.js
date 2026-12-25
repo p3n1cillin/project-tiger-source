@@ -66,7 +66,7 @@ function switchView() {
   const three = $("view").value === "3d" && Boolean(view3d);
   $("view3d").hidden = !three;
   $("map").hidden = three;
-  $("camera").disabled = !three;
+  for (const id of ["camera", "layer", "area"]) $(id).disabled = !three;
   app.redraw();
 }
 
@@ -79,9 +79,9 @@ async function setup(geometry = "none") {
   else if (!world) text = "";
   else if (!info.bundles) text = "No game data: missions run with stand-in rows and no 3D. Export your own copy (docs/SANDBOX.md), then start again with D1_BUNDLES_DIR set.";
   else if (!app.map) text = `No map for this world. Make it: python tools/ps4_setup/d1-sandbox-map.py ${world}`;
-  else if (geometry !== "level") text = info.geometry ? `No level geometry: walk map only. Make it: ${info.geometry.replace("WORLD", world)}` : "";
+  else if (geometry !== "level") text = app.note || (info.geometry ? `No level geometry: walk map only. Make it: ${info.geometry.replace("WORLD", world)}` : "");
   $("nomap").textContent = text;
-  $("makemap").hidden = !(world && info.bundles && !app.map);
+  $("makemap").hidden = !(world && info.bundles && (!app.map || (view3d && geometry !== "level")));
 }
 
 // ---- Updates --------------------------------------------------------------------------------------------------------
@@ -96,7 +96,13 @@ async function load() {
   if (app.state.world) $("world").value = app.state.world;
   drawList();
   panels();
-  await setup(view3d ? await view3d.load() : "none");
+  const geometry = view3d ? await view3d.load() : "none";
+  if (view3d) {
+    $("layer").value = view3d.layered() ? "level" : "walk";
+    view3d.choose("layer", $("layer").value);
+    $("area").replaceChildren(...["all", ...view3d.areas()].map((a) => el("option", { value: a, textContent: a === "all" ? "All" : a === "area_0" ? "shared" : a.replace("set_", "set ") })));
+  }
+  await setup(geometry);
   const { world, draft } = app.state;
   const shown = editor.mission?.draft;
   if (world && (shown?.world !== world || Boolean(draft) !== editor.editing || (draft && shown.name !== draft))) await openMission(world, draft ?? undefined);
@@ -160,12 +166,17 @@ $("copy").onclick = async () => {
 };
 $("view").onchange = switchView;
 $("camera").onchange = () => view3d.setMode($("camera").value);
+$("layer").onchange = () => view3d.choose("layer", $("layer").value);
+$("area").onchange = () => view3d.choose("area", $("area").value);
 $("slice").onchange = height;
 $("height").oninput = height;
 $("centre").onclick = () => (front() === view3d ? view3d.frame() : map2d.centre());
 $("makemap").onclick = async () => {
-  say("making the map from your game data; this takes a few minutes...");
-  if (await api("/api/make", { world: app.state.world })) await act("restart");
+  say("making the map and the level from your game data; this takes a few minutes...");
+  const answer = await api("/api/make", { world: app.state.world });
+  if (!answer) return;
+  app.note = answer.note ?? "";
+  await act("restart");
 };
 $("takeapart").onclick = async () => {
   const name = window.prompt("Name of the draft (a-z, 0-9, -)", `${app.state.world}-edit`.replaceAll("_", "-").slice(0, 32));

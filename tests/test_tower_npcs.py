@@ -48,9 +48,10 @@ class TowerNpcs(unittest.TestCase):
     def test_nobody_stands_where_the_recordings_have_nobody(self):
         table = ['0x80c7a31a\t0x8CC31436\t5\t1:39:11 1:41:11 1:44:11', '0x80c7a2ee\t0x19d43443\t6\t1:9:11 1:38:11']
         lines, _, squads = M.build(HAND.split('\n')[:-1], table)
-        self.assertEqual(squads, 1)
-        self.assertIn(f'0x8cc31436 0x1 39 1 1 {TAIL}', lines)
-        for row in ('0x8cc31436 0x1 41', '0x8cc31436 0x1 44', '0x19d43443 0x1 9', '0x19d43443 0x1 38'):
+        self.assertEqual(squads, 2)
+        for vendor in (39, 44):  # 44: Eris Morn
+            self.assertIn(f'0x8cc31436 0x1 {vendor} 1 1 {TAIL}', lines)
+        for row in ('0x8cc31436 0x1 41', '0x19d43443 0x1 9', '0x19d43443 0x1 38'):
             self.assertIn(f'{row} 1 1', lines)
 
     def test_tower_north_has_no_playtest_vendor_and_xur_only_on_his_weekend(self):

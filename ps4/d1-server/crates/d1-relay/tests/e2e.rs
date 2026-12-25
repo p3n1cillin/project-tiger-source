@@ -236,6 +236,7 @@ fn client_cfg(r: &Rig, key: &str) -> ClientConfig {
         activity: None,
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
+        status_file: None,
     }
 }
 
@@ -589,6 +590,7 @@ async fn sets_reuse_full_and_idle_stop() {
         launch_cmd: Some("exit 0".into()),
         stop_cmd: Some("exit 0".into()),
         store_root: std::env::temp_dir().join("d1relay-store-test"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-test"),
         ready_timeout: Duration::from_secs(10),
         idle_stop: Duration::from_secs(1),
@@ -1029,6 +1031,7 @@ async fn session_switch_restarts_the_set_in_the_same_slot() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-test2"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-test2"),
         ready_timeout: Duration::from_secs(10),
         idle_stop: Duration::from_secs(600),
@@ -1185,6 +1188,7 @@ async fn managed_core(
         launch_cmd: Some(launch),
         stop_cmd: Some(stop_cmd),
         store_root: std::env::temp_dir().join(format!("d1relay-store-{tag}")),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join(format!("d1relay-log-{tag}")),
         ready_timeout: Duration::from_secs(20),
         idle_stop: Duration::from_secs(600),
@@ -1310,6 +1314,7 @@ async fn other_install_gets_session_busy_after_the_wait_and_the_client_gives_up(
         activity: None,
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
+        status_file: None,
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
     let err = tokio::time::timeout(Duration::from_secs(30), client::run(cfg, tx)).await.unwrap();
@@ -1739,6 +1744,7 @@ fn plain_client_cfg(url: &str, port: u16) -> ClientConfig {
         activity: None,
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
+        status_file: None,
     }
 }
 
@@ -1886,6 +1892,7 @@ async fn a_session_arriving_while_a_set_is_dying_gets_a_fresh_set() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-dying"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-dying"),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -2123,6 +2130,7 @@ async fn a_set_marked_no_reuse_restarts_for_the_next_session() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-noreuse"),
+        seat_dir: std::env::temp_dir(),
         log_root: log_root.clone(),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -2346,6 +2354,7 @@ async fn a_changed_account_restarts_the_set_once_it_is_free() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-acct"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-acct"),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -2698,6 +2707,7 @@ async fn a_changed_activity_restarts_the_set_once_it_is_free() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-act"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-act"),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -3116,6 +3126,7 @@ fn peer_cfg(url: &str, install: &str, net: [u8; 2]) -> ClientConfig {
         activity: None,
         items_port: None,
         peer_net: net,
+        status_file: None,
     }
 }
 
@@ -3261,4 +3272,52 @@ async fn a_tester_named_like_a_shared_set_is_refused() {
             assert_eq!(raw_hello_as(&mut s, &mut st, key, session).await["error"], "unknown key", "{key} {session}");
         }
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shared_seat_is_vouched_on_shadnets_seat_port_only() {
+    // ShadNet (31313) and its seat listener (31317), moved up by one offset.
+    let (seats, plain, offset) = loop {
+        let base = free_port();
+        let Some(offset) = base.checked_sub(31313).filter(|_| base < u16::MAX - 4) else { continue };
+        let Ok(plain) = TcpListener::bind((ip(TARGET_LOOP), base)).await else { continue };
+        let Ok(seats) = TcpListener::bind((ip(TARGET_LOOP), base + 4)).await else { continue };
+        break (seats, plain, offset);
+    };
+    let keys_path = write_keys(&[(KEY, "alice")]);
+    let state = Arc::new(ServerState::new(
+        KeyStore::open(keys_path).unwrap(),
+        Arc::new(Allowlist { role0: RolePorts::default(), role1: RolePorts { tcp: vec![31313, 31317], udp: vec![] } }),
+        Sets::Static { slot: 1, targets: Targets { lab: ip(TARGET_LAB), loopback: ip(TARGET_LOOP), port_offset: offset } },
+        ServerLimits::default(),
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = server::serve(listener, state, std::future::pending::<()>()).await;
+    });
+
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    let ack = raw_hello_as(&mut sink, &mut stream, KEY, "together").await;
+    assert_eq!(ack["ok"], true, "{ack}");
+    let open = |id, port| Message::Binary(Frame::OpenTcp { id, role: 1, port }.encode().into());
+
+    // The client may not reach the seat port itself, even if a port list names it.
+    sink.send(open(1, 31317)).await.unwrap();
+    assert!(matches!(raw_frame(&mut stream).await, Frame::OpenResult { id: 1, status: 2 }));
+
+    sink.send(open(2, 31313)).await.unwrap();
+    let (mut s, _) = tokio::time::timeout(Duration::from_secs(10), seats.accept()).await.unwrap().unwrap();
+    let mut line = Vec::new();
+    while line.last() != Some(&b'\n') {
+        line.push(s.read_u8().await.unwrap());
+    }
+    let line: serde_json::Value = serde_json::from_slice(&line).unwrap();
+    assert_eq!((&line["name"], &line["tester"]), (&ack["player"], &serde_json::json!("alice")));
+
+    // A set without the listener is reached as before, with nothing in front.
+    drop(seats);
+    assert!(matches!(raw_frame(&mut stream).await, Frame::OpenResult { id: 2, status: 0 }));
+    sink.send(open(3, 31313)).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(20), plain.accept()).await.unwrap().unwrap();
 }

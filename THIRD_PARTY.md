@@ -14,6 +14,11 @@ in this repository. The settings generator is project code derived from the nati
   (`d1-new-guardian-defaults.py`); the 176-byte 56578 records and source digests are checked against
   owned content. Extraction reuses the existing oracle and tag-array reader; no gibbon code is copied.
 - [quicktag](https://github.com/v4nguard/quicktag): tag-format research reference.
+- [Charm](https://github.com/MontagueM/Charm) (GPL-3.0), by MontagueM and contributors: the source of
+  the knowledge of the Destiny 1 static map, vertex and terrain tag layouts that
+  `ps4/d1-server/crates/d1-pkg/src/world.rs` reads, with the terrain field notes of lizardpeter's
+  destiny-1 research. The reader is project code, checked against the owned 56578 packages; no code of
+  either is copied.
 - [Ghidra](https://github.com/NationalSecurityAgency/ghidra) (Apache-2.0), run headless on a
   [Temurin](https://adoptium.net/) JDK 25: decompiling the owned eboot (`tools/ps4_setup/d1-ghidra.ps1`);
   its project, which holds the game's code, stays outside the repository.
@@ -75,6 +80,14 @@ in this repository. The settings generator is project code derived from the nati
   (encounter titles and item hashes), labelled `community` wherever used.
 - Bungie's Destiny 1 manifest, as [DIM](https://github.com/DestinyItemManager/DIM) distributes it,
   and the mobile world database: a local input to `tools/ps4_setup/d1-activities-export.py`.
+
+## The chat's language filter (`ps4/d1-server/crates/d1-responder/src/chat.rs`)
+
+- [rustrict](https://github.com/finnbear/rustrict) 0.7.40 (MIT OR Apache-2.0, Finn Bear and contributors): the English
+  profanity filter, built into `d1-responder`.
+- [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
+  by Shutterstock, Inc. and contributors ([CC BY 4.0](ps4/fixtures/chat/words/LICENSE.txt)): the German, French, Spanish,
+  Portuguese, Italian, Polish and Dutch lists in `ps4/fixtures/chat/words/`, built into `d1-responder`.
 
 ## The one-click launcher (`tools/launcher/`)
 

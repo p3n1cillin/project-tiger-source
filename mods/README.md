@@ -17,7 +17,8 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
 
 ### Chat
 
-Text chat with your fireteam and everyone online, bottom left of the screen.
+Text chat with your fireteam and everyone online, on the right of the screen. A line fades after a few seconds; open the chat to read
+back. Slurs and threats are never sent. Swearing is; "Hide bad language" in F10 > Mods > Chat stars it out for you.
 
 | Key | Does |
 |---|---|
