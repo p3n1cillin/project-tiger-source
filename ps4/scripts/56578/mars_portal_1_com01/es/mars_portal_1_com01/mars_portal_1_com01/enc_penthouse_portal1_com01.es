@@ -358,11 +358,7 @@ def begin_penthouse():
 
 script sc_penthouse():
     place_group([sq_foyer_psion01, sq_foyer_psion02])
-    place_group([sq_foyer_cabal03])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
-    place_group([sq_foyer_cabal05])
-    sleep(2)  # read from recordings of the original: the spacing of one recording
-    place_group([sq_foyer_cabal04])
+    place_group([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05])
     sleep_until(group_dead([sq_foyer_psion01, sq_foyer_psion02]))
     sleep_until(group_dead([sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05]))
     fight([sq_gate03_cabal01, sq_gate03_psion03])

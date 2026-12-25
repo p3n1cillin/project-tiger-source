@@ -107,7 +107,6 @@ def begin_transit():
 
 script sc_transit():
     place_squads([forward_a_squad, forward_b_squad], [])
-    sleep_until_timeout(group_dead([forward_a_squad, forward_b_squad]), 13)  # read from recordings of the original: the spacing of one recording
     place_group([rear_squad])
     sleep_until(squads_dead([forward_a_squad, forward_b_squad], []))
     sleep_until(squads_dead([rear_squad], []))

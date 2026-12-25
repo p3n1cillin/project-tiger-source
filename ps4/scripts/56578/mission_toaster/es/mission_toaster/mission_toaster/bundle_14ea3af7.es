@@ -275,9 +275,8 @@ def begin_defence():
 # The squads in the eleven steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_defence():
     place_squads([guard1_squad, intruder1_squad], [])
-    place_group([guard2_squad, intruder2_squad])
     sleep(1)  # read from recordings of the original: the spacing of one recording
-    place_group([guard7_squad])
+    place_group([guard2_squad, guard7_squad, intruder2_squad])
     sleep_until(squads_dead([guard1_squad, intruder1_squad], []))
     sleep_until(squads_dead([guard2_squad, guard7_squad, intruder2_squad], []))
     place_squads([guard3_squad, guard4_squad], [])

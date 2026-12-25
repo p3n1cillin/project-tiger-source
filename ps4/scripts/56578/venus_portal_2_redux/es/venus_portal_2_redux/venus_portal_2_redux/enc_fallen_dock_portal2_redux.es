@@ -392,7 +392,6 @@ def begin_clear():
 
 script sc_clear():
     place_group([sq_fallen01, sq_fallen02])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_vex01, sq_vex02])
     place_group([sq_vex_top, sq_vex_snipers])
     sleep_until(group_dead([sq_fallen01, sq_fallen02]))

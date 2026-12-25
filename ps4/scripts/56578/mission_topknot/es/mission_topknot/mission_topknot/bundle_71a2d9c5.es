@@ -185,6 +185,7 @@ script sc_assault():
     place_group([hive_minion1_squad])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([hive_minion3_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([hive_minion4_squad])
     sleep_until(squads_dead([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], []))
     sleep_until(squads_dead([hive_minion1_squad], []))

@@ -160,6 +160,18 @@ script sc_fight():
     assert.deepEqual(bad, []);
   });
 
+  it("every spacing the step wrote belongs to a followed row", () => {
+    const bad = [];
+    for (const f of readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => f.endsWith(".es"))) {
+      for (const b of parsed(join(SCRIPTS, f)).blocks) {
+        (b.items ?? []).forEach((it, i) => {
+          if (it.gap && !placed.some(({ r, items }) => items === b.items && r.how === "together" && r.seconds >= it.gap && items.slice(i).some((x) => x.kind === "place" && x.squads.includes(r.later)))) bad.push(`${f}: ${it.gap}`);
+        });
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+
   it("the Kraken swarm arrives one by one: the dialogue waiting on its 13th squad comes about 12 s in", () => {
     const { items } = placed.find(({ r }) => r.world === "mission_destroyer" && r.later === "swarm_s13_squad");
     const at = (squad) => items.findIndex((it) => it.kind === "place" && it.squads.includes(squad));

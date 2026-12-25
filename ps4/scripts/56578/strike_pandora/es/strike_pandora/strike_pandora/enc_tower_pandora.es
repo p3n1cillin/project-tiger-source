@@ -384,6 +384,7 @@ script sc_taken():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_players_advanced.reset()
     place_group([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2])
+    sleep_until_timeout(group_dead([sq_right_shrieker, sq_left_shrieker, sq_sentinel2]), 9)  # read from recordings of the original: the spacing of one recording
     place_group([sq_thrall1])
     sleep_until_timeout(group_dead([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2]), 100)  # read from recordings of the original, one observation
     place_group([sq_balcony2])

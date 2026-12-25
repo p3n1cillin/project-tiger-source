@@ -154,9 +154,7 @@ script sc_den():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_bottom_hydra.reset()
     place_group([sq_entrance_fallen, sq_entrance_vex])
-    place_group([sq_bottom01, sq_bottom02, sq_snipers])
-    sleep_until_timeout(group_dead([sq_entrance_fallen, sq_entrance_vex]), 5)  # read from recordings of the original: the spacing of one recording
-    place_group([sq_bottom_fallen])
+    place_group([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers])
     sleep_until(group_dead([sq_entrance_fallen, sq_entrance_vex]))
     sleep_until(group_dead([sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers]))
     sleep_until(pt_bottom_hydra.is_triggered())
