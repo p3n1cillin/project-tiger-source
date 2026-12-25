@@ -317,3 +317,38 @@ build/check/fsr_test: src/fsr.c src/spirv.c
 build/check/%$(CHECK_SUFFIX): tools/%.c
 	@mkdir -p build/check
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG $(CHECK_WIN_FLAGS) $(CHECK_EXTRA) -o $@ $< $(CHECK_SOURCES) $(CHECK_LIBS) $(CHECK_WIN_LIBS) -lm
+
+# The mod runtime both games link (../mods/runtime), its headless host and its tests (make mods, and
+# part of make check). A copy of native/ on its own skips them.
+MODS := ../mods/runtime
+ifneq ($(wildcard $(MODS)/d1mod.c),)
+QJS := $(MODS)/third_party/quickjs-ng
+MOD_CFLAGS := -O2 -g -std=c11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -I$(MODS) -I$(QJS)
+MOD_LIBS := -pthread -lm $(if $(filter linux,$(CHECK_PLATFORM)),-ldl)
+MOD_OBJS := build/mods/d1mod.o build/mods/d1mod_os.o build/mods/quickjs.o
+MODRUN := build/mods/modrun$(CHECK_SUFFIX)
+MODS_TEST := build/mods/mods_test$(CHECK_SUFFIX)
+
+build/mods/quickjs.o: $(QJS)/quickjs-amalgam.c
+	@mkdir -p build/mods
+	$(CC) -O2 -g -std=gnu11 -w -D_GNU_SOURCE -c -o $@ $<
+build/mods/%.o: $(MODS)/%.c $(MODS)/d1mod.h $(MODS)/d1mod_os.h $(MODS)/d1mod_js.h
+	@mkdir -p build/mods
+	$(CC) $(MOD_CFLAGS) -c -o $@ $<
+$(MODRUN): $(MODS)/tools/modrun.c $(MOD_OBJS)
+	$(CC) $(MOD_CFLAGS) -o $@ $^ $(MOD_LIBS)
+$(MODS_TEST): $(MODS)/tests/mods_test.c $(MODS)/d1mod_js.h $(MOD_OBJS)
+	$(CC) $(MOD_CFLAGS) -o $@ $< $(MOD_OBJS) $(MOD_LIBS)
+
+.PHONY: mods run-mods
+mods: $(MODRUN)
+run-mods: $(MODS_TEST) $(MODRUN)
+	rm -rf build/mods/tmp
+	./$(MODS_TEST) ../mods build/mods/tmp src/settings.c
+	./$(MODRUN) ../mods/chat ../mods/chat/events.txt > build/mods/chat-session.txt
+else
+.PHONY: run-mods
+run-mods:
+	@echo "mods: skipped, ../mods is not here"
+endif
+check: run-mods
