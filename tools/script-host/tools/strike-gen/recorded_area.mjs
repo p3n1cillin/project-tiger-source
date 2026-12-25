@@ -6,6 +6,10 @@
 // [world, bundle, rows]; "name[]" is every index of a row family the export has. Only loose scenery (the families named
 // *dynamic* and can_dynamics, never the explosive ones) and what a finding names: nothing that arms, hurts, rewards, gives a
 // prompt or shuts a way is added here, the two hatch doors of Winter's Run excepted (shut until the defence is over).
+//
+// 35 more script worlds have rows of the same families and are not listed, as a world is listed only on its own recordings:
+// 14 have no recording, and in the recordings of the other 21 those rows are never made (none shows them made later than
+// the area's load). Many of their bundles are shared with listed worlds.
 
 export const AREA_OBJECTS = [
   ["act_cosmo_m0_5_hangar", 0xd7f68da0, "candy_dynamic_objects[]"],
@@ -108,4 +112,7 @@ export const AREA_OBJECTS = [
   ["venus_portal_2_redux", 0x29cbd99a, "loot_venus_baby_shat_1.dynamic_object_candy[]"],
   ["venus_portal_2_redux", 0xb63afda3, "candy_dynamic_objects[]"],
   ["venus_portal_2_redux", 0xcdf2d9b1, "phase_dock_defend_redux.o_fallen_door"],
+  ["venus_raid_1", 0x726e51de, "candy_dynamic_objects[]"],
+  ["venus_raid_1", 0xdaff45ea, "dynamic_object_candy[]"],
+  ["venus_raid_1", 0xe815dc7f, "dynamic_object_candy[]"],
 ];

@@ -70,9 +70,14 @@ hop_on ho_falling_throne
 encounter_handle enc_raid_bridge
 encounter_handle enc_raid_cavern
 int wait_seconds = 45      # open value: a party that leaves somebody behind goes on after this
+encounter_handle enc_warp_ruins_amb1
+encounter_handle enc_raid_throne
 
 @startup()
 script ss_venus_raid_1():
+    enc_raid_throne.make_area()
+    enc_raid_cavern.make_area()
+    enc_warp_ruins_amb1.make_area()
     print("script startup")
     ho_gaze_bridge.keep_all_players()
     ho_gaze_pit.keep_all_players()
