@@ -2300,7 +2300,7 @@ impl ActivityInstance {
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
         // a Private Match game type is also the playlist the client takes the mode from
-        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient(), std::env::var("D1_AH_OWN_RULES").as_deref() == Ok("1"));
+        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient(), own_rules());
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -4277,6 +4277,11 @@ fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>, am
     } else if own_rules {
         s.set_playlist(u16::MAX, 0);
     }
+}
+
+/// `D1_AH_OWN_RULES=1`, see [`name_playlist`].
+pub fn own_rules() -> bool {
+    std::env::var("D1_AH_OWN_RULES").as_deref() == Ok("1")
 }
 
 /// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`, or `ambient` is on and it is a patrol.

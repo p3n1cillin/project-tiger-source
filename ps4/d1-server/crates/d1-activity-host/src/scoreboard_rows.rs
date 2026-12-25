@@ -44,8 +44,7 @@
 //! list has a death counter. Their team lists start with `score`; the global list is unknown and
 //! left empty. `D1_AH_CRUCIBLE_COLUMNS` replaces them. Each raid has a definition of its own, with pages
 //! per encounter that pick the columns the screen shows ([`raid_columns`], [`raid_page`]). The client reads the
-//! definition of the activity **it** launched: where a remap published a raid for another launch, the raid's
-//! board goes out in the mission list.
+//! raid's own definition only with `D1_AH_OWN_RULES=1`; without it a raid's board goes out in the mission list.
 //!
 //! ## The lifetime's named values (`score_to_win`)
 //!
