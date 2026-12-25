@@ -2738,6 +2738,9 @@ impl ActivityInstance {
                     // refresh arm below calls. Do not apply a membership field here - the refresh
                     // rebuilds this object 0.37 s later and would zero it. See that function.
                     self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart());
+                    if self.restart_sent.is_none() {
+                        self.request_token = 0; // a new run counts its epochs from the first again
+                    }
                     if let Some(m) = self.build_membership(struct_image) {
                         self.published_membership = true;
                         out.push(AhPush::new(recipient, AhMessage::ReplicateMembership(m)));
@@ -3177,9 +3180,6 @@ impl ActivityInstance {
         let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state));
         if restart != self.restart_sent {
             self.restart_sent = restart;
-            if restart.is_none() {
-                self.request_token = 0; // the next run counts its epochs from the first again
-            }
             self.membership_dirty = true;
         }
         if !self.membership_dirty || !matches!(self.state, InstanceState::Live) {
