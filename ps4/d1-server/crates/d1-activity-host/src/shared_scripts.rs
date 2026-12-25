@@ -444,6 +444,11 @@ impl ScriptHandle {
         self.with(|s| s.bridge.player_row_sense(key, rows, now));
     }
 
+    /// See [`ScriptBridge::guest_joins`]: somebody plays along who is no member.
+    pub fn guest_joins(&self, key: [u8; 8]) {
+        self.with(|s| s.bridge.guest_joins(key));
+    }
+
     /// See [`ScriptBridge::sandbox`] (`D1_SANDBOX`).
     pub fn sandbox(&self, args: &[&str]) {
         self.with(|s| s.bridge.sandbox(args));

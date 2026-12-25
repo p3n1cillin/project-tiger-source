@@ -337,6 +337,9 @@ class NavMesh:
         height. A polygon counts if it is under (x, y) and within FLOOR_DZ of z (any height if z is None), else
         if it is within `snap` m in xy and no polygon is under the point. Empty if there is none."""
         found = []
+        box = self.__dict__.get('_box')
+        if box is None or len(box) != len(self.polys):                 # (what is further off than `snap` is not looked at edge by edge)
+            box = self._box = [(min(v[0] for v in p), min(v[1] for v in p), max(v[0] for v in p), max(v[1] for v in p)) for p in self.polys]
         reach = int(snap // CELL) + 1
         cx, cy = int(x // CELL), int(y // CELL)
         seen = set()
@@ -349,6 +352,9 @@ class NavMesh:
                         if i in seen:
                             continue
                         seen.add(i)
+                        q = box[i]
+                        if x < q[0] - snap or y < q[1] - snap or x > q[2] + snap or y > q[3] + snap:
+                            continue
                         poly = self.polys[i]
                         if self._inside(poly, x, y):
                             d, pt = 0.0, (x, y)
@@ -411,6 +417,9 @@ class NavMesh:
         a crossing is ('portal', a, b), ('link', from, to) or ('bridge', from, to)."""
         if start_poly == goal_poly:
             return [start_poly], [], math.dist(start_pt, goal_pt)
+        mids = self.__dict__.get('_mids')
+        if mids is None or len(mids) != len(self.adj):
+            mids = self._mids = [None] * len(self.adj)
         pos = {start_poly: start_pt}
         g = {start_poly: 0.0}
         prev = {}
@@ -428,9 +437,10 @@ class NavMesh:
                     out.append(p)
                     segs.append(seg)
                 return out[::-1], segs[::-1], gc
-            steps = [(nb, ('portal', a, b), tuple((a[k] + b[k]) / 2 for k in range(3))) for nb, a, b in self.adj[cur]]
-            steps += [(nb, (kind, a, b), b) for nb, a, b, kind in self.jump[cur]]
-            for nb, seg, m in steps:
+            steps = mids[cur]
+            if steps is None:
+                steps = mids[cur] = [(nb, ('portal', a, b), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)) for nb, a, b in self.adj[cur]]
+            for nb, seg, m in steps + [(nb, (kind, a, b), b) for nb, a, b, kind in self.jump[cur]] if self.jump[cur] else steps:
                 if nb in done:
                     continue
                 if seg[0] != 'portal':   # walk to the link's start, cross, continue from its end

@@ -218,6 +218,19 @@ It needs what the Vault needs (above), with your own files for `moon_raid_1`, an
 squads come from and where they stand. No place of the raid is written down in the code. The lamps of the Abyss have no tool yet: without them (`extra.route` in the places
 file) the bots stay beside you there.
 
+### In King's Fall, the Hall of Souls (`oryx.py`)
+
+In `raid_epiphany` the bots know the first part, the six statues. Two of them go for the Relics, one to each side, and each has somebody with him who clears his way, out
+and home again; the others hold the steps. At the statue the first waits for the second. Take a Relic yourself, and the bot that wanted it stays with the others. When all
+six hum they lead you to the Portal. In the parts after it they stay with you.
+
+A Relic is taken as the sword is: Square held, then the console's own request, from the bot's own body. The game says itself who has it. The raid's way in
+(`raid/raid_hands.mjs`) puts the bot's key on that report, and reports for him that he used the statue.
+
+It needs King's Fall's scripts and the host that goes with them, and your own files for `raid_epiphany`. Some Relics lie where nobody can walk. How to leap for them has no
+tool here yet: without it (`extra.leaps` in the places file: take-off, highest point, landing) no bot gets those: take them yourself. `CB_BOT_KEYS=1` gives every bot a
+name of its own; in a mission the host is then asked for a player bundle for each, so that what the raid puts on one player stays on the bot that earned it.
+
 What came with it for every mode:
 
 - **Eye height.** The bots' shots leave from the eye. How high that is was read once from your body when they started, and a Guardian who crouched just then sent every
@@ -256,6 +269,9 @@ Off unless you ask for them:
 | `CB_DAMAGE_TEAMS=1` | A new bot's damage goes out with its team, so its shots spare its own side. Unset: in the raid only; `0`: nowhere |
 | `CB_CRASHCATCH=1` | `crashcatch.py` keeps who called whom when the game ends (`_private/crashes`, the game's memory: it stays on your PC) |
 | `CB_AIMLOG=1` | What every bot's aim did with the game's own enemies (`_private/tmp/aimlog-*.csv.gz`) |
+
+What a run writes without being asked: in a raid, where everybody was once a second (`bodylab/teacher/bots-*.csv`, about 1 MB an hour, a new
+file each run; nothing removes them), and the walking map it worked out (`%LOCALAPPDATA%\matchmaking-bots`, one file per map; it can be deleted).
 
 All of it is 56578 only, unverified.
 
@@ -301,6 +317,7 @@ a row says otherwise.
 | Crash guards (`guard*.py`) | Each patches a client crash seen after bot rebuilds or in PvE. Each checks the 7-12 bytes it replaces (exactly the bytes its jump overwrites) and that its 14-byte trampoline slot is empty, and refuses to install otherwise. Build 56578 only, unverified. |
 | The Vault of Glass (`raid.py`) | One player with five bots, release 0.1.34 with a host of our own (22 Dec, emulator 0964f419): from the opening to the Gatekeepers' last waves. They hold the plates and the Confluxes, shoot Oracles, take part in the Templar's fight and carry the past's pillar. Still weak: slow at the Oracles, and they die more than a player would. Not seen: Atheon. |
 | Crota's End (`crota.py`) | One player with five bots, release 0.1.34 with a host of our own (emulator 0964f419), started at the bridge: the bridge, the hall and Ir Yut's part to their ends. Every bot picked a sword up by itself and came over; the Gatekeepers died by the sword. Crota was fought and not beaten. Weak: they took long to find a place from which they see Ir Yut's Wizards, and broke Crota's shield at the wrong moment. The Hellmouth and the Abyss: played with an earlier state; there the bots fell off edges and were late at the lamps. |
+| King's Fall, the Hall of Souls (`oryx.py`) | One player with bots, release 0.1.38 with a host of our own (24 Dec), build 56578; the bots' files were an earlier state of these. Bots took Relics by themselves, a second after they came to one. One was carried home to its statue; the second did not come in time, and no statue has been finished with Relics the game itself gave them. Weak: a Phalanx throws a bearer off the bridge, and the brains once stood still for half a minute. |
 
 ## Where help is wanted
 
@@ -322,9 +339,10 @@ a row says otherwise.
 | `bodylab/holds.py` | Which places of a raid want holding now (mod.json `holds`), from the script host's call trace and your own volume tables |
 | `bodylab/raid.py`, `bodylab/eyes.py` | The Vault of Glass: one job per bot for each part; where an Oracle can be seen from |
 | `bodylab/crota.py` | Crota's End: one job per bot for each part |
-| `bodylab/hands.py`, `bodylab/carry.py` | A bot picks up a sword, carries it and hits with it; which swords the game has, and in whose hands |
+| `bodylab/oryx.py` | King's Fall: the Hall of Souls |
+| `bodylab/hands.py`, `bodylab/carry.py` | A bot picks up a sword or a Relic, carries it, hits with it and leaps; which of them the game has, and in whose hands |
 | `bodylab/sightmap.py` | The walking map as a picture: what stands between two places |
-| `raid/sidecar.mjs`, `raid/raid_state.mjs`, `raid/raid_people.mjs` | The raid's way in: the project's script sidecar with the bots' view of the raid, the volumes' counts and the party's death |
+| `raid/sidecar.mjs`, `raid/raid_state.mjs`, `raid/raid_people.mjs`, `raid/raid_hands.mjs` | The raid's way in: the project's script sidecar with the bots' view of the raid, the volumes' counts, who carries what and the party's death |
 | `raid/bundletags.py`, `raid/raid_places.py`, `raid/point_sets.py`, `raid/nav_from_packages.py`, `raid/bundle_volumes.py` | Your own places, patrol ways and walking map out of your packages |
 | `bodylab/bodyops.c`, `bodylab/bodyops.py` | Writes into bodies, made by the game's own thread between two frames. The second carries the first compiled; `tests/test_crucible_bots_bodyops.py` runs both on a made-up world and compares |
 | `bodylab/guardcac.py`, `bodylab/crashcatch.py` | A guard for a crash at an area change; who called whom when the game ends (`CB_CRASHCATCH=1`) |

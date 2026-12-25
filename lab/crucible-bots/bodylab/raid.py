@@ -39,9 +39,11 @@ import eyes as eyes_
 import hands as hands_
 import sightmap
 
-WORLDS = ('venus_raid_1', 'moon_raid_1')
+WORLDS = ('venus_raid_1', 'moon_raid_1', 'raid_epiphany')
 POLL_S = 0.25
 STALE_S = 15.0           # the sidecar writes at least every 2 s while the raid runs
+UNDER_M, UNDER_S = 5.0, 4.0     # m a bot is under its place (or over it) and s it stays there before it is put there
+SUNK_M, SUNK_S = 40.0, 3.0      # m under the lowest floor round about, and s it lives down there: out of the place it is in
 NOTES = ('do', 're', 'mi', 'fa', 'so', 'la', 'ti')
 GORGON_SEES_M = 24.0     # (without the walking map:) a Gorgon nearer than this with nothing between counts as able to see
 SIDES = ('past', 'future')
@@ -97,7 +99,13 @@ class Raid:
             none = crota_.learn(self.obj, self.vol)
             if none:
                 say(f"raid: the places file has no {', '.join(none)}: make it again (raid/raid_places.py)")
+        elif world == oryx_.WORLD and self.obj:
+            none = oryx_.learn(self)
+            if none:
+                say(f"raid: the places file has no {', '.join(none)}: make it again (raid/raid_places.py)")
+                self.obj = {}    # (as with no places file at all: they stay with you)
         self.hands = hands_.Hands(self)          # what the bots pick up, carry and hit with
+        self.leaps = world == oryx_.WORLD        # (its ways go up steps that nobody walks: hands.hop)
         self.keep = {}           # (what is known for longer than one part)
         self.brains, self.game, self.live = [], None, []
         self.picture = None      # (the walking map as a picture: sightmap.py)
@@ -126,7 +134,7 @@ class Raid:
         self.you, self.last = None, None         # where you are; where you were last (you are down)
         self.now = 0.0
         self.said = {}
-        self.rooms, self.floors, self.ways = {}, {}, {}
+        self.rooms, self.floors, self.ways, self.lows = {}, {}, {}, {}
         self.no_floor = []       # places where the walking map has floor and the game has none (fell_through)
         self.pose, self.lasts = {}, {}           # where the bots are; where each was last (it fell)
         self.watch, self.sight, self.asked, self.asking, self.places = None, None, {}, [], {}      # (take_cover)
@@ -277,7 +285,7 @@ class Raid:
             if self.part is None or self.part[0] != phase:
                 self.say(f'raid: {phase}: {fn.__doc__.strip().splitlines()[0]}')
             self.part, self.mem, self.shun = part, {'t0': now}, ()
-            for x in (self.hands.jobs, self.hands.has, self.hands.done):
+            for x in (self.hands.jobs, self.hands.has, self.hands.done, self.hands.air):
                 x.clear()
         self.on = True
         self.brains, self.game = brains, (brains[0].g if brains else None)
@@ -288,6 +296,7 @@ class Raid:
         self.new = {}
         self.targets_up = {}
         self.open_eyes(phase)
+        self.say_names(now)
         if phase in CARRIED:
             self.hands.look(now)
         fn(self)
@@ -306,6 +315,22 @@ class Raid:
             if was is None or (was['job'], was.get('why')) != (o['job'], o.get('why')):
                 self.tell(i, o, now)
         self.orders = self.new
+        if getattr(self.B, 'TRACK', None):
+            self.track(now)
+
+    def track(self, now):
+        """Where everybody is, once a second, with what he is about: for the reading of a raid afterwards (teacher/bots-*.csv)."""
+        if now - getattr(self, 'track_t', -9.0) < 1.0:
+            return
+        self.track_t = now
+        try:
+            with open(self.B.TRACK, 'a', encoding='utf-8') as f:
+                for i, p in [(0, self.you)] * (self.you is not None) + sorted(self.pose.items()):
+                    o = self.orders.get(i) or {}
+                    s = (self.mem.get('fetch') or {}).get(i) or {} if isinstance(self.mem.get('fetch'), dict) else {}
+                    f.write(f"{time.strftime('%H:%M:%S')},{i},{p[0]:.1f},{p[1]:.1f},{p[2]:.1f},{o.get('job', '')},{str(o.get('why', '')).replace(',', ';')[:48]},{s.get('step', '') if isinstance(s, dict) else ''}\n")
+        except OSError:
+            self.B.TRACK = None
 
     def drop_targets(self, keep):
         for k in [k for k in self.B.ENEMIES if k[0] == 'o' and k[1] not in keep]:
@@ -329,6 +354,46 @@ class Raid:
 
     def order(self, i, job, **more):
         self.new[i] = {'job': job, **more}
+
+    def say_names(self, now):
+        """Once a run, for the log: whom the game knows by name (phantom.names; only looked at). What the raid puts on one player goes by it.
+
+        With CB_BOT_KEYS=1 every bot has a name of his own (phantom.own_names). The host is asked for a player bundle for each, and the game's own
+        table says whether it has tied them together. keep['named']: True, then what the raid puts on one player (the Brands, Golgoroth's Gaze, being torn out, the auras) goes
+        to the bot that earned it; False, then it goes to you, as it did before (the raid's way in reads it from bot-poses.json)."""
+        k = self.keep.setdefault('names', {'since': now})
+        if not self.live or now - k['since'] < 25.0:
+            return
+        try:
+            import phantom
+            if 'said' not in k:
+                k['said'] = True
+                self.say('raid: names in the game: ' + phantom.names(self.game))
+            if not k.setdefault('own', phantom.own_names()):
+                return
+            if 'asked' not in k:
+                k['asked'], k['next'] = now, now + 4.0
+                self.B.match_join([b.i for b in self.brains], self.say, True)
+                return
+            if now < k['next']:
+                return
+            ties = phantom.ties(self.game)
+            lost = [b.i for b in self.live if None in ties.get(b.i, (None, None))]
+            k['next'] = now + (4.0 if lost else 15.0)
+            k['bad'] = k.get('bad', 0) + 1 if lost else 0
+            if lost and now - k.setdefault('again', k['asked']) > 20.0:       # (the raid was started anew, or its scripts did not run yet when they were named: once more)
+                k['again'] = now
+                self.B.match_join([b.i for b in self.brains], self.say, True)
+            if not lost and self.keep.get('named') is not True:
+                self.keep['named'] = True
+                self.say('raid: the game knows every bot by his own name now: what the raid puts on one of them stays on him. ' + phantom.names(self.game))
+            elif k['bad'] >= 4 and self.keep.get('named') is not False:
+                self.keep['named'] = False
+                self.say(f'raid: the game does not know bots {lost} by their own names: what the raid puts on them goes to you, as before. ' + phantom.names(self.game))
+        except Exception as e:  # noqa: BLE001
+            if 'failed' not in k:
+                k['failed'] = True
+                self.say(f'raid: names in the game: not read ({type(e).__name__}: {e})')
 
     def free(self):
         """The bots with no job yet that are not standing somewhere for the script nor picking somebody up."""
@@ -715,7 +780,7 @@ class Raid:
     def must(self, i):
         """An Oracle is up and it is this bot's: nothing else counts (no cover, no other enemy, no way back)."""
         o = self.orders.get(i) or {}
-        return self.on and (o.get('job') == 'shoot' or bool(o.get('full')))
+        return self.on and (o.get('job') == 'shoot' or bool(o.get('full') or o.get('must')))
 
     def full(self, i):
         """Ten seconds to kill a Gorgon: no reload in them (the bots' own cheat, only here)."""
@@ -801,7 +866,7 @@ class Raid:
             if self.you is None:
                 return None
             return self.to_you() if d2(me, self.you) > max(5.0, o.get('r', 9.0) * 0.7) else None
-        if o['job'] in ('hold', 'sword', 'line'):
+        if o['job'] in ('hold', 'sword', 'line', 'carry'):
             return False                                     # (its place is a hold: the brain takes it there; or steer() has it)
         if o['job'] == 'still':
             return None
@@ -869,6 +934,8 @@ class Raid:
         job = o['job']
         if job in ('sword', 'line'):
             return None
+        if job == 'carry':
+            return 0.0, 0.0                                  # (its hands have it: steer())
         if job == 'still':
             return 0.0, 0.0
         if o.get('cover'):                                 # out of the Templar's sight: there, and no further than two metres from it
@@ -948,7 +1015,12 @@ class Raid:
 
     def steer(self, b, me, now):
         """The whole step of a bot that has work for its hands (hands.py), or None: then the brain does what it does."""
-        if not self.on or b.i not in self.orders or b.revive_job():
+        if not self.on:
+            return None
+        if b.gets_you_up():                                    # (you may lie where only a leap leads)
+            to = self.hands.bound(b, me) if getattr(self.B.NAV, 'leaps', None) else None
+            return self.hands.over(b, me, to, now) if to is not None and (b.i in self.hands.air or math.dist(me[:3], to) > 3.0) else None
+        if b.i not in self.orders or b.revive_job():
             return None
         fn = STEER.get(self.part[0])
         return fn(self, b, me, now) if fn else self.hands.work(b, me, now)
@@ -958,7 +1030,7 @@ class Raid:
         nav = self.B.NAV
         if getattr(nav, 'nm', None) is None:
             return d2(a, b)
-        key = (round(a[0]), round(a[1]), round(b[0]), round(b[1]))
+        key = (round(a[0]), round(a[1]), round(a[2] / 3.0), round(b[0]), round(b[1]), round(b[2] / 3.0))      # (there are floors above floors)
         got = self.ways.get(key)
         if got is None:
             pth = nav.path(a, b)
@@ -976,6 +1048,10 @@ class Raid:
         n = max(1, int(d2(a, b) / 0.6))
         return all(nm.locate_all(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, a[2] + (b[2] - a[2]) * k / n, 0.35, 1) for k in range(1, n))
 
+    def needed(self, i):
+        """It must not leave its place, not even to get you up (whoever holds a Totem)."""
+        return self.on and bool((self.orders.get(i) or {}).get('keep'))
+
     def burst(self, i):
         """Everything it has, now: heavy and super."""
         return self.on and bool((self.orders.get(i) or {}).get('burst'))
@@ -988,7 +1064,7 @@ class Raid:
         """Is there a way for a bot to walk to where you fell? Not into another time, and not into the abyss."""
         if not self.on:
             return True
-        if self.side(a) != self.side(b) or d2(a, b) > 160.0 or crota_.apart(self, a, b):
+        if self.side(a) != self.side(b) or d2(a, b) > 160.0 or raid_of(self).apart(self, a, b):
             return False
         return self.part[0] != 'throne_phase00' or abs(a[2] - b[2]) < 8.0
 
@@ -998,8 +1074,8 @@ class Raid:
         you in the past nobody could open the gate again)."""
         if not self.on:
             return you
-        if self.part[0] in crota_.PARTS:
-            return crota_.comes_back(self, i, you)
+        if self.part[0] in crota_.PARTS or self.part[0] in oryx_.PARTS:
+            return raid_of(self).comes_back(self, i, you)
         # Atheon's Oracles still sing in the time it was sent to: back there (one bot alone does not get them all)
         cast, away = self.st.get('cast') or {}, self.mem.get('sent') or []
         s = cast.get('what')
@@ -1014,16 +1090,38 @@ class Raid:
         return self.floor(gate) if gate and ((fell and self.side(fell) == 'present') or not out) else you
 
     def may_be(self, p):
-        """May somebody be put there now? Not behind a door that is shut, nor before a wall that stands (the walking map knows neither)."""
-        fn = getattr(crota_, 'may_be', None) if self.on and self.part[0] in crota_.PARTS else None
+        """May somebody be put there now? Not behind a door that is shut, nor before a wall of it that stands (the walking map knows neither)."""
+        fn = getattr(raid_of(self), 'may_be', None) if self.on and (self.part[0] in crota_.PARTS or self.part[0] in oryx_.PARTS) else None
         return fn(self, p) if fn else True
+
+    def sunk(self, p):
+        """Is this far under every floor round about? Some places have ground far below on which a dropped bot
+        lives on, and nobody finds a way back from there."""
+        nm = getattr(self.B.NAV, 'nm', None)
+        if nm is None or p is None:
+            return False
+        cell = (int(p[0] // 16), int(p[1] // 16))
+        got = self.lows.get(cell)
+        if got is None or got[0] is not nm:
+            z = [c[2] for c in nm.cent if abs(c[0] - p[0]) < 60.0 and abs(c[1] - p[1]) < 60.0]
+            got = self.lows[cell] = (nm, min(z) if z else None)
+        return got[1] is not None and p[2] < got[1] - SUNK_M
 
     def catchup(self, i, me, now):
         """None: the brain's own catch-up; False: leave it where it is; a place: put it beside that now."""
         if not self.on:
             return None
+        deep = self.mem.setdefault('sunk', {})
+        if self.sunk(me):
+            if now - deep.setdefault(i, now) < SUNK_S:               # (whoever falls to his death is dead by then)
+                return False
+            deep.pop(i)
+            to = self.comes_back(i, self.you if not self.sunk(self.you) else None)
+            self.say(f'raid: bot {i} is alive {-me[2]:.0f} m under it all: back up')
+            return self.floor(to) if to is not None else False
+        deep.pop(i, None)
         o = self.orders.get(i) or {}
-        if o.get('job') in ('sword', 'line'):
+        if o.get('job') in ('sword', 'line', 'carry'):
             return False
         if 'put' in o or o.get('job') not in ('guard', 'stand', 'shoot'):
             return o.get('put')
@@ -1034,6 +1132,20 @@ class Raid:
         d = d2(me, at) if at else 0.0
         if d > (150.0 if o.get('own') else 90.0):         # another room: nobody walks that
             return at
+        to = o.get('at')
+        tries = self.mem.setdefault('under', {})
+        spot = (i, round(to[0]), round(to[1])) if to else None
+        if to and d2(me, to) < 5.0 and abs(me[2] - to[2]) > UNDER_M and tries.get(spot, 0) < 2:      # (twice: should the game have no floor at that height, it stays where it is)
+            # right under its place, or over it: it thinks it is there and does not move
+            if w is None or w[0] != 'under' or now - w[3] > 2.0:
+                way[i] = ['under', d, now, now]
+                return False
+            w[3] = now
+            if now - w[2] < UNDER_S:
+                return False
+            way.pop(i)
+            tries[spot] = tries.get(spot, 0) + 1
+            return to
         if d >= 14.0:                                     # (a way round leads away from the place at first)
             d = self.way(me, at)
         key = (o['job'], o.get('why'))
@@ -2314,3 +2426,18 @@ BIAS.update(crota_.BIAS)
 SHELTERED.update(crota_.PARTS)
 STEER = dict(crota_.STEER)       # who has a bot's hands in a part; the others: hands.py's plain pick-up
 CARRIED = {'throne_phase02', crota_.L, crota_.F}       # the parts where something is picked up and carried (hands.look reads it from the game there)
+
+
+# ---- King's Fall (oryx.py) ------------------------------------------------------------------------------------------------
+import oryx as oryx_  # noqa: E402
+
+PARTS.update(oryx_.PARTS)
+BIAS.update(oryx_.BIAS)
+SHELTERED.update(oryx_.PARTS)
+STEER.update(oryx_.STEER)
+CARRIED |= oryx_.CARRIED
+
+
+def raid_of(r):
+    """The file that knows the raid this part belongs to."""
+    return oryx_ if r.part and r.part[0] in oryx_.PARTS else crota_

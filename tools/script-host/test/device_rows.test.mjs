@@ -83,5 +83,10 @@ describe("the Coming War's Taken doors are device rows", { skip }, () => {
     assert.equal(verb(36, "get_device_position"), 0);
     verb(36, "set_device_position", 1);
     assert.deepEqual(stateOf(36), { position: 1, revision: 3 });
+    // Snapped: the same change, and it says so; the next command moves there again.
+    verb(36, "snap_device_position", 0.3);
+    assert.deepEqual(stateOf(36), { position: 0.3, revision: 4, snap: true });
+    verb(36, "set_device_position", 1);
+    assert.deepEqual(stateOf(36), { position: 1, revision: 5 });
   });
 });

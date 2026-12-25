@@ -189,12 +189,31 @@ pub enum HostMsg {
     Players { players: Vec<PlayerInfo> },
     PlayerSpawned { key: String },
     PlayerDied { key: String },
-    Trigger { bundle: u32, type_index: i16 },
+    /// `key`: whose console it was that tripped it; the report's body has the player's record before the trigger's name.
+    Trigger {
+        bundle: u32,
+        type_index: i16,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+    },
     CinematicFinished { bundle: u32, type_index: i16 },
     CinematicSkipped { bundle: u32, type_index: i16, key: String },
-    Incident { id: u32, name_hash: u32 },
-    /// `D1_AH_SCRIPTS_INTERACTABLE`: the client used interactable objects, by identifier hash.
-    Interaction { names: Vec<u32> },
+    /// `key`: the player the report is about, where its body names one (body selector 3: "picked up a Relic").
+    Incident {
+        id: u32,
+        name_hash: u32,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+    },
+    /// `D1_AH_SCRIPTS_INTERACTABLE`: the client used interactable objects, by identifier hash. An object without one is named
+    /// by nothing but its place (`at`) and by who used it (`key`): the sidecar finds it among those the scripts have enabled.
+    Interaction {
+        names: Vec<u32>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        at: Option<[f32; 3]>,
+    },
     /// The client's pickup incident carried an enabled loot row's material.
     Loot { materials: Vec<u32> },
     SquadAlive { bundle: u32, type_index: i16, count: i32 },
@@ -207,6 +226,8 @@ pub enum HostMsg {
     SquadAtArea { bundle: u32, type_index: i16, count: i32 },
     /// `D1_AH_SCRIPTS_SQUAD_GENERATION`: a member of the squad has seen somebody.
     SquadEngaged { bundle: u32, type_index: i16, engaged: bool },
+    /// The squad a squad's members were told to put down (`<squad>.drop_squad`): the client took drop `drop_id`, or is done.
+    SquadDropAck { bundle: u32, type_index: i16, drop_id: i32, in_progress: bool },
     /// `D1_AH_SCRIPTS_HOP_ONS`: a hop-on's effect is on something, or no longer on anything.
     HopOn { bundle: u32, type_index: i16, active: bool },
     /// `D1_AH_SCRIPTS_OBJECT_STATES`: an object the scripts made stands in the client's world, or stopped standing.
@@ -236,9 +257,16 @@ pub enum HostMsg {
     /// `D1_AH_SCRIPTS_MEMBER_STATES`: how much health a named member's unit has left, 0 to 1 (`+0x3C` of the same report); only
     /// of the unit that stands.
     ActorHealth { bundle: u32, type_index: i16, fraction: f32 },
+    /// The same of its second health (`+0x40`), with the row knobs: a shield's, or that of a boss' part which can be hurt by
+    /// itself.
+    ActorShield { bundle: u32, type_index: i16, fraction: f32 },
     /// `D1_AH_SCRIPTS_MEMBER_STATES`: the drop a named member's unit took from its row (`+0x30` of the same report) and whether
     /// it is still at it (`+0x34`); only of the unit that stands.
     ActorDropAck { bundle: u32, type_index: i16, drop_id: i32, in_progress: bool },
+    /// `D1_AH_SCRIPTS_MEMBER_STATES`, with the row knobs: which of the up to four events its row asks for have come to a named
+    /// member (`+0x2C` of the same report, a bit each), and for which of the row's numbers (`+0x1C`); only of the unit that
+    /// stands.
+    ActorEvents { bundle: u32, type_index: i16, counts: [i32; 4], fired: u8 },
     /// `D1_AH_SCRIPTS_MEMBER_STATES`: a passenger seat's B (udt 6 kind 0x25, `0x8080228D`): the generation the client committed
     /// and the passenger it holds (`null`: none).
     PassengerState { bundle: u32, type_index: i16, generation: i32, passenger: Option<serde_json::Value> },
@@ -283,12 +311,22 @@ pub fn player_monitor_knob() -> bool {
     std::env::var("D1_AH_SCRIPTS_PLAYER_MONITOR").is_ok_and(|v| v.trim() == "1")
 }
 
-/// The health (0 to 1, in steps of 1/14) in the report of a member that was made; nothing when it says the same as `last`,
-/// the incarnation and health read before. Seen on Skolas: 1 (left out) while he stood unhurt, 0.964 after the first hits.
+/// The numbers of the up to four events a named member's row asks for, as its unit holds them, and a bit for each that has come.
+fn member_events(image: &[u8]) -> ([i32; 4], u8) {
+    let i32_at = |at: usize| image.get(at..at + 4).map_or(0, |s| i32::from_le_bytes(s.try_into().unwrap()));
+    ([0x1C, 0x20, 0x24, 0x28].map(i32_at), (i32_at(0x2C) & 0xF) as u8)
+}
+
+/// Where a member's report has its health, and its second one.
+const MEMBER_HEALTH: usize = 0x3C;
+const MEMBER_SHIELD: usize = 0x40;
+
+/// The health `at` that place (0 to 1, in steps of 1/14) in the report of a member that was made; nothing when it says the same
+/// as `last`, the incarnation and health read before. Seen on Skolas: 1 (left out) while he stood unhurt, 0.964 after the first hits.
 /// A new incarnation that reads exactly as the old one did left its health out: the value is the old one's, and it is unhurt.
-fn member_health(image: &[u8], last: &mut Option<(i32, f32)>) -> Option<f32> {
+fn member_health(image: &[u8], at: usize, last: &mut Option<(i32, f32)>) -> Option<f32> {
     let applied = i32::from_le_bytes(image.get(0..4)?.try_into().ok()?);
-    let health = f32::from_le_bytes(image.get(0x3C..0x40)?.try_into().ok()?);
+    let health = f32::from_le_bytes(image.get(at..at + 4)?.try_into().ok()?);
     if applied <= 0 || !(0.0..=1.0).contains(&health) || *last == Some((applied, health)) {
         return None;
     }
@@ -714,7 +752,21 @@ pub enum SidecarMsg {
         #[serde(default)]
         region: Option<u32>,
     },
-    ActivityFlag { hash: u32, active: bool },
+    /// With `player` (a key as the host sends them) the flag is that player's alone, else every player's.
+    ActivityFlag {
+        hash: u32,
+        active: bool,
+        #[serde(default)]
+        player: Option<String>,
+    },
+    /// The scripts have the host say an incident of the game's own: a line of the feed ("The Spire is forming"). The live
+    /// mission hosts sent theirs with the head alone ([`incident_head`]; seen in one recorded raid).
+    /// With `player` it is a line about him ("picked up a Relic"), with his record in it (body selector 3).
+    Announce {
+        name_hash: u32,
+        #[serde(default)]
+        player: Option<String>,
+    },
     /// The answer to `event_start` / `event_stop`: `started`, `stopped` or `refused`.
     Event {
         bundle: u32,
@@ -2235,6 +2287,8 @@ struct Run {
     /// The named spawn points the scripts bring the party back to, the slice set and the name's hash, or that they took them
     /// away; `None` while they never said (the row's two words are then left alone).
     respawn_point: Option<Option<(u32, u32)>>,
+    /// Where the scripts want the party while an encounter runs, in the same way.
+    quarantine: Option<Option<crate::row_encoders::Quarantine>>,
     complete: bool,
     ended: bool,
     rewarded: bool,
@@ -2267,6 +2321,8 @@ struct Run {
     devices_armed: std::collections::HashSet<RowKey>,
     /// `D1_AH_SCRIPTS_INTERACTABLE`: the activity flags the scripts hold raised, in raise order.
     activity_flags: Vec<u32>,
+    /// The flags one player holds alone, by its key as the sidecar knows it.
+    player_flags: HashMap<String, Vec<u32>>,
     unsupported: std::collections::HashSet<String>,
     /// The lifetime changed and no frame has carried it yet.
     lifetime_unsent: bool,
@@ -2533,6 +2589,11 @@ pub struct ScriptBridge {
     wipe_pin: Option<u32>,
     /// The per-host incident counter's next value (see [`incident_head`]).
     incident_counter: Option<u32>,
+    /// The player keys of those who play without being members (the lab's bots), as a player bundle holds them, the highest byte
+    /// first (`player_key_of_identity`): see [`Self::guest_joins`].
+    guests: Vec<[u8; 8]>,
+    /// What the clients last said of each player in a report about him: his record, for the lines the host says of him.
+    player_records: HashMap<[u8; 8], crate::state::PlayerRecord>,
     /// Encounters started so far (the insertion-point pairs' ordinal) and the phase that last sent one.
     encounters: u32,
     pair_phase: Option<u32>,
@@ -2697,6 +2758,10 @@ struct RowReports {
     /// A named member's incarnation and health as last read. Stays when a phase is started over (`forget`): the decoder keeps
     /// the old image too, and the next incarnation is told from the old one by this.
     health: HashMap<RowKey, Option<(i32, f32)>>,
+    /// The same of its second health.
+    shields: HashMap<RowKey, Option<(i32, f32)>>,
+    /// The events a named member's unit last reported (`HostMsg::ActorEvents`).
+    events: HashMap<RowKey, ([i32; 4], u8)>,
 }
 
 impl RowReports {
@@ -2719,6 +2784,9 @@ fn squad_messages(bundle: u32, tally: &crate::sense::SquadTally, wire: Option<&c
         HostMsg::SquadAtArea { bundle, type_index, count: tally.at_area.max(0) },
         HostMsg::SquadEngaged { bundle, type_index, engaged: tally.engaged },
     ];
+    if tally.drop.0 > 0 {
+        out.push(HostMsg::SquadDropAck { bundle, type_index, drop_id: tally.drop.0, in_progress: tally.drop.1 });
+    }
     // Named members are not cells: a squad of them alone keeps the count it reports itself.
     if wire.cells.iter().any(|n| *n > 0) {
         let lost = |i: usize, asked: i64| match wire.empty {
@@ -2903,6 +2971,8 @@ impl ScriptBridge {
             wipe_pin: None,
             wipe_light: None,
             incident_counter: None,
+            guests: Vec::new(),
+            player_records: HashMap::new(),
             encounters: 0,
             pair_phase: None,
             wipe_row_warned: false,
@@ -3340,7 +3410,7 @@ impl ScriptBridge {
     fn name_later_players(&mut self) {
         use crate::row_encoders as re;
         let Some(run) = self.run.as_ref() else { return };
-        let (group, flags, team) = (run.activity.lifetime.group, run.activity_flags.clone(), run.activity.team);
+        let (group, team) = (run.activity.lifetime.group, run.activity.team);
         let first = players_0_row(self.rows.rows().map(|(k, _)| k), group, &run.activity.world);
         let key = |slot: usize| RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index: first + slot as i16 };
         let armed = self.rows.get(&key(0)).and_then(|r| r.a.as_ref()).is_none_or(|(_, image)| bundle_armed(image));
@@ -3350,10 +3420,86 @@ impl ScriptBridge {
             let mut image = re::player_bundle_image(id, true);
             set_bundle_team(&mut image, team);
             set_bundle_armed(&mut image, armed);
-            re::set_player_flags(&mut image, &flags);
+            re::set_player_flags(&mut image, &self.flags_of(id));
             row.a = Some((re::TAG_PLAYER_BUNDLE, image));
             self.rows.set(key(slot), row);
             tracing::info!("⭐ script bridge: the player bundle {} names member {slot}", key(slot));
+        }
+        // The guests' bundles come from the other end, so that a member who joins later finds his own slot free.
+        for (n, id) in self.guests.clone().into_iter().enumerate().take(PLAYER_BUNDLES.saturating_sub(self.players.len())) {
+            let slot = PLAYER_BUNDLES - 1 - n;
+            let Some(mut row) = self.rows.get(&key(slot)).filter(|r| r.has_a && r.a.is_none()).cloned() else { continue };
+            let mut image = re::player_bundle_image(id, true);
+            set_bundle_team(&mut image, team);
+            set_bundle_armed(&mut image, armed);
+            re::set_player_flags(&mut image, &self.flags_of(id));
+            row.a = Some((re::TAG_PLAYER_BUNDLE, image));
+            self.rows.set(key(slot), row);
+            tracing::info!("⭐ script bridge: the player bundle {} names guest {n}", key(slot));
+        }
+    }
+
+    /// Somebody plays along who never joined the instance (`crucible-bot-join` in the control file, in a scripted mission: the
+    /// lab's bots, bodies in a member's client with a player key of their own). A player bundle names him, as it does a member,
+    /// so the client finds him by the flags the scripts give him ([`SidecarMsg::ActivityFlag`]). He counts for nothing else.
+    pub fn guest_joins(&mut self, key: [u8; 8]) {
+        if self.guests.contains(&key) || self.guests.len() + self.players.len() >= PLAYER_BUNDLES {
+            return;
+        }
+        self.guests.push(key);
+        self.name_later_players();
+    }
+
+    /// How the sidecar knows the player with this key: a member by [`player_key`], a guest by the key as it lies in his client's
+    /// memory, the lowest byte first.
+    fn label_of(&self, key: [u8; 8]) -> Option<String> {
+        let member = self.players.iter().find(|c| player_key_bytes(c) == Some(key)).map(player_key);
+        member.or_else(|| self.guests.contains(&key).then(|| key.iter().rev().map(|b| format!("{b:02x}")).collect()))
+    }
+
+    /// The bundle row of everybody who has one, by how the sidecar knows him.
+    fn bundles_by_label(&self) -> HashMap<String, MappedRef> {
+        use crate::row_encoders as re;
+        let Some(run) = self.run.as_ref() else { return HashMap::new() };
+        let group = run.activity.lifetime.group;
+        let first = players_0_row(self.rows.rows().map(|(k, _)| k), group, &run.activity.world);
+        let named = |index: i16| {
+            let row = self.rows.get(&RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index })?;
+            let (_, image) = row.a.as_ref().filter(|(tag, _)| *tag == re::TAG_PLAYER_BUNDLE)?;
+            Some((self.label_of(re::player_bundle_key(image)?)?, MappedRef { group, kind: re::KIND_PLAYER_BUNDLE, index }))
+        };
+        (first..first + PLAYER_BUNDLES as i16).filter_map(named).collect()
+    }
+
+    /// The activity flags of the player with this key: everybody's, then his own.
+    fn flags_of(&self, key: [u8; 8]) -> Vec<u32> {
+        let Some(run) = self.run.as_ref() else { return Vec::new() };
+        let own = self.label_of(key).and_then(|l| run.player_flags.get(&l)).into_iter().flatten();
+        let mut flags = run.activity_flags.clone();
+        flags.extend(own.filter(|h| !run.activity_flags.contains(h)));
+        flags
+    }
+
+    /// Put the flags into every player bundle that names somebody, or is there for somebody.
+    fn write_player_flags(&mut self) {
+        use crate::row_encoders as re;
+        let Some(run) = self.run.as_ref() else { return };
+        let group = run.activity.lifetime.group;
+        let first = players_0_row(self.rows.rows().map(|(k, _)| k), group, &run.activity.world);
+        for index in first..first + PLAYER_BUNDLES as i16 {
+            let key = RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index };
+            let Some(mut row) = self.rows.get(&key).cloned() else { continue };
+            let Some((tag, image)) = row.a.as_mut() else { continue };
+            if *tag != re::TAG_PLAYER_BUNDLE {
+                continue;
+            }
+            let flags = self.flags_of(re::player_bundle_key(image).unwrap_or_default());
+            if let Some(n) = re::set_player_flags(image, &flags) {
+                if n < flags.len() {
+                    tracing::warn!("script bridge: {} activity flags held; the player rows hold {n}", flags.len());
+                }
+                self.rows.set(key, row);
+            }
         }
     }
 
@@ -3843,9 +3989,19 @@ impl ScriptBridge {
                     if let Some(generation) = self.encoders.actor_incarnation(&key, generation) {
                         let heartbeat = self.encoders.rows().then_some(heartbeat);
                         out.push(HostMsg::ActorState { bundle, type_index: r.index, generation, cookie, pc, heartbeat, failed });
-                        if let Some(fraction) = member_health(&r.image, run.reports.health.entry(key).or_default()) {
+                        if let Some(fraction) = member_health(&r.image, MEMBER_HEALTH, run.reports.health.entry(key).or_default()) {
                             tracing::info!("⭐ member {:#010x}/0x2/{} health {fraction:.3}", r.group, r.index);
                             out.push(HostMsg::ActorHealth { bundle, type_index: r.index, fraction });
+                        }
+                        let second = member_health(&r.image, MEMBER_SHIELD, run.reports.shields.entry(key).or_default());
+                        if let Some(fraction) = second.filter(|_| self.encoders.rows()) {
+                            tracing::info!("⭐ member {:#010x}/0x2/{} second health {fraction:.3}", r.group, r.index);
+                            out.push(HostMsg::ActorShield { bundle, type_index: r.index, fraction });
+                        }
+                        let events = member_events(&r.image);
+                        if self.encoders.rows() && run.reports.events.insert(key, events).unwrap_or_default() != events {
+                            tracing::info!("⭐ member {:#010x}/0x2/{} events {:#06b} of {:?}", r.group, r.index, events.1, events.0);
+                            out.push(HostMsg::ActorEvents { bundle, type_index: r.index, counts: events.0, fired: events.1 });
                         }
                         let drop = (i32_at(0x30), r.image[0x34] != 0);
                         if self.encoders.squad_generation() && drop.0 > 0 {
@@ -3943,9 +4099,7 @@ impl ScriptBridge {
             }
             let stands = r.image.get(4).is_some_and(|b| b & 1 == 1);
             let holder = crate::row_encoders::carried_by(&r.image);
-            let held_key = holder.and_then(|k| {
-                self.players.iter().find(|c| crate::scoreboard_rows::native_identity(&c.identity) == Some(k)).map(player_key)
-            });
+            let held_key = holder.and_then(|k| self.label_of(k));
             let Some(run) = self.run.as_mut() else { return };
             let bundle = run.activity.bundle_of(r.group);
             let mut out = Vec::new();
@@ -4111,7 +4265,7 @@ impl ScriptBridge {
                 }
             }
         }
-        rows.push((activity.lifetime, self.lifetime_row(first, None, None)));
+        rows.push((activity.lifetime, self.lifetime_row(first, None, None, None)));
         self.rows.load_world(rows, authority);
         self.encoders.reset();
         if self.encoders.for_activity(u32::from(activity_index)) {
@@ -4151,6 +4305,7 @@ impl ScriptBridge {
             ticks_out: 0,
             mission_phase: None,
             respawn_point: None,
+            quarantine: None,
             complete: false,
             ended: false,
             rewarded: false,
@@ -4166,6 +4321,7 @@ impl ScriptBridge {
             device_arming: Vec::new(),
             devices_armed: Default::default(),
             activity_flags: Vec::new(),
+            player_flags: HashMap::new(),
             unsupported: Default::default(),
             lifetime_unsent: false,
             start_ramp: 0,
@@ -4233,7 +4389,13 @@ impl ScriptBridge {
             return;
         }
         let Some(n) = image.get(0..4).map(|b| u32::from_le_bytes(b.try_into().unwrap())) else { return };
-        let counts = pve_counts(&self.config.incidents, image, n);
+        let mut counts = pve_counts(&self.config.incidents, image, n);
+        // A guest's death is not a member's: it counts for nobody's score and for no wipe.
+        let guest = |k: Option<[u8; 8]>| k.is_some_and(|k| self.guests.contains(&k));
+        let (guest_died, guest_stands) = (guest(crate::state::incident_victim(image)), guest(crate::state::incident_spawned(image)));
+        if guest_died {
+            counts.deaths = 0;
+        }
         if self.scoreboard {
             self.count_reports(image, counts);
         }
@@ -4243,8 +4405,8 @@ impl ScriptBridge {
                 .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k).map(|b| u32::from_le_bytes(b.try_into().unwrap())))
                 .collect();
             self.wipe_image(
-                ids.contains(&known::PLAYER_DIED.index),
-                ids.iter().any(|&t| t == known::PLAYER_SPAWNED.index || t == INCIDENT_PLAYER_RESURRECTED),
+                !guest_died && ids.contains(&known::PLAYER_DIED.index),
+                !guest_stands && ids.iter().any(|&t| t == known::PLAYER_SPAWNED.index || t == INCIDENT_PLAYER_RESURRECTED),
                 now,
             );
         }
@@ -4264,15 +4426,25 @@ impl ScriptBridge {
                 );
                 self.framework_events.push(crate::encounter_framework::Event::ChestOpened(t));
             }
+            if self.config.incidents.payload_selector(t) == Some(INCIDENT_ABOUT_A_PLAYER) {
+                if let Some((key, record)) = crate::state::incident_player(image).zip(crate::state::incident_player_record(image)) {
+                    if self.label_of(key).is_some() {
+                        self.player_records.insert(key, record);
+                    }
+                }
+            }
             if t == known::PLAYER_TRIGGER.index {
                 if let Some((group, kind, index)) = crate::state::trigger_report(image) {
                     self.devices_triggered(RowKey { group, kind, index: index as i16 });
                 }
             }
             if t == crate::state::INCIDENT_INTERACTION && !via_public && self.encoders.interactable() {
-                if let Some(hash) = crate::state::interaction_identifier(image) {
-                    tracing::info!("⭐ script bridge: interaction {hash:#010x} (incident {t}) → scripts");
-                    self.send(HostMsg::Interaction { names: vec![hash] });
+                let hash = crate::state::interaction_identifier(image);
+                let key = crate::state::incident_player(image).and_then(|k| self.label_of(k));
+                let at = crate::state::interaction_place(image);
+                if hash.is_some() || at.is_some() {
+                    tracing::info!("⭐ script bridge: interaction {:#010x} at {at:?} by {key:?} (incident {t}) → scripts", hash.unwrap_or(0));
+                    self.send(HostMsg::Interaction { names: hash.into_iter().collect(), key, at });
                 }
             }
             if t == known::GATHER_MATERIAL.index || t == known::GATHER_QUEST_ITEM.index {
@@ -4388,7 +4560,7 @@ impl ScriptBridge {
             None => return,
         };
         for hash in hashes {
-            self.send(HostMsg::Interaction { names: vec![hash] });
+            self.send(HostMsg::Interaction { names: vec![hash], key: None, at: None });
         }
     }
 
@@ -4591,12 +4763,19 @@ impl ScriptBridge {
         let run = self.run.as_ref()?;
         let item = |(group, _kind, index): (u32, u8, u16)| (run.activity.bundle_of(group), index as i16);
         let key = self.present().next().map(player_key).unwrap_or_default();
+        // Who died, or stands again, the report says itself (a guest too); else it is whoever sent it, else the first member.
+        // Only where the sidecar also takes a death back (the rows activities): elsewhere it stays the first member's, or a
+        // party in which everybody died once would count as all dead.
+        let whose = |said: Option<[u8; 8]>| {
+            let known = |k: Option<[u8; 8]>| k.filter(|_| self.encoders.rows()).and_then(|k| self.label_of(k));
+            known(said).or_else(|| known(self.reporter)).unwrap_or_else(|| key.clone())
+        };
         let named = crate::state::trigger_report(image);
         Some(match t {
             _ if t == known::PLAYER_TRIGGER.index => match named {
                 Some(n) => {
                     let (bundle, type_index) = item(n);
-                    HostMsg::Trigger { bundle, type_index }
+                    HostMsg::Trigger { bundle, type_index, key: crate::state::incident_player(image).and_then(|k| self.label_of(k)) }
                 }
                 None => {
                     tracing::warn!("script bridge: incident 3403 names no trigger; not passed on");
@@ -4627,10 +4806,21 @@ impl ScriptBridge {
                     HostMsg::CinematicSkipped { bundle, type_index, key }
                 }
             }
-            _ if t == known::PLAYER_SPAWNED.index || t == known::PLAYER_SPAWNED_INITIAL.index => HostMsg::PlayerSpawned { key },
-            _ if t == known::PLAYER_DIED.index => HostMsg::PlayerDied { key },
+            _ if t == known::PLAYER_SPAWNED.index || t == known::PLAYER_SPAWNED_INITIAL.index => {
+                HostMsg::PlayerSpawned { key: whose(crate::state::incident_spawned(image)) }
+            }
+            _ if t == known::PLAYER_DIED.index => HostMsg::PlayerDied { key: whose(crate::state::incident_victim(image)) },
             _ => match self.config.incidents.name_hash(t) {
-                Some(name_hash) => HostMsg::Incident { id: t, name_hash },
+                Some(name_hash) => HostMsg::Incident {
+                    id: t,
+                    name_hash,
+                    key: match t {
+                        INCIDENT_PLAYER_RESURRECTED => crate::state::incident_spawned(image),
+                        _ if self.config.incidents.payload_selector(t) == Some(INCIDENT_ABOUT_A_PLAYER) => crate::state::incident_player(image),
+                        _ => None,
+                    }
+                    .and_then(|k| self.label_of(k)),
+                },
                 None => {
                     tracing::warn!("script bridge: incident {t} is not in the 56578 catalogue; not passed on");
                     return None;
@@ -4877,17 +5067,27 @@ impl ScriptBridge {
         self.config.mission_phase || self.encoders.zones_hold()
     }
 
-    fn lifetime_row(&self, state: i8, phase: Option<MissionPhase>, respawn: Option<Option<(u32, u32)>>) -> Row {
+    fn lifetime_row(
+        &self,
+        state: i8,
+        phase: Option<MissionPhase>,
+        respawn: Option<Option<(u32, u32)>>,
+        quarantine: Option<Option<crate::row_encoders::Quarantine>>,
+    ) -> Row {
         let mut image = lifetime_image(state, self.config.tail, if self.names_phase() { phase } else { None });
         if let Some(point) = respawn {
             crate::row_encoders::set_respawn_point(&mut image, point);
+        }
+        if let Some(place) = quarantine {
+            crate::row_encoders::set_quarantine(&mut image, place);
         }
         Row { has_a: true, has_b: false, a: Some((TAG_LIFETIME, image)), b: None }
     }
 
     fn set_lifetime(&mut self) {
         let Some(run) = self.run.as_ref() else { return };
-        let (key, row) = (run.activity.lifetime, self.lifetime_row(run.lifetime_state, run.mission_phase, run.respawn_point));
+        let row = self.lifetime_row(run.lifetime_state, run.mission_phase, run.respawn_point, run.quarantine);
+        let key = run.activity.lifetime;
         self.rows.set(key, row);
     }
 
@@ -4917,6 +5117,38 @@ impl ScriptBridge {
     /// incident the wipe code sends. The starting value is free; it comes from the host id.
     /// LAB: the live counter also counted every other incident the host sent (no gaps); ours counts
     /// only these, because the other envelopes carry their own bodies. A 51539 test target.
+    /// The scripts' own incident. The client reads the body its catalogue gives an incident: the head alone where that is none,
+    /// the head and a player's record where it is about one; no other kind of body is written here.
+    fn announce(&mut self, name_hash: u32, player: Option<&str>) {
+        let Some(id) = self.config.incidents.index_of(name_hash) else {
+            tracing::warn!("script bridge: no incident of 56578 is named {name_hash:#010x}; not announced");
+            return;
+        };
+        let head = wipe_incident_key(self.host_id);
+        let sent = match (self.config.incidents.payload_selector(id), player.map(|p| (p, self.record_of(p)))) {
+            (Some(0), None) => self.queue_wipe_incident(id, |counter| Some(incident_head(counter, head))),
+            (Some(INCIDENT_ABOUT_A_PLAYER), Some((_, Some((key, record))))) => {
+                self.queue_wipe_incident(id, |counter| Some(crate::state::player_incident_body(&incident_head(counter, head), &record, key)))
+            }
+            (selector, player) => {
+                tracing::warn!("script bridge: incident {id} ({name_hash:#010x}) not announced: body selector {selector:?}, player {player:?}");
+                None
+            }
+        };
+        if sent.is_some() {
+            tracing::info!("⭐ script bridge: incident {id} ({name_hash:#010x}) for the scripts {}", player.unwrap_or(""));
+        }
+    }
+
+    /// The key and the record of the player the sidecar knows by `label`: his own last one, or for somebody no client has
+    /// reported about (a guest) anybody's, which then stands under his key.
+    fn record_of(&self, label: &str) -> Option<([u8; 8], crate::state::PlayerRecord)> {
+        let member = self.players.iter().find(|c| player_key(c) == label).and_then(player_key_bytes);
+        let key = member.or_else(|| self.guests.iter().copied().find(|k| self.label_of(*k).as_deref() == Some(label)))?;
+        let record = self.player_records.get(&key).or_else(|| self.player_records.values().next())?;
+        Some((key, *record))
+    }
+
     fn queue_wipe_incident(&mut self, id: u32, body: impl FnOnce(u32) -> Option<Vec<u8>>) -> Option<u32> {
         let counter = self.incident_counter.unwrap_or((self.host_id & 0xFFFF) as u32);
         let body = body(counter)?;
@@ -4928,7 +5160,7 @@ impl ScriptBridge {
     /// One client incident image (one udt 18 message) while the knob is on: it counts at most ONE death
     /// and at most ONE revival, however many ids it carries (a respawn report is [566, 3615, 2014]).
     /// The last member's death starts the wipe; a respawn after the wipe's lifetime 3 ends it.
-    /// ⚠ The report names no member (the bridge sees every member's messages as one), so "every member
+    /// ⚠ The bridge sees every member's messages as one and does not look here whom a report names, so "every member
     /// present" is as many deaths as joined players, and a revival answers one death. A lone 2014
     /// (`player_spawned_initial`, which a member who never died also sends on joining) is neither a
     /// revival nor the end of a wipe; only 566 or 3615 are. LAB: 51539 test target.
@@ -5450,45 +5682,33 @@ impl ScriptBridge {
                     reason.map(|r| format!(" ({r})")).unwrap_or_default()
                 );
             }
-            SidecarMsg::ActivityFlag { hash, active } if self.encoders.interactable() => {
+            SidecarMsg::ActivityFlag { hash, active, player } if self.encoders.interactable() => {
                 // The flag is a list of raw u32 name hashes in the player bundle (+0x4C count,
                 // +0x50 hashes, capacity 8). In one live capture the host set it in every slot row at
                 // once, around the objective's start, and cleared it at its completion: here it follows
-                // the scripts' own order, with no delay added.
-                if active {
-                    if !run.activity_flags.contains(&hash) {
-                        run.activity_flags.push(hash);
-                    }
-                } else {
-                    run.activity_flags.retain(|h| *h != hash);
+                // the scripts' own order, with no delay added. A flag of one player's goes into his bundle alone.
+                let held = match &player {
+                    Some(p) => run.player_flags.entry(p.clone()).or_default(),
+                    None => &mut run.activity_flags,
+                };
+                if !active {
+                    held.retain(|h| *h != hash);
+                } else if !held.contains(&hash) {
+                    held.push(hash);
                 }
-                use crate::row_encoders as re;
-                let group = run.activity.lifetime.group;
-                let first = players_0_row(self.rows.rows().map(|(k, _)| k), group, &run.activity.world);
-                for index in first..first + PLAYER_BUNDLES as i16 {
-                    let key = RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index };
-                    let Some(mut row) = self.rows.get(&key).cloned() else { continue };
-                    let Some((tag, image)) = row.a.as_mut() else { continue };
-                    if *tag != re::TAG_PLAYER_BUNDLE {
-                        continue;
-                    }
-                    if let Some(n) = re::set_player_flags(image, &run.activity_flags) {
-                        if n < run.activity_flags.len() {
-                            tracing::warn!("script bridge: {} activity flags held; the player rows hold {n}", run.activity_flags.len());
-                        }
-                        self.rows.set(key, row);
-                    }
-                }
-                if let Some((mh, q)) = self.interaction_link.as_ref() {
+                let count = held.len();
+                if let (Some((mh, q)), None) = (self.interaction_link.as_ref(), &player) {
                     public_row_links().route_flags(*mh, Arc::as_ptr(q) as usize, &run.activity_flags);
                 }
+                self.write_player_flags();
                 tracing::info!(
-                    "⭐ script bridge: activity flag {hash:#010x} {}: {} in the player rows (D1_AH_SCRIPTS_INTERACTABLE)",
+                    "⭐ script bridge: activity flag {hash:#010x} {}: {count} in the rows of {} (D1_AH_SCRIPTS_INTERACTABLE)",
                     if active { "set" } else { "cleared" },
-                    run.activity_flags.len(),
+                    player.as_deref().unwrap_or("every player"),
                 );
             }
-            SidecarMsg::ActivityFlag { hash, active } => {
+            SidecarMsg::Announce { name_hash, player } => self.announce(name_hash, player.as_deref()),
+            SidecarMsg::ActivityFlag { hash, active, .. } => {
                 tracing::warn!("script bridge: activity flag {hash:#010x} = {active} has no 56578 encoding yet; not sent");
             }
             SidecarMsg::ActivityComplete {} => {
@@ -5681,6 +5901,8 @@ impl ScriptBridge {
         if let Some(status) = self.status.as_mut() {
             status.observe_change(crate::status_file::Ref::new(c.item.bundle, c.item.type_id, c.item.type_index), &c.kind, &c.state);
         }
+        // A filter names a player by his key; on the wire that is his bundle's row.
+        let players = if c.kind == "objectFilter" { self.bundles_by_label() } else { HashMap::new() };
         let Some(run) = self.run.as_mut() else { return };
         if c.kind == "lifetime" {
             // `set_respawn_point(slice_set, name)` in the scripts; null takes it away, and a change without it says nothing.
@@ -5690,6 +5912,19 @@ impl ScriptBridge {
             });
             if let Some(point) = point.filter(|p| *p != run.respawn_point.flatten()) {
                 run.respawn_point = Some(point);
+                run.lifetime_unsent = true;
+                self.set_lifetime();
+            }
+            let Some(run) = self.run.as_mut() else { return };
+            // `set_quarantine(slice_set, volume, name)`, in the same way. Eight slice sets make a bubble.
+            let place = c.state.get("quarantine").filter(|_| self.encoders.squad_generation()).map(|q| {
+                let word = |k: &str| q.get(k).and_then(Value::as_u64).and_then(|v| u32::try_from(v).ok());
+                let row: ItemRef = serde_json::from_value(q.get("volume")?.clone()).ok()?;
+                let volume = MappedRef { group: run.activity.group_of(row.bundle), kind: row.type_id, index: row.type_index };
+                Some(crate::row_encoders::Quarantine { bubble: word("sliceSet")? >> 3, volume, point: word("name")? })
+            });
+            if let Some(place) = place.filter(|q| *q != run.quarantine.flatten()) {
+                run.quarantine = Some(place);
                 run.lifetime_unsent = true;
                 self.set_lifetime();
             }
@@ -5789,6 +6024,9 @@ impl ScriptBridge {
         let key = RowKey { group, kind: c.item.type_id, index: c.item.type_index };
         let groups = run.activity.bundle_groups.clone();
         let map = move |v: &Value| -> Option<MappedRef> {
+            if let Some(player) = v.get("player").and_then(Value::as_str) {
+                return players.get(player).copied();
+            }
             let r: ItemRef = serde_json::from_value(v.clone()).ok()?;
             let group = groups.get(&r.bundle).copied().unwrap_or(r.bundle);
             Some(MappedRef { group, kind: r.type_id, index: r.type_index })
@@ -6375,6 +6613,9 @@ pub fn parse_unarmed_until(text: &str) -> HashMap<u16, i32> {
 /// How many player bundles a mission's world group has (`players[0]`..).
 const PLAYER_BUNDLES: usize = 16;
 
+/// The body selector of an incident about one player (`c_player_incident_metadata`, `0x80800854`): "picked up a Relic".
+const INCIDENT_ABOUT_A_PLAYER: u8 = 3;
+
 /// The spawn team of a player bundle's A image (`+0x38`, as `sensor_list::params_for_list` patches a
 /// hand list's): the activity row's `team=`, -1 without one.
 pub fn set_bundle_team(image: &mut [u8], team: i32) {
@@ -6617,7 +6858,7 @@ pub(crate) mod tests {
             r#"{"type":"cinematic_finished","bundle":803724262,"type_index":1}"#
         );
         assert_eq!(
-            host_line(&HostMsg::Incident { id: 2899, name_hash: 0xBD1F_B418 }),
+            host_line(&HostMsg::Incident { id: 2899, name_hash: 0xBD1F_B418, key: None }),
             r#"{"type":"incident","id":2899,"name_hash":3172971544}"#
         );
         let hello = host_line(&HostMsg::Hello {
@@ -7609,7 +7850,7 @@ pub(crate) mod tests {
     }
 
     fn flag(hash: u32, active: bool) -> SidecarMsg {
-        SidecarMsg::ActivityFlag { hash, active }
+        SidecarMsg::ActivityFlag { hash, active, player: None }
     }
 
     /// Every member's game waits on its loading screen for a bundle that names it (lab two21).
@@ -7701,6 +7942,174 @@ pub(crate) mod tests {
         // Nothing but the list changed.
         let want = crate::row_encoders::player_bundle_image([6; 8], true);
         assert_eq!(player_rows(&b)[1].1, want);
+    }
+
+    /// The flags in the bundle of slot `slot`.
+    fn flags_in(b: &ScriptBridge, slot: i16) -> Vec<u32> {
+        let rows = player_rows(b);
+        let Some((_, image)) = rows.iter().find(|(i, _)| *i == 5 + slot) else { return vec![u32::MAX] };
+        (0..u32_at(image, 0x4C) as usize).map(|i| u32_at(image, 0x50 + 4 * i)).collect()
+    }
+
+    #[test]
+    fn a_players_own_flag_is_in_his_bundle_alone() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        let t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        b.on_client_message(&join(8), 165, HOST, t);
+        let own = |active, key: &str| SidecarMsg::ActivityFlag { hash: 7, active, player: Some(key.into()) };
+        b.apply(flag(TEST_FLAG, true), t);
+        b.apply(own(true, "0808080808080808"), t);
+        assert_eq!((flags_in(&b, 0), flags_in(&b, 1)), (vec![TEST_FLAG], vec![TEST_FLAG, 7]));
+        // Everybody's flag of the same name is there once, and his own stays when everybody's goes.
+        b.apply(flag(7, true), t);
+        assert_eq!((flags_in(&b, 0), flags_in(&b, 1)), (vec![TEST_FLAG, 7], vec![TEST_FLAG, 7]));
+        b.apply(flag(7, false), t);
+        b.apply(flag(TEST_FLAG, false), t);
+        assert_eq!((flags_in(&b, 0), flags_in(&b, 1)), (vec![], vec![7]));
+        b.apply(own(false, "0808080808080808"), t);
+        assert_eq!((flags_in(&b, 0), flags_in(&b, 1)), (vec![], vec![]));
+    }
+
+    #[test]
+    fn a_guest_has_a_bundle_at_the_far_end_and_flags_of_his_own() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        let t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        let id = 0xCB0B_0000_0000_0003u64.to_be_bytes();
+        b.guest_joins(id);
+        b.guest_joins(id);
+        b.on_client_message(&join(8), 165, HOST, t);
+        let rows = player_rows(&b);
+        assert_eq!(rows.iter().map(|(i, _)| *i).collect::<Vec<_>>(), [5, 6, 20], "the members first, the guest last, once");
+        // As a member's is held: the value of the key in his client's table (0xCB0B000000000003 there), the highest byte first.
+        assert_eq!(rows[2].1[0x40..0x48], [0xCB, 0x0B, 0, 0, 0, 0, 0, 3]);
+        assert_eq!(rows[0].1[0x40..0x48], crate::row_encoders::player_key_of_identity(&[7; 0x28]).unwrap());
+        b.apply(SidecarMsg::ActivityFlag { hash: 7, active: true, player: Some("0300000000000bcb".into()) }, t);
+        assert_eq!((flags_in(&b, 0), flags_in(&b, 1), flags_in(&b, 15)), (vec![], vec![], vec![7]));
+        assert_eq!(b.present().count(), 2, "he counts for nothing else");
+    }
+
+    #[test]
+    fn a_filter_names_a_player_by_the_row_of_his_bundle() {
+        use crate::row_encoders as re;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        b.encoders.set_hop_ons(true);
+        let t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        b.on_client_message(&join(8), 165, HOST, t);
+        b.guest_joins(0xCB0B_0000_0000_0003u64.to_be_bytes());
+        let rows = b.bundles_by_label();
+        let row = |label: &str| rows.get(label).map(|r| (r.kind, r.index));
+        assert_eq!((row("0707070707070707"), row("0808080808080808")), (Some((re::KIND_PLAYER_BUNDLE, 5)), Some((re::KIND_PLAYER_BUNDLE, 6))));
+        assert_eq!((row("0300000000000bcb"), row("0909090909090909")), (Some((re::KIND_PLAYER_BUNDLE, 20)), None));
+    }
+
+    #[test]
+    fn the_scripts_announce_an_incident_with_the_head_alone() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        let mut t = Instant::now();
+        b.on_client_message(&join(1), 165, HOST, t);
+        run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+        while b.take_incident().is_some() {}
+        let say = |name_hash| SidecarMsg::Announce { name_hash, player: None };
+        b.apply(say(0x1000_0000 + 1674), t);
+        b.apply(say(0x0BAD_0BAD), t);
+        b.apply(say(0xBD1F_B418), t);
+        let image = b.take_incident().expect("one of the catalogue");
+        assert_eq!((u32_at(&image, 0), u32_at(&image, 4), u32_at(&image, 0xD4)), (1, 1674, 13));
+        assert_eq!((image[0xD8 + 4], image[0xD8 + 5..0xD8 + 13].to_vec()), (0x60, wipe_incident_key(HOST).to_vec()));
+        assert!(b.take_incident().is_none(), "neither a name the build does not have nor an incident with a body of its own (2899)");
+    }
+
+    /// "Somebody picked up a Relic", said by the host: his own last record, or for somebody no client has reported about
+    /// another's under his key; and nothing where neither is there or the incident is about no player.
+    #[test]
+    fn the_scripts_announce_an_incident_about_a_player() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        let t = Instant::now();
+        let head = "index\tname_hash\tname\tpayload_selector\taux\n0\t0x00000009\t\t0\t65535\n1\t0x00000003\t\t3\t65535\n";
+        Arc::get_mut(&mut b.config).expect("one owner").incidents = crate::incident_catalog::IncidentCatalog::parse(head).unwrap();
+        b.on_client_message(&join(9), 165, HOST, t);
+        b.guest_joins([4; 8]);
+        let say = |name_hash, who: &str| SidecarMsg::Announce { name_hash, player: Some(who.into()) };
+        b.apply(say(3, "0909090909090909"), t);
+        assert!(b.take_incident().is_none(), "nobody's record is known yet");
+        // What a client reported of him: 99 bits of head, then the record; here every bit of it after the key is set.
+        let record: crate::state::PlayerRecord = std::array::from_fn(|i| match i { 0..8 => 9, 25 => 0xF0, _ => 0xFF });
+        let body = crate::state::player_incident_body(&incident_head(1, [0; 8]), &record, [9; 8]);
+        let image = crate::state::incident_image(1, &body);
+        assert_eq!((body.len(), crate::state::incident_player_record(&image)), (38, Some(record)));
+        b.player_records.insert([9; 8], record);
+        for (label, key) in [("0909090909090909", [9u8; 8]), ("0404040404040404", [4; 8])] {
+            b.apply(say(3, label), t);
+            let said = b.take_incident().expect(label);
+            assert_eq!((u32_at(&said, 4), u32_at(&said, 0xD4)), (1, 38));
+            assert_eq!(crate::state::incident_player(&said), Some(key));
+            assert_eq!(crate::state::incident_player_record(&said).unwrap()[8..], record[8..]);
+        }
+        b.apply(say(9, "0909090909090909"), t);
+        b.apply(say(3, "0808080808080808"), t);
+        assert!(b.take_incident().is_none(), "an incident about nobody, and somebody nobody knows");
+    }
+
+    /// A report's body of `len` bytes with a player's key at `bit`.
+    fn body_naming(key: [u8; 8], bit: usize, len: usize) -> Vec<u8> {
+        let mut body = vec![0u8; len];
+        for i in (0..64).filter(|i| key[i / 8] >> (7 - i % 8) & 1 == 1) {
+            body[(bit + i) / 8] |= 0x80 >> ((bit + i) % 8);
+        }
+        body
+    }
+
+    /// In a fireteam a death is his whom the report names, a guest's too; does it name nobody, his who sent it.
+    #[test]
+    fn a_death_and_a_return_are_those_of_the_player_the_report_names() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        let t = Instant::now();
+        b.on_client_message(&join(9), 165, HOST, t);
+        b.on_client_message(&join(7), 165, HOST, t);
+        b.guest_joins([4; 8]);
+        let died = known::PLAYER_DIED.index;
+        let told = |b: &ScriptBridge, id: u32, body: &[u8]| match b.translate_incident(id, &crate::state::incident_image(id, body)) {
+            Some(HostMsg::PlayerDied { key }) => format!("died {key}"),
+            Some(HostMsg::PlayerSpawned { key }) => format!("stands {key}"),
+            Some(HostMsg::Incident { key: Some(key), .. }) => format!("about {key}"),
+            _ => "?".into(),
+        };
+        // Where the sidecar takes no death back, a party in which each died once must not be all dead: it stays the first member's.
+        assert_eq!(told(&b, died, &body_naming([7; 8], 937, 168)), "died 0909090909090909");
+        b.encoders.set_hop_ons(true);
+        assert_eq!(told(&b, INCIDENT_PLAYER_RESURRECTED, &body_naming([7; 8], 102, 76)), "about 0707070707070707", "helped up by a teammate");
+        for (key, label) in [([9u8; 8], "0909090909090909"), ([7; 8], "0707070707070707"), ([4; 8], "0404040404040404")] {
+            assert_eq!(told(&b, died, &body_naming(key, 937, 168)), format!("died {label}"));
+            assert_eq!(told(&b, known::PLAYER_SPAWNED.index, &body_naming(key, 102, 76)), format!("stands {label}"));
+        }
+        assert_eq!(told(&b, died, &[0; 168]), "died 0909090909090909", "nobody named, nobody known to have sent it: the first member");
+        b.set_reporter(Some([7; 8]));
+        assert_eq!(told(&b, died, &[0; 168]), "died 0707070707070707", "nobody named: the sender");
+        assert_eq!(told(&b, died, &body_naming([5; 8], 937, 168)), "died 0707070707070707", "somebody the host does not know");
+        assert_eq!(told(&b, died, &body_naming([9; 8], 937, 168)[..125]), "died 0707070707070707", "too short to name anybody");
+    }
+
+    #[test]
+    fn a_report_about_a_player_names_him_to_the_scripts() {
+        let body = body_naming([9; 8], 99, 38);
+        let image = crate::state::incident_image(1957, &body);
+        assert_eq!(crate::state::incident_player(&image), Some([9; 8]));
+        assert_eq!(crate::state::incident_player(&crate::state::incident_image(1957, &body[..37])), None, "too short for a player");
+        assert_eq!(crate::state::interaction_place(&image), None);
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        b.on_client_message(&join(9), 165, HOST, Instant::now());
+        assert_eq!(b.label_of([9; 8]).as_deref(), Some("0909090909090909"));
+        assert_eq!(b.label_of([4; 8]), None, "somebody the host does not know");
     }
 
     #[test]
@@ -9476,10 +9885,10 @@ pub(crate) mod tests {
         assert_eq!(
             s.sent,
             vec![
-                HostMsg::Trigger { bundle: 0x992B_B471, type_index: 34 },
+                HostMsg::Trigger { bundle: 0x992B_B471, type_index: 34, key: None },
                 HostMsg::PlayerSpawned { key: key.clone() },
                 HostMsg::PlayerDied { key: key.clone() },
-                HostMsg::Incident { id: 2899, name_hash: 0xBD1F_B418 },
+                HostMsg::Incident { id: 2899, name_hash: 0xBD1F_B418, key: None },
                 HostMsg::CinematicSkipped { bundle: CINE, type_index: 1, key },
             ],
             "891 with no row and no cinematic playing, and an id outside the catalogue, are not passed on"
@@ -9974,7 +10383,7 @@ pub(crate) mod tests {
             b.encoders.encode(key, "squad", &state, None, ctx, &|_| None);
             b.squad_report(key);
         };
-        let tally = |generation, at_area, lost: [i32; 2]| crate::sense::SquadTally { group: bundle, index: type_index, generation, at_area, engaged: at_area > 0, lost: lost.to_vec() };
+        let tally = |generation, at_area, lost: [i32; 2]| crate::sense::SquadTally { group: bundle, index: type_index, generation, at_area, engaged: at_area > 0, lost: lost.to_vec(), drop: (0, false) };
         let report = |b: &mut ScriptBridge, t: crate::sense::SquadTally| {
             shared.lock().unwrap().sent.clear();
             // The count the same update carries (+0xC) is not passed on beside the true one.
@@ -10041,24 +10450,38 @@ pub(crate) mod tests {
             let mut i = vec![0u8; 72];
             i[0..4].copy_from_slice(&applied.to_le_bytes());
             i[0x3C..0x40].copy_from_slice(&health.to_le_bytes());
+            i[0x40..0x44].copy_from_slice(&0.8f32.to_le_bytes());
             i
         };
+        assert_eq!(member_health(&image(1, 0.5), MEMBER_SHIELD, &mut None), Some(0.8), "its second one, further on");
         let mut last = None;
-        assert_eq!(member_health(&image(0, 0.0), &mut last), None, "not made yet");
-        assert_eq!(member_health(&image(1, 1.0), &mut last), Some(1.0), "unhurt");
-        assert_eq!(member_health(&image(1, 0.964), &mut last), Some(0.964));
-        assert_eq!(member_health(&image(1, 0.964), &mut last), None, "said already");
-        assert_eq!(member_health(&image(1, f32::NAN), &mut last), None);
-        assert_eq!(member_health(&image(1, 0.5)[..60], &mut last), None);
-        assert_eq!(member_health(&image(1, 0.036), &mut last), Some(0.036));
-        assert_eq!(member_health(&image(2, 0.036), &mut last), Some(1.0), "a new one that left it out");
-        assert_eq!(member_health(&image(2, 0.036), &mut last), None);
-        assert_eq!(member_health(&image(2, 0.0), &mut last), Some(0.0), "dead");
+        assert_eq!(member_health(&image(0, 0.0), MEMBER_HEALTH, &mut last), None, "not made yet");
+        assert_eq!(member_health(&image(1, 1.0), MEMBER_HEALTH, &mut last), Some(1.0), "unhurt");
+        assert_eq!(member_health(&image(1, 0.964), MEMBER_HEALTH, &mut last), Some(0.964));
+        assert_eq!(member_health(&image(1, 0.964), MEMBER_HEALTH, &mut last), None, "said already");
+        assert_eq!(member_health(&image(1, f32::NAN), MEMBER_HEALTH, &mut last), None);
+        assert_eq!(member_health(&image(1, 0.5)[..60], MEMBER_HEALTH, &mut last), None);
+        assert_eq!(member_health(&image(1, 0.036), MEMBER_HEALTH, &mut last), Some(0.036));
+        assert_eq!(member_health(&image(2, 0.036), MEMBER_HEALTH, &mut last), Some(1.0), "a new one that left it out");
+        assert_eq!(member_health(&image(2, 0.036), MEMBER_HEALTH, &mut last), None);
+        assert_eq!(member_health(&image(2, 0.0), MEMBER_HEALTH, &mut last), Some(0.0), "dead");
         let key = RowKey { group: 1, kind: 2, index: 0 };
         let mut reports = RowReports::default();
         reports.health.insert(key, last);
         reports.forget(&key);
-        assert_eq!(member_health(&image(3, 0.0), reports.health.entry(key).or_default()), Some(1.0), "a phase started over");
+        assert_eq!(member_health(&image(3, 0.0), MEMBER_HEALTH, reports.health.entry(key).or_default()), Some(1.0), "a phase started over");
+    }
+
+    /// Which of the events its row asks for have come to a member.
+    #[test]
+    fn a_member_reports_the_events_it_was_asked_for() {
+        let mut image = vec![0u8; 72];
+        assert_eq!(member_events(&image), ([0; 4], 0), "asked for none");
+        image[0x1C..0x20].copy_from_slice(&3i32.to_le_bytes());
+        image[0x24..0x28].copy_from_slice(&1i32.to_le_bytes());
+        image[0x2C] = 0b0101;
+        assert_eq!(member_events(&image), ([3, 0, 1, 0], 0b0101));
+        assert_eq!(member_events(&image[..0x20]), ([3, 0, 0, 0], 0), "a report cut short");
     }
 
     /// An object's report: it stands, it is carried, it falls. A report of an older incarnation says nothing.
@@ -10385,7 +10808,7 @@ pub(crate) mod tests {
 
     fn interactions(shared: &Arc<Mutex<Shared>>) -> Vec<Vec<u32>> {
         shared.lock().unwrap().sent.iter().filter_map(|m| match m {
-            HostMsg::Interaction { names } => Some(names.clone()),
+            HostMsg::Interaction { names, .. } => Some(names.clone()),
             _ => None,
         }).collect()
     }
@@ -10414,7 +10837,7 @@ pub(crate) mod tests {
 
     #[test]
     fn a_host_message_interaction_serialises_as_the_protocol_names_it() {
-        let json = serde_json::to_string(&HostMsg::Interaction { names: vec![7, 9] }).unwrap();
+        let json = serde_json::to_string(&HostMsg::Interaction { names: vec![7, 9], key: None, at: None }).unwrap();
         assert_eq!(json, r#"{"type":"interaction","names":[7,9]}"#);
     }
 
@@ -10422,7 +10845,7 @@ pub(crate) mod tests {
     fn an_interaction_incident_reaches_the_scripts_when_the_knob_is_on() {
         for (on, id, want) in [
             (true, 0x1357_9BDFu32, vec![vec![0x1357_9BDFu32]]),
-            (true, 0x811C_9DC5, vec![]),
+            (true, 0x811C_9DC5, vec![vec![]]), // no name of its own: the sidecar has its place and who used it
             (false, 0x1357_9BDF, vec![]),
         ] {
             let shared = Arc::new(Mutex::new(Shared::default()));
@@ -10560,7 +10983,7 @@ pub(crate) mod tests {
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         let s = shared.lock().unwrap();
         assert!(
-            s.sent.contains(&HostMsg::Trigger { bundle: 0x992B_B471, type_index: 34 }),
+            s.sent.contains(&HostMsg::Trigger { bundle: 0x992B_B471, type_index: 34, key: None }),
             "the trigger reached the scripts: {:?}",
             s.sent
         );
@@ -11599,6 +12022,26 @@ pub(crate) mod tests {
             let gone = life(&mut rig.b, serde_json::json!({"state": 2, "respawnPoint": null}));
             let away = if on { (-1, none) } else { (before.3, before.4) };
             assert_eq!(gone, (phase.0, phase.1, phase.2, away.0, away.1));
+            // Where the party has to be: a bubble, a volume and the spawn points for whoever is not there.
+            let place = |b: &mut ScriptBridge, state: serde_json::Value| {
+                life(b, state);
+                held_image(b, 16)[0x4D8..0x4E8].to_vec()
+            };
+            let nowhere = place(&mut rig.b, serde_json::json!({"state": 2}));
+            assert_eq!(nowhere, tail[0x4D8..0x4E8], "the scripts never said: the tail's own");
+            let volume = serde_json::json!({"bundle": 3, "typeId": 58, "typeIndex": 9});
+            let there = place(&mut rig.b, serde_json::json!({"state": 2, "quarantine": {"sliceSet": 64, "volume": volume, "name": 0x5678}}));
+            let mut want = 8u32.to_le_bytes().to_vec();
+            want.extend(rig.b.run.as_ref().unwrap().activity.group_of(3).to_le_bytes());
+            want.extend([58, 0, 9, 0]);
+            want.extend(0x5678u32.to_le_bytes());
+            assert_eq!(there, if on { want } else { nowhere.clone() });
+            let free = place(&mut rig.b, serde_json::json!({"state": 2, "quarantine": null}));
+            let mut want = u32::MAX.to_le_bytes().to_vec();
+            want.extend(none.to_le_bytes());
+            want.extend([0xFF, 0, 0xFF, 0xFF]);
+            want.extend(none.to_le_bytes());
+            assert_eq!(free, if on { want } else { nowhere });
         }
     }
 
