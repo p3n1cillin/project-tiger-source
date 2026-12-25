@@ -3470,7 +3470,7 @@ class Launcher(QMainWindow):
                 label_row(form, title, e, hint)
             cl.addLayout(form)
             cl.addWidget(hint_label("Keys follow Destiny 2's PC layout (WASD, Space, Shift, Ctrl, R, Q, F, C, 1-3, I, Tab). Change them in the game: "
-                                    "F10 > Controls. A controller works alongside the keyboard and mouse."))
+                                    "its settings panel (F10 by default) > Controls. A controller works alongside the keyboard and mouse."))
 
         def servers(cl):
             form = QFormLayout()

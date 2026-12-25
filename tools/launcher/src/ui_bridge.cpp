@@ -404,6 +404,7 @@ std::string encodeKeysMessage(const std::map<std::string, std::string>& keys, bo
         one["label"] = Json::string(a.label);
         one["key"] = Json::string(it != keys.end() && bindableKey(it->second) ? it->second : std::string(a.defaultKey));
         one["defaultKey"] = Json::string(a.defaultKey);
+        one["shortcut"] = Json::boolean(isShortcut(a));
         list += (list.size() > 1 ? "," : "") + one.dump(0);
     }
     Json actions;

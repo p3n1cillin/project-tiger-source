@@ -99,7 +99,7 @@ export interface GameState extends GameSettings {
   error: string;
 }
 // The Keys page: one key per action. `names` holds every key that can be bound, with its label; the host refuses any other.
-export interface KeyAction { id: string; label: string; key: string; defaultKey: string }
+export interface KeyAction { id: string; label: string; key: string; defaultKey: string; shortcut: boolean }  // shortcut: the second group
 export interface KeysState {
   actions: KeyAction[];
   names: Record<string, string>;

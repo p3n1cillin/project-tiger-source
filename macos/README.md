@@ -34,6 +34,8 @@ Local/contained runner and setup helper (`d1-mac.sh`) for macOS Apple Silicon ru
 
 ## Configuration and Usage
 
+Keys and shortcuts (the test teleport on F1 by default, the settings panel on F10) are changed on the launcher's Keys page, as on Linux ([linux/README.md](../linux/README.md)).
+
 Settings can come from the environment or `~/.config/d1reimagined/mac.env` (`KEY=VALUE`):
 - `D1_GAME`: path to base dump folder (`eboot.bin`, `sce_sys`, `packages`)
 - `D1_UPDATE`: update dump folder (defaults to `${D1_GAME}-UPDATE`, or `${D1_GAME}-patch`). The emulator only loads an update with one of these two names next to the game folder; a start stops with the folder to rename when the program that would run is the old 1.00 one. Nothing is renamed or moved for you.

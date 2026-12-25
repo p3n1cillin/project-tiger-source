@@ -52,12 +52,13 @@ int main(void) {
     fclose(rf);
     for (int i = 0; i < D1_NACT; i++) {
         const D1Action* a = &d1_actions[i];
-        assert(a->ctx && a->cvar);
+        assert(a->ctx && !a->cvar == (a->ctx == D1_CTX_HOT));  // shortcuts stay out of cvars.xml
         assert(g_set.keys[i][0] == a->def[0] && g_set.keys[i][1] == a->def[1]);
         if (i < D1_KEY_VEH_FIRE) continue;
+        assert(strstr(readme, a->name) != NULL);
+        if (a->ctx == D1_CTX_HOT) continue;
         assert(a->ctx == D1_CTX_VEH || a->ctx == D1_CTX_SWORD);
         assert((a->from[0] || a->from[1]) && (g_set.follow >> i & 1));
-        assert(strstr(readme, a->name) != NULL);
     }
     d1_keys_follow();
     for (int i = 0; i < D1_NACT; i++)
@@ -406,6 +407,47 @@ int main(void) {
     assert(strstr(vbuf, "<cvar name=\"light_attack\" value=\"left_mouse_button!unused\" />") != NULL);
     assert(strstr(vbuf, "<cvar name=\"heavy_attack\" value=\"right_mouse_button!unused\" />") != NULL);
     assert(strstr(vbuf, "<cvar name=\"block\" value=\"c!mouse_button_4\" />") != NULL);
+
+    // Shortcuts: a file without them gets the defaults and keeps its own keys; cvars.xml never names them.
+    unlink(xml_path);
+    f = fopen(ini_path, "w");
+    assert(f != NULL);
+    fprintf(f, "key.4 = 29 0\n");
+    fclose(f);
+    d1_settings_load();
+    assert(g_set.keys[D1_KEY_JUMP][0] == 29);
+    assert(g_set.keys[D1_KEY_TELEPORT][0] == 58 && g_set.keys[D1_KEY_PANEL][0] == 67);
+    assert(g_set.keys[D1_KEY_FULLSCREEN][0] == 68 && g_set.keys[D1_KEY_SCREENSHOT][0] == 69);
+    assert(d1_hotkey(58, 1) == D1_KEY_TELEPORT && d1_hotkey(58, 0) == -1 && d1_hotkey(67, 0) == D1_KEY_PANEL);
+    // A bind moves among the shortcuts only: F1 stays on Character / menu, and an action keeps a shortcut's key.
+    d1_keys_bind(D1_KEY_FULLSCREEN, 0, 58);
+    assert(!g_set.keys[D1_KEY_TELEPORT][0] && g_set.keys[D1_KEY_MENU][0] == 58);
+    d1_keys_bind(D1_KEY_JUMP, 0, 68);
+    assert(g_set.keys[D1_KEY_JUMP][0] == 68);
+    // The panel cannot be lost: cleared, given away or given Escape or the left button, it has F10 (or its own key).
+    d1_keys_bind(D1_KEY_PANEL, 0, 0);
+    assert(g_set.keys[D1_KEY_PANEL][0] == 67);
+    d1_keys_bind(D1_KEY_SCREENSHOT, 0, 67);
+    assert(g_set.keys[D1_KEY_PANEL][0] == 67 && !g_set.keys[D1_KEY_SCREENSHOT][0]);
+    d1_keys_bind(D1_KEY_PANEL, 0, 41);
+    d1_keys_bind(D1_KEY_PANEL, 0, D1_BIND_LMB);
+    assert(g_set.keys[D1_KEY_PANEL][0] == 67);
+    d1_keys_bind(D1_KEY_PANEL, 0, D1_BIND_MB5);
+    d1_settings_save();
+    d1_settings_load();
+    assert(g_set.keys[D1_KEY_PANEL][0] == D1_BIND_MB5 && g_set.keys[D1_KEY_FULLSCREEN][0] == 58 && !g_set.keys[D1_KEY_TELEPORT][0]);
+    f = fopen(xml_path, "r");
+    assert(f != NULL);
+    vlen = fread(vbuf, 1, sizeof vbuf - 1, f);
+    vbuf[vlen] = 0;
+    fclose(f);
+    assert(!strstr(vbuf, "(null)") && !strstr(vbuf, "mouse_button_5"));
+    f = fopen(ini_path, "w");
+    assert(f != NULL);
+    fprintf(f, "key.39 = 0 0\n");
+    fclose(f);
+    d1_settings_load();
+    assert(g_set.keys[D1_KEY_PANEL][0] == 67);
 
     unlink(ini_path);
     unlink(xml_path);

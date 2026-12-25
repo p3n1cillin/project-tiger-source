@@ -75,6 +75,12 @@ const D1Action d1_actions[D1_NACT] = {
     {"Sword light attack",  "light_attack",                      B_R1,          0,      0, {D1_BIND_LMB, 0}, SWD, {D1_KEY_FIRE, D1_KEY_FIRE}},   // Left Mouse Button
     {"Sword heavy attack",  "heavy_attack",                      B_R2,          0,      0, {D1_BIND_RMB, 0}, SWD, {D1_KEY_AIM, D1_KEY_AIM}},   // Right Mouse Button
     {"Sword block",         "block",                             B_L2,          0,      0, {6, 0}, SWD, {D1_KEY_MELEE, D1_KEY_MELEE}},             // C
+    {"Teleport forward (Test servers)",     NULL,                0,             0,      0, {58, 0}, D1_CTX_HOT},      // F1
+    {"Settings panel",                      NULL,                0,             0,      0, {67, 0}, D1_CTX_HOT},      // F10
+    {"Fullscreen",                          NULL,                0,             0,      0, {68, 0}, D1_CTX_HOT},      // F11
+    {"Screenshot",                          NULL,                0,             0,      0, {69, 0}, D1_CTX_HOT},      // F12
+    {"Join fireteam invitation (hold)",     NULL,                0,             0,      0, {28, 0}, D1_CTX_HOT},      // Y
+    {"Ignore fireteam invitation",          NULL,                0,             0,      0, {17, 0}, D1_CTX_HOT},      // N
 };
 #undef GUN
 #undef FOOT
@@ -97,6 +103,27 @@ int d1_key_moves(u16 code) {
         if (code && (g_set.keys[m][0] == code || g_set.keys[m][1] == code)) return 1;
     return 0;
 }
+// Escape closes the panel, and a shortcut on the left, right or middle button or the wheel would take the clicks
+static int hotkey_code_ok(u16 code) { return code != 41 && (!d1_bind_is_mouse(code) || code == D1_BIND_MB4 || code == D1_BIND_MB5); }
+// The panel always has a key, or nobody could get back into it: F10 again, taken from any other shortcut.
+static void keep_panel_key(void) {
+    for (int a = D1_KEY_TELEPORT; a < D1_NACT; a++)
+        for (int k = 0; k < 2; k++)
+            if (!hotkey_code_ok(g_set.keys[a][k])) g_set.keys[a][k] = 0;
+    if (g_set.keys[D1_KEY_PANEL][0] || g_set.keys[D1_KEY_PANEL][1]) return;
+    for (int a = D1_KEY_TELEPORT; a < D1_NACT; a++)
+        for (int k = 0; k < 2; k++)
+            if (g_set.keys[a][k] == d1_actions[D1_KEY_PANEL].def[0]) g_set.keys[a][k] = 0;
+    g_set.keys[D1_KEY_PANEL][0] = d1_actions[D1_KEY_PANEL].def[0];
+}
+int d1_hotkey(u16 code, int teleport_on) {
+    static const u8 order[] = {D1_KEY_PANEL, D1_KEY_TELEPORT, D1_KEY_FULLSCREEN, D1_KEY_SCREENSHOT};  // the panel first
+    for (unsigned i = 0; code && i < sizeof order; i++) {
+        if (order[i] == D1_KEY_TELEPORT && !teleport_on) continue;
+        if (g_set.keys[order[i]][0] == code || g_set.keys[order[i]][1] == code) return order[i];
+    }
+    return -1;
+}
 void d1_keys_follow(void) {
     for (int a = 0; a < D1_NACT; a++) {
         if (!(g_set.follow >> a & 1)) continue;
@@ -108,12 +135,13 @@ void d1_keys_follow(void) {
             if (src != D1_KEY_LEFT && src != D1_KEY_RIGHT && d1_key_moves(code)) code = 0;
             // nor is a default of its own (the horn's H) that anything else live on a vehicle has
             for (int i = 0; !src && code && i < D1_NACT; i++)
-                if (i != a && d1_actions[i].ctx != D1_CTX_SWORD && (g_set.keys[i][0] == code || g_set.keys[i][1] == code)) code = 0;
+                if (i != a && d1_actions[i].ctx != D1_CTX_SWORD && d1_actions[i].ctx != D1_CTX_HOT && (g_set.keys[i][0] == code || g_set.keys[i][1] == code)) code = 0;
             g_set.keys[a][k] = code;
         }
     }
 }
 void d1_keys_bind(int a, int slot, u16 code) {
+    if ((d1_actions[a].ctx & D1_CTX_HOT) && code && !hotkey_code_ok(code)) return;
     g_set.follow &= ~(1ull << a);
     if (!code) g_set.keys[a][slot] = 0;
     // A bind moves here from the actions live at the same time: first from the player's own, then, once the
@@ -132,6 +160,7 @@ void d1_keys_bind(int a, int slot, u16 code) {
         d1_keys_follow();
     }
     d1_keys_follow();
+    keep_panel_key();
 }
 // Pad buttons that can be left without a keyboard key. In menus the left and right mouse buttons
 // are Select and Inspect, so L2 ("Show Damage Types") and R2 get Z and X there unless Aim and Fire
@@ -430,7 +459,7 @@ int d1_cvars_poll_reload(void) {
 }
 
 static void write_cvar_line(FILE* f, const char* indent, int act) {
-    if (g_set.follow >> act & 1) return;  // not the player's: no line, so it goes on following
+    if (!d1_actions[act].cvar || (g_set.follow >> act & 1)) return;  // a shortcut; or not the player's: no line, so it goes on following
     char k0[24], k1[24];
     snprintf(k0, sizeof k0, "%s", d1_cvar_key_token(g_set.keys[act][0]));
     snprintf(k1, sizeof k1, "%s", d1_cvar_key_token(g_set.keys[act][1]));
@@ -741,6 +770,7 @@ void d1_settings_load(void) {
             d1_cvars_save(cp);
     }
     d1_keys_follow();
+    keep_panel_key();
     if (!g_keys_newer) note_saved_keys();
     if (!have_fps) g_set.fps = -1;  // -1: default to patch rate; 0: uncapped
     // the environment's (the launcher's) values win when new

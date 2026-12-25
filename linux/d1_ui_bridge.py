@@ -416,7 +416,12 @@ KEY_ACTIONS = (
     ("reload", "Reload", "r", ("square",)), ("interact", "Interact (hold)", "e", ("square",)), ("melee", "Melee", "c", ("r1",)),
     ("grenade", "Grenade", "q", ("l1",)), ("super", "Super", "f", ("l1", "r1")), ("switch", "Switch weapon", "1", ("triangle",)),
     ("heavy", "Heavy weapon (hold)", "3", ("triangle",)), ("character", "Character screen", "i", ("options",)),
-    ("ghost", "Ghost / Director", "tab", ("touchpad_center",)))
+    ("ghost", "Ghost / Director", "tab", ("touchpad_center",)),
+    # the shortcuts: their control is a hotkey of the emulator's, written only when it is not the default
+    ("teleport", "Teleport forward (Test servers)", "f1", ("hotkey_d1_teleport",)), ("panel", "Settings panel", "f10", ("hotkey_d1_panel",)),
+    ("fullscreen", "Fullscreen", "f11", ("hotkey_fullscreen",)), ("screenshot", "Screenshot", "f12", ("hotkey_screenshot_with_overlays",)),
+    ("mousestick", "Mouse as stick on / off", "f7", ("hotkey_toggle_mouse_to_joystick",)),
+    ("reloadkeys", "Reload the key file", "f8", ("hotkey_reload_inputs",)))
 # Every key a binding can use, with its label. Not here: what the emulator and the game layer keep for themselves (bindings.h).
 KEY_LABELS = {
     **{c: c.upper() for c in "abcdefghijklmnopqrstuvwxyz0123456789"}, **{f"kp{n}": f"Numpad {n}" for n in range(10)},
@@ -426,7 +431,8 @@ KEY_LABELS = {
     "minus": "-", "equals": "=", "lbracket": "[", "rbracket": "]", "backslash": "\\", "semicolon": ";", "apostrophe": "'", "comma": ",",
     "period": ".", "slash": "/", "kpenter": "Numpad Enter", "kpasterisk": "Numpad *", "kpslash": "Numpad /", "kpperiod": "Numpad .",
     "sidebuttonback": "Mouse 4", "sidebuttonforward": "Mouse 5", "mousewheelup": "Wheel Up", "mousewheeldown": "Wheel Down",
-    "mousewheelleft": "Wheel Left", "mousewheelright": "Wheel Right"}
+    "mousewheelleft": "Wheel Left", "mousewheelright": "Wheel Right",
+    "f1": "F1", "f7": "F7", "f8": "F8", "f10": "F10", "f11": "F11", "f12": "F12"}
 KEY_EXTRAS = (("triangle", "2"), ("triangle", "grave"), ("triangle", "mousewheelup"), ("triangle", "mousewheeldown"), ("circle", "backspace"),
               ("touchpad_center", "m"), ("cross", "enter"), ("pad_up", "up"), ("pad_down", "down"), ("pad_left", "left"), ("pad_right", "right"),
               ("triangle", "kp8"), ("circle", "kp6"), ("cross", "kp2"), ("square", "kp4"))
@@ -485,9 +491,13 @@ def read_keys(folder):
     return keys
 
 
+def is_shortcut(action):
+    return action[3][0].startswith("hotkey_")
+
+
 def keys_ini(keys):
     used = [keys[a[0]] for a in KEY_ACTIONS]
-    return (KEYS_HEAD + "".join(f"{control} = {keys[a[0]]}    # d1l:{a[0]}\n" for a in KEY_ACTIONS for control in a[3]) +
+    return (KEYS_HEAD + "".join(f"{control} = {keys[a[0]]}    # d1l:{a[0]}\n" for a in KEY_ACTIONS if not (is_shortcut(a) and keys[a[0]] == a[2]) for control in a[3]) +
             "\n# Fixed extras of the layout (left out when a binding above uses the key)\n" +
             "".join(f"{control} = {key}\n" for control, key in KEY_EXTRAS if key not in used) + KEYS_TAIL)
 
@@ -523,7 +533,7 @@ def save_keys(folder, keys):
 def keys_message(keys, env, has_native, saved=False, error=""):
     """The state/keys message (KeysState in messages.ts)."""
     return message("state/keys", {
-        "actions": [{"id": a[0], "label": a[1], "key": keys[a[0]], "defaultKey": a[2]} for a in KEY_ACTIONS], "names": KEY_LABELS,
+        "actions": [{"id": a[0], "label": a[1], "key": keys[a[0]], "defaultKey": a[2], "shortcut": is_shortcut(a)} for a in KEY_ACTIONS], "names": KEY_LABELS,
         "pcLayout": env.get("D1_PC_LAYOUT", "") != "0", "native": has_native and env.get("D1_LAUNCHER_NATIVE") == "1", "saved": bool(saved), "error": sanitize(error)})
 
 

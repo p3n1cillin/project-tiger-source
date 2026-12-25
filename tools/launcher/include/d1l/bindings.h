@@ -22,20 +22,23 @@ struct BindAction {
 };
 
 const std::vector<BindAction>& bindActions();
+// A shortcut (the Keys page's second group): its control is a hotkey of the emulator's, not a pad control.
+bool isShortcut(const BindAction& a);
 
 // action id -> key name. Actions the text does not tag get their default key.
 std::map<std::string, std::string> parseBindings(std::string_view ini);
 
 // The whole d1-pc.ini for these bindings (missing actions use their default). The layout's fixed
-// extra keys (2, `, mouse wheel, M, Enter, numpad) are left out when a binding uses the same key.
+// extra keys (2, `, mouse wheel, M, Enter, numpad) are left out when a binding uses the same key. A shortcut
+// has a line only when it is not at its default, so the emulator's own hotkeys stay as they are.
 std::string writeBindingsIni(const std::map<std::string, std::string>& keys);
 
 // user\input_config\d1-kbm-prompts.ini: the labels shown in place of the game's button icons,
 // following the bindings (reload, switch weapon, grenade, melee, character screen).
 std::string writePromptLabelsIni(const std::map<std::string, std::string>& keys);
 
-// The key names a binding can use (letters, digits, numpad digits and the named keys), and whether `name` is one. Not in it: Esc, the function
-// keys, Delete, keypad + and -, and the left, right and middle mouse buttons, which the emulator and the game layer keep for themselves.
+// The key names a binding can use (letters, digits, numpad digits and the named keys), and whether `name` is one. Not in it: Esc, F2 to F6
+// and F9, Delete, keypad + and -, and the left, right and middle mouse buttons, which the emulator and the game layer keep for themselves.
 std::vector<std::string> bindableKeys();
 bool bindableKey(std::string_view name);
 

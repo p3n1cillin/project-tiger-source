@@ -53,6 +53,15 @@ static void close_panel(void) {
 }
 
 int d1_ui_open(void) { return __atomic_load_n(&g_open, __ATOMIC_RELAXED); }
+int d1_ui_capturing_hotkey(void) { return d1_ui_open() && __atomic_load_n(&g_wait_bind, __ATOMIC_RELAXED) >= D1_KEY_TELEPORT * 2; }
+// "Fullscreen (F11)": the player's key for a shortcut, after what it does (the name alone when it has none)
+static const char* with_key(const char* what, int act) {
+    static char b[96];
+    u16 code = g_set.keys[act][0] ? g_set.keys[act][0] : g_set.keys[act][1];
+    if (code) snprintf(b, sizeof b, "%s (%s)", what, d1_key_name(code));
+    else snprintf(b, sizeof b, "%s", what);
+    return b;
+}
 void d1_ui_toggle(void) {
     pthread_mutex_lock(&g_um);
     if (g_open) close_panel();
@@ -114,7 +123,7 @@ void d1_ui_wheel(float dy) {
 void d1_ui_key(u16 sc) {
     pthread_mutex_lock(&g_um);
     if (g_wait_bind >= 0) {
-        if (sc != 41 && sc != 67 && sc != 68 && sc != 69)  // not Esc, F10, F11, F12
+        if (sc != 41)  // not Esc (a shortcut's key only arrives here while a shortcut is being rebound)
             commit_bind(sc);
         else
             g_wait_bind = -1;
@@ -449,7 +458,7 @@ static void tab_video(void) {
     checkbox("FSR 1 upscaling (when the window is larger than the picture)", &g_set.fsr);
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");
     int fs = g_fullscreen;
-    if (checkbox("Fullscreen (F11)", &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }
+    if (checkbox(with_key("Fullscreen", D1_KEY_FULLSCREEN), &fs)) { g_set.fullscreen = fs; g_fs_request = 1; }
     heading("Field of view");
     if (!d1_fov_available()) { label("Not available in this build of the game", COL_DIM); return; }
     int custom = g_set.fov > 0;
@@ -484,7 +493,7 @@ static void tab_controls(int area_h) {
     int top = cy, rowh = g_line + U(8);
     int list_h = (area_h - g_line - U(36)) - top - (g_line + U(6)) - U(24);
     if (list_h < rowh) list_h = rowh;
-    int content = (D1_NACT + 2) * rowh; // +2 for "Vehicles / Sparrow" and "Swords / Relics" subheadings
+    int content = (D1_NACT + 3) * rowh; // +3 for the "Vehicles / Sparrow", "Swords / Relics" and "Shortcuts" subheadings
     if (over(cx, top, cw, list_h) && g_wheel != 0) g_scroll -= g_wheel * rowh;
     float maxs = (float)(content - list_h);
     if (g_scroll > maxs) g_scroll = maxs;
@@ -503,8 +512,14 @@ static void tab_controls(int area_h) {
                 text(cx, hy + U(6), "Swords / Relics", COL_ACC);
                 fill(cx, hy + rowh - U(3), cw, 1, COL_LINE);
             }
+        } else if (a == D1_KEY_TELEPORT) {
+            int hy = top + (a + 2) * rowh - (int)g_scroll;
+            if (hy >= top - U(2) && hy + rowh <= top + list_h) {
+                text(cx, hy + U(6), "Shortcuts (the key does only this; keys and mouse 4 / 5)", COL_ACC);
+                fill(cx, hy + rowh - U(3), cw, 1, COL_LINE);
+            }
         }
-        int row = a >= D1_KEY_SWORD_LIGHT ? a + 2 : (a >= D1_KEY_VEH_FIRE ? a + 1 : a);
+        int row = a + (a >= D1_KEY_VEH_FIRE) + (a >= D1_KEY_SWORD_LIGHT) + (a >= D1_KEY_TELEPORT);
         int y = top + row * rowh - (int)g_scroll;
         if (y < top - U(2) || y + rowh > top + list_h) continue;
         text(cx, y + U(3), d1_actions[a].name, COL_TXT);
@@ -580,7 +595,9 @@ static void tab_tester(void) {
         heading("Teleport (testing)");
         slider("Distance forward", &g_set.teleport_distance, 1, 30, "%.0f m");
         if (button_at(cx, cy, U(240), g_line + U(6), "Teleport forward", 0)) d1_teleport(g_set.teleport_distance, g_tele_status, sizeof g_tele_status);
-        text(cx + U(256), cy + U(4), "Hotkey: F9", COL_DIM);
+        u16 code = g_set.keys[D1_KEY_TELEPORT][0] ? g_set.keys[D1_KEY_TELEPORT][0] : g_set.keys[D1_KEY_TELEPORT][1];
+        snprintf(b, sizeof b, "Hotkey: %s", code ? d1_key_name(code) : "none");
+        text(cx + U(256), cy + U(4), b, COL_DIM);
         cy += g_line + U(14);
         d1_tele_status(g_tele_status, sizeof g_tele_status);
         if (g_tele_status[0]) label_wrap(g_tele_status, COL_DIM);
@@ -618,11 +635,11 @@ static int notice_current(D1Invite* out) {
         g_notice_since = now;
         g_hold_y = 0;
     }
-    if (now - g_notice_since > NOTICE_MS) return 0; // shown for a minute; still in F10 > Tester
+    if (now - g_notice_since > NOTICE_MS) return 0; // shown for a minute; still in the panel's Tester tab
     *out = *last;
     return 1;
 }
-// Y (held) joins, N ignores, while a notice shows; 1 when the key was the notice's
+// Y (held) joins, N ignores (or the player's keys for them), while a notice shows; 1 when the key was the notice's
 int d1_ui_invite_key(int key, int down) {
     D1Invite inv;
     if (d1_ui_open() || !notice_current(&inv)) { g_hold_y = 0; return 0; }
@@ -724,7 +741,10 @@ static int draw_maint(int w, int h, const char* msg, const char* when) {
 static int draw_notice(int w, const D1Invite* inv) {
     char a[96], b[96];
     snprintf(a, sizeof a, "%s invited you to their fireteam", inv->from[0] ? inv->from : "A Guardian");
-    snprintf(b, sizeof b, "Hold Y to join  -  N to ignore");
+    u16 y = g_set.keys[D1_KEY_INVITE_JOIN][0] ? g_set.keys[D1_KEY_INVITE_JOIN][0] : g_set.keys[D1_KEY_INVITE_JOIN][1];
+    u16 no = g_set.keys[D1_KEY_INVITE_IGNORE][0] ? g_set.keys[D1_KEY_INVITE_IGNORE][0] : g_set.keys[D1_KEY_INVITE_IGNORE][1];
+    int len = y ? snprintf(b, sizeof b, "Hold %s to join", d1_key_name(y)) : snprintf(b, sizeof b, "Join in the panel's Tester tab");
+    if (no) snprintf(b + len, sizeof b - (size_t)len, "  -  %s to ignore", d1_key_name(no));
     int h = 2 * g_line + U(18);
     fill(0, 0, w, h, COL_BG);
     fill(0, 0, U(3), h, COL_ACC);
@@ -906,7 +926,7 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
         if (g_exit_armed) g_exit_request = 1;  // the main thread exits
         g_exit_armed = 1;
     }
-    if (button_at(pw - U(18) - U(150), by, U(150), bh, "Close (F10)", 0)) close_panel();
+    if (button_at(pw - U(18) - U(150), by, U(150), bh, with_key("Close", D1_KEY_PANEL), 0)) close_panel();
     text(U(200), by + (bh - g_px) / 2 - U(2), "Changes apply and save at once.", COL_DIM);
     frame_rect(0, 0, pw, ph, 1, COL_LINE);
     PX = saved_px; PY = saved_py;

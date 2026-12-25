@@ -32,6 +32,8 @@ const Named kLabels[] = {
     {"sidebuttonback", "Mouse 4"}, {"sidebuttonforward", "Mouse 5"},
     {"mousewheelup", "Wheel Up"},  {"mousewheeldown", "Wheel Down"},
     {"mousewheelleft", "Wheel Left"}, {"mousewheelright", "Wheel Right"},
+    // The function keys the emulator has no fixed hotkey on (or one this page moves).
+    {"f1", "F1"}, {"f7", "F7"}, {"f8", "F8"}, {"f10", "F10"}, {"f11", "F11"}, {"f12", "F12"},
 };
 
 // Fixed extras of the layout: {control, key, comment}.
@@ -66,9 +68,17 @@ const std::vector<BindAction>& bindActions() {
         {"heavy", "Heavy weapon (hold)", "3", "triangle", nullptr},
         {"character", "Character screen", "i", "options", nullptr},
         {"ghost", "Ghost / Director", "tab", "touchpad_center", nullptr},
+        {"teleport", "Teleport forward (Test servers)", "f1", "hotkey_d1_teleport", nullptr},
+        {"panel", "Settings panel", "f10", "hotkey_d1_panel", nullptr},
+        {"fullscreen", "Fullscreen", "f11", "hotkey_fullscreen", nullptr},
+        {"screenshot", "Screenshot", "f12", "hotkey_screenshot_with_overlays", nullptr},
+        {"mousestick", "Mouse as stick on / off", "f7", "hotkey_toggle_mouse_to_joystick", nullptr},
+        {"reloadkeys", "Reload the key file", "f8", "hotkey_reload_inputs", nullptr},
     };
     return actions;
 }
+
+bool isShortcut(const BindAction& a) { return std::string_view(a.control).substr(0, 7) == "hotkey_"; }
 
 std::map<std::string, std::string> parseBindings(std::string_view ini) {
     std::map<std::string, std::string> keys;
@@ -99,6 +109,7 @@ std::string writeBindingsIni(const std::map<std::string, std::string>& keys) {
         const auto it = keys.find(a.id);
         const std::string key = it != keys.end() && !it->second.empty() ? it->second : a.defaultKey;
         used.push_back(key);
+        if (isShortcut(a) && key == a.defaultKey) continue;
         out += std::string(a.control) + " = " + key + "    # d1l:" + a.id + "\n";
         if (a.control2) out += std::string(a.control2) + " = " + key + "    # d1l:" + a.id + "\n";
     }
@@ -165,9 +176,15 @@ std::string keyNameFromVirtualKey(unsigned vk, bool extended) {
     if (vk >= 'A' && vk <= 'Z') return std::string(1, static_cast<char>(vk - 'A' + 'a'));
     if (vk >= '0' && vk <= '9') return std::string(1, static_cast<char>(vk));
     if (vk >= 0x60 && vk <= 0x69) return "kp" + std::to_string(vk - 0x60);  // VK_NUMPAD0..9
-    // The emulator's own hotkeys are F2-F12, Delete and keypad +/- (d1/PC-CONTROLS.md); F4 even signs
+    // The emulator has fixed hotkeys on F2-F6, F9, Delete and keypad +/- (d1/PC-CONTROLS.md); F4 even signs
     // the player out. The layout leaves them free, so they cannot be bound here.
     switch (vk) {
+    case 0x70: return "f1";
+    case 0x76: return "f7";
+    case 0x77: return "f8";
+    case 0x79: return "f10";
+    case 0x7A: return "f11";
+    case 0x7B: return "f12";
     case 0x20: return "space";
     case 0x09: return "tab";
     case 0x0D: return extended ? "kpenter" : "enter";

@@ -253,7 +253,7 @@ int main() {
     // The fork's own default layout is untagged, so it reads back as the defaults.
     // What a binding can use: the emulator's and the game layer's own keys are not in it. The extras keep Backspace (skips a cutscene).
     EXPECT(bindableKey("q") && bindableKey("kp7") && bindableKey("sidebuttonback") && bindableKey("backspace"));
-    for (const char* no : {"", "f8", "esc", "delete", "kpplus", "kpminus", "leftbutton", "Q", "q\nr1 = w"}) EXPECT(!bindableKey(no));
+    for (const char* no : {"", "f4", "f9", "esc", "delete", "kpplus", "kpminus", "leftbutton", "Q", "q\nr1 = w"}) EXPECT(!bindableKey(no));
     for (const BindAction& a : bindActions()) EXPECT(bindableKey(a.defaultKey));
     for (const std::string& k : bindableKeys()) EXPECT(!keyLabel(k).empty());
     EXPECT(ini.find("\ncircle = backspace\n") != std::string::npos);
@@ -264,6 +264,14 @@ int main() {
     EXPECT(keyNameFromVirtualKey(0x1B, false).empty() && keyNameFromVirtualKey(0x73, false).empty());
     EXPECT(keyNameFromVirtualKey(0x2E, false).empty() && keyNameFromVirtualKey(0x6B, false).empty());
     EXPECT(keyLabel("lshift") == "Left Shift" && keyLabel("q") == "Q");
+    // Shortcuts: F1 to F12 where the emulator has nothing fixed; a line in the file only when changed.
+    EXPECT(keyNameFromVirtualKey(0x70, false) == "f1" && keyNameFromVirtualKey(0x7B, false) == "f12" && keyNameFromVirtualKey(0x78, false).empty());
+    EXPECT(parseBindings("").at("teleport") == "f1" && ini.find("hotkey_") == std::string::npos);
+    auto shortcuts = parseBindings("");
+    shortcuts["panel"] = "sidebuttonforward";
+    const std::string moved = writeBindingsIni(shortcuts);
+    EXPECT(moved.find("\nhotkey_d1_panel = sidebuttonforward    # d1l:panel\n") != std::string::npos && moved.find("hotkey_d1_teleport") == std::string::npos);
+    EXPECT(parseBindings(moved) == shortcuts);
     // Side buttons and the wheel (#1369), by the names the emulator's input config reads.
     EXPECT(keyNameFromMouse(0x020B, 1u << 16) == "sidebuttonback" && keyNameFromMouse(0x020D, 2u << 16) == "sidebuttonforward");
     EXPECT(keyNameFromMouse(0x020A, 120u << 16) == "mousewheelup" && keyNameFromMouse(0x020A, 0xFF88u << 16) == "mousewheeldown");

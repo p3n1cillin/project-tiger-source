@@ -55,14 +55,21 @@ enum {
     D1_KEY_SWORD_LIGHT = 35,
     D1_KEY_SWORD_HEAVY = 36,
     D1_KEY_SWORD_BLOCK = 37,
-    D1_NACT            = 38,
+    // shortcuts (F10 > Controls > Shortcuts): not pad buttons, a context of their own, saved in settings.ini only
+    D1_KEY_TELEPORT      = 38,
+    D1_KEY_PANEL         = 39,
+    D1_KEY_FULLSCREEN    = 40,
+    D1_KEY_SCREENSHOT    = 41,
+    D1_KEY_INVITE_JOIN   = 42,
+    D1_KEY_INVITE_IGNORE = 43,
+    D1_NACT              = 44,
 };
 
 enum { AX_NONE, AX_LX, AX_LY, AX_RX, AX_RY };
-enum { D1_CTX_FOOT = 1, D1_CTX_VEH = 2, D1_CTX_SWORD = 4 };
+enum { D1_CTX_FOOT = 1, D1_CTX_VEH = 2, D1_CTX_SWORD = 4, D1_CTX_HOT = 8 };
 typedef struct {
     const char* name;
-    const char* cvar;  // Destiny 2 cvars.xml <namespace name="key_bindings"> cvar name
+    const char* cvar;  // Destiny 2 cvars.xml <namespace name="key_bindings"> cvar name (NULL: a shortcut, not in that file)
     u32 buttons;       // PS4 pad bits
     int axis, dir;     // stick and direction (-1 / +1)
     u16 def[2];        // default bind codes (SDL scancodes or D1_BIND_*, 0 = unused)
@@ -106,6 +113,9 @@ const char* d1_cvar_key_token(u16 code);
 void d1_settings_default_keys(void);
 void d1_settings_default_mouse(void);
 int d1_key_moves(u16 code);                     // 1 when the key moves the player
+// the shortcut a key does now (D1_KEY_PANEL, TELEPORT, FULLSCREEN, SCREENSHOT), or -1. It does only that: the
+// game's actions don't see the key. The teleport's key is one only while the teleport is on.
+int d1_hotkey(u16 code, int teleport_on);
 void d1_keys_follow(void);                      // fills the keys of the actions not set by the player
 void d1_keys_bind(int act, int slot, u16 code); // F10: binds (0: clears) a slot
 void d1_settings_prompts_chosen(void);  // g_set.prompts was picked in F10: saved, whatever the launcher made of it

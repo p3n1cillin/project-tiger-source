@@ -15,7 +15,7 @@ interface KeysScreenProps {
 type Keys = Record<string, string>;  // action id -> key name
 const HINT = "Choose a key to change it, then press the new one, Mouse 4 or 5, or turn the wheel.";
 const WAITING = "Press the key, Mouse 4 or 5, or turn the wheel. Esc cancels.";
-const REFUSED = "That key cannot be used (Esc, the function keys, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
+const REFUSED = "That key cannot be used (Esc, F2 to F6, F9, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
 
 const keysOf = (s: KeysState, field: "key" | "defaultKey" = "key"): Keys => Object.fromEntries(s.actions.map((a) => [a.id, a[field]]));
 const same = (a: Keys, b: Keys) => Object.keys(a).every((id) => a[id] === b[id]);
@@ -74,7 +74,7 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
 
   const dirty = state !== null && draft !== null && !same(draft, keysOf(state));
   const save = () => { if (draft && dirty) onAction({ type: "settings/save-keys", payload: { keys: draft } }); };
-  const unused = !state ? "" : state.native ? "The game runs without the emulator now (Game settings) and has its own keys there: F10 in the game changes them."
+  const unused = !state ? "" : state.native ? "The game runs without the emulator now (Game settings) and has its own keys there: its settings panel (F10 by default) changes them."
     : !state.pcLayout ? "These keys are not in use now: they need the PC layout (Controls settings)." : "";
 
   return (
@@ -82,8 +82,11 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
       {state && draft ? (
         <>
           {unused ? <p className="mb-4 rounded-md border border-accent px-3 py-2 text-sm">{unused}</p> : null}
+          {[false, true].map((shortcuts) => (
+          <section key={String(shortcuts)} aria-label={shortcuts ? "Shortcuts" : "Game keys"}>
+          {shortcuts ? <h3 className="mb-2 text-sm font-semibold text-accent">Shortcuts</h3> : null}
           <ul className="mb-4 grid gap-x-10 gap-y-2 sm:grid-cols-2">
-            {state.actions.map((a) => (
+            {state.actions.filter((a) => !!a.shortcut === shortcuts).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3">
                 <span className="text-sm font-semibold">{a.label}</span>
                 <Button
@@ -98,12 +101,14 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
               </li>
             ))}
           </ul>
+          </section>
+          ))}
           <p role="note" aria-live="polite" className="mb-4 text-xs text-muted">{hint}</p>
           <Button size="sm" variant="outline" className="mb-4" disabled={same(draft, keysOf(state, "defaultKey"))} onClick={() => { setDraft(keysOf(state, "defaultKey")); setHint(HINT); }}>
             Use the default keys
           </Button>
           <p className="mb-5 text-xs text-muted">
-            Keys changed here are used instead of the ones from the game's F10 panel. With all of them at their defaults, the F10 panel's are used.
+            Keys changed here are used instead of the ones from the game's settings panel. With all of them at their defaults, the panel's are used.
           </p>
           <SaveRow dirty={dirty} valid={waiting === null} state={state} onCancel={() => { setWaiting(null); reset(); }} onBack={nav.onBack} />
         </>

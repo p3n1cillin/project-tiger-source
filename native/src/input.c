@@ -122,7 +122,7 @@ static void set_fullscreen(int on) {
     if (!pSDL_SetWindowFullscreen || !window) return;
     if (pSDL_SetWindowFullscreen(window, on)) {
         fullscreen = on;
-        d1_log("[input] %s", on ? "fullscreen (F11 for a window)" : "windowed");
+        d1_log("[input] %s", on ? "fullscreen" : "windowed");
     } else d1_log("[input] fullscreen change failed: %s", pSDL_GetError());
 }
 
@@ -665,6 +665,15 @@ static void kbm_apply_to_pad(const D1KbmGameplayState* gp, PadState* s, u64 now)
     }
 }
 
+// a key or mouse button 4 / 5 of an action is down
+static bool action_held(int act, const bool* k, int n) {
+    for (int j = 0; j < 2; j++) {
+        u16 c = g_set.keys[act][j];
+        if (c == D1_BIND_MB4 ? g_mb & 8 : c == D1_BIND_MB5 ? g_mb & 16 : c && c < n && k[c]) return true;
+    }
+    return false;
+}
+
 static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
     // Always preserve monotonic discrete tap counters even on early return (UI open / unfocused)
     // so cur_kbm.tap_seq never resets to 0.
@@ -673,22 +682,21 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
     int n = 0;
     const bool* k = pSDL_GetKeyboardState(&n);
     if (!k || n < 230) return;
-    // F12 takes a screenshot (D1_CAPTURE_KEY=1: captures the next frame's GPU work instead); F11 fullscreen on and off
-    static bool f12_was, fs_was;
-    if (k[69] && !f12_was) {
-        const char* cap = getenv("D1_CAPTURE_KEY");
-        if (cap && !strcmp(cap, "1")) d1_capture_request();
-        else d1_shot_request();
-    }
-    f12_was = k[69];
-    if (k[68] && !fs_was) set_fullscreen(!fullscreen);
-    fs_was = k[68];
     if (d1_ui_open() || !g_focus) return;
+    // a shortcut's key does only the shortcut (handle_event): the game's actions never see it
+    static bool held[512];
+    int teleport = d1_teleport_on();
+    if (n > 512) n = 512;
+    memcpy(held, k, (size_t)n * sizeof *held);
+    for (int sc = 0; sc < n; sc++)
+        if (held[sc] && d1_hotkey((u16)sc, teleport) >= 0) held[sc] = false;
+    k = held;
     // a fireteam invitation in the corner: hold Y to join, N to ignore (the keys don't reach the game meanwhile)
     static bool n_was;
-    int took_y = d1_ui_invite_key('y', k[28]);
-    int took_n = k[17] && !n_was && d1_ui_invite_key('n', 1);
-    n_was = k[17];
+    bool join = action_held(D1_KEY_INVITE_JOIN, k, n), ignore = action_held(D1_KEY_INVITE_IGNORE, k, n);
+    int took_y = d1_ui_invite_key('y', join);
+    int took_n = ignore && !n_was && d1_ui_invite_key('n', 1);
+    n_was = ignore;
     d1_ui_invite_poll();
     if (took_y || took_n) return;
     if (g_blocked) {
@@ -1071,6 +1079,39 @@ static void mouse_used(float dx, float dy) {
         x = y = 0;
     }
 }
+// A key or mouse button 4 / 5 went down: 1 when it was a shortcut's and is done with. Shortcuts are looked at
+// before the game's actions (F10 > Controls > Shortcuts); the panel takes the key while one is being rebound.
+static int hotkey_press(u16 code) {
+    if (d1_ui_capturing_hotkey()) return 0;
+    switch (d1_hotkey(code, d1_teleport_on())) {
+    case D1_KEY_PANEL: {
+        int was = d1_ui_open();
+        d1_ui_toggle();
+        if (was) g_blocked = 1;
+        d1_log("[ui] settings panel %s", was ? "closed" : "open");
+        return 1;
+    }
+    case D1_KEY_TELEPORT: {  // forward (Test servers; F10 > Tester sets the distance)
+        if (d1_ui_open()) return 0;  // the panel has a button
+        char st[128];
+        d1_teleport(d1_ui_teleport_distance(), st, sizeof st);
+        d1_ui_teleport_status(st);
+        return 1;
+    }
+    case D1_KEY_FULLSCREEN:
+        set_fullscreen(!fullscreen);
+        return 1;
+    case D1_KEY_SCREENSHOT: {  // D1_CAPTURE_KEY=1: captures the next frame's GPU work instead
+        const char* cap = getenv("D1_CAPTURE_KEY");
+        if (cap && !strcmp(cap, "1")) d1_capture_request();
+        else d1_shot_request();
+        return 1;
+    }
+    default:
+        return 0;
+    }
+}
+
 static void handle_event(const u8* ev) {
     u32 type = *(const u32*)ev;
     float f0, f1, f2, f3;
@@ -1080,21 +1121,11 @@ static void handle_event(const u8* ev) {
         int repeat = ev[37];
         if (repeat) break;
         d1_prompts_input(0);
-        if (!d1_ui_open() && sc != 67 && sc != 68 && sc != 69)
-            d1_input_note_device(D1_INPUT_DEV_KBM);
-        if (sc == 67) {  // F10: the settings panel
-            int was = d1_ui_open();
-            d1_ui_toggle();
-            if (was) g_blocked = 1;
-            d1_log("[ui] F10 panel %s", was ? "closed" : "open");
-        } else if (d1_ui_open()) {
+        if (hotkey_press((u16)sc)) break;
+        if (d1_ui_open()) {
             d1_ui_key((u16)sc);
             if (!d1_ui_open()) g_blocked = 1;
-        } else if (sc == 66 && d1_teleport_on()) {  // F9: teleport forward (Test servers; F10 > Tester sets the distance; F1 is Menu)
-            char st[128];
-            d1_teleport(d1_ui_teleport_distance(), st, sizeof st);
-            d1_ui_teleport_status(st);
-        }
+        } else d1_input_note_device(D1_INPUT_DEV_KBM);
         break;
     }
     case 0x400:  // mouse motion
@@ -1121,6 +1152,8 @@ static void handle_event(const u8* ev) {
     case 0x401: case 0x402: {  // mouse button
         int b = ev[24], down = ev[25];
         if (down) d1_prompts_input(0);
+        // as a shortcut, the button never reaches the game (its release below clears nothing)
+        if (down && (b == 4 || b == 5) && hotkey_press(b == 4 ? D1_BIND_MB4 : D1_BIND_MB5)) break;
         memcpy(&f0, ev + 28, 4); memcpy(&f1, ev + 32, 4);
         if (d1_ui_open()) {
             float k = point_scale();
@@ -1326,7 +1359,7 @@ int d1_input_loop(volatile int* game_running) {
     d1_log("[input] fullscreen setting: %d", want_fs);
     window = pSDL_CreateWindow(use_vk ? "Destiny (d1native)" : "Destiny (d1native) - no renderer", 1280, 720,
                                0x20 | 0x2000ull /* high pixel density: the real pixels with display scaling */ | (use_vk ? 0x10000000ull : 0) | (want_fs ? 0x1ull : 0));
-    if (window && want_fs) { fullscreen = 1; d1_log("[input] starting in fullscreen (F11 for a window)"); }
+    if (window && want_fs) { fullscreen = 1; d1_log("[input] starting in fullscreen"); }
     if (!window) {
         d1_log("[input] could not create a window: %s", pSDL_GetError());
         return 0;
@@ -1352,7 +1385,7 @@ shown:
     pSDL_ShowWindow(window);
     pSDL_RaiseWindow(window);
 
-    d1_log("[input] window open. F10: settings (keys, mouse, frame rate, FSR, field of view, volume). "
+    d1_log("[input] window open. Default keys (F10 > Controls changes them): F10 settings (keys, mouse, frame rate, FSR, field of view, volume), "
            "WASD move, mouse look, Space jump, Shift sprint, Ctrl crouch, R reload / E interact, C melee, Q grenade, "
            "F super, 1/2/wheel switch weapon, 3 heavy, Tab Ghost, O orbit, F1/I or Esc character screen, F11 fullscreen, F12 screenshot");
     u8 ev[128];

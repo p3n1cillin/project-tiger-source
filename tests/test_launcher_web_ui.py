@@ -827,9 +827,13 @@ class Keys(unittest.TestCase):
             with patch.object(B.os, "replace", side_effect=OSError(28, "full")):
                 L.Launcher.ui_save_keys(w, act)
             self.assertEqual((shown()["saved"], shown()["error"]), (False, "The key bindings could not be written."))
+            L.Launcher.ui_save_keys(w, {"keys": {**B.default_keys(), "panel": "f12", "screenshot": "f10"}})
+            ini = (self.own / B.KEY_FILES[0]).read_text()
+            self.assertIn("\nhotkey_d1_panel = f12    # d1l:panel\n", ini)
+            self.assertNotIn("hotkey_d1_teleport", ini)            # a shortcut at its default has no line
             L.Launcher.ui_save_keys(w, {"keys": B.default_keys()})
             self.assertFalse(any((self.own / n).exists() for n in B.KEY_FILES))
-        for bad in ({**keys, "jump": "f8"}, {**keys, "jump": "q\nl1 = w"}, {"jump": "q"}, "q"):
+        for bad in ({**keys, "jump": "f4"}, {**keys, "jump": "q\nl1 = w"}, {"jump": "q"}, "q"):
             self.assertIsNone(B.parse_action(json.dumps({"type": "settings/save-keys", "payload": {"keys": bad}}))[0], bad)
 
     def test_enter_and_esc_reach_the_web_home_and_belong_to_the_window_elsewhere(self):

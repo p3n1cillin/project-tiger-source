@@ -434,11 +434,17 @@ float controlsPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
 float keysPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
     const float pad = S(28);
     const auto& actions = d1l::bindActions();
-    const int perCol = static_cast<int>((actions.size() + 1) / 2);
+    const size_t game = actions.size() - static_cast<size_t>(std::count_if(actions.begin(), actions.end(), d1l::isShortcut));  // the shortcuts are last
+    const int perCol = static_cast<int>((game + 1) / 2), shortCol = static_cast<int>((actions.size() - game + 1) / 2);
     const float colW = (max.x - min.x - 2 * pad - S(40)) * 0.5f, rowH = S(48);
+    const float shortTop = min.y + S(10) + static_cast<float>(perCol) * rowH;
+    drawTextMid(dl, fonts.inter600, ds::body - 1, min.x + pad, shortTop + rowH * 0.5f, colour::gold, "Shortcuts");
     for (size_t i = 0; i < actions.size(); ++i) {
-        const int col = static_cast<int>(i) / perCol, row = static_cast<int>(i) % perCol;
-        const float x = min.x + pad + static_cast<float>(col) * (colW + S(40)), y = min.y + S(10) + static_cast<float>(row) * rowH, cy = y + rowH * 0.5f;
+        const bool shortcut = i >= game;
+        const int n = static_cast<int>(shortcut ? i - game : i), per = shortcut ? shortCol : perCol;
+        const int col = n / per, row = n % per;
+        const float x = min.x + pad + static_cast<float>(col) * (colW + S(40)),
+                    y = (shortcut ? shortTop + rowH : min.y + S(10)) + static_cast<float>(row) * rowH, cy = y + rowH * 0.5f;
         drawTextMid(dl, fonts.inter600, ds::body - 1, x, cy, colour::text, actions[i].label);
         const bool waiting = static_cast<int>(i) == s.capturing;
         const std::string key = waiting ? "Press a key\xE2\x80\xA6" : d1l::keyLabel(s.keys[actions[i].id]);
@@ -448,7 +454,7 @@ float keysPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
             s.hint = "Press the key, Mouse 4 or 5, or turn the wheel. Esc cancels.";
         }
     }
-    return min.y + S(10) + static_cast<float>(perCol) * rowH;
+    return shortTop + static_cast<float>(1 + shortCol) * rowH;
 }
 
 // Servers (a tester release only): where the game's servers are, and the tester key.
@@ -629,7 +635,7 @@ bool preTranslate(const MSG& msg) {
     } else {
         const std::string key = mouse.empty() ? d1l::keyNameFromVirtualKey(vk, extended) : mouse;
         if (key.empty()) {
-            s.hint = "That key cannot be used (Esc, the function keys, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
+            s.hint = "That key cannot be used (Esc, F2 to F6, F9, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
             return true;
         }
         // The PC layout's game layer presses square for Mouse 4 and circle for Mouse 5 as well, whatever is bound here.

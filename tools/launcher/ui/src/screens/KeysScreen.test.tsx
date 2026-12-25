@@ -9,7 +9,7 @@ import { KeysScreen } from "./KeysScreen";
 
 afterEach(cleanup);
 
-const action = (id: string, label: string, key: string, defaultKey = key) => ({ id, label, key, defaultKey });
+const action = (id: string, label: string, key: string, defaultKey = key, shortcut = false) => ({ id, label, key, defaultKey, shortcut });
 const saved: KeysState = {
   actions: [action("jump", "Jump", "space"), action("reload", "Reload", "r"), action("melee", "Melee", "v", "c")],
   names: { space: "Space", r: "R", v: "V", c: "C", q: "Q", enter: "Enter", sidebuttonback: "Mouse 4", mousewheelup: "Wheel Up" },
@@ -44,7 +44,7 @@ describe("KeysScreen", () => {
     show();
     fireEvent.click(button("Jump: Space"));
     fireEvent.keyDown(window, { code: "Enter", key: "Enter", repeat: true });
-    fireEvent.keyDown(window, { code: "F8", key: "F8" });
+    fireEvent.keyDown(window, { code: "F4", key: "F4" });
     expect(screen.getByRole("note").textContent).toContain("cannot be used");
     expect(fireEvent.keyDown(window, { code: "Escape", key: "Escape" })).toBe(false);
     expect(button("Jump: Space")).toBeTruthy();
@@ -74,7 +74,22 @@ describe("KeysScreen", () => {
     again({ pcLayout: false });
     expect(screen.getByText(/need the PC layout/)).toBeTruthy();
     again({ native: true });
-    expect(screen.getByText(/F10 in the game changes them/)).toBeTruthy();
+    expect(screen.getByText(/F10 by default/)).toBeTruthy();
+  });
+});
+
+describe("the shortcuts", () => {
+  it("are a group of their own that takes function keys, and a used key moves between the groups", () => {
+    const teleport = action("teleport", "Teleport", "f1", "f1", true);
+    const { onAction } = show({ actions: [...saved.actions, teleport], names: { ...saved.names, f1: "F1", f12: "F12" } });
+    expect(screen.getByRole("region", { name: "Shortcuts" }).textContent).toContain("Teleport");
+    fireEvent.click(button("Jump: Space"));
+    fireEvent.keyDown(window, { code: "F1", key: "F1" });
+    expect([button("Jump: F1"), button("Teleport: Space")]).toHaveLength(2);
+    fireEvent.click(button("Teleport: Space"));
+    fireEvent.keyDown(window, { code: "F12", key: "F12" });
+    fireEvent.click(button("Save"));
+    expect(onAction.mock.calls[0][0].payload.keys).toEqual({ jump: "f1", reload: "r", melee: "v", teleport: "f12" });
   });
 });
 
