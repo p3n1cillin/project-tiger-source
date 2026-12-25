@@ -107,7 +107,7 @@ async fn wire(url: String) -> (String, tokio::sync::broadcast::Sender<()>) {
 
 /// A relay server in front of that set; returns its URL.
 async fn relay(offset: u16) -> String {
-    let dir = temp("keys");
+    let dir = temp(&format!("keys-{offset}")); // its own: the tests run at the same time
     let keys = dir.join("keys.json");
     std::fs::write(&keys, format!(r#"{{"keys":[{{"key_sha256":"{}","tester":"alice"}}]}}"#, sha256_hex(KEY))).unwrap();
     let state = Arc::new(ServerState::new(
