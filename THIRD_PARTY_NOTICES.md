@@ -35,8 +35,8 @@ Release zips carry the mission sandbox's runtime (`tools/release/pack_sandbox.py
 `bin/node/` (or `bin/linux/node/`, `bin/macos/node/`), whose own `LICENSE` file is beside it; and in
 `third-party/Blam-Network_tiger/` the built poodle, gibbon and BullShcript packages of
 https://github.com/Blam-Network/tiger (commit 82c57cb482767e0ba07030e988b7bfaa6b1a4bd9) with
-`@craftycodie/cstruct` 2.0.0-alpha.5. Each of these four declares the MIT licence in its `package.json` (upstream
-ships no licence file with them); copyright remains with Blam Network and contributors, and with Codie (cstruct).
+`@craftycodie/cstruct` 2.0.0-alpha.5. Each of these four declares the MIT licence in its `package.json`, names no
+copyright holder there and ships no licence file; the MIT terms are these:
 
 ```
 MIT License
