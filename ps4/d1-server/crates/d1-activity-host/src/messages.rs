@@ -896,6 +896,11 @@ impl ReplicateMembership {
     /// every row frame of another generation (`0x2A1E88`); state 0 is normal play (`0x10BA00`).
     pub const WORLD_RESTART: usize = 0x2E48 + 0x21C0;
 
+    /// In a member's properties (and at the same place in its udt 21 report): the token of the slice-set request its
+    /// game took up. After a request with a token of its own the client loads nothing until every member's copy in this
+    /// list carries it (56578 `0x7825F7`, "Waiting on PAH peer mask").
+    pub const MEMBER_REQUEST_TOKEN: usize = 0x1F9;
+
     /// Write the restart, and with `slice` the area it starts in (over [`Self::GROUP_SLICE_REQUEST`]).
     pub fn set_world_restart(&mut self, r: &crate::script_bridge::WorldRestart, slice: bool) -> Result<(), String> {
         let o = Self::WORLD_RESTART;

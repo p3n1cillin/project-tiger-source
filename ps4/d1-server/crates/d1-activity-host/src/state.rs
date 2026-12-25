@@ -887,6 +887,8 @@ pub struct ActivityInstance {
     membership_dirty: bool,
     /// The wipe's world restart the last membership carried.
     restart_sent: Option<crate::script_bridge::WorldRestart>,
+    /// The client's answer to the last slice-set request ([`ReplicateMembership::MEMBER_REQUEST_TOKEN`]).
+    request_token: u8,
     /// ⭐ The membership update number at image `+0x00` (the client's `MEM-%d`). The client's
     /// slice-set transition manager (56578 `0x778D60`) re-reads the PAH-tabulated region record
     /// only when this differs from the last one it processed (`sstm+0x3B0`), so every changed
@@ -1225,6 +1227,7 @@ impl ActivityInstance {
             held_step: None,
             membership_dirty: false,
             restart_sent: None,
+            request_token: 0,
             membership_update: 1,
             group: None, // MP(H)
             sensor_sent: false,
@@ -1645,6 +1648,15 @@ impl ActivityInstance {
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
             self.track_current_slice(struct_image);
             self.follow_slice_target(struct_image, now);
+            let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
+            if token != self.request_token {
+                tracing::info!("the client took up slice-set request {token}; its place in the membership says so");
+                self.request_token = token;
+                self.membership_dirty = true;
+                if let Some(link) = &self.group {
+                    link.answered_request(token);
+                }
+            }
             self.track_target_search(struct_image, now);
             self.track_public_session(struct_image);
             // ── stream G hook ── a public instance learns its region from this report.
@@ -2366,6 +2378,9 @@ impl ActivityInstance {
                 ReplicateMembership::ACKNOWLEDGED_SESSION_HOST
             );
         }
+
+        m.image[ReplicateMembership::MEMBERS + ReplicateMembership::MEMBER_PROPERTIES + ReplicateMembership::MEMBER_REQUEST_TOKEN] =
+            self.request_token;
 
         // MP(H): in a shared instance, every member's identity and properties, the occupancy masks
         // and the elected physics host replace the solo echo (crate::group).
@@ -5548,12 +5563,23 @@ mod tests {
         img[0x158..0x15C].copy_from_slice(&24u32.to_le_bytes());
         img[0x15C..0x160].copy_from_slice(&0x4415_15C2u32.to_le_bytes());
         img[0x1F8] = 3;
-        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img }, now);
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
         let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
             panic!("expected a membership")
         };
         assert_eq!(number(&m), 2, "the next update number");
         assert_eq!(m.pah_region_id(), 24);
+        // The client took up a request with a token of its own (a wipe's): its list entry answers with it, once.
+        assert!(i.membership_due(now).is_none());
+        img[ReplicateMembership::MEMBER_REQUEST_TOKEN] = 1;
+        for _ in 0..2 {
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        }
+        let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
+            panic!("expected a membership")
+        };
+        assert_eq!((number(&m), m.image[0x229]), (3, 1), "56578 0x7825EF reads the first member's token there (its record at +8 of the group it walks)");
+        assert!(i.membership_due(now).is_none());
     }
 
     /// ⭐ A host incident goes out as udt 18 with its type and body in place.
