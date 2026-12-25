@@ -583,8 +583,7 @@ impl Mux {
         };
         let seat = seat_port
             .filter(|_| role == 1)
-            .map(|p| self.seat.get().map(|line| (targets.addr(role, p), line.clone())))
-            .flatten();
+            .and_then(|p| self.seat.get().map(|line| (targets.addr(role, p), line.clone())));
         self.spawn_connect(&mut st, id, addr, false, seat);
         Ok(())
     }
