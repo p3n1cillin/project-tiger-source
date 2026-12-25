@@ -10926,8 +10926,8 @@ mod tests {
         let obj = s.chr().profile_object.as_ref().unwrap();
         assert_eq!((obj[c0 + 616], obj[c0 + 614]), (2, 2), "special and heavy slots open");
         assert_eq!(obj[c0 + 615], 0, "the primary slot is untouched");
-        // The other padlocks: artifact, ship, vehicle, shader.
-        for (n, bucket) in [0x24u8, 0x0C, 0x0D, 0x1B].into_iter().enumerate() {
+        // The other padlocks: primary, artifact, ship, vehicle, shader.
+        for (n, bucket) in [0x02u8, 0x24, 0x0C, 0x0D, 0x1B].into_iter().enumerate() {
             s.deliver_instance(3598, bucket, 0xD100_0000_0000_0A10 + n as u64, b"item").unwrap();
             let (sub, name) = crate::vendors::purchase::weapon_slot_sub(bucket).unwrap();
             let obj = s.chr().profile_object.as_ref().unwrap();

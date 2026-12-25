@@ -2019,7 +2019,6 @@ mod tests {
         let put = |s: &mut MemoryStore, owner, bucket, content| {
             crate::store::give(s, owner, bucket, Item::instanced(content, 0x777, 0), 1).unwrap();
         };
-        // Quest and bounty grants and a new Guardian's kit are `store::give` itself.
         for (bucket, sub) in [(0x02, 615), (0x03, 616), (0x04, 614), (0x24, 1182), (0x0C, 610), (0x0D, 613), (0x1B, 609)] {
             opened("store::give", sub, &|s| put(s, Owner::Character(CHR), bucket, 3598));
         }
