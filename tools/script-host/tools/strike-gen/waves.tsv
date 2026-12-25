@@ -3,7 +3,7 @@
 # When a later group of enemies came, for pairs of groups our scripts held apart: timing read from recordings of the original, build 51539.
 # how: together (with the earlier group), few_left (2 or fewer of it left), time (after `seconds`, with it still standing; rounded to 5,
 # and the seconds of one recording are a single observation), trigger (at a place, with it still standing; never followed). `earlier`: the
-# groups the row is about (together: those recorded with the later one). A followed "together" row's `seconds`: how long after the earlier group it came, written as a sleep; whole seconds from the earlier group's first, the smallest over the recordings of the server's placement rows and the client's first reports with living members (a report cannot come before the placement, and too short a wait does no harm), 0 for none. `left`: empty when the scripts follow the row, else why not.
+# groups the row is about (together: those recorded with the later one). A followed "together" row's `seconds`: how long after the earlier group it came, written as a sleep; whole seconds from the earlier group's first, the smallest over the recordings of the server's placement rows and the client's first reports with living members (a report cannot come before the placement, and too short a wait does no harm), 0 for none, and over 3 s only with a placement row or two recordings. `left`: empty when the scripts follow the row, else why not.
 # `most` (followed rows): the most squads that block may have standing at once: what it had before, or how many of the squads it now has
 # standing the client went on reporting at once in one recording, whichever is more (not the script host's rule for a standing squad, by which the Kraken fight's 19 is 17: 16 swarm squads and the Kraken).
 # Read by waves.mjs; checked by test/waves_as_recorded.test.mjs.
@@ -751,9 +751,9 @@ venus_portal_2	enc_technogod_portal2.es	sq_drop02	sq_drop01	together	0		5
 venus_portal_2	enc_technogod_portal2.es	sq_boss_shanks_btm01	sq_boss_servitor+sq_boss_shanks_top01+sq_boss_shanks_top02	together	0		5
 venus_portal_2	enc_technogod_portal2.es	sq_boss_shanks_btm02	sq_boss_servitor+sq_boss_shanks_top01+sq_boss_shanks_top02	together	0		5
 venus_portal_2	enc_thieves_den_portal2.es	sq_bottom_fallen	sq_entrance_fallen+sq_entrance_vex	together	0		6
-venus_portal_2	enc_thieves_den_portal2.es	sq_bottom01	sq_entrance_fallen+sq_entrance_vex	together	10		6
-venus_portal_2	enc_thieves_den_portal2.es	sq_bottom02	sq_entrance_fallen+sq_entrance_vex	together	12		6
-venus_portal_2	enc_thieves_den_portal2.es	sq_snipers	sq_entrance_fallen+sq_entrance_vex	together	8		6
+venus_portal_2	enc_thieves_den_portal2.es	sq_bottom01	sq_entrance_fallen+sq_entrance_vex	together	0		6
+venus_portal_2	enc_thieves_den_portal2.es	sq_bottom02	sq_entrance_fallen+sq_entrance_vex	together	0		6
+venus_portal_2	enc_thieves_den_portal2.es	sq_snipers	sq_entrance_fallen+sq_entrance_vex	together	0		6
 venus_portal_2	enc_thieves_den_portal2.es	sq_bottom_hydra	sq_bottom_fallen+sq_bottom01+sq_bottom02+sq_snipers	trigger	0	a trigger stands between
 venus_portal_2	enc_thieves_den_portal2.es	sq_ledge_fallen	sq_bottom_hydra	together	0		6
 venus_portal_2	enc_thieves_den_portal2.es	sq_ledge_vex	sq_bottom_hydra	together	0		6
@@ -784,7 +784,7 @@ venus_portal_2_redux	enc_technogod_portal2_redux.es	sq_taken_heavy_tier2	sq_take
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_bottom_fallen	sq_entrance_fallen+sq_entrance_taken	together	0		6
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_bottom01	sq_entrance_fallen+sq_entrance_taken	together	5		6
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_bottom02	sq_entrance_fallen+sq_entrance_taken	together	0		6
-venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_snipers	sq_entrance_fallen+sq_entrance_taken	together	15		6
+venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_snipers	sq_entrance_fallen+sq_entrance_taken	together	0		6
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_bottom_taken_big	sq_bottom_fallen+sq_taken_bottom01+sq_taken_bottom02+sq_taken_snipers	time	45	a trigger stands between
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_ledge_fallen	sq_taken_hall	together	0		6
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_ledge_taken	sq_taken_hall	together	0		6

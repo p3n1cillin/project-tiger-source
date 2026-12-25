@@ -153,11 +153,9 @@ script sc_den():
     pt_big_bottom.reset()
     pt_spawn_hall.reset()
     place_group([sq_entrance_fallen, sq_entrance_taken])
-    place_group([sq_bottom_fallen, sq_taken_bottom02])
+    place_group([sq_bottom_fallen, sq_taken_bottom02, sq_taken_snipers])
     sleep_until_timeout(group_dead([sq_entrance_fallen, sq_entrance_taken]), 5)  # read from recordings of the original: the spacing of one recording
     place_group([sq_taken_bottom01])
-    sleep_until_timeout(group_dead([sq_entrance_fallen, sq_entrance_taken]), 10)  # read from recordings of the original: the spacing of one recording
-    place_group([sq_taken_snipers])
     sleep_until(group_dead([sq_entrance_fallen, sq_entrance_taken]))
     sleep_until(group_dead([sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers]))
     sleep_until(pt_big_bottom.is_triggered())
