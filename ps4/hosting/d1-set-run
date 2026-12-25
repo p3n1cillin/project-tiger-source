@@ -347,10 +347,10 @@ if [[ $together == 1 ]]; then
   # together-fresh.on: Our servers keep their own Guardians, so a new player starts with a new Guardian here instead of
   # a copy of the one their key's own store has (that one is the Test server's, with its test gear).
   if [[ $testset == 0 ]] && d1h_flag together-fresh.on; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
-  # chat.on: the chat mod's server side, in both shared sets. ShadNet takes the relay's vouched connections on 31317 (the
+  # chat.on, chat-test.on: the chat mod's server side, in both shared sets or the Test servers' alone. ShadNet takes the relay's vouched connections on 31317 (the
   # relay opens no such port for a client) and passes mod messages to the responder on 31318. What it keeps is under the
   # store root (a set may write there, not under D1H_PRIVATE); the hub folder is how the two sets reach each other.
-  if d1h_flag chat.on; then
+  if d1h_chat_on "$testset"; then
     chat=$D1H_STORE_ROOT/.chat
     [[ $DRY == 1 ]] || (umask 077; mkdir -p "$chat/hub" "$chat/reports") || log "chat: cannot make $chat"
     printf '%s\n' D1_CHAT=1 D1_CHAT_VOUCHED=1 "D1_CHAT_BIND=$D1R_LOOP_ADDR:31318" "D1_CHAT_ROLES=$D1H_PRIVATE/chat-roles.tsv" \

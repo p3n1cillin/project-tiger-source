@@ -164,11 +164,13 @@ if [[ $D1R_SESSION == together || $D1R_SESSION == test-together ]]; then
   [[ $EUID -eq 0 ]] && chgrp "$D1H_SRV_GROUP" "$ENV_DIR/$slot.players.tmp"
   chmod 640 "$ENV_DIR/$slot.players.tmp"
   mv "$ENV_DIR/$slot.players.tmp" "$ENV_DIR/$slot.players.tsv"
-  # chat.on: the secret this set and the relay share (a loopback port alone says nothing about who is on it). One file
+  # chat.on, chat-test.on: the secret this set and the relay share (a loopback port alone says nothing about who is
+  # on it). One file
   # in the env folder, which only root writes: the relay owns it (D1H_RELAY_USER), the set's group reads it. Without
   # it the set still runs; only its chat stays off.
   rm -f "$ENV_DIR/$slot.seat"
-  if d1h_flag chat.on; then
+  testset=0; [[ $D1R_SESSION == test-together ]] && testset=1
+  if d1h_chat_on "$testset"; then
     seat=
     { seat=$(mktemp "$ENV_DIR/.seat.XXXXXX") &&
       head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$seat" &&

@@ -267,7 +267,7 @@ a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=
 those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
 only where you accept that.
 
-### Chat in the shared sets (`chat.on`)
+### Chat in the shared sets (`chat.on`, or `chat-test.on` for the Test servers' set alone)
 
 Needs a release whose `shadnet-server`, `d1-responder` and `d1-relay` have it: restart the relay service with the new binary,
 which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat on these
