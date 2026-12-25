@@ -1063,7 +1063,8 @@ shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 
 # Settings "Run without the emulator (experimental)" (D1_LAUNCHER_NATIVE=1), as on Windows: d1native (the native/ folder of the source) stands in for
 # the emulator on a project-servers start (Our servers, the Test server), not on This PC. native/d1native-emu.sh takes the emulator's command line
-# and runs d1native. It is built here when it is not built yet or its sources changed (make decides), so the first start takes a while.
+# and runs d1native. The Linux release zip brings it ready-built (native/d1native; native/d1native.release names the source commit). A source
+# checkout builds it here when it is not built yet or its sources changed (make decides), so the first start takes a while.
 # A native start always takes the 60 Hz client patch (it carries the unsigned-manifest flag Our servers need, and d1native sets the rate on it).
 # d1native has no contained network on Linux: the lab network (net-up) is used (choose_net).
 # The separate native launcher (native/Play-Native.sh) runs a copy of this script with its own d1native-emu.sh as D1_EMU_BIN and the same
@@ -1071,6 +1072,13 @@ shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 is_native_emu() { [[ "${D1_EMU_BIN:-}" == */d1native-emu.sh ]]; }
 native_files() { [[ -f "$D1_SRC/native/Makefile" && -x "$D1_SRC/native/d1native-emu.sh" ]]; }
 native_wanted() { [[ "${D1_LAUNCHER_NATIVE:-}" == 1 ]] && ! is_native_emu; }
+# The release's own ready-built d1native: the commit in its marker is the one RELEASE.txt names. A source checkout has neither.
+native_ready() {
+    local m="$D1_SRC/native/d1native.release" c
+    [[ -f "$m" && -f "$D1_SRC/native/d1native" && -f "$D1_SRC/RELEASE.txt" ]] || return 1
+    c="$(sed -n 's/^Source commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' "$D1_SRC/RELEASE.txt" | head -n 1)"
+    [[ -n "$c" && "$(head -n 1 "$m")" == "$c" ]]
+}
 
 # make in its own process group, so that a stop (the launcher's Stop, Ctrl-C) ends the compilers too: install_traps comes later in the start.
 # The lock is held by make as well: a build that outlived its script (kill -9) still keeps a second one out of the folder.
@@ -1105,7 +1113,13 @@ native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native
         return 0
     fi
     for c in gcc make python3; do has_cmd "$c" || miss+=("$c"); done
-    if (( ${#miss[@]} )); then
+    if native_ready; then       # never make: this system may have no compiler or C headers (SteamOS, Bazzite)
+        local lost; lost="$(ldd "$nd/d1native" 2>&1 | grep 'not found' || true)"
+        [[ -z "$lost" ]] || die "Run without the emulator: the ready-built d1native cannot start on this system, something it needs is missing:
+$lost
+Turn it off in Settings to play with the emulator."
+        say "d1native: using the one this release brings ready-built"
+    elif (( ${#miss[@]} )); then
         [[ -x "$nd/d1native" ]] ||
             die "Run without the emulator: building d1native needs ${miss[*]}. Fedora: sudo dnf install gcc make python3 SDL3 openssl fontconfig vulkan-loader-devel"
         say "NOTE: d1native could not be checked or rebuilt (missing: ${miss[*]}): starting the one built $(date -r "$nd/d1native" '+%Y-%m-%d %H:%M' 2>/dev/null || echo earlier), which may be older than this source"
@@ -1114,7 +1128,7 @@ native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native
         local log="$D1_DATA/d1native-build.log"; mkdir -p "$D1_DATA"
         if ! native_build "$nd" "$log"; then
             tail -n 15 "$log" >&2
-            die "Run without the emulator: building d1native failed (the whole output is in $log). A missing header usually means a -devel package (Fedora: vulkan-loader-devel). Or turn it off in Settings to play with the emulator."
+            die "Run without the emulator: building d1native failed (the whole output is in $log). A missing header like ctype.h means this system has no C headers (SteamOS, Bazzite): the Linux release zip brings d1native ready-built. A missing vulkan/vulkan.h means a -devel package (Fedora: vulkan-loader-devel). Or turn off Run without the emulator in Settings to play with the emulator."
         fi
     fi
     [[ -x "$nd/d1native" ]] || die "Run without the emulator: d1native is not built in $nd"

@@ -132,6 +132,12 @@ class RollingGate(unittest.TestCase):
         self.assertRegex(build, r"\$vkCommit = '[0-9a-f]{40}'")
         self.assertIn("is not the pinned", build)
 
+    def test_the_linux_zip_gets_a_ready_built_d1native(self):
+        # SteamOS and Bazzite have no C headers: without it "Run without the emulator" cannot start there.
+        job = job_block(TEXT["linux-release"], "linux-zip")
+        for needle in ("make -C native", '--native native/d1native --native-commit "$(git rev-parse HEAD)"', 'test -x "$d/native/d1native"'):
+            self.assertIn(needle, job)
+
     def test_rolling_build_never_takes_githubs_latest(self):
         # The site publishes a rolling build after its checks and marks it Latest then; before that, GitHub's Latest
         # page must not offer it (testers installed an unreleased build from there, #1357).

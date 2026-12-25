@@ -460,7 +460,7 @@ _contained_cache = {}
 
 
 def native_folder(env):
-    """The native/ folder of the source (d1native, built on the first start that uses it), or None: not on macOS, and not without it."""
+    """The native/ folder of the source (d1native, ready-built in a release, else built on the first start), or None: not on macOS, and not without it."""
     src = env.get("D1_SRC", "")
     if MAC or not src:
         return None
@@ -780,6 +780,8 @@ FRIENDLY = [
      "Open Diagnostics > Copy bug report and send it to the project."),
     (r"building d1native (failed|needs)", "The native game runner could not be built.",
      "The log says what is missing. Or turn off Run without the emulator in Settings."),
+    (r"ready-built d1native cannot start", "The native game runner cannot start on this system.",
+     "The log names what is missing. Or turn off Run without the emulator in Settings."),
     (r"earlier build of d1native is still running", "The native game runner is still being built.", "Wait a minute, then press Play again."),
     (r"D1_LINUX_NET=contained does not go with d1native", "This network setting does not go with Run without the emulator.",
      "Clear Network in Settings, or turn off Run without the emulator."),
@@ -3945,8 +3947,8 @@ class Launcher(QMainWindow):
                                     "(in this older window without the web screen: when the launcher starts). It ends when the launcher closes. Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
             if native_folder(read_env()) is not None:
                 self.f["D1_LAUNCHER_NATIVE"] = Switch()
-                cl.addWidget(toggle_row("Run without the emulator (experimental)", "Plays with d1native, built from this source's native folder on the "
-                                        "first start that uses it (about a minute; needs gcc, make and the Vulkan development files). Our servers and "
+                cl.addWidget(toggle_row("Run without the emulator (experimental)", "Plays with d1native. The Linux release brings it ready-built; a source "
+                                        "checkout builds it on the first start that uses it (about a minute; needs gcc, make and the Vulkan development files). Our servers and "
                                         "the Test server only; This PC always uses the emulator. Uses the 60 Hz game clock. Off by default.",
                                         self.f["D1_LAUNCHER_NATIVE"]))
             self.f["D1_TELEPORT"] = Switch()
