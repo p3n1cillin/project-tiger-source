@@ -559,7 +559,8 @@ fn terminal(end: &End) -> Option<&'static str> {
 }
 
 /// Bind every listener, then keep a session up. Returns only on a bind failure (exit 2) or a
-/// refused handshake (exit 3), or a close that must not be retried (exit 4); a dropped connection is retried with backoff 1, 2, 4 ... 30 s.
+/// refused handshake (exit 3), or a close that must not be retried (exit 4); a dropped connection is retried with backoff 1, 2, 4 ... 30 s,
+/// and so is `server full` once a session was up.
 /// Dropping the future releases the listeners.
 pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) -> ClientError {
     let (cur_tx, cur_rx) = watch::channel::<Option<Arc<Mux>>>(None);
@@ -685,6 +686,8 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                     return ClientError::Refused(r);
                 }
             }
+            // The servers are paused for an update, or full, with a game running: it gets back in when they open.
+            Attempt::Refused(r) if r == "server full" && announced => tracing::warn!("the servers take no one in now; trying again"),
             Attempt::Refused(r) => return ClientError::Refused(r),
             Attempt::Failed(e) => tracing::warn!("relay connect failed: {e}"),
         }
