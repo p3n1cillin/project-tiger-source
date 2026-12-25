@@ -2790,6 +2790,15 @@ def hint_label(text):
     return lab
 
 
+def teleport_key_label():
+    key = bridge.read_keys(KEYS_DIR)["teleport"]
+    return bridge.KEY_LABELS.get(key, "Not set")
+
+
+def teleport_title():
+    return f"Test teleport ({teleport_key_label()}, Test server only)"
+
+
 def toggle_row(title, hint, switch):
     """A switch with its title and a line under it, as the Windows launcher lays them out."""
     w = QWidget()
@@ -3450,7 +3459,7 @@ class Launcher(QMainWindow):
         when = time.strftime("%H:%M" if at[:3] == time.localtime()[:3] else "%Y-%m-%d %H:%M", at) if at else ""
         return bridge.info_message(i["rotation"], i["players"], i["status"], bridge.notice_banner(notice, time.time(), when),
                                    env.get("D1_TELEPORT") == "1", int(lang) if lang.isdigit() else 1,
-                                   setup="Setup", activities_why=why, languages=self.ui_languages(env))
+                                   setup="Setup", activities_why=why, languages=self.ui_languages(env), teleport_key=teleport_key_label())
 
     def ui_languages(self, env):
         """The game languages this copy has, from the cache; None (all offered) while the scan runs. The first scan of a folder reads
@@ -3598,6 +3607,9 @@ class Launcher(QMainWindow):
             error = "The key bindings could not be written."
         if not error:
             self.say("key bindings saved")
+        row = getattr(self, "teleport_row", None)
+        if row is not None:
+            row.findChild(QLabel, "rowtitle").setText(teleport_title())
         self.ui_get_keys(act, saved=not error, error=error)
 
     # settings/get-servers, set-servers, save-key and rename-guardian: the Servers page; each applies at once. The page sends a new tester
@@ -3664,7 +3676,7 @@ class Launcher(QMainWindow):
         self.say(f"settings saved to {CONF}")
         return ""
 
-    # tools/teleport: the Settings switch "F10 test teleport" (D1_TELEPORT)
+    # tools/teleport: the Settings switch "Test teleport" (D1_TELEPORT)
     def ui_tools_teleport(self, act):
         if not self.test_allowed():
             return
@@ -3938,8 +3950,9 @@ class Launcher(QMainWindow):
                                         "the Test server only; This PC always uses the emulator. Uses the 60 Hz game clock. Off by default.",
                                         self.f["D1_LAUNCHER_NATIVE"]))
             self.f["D1_TELEPORT"] = Switch()
-            cl.addWidget(toggle_row("F10 test teleport (Test server only)", "Adds a Teleport forward button to the in-game F10 panel, for getting past "
-                                    "stuck doors and checking load zones. Testing only.", self.f["D1_TELEPORT"]))
+            self.teleport_row = toggle_row(teleport_title(), "Adds a Teleport forward button to the in-game settings panel (F10 unless you changed it), for getting past "
+                                           "stuck doors and checking load zones. Testing only.", self.f["D1_TELEPORT"])
+            cl.addWidget(self.teleport_row)
             cl.addWidget(hint_label("The game was made for 30 fps. A higher target uses the emulator's engine clock: \"Quick guard\" is recommended if the game "
                                     "runs in slow motion below your target, and \"Keep game speed\" keeps game time at real time. 1920 × 1080 is "
                                     "recommended; higher render sizes can misalign the Director UI. Everything applies at the next start."))

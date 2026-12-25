@@ -68,6 +68,7 @@
 #include "bug_report.h"
 #include "event_log.h"
 #include "d1l/hosted.h"
+#include "d1l/bindings.h"
 #include "destiny_settings.h"
 #include "diag_win.h"
 #include "home_ui.h"
@@ -2477,6 +2478,7 @@ d1l::InfoSnapshot webInfo() {
     }
     const d1l::LauncherSettings saved = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile())));
     info.teleport = saved.teleport;
+    info.teleportKey = d1l::keyLabel(d1l_settings::loadKeys().at("teleport"));
     info.language = saved.language >= 0 ? saved.language : 1;
     info.activitiesWhy = webActivitiesWhy();
     info.languages = gameLanguages();
@@ -2708,12 +2710,12 @@ void webUiMessage(const std::string& json) {
     }
     case d1l::ActionType::TestTool:
         if (app.phase != Phase::Choose || !webHomeShown()) break;
-        if (action.target == "teleport") {  // the same knob as Settings' "F10 test teleport"
+        if (action.target == "teleport") {  // the same knob as Settings' "Test teleport"
             const std::wstring file = settingsFile();
             auto knobs = d1l::parseKnobs(readFile(file));
             knobs["D1_TELEPORT"] = action.enabled ? "1" : "0";
             const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
-            logEvent(ok ? L"test tools: F10 test teleport changed" : L"test tools: could not save the F10 test teleport setting");
+            logEvent(ok ? L"test tools: test teleport changed" : L"test tools: could not save the test teleport setting");
         } else if (const d1l::ItemsButton button = d1items::button(false, true); button.enabled) {
             d1items::open();
         } else {

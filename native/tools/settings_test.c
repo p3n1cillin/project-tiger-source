@@ -205,7 +205,17 @@ int main(void) {
     g_wait_bind = D1_KEY_GRENADE * 2 + 1;
     d1_ui_wheel(1.0f);        // Wheel Up
     assert(g_wait_bind == -1 && g_wheel == 0.0f && g_set.keys[D1_KEY_GRENADE][1] == D1_BIND_MWU);
+    // A shortcut's row takes F-keys and mouse 4 / 5; while it waits, the panel says so (input.c sends it the press).
+    g_wait_bind = D1_KEY_SCREENSHOT * 2;
+    assert(d1_ui_capturing_hotkey());
+    d1_ui_key(62);  // F5
+    assert(!d1_ui_capturing_hotkey() && g_set.keys[D1_KEY_SCREENSHOT][0] == 62);
+    g_wait_bind = D1_KEY_PANEL * 2;
+    d1_ui_key(41);  // Esc only cancels
+    assert(g_wait_bind == -1 && g_set.keys[D1_KEY_PANEL][0] == 67 && d1_ui_open());
+
     d1_settings_load();
+    assert(g_set.keys[D1_KEY_SCREENSHOT][0] == 62);
     assert(g_set.keys[D1_KEY_FIRE][0] == D1_BIND_LMB);
     assert(g_set.keys[D1_KEY_AIM][0] == D1_BIND_RMB);
     assert(g_set.keys[D1_KEY_JUMP][1] == D1_BIND_MWD);
