@@ -17,7 +17,7 @@ NAMES ?=
 SRCS := src/loader.c src/fsr.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
-SRCS += src/d1interp.c
+SRCS += src/d1interp.c src/d1discord.c
 
 all: d1native gcndis gcnxlate
 
@@ -274,6 +274,7 @@ build/check/button_picture_test build/check/http_body_test build/check/net_bind_
 build/check/pass_merge_test build/check/direct_vsharp_test: CHECK_LIBS := -pthread
 # the flat loads take 40-bit pointers: the test's tables must lie low
 build/check/direct_vsharp_test: CHECK_EXTRA += -fno-pie -no-pie
+build/check/discord_test$(CHECK_SUFFIX): src/d1discord.c src/d1.h
 build/check/code_poke_test$(CHECK_SUFFIX): src/detour.c src/trampoline.h src/d1.h
 build/check/code_poke_test$(CHECK_SUFFIX): CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables
 build/check/code_poke_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread

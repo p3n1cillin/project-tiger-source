@@ -293,6 +293,9 @@ typedef struct {
     u64 from_account, to_account;
 } D1Push;
 void d1_shadnet_start(void);
+// d1discord.c: the "what I'm playing" status (D1_DISCORD=1).
+void d1_discord_start(void);
+void d1_discord_stop(void);
 int d1_shadnet_token(char* out, size_t cap); // 1 with the web API token while signed in
 void d1_shadnet_status(char* out, size_t cap);
 void d1_webapi_push(const D1Push* ev);      // hle_net.c: queue a push for the game (any thread)
