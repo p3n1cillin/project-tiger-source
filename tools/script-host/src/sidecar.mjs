@@ -22,7 +22,7 @@ import { defaultObjectiveEnv } from "./default_objective.mjs";
 import { defaultTaskEnv, knownOrdersEnv, nearestOrdersEnv, readOrders } from "./default_task.mjs";
 import { killsFromAliveEnv, killsGateEnv } from "./kills_from_alive.mjs";
 import { earlyTriggersEnv } from "./early_triggers.mjs";
-import { guessAreaBundles, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
+import { guessAreaBundles, modScripts, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
 import {
   ActivitySession,
   bundlesPathFor,
@@ -74,6 +74,28 @@ export class Sidecar {
     return this.scriptSets.get(key);
   }
 
+  // The world's scripts from a mod (D1_SCRIPTS_MOD), or the normal ones when the mod is missing or broken.
+  async modSet(bs, mod, normal, activity, sharedDir) {
+    let { problem } = mod;
+    if (mod.dir) {
+      try {
+        const set = await this.scriptSet(bs, mod.dir, sharedDir);
+        if (set.errorsByPath.size > normal.errorsByPath.size) {
+          const [path, errors] = [...set.errorsByPath].find(([p]) => !normal.errorsByPath.has(p)) ?? [...set.errorsByPath][0];
+          problem = `${path}:${errors[0]}`;
+        } else if (normal.activity(activity) && !set.activity(activity)) problem = `no script in it starts ${activity}`;
+        else {
+          this.write({ text: `D1_SCRIPTS_MOD: ${activity} runs the mod's scripts in ${mod.dir}`, type: "log" });
+          return set;
+        }
+      } catch (error) {
+        problem = error.message;
+      }
+    }
+    this.write({ text: `D1_SCRIPTS_MOD not used, ${activity} runs its normal scripts: ${problem}`, type: "log" });
+    return normal;
+  }
+
   async hello(msg) {
     if (msg.proto !== undefined && Number(msg.proto) !== PROTOCOL_VERSION) {
       return this.error(`protocol ${msg.proto} not supported (this is ${PROTOCOL_VERSION})`, true);
@@ -107,6 +129,8 @@ export class Sidecar {
       });
     }
     let scripts = await this.scriptSet(bs, dir, sharedDir);
+    const mod = msg.scripts_dir ? undefined : modScripts(msg.activity, env);
+    if (mod) scripts = await this.modSet(bs, mod, scripts, msg.activity, main);
     const incidents = IncidentTable.load(msg.incidents_path);
     const bundlesPath = msg.bundles_path ?? bundlesPathFor(msg.activity, env);
     const bundles = msg.bundles ?? (bundlesPath ? readBundlesFile(bundlesPath) : undefined);

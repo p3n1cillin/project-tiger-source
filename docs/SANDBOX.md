@@ -47,8 +47,8 @@ python tools/ps4_setup/d1-sandbox-geometry.py <world>
 The first makes the walk map and the places, the second the level itself (`<world>.glb`): the game's own buildings,
 terrain and rocks, one flat colour per material. A level takes some seconds and at most 60 MB. Where a world is larger,
 it uses the game's lower detail, then leaves out small pieces, then what is farthest from the walk map. Sky, water,
-decals, characters and placed objects are not in it. The colours are the average of each material's first colour
-texture, so what the game tints while drawing can look wrong.
+decals, characters and placed objects are not in it. A colour is the average of the material's first
+colour texture; where that texture holds masks rather than colours, the surface is drawn a neutral grey-brown.
 
 | | Needs for the map | Needs for the level as well |
 |---|---|---|
@@ -91,7 +91,10 @@ node tools/script-host/tools/sandbox.mjs --world <world> --auto --json
 It prints one line per finding and a summary. `--from N` starts at step N, `--limit S` stops after S simulated seconds.
 
 **Export as mod** writes `<user data>/ProjectTiger/mods/<name>/` (`mod.json` and the mission's scripts) for your own
-This PC or local Test server. Nothing loads mission mods yet.
+This PC or local Test server. To play it there, start the server with `D1_SCRIPTS_MOD=<that folder>` in its
+environment (mission scripts on, as for any scripted activity): the mod's world then runs the mod's scripts, every other
+world its own. The script host says so in its log; a missing or broken mod leaves the normal scripts and says why.
+Shared hosted sets never load a mod. Not yet tried in a running game.
 
 ## Turn a change into a pull request
 
