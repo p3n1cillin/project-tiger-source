@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Never sent: slurs, and telling someone to harm themselves or threatening them. Whole words or phrases, one per line.
-# `^` = only as the whole line, `=` = only with its accents. allow.txt wins over this list.
+# `^` = an order to the reader, passed only after a word that makes it a description (chat.rs), `=` = only with its accents. allow.txt wins over this list.
 # en
 kys
 ^kill yourself
@@ -39,6 +39,9 @@ what a retard
 youre a retard
 you re a retard
 ur a retard
+u r a retard
+such a retard
+total retard
 you are a retard
 fucking retard
 send nudes

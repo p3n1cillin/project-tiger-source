@@ -203,7 +203,7 @@ fn phrases(list: &str) -> Vec<Vec<String>> {
 
 struct Words {
     mask: Vec<Vec<String>>,
-    /// (only as the whole line: a `^` entry, the words).
+    /// (an imperative: a `^` entry, the words).
     refuse: Vec<(bool, Vec<String>)>,
     /// `=word` entries of `refuse.txt`: only as written, because without the accents it is an everyday word.
     exact: Vec<String>,
@@ -246,11 +246,29 @@ fn found<'a>(tokens: &'a [Token], phrase: &'a [String]) -> impl Iterator<Item = 
     tokens.windows(phrase.len()).filter(move |w| w.iter().zip(phrase).all(|(t, p)| t.0 == *p))
 }
 
+/// A word just before an imperative that makes it talk about the fight ("you'll kill yourself", "o boss vai te
+/// matar", "nie zabij się"), not an order to the reader. Anything else before or after it: refused.
+const DESCRIBES: &[&str] = &[
+    "you", "if", "i", "me", "ll", "t", "dont", "not", "never", "will", "might", "may", "can", "could", "would", "gonna", // en
+    "ich", "nicht", // de
+    "no", // es
+    "o", "ele", "ela", "boss", "chefe", "voce", "tu", "nao", "que", // pt
+    "abbiamo", "avete", "hanno", "ho", "hai", "ha", "non", // it
+    "nie", // pl
+];
+
 /// Does the line hold this refused phrase? Words of one phrase stand in one clause: "let it go, die" is not "go die".
-fn says(toks: &[Token], clauses: &[Vec<Token>], (whole, phrase): &(bool, Vec<String>)) -> bool {
-    if *whole {
-        return (toks.len() == phrase.len() && found(toks, phrase).next().is_some())
-            || matches!(toks, [t] if t.0 == phrase.concat());
+fn says(toks: &[Token], clauses: &[Vec<Token>], (imperative, phrase): &(bool, Vec<String>)) -> bool {
+    if *imperative {
+        let joined = phrase.concat();
+        return clauses.iter().any(|clause| {
+            (0..clause.len()).any(|i| {
+                let rest = &clause[i..];
+                let here = rest[0].0 == joined
+                    || (rest.len() >= phrase.len() && rest.iter().zip(phrase).all(|(t, p)| t.0 == *p));
+                here && !(i > 0 && DESCRIBES.contains(&clause[i - 1].0.as_str()))
+            })
+        });
     }
     if phrase.len() == 1 && found(toks, phrase).next().is_some() {
         return true;
@@ -274,7 +292,7 @@ fn screen(text: &str) -> Option<String> {
     let w = words();
     let toks = tokens(text);
     let lower = text.to_lowercase();
-    let clauses: Vec<Vec<Token>> = text.split([',', '.', ';', ':', '!', '?']).map(tokens).collect();
+    let clauses: Vec<Vec<Token>> = text.split([',', '.', ';', ':', '!', '?', '\n']).map(tokens).collect();
     if w.refuse.iter().any(|p| says(&toks, &clauses, p))
         || lower.split(|c: char| !c.is_alphanumeric()).any(|word| w.exact.iter().any(|e| e == word))
     {

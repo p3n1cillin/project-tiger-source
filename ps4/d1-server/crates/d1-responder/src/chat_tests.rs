@@ -183,17 +183,30 @@ fn ordinary_sentences_are_not_taken_for_threats() {
         "wait for my super", "nice shot, do that again", "i always die at the jumping puzzle", "who has the relic", "we wiped on the last phase",
         "ich geh sterben, kurz warten", "cuidado, o boss vai te matar", "ele vai se matar caindo ali", "careful, the fall will kill you",
         "don't kill yourself on the jump", "he will kill himself falling there", "the boss will end your life", "if you go die there we wipe",
-        "you hang yourself on that ledge", "der Boss bringt dich um", "häng dich auf den Haken", "bring dich um die Ecke", "le boss va te tuer",
-        "attention, tu vas te tuer en tombant", "si saltas ahí te matas, suicídate no", "cuidado, el jefe te va a matar", "così ti ammazzi",
+        "you hang yourself on that ledge", "der Boss bringt dich um", "le boss va te tuer",
+        "attention, tu vas te tuer en tombant", "cuidado, el jefe te va a matar", "così ti ammazzi",
         "attento, il boss ti uccide", "nie zabij się na skoku", "boss cię zabije", "pas op, de baas maakt je dood", "das bringt dich nicht weiter", "die Hexe ist gleich tot", "wer hat das Relikt", "warte auf meine Ultimative",
         "je suis en retard", "le boss va mourir", "il va crever bientôt", "tu vas mourir si tu restes là", "attends mon super", "qui a la relique",
-        "me mata, te lo juro", "me muero de risa, muérete de envidia no", "el jefe va a morir", "espera mi super", "quién tiene la reliquia", "vamos a matar al jefe",
+        "me mata, te lo juro", "me muero de risa", "you'll kill yourself if you jump", "don't kill yourself with that rocket", "careful you might kill yourself", "el jefe va a morir", "espera mi super", "quién tiene la reliquia", "vamos a matar al jefe",
         "o boss vai morrer", "me mata te juro", "vou morrer aqui", "espera o meu super", "quem tem a relíquia", "bora matar o chefe",
         "li abbiamo ammazzati tutti", "il boss sta per morire", "muoio sempre qui", "aspetta la mia super", "chi ha la reliquia", "che bella partita",
         "naciśnij pedał gazu", "boss zaraz padnie", "zabiję go za chwilę", "czekaj na mój super", "kto ma relikwię", "dobra gra",
         "de baas gaat dood", "wacht op mijn super", "wie heeft het relikwie", "ik ga weer dood", "goed gespeeld",
     ] {
         assert!(screen(text).is_some(), "{text}");
+    }
+}
+
+#[test]
+fn an_order_to_the_reader_is_refused_wherever_it_stands() {
+    for text in [
+        "kill yourself noob", "dude kill yourself", "lol. kill yourself", "lol kill yourself and leave", "hang yourself idiot",
+        "@bob go die", "noob just end your life", "bring dich um du opfer", "geh sterben du noob", "häng dich auf du lappen",
+        "suicide toi sale noob", "va te pendre connard", "mátate idiota", "suicídate ya", "muérete basura", "vai te matar lixo",
+        "seu lixo vai se matar", "ammazzati idiota", "ucciditi coglione", "zabij się debilu", "pleeg zelfmoord sukkel",
+        "u r a retard", "such a retard", "total retard",
+    ] {
+        assert_eq!(screen(text), None, "{text}");
     }
 }
 

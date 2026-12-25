@@ -106,6 +106,8 @@ impl Proofs {
 
     fn left(&mut self, session: &str, who: &str) {
         self.members.remove(&Self::pair(session, who));
+        // Back in only with a new invitation.
+        self.invited.remove(&Self::pair(session, who));
     }
 
     /// `npid`'s fireteam as far as it is proven: the session and the proven members of it.
@@ -889,6 +891,19 @@ mod tests {
         for privacy in ["friends-only", "Public", ""] {
             assert!(put_then_join(privacy, b"{}", None).is_empty(), "{privacy}");
         }
+    }
+
+    #[test]
+    fn a_removed_player_needs_a_new_invitation() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session_of(&mut s, &mut p, "Alice", Some("Alice"), "private");
+        p.invite(&id, "Alice", "Bob", Some("Alice"));
+        join(&mut s, &mut p, &id, "Bob", Some("Bob"));
+        assert_eq!(members(&s, &p, "Bob"), ["Alice", "Bob"]);
+        s.leave(&id, "Bob").unwrap();
+        p.left(&id, "Bob");
+        join(&mut s, &mut p, &id, "Bob", Some("Bob"));
+        assert!(members(&s, &p, "Bob").is_empty());
     }
 
     #[test]
