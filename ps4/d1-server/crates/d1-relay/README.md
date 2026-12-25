@@ -322,15 +322,24 @@ The reason is logged after sanitising (printable ASCII, 64 characters).
 
 ## Wire protocol (v1)
 
-First client message, text JSON: `{"v":1,"session":"orbit"|"mission1"|"tower","tester_key":..,"install_id":..,"launcher_version":..,"release":..}`;
+First client message, text JSON: `{"v":1,"session":"orbit"|"mission1"|"tower","tester_key":..,"install_id":..,"launcher_version":..,"release":..}` (plus `"status":true` from a client that takes STATUS frames);
 reply `{"ok":true,"session":..,"slot":N}` or `{"ok":false,"error":..}` then close. Then binary frames,
 `u8 type | u32 id BE | payload`: `0x01 OPEN_TCP` (u8 role, u16 port), `0x05 OPEN_ITEMS` (no payload; see "Items stream"), `0x04 OPEN_RESULT` (u8 status:
 0 ok, 1 failed, 2 port not allowed, 3 too many streams), `0x02 DATA` (at most 65536 bytes), `0x03 CLOSE`,
-`0x10 UDP` (u8 role, u16 port, datagram), `0x20/0x21 PING/PONG` (u64; an empty payload reads as 0).
+`0x10 UDP` (u8 role, u16 port, datagram), `0x20/0x21 PING/PONG` (u64; an empty payload reads as 0),
+`0x30 STATUS` (server to client only, at most 2048 bytes of JSON; see "Discord status").
 Role 0 is the lab address (10.77.0.2 on the client), role 1 the loopback address. Stream ids must
 increase strictly; reusing one is a protocol error. Unknown frame types close the socket with 1002.
 Limits: 256 streams and 64 UDP flows per session; UDP flows idle 120 s are dropped; 45 s of silence
 ends the session.
+
+## Discord status
+
+A client with `D1_DISCORD_STATUS_FILE` set (and `D1_DISCORD` not `0`) asks for it in its Hello. Only then
+does the server ask the set's activity host (`D1_DISCORD_STATUS_QUERY=1`, UDP on port 4110 of the set's
+own loopback address) what is being played, naming the addresses its own connections for this session
+come from, and send each change down as STATUS. The client writes it to the file. An older client is never
+sent the frame (it would close on it), and an older server ignores the Hello field.
 
 ## Tests
 

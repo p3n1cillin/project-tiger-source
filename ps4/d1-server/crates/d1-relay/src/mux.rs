@@ -18,11 +18,12 @@
 use crate::frame::{Frame, MAX_DATA, MAX_PEER_DATA, ST_FAILED, ST_NOT_ALLOWED, ST_OK, ST_TOO_MANY, T_DATA};
 use crate::peer::{Dir, PeerCounts, PeerLink};
 use crate::ports::Allowlist;
+use crate::status::Dialed;
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::net::{IpAddr, SocketAddr};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpStream, UdpSocket};
@@ -236,7 +237,7 @@ pub struct Targets {
 }
 
 impl Targets {
-    fn addr(&self, role: u8, port: u16) -> SocketAddr {
+    pub(crate) fn addr(&self, role: u8, port: u16) -> SocketAddr {
         let ip = if role == 0 { self.lab } else { self.loopback };
         SocketAddr::new(ip, port.saturating_add(self.port_offset))
     }
@@ -314,6 +315,10 @@ pub struct Mux {
     peer: Option<PeerLink>,
     inbound: Arc<AtomicUsize>,
     state: Mutex<State>,
+    /// Server: what this session is connected to (the Discord status, [`crate::status`]).
+    pub dialed: Arc<Dialed>,
+    /// Client: where a STATUS frame goes. Unset: it is ignored.
+    pub on_status: OnceLock<Arc<dyn Fn(&[u8]) + Send + Sync>>,
 }
 
 impl Mux {
@@ -375,6 +380,8 @@ impl Mux {
                 items: HashSet::new(),
                 item_opens: VecDeque::new(),
             }),
+            dialed: Arc::default(),
+            on_status: OnceLock::new(),
         });
         match &mux.peer {
             Some(PeerLink::Server { n, .. }) => mux.out.counts.name(mux.short_id(), *n),
@@ -560,12 +567,12 @@ impl Mux {
             return Ok(());
         }
         let addr = targets.addr(role, port);
-        self.spawn_connect(&mut st, id, addr, false);
+        self.spawn_connect(&mut st, id, addr, port, false);
         Ok(())
     }
 
     /// Connect to `addr` in a task and run the stream over it; the result goes back as OPEN_RESULT.
-    fn spawn_connect(self: &Arc<Self>, st: &mut State, id: u32, addr: SocketAddr, items: bool) {
+    fn spawn_connect(self: &Arc<Self>, st: &mut State, id: u32, addr: SocketAddr, port: u16, items: bool) {
         let (tx, rx) = mpsc::unbounded_channel();
         let me = self.clone();
         let h = tokio::spawn(async move {
@@ -574,6 +581,7 @@ impl Mux {
                     if items {
                         tracing::info!(session = %me.short_id(), "items stream opened");
                     }
+                    let _dialed = me.dialed.connected(id, port, s.local_addr().ok());
                     me.out.send(&Frame::OpenResult { id, status: ST_OK });
                     me.clone().stream_task(id, s, rx, false).await;
                 }
@@ -638,7 +646,7 @@ impl Mux {
             return Ok(());
         }
         let addr = targets.addr(1, port);
-        self.spawn_connect(&mut st, id, addr, true);
+        self.spawn_connect(&mut st, id, addr, 0, true);
         Ok(())
     }
 
@@ -877,6 +885,12 @@ impl Mux {
                 (Side::Client, Some(PeerLink::Client(ps))) => self.out.counts.count(Dir::Received, ps.deliver(peer, sport, port, &data)),
                 _ => {}
             },
+            (Side::Client, Frame::Status(json)) => {
+                if let Some(write) = self.on_status.get() {
+                    write(&json);
+                }
+            }
+            (Side::Server(_), Frame::Status(_)) => return Err(End::Protocol("STATUS sent to a server".into())),
             (Side::Client, Frame::OpenTcp { .. }) => {
                 return Err(End::Protocol("OPEN_TCP sent to a client".into()))
             }

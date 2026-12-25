@@ -194,6 +194,10 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 activity,
                 items_port,
                 peer_net,
+                // the launcher's Discord switch off (D1_DISCORD=0) asks for nothing
+                status_file: std::env::var_os("D1_DISCORD_STATUS_FILE")
+                    .filter(|p| !p.is_empty() && std::env::var("D1_DISCORD").as_deref() != Ok("0"))
+                    .map(PathBuf::from),
             };
             let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<ClientEvent>();
             tokio::spawn(async move {

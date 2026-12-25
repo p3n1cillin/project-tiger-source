@@ -846,6 +846,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         },
     )
     .await;
+    let status_out = out.clone();
     let mux = Mux::with_peer(
         Side::Server(lease.targets.clone()),
         out,
@@ -855,7 +856,17 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         s.items_port,
         seat.as_ref().map(|p| p.link()),
     );
+    // The player's Discord status, to a client that can take it. Test servers: every session of a tester
+    // but the Our servers' shared set.
+    let status = hello.status.then(|| {
+        let badge = if !public && hello.session != SHARED_SESSION { d1_status::Badge::Testing } else { d1_status::Badge::Solo };
+        let ah = lease.targets.addr(0, crate::status::AH_PORT);
+        tokio::spawn(crate::status::push(mux.dialed.clone(), status_out, ah, badge)).abort_handle()
+    });
     let end = pump(mux, stream, sink, out_rx, Some(kill_rx)).await;
+    if let Some(s) = status {
+        s.abort();
+    }
     tracing::info!(%tester, session = %session_id, ?end, "session end");
     lease.finish().await;
     drop(seat); // the number is free before a waiting reconnect proceeds

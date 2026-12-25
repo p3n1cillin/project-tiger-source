@@ -1131,6 +1131,7 @@ dependencies = [
  "d1-mp",
  "d1-oracle",
  "d1-rsat",
+ "d1-status",
  "mlua",
  "serde",
  "serde_json",
@@ -1275,6 +1276,7 @@ dependencies = [
  "anyhow",
  "axum",
  "clap",
+ "d1-status",
  "futures-util",
  "hyper",
  "hyper-util",
@@ -1319,6 +1321,7 @@ dependencies = [
  "d1-loadout",
  "d1-mp",
  "d1-rsat",
+ "d1-status",
  "rustls",
  "serde",
  "serde_json",
@@ -1344,6 +1347,15 @@ version = "0.1.0"
 dependencies = [
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "d1-status"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tracing",
 ]
 
 [[package]]
