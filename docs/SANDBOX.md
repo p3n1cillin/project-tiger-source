@@ -28,7 +28,8 @@ and open the address it prints (`http://127.0.0.1:8791/`). The server listens on
 
 ### With your own copy of the game
 
-Without game data every mission opens and runs on stand-in rows, with no places and no 3D. With it you get the world's
+Without game data every mission opens and runs on stand-in rows, with no places and no 3D, and the lists show only some
+of the rows the scripts name (no enemy groups). With it you get the world's
 real rows, places, walk map and (where made) level geometry. All of it stays on your computer, outside the repository.
 
 ```sh
