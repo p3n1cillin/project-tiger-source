@@ -244,6 +244,8 @@ script sc_arena():
     if not sp_specops_oversoul.oversoul_dead():
         sp_specops_oversoul.go_berserk()
     sleep_until(sp_specops_oversoul.oversoul_dead())
+    sleep(3)  # as with every other squad: a count of 0 must last, a client can report one while a body changes hands
+    sleep_until(sp_specops_oversoul.oversoul_dead())
     sleep_until(squads_dead([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d, sq_arena_a_knight_a, sq_arena_a_knight_b, sq_arena_a_knight_c, sq_arena_a_knight_d, sq_arena_a_thrall_a, sq_arena_a_thrall_b, sq_arena_a_thrall_c, sq_arena_a_thrall_d, sq_arena_a_trooper_a, sq_arena_a_trooper_b, sq_arena_a_trooper_c, sq_arena_a_trooper_d, sq_arena_minion_trooper_a, sq_arena_minion_trooper_b], []))
     bundle_995fbd7f.stop_music()
     arena_done = true

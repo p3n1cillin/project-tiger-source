@@ -178,6 +178,11 @@ describe("The Wakening's Soul of Crota", () => {
     run(60);
     assert.ok(!done, "he is still standing");
     send(SOUL, 0);
+    run(1);
+    send(SOUL, 1);
+    run(60);
+    assert.ok(!done, "a count of 0 for a second is not his death");
+    send(SOUL, 0);
     run(120);
     assert.ok(done, "the mission completes");
   });
