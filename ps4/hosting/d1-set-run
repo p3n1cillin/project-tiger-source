@@ -354,8 +354,9 @@ if [[ $together == 1 ]]; then
     chat=$D1H_STORE_ROOT/.chat
     [[ $DRY == 1 ]] || (umask 077; mkdir -p "$chat/hub" "$chat/reports") || log "chat: cannot make $chat"
     printf '%s\n' D1_CHAT=1 D1_CHAT_VOUCHED=1 "D1_CHAT_BIND=$D1R_LOOP_ADDR:31318" "D1_CHAT_ROLES=$D1H_PRIVATE/chat-roles.tsv" \
-      "D1_CHAT_STATE=$chat/state-$(basename "$D1R_STORE_DIR").json" "D1_CHAT_REPORTS=$chat/reports" "D1_CHAT_HUB=$chat/hub" >> "$RUN/together.env"
-    CHAT_ARGS=(--seat-bind "$D1R_LOOP_ADDR:31317" --mod-forward "$D1R_LOOP_ADDR:31318")
+      "D1_CHAT_STATE=$chat/state-$(basename "$D1R_STORE_DIR").json" "D1_CHAT_REPORTS=$chat/reports" "D1_CHAT_HUB=$chat/hub" \
+      "D1_CHAT_SEAT_BIND=$D1R_LOOP_ADDR:31319" "D1_CHAT_SECRET_FILE=$D1H_ENV_DIR/$slot.seat" >> "$RUN/together.env"
+    CHAT_ARGS=(--seat-bind "$D1R_LOOP_ADDR:31317" --mod-forward "$D1R_LOOP_ADDR:31318" --seat-secret-file "$D1H_ENV_DIR/$slot.seat")
   fi
   merge_env "$RUN/together.env"
   name=together; [[ $testset == 1 ]] && name=test-together

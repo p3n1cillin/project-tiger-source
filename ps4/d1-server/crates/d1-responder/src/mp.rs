@@ -18,6 +18,7 @@
 //!
 //! Every hook in `main.rs` is one line marked `MP(H)`.
 
+use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
@@ -30,10 +31,77 @@ use axum::{
     Json, Router,
 };
 use d1_mp::identity::{ConnectionId, OnlineId};
+use d1_mp::platform_session::PlatformSessions;
 use d1_mp::Services;
 use tracing::{info, warn};
 
 static SERVICES: OnceLock<Option<Mutex<Services>>> = OnceLock::new();
+
+tokio::task_local! {
+    /// The player whose own connection (the relay's word, chat.rs) the request being served came over.
+    pub(crate) static SEAT: String;
+}
+
+/// Which session memberships the chat may use: those made over the very player's own connection. The web API itself
+/// takes the name from the request, so anyone can put anyone anywhere.
+#[derive(Default)]
+struct Proofs {
+    /// (session, player).
+    members: HashSet<(String, String)>,
+    /// (session, player) a proven member invited.
+    invited: HashSet<(String, String)>,
+}
+
+static PROOFS: Mutex<Option<Proofs>> = Mutex::new(None);
+
+fn proofs<R>(f: impl FnOnce(&mut Proofs) -> R) -> R {
+    f(PROOFS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Proofs::default))
+}
+
+impl Proofs {
+    fn pair(session: &str, npid: &str) -> (String, String) {
+        (session.to_owned(), npid.to_owned())
+    }
+
+    fn created(&mut self, session: &str, who: &str, seat: Option<&str>) {
+        if seat == Some(who) {
+            self.members.insert(Self::pair(session, who));
+        }
+    }
+
+    /// A private session takes only a player a proven member invited.
+    fn joined(&mut self, sessions: &PlatformSessions, session: &str, who: &str, seat: Option<&str>) {
+        let private = sessions.describe(session).is_ok_and(|v| v["sessionPrivacy"] == "private");
+        if !private || self.invited.contains(&Self::pair(session, who)) {
+            self.created(session, who, seat);
+        }
+    }
+
+    fn invite(&mut self, session: &str, from: &str, to: &str, seat: Option<&str>) {
+        if seat == Some(from) && self.members.contains(&Self::pair(session, from)) {
+            self.invited.insert(Self::pair(session, to));
+        }
+    }
+
+    fn left(&mut self, session: &str, who: &str) {
+        self.members.remove(&Self::pair(session, who));
+    }
+
+    /// `npid`'s fireteam as far as it is proven: the session and the proven members of it.
+    fn party(&self, sessions: &PlatformSessions, npid: &str) -> Option<crate::chat::Party> {
+        let proven = |id: &str, m: &str| self.members.contains(&Self::pair(id, m));
+        sessions.party_where(npid, |id| proven(id, npid)).map(|(session, record)| crate::chat::Party {
+            id: session.id.clone(),
+            members: session.members.iter().filter(|m| proven(&session.id, m)).cloned().collect(),
+            open: session.request.get("sessionPrivacy").and_then(|v| v.as_str()) != Some("private"),
+            record,
+        })
+    }
+}
+
+fn seat() -> Option<String> {
+    SEAT.try_with(String::clone).ok()
+}
 static EPOCH: OnceLock<Instant> = OnceLock::new();
 
 fn now_ms() -> u64 {
@@ -248,6 +316,7 @@ fn not_found(what: String) -> Response {
 pub fn create_session(headers: &HeaderMap, body: &Bytes) -> Option<Response> {
     with(|s| match s.sessions.create(&requester(headers), content_type(headers).as_deref(), body) {
         Ok((id, reply)) => {
+            proofs(|p| p.created(&id, &requester(headers), seat().as_deref()));
             warn!("<-- 201 ** MP PSN SESSION CREATED ** {id} ({}B body)", body.len());
             (StatusCode::CREATED, Json(reply)).into_response()
         }
@@ -334,6 +403,7 @@ async fn join_session(AxPath(id): AxPath<String>, headers: HeaderMap, body: Byte
         .unwrap_or_else(|| requester(&headers));
     with(|s| match s.sessions.join(&id, &who) {
         Ok(()) => {
+            proofs(|p| p.joined(&s.sessions, &id, &who, seat().as_deref()));
             warn!("<-- 200 MP: {who} joined session {id}");
             (StatusCode::OK, Json(serde_json::json!({"sessionId": id}))).into_response()
         }
@@ -345,6 +415,7 @@ async fn join_session(AxPath(id): AxPath<String>, headers: HeaderMap, body: Byte
 async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response {
     with(|s| match s.sessions.leave(&id, &npid) {
         Ok(ended) => {
+            proofs(|p| p.left(&id, &npid));
             warn!("<-- 204 MP: {npid} left session {id}{}", if ended { " (ended)" } else { "" });
             StatusCode::NO_CONTENT.into_response()
         }
@@ -491,16 +562,9 @@ pub(crate) fn push_mod(to: &str, json: &[u8]) {
     }
 }
 
-/// The fireteam of `npid`: the PSN session they are in.
+/// The fireteam of `npid`, as far as it is proven ([`Proofs`]).
 pub(crate) fn chat_party(npid: &str) -> Option<crate::chat::Party> {
-    with(|s| {
-        s.sessions.party_of(npid).map(|(session, record)| crate::chat::Party {
-            id: session.id.clone(),
-            members: session.members.clone(),
-            open: session.request.get("sessionPrivacy").and_then(|v| v.as_str()) != Some("private"),
-            record,
-        })
-    })?
+    with(|s| proofs(|p| p.party(&s.sessions, npid)))?
 }
 
 /// The activity `npid` is in ([`crate::players::activity_of`]).
@@ -511,7 +575,13 @@ pub(crate) fn chat_activity(npid: &str) -> Option<u16> {
 
 /// An invitation of `to` into `session` from `from`, stored as the game's own are; its id.
 pub(crate) fn chat_invite(session: &str, from: &str, to: &str, record: &[u8]) -> Option<String> {
-    with(|s| invite_direct(&mut s.sessions, session, from, to, record))?
+    with(|s| {
+        // One unanswered invitation per pair: a repeat replaces it.
+        s.sessions.revoke(from, to);
+        let id = invite_direct(&mut s.sessions, session, from, to, record)?;
+        proofs(|p| p.invited.insert(Proofs::pair(session, to)));
+        Some(id)
+    })?
 }
 
 fn invite_direct(
@@ -542,6 +612,7 @@ async fn invite(AxPath(id): AxPath<String>, headers: HeaderMap, body: Bytes) -> 
         Ok(ids) => {
             warn!("<-- 200 MP: invitation(s) {ids:?} for session {id}");
             for (invitation, to) in &ids {
+                proofs(|p| p.invite(&id, &from, to, seat().as_deref()));
                 push_invitation(&id, invitation, &from, to);
             }
             (StatusCode::OK, Json(serde_json::json!({"invitationId": ids.first().map(|i| &i.0)}))).into_response()
@@ -699,6 +770,56 @@ mod tests {
         let invitation = invite_direct(&mut s, &id, "Host", "Joiner", &record).unwrap();
         assert_eq!(s.invitation_data("Joiner", &invitation).unwrap(), record);
         assert!(invite_direct(&mut s, "000-nope", "Host", "Joiner", &record).is_none());
+    }
+
+    /// A session `owner` created over `seat`'s connection.
+    fn session(s: &mut PlatformSessions, p: &mut Proofs, owner: &str, seat: Option<&str>) -> String {
+        let ct = "multipart/mixed; boundary=b";
+        // A session record has its full length, or nobody gets it.
+        let head = b"--b\r\nContent-Description: session-data\r\nContent-Length: 78\r\n\r\n";
+        let body = [&head[..], &[0u8; 0x4E], b"\r\n--b--\r\n"].concat();
+        let (id, _) = s.create(owner, Some(ct), &body).unwrap();
+        p.created(&id, owner, seat);
+        id
+    }
+
+    fn join(s: &mut PlatformSessions, p: &mut Proofs, id: &str, who: &str, seat: Option<&str>) {
+        s.join(id, who).unwrap();
+        p.joined(s, id, who, seat);
+    }
+
+    fn members(s: &PlatformSessions, p: &Proofs, npid: &str) -> Vec<String> {
+        p.party(s, npid).map_or_else(Vec::new, |party| party.members)
+    }
+
+    #[test]
+    fn two_players_who_create_and_join_on_their_own_connections_are_a_fireteam() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session(&mut s, &mut p, "Alice", Some("Alice"));
+        join(&mut s, &mut p, &id, "Bob", Some("Bob"));
+        assert_eq!(members(&s, &p, "Alice"), ["Alice", "Bob"]);
+        assert_eq!(members(&s, &p, "Bob"), ["Alice", "Bob"]);
+    }
+
+    #[test]
+    fn a_stranger_joining_under_a_typed_name_gets_no_fireteam() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session(&mut s, &mut p, "Alice", Some("Alice"));
+        join(&mut s, &mut p, &id, "Ghost", Some("Eve"));
+        join(&mut s, &mut p, &id, "Eve2", None);
+        assert_eq!(members(&s, &p, "Alice"), ["Alice"]);
+        assert!(members(&s, &p, "Ghost").is_empty() && members(&s, &p, "Eve2").is_empty());
+    }
+
+    #[test]
+    fn a_victim_put_into_a_strangers_session_keeps_their_own_fireteam() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let own = session(&mut s, &mut p, "Alice", Some("Alice"));
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let trap = session(&mut s, &mut p, "Eve", Some("Eve"));
+        join(&mut s, &mut p, &trap, "Alice", Some("Eve"));
+        assert_eq!(p.party(&s, "Alice").unwrap().id, own);
+        assert_eq!(members(&s, &p, "Eve"), ["Eve"]);
     }
 
     #[test]

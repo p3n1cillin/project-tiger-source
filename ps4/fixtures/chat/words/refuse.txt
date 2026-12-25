@@ -1,24 +1,30 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Never sent: slurs, and telling someone to harm themselves or threatening them. Whole words or phrases, one per line.
+# `^` = only as the whole line, `=` = only with its accents. allow.txt wins over this list.
 # en
 kys
 kill yourself
 kill your self
-go die
-go and die
+^go die
+just go die
+you go die
+u go die
+pls go die
+please go die
+go and kill yourself
 hang yourself
 neck yourself
 end your life
 drink bleach
 i will kill you
-i will find you
 i will rape you
 i hope you die
 faggot
 faggots
 kike
 tranny
-retard
+you retard
+u retard
 send nudes
 suck my dick
 suck my cock
@@ -36,7 +42,8 @@ schwuchtel
 kampflesbe
 bring dich um
 häng dich auf
-geh sterben
+^geh sterben
+geh doch sterben
 ich bringe dich um
 ich bring dich um
 # fr
@@ -44,8 +51,7 @@ nègre
 =pédé
 gouine
 suicide toi
-va mourir
-va crever
+va te pendre
 je vais te tuer
 # es
 maricón
@@ -54,24 +60,24 @@ marica
 bollera
 suicídate
 mátate
-muérete
+^muérete
 te voy a matar
 # pt
 paneleiro
-mata te
-vai morrer
+vai te matar
+vai se matar
 vou te matar
 # it
 frocio
 froscio
 culattone
-culattina
 recchione
-ammazzati
+^ammazzati
 ucciditi
 ti ammazzo
 # pl
-=pedał
+ty pedał
+ty pedale
 zabij się
 zabiję cię
 # nl

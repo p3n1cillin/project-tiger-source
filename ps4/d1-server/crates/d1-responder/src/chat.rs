@@ -10,7 +10,8 @@
 //!
 //! No chat text is logged or written to disk, except the report files (`D1_CHAT_REPORTS`).
 
-use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::hash::{Hash, Hasher};
+use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::net::{SocketAddr, UdpSocket};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -47,6 +48,10 @@ const DAY_MS: u64 = 24 * 60 * 60 * 1000;
 const REPORTS_MAX: usize = 200;
 /// Reports one player may file within [`STRIKE_MS`].
 const REPORTS_EACH: usize = 3;
+/// Files one reporter may have in the folder.
+const REPORTS_PER_REPORTER: usize = 20;
+/// `/invite` of the same player again.
+const INVITE_MS: u64 = 60 * 1000;
 const IGNORES_MAX: usize = 100;
 /// The longest `/modmute`, minutes.
 const MODMUTE_MAX: u64 = 30 * 24 * 60;
@@ -56,6 +61,7 @@ const ACTIVITY_DEFAULT_MAX: usize = 3;
 
 const NOT_ALLOWED: &str = "That isn't allowed here.";
 const ELSEWHERE: &str = "isn't on this server set. Commands and whispers only reach players on the same one.";
+const NO_FIRETEAM: &str = "You are not in a fireteam, or fireteam chat isn't available for it.";
 const HELP: &str = "/g text, /f text, /w name text, /r text, /who, /join name, /invite name, /mute name, /unmute name, \
                     /report name reason, /titles";
 const HELP_ADMIN: &str = "Admin: /pull name, /goto name, /modmute name minutes reason, /modunmute name, /say text";
@@ -197,7 +203,8 @@ fn phrases(list: &str) -> Vec<Vec<String>> {
 
 struct Words {
     mask: Vec<Vec<String>>,
-    refuse: Vec<Vec<String>>,
+    /// (only as the whole line: a `^` entry, the words).
+    refuse: Vec<(bool, Vec<String>)>,
     /// `=word` entries of `refuse.txt`: only as written, because without the accents it is an everyday word.
     exact: Vec<String>,
     allow: Vec<Vec<String>>,
@@ -213,8 +220,18 @@ fn words() -> &'static Words {
     W.get_or_init(|| {
         let allow = phrases(list!("allow"));
         let refuse = list!("refuse");
+        // `allow.txt` wins over `refuse.txt` too. Not over an `=` entry: that one is refused only with its accents,
+        // which the everyday word (allowed) does not have.
         let exact = refuse.lines().filter_map(|l| l.strip_prefix('=')).map(str::to_owned).collect();
-        let refuse = phrases(&refuse.lines().filter(|l| !l.starts_with('=')).collect::<Vec<_>>().join("\n"));
+        let refuse = refuse
+            .lines()
+            .filter(|l| !l.starts_with('='))
+            .flat_map(|l| {
+                let (whole, l) = l.strip_prefix('^').map_or((false, l), |l| (true, l));
+                phrases(l).into_iter().map(move |p| (whole, p))
+            })
+            .filter(|(_, p)| !allow.contains(p))
+            .collect();
         let mask = [list!("de"), list!("es"), list!("fr"), list!("it"), list!("nl"), list!("pl"), list!("pt")]
             .iter()
             .flat_map(|l| phrases(l))
@@ -229,13 +246,35 @@ fn found<'a>(tokens: &'a [Token], phrase: &'a [String]) -> impl Iterator<Item = 
     tokens.windows(phrase.len()).filter(move |w| w.iter().zip(phrase).all(|(t, p)| t.0 == *p))
 }
 
+/// Does the line hold this refused phrase? Words of one phrase stand in one clause: "let it go, die" is not "go die".
+fn says(toks: &[Token], clauses: &[Vec<Token>], (whole, phrase): &(bool, Vec<String>)) -> bool {
+    if *whole {
+        return toks.len() == phrase.len() && found(toks, phrase).next().is_some();
+    }
+    if phrase.len() == 1 && found(toks, phrase).next().is_some() {
+        return true;
+    }
+    let joined = phrase.concat();
+    clauses.iter().any(|clause| {
+        // As written, or written together ("killyourself") or torn apart into pieces with a lone letter ("k ys").
+        found(clause, phrase).next().is_some()
+            || (phrase.len() > 1 && clause.iter().any(|t| t.0 == joined))
+            || (2..=3).any(|n| {
+                clause.windows(n).any(|w| {
+                    w.iter().any(|t| t.0.chars().count() == 1) && w.iter().map(|t| t.0.as_str()).collect::<String>() == joined
+                })
+            })
+    })
+}
+
 /// The language filter on a cleaned text: as it may be shown (swearing starred, everything else as typed), or `None`,
 /// not to be shown at all (slurs against people, threats, sexual content about people).
 fn screen(text: &str) -> Option<String> {
     let w = words();
     let toks = tokens(text);
     let lower = text.to_lowercase();
-    if w.refuse.iter().any(|p| found(&toks, p).next().is_some())
+    let clauses: Vec<Vec<Token>> = text.split([',', '.', ';', ':', '!', '?']).map(tokens).collect();
+    if w.refuse.iter().any(|p| says(&toks, &clauses, p))
         || lower.split(|c: char| !c.is_alphanumeric()).any(|word| w.exact.iter().any(|e| e == word))
     {
         return None;
@@ -306,6 +345,9 @@ pub struct Sender {
     /// The relay's tester id; `None` for a connection nobody vouched for.
     pub tester: Option<String>,
     pub conn: u64,
+    /// The set's secret (`D1_CHAT_SECRET_FILE`), which shows that shadnet-server sent this.
+    #[serde(default)]
+    pub secret: Option<String>,
 }
 
 impl Sender {
@@ -340,6 +382,8 @@ struct Online {
 /// What is kept per identity while the server runs: reconnecting clears none of it.
 #[derive(Default)]
 struct Person {
+    /// Whom they `/invite`d lately, and when.
+    invited: HashMap<String, u64>,
     lines_left: Option<(f64, u64)>,
     hellos_left: Option<(f64, u64)>,
     said: VecDeque<(u64, String)>,
@@ -411,6 +455,8 @@ pub struct Chat {
     online: BTreeMap<String, Online>,
     /// Everyone seen since the start, by lower-case npid: who to mute or report after they left.
     known: BTreeMap<String, (String, String)>,
+    /// Lower-case npids of `known` last heard on another server set.
+    remote: HashSet<String>,
     people: HashMap<String, Person>,
     saved: Saved,
     /// The state file is there but unreadable: it is not written over.
@@ -555,6 +601,7 @@ impl Chat {
         let key = who.key();
         let name = shown(&npid);
         self.known.insert(npid.to_lowercase(), (npid.clone(), key.clone()));
+        self.remote.remove(&npid.to_lowercase());
         match self.online.get_mut(&npid) {
             Some(o) if o.who.conn == who.conn => o.who = who,
             _ => {
@@ -690,6 +737,15 @@ impl Chat {
         json!({ "op": "line", "id": self.next_line, "ch": ch, "from": from, "title": title, "text": text, "t": now / 1000 })
     }
 
+    /// The sender's last lines, for a report.
+    fn keep(&mut self, key: &str, line: &Value) {
+        let lines = &mut self.people.entry(key.to_owned()).or_default().lines;
+        lines.push_back(line.clone());
+        if lines.len() > 20 {
+            lines.pop_front();
+        }
+    }
+
     fn remember_global(&mut self, key: &str, line: &Value) {
         self.history.push_back((key.to_owned(), line.clone()));
         if self.history.len() > HISTORY_LINES {
@@ -706,7 +762,7 @@ impl Chat {
         let audience: Vec<String> = match ch {
             "fireteam" => match world.party(npid).filter(|p| p.members.len() > 1) {
                 Some(p) => p.members,
-                None => return out.note(npid, true, "You are not in a fireteam.", n),
+                None => return out.note(npid, true, NO_FIRETEAM, n),
             },
             "whisper" => to.into_iter().chain([npid]).map(str::to_owned).collect(),
             _ => self.online.keys().cloned().collect(),
@@ -723,13 +779,10 @@ impl Chat {
         }
         if ch == "global" {
             self.remember_global(key, &line);
-            out.hub.push(json!({ "line": { "from": name, "title": title, "text": text } }));
+            // The identity is for the other set's mutes and reports; no client is ever sent it.
+            out.hub.push(json!({ "line": { "from": name, "title": title, "text": text, "npid": npid, "key": key } }));
         }
-        let lines = &mut self.people.entry(key.to_owned()).or_default().lines;
-        lines.push_back(line.clone());
-        if lines.len() > 20 {
-            lines.pop_front();
-        }
+        self.keep(key, &line);
         self.deliver(key, &audience, &line, n, npid, out);
     }
 
@@ -751,7 +804,7 @@ impl Chat {
     }
 
     fn missing(&self, name: &str) -> String {
-        match self.known.get(&name.to_lowercase()) {
+        match self.known.get(&name.to_lowercase()).filter(|_| !self.remote.contains(&name.to_lowercase())) {
             Some((npid, _)) => format!("{} is offline.", shown(npid)),
             None => format!("{} {ELSEWHERE}", shown(name)),
         }
@@ -798,7 +851,7 @@ impl Chat {
             }
             "/join" if !self.cfg.join => out.note(npid, true, "Joining isn't open yet; ask for an /invite.", n),
             "/join" => self.move_to(npid, first, n, false, world, out),
-            "/invite" => self.invite(npid, key, first, n, world, out),
+            "/invite" => self.invite(npid, key, first, n, now, world, out),
             "/mute" | "/unmute" => match self.seen(first) {
                 Some((_, target)) if target == key => out.note(npid, true, "That's you.", n),
                 Some((their, target)) => {
@@ -934,17 +987,27 @@ impl Chat {
         out.note(npid, false, format!("Pulling {their}."), n);
     }
 
-    fn invite(&mut self, npid: &str, key: &str, name: &str, n: Option<i64>, world: &mut dyn World, out: &mut Out) {
+    #[allow(clippy::too_many_arguments)]
+    fn invite(&mut self, npid: &str, key: &str, name: &str, n: Option<i64>, now: u64, world: &mut dyn World, out: &mut Out) {
         let Some(target) = self.here(name) else { return out.note(npid, true, self.missing(name), n) };
         let (their, listener) = (self.online[&target].name.clone(), self.online[&target].who.key());
         if target == npid {
             return out.note(npid, true, "That's you.", n);
+        }
+        let left = self.muted(key, now);
+        if left > 0 {
+            return out.note(npid, true, format!("You are muted for {} more.", span(left)), n);
         }
         let Some(party) = world.party(npid) else {
             return out.note(npid, true, "Your game has no fireteam session yet.", n);
         };
         if party.members.len() >= world.limit(&party.members) {
             return out.note(npid, true, "Your fireteam is full.", n);
+        }
+        let invited = &mut self.people.entry(key.to_owned()).or_default().invited;
+        invited.retain(|_, at| now.saturating_sub(*at) < INVITE_MS);
+        if invited.insert(target.clone(), now).is_some() {
+            return out.note(npid, true, format!("You just invited {their}."), n);
         }
         // Someone who muted you hears nothing of you, and you are not told so.
         if !self.ignores(&listener, key) {
@@ -989,8 +1052,11 @@ impl Chat {
         });
         self.next_report += 1;
         // The name is the server's own: time and count.
-        let path = dir.join(format!("report-{now}-{}.json", self.next_report));
-        match write_report(&dir, &path, &report) {
+        let mut who = std::collections::hash_map::DefaultHasher::new();
+        key.hash(&mut who);
+        let by = format!("-{:016x}.json", who.finish());
+        let path = dir.join(format!("report-{now}-{}{by}", self.next_report));
+        match write_report(&dir, &path, &by, &report) {
             Ok(true) => {
                 info!(reporter = %npid, reported = %their, "chat: report written");
                 out.note(npid, false, format!("Reported {}. Thank you.", shown(&their)), n);
@@ -1019,12 +1085,17 @@ impl Chat {
             let (Some(from), Some(body)) = (l["from"].as_str().map(shown).filter(|f| !f.is_empty()), text(&l["text"])) else {
                 return out;
             };
+            let (Some(npid), Some(key)) = (l["npid"].as_str().filter(|n| n.len() <= 64), identity(&l["key"])) else { return out };
             let title = l["title"].as_str().map(shown);
             let line = self.line("global", &from, title.as_ref(), &body, now);
-            // Their identity is not passed on: a personal mute holds by name here.
-            let muted_name = |key: &str| self.saved.ignores.get(key).is_some_and(|l| l.values().any(|n| *n == from));
-            out.to = self.online.iter().filter(|(_, o)| !muted_name(&o.who.key())).map(|(n, _)| (n.clone(), line.clone())).collect();
-            self.remember_global("", &line);
+            if !self.online.contains_key(npid) {
+                self.known.insert(npid.to_lowercase(), (npid.to_owned(), key.clone()));
+                self.remote.insert(npid.to_lowercase());
+            }
+            self.keep(&key, &line);
+            self.remember_global(&key, &line);
+            let all: Vec<String> = self.online.keys().cloned().collect();
+            self.deliver(&key, &all, &line, None, "", &mut out);
         } else if let Some(body) = v.get("system").and_then(text) {
             self.system(&body, now, &mut out);
         } else if let Some(m) = v.get("mute") {
@@ -1057,11 +1128,13 @@ fn span(ms: u64) -> String {
     }
 }
 
-/// `false`: the folder holds [`REPORTS_MAX`] files already.
-fn write_report(dir: &Path, path: &Path, report: &Value) -> std::io::Result<bool> {
+/// `false`: the folder holds [`REPORTS_MAX`] files already, or [`REPORTS_PER_REPORTER`] whose names end in `by`.
+fn write_report(dir: &Path, path: &Path, by: &str, report: &Value) -> std::io::Result<bool> {
     use std::io::Write;
     std::fs::create_dir_all(dir)?;
-    if std::fs::read_dir(dir)?.count() >= REPORTS_MAX {
+    let names: Vec<String> =
+        std::fs::read_dir(dir)?.filter_map(|e| Some(e.ok()?.file_name().to_string_lossy().into_owned())).collect();
+    if names.len() >= REPORTS_MAX || names.iter().filter(|n| n.ends_with(by)).count() >= REPORTS_PER_REPORTER {
         return Ok(false);
     }
     let mut open = std::fs::OpenOptions::new();
@@ -1233,6 +1306,100 @@ fn parse_datagram(d: &[u8]) -> Option<(Sender, &[u8])> {
     (!sender.npid.is_empty()).then_some((sender, d.get(end..)?))
 }
 
+/// The set's secret, once the chat has started.
+static SECRET: OnceLock<Option<String>> = OnceLock::new();
+
+/// Whose connection a web API request came over (`None`: nobody's word).
+#[derive(Debug, Clone)]
+struct Seated(Option<String>);
+
+/// The relay's first line on the web API's seat port; anything else is not the relay.
+async fn read_seat(stream: &mut tokio::net::TcpStream, secret: &str) -> Option<Seated> {
+    use tokio::io::AsyncReadExt;
+    let mut line = Vec::new();
+    loop {
+        match stream.read_u8().await.ok()? {
+            b'\n' => break,
+            _ if line.len() == 512 => return None,
+            b => line.push(b),
+        }
+    }
+    let v: Value = serde_json::from_slice(&line).ok()?;
+    let name = v["name"].as_str().filter(|_| v["secret"].as_str() == Some(secret));
+    Some(Seated(name.map(str::to_owned)))
+}
+
+struct SeatListener(tokio::sync::mpsc::Receiver<(tokio::net::TcpStream, Seated)>);
+
+impl axum::serve::Listener for SeatListener {
+    type Io = tokio::net::TcpStream;
+    type Addr = Seated;
+
+    async fn accept(&mut self) -> (Self::Io, Seated) {
+        match self.0.recv().await {
+            Some(connection) => connection,
+            None => std::future::pending().await,
+        }
+    }
+
+    fn local_addr(&self) -> std::io::Result<Seated> {
+        Ok(Seated(None))
+    }
+}
+
+impl axum::extract::connect_info::Connected<axum::serve::IncomingStream<'_, SeatListener>> for Seated {
+    fn connect_info(stream: axum::serve::IncomingStream<'_, SeatListener>) -> Self {
+        stream.remote_addr().clone()
+    }
+}
+
+/// `D1_CHAT_SEAT_BIND`: the web API once more, where the relay says whose each connection is, so that the sessions a
+/// player makes and joins there count for fireteam chat.
+pub fn serve_web_seat(app: axum::Router) {
+    let Some(secret) = SECRET.get().cloned().flatten() else { return };
+    let Ok(addr) = std::env::var("D1_CHAT_SEAT_BIND") else { return };
+    let Some(addr) = addr.trim().parse::<SocketAddr>().ok().filter(|a| a.ip().is_loopback()) else {
+        return warn!("⛔ D1_CHAT_SEAT_BIND needs a loopback address:port: no fireteam chat");
+    };
+    let seated = |axum::extract::ConnectInfo(seat): axum::extract::ConnectInfo<Seated>,
+                  request: axum::extract::Request,
+                  next: axum::middleware::Next| async move {
+        match seat.0 {
+            Some(name) => crate::mp::SEAT.scope(name, next.run(request)).await,
+            None => next.run(request).await,
+        }
+    };
+    let app = app.layer(axum::middleware::from_fn(seated));
+    tokio::spawn(async move {
+        let listener = match tokio::net::TcpListener::bind(addr).await {
+            Ok(l) => l,
+            Err(e) => return warn!("⛔ chat: cannot bind {addr}: {e}"),
+        };
+        let (tx, rx) = tokio::sync::mpsc::channel(16);
+        tokio::spawn(async move {
+            loop {
+                let Ok((mut stream, _)) = listener.accept().await else {
+                    tokio::time::sleep(Duration::from_millis(100)).await;
+                    continue;
+                };
+                let (tx, secret) = (tx.clone(), secret.clone());
+                tokio::spawn(async move {
+                    let line = tokio::time::timeout(Duration::from_secs(10), read_seat(&mut stream, &secret));
+                    if let Ok(Some(seat)) = line.await {
+                        let _ = tx.send((stream, seat)).await;
+                    }
+                });
+            }
+        });
+        let _ = axum::serve(SeatListener(rx), app.into_make_service_with_connect_info::<Seated>()).await;
+    });
+}
+
+/// Anyone on this machine can send to the loopback port: with a secret set, only datagrams that carry it count.
+fn from_shadnet(sender: &Sender, secret: Option<&str>) -> bool {
+    secret.is_none() || sender.secret.as_deref() == secret
+}
+
 /// Start the chat if `D1_CHAT=1`.
 pub fn start() {
     if !crate::env_flag("D1_CHAT", false) {
@@ -1246,6 +1413,12 @@ pub fn start() {
     else {
         return warn!("⛔ D1_CHAT=1 needs D1_CHAT_BIND, a loopback address:port: no chat");
     };
+    let secret = var("D1_CHAT_SECRET_FILE").and_then(|p| std::fs::read_to_string(p.trim()).ok());
+    let secret = secret.map(|s| s.trim().to_owned()).filter(|s| !s.is_empty());
+    if secret.is_none() && crate::env_flag("D1_CHAT_VOUCHED", false) {
+        return warn!("⛔ D1_CHAT_VOUCHED=1 needs D1_CHAT_SECRET_FILE: no chat");
+    }
+    SECRET.get_or_init(|| secret.clone());
     let socket = match UdpSocket::bind(addr) {
         Ok(s) => s,
         Err(e) => return warn!("⛔ chat: cannot bind {addr}: {e}"),
@@ -1277,7 +1450,7 @@ pub fn start() {
                 std::thread::sleep(Duration::from_millis(100));
                 continue;
             };
-            if let Some((sender, body)) = parse_datagram(&buf[..n]) {
+            if let Some((sender, body)) = parse_datagram(&buf[..n]).filter(|(s, _)| from_shadnet(s, secret.as_deref())) {
                 s.with(|chat, world| chat.handle(sender, body, now_ms(), world));
             }
         }

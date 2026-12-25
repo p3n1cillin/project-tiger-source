@@ -168,6 +168,8 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_CHAT_BIND` | `<unset>` | with D1_CHAT: the loopback UDP address shadnet-server's --mod-forward sends to |
 | `D1_CHAT_VOUCHED` | `0` | with D1_CHAT: 1 = only connections the relay vouches for may chat (set for the hosted shared sets) |
 | `D1_CHAT_ROLES` | `<unset>` | with D1_CHAT: TSV tester<TAB>title<TAB>admin 0\|1, read again as it changes; only for connections the relay vouches for |
+| `D1_CHAT_SEAT_BIND` | `<unset>` | with D1_CHAT: a loopback address:port serving the web API for the relay's vouched connections; unset: no fireteam chat |
+| `D1_CHAT_SECRET_FILE` | `<unset>` | with D1_CHAT: the file with the set's secret, which shadnet-server and the relay send; needed with D1_CHAT_VOUCHED |
 | `D1_CHAT_STATE` | `<unset>` | with D1_CHAT: JSON file keeping mutes across restarts |
 | `D1_CHAT_REPORTS` | `<unset>` | with D1_CHAT: folder /report writes to (at most 200 files); unset: no reports |
 | `D1_CHAT_JOIN` | `0` | with D1_CHAT: 1 = ordinary players may /join an open fireteam; admins' /pull and /goto work either way |

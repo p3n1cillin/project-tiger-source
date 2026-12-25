@@ -36,6 +36,9 @@ const SNIFF_LEN: usize = 16;
 /// relay opens the second one: a client that could would name itself anyone.
 const SHADNET_PORT: u16 = 31313;
 pub const SEAT_PORT: u16 = 31317;
+/// The web API in a shared set, and its listener for vouched connections (`D1_CHAT_SEAT_BIND`).
+const WEBAPI_PORT: u16 = 31315;
+pub const SEAT_WEB_PORT: u16 = 31319;
 
 const ITEMS_UNAVAILABLE_BODY: &str = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
 <title>Items is not available</title></head><body>\
@@ -351,9 +354,9 @@ impl Mux {
         Mux::with_peer(side, out, ports, label, limits, items, None)
     }
 
-    /// Vouch for this session's player: its ShadNet connections open on the seat port with this line.
-    pub fn vouch(&self, name: &str, tester: &str) {
-        let _ = self.seat.set(format!("{}\n", serde_json::json!({ "name": name, "tester": tester })));
+    /// Vouch for this session's player: its ShadNet and web API connections open on the seat ports with this line.
+    pub fn vouch(&self, name: &str, tester: &str, secret: Option<&str>) {
+        let _ = self.seat.set(format!("{}\n", serde_json::json!({ "name": name, "tester": tester, "secret": secret })));
     }
 
     /// As `with_items`, with the shared set's peer link.
@@ -563,7 +566,7 @@ impl Mux {
             return Err(End::Protocol(format!("stream id {id} reused or out of order")));
         }
         st.last_open = id;
-        if port == SEAT_PORT || !self.ports.tcp_allowed(role, port) {
+        if port == SEAT_PORT || port == SEAT_WEB_PORT || !self.ports.tcp_allowed(role, port) {
             tracing::warn!(session = %self.label, role, port, "OPEN_TCP refused: port not allowed");
             self.out.send(&Frame::OpenResult { id, status: ST_NOT_ALLOWED });
             return Ok(());
@@ -573,8 +576,14 @@ impl Mux {
             return Ok(());
         }
         let addr = targets.addr(role, port);
-        let seat = (role == 1 && port == SHADNET_PORT)
-            .then(|| self.seat.get().map(|line| (targets.addr(role, SEAT_PORT), line.clone())))
+        let seat_port = match port {
+            SHADNET_PORT => Some(SEAT_PORT),
+            WEBAPI_PORT => Some(SEAT_WEB_PORT),
+            _ => None,
+        };
+        let seat = seat_port
+            .filter(|_| role == 1)
+            .map(|p| self.seat.get().map(|line| (targets.addr(role, p), line.clone())))
             .flatten();
         self.spawn_connect(&mut st, id, addr, false, seat);
         Ok(())

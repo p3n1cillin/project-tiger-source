@@ -164,6 +164,14 @@ if [[ $D1R_SESSION == together || $D1R_SESSION == test-together ]]; then
   [[ $EUID -eq 0 ]] && chgrp "$D1H_SRV_GROUP" "$ENV_DIR/$slot.players.tmp"
   chmod 640 "$ENV_DIR/$slot.players.tmp"
   mv "$ENV_DIR/$slot.players.tmp" "$ENV_DIR/$slot.players.tsv"
+  # The secret this set and the relay share (chat): a loopback port alone says nothing about who is on it. Two copies,
+  # one the set may read and one the relay may (the owner of its store root); never on a command line.
+  seat=$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')
+  ( umask 077; printf '%s\n' "$seat" > "$ENV_DIR/$slot.seat.tmp"; printf '%s\n' "$seat" > "$STORE_ROOT/.seat.tmp" )
+  [[ $EUID -eq 0 ]] && chgrp "$D1H_SRV_GROUP" "$ENV_DIR/$slot.seat.tmp" && chown --reference="$STORE_ROOT" "$STORE_ROOT/.seat.tmp"
+  chmod 640 "$ENV_DIR/$slot.seat.tmp"
+  mv "$ENV_DIR/$slot.seat.tmp" "$ENV_DIR/$slot.seat"
+  mv "$STORE_ROOT/.seat.tmp" "$STORE_ROOT/.seat-$D1R_SESSION"
 fi
 if [[ $sup == systemd ]]; then
   # Activity sets (strikes, raids: a script sidecar beside the activity host) get 6G; the rest keep the unit's 4G/5G.

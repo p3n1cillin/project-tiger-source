@@ -113,6 +113,10 @@ struct ServeArgs {
     #[arg(long)]
     seat_bind: Option<SocketAddr>,
 
+    /// The file with the set's secret. Without it (or with it unreadable) nobody on --seat-bind is vouched for.
+    #[arg(long)]
+    seat_secret_file: Option<std::path::PathBuf>,
+
     /// Host-order UDP port published for every room member.
     ///
     /// ⚠ The one number here that is neither observed on the wire nor derivable: no request field
@@ -242,6 +246,13 @@ async fn serve(args: ServeArgs) -> anyhow::Result<()> {
         socket.connect(addr).with_context(|| format!("failed to connect the mod socket to {addr}"))?;
         socket.set_nonblocking(true)?;
         state.mods = Some(socket);
+    }
+    if let Some(path) = &args.seat_secret_file {
+        // Unreadable costs the chat, not the server: everybody still signs on.
+        match std::fs::read_to_string(path) {
+            Ok(s) => state.seat_secret = Some(s.trim().to_owned()).filter(|s| !s.is_empty()),
+            Err(e) => warn!("{}: {e}: nobody is vouched for", path.display()),
+        }
     }
     let state = Arc::new(state);
     let conn_slots = Arc::new(tokio::sync::Semaphore::new(state.limits.max_conns));

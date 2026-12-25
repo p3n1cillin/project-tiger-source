@@ -273,7 +273,12 @@ Needs a release whose `shadnet-server`, `d1-responder` and `d1-relay` have it: r
 which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat on these
 sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 
-* Each set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`.
+* Each set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
+  the web API once more on `<loopback>:31319` for the relay. `d1-slot` makes a new secret at each start of a shared set
+  (`<D1H_ENV_DIR>/<slot>.seat` for the set, `<D1H_STORE_ROOT>/.seat-<set>` for the relay); without it nobody is vouched
+  for. A player whose game signs in under another name than the relay's still plays, but has no chat.
+* Fireteam chat (`/f`), `/invite`, `/pull` and `/goto` count only the sessions a player made or joined over their own
+  relay connection, because the web API takes the name in a request on trust.
 * `<D1H_PRIVATE>/chat-roles.tsv` (optional, read again as it changes): one row per title, `tester<TAB>title<TAB>admin 0|1`;
   `tester` is the key's tester id in `keys.json`. Readable by the set's user.
 * `<D1H_STORE_ROOT>/.chat/` (made by the set, mode 0700): `state-together.json` and `state-test-together.json` (mutes),

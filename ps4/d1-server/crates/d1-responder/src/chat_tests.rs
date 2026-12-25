@@ -63,7 +63,7 @@ impl Room {
     fn join(&mut self, npid: &str, tester: Option<&str>) {
         self.next_conn += 1;
         self.who.retain(|w| w.npid != npid);
-        self.who.push(Sender { npid: npid.into(), tester: tester.map(str::to_owned), conn: self.next_conn });
+        self.who.push(Sender { npid: npid.into(), tester: tester.map(str::to_owned), conn: self.next_conn, secret: None });
         self.raw(npid, br#"{"mod":"chat","op":"hello","v":1}"#);
     }
 
@@ -164,7 +164,7 @@ fn swearing_is_masked_and_slurs_and_threats_are_not_sent() {
     }
     for text in [
         "nigger", "n1gger", "you faggot", "kys", "k y s", "just kill yourself", "go die", "i will rape you",
-        "neger", "maricón", "MARICON", "send nudes", "n i g g e r", "suck my dick", "show me your vagina",
+        "killyourself", "k ys", "go die!", "you retard", "geh sterben", "neger", "maricón", "MARICON", "send nudes", "n i g g e r", "suck my dick", "show me your vagina",
         "i will kill you", "pédé", "ty pedał",
     ] {
         assert_eq!(screen(text), None, "{text}");
@@ -174,6 +174,62 @@ fn swearing_is_masked_and_slurs_and_threats_are_not_sent() {
     assert!(screen("you bastard").is_some_and(|s| s.contains('*')));
     assert!(!shown("xXfuckXx").contains("fuck"));
     assert_eq!(shown("@everyone <b>"), "@everyone <b>", "plain text to the client: no markup is read");
+}
+
+#[test]
+fn ordinary_sentences_are_not_taken_for_threats() {
+    for text in [
+        "let it go, die Hexe kommt", "let me go die in peace", "you will find it, i will find you a chest", "go and die again later", "the boss will go. die and retry",
+        "wait for my super", "nice shot, do that again", "i always die at the jumping puzzle", "who has the relic", "we wiped on the last phase",
+        "ich geh sterben, kurz warten", "das bringt dich nicht weiter", "die Hexe ist gleich tot", "wer hat das Relikt", "warte auf meine Ultimative",
+        "je suis en retard", "le boss va mourir", "il va crever bientôt", "tu vas mourir si tu restes là", "attends mon super", "qui a la relique",
+        "me mata, te lo juro", "me muero de risa, muérete de envidia no", "el jefe va a morir", "espera mi super", "quién tiene la reliquia", "vamos a matar al jefe",
+        "o boss vai morrer", "me mata te juro", "vou morrer aqui", "espera o meu super", "quem tem a relíquia", "bora matar o chefe",
+        "li abbiamo ammazzati tutti", "il boss sta per morire", "muoio sempre qui", "aspetta la mia super", "chi ha la reliquia", "che bella partita",
+        "naciśnij pedał gazu", "boss zaraz padnie", "zabiję go za chwilę", "czekaj na mój super", "kto ma relikwię", "dobra gra",
+        "de baas gaat dood", "wacht op mijn super", "wie heeft het relikwie", "ik ga weer dood", "goed gespeeld",
+    ] {
+        assert!(screen(text).is_some(), "{text}");
+    }
+}
+
+#[test]
+fn a_player_on_another_set_can_be_muted_reported_and_modmuted() {
+    let (mut a, _) = trio("hub-a");
+    let dir = temp("hub-b");
+    let mut b = Room::new(config(&dir));
+    b.join("Dan", Some("dan"));
+    let hub = a.send("Alice", "/g hello over there").hub;
+    let out = b.chat.from_hub(hub[0].to_string().as_bytes(), b.now);
+    assert!(!json!(got(&out, "Dan", "line")).to_string().contains("t:boss"), "the key stays on the server");
+    assert!(note(&b.send("Dan", "/report Alice rude"), "Dan").starts_with("Reported"));
+    assert!(note(&b.send("Dan", "/mute Alice"), "Dan").contains("muted for you"));
+    assert!(got(&b.chat.from_hub(hub[0].to_string().as_bytes(), b.now), "Dan", "line").is_empty());
+    let history = b.chat.history_for("t:dan", b.now);
+    assert_eq!(history["lines"], json!([]), "history honours the mute");
+    assert!(note(&b.send("Dan", "/w Alice hi"), "Dan").contains("isn't on this server set"));
+}
+
+#[test]
+fn invites_stop_while_muted_and_repeat_once_a_minute() {
+    let (mut r, _) = trio("invite-limit");
+    r.world.parties = vec![vec!["Alice"], vec!["Bob"]];
+    r.send("Bob", "/invite Cara");
+    r.fast("Bob", "global", "/invite Cara");
+    assert_eq!(r.world.invitations.len(), 1);
+    r.send("Alice", "/modmute Bob 5 x");
+    assert!(note(&r.send("Bob", "/invite Cara"), "Bob").contains("muted"));
+    assert_eq!(r.world.invitations.len(), 1);
+}
+
+#[test]
+fn one_reporter_cannot_fill_the_report_folder() {
+    let dir = temp("report-cap");
+    for i in 0..=REPORTS_PER_REPORTER {
+        let written = write_report(&dir, &dir.join(format!("report-{i}-aa.json")), "-aa.json", &json!({})).unwrap();
+        assert_eq!(written, i < REPORTS_PER_REPORTER);
+    }
+    assert!(write_report(&dir, &dir.join("report-0-bb.json"), "-bb.json", &json!({})).unwrap());
 }
 
 /// Everyday words of each covered language: none is starred or refused because it is bad in another.
@@ -259,7 +315,7 @@ fn a_shared_set_takes_no_unvouched_chat() {
 #[test]
 fn the_fireteam_channel_reaches_the_fireteam_only() {
     let (mut r, _) = trio("fireteam");
-    assert_eq!(note(&r.fast("Alice", "fireteam", "anyone?"), "Alice"), "You are not in a fireteam.");
+    assert_eq!(note(&r.fast("Alice", "fireteam", "anyone?"), "Alice"), NO_FIRETEAM);
     r.world.parties = vec![vec!["Alice", "Bob"]];
     r.now += 40_000;
     let out = r.fast("Alice", "fireteam", "on me");
@@ -438,7 +494,7 @@ fn a_full_report_folder_takes_no_more() {
     for i in 0..REPORTS_MAX {
         std::fs::write(dir.join(format!("{i}")), b"").unwrap();
     }
-    assert!(!write_report(&dir, &dir.join("report-x.json"), &json!({})).unwrap());
+    assert!(!write_report(&dir, &dir.join("report-x.json"), "-x.json", &json!({})).unwrap());
 }
 
 #[test]
@@ -455,10 +511,10 @@ fn an_unreadable_state_file_is_not_written_over() {
 #[test]
 fn what_another_server_set_sends_is_checked_again() {
     let (mut r, _) = trio("hub");
-    let out = r.chat.from_hub(br#"{"line":{"from":"Far\u202e","title":null,"text":"hi there"}}"#, r.now);
+    let out = r.chat.from_hub(br#"{"line":{"from":"Far\u202e","title":null,"text":"hi there","npid":"Far","key":"t:far"}}"#, r.now);
     assert_eq!(got(&out, "Bob", "line")[0]["from"], "Far");
     assert!(out.hub.is_empty(), "not passed on again");
-    for bad in [r#"{"line":{"from":"Far","text":"kys"}}"#, r#"{"line":{"from":"Far","text":"www.x.com"}}"#, "junk"] {
+    for bad in [r#"{"line":{"from":"Far","text":"kys","npid":"Far","key":"t:far"}}"#, r#"{"line":{"from":"Far","text":"www.x.com","npid":"Far","key":"t:far"}}"#, "junk"] {
         assert!(r.chat.from_hub(bad.as_bytes(), r.now).to.is_empty(), "{bad}");
     }
     let mute = json!({ "mute": { "key": "t:bob", "name": "Bob", "until": r.now + 60_000 } });
@@ -466,6 +522,13 @@ fn what_another_server_set_sends_is_checked_again() {
     assert!(note(&r.fast("Bob", "global", "hi"), "Bob").starts_with("You are muted"));
     r.chat.from_hub(br#"{"unmute":"t:bob"}"#, r.now);
     assert_eq!(got(&r.send("Bob", "hi"), "Alice", "line").len(), 1);
+}
+
+#[test]
+fn a_datagram_or_seat_line_without_the_sets_secret_is_not_taken() {
+    let sender = |secret: Option<&str>| Sender { npid: "A".into(), tester: None, conn: 1, secret: secret.map(str::to_owned) };
+    assert!(from_shadnet(&sender(Some("s3")), Some("s3")) && from_shadnet(&sender(None), None));
+    assert!(!from_shadnet(&sender(Some("no")), Some("s3")) && !from_shadnet(&sender(None), Some("s3")));
 }
 
 #[test]
@@ -509,6 +572,7 @@ async fn two_clients_on_shadnet_server_chat() {
     let out = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     out.connect(responder.local_addr().unwrap()).unwrap();
     state.mods = Some(out);
+    state.seat_secret = Some("s3".into());
     let state = Arc::new(state);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -532,7 +596,7 @@ async fn two_clients_on_shadnet_server_chat() {
     let mut clients = Vec::new();
     for name in ["Alice", "Bob"] {
         let mut s = tokio::net::TcpStream::connect(addr).await.unwrap();
-        s.write_all(format!("{{\"name\":\"{name}\",\"tester\":\"{}\"}}\n", name.to_lowercase()).as_bytes()).await.unwrap();
+        s.write_all(format!("{{\"name\":\"{name}\",\"tester\":\"{}\",\"secret\":\"s3\"}}\n", name.to_lowercase()).as_bytes()).await.unwrap();
         read_packet(&mut s).await.unwrap();
         // LoginRequest: field 1 is the npid.
         let login = [&[0x0A, name.len() as u8][..], name.as_bytes()].concat();

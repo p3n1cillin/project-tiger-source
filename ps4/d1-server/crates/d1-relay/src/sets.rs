@@ -129,7 +129,20 @@ pub enum Sets {
     Managed(Arc<Manager>),
 }
 
+fn read_seat_secret(store_root: &std::path::Path, set: &str) -> Option<String> {
+    let secret = std::fs::read_to_string(store_root.join(format!(".seat-{set}"))).ok()?;
+    Some(secret.trim().to_owned()).filter(|s| !s.is_empty())
+}
+
 impl Sets {
+    /// The secret `d1-slot` made when it started the shared set `set`: what that set takes a seat line with.
+    pub fn seat_secret(&self, set: &str) -> Option<String> {
+        match self {
+            Sets::Static { .. } => None,
+            Sets::Managed(m) => read_seat_secret(&m.cfg.store_root, set),
+        }
+    }
+
     pub async fn acquire(
         &self,
         tester: &str,
@@ -923,5 +936,17 @@ mod env_tests {
             Some(PathBuf::from("store").join("alice"))
         );
         assert_eq!(get(&env, "D1R_SLOT"), Some("3"));
+    }
+}
+
+#[cfg(test)]
+mod seat_tests {
+    #[test]
+    fn a_shared_sets_secret_is_read_from_the_store_root() {
+        let dir = std::env::temp_dir().join(format!("d1-relay-seat-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join(".seat-together"), "abc\n").unwrap();
+        assert_eq!(super::read_seat_secret(&dir, "together").as_deref(), Some("abc"));
+        assert_eq!(super::read_seat_secret(&dir, "test-together"), None);
     }
 }

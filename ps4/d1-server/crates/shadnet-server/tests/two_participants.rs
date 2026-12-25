@@ -586,6 +586,7 @@ async fn start_seats(forward: bool) -> (std::net::SocketAddr, std::net::SocketAd
     let responder = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
     responder.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
     let mut state = ServerState::new(config(false));
+    state.seat_secret = Some("s3".into());
     if forward {
         let out = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
         out.connect(responder.local_addr().unwrap()).unwrap();
@@ -622,10 +623,8 @@ fn datagram(socket: &std::net::UdpSocket) -> (serde_json::Value, String) {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_mod_message_carries_who_the_relay_said_and_no_other_name_gets_in() {
     let (plain, seats, responder) = start_seats(true).await;
-    let mut a = Client::seated(seats, "{\"name\":\"Alice\",\"tester\":\"t-1\"}\n").await;
+    let mut a = Client::seated(seats, "{\"name\":\"Alice\",\"tester\":\"t-1\",\"secret\":\"s3\"}\n").await;
     assert_eq!(a.mod_message(br#"{"mod":"chat"}"#).await, ErrorType::Unauthorized as u8, "before Login");
-    assert_eq!(a.login_error("Boss").await, ErrorType::LoginInvalidUsername as u8);
-    assert_eq!(a.login_error("").await, ErrorType::LoginInvalidUsername as u8);
     assert_eq!(a.login_error("Alice").await, 0);
     assert_eq!(a.mod_message(br#"{"mod":"chat","op":"hello"}"#).await, 0);
     let (head, json) = datagram(&responder);
@@ -654,6 +653,25 @@ async fn a_mod_message_carries_who_the_relay_said_and_no_other_name_gets_in() {
             assert_eq!(json, r#"{"mod":"chat","op":"bye"}"#);
             break;
         }
+    }
+}
+
+/// Another name than the relay's, or a line without the set's secret: signed in as before, vouched for by nobody.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_seat_that_does_not_hold_up_keeps_its_sign_on_and_loses_the_vouching() {
+    let (_, seats, responder) = start_seats(true).await;
+    for (line, name) in [
+        ("{\"name\":\"Alice\",\"tester\":\"t-1\",\"secret\":\"s3\"}\n", "Boss"),
+        ("{\"name\":\"Carl\",\"tester\":\"t-1\",\"secret\":\"guess\"}\n", "Carl"),
+        ("{\"name\":\"Dora\",\"tester\":\"t-1\"}\n", "Dora"),
+    ] {
+        let mut c = Client::seated(seats, line).await;
+        assert_eq!(c.login_error(name).await, 0, "{name}");
+        assert_eq!(c.mod_message(b"{}").await, 0);
+        let head = datagram(&responder).0;
+        assert_eq!((head["npid"].as_str(), head["tester"].is_null()), (Some(name), true));
+        assert_eq!(head["secret"], "s3");
+        std::mem::forget(c);
     }
 }
 

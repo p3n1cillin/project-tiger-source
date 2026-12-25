@@ -347,7 +347,16 @@ impl PlatformSessions {
     /// The session `npid` is in now and its record, as the game itself would hold it: the creator cannot know the
     /// id when it posts the record, so the id field is empty there and every reader fills it in (`0x2E9B10`).
     pub fn party_of(&self, npid: &str) -> Option<(&Session, Vec<u8>)> {
-        let s = self.sessions.values().filter(|s| s.members.iter().any(|m| m == npid)).max_by_key(|s| s.created_ms)?;
+        self.party_where(npid, |_| true)
+    }
+
+    /// [`Self::party_of`], counting only the sessions `keep` (by id) lets through.
+    pub fn party_where(&self, npid: &str, keep: impl Fn(&str) -> bool) -> Option<(&Session, Vec<u8>)> {
+        let s = self
+            .sessions
+            .values()
+            .filter(|s| s.members.iter().any(|m| m == npid) && keep(&s.id))
+            .max_by_key(|s| s.created_ms)?;
         let mut record = s.data.clone();
         record.get_mut(SESSION_ID_AT..SESSION_DATA_LEN)?.copy_from_slice(&packed_session_id(&s.id)?);
         (record.len() == SESSION_DATA_LEN).then_some((s, record))
@@ -414,6 +423,11 @@ impl PlatformSessions {
             ids.push((inv_id, t));
         }
         Ok(ids)
+    }
+
+    /// Drop `from`'s unanswered invitations of `to`.
+    pub fn revoke(&mut self, from: &str, to: &str) {
+        self.invitations.retain(|_, i| i.used || i.from != from || i.to != to);
     }
 
     /// `GET /v1/users/{npid}/invitations`.

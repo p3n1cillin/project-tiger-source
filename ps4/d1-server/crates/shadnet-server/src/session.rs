@@ -62,8 +62,9 @@ const SEAT_LINE_MAX: usize = 512;
 const MOD_BURST: f64 = 10.0;
 const MOD_PER_SECOND: f64 = 2.0;
 
-/// Read the seat line byte by byte, so nothing of the client's own stream is taken with it.
-async fn read_seat(stream: &mut TcpStream) -> Option<Seat> {
+/// Read the seat line byte by byte, so nothing of the client's own stream is taken with it. `Some(None)`: a line
+/// without the set's `secret`, whose connection is served as anyone's.
+async fn read_seat(stream: &mut TcpStream, secret: Option<&str>) -> Option<Option<Seat>> {
     let mut line = Vec::new();
     loop {
         let b = stream.read_u8().await.ok()?;
@@ -77,12 +78,13 @@ async fn read_seat(stream: &mut TcpStream) -> Option<Seat> {
     }
     let v: serde_json::Value = serde_json::from_slice(&line).ok()?;
     let field = |k: &str| v.get(k)?.as_str().filter(|s| !s.is_empty()).map(str::to_owned);
-    Some(Seat { name: field("name")?, tester: field("tester")? })
+    let seat = Seat { name: field("name")?, tester: field("tester")? };
+    Some((secret.is_some() && field("secret").as_deref() == secret).then_some(seat))
 }
 
 /// One datagram for the responder: `[u32 LE length][{"npid","tester","conn"}][the client's JSON]`.
-fn mod_datagram(npid: &str, tester: Option<&str>, conn: u64, json: &[u8]) -> Vec<u8> {
-    let head = serde_json::json!({ "npid": npid, "tester": tester, "conn": conn }).to_string();
+fn mod_datagram(npid: &str, tester: Option<&str>, conn: u64, secret: Option<&str>, json: &[u8]) -> Vec<u8> {
+    let head = serde_json::json!({ "npid": npid, "tester": tester, "conn": conn, "secret": secret }).to_string();
     [&(head.len() as u32).to_le_bytes()[..], head.as_bytes(), json].concat()
 }
 
@@ -93,8 +95,8 @@ impl Session {
 
     /// A connection on `--seat-bind`, which opens with the relay's seat line.
     pub async fn run_vouched(mut stream: TcpStream, peer: SocketAddr, state: Arc<ServerState>) {
-        match tokio::time::timeout(state.limits.io_timeout, read_seat(&mut stream)).await {
-            Ok(Some(seat)) => Self::serve(stream, peer, state, Some(seat)).await,
+        match tokio::time::timeout(state.limits.io_timeout, read_seat(&mut stream, state.seat_secret.as_deref())).await {
+            Ok(Some(seat)) => Self::serve(stream, peer, state, seat).await,
             _ => warn!(peer = %peer, "no seat line on the seat port - closing"),
         }
     }
@@ -319,9 +321,9 @@ impl Session {
             }
         };
 
-        if let Some(seat) = self.seat.as_ref().filter(|s| s.name != reported) {
-            warn!(peer = %self.peer, seated = %seat.name, asked = %reported.escape_debug(), tester = %seat.tester, "login under another name than the relay's - refused");
-            return self.reply(packet, ErrorType::LoginInvalidUsername, &[]);
+        // Another name than the relay's costs the vouching (and with it the chat), never the sign-on.
+        if let Some(seat) = self.seat.take_if(|s| s.name != reported) {
+            warn!(peer = %self.peer, seated = %seat.name, asked = %reported.escape_debug(), tester = %seat.tester, "login under another name than the relay's - not vouched");
         }
 
         let (npid, identity) = match self.state.login(self.conn_id, &reported) {
@@ -365,7 +367,8 @@ impl Session {
     fn forward_mod(&self, json: &[u8]) -> bool {
         let Some(socket) = &self.state.mods else { return false };
         let tester = self.seat.as_ref().map(|s| s.tester.as_str());
-        socket.send(&mod_datagram(&self.npid, tester, self.conn_id, json)).is_ok()
+        let secret = self.state.seat_secret.as_deref();
+        socket.send(&mod_datagram(&self.npid, tester, self.conn_id, secret, json)).is_ok()
     }
 
     /// `ModMessage`: passed to the responder as it is, under this connection's identity. Answers come back as pushes.
