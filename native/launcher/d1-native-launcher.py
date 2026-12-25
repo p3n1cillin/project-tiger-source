@@ -85,7 +85,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--askpass":
     askpass_main()
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QRectF, QSettings, QSize, QThread, QTimer, QUrl, Qt, pyqtSignal  # noqa: E402
-from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QKeySequence, QPainter, QPixmap, QShortcut  # noqa: E402
+from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QKeySequence, QPainter, QShortcut  # noqa: E402
 from PyQt6.QtNetwork import QLocalServer  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
     QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
@@ -3117,8 +3117,7 @@ class Launcher(QMainWindow):
         mark = mark_file()
         if mark:
             logo.setStyleSheet("border: none;")
-            logo.setScaledContents(True)
-            logo.setPixmap(QPixmap(str(mark)))
+            logo.setPixmap(QIcon(str(mark)).pixmap(38, 38))
         top.addWidget(logo)
         brand = QLabel(BRAND)
         brand.setObjectName("brand")
