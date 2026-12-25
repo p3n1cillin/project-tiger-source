@@ -3522,9 +3522,13 @@ impl ScriptBridge {
 
     /// [`Self::client_sensed`] from the player `who`.
     pub fn client_sensed_by(&mut self, who: Option<[u8; 8]>, now: Instant) {
-        let (players, delivered) = (self.present().count().max(1), self.rows.full_delivered());
+        let delivered = self.rows.full_delivered();
+        if let Some(run) = self.run.as_mut().filter(|r| delivered && r.arrival_in.contains(&who)) {
+            run.arrival_answers.insert(who);
+        }
+        let answered = self.everyone_answered();
         let Some(run) = self.run.as_mut() else { return };
-        if delivered && run.arrival_in.contains(&who) && run.arrival_answers.insert(who) && run.arrival_answers.len() >= players {
+        if answered {
             if let Some(Arrival::Cushion { region, until }) = run.arrival.filter(|a| matches!(a, Arrival::Cushion { until, .. } if now + ARRIVAL_ANSWERED < *until)) {
                 run.arrival = Some(Arrival::Cushion { region, until: now + ARRIVAL_ANSWERED });
                 tracing::info!("script bridge: every player answered the list of slice set {region}; the script clock runs in {} s", ARRIVAL_ANSWERED.as_secs());
@@ -3580,13 +3584,13 @@ impl ScriptBridge {
     /// (a cinematic already marked playing is seen playing once the set has loaded), and the
     /// script clock runs again after the arrival cushion.
     fn arrived(&mut self, region: u32, now: Instant, how: &str) {
-        let (mut cushion, players) = (self.config.arrival_cushion, self.present().count().max(1));
+        let (mut cushion, answered) = (self.config.arrival_cushion, self.everyone_answered());
         let Some(run) = self.run.as_mut() else { return };
         if run.host_moved == Some(region) {
             run.move_reached = true;
         }
         // A film's set answers its first list only, before the move's end is known here.
-        if run.arrival_answers.len() >= players {
+        if answered {
             cushion = cushion.min(ARRIVAL_ANSWERED);
         }
         run.arrival = Some(Arrival::Cushion { region, until: now + cushion });
@@ -3682,7 +3686,8 @@ impl ScriptBridge {
                 if let (Some(index), Some(hash)) = (u(0xB8), u(0xBC)) {
                     let region = index & 0x3FF;
                     if let Some(run) = self.run.as_mut() {
-                        if matches!(run.arrival, Some(Arrival::Moving { region: r, .. } | Arrival::Cushion { region: r, .. }) if r == region) {
+                        let unset = hash == 0 || (hash == 0x811C_9DC5 && region == 0);
+                        if !unset && matches!(run.arrival, Some(Arrival::Moving { region: r, .. } | Arrival::Cushion { region: r, .. }) if r == region) {
                             run.arrival_in.insert(self.reporter);
                         }
                     }
@@ -5210,6 +5215,13 @@ impl ScriptBridge {
         }
     }
 
+    /// Every present player answered the list of the slice set the last move went to (see [`ARRIVAL_ANSWERED`]).
+    fn everyone_answered(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| {
+            !run.arrival_answers.is_empty() && self.present().all(|p| run.arrival_answers.contains(&player_key_bytes(p)))
+        })
+    }
+
     /// The joined players whose connection is still there.
     fn present(&self) -> impl Iterator<Item = &CharacterRef> {
         present_of(&self.players, &self.left_players)
@@ -5234,6 +5246,8 @@ impl ScriptBridge {
         // The leaver's area stops running, and what only it was short of is passed now.
         if let Some(run) = self.run.as_mut() {
             run.whereabouts.remove(&Some(player));
+            run.arrival_in.remove(&Some(player));
+            run.arrival_answers.remove(&Some(player));
         }
         if self.run.as_ref().is_some_and(|r| r.started) {
             self.send_active_bundles();
@@ -9101,6 +9115,34 @@ pub(crate) mod tests {
             run_for(&mut b, &mut t, 2.5, &mut Vec::new());
             assert!(!b.holding_for_arrival());
         }
+    }
+
+    /// Who answered and left does not answer for a player who is still loading.
+    #[test]
+    fn an_answer_leaves_with_its_player() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+        Arc::get_mut(&mut b.config).unwrap().arrival_cushion = Duration::from_secs(20);
+        b.set_served_start(Some(25));
+        let mut t = Instant::now();
+        b.on_client_message(&join(3), 165, HOST, t);
+        b.on_client_message(&join(4), 165, HOST, t);
+        run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+        b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        b.set_reporter(Some([3; 8]));
+        b.on_client_message(&slice(26), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        b.client_sensed_by(Some([3; 8]), t);
+        b.player_left([3; 8], t);
+        run_for(&mut b, &mut t, 5.0, &mut Vec::new());
+        assert!(b.holding_for_arrival(), "the one who is left has not answered");
+        b.set_reporter(Some([4; 8]));
+        b.on_client_message(&slice(26), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        b.client_sensed_by(Some([4; 8]), t);
+        run_for(&mut b, &mut t, 2.5, &mut Vec::new());
+        assert!(!b.holding_for_arrival());
     }
 
     /// A film's slice set reports the empty-name hash: its list goes out on the report and is answered before the
