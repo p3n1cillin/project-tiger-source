@@ -1443,6 +1443,24 @@ pub fn give_item(hash: u32, quantity: u32) -> anyhow::Result<String> {
     Ok(what)
 }
 
+/// The store's `transfer` command: what the game's own 405 does for one item, its direction named.
+pub fn transfer_item(instance: u64, content: u16, dir: crate::inventory_ops::Direction, quantity: u32) -> anyhow::Result<String> {
+    let _own = between_ops();
+    let mut guard = state().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+    let st = guard.as_mut().ok_or_else(|| anyhow::anyhow!("the purchase state is off (D1_VENDOR_SALES): transfer is delivered the way a purchase is"))?;
+    sync_from_store(st)?;
+    let before = Snapshot::of(st);
+    let what = with_wire_store(st, |w, _| {
+        let chr = w.character.id;
+        crate::inventory_ops::transfer(w, crate::tables::tables(), chr, dir, instance, content, quantity).map_err(|e| e.to_string())
+    })?;
+    if let Err(e) = publish(st, None, &what, None) {
+        before.restore(st);
+        return Err(e);
+    }
+    Ok(what)
+}
+
 /// `D1_SIGNON_LOADOUT_REPAIR`: unset, empty or anything but "0" is on.
 pub fn signon_loadout_repair_enabled() -> bool {
     std::env::var("D1_SIGNON_LOADOUT_REPAIR").map(|v| v.trim() != "0").unwrap_or(true)
