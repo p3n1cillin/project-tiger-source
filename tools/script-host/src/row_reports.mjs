@@ -140,7 +140,7 @@ export function splitSquad(change, cells) {
 export const rowsOn = () =>
   ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "CARRIERS"].some((k) => process.env[`D1_AH_SCRIPTS_${k}`] === "1");
 
-import { leavesOnly } from "./named_members.mjs";
+import { comeAndGo } from "./named_members.mjs";
 
 const byWriter = new WeakMap();
 const installed = new WeakSet();
@@ -536,6 +536,15 @@ function killed(bs, self) {
   return done;
 }
 
+// kill() of a squad group goes to its squads by the same way: BullShcript's own walks its children past every row verb.
+function killedAll(bs, self) {
+  if (self.children?.length > 0) {
+    for (const child of self.children) killedAll(bs, child);
+    return true;
+  }
+  return self.row?.typeId === self.types.Squad ? killed(bs, self) : bs.nativeRegistry.lookup("kill")(self, []);
+}
+
 // What a verb of a row says beyond BullShcript's own; undefined leaves it to BullShcript.
 function moreOf(bs, self, method, args) {
   const reports = byWriter.get(self.writer);
@@ -580,14 +589,14 @@ const zoneVerbs = new WeakSet();
 
 const leaveVerbs = new WeakSet();
 
-// Where a squad only leaves (named_members.mjs) its kill() empties it too, or the next place() would change nothing. It does
-// nothing anywhere else. Once per verb table.
+// Where kill() reaches the client (named_members.mjs comeAndGo) it empties the squad, or every squad of a group, or the next
+// place() would change nothing. Once per verb table.
 export function installLeaveVerbs(bs) {
   if (leaveVerbs.has(bs.nativeRegistry)) return;
   leaveVerbs.add(bs.nativeRegistry);
   bs.nativeRegistry.rowVerb(
-    (self) => leavesOnly() && self.row !== undefined && self.row.typeId === self.types.Squad,
-    (self, method) => (method === "kill" ? killed(bs, self) : undefined)
+    (self) => comeAndGo() && (self.children?.length > 0 || self.row?.typeId === self.types.Squad),
+    (self, method) => (method === "kill" ? killedAll(bs, self) : undefined)
   );
 }
 

@@ -370,10 +370,14 @@ impl SquadWire {
             self.bumps += 1;
             (self.policy, self.empty, self.gone) = (0, false, true);
         } else if self.gone && asked > 0 && (before == 0 || (self.empty && (asked > before || p.placed_at != self.placed_at))) {
+            // The removal's or the kill's +0x74 stays on it: the client may get only this generation.
             self.bumps += 1;
-            (self.policy, self.empty, self.gone) = (-1, false, false);
+            (self.empty, self.gone) = (false, false);
         } else if p.wave > self.wave {
-            (self.policy, self.empty) = (-1, false);
+            if !self.gone {
+                self.policy = -1;
+            }
+            self.empty = false;
         }
         self.generation = (p.wave as u32).wrapping_add(1).wrapping_add(self.bumps);
         (self.asked, self.cells, self.placed_at) = (asked, p.cells, p.placed_at);
@@ -391,7 +395,8 @@ impl SquadWire {
         if p.killed > self.killed {
             next(self, 1, true);
         } else if p.wave > self.wave
-            || asked < before
+            // (not the bodies a kill takes back: that generation has to stay a kill)
+            || (asked < before && !self.empty)
             || (before == 0 && asked > 0)
             || (self.empty && (asked > before || p.placed_at != self.placed_at))
         {
@@ -3028,16 +3033,16 @@ mod squad_generation_tests {
             (u32_at(&i, 0x44).unwrap(), i[0x74] as i8, i16::from_le_bytes([i[0x30], i[0x31]]))
         };
         assert_eq!(sent(&mut e, squad(1, 0, 30, 0)), (3, 0, 0), "removed");
-        assert_eq!(sent(&mut e, squad(1, 3, 40, 0)), (4, -1, 3), "placed again");
-        assert_eq!(sent(&mut e, squad(1, 4, 50, 0)), (4, -1, 4), "a refill");
+        assert_eq!(sent(&mut e, squad(1, 3, 40, 0)), (4, 0, 3), "placed again, and still says the old ones go");
+        assert_eq!(sent(&mut e, squad(1, 4, 50, 0)), (4, 0, 4), "a refill");
         assert_eq!(sent(&mut e, squad(1, 4, 50, 1)), (5, 1, 0), "killed");
         assert_eq!(sent(&mut e, squad(1, 4, 50, 1)), (5, 1, 0), "and stays so");
-        assert_eq!(sent(&mut e, squad(1, 5, 60, 1)), (6, -1, 5), "placed after the kill");
+        assert_eq!(sent(&mut e, squad(1, 5, 60, 1)), (6, 1, 5), "placed after the kill");
         assert_eq!(sent(&mut e, squad(2, 5, 70, 1)), (7, -1, 5), "a wave on top");
         // The sidecar takes a killed squad's bodies back: still a kill, and it comes again.
         assert_eq!(sent(&mut e, squad(2, 5, 70, 2)), (8, 1, 0), "killed");
         assert_eq!(sent(&mut e, squad(2, 0, 70, 2)), (8, 1, 0), "emptied");
-        assert_eq!(sent(&mut e, squad(2, 5, 80, 2)), (9, -1, 5), "placed again");
+        assert_eq!(sent(&mut e, squad(2, 5, 80, 2)), (9, 1, 5), "placed again");
     }
 
     #[test]
@@ -3063,6 +3068,20 @@ mod squad_generation_tests {
         let mut e = run_of(7);
         image(&mut e, KIND_ACTOR, "actor", json!({"placed": true}));
         assert_eq!(sent(&mut e, json!({"placed": true, "kill": {"epoch": 1}})), (2, 1, 0, 0));
+    }
+
+    /// kill() in a raid: the script's kill, then the sidecar taking the bodies back.
+    #[test]
+    fn a_killed_squad_stays_killed_when_its_bodies_are_taken_back() {
+        let mut e = run_of(12);
+        let mut sent = |n: i64, placed: i64, killed: i64| {
+            let i = image(&mut e, KIND_SQUAD, "squad", json!({"wave": 0, "bodies": n, "roster": [n], "placedAt": placed, "killed": killed})).unwrap();
+            (u32_at(&i, 0x44).unwrap(), i[0x74] as i8)
+        };
+        assert_eq!(sent(3, 1, 0), (1, 0));
+        assert_eq!(sent(3, 1, 1), (2, 1), "killed");
+        assert_eq!(sent(0, 1, 1), (2, 1), "not erased");
+        assert_eq!(sent(3, 5, 1), (3, 0), "and comes again");
     }
 
     #[test]

@@ -12,6 +12,7 @@
 // extension; nothing in the checkout is modified. A verb BullShcript already
 // has is never replaced.
 
+import { comeAndGo } from "./named_members.mjs";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -49,6 +50,17 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
   // survivors sets carried without starting a new wave.
   const bodies = writer.bodies.bind(writer);
   writer.bodies = (row, count, change) => {
+    // The script's own remove() or kill(), where it reaches the client (named_members.mjs comeAndGo): gone at once.
+    if (waitState?.gone && comeAndGo()) {
+      if (count > 0) waitState.gone.delete(itemKey(row.bundle, row.typeIndex));
+      else if (runtime.context.state.squad(row).bodies > 0) {
+        waitState.gone.add(itemKey(row.bundle, row.typeIndex));
+        // Its named members leave with it (named_members.mjs follow()).
+        for (const i of waitState.named?.squads.get(`${row.bundle >>> 0}:${row.typeIndex}`)?.members ?? []) {
+          noteMember(waitState, itemKey(row.bundle, i), `${row.bundle >>> 0}:${i}`, { placed: false });
+        }
+      }
+    }
     if (count > 0 && (!change?.carried || change.wave !== undefined)) {
       reports.delete(itemKey(row.bundle, row.typeIndex));
       assistReports?.delete(itemKey(row.bundle, row.typeIndex));
@@ -60,6 +72,63 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
     }
     return bodies(row, count, change);
   };
+  // The same for a named member: placed: false after he stood, or a kill of his own.
+  const set = writer.set?.bind(writer);
+  if (set && waitState?.goneMembers) writer.set = (row, change, label) => {
+    if (change.kind === "actor" && comeAndGo()) noteMember(waitState, itemKey(row.bundle, row.typeIndex), `${row.bundle >>> 0}:${row.typeIndex}`, change.state);
+    return set(row, change, label);
+  };
+}
+
+// sidecarKey: the member as named_members.mjs keys it.
+function noteMember({ gone, goneMembers, named }, key, sidecarKey, { placed, incarnation = 1, kill }) {
+  const m = goneMembers.get(key) ?? { stood: false, epoch: 0, gone: false };
+  goneMembers.set(key, m);
+  const epoch = kill?.epoch ?? 0;
+  if (placed === false) {
+    // One held back before he ever stood is not gone: nobody took him away.
+    // (one named_members.mjs stands for the script never came through here)
+    if (m.stood || named?.members.get(sidecarKey)?.up) m.gone = true;
+    m.stood = false;
+  } else if (epoch > m.epoch) {
+    Object.assign(m, { gone: incarnation, stood: false });
+  } else if (m.gone === false || m.gone === true || incarnation > m.gone) {
+    Object.assign(m, { gone: false, stood: true });
+    // A member placed by himself: his squad stands again.
+    const squad = named?.squadOf.get(sidecarKey);
+    if (squad) gone.delete(`${key.slice(0, key.indexOf(":"))}:${squad.split(":")[1]}`);
+  }
+  m.epoch = epoch;
+  // What the client last said of him is of one who is no more: it would hold his squad's count of 0 off (squadCount).
+  if (m.gone !== false) named?.memberAlive.delete(sidecarKey);
+}
+
+// What the scripts read of a squad or a named member they took away themselves: gone, whatever the client last said.
+function goneVerbs(bs) {
+  const keyOf = (row) => bs.api.itemKey(row.bundle, row.typeIndex);
+  // The squad's members by the content (named_members.mjs), which also knows the ones no script declares.
+  const squadGone = (self) => {
+    const state = waitStateByWriter.get(self.writer);
+    if (!state?.gone || self.row === undefined) return false;
+    const sq = state.named?.squads.get(`${self.row.bundle >>> 0}:${self.row.typeIndex}`);
+    const members = (sq?.members ?? []).map((typeIndex) => bs.api.itemKey(self.row.bundle, typeIndex));
+    if (state.gone.has(keyOf(self.row))) return true;
+    // A squad of named members only, each of them taken away one by one.
+    return !!sq && sq.cells > 0 && members.length >= sq.cells && members.every((m) => (state.goneMembers.get(m)?.gone ?? false) !== false);
+  };
+  bs.nativeRegistry.rowVerb((self) => comeAndGo() && self.row?.typeId === self.types.Actor, (self, method) => {
+    if (method !== "is_alive" && method !== "alive_count") return undefined;
+    const state = waitStateByWriter.get(self.writer);
+    if (!state?.gone) return undefined;
+    if ((state.goneMembers.get(keyOf(self.row))?.gone ?? false) === false) return undefined;
+    return method === "is_alive" ? false : 0;
+  });
+  bs.nativeRegistry.rowVerb((self) => comeAndGo() && (self.children?.length > 0 || self.row?.typeId === self.types.Squad), (self, method) => {
+    if (method !== "alive_count" && method !== "held_down" && method !== "count_at_firing_area") return undefined;
+    const gone = self.children?.length > 0 ? self.children.every((c) => squadGone(c)) : squadGone(self);
+    if (!gone) return undefined;
+    return method === "held_down" ? true : 0;
+  });
 }
 
 // A hard wipe puts a row back through the runtime's journal, which does not know the "device" kind: it would resend the old
@@ -215,6 +284,8 @@ export function installNatives56578(bs, log) {
     // alive_count() of a squad the client reported alive and then at 0 for 3 s is 0 (D1_AH_SCRIPTS_SQUAD_COUNTS=1, where a named member
     // still reported alive keeps the count up: named_members.mjs). Without this a count of 0 with no tally reads as the placed body, and a
     // direct read such as a warp gate's destroyed() never passes (act_mars_m06_subway, a tester's run on b93c131).
+    // Ahead of the client's counts below: the first answer holds.
+    goneVerbs(bs);
     bs.nativeRegistry.rowVerb((self) => process.env.D1_AH_SCRIPTS_SQUAD_COUNTS === "1" && self.row?.typeId === self.types.Squad, (self, method) => {
       if (method !== "alive_count") return undefined;
       const state = waitStateByWriter.get(self.writer);

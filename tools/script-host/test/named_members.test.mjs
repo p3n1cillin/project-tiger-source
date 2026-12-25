@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { NamedMembers } from "../src/named_members.mjs";
+import { installLeaveVerbs } from "../src/row_reports.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
@@ -229,6 +230,64 @@ it("where a squad only leaves, a killed squad of named members comes again with 
     const back = act("place");
     assert.equal(back.filter((c) => c.kind === "squad" && c.item.typeIndex === typeIndex).at(-1).state.named, true);
     assert.deepEqual([member(back)?.placed, member(back)?.incarnation > (first.incarnation ?? 1)], [true, true]);
+  } finally {
+    restore();
+  }
+});
+
+it("what the scripts remove() or kill() reads as gone at once, though the client last said it stands", { skip: skip || (!bundlesPathFor("quest_bonzo_dlc01", process.env) && "no content export (set D1_BUNDLES_DIR)") }, async () => {
+  const restore = leavesEnv();
+  const counts = process.env.D1_AH_SCRIPTS_SQUAD_COUNTS;
+  process.env.D1_AH_SCRIPTS_SQUAD_COUNTS = "1";
+  try {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesPathFor("quest_bonzo_dlc01", process.env));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "quest_bonzo_dlc01")), bundles);
+    const session = await ActivitySession.create({ activity: "quest_bonzo_dlc01", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), scripts });
+    session.handle({ type: "start" });
+    const [key, sq] = [...session.namedMembers.squads].find(([, s]) => s.cells > 0 && s.members.length >= s.cells);
+    const [bundle, typeIndex] = key.split(":").map(Number);
+    const { Squad, Actor } = session.types;
+    let now = 0;
+    const act = (typeId, index, verb) => {
+      const said = session.sandboxApi.runRowAction(session.runtime, bundle, typeId, index, verb, []);
+      for (let i = 0; i < 2 * session.tickHz; i++) session.handle({ now: (now += 1), type: "tick" });
+      return String(said);
+    };
+    const member = sq.members[0];
+    const up = () => {
+      act(Squad, typeIndex, "place");
+      act(Actor, member, "place"); // (one taken away by himself comes back by his own place())
+      session.handle({ type: "actor_state", bundle, type_index: member, generation: session.namedMembers.members.get(`${bundle}:${member}`).n, cookie: 0, pc: 0, failed: false });
+      session.handle({ type: "squad_alive", bundle, type_index: typeIndex, count: 1 });
+      assert.notEqual(act(Squad, typeIndex, "alive_count"), "0");
+    };
+    for (const [typeId, index, verb] of [[Squad, typeIndex, "remove"], [Squad, typeIndex, "kill"], [Actor, member, "remove"], [Actor, member, "kill"]]) {
+      up();
+      act(typeId, index, verb);
+      assert.equal(act(Squad, typeIndex, "alive_count"), "0", `${typeId}.${verb}() then the squad's count`);
+      assert.equal(act(Actor, member, "is_alive"), "false", `${typeId}.${verb}() then the member`);
+    }
+  } finally {
+    restore();
+    if (counts === undefined) delete process.env.D1_AH_SCRIPTS_SQUAD_COUNTS; else process.env.D1_AH_SCRIPTS_SQUAD_COUNTS = counts;
+  }
+});
+
+it("a squad group's kill() empties each of its squads", () => {
+  const restore = leavesEnv();
+  try {
+    const verbs = [];
+    const emptied = [];
+    const bs = { nativeRegistry: { rowVerb: (applies, handler) => verbs.push({ applies, handler }), lookup: () => () => true } };
+    installLeaveVerbs(bs);
+    const types = { Squad: 1, SquadGroup: 14 };
+    const writer = { bodies: (row) => emptied.push(row.typeIndex) };
+    const squad = (typeIndex) => ({ row: { typeId: 1, typeIndex }, types, writer, children: [] });
+    const group = { row: { typeId: 14, typeIndex: 9 }, types, writer, children: [squad(1), { types, writer, children: [squad(2)] }] };
+    assert.ok(verbs[0].applies(group));
+    assert.equal(verbs[0].handler(group, "kill"), true);
+    assert.deepEqual(emptied, [1, 2]);
   } finally {
     restore();
   }

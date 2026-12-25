@@ -231,6 +231,9 @@ export class ActivitySession {
     this.squadUp = new Map();
     this.memberDown = new Map();
     this.members = new Map();
+    // Squads and named members the scripts took away themselves (natives56578.mjs).
+    this.gone = new Set();
+    this.goneMembers = new Map();
     this.lastCounts = new Map();
     this.squadPlaced = new Map();
     // Player monitors (item keys) the client has reported anyone in: what was_entered() answers. A hard wipe forgets them.
@@ -343,7 +346,7 @@ export class ActivitySession {
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
-      down: this.squadDown, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly,
+      down: this.squadDown, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers,
     });
     bindDeviceReset(this.runtime);
     bindCues(this.runtime);
@@ -981,6 +984,8 @@ export class ActivitySession {
         this.squadUp.clear();
         this.memberDown.clear();
         this.members.clear();
+        this.gone.clear();
+        this.goneMembers.clear();
         this.lastCounts.clear();
         this.squadPlaced.clear();
         this.stateOnly.clear();

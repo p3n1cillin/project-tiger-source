@@ -54,7 +54,7 @@ const keyOf = (item) => `${item.bundle >>> 0}:${item.typeIndex}`;
 // Outside D1_AH_SCRIPTS_ROWS_ACTIVITIES (the host then says SQUAD_LEAVES and blanks SQUAD_GENERATION) only what the scripts
 // remove or kill comes and goes: a member the players killed stays dead, and a new wave takes nobody away.
 export const leavesOnly = () => process.env.D1_AH_SCRIPTS_SQUAD_GENERATION !== "1" && process.env.D1_AH_SCRIPTS_SQUAD_LEAVES === "1";
-const comeAndGo = () => process.env.D1_AH_SCRIPTS_SQUAD_GENERATION === "1" || leavesOnly();
+export const comeAndGo = () => process.env.D1_AH_SCRIPTS_SQUAD_GENERATION === "1" || leavesOnly();
 
 export class NamedMembers {
   // bundles: the session's content (ActivityBundleTag[] with row names); types: the 56578 type ids.
