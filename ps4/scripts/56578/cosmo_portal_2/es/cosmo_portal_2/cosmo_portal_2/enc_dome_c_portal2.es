@@ -396,6 +396,7 @@ script sc_ground():
     place_group([sq_fallen_initial02_major, sq_fallen_sniper03, sq_fallen_sniper04])
     sleep_until(group_dead([sq_fallen_initial02, sq_fallen_initial02_major, sq_fallen_captain02]))
     place_group([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major, sq_fallen_sniper05, sq_fallen_sniper06])
+    sleep(2)  # read from recordings of the original: the spacing of one recording
     place_group([sq_fallen_captain05])
     sleep_until(group_dead([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major]))
     place_group([sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1])

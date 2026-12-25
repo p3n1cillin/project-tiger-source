@@ -3,7 +3,7 @@
 # When a later group of enemies came, for pairs of groups our scripts held apart: timing read from recordings of the original, build 51539.
 # how: together (with the earlier group), few_left (2 or fewer of it left), time (after `seconds`, with it still standing; rounded to 5,
 # and the seconds of one recording are a single observation), trigger (at a place, with it still standing; never followed). `earlier`: the
-# groups the row is about (together: those recorded with the later one). A followed "together" row's `seconds`: how long after the earlier group it came, written as a sleep; whole seconds from the earlier group's first, the smallest over the recordings of the server's placement rows and the client's first reports with living members (a report cannot come before the placement, and too short a wait does no harm), 0 for none, and over 3 s only with a placement row or two recordings. `left`: empty when the scripts follow the row, else why not.
+# groups the row is about (together: those recorded with the later one). A followed "together" row's `seconds`: how long after the earlier group it came, written as a sleep; whole seconds from the earlier group's first, the smallest over the recordings of the server's placement rows (one later than the squad's first living report does not count) and the client's first reports with living members (a report cannot come before the placement, and too short a wait does no harm), 0 for none, and over 3 s only with a placement row or two recordings. `left`: empty when the scripts follow the row, else why not.
 # `most` (followed rows): the most squads that block may have standing at once: what it had before, or how many of the squads it now has
 # standing the client went on reporting at once in one recording, whichever is more (not the script host's rule for a standing squad, by which the Kraken fight's 19 is 17: 16 swarm squads and the Kraken).
 # Read by waves.mjs; checked by test/waves_as_recorded.test.mjs.
@@ -196,7 +196,7 @@ cosmo_portal_2	enc_dome_c_portal2.es	sq_fallen_initial02	sq_fallen_initial01+sq_
 cosmo_portal_2	enc_dome_c_portal2.es	sq_fallen_captain02	sq_fallen_initial01+sq_fallen_captain01	together	0		12
 cosmo_portal_2	enc_dome_c_portal2.es	sq_fallen_initial03	sq_fallen_initial02+sq_fallen_captain02	together	0	a step between the two groups
 cosmo_portal_2	enc_dome_c_portal2.es	sq_fallen_captain03	sq_fallen_initial02+sq_fallen_captain02	together	0	a step between the two groups
-cosmo_portal_2	enc_dome_c_portal2.es	sq_fallen_captain05	sq_fallen_initial03+sq_fallen_captain03	together	0		12
+cosmo_portal_2	enc_dome_c_portal2.es	sq_fallen_captain05	sq_fallen_initial03+sq_fallen_captain03	together	2		12
 cosmo_portal_2	enc_dome_c_portal2.es	sq_phase02_reinforce01	sq_phase02_initial01+sq_phase02_initial02+sq_phase02_initial03+sq_phase02_initial04	time	65		6
 cosmo_portal_2	enc_dome_c_portal2.es	sq_phase02_reinforce01_1	sq_phase02_initial01+sq_phase02_initial02+sq_phase02_initial03+sq_phase02_initial04	time	70		6
 cosmo_portal_2	enc_dome_c_portal2.es	sq_phase02_reinforce02	sq_objective_major00+sq_objective_major00_adds	together	0		6
@@ -293,7 +293,7 @@ mars_portal_2	enc_gatehouse_portal2.es	sq_cave_exit_support2	sq_cave_platform_le
 mars_portal_2	enc_gatehouse_portal2.es	sq_cave_exit_back_anchor	sq_cave_exit_center_anchor+sq_cave_exit_support1+sq_cave_exit_support2	time	155	a step between the two groups
 mars_portal_2	enc_gatehouse_portal2.es	sq_cave_exit_back_support1	sq_cave_exit_center_anchor+sq_cave_exit_support1+sq_cave_exit_support2	time	155	a step between the two groups
 mars_portal_2	enc_tank_portal2.es	sq_staging_support2	sq_staging_anchor1+sq_staging_support1	together	2		4
-mars_portal_2	enc_tank_portal2.es	sq_staging_support3	sq_staging_anchor1+sq_staging_support1	together	0		4
+mars_portal_2	enc_tank_portal2.es	sq_staging_support3	sq_staging_anchor1+sq_staging_support1	together	3		4
 mars_portal_2	enc_tank_portal2.es	sq_repair_resident_anchor1	sq_staging_support2+sq_staging_support3	together	0	placed by the script's own helper, loop or branch
 mars_portal_2	enc_tank_portal2.es	sq_repair_ultra_reinf_support1	sq_repair_ultra_support1+sq_repair_ultra_support1a+sq_repair_reinforce_support1	few_left	0	placed by the script's own helper, loop or branch
 mars_portal_2	enc_tank_portal2.es	sq_repair_ultra_reinf_support1a	sq_repair_ultra_support1	together	0	placed by the script's own helper, loop or branch
@@ -666,7 +666,7 @@ strike_pandora	enc_cell_pandora.es	sq_adds4	sq_boss	few_left	0	placed more than 
 strike_pandora	enc_cell_pandora.es	sq_adds5	sq_boss	few_left	0	a boss or the last fight
 strike_pandora	enc_cell_pandora.es	sq_adds6	sq_boss	few_left	0	a boss or the last fight
 strike_pandora	enc_tower_pandora.es	sq_balcony2	sq_right_shrieker+sq_left_shrieker+sq_initial_fodder+sq_sentinel1+sq_sentinel2	time	100		13
-strike_pandora	enc_tower_pandora.es	sq_thrall1	sq_right_shrieker+sq_left_shrieker+sq_sentinel2	together	9		13
+strike_pandora	enc_tower_pandora.es	sq_thrall1	sq_right_shrieker+sq_left_shrieker+sq_sentinel2	together	0		13
 strike_pandora	enc_tower_pandora.es	sq_left	sq_balcony1	together	0	a trigger stands between
 strike_pandora	enc_tower_pandora.es	sq_right	sq_balcony1+sq_balcony2	together	0	a trigger stands between
 strike_pandora	enc_tower_pandora.es	sq_left_wizard	sq_balcony1+sq_balcony2+sq_thrall1	together	0	a trigger stands between
@@ -782,7 +782,7 @@ venus_portal_2_redux	enc_technogod_portal2_redux.es	sq_taken_anchor_tier2	sq_tak
 venus_portal_2_redux	enc_technogod_portal2_redux.es	sq_taken_heavy	sq_taken_fodder_btm01+sq_taken_fodder_btm02+sq_taken_mid_fodder_btm01+sq_taken_mid_fodder_btm02	time	110	the earlier group is not placed at once	
 venus_portal_2_redux	enc_technogod_portal2_redux.es	sq_taken_heavy_tier2	sq_taken_fodder_btm01+sq_taken_fodder_btm02+sq_taken_mid_fodder_btm01+sq_taken_mid_fodder_btm02	time	110	the earlier group is not placed at once	
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_bottom_fallen	sq_entrance_fallen+sq_entrance_taken	together	0		6
-venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_bottom01	sq_entrance_fallen+sq_entrance_taken	together	5		6
+venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_bottom01	sq_entrance_fallen+sq_entrance_taken	together	0		6
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_bottom02	sq_entrance_fallen+sq_entrance_taken	together	0		6
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_taken_snipers	sq_entrance_fallen+sq_entrance_taken	together	0		6
 venus_portal_2_redux	enc_thieves_den_portal2_redux.es	sq_bottom_taken_big	sq_bottom_fallen+sq_taken_bottom01+sq_taken_bottom02+sq_taken_snipers	time	45	a trigger stands between
