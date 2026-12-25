@@ -186,6 +186,8 @@ if ($nativeRun -and -not $knobs['D1_RESOLUTION']) { $knobs['D1_RESOLUTION'] = if
 # The Settings switch "Show what I'm playing in Discord" is D1_LAUNCHER_DISCORD (0 = off; the launcher's own key, so it is in $own).
 if ($own['D1_LAUNCHER_DISCORD'] -eq '0') { $knobs['D1_DISCORD'] = '0' }
 elseif (-not $knobs.Contains('D1_DISCORD') -or $knobs['D1_DISCORD'] -eq '') { $knobs['D1_DISCORD'] = '1' }
+# Hosted servers: the relay client writes the live status into the emulator's D1_DISCORD_STATUS_FILE; it gets both knobs by
+# inheriting the boot's environment (Start-D1ContainedBoot.ps1), so nothing is passed to it here.
 if (-not $knobs.Contains('D1_DISCORD_STATE')) {
     $knobs['D1_DISCORD_STATE'] = switch ($Session) { { $_ -in 'orbit', 'together', 'test-together' } { 'In orbit' } 'mission1' { if ($activityName) { $activityName } else { 'A Guardian Rises' } } 'tower' { 'The Tower' } }
 }

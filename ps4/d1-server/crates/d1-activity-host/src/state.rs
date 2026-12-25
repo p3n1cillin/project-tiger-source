@@ -704,8 +704,11 @@ pub struct ActivityInstance {
     /// prerequisites are unmet - the `activity_failed_to_load_missing_dlc` of runs
     /// `20260809-054417` and `20260809-075545`, in one field.
     activity_index: u16,
-    /// The Discord status generation this instance announced (`discord_status::announce_activity`).
-    presence_gen: Option<u64>,
+    /// The activity this connection shows in Discord (`discord_status::announce`); dropped when it
+    /// leaves or closes.
+    presence: Option<crate::discord_status::Announced>,
+    /// The connection's far end (`note_presence`), kept for the next join's status.
+    presence_peer: String,
     /// ⭐⭐ The activity checksum published at `global_activity_state+0x5C`. `0` reproduces every
     /// run to date and is rejected by `FUN_00299100` with `Activity checksum mismatch!`.
     activity_checksum: u32,
@@ -1146,7 +1149,8 @@ impl ActivityInstance {
             // independent fields of this blob and no mapping between them exists in this tree.
             // 0 is what every run so far sent, and naming what 0 means is the point.
             activity_index: 0,
-            presence_gen: None,
+            presence: None,
+            presence_peer: String::new(),
             activity_checksum: 0,
             bubble_count: 0,
             bubble_chosen: Vec::new(),
@@ -1258,6 +1262,20 @@ impl ActivityInstance {
     /// ── stream R ── this connection's Crucible part, for the run log and tests.
     pub fn crucible(&self) -> Option<&crate::pvp_wire::CrucibleConn> {
         self.crucible.as_ref()
+    }
+
+    /// Tell the Discord status which relay connection this is and how big the fireteam is now.
+    pub fn note_presence(&mut self, peer: &str) {
+        if self.presence_peer != peer {
+            self.presence_peer = peer.to_string();
+        }
+        if let Some(p) = &self.presence {
+            p.seen(peer, self.fireteam_size());
+        }
+    }
+
+    fn fireteam_size(&self) -> usize {
+        self.group.as_ref().map_or(1, |g| g.fireteam_size())
     }
 
     /// MP(H): share instances with the other connections in `link` (see [`crate::group`]).
@@ -2486,7 +2504,7 @@ impl ActivityInstance {
                     tracing::info!("⭐ private match: game type {mode} on map {map}");
                     self.activity_index = map;
                 }
-                self.presence_gen = crate::discord_status::announce_activity(self.activity_index);
+                self.presence = crate::discord_status::announce(self.activity_index, &self.presence_peer, self.fireteam_size());
                 self.cast = None;
                 let mut cast = None;
                 if let Some(w) = self.world_table.get(&self.activity_index).cloned() {
@@ -2786,11 +2804,7 @@ impl ActivityInstance {
             }
 
             ClientMessage::ConnectivityFailure { .. } => {
-                if !matches!(self.state, InstanceState::Evicted { .. }) {
-                    if let Some(g) = self.presence_gen.take() {
-                        crate::discord_status::announce_orbit(g);
-                    }
-                }
+                self.presence = None;
                 if let Some(p) = self.public.as_mut() { p.on_leave(now); } // ── stream G hook ──
                 self.state =
                     InstanceState::Evicted { reason: EvictionReason::ConnectivityFailure };
@@ -2803,11 +2817,7 @@ impl ActivityInstance {
             // instance to `error_host_crashed` - so it is downstream of the failure by a third of a
             // second. Recording it is worth doing; "handling" it would be treating the symptom.
             ClientMessage::PeerLeaveRequest { .. } => {
-                if !matches!(self.state, InstanceState::Evicted { .. }) {
-                    if let Some(g) = self.presence_gen.take() {
-                        crate::discord_status::announce_orbit(g);
-                    }
-                }
+                self.presence = None;
                 if let Some(p) = self.public.as_mut() { p.on_leave(now); } // ── stream G hook ──
                 self.state = InstanceState::Evicted { reason: EvictionReason::ClientLeft };
                 Vec::new()
