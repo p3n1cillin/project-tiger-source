@@ -6813,6 +6813,9 @@ pub enum Command {
     /// `give HASH [QTY]`: any item, by its manifest hash, into the character's inventory at no
     /// cost, delivered as a purchase is (`vendors::purchase::give`, `vendor::give_item`).
     Give(u32, u32),
+    /// `transfer 0xINSTANCE to-vault|from-vault` or `transfer CONTENT to-vault|from-vault [QTY]` (a stack; all of it
+    /// without QTY): between the character and the vault, by the rules of the game's own 405 (`vendor::transfer_item`).
+    Transfer { instance: u64, content: u16, dir: crate::inventory_ops::Direction, quantity: u32 },
     /// `objective ITEM_HASH SLOT VALUE`: a held bounty's or quest step's objective SLOT set to VALUE
     /// (absolute) and that item pushed (`investment::bounties::set_objective`, #1228).
     Objective(u32, usize, u32),
@@ -6937,6 +6940,24 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             anyhow::ensure!((1..=cap).contains(&quantity), "{line:?}: QTY is 1 to {cap}");
             Command::Give(hash, quantity)
         }
+        Some("transfer") => {
+            use crate::inventory_ops::Direction;
+            let [_, what, dir, rest @ ..] = f.as_slice() else { anyhow::bail!("{line:?}: transfer takes 0xINSTANCE|CONTENT to-vault|from-vault [QTY]") };
+            let (instance, content) = match what.strip_prefix("0x") {
+                Some(h) => (u64::from_str_radix(h, 16).ok().filter(|&i| i != 0), 0),
+                None => (Some(0), what.parse::<u16>().map_err(|e| anyhow::anyhow!("{line:?}: {what}: {e}"))?),
+            };
+            let instance = instance.ok_or_else(|| anyhow::anyhow!("{line:?}: {what:?} is not an instance"))?;
+            let dir = match *dir {
+                "to-vault" => Direction::ToVault,
+                "from-vault" => Direction::FromVault,
+                _ => anyhow::bail!("{line:?}: the direction is to-vault or from-vault"),
+            };
+            anyhow::ensure!(rest.len() <= usize::from(instance == 0), "{line:?}: only a stack takes a QTY, and one");
+            let quantity = if rest.is_empty() { 0 } else { num(3)? };
+            anyhow::ensure!(rest.is_empty() || quantity > 0, "{line:?}: QTY is at least 1");
+            Command::Transfer { instance, content, dir, quantity }
+        }
         Some("objective") => {
             anyhow::ensure!(f.len() == 4, "{line:?}: objective takes ITEM_HASH SLOT VALUE");
             let hash = f[1].strip_prefix("0x").map_or_else(|| f[1].parse::<u32>().ok(), |h| u32::from_str_radix(h, 16).ok())
@@ -6956,7 +6977,7 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             }
             Command::Unlock { add, clear }
         }
-        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, objective, set-xp, subclass-xp, account-stack, talent)"),
+        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, transfer, objective, set-xp, subclass-xp, account-stack, talent)"),
     })
 }
 
@@ -7147,6 +7168,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             }
             return Ok(what);
         }
+        Command::Transfer { instance, content, dir, quantity } => return crate::vendor::transfer_item(*instance, *content, *dir, *quantity),
         Command::Objective(hash, slot, value) => return run_objective(m, *hash, *slot, *value),
         Command::SubclassXp(n) => return set_subclass_xp(*n),
         Command::Talent(soid, node) => {
@@ -10116,6 +10138,20 @@ mod tests {
         assert_eq!(parse_command("objective 2874376956 7 0").unwrap(), Command::Objective(2_874_376_956, 7, 0));
         assert!(matches!(parse_command("as 0xD100000000000101 objective 5 1 2").unwrap(), Command::As(..)));
         for bad in ["objective", "objective 5 0", "objective 5 0 1 2", "objective x 0 1", "objective 5 8 1", "objective 5 0 -1"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn transfer_parses_an_instance_or_a_stack_and_a_direction() {
+        use crate::inventory_ops::Direction::{FromVault, ToVault};
+        let (instance, content) = (0xd100_0000_0001_003a, 718);
+        assert_eq!(parse_command("transfer 0xd10000000001003a to-vault").unwrap(), Command::Transfer { instance, content: 0, dir: ToVault, quantity: 0 });
+        assert_eq!(parse_command("transfer 718 from-vault").unwrap(), Command::Transfer { instance: 0, content, dir: FromVault, quantity: 0 });
+        assert_eq!(parse_command("transfer 718 to-vault 5").unwrap(), Command::Transfer { instance: 0, content, dir: ToVault, quantity: 5 });
+        assert!(matches!(parse_command("as 0xD100000000000101 transfer 718 to-vault").unwrap(), Command::As(..)));
+        for bad in ["transfer", "transfer 718", "transfer 718 vault", "transfer 70000 to-vault", "transfer 0x0 to-vault", "transfer 0xzz to-vault",
+                    "transfer 0xd1 to-vault 2", "transfer 718 to-vault 0", "transfer 718 to-vault 1 2"] {
             assert!(parse_command(bad).is_err(), "{bad}");
         }
     }
