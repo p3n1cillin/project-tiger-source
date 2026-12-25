@@ -857,7 +857,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     );
     // The shared set's ShadNet learns who this is from us, not from the name the game types.
     if let Some(p) = &seat {
-        let secret = shared.and_then(|set| s.sets.seat_secret(set));
+        let secret = shared.and_then(|_| s.sets.seat_secret(lease.slot));
         mux.vouch(&player_name(account.as_ref().map_or(&tester, |a| &a.name), p.nth), &tester, secret.as_deref());
     }
     let end = pump(mux, stream, sink, out_rx, Some(kill_rx)).await;

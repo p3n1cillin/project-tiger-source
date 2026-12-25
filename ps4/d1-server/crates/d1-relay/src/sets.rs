@@ -35,6 +35,8 @@ pub struct SetConfig {
     pub launch_cmd: Option<String>,
     pub stop_cmd: Option<String>,
     pub store_root: PathBuf,
+    /// Where `d1-slot` writes each shared set's `<slot>.seat` secret (hosting's `D1H_ENV_DIR`).
+    pub seat_dir: PathBuf,
     pub log_root: PathBuf,
     pub ready_timeout: Duration,
     pub idle_stop: Duration,
@@ -67,6 +69,7 @@ impl Default for SetConfig {
             launch_cmd: None,
             stop_cmd: None,
             store_root: PathBuf::from("store"),
+            seat_dir: PathBuf::from("/run/d1set"),
             log_root: PathBuf::from("logs"),
             ready_timeout: Duration::from_secs(120),
             idle_stop: Duration::from_secs(600),
@@ -129,17 +132,17 @@ pub enum Sets {
     Managed(Arc<Manager>),
 }
 
-fn read_seat_secret(store_root: &std::path::Path, set: &str) -> Option<String> {
-    let secret = std::fs::read_to_string(store_root.join(format!(".seat-{set}"))).ok()?;
+fn read_seat_secret(seat_dir: &std::path::Path, slot: u32) -> Option<String> {
+    let secret = std::fs::read_to_string(seat_dir.join(format!("{slot}.seat"))).ok()?;
     Some(secret.trim().to_owned()).filter(|s| !s.is_empty())
 }
 
 impl Sets {
-    /// The secret `d1-slot` made when it started the shared set `set`: what that set takes a seat line with.
-    pub fn seat_secret(&self, set: &str) -> Option<String> {
+    /// The secret `d1-slot` made when it started the shared set in `slot`: what that set takes a seat line with.
+    pub fn seat_secret(&self, slot: u32) -> Option<String> {
         match self {
             Sets::Static { .. } => None,
-            Sets::Managed(m) => read_seat_secret(&m.cfg.store_root, set),
+            Sets::Managed(m) => read_seat_secret(&m.cfg.seat_dir, slot),
         }
     }
 
@@ -854,6 +857,7 @@ mod env_tests {
     fn cfg() -> SetConfig {
         SetConfig {
             store_root: PathBuf::from("store"),
+            seat_dir: PathBuf::from("/run/d1set"),
             ..SetConfig::default()
         }
     }
@@ -945,8 +949,8 @@ mod seat_tests {
     fn a_shared_sets_secret_is_read_from_the_store_root() {
         let dir = std::env::temp_dir().join(format!("d1-relay-seat-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join(".seat-together"), "abc\n").unwrap();
-        assert_eq!(super::read_seat_secret(&dir, "together").as_deref(), Some("abc"));
-        assert_eq!(super::read_seat_secret(&dir, "test-together"), None);
+        std::fs::write(dir.join("3.seat"), "abc\n").unwrap();
+        assert_eq!(super::read_seat_secret(&dir, 3).as_deref(), Some("abc"));
+        assert_eq!(super::read_seat_secret(&dir, 4), None);
     }
 }

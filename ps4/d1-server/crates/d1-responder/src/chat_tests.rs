@@ -181,7 +181,11 @@ fn ordinary_sentences_are_not_taken_for_threats() {
     for text in [
         "let it go, die Hexe kommt", "let me go die in peace", "you will find it, i will find you a chest", "go and die again later", "the boss will go. die and retry",
         "wait for my super", "nice shot, do that again", "i always die at the jumping puzzle", "who has the relic", "we wiped on the last phase",
-        "ich geh sterben, kurz warten", "das bringt dich nicht weiter", "die Hexe ist gleich tot", "wer hat das Relikt", "warte auf meine Ultimative",
+        "ich geh sterben, kurz warten", "cuidado, o boss vai te matar", "ele vai se matar caindo ali", "careful, the fall will kill you",
+        "don't kill yourself on the jump", "he will kill himself falling there", "the boss will end your life", "if you go die there we wipe",
+        "you hang yourself on that ledge", "der Boss bringt dich um", "häng dich auf den Haken", "bring dich um die Ecke", "le boss va te tuer",
+        "attention, tu vas te tuer en tombant", "si saltas ahí te matas, suicídate no", "cuidado, el jefe te va a matar", "così ti ammazzi",
+        "attento, il boss ti uccide", "nie zabij się na skoku", "boss cię zabije", "pas op, de baas maakt je dood", "das bringt dich nicht weiter", "die Hexe ist gleich tot", "wer hat das Relikt", "warte auf meine Ultimative",
         "je suis en retard", "le boss va mourir", "il va crever bientôt", "tu vas mourir si tu restes là", "attends mon super", "qui a la relique",
         "me mata, te lo juro", "me muero de risa, muérete de envidia no", "el jefe va a morir", "espera mi super", "quién tiene la reliquia", "vamos a matar al jefe",
         "o boss vai morrer", "me mata te juro", "vou morrer aqui", "espera o meu super", "quem tem a relíquia", "bora matar o chefe",
@@ -191,6 +195,17 @@ fn ordinary_sentences_are_not_taken_for_threats() {
     ] {
         assert!(screen(text).is_some(), "{text}");
     }
+}
+
+#[test]
+fn retard_and_pedal_pass_as_everyday_words_and_not_as_slurs() {
+    for text in ["je suis en retard", "press the pedal", "the brake pedal"] {
+        assert_eq!(screen(text).as_deref(), Some(text), "{text}");
+    }
+    for text in ["what a retard", "youre a retard", "you're a retard", "ur a retard", "ty pedał"] {
+        assert_eq!(screen(text), None, "{text}");
+    }
+    assert_eq!(screen("co za Pedał").as_deref(), Some("co za *****"));
 }
 
 #[test]

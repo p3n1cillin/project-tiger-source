@@ -296,12 +296,11 @@ impl PlatformSessions {
     /// with no effect, as before, so a lone client never fails here.
     pub fn update(&mut self, id: &str, body: &[u8]) -> Value {
         if let (Some(s), Ok(v)) = (self.sessions.get_mut(id), serde_json::from_slice::<Value>(body)) {
-            if let (Some(base), Some(patch)) = (s.request.as_object_mut(), v.as_object()) {
-                for (k, val) in patch {
-                    base.insert(k.clone(), val.clone());
-                }
-            } else {
-                s.request = v;
+            // Anything but an object changes nothing: it would take the whole stored request with it.
+            match (s.request.as_object_mut(), v) {
+                (Some(base), Value::Object(patch)) => base.extend(patch),
+                (None, v @ Value::Object(_)) => s.request = v,
+                _ => {}
             }
         }
         json!({ "sessionId": id })
@@ -681,6 +680,7 @@ mod tests {
         assert_eq!(s.create("x", Some(CT), &body), Err(SessionError::NoSessionData));
         let a = create(&mut s, "HostA", 1);
         s.update(&a, br#"{"sessionMaxUser":6}"#);
+        s.update(&a, b"1");
         assert_eq!(s.describe(&a).unwrap()["sessionMaxUser"], 6);
         assert_eq!(s.describe(&a).unwrap()["sessionType"], "owner-bind");
         assert_eq!(s.update("000-00000000-0000-0000-0000-000000000000", b"{}")["sessionId"], "000-00000000-0000-0000-0000-000000000000");

@@ -50,6 +50,9 @@ struct Proofs {
     members: HashSet<(String, String)>,
     /// (session, player) a proven member invited.
     invited: HashSet<(String, String)>,
+    /// Sessions a proven member declared `public`. Any other privacy, or none, is private: the stored request is
+    /// anyone's to change, so the chat does not read it.
+    public: HashSet<String>,
 }
 
 static PROOFS: Mutex<Option<Proofs>> = Mutex::new(None);
@@ -63,17 +66,35 @@ impl Proofs {
         (session.to_owned(), npid.to_owned())
     }
 
-    fn created(&mut self, session: &str, who: &str, seat: Option<&str>) {
+    fn member(&mut self, session: &str, who: &str, seat: Option<&str>) {
         if seat == Some(who) {
             self.members.insert(Self::pair(session, who));
         }
     }
 
+    fn created(&mut self, sessions: &PlatformSessions, session: &str, who: &str, seat: Option<&str>) {
+        self.member(session, who, seat);
+        if let Ok(request) = sessions.describe(session) {
+            self.updated(session, &request, seat);
+        }
+    }
+
+    /// A `sessionPrivacy` named over a proven member's own connection.
+    fn updated(&mut self, session: &str, request: &serde_json::Value, seat: Option<&str>) {
+        if !seat.is_some_and(|who| self.members.contains(&Self::pair(session, who))) {
+            return;
+        }
+        match request.get("sessionPrivacy") {
+            Some(v) if v == "public" => self.public.insert(session.to_owned()),
+            Some(_) => self.public.remove(session),
+            None => false,
+        };
+    }
+
     /// A private session takes only a player a proven member invited.
-    fn joined(&mut self, sessions: &PlatformSessions, session: &str, who: &str, seat: Option<&str>) {
-        let private = sessions.describe(session).is_ok_and(|v| v["sessionPrivacy"] == "private");
-        if !private || self.invited.contains(&Self::pair(session, who)) {
-            self.created(session, who, seat);
+    fn joined(&mut self, session: &str, who: &str, seat: Option<&str>) {
+        if self.public.contains(session) || self.invited.contains(&Self::pair(session, who)) {
+            self.member(session, who, seat);
         }
     }
 
@@ -93,7 +114,7 @@ impl Proofs {
         sessions.party_where(npid, |id| proven(id, npid)).map(|(session, record)| crate::chat::Party {
             id: session.id.clone(),
             members: session.members.iter().filter(|m| proven(&session.id, m)).cloned().collect(),
-            open: session.request.get("sessionPrivacy").and_then(|v| v.as_str()) != Some("private"),
+            open: self.public.contains(&session.id),
             record,
         })
     }
@@ -316,7 +337,7 @@ fn not_found(what: String) -> Response {
 pub fn create_session(headers: &HeaderMap, body: &Bytes) -> Option<Response> {
     with(|s| match s.sessions.create(&requester(headers), content_type(headers).as_deref(), body) {
         Ok((id, reply)) => {
-            proofs(|p| p.created(&id, &requester(headers), seat().as_deref()));
+            proofs(|p| p.created(&s.sessions, &id, &requester(headers), seat().as_deref()));
             warn!("<-- 201 ** MP PSN SESSION CREATED ** {id} ({}B body)", body.len());
             (StatusCode::CREATED, Json(reply)).into_response()
         }
@@ -329,7 +350,17 @@ pub fn create_session(headers: &HeaderMap, body: &Bytes) -> Option<Response> {
 
 /// `PUT /v1/sessions/{id}`.
 pub fn update_session(id: &str, body: &Bytes) -> Option<Response> {
-    with(|s| (StatusCode::OK, Json(s.sessions.update(id, body))).into_response())
+    with(|s| {
+        let patch = serde_json::from_slice::<serde_json::Value>(body);
+        if patch.as_ref().is_ok_and(|v| !v.is_object()) {
+            warn!("<-- 400 MP: PUT /v1/sessions/{id}: not an object");
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        if let Ok(patch) = patch {
+            proofs(|p| p.updated(id, &patch, seat().as_deref()));
+        }
+        (StatusCode::OK, Json(s.sessions.update(id, body))).into_response()
+    })
 }
 
 /// `GET /v1/users/{npid}/friendList`: `None` when MP is off.
@@ -403,7 +434,7 @@ async fn join_session(AxPath(id): AxPath<String>, headers: HeaderMap, body: Byte
         .unwrap_or_else(|| requester(&headers));
     with(|s| match s.sessions.join(&id, &who) {
         Ok(()) => {
-            proofs(|p| p.joined(&s.sessions, &id, &who, seat().as_deref()));
+            proofs(|p| p.joined(&id, &who, seat().as_deref()));
             warn!("<-- 200 MP: {who} joined session {id}");
             (StatusCode::OK, Json(serde_json::json!({"sessionId": id}))).into_response()
         }
@@ -774,18 +805,27 @@ mod tests {
 
     /// A session `owner` created over `seat`'s connection.
     fn session(s: &mut PlatformSessions, p: &mut Proofs, owner: &str, seat: Option<&str>) -> String {
+        session_of(s, p, owner, seat, "public")
+    }
+
+    fn session_of(s: &mut PlatformSessions, p: &mut Proofs, owner: &str, seat: Option<&str>, privacy: &str) -> String {
         let ct = "multipart/mixed; boundary=b";
         // A session record has its full length, or nobody gets it.
-        let head = b"--b\r\nContent-Description: session-data\r\nContent-Length: 78\r\n\r\n";
-        let body = [&head[..], &[0u8; 0x4E], b"\r\n--b--\r\n"].concat();
+        let request = serde_json::json!({ "sessionPrivacy": privacy }).to_string();
+        let head = format!(
+            "--b\r\nContent-Description: session-request\r\nContent-Length: {}\r\n\r\n{request}\r\n\
+             --b\r\nContent-Description: session-data\r\nContent-Length: 78\r\n\r\n",
+            request.len()
+        );
+        let body = [head.as_bytes(), &[0u8; 0x4E], b"\r\n--b--\r\n"].concat();
         let (id, _) = s.create(owner, Some(ct), &body).unwrap();
-        p.created(&id, owner, seat);
+        p.created(s, &id, owner, seat);
         id
     }
 
     fn join(s: &mut PlatformSessions, p: &mut Proofs, id: &str, who: &str, seat: Option<&str>) {
         s.join(id, who).unwrap();
-        p.joined(s, id, who, seat);
+        p.joined(id, who, seat);
     }
 
     fn members(s: &PlatformSessions, p: &Proofs, npid: &str) -> Vec<String> {
@@ -820,6 +860,35 @@ mod tests {
         join(&mut s, &mut p, &trap, "Alice", Some("Eve"));
         assert_eq!(p.party(&s, "Alice").unwrap().id, own);
         assert_eq!(members(&s, &p, "Eve"), ["Eve"]);
+    }
+
+    /// Someone else's `PUT`, then a join on one's own connection.
+    fn put_then_join(privacy: &str, body: &[u8], seat: Option<&str>) -> Vec<String> {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session_of(&mut s, &mut p, "Alice", Some("Alice"), privacy);
+        s.update(&id, body);
+        if let Ok(patch) = serde_json::from_slice(body) {
+            p.updated(&id, &patch, seat);
+        }
+        join(&mut s, &mut p, &id, "Eve", Some("Eve"));
+        members(&s, &p, "Eve")
+    }
+
+    #[test]
+    fn a_strangers_put_does_not_open_a_private_fireteam() {
+        let public = br#"{"sessionPrivacy":"public"}"#;
+        for seat in [Some("Eve"), None] {
+            assert!(put_then_join("private", public, seat).is_empty());
+        }
+        assert!(put_then_join("private", b"1", Some("Eve")).is_empty());
+        assert_eq!(put_then_join("private", public, Some("Alice")), ["Alice", "Eve"], "its own member may");
+    }
+
+    #[test]
+    fn a_privacy_that_is_not_public_is_private() {
+        for privacy in ["friends-only", "Public", ""] {
+            assert!(put_then_join(privacy, b"{}", None).is_empty(), "{privacy}");
+        }
     }
 
     #[test]

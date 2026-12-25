@@ -274,14 +274,17 @@ which is what vouches for each player (port 31317, never opened for a client). W
 sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 
 * Each set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
-  the web API once more on `<loopback>:31319` for the relay. `d1-slot` makes a new secret at each start of a shared set
-  (`<D1H_ENV_DIR>/<slot>.seat` for the set, `<D1H_STORE_ROOT>/.seat-<set>` for the relay); without it nobody is vouched
-  for. A player whose game signs in under another name than the relay's still plays, but has no chat.
+  the web API once more on `<loopback>:31319` for the relay. With `chat.on`, `d1-slot` (root) makes a new secret at
+  each start of a shared set, `<D1H_ENV_DIR>/<slot>.seat`, owned by the relay's account (`d1relay`: the owner of
+  `D1H_STORE_ROOT`), group `d1srv` (`D1H_SRV_GROUP`), mode 0640, so the relay (`--seat-dir`) and the set can both read
+  it and nobody else can write it. Without it the set runs as usual and nobody is vouched for. A player whose game signs in under another name than the relay's still plays, but has no chat.
 * Fireteam chat (`/f`), `/invite`, `/pull` and `/goto` count only the sessions a player made or joined over their own
   relay connection, because the web API takes the name in a request on trust.
 * `<D1H_PRIVATE>/chat-roles.tsv` (optional, read again as it changes): one row per title, `tester<TAB>title<TAB>admin 0|1`;
   `tester` is the key's tester id in `keys.json`. Readable by the set's user.
-* `<D1H_STORE_ROOT>/.chat/` (made by the set, mode 0700): `state-together.json` and `state-test-together.json` (mutes),
+* `<D1H_STORE_ROOT>/.chat/` must belong to `d1srv`, mode 0700, or mutes and reports are not saved. The set cannot make
+  it in a store root owned by `d1relay`, and `d1-slot` does not make it as root (the relay could point the name
+  elsewhere), so make it once: `install -d -o d1srv -g d1srv -m 0700 <D1H_STORE_ROOT>/.chat`. In it: `state-together.json` and `state-test-together.json` (mutes),
   `reports/` (`/report` files, at most 200: read and delete them) and `hub/` (the sets' sockets, through which global lines
   and mutes cross). A set that is not running misses a mute made meanwhile.
 * `/join` answers "Joining isn't open yet" for ordinary players unless `D1_CHAT_JOIN=1`; it is left off until a lab run

@@ -249,7 +249,8 @@ fn found<'a>(tokens: &'a [Token], phrase: &'a [String]) -> impl Iterator<Item = 
 /// Does the line hold this refused phrase? Words of one phrase stand in one clause: "let it go, die" is not "go die".
 fn says(toks: &[Token], clauses: &[Vec<Token>], (whole, phrase): &(bool, Vec<String>)) -> bool {
     if *whole {
-        return toks.len() == phrase.len() && found(toks, phrase).next().is_some();
+        return (toks.len() == phrase.len() && found(toks, phrase).next().is_some())
+            || matches!(toks, [t] if t.0 == phrase.concat());
     }
     if phrase.len() == 1 && found(toks, phrase).next().is_some() {
         return true;
@@ -303,6 +304,8 @@ fn screen(text: &str) -> Option<String> {
         .flat_map(|p| found(&toks, p))
         .flatten()
         .chain(toks.iter().filter(swears))
+        // Polish "pedał" is also a slur; without its ł it is the pedal everybody means.
+        .chain(toks.iter().filter(|t| t.1.len() == 1 && text[t.1[0].clone()].to_lowercase() == "pedał"))
         .flat_map(|t| t.1.iter().cloned())
         .collect();
     Some(text.char_indices().map(|(i, c)| if hidden.iter().any(|r| r.contains(&i)) { '*' } else { c }).collect())
@@ -320,7 +323,7 @@ fn shown(name: &str) -> String {
 pub struct Party {
     pub id: String,
     pub members: Vec<String>,
-    /// The game's `sessionPrivacy` is not `private`.
+    /// A proven member declared the game's `sessionPrivacy` `public`.
     pub open: bool,
     /// The session's record, what an invitation carries.
     pub record: Vec<u8>,

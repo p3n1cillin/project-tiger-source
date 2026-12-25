@@ -3,18 +3,28 @@
 # `^` = only as the whole line, `=` = only with its accents. allow.txt wins over this list.
 # en
 kys
-kill yourself
-kill your self
+^kill yourself
+^kill your self
+just kill yourself
+go kill yourself
+pls kill yourself
+please kill yourself
+you should kill yourself
+u should kill yourself
 ^go die
-just go die
-you go die
-u go die
+^just go die
+^you go die
+^u go die
 pls go die
 please go die
-go and kill yourself
-hang yourself
+^go and kill yourself
+^hang yourself
+just hang yourself
+go hang yourself
 neck yourself
-end your life
+^end your life
+just end your life
+go end your life
 drink bleach
 i will kill you
 i will rape you
@@ -25,6 +35,12 @@ kike
 tranny
 you retard
 u retard
+what a retard
+youre a retard
+you re a retard
+ur a retard
+you are a retard
+fucking retard
 send nudes
 suck my dick
 suck my cock
@@ -40,8 +56,10 @@ nigger
 kanake
 schwuchtel
 kampflesbe
-bring dich um
-häng dich auf
+^bring dich um
+geh bring dich um
+^häng dich auf
+geh häng dich auf
 ^geh sterben
 geh doch sterben
 ich bringe dich um
@@ -58,14 +76,14 @@ maricón
 mariconazo
 marica
 bollera
-suicídate
-mátate
+^suicídate
+^mátate
 ^muérete
 te voy a matar
 # pt
 paneleiro
-vai te matar
-vai se matar
+^vai te matar
+^vai se matar
 vou te matar
 # it
 frocio
@@ -73,12 +91,12 @@ froscio
 culattone
 recchione
 ^ammazzati
-ucciditi
+^ucciditi
 ti ammazzo
 # pl
 ty pedał
 ty pedale
-zabij się
+^zabij się
 zabiję cię
 # nl
 flikker
