@@ -663,18 +663,21 @@ static void tab_video(void) {
         float ticks, speed;
         d1_rate_stats(&ticks, &speed);  // guard rule 2 keeps the limit and steps once a drawn frame
         if (g_set.fps_guard == 2 && ticks > 1 && ticks < 0.97f * cur) { char b[64]; snprintf(b, sizeof b, "Now %.0f", ticks); label(b, COL_DIM); }
-        // the box is off or on; on again is the rule that was on (2 also when the environment asks for it)
-        static int rule = 1;
-        const char* env = getenv("D1_FPS_GUARD");
-        int guard = g_set.fps_guard != 0;
-        if (g_set.fps_guard) rule = g_set.fps_guard;
-        else if (env && *env == '2') rule = 2;
-        if (checkbox("Lower the frame rate when the game can't keep real time", &guard)) g_set.fps_guard = guard ? rule : 0;
+        static const char* const rules[] = {"Do nothing", "Lower the rate", "Follow the picture"};
+        options("When the game can't keep real time", rules, 3, &g_set.fps_guard);
     }
     checkbox("Interpolated rendering: the game simulates at 30 Hz, the picture runs faster", &g_set.interp);
     if (g_set.interp != d1_interp_enabled())
         label(g_set.interp ? "Starts with the next launch (if it still says so then, the log says why)." : "Stops with the next launch.", COL_DIM);
     label("72 is half of a 144 Hz screen: frame generation at 2x fills it evenly.", COL_DIM);
+    static const char* const paces[] = {"Off", "Early", "Deadline", "Adaptive"};
+    static int pace0 = -1, refresh0;  // as the game started
+    if (pace0 < 0) { pace0 = g_set.pace; refresh0 = g_set.mouse_refresh; }
+    if (d1_interp_enabled()) {  // both belong to the interpolated renderer
+        options("Even frame pacing under a frame rate limit", paces, 4, &g_set.pace);
+        checkbox("Read the mouse again just before drawing (under a limit)", &g_set.mouse_refresh);
+    }
+    if (g_set.pace != pace0 || g_set.mouse_refresh != refresh0) label("Starts with the next launch.", COL_DIM);
     heading("Picture");
     int fixed, res = d1_settings_resolution(&fixed);
     if (fixed) {

@@ -114,6 +114,17 @@ D1_DATA="${D1_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/D1Reimagined}"
 D1_GAME="${D1_GAME:-}"; [[ "$D1_GAME" == /*[^/]/ ]] && D1_GAME="${D1_GAME%/}"
 if [[ -z "${D1_UPDATE:-}" && ! -d "${D1_GAME:-}-UPDATE" && -d "${D1_GAME:-}-patch" ]]; then D1_UPDATE="$D1_GAME-patch"; fi
 D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
+
+# The game's packages folders for the oracle, as in PATH: the game's, then the update's. A split dump needs both: the update holds
+# the newest item tables, and they point back at data only the base has.
+package_dirs() {
+    local d out=""
+    for d in ${D1_GAME:+"$D1_GAME/packages"} ${D1_UPDATE:+"$D1_UPDATE/packages"}; do
+        [[ -d "$d" ]] || continue
+        if [[ "$out$d" == *:* ]]; then out="$d"; else out+="${out:+:}$d"; fi  # a ":" in a folder's name: one folder, the update's
+    done
+    printf '%s' "$out"
+}
 # Absolute, symlink-free paths: the emulator is started after a cd, so a relative one would point somewhere else.
 for _v in D1_GAME D1_UPDATE D1_SRC D1_EMU D1_EMU_BIN D1_SERVER_BIN D1_DATA; do
     [[ -n "${!_v:-}" && "${!_v}" != "-UPDATE" ]] && printf -v "$_v" '%s' "$(realpath -m -- "${!_v}")"
@@ -891,8 +902,7 @@ EOF
     export D1_PYTHON="${D1_PYTHON:-python3}"
     [[ -z "${D1_ORACLE:-}" ]] && export D1_ORACLE="$(bin_dir)/d1-oracle"
     if [[ -z "${D1_PKGDIR:-}" ]]; then
-        if [[ -d "$D1_UPDATE/packages" ]]; then export D1_PKGDIR="$D1_UPDATE/packages"
-        elif [[ -n "${D1_GAME:-}" && -d "$D1_GAME/packages" ]]; then export D1_PKGDIR="$D1_GAME/packages"; fi
+        D1_PKGDIR="$(package_dirs)"; [[ -z "$D1_PKGDIR" ]] || export D1_PKGDIR
     fi
     # The game's own character creation at sign-in (see the header), always: after the profile, so the profile's lines cannot turn it off
     export D1_CREATE_IF_NEW=1
@@ -1252,9 +1262,8 @@ cmd_items_env() {
     # The oracle refuses to start without its build registry, and the item manager's talent-grid helper (a subclass's abilities, a weapon's
     # perks) runs it: without these a subclass it gives has no talent grid ("the item has no talent grid"), so its abilities cannot follow.
     printf 'D1_REPO=%s\nD1_BUILDS=%s\nD1_BUILD=later-56578\n' "$D1_SRC" "$D1_SRC/ps4/capture-rig/builds.json"
-    # The oracle reads the content from one packages folder: the update's (build 56578), else the game's.
-    if [[ -d "${D1_UPDATE:-}/packages" ]]; then printf 'D1_PKGDIR=%s\n' "$D1_UPDATE/packages"
-    elif [[ -n "${D1_GAME:-}" && -d "$D1_GAME/packages" ]]; then printf 'D1_PKGDIR=%s\n' "$D1_GAME/packages"; fi
+    local packages; packages="$(package_dirs)"
+    [[ -z "$packages" ]] || printf 'D1_PKGDIR=%s\n' "$packages"
 }
 
 # Where the This PC servers keep the Guardian for session $1 (orbit by default): the session's profile D1_STORE_DIR (the full-game profile

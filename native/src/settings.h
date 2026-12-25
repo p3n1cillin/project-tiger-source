@@ -81,8 +81,10 @@ enum { SPARE_L2, SPARE_R2, SPARE_TRIANGLE };
 u16 d1_spare_key(int button);  // a key for a pad button that may have none (L2 and R2: in menus only); 0 when it is taken
 
 typedef struct {
-    int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: 0 off, else on (D1_FPS_GUARD, d1rate.c)
+    int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: 0 to 2 (D1_FPS_GUARD, d1rate.c)
     int interp;                   // interpolated rendering (d1interp.c), taken at start
+    int pace;                     // frame pacing: 0 off, 1 early, 2 deadline, 3 adaptive (D1_PRESENT_PACE, d1rate.c), taken at start
+    int mouse_refresh;            // read the mouse again just before drawing (D1_MOUSE_REFRESH, d1interp.c), taken at start
     int fullscreen;               // -1 follows the launcher's window mode
     float teleport_distance;      // F10 > Tester, metres
     int resolution;               // height the game renders at: 1080, 1440 or 2160; taken at start (see d1_settings_resolution)
