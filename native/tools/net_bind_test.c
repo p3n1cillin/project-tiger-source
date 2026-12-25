@@ -42,5 +42,15 @@ int main(void) {
     s = socket(AF_INET, SOCK_STREAM, 0);
     assert(!px_listen(s, 1) && bound_to(s) == 0x7F000001u);
     close(s);
+    // ports the relay moved (read at the first use, so set only here): the relay's own addresses and no other
+    setenv("D1_NET_MOVED_PORTS", "31315=31415,8080=28180", 1);
+    static const char* const relay[] = {"127.0.0.2", "127.0.0.1", "127.0.0.9"}; // contained, loop side, lab
+    struct in_addr a;
+    for (int i = 0; i < 3; i++) {
+        assert(inet_pton(AF_INET, relay[i], &a) == 1);
+        assert(d1_net_moved_port(a.s_addr, 31315) == 31415 && d1_net_moved_port(a.s_addr, 8080) == 28180);
+        assert(d1_net_moved_port(a.s_addr, 443) == 443); // did not move
+    }
+    assert(inet_pton(AF_INET, "192.0.2.7", &a) == 1 && d1_net_moved_port(a.s_addr, 31315) == 31315);
     puts("guest sockets stay local");
 }

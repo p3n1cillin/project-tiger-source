@@ -14,7 +14,7 @@ import unittest
 
 from test_hosted_session import BOOT, EXTRACT, PATHS, PWSH, run_pwsh
 
-FUNCS = 'Test-D1Cmdlet,Write-D1Degrade,Get-D1TcpListen,Get-D1UdpEndpoint,Get-D1ListenerScope,Get-D1PortHolderText,Assert-D1ServerPortsFree'
+FUNCS = 'Test-D1Cmdlet,Write-D1Degrade,Get-D1TcpListen,Get-D1UdpEndpoint,Get-D1ListenerScope,Get-D1PortHolderText,Get-D1ServerPorts,Assert-D1ServerPortsFree'
 NO_CMDLETS = r'''
 function Test-D1Cmdlet([string]$Name) { $false }
 function Get-NetTCPConnection { throw "The term 'Get-NetTCPConnection' is not recognized" }
@@ -106,6 +106,17 @@ try {{ Assert-D1ServerPortsFree; "assert=ok" }} catch {{ "assert=$($_.Exception.
         self.assertIn('busy=1', out)
         self.assertNotIn('not recognized', out)
 
+    def test_held_ports_move_by_the_games_own_port_also_over_the_low_port_offset(self):
+        out = self.run_driver('''
+$s = Get-D1ServerPorts 20000 $true @(20080, 8080, 28180, 31313)
+"moved=" + ($s.Moved -join ',')
+"web=$($s.Host[80]) tls=$($s.Host[443])"
+"off=" + @((Get-D1ServerPorts 0 $false @(8080)).Moved).Count
+''')
+        self.assertIn('moved=80=20180,8080=28280,31313=21413', out)
+        self.assertIn('web=20180 tls=20443', out)
+        self.assertIn('off=0', out)
+
     def test_the_refusal_names_the_port_the_program_and_what_to_do(self):
         out = self.run_driver(r'''
 function Test-D1Cmdlet([string]$Name) { $true }
@@ -170,6 +181,7 @@ function L($a, $p) { [pscustomobject]@{ LocalAddress = $a; LocalPort = $p; Ownin
 function Stop-WinServers { 'stopped' }
 $LabIp = '10.77.0.2'
 $target = $LabIp
+$port = @{ 443 = 443; 4110 = 4110; 31313 = 31313 }
 $ActivityHost = [bool]$env:D1_TEST_AH
 $ahProc = [pscustomobject]@{ Id = 11; HasExited = $false }
 $winServers = @([pscustomobject]@{ Id = 10; HasExited = $false }, $ahProc)

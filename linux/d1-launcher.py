@@ -799,6 +799,7 @@ PROGRESS = [
     (r"relay ready", "Connected. Starting the game..."),
     (r"waiting for the servers", "Starting the local servers (this can take a while the first time)..."),
     (r"servers up", "Servers are up. Starting the game..."),
+    (r"still preparing its graphics", "The game is still preparing its graphics. This can take a few minutes."),
     (r"the emulator confirms its contained network", "Game started. Press X at the title."),
     (r"Entering state 'bootflow:", "Signing in..."),
     (r"Entering state 'setup:orbit", "In orbit."),
@@ -1165,7 +1166,7 @@ def start_over_done(aside):
 
 
 def local_session_running(script):
-    """True when a This PC session is running from any source (d1-linux.sh running: its pid file, or the servers' ports in use)."""
+    """True when a This PC session is running from any source (d1-linux.sh running: its pid file, or one of our servers)."""
     try:
         return subprocess.run(["bash", str(script), "running"], capture_output=True, timeout=30, stdin=subprocess.DEVNULL).returncode == 0
     except (OSError, subprocess.SubprocessError):

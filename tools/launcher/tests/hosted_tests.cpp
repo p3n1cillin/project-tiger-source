@@ -261,6 +261,11 @@ int main() {
     EXPECT(!retryTitle(RetryKind::Full).empty() && !keyNewGaveUpText().empty());
     EXPECT(!has(retryText(RetryKind::Full, 5) + retryText(RetryKind::KeyNew, 5) + keyNewGaveUpText(), "!"));
 
+    // --- the boot's "still preparing its graphics" line on the start screen.
+    EXPECT(graphicsWaitDetail("2026-12-24T10:00:00Z emulator started\n").empty());
+    EXPECT(graphicsWaitDetail("2026-12-24T10:02:00Z the emulator is still preparing its graphics\n") ==
+          "The game is still preparing its graphics. This can take a few minutes.");
+
     // --- the child environment block.
     {
         const std::vector<std::wstring> env = {L"B=2", L"d1_launcher_relay_url=old", L"=C:=C:\\x", L"a=1", L""};

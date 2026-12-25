@@ -183,6 +183,7 @@ emu_has() { [[ -f "$EMU_GREP" ]] && grep -aq -- "$1" "$EMU_GREP"; }
 
 # Which network the emulator runs on: contained (its own, no root) or lab (alias + hosts redirects, net-up).
 NET=lab; OFFSET=0; HOST_IP="$LAB_IP"
+MOVED_PORTS=''   # P=Q[,...]: the ports another program holds, which the relay opened elsewhere
 choose_net() { # auto means contained when the emulator has it (This PC and hosted alike)
     local want="${D1_LINUX_NET:-auto}"
     case "$want" in auto|contained|lab) ;; *) say "d1-linux: D1_LINUX_NET must be auto, contained or lab" >&2; return 1 ;; esac
@@ -201,6 +202,26 @@ choose_net() { # auto means contained when the emulator has it (This PC and host
 # Guest ports 80 and 443 as the servers listen on the host.
 p80() { echo $((80 + OFFSET)); }
 p443() { echo $((443 + OFFSET)); }
+# This PC: PORT[P] = the host port of each of the game's server ports P. With $1 = 1 (contained network, an emulator that reads
+# D1_NET_MOVED_PORTS), one another program holds goes to the first free 20000 + P % 10000 + 100*i, as d1-relay --move-taken-ports
+# does. P is the game's own port, so a moved one wins over the low-port offset. 8788 (the loadout editor's) stays.
+server_ports() {
+    local p h q i
+    MOVED_PORTS=''; PORT=()   # a PORT from the environment would otherwise stay as element 0
+    for p in 80 443 3075 4110 8080 31313 31315 32556; do
+        h=$p; (( p >= 1024 )) || h=$((p + OFFSET))
+        if (( $1 )) && { port_up "$HOST_IP" "$h" || port_up 127.0.0.1 "$h"; }; then
+            for ((i = 1; i <= 20; i++)); do
+                q=$((20000 + p % 10000 + 100 * i))
+                if ! port_up "$HOST_IP" "$q" && ! port_up 127.0.0.1 "$q"; then
+                    say "port $p is used by another program; Destiny uses $q instead"
+                    MOVED_PORTS="${MOVED_PORTS:+$MOVED_PORTS,}$p=$q"; h=$q; break
+                fi
+            done
+        fi
+        PORT[p]=$h
+    done
+}
 
 check_net() { # the system-level pieces the chosen network needs
     if [[ "$NET" == lab ]]; then
@@ -608,6 +629,7 @@ start_emulator() {
       else
           unset D1_NET_CONTAINED D1_NET_HOSTS D1_NET_LOW_PORT_OFFSET
       fi
+      if [[ -n "${MOVED_PORTS:-}" ]]; then export D1_NET_MOVED_PORTS="$MOVED_PORTS"; else unset D1_NET_MOVED_PORTS; fi
       env | grep -E '^(D1_|VK_|SDL_)' | grep -Ev '^(D1_PLAYER_NAME|D1_NET_SELF)=' | sort > "$run/emulator-environment.txt"
       exec "$EMU_EXE" --show-fps -p "$patch" -g "$D1_GAME/eboot.bin" ) \
         >"$run/emulator.log" 2>&1 &
@@ -615,21 +637,60 @@ start_emulator() {
     pids+=("$EMU_PID")
 }
 
+# "d1-relay: moved P=Q" lines (before `ready`): sets MOVED_PORTS and says each one.
+take_moved_ports() { # $1 = the run folder
+    local m
+    MOVED_PORTS=''
+    for m in $(sed -n 's/^d1-relay: moved \([0-9]\{1,5\}=[0-9]\{1,5\}\)[[:space:]]*$/\1/p' "$1/relay.log" 2>/dev/null); do
+        say "port ${m%=*} is used by another program; Destiny uses ${m#*=} instead"
+        MOVED_PORTS="${MOVED_PORTS:+$MOVED_PORTS,}$m"
+    done
+}
+
+# The emulator's processor time (1/100 s) and read calls so far, from its /proc folder; 0 for what cannot be read.
+emu_work() { # $1 = /proc/<pid>
+    local s reads
+    local -a f
+    s="$(cat "$1/stat" 2>/dev/null || true)"
+    read -r -a f <<<"${s##*) }" || true      # after the name: state first, utime and stime are the 12th and 13th
+    reads="$(awk '$1 == "syscr:" { print $2 }' "$1/io" 2>/dev/null || true)"
+    echo "$(( ${f[11]:-0} + ${f[12]:-0} )) ${reads:-0}"
+}
+# The start's deadline, in seconds after the start, as Get-D1BusyDeadline of Start-D1ContainedBoot.ps1: 30 s from now when the
+# emulator worked since the last look, never later than 9 minutes (the relay ends an unused session at 10); else the one it had.
+busy_deadline() { # $1 = the deadline, $2 = now, $3 = 1 when it worked
+    local next=$(( $2 + 30 ))
+    (( next <= 540 )) || next=540
+    if (( $3 && next > $1 )); then echo "$next"; else echo "$1"; fi
+}
+
 # The emulator must say it has the contained network, or it is stopped (its own refusals would otherwise go unseen).
-confirm_contained() { # $1 = run folder; waits up to 120 s
+# Before that line it reads every saved shader, which takes minutes from a cold disk, so a working one gets more than 120 s.
+confirm_contained() { # $1 = run folder; waits 120 s, up to 540 while the emulator works
     # The host address must end there: 127.77.0.2 is not 127.77.0.20.
     local run="$1" t=0 log="$EMU_USER/log/shad_log.txt"
+    local start=$SECONDS deadline=120 look=10 said=0 work cpu=0 reads=0 c r
     local want="D1 contained network: ${LAB_IP//./\\.} -> ${CONTAINED_HOST//./\\.}([^0-9]|\$)"
-    while (( t < 120 )); do
+    while :; do
         if grep -qE "$want" "$run/emulator.log" 2>/dev/null ||
            { [[ "$log" -nt "$run/emu-started" ]] && grep -qE "$want" "$log" 2>/dev/null; }; then
             say "ok: the emulator confirms its contained network ($LAB_IP -> $CONTAINED_HOST)"; return 0
         fi
         kill -0 "$EMU_PID" 2>/dev/null || die "the emulator exited before it confirmed its contained network; see $run/emulator.log"
-        sleep 1; t=$((t + 1))
+        t=$(( SECONDS - start ))
+        if (( t >= look )); then
+            look=$(( t + 10 ))
+            read -r c r <<<"$(emu_work "/proc/$EMU_PID")"
+            work=0; (( c - cpu >= 100 || r - reads >= 20 )) && work=1
+            cpu=$c reads=$r
+            deadline="$(busy_deadline "$deadline" "$t" "$work")"
+            if (( deadline > 120 && ! said )); then said=1; say "the emulator is still preparing its graphics"; fi
+        fi
+        (( t < deadline )) || break
+        sleep 1
     done
     kill "$EMU_PID" 2>/dev/null || true
-    die "the emulator did not confirm its contained network in 120 s and was stopped; see $run/emulator.log"
+    die "the emulator did not confirm its contained network in $t s and was stopped; see $run/emulator.log"
 }
 
 # Progress as the game logs it, polled (no tail -F, so no orphan to clean up).
@@ -653,11 +714,11 @@ diagnose() { # $1 = run folder
         echo "# net: $NET, host $HOST_IP, offset $OFFSET; unprivileged port start $(port_start); open files limit $(ulimit -n)"
         echo "# connects"
         local x
-        for x in "$HOST_IP $(p80)" "$HOST_IP $(p443)" "$HOST_IP 4110" "127.0.0.1 31313" "127.0.0.1 31315"; do
+        for x in "$HOST_IP ${PORT[80]:-$(p80)}" "$HOST_IP ${PORT[443]:-$(p443)}" "$HOST_IP ${PORT[4110]:-4110}" "127.0.0.1 ${PORT[31313]:-31313}" "127.0.0.1 ${PORT[31315]:-31315}"; do
             # shellcheck disable=SC2086 # the pair is two words
             port_up $x && echo "up:   $x" || echo "DOWN: $x"
         done
-        echo "curl http://$HOST_IP:$(p80)/ : $(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://$HOST_IP:$(p80)/" 2>&1; echo " exit=$?")"
+        echo "curl http://$HOST_IP:${PORT[80]:-$(p80)}/ : $(curl -s -o /dev/null -w '%{http_code}' --max-time 4 "http://$HOST_IP:${PORT[80]:-$(p80)}/" 2>&1; echo " exit=$?")"
     } 2>&1 | tee "$1/diagnostics.txt" || true
 }
 
@@ -769,9 +830,15 @@ cmd_run() {
     check_net
     # Leftovers of an earlier run that ended without its cleanup (terminal closed): only the pids that run wrote down.
     stop_leftovers "$bin"
-    local busy="" a p
-    for a in "$HOST_IP" 127.0.0.1; do for p in "$(p80)" "$(p443)" 8080 8788 3075 4110 31313 31315 32556; do
-        port_up "$a" "$p" && busy="$busy $a:$p"
+    local move=0
+    if [[ "$NET" == contained ]] && emu_has D1_NET_MOVED_PORTS; then move=1; fi
+    server_ports "$move"
+    local busy="" a p who
+    for a in "$HOST_IP" 127.0.0.1; do for p in "${PORT[@]}" 8788; do
+        port_up "$a" "$p" || continue
+        # the program's name where ss can see it (a program of the same user)
+        who="$(ss -ltnpH "sport = :$p" 2>/dev/null | sed -n 's/.*users:(("\([^"]*\)",pid=\([0-9]*\).*/ (\1, pid \2)/p' | head -n 1)" || who=""
+        busy="$busy $a:$p$who"
     done; done
     [[ -z "$busy" ]] || die "server ports already in use:$busy (another program holds them; nothing was stopped: close it, or the other run, and start again)"
 
@@ -853,29 +920,29 @@ EOF
 
     # Every server listens on the host side of the network: HOST_IP (the lab address, or the contained 127.77.0.2),
     # with the game's ports 80 and 443 at p80/p443 (moved up by the offset in the contained network: no root).
-    "$bin/shadnet-server" --bind 127.0.0.1:31313 </dev/null >"$out/shadnet.log" 2>"$out/shadnet.err.log" & pids+=($!)
-    "$bin/d1-responder" --bind "$HOST_IP" --http-ports "$(p80),8080,31315,8788" --tls-ports "$(p443),32556" \
+    "$bin/shadnet-server" --bind "127.0.0.1:${PORT[31313]}" </dev/null >"$out/shadnet.log" 2>"$out/shadnet.err.log" & pids+=($!)
+    "$bin/d1-responder" --bind "$HOST_IP" --http-ports "${PORT[80]},${PORT[8080]},${PORT[31315]},8788" --tls-ports "${PORT[443]},${PORT[32556]}" --bap-port "${PORT[3075]}" \
         --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder.log" 2>"$out/responder.err.log" & pids+=($!)
     # The loopback responder: the emulator's own WebAPI and anything the game still sends to 127.0.0.1.
     ( unset D1_STORE D1_STORE_DIR D1_STORE_PLAYER D1_STORE_CONTROL D1_MP D1_REWARDS D1_AH_PUBLIC_INSTANCES_FILE
-      exec "$bin/d1-responder" --bind 127.0.0.1 --http-ports "$(p80),8080,31315,8788" --tls-ports "$(p443),32556" \
+      exec "$bin/d1-responder" --bind 127.0.0.1 --http-ports "${PORT[80]},${PORT[8080]},${PORT[31315]},8788" --tls-ports "${PORT[443]},${PORT[32556]}" --bap-port "${PORT[3075]}" \
         --cert "$out/tls.crt" --key "$out/tls.key" </dev/null >"$out/responder-loopback.log" 2>"$out/responder-loopback.err.log" ) & pids+=($!)
-    local ah_args=(serve --bind "$HOST_IP:4110"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
+    local ah_args=(serve --bind "$HOST_IP:${PORT[4110]}"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
     "$bin/d1-activity-host" "${ah_args[@]}" </dev/null >"$out/activity-host.log" 2>"$out/activity-host.err.log" & pids+=($!)
     local ah_pid=$!
     write_pidfile
     say "waiting for the servers and the activity host (up to 30 minutes: a mission schedule is encoded first; a progress line every 10 s)..."
     local ok=0 t=0 seen="" x
     while (( t < 1800 )); do
-        if port_up "$HOST_IP" "$(p443)" && port_up "$HOST_IP" "$(p80)" && port_up 127.0.0.1 31313 &&
-           port_up 127.0.0.1 31315 && port_up "$HOST_IP" 4110; then ok=1; break; fi
+        if port_up "$HOST_IP" "${PORT[443]}" && port_up "$HOST_IP" "${PORT[80]}" && port_up 127.0.0.1 "${PORT[31313]}" &&
+           port_up 127.0.0.1 "${PORT[31315]}" && port_up "$HOST_IP" "${PORT[4110]}"; then ok=1; break; fi
         for p in "${pids[@]}"; do kill -0 "$p" 2>/dev/null || die "a server exited early; see $out/*.err.log"; done
-        if [[ -z "$seen" && "$(cat "$out/responder.log" 2>/dev/null)" == *"listening https://$HOST_IP:$(p443)"* ]]; then seen=$t; fi
-        if [[ -n "$seen" ]] && (( t - seen >= 15 )) && ! port_up "$HOST_IP" "$(p443)"; then
+        if [[ -z "$seen" && "$(cat "$out/responder.log" 2>/dev/null)" == *"listening https://$HOST_IP:${PORT[443]}"* ]]; then seen=$t; fi
+        if [[ -n "$seen" ]] && (( t - seen >= 15 )) && ! port_up "$HOST_IP" "${PORT[443]}"; then
             diagnose "$out"
-            die "the responder says it listens on $HOST_IP:$(p443) (since ${seen}s) but connections fail; send the diagnostics above"
+            die "the responder says it listens on $HOST_IP:${PORT[443]} (since ${seen}s) but connections fail; send the diagnostics above"
         fi
-        (( t < 60 ? t % 10 == 0 : t % 60 == 0 )) && say "  ${t}s: $HOST_IP:$(p443) $(port_up "$HOST_IP" "$(p443)" && echo up || echo down); activity host :4110 $(port_up "$HOST_IP" 4110 && echo up || echo "down (a cold host builds its codecs first)")"
+        (( t < 60 ? t % 10 == 0 : t % 60 == 0 )) && say "  ${t}s: $HOST_IP:${PORT[443]} $(port_up "$HOST_IP" "${PORT[443]}" && echo up || echo down); activity host :${PORT[4110]} $(port_up "$HOST_IP" "${PORT[4110]}" && echo up || echo "down (a cold host builds its codecs first)")"
         sleep 1; t=$((t + 1))
     done
     if [[ $ok != 1 ]]; then
@@ -1095,6 +1162,8 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     if [[ "$NET" == contained ]]; then _d1_relay_args+=(--lab-addr "$CONTAINED_HOST" --loop-ports 31313,31315); fi
     if (( OFFSET > 0 )); then _d1_relay_args+=(--low-port-offset "$OFFSET"); fi
     [[ -z "$activity" ]] || _d1_relay_args+=(--activity "$activity")
+    # A port another program holds: the relay opens a free one instead, for an emulator that can be told.
+    if [[ "$NET" == contained ]] && emu_has D1_NET_MOVED_PORTS; then _d1_relay_args+=(--move-taken-ports); fi
     # The launcher's port for the item manager on our servers (D1_LAUNCHER_ITEMS_PORT); an old answer in this folder is never this relay's.
     local items_port="${D1_LAUNCHER_ITEMS_PORT:-}"
     [[ "$items_port" =~ ^[0-9]{4,5}$ ]] && (( items_port >= 1024 && items_port <= 65535 )) || items_port=""
@@ -1131,6 +1200,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
         [[ -n "$peer" ]] || die "$TOGETHER_UNSUPPORTED"
         export D1_NET_SELF="${peer%% *}" D1_PLAYER_NAME="${peer#* }"    # the game's address there; the name it signs in as (set_npid)
     fi
+    take_moved_ports "$out"
     say "relay ready (${line#d1-relay: ready }; network: $NET). Starting the game; press X at the title."
     if [[ -n "$items_port" ]]; then
         # The items line follows `ready` at once; none within 2 s (an older relay client prints no line) means none.
@@ -1202,16 +1272,15 @@ cmd_store_dir() {
     printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}${D1_STORE_SUFFIX:-}"
 }
 
-# Exit 0 when a This PC session is running, from any source (this script's pid file, or the servers' ports taken by something), else 1.
+# Exit 0 when a This PC session is running, from any source (this script's pid file, or one of our servers), else 1. Another program
+# on one of our ports is not a session. The kernel cuts a process name to 15 characters.
 cmd_running() {
-    local owner a p
+    local owner
     if [[ -s "$PIDFILE" ]]; then
         owner="$(head -n 1 "$PIDFILE")"
         if [[ "$owner" =~ ^[0-9]+$ ]] && pid_is "$owner" "d1-linux.sh"; then exit 0; fi
     fi
-    for a in "$LAB_IP" 127.0.0.1; do for p in 31313 31315 32556 4110; do
-        if port_up "$a" "$p"; then exit 0; fi
-    done; done
+    if grep -qxE 'd1-responder|shadnet-server|d1-activity-hos' /proc/[0-9]*/comm 2>/dev/null; then exit 0; fi
     exit 1
 }
 

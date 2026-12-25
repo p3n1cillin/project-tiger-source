@@ -409,7 +409,7 @@ if ($Hosted -and -not $DryRun) {
     $env:D1_LAUNCHER_STATUS_FILE = $statusFile
 }
 # Hosted: how the start ended, from the boot's status file ('' = not written). Waits up to $Seconds for it (the relay answers in
-# seconds; 420 covers the relay's up to 300 s for a cold hosted set, and the emulator's 30 s for its network line). 'server-full' is the relay's exact refusal: this script then ends with 75
+# seconds; the caller's limit covers the relay's wait for a cold hosted set and the emulator's for its network line, D1Paths.ps1). 'server-full' is the relay's exact refusal: this script then ends with 75
 # ("wait and start again"), with the relay stopped by the boot. Any other outcome keeps the exit code and text it always had.
 function Wait-HostedOutcome([int]$Seconds) {
     $deadline = (Get-Date).AddSeconds($Seconds)
@@ -620,7 +620,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
             else { Write-Warning 'The screens after A Guardian Rises will stay empty: no Python or no run folder for the post-game watch.' }
         }
         # d1-full-game.ps1 returns once the boot is started: hosted, wait here for the relay's answer (ready, or the refusal) before the session is over.
-        if ($code -eq 0) { Exit-Session 0 420 } else { Exit-Session $code }
+        if ($code -eq 0) { Exit-Session 0 ($D1RelayReadySeconds + $D1EmulatorLineSeconds + 120) } else { Exit-Session $code }
     }
     finally { Remove-Item -LiteralPath $gen -Force -ErrorAction SilentlyContinue }   # read once at the start: nothing is left in the repository
 }
