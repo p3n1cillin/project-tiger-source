@@ -529,7 +529,7 @@ static void chat(void) {
     CHECK(d1mod_text("hi there") == 1);
     clear();
     frame(0.1);
-    SAW("text 5cb3ffff 48 Fireteam: |");
+    SAW("text 5cb3ffff 1332 Fireteam: |");
     SAW("hi there|");
     CHECK(press(ENTER) == 1);
     SAW("send {\"mod\":\"chat\",\"op\":\"say\",\"ch\":\"fireteam\",\"text\":\"hi there\",\"n\":1}");
@@ -540,7 +540,7 @@ static void chat(void) {
     net("{\"op\":\"note\",\"kind\":\"refused\",\"text\":\"Links aren't allowed in chat.\",\"n\":1}");
     clear();
     frame(0.1);
-    SAW("text ff5c5cff 48 Links aren't allowed in chat.|");
+    SAW("text ff5c5cff 1332 Links aren't allowed in chat.|");
     press(ENTER);
     clear();
     frame(0.1);
@@ -568,7 +568,7 @@ static void chat(void) {
     d1mod_text("psst");
     clear();
     frame(0.1);
-    SAW("text ff80d5ff 48 To Bo: |");
+    SAW("text ff80d5ff 1332 To Bo: |");
     press(ENTER);
     SAW("\"op\":\"cmd\",\"text\":\"/w Bo psst\"");
     line(5, "whisper", "Cy", "hello you");
@@ -677,12 +677,26 @@ static void chat(void) {
     SAW("1 new - Enter|");
 
     D1ModSetting s[8];
-    CHECK(d1mod_settings("chat", s, 8) == 3 && s[1].type == D1MOD_CHOICE && s[1].options == 3 &&
+    CHECK(d1mod_settings("chat", s, 8) == 4 && s[1].type == D1MOD_CHOICE && s[1].options == 3 &&
           !strcmp(s[1].option[2], "Large") && s[0].type == D1MOD_KEY && !strcmp(s[0].value, "enter"));
 
     net("{\"op\":\"join\",\"session\":\"s1\",\"invitation\":\"i1\"}");
     frame(0.1);
     SAW("join s1 i1");
+
+    /* swearing: as typed, unless the player hides it */
+    const char* swears = "{\"op\":\"line\",\"id\":901,\"ch\":\"global\",\"from\":\"Eve\",\"text\":\"**** it\",\"said\":\"damn it\",\"t\":0}";
+    net(swears);
+    clear();
+    frame(0.1);
+    SAW("Eve: damn it|");
+    CHECK(count("Eve: **** it|") == 0);
+    CHECK(d1mod_set_setting("chat", "language", "true"));
+    clear();
+    frame(0.1);
+    SAW("Eve: **** it|");
+    CHECK(count("damn it") == 0);
+    CHECK(d1mod_set_setting("chat", "language", "false"));
 
     /* switched off while open: the keyboard comes back, the server is told */
     press(ENTER);
@@ -698,7 +712,7 @@ static void chat(void) {
     frame(0.1);
     clear();
     frame(0.1);
-    CHECK(count("text ffe066ff 48 Chat isn't available on these servers.|") == 1);
+    CHECK(count("text ffe066ff 1332 Chat isn't available on these servers.|") == 1);
     CHECK(press(ENTER) == 0);
 
     /* another key to open: the letter it types is not typed into the box */
@@ -902,11 +916,11 @@ static void reviewed(void) {
     frame(0.1);
     clear();
     frame(0.1);
-    CHECK(count(" 48 Ada: first|") == 1);
+    CHECK(count(" 1332 Ada: first|") == 1);
     SAW("Ada: after a restart|");
     SAW("Ada: wide [Admin]: gap.|");
-    SAW(" 48 Ada: word");
-    SAW(" 66 word word"); /* the second row stands in by one letter's size */
+    SAW(" 1332 Ada: word");
+    SAW(" 1350 word word"); /* the second row stands in by one letter's size */
 }
 
 int main(int argc, char** argv) {

@@ -58,6 +58,28 @@ export function serverOptions(text = readFileSync(join(REPO, "ps4/profiles/full-
   return out;
 }
 
+// The one plain line of a failed tool: its "Error:" line, or the last one it wrote.
+const reason = (text) => {
+  const lines = String(text).split("\n").map((l) => l.trim()).filter(Boolean);
+  return (lines.find((l) => l.startsWith("Error:")) ?? lines.at(-1) ?? "").slice(0, 300);
+};
+
+// The world's map, then its level geometry, from the user's own game data. `run(tool)` runs one of them. A world
+// without geometry still works: the returned note says in one line why there is none.
+export async function makeWorld(name, maps, run) {
+  if (!existsSync(join(maps, `${name}.map.json`))) {
+    await run(MAP_TOOL).catch((error) => {
+      throw new Error(`the map could not be made: ${String(error.message).trim().slice(-400)}`);
+    });
+  }
+  try {
+    await run(GEO_TOOL);
+    return "";
+  } catch (error) {
+    return `No level geometry, walk map only: ${reason(error.message)}`;
+  }
+}
+
 // [{ index, world, name, activity, map }] of the worlds that have scripts.
 export function listWorlds(maps) {
   const names = new Map();
@@ -231,15 +253,15 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     send(state());
   }
 
-  // The world's map file, made from the user's own game data by tools/ps4_setup/d1-sandbox-map.py.
+  // The world's map and level, made from the user's own game data by the two tools in tools/ps4_setup.
   function makeMap(name) {
     worldDir(name);
     if (!process.env.D1_BUNDLES_DIR) throw new Error("making a map needs your own game data: set D1_BUNDLES_DIR and start the sandbox again");
     const python = process.env.D1_PYTHON || (process.platform === "win32" ? "python" : "python3");
-    return new Promise((done, failed) => execFile(python, [MAP_TOOL, name, "--out", maps], { timeout: 15 * 60 * 1000, maxBuffer: 1 << 24 }, (error, _out, err) => {
-      if (error) failed(new Error(`the map could not be made: ${String(err || error.message).trim().slice(-400)}`));
+    return makeWorld(name, maps, (tool) => new Promise((done, failed) => execFile(python, [tool, name, "--out", maps], { timeout: 15 * 60 * 1000, maxBuffer: 1 << 24 }, (error, _out, err) => {
+      if (error) failed(new Error(String(err || error.message)));
       else done();
-    }));
+    })));
   }
 
   // ---- Drafts ----
@@ -368,7 +390,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         }
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         if (pathname === "/api/make") {
-          await makeMap(String(body.world));
+          return json(200, { ok: true, note: await makeMap(String(body.world)) });
         } else if (pathname === "/api/open") {
           const integer = (v) => (Number.isInteger(v) && v >= 0 ? v : undefined);
           if (body.draft) {

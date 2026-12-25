@@ -12,8 +12,7 @@ The game packs its memory while it runs, so a body can be somewhere else a
 moment after its address was worked out, and its old place holds another one. Every put from outside took four writes; at the
 Labyrinth's exit, with the next area loading, a body with no type (its first bytes 0) was taken out of the world and the game
 ended at 0xCAC832. What is asked for here is looked up and written in one go by the thread that owns it."""
-import contextlib, ctypes, struct, time
-from ctypes import wintypes as wt
+import contextlib, struct, time
 import phantom
 
 PUT, SHIFT, SPEED_Z, RESERVE, MAGAZINE, TAKE = 1, 2, 3, 4, 5, 6
@@ -52,13 +51,10 @@ class BodyOps:
     def __init__(self, game, target):
         """Code and a page in the game. `target`: where the hook's chain goes on (an address); the chain comes in at self.cave."""
         self.p, self.base = game.p, game.base
-        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
-        k32.VirtualAllocEx.restype = ctypes.c_void_p
-        k32.VirtualAllocEx.argtypes = [wt.HANDLE, ctypes.c_void_p, ctypes.c_size_t, wt.DWORD, wt.DWORD]
-        self.data = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x04)
-        code = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x40)
+        self.data = self.p.alloc(0x1000)
+        code = self.p.alloc(0x1000, code=True)
         if not self.data or not code:
-            raise OSError(f'VirtualAllocEx failed ({ctypes.get_last_error()})')
+            raise OSError('no memory in the game')
         self.cave = code + 0x800
         self.p.write(code, CODE)
         self.p.write(self.cave, phantom._cave(self.data, target, 0))

@@ -40,8 +40,10 @@ TOWER = 'city_tower_default1'
 DEFAULT_BUNDLES = ('0x80c7a31a', '0x80c7a2ee')
 NORTH_GROUP = '0x8d3f1166'
 # Ten recordings of the plaza and five of the hangar, 5 to 29 November 2026, weekdays and weekends: Xûr's
-# two other places, Eris Morn and one group of the hangar's Hunters. (Tower North's own are in the hand list.)
-EMPTY = {('0x8cc31436', 41), ('0x8cc31436', 44), ('0x19d43443', 9), ('0x19d43443', 38)}
+# two other places and one group of the hangar's Hunters. (Tower North's own are in the hand list.)
+# Not Eris Morn, 44: the recorded build has one more squad of two before her, so its empty 44 is that one and she is
+# its 47, there in every recording (#1827). The member counts of all other squads match index for index.
+EMPTY = {('0x8cc31436', 41), ('0x19d43443', 9), ('0x19d43443', 38)}
 HEX = r'0x[0-9a-fA-F]+'
 RECORD = re.compile(rf'^({HEX}) ({HEX}) (\d+) ', re.I)
 TAIL = re.compile(rf'^{NORTH_GROUP} 0x1 \d+ 1 1 ({HEX} [0-9a-f]+)$', re.I)

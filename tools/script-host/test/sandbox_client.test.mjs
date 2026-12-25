@@ -12,7 +12,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { inBox, listRows, rowKey, SimClient, walkMap } from "../src/sandbox_client.mjs";
 import { ScriptSet } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor } from "../src/session.mjs";
-import { createSandboxServer, headless, serverOptions } from "../tools/sandbox.mjs";
+import { createSandboxServer, headless, makeWorld, serverOptions } from "../tools/sandbox.mjs";
 import { SYNTHETIC_FILES } from "./synthetic.mjs";
 
 const TYPES = { Squad: 1, Actor: 2, Object: 4, Sequence: 5, Cinematic: 6, PlayerMonitor: 28, PlayerTrigger: 29, PlayerObjective: 32 };
@@ -235,6 +235,20 @@ describe("the page server", () => {
       server.closeAllConnections();
       server.close();
     }
+  });
+});
+
+describe("make the map", () => {
+  it("makes the map, then the level, and says in one line why there is no level", async () => {
+    const ran = [];
+    const run = (fails) => async (tool) => {
+      ran.push(tool.replace(/.*[\\/]/, ""));
+      if (tool.endsWith(fails)) throw new Error("Traceback\nError: cannot load the Oodle decoder x\nd1-sandbox-geometry: w: failed");
+    };
+    assert.equal(await makeWorld("w", "no-such-folder", run("nothing")), "");
+    assert.deepEqual(ran, ["d1-sandbox-map.py", "d1-sandbox-geometry.py"]);
+    assert.equal(await makeWorld("w", "no-such-folder", run("geometry.py")), "No level geometry, walk map only: Error: cannot load the Oodle decoder x");
+    await assert.rejects(makeWorld("w", "no-such-folder", run("map.py")), /the map could not be made/);
   });
 });
 
