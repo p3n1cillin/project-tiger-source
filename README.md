@@ -1,3 +1,5 @@
+<p align="center"><img src="branding/logo-256.png" alt="Project Tiger emblem" width="160"></p>
+
 # Project Tiger
 
 **The original Destiny (2014), running on PC, where it was never released.** An independent, open-source preservation project running Destiny 1's final PS4 version on PC through the shadPS4 emulator, against its own rebuilt services, one mission step at a time, with every step shown in public Dev Blogs and videos.
