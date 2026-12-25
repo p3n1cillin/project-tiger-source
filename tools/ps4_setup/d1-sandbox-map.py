@@ -24,7 +24,7 @@ Read from the packages (offline):
 yaw is degrees around z, 0 along +x. A row with no known place stays in the file without one.
 
 Locations: D1_BUNDLES_DIR, D1_NAV_PACKAGES, D1_TIGER_UNPACK, D1_OODLE_DIR (as the tools named above), D1_NODE (default:
-node on PATH), D1_TIGER (export-bundles.mjs), D1_SANDBOX_CACHE (--out, default <D1_ROOT>/private/sandbox-map; unpacked
+node on PATH), D1_TIGER (export-bundles.mjs), D1_SANDBOX_MAPS (--out, default <user data>/ProjectTiger/sandbox/maps, where the sandbox looks; unpacked
 tags go to OUT/tags).
 """
 import argparse
@@ -309,14 +309,25 @@ def build_world(world, bundles, out, packages, node):
     return doc, path
 
 
+def default_maps():
+    """<user data>/ProjectTiger/sandbox/maps, as tools/script-host/tools/sandbox.mjs has it."""
+    if sys.platform == 'win32':
+        user = os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local'
+    elif sys.platform == 'darwin':
+        user = Path.home() / 'Library' / 'Application Support'
+    else:
+        user = os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share'
+    return Path(user) / 'ProjectTiger' / 'sandbox' / 'maps'
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('worlds', nargs='+', help='world names, e.g. strike_starfish')
     ap.add_argument('--bundles', help='bundle export folder (D1_BUNDLES_DIR)')
     ap.add_argument('--packages', help='packages folder (D1_NAV_PACKAGES)')
-    ap.add_argument('--out', help='cache folder for the maps (D1_SANDBOX_CACHE)')
+    ap.add_argument('--out', help='cache folder for the maps (D1_SANDBOX_MAPS)')
     a = ap.parse_args(argv)
-    out = Path(a.out or os.environ.get('D1_SANDBOX_CACHE') or d1paths.root() / 'private' / 'sandbox-map').resolve()
+    out = Path(a.out or os.environ.get('D1_SANDBOX_MAPS') or default_maps()).resolve()
     if out == d1paths.REPO.resolve() or d1paths.REPO.resolve() in out.parents:
         raise SystemExit(f'd1-sandbox-map: refusing to write inside the repository ({out}): the map is game data')
     node = os.environ.get('D1_NODE') or shutil.which('node')

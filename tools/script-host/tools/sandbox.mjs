@@ -390,7 +390,8 @@ export async function headless({ world, maps, from, limit = 1800 }) {
       findings: client.findings,
       summary: {
         summary: world, outcome, seconds: Math.round(client.t), step: `${client.phase + 1}/${client.session.activity.phases.length}`,
-        findings: counts, map: Boolean(client.map), ...(client.standIn ? { content: "stand-in rows" } : {}),
+        findings: counts, map: Boolean(client.map), metres: Math.round(client.walked), teleports: client.teleports ?? 0,
+        steps_walked: [...client.steps.values()].map((x) => ({ step: x.step, name: x.name, seconds: Math.round(x.to - x.from), metres: Math.round(x.metres) })), ...(client.standIn ? { content: "stand-in rows" } : {}),
         ...(client.compileErrors.length ? { compileErrors: client.compileErrors.length } : {}),
       },
     };

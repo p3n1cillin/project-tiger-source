@@ -87,10 +87,33 @@ export function walkMap(meshes) {
       for (let e = 0; e < 3; e++) {
         const id = [ids[e], ids[(e + 1) % 3]].sort().join("|");
         const other = edges.get(id);
-        if (other === undefined) edges.set(id, node);
-        else if (other !== node) {
-          node.next.push(other);
-          other.next.push(node);
+        if (other === undefined) edges.set(id, { node, mid: [0, 1, 2].map((k) => (p[e][k] + p[(e + 1) % 3][k]) / 2) });
+        else if (other.node !== node) {
+          node.next.push(other.node);
+          other.node.next.push(node);
+          other.shared = true;
+        }
+      }
+    }
+  }
+  // The map has no jumps or drops. From an open edge the player jumps (up to 3 m up, 6 m across) or drops (any
+  // height, within 3 m).
+  const rim = new Map();
+  const square = (p) => `${Math.floor(p[0] / 6)},${Math.floor(p[1] / 6)}`;
+  for (const edge of edges.values()) {
+    if (edge.shared) continue;
+    const id = square(edge.mid);
+    if (!rim.has(id)) rim.set(id, []);
+    rim.get(id).push(edge);
+  }
+  for (const edge of [...rim.values()].flat()) {
+    const [x, y] = [Math.floor(edge.mid[0] / 6), Math.floor(edge.mid[1] / 6)];
+    for (let i = x - 1; i <= x + 1; i++) {
+      for (let j = y - 1; j <= y + 1; j++) {
+        for (const other of rim.get(`${i},${j}`) ?? []) {
+          const across = Math.hypot(other.mid[0] - edge.mid[0], other.mid[1] - edge.mid[1]);
+          const up = other.mid[2] - edge.mid[2];
+          if (other.node !== edge.node && ((across <= 6 && up <= 3 && up >= -3) || (across <= 3 && up < 0))) edge.node.next.push(other.node);
         }
       }
     }
@@ -226,6 +249,8 @@ export class SimClient {
     this.found = new Set();
     this.visited = new Set();
     this.been = new Set(); // every target ever walked to
+    this.walked = 0;
+    this.steps = new Map();
     this.since = new Map(); // monitor row key -> when the auto player first saw it asked about
     this.held = new Set(); // monitors held by hand (or by a split party): the player's own place does not change them
     this.usedConsoles = new Set(); // used since the script last touched them: the auto player leaves those alone
@@ -626,6 +651,7 @@ export class SimClient {
 
   move() {
     let left = SPEED / this.hz;
+    const before = this.pos;
     while (left > 0 && this.path.length > 0) {
       const next = this.path[0];
       const d = dist(this.pos, next);
@@ -638,6 +664,17 @@ export class SimClient {
         left = 0;
       }
     }
+    const step = this.perStep(this.phase);
+    const moved = dist(before, this.pos);
+    step.metres += moved;
+    this.walked += moved;
+  }
+
+  // Walking distance and time of each mission step.
+  perStep(index) {
+    let entry = this.steps.get(index);
+    if (!entry) this.steps.set(index, (entry = { step: index, name: this.stepName(), from: this.t, to: this.t, metres: 0 }));
+    return entry;
   }
 
   physics() {
@@ -680,6 +717,7 @@ export class SimClient {
     this.tickNo++;
     const moving = this.path.length > 0;
     this.move();
+    this.perStep(this.phase).to = this.t;
     // A long first walk somewhere is not standing still.
     if (moving && this.target && !this.been.has(this.target.id)) this.progressAt = this.t;
     if (moving) this.onEvent({ type: "row", t: round(this.t), key: "player", kind: "player", state: { p: this.pos.map(round) } });
@@ -908,7 +946,8 @@ export class SimClient {
       this.progressAt = this.t;
     }
     // Nobody stands on a plate for ever: some waits want it empty again.
-    if (this.held.size > 0 && this.t - this.progressAt > 40 && this.threads().some((t) => /^not .*(occupied|inside)/.test(t.waitingOn))) {
+    const emptyWanted = () => this.t - this.progressAt > 40 && this.threads().some((t) => /^not .*(occupied|inside)/.test(t.waitingOn));
+    if (this.held.size > 0 && (emptyWanted() || [...this.held].some((k) => this.t - (this.since.get(k) ?? this.t) > 150))) {
       for (const key of this.held) this.hold(key, false);
       this.since.clear();
       this.progressAt = this.t;
@@ -935,8 +974,15 @@ export class SimClient {
       if (key) this.fire(key);
       return;
     }
+    if (next.p && !this.entry) {
+      this.entry = true;
+      const spawns = this.map?.spawns ?? [];
+      const nearest = spawns.reduce((best, x) => (!best || dist(x.p, next.p) < dist(best.p, next.p) ? x : best), undefined);
+      if (nearest && this.walked === 0) this.put(nearest.p);
+    }
     if (next.p && dist(next.p, this.pos) > 1 && !this.go(next.p)) {
       this.unreached.add(next.key);
+      this.teleports = (this.teleports ?? 0) + 1;
       this.note(`no walk path to ${this.name(next.key)}: put there`);
       this.put(next.p);
     }
