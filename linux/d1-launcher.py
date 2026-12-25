@@ -3932,7 +3932,7 @@ class Launcher(QMainWindow):
                                         "the Test server only; This PC always uses the emulator. Uses the 60 Hz game clock. Off by default.",
                                         self.f["D1_LAUNCHER_NATIVE"]))
             self.f["D1_TELEPORT"] = Switch()
-            self.teleport_row = toggle_row(teleport_title(), "Adds a Teleport forward button to the in-game F10 panel, for getting past "
+            self.teleport_row = toggle_row(teleport_title(), "Adds a Teleport forward button to the in-game settings panel (F10 unless you changed it), for getting past "
                                            "stuck doors and checking load zones. Testing only.", self.f["D1_TELEPORT"])
             cl.addWidget(self.teleport_row)
             cl.addWidget(hint_label("The game was made for 30 fps. A higher target uses the emulator's engine clock: \"Quick guard\" is recommended if the game "

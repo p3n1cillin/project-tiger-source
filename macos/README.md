@@ -34,7 +34,7 @@ Local/contained runner and setup helper (`d1-mac.sh`) for macOS Apple Silicon ru
 
 ## Configuration and Usage
 
-Keys and shortcuts (the test teleport on F1 by default, the settings panel on F10) are changed on the launcher's Keys page, as on Linux ([linux/README.md](../linux/README.md)).
+Keys and shortcuts (the test teleport on F1 by default, the settings panel on F10 unless you changed it) are changed on the launcher's Keys page, as on Linux ([linux/README.md](../linux/README.md)).
 
 Settings can come from the environment or `~/.config/d1reimagined/mac.env` (`KEY=VALUE`):
 - `D1_GAME`: path to base dump folder (`eboot.bin`, `sce_sys`, `packages`)

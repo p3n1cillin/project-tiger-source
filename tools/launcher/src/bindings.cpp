@@ -90,9 +90,16 @@ const BindAction* findAction(std::string_view id) {
 }
 }  // namespace
 
-bool bindableFor(const BindAction& a, std::string_view key) { return key == kUnmapped ? canUnmap(a) : bindableKey(key); }
+bool bindableFor(const BindAction& a, std::string_view key) {
+    if (key == kUnmapped) return canUnmap(a);
+    const bool keyboardOnly = std::string_view(a.id) == "panel" || std::string_view(a.id) == "teleport";
+    const bool mouse = key.find("button") != std::string_view::npos || key.substr(0, 10) == "mousewheel";
+    return bindableKey(key) && !(keyboardOnly && mouse);
+}
 
 bool assignKey(std::map<std::string, std::string>& keys, const std::string& id, const std::string& key) {
+    const BindAction* target = findAction(id);
+    if (!target || !bindableFor(*target, key)) return false;
     std::map<std::string, std::string> next = keys;
     for (const BindAction& a : bindActions()) next.emplace(a.id, a.defaultKey);
     const std::string old = next[id];
@@ -134,7 +141,7 @@ std::map<std::string, std::string> parseBindings(std::string_view ini) {
         const std::string id(trimView(line.substr(tag + 6)));
         const std::string key(trimView(line.substr(eq + 1, tag - eq - 1)));
         const BindAction* a = findAction(id);
-        if (a && !key.empty() && (key != kUnmapped || canUnmap(*a))) keys[id] = key;
+        if (a && bindableFor(*a, key)) keys[id] = key;
     }
     return keys;
 }
@@ -147,12 +154,16 @@ std::string writeBindingsIni(const std::map<std::string, std::string>& keys) {
     std::vector<std::string> used;
     for (const BindAction& a : bindActions()) {
         const auto it = keys.find(a.id);
-        const std::string key = it != keys.end() && !it->second.empty() && (it->second != kUnmapped || canUnmap(a)) ? it->second : a.defaultKey;
+        const std::string key = it != keys.end() && bindableFor(a, it->second) ? it->second : a.defaultKey;
         used.push_back(key);
         if (isShortcut(a) && key == a.defaultKey) continue;
         out += std::string(a.control) + " = " + key + "    # d1l:" + a.id + "\n";
         if (a.control2) out += std::string(a.control2) + " = " + key + "    # d1l:" + a.id + "\n";
     }
+    // With the panel moved off F10, global.ini's frame counter would fire on F10 beside whatever has that key here.
+    const auto panel = keys.find("panel");
+    if (panel != keys.end() && panel->second != "f10" && bindableFor(*findAction("panel"), panel->second) && std::find(used.begin(), used.end(), "f10") != used.end())
+        out += "hotkey_show_fps = unmapped\n";
     out += "\n# Fixed extras of the layout (left out when a binding above uses the key)\n";
     for (const Extra& e : kExtras) {
         if (std::find(used.begin(), used.end(), e.key) != used.end()) continue;

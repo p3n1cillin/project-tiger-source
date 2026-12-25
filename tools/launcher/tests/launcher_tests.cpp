@@ -268,9 +268,9 @@ int main() {
     EXPECT(keyNameFromVirtualKey(0x70, false) == "f1" && keyNameFromVirtualKey(0x7B, false) == "f12" && keyNameFromVirtualKey(0x78, false).empty());
     EXPECT(parseBindings("").at("teleport") == "f1" && ini.find("hotkey_") == std::string::npos);
     auto shortcuts = parseBindings("");
-    shortcuts["panel"] = "sidebuttonforward";
+    shortcuts["panel"] = "q";
     const std::string moved = writeBindingsIni(shortcuts);
-    EXPECT(moved.find("\nhotkey_d1_panel = sidebuttonforward    # d1l:panel\n") != std::string::npos && moved.find("hotkey_d1_teleport") == std::string::npos);
+    EXPECT(moved.find("\nhotkey_d1_panel = q    # d1l:panel\n") != std::string::npos && moved.find("hotkey_d1_teleport") == std::string::npos);
     EXPECT(parseBindings(moved) == shortcuts);
     // The screenshot is the emulator's plain capture; its Alt+F12 is left alone.
     shortcuts = parseBindings("");
@@ -284,8 +284,16 @@ int main() {
     EXPECT(parseBindings(writeBindingsIni(shortcuts)) == shortcuts && keyLabel("unmapped") == "Not set");
     const auto before = shortcuts;
     EXPECT(!assignKey(shortcuts, "jump", "f10") && !assignKey(shortcuts, "fullscreen", "w") && shortcuts == before);
-    EXPECT(assignKey(shortcuts, "panel", "sidebuttonback") && assignKey(shortcuts, "teleport", "sidebuttonback"));
-    EXPECT(shortcuts.at("panel") == "f10" && shortcuts.at("teleport") == "sidebuttonback");
+    EXPECT(assignKey(shortcuts, "panel", "q") && assignKey(shortcuts, "teleport", "q"));
+    EXPECT(shortcuts.at("panel") == "f10" && shortcuts.at("teleport") == "q");
+    // The panel and the teleport take keyboard keys only; the other shortcuts take mouse buttons and the wheel.
+    EXPECT(!assignKey(shortcuts, "panel", "sidebuttonback") && !assignKey(shortcuts, "teleport", "mousewheelup"));
+    EXPECT(assignKey(shortcuts, "screenshot", "sidebuttonback") && assignKey(shortcuts, "reloadkeys", "mousewheelup"));
+    EXPECT(parseBindings("x = sidebuttonback # d1l:panel\n") == parseBindings(""));
+    // Panel off F10 with something else on F10: the emulator's frame counter is unmapped, otherwise not.
+    shortcuts = parseBindings("");
+    EXPECT(assignKey(shortcuts, "panel", "p") && writeBindingsIni(shortcuts).find("hotkey_show_fps") == std::string::npos);
+    EXPECT(assignKey(shortcuts, "jump", "f10") && writeBindingsIni(shortcuts).find("\nhotkey_show_fps = unmapped\n") != std::string::npos);
     shortcuts["panel"] = "unmapped";
     shortcuts["jump"] = "unmapped";
     EXPECT(writeBindingsIni(shortcuts).find("hotkey_d1_panel") == std::string::npos);

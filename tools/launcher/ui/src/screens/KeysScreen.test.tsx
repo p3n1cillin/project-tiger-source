@@ -74,7 +74,7 @@ describe("KeysScreen", () => {
     again({ pcLayout: false });
     expect(screen.getByText(/need the PC layout/)).toBeTruthy();
     again({ native: true });
-    expect(screen.getByText(/F10 by default/)).toBeTruthy();
+    expect(screen.getByText(/F10 unless you changed it/)).toBeTruthy();
   });
 });
 
@@ -92,6 +92,15 @@ describe("the shortcuts", () => {
     expect([button("Jump: F1"), button("Teleport: Not set")]).toHaveLength(2);
     fireEvent.click(button("Save"));
     expect(onAction.mock.calls[0][0].payload.keys).toEqual({ jump: "f1", reload: "r", melee: "v", teleport: "unmapped", panel: "f10" });
+  });
+
+  it("takes only a keyboard key for the panel and the teleport", () => {
+    show({ actions, names: { ...names, sidebuttonback: "Mouse 4", mousewheelup: "Wheel Up" } });
+    fireEvent.click(button("Panel: F10"));
+    fireEvent.mouseDown(window, { button: 3 });
+    expect(screen.getByRole("note").textContent).toContain("keyboard key");
+    fireEvent.wheel(window, { deltaY: -120 });
+    expect(screen.getByRole("button", { name: "Panel: press a key" })).toBeTruthy();
   });
 
   it("never leaves the panel without a key", () => {

@@ -23,7 +23,7 @@ Tiger's servers, Our servers or This PC) through its own Vulkan renderer: the ga
 shaders are translated to SPIR-V, textures are untiled and uploaded, and the picture can be
 upscaled with FSR 1. Sound plays through SDL3. The game runs at 30 or 60 Hz (with fixes for
 recoil, jumping and the ground probes at 60), keyboard and mouse work alongside a controller, and
-F10 (by default) opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
+F10 (unless you changed it) opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
 by default. F10 > Video raises the render size to 1440p or 4K (4K is not tried yet).
 
 On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions on the Test server (22 Dec). The Windows launcher runs it with Settings >
@@ -144,11 +144,11 @@ release updates. What's different:
 - **Setup** has a **Build d1native** step (gcc and make, plus SDL3, Vulkan and OpenSSL at run
   time) instead of the emulator's settings.
 - **Settings > Display / Controls** edit d1native's own `~/.local/share/d1native/settings.ini`
-  (the same file as the in-game F10 panel; KBM keybindings are also stored in Destiny 2
+  (the same file as the in-game settings panel, F10 unless you changed it; KBM keybindings are also stored in Destiny 2
   `~/.local/share/d1native/cvars.xml` format). A previous `D1N_FULLSCREEN` choice in
   `native.env` remains the fallback until you save a window mode. The shadPS4 fork's settings in `linux.env` are left
   alone for the original launcher, and aren't passed to d1native.
-- The launcher selects the 60 Hz clock patch. F10 sets the frame rate.
+- The launcher selects the 60 Hz clock patch. The settings panel sets the frame rate.
 - The server's client knobs (switches for the shadPS4 fork) are off, and **Send report** is gone,
   because d1native's problems aren't the project's. Copy report still works.
 - **Update** updates the Project Tiger release folder (servers, relay, patches); d1native isn't
@@ -338,7 +338,7 @@ F12 (by default) saves a screenshot of the window as `screenshots/<date>_<time>.
 
 ### Interpolated rendering (off by default)
 
-`D1_NATIVE_INTERP=1`, or "Interpolated rendering" in F10 (from the next launch; `D1_NATIVE_INTERP` wins over the
+`D1_NATIVE_INTERP=1`, or "Interpolated rendering" in the settings panel (F10 unless you changed it; from the next launch; `D1_NATIVE_INTERP` wins over the
 switch), keeps the simulation at 30 Hz, on the game's elapsed-time clock, and caps only the display:
 `D1_FPS` 30..240, or 0 / "Max" for uncapped. The renderer blends the camera, first-person and world
 poses and material time between ticks, and resets that history on a cut or a change of owner. The
@@ -415,7 +415,7 @@ the relay. NpMatching2 is not used. d1native does its side of this:
 - **Invitations**:
   - **Receiving**: a notice appears in the top-left corner ("Ada invited you to their
     fireteam"). Hold **Y** to join, press **N** to ignore. It goes after a minute, but stays
-    listed in F10 > Tester > Fireteam, with Join and Ignore buttons. Joining gives the game the
+    listed in the settings panel's Tester > Fireteam (F10 unless you changed it), with Join and Ignore buttons. Joining gives the game the
     system event SESSION_INVITATION, which opens its own join screens.
   - **Sending**: the roster's "Invite" (the invitation dialog, with the people the game chose)
     goes straight to the web API. There is no friend picker for the "choose people" form; that
@@ -568,7 +568,7 @@ Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `~/.local/share/d
 - Descriptor tables: each draw copies just the table entries its shaders load (as shadPS4 does);
   buffers in command streams or in table-dump memory are copied when the draw is recorded, and a
   table dump that user data points at is copied once, when the first draw points at it.
-- Render size (F10 > Video, or the launchers' render size, which reaches d1native as `D1_RESOLUTION` and
+- Render size (the settings panel, F10 unless you changed it, > Video, or the launchers' render size, which reaches d1native as `D1_RESOLUTION` and
   then wins over F10): the game renders at 2560x1440 (`D1_RESOLUTION=1440p`) or 3840x2160 (`4k`) instead of 1920x1080.
   The game sizes its display buffers, full-screen targets and memory pools from a few constants
   in the eboot (the places the Project Tiger shadPS4 fork changes); each is checked for the

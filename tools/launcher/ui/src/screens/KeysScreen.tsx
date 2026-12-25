@@ -14,6 +14,8 @@ interface KeysScreenProps {
 
 type Keys = Record<string, string>;  // action id -> key name
 const UNMAPPED = "unmapped";  // a shortcut that lost its key
+const KEYBOARD_ONLY = ["panel", "teleport"];  // the emulator takes no mouse button or wheel for these
+const ONE_KEY = "The settings panel and the teleport take a keyboard key, not a mouse button or the wheel. Press another.";
 const NO_KEY = "Not changed: the settings panel or an action would be left without a key. Change that one first.";
 const HINT = "Choose a key to change it, then press the new one, Mouse 4 or 5, or turn the wheel.";
 const WAITING = "Press the key, Mouse 4 or 5, or turn the wheel. Esc cancels.";
@@ -55,6 +57,7 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
       event.preventDefault();
       event.stopPropagation();
       if (!Object.hasOwn(names, name)) { setHint(REFUSED); return; }
+      if (KEYBOARD_ONLY.includes(waiting) && /button|^mousewheel/.test(name)) { setHint(ONE_KEY); return; }
       const next = draft && assign(state, draft, waiting, name);  // a key does one thing
       setWaiting(null);
       if (!next) { setHint(NO_KEY); return; }
@@ -94,7 +97,7 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
 
   const dirty = state !== null && draft !== null && !same(draft, keysOf(state));
   const save = () => { if (draft && dirty) onAction({ type: "settings/save-keys", payload: { keys: draft } }); };
-  const unused = !state ? "" : state.native ? "The game runs without the emulator now (Game settings) and has its own keys there: its settings panel (F10 by default) changes them."
+  const unused = !state ? "" : state.native ? "The game runs without the emulator now (Game settings) and has its own keys there: its settings panel (F10 unless you changed it) changes them."
     : !state.pcLayout ? "These keys are not in use now: they need the PC layout (Controls settings)." : "";
 
   return (

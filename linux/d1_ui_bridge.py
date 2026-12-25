@@ -500,12 +500,17 @@ UNMAPPED = "unmapped"  # a shortcut that lost its key: the emulator's own defaul
 
 
 def key_ok(action, key):
-    return key in KEY_LABELS or (key == UNMAPPED and is_shortcut(action) and action[0] != "panel")
+    if key == UNMAPPED:
+        return is_shortcut(action) and action[0] != "panel"
+    # the emulator's panel and teleport keys are keyboard keys only
+    return key in KEY_LABELS and not (action[0] in ("panel", "teleport") and ("button" in key or key.startswith("mousewheel")))
 
 
 def keys_ini(keys):
     used = [keys[a[0]] for a in KEY_ACTIONS]
     return (KEYS_HEAD + "".join(f"{control} = {keys[a[0]]}    # d1l:{a[0]}\n" for a in KEY_ACTIONS if not (is_shortcut(a) and keys[a[0]] == a[2]) for control in a[3]) +
+            # with the panel off F10, global.ini's frame counter would fire on F10 beside whatever has that key here
+            ("hotkey_show_fps = unmapped\n" if keys["panel"] != "f10" and "f10" in used else "") +
             "\n# Fixed extras of the layout (left out when a binding above uses the key)\n" +
             "".join(f"{control} = {key}\n" for control, key in KEY_EXTRAS if key not in used) + KEYS_TAIL)
 

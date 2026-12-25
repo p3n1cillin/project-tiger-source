@@ -103,8 +103,9 @@ int d1_key_moves(u16 code) {
         if (code && (g_set.keys[m][0] == code || g_set.keys[m][1] == code)) return 1;
     return 0;
 }
-// Escape closes the panel, and a shortcut on the left, right or middle button or the wheel would take the clicks
-static int hotkey_code_ok(u16 code) { return code != 41 && (!d1_bind_is_mouse(code) || code == D1_BIND_MB4 || code == D1_BIND_MB5); }
+// A keyboard key (SDL scancodes 4..231), or mouse 4 / 5: the left, right and middle buttons and the wheel would take
+// the clicks, and Escape closes the panel
+static int hotkey_code_ok(u16 code) { return !code || (code >= 4 && code <= 231 && code != 41) || code == D1_BIND_MB4 || code == D1_BIND_MB5; }
 // The panel always has a key, or nobody could get back into it: F10 again, taken from any other shortcut.
 static void keep_panel_key(void) {
     for (int a = D1_KEY_TELEPORT; a < D1_NACT; a++)
@@ -142,6 +143,9 @@ void d1_keys_follow(void) {
 }
 void d1_keys_bind(int a, int slot, u16 code) {
     if ((d1_actions[a].ctx & D1_CTX_HOT) && code && !hotkey_code_ok(code)) return;
+    // another shortcut can't have F10 while it is the panel's only key
+    const u16 f10 = d1_actions[D1_KEY_PANEL].def[0], *panel = g_set.keys[D1_KEY_PANEL];
+    if (code == f10 && a != D1_KEY_PANEL && (d1_actions[a].ctx & D1_CTX_HOT) && (!panel[0] || panel[0] == f10) && (!panel[1] || panel[1] == f10)) return;
     g_set.follow &= ~(1ull << a);
     if (!code) g_set.keys[a][slot] = 0;
     // A bind moves here from the actions live at the same time: first from the player's own, then, once the

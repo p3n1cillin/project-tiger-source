@@ -268,8 +268,8 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   to the launcher's log pane.
 
 - **Options** (Display, Controls, Servers, Advanced) writes `~/.config/d1reimagined/linux.env`. Display: render size, window mode, frame rate target,
-  Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **Test teleport** (the switch names your key, F1 by default) (testing only: a Teleport forward
-  button in the game's F10 panel, for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
+  Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **Test teleport** (testing only; the switch names your key, F1 by default: a Teleport forward
+  button in the game's settings panel (F10 unless you changed it), for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
   sensitivities. Servers: Our servers or This PC, where Play starts on This PC and the Test server (Automatic, Orbit, Mission 1, Tower), the tester key and your Guardian name.
   On This PC the game's own character creation always opens at
   sign-in until a Guardian exists (race, gender, class: Titan, Hunter or Warlock, and the look), and the Guardian is saved between sessions with its class's
@@ -291,7 +291,7 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   On our servers the button works while a session runs and the server offers items: the launcher picks a free port on `127.0.0.1` and gives it to
   `d1-linux.sh hosted` as `D1_LAUNCHER_ITEMS_PORT`, which passes it to the relay client (`--items-port`) and writes the relay's answer to
   `relay-items.txt` in the run folder (the port, `none` or `cannot-bind`). The button opens `http://127.0.0.1:<port>` only when the answer is the chosen port;
-  otherwise it is greyed out and its tooltip says why. The game's F10 "Open item manager" gets `D1_ITEMS_URL` under the same condition, decided once at the start.
+  otherwise it is greyed out and its tooltip says why. The settings panel's "Open item manager" gets `D1_ITEMS_URL` under the same condition, decided once at the start.
 
 An AppImage is unpacked once and started through its own `AppRun`, which execs the emulator, so closing the game or pressing
 Ctrl-C ends the emulator itself. A Linux emulator is built against the glibc of the machine that built it: use the AppImage
@@ -328,7 +328,7 @@ The game language (Settings: English, French, Spanish, German, Italian, Japanese
 
 **Options** on the home screen opens the settings pages of the web UI, the same as on Windows: Display (render size, window mode, frame rate, keep game speed, the counter, the 60 Hz clock), Controls (the PC layout, key prompts, invert look, the sensitivities), Keys (a key, side button or wheel turn per action; see below), Game (Discord, without the emulator, Tower characters, the item manager), and Servers (the servers choice, the tester key, the Guardian name and, for This PC, Start over; each applies at once; removing a saved key is in **Other settings**). Each saves only its own keys in `linux.env` (`mac.env` on macOS); **Other settings** opens the Qt Settings page for the rest. A choice a start script does not apply would be left out (`d1_ui_bridge.DISPLAY_UNSUPPORTED`; none is today).
 
-The keys of the **Keys** page are kept in `~/.config/d1reimagined/input/` (`d1-pc.ini` and `d1-kbm-prompts.ini`, the files the Windows launcher writes). A start copies them into the emulator's `input_config` and puts the emulator's own files back when the game ends, or at the next start after a kill. With every key at its default there is nothing to copy, and the keys set in the game's F10 panel are used. They need the PC layout; the native game has its own keys (its settings panel, F10 by default).
+The keys of the **Keys** page are kept in `~/.config/d1reimagined/input/` (`d1-pc.ini` and `d1-kbm-prompts.ini`, the files the Windows launcher writes). A start copies them into the emulator's `input_config` and puts the emulator's own files back when the game ends, or at the next start after a kill. With every key at its default there is nothing to copy, and the keys set in the game's settings panel are used. They need the PC layout; the native game has its own keys (in its settings panel).
 The page's **Shortcuts** group moves the emulator's hotkeys the same way on Linux and macOS: the test teleport (F1 by default), the settings panel (F10), fullscreen (F11), the screenshot (F12),
 mouse as stick (F7) and reloading the key file (F8). Only a changed one is written, and an emulator build that does not read a name ignores it.
 

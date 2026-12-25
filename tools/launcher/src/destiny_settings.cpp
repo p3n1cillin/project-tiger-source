@@ -378,13 +378,13 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                                "Uses the 60 Hz game clock so the in-game frame-rate setting can go above 30. Known issue: a crash in the first mission between the Breach and the Divide (#662).",
                                &s.fps60},
                               {"##native", "Run without the emulator (experimental)",
-                               "Plays on Our servers or the Test server with Project Tiger's own game runner instead of the emulator. It uses the 60 Hz game clock, as Frame rate above 30 does (the rate is set in the game's F10 panel). Needs this release's native files; without them Play uses the emulator.",
+                               "Plays on Our servers or the Test server with Project Tiger's own game runner instead of the emulator. It uses the 60 Hz game clock, as Frame rate above 30 does (the rate is set in the game's settings panel). Needs this release's native files; without them Play uses the emulator.",
                                &s.native},
                               {"##startitems", "Start the item manager with the launcher (Test server only)",
                                "On a Test server Play on This PC, the item manager starts and opens in your browser when you press Play.",
                                &s.startItems},
                               {"##teleport", teleportLabel.c_str(),
-                               "Adds a Teleport forward button to the in-game F10 panel, for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};
+                               "Adds a Teleport forward button to the in-game settings panel (F10 unless you changed it), for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};
     // Only a release that has the native files (bin\\native) offers to run them.
     static const bool hasNative = GetFileAttributesW((d1lw::ownExeDir() + L"\\bin\\native\\shadPS4.exe").c_str()) != INVALID_FILE_ATTRIBUTES;
     for (const Toggle& t : toggles) {
@@ -637,6 +637,10 @@ bool preTranslate(const MSG& msg) {
         const std::string_view control = d1l::bindActions()[static_cast<size_t>(s.capturing)].control;
         const bool alsoReload = s.pcLayout && key == "sidebuttonback" && control != "square";
         const bool alsoCrouch = s.pcLayout && key == "sidebuttonforward" && control != "circle";
+        if (!d1l::bindableFor(d1l::bindActions()[static_cast<size_t>(s.capturing)], key)) {
+            s.hint = "The settings panel and the teleport take a keyboard key, not a mouse button or the wheel. Press another.";
+            return true;
+        }
         const bool bound = assignKey(key);
         s.capturing = -1;
         s.hint = !bound     ? "Not changed: the settings panel or an action would be left without a key. Change that one first."

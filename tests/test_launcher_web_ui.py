@@ -840,7 +840,12 @@ class Keys(unittest.TestCase):
             self.assertIn("\nhotkey_fullscreen = unmapped    # d1l:fullscreen\n", ini)
             self.assertNotIn("hotkey_screenshot_with_overlays", ini)
             self.assertEqual(B.read_keys(self.own), lost)
-            for bad in ({**lost, "panel": "unmapped"}, {**lost, "jump": "unmapped"}):
+            L.Launcher.ui_save_keys(w, {"keys": {**B.default_keys(), "panel": "q", "jump": "f10"}})
+            self.assertIn("\nhotkey_show_fps = unmapped\n", (self.own / B.KEY_FILES[0]).read_text())
+            L.Launcher.ui_save_keys(w, {"keys": {**B.default_keys(), "panel": "q"}})
+            self.assertNotIn("hotkey_show_fps", (self.own / B.KEY_FILES[0]).read_text())
+            L.Launcher.ui_save_keys(w, {"keys": lost})
+            for bad in ({**lost, "panel": "unmapped"}, {**lost, "jump": "unmapped"}, {**lost, "panel": "sidebuttonback"}, {**lost, "teleport": "mousewheelup"}):
                 self.assertIsNone(B.parse_action(json.dumps({"type": "settings/save-keys", "payload": {"keys": bad}}))[0], bad)
             L.Launcher.ui_save_keys(w, {"keys": B.default_keys()})
             self.assertFalse(any((self.own / n).exists() for n in B.KEY_FILES))

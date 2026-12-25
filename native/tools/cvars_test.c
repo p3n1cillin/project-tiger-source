@@ -427,8 +427,8 @@ int main(void) {
     // The panel cannot be lost: cleared, given away or given Escape or the left button, it has F10 (or its own key).
     d1_keys_bind(D1_KEY_PANEL, 0, 0);
     assert(g_set.keys[D1_KEY_PANEL][0] == 67);
-    d1_keys_bind(D1_KEY_SCREENSHOT, 0, 67);
-    assert(g_set.keys[D1_KEY_PANEL][0] == 67 && !g_set.keys[D1_KEY_SCREENSHOT][0]);
+    d1_keys_bind(D1_KEY_SCREENSHOT, 0, 67);  // refused: the screenshot keeps its own key
+    assert(g_set.keys[D1_KEY_PANEL][0] == 67 && g_set.keys[D1_KEY_SCREENSHOT][0] == 69);
     d1_keys_bind(D1_KEY_PANEL, 0, 41);
     d1_keys_bind(D1_KEY_PANEL, 0, D1_BIND_LMB);
     assert(g_set.keys[D1_KEY_PANEL][0] == 67);
@@ -445,6 +445,12 @@ int main(void) {
     f = fopen(ini_path, "w");
     assert(f != NULL);
     fprintf(f, "key.39 = 0 0\n");
+    fclose(f);
+    d1_settings_load();
+    assert(g_set.keys[D1_KEY_PANEL][0] == 67);
+    f = fopen(ini_path, "w");
+    assert(f != NULL);
+    fprintf(f, "key.39 = 999 0\n");  // no such key
     fclose(f);
     d1_settings_load();
     assert(g_set.keys[D1_KEY_PANEL][0] == 67);
