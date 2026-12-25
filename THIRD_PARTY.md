@@ -108,12 +108,22 @@ experiments and emulator patches) is not part of this repository.
   refuses any other file. `bin/python/LICENSE.txt` from that zip ships beside it, and `RELEASE.txt` names the version,
   licence and source.
 
+### Shipped in the release for the item manager's /tim/ page
+
+- [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT, its contributors), the page itself:
+  `tools/tim/build.py` fetches the pinned commit, applies `tools/tim/tim.patch` (MIT) and builds static files; the
+  release carries them in `tools/item_manager/tim/`. Its submodule [destiny-icons](https://github.com/justrealmilk/destiny-icons)
+  (CC0, vector symbols) comes the same way. Both licences are copied beside the built files, and
+  `THIRD-PARTY-LICENSES.txt` there holds those of the npm packages, installed as DIM's lockfile pins them. Of DIM's
+  pictures only its own button drawings are in it, and not the web font with the game's signs. Neither project's code is
+  in this repository beyond the lines the patch quotes.
+
 ### Downloaded by the item manager at runtime (never shipped)
 
 - [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT), its archive of Bungie's final Destiny 1
   manifest (`src/data/d1/manifests/d1-manifest-base.json.gz` and `d1-manifest-strings-en.json.gz`, from a pinned DIM
   commit): on first start `tools/item_manager/manifest_fetch.py` downloads these two files, checks their pinned
-  SHA-256, and keeps them in the tester's own data folder (`%LOCALAPPDATA%/d1reimagined/item-manager/manifest`) so the
+  SHA-256, and keeps them in the tester's own data folder (`%LOCALAPPDATA%/ProjectTiger/item-manager/manifest`) so the
   page can show item names, descriptions and icon filenames. The data is Bungie's, DIM's code is MIT: neither is
   copied into this repository or a release; they are fetched on the tester's PC only.
 - Item icons come from Bungie's public site (`www.bungie.net/common/destiny_content/icons/`), one at a time when the

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Unit tests for the launcher's auto-updater: version parsing and comparison, allowed URLs, GitHub latest-release JSON,
@@ -163,20 +163,19 @@ void testUrlsAndReleaseJson() {
     EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"browser_download_url\":\"http://evil.invalid/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s\"}]}", info, why));
     EXPECT(!parseLatestRelease("{\"tag_name\":\"v0.1.8\",\"assets\":[{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"size\":999999999999,\"browser_download_url\":\"https://github.com/a/z\"},{\"name\":\"SHA256SUMS.txt\",\"browser_download_url\":\"https://github.com/a/s\"}]}", info, why));
 
-    // A release that carries both names: the ProjectTiger- one wins. One that carries only the legacy name still updates.
+    // A release that also carries a zip under another name: only the ProjectTiger- one is taken, and another name alone is no release.
     const std::string both =
         "{\"tag_name\":\"v0.1.8\",\"assets\":["
-        "{\"name\":\"D1Reimagined-tester-0.1.8.zip\",\"size\":12345,\"browser_download_url\":\"https://github.com/a/D1Reimagined-tester-0.1.8.zip\"},"
+        "{\"name\":\"Other-tester-0.1.8.zip\",\"size\":12345,\"browser_download_url\":\"https://github.com/a/Other-tester-0.1.8.zip\"},"
         "{\"name\":\"ProjectTiger-tester-0.1.8.zip\",\"size\":12345,\"browser_download_url\":\"https://github.com/a/ProjectTiger-tester-0.1.8.zip\"},"
         "{\"name\":\"SHA256SUMS.txt\",\"size\":128,\"browser_download_url\":\"https://github.com/a/SHA256SUMS.txt\"}]}";
     EXPECT(parseLatestRelease(both, info, why) && info.zipName == "ProjectTiger-tester-0.1.8.zip" &&
            info.zipUrl == "https://github.com/a/ProjectTiger-tester-0.1.8.zip");
-    const std::string legacyOnly =
+    const std::string otherOnly =
         "{\"tag_name\":\"v0.1.8\",\"assets\":["
-        "{\"name\":\"D1Reimagined-tester-0.1.8.zip\",\"size\":12345,\"browser_download_url\":\"https://github.com/a/D1Reimagined-tester-0.1.8.zip\"},"
+        "{\"name\":\"Other-tester-0.1.8.zip\",\"size\":12345,\"browser_download_url\":\"https://github.com/a/Other-tester-0.1.8.zip\"},"
         "{\"name\":\"SHA256SUMS.txt\",\"size\":128,\"browser_download_url\":\"https://github.com/a/SHA256SUMS.txt\"}]}";
-    EXPECT(parseLatestRelease(legacyOnly, info, why) && info.zipName == "D1Reimagined-tester-0.1.8.zip" &&
-           info.zipUrl == "https://github.com/a/D1Reimagined-tester-0.1.8.zip" && info.sumsUrl == "https://github.com/a/SHA256SUMS.txt");
+    EXPECT(!parseLatestRelease(otherOnly, info, why));
 }
 
 void testChecksums(const fs::path& dir) {

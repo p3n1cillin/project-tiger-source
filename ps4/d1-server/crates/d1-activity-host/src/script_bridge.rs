@@ -113,6 +113,9 @@ pub const UNREPORTED_DELAYS: u32 = 6;
 /// start cushion (run fg2e, 6 November: a play 4 s after the move to 26 never started; the step
 /// schedule's played 900 s after it).
 pub const DEFAULT_ARRIVAL_CUSHION_S: f64 = 20.0;
+/// The hold ends this long after every present player, once in the new slice set, sent a udt 6 with a full list out (3.2 s at
+/// most after the arrival in 122 of 124 hosted moves, 22-24 December); the cushion is for a player who never does.
+pub const ARRIVAL_ANSWERED: Duration = Duration::from_secs(2);
 /// A move with no arrival seen (no udt 21 report, no teleport finished) is taken as arrived after
 /// this long, so the scripts never stop for good.
 pub const ARRIVAL_TIMEOUT: Duration = Duration::from_secs(120);
@@ -2380,9 +2383,10 @@ struct Run {
     /// When the client first answered a full list with a udt 6: with the gate, the start cushion
     /// counts from here (run fg2f).
     sensed_at: Option<Instant>,
-    /// The full list went out again once on the client's first slice-set report while it had
-    /// answered none ([`ScriptBridge::resend_on_slice_report`]).
-    resent_on_report: bool,
+    /// The players who answered a full list with a udt 6, and those it went out again for when they arrived without
+    /// having answered one ([`ScriptBridge::resend_on_arrival`]).
+    list_answers: std::collections::BTreeSet<Option<[u8; 8]>>,
+    resent_to: std::collections::BTreeSet<Option<[u8; 8]>>,
     /// How many times the unanswered first full list went out again.
     list_retries: u32,
     /// `D1_AH_SCRIPTS_READY_ON_SENSE`: each player's player-row tracker and when its first sense came.
@@ -2428,6 +2432,10 @@ struct Run {
     /// A phase moved the client to another slice set: the script clock is held until it arrives
     /// and the arrival cushion has passed (run fg2e).
     arrival: Option<Arrival>,
+    /// Who reported being in the arrival's slice set, and who of them has sent a udt 6 since, with a full list out (see
+    /// [`ARRIVAL_ANSWERED`]).
+    arrival_in: std::collections::BTreeSet<Option<[u8; 8]>>,
+    arrival_answers: std::collections::BTreeSet<Option<[u8; 8]>>,
 }
 
 /// The script clock's hold after a phase's move (see [`ScriptConfig::arrival_cushion`]).
@@ -2512,6 +2520,8 @@ pub struct ScriptBridge {
     encoders: RowEncoders,
     codec: Option<CodecWorker>,
     in_flight: Option<FramePlan>,
+    /// See [`Self::set_alone`].
+    alone: bool,
     /// Members of a shared instance who are owed a full list of their own, the member the frame
     /// being encoded is for, and the member the frame just returned is for (None: everyone).
     copies_wanted: VecDeque<u64>,
@@ -2937,6 +2947,7 @@ impl ScriptBridge {
             encoders,
             codec: None,
             in_flight: None,
+            alone: true,
             copies_wanted: VecDeque::new(),
             copy_in_flight: None,
             frame_member: None,
@@ -3552,7 +3563,26 @@ impl ScriptBridge {
     /// is its answer to it, the closest "the client took the list" signal there is (fg3b 0.2 s
     /// after its first list, fg2e 11 s; fg2 and fg2f never, and neither started).
     pub fn client_sensed(&mut self, now: Instant) {
+        self.client_sensed_by(None, now);
+    }
+
+    /// [`Self::client_sensed`] from the player `who`.
+    pub fn client_sensed_by(&mut self, who: Option<[u8; 8]>, now: Instant) {
+        let delivered = self.rows.full_delivered();
+        if let Some(run) = self.run.as_mut().filter(|r| delivered && r.arrival_in.contains(&who)) {
+            run.arrival_answers.insert(who);
+        }
+        let answered = self.everyone_answered();
         let Some(run) = self.run.as_mut() else { return };
+        if delivered {
+            run.list_answers.insert(who);
+        }
+        if answered {
+            if let Some(Arrival::Cushion { region, .. }) = run.arrival.filter(|a| matches!(a, Arrival::Cushion { until, .. } if now + ARRIVAL_ANSWERED < *until)) {
+                run.arrival = Some(Arrival::Cushion { region, until: now + ARRIVAL_ANSWERED });
+                tracing::info!("script bridge: every player answered in slice set {region}; the script clock runs in {} s", ARRIVAL_ANSWERED.as_secs());
+            }
+        }
         if run.sensed_at.is_none() {
             run.sensed_at = Some(now);
             tracing::info!(
@@ -3603,10 +3633,14 @@ impl ScriptBridge {
     /// (a cinematic already marked playing is seen playing once the set has loaded), and the
     /// script clock runs again after the arrival cushion.
     fn arrived(&mut self, region: u32, now: Instant, how: &str) {
-        let cushion = self.config.arrival_cushion;
+        let (mut cushion, answered) = (self.config.arrival_cushion, self.everyone_answered());
         let Some(run) = self.run.as_mut() else { return };
         if run.host_moved == Some(region) {
             run.move_reached = true;
+        }
+        // A film's set answers its first list only, before the move's end is known here.
+        if answered {
+            cushion = cushion.min(ARRIVAL_ANSWERED);
         }
         run.arrival = Some(Arrival::Cushion { region, until: now + cushion });
         let secs = cushion.as_secs_f64();
@@ -3652,6 +3686,13 @@ impl ScriptBridge {
                 self.tell_party();
                 // A joiner of a running party takes back nothing the party has passed.
                 let key = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE).and_then(|id| player_key_bytes(&CharacterRef { identity: id.to_vec() }));
+                // It loads again: what it answered on an earlier connection no longer counts.
+                if let Some(run) = self.run.as_mut() {
+                    run.arrival_in.remove(&key);
+                    run.arrival_answers.remove(&key);
+                    run.list_answers.remove(&key);
+                    run.resent_to.remove(&key);
+                }
                 if let (Some(run), Some(key)) = (self.run.as_mut().filter(|r| r.started), key) {
                     let passed = run.areas_sent.as_ref().map_or(&[][..], |(_, p)| p.as_slice());
                     run.whereabouts.entry(Some(key)).or_insert_with(|| Whereabouts::seeded(passed));
@@ -3701,6 +3742,12 @@ impl ScriptBridge {
                 }
                 if let (Some(index), Some(hash)) = (u(0xB8), u(0xBC)) {
                     let region = index & 0x3FF;
+                    if let Some(run) = self.run.as_mut() {
+                        let unset = hash == 0 || (hash == 0x811C_9DC5 && region == 0);
+                        if !unset && matches!(run.arrival, Some(Arrival::Moving { region: r, .. } | Arrival::Cushion { region: r, .. }) if r == region) {
+                            run.arrival_in.insert(self.reporter);
+                        }
+                    }
                     if !matches!(hash, 0 | 0x811C_9DC5) && region != 0x3FF {
                         if let Some(run) = self.run.as_mut() {
                             run.reported_slice = Some(region);
@@ -3737,9 +3784,8 @@ impl ScriptBridge {
                             self.relist_phase_slice(region);
                         }
                     }
-                    // Only a report that names a slice set (0x3FF = none yet) spends the one re-send.
-                    if region != 0x3FF {
-                        self.resend_on_slice_report(region);
+                    if let Some(Some(set)) = crate::shared_scripts::current_set(struct_image) {
+                        self.resend_on_arrival(set);
                     }
                 }
             }
@@ -3747,16 +3793,26 @@ impl ScriptBridge {
         }
     }
 
-    /// The client reports a slice set (udt 21) having answered no full list (no udt 6): a list that
-    /// went out before it entered its slice set was lost to it, so the full list goes out once more.
-    /// Independent of `D1_AH_SCRIPTS_LIST_RETRY`.
-    fn resend_on_slice_report(&mut self, region: u32) {
+    /// A player is in a slice set (udt 21) and has answered no full list (no udt 6): a list that went out while its game
+    /// was still loading can be lost to it, and without one it stays on the loading screen. The full list goes out once
+    /// more, however long the load took. In a fireteam the arriving member gets its own copy instead
+    /// ([`Self::member_arrived`]): this one goes to everybody. "None yet" (0x3FF, and every game's first report,
+    /// set 0 without a name) is no arrival. Independent of `D1_AH_SCRIPTS_LIST_RETRY`.
+    fn resend_on_arrival(&mut self, region: u32) {
+        let who = self.reporter;
         let Some(run) = self.run.as_mut() else { return };
-        if run.last_full_at.is_none() || run.sensed_at.is_some() || run.resent_on_report {
+        if run.last_full_at.is_none() || run.list_answers.contains(&who) || !run.resent_to.insert(who) {
             return;
         }
-        run.resent_on_report = true;
-        tracing::info!("script bridge: the client reports slice set {region} before answering the full list; it goes out again");
+        if run.list_answers.is_empty() && !run.started {
+            // The start counts from this player's answer, not from the last re-send nobody heard.
+            run.sensed_at = None;
+            run.list_retries = 0;
+        }
+        if !self.alone {
+            return;
+        }
+        tracing::info!("script bridge: a player arrives in slice set {region} without having answered the full list; it goes out again");
         self.rows.request_full();
     }
 
@@ -4362,7 +4418,8 @@ impl ScriptBridge {
             full_at: None,
             last_full_at: None,
             sensed_at: None,
-            resent_on_report: false,
+            list_answers: Default::default(),
+            resent_to: Default::default(),
             list_retries: 0,
             row_trackers: HashMap::new(),
             row_first_at: HashMap::new(),
@@ -4380,6 +4437,8 @@ impl ScriptBridge {
             phase_now: None,
             before_start: VecDeque::new(),
             arrival: None,
+            arrival_in: Default::default(),
+            arrival_answers: Default::default(),
         });
     }
 
@@ -4395,6 +4454,11 @@ impl ScriptBridge {
     /// The player whose message comes next (see `count_reports`).
     pub fn set_reporter(&mut self, key: Option<[u8; 8]>) {
         self.reporter = key;
+    }
+
+    /// Whether one client alone uses this bridge now; a frame goes to every client that does.
+    pub fn set_alone(&mut self, alone: bool) {
+        self.alone = alone;
     }
 
     /// `via_public`: the image came from a public instance's connection
@@ -5225,6 +5289,13 @@ impl ScriptBridge {
         }
     }
 
+    /// Every present player answered in the slice set the last move went to (see [`ARRIVAL_ANSWERED`]).
+    fn everyone_answered(&self) -> bool {
+        self.run.as_ref().is_some_and(|run| {
+            !run.arrival_answers.is_empty() && self.present().all(|p| run.arrival_answers.contains(&player_key_bytes(p)))
+        })
+    }
+
     /// The joined players whose connection is still there.
     fn present(&self) -> impl Iterator<Item = &CharacterRef> {
         present_of(&self.players, &self.left_players)
@@ -5250,6 +5321,10 @@ impl ScriptBridge {
         // The leaver's area stops running, and what only it was short of is passed now.
         if let Some(run) = self.run.as_mut() {
             run.whereabouts.remove(&Some(player));
+            run.arrival_in.remove(&Some(player));
+            run.arrival_answers.remove(&Some(player));
+            run.list_answers.remove(&Some(player));
+            run.resent_to.remove(&Some(player));
         }
         if self.run.as_ref().is_some_and(|r| r.started) {
             self.send_active_bundles();
@@ -5643,6 +5718,8 @@ impl ScriptBridge {
                         self.config.arrival_cushion.as_secs_f64()
                     );
                     run.arrival = Some(Arrival::Moving { region: r, since: now });
+                    run.arrival_in.clear();
+                    run.arrival_answers.clear();
                 }
                 // The cinematic hold ends with the phase that held it (F35). BullShcript puts the
                 // lifetime in the hold when a phase's cinematic plays and never takes it out (only
@@ -9114,6 +9191,102 @@ pub(crate) mod tests {
         assert!(!b.holding_for_arrival(), "taken as arrived after the timeout");
     }
 
+    /// The hold after a move ends once every player answered the new list, not after the whole cushion; a report
+    /// from before the list went out is no answer, and one silent player leaves the cushion as it is.
+    #[test]
+    fn the_hold_after_a_move_ends_when_every_player_answered() {
+        for players in [1u8, 2] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+            Arc::get_mut(&mut b.config).unwrap().arrival_cushion = Duration::from_secs(20);
+            b.set_served_start(Some(25));
+            let mut t = Instant::now();
+            for p in 0..players {
+                b.on_client_message(&join(3 + p), 165, HOST, t);
+            }
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            assert!(b.holding_for_arrival());
+            for p in 0..players {
+                b.set_reporter(Some([3 + p; 8]));
+                b.on_client_message(&slice(26), 165, HOST, t);
+            }
+            for p in 0..players {
+                b.client_sensed_by(Some([3 + p; 8]), t);
+            }
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            assert!(b.holding_for_arrival(), "{players}: sent before the list went out");
+            b.client_sensed_by(Some([3; 8]), t);
+            b.client_sensed_by(Some([3; 8]), t);
+            run_for(&mut b, &mut t, 1.5, &mut Vec::new());
+            assert!(b.holding_for_arrival(), "{players}: two seconds after the answer");
+            run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+            assert_eq!(b.holding_for_arrival(), players == 2, "{players}: the second player has not answered");
+            b.client_sensed_by(Some([4; 8]), t);
+            run_for(&mut b, &mut t, 2.5, &mut Vec::new());
+            assert!(!b.holding_for_arrival());
+        }
+    }
+
+    /// Who answered and left does not answer for a player who is still loading.
+    #[test]
+    fn an_answer_leaves_with_its_player() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+        Arc::get_mut(&mut b.config).unwrap().arrival_cushion = Duration::from_secs(20);
+        b.set_served_start(Some(25));
+        let mut t = Instant::now();
+        b.on_client_message(&join(3), 165, HOST, t);
+        b.on_client_message(&join(4), 165, HOST, t);
+        run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+        b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        b.set_reporter(Some([3; 8]));
+        b.on_client_message(&slice_unnamed(26), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        b.client_sensed_by(Some([3; 8]), t);
+        b.player_left([3; 8], t);
+        b.teleport_finished(26, t);
+        run_for(&mut b, &mut t, 5.0, &mut Vec::new());
+        assert!(b.holding_for_arrival(), "the one who is left has not answered");
+        b.set_reporter(Some([4; 8]));
+        b.on_client_message(&slice(26), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        b.client_sensed_by(Some([4; 8]), t);
+        run_for(&mut b, &mut t, 2.5, &mut Vec::new());
+        assert!(!b.holding_for_arrival());
+    }
+
+    /// A film's slice set reports the empty-name hash: its list goes out on the report and is answered before the
+    /// teleport is known to be finished. That answer counts; one from a player still in the old set does not.
+    #[test]
+    fn an_answer_before_the_move_is_finished_counts() {
+        for (reported, seconds) in [(true, 2.5), (false, 19.0)] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+            Arc::get_mut(&mut b.config).unwrap().arrival_cushion = Duration::from_secs(20);
+            b.set_served_start(Some(25));
+            let mut t = Instant::now();
+            b.on_client_message(&join(3), 165, HOST, t);
+            b.set_reporter(Some([3; 8]));
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            if reported {
+                b.on_client_message(&slice_unnamed(26), 165, HOST, t);
+            }
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            b.client_sensed_by(Some([3; 8]), t);
+            assert!(b.holding_for_arrival());
+            b.teleport_finished(26, t);
+            run_for(&mut b, &mut t, 1.5, &mut Vec::new());
+            assert!(b.holding_for_arrival());
+            run_for(&mut b, &mut t, seconds - 1.5, &mut Vec::new());
+            assert_eq!(b.holding_for_arrival(), !reported);
+        }
+    }
+
     /// F37 (run agr3): the live host moved the client only within its bubble; a phase in another
     /// bubble waits for the client to walk there, with no teleport and no held clock.
     #[test]
@@ -9500,6 +9673,9 @@ pub(crate) mod tests {
         b.on_client_message(&slice_unnamed(0x3FF), 165, HOST, t);
         run_for(&mut b, &mut t, 0.25, &mut wire);
         assert_eq!(fulls(&shared), 1, "a report of no slice set (0x3FF) does not spend the re-send");
+        b.on_client_message(&slice_unnamed(0), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.25, &mut wire);
+        assert_eq!(fulls(&shared), 1, "nor does the first report of every game, set 0 without a name (lab, 25 Dec)");
         b.on_client_message(&slice_unnamed(25), 165, HOST, t);
         run_for(&mut b, &mut t, 0.25, &mut wire);
         assert_eq!(fulls(&shared), 2, "the report before any udt 6: the full list again");
@@ -9516,6 +9692,45 @@ pub(crate) mod tests {
         b.on_client_message(&slice_unnamed(25), 165, HOST, t);
         run_for(&mut b, &mut t, 0.25, &mut wire);
         assert_eq!(fulls(&shared), 1, "answered: no re-send");
+        // Another player who has not answered: in a fireteam nothing goes to everybody for it; alone it gets the list, once.
+        b.set_reporter(Some([4; 8]));
+        b.set_alone(false);
+        b.on_client_message(&slice_unnamed(25), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.25, &mut wire);
+        assert_eq!(fulls(&shared), 1, "the others are left alone");
+        b.set_alone(true);
+        b.set_reporter(Some([5; 8]));
+        b.on_client_message(&slice_unnamed(25), 165, HOST, t);
+        b.on_client_message(&slice_unnamed(25), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.25, &mut wire);
+        assert_eq!(fulls(&shared), 2, "its own answer counts, not the first player's");
+    }
+
+    /// A load longer than all the re-sends (lab, 25 Dec: 68 s, on the loading screen for good): the arrival still
+    /// brings the full list, and the scripts wait for its answer.
+    #[test]
+    fn a_player_who_arrives_after_the_last_resend_still_gets_the_full_list() {
+        let fulls = |s: &Arc<Mutex<Shared>>| s.lock().unwrap().frames.iter().filter(|p| p.full).count();
+        let started = |s: &Arc<Mutex<Shared>>| s.lock().unwrap().sent.iter().any(|m| matches!(m, HostMsg::Start));
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::from_secs(10));
+        Arc::get_mut(&mut b.config).unwrap().list_retry = Some(Duration::from_secs(10));
+        b.set_served_start(Some(25));
+        let mut t = Instant::now();
+        b.on_client_message(&join(2), 165, HOST, t);
+        b.on_client_message(&slice_unnamed(0), 165, HOST, t);
+        run_for(&mut b, &mut t, 70.0, &mut Vec::new());
+        let before = fulls(&shared);
+        assert_eq!(before, 1 + LIST_RETRIES as usize, "every re-send is spent");
+        b.on_client_message(&slice_unnamed(25), 165, HOST, t);
+        run_for(&mut b, &mut t, 9.0, &mut Vec::new());
+        assert_eq!(fulls(&shared), before + 1, "the list goes out on the arrival");
+        run_for(&mut b, &mut t, 5.0, &mut Vec::new());
+        assert_eq!(fulls(&shared), before + 2, "and again until it is answered");
+        assert!(!started(&shared), "the scripts wait for the answer");
+        b.client_sensed(t);
+        run_for(&mut b, &mut t, 11.0, &mut Vec::new());
+        assert!(started(&shared));
     }
 
     #[test]
@@ -9790,6 +10005,12 @@ pub(crate) mod tests {
         a.on_client_message(&slice(25), 165, HOST, t);
         step(&a, &b, &mut t, 3.0, &mut fa, &mut fb);
         // Member B's game reaches the area later: the full list, with the lifetime as it stands, for B alone.
+        // Its first report, set 0 without a name, comes while it still loads and does not spend that list.
+        let fulls = || shared.lock().unwrap().frames.iter().filter(|p| p.full).count();
+        let before = fulls();
+        b.on_client_message(&slice_unnamed(0), 165, HOST, t);
+        step(&a, &b, &mut t, 0.5, &mut fa, &mut fb);
+        assert_eq!(fulls(), before, "still loading");
         b.on_client_message(&slice(25), 165, HOST, t);
         let (na, nb) = (fa.len(), fb.len());
         step(&a, &b, &mut t, 0.5, &mut fa, &mut fb);

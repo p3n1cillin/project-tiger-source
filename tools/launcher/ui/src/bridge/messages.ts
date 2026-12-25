@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export type UpdatePhase = "checking" | "updating" | "failed" | "restarting" | "done";
@@ -31,6 +31,7 @@ export interface InfoState {
   status: string;
   news: string;
   teleport: boolean;  // D1_TELEPORT in the launcher settings (Test tools)
+  teleportKey: string;  // the test teleport's key (the Keys page)
   setup: string;          // the Setup button's text; "" outside a tester release (no Setup, Send report or Save report buttons)
   setupState: string;     // the Setup pill ("Setup needed", "Ready: our servers"...)
   setupNext: string;      // the Setup step Play runs first; "" when Play starts the game
@@ -99,7 +100,7 @@ export interface GameState extends GameSettings {
   error: string;
 }
 // The Keys page: one key per action. `names` holds every key that can be bound, with its label; the host refuses any other.
-export interface KeyAction { id: string; label: string; key: string; defaultKey: string }
+export interface KeyAction { id: string; label: string; key: string; defaultKey: string; shortcut: boolean }  // shortcut: the second group
 export interface KeysState {
   actions: KeyAction[];
   names: Record<string, string>;
@@ -213,7 +214,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
   }
   if (message.type === "state/info") {
     const languagesOk = payload.languages === undefined || (Array.isArray(payload.languages) && payload.languages.every((id) => LANGUAGES.some((l) => l.id === id)));
-    return validStrings(payload, infoStrings) && typeof payload.teleport === "boolean" && typeof payload.language === "number" && languagesOk ? { type: "state/info", payload: payload as unknown as InfoState } : null;
+    return validStrings(payload, infoStrings) && typeof payload.teleport === "boolean" && typeof payload.teleportKey === "string" && typeof payload.language === "number" && languagesOk ? { type: "state/info", payload: payload as unknown as InfoState } : null;
   }
   if (message.type === "state/display") {
     const whole = (["width", "height", "fps", "guard", "floorFps"] as const).every((field) => Number.isInteger(payload[field]));

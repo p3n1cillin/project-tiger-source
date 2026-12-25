@@ -13,7 +13,7 @@ Run:  ./Play-Native.sh   (or python3 launcher/d1-native-launcher.py)
 Needs PyQt6:  sudo dnf install python3-pyqt6   (Fedora)
 
 Everything the command line does is here: a Setup checklist that shows what is done and runs what is
-missing, Play / Stop, Settings (edits ~/.config/d1reimagined/linux.env and the tester key file), and a
+missing, Play / Stop, Settings (edits ~/.config/ProjectTiger/linux.env and the tester key file), and a
 Diagnostics tab that makes a bug report with keys and addresses removed. Administrator passwords are asked
 in a dialog (sudo --askpass). The tester key is never shown or logged.
 """
@@ -45,11 +45,40 @@ from pathlib import Path
 
 VERSION = "0.2-native.1"
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / "tools" / "ps4_setup"))
+try:
+    import d1paths  # noqa: E402
+except ImportError:      # a copy of native/ kept apart from the source tree: d1paths.user_folder's rule, and no move
+    def _user_folder(base, new="ProjectTiger", old="d1reimagined"):
+        now, was = Path(base) / new, Path(base) / old
+        try:
+            os.scandir(now).close()
+            return now
+        except OSError:
+            pass
+        try:
+            os.lstat(was)
+        except (FileNotFoundError, NotADirectoryError):
+            return now
+        except OSError:
+            return was
+        try:
+            to = os.readlink(was).removeprefix("\\\\?\\")
+        except (OSError, ValueError):       # not a link
+            return was
+        return now if os.path.normcase(os.path.normpath(to)) == os.path.normcase(str(now)) else was
+    d1paths = type("d1paths", (), {"user_folder": staticmethod(_user_folder)})
+for _k in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):      # a relative XDG folder is ignored, as the XDG spec says
+    if _k in os.environ and not os.path.isabs(os.environ[_k]):
+        del os.environ[_k]
+# Run as the launcher (not imported, not sudo's askpass helper): the folders move to their new names before anything is read from them.
+if __name__ == "__main__" and os.name != "nt" and sys.argv[1:2] != ["--askpass"] and (HERE.parents[1] / "linux" / "d1-folders.sh").is_file():
+    subprocess.run(["bash", str(HERE.parents[1] / "linux" / "d1-folders.sh")], stdin=subprocess.DEVNULL, check=False)
 D1N_HOME = HERE.parent      # the d1native folder: d1native-emu.sh, the Makefile and (once built) d1native
 # The Project Tiger folder this launcher uses (native.env D1N_TIGER): a Linux release (RELEASE.txt, bin/linux/servers) or a
 # source checkout. REL is that folder when it is a release: then the launcher updates it, as the original updates its own.
 REL = None
-CONF_DIR = Path.home() / ".config" / "d1reimagined"
+CONF_DIR = d1paths.user_folder(Path.home() / ".config")
 CONF = CONF_DIR / "linux.env"
 NATIVE_CONF = CONF_DIR / "native.env"     # this launcher's own settings (the Project Tiger folder, the window mode)
 D1N_DATA = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "d1native"
@@ -428,7 +457,7 @@ def write_env(updates):
 
 def data_dir(env=None):
     env = env if env is not None else read_env()
-    return Path(env.get("D1_DATA") or Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "D1Reimagined")
+    return Path(env.get("D1_DATA") or d1paths.user_folder(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share", "ProjectTiger/data", "D1Reimagined"))
 
 
 def valid_key_text(text):
@@ -745,7 +774,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def account_request(method, key, name="", start=""):
-    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"}
+    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"}
     body = None
     if method == "PUT":
         payload = {"name": name}
@@ -1212,7 +1241,7 @@ def url_allowed(url):
 
 def linux_zip_names(v):
     t = version_text(v)
-    return [f"ProjectTiger-linux-{t}.zip", f"D1Reimagined-linux-{t}.zip"]
+    return [f"ProjectTiger-linux-{t}.zip"]
 
 
 def parse_latest_release(text):
@@ -1373,7 +1402,7 @@ class _SameHostRedirect(_SafeRedirect):
 def http_open(url, accept="*/*", timeout=20, same_host=False):
     if not url_allowed(url):
         raise UpdateError("that address is not allowed (https only)")
-    req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"})
+    req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"})
     return urllib.request.build_opener(_SameHostRedirect if same_host else _SafeRedirect).open(req, timeout=timeout)
 
 
@@ -1521,7 +1550,7 @@ def verify_tree(root, rels, cancelled=lambda: False):
 
 def forget_old_unpacks(keep_appimage):
     """The emulator's AppImage is unpacked once into a folder named size-time; drop the folders of older AppImages."""
-    base = Path(os.environ.get("D1_DATA") or (Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "D1Reimagined")) / "appimage"
+    base = Path(os.environ.get("D1_DATA") or d1paths.user_folder(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share", "ProjectTiger/data", "D1Reimagined")) / "appimage"
     try:
         st = Path(keep_appimage).stat()
         keep = f"{st.st_size}-{int(st.st_mtime)}"
@@ -2124,7 +2153,7 @@ REPORT_MAX = 25 * 1024 * 1024                     # the whole request
 REPORT_RESERVE = 64 * 1024                        # room kept for the meta part and the part headers
 DESCRIPTION_MAX = 4000
 PENDING_MAX_ATTEMPTS = 3
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "d1reimagined"
+DATA_DIR = d1paths.user_folder(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share", "ProjectTiger/launcher", "d1reimagined")
 PENDING_DIR = DATA_DIR / "pending-reports"
 INSTALL_ID_FILE = DATA_DIR / "install-id.txt"
 REPORT_LOGS = ("emulator.log", "relay.log", "relay.err.log", "responder.log", "responder.err.log", "responder-loopback.log",
@@ -2309,7 +2338,7 @@ def post_report(meta_json, zip_bytes):
         return "too_large", ""
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": "multipart/form-data; boundary=" + boundary, "Accept": "application/json",
-        "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"})
+        "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"})
     try:
         with urllib.request.build_opener(_NoFollow).open(req, timeout=60) as r:
             status, answer = r.status, r.read(100_000)
@@ -2916,7 +2945,16 @@ class Launcher(QMainWindow):
                 pass
         self.setWindowTitle(f"Project Tiger: Native{(' -' + ver) if ver else ''} - Linux")
         self.resize(1200, 780)
-        self.qs = QSettings("d1reimagined", "native-launcher")
+        # Linux: the .conf file is in the config folder, so it goes by that folder's name. macOS keeps its own store: copied over once.
+        org = "ProjectTiger" if sys.platform == "darwin" else d1paths.user_folder(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config").name
+        self.qs = QSettings(org, "native-launcher")
+        if sys.platform == "darwin":
+            old = QSettings("d1reimagined", "native-launcher")
+            for store in (self.qs, old):
+                store.setFallbacksEnabled(False)
+            if not self.qs.allKeys():
+                for key in old.allKeys():
+                    self.qs.setValue(key, old.value(key))
         self.script, self.script_problem = None, ""
         self.ensure_script()
         self.proc = None
@@ -3423,7 +3461,7 @@ class Launcher(QMainWindow):
             self.nf["fps"] = PillChoice([(str(n), str(n)) for n in (30, 60, 72, 120, 144)])
             label_row(form, "Frame rate", self.nf["fps"], "72 is half of a 144 Hz screen: frame generation at 2x fills it evenly.")
             self.nf["fullscreen"] = PillChoice([("Default", ""), ("Windowed", "0"), ("Fullscreen", "1")])
-            label_row(form, "Window", self.nf["fullscreen"], "F11 switches for this session. F10 saves the window mode.")
+            label_row(form, "Window", self.nf["fullscreen"], "The fullscreen key (F11 unless you changed it) switches for this session. The settings panel saves the window mode.")
             self.nf["resolution"] = PillChoice([("1080p (console)", "1080"), ("1440p", "1440"), ("4K", "2160")])
             label_row(form, "Render size", self.nf["resolution"], "What the game draws at, from the next start. Higher sizes need a faster graphics card.")
             self.nf["stats"] = PillChoice([("Off", "0"), ("Frame rate", "1"), ("Full", "2")])
@@ -3452,8 +3490,8 @@ class Launcher(QMainWindow):
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
             cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
                                     "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
-            cl.addWidget(hint_label("These are d1native's own settings, the same as the in-game F10 panel (Video, Audio, Overlay): a change in either "
-                                    "place is saved for both. While the game runs, change them in F10; the game keeps its own copy until it closes."))
+            cl.addWidget(hint_label("These are d1native's own settings, the same as the in-game settings panel (F10 unless you changed it) (Video, Audio, Overlay): a change in either "
+                                    "place is saved for both. While the game runs, change them in that panel; the game keeps its own copy until it closes."))
 
         def controls(cl):
             self.nf["mouse"] = Switch()
@@ -3474,7 +3512,7 @@ class Launcher(QMainWindow):
                 label_row(form, title, e, hint)
             cl.addLayout(form)
             cl.addWidget(hint_label("Keys follow Destiny 2's PC layout (WASD, Space, Shift, Ctrl, R, Q, F, C, 1-3, I, Tab). Change them in the game: "
-                                    "F10 > Controls. A controller works alongside the keyboard and mouse."))
+                                    "its settings panel > Controls. A controller works alongside the keyboard and mouse."))
 
         def servers(cl):
             form = QFormLayout()
@@ -4808,10 +4846,13 @@ class Launcher(QMainWindow):
     def add_desktop_entry(self):
         d = Path.home() / ".local" / "share" / "applications"
         d.mkdir(parents=True, exist_ok=True)
-        entry = d / "d1-reimagined-native.desktop"
+        entry = d / "project-tiger-native.desktop"
         entry.write_text("[Desktop Entry]\nType=Application\nName=Project Tiger: Native\nComment=Destiny 1 launcher (d1native)\n"
                          f"Exec={shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))}\n"
                          f"Icon={mark_file() or 'applications-games'}\nTerminal=false\nCategories=Game;\n")
+        old = d / "d1-reimagined-native.desktop"      # the name before the rename: removed when it is this launcher's
+        if old.is_file() and Path(__file__).name in old.read_text(errors="replace"):
+            old.unlink()
         QMessageBox.information(self, "Application menu", f"Added. It may take a moment to show up in the menu.\n{entry}")
 
     # ---------------------------------------------------------------- the sudo password dialog

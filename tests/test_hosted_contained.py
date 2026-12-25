@@ -253,8 +253,8 @@ class ModeRule(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
         self.appdata = self.tmp / 'localappdata'
-        (self.appdata / 'd1reimagined').mkdir(parents=True)
-        (self.appdata / 'd1reimagined' / 'tester-key.txt').write_text(KEY + '\n')
+        (self.appdata / 'ProjectTiger').mkdir(parents=True)
+        (self.appdata / 'ProjectTiger' / 'tester-key.txt').write_text(KEY + '\n')
         self.lab = self.tmp / 'lab'
         self.lab.mkdir()
         self.game = self.tmp / 'dump'
@@ -561,8 +561,8 @@ class ContainedBoot(BootBase):
         from test_tester_mode import knob_names
         (self.lay.emu / 'shadPS4.exe').write_bytes(Path(self.emu_capable).read_bytes() + knob_names())
         appdata = self.tmp / 'localappdata'
-        (appdata / 'd1reimagined').mkdir(parents=True)
-        (appdata / 'd1reimagined' / 'tester-key.txt').write_text(KEY + '\n')
+        (appdata / 'ProjectTiger').mkdir(parents=True)
+        (appdata / 'ProjectTiger' / 'tester-key.txt').write_text(KEY + '\n')
         settings = self.tmp / 'mode.env'
         for mode in ('hosted', 'local'):
             with self.subTest(mode=mode):
@@ -915,8 +915,8 @@ class SessionExitCodes(unittest.TestCase):
         (self.root / 'tools' / 'ps4_setup' / 'd1-agr-run.ps1').write_text(AGR_STANDIN)
         (self.root / 'tools' / 'ps4_setup' / 'd1-agr-postgame-watch.ps1').write_text('exit 0\n')
         self.appdata = self.tmp / 'localappdata'
-        (self.appdata / 'd1reimagined').mkdir(parents=True)
-        (self.appdata / 'd1reimagined' / 'tester-key.txt').write_text(KEY + '\n')
+        (self.appdata / 'ProjectTiger').mkdir(parents=True)
+        (self.appdata / 'ProjectTiger' / 'tester-key.txt').write_text(KEY + '\n')
         self.game = self.tmp / 'dump'
         self.game.mkdir()
         self.fix = self.tmp / 'fixtures'
@@ -1152,8 +1152,8 @@ class RealChain(BootBase):
         import time
         (self.tmp / 'launcher.env').write_text('D1_SERVERS=hosted' + chr(10))
         appdata = self.tmp / 'localappdata'
-        (appdata / 'd1reimagined').mkdir(parents=True, exist_ok=True)
-        (appdata / 'd1reimagined' / 'tester-key.txt').write_text(KEY + chr(10))
+        (appdata / 'ProjectTiger').mkdir(parents=True, exist_ok=True)
+        (appdata / 'ProjectTiger' / 'tester-key.txt').write_text(KEY + chr(10))
         shutil.copy(self.emu_capable, self.lay.emu / 'shadPS4.exe')
         env = self.lay.env()
         env.update(LOCALAPPDATA=str(appdata), D1_STAGING=str(self.tmp / 'staging'), D1_LAUNCHER_RELAY_URL=SENTINEL, FAKE_MODE=mode,

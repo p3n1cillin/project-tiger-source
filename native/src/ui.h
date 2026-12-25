@@ -4,6 +4,7 @@
 #include "d1.h"
 typedef struct { int x, y, w, h; u64 off; } UiRect;
 int d1_ui_open(void);
+int d1_ui_capturing_hotkey(void);          // the panel waits for a shortcut's new key: it gets the next press
 void d1_ui_toggle(void);
 void d1_ui_mouse_move(float x, float y);  // window pixels
 void d1_ui_mouse_button(int b, int down); // 0 left, 1 right, 2 middle, 3 mouse 4, 4 mouse 5

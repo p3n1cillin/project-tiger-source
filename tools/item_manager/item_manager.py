@@ -45,12 +45,22 @@ REPO = os.path.dirname(os.path.dirname(HERE))  # tools/item_manager -> the repos
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(REPO, "tools", "ps4_setup"))
 import d1paths  # noqa: E402
+import d1_platform  # noqa: E402
 
 
 def _local(*parts):
-    """A folder under the per-user data folder (%LOCALAPPDATA%/d1reimagined), as the store's default."""
-    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, "d1reimagined", *parts)
+    """A folder under the per-user data folder (%LOCALAPPDATA%/ProjectTiger), as the store's default."""
+    base = os.environ.get("LOCALAPPDATA")
+    if base:
+        return os.path.join(d1paths.user_folder(base), *parts)
+    # Linux and macOS: the launcher's data folder. With XDG_DATA_HOME set, what was saved in ~/.local/share before is still found.
+    shares = [os.path.join(os.path.expanduser("~"), ".local", "share")]
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg and os.path.isabs(xdg):  # a relative XDG folder is ignored
+        shares.insert(0, xdg)
+    folders = [os.path.join(d1paths.user_folder(s, "ProjectTiger/launcher", "d1reimagined"), *parts) for s in shares]
+    # The first that really holds it: an empty new folder in one place must not hide the saved copies in the other.
+    return next((f for f in folders if os.path.isdir(f) and os.listdir(f)), folders[0])
 
 
 def _location(name, default=""):
@@ -62,7 +72,7 @@ def _location(name, default=""):
 
 
 SELF_MAGIC = bytes([0x4F, 0x15, 0x3D, 0x1D])  # first bytes of an encrypted SELF, as the dump's eboot.bin is
-RUN_KEYS = ("D1_STORE", "D1_STORE_DIR", "D1_STORE_CONTROL", "D1_PROFILE_PUSH_FILE", "D1_ACCOUNT_PUSH_FILE", "D1_EBOOT", "D1_ORACLE")
+RUN_KEYS = ("D1_STORE", "D1_STORE_DIR", "D1_STORE_CONTROL", "D1_PROFILE_PUSH_FILE", "D1_ACCOUNT_PUSH_FILE", "D1_EBOOT", "D1_ORACLE", "D1_PKGDIR")
 
 
 # Everything this tool downloads or caches: the item database, icons, codec work files, backups.
@@ -191,18 +201,33 @@ def _oracle_path(run=None):
 
 
 ORACLE = _oracle_path()
-# What d1-oracle reads the game's content from: the plain ELF (D1_EBOOT, or what Setup prepared) and the
-# dump's packages/ folder (D1_GAME), unless D1_PKGDIR names it.
+# What d1-oracle reads the game's content from: the plain ELF (D1_EBOOT, or what Setup prepared) and the packages/ folders,
+# as in PATH: D1_PKGDIR, else the dump's own (D1_GAME) and the update's beside it, else what the last run's server used (it may
+# know an update elsewhere; a run of a launcher up to 0.1.39 knew the base alone).
 EBOOT = _eboot()
-_GAME_PKG = os.path.join(_location("game", ""), "packages") if _location("game", "") else ""
-PKGDIR = os.environ.get("D1_PKGDIR") or (_GAME_PKG if _GAME_PKG and os.path.isdir(_GAME_PKG)
-                                         else os.path.join(os.path.dirname(EBOOT), "packages"))
+
+
+def _package_dirs(game):
+    game = game.rstrip("/\\")
+    dirs = [os.path.join(d, "packages") for d in (game, game + "-UPDATE", game + "-patch")] if game else []
+    dirs = [d for d in dirs if os.path.isdir(d)][:2]
+    return dirs[-1] if any(os.pathsep in d for d in dirs) else os.pathsep.join(dirs)
+
+
+def _pkgdir(game, run):
+    found = _package_dirs(game)
+    used = run if run and all(map(os.path.isdir, run.split(os.pathsep))) else ""
+    return used if used.count(os.pathsep) > found.count(os.pathsep) or not found else found
+
+
+PKGDIR = (os.environ.get("D1_PKGDIR") or _pkgdir(_location("game"), _run_files().get("D1_PKGDIR"))
+          or os.path.join(os.path.dirname(EBOOT), "packages"))
 # The responder's player store and its control and push files: set these to the values the
 # responder runs with (D1_STORE_DIR, D1_STORE_CONTROL, D1_PROFILE_PUSH_FILE), or leave them to be
 # found from the newest run folder.
 # A run that names no folder saves where the responder does by default (player_store.rs default_dir).
 STORE_DIR = os.environ.get("D1_STORE_DIR") or (
-    _local("player-store") if os.name == "nt" else os.path.join(os.path.expanduser("~"), ".d1reimagined", "player-store"))
+    _local("player-store") if os.name == "nt" else str(d1paths.user_folder(os.path.expanduser("~"), ".project-tiger", ".d1reimagined") / "player-store"))
 CONTROL = os.environ.get("D1_STORE_CONTROL", "")
 PUSH = os.environ.get("D1_PROFILE_PUSH_FILE", "")
 _INITIAL_STORE_DIR, _INITIAL_CONTROL, _INITIAL_PUSH = STORE_DIR, CONTROL, PUSH
@@ -270,6 +295,8 @@ def _exact_files():
     out = [_control_path(), push]
     if push:
         out += [push + ".tmp", os.path.splitext(push)[0] + ".item", os.path.splitext(push)[0] + ".soid"]
+    if out[0]:
+        out.append(os.path.splitext(out[0])[0] + ".back")  # withdraw()
     return [p for p in out if p]
 
 
@@ -712,6 +739,38 @@ def encode(tag, obj, name):
 # ── tables ──────────────────────────────────────────────────────────────────────────────────
 MANIFEST = os.environ.get("D1_DIM_MANIFEST_DIR", os.path.join(DATA, "manifest"))
 ICONS = os.path.join(DATA, "icons")
+# TIM (Destiny Item Manager, patched), built by tools/tim/build.py; served under /tim/ when the folder is there.
+# A release has it beside this file.
+TIM_DIR = os.environ.get("D1_TIM_DIR") or os.path.join(HERE if os.path.isdir(os.path.join(HERE, "tim")) else DATA, "tim")
+TIM_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+             ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".wasm": "application/wasm", ".svg": "image/svg+xml",
+             ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2"}
+# The page may only talk to and load from the address it came from.
+TIM_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
+           "connect-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+_TIM_MANIFEST = re.compile(r"/data/d1/manifests/d1-manifest-(base|strings-[a-z-]{2,5})\.json")
+
+
+def tim_file(path):
+    """(file, content type, extra headers) for a /tim/ page file or the definitions it asks for, or None."""
+    path = path.split("?", 1)[0]
+    found = _TIM_MANIFEST.fullmatch(path)
+    if found and os.path.isdir(TIM_DIR):  # the English strings stand in for the languages that are not downloaded
+        name = "base" if found[1] == "base" else "strings-en"
+        return os.path.join(MANIFEST, f"d1-manifest-{name}.json.gz"), "application/json", {"Content-Encoding": "gzip"}
+    if not (path == "/tim" or path.startswith("/tim/")) or not os.path.isfile(os.path.join(TIM_DIR, "index.html")):
+        return None
+    parts = [p for p in path[4:].split("/") if p]
+    if any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.\-]*", p) for p in parts):
+        return None
+    file = os.path.join(TIM_DIR, *parts)
+    if not os.path.isfile(file):
+        if parts and "." in parts[-1]:
+            return None
+        file = os.path.join(TIM_DIR, "index.html")  # the page's own routes
+    return file, TIM_TYPES.get(os.path.splitext(file)[1].lower(), "application/octet-stream"), {"Content-Security-Policy": TIM_CSP}
+
+
 DAMAGE = {1: "Kinetic", 2: "Arc", 3: "Solar", 4: "Void"}
 # Stats shown on the detail panel, in this order when the item has them.
 SHOWN_STATS = ["Attack", "Defense", "Light", "Impact", "Rate of Fire", "Range", "Stability", "Reload", "Magazine",
@@ -803,6 +862,9 @@ def reload_items():
 # the letters it always showed; a failed name or an unreachable site is not asked again for a while.
 ICON_NAME = re.compile(r"^[A-Za-z0-9_.\-]{1,80}\.(png|jpg)$")
 _ICON_NET = {"ip": None, "down_until": 0.0, "missing": {}, "lock": threading.Lock(), "slots": threading.BoundedSemaphore(4)}
+# The few pictures the public item data keeps outside icon_net.ICON_DIR: currencies and damage types.
+ICON_ELSEWHERE = dict.fromkeys(("glimmer.png", "silver.png", "legendarymark.png"), "/img/destiny_content/items/") | dict.fromkeys(
+    ("kinetic.png", "arc.png", "thermal.png", "void.png"), "/img/destiny_content/damage_types/")
 ICON_RETRY_SECONDS = 300
 ICON_OFFLINE_SECONDS = 60
 
@@ -828,7 +890,7 @@ def lazy_icon(name):
             os.makedirs(ICONS, exist_ok=True)
             conn = icon_net.Connection(net["ip"], timeout=15)
             try:
-                status = icon_net.get_icon(conn, icon_net.ICON_DIR + name, path)
+                status = icon_net.get_icon(conn, ICON_ELSEWHERE.get(name, icon_net.ICON_DIR) + name, path)
             finally:
                 conn.close()
         except (OSError, http.client.HTTPException):
@@ -1133,6 +1195,28 @@ def control(command):
     return {"ok": True, "message": f"{command}: written; the servers will apply it within a few seconds"}
 
 
+def withdraw(command):
+    """Takes `command` back when the responder has not read it, so that it can't run later; True when it was still
+    there. The game's own lines in that file (rewards, checkpoints) stay: they are written once."""
+    ctrl = _control_path()
+    mine = os.path.splitext(ctrl)[0] + ".back"
+    try:
+        os.replace(ctrl, W(mine))
+    except OSError:
+        return False
+    time.sleep(0.05)  # whoever had the file open finishes its line, as the server waits when it takes the file
+    with open(mine, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    found = command in lines
+    if found:
+        lines.remove(command)
+    if lines:
+        with open(W(ctrl), "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    os.remove(mine)
+    return found
+
+
 def name_file():
     return os.path.join(_store_dir(), "guardian-name.json")
 
@@ -1310,7 +1394,7 @@ PLAYER_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,16}$")
 
 def launcher_env():
     base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
-    return os.path.join(base, "d1reimagined", "launcher.env")
+    return str(d1paths.user_folder(base) / "launcher.env")
 
 
 def get_player_name():
@@ -2231,12 +2315,14 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
-    def _send(self, code, body, kind="application/json"):
+    def _send(self, code, body, kind="application/json", headers=()):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(data)))
         self.send_header("Cache-Control", "no-store")
+        for name, value in dict(headers).items():
+            self.send_header(name, value)
         self.end_headers()
         self.wfile.write(data)
 
@@ -2311,6 +2397,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "no icon"})
                 with open(path, "rb") as f:
                     return self._send(200, f.read(), "image/png" if name.endswith(".png") else "image/jpeg")
+            page = tim_file(self.path)
+            if page and os.path.isfile(page[0]):
+                with open(page[0], "rb") as f:
+                    return self._send(200, f.read(), page[1], page[2])
+            if d1_platform.handles(self.path):
+                with LOCK:
+                    out = d1_platform.get(sys.modules[__name__], self.path)
+                return self._send(200, out)
             if self.path == "/api/items":
                 # An icon not yet on disk is fetched when the page asks for it (lazy_icon); the page
                 # shows the item's letters if that fails.
@@ -2331,7 +2425,7 @@ class Handler(BaseHTTPRequestHandler):
                     out = talent_grid(slot)
                 return self._send(200, out)
             if self.path == "/api/status":
-                return self._send(200, dict(NAMES_STATUS, items=len(ITEMS), hosted=HOSTED,
+                return self._send(200, dict(NAMES_STATUS, items=len(ITEMS), hosted=HOSTED, tim=tim_file("/tim/") is not None,
                                             disabled=list(HOSTED_DISABLED) if HOSTED else []))
             if self.path == "/api/guardians":
                 return self._send(200, saved_guardians())
@@ -2375,7 +2469,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._send(400, {"ok": False, "error": "bad request"})
             with LOCK:
-                out = self._route(body)
+                out = d1_platform.post(sys.modules[__name__], self.path, body) if d1_platform.handles(self.path) else self._route(body)
             if out is None:
                 return self._send(404, {"error": "not found"})
             self._send(200, out)

@@ -55,14 +55,21 @@ enum {
     D1_KEY_SWORD_LIGHT = 35,
     D1_KEY_SWORD_HEAVY = 36,
     D1_KEY_SWORD_BLOCK = 37,
-    D1_NACT            = 38,
+    // shortcuts (F10 > Controls > Shortcuts): not pad buttons, a context of their own, saved in settings.ini only
+    D1_KEY_TELEPORT      = 38,
+    D1_KEY_PANEL         = 39,
+    D1_KEY_FULLSCREEN    = 40,
+    D1_KEY_SCREENSHOT    = 41,
+    D1_KEY_INVITE_JOIN   = 42,
+    D1_KEY_INVITE_IGNORE = 43,
+    D1_NACT              = 44,
 };
 
 enum { AX_NONE, AX_LX, AX_LY, AX_RX, AX_RY };
-enum { D1_CTX_FOOT = 1, D1_CTX_VEH = 2, D1_CTX_SWORD = 4 };
+enum { D1_CTX_FOOT = 1, D1_CTX_VEH = 2, D1_CTX_SWORD = 4, D1_CTX_HOT = 8 };
 typedef struct {
     const char* name;
-    const char* cvar;  // Destiny 2 cvars.xml <namespace name="key_bindings"> cvar name
+    const char* cvar;  // Destiny 2 cvars.xml <namespace name="key_bindings"> cvar name (NULL: a shortcut, not in that file)
     u32 buttons;       // PS4 pad bits
     int axis, dir;     // stick and direction (-1 / +1)
     u16 def[2];        // default bind codes (SDL scancodes or D1_BIND_*, 0 = unused)
@@ -74,8 +81,10 @@ enum { SPARE_L2, SPARE_R2, SPARE_TRIANGLE };
 u16 d1_spare_key(int button);  // a key for a pad button that may have none (L2 and R2: in menus only); 0 when it is taken
 
 typedef struct {
-    int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: 0 off, else on (D1_FPS_GUARD, d1rate.c)
+    int fps, fps_guard;           // frame rate (-1 not set, 0 "Max" with interpolation); guard: 0 to 2 (D1_FPS_GUARD, d1rate.c)
     int interp;                   // interpolated rendering (d1interp.c), taken at start
+    int pace;                     // frame pacing: 0 off, 1 early, 2 deadline, 3 adaptive (D1_PRESENT_PACE, d1rate.c), taken at start
+    int mouse_refresh;            // read the mouse again just before drawing (D1_MOUSE_REFRESH, d1interp.c), taken at start
     int fullscreen;               // -1 follows the launcher's window mode
     float teleport_distance;      // F10 > Tester, metres
     int resolution;               // height the game renders at: 1080, 1440 or 2160; taken at start (see d1_settings_resolution)
@@ -106,6 +115,9 @@ const char* d1_cvar_key_token(u16 code);
 void d1_settings_default_keys(void);
 void d1_settings_default_mouse(void);
 int d1_key_moves(u16 code);                     // 1 when the key moves the player
+// the shortcut a key does now (D1_KEY_PANEL, TELEPORT, FULLSCREEN, SCREENSHOT), or -1. It does only that: the
+// game's actions don't see the key. The teleport's key is one only while the teleport is on.
+int d1_hotkey(u16 code, int teleport_on);
 void d1_keys_follow(void);                      // fills the keys of the actions not set by the player
 void d1_keys_bind(int act, int slot, u16 code); // F10: binds (0: clears) a slot
 void d1_settings_prompts_chosen(void);  // g_set.prompts was picked in F10: saved, whatever the launcher made of it

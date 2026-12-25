@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -122,7 +122,7 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
                     onChange={(e) => onAction({ type: "tools/teleport", payload: { enabled: e.target.checked } })}
                     className="h-4 w-4 accent-[#d7b56d]"
                   />
-                  F10 test teleport
+                  Test teleport ({info.teleportKey})
                 </label>
                 <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Open item manager</Button>
               </div>

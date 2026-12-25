@@ -12,9 +12,9 @@
     bin/pwsh/ (the official portable PowerShell 7 zip, pinned below; its LICENSE.txt and ThirdPartyNotices.txt stay)
     bin/python/ (the official python.org Windows embeddable zip, pinned below; its LICENSE.txt stays): runs the item
       manager (tools/item_manager) for the launcher's "Items (This PC)" button, so a tester installs no Python
+    tools/item_manager/tim/ (TIM, the built page of tools/tim/build.py; with -TimPage)
     RELEASE.txt, SHA256SUMS.txt (hashes of the bundled files)
-  Publish the ZIP and the separate SHA256SUMS.txt beside it: both assets, every release. (0.1.11 to 0.1.15 also
-  carried a copy named D1Reimagined-tester-<version>.zip for launchers 0.1.14 and older; retired at 0.1.16.) This second file contains the ZIP's hash for the
+  Publish the ZIP and the separate SHA256SUMS.txt beside it: both assets, every release. This second file contains the ZIP's hash for the
   launcher's updater. Use a separate -Out directory for each release. A test pin uses SHA256SUMS-TESTPIN.txt.
   -PwshZip must be the official PowerShell-<version>-win-x64.zip: its SHA-256 is pinned in this script and any other
   file is refused. The pinned zip is exempt from the name, folder and size rules; everything else is not.
@@ -46,6 +46,8 @@ param(
     # OpenSSL comes from the pinned Python zip above (python.org's libssl-3.dll and libcrypto-3.dll). Both parameters, or neither.
     [string]$NativeExe,
     [string]$SdlZip,
+    # Optional: TIM, the page tools/tim/build.py writes; it goes in tools/item_manager/tim/, where the item manager looks for it.
+    [string]$TimPage,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{7,40}$')][string]$ForkCommit,
     [string]$Out = (Join-Path (Get-Location) 'dist'),
     [string]$Repo = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
@@ -174,6 +176,14 @@ if ($emuUnexpected) { Fail "unexpected file in the emulator folder: $($emuUnexpe
 $emuExtra = @($emuAll | Where-Object { $_.Name -ne 'shadPS4.exe' } | ForEach-Object {
     [pscustomobject]@{ Path = "bin/shadPS4/$($_.Name)"; Size = $_.Length; Source = $_.FullName } })
 
+# TIM's files go the same way as the emulator's: under the same name and size rules, and listed in SHA256SUMS.txt.
+if ($TimPage) {
+    foreach ($need in 'index.html', 'LICENSE.txt', 'THIRD-PARTY-LICENSES.txt') { if (-not (Test-Path -LiteralPath (Join-Path $TimPage $need) -PathType Leaf)) { Fail "the TIM page has no ${need}: $TimPage" } }
+    $timRoot = (Resolve-Path -LiteralPath $TimPage).Path
+    $emuExtra += @(Get-ChildItem -LiteralPath $timRoot -Recurse -File -Name | ForEach-Object {
+        [pscustomobject]@{ Path = 'tools/item_manager/tim/' + ($_ -replace '\\', '/'); Size = (Get-Item -LiteralPath (Join-Path $timRoot $_)).Length; Source = (Join-Path $timRoot $_) } })
+}
+
 # The repository snapshot, listed from the commit itself.
 $tree = (Invoke-Git ls-tree -r -l -z $Commit) -join ''
 $repoEntries = foreach ($rec in ($tree -split "`0" | Where-Object { $_ })) {
@@ -268,6 +278,7 @@ try {
         "Bundled PowerShell $($Pwsh.Version) in bin/pwsh/ (the official portable zip, SHA-256 $($Pwsh.Sha256)). Licence: MIT; bin/pwsh/LICENSE.txt and bin/pwsh/ThirdPartyNotices.txt are its own. Source: https://github.com/PowerShell/PowerShell/releases/tag/v$($Pwsh.Version)"
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
         if ($NativeExe) { "Native bundle (optional) in bin/native/: d1native (native/, GPL-2.0-or-later) as shadPS4.exe, SDL3 $($Sdl.Version) (the official libsdl-org zip, SHA-256 $($Sdl.Sha256); zlib licence, bin/native/LICENSE.txt), and OpenSSL's libssl-3.dll and libcrypto-3.dll from the bundled Python (Apache-2.0)." }
+        if ($TimPage) { 'TIM, the Tiger Item Manager, in tools/item_manager/tim/: Destiny Item Manager (https://github.com/DestinyItemManager/DIM, MIT) at the commit pinned in tools/tim/build.py, with tools/tim/tim.patch. Its licences are beside it.' }
         ''
         $Licence
         'Bring your own game: this release contains no game files, keys or captures. You need your own legally obtained dump of Destiny for PS4 at build 56578 (CUSA00219 is the confirmed region; setup accepts any known region whose executable is that build). See docs/TESTING.md.'
@@ -287,8 +298,6 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, $archiveTemp, [IO.Compression.CompressionLevel]::Optimal, $false)
     $zipSha = (Get-FileHash -LiteralPath $archiveTemp -Algorithm SHA256).Hash.ToLowerInvariant()
     $sumsText = "$zipSha  $zipName`n"
-    # The legacy copy D1Reimagined-tester-<version>.zip (for launchers 0.1.14 and older) was retired at 0.1.16 by the
-    # owner: one name only. A launcher that old is updated once by hand from the site.
     [IO.File]::WriteAllText($zipSumsTemp, $sumsText, $utf8)
     [IO.File]::Move($archiveTemp, $zip, $true)
     [IO.File]::Move($zipSumsTemp, $zipSums, $true)

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Implementation of the typed JSON bridge codec (see d1l/ui_bridge.h).
@@ -307,6 +307,7 @@ std::string encodeInfoMessage(const InfoSnapshot& info) {
     payload["status"] = Json::string(sanitizeBridgeText(info.status));
     payload["news"] = Json::string(sanitizeBridgeText(info.news));
     payload["teleport"] = Json::boolean(info.teleport);
+    payload["teleportKey"] = Json::string(sanitizeBridgeText(info.teleportKey));
     payload["language"] = Json::number(info.language);
     payload["setup"] = Json::string(sanitizeBridgeText(info.setup));
     payload["setupState"] = Json::string(sanitizeBridgeText(info.setupState));
@@ -402,8 +403,9 @@ std::string encodeKeysMessage(const std::map<std::string, std::string>& keys, bo
         Json one = Json::object();
         one["id"] = Json::string(a.id);
         one["label"] = Json::string(a.label);
-        one["key"] = Json::string(it != keys.end() && bindableKey(it->second) ? it->second : std::string(a.defaultKey));
+        one["key"] = Json::string(it != keys.end() && bindableFor(a, it->second) ? it->second : std::string(a.defaultKey));
         one["defaultKey"] = Json::string(a.defaultKey);
+        one["shortcut"] = Json::boolean(isShortcut(a));
         list += (list.size() > 1 ? "," : "") + one.dump(0);
     }
     Json actions;
@@ -411,6 +413,7 @@ std::string encodeKeysMessage(const std::map<std::string, std::string>& keys, bo
     Json::parse(list + "]", actions, ignored);
     Json names = Json::object();
     for (const std::string& k : bindableKeys()) names[k] = Json::string(keyLabel(k));
+    names[kUnmapped] = Json::string(keyLabel(kUnmapped));
     Json payload = Json::object();
     payload["actions"] = std::move(actions);
     payload["names"] = std::move(names);
@@ -706,7 +709,7 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         const Json* keys = payload ? payload->find("keys") : nullptr;
         for (const BindAction& a : bindActions()) {
             const Json* key = keys && keys->isObject() ? keys->find(a.id) : nullptr;
-            if (!key || !key->isString() || !bindableKey(key->asString())) {
+            if (!key || !key->isString() || !bindableFor(a, key->asString())) {
                 act.keys.clear();
                 act.error = "settings/save-keys requires a key that can be bound for every action";
                 return act;
