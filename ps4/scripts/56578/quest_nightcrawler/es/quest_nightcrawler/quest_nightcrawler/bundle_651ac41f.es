@@ -250,6 +250,7 @@ script sc_strength():
     sq_strength_trans.set_task("0xE60B0F71")  # ours (name match)
     carry_mark(sq_strength_trans)
     sq_strength_trans.place()
+    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_strength_wave1])
     sleep_until(squads_dead([sq_strength_trans], []))
     sleep_until(squads_dead([sq_strength_wave1], []))

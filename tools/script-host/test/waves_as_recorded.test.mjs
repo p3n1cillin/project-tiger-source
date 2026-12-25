@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { applyRows, applyWaves, locate, mostStanding, parse, rows, scriptDir } from "../tools/strike-gen/waves.mjs";
+import { applyRows, applyWaves, locate, mostStanding, parse, rows, scriptDir, spacing } from "../tools/strike-gen/waves.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
@@ -37,6 +37,7 @@ const LEFT = new Set([
   "arena: a squad is used in an earlier round, its recorded birth is that one",
   "raid scripts changed on another branch", // moon_raid_1, raid_promise
   "the recording does not show the group's arrival", // no time to follow
+  "the recording shows another order or time than together",
 ]);
 
 const read = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
@@ -148,6 +149,23 @@ script sc_fight():
     assert.ok(out.includes("    place_group([sq_c])\n    sleep_until(group_dead([sq_a]))"), out);
     // a wait on another group is a step: nothing moves
     assert.equal(applyRows(text("sq_other"), row).text, text("sq_other"));
+  });
+
+  it("a row recorded arriving one after the other has that spacing in front of it", () => {
+    const bad = placed.filter(({ r, items }) => r.how === "together" && r.seconds && items).flatMap(({ r, name, items }) => {
+      const p = items.findIndex((it) => it.kind === "place" && it.squads.includes(r.later));
+      const n = spacing(items, r.earlier, p);
+      return n >= r.seconds ? [] : [`${name}: ${n} s of ${r.seconds}`];
+    });
+    assert.deepEqual(bad, []);
+  });
+
+  it("the Kraken swarm arrives one by one: the dialogue waiting on its 13th squad comes about 12 s in", () => {
+    const { items } = placed.find(({ r }) => r.world === "mission_destroyer" && r.later === "swarm_s13_squad");
+    const at = (squad) => items.findIndex((it) => it.kind === "place" && it.squads.includes(squad));
+    const between = items.slice(at("swarm_s01_squad"), at("swarm_s13_squad"));
+    assert.equal(between.reduce((n, it) => n + (it.gap ?? 0), 0), 12);
+    assert.ok(!between.some((it) => it.kind === "wait"));
   });
 
   it("applying the rows again changes nothing", () => {

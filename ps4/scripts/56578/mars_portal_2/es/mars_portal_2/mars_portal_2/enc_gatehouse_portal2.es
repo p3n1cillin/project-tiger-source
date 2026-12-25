@@ -202,11 +202,14 @@ def begin_cave():
 
 script sc_cave():
     place_group([sq_cave_entry_left_anchor, sq_cave_entry_left_support1])
-    place_group([sq_cave_entry_center_anchor, sq_cave_entry_center_support2])
+    place_group([sq_cave_entry_center_anchor])
+    sleep(2)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_cave_entry_center_support2])
     place_group([sq_cave_entry_center_support1])
     sleep_until(group_dead([sq_cave_entry_left_anchor, sq_cave_entry_left_support1]))
     sleep_until(group_dead([sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2]))
     place_group([sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_cave_platform_left_support1])
     sleep_until(group_dead([sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2]))
     place_group([sq_cave_platform_left_anchor])

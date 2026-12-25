@@ -282,7 +282,11 @@ script sc_staging():
     fight([sq_staging_anchor1, sq_staging_support1])
     fight([sq_staging_support2, sq_staging_support3])
     place_group([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center])
-    place_group([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right])
+    place_group([sq_tank_taken_middle_back_right])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_tank_taken_middle_left])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_tank_taken_middle_back])
     sleep_until(group_dead([sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center]))
     sleep_until(group_dead([sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right]))
     staging_done = true

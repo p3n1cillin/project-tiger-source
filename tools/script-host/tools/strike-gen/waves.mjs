@@ -8,7 +8,7 @@
 // time limit on them where the row says so). No wait is removed or weakened,
 // and a placement never crosses a trigger, door, objective, flag, dialogue or area wait. A row whose `left` column names a reason is not followed; `most` is how many squads a followed row's block may have standing
 // at once. Whether a row is already applied
-// is read from the script itself. Ours: the 2 that are "few". Each generator calls applyWaves() after writing; running it again changes nothing (hand-written worlds too).
+// is read from the script itself. A "together" row's `seconds` is the spacing of the two in the recording: a sleep in front of the later squad. Ours: the 2 that are "few". Each generator calls applyWaves() after writing; running it again changes nothing (hand-written worlds too).
 // test/waves_as_recorded.test.mjs walks every row.
 
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -20,6 +20,9 @@ const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.me
 const DATA = fileURLToPath(new URL("waves.tsv", import.meta.url));
 const ORDER = ["together", "time", "few_left", "trigger"];
 const RECORDED = "read from recordings of the original";
+// a recording that has the two arrive one after the other: the sleep between them (not a step), with a way out past the wave window of 3 s
+const SPACING = "the spacing of one recording";
+const WINDOW = 3;
 
 export function rows(file = DATA) {
   return readFileSync(file, "utf8").split(/\r?\n/).filter((l) => l && !l.startsWith("#")).slice(1).map((l) => {
@@ -69,6 +72,8 @@ function classify(lines, arrays) {
   }
   const unit = UNIT.exec(code);
   if (unit) return [item("place", [unit[1] ?? unit[2]], { unit: unit[1] ?? unit[2] })];
+  const gap = lines[at].includes(SPACING) && /^sleep(?:\(|_until_timeout\(.*, )([\d.]+)\)$/.exec(code);
+  if (gap) return [item("note", [], { gap: Number(gap[1]) })];
   const dead = /(?:squads_dead|group_dead|arrays_dead)\(((?:[^()]|\([^()]*\))*)\)/g;
   m = /^sleep_until(_timeout)?\((.*)\)$/.exec(code);
   if (m) {
@@ -176,6 +181,7 @@ export function emit(parsed, text) {
         out.push(...(next.lines ?? []).filter((l) => /^\s*#/.test(l) && !comments.includes(l)), `    ${call("fight", it.squads)}`);
         i++;
       } else if (it.kind === "place") out.push(`    ${place(it.squads)}`);
+      else if (it.gap) out.push(`    ${it.gap > WINDOW ? `sleep_until_timeout(${dead(it.earlier)}, ${it.gap})` : `sleep(${it.gap})`}  # ${RECORDED}: ${SPACING}`);
       else if (it.kind === "wait") out.push(`    sleep_until(${dead(it.squads)})`);
       else if (it.how === "few_left") {
         const [a, g] = lists(it.squads, arrays);
@@ -316,7 +322,55 @@ export function applyItems(items, list, script) {
       low ||= first.r.how === "few_left";
     }
   }
+  const spaced = space(items, list.filter((r) => r.how === "together" && r.seconds && !why.get(r)));
+  if (spaced) {
+    items = spaced;
+    changed = true;
+  }
   return { items, why, changed, low };
+}
+
+// seconds of spacing between the last placement of `squads` in front of the item at p, and it
+export function spacing(items, squads, p) {
+  let n = 0;
+  for (let i = p - 1; i >= 0 && !(items[i].kind === "place" && items[i].squads.some((s) => squads.includes(s))); i--) n += items[i].gap ?? 0;
+  return n;
+}
+
+// Puts the recorded spacing in front of the later squads of "together" rows, a placement's squads in the order they are due. Returns the new
+// items, or null when every one stands.
+function space(items, list) {
+  const out = [...items];
+  let changed = false;
+  for (let p = 0; p < out.length; p++) {
+    const P = out[p];
+    if (P.kind !== "place") continue;
+    const own = (s) => list.find((r) => r.later === s);
+    // seconds still to wait before a squad of P
+    const due = (s) => {
+      const r = own(s);
+      if (!r) return 0;
+      const here = r.earlier.filter((e) => e !== s && P.squads.includes(e));
+      return here.length ? r.seconds + Math.max(...here.map(due)) : Math.max(0, r.seconds - spacing(out, r.earlier, p));
+    };
+    const at = P.squads.map(due);
+    if (P.unit) at.fill(Math.max(...at));
+    if (!at.some(Boolean)) continue;
+    const parts = [];
+    let from = 0;
+    for (const v of [...new Set(at)].sort((a, b) => a - b)) {
+      const squads = P.squads.filter((s, i) => at[i] === v);
+      if (v) parts.push({ kind: "note", gap: v - from, earlier: own(P.squads[at.indexOf(v)])?.earlier ?? list.find((r) => squads.includes(r.later)).earlier, squads: [], changed: true });
+      parts.push(squads.length === P.squads.length ? P : { kind: "place", squads, changed: true });
+      from = v;
+    }
+    // a fight() taken apart keeps its comment once
+    if (parts[0] !== P && P.pair && out[p + 1]?.pair === P.pair) out[p + 1] = { ...out[p + 1], lines: [] };
+    out.splice(p, 1, ...parts);
+    p += parts.length - 1;
+    changed = true;
+  }
+  return changed ? out : null;
 }
 
 // the most squads a block's items have standing at once: placed and not yet waited for in full

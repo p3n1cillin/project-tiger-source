@@ -122,7 +122,10 @@ def begin_back():
 
 script sc_back():
     place_group([sq_back_anchor_ledge, sq_back_ledge])
-    place_group([sq_back_anchor_bottom, sq_back_bottom])
+    sleep_until_timeout(group_dead([sq_back_anchor_ledge, sq_back_ledge]), 15)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_back_anchor_bottom])
+    sleep_until_timeout(group_dead([sq_back_anchor_ledge, sq_back_ledge]), 5)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_back_bottom])
     sleep_until(group_dead([sq_back_anchor_ledge, sq_back_ledge]))
     sleep_until(group_dead([sq_back_anchor_bottom, sq_back_bottom]))
     place_group([sq_center, sq_mid_snipers])
