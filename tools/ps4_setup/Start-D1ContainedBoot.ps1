@@ -953,7 +953,7 @@ if ($NoServers) {
     if ($Tester) {
         $pk = @(@($(if ($dumpInfo.Base) { $dumpInfo.Base } else { Get-D1Path Game }), $dumpInfo.Update) | Where-Object { $_ } |
             ForEach-Object { Join-Path $_ 'packages' } | Where-Object { Test-Path -LiteralPath $_ })
-        if ($pk) { $serverEnv['D1_PKGDIR'] = $pk -join ';' }
+        if ($pk) { $serverEnv['D1_PKGDIR'] = if ("$pk" -match ';') { $pk[-1] } else { $pk -join ';' } }  # a ";" in a folder's name: one folder
     }
     if ($ActivityHost) {
         $serverEnv['D1_ACTIVITY_HOST'] = '1'

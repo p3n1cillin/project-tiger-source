@@ -234,12 +234,15 @@ class Parity(unittest.TestCase):
             (game / "packages").mkdir(parents=True)
             for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
                 body = re.search(r"^package_dirs\(\) \{.*?^\}", read(path), re.M | re.S).group(0)
-                def ask():
+                def ask(more=""):
                     return subprocess.run(["bash", "-euc", body + "\npackage_dirs"], capture_output=True, text=True, check=True,
-                                          env={**os.environ, "D1_GAME": str(game), "D1_UPDATE": f"{game}-UPDATE"}).stdout
+                                          env={**os.environ, "D1_GAME": str(game), "D1_UPDATE": f"{game}-UPDATE{more}"}).stdout
                 self.assertEqual(ask(), f"{game}/packages", path)
                 (Path(f"{game}-UPDATE") / "packages").mkdir(parents=True)
                 self.assertEqual(ask(), f"{game}/packages:{game}-UPDATE/packages", path)
+                Path(f"{game}-UPDATE").rename(f"{game}-UPDATE:2")
+                self.assertEqual(ask(":2"), f"{game}-UPDATE:2/packages", path)
+                Path(f"{game}-UPDATE:2").rename(f"{game}-UPDATE")
                 shutil.rmtree(f"{game}-UPDATE")
 
     def test_platform_entrypoints(self):

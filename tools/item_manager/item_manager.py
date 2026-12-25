@@ -192,17 +192,25 @@ def _oracle_path(run=None):
 
 ORACLE = _oracle_path()
 # What d1-oracle reads the game's content from: the plain ELF (D1_EBOOT, or what Setup prepared) and the packages/ folders,
-# as in PATH: D1_PKGDIR, else what the last run's server used, else the dump's own (D1_GAME) and those of the update beside it.
+# as in PATH: D1_PKGDIR, else the dump's own (D1_GAME) and the update's beside it, else what the last run's server used (it may
+# know an update elsewhere; a run of a launcher up to 0.1.39 knew the base alone).
 EBOOT = _eboot()
 
 
 def _package_dirs(game):
     game = game.rstrip("/\\")
     dirs = [os.path.join(d, "packages") for d in (game, game + "-UPDATE", game + "-patch")] if game else []
-    return os.pathsep.join([d for d in dirs if os.path.isdir(d)][:2])
+    dirs = [d for d in dirs if os.path.isdir(d)][:2]
+    return dirs[-1] if any(os.pathsep in d for d in dirs) else os.pathsep.join(dirs)
 
 
-PKGDIR = (os.environ.get("D1_PKGDIR") or _run_files().get("D1_PKGDIR") or _package_dirs(_location("game"))
+def _pkgdir(game, run):
+    found = _package_dirs(game)
+    used = run if run and all(map(os.path.isdir, run.split(os.pathsep))) else ""
+    return used if used.count(os.pathsep) > found.count(os.pathsep) or not found else found
+
+
+PKGDIR = (os.environ.get("D1_PKGDIR") or _pkgdir(_location("game"), _run_files().get("D1_PKGDIR"))
           or os.path.join(os.path.dirname(EBOOT), "packages"))
 # The responder's player store and its control and push files: set these to the values the
 # responder runs with (D1_STORE_DIR, D1_STORE_CONTROL, D1_PROFILE_PUSH_FILE), or leave them to be

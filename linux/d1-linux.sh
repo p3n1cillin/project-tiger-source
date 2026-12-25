@@ -120,7 +120,8 @@ D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
 package_dirs() {
     local d out=""
     for d in ${D1_GAME:+"$D1_GAME/packages"} ${D1_UPDATE:+"$D1_UPDATE/packages"}; do
-        [[ -d "$d" ]] && out+="${out:+:}$d"
+        [[ -d "$d" ]] || continue
+        if [[ "$out$d" == *:* ]]; then out="$d"; else out+="${out:+:}$d"; fi  # a ":" in a folder's name: one folder, the update's
     done
     printf '%s' "$out"
 }
