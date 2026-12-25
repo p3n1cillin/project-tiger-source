@@ -161,6 +161,15 @@ int main(void) {
     assert(!d1clock_span(&c, 0, clk.tick, &sec));
     set_rate(60);  // not a change
     assert(!c.n);
+    // a looping clip at 30 is the game's own remainder; at 60 it plays its whole length
+    for (int32_t frames = 1; frames <= 45; frames += 11) {
+        for (int32_t t = 0; t < 20000; t++) {
+            start(30, t);
+            assert(d1clock_clip(&c, &clk, frames, 30) == (float)(t % frames));
+            start(60, 2 * t);
+            assert(near_(d1clock_clip(&c, &clk, frames, 60) / 60, (t % frames) / 30.0));
+        }
+    }
 
     // 60 -> 30 -> 144 -> 60: the time of day and a timer's progress don't move
     start(60, 0);
