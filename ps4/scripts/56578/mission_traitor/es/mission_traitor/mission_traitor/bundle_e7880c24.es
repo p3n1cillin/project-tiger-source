@@ -9,6 +9,8 @@
 static_array<object, 7> candy_dynamic_objects
 
 # objects a recording of the original has from the moment the area loads: made when it first does
+object o_vex_network_block_a
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     candy_dynamic_objects[0].create()
     candy_dynamic_objects[1].create()
@@ -17,6 +19,7 @@ def make_area():
     candy_dynamic_objects[4].create()
     candy_dynamic_objects[5].create()
     candy_dynamic_objects[6].create()
+    o_vex_network_block_a.create()
 
 @startup()
 script sc_area():

@@ -9,6 +9,8 @@
 static_array<object, 10> can_dynamics
 
 # objects a recording of the original has from the moment the area loads: made when it first does
+object o_vex_block_network_a
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     can_dynamics[0].create()
     can_dynamics[1].create()
@@ -20,6 +22,7 @@ def make_area():
     can_dynamics[7].create()
     can_dynamics[8].create()
     can_dynamics[9].create()
+    o_vex_block_network_a.create()
 
 @startup()
 script sc_area():

@@ -11,6 +11,7 @@
 @activity_bundle(0xe7880c24)
 act_venus_m07_northern_tides_interact pf_vex_node01
 static_array<object, 7> candy_dynamic_objects
+object o_vex_network_block_a
 encounter_handle bundle_3854b365  # recorded sequences
 
 def arm_squad(sq):
@@ -83,6 +84,7 @@ def make_area():
     candy_dynamic_objects[4].create()
     candy_dynamic_objects[5].create()
     candy_dynamic_objects[6].create()
+    o_vex_network_block_a.create()
 
 @startup()
 script sc_area():

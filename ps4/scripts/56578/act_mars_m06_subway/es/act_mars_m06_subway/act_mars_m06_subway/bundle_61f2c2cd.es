@@ -11,6 +11,7 @@
 @activity_bundle(0x61f2c2cd)
 act_mars_m06_subway_interact pf_placement_m06_interact
 static_array<object, 10> can_dynamics
+object o_vex_block_network_a
 encounter_handle bundle_04e6ac69  # recorded sequences
 
 def place_group(squads):
@@ -76,6 +77,7 @@ def make_area():
     can_dynamics[7].create()
     can_dynamics[8].create()
     can_dynamics[9].create()
+    o_vex_block_network_a.create()
 
 @startup()
 script sc_area():

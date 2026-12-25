@@ -146,13 +146,53 @@ ${plain("sq_wave05")}`;
     {
       bundle: GROTTO,
       id: 0x02136f70,
-      header: `The grotto: the bundle 0x02136f70 (slice set 120; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 120, in that order: the knight boss; the hall thrall squad and the shooters; the lake thrall squad; the two boomer squads; and the two triggers with volumes it crosses (pt_intro and pt_grounded), declared and not waited on (what they gate is not observed). Not written: the teleport source and destination points, the wizard spawn object, the 28 cloud trap placements, the grounded hop-on and filter, the kill volumes and the objective: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The grotto: the bundle 0x02136f70 (slice set 120; no name found for it). The boss's entrance follows the one recording of the original (Xbox 360, build 51539): a player in the middle of the room, where he will stand (pt_intro: its volume is centred on his place), takes everyone's jump away (ho_grounded, which goes on whoever of_grounded names), the four teleport points go, three seconds later his spawn effect shows and a second after that he stands; the hall thrall and the shooters come 10.5 s after him and the lake thrall 40 s after those. With him dead the others are taken away and the jump comes back. Ours: a party that stays out of the middle for 180 s meets him all the same. Not written: the two boomer squads (never placed in that recording), the 28 cloud trap placements and the kill volumes.`,
       body(e) {
         e.trig("pt_intro", "pt_grounded");
-        return sections(e, {
-          grotto: [{ p: ["sq_knight_boss"] }, { p: ["sq_hall_thrall", "sq_shooters"] }, { p: ["sq_lake_thrall"] }, { p: ["sq_boomer1", "sq_boomer2"] }],
-          fight: [{ w: ["sq_knight_boss"] }],
-        });
+        e.obj("grotto_tp_source", "grotto_tp_dest01", "grotto_tp_dest02", "grotto_tp_dest03", "o_wizard_spawn");
+        e.decl("hop_on", "ho_grounded");
+        e.decl("object_filter", "of_grounded");
+        e.bools.push("boss_up = false", "fight_done = false");
+        return `def begin_grotto():
+    sc_grotto.wake()
+
+script sc_grotto():
+    pt_intro.reset()
+    for point in [grotto_tp_source, grotto_tp_dest01, grotto_tp_dest02, grotto_tp_dest03]:
+        point.create()
+    sleep_until_timeout(pt_grounded.is_triggered() or pt_intro.is_triggered(), 180)  # open value: ours
+    sleep_until_timeout(pt_intro.is_triggered(), 180)  # open value: ours
+    of_grounded.clear()
+    of_grounded.add_all_players()
+    ho_grounded.set_filter(of_grounded)
+    for point in [grotto_tp_source, grotto_tp_dest01, grotto_tp_dest02, grotto_tp_dest03]:
+        point.delete_object()
+    sleep(3)  # one recording
+    o_wizard_spawn.create()
+    sleep(1)  # one recording
+    ${e.P("sq_knight_boss")}
+    boss_up = true
+    sleep_until_timeout(fight_done, 10.5)  # one recording
+    if not fight_done:
+        ${e.P("sq_hall_thrall", "sq_shooters")}
+    sleep_until_timeout(fight_done, 40)  # one recording
+    if not fight_done:
+        ${e.P("sq_lake_thrall")}
+
+def begin_fight():
+    sc_fight.wake()
+
+script sc_fight():
+    sleep_until(boss_up)
+    sleep_until(squads_dead([sq_knight_boss], []))
+    fight_done = true
+    for sq in [sq_hall_thrall, sq_shooters, sq_lake_thrall]:
+        sq.remove()
+    of_grounded.clear()
+    ho_grounded.clear_filter()
+
+def fight_cleared():
+    return fight_done`;
       },
     },
   ],
