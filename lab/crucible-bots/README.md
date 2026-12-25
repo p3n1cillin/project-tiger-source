@@ -90,7 +90,8 @@ re-deriving and review before anything here is trusted or wired into the launche
    there yet, so Rumble plays as two teams and the bots walk without routes. A later pull request brings them.
 
 `py -3 lab/crucible-bots/bodylab/matchbots.py` keeps watching; `matchbots.py once` handles one match.
-`D1_RUN_STAGING` (run folders) and `D1_SHAD_LOG` (the emulator log) override the default locations.
+`D1_RUN_STAGING` (run folders) and `D1_SHAD_LOG` (the game's log) override the default locations. On Linux and macOS the run folder
+is found through the file the running game writes to, else in `D1_DATA`.
 
 The match HUD, clock and scores in a native Private Match come from the activity host (#1009), not from here,
 and the `crucible-bot-join` / `crucible-bot-report` control lines only do something on a host with #1009.
@@ -100,8 +101,22 @@ Crucible matchmaking. Bots that join through `d1-mp`/shadnet matchmaking would t
 
 ## Running it
 
-You need Windows, Python 3, the project's emulator build and the local servers, set up as in
-`tools/ps4_setup/README.md`. The scripts read game memory through `tools/ps4_setup/d1-winguest.py`.
+You need Python 3 with numpy, a client of the project and the local servers, set up as in `tools/ps4_setup/README.md`
+(Linux: `linux/d1-linux.sh`). `bodylab/guest.py` is the only file that knows which system and which client it is; everything
+else asks it. The addresses are the same in both clients.
+
+| | With the emulator | Without it (`native/`) |
+|---|---|---|
+| Windows | played, before `guest.py`; with it only tried against a stand-in for the game | the same code; not tried with a match yet |
+| Linux | written; not tried in the game | every hook goes into the real program and it runs on, tried without a level; no match yet |
+| macOS | written; never run. Needs `sudo`, and an emulator that lets itself be opened | (there is no such client) |
+
+- **Linux** lets a program look into another one only when it started it. The bots say so and name the command that allows it
+  until the next restart: `sudo sysctl kernel.yama.ptrace_scope=0`. They stop the game for about a millisecond at a time to
+  put their code in: every thread stands still, and one that is in the middle of the bytes to change is let out first.
+- Pictures of the window (`shot.py`) are made on Windows only.
+- Type `python3` where `py -3` is written, on Linux and macOS.
+
 
 1. Start a session on local servers and load into a Crucible map. The lab used Rusted Lands (135).
 2. Add the bots, then run a match:

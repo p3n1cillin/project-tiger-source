@@ -14,6 +14,11 @@ in this repository. The settings generator is project code derived from the nati
   (`d1-new-guardian-defaults.py`); the 176-byte 56578 records and source digests are checked against
   owned content. Extraction reuses the existing oracle and tag-array reader; no gibbon code is copied.
 - [quicktag](https://github.com/v4nguard/quicktag): tag-format research reference.
+- [Charm](https://github.com/MontagueM/Charm) (GPL-3.0), by MontagueM and contributors: the source of
+  the knowledge of the Destiny 1 static map, vertex and terrain tag layouts that
+  `ps4/d1-server/crates/d1-pkg/src/world.rs` reads, with the terrain field notes of lizardpeter's
+  destiny-1 research. The reader is project code, checked against the owned 56578 packages; no code of
+  either is copied.
 - [Ghidra](https://github.com/NationalSecurityAgency/ghidra) (Apache-2.0), run headless on a
   [Temurin](https://adoptium.net/) JDK 25: decompiling the owned eboot (`tools/ps4_setup/d1-ghidra.ps1`);
   its project, which holds the game's code, stays outside the repository.
@@ -58,7 +63,8 @@ in this repository. The settings generator is project code derived from the nati
 
 - [three.js](https://github.com/mrdoob/three.js) 0.188.0 (MIT, copyright three.js authors): the module build and the
   glTF loader of the official npm package `three`, unmodified, with its `LICENSE` beside them. Served by the sandbox's
-  own server; nothing is loaded from the internet.
+  own server; nothing is loaded from the internet. The lab's Forge editor (`lab/forge`) serves the same copy and adds
+  `TransformControls.js` of the same release under `lab/forge/web/vendor/`.
 
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
 

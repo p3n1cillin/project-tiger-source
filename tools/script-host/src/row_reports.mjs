@@ -8,7 +8,8 @@
 // D1_AH_SCRIPTS_OBJECT_STATES), and starts the sidecar of an activity that is not in
 // D1_AH_SCRIPTS_ROWS_ACTIVITIES with all of them empty. With none of them (rowsOn)
 // a session keeps nothing of this file: no verb of it is installed, and every row and
-// every verb is BullShcript's as before, but for a trigger group bound to a volume (installZoneVerbs, in every activity).
+// every verb is BullShcript's as before, but for installZoneVerbs, in every activity: a trigger
+// group bound to a volume, a hop-on, and the filter it reads.
 //
 //   <squad>.count_at_firing_area()  how many stand at the firing area of the squad's task
 //   <squad>.is_engaged()            a member has seen somebody
@@ -590,6 +591,7 @@ export function installZoneVerbs(bs) {
       return true;
     }
   );
+  if (bs.nativeRegistry.verb) installEffectVerbs(bs);
 }
 
 // One more predicate of a filter row's: the client applies them one after the other.
@@ -610,69 +612,13 @@ function volumeOf(bs, self, value) {
   return row?.typeId === self.types.TriggerVolume ? { bundle: row.bundle, typeId: row.typeId, typeIndex: row.typeIndex } : undefined;
 }
 
-// Once per verb table (it is shared by every runtime of a BullShcript checkout). An undefined answer goes on to
-// BullShcript's own verb.
-export function installRowReportVerbs(bs) {
-  if (installed.has(bs.nativeRegistry)) return;
-  installed.add(bs.nativeRegistry);
-  bs.nativeRegistry.rowVerb(
-    (self) => self.row !== undefined && byWriter.has(self.writer),
-    (self, method, args) => moreOf(bs, self, method, args)
-  );
-  if (!bs.nativeRegistry.verb) return;
-  // set_respawn_point(slice_set, name): the named spawn points of that slice set the party comes back at, until another
-  // is set or clear_respawn_point().
-  const respawnAt = (self, point) => {
-    const own = byWriter.get(self.writer);
-    if (!own || self.row?.typeId !== self.types.Lifetime) return true;
-    own.respawnPoint = point;
-    self.writer.set(self.row, { kind: "lifetime", state: own.lifetime?.state ?? {} }, `respawn point ${point ? point.name.toString(16) : "none"}`);
-    return true;
-  };
-  // set_quarantine(slice_set, volume, name): where the party has to be from now on. The client puts a player who stays
-  // outside of that volume, or of its part of the map, at the named spawn points of that slice set.
-  const quarantineAt = (self, place) => {
-    const own = byWriter.get(self.writer);
-    if (!own || self.row?.typeId !== self.types.Lifetime) return true;
-    own.quarantine = place;
-    self.writer.set(self.row, { kind: "lifetime", state: own.lifetime?.state ?? {} }, `quarantine ${place ? place.name.toString(16) : "none"}`);
-    return true;
-  };
-  bs.nativeRegistry.verb("set_quarantine", (self, args) => {
-    const volume = volumeOf(bs, self, args[1]);
-    if (volume) return quarantineAt(self, { sliceSet: Number(args[0]), volume, name: nameHash(bs, args[2]) });
-    self.writer.note(`${self.path}:set_quarantine() (not a volume)`);
-    return true;
-  });
-  bs.nativeRegistry.verb("clear_quarantine", (self) => quarantineAt(self, null));
-  bs.nativeRegistry.verb("set_respawn_point", (self, args) => respawnAt(self, { sliceSet: Number(args[0]), name: nameHash(bs, args[1]) }));
-  bs.nativeRegistry.verb("clear_respawn_point", (self) => respawnAt(self, null));
+// In every activity as well: what an effect is put on, and the filter that says who has it. The host sends neither without its
+// setting (D1_AH_SCRIPTS_HOP_ONS).
+function installEffectVerbs(bs) {
   bs.nativeRegistry.verb("set_all_players", (self) => {
     if (self.row?.typeId === self.types.HopOn) {
       self.writer.set(self.row, { kind: "hopOn", state: { once: true, players: true } }, "hop-on set_all_players()");
     }
-    return true;
-  });
-  bs.nativeRegistry.verb("import_only_bind_row", (self, args) => {
-    const own = byWriter.get(self.writer);
-    const row = own?.rowNamed(Number(args[0]), String(args[1]));
-    self.writer.note(`${self.path}:import_only_bind_row(${args.join(", ")}) ${row ? `-> ${row.typeId}/${row.typeIndex}` : "(no such row)"}`);
-    if (!row) return true;
-    self.row = row;
-    own.boundHere.add(self.path);
-    return true;
-  });
-  bs.nativeRegistry.verb("make_carryable", (self) => {
-    if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.carryable.add(byWriter.get(self.writer).itemKey(self.row.bundle, self.row.typeIndex));
-    return true;
-  });
-  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
-    const own = byWriter.get(self.writer);
-    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
-    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
-  });
-  bs.nativeRegistry.verb("set_device_power", (self, args) => {
-    if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.setPower(self, Number(args[0]) || 0);
     return true;
   });
   bs.nativeRegistry.verb("keep_all_players", (self) => {
@@ -713,6 +659,67 @@ export function installRowReportVerbs(bs) {
   };
   bs.nativeRegistry.verb("leave_out", where("leave_out", true));
   bs.nativeRegistry.verb("keep_in", where("keep_in", false));
+}
+
+// Once per verb table (it is shared by every runtime of a BullShcript checkout). An undefined answer goes on to
+// BullShcript's own verb.
+export function installRowReportVerbs(bs) {
+  if (installed.has(bs.nativeRegistry)) return;
+  installed.add(bs.nativeRegistry);
+  bs.nativeRegistry.rowVerb(
+    (self) => self.row !== undefined && byWriter.has(self.writer),
+    (self, method, args) => moreOf(bs, self, method, args)
+  );
+  if (!bs.nativeRegistry.verb) return;
+  // set_respawn_point(slice_set, name): the named spawn points of that slice set the party comes back at, until another
+  // is set or clear_respawn_point().
+  const respawnAt = (self, point) => {
+    const own = byWriter.get(self.writer);
+    if (!own || self.row?.typeId !== self.types.Lifetime) return true;
+    own.respawnPoint = point;
+    self.writer.set(self.row, { kind: "lifetime", state: own.lifetime?.state ?? {} }, `respawn point ${point ? point.name.toString(16) : "none"}`);
+    return true;
+  };
+  // set_quarantine(slice_set, volume, name): where the party has to be from now on. The client puts a player who stays
+  // outside of that volume, or of its part of the map, at the named spawn points of that slice set.
+  const quarantineAt = (self, place) => {
+    const own = byWriter.get(self.writer);
+    if (!own || self.row?.typeId !== self.types.Lifetime) return true;
+    own.quarantine = place;
+    self.writer.set(self.row, { kind: "lifetime", state: own.lifetime?.state ?? {} }, `quarantine ${place ? place.name.toString(16) : "none"}`);
+    return true;
+  };
+  bs.nativeRegistry.verb("set_quarantine", (self, args) => {
+    const volume = volumeOf(bs, self, args[1]);
+    if (volume) return quarantineAt(self, { sliceSet: Number(args[0]), volume, name: nameHash(bs, args[2]) });
+    self.writer.note(`${self.path}:set_quarantine() (not a volume)`);
+    return true;
+  });
+  bs.nativeRegistry.verb("clear_quarantine", (self) => quarantineAt(self, null));
+  bs.nativeRegistry.verb("set_respawn_point", (self, args) => respawnAt(self, { sliceSet: Number(args[0]), name: nameHash(bs, args[1]) }));
+  bs.nativeRegistry.verb("clear_respawn_point", (self) => respawnAt(self, null));
+  bs.nativeRegistry.verb("import_only_bind_row", (self, args) => {
+    const own = byWriter.get(self.writer);
+    const row = own?.rowNamed(Number(args[0]), String(args[1]));
+    self.writer.note(`${self.path}:import_only_bind_row(${args.join(", ")}) ${row ? `-> ${row.typeId}/${row.typeIndex}` : "(no such row)"}`);
+    if (!row) return true;
+    self.row = row;
+    own.boundHere.add(self.path);
+    return true;
+  });
+  bs.nativeRegistry.verb("make_carryable", (self) => {
+    if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.carryable.add(byWriter.get(self.writer).itemKey(self.row.bundle, self.row.typeIndex));
+    return true;
+  });
+  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
+    const own = byWriter.get(self.writer);
+    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
+    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
+  });
+  bs.nativeRegistry.verb("set_device_power", (self, args) => {
+    if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.setPower(self, Number(args[0]) || 0);
+    return true;
+  });
   // The marker goes out with the object's next change, or by itself on one that is there.
   const mark = (shown) => (self, args) => {
     const own = byWriter.get(self.writer);

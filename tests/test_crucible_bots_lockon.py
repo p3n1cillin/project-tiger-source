@@ -2,7 +2,6 @@
 """The bots' lock-on (godaim.py) goes in behind every cave the action hook has (actions.py), whichever those are.
 
 The hook, its caves and the lock-on are put into a made-up process: a table of written bytes, no game, no emulator, no private input."""
-import ctypes
 import struct
 import sys
 import unittest
@@ -19,7 +18,7 @@ class Process:
     def __init__(self):
         self.h, self.mem, self.top = 1, {}, 0x600000000000
 
-    def alloc(self, _handle, _at, size, _kind, _protection):
+    def alloc(self, size, code=False):
         self.top += 0x10000
         return self.top
 
@@ -36,13 +35,10 @@ class Process:
 class LockOn(unittest.TestCase):
     def setUp(self):
         self.process = Process()
-        kernel = mock.MagicMock()
-        kernel.VirtualAllocEx = self.process.alloc_ = mock.MagicMock(side_effect=self.process.alloc)
-        for patch in (mock.patch.object(ctypes, 'WinDLL', create=True, new=lambda *a, **k: kernel),
-                      mock.patch.object(ctypes, 'get_last_error', create=True, new=lambda: 0),
-                      mock.patch.object(sys, 'path', [str(BODYLAB), *sys.path])):
-            patch.start()
-            self.addCleanup(patch.stop)
+        self.process.alloc_ = self.process.alloc = mock.MagicMock(side_effect=self.process.alloc)
+        path = mock.patch.object(sys, 'path', [str(BODYLAB), *sys.path])
+        path.start()
+        self.addCleanup(path.stop)
         try:
             import actions
             import godaim

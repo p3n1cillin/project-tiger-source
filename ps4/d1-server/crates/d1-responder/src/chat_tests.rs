@@ -102,6 +102,23 @@ fn trio(name: &str) -> (Room, PathBuf) {
     (r, dir)
 }
 
+fn starred_text(text: &str) -> Option<String> {
+    screen(text).map(|s| s.text)
+}
+
+/// Swearing goes out as typed beside the starred text; slurs don't go out, and words that are also insults to a group
+/// stay starred in both.
+#[test]
+fn swearing_is_sent_both_ways() {
+    for text in ["fuck this", "what a shit boss", "bullshit", "damn", "you bastard", "kick his ass", "asshole ogre", "son of a bitch", "merde alors", "f u c k"] {
+        let s = screen(text).unwrap_or_else(|| panic!("{text} was refused"));
+        assert_eq!(s.said, text);
+    }
+    assert!(screen("fuck this").unwrap().text.starts_with("****"));
+    let s = screen("co za Pedał, kurwa").unwrap();
+    assert!(s.said.starts_with("co za *****") && s.said.ends_with("kurwa") && !s.text.contains("kurwa"), "{}", s.said);
+}
+
 #[test]
 fn text_is_cleaned_to_one_visible_line() {
     assert_eq!(clean(" a\u{202E}b\u{200B}c\n\td\u{7}  "), "abc d");
@@ -151,7 +168,7 @@ fn ordinary_game_talk_is_left_alone() {
         "Do you have the Gjallarhorn?", "Atheon is in the Vault of Glass", "gg, that was a close one",
         "I died again", "pass the ball", "got 1280 kills", "raid at 20:30?", "version 1.2.3", "e.g. the hammer",
     ] {
-        assert_eq!(screen(text).as_deref(), Some(text), "{text}");
+        assert_eq!(starred_text(text).as_deref(), Some(text), "{text}");
         assert_eq!(blocked(text), None, "{text}");
     }
 }
@@ -159,7 +176,7 @@ fn ordinary_game_talk_is_left_alone() {
 #[test]
 fn swearing_is_masked_and_slurs_and_threats_are_not_sent() {
     for text in ["fuck this", "you are shit", "sh1t", "what an arschloch", "quelle merde", "puta escopeta", "kurwa"] {
-        let shown = screen(text).unwrap_or_else(|| panic!("{text} was refused"));
+        let shown = starred_text(text).unwrap_or_else(|| panic!("{text} was refused"));
         assert!(shown.contains('*') && shown != text, "{text} -> {shown}");
     }
     for text in [
@@ -167,11 +184,11 @@ fn swearing_is_masked_and_slurs_and_threats_are_not_sent() {
         "killyourself", "k ys", "go die!", "you retard", "geh sterben", "neger", "maricón", "MARICON", "send nudes", "n i g g e r", "suck my dick", "show me your vagina",
         "i will kill you", "pédé", "ty pedał",
     ] {
-        assert_eq!(screen(text), None, "{text}");
+        assert_eq!(starred_text(text), None, "{text}");
     }
-    assert_eq!(screen("el dragón, fuck: ¡qué año!").as_deref(), Some("el dragón, ****: ¡qué año!"));
-    assert_eq!(screen("f u c k this").as_deref(), Some("* * * * this"));
-    assert!(screen("you bastard").is_some_and(|s| s.contains('*')));
+    assert_eq!(starred_text("el dragón, fuck: ¡qué año!").as_deref(), Some("el dragón, ****: ¡qué año!"));
+    assert_eq!(starred_text("f u c k this").as_deref(), Some("* * * * this"));
+    assert!(starred_text("you bastard").is_some_and(|s| s.contains('*')));
     assert!(!shown("xXfuckXx").contains("fuck"));
     assert_eq!(shown("@everyone <b>"), "@everyone <b>", "plain text to the client: no markup is read");
 }
@@ -194,7 +211,7 @@ fn ordinary_sentences_are_not_taken_for_threats() {
         "naciśnij pedał gazu", "boss zaraz padnie", "zabiję go za chwilę", "czekaj na mój super", "kto ma relikwię", "dobra gra",
         "de baas gaat dood", "wacht op mijn super", "wie heeft het relikwie", "ik ga weer dood", "goed gespeeld",
     ] {
-        assert!(screen(text).is_some(), "{text}");
+        assert!(starred_text(text).is_some(), "{text}");
     }
 }
 
@@ -209,19 +226,19 @@ fn an_order_to_the_reader_is_refused_wherever_it_stands() {
         "seu lixo vai se matar", "ammazzati idiota", "ucciditi coglione", "zabij się debilu", "pleeg zelfmoord sukkel",
         "u r a retard", "such a retard", "total retard",
     ] {
-        assert_eq!(screen(text), None, "{text}");
+        assert_eq!(starred_text(text), None, "{text}");
     }
 }
 
 #[test]
 fn retard_and_pedal_pass_as_everyday_words_and_not_as_slurs() {
     for text in ["je suis en retard", "press the pedal", "the brake pedal"] {
-        assert_eq!(screen(text).as_deref(), Some(text), "{text}");
+        assert_eq!(starred_text(text).as_deref(), Some(text), "{text}");
     }
     for text in ["what a retard", "youre a retard", "you're a retard", "ur a retard", "ty pedał"] {
-        assert_eq!(screen(text), None, "{text}");
+        assert_eq!(starred_text(text), None, "{text}");
     }
-    assert_eq!(screen("co za Pedał").as_deref(), Some("co za *****"));
+    assert_eq!(starred_text("co za Pedał").as_deref(), Some("co za *****"));
 }
 
 #[test]
@@ -285,8 +302,8 @@ fn everyday_words_of_one_language_are_left_alone() {
     let wrong: Vec<String> = EVERYDAY
         .iter()
         .flat_map(|(lang, words)| words.split_whitespace().map(move |w| (lang, w)))
-        .filter(|(_, w)| !starred.contains(w) && screen(w).as_deref() != Some(*w))
-        .map(|(lang, w)| format!("{lang}:{w} -> {:?}", screen(w)))
+        .filter(|(_, w)| !starred.contains(w) && starred_text(w).as_deref() != Some(*w))
+        .map(|(lang, w)| format!("{lang}:{w} -> {:?}", starred_text(w)))
         .collect();
     assert_eq!(wrong, Vec::<String>::new());
 }

@@ -22,16 +22,16 @@ there) they lead along it; without one they follow you. While such an activity r
 Which activity was launched comes from session.launched(): the run folder's launched-activity.txt, else the activity
 host's own log line - an update that drops one still leaves the other."""
 import struct
-import json, os, shutil, subprocess, sys, time
+import json, os, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.json')))['d1reimagined_app']))
-SHAD = os.environ.get('D1_SHAD_LOG') or os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # the emulator log
+SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
 CRUCIBLE = os.path.join(APP, 'ps4', 'fixtures', '56578', 'activities', 'crucible.json')
 OUT = os.path.join(HERE, 'matchbots.txt')
 sys.path.insert(0, os.path.join(MOD, 'lab'))
 sys.path.insert(0, os.path.join(MOD, 'director'))
-# Every helper program is started with this: when this program itself has no console, Windows opens a window for each one, over the game.
-NO_WINDOW = {'creationflags': 0x08000000} if os.name == 'nt' else {}      # CREATE_NO_WINDOW
+import guest  # noqa: E402
+from guest import NO_WINDOW  # noqa: E402
 
 
 def say(m):
@@ -44,10 +44,20 @@ def say(m):
         f.write(line + '\n')
 
 
+GAME = {'at': 0.0, 'client': None}
+
+
+def shad_log():
+    """The log the game's own lines go to, in whatever it runs. The list of programs is read again every ten seconds."""
+    if time.time() - GAME['at'] > 10:
+        GAME.update(at=time.time(), client=guest.find())
+    return guest.log_path(GAME['client'], SHAD)
+
+
 def client():
     """(last state, last world) from the emulator log's tail."""
     try:
-        with open(SHAD, 'rb') as f:
+        with open(shad_log(), 'rb') as f:
             f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 12_000_000)); d = f.read().replace(b'\0', b'')
     except OSError:
         return None, None
@@ -63,7 +73,7 @@ def team_pick_refused():
     """The game's team pick refused the players it has (56578 team_picker 0x418360: "Team picker: %i players is
     outside the %i to %i range"), in the newest part of the emulator log."""
     try:
-        with open(SHAD, 'rb') as f:
+        with open(shad_log(), 'rb') as f:
             f.seek(0, 2); n = f.tell(); f.seek(max(0, n - 400_000)); d = f.read()
     except OSError:
         return False
@@ -71,8 +81,7 @@ def team_pick_refused():
     return i >= 0 and i > j
 
 def running():
-    r = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq shadPS4.exe', '/NH'], capture_output=True, text=True, **NO_WINDOW)
-    return 'shadPS4.exe' in r.stdout
+    return guest.find() is not None
 
 
 def launched():
@@ -122,11 +131,11 @@ def map_follow(state):
     try:
         g = state.get('game') or lab.Game()
         if pmmap.LAST_REGIONS:
-            v_ = pmmap.lobby(g.p.h, [mode], maps, regions=list(pmmap.LAST_REGIONS)).get(mode)
+            v_ = pmmap.lobby(g.p, [mode], maps, regions=list(pmmap.LAST_REGIONS)).get(mode)
             if v_:
                 m, votes = pmmap.clear(v_), v_
         if m is None:
-            m, votes = pmmap.chosen_map(g.p.h, mode, maps)
+            m, votes = pmmap.chosen_map(g.p, mode, maps)
     except BaseException as e:  # noqa: BLE001
         say(f'map follow: could not read the lobby ({e})')
     seen = state.get('lobby', {}).get(mode)
@@ -165,11 +174,11 @@ def lobby_watch(state):
         state['game'] = g
         if full:
             state['lobby_at'] = time.time()
-            votes = pmmap.lobby(g.p.h, modes, maps)
+            votes = pmmap.lobby(g.p, modes, maps)
         else:
             state['quick_at'] = time.time()
             # 20:30: re-scan the regions the copies live in (new copies land there), not only the old addresses
-            votes = pmmap.lobby(g.p.h, modes, maps, regions=list(pmmap.LAST_REGIONS)) if pmmap.LAST_REGIONS else pmmap.reread(g.p.h, modes, maps)
+            votes = pmmap.lobby(g.p, modes, maps, regions=list(pmmap.LAST_REGIONS)) if pmmap.LAST_REGIONS else pmmap.reread(g.p, modes, maps)
             lob0 = state.get('lobby', {})
             if not any(pmmap.clear(v) is not None and lob0.get(md, (None,))[0] != pmmap.clear(v) for md, v in votes.items()):
                 for md, v in votes.items():            # nothing changed: keep the choices fresh for the host's 10-min age
@@ -187,7 +196,7 @@ def lobby_watch(state):
             pairs = pmmap.LAST_OPTIONS.get((md, m))
             if pairs:
                 if 'options' not in state:
-                    state['options'] = pmmap.option_table(g.p.h)       # content: read once per session
+                    state['options'] = pmmap.option_table(g.p)       # content: read once per session
                 lim = pmmap.limits(pairs, state['options'])
             if lob.get(md, (None,))[0] != m or lob.get(md, (None,) * 4)[3] != lim:
                 say(f'lobby: {t[md][1]} on {t[m][1]} ({t[m][2]}); score limit {lim[0]}, time limit {lim[1]} s')
@@ -317,7 +326,8 @@ def crucible_join_and_run(world, key, n, ffa, env, mode):
     # for the activity host's "play started" (up to 45 s) and build the bodies after it.
     try:
         import lab
-        ah_ = os.path.join(lab.run_folder()[0], 'boot', 'activity-host.log')
+        run_ = lab.run_folder()[0]
+        ah_ = next((f for f in (os.path.join(run_, 'boot', 'activity-host.log'), os.path.join(run_, 'activity-host.log')) if os.path.isfile(f)), '')
         n0_ = os.path.getsize(ah_)
         t0_ = time.time()
         while time.time() - t0_ < 45:
@@ -348,14 +358,8 @@ def ended(rc, out, lines=8):
 
 
 def py_cmdlines():
-    """The command lines of the running Python programs (PowerShell's process list; tasklist shows no command lines)."""
-    try:
-        r = subprocess.run(['powershell', '-NoProfile', '-Command',
-                            "Get-CimInstance Win32_Process -Filter \"Name like 'py%'\" | ForEach-Object { $_.CommandLine }"],
-                           capture_output=True, text=True, timeout=20, **NO_WINDOW)
-        return r.stdout.splitlines()
-    except (OSError, subprocess.SubprocessError):
-        return []
+    """The command lines of the running Python programs."""
+    return [line for _, line, _ in guest.processes()]
 
 
 def solo_launch(say_=None, team0_hold=None):
@@ -440,19 +444,13 @@ def brains_running():
     return any('brainsrun.py' in l for l in py_cmdlines())
 
 
-def older_runs(game='shadPS4'):
+def older_runs(game=None):
     """The process ids of this folder's own brain runs that are older than the running game, or all of them when none runs.
     Only the full path py() starts them by counts: a test run, an editor or another copy that names brainsrun.py is not ours."""
-    ps = (f"$g = Get-Process {game} -ErrorAction SilentlyContinue | Sort-Object StartTime | Select-Object -First 1; "
-          "$t = if ($g) { $g.StartTime } else { Get-Date }; "
-          "Get-CimInstance Win32_Process -Filter \"Name like 'py%'\" | Where-Object { ([string]$_.CommandLine).IndexOf($env:CB_BRAINS, [StringComparison]::OrdinalIgnoreCase) -ge 0 } | "
-          "ForEach-Object { if ($_.CreationDate -lt $t) { $_.ProcessId } }")
-    try:
-        r = subprocess.run(['powershell', '-NoProfile', '-Command', ps], capture_output=True, text=True, timeout=20,
-                           env={**os.environ, 'CB_BRAINS': os.path.join(HERE, 'brainsrun.py')}, **NO_WINDOW)
-        return [int(q) for q in r.stdout.split() if q.isdigit()]
-    except (OSError, subprocess.SubprocessError):
-        return []
+    game = game or guest.find()
+    since = (game and guest.started(game.pid)) or time.time()
+    mine = os.path.join(HERE, 'brainsrun.py').lower()
+    return [pid for pid, line, at in guest.processes() if mine in line.lower() and at is not None and at < since]
 
 
 def end_leftovers(wait_s=12.0):
@@ -472,7 +470,7 @@ def end_leftovers(wait_s=12.0):
     while time.time() < till and older_runs():
         time.sleep(1.0)
     for pid in older_runs():
-        subprocess.run(['taskkill', '/PID', str(pid), '/T', '/F'], capture_output=True, text=True, **NO_WINDOW)
+        guest.end(pid)
         say(f'the brain run {pid} did not end by itself: ended')
 
 

@@ -23,8 +23,7 @@ tick; before, the number went into its action, and brain.py took the lock-on awa
 10:50: with the eye point written exactly at the head (no forward offset) a still dummy took 0/12: the shot likely
 starts inside the shooter's own head. brain.py has always put it 0.5 m ahead, as player 0's camera sits.
 """
-import ctypes, math, struct
-from ctypes import wintypes as wt
+import math, struct
 import actions, goto, phantom
 
 CAVE = bytes.fromhex(
@@ -74,13 +73,10 @@ def eye_height(game):
 class GodAim:
     def __init__(self, game, act):
         self.g, self.p, self.act = game, game.p, act
-        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
-        k32.VirtualAllocEx.restype = ctypes.c_void_p
-        k32.VirtualAllocEx.argtypes = [wt.HANDLE, ctypes.c_void_p, ctypes.c_size_t, wt.DWORD, wt.DWORD]
-        self.data = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x04)
-        self.code = k32.VirtualAllocEx(self.p.h, None, 0x1000, 0x3000, 0x40)
+        self.data = self.p.alloc(0x1000)
+        self.code = self.p.alloc(0x1000, code=True)
         if not self.data or not self.code:
-            raise OSError('VirtualAllocEx failed')
+            raise OSError('no memory in the game')
         self.p.write(self.data, struct.pack('<II', 0, SLOTS).ljust(0x40 + SLOTS * 0x60, b'\0'))
         self.slot_of = {}
         self.chained = None

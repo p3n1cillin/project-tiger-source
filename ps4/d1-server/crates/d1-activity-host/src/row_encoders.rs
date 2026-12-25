@@ -1306,6 +1306,11 @@ impl RowEncoders {
         self.hop_ons
     }
 
+    /// Whether hop-ons and the filters they read go out: `D1_AH_SCRIPTS_HOP_ONS`, not kept to `D1_AH_SCRIPTS_ROWS_ACTIVITIES`.
+    fn effects(&self) -> bool {
+        self.hop_ons || self.rows_wanted.1
+    }
+
     /// `D1_AH_OBJECTIVE_NO_NAV`: the env knob is read once in `new`; this replaces it.
     pub fn set_objective_no_nav(&mut self, on: bool) {
         self.objective_no_nav = on;
@@ -2114,7 +2119,9 @@ impl RowEncoders {
                 image[8] = v as i8 as u8;
                 with_a(TAG_TRIGGER_GROUP, image)
             }
-            "objectFilter" if self.hop_ons && !flags_only(state) => {
+            // These two go out wherever the setting is wanted, in any activity, like a trigger group's volume: only the script
+            // of a hop-on writes them, and without them the effect is on nobody.
+            "objectFilter" if self.effects() && !flags_only(state) => {
                 if let Some(e) = expect(KIND_OBJECT_FILTER) {
                     return e;
                 }
@@ -2124,7 +2131,7 @@ impl RowEncoders {
                     Err(why) => Encoded::Unsupported(why),
                 }
             }
-            "hopOn" if self.hop_ons => {
+            "hopOn" if self.effects() => {
                 if let Some(e) = expect(KIND_HOP_ON) {
                     return e;
                 }
@@ -2789,6 +2796,10 @@ mod squad_generation_tests {
         e.set_rows_activities(vec![12, 13]);
         e.for_activity(7);
         assert!(!e.squad_generation() && !e.hop_ons() && !e.rows());
+        // but an effect and the filter that says who has it reach the players of any activity
+        for (kind, name, state) in [(KIND_HOP_ON, "hopOn", json!({"players": true})), (KIND_OBJECT_FILTER, "objectFilter", json!({"predicates": [{"kind": "allPlayers"}]}))] {
+            assert!(matches!(e.encode(RowKey { group: 7, kind, index: 1 }, name, &state, None, CTX, &|_| None), Encoded::Row(_)), "{name}");
+        }
         assert_eq!(e.object_countdown, super::object_countdown_knob(), "an object's timer is another setting's here");
         e.for_activity(13);
         assert!(e.squad_generation() && e.hop_ons() && e.object_countdown);
