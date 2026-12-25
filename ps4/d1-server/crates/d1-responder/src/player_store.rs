@@ -3605,8 +3605,10 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
 /// item that cannot be followed is logged and left; an error when nothing at all can be written.
 pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::character_lifecycle::LOOK_BYTES]>) -> anyhow::Result<String> {
     let mut items = items.to_vec();
-    // A write is dropped when the loadout changed while it was built; it is built again from what is worn then.
-    for _ in 0..3 {
+    let _turn = follow_turn().lock().unwrap_or_else(|e| e.into_inner());
+    // A write is dropped when the loadout changed while it was built; it is built again from what is worn
+    // then, until no change interrupts it.
+    loop {
         {
             let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
             let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
@@ -3622,7 +3624,13 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
             return Ok(done);
         }
     }
-    anyhow::bail!("the loadout kept changing while it was followed")
+}
+
+/// One follow at a time for each player, so two cannot keep overtaking each other.
+fn follow_turn() -> &'static Mutex<()> {
+    static T: OnceLock<Mutex<std::collections::HashMap<u64, &'static Mutex<()>>>> = OnceLock::new();
+    let mut turns = T.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    turns.entry(player_push_key()).or_insert_with(|| Box::leak(Box::default()))
 }
 
 /// One attempt of [`follow_equips`]; None when the loadout changed under it and nothing was written.
@@ -12857,6 +12865,47 @@ content_index	stats
             Some(v) => std::env::set_var("D1_LIGHT_FROM_GEAR", v),
             None => std::env::remove_var("D1_LIGHT_FROM_GEAR"),
         }
+    }
+
+    /// A gear change while a follow builds its objects: the write is dropped. The follow is held at its
+    /// first decode, after it has read the card, by the decode cache's lock. Needs `D1_EBOOT`.
+    #[test]
+    fn a_follow_overtaken_by_a_gear_change_writes_the_old_item_nowhere() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        use d1_bap::character_lifecycle::{LOOK_AT, LOOK_BYTES};
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("overtaken-follow");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let look: [u8; LOOK_BYTES] = stored_peer_object().expect("the fixture card decodes")[LOOK_AT..LOOK_AT + LOOK_BYTES].try_into().unwrap();
+        let (instance, was) = peer_equipped_entry(1).unwrap();
+        assert!(instance != 0 && was != 1065, "the helmet entry holds another content");
+        let at = crate::progression::layout::EQUIPPED + 8;
+        {
+            let mut s = m.lock().unwrap();
+            let (character, _) = character_or_derived(&s, &crate::vendor::oracle_path()).unwrap();
+            s.chr_mut().character = Some(character);
+            s.put_item(instance, &[0]); // the art comes from the committed table
+            let mut profile = vec![0u8; crate::progression::layout::OBJECT_BYTES];
+            profile[at..at + 8].copy_from_slice(&instance.to_le_bytes());
+            s.chr_mut().profile_object = Some(profile);
+        }
+        let held = decoded_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let follow = std::thread::spawn(move || {
+            TEST_STORE.with(|t| t.set(Some(m)));
+            follow_equips(&[(instance, 1065, 1)], Some(look))
+        });
+        // Long enough to reach the held decode; a slower thread passes by dropping the item up front.
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        m.lock().unwrap().chr_mut().profile_object.as_mut().unwrap()[at..at + 8].copy_from_slice(&(instance + 0x100).to_le_bytes());
+        drop(held);
+        follow.join().unwrap().expect("the look is still written");
+        assert_eq!(peer_equipped_entry(1), Some((instance, was)), "the unequipped helmet was not written");
+        take_loadout_push();
+        TEST_STORE.with(|t| t.set(None));
     }
 
     /// #1391: a saved Hunter whose stored card is still the stand-in Titan's gets the Hunter's look,

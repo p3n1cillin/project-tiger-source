@@ -2977,13 +2977,13 @@ fn inspect_character_image(peer: &[u8], sent: &dyn Fn(u64) -> bool) -> Option<Ve
 }
 
 /// Write equipment slot `i` of a peer view (`shift` 0) or inspect character (`shift` `0xB30`) as nothing
-/// worn: no soid; content, weapon object, arrangement and first extra arrangement `0xFFFF`; no dyes; and for
+/// worn: no soid; content, weapon object, arrangement and extra arrangements `0xFFFF`; no dyes; and for
 /// a weapon slot its perk table (256, as the perk rebuild clears it) and stat table (every key `0xFF`).
 /// The character's summed perks, ability rows and stats are not per slot and stay as the card has them.
 fn inspect_empty_slot(o: &mut [u8], shift: usize, i: usize) {
     let eq = shift + INSPECT_PEER_BLOCK + INSPECT_EQUIP - INSPECT_CHAR_BLOCK + i * 64;
     o[eq..eq + 8].fill(0);
-    o[eq + 8..eq + 16].fill(0xFF);
+    o[eq + 8..eq + 0x1E].fill(0xFF); // content, object, arrangement and every extra up to +0x1E
     player_store::write_entry_dyes(&mut o[eq..eq + 64], &[]);
     if let Some(weapon) = i.checked_sub(6).filter(|w| *w < 3) {
         let perks = shift + INSPECT_WEAPON_PERKS + weapon * 0x20;
@@ -7850,6 +7850,7 @@ mod character_lifecycle_dispatch_tests {
         // What the dropped weapons had on the card: object, arrangement, extra, dyes, perks and stats.
         for i in [7usize, 8] {
             peer[entry(i) + 10..entry(i) + 16].copy_from_slice(&[13, 0, 0x9C, 0x0E, 5, 0]);
+            peer[entry(i) + 0x10..entry(i) + 0x1E].fill(5);
             peer[entry(i) + 0x28..entry(i) + 0x40].fill(1);
             let w = i - 6;
             peer[0x7D8 + w * 0x20..0x7F8 + w * 0x20].fill(7);
@@ -7871,6 +7872,10 @@ mod character_lifecycle_dispatch_tests {
             assert_eq!(u16::from_le_bytes([o[slot], o[slot + 1]]), if want_soid == 0 { INSPECT_EMPTY_INDEX } else { want_content }, "slot list {i}");
             assert_eq!(le64(&o, INSPECT_SOIDS + i * 8), want_soid, "soid list {i}");
             if want_content == INSPECT_EMPTY_INDEX {
+                // the image leaves a seed entry's extras as they are (all 0xFF on the seed cards)
+                if i == 7 || i == 8 {
+                    assert_eq!(o[eq + 10..eq + 0x1E], [0xFF; 20], "slot {i}: no object, arrangement or extra");
+                }
                 assert_eq!(o[eq + 10..eq + 16], [0xFF; 6], "slot {i}: no object or arrangement");
                 assert_eq!(o[eq + 0x28..eq + 0x2C], [0xFF, 0, 0xFF, 0xFF], "slot {i}: no dyes");
             }
