@@ -162,6 +162,8 @@ def sets_of(grid):
         return s
     r = subprocess.run([sys.executable, "-I", grids.TOOL, str(grid), "--sets"], env=grids._env(),
                        capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if r.returncode:
+        raise RuntimeError(f"d1-talent-grid.py {grid} --sets: {(r.stderr or r.stdout).strip()[-200:]}")
     s = json.loads(r.stdout)
     cache[str(grid)] = s
     try:  # atomic: a reader never sees a half-written file
