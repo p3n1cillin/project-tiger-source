@@ -714,7 +714,8 @@ def encode(tag, obj, name):
 MANIFEST = os.environ.get("D1_DIM_MANIFEST_DIR", os.path.join(DATA, "manifest"))
 ICONS = os.path.join(DATA, "icons")
 # TIM (Destiny Item Manager, patched), built by tools/tim/build.py; served under /tim/ when the folder is there.
-TIM_DIR = os.environ.get("D1_TIM_DIR", os.path.join(DATA, "tim"))
+# A release has it beside this file.
+TIM_DIR = os.environ.get("D1_TIM_DIR") or os.path.join(HERE if os.path.isdir(os.path.join(HERE, "tim")) else DATA, "tim")
 DIM_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".wasm": "application/wasm", ".svg": "image/svg+xml",
              ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2"}
@@ -835,6 +836,9 @@ def reload_items():
 # the letters it always showed; a failed name or an unreachable site is not asked again for a while.
 ICON_NAME = re.compile(r"^[A-Za-z0-9_.\-]{1,80}\.(png|jpg)$")
 _ICON_NET = {"ip": None, "down_until": 0.0, "missing": {}, "lock": threading.Lock(), "slots": threading.BoundedSemaphore(4)}
+# The few pictures the public item data keeps outside icon_net.ICON_DIR: currencies and damage types.
+ICON_ELSEWHERE = dict.fromkeys(("glimmer.png", "silver.png", "legendarymark.png"), "/img/destiny_content/items/") | dict.fromkeys(
+    ("kinetic.png", "arc.png", "thermal.png", "void.png"), "/img/destiny_content/damage_types/")
 ICON_RETRY_SECONDS = 300
 ICON_OFFLINE_SECONDS = 60
 
@@ -860,7 +864,7 @@ def lazy_icon(name):
             os.makedirs(ICONS, exist_ok=True)
             conn = icon_net.Connection(net["ip"], timeout=15)
             try:
-                status = icon_net.get_icon(conn, icon_net.ICON_DIR + name, path)
+                status = icon_net.get_icon(conn, ICON_ELSEWHERE.get(name, icon_net.ICON_DIR) + name, path)
             finally:
                 conn.close()
         except (OSError, http.client.HTTPException):
@@ -2370,7 +2374,7 @@ class Handler(BaseHTTPRequestHandler):
                     out = talent_grid(slot)
                 return self._send(200, out)
             if self.path == "/api/status":
-                return self._send(200, dict(NAMES_STATUS, items=len(ITEMS), hosted=HOSTED,
+                return self._send(200, dict(NAMES_STATUS, items=len(ITEMS), hosted=HOSTED, tim=tim_file("/tim/") is not None,
                                             disabled=list(HOSTED_DISABLED) if HOSTED else []))
             if self.path == "/api/guardians":
                 return self._send(200, saved_guardians())

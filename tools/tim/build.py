@@ -9,6 +9,7 @@ Packages are installed exactly as DIM's lockfile pins them, without running thei
 The output holds no game data: the page asks the item manager for the public definitions and icons."""
 import argparse
 import glob
+import json
 import os
 import re
 import shutil
@@ -21,10 +22,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 DIM = ("https://github.com/DestinyItemManager/DIM", "9bf540b05b8e5189c7b0c123dd6aee29b2387b54")
 ICONS = ("https://github.com/justrealmilk/destiny-icons", "394ed051455e938f72ddd600d42cf87600ec7172")  # DIM's submodule
 VERSION = "8.154.0"  # package.json at that commit
-# Not served: the definitions (the item manager has its own copy), maps, precompressed copies, pages for signing in.
+# Not served: the definitions (the item manager has its own copy), maps, precompressed copies, pages for signing in, and the
+# pictures (Destiny 2 artwork and the app icons; the page's own drawings are .svg).
 SKIP_DIRS = {"data", "screenshots", "splash"}
-SKIP_ENDINGS = (".map", ".br", ".gz", ".php", ".htaccess")
-SKIP_FILES = {"service-worker.js", "return.html", "backup.html", "404.html", "robots.txt"}
+SKIP_ENDINGS = (".map", ".br", ".gz", ".php", ".htaccess", ".png", ".jpg", ".ico")
+SKIP_FILES = {"manifest-webapp.json", "safari-pinned-tab.svg", "service-worker.js", "return.html", "backup.html", "404.html", "robots.txt"}
 
 
 def run(args, cwd=None, env=None):
@@ -50,6 +52,21 @@ def rename(folder):
         text = re.sub(r"\bDIM\b", "TIM", text.replace("Destiny Item Manager", "Tiger Item Manager"))
         with open(file, "w", encoding="utf-8", newline="") as f:
             f.write(text)
+
+
+def licences(work, env, out):
+    """The licence texts of the npm packages the page is built with."""
+    exe = shutil.which("corepack", path=env.get("PATH"))
+    listed = json.loads(subprocess.run([exe, "pnpm", "licenses", "list", "--prod", "--json"], cwd=work, env=env, check=True,
+                                       stdin=subprocess.DEVNULL, capture_output=True).stdout)
+    with open(out, "w", encoding="utf-8", newline="\n") as f:
+        f.write("TIM is built with these npm packages.\n")
+        for pack in sorted((p for packs in listed.values() for p in packs), key=lambda p: p["name"]):
+            f.write(f"\n{'=' * 80}\n{pack['name']} {', '.join(pack['versions'])} ({pack['license']}) {pack.get('homepage') or ''}\n")
+            for text in sorted(glob.glob(os.path.join(glob.escape(pack["paths"][0]), "[Ll][Ii][Cc][Ee][Nn][CcSs][Ee]*"))):
+                if os.path.isfile(text):
+                    with open(text, encoding="utf-8", errors="replace") as t:
+                        f.write("\n" + t.read().strip() + "\n")
 
 
 def publish(dist, out):
@@ -87,6 +104,7 @@ def main():
              "--env=pr", "--node-env=production"], cwd=work, env=env)
         shutil.copyfile(os.path.join(work, "LICENSE.md"), os.path.join(work, "dist", "LICENSE.txt"))
         shutil.copyfile(os.path.join(work, "destiny-icons", "LICENSE"), os.path.join(work, "dist", "destiny-icons-LICENSE.txt"))
+        licences(work, env, os.path.join(work, "dist", "THIRD-PARTY-LICENSES.txt"))
         publish(os.path.join(work, "dist"), out)
     finally:
         if not args.work:

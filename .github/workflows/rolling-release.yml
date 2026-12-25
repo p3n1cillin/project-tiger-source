@@ -280,11 +280,17 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest https://github.com/libsdl-org/SDL/releases/download/release-3.4.22/SDL3-3.4.22-win32-x64.zip -OutFile ci-sdl3.zip
+      - name: Build TIM, the item manager's page (Destiny Item Manager at a pinned commit, packages by its lockfile)
+        shell: pwsh
+        run: |
+          corepack enable
+          python tools/tim/build.py --out ci-tim
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Assemble the tester zip
         shell: pwsh
         run: |
           pwsh tools/release/New-TesterRelease.ps1 -Version $env:VERSION -LauncherExe ci-Destiny.exe -EmulatorDir ci-emulator `
-            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -ForkCommit $env:EMULATOR_COMMIT -Out dist
+            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -TimPage ci-tim -ForkCommit $env:EMULATOR_COMMIT -Out dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check the result
         shell: pwsh

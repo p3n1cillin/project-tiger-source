@@ -86,9 +86,9 @@ them those three buttons get "unknown command" from the responder; everything el
 ## TIM, the Tiger Item Manager (/tim/)
 
 TIM is a patched copy of [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT) that shows and changes the
-same Guardian. Build it once (needs
-git, Node 22 or newer and about 1.5 GB while building; the page itself is under 10 MB), restart the item manager and
-open `http://127.0.0.1:8777/tim/`:
+same Guardian. Releases bring it; press "Open TIM" at the top of the item manager (`http://127.0.0.1:8777/tim/`). From source, build
+it once (needs git, Node 22 or newer and about 1.5 GB while building; the page itself is under 10 MB) and
+restart the item manager:
 
 ```
 python tools/tim/build.py
@@ -126,7 +126,7 @@ the rest of the tool.
 | Variable | Default | What it is |
 |---|---|---|
 | `D1_ITEM_MANAGER_PORT` | `8777` | Port for the page. |
-| `D1_TIM_DIR` | `<data>/tim` | The built `/tim/` page (`tools/tim/build.py` writes it there). |
+| `D1_TIM_DIR` | `tim` beside `item_manager.py` (releases), else `<data>/tim` | The built `/tim/` page (`tools/tim/build.py` writes it there). |
 | `D1_ITEM_MANAGER_DATA` | `%LOCALAPPDATA%/d1reimagined/item-manager` | Saved copies, backups, icons, manifest. |
 | `D1_STORE_DIR` | `%LOCALAPPDATA%/d1reimagined/player-store` | The responder's player store (same variable as the responder). |
 | `D1_STORE_CONTROL` | the newest run's | The responder's store command file. None found: give, equip, remove, XP and currency refuse. |

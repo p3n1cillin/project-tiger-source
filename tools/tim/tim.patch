@@ -525,7 +525,7 @@ index a048ea0..73a4c9c 100644
      </StaticPage>
    );
 diff --git a/src/app/shell/Header.tsx b/src/app/shell/Header.tsx
-index c5693d3..57e63c1 100644
+index c5693d3..b5cb92d 100644
 --- a/src/app/shell/Header.tsx
 +++ b/src/app/shell/Header.tsx
 @@ -27,5 +27,4 @@ import ClickOutside from '../dim-ui/ClickOutside';
@@ -534,23 +534,53 @@ index c5693d3..57e63c1 100644
 -import WhatsNewLink from '../whats-new/WhatsNewLink';
  import AppInstallBanner from './AppInstallBanner';
  import * as styles from './Header.m.scss';
-@@ -36,8 +35,7 @@ import { setSearchQuery } from './actions';
+@@ -36,16 +35,7 @@ import { setSearchQuery } from './actions';
  import { installPrompt$ } from './app-install';
  import { AppIcon, faExternalLinkAlt, menuIcon, searchIcon, settingsIcon } from './icons';
 -import { userGuideLink } from './links';
  import { useIsPhonePortrait } from './selectors';
  
 -const bugReport = 'https://github.com/DestinyItemManager/DIM/issues';
+-
+-const logoStyles = {
+-  beta: styles.beta,
+-  dev: styles.dev,
+-  pr: styles.pr,
+-  release: undefined,
+-  test: undefined,
+-} as const;
 +const bugReport = 'https://github.com/p3n1cillin/project-tiger-source/issues';
  
- const logoStyles = {
-@@ -157,5 +155,4 @@ export default function Header() {
+ const menuAnimateVariants: Variants = {
+@@ -157,5 +147,4 @@ export default function Header() {
          {t('Header.About')}
        </NavLink>
 -      <WhatsNewLink className={navLinkClassName} />
        {bugReportLink && (
          <ExternalLink className={styles.menuItem} href={bugReport}>
-@@ -330,7 +327,4 @@ export default function Header() {
+@@ -187,8 +176,4 @@ export default function Header() {
+         text: t('Progress.Progress'),
+       },
+-      {
+-        to: `${path}/vendors`,
+-        text: t('Vendors.Vendors'),
+-      },
+       account.destinyVersion === 2 && {
+         to: `${path}/records`,
+@@ -207,12 +192,4 @@ export default function Header() {
+       account.destinyVersion === 2 &&
+         isPhonePortrait && { to: `${path}/item-feed`, text: t('ItemFeed.Description') },
+-      account.destinyVersion === 1 && {
+-        to: `${path}/record-books`,
+-        text: t('RecordBooks.RecordBooks'),
+-      },
+-      account.destinyVersion === 1 && {
+-        to: `${path}/activities`,
+-        text: t('Activities.Activities'),
+-      },
+     ]);
+   }
+@@ -330,7 +307,4 @@ export default function Header() {
                      </a>
                    )}
 -                  <ExternalLink className={styles.menuItem} href={userGuideLink}>
@@ -558,10 +588,12 @@ index c5693d3..57e63c1 100644
 -                  </ExternalLink>
                    {installable ? (
                      <a className={styles.menuItem} onClick={installDim}>
-@@ -353,8 +347,8 @@ export default function Header() {
+@@ -352,9 +326,9 @@ export default function Header() {
+           <Link to="/" className={clsx(styles.menuItem, styles.logoLink)}>
              <img
-               className={clsx(styles.logo, logoStyles[$DIM_FLAVOR])}
+-              className={clsx(styles.logo, logoStyles[$DIM_FLAVOR])}
 -              title={`v${$DIM_VERSION} (${$DIM_FLAVOR})`}
++              className={styles.logo}
 +              title={`TIM, based on DIM ${$DIM_VERSION}`}
                src={logo}
 -              alt="DIM"
