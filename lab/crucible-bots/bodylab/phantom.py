@@ -127,9 +127,58 @@ def build_record(game, salt=0):
     # (0x703410). Copied from player 0, every bot carried your key, so the match host's rows for the bots (named
     # 0xCB0B00000000000N, the id brain.py joins them with) found no player and the Ghost roster listed only you.
     # Set at the add only: changing the key of a live entry crashed the game (divide by zero at 0x810253, 11:08).
-    if salt and os.environ.get('CB_BOT_KEYS') == '1':
+    if salt and own_names():
         out[0x98:0xA8] = struct.pack('<Q', 0xCB0B000000000000 | (salt & 0xFF)) * 2
     return bytes(out), src, {'rebuilt': built.hex(), 'replicated': repl.hex() if repl else None}
+
+
+def own_names():
+    """Has every bot a name of its own in this session (CB_BOT_KEYS=1)?"""
+    return os.environ.get('CB_BOT_KEYS') == '1'
+
+
+# The player table (idtable.py): [[..]] entries, +0x10 their size. An entry's key is at +0x18, the player bundle of the host's that names him at +0x50 (0x1195F0, without
+# the 0x400000 of the older notes, looks for it among the bundles by their key: when he is added and when a bundle comes), his body at +0x54 (0x301DC0 sets it each time he
+# gets one; 0x303E40 finds him by it). What the raid puts on "one player" is said by his bundle: 0x129580 goes from the bundle to the entry and from there to the body.
+NAMES = 0x2689580
+NOBODY = 0xFFFFFFFF
+
+
+def entries(game):
+    """Read only: [(place, key, bundle, body)] of everybody in the table; None where there is none."""
+    p, base = game.p, game.base
+    t = p.u(base + NAMES, 'Q')
+    arr, size = p.u(t, 'Q'), p.u(t + 0x10, 'I')
+    out = []
+    for i in range(24):
+        e = arr + i * size
+        key, bundle, body = p.u(e + 0x18, 'Q'), p.u(e + 0x50, 'I'), p.u(e + 0x54, 'I')
+        if key:
+            out.append((i, key, None if bundle == NOBODY else bundle, None if body == NOBODY else body))
+    return out
+
+
+def ties(game):
+    """Read only: {bot: (his bundle, his body)} of the bots that have a name of their own in the game (see build_record)."""
+    return {key & 0xFF: (bundle, body) for _, key, bundle, body in entries(game) if key >> 8 == 0xCB0B0000000000}
+
+
+def names(game):
+    """Read only: whom the game knows by name, with his bundle and his body, and whose name each body carries. One line for the log."""
+    p, base = game.p, game.base
+    say_ = lambda what, h: f'no {what}' if h is None else f'{what} {h:#x}'
+    out = [f'[{i}] {key:#x} ' + say_('bundle', bundle) + ' ' + say_('body', body) for i, key, bundle, body in entries(game)]
+    for r in players(game)['players']:
+        if r['unit_644'] in (0, 0xFFFFFFFF):
+            continue
+        try:
+            u = goto._object(p, base, r['unit_644'])
+            h = p.u(u + 0x208, 'I')
+            who = p.u(goto._object(p, base, h) + p.u(u + 0x210, 'Q'), 'Q') if h != 0xFFFFFFFF else 0
+            out.append(f"player {r['i']}: unit {r['unit_644']:#x} is named {who:#x}")
+        except Exception as exc:  # noqa: BLE001
+            out.append(f"player {r['i']}: {exc}")
+    return '; '.join(out)
 
 
 def _cave(data, base, target):

@@ -58,11 +58,13 @@ class Carry:
                 if self.i >= ENTRIES:
                     # (one look that misses it, or one read that fails, does not make it gone: whoever stood there to take it would turn away.
                     # What is known stays known until it cannot be read for GONE_S)
+                    # A Guardian's own body has a part that counts as well, and hangs on nothing: every bot beside a Relic asked for
+                    # itself. What can be taken has a part it is taken by.
                     for k, v in self.found.items():
-                        if 'hand' in v:
+                        if 'hand' in v and ('pick' in v or 'ground' in v):
                             self.known[k] = {'ok': now, **(self.known.get(k) or {}), **v}
                     self.raw, self.looked = None, True
-                    self.free = {k: v['pick'] for k, v in self.found.items() if 'pick' in v and 'hand' not in v and k not in self.known}
+                    self.free = {k: v['pick'] for k, v in self.found.items() if 'pick' in v and v.get('free') and 'hand' not in v and k not in self.known}
         except (OSError, struct.error):
             self.raw = None
         self._now(now)
@@ -85,17 +87,17 @@ class Carry:
             h, th = struct.unpack_from('<I', head, 0x14)[0], struct.unpack_from('<I', head, 0x1C)[0]
             if h & 0x1FFF != i or th in (0, 0xFFFFFFFF):
                 continue
+            alone = False
             if c == PICK_UP:                      # (every gun has one, and nearly all of them hang on somebody)
                 try:
-                    if self.p.u(self.tb + (th & 0x1FFF) * self.ts + PARENT, 'I') != 0xFFFFFFFF:
-                        continue
+                    alone = self.p.u(self.tb + (th & 0x1FFF) * self.ts + PARENT, 'I') == 0xFFFFFFFF
                 except OSError:
                     continue
             d = self.found.setdefault(th, {})
             if c == IN_HAND:
                 d['hand'] = h
             elif c == PICK_UP:
-                d['pick'] = h
+                d['pick'], d['free'] = h, alone
             else:
                 d.setdefault('ground', []).append(h)
         self.i = end
@@ -110,6 +112,8 @@ class Carry:
             except (OSError, struct.error):
                 return                                    # (as it was)
             for th, d in list(self.known.items()):
+                if th in who:                             # (a Guardian himself)
+                    continue
                 try:
                     o = goto._object(p, base, d['hand'])
                     if p.u(o + 0x2C, 'I') != th or p.u(o + 0x10, 'I') != IN_HAND:
@@ -135,6 +139,12 @@ class Carry:
                 except (OSError, struct.error):
                     self.free.pop(th, None)
         self.swords, self.others = out, rest
+
+    def on(self, thing):
+        """In whose hands that thing is now: a player's number (0: you), -1 (it hangs on something else), None (it hangs on nothing). OSError: it cannot be read."""
+        tb, ts = self._things()
+        h = self.p.u(tb + (thing & 0x1FFF) * ts + PARENT, 'I')
+        return None if h == 0xFFFFFFFF else self._players().get(h, -1)
 
     def _ground(self, th, d):
         for h in d.get('ground', ()):
