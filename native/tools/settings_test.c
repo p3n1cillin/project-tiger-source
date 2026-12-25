@@ -7,6 +7,25 @@
 const char* g_userdir;
 void d1_log(const char* fmt, ...) {}
 
+// What the panel asks the game: everything on, so every optional row is drawn, and three invitations.
+int d1_fov_available(void) { return 1; }
+int d1_interp_enabled(void) { return 1; }
+int d1_prompts_available(void) { return 1; }
+int d1_teleport_on(void) { return 1; }
+int d1_rate_current(void) { return 60; }
+int d1_rate_sim(void) { return 30; }
+void d1_rate_set(int fps) { (void)fps; }
+void d1_rate_stats(float* ticks, float* speed) { *ticks = 60; *speed = 1; }
+int d1_render_height(void) { return 720; }
+int d1_player_pos(float pos[3]) { pos[0] = pos[1] = pos[2] = 0; return 1; }
+int d1_tele_status(char* out, int n) { snprintf(out, (size_t)n, "status"); return 1; }
+void d1_teleport(float metres, char* status, int n) { (void)metres; (void)status; (void)n; }
+u32 d1_net_self(void) { return 0x0100000A; }
+void d1_shadnet_status(char* out, size_t cap) { snprintf(out, cap, "signed in"); }
+int d1_invites(D1Invite* out, int max) { memset(out, 0, sizeof *out * (size_t)max); return 3; }
+int d1_invite_accept(const char* invitation) { (void)invitation; return 0; }
+void d1_invite_decline(const char* invitation) { (void)invitation; }
+
 int main(void) {
     assert(getenv("D1_FPS") && !strcmp(getenv("D1_FPS"), "60"));  // the shared profile's, passed on
     assert(getenv("D1_FPS60") && !strcmp(getenv("D1_FPS60"), "1"));
@@ -234,6 +253,40 @@ int main(void) {
         assert(!g_active && !g_dirty);
         d1_settings_load();
         assert(d1_ui_teleport_distance() == 12 + i && g_set.fps == 120);
+    }
+    // No tab draws outside its own strip: the bottom row (Exit game, Close) looks the same under each, in every
+    // window size, with every optional row of the Video tab shown, wherever the tab is scrolled to.
+    {
+        static const int sizes[][2] = {{1280, 720}, {1920, 1080}, {3840, 2160}, {900, 500}};
+        u64 cap = 3840ull * 2160 * 4;
+        u8 *a = malloc(cap), *b = malloc(cap), *first = malloc(cap);
+        UiRect r[4], r2[4];
+        assert(a && b && first);
+        g_set.fov = 90; g_set.fsr = 1;
+        d1_ui_mouse_button(0, 0);
+        if (!d1_ui_open()) d1_ui_toggle();
+        for (int s = 0; s < 4; s++) {
+            int w = sizes[s][0], h = sizes[s][1];
+            for (int t = 0; t < 6; t++)
+                for (int down = 0; down < 2; down++) {
+                    g_tab = t;
+                    d1_ui_mouse_move(w / 2.0f, h / 2.0f);
+                    if (down) d1_ui_wheel(-100);
+                    int n = d1_ui_draw(a, cap, w, h, 1, r, 4);
+                    assert(n >= 1);
+                    UiRect* q = &r[n - 1];
+                    if (down) {  // at the end of the tab already: the next picture is the same one
+                        assert(d1_ui_draw(b, cap, w, h, 1, r2, 4) == n);
+                        assert(!memcmp(a + q->off, b + r2[n - 1].off, (size_t)q->h * q->w * 4));
+                    }
+                    int row = q->h - g_line - U(24) - U(12);
+                    u8* bottom = a + q->off + (size_t)row * q->w * 4;
+                    size_t size = (size_t)(q->h - row) * q->w * 4;
+                    if (!t && !down) memcpy(first, bottom, size);
+                    else assert(!memcmp(first, bottom, size));
+                }
+        }
+        free(a); free(b); free(first);
     }
     g_set.fps = 144;
     d1_settings_save();
