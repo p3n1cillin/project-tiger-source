@@ -33,7 +33,7 @@ describe("parseHostMessage", () => {
 
 describe("home messages", () => {
   it("accepts info and friends answers, keeps the error-only form, and rejects bad shapes", () => {
-    const info = { rotation: "", players: "", status: "", news: "x", teleport: true, language: 5, setup: "Setup", setupState: "", setupNext: "", setupHint: "", activitiesWhy: "" };
+    const info = { rotation: "", players: "", status: "", news: "x", teleport: true, teleportKey: "F1", language: 5, setup: "Setup", setupState: "", setupNext: "", setupHint: "", activitiesWhy: "" };
     expect(parseHostMessage({ type: "state/info", payload: info })).toEqual({ type: "state/info", payload: info });
     expect(parseHostMessage({ type: "state/info", payload: { ...info, teleport: "yes" } })).toBeNull();
     expect(parseHostMessage({ type: "state/info", payload: { ...info, language: "it" } })).toBeNull();

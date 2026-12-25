@@ -113,7 +113,7 @@ def parse_action(text):
         return None, controls_problem(p)
     if kind == "settings/save-game" and not all(isinstance(p.get(k), bool) for k in GAME_KEYS):
         return None, "settings/save-game requires every Game setting"
-    if kind == "settings/save-keys" and not (isinstance(p.get("keys"), dict) and all(p["keys"].get(a[0]) in KEY_LABELS for a in KEY_ACTIONS)):
+    if kind == "settings/save-keys" and not (isinstance(p.get("keys"), dict) and all(isinstance(p["keys"].get(a[0]), str) and key_ok(a, p["keys"][a[0]]) for a in KEY_ACTIONS)):
         return None, "settings/save-keys requires a key that can be bound for every action"
     if kind == "settings/set-servers" and p.get("servers") not in ("hosted", "local"):
         return None, "settings/set-servers requires payload.servers of hosted or local"
@@ -371,9 +371,9 @@ def game_version_check(game, update="", native=False, cache=""):
 
 
 def info_message(rotation="", players="", status="", news="", teleport=False, language=1, setup="", setup_state="", setup_next="", setup_hint="",
-                 activities_why="", languages=None):
+                 activities_why="", languages=None, teleport_key="F1"):
     payload = {"rotation": sanitize(rotation), "players": sanitize(players), "status": sanitize(status),
-               "news": sanitize(news), "teleport": bool(teleport), "language": language if language in LANGUAGES else 1,
+               "news": sanitize(news), "teleport": bool(teleport), "teleportKey": sanitize(teleport_key), "language": language if language in LANGUAGES else 1,
                "setup": sanitize(setup), "setupState": sanitize(setup_state), "setupNext": sanitize(setup_next),
                "setupHint": sanitize(setup_hint), "activitiesWhy": sanitize(activities_why)}
     if languages is not None:       # the languages this copy of the game has data for; left out when that is not known
@@ -419,7 +419,7 @@ KEY_ACTIONS = (
     ("ghost", "Ghost / Director", "tab", ("touchpad_center",)),
     # the shortcuts: their control is a hotkey of the emulator's, written only when it is not the default
     ("teleport", "Teleport forward (Test servers)", "f1", ("hotkey_d1_teleport",)), ("panel", "Settings panel", "f10", ("hotkey_d1_panel",)),
-    ("fullscreen", "Fullscreen", "f11", ("hotkey_fullscreen",)), ("screenshot", "Screenshot", "f12", ("hotkey_screenshot_with_overlays",)),
+    ("fullscreen", "Fullscreen", "f11", ("hotkey_fullscreen",)), ("screenshot", "Screenshot", "f12", ("hotkey_capture_frame",)),
     ("mousestick", "Mouse as stick on / off", "f7", ("hotkey_toggle_mouse_to_joystick",)),
     ("reloadkeys", "Reload the key file", "f8", ("hotkey_reload_inputs",)))
 # Every key a binding can use, with its label. Not here: what the emulator and the game layer keep for themselves (bindings.h).
@@ -480,11 +480,12 @@ def default_keys():
 def read_keys(folder):
     """The launcher's own bindings (action id -> key name); the defaults for what the file in `folder` does not say or cannot be bound."""
     keys = default_keys()
+    actions = {a[0]: a for a in KEY_ACTIONS}
     try:
         with open(os.path.join(folder, KEY_FILES[0]), encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 m = re.fullmatch(r"[^=]*=([^=]*?)# d1l:(.*)", line.rstrip("\n"))
-                if m and m[2].strip() in keys and m[1].strip() in KEY_LABELS:
+                if m and m[2].strip() in keys and key_ok(actions[m[2].strip()], m[1].strip()):
                     keys[m[2].strip()] = m[1].strip()
     except OSError:
         pass
@@ -493,6 +494,13 @@ def read_keys(folder):
 
 def is_shortcut(action):
     return action[3][0].startswith("hotkey_")
+
+
+UNMAPPED = "unmapped"  # a shortcut that lost its key: the emulator's own default must not fire. Never a game action's or the panel's
+
+
+def key_ok(action, key):
+    return key in KEY_LABELS or (key == UNMAPPED and is_shortcut(action) and action[0] != "panel")
 
 
 def keys_ini(keys):
@@ -533,7 +541,7 @@ def save_keys(folder, keys):
 def keys_message(keys, env, has_native, saved=False, error=""):
     """The state/keys message (KeysState in messages.ts)."""
     return message("state/keys", {
-        "actions": [{"id": a[0], "label": a[1], "key": keys[a[0]], "defaultKey": a[2], "shortcut": is_shortcut(a)} for a in KEY_ACTIONS], "names": KEY_LABELS,
+        "actions": [{"id": a[0], "label": a[1], "key": keys[a[0]], "defaultKey": a[2], "shortcut": is_shortcut(a)} for a in KEY_ACTIONS], "names": {**KEY_LABELS, UNMAPPED: "Not set"},
         "pcLayout": env.get("D1_PC_LAYOUT", "") != "0", "native": has_native and env.get("D1_LAUNCHER_NATIVE") == "1", "saved": bool(saved), "error": sanitize(error)})
 
 

@@ -268,7 +268,7 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   to the launcher's log pane.
 
 - **Options** (Display, Controls, Servers, Advanced) writes `~/.config/d1reimagined/linux.env`. Display: render size, window mode, frame rate target,
-  Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **F10 test teleport** (testing only: a Teleport forward
+  Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **Test teleport** (the switch names your key, F1 by default) (testing only: a Teleport forward
   button in the game's F10 panel, for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
   sensitivities. Servers: Our servers or This PC, where Play starts on This PC and the Test server (Automatic, Orbit, Mission 1, Tower), the tester key and your Guardian name.
   On This PC the game's own character creation always opens at

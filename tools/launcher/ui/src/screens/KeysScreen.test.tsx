@@ -79,17 +79,32 @@ describe("KeysScreen", () => {
 });
 
 describe("the shortcuts", () => {
-  it("are a group of their own that takes function keys, and a used key moves between the groups", () => {
-    const teleport = action("teleport", "Teleport", "f1", "f1", true);
-    const { onAction } = show({ actions: [...saved.actions, teleport], names: { ...saved.names, f1: "F1", f12: "F12" } });
+  const teleport = action("teleport", "Teleport", "f1", "f1", true);
+  const panel = action("panel", "Panel", "f10", "f10", true);
+  const actions = [...saved.actions, teleport, panel];
+  const names = { ...saved.names, f1: "F1", f10: "F10", f12: "F12", unmapped: "Not set" };
+
+  it("are a group of their own that takes function keys; a shortcut whose key is taken is left unmapped", () => {
+    const { onAction } = show({ actions, names });
     expect(screen.getByRole("region", { name: "Shortcuts" }).textContent).toContain("Teleport");
     fireEvent.click(button("Jump: Space"));
     fireEvent.keyDown(window, { code: "F1", key: "F1" });
-    expect([button("Jump: F1"), button("Teleport: Space")]).toHaveLength(2);
-    fireEvent.click(button("Teleport: Space"));
-    fireEvent.keyDown(window, { code: "F12", key: "F12" });
+    expect([button("Jump: F1"), button("Teleport: Not set")]).toHaveLength(2);
     fireEvent.click(button("Save"));
-    expect(onAction.mock.calls[0][0].payload.keys).toEqual({ jump: "f1", reload: "r", melee: "v", teleport: "f12" });
+    expect(onAction.mock.calls[0][0].payload.keys).toEqual({ jump: "f1", reload: "r", melee: "v", teleport: "unmapped", panel: "f10" });
+  });
+
+  it("never leaves the panel without a key", () => {
+    const { onAction } = show({ actions, names });
+    fireEvent.click(button("Jump: Space"));
+    fireEvent.keyDown(window, { code: "F10", key: "F10" });
+    expect(screen.getByRole("note").textContent).toContain("without a key");
+    fireEvent.click(button("Panel: F10"));
+    fireEvent.keyDown(window, { code: "F12", key: "F12" });
+    fireEvent.click(button("Teleport: F1"));
+    fireEvent.keyDown(window, { code: "F12", key: "F12" });  // taken from the panel: it goes back to F10
+    fireEvent.click(button("Save"));
+    expect(onAction.mock.calls[0][0].payload.keys).toEqual({ jump: "space", reload: "r", melee: "v", teleport: "f12", panel: "f10" });
   });
 });
 

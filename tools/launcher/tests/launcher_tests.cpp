@@ -272,6 +272,24 @@ int main() {
     const std::string moved = writeBindingsIni(shortcuts);
     EXPECT(moved.find("\nhotkey_d1_panel = sidebuttonforward    # d1l:panel\n") != std::string::npos && moved.find("hotkey_d1_teleport") == std::string::npos);
     EXPECT(parseBindings(moved) == shortcuts);
+    // The screenshot is the emulator's plain capture; its Alt+F12 is left alone.
+    shortcuts = parseBindings("");
+    shortcuts["screenshot"] = "q";
+    EXPECT(writeBindingsIni(shortcuts).find("\nhotkey_capture_frame = q    # d1l:screenshot\n") != std::string::npos);
+    EXPECT(writeBindingsIni(shortcuts).find("hotkey_screenshot_with_overlays") == std::string::npos);
+    // A shortcut whose key is taken is written unmapped; the panel never is, it goes back to F10.
+    shortcuts = parseBindings("");
+    EXPECT(assignKey(shortcuts, "jump", "f11") && shortcuts.at("jump") == "f11" && shortcuts.at("fullscreen") == "unmapped");
+    EXPECT(writeBindingsIni(shortcuts).find("\nhotkey_fullscreen = unmapped    # d1l:fullscreen\n") != std::string::npos);
+    EXPECT(parseBindings(writeBindingsIni(shortcuts)) == shortcuts && keyLabel("unmapped") == "Not set");
+    const auto before = shortcuts;
+    EXPECT(!assignKey(shortcuts, "jump", "f10") && !assignKey(shortcuts, "fullscreen", "w") && shortcuts == before);
+    EXPECT(assignKey(shortcuts, "panel", "sidebuttonback") && assignKey(shortcuts, "teleport", "sidebuttonback"));
+    EXPECT(shortcuts.at("panel") == "f10" && shortcuts.at("teleport") == "sidebuttonback");
+    shortcuts["panel"] = "unmapped";
+    shortcuts["jump"] = "unmapped";
+    EXPECT(writeBindingsIni(shortcuts).find("hotkey_d1_panel") == std::string::npos);
+    EXPECT(parseBindings("x = unmapped # d1l:jump\nhotkey_d1_panel = unmapped # d1l:panel\n") == parseBindings(""));
     // Side buttons and the wheel (#1369), by the names the emulator's input config reads.
     EXPECT(keyNameFromMouse(0x020B, 1u << 16) == "sidebuttonback" && keyNameFromMouse(0x020D, 2u << 16) == "sidebuttonforward");
     EXPECT(keyNameFromMouse(0x020A, 120u << 16) == "mousewheelup" && keyNameFromMouse(0x020A, 0xFF88u << 16) == "mousewheeldown");

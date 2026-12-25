@@ -262,14 +262,8 @@ std::string save() {
     return problems;
 }
 
-void assignKey(const std::string& key) {
-    const auto& actions = d1l::bindActions();
-    const std::string id = actions[static_cast<size_t>(s.capturing)].id;
-    // A key does one thing: the action that had this key takes the one being replaced.
-    for (const auto& a : actions) {
-        if (s.keys[a.id] == key && id != a.id) s.keys[a.id] = s.keys[id];
-    }
-    s.keys[id] = key;
+bool assignKey(const std::string& key) {
+    return d1l::assignKey(s.keys, d1l::bindActions()[static_cast<size_t>(s.capturing)].id, key);
 }
 
 constexpr const char* kKeysHint = "Click a key to change it, then press the new one, Mouse 4 or 5, or turn the wheel.";
@@ -368,6 +362,7 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
     fieldRow("##floor", dl, x, y, "Lowest frame rate", s.floorFps, "10 to 60. Empty uses 30.", "30", &right);
     y += S(kRowH);
     const float rowW = S(480);
+    const std::string teleportLabel = "Test teleport (" + d1l::keyLabel(s.keys["teleport"]) + ", Test server only)";
     struct Toggle {
         const char* id;
         const char* label;
@@ -388,7 +383,7 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                               {"##startitems", "Start the item manager with the launcher (Test server only)",
                                "On a Test server Play on This PC, the item manager starts and opens in your browser when you press Play.",
                                &s.startItems},
-                              {"##teleport", "F10 test teleport (Test server only)",
+                              {"##teleport", teleportLabel.c_str(),
                                "Adds a Teleport forward button to the in-game F10 panel, for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};
     // Only a release that has the native files (bin\\native) offers to run them.
     static const bool hasNative = GetFileAttributesW((d1lw::ownExeDir() + L"\\bin\\native\\shadPS4.exe").c_str()) != INVALID_FILE_ATTRIBUTES;
@@ -642,9 +637,10 @@ bool preTranslate(const MSG& msg) {
         const std::string_view control = d1l::bindActions()[static_cast<size_t>(s.capturing)].control;
         const bool alsoReload = s.pcLayout && key == "sidebuttonback" && control != "square";
         const bool alsoCrouch = s.pcLayout && key == "sidebuttonforward" && control != "circle";
-        assignKey(key);
+        const bool bound = assignKey(key);
         s.capturing = -1;
-        s.hint = alsoReload   ? "Bound. In game, Mouse 4 also reloads / interacts (part of the PC layout)."
+        s.hint = !bound     ? "Not changed: the settings panel or an action would be left without a key. Change that one first."
+                 : alsoReload   ? "Bound. In game, Mouse 4 also reloads / interacts (part of the PC layout)."
                  : alsoCrouch ? "Bound. In game, Mouse 5 also crouches (part of the PC layout)."
                               : kKeysHint;
     }

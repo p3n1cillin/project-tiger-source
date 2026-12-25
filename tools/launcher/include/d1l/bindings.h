@@ -24,6 +24,12 @@ struct BindAction {
 const std::vector<BindAction>& bindActions();
 // A shortcut (the Keys page's second group): its control is a hotkey of the emulator's, not a pad control.
 bool isShortcut(const BindAction& a);
+// A shortcut that lost its key: written as "unmapped", so the emulator's own default does not fire. Never a game action's or the panel's.
+inline constexpr const char* kUnmapped = "unmapped";
+bool bindableFor(const BindAction& a, std::string_view key);  // bindableKey(), or "unmapped" where that is allowed
+// Gives action `id` the key. Whoever had it: a game action takes the replaced one, a shortcut is left unmapped, the settings panel goes back to
+// F10. False, and nothing changes, when that cannot be done (the panel would have no key, or a game action none).
+bool assignKey(std::map<std::string, std::string>& keys, const std::string& id, const std::string& key);
 
 // action id -> key name. Actions the text does not tag get their default key.
 std::map<std::string, std::string> parseBindings(std::string_view ini);

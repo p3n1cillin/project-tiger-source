@@ -71,7 +71,7 @@ const std::vector<BindAction>& bindActions() {
         {"teleport", "Teleport forward (Test servers)", "f1", "hotkey_d1_teleport", nullptr},
         {"panel", "Settings panel", "f10", "hotkey_d1_panel", nullptr},
         {"fullscreen", "Fullscreen", "f11", "hotkey_fullscreen", nullptr},
-        {"screenshot", "Screenshot", "f12", "hotkey_screenshot_with_overlays", nullptr},
+        {"screenshot", "Screenshot", "f12", "hotkey_capture_frame", nullptr},
         {"mousestick", "Mouse as stick on / off", "f7", "hotkey_toggle_mouse_to_joystick", nullptr},
         {"reloadkeys", "Reload the key file", "f8", "hotkey_reload_inputs", nullptr},
     };
@@ -79,6 +79,45 @@ const std::vector<BindAction>& bindActions() {
 }
 
 bool isShortcut(const BindAction& a) { return std::string_view(a.control).substr(0, 7) == "hotkey_"; }
+
+namespace {
+bool canUnmap(const BindAction& a) { return isShortcut(a) && std::string_view(a.id) != "panel"; }
+const BindAction* findAction(std::string_view id) {
+    for (const BindAction& a : bindActions()) {
+        if (id == a.id) return &a;
+    }
+    return nullptr;
+}
+}  // namespace
+
+bool bindableFor(const BindAction& a, std::string_view key) { return key == kUnmapped ? canUnmap(a) : bindableKey(key); }
+
+bool assignKey(std::map<std::string, std::string>& keys, const std::string& id, const std::string& key) {
+    std::map<std::string, std::string> next = keys;
+    for (const BindAction& a : bindActions()) next.emplace(a.id, a.defaultKey);
+    const std::string old = next[id];
+    const auto holds = [&](const BindAction& a, const std::string& k) { return id != a.id && next[a.id] == k; };
+    const BindAction* panel = findAction("panel");
+    const std::string fallback = panel->defaultKey;
+    const bool fromPanel = holds(*panel, key);
+    if (fromPanel && key == fallback) return false;
+    for (const BindAction& a : bindActions()) {
+        if (!holds(a, key) || &a == panel) continue;
+        if (!isShortcut(a) && old == kUnmapped) return false;
+        next[a.id] = isShortcut(a) ? std::string(kUnmapped) : old;
+    }
+    next[id] = key;
+    if (fromPanel) {
+        for (const BindAction& a : bindActions()) {
+            if (!holds(a, fallback) || &a == panel) continue;
+            if (!isShortcut(a) && old == kUnmapped) return false;
+            next[a.id] = isShortcut(a) ? std::string(kUnmapped) : old;
+        }
+        next[panel->id] = fallback;
+    }
+    keys = std::move(next);
+    return true;
+}
 
 std::map<std::string, std::string> parseBindings(std::string_view ini) {
     std::map<std::string, std::string> keys;
@@ -94,7 +133,8 @@ std::map<std::string, std::string> parseBindings(std::string_view ini) {
         if (tag == std::string_view::npos || eq == std::string_view::npos || eq > tag) continue;
         const std::string id(trimView(line.substr(tag + 6)));
         const std::string key(trimView(line.substr(eq + 1, tag - eq - 1)));
-        if (keys.count(id) && !key.empty()) keys[id] = key;
+        const BindAction* a = findAction(id);
+        if (a && !key.empty() && (key != kUnmapped || canUnmap(*a))) keys[id] = key;
     }
     return keys;
 }
@@ -107,7 +147,7 @@ std::string writeBindingsIni(const std::map<std::string, std::string>& keys) {
     std::vector<std::string> used;
     for (const BindAction& a : bindActions()) {
         const auto it = keys.find(a.id);
-        const std::string key = it != keys.end() && !it->second.empty() ? it->second : a.defaultKey;
+        const std::string key = it != keys.end() && !it->second.empty() && (it->second != kUnmapped || canUnmap(a)) ? it->second : a.defaultKey;
         used.push_back(key);
         if (isShortcut(a) && key == a.defaultKey) continue;
         out += std::string(a.control) + " = " + key + "    # d1l:" + a.id + "\n";
@@ -237,6 +277,7 @@ std::string keyNameFromMouse(unsigned message, unsigned long long wParam) {
 }
 
 std::string keyLabel(std::string_view keyName) {
+    if (keyName == kUnmapped) return "Not set";
     for (const Named& n : kLabels) {
         if (keyName == n.name) return n.label;
     }
