@@ -2091,7 +2091,7 @@ fn run_oodle(cli: &Cli, cmd: &OodleCmd) -> anyhow::Result<ExitCode> {
         }
 
         OodleCmd::Entry { tag, pkg, index, out, hex } => {
-            let mut c = match OPEN_CONTENT.take().filter(|c| c.dir() == oodle::default_pkgdir()) {
+            let mut c = match OPEN_CONTENT.take().filter(|c| c.dirs() == oodle::default_pkgdirs()) {
                 Some(c) => c,
                 None => oodle::Content::open_default()?,
             };

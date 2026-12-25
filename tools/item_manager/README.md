@@ -106,7 +106,7 @@ them those three buttons get "unknown command" from the responder; everything el
 | `D1_PROFILE_PUSH_FILE` | the newest run's | The responder's profile push file. |
 | `D1_ORACLE` | the newest run's, else `d1paths` server bin, else `target/release` | `d1-oracle` executable. |
 | `D1_EBOOT` | the newest run's, else the prepared plain ELF | The plain ELF the oracle reads (not the encrypted `eboot.bin`). |
-| `D1_PKGDIR` | `<D1_GAME>/packages` | The game's packages. |
+| `D1_PKGDIR` | the `packages` folders of `<D1_GAME>` and of the update beside it, or what the last run's server used | The game's packages: one folder, or the base's and the update's, separated as in `PATH`. |
 | `D1_STAGING` | `d1paths` staging | Staging folder (audits). |
 | `D1_DIM_MANIFEST_DIR` | `<data>/manifest` | Folder holding DIM's `d1-manifest-base.json.gz` and `d1-manifest-strings-en.json.gz` for public item names and icons. Filled by the first start's download when empty. |
 | `D1_ITEM_MANAGER_NO_FETCH` | unset | `1`: never download names or icons (offline use, tests). |

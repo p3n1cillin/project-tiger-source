@@ -15,9 +15,20 @@ project's owner; not affiliated with the game's makers.
 - `fonts/SpaceGrotesk[wght].woff2`, `fonts/OFL.txt`: the variable font (wght 300 to 700, Florian Karsten, SIL Open Font
   License 1.1) and its licence.
 
+## Artwork set
+
+Drawn in the emblem's style (navy outlines, faceted plates, tiger stripes, one accent colour a picture); our own designs.
+
+- `status/*.jpg` (512 x 512): the Discord status pictures. By kind: `orbit`, `tower`, `social`, `mission`, `strike`, `raid`,
+  `crucible`, `arena`, `patrol`; by place: `cosmodrome`, `plaguelands`, `moon`, `venus`, `mars`, `dreadnought`. The game links
+  to them by URL, so the names stay.
+- `status/badge_*.png` (256 x 256): the small round picture beside it: `solo`, `fireteam`, `native`, `testing`, `host`.
+- `node tools/branding/artwork/render.mjs <folder> [name...]` draws all of them again at full size, and the wide pictures
+  `banner_discord`, `launcher_background` and `website_header`. Change a picture in `tools/branding/artwork/scenes.mjs`.
+
 ## Regenerating
 
-One script writes every file above except the master and the fonts. It needs Pillow and fontTools (with brotli, to read
+One script writes every logo file above except the master and the fonts. It needs Pillow and fontTools (with brotli, to read
 the `.woff2`):
 
 ```sh

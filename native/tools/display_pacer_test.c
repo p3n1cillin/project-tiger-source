@@ -245,27 +245,25 @@ static void check_present(void) {
     const u64 t = 1000000000, period = 16667000, spin = PACER_SPIN_US * 1000ull;
     const u64 max_age60 = period / 8;
 
-    // Non-immediate (FIFO) flips leave present pacing disabled regardless of env.
+    // Non-immediate (FIFO) flips leave present pacing disabled whatever the setting.
     g_immediate = 0;
-    unsetenv("D1_PRESENT_PACE");
+    g_set.pace = 0;
     install_present_pacer();
     assert(!g_present_cadence);
-    setenv("D1_PRESENT_PACE", "3", 1);
+    g_set.pace = 3;
     install_present_pacer();
     assert(!g_present_cadence);
-    setenv("D1_PRESENT_PACE", "2", 1);
+    g_set.pace = 2;
     install_present_pacer();
     assert(!g_present_cadence);
-    setenv("D1_PRESENT_PACE", "1", 1);
+    g_set.pace = 1;
     install_present_pacer();
     assert(!g_present_cadence);
 
-    // Off unless asked for: unset, 0 and invalid values never read a clock or wait.
+    // Off unless asked for: never reads a clock or waits.
     g_immediate = 1;
-    static const char* off[] = {NULL, "", "0", "20", "3x"};
-    for (unsigned i = 0; i < sizeof off / sizeof *off; i++) {
-        if (off[i]) setenv("D1_PRESENT_PACE", off[i], 1);
-        else unsetenv("D1_PRESENT_PACE");
+    g_set.pace = 0;
+    {
         install_present_pacer();
         assert(!g_present_cadence && !g_present_mode);
         now_ns = t;
@@ -276,7 +274,7 @@ static void check_present(void) {
     // Booting uncapped publishes a zero period (PACE_OFF, zero overhead), and
     // switching to a cap live activates pacing without re-installing.
     atomic_store_explicit(&g_render_fps, 0, memory_order_release);
-    setenv("D1_PRESENT_PACE", "3", 1);
+    g_set.pace = 3;
     install_present_pacer();
     assert(g_present_cadence && (u32)g_present_cadence == 0);
     assert(!arrive(&p, t) && p.result == PACE_OFF);
@@ -284,7 +282,7 @@ static void check_present(void) {
     assert((u32)g_present_cadence == period);
 
     // Mode 1 (early) unit tests including hybrid sleep + spin precision.
-    setenv("D1_PRESENT_PACE", "1", 1);
+    g_set.pace = 1;
     install_present_pacer();
     p = (PresentPacer){0};
     assert(!arrive(&p, t) && p.result == PACE_RESET && (u32)p.cadence == period);
@@ -405,7 +403,7 @@ static void check_present(void) {
 enum Stream { ALTERNATING, BURSTS, SUBMISSIONS, BUSY };
 static u64 replay(const char* mode, enum Stream stream, IntervalWindow* window) {
     static const char* names[] = {"alternating", "bursts", "submissions", "busy"};
-    setenv("D1_PRESENT_PACE", mode, 1);
+    g_set.pace = *mode - '0';
     install_present_pacer();
     PresentPacer p = {0};
     const u64 period = render_period_for(60) * 1000;
@@ -454,7 +452,7 @@ static void check_cap_bound(void) {
     d1_rate_set(60);
     const u64 period = render_period_for(60) * 1000;
     for (char mode = '1'; mode <= '3'; mode++) {
-        setenv("D1_PRESENT_PACE", (char[]){mode, 0}, 1);
+        g_set.pace = mode - '0';
         install_present_pacer();
         PresentPacer p = {0};
         delay_ns = 0;
@@ -499,7 +497,7 @@ static void check_deadline(void) {
         if (stream == ALTERNATING) assert(low > 59.5 && deadline_wait < 850000 && trial > 59.5);
     }
 
-    setenv("D1_PRESENT_PACE", "2", 1);
+    g_set.pace = 2;
     install_present_pacer();
     // A recording spike longer than the phase reset threshold leaves
     // the producer phase intact. Subsequent early frames shed the delay.
@@ -554,7 +552,7 @@ static void check_deadline(void) {
 }
 
 static void check_adaptive(void) {
-    setenv("D1_PRESENT_PACE", "3", 1);
+    g_set.pace = 3;
     d1_rate_set(60);
     install_present_pacer();
     const u64 period = render_period_for(60) * 1000, work = 5000000;
@@ -623,7 +621,7 @@ static s64 synth_gauss_ns(u32* seed, s64 sd_ns) {
 static void run_realistic_cap(const char* label, int fps, s64 gnm_sd_ns, s64 work_mean_ns,
                               s64 work_sd_ns, unsigned spike_every, s64 spike_ns,
                               double max_paced_sd_ms, double max_mean_wait_ms) {
-    setenv("D1_PRESENT_PACE", "3", 1);
+    g_set.pace = 3;
     d1_rate_set(fps);
     install_present_pacer();
     assert(g_present_mode == PRESENT_ADAPTIVE);
@@ -686,7 +684,7 @@ static void check_capped_30_60(void) {
 
     // 30 FPS single-spike latency discipline: one +6 ms spike cannot lift hold
     // latency beyond PACE_MAX_RISE_NS (2 ms), and quiet frames drain back to 0.
-    setenv("D1_PRESENT_PACE", "3", 1);
+    g_set.pace = 3;
     d1_rate_set(30);
     install_present_pacer();
     const u64 p30 = render_period_for(30) * 1000, base = 1000000000, work = 6000000;
