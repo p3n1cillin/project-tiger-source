@@ -178,7 +178,7 @@ make clean && make NAMES=/path/to/project-tiger-shadps4/src/core/aerolib/aerolib
 - If the update and the base game are in separate folders, point the argument at the
   update folder and set `D1_BASE=/path/to/base/folder`. Files that are missing from the
   update are then read from the base folder, including `sce_module/`.
-- Writable data goes to `~/.local/share/d1native/` (`/data`, `/temp0`, `/download0`,
+- Writable data goes to the user dir, `~/.local/share/d1native/` (on Windows `%LOCALAPPDATA%\d1native\`) (`/data`, `/temp0`, `/download0`,
   saves). You can pass a different folder as the second argument.
 
 Useful environment variables:
@@ -306,7 +306,7 @@ that 0.1.37 and earlier builds do not read `key.26`+ or mouse bind codes from `s
 In cursor menus the arrow keys also move the cursor, unless you move with them, and a hold-triangle prompt such as
 the results screen's Continue is held with the right mouse button. Sliders save on
 release or panel close. F11 changes window mode for the current session only.
-What a launcher or the environment sets (`D1_FPS`, `D1_FPS_GUARD`, `D1_NATIVE_INTERP`, `D1_FSR`, `D1_FSR_SHARPNESS`,
+What a launcher or the environment sets (`D1_FPS`, `D1_FPS_GUARD`, `D1_NATIVE_INTERP`, `D1_PRESENT_PACE`, `D1_MOUSE_REFRESH`, `D1_FSR`, `D1_FSR_SHARPNESS`,
 `D1_MOUSE_LOOK_SENS`, `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE`, `D1_OVERLAY`, `D1_KBM_PROMPTS`, `D1_FULLSCREEN`)
 and F10 changes too: a new value from the environment wins, and F10's choice stays while the environment says the same as at
 the last start (noted in `settings.ini` as `env.<name>`). A fresh `settings.ini` takes the environment's values; one from an
@@ -333,10 +333,10 @@ everything works as with it off.
 
 - `D1_SIM_FPS=60`: simulate 60 ticks a second instead of 30.
 - `D1_LATE_LATCH=0`: don't turn the drawn view by the mouse motion the next tick hasn't taken yet.
-- `D1_PRESENT_PACE=1..3` (default `0`, off): pace capped, non-FIFO presents (`1` early, `2` deadline,
+- `D1_PRESENT_PACE=1..3` (default `0`, off; also "Even frame pacing" in F10, from the next launch): pace capped, non-FIFO presents (`1` early, `2` deadline,
   `3` adaptive). A frame is never held past one capped period after the previous one.
 - `D1_PACER_SLEEP=1` (default off): sleep through part of the 3 ms busy-spin of the capped outer display loop.
-- `D1_MOUSE_REFRESH=1` (default off): when capped with late latching, read the pending mouse again at the
+- `D1_MOUSE_REFRESH=1` (default off; also in F10, from the next launch): when capped with late latching, read the pending mouse again at the
   first-person view switch.
 - `D1_LATE_EXTRACT=1` or `2` (Linux, default off): defer the split-path view build to sample the camera
   later (`2` aims at the next counter check, `1` at the slower of two recent frames). It spins at most 2 ms per view.
@@ -518,7 +518,7 @@ Settings (environment variables):
 ## Frame capture (graphics groundwork)
 
 With `D1_CAPTURE_KEY=1`, **F12** captures the next frame's GPU work instead of taking a screenshot.
-Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<frame>/`
+Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `<user dir>/captures/<time>-f<frame>/`
 (or `D1_CAPTURE_DIR`):
 
 - `summary.txt`: packet counts, the frame's passes (render-target changes) and shader counts
@@ -569,7 +569,7 @@ Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `~/.local/share/d
 - GPU memory in 2 MiB pages (only with `D1_DMEM=host`): the graphics driver re-checks every page of the game's GPU memory on each submission, so every minute the log reports how much of it sits in 2 MiB pages (`[mem] GPU memory: ...`). Below 80%, d1native gathers it into 2 MiB pages in the background (MADV_COLLAPSE, Linux 6.1+; at most every 5 minutes). `D1_NO_COLLAPSE=1` leaves it alone.
 - `D1_FPS=N` (30..240): the game's frame rate, set at boot. Without it the patch file decides (60 with the lab-orbit 60 Hz patch, 30 without). Above 60 the 60 Hz patch's 60 fps cap on the present deadline is undone. The log shows `[rate] frame rate N` at start and, every 10 s, `[rate] last 10 s: ... frames/s, the engine at N ticks/s took X a second, game time Y x real`: game time below 1.00x means the engine can't simulate that many ticks a second there and the game runs in slow motion.
 - `D1_TEST_PUSH=1` (lab): 40 s after the game registers its web API push callbacks, hands it a friend push and then a presence push from a made-up friend, to exercise those callbacks when nobody else is online.
-- `D1_FPS_GUARD=0` / `1` / `2`: what happens when the PC can't hold the frame rate (no effect with interpolation). 1, the default: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. 2 (new, not yet the default): the frame limit stays, and while fewer frames are drawn the game takes one step a frame, with the step's length following the frames drawn, down to 30. Under 30 drawn it paces 30, two steps a frame, as rule 1 does (real time down to 15), and tries the limit again after 10 s at 30. At a time scale other than 1 it leaves the game as it is. The log shows `[rate] frame limit L: the clock steps N a second`. 0: off. The switch in F10 and the launcher is off (0) or on (1); 2 is set by `D1_FPS_GUARD=2` or `fps_guard = 2` in `settings.ini`.
+- `D1_FPS_GUARD=0` / `1` / `2`: what happens when the PC can't hold the frame rate (no effect with interpolation; in F10 "Do nothing", "Lower the rate", "Follow the picture"). 1, the default: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. 2 (new, not yet the default): the frame limit stays, and while fewer frames are drawn the game takes one step a frame, with the step's length following the frames drawn, down to 30. Under 30 drawn it paces 30, two steps a frame, as rule 1 does (real time down to 15), and tries the limit again after 10 s at 30. At a time scale other than 1 it leaves the game as it is. The log shows `[rate] frame limit L: the clock steps N a second`. 0: off. The switch in F10 and the launcher is off (0) or on (1); 2 is set by `D1_FPS_GUARD=2` or `fps_guard = 2` in `settings.ini`.
 - Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, weapon shot intervals at rates that aren't multiples of 30, and the times in a grenade throw, which the game keeps in single bytes (at 144 the grenade never left the hand). The loading spinner and the menu cursor's smoothing follow real time too, with or without interpolation, and so does the cloth step (`D1_CLOTH_FIX=0` alone leaves that one). `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
 - `D1_CLOCK_CONTINUITY=0`: let a live frame-rate change (F10, the FPS guard) move the game's elapsed time, as it did before. By default time of day and the time already elapsed on running timers stay as they were. Timers the game stores as a deadline tick, or compares as raw tick counts, still run faster or slower after a change.
 - `D1_FLIP_IMMEDIATE=0`: present on a fixed 60 Hz timer as before. By default each frame is presented as it arrives, so the game's own pacing reaches the screen (the timer was 60.00 Hz against the game's 59.94, which dropped a frame every ~17 s, and capped every rate at 60).
