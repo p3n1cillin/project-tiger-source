@@ -19,6 +19,7 @@ export const app = {
   state: { world: null, rows: {}, phases: [], findings: [], timeline: [] },
   rows: [], // /api/rows
   map: null, // /api/map
+  note: "", // why the last "Make the map" made no level
   selected: null, // row key
   ticked: new Set(), // row keys drawn
   redraw: () => {}, // the view in front

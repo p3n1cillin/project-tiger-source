@@ -34,9 +34,11 @@ export function createView3d(host, { drop }) {
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 20000);
   const view = { mode: "orbit", target: new THREE.Vector3(), yaw: -Math.PI / 2, pitch: 0.7, dist: 80 };
-  let level = new THREE.Group();
+  let level = new THREE.Group(); // the game's own geometry: one batch per area
+  let walk = new THREE.Group();
   const things = new THREE.Group();
-  scene.add(level, things);
+  scene.add(level, walk, things);
+  const shown = { layer: "level", area: "all" };
   let geometry = "none";
   let labels = [];
   let dirty = true;
@@ -79,7 +81,8 @@ export function createView3d(host, { drop }) {
       for (let i = 2; i < m.verts.length; i += 3) r = [Math.min(r[0], m.verts[i]), Math.max(r[1], m.verts[i])];
       return r;
     }, [Infinity, -Infinity]);
-    const paint = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
+    // Lifted a little in front so that it shows through where it lies on the level.
+    const paint = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
     const color = new THREE.Color();
     for (const m of app.map?.mesh ?? []) {
       const g = new THREE.BufferGeometry();
@@ -91,41 +94,93 @@ export function createView3d(host, { drop }) {
       g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
       g.setIndex(m.tris);
       g.computeVertexNormals();
-      group.add(new THREE.Mesh(g, paint));
+      const tile = new THREE.Mesh(g, paint);
+      tile.name = m.set === null || m.set === undefined ? "area_0" : `set_${m.set}`;
+      group.add(tile);
     }
     return group;
   }
 
   const shared = new Set(Object.values(shapes));
-  const clear = (group) => group.traverse((o) => o.geometry && !shared.has(o.geometry) && o.geometry.dispose());
-  const swap = (next) => {
-    clear(level);
-    scene.remove(level);
-    level = next;
-    scene.add(level);
-    frame();
+  const clear = (group) => group.traverse((o) => {
+    if (o.isBatchedMesh) o.dispose();
+    else if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose();
+  });
+  const swap = (old, next) => {
+    clear(old);
+    scene.remove(old);
+    scene.add(next);
+    return next;
   };
 
+  // A level has thousands of meshes; each area becomes one batch (one draw call), coloured per piece.
+  const paintLevel = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide });
+  function batch(area) {
+    const parts = [];
+    area.traverse((o) => o.isInstancedMesh && parts.push(o));
+    const geometries = [...new Set(parts.map((p) => p.geometry))];
+    const sum = (of) => geometries.reduce((n, g) => n + of(g).count, 0);
+    const pieces = parts.reduce((n, p) => n + p.count, 0);
+    const all = new THREE.BatchedMesh(pieces, sum((g) => g.attributes.position), sum((g) => g.index), paintLevel);
+    const ids = new Map(geometries.map((g) => [g, all.addGeometry(g)]));
+    const matrix = new THREE.Matrix4();
+    for (const part of parts) {
+      for (let i = 0; i < part.count; i++) {
+        const id = all.addInstance(ids.get(part.geometry));
+        part.getMatrixAt(i, matrix);
+        all.setMatrixAt(id, matrix);
+        all.setColorAt(id, part.material.color);
+      }
+    }
+    all.sortObjects = false; // nothing is transparent, and sorting 100 000 pieces each frame is not free
+    all.name = area.name;
+    return all;
+  }
+
+  // What is visible: the level, the walk map or both, of one area or all (area_0 is what areas share).
+  function show() {
+    const has = level.children.length > 0;
+    const layer = has ? shown.layer : "walk";
+    level.visible = layer !== "walk";
+    walk.visible = layer !== "level";
+    for (const o of [...level.children, ...walk.children]) o.visible = shown.area === "all" || o.name === shown.area || o.name === "area_0";
+    dirty = true;
+  }
+  function choose(what, value) {
+    shown[what] = value;
+    show();
+  }
+
   async function load() {
-    const walk = walkMesh();
+    walk = swap(walk, walkMesh());
+    level = swap(level, new THREE.Group());
     geometry = walk.children.length ? "walk map" : "none";
-    swap(walk);
+    shown.area = "all";
+    show();
+    frame();
     try {
       const res = await fetch("/api/geo");
       if (res.status !== 200) return geometry;
       const gltf = await new GLTFLoader().parseAsync(await res.arrayBuffer(), "");
-      gltf.scene.rotation.x = Math.PI / 2; // glTF is y up; the level is z up
+      // The batches are placed in the file's z-up metres, below the node that turns them for other viewers.
+      const next = new THREE.Group();
+      for (const area of gltf.scene.getObjectByName("z_up").children) next.add(batch(area));
+      level = swap(level, next);
       geometry = "level";
-      swap(gltf.scene);
+      show();
+      frame();
     } catch (error) {
       say(`the level geometry could not be read: ${error.message}`);
     }
     return geometry;
   }
 
+  const areas = () => [...new Set([...level.children, ...walk.children].map((o) => o.name))]
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true }));
+
   // Without any geometry the places of the rows still give the camera something to look at.
   function frame() {
-    const box = new THREE.Box3().setFromObject(level);
+    const box = new THREE.Box3().setFromObject(walk.children.length ? walk : level);
     const player = app.state.player?.p;
     if (player && (player[0] || player[1])) view.target.set(...player);
     else if (!box.isEmpty()) box.getCenter(view.target);
@@ -301,7 +356,8 @@ export function createView3d(host, { drop }) {
     if (!was || was.moved || was.button !== 0 || !app.state.world) return;
     const picked = !e.shiftKey && under(e, things.children.filter((o) => o.userData.key));
     if (picked) return app.select(picked.object.userData.key);
-    const hit = under(e, [level]);
+    // Walking goes by the walk map, also while only the level is shown.
+    const hit = under(e, walk.children.length ? walk.children.filter((o) => o.visible) : [level]);
     if (hit) act(e.shiftKey ? "put" : "walk", { p: hit.point.toArray() });
     return undefined;
   });
@@ -367,5 +423,5 @@ export function createView3d(host, { drop }) {
     }));
   });
 
-  return { load, draw, frame, focus, setMode, cut };
+  return { load, draw, frame, focus, setMode, cut, choose, areas, layered: () => level.children.length > 0 };
 }
