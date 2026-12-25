@@ -315,6 +315,10 @@ pub struct SquadWire {
     wave: u64,
     placed_at: Option<i64>,
     killed: i64,
+    /// Only where a squad just leaves ([`RowEncoders::leaves`]): the generations kills and removals made beside the wave's,
+    /// and whether one still waits for its placement.
+    pub bumps: u32,
+    gone: bool,
 }
 
 /// What a script's squad state says about its placement.
@@ -349,7 +353,30 @@ impl SquadWire {
             wave: p.wave,
             placed_at: p.placed_at,
             killed: p.killed,
+            bumps: 0,
+            gone: false,
         }
+    }
+
+    /// [`Self::step`] outside the row knobs' activities: the generation stays the wave's, but for a kill, a removal and the
+    /// placement after one of them.
+    fn step_leaving(&mut self, p: SquadPlacement) {
+        let (before, asked) = (self.asked, p.asked());
+        if p.killed > self.killed {
+            self.bumps += 1;
+            (self.policy, self.empty, self.gone) = (1, true, true);
+        } else if asked == 0 && before > 0 {
+            self.bumps += 1;
+            (self.policy, self.empty, self.gone) = (0, false, true);
+        } else if self.gone && asked > 0 && (before == 0 || (self.empty && (asked > before || p.placed_at != self.placed_at))) {
+            self.bumps += 1;
+            (self.policy, self.empty, self.gone) = (-1, false, false);
+        } else if p.wave > self.wave {
+            (self.policy, self.empty) = (-1, false);
+        }
+        self.generation = (p.wave as u32).wrapping_add(1).wrapping_add(self.bumps);
+        (self.asked, self.cells, self.placed_at) = (asked, p.cells, p.placed_at);
+        (self.wave, self.killed) = (self.wave.max(p.wave), self.killed.max(p.killed));
     }
 
     /// The squad's next state from the script. A kill, a new wave, fewer bodies and a placement after a kill or a removal are
@@ -388,10 +415,19 @@ pub struct ActorWire {
     /// The scripts' own.
     pub incarnation: u32,
     killed: u64,
+    /// Outside the row knobs' activities, a member nothing has removed or killed yet: its row is as without this.
+    quiet: bool,
 }
 
 impl ActorWire {
     fn step(&mut self, placed: bool, incarnation: u32, killed: u64) {
+        if self.quiet {
+            if killed <= self.killed && (placed || !self.up) {
+                (self.generation, self.up, self.incarnation) = (incarnation, placed, incarnation);
+                return;
+            }
+            self.quiet = false;
+        }
         let next = |s: &mut Self, policy: i8, up: bool| {
             s.generation += 1;
             (s.policy, s.up) = (policy, up);
@@ -1262,6 +1298,12 @@ impl RowEncoders {
         self.squad_generation || self.hop_ons
     }
 
+    /// A squad's kill() and remove(), a named member's removal: in every activity once `D1_AH_SCRIPTS_SQUAD_GENERATION` is
+    /// on. Outside `D1_AH_SCRIPTS_ROWS_ACTIVITIES` nothing else of the generations goes with them.
+    fn leaves(&self) -> bool {
+        self.squad_generation || self.rows_wanted.0
+    }
+
     /// `D1_AH_SCRIPTS_HOP_ONS`: the env knob is read once in `new`; this replaces it.
     pub fn set_hop_ons(&mut self, on: bool) {
         self.hop_ons = on;
@@ -1383,6 +1425,7 @@ impl RowEncoders {
     pub fn actor_incarnation(&self, key: &RowKey, generation: i32) -> Option<i32> {
         match self.actors.get(key) {
             None => Some(generation),
+            Some(w) if w.quiet => Some(generation),
             Some(w) => (w.up && w.generation as i32 == generation).then_some(w.incarnation as i32),
         }
     }
@@ -1537,7 +1580,8 @@ impl RowEncoders {
                 // wave + 1.
                 put_u32(&mut image, 0x44, (wave + 1) as u32);
                 let mut emptied = false;
-                if self.squad_generation {
+                if self.leaves() {
+                    let all = self.squad_generation;
                     let placement = SquadPlacement {
                         wave,
                         cells: match (&roster, state.get("bodies").and_then(Value::as_i64)) {
@@ -1552,20 +1596,24 @@ impl RowEncoders {
                     };
                     let wire = match self.squads.entry(key) {
                         std::collections::hash_map::Entry::Occupied(mut e) => {
-                            e.get_mut().step(placement);
+                            if all { e.get_mut().step(placement) } else { e.get_mut().step_leaving(placement) }
                             e.into_mut()
                         }
                         std::collections::hash_map::Entry::Vacant(e) => e.insert(SquadWire::first(placement)),
                     };
                     emptied = wire.empty;
                     put_u32(&mut image, 0x44, wire.generation);
-                    put_u32(&mut image, 0x60, wire.binding);
-                    image[0x74] = wire.policy as u8;
-                    image[0x75] = spawn_mode(state);
-                    // Another squad this one's members put down (Acolytes and their Eyes): which, and the drop's number.
-                    let drop = state.get("drop").filter(|d| !d.is_null());
-                    put_ref(&mut image, 0x58, drop.and_then(|d| d.get("squads")?.get(0)).and_then(map));
-                    put_u32(&mut image, 0x70, drop.and_then(|d| d.get("id")?.as_u64()).unwrap_or(0) as u32);
+                    if all || wire.bumps > 0 {
+                        image[0x74] = wire.policy as u8;
+                    }
+                    if all {
+                        put_u32(&mut image, 0x60, wire.binding);
+                        image[0x75] = spawn_mode(state);
+                        // Another squad this one's members put down (Acolytes and their Eyes): which, and the drop's number.
+                        let drop = state.get("drop").filter(|d| !d.is_null());
+                        put_ref(&mut image, 0x58, drop.and_then(|d| d.get("squads")?.get(0)).and_then(map));
+                        put_u32(&mut image, 0x70, drop.and_then(|d| d.get("id")?.as_u64()).unwrap_or(0) as u32);
+                    }
                 }
                 // The live host's tasks: +0x68 the task's influencer, +0x6C the task (both -1
                 // unplaced); hangar squads 6, 11 and 12 at 866/938 s match BullShcript's
@@ -1928,11 +1976,12 @@ impl RowEncoders {
                 let placed = state.get("placed").and_then(Value::as_bool).unwrap_or(false);
                 let incarnation = state.get("incarnation").and_then(Value::as_u64).unwrap_or(1).clamp(1, 0x7FFF_FFFF) as u32;
                 let mut wire = None;
-                if self.squad_generation && (placed || self.actors.contains_key(&key)) {
+                if self.leaves() && (placed || self.actors.contains_key(&key)) {
+                    let quiet = !self.squad_generation;
                     let killed = state.get("kill").and_then(|k| k.get("epoch")).and_then(Value::as_u64).unwrap_or(0);
-                    let w = self.actors.entry(key).or_insert(ActorWire { generation: incarnation, policy: 0, up: placed, incarnation, killed });
+                    let w = self.actors.entry(key).or_insert(ActorWire { generation: incarnation, policy: 0, up: placed, incarnation, killed, quiet });
                     w.step(placed, incarnation, killed);
-                    wire = Some(*w);
+                    wire = Some(*w).filter(|w| !w.quiet);
                 }
                 if !placed && wire.is_none() {
                     // Not placed: the client's own default, as an unplaced member is served.
@@ -1948,18 +1997,22 @@ impl RowEncoders {
                         }
                     }
                     image[4] = w.policy as u8;
-                    image[5] = spawn_mode(state);
+                    if self.squad_generation {
+                        image[5] = spawn_mode(state);
+                    }
                     image[6] = u8::from(w.up);
                     // What it carries, while it stands: how many squads (their references stay when it is gone) and the drop's number.
-                    let drop = state.get("drop").filter(|d| w.up && !d.is_null());
+                    let drop = state.get("drop").filter(|d| w.up && !d.is_null() && self.squad_generation);
                     let squads: Vec<MappedRef> = drop
                         .and_then(|d| d.get("squads"))
                         .and_then(Value::as_array)
                         .map(|a| a.iter().filter_map(map).take(ACTOR_DROP_SQUADS).collect())
                         .unwrap_or_default();
                     let id = drop.and_then(|d| d.get("id")).and_then(Value::as_u64).unwrap_or(0).min(0x7FFF_FFFF) as u32;
-                    put_u32(&mut image, ACTOR_DROP, squads.len() as u32);
-                    put_u32(&mut image, ACTOR_DROP_ID, if squads.is_empty() { 0 } else { id });
+                    if self.squad_generation {
+                        put_u32(&mut image, ACTOR_DROP, squads.len() as u32);
+                        put_u32(&mut image, ACTOR_DROP_ID, if squads.is_empty() { 0 } else { id });
+                    }
                     for (i, r) in squads.iter().enumerate() {
                         put_ref(&mut image, ACTOR_DROP + 4 + 8 * i, Some(*r));
                     }
@@ -2934,6 +2987,90 @@ mod squad_generation_tests {
         e.set_squad_generation(false);
         assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 2})), Some((2, -1, 1, 0)), "off: as before");
         assert_eq!(sent(&mut e, json!({"placed": false, "incarnation": 2})), None);
+    }
+
+    /// An engine for an activity `D1_AH_SCRIPTS_ROWS_ACTIVITIES` does not name, or one it names.
+    fn run_of(activity: u32) -> RowEncoders {
+        let mut e = RowEncoders::new();
+        e.set_squad_generation(true);
+        e.set_hop_ons(false);
+        e.set_rows_activities(vec![12]);
+        e.for_activity(activity);
+        e
+    }
+
+    fn image(e: &mut RowEncoders, kind: u8, name: &str, state: Value) -> Option<Vec<u8>> {
+        let key = RowKey { group: 7, kind, index: 3 };
+        match e.encode(key, name, &state, None, CTX, &map) {
+            Encoded::Row(Row { a, .. }) => a.map(|(_, i)| i),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn in_every_activity_a_squad_leaves_and_can_come_again() {
+        let mut e = run_of(7);
+        assert!(!e.squad_generation() && !e.zones_hold() && !e.rows() && e.object_countdown == super::object_countdown_knob());
+        let mut plain = RowEncoders::new();
+        plain.set_squad_generation(false);
+        let squad = |wave: u64, n: i64, placed: i64, killed: i64| {
+            json!({"wave": wave, "bodies": n, "roster": [n], "placedAt": placed, "killed": killed, "spawnMode": 3,
+                "objective": {"bundle": 7, "typeId": 3, "typeIndex": 1}, "drop": {"id": 1, "squads": [{"bundle": 7, "typeId": 1, "typeIndex": 6}]}})
+        };
+        // First placement, more, fewer and a new wave: byte for byte as without the generations.
+        for state in [squad(0, 5, 10, 0), squad(0, 6, 20, 0), squad(0, 3, 20, 0), squad(1, 3, 30, 0)] {
+            assert_eq!(image(&mut e, KIND_SQUAD, "squad", state.clone()), image(&mut plain, KIND_SQUAD, "squad", state));
+        }
+        let sent = |e: &mut RowEncoders, state: Value| {
+            let i = image(e, KIND_SQUAD, "squad", state).unwrap();
+            assert_eq!((u32_at(&i, 0x60), i[0x75], u32_at(&i, 0x70)), (Some(0), 0, Some(0)), "nothing else of the generations");
+            (u32_at(&i, 0x44).unwrap(), i[0x74] as i8, i16::from_le_bytes([i[0x30], i[0x31]]))
+        };
+        assert_eq!(sent(&mut e, squad(1, 0, 30, 0)), (3, 0, 0), "removed");
+        assert_eq!(sent(&mut e, squad(1, 3, 40, 0)), (4, -1, 3), "placed again");
+        assert_eq!(sent(&mut e, squad(1, 4, 50, 0)), (4, -1, 4), "a refill");
+        assert_eq!(sent(&mut e, squad(1, 4, 50, 1)), (5, 1, 0), "killed");
+        assert_eq!(sent(&mut e, squad(1, 4, 50, 1)), (5, 1, 0), "and stays so");
+        assert_eq!(sent(&mut e, squad(1, 5, 60, 1)), (6, -1, 5), "placed after the kill");
+        assert_eq!(sent(&mut e, squad(2, 5, 70, 1)), (7, -1, 5), "a wave on top");
+    }
+
+    #[test]
+    fn in_every_activity_a_named_member_leaves_once_it_is_removed_or_killed() {
+        let mut e = run_of(7);
+        let mut plain = RowEncoders::new();
+        plain.set_squad_generation(false);
+        let member = |placed: bool, incarnation: u32| json!({"placed": placed, "incarnation": incarnation, "spawnMode": 3});
+        let key = RowKey { group: 7, kind: KIND_ACTOR, index: 3 };
+        for state in [member(false, 1), member(true, 1), member(true, 2)] {
+            assert_eq!(image(&mut e, KIND_ACTOR, "actor", state.clone()), image(&mut plain, KIND_ACTOR, "actor", state));
+        }
+        assert_eq!(e.actor_incarnation(&key, 9), Some(9), "the client's own, as before");
+        let sent = |e: &mut RowEncoders, state: Value| {
+            let i = image(e, KIND_ACTOR, "actor", state).unwrap();
+            (u32_at(&i, 0).unwrap(), i[4] as i8, i[5], i[6])
+        };
+        assert_eq!(sent(&mut e, member(false, 2)), (3, 0, 0, 0), "erased");
+        assert_eq!(sent(&mut e, member(true, 2)), (4, 0, 0, 1), "and comes again");
+        assert_eq!((e.actor_incarnation(&key, 4), e.actor_incarnation(&key, 2)), (Some(2), None));
+        assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 2, "kill": {"epoch": 1}})), (5, 1, 0, 0), "killed");
+        // Killed without having been removed.
+        let mut e = run_of(7);
+        image(&mut e, KIND_ACTOR, "actor", json!({"placed": true}));
+        assert_eq!(sent(&mut e, json!({"placed": true, "kill": {"epoch": 1}})), (2, 1, 0, 0));
+    }
+
+    #[test]
+    fn a_listed_activity_keeps_all_of_the_generations() {
+        let mut listed = run_of(12);
+        let mut all = RowEncoders::new();
+        all.set_squad_generation(true);
+        all.set_hop_ons(false);
+        assert!(listed.squad_generation());
+        for n in [5, 3, 0, 2] {
+            let state = json!({"wave": 0, "bodies": n, "roster": [n], "placedAt": 1, "spawnMode": 3});
+            assert_eq!(image(&mut listed, KIND_SQUAD, "squad", state.clone()), image(&mut all, KIND_SQUAD, "squad", state));
+        }
     }
 
     #[test]

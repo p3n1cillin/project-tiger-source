@@ -2921,6 +2921,10 @@ impl ScriptBridge {
             env.extend(assist_env.clone().unwrap_or_default());
             let rows = std::env::var("D1_AH_SCRIPTS_ROWS_ACTIVITIES").ok();
             env.extend(crate::row_encoders::rows_sidecar_env(rows.as_deref(), u32::from(a.index)));
+            // Internal: kill() and remove() count in every activity (named_members.mjs), where the knob itself is blanked too.
+            if std::env::var("D1_AH_SCRIPTS_SQUAD_GENERATION").is_ok_and(|v| v.trim() == "1") {
+                env.push(("D1_AH_SCRIPTS_SQUAD_LEAVES".to_string(), "1".to_string()));
+            }
             if let Some(p) = &a.bundles_path {
                 env.push(("D1_SCRIPT_BUNDLES".to_string(), p.clone()));
             }
