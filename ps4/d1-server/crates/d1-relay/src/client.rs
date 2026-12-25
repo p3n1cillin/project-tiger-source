@@ -833,9 +833,12 @@ mod tests {
     /// With the low-port offset, P is the game's own port: what is held is P + offset, and the line names P.
     #[tokio::test]
     async fn a_moved_low_port_is_named_by_the_games_port_not_the_offset_one() {
-        let (mut cfg, held) = move_cfg(true);
-        let _held = std::net::TcpListener::bind(("127.0.0.1", held)).unwrap();
         let p: u16 = 81;
+        // the system may hand out a port that no offset may reach (held - p > 64512): take another
+        let (mut cfg, held) = std::iter::repeat_with(|| move_cfg(true))
+            .find(|(_, held)| check_low_port_offset(held - p).is_ok())
+            .unwrap();
+        let _held = std::net::TcpListener::bind(("127.0.0.1", held)).unwrap();
         cfg.low_port_offset = held - p;
         cfg.ports = Arc::new(Allowlist {
             role0: crate::ports::RolePorts { tcp: vec![p], udp: vec![] },
