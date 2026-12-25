@@ -2334,6 +2334,8 @@ struct Run {
     board_at: Option<Instant>,
     board_page: u32,
     board_missing_logged: bool,
+    /// The one who started the run reads the mission's board, not the raid's ([`ScriptBridge::reads_mission_board`]).
+    board_mission: bool,
     /// The rewards screen's items are being looked for: the store's lines from before this grant, and until when.
     board_items: Option<BoardItems>,
     /// F52: device armings due (when, object), and the props already armed.
@@ -4302,8 +4304,12 @@ impl ScriptBridge {
 
     /// Start (or restart) the run of `activity`: its list loaded, its sidecar due.
     fn begin_run(&mut self, activity: ScriptedActivity, activity_index: u16, now: Instant) {
+        let board_mission = self.reads_mission_board(&activity);
         if let Some(run) = self.run.as_ref() {
             if run.activity.index == activity_index && run.halted.is_none() && !run.ended {
+                if run.board_mission != board_mission {
+                    tracing::info!("script bridge: a member launched another activity than who started {}: the one board follows the starter", activity.activity);
+                }
                 // The same world joined again: the client set its world up again, so every row
                 // goes out once more, with its current value.
                 tracing::info!("script bridge: {} joined again; the full list goes out again", activity.activity);
@@ -4418,6 +4424,7 @@ impl ScriptBridge {
             board_at: None,
             board_page: crate::scoreboard_rows::NONE_HASH,
             board_missing_logged: false,
+            board_mission,
             board_items: None,
             device_arming: Vec::new(),
             devices_armed: Default::default(),
@@ -4733,6 +4740,11 @@ impl ScriptBridge {
     /// for the player who sent it. Precision kills are not counted: the definitions name six incidents for them,
     /// and players' clients sent none of the six in 557 kills.
     fn count_reports(&mut self, image: &[u8], counts: MissionScore) {
+        // From a wipe's reset list until the wipe is over the reports are the old attempt's (a dead client's
+        // comes 0.2 to 0.5 s after the list): the live board, which has started again, takes none.
+        if self.wipe.is_some_and(|w| w.step > 1) && self.run.as_ref().is_some_and(|r| self.board_live(r.activity.index)) {
+            return;
+        }
         let MissionScore { kills, deaths, orbs_created } = counts;
         if kills > 0 {
             let killer = self.killer(image).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
@@ -4800,6 +4812,14 @@ impl ScriptBridge {
         if queued > 0 {
             tracing::info!("⭐ script bridge: trigger {trigger} reported: {queued} props arm, 0.2 s apart, as the live host's tripwires (F52)");
         }
+    }
+
+    /// The client draws the board by the definition of the activity it launched. Whether a remap published this
+    /// raid for a launch that is none of the raid's own, so that it reads the mission list.
+    fn reads_mission_board(&self, activity: &ScriptedActivity) -> bool {
+        self.remapped_launch.is_some_and(|h| {
+            h != activity.hash && !self.config.activities.values().any(|a| a.hash == h && a.world == activity.world)
+        })
     }
 
     /// The scoreboard is kept up to date all the way through (the wipe screen lists every Guardian's numbers from
@@ -6091,7 +6111,8 @@ impl ScriptBridge {
     /// player with this run's numbers; its only publisher. Set at the completion, before the completion
     /// incidents and the lifetime-7 change (sense49: it must reach the client at least one sensor
     /// resend, ~10 s, before the 7); kept set afterwards so a later full list carries it. `live` holds where
-    /// [`Self::board_live`] does, and names who left: they keep no row, and a raid has its own columns.
+    /// [`Self::board_live`] does, and names who left: they keep no row, and a raid has its own columns unless
+    /// [`Self::reads_mission_board`].
     fn send_scoreboard(
         rows: &mut RowTable,
         run: &mut Run,
@@ -6131,9 +6152,10 @@ impl ScriptBridge {
         };
         let by_key: HashMap<String, [u8; 8]> =
             players.iter().filter_map(|c| Some((player_key(c), crate::scoreboard_rows::native_identity(&c.identity)?))).collect();
-        let columns = live.and_then(|_| crate::scoreboard_rows::raid_columns(&run.activity.world)).unwrap_or_default();
+        let raid = live.is_some() && !run.board_mission;
+        let columns = raid.then(|| crate::scoreboard_rows::raid_columns(&run.activity.world)).flatten().unwrap_or_default();
         // Only a raid's phases name a page; anywhere else it stays the hash of nothing.
-        let page = if live.is_some() { run.board_page } else { crate::scoreboard_rows::NONE_HASH };
+        let page = if raid { run.board_page } else { crate::scoreboard_rows::NONE_HASH };
         let mut image = crate::scoreboard_rows::image(&state, &columns, &|k| by_key.get(k).copied());
         let at = crate::scoreboard_rows::CATEGORY;
         image[at..at + 4].copy_from_slice(&page.to_le_bytes());
@@ -8129,7 +8151,7 @@ pub(crate) mod tests {
     }
 
     /// The King's Fall world's own list, its board live, the one Guardian joined.
-    fn kings_fall(shared: &Arc<Mutex<Shared>>) -> (ScriptBridge, Instant) {
+    fn kings_fall(shared: &Arc<Mutex<Shared>>, remapped: Option<u32>) -> (ScriptBridge, Instant) {
         let (activity, _) = profile_activity(160);
         let mut b = bridge_of(shared, false, false, activity);
         Arc::get_mut(&mut b.config).expect("one owner").incidents = kill_catalogue();
@@ -8137,6 +8159,7 @@ pub(crate) mod tests {
         b.set_hard_wipe(true);
         // The table's row is King's Fall's 160; the test's bridge serves it under 165.
         b.encoders.set_rows_activities(vec![160, 165]);
+        b.set_remapped_launch(remapped);
         let mut t = Instant::now();
         b.on_client_message(&join(7), 165, HOST, t);
         run_for(&mut b, &mut t, 0.75, &mut Vec::new());
@@ -8163,7 +8186,7 @@ pub(crate) mod tests {
     #[test]
     fn a_raids_board_is_live_and_starts_again_at_a_wipe_but_for_the_orbs() {
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let (mut b, mut t) = kings_fall(&shared);
+        let (mut b, mut t) = kings_fall(&shared, None);
         let mut wire = Vec::new();
         assert_eq!(board(&b), (vec![([7; 8], 54, 0.0, 0.0)], crate::scoreboard_rows::NONE_HASH), "at the run's start");
         b.apply(phase(8, "oryx_boss_phase"), t);
@@ -8186,10 +8209,58 @@ pub(crate) mod tests {
         assert_eq!(board(&b), (vec![([7; 8], 54, 3.0, 0.0)], 0xB7D2_2610));
     }
 
+    /// A launcher's session launches another activity and a remap publishes the raid: the client reads the mission
+    /// definition. A remap between the raid's own entries is the raid.
+    #[test]
+    fn a_remapped_launch_gets_the_mission_board_and_a_late_death_stays_out_of_the_next_attempt() {
+        use crate::scoreboard_rows as sr;
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let own = kings_fall(&shared, None).0.run.as_ref().unwrap().activity.hash;
+        assert_eq!(board(&kings_fall(&shared, Some(own)).0).0[0].1, 54, "the raid's own hash");
+
+        let (mut b, mut t) = kings_fall(&shared, Some(0x1234_5678));
+        let mut wire = Vec::new();
+        // (stat count, page, kills in column 0, deaths in column 22)
+        let mission = |b: &ScriptBridge| {
+            let key = RowKey { group: b.run.as_ref().unwrap().activity.lifetime.group, kind: 0xF, index: 0 };
+            let image = &b.rows.get(&key).and_then(|r| r.a.as_ref()).expect("row 15 has its value").1;
+            let count = u32_at(image, sr::PLAYER_ROWS + sr::ROW_STAT_COUNT);
+            (count, u32_at(image, sr::CATEGORY), f32_at(image, stat_at(0)), f32_at(image, stat_at(22)))
+        };
+        b.apply(phase(8, "oryx_boss_phase"), t);
+        b.apply(SidecarMsg::HardWipeArmed { armed: true }, t);
+        b.on_client_message(&chain_by(&[734, 1825], 0x0707_0707_0707_0707), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        assert_eq!(mission(&b), (23, sr::NONE_HASH, 1.0, 0.0));
+
+        // Two wipes, the second right after the first.
+        for kills in [1.0, 0.0] {
+            let generation = b.rows.generation();
+            b.on_client_message(&incident(2079, None), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.75, &mut wire);
+            while b.rows.generation() == generation {
+                assert_eq!(mission(&b), (23, sr::NONE_HASH, kills, 1.0), "the attempt's numbers, its death among them");
+                run_for(&mut b, &mut t, 0.1, &mut wire);
+            }
+            assert_eq!(mission(&b), (23, sr::NONE_HASH, 0.0, 0.0), "the reset list");
+            b.on_client_message(&incident(2079, None), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.75, &mut wire);
+            assert_eq!(mission(&b).3, 0.0, "the dead client's late report");
+            for _ in 0..300 {
+                if b.wipe.is_none_or(|w| w.step >= WIPE_STEPS.len()) {
+                    break;
+                }
+                run_for(&mut b, &mut t, 0.1, &mut wire);
+            }
+            b.on_client_message(&incident(known::PLAYER_SPAWNED.index, None), 165, HOST, t);
+            assert!(b.wipe.is_none(), "the wipe is over");
+        }
+    }
+
     #[test]
     fn a_leaver_keeps_no_row_on_the_live_board() {
         let shared = Arc::new(Mutex::new(Shared::default()));
-        let (mut b, mut t) = kings_fall(&shared);
+        let (mut b, mut t) = kings_fall(&shared, None);
         let mut wire = Vec::new();
         b.on_client_message(&join(9), 165, HOST, t);
         run_for(&mut b, &mut t, 0.75, &mut wire);
