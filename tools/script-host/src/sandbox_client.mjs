@@ -12,7 +12,7 @@ import { bossTest, transportTest } from "../tools/strike-gen/carry.mjs";
 
 export const SPEED = 7; // m/s
 const DT_ALIVE = 0.3;
-const HIT = 1.5; // s per member with fight on
+const HIT = 1.5; // s per member and player with fight on
 const REACH = 40; // m
 const USE_RANGE = 4;
 const USE_TIME = 3;
@@ -46,7 +46,7 @@ export function listRows(session) {
   const out = [];
   const seen = new Set();
   for (const tag of session.bundles) {
-    const members = tag.rows.filter((r) => r.typeId === actor && r.name?.includes("__")).map((r) => r.name);
+    const members = tag.rows.filter((r) => r.typeId === actor && r.name?.includes("__"));
     for (const row of tag.rows) {
       const kind = kinds.get(row.typeId);
       if (!kind || row.aliasOf) continue;
@@ -57,8 +57,11 @@ export function listRows(session) {
       const entry = { key, name, kind, typeId: row.typeId, phase: phases.find((p) => name.startsWith(`${p}.`)) ?? null, bundle: tag.bundle >>> 0, row };
       if (kind === "squad") {
         if (row.cells) entry.cells = row.cells.map(Number);
-        const own = members.filter((m) => m.startsWith(`${name}__`)).map((m) => m.slice(name.length + 2));
-        if (own.length > 0) entry.members = own;
+        const own = members.filter((m) => m.name.startsWith(`${name}__`));
+        if (own.length > 0) {
+          entry.members = own.map((m) => m.name.slice(name.length + 2));
+          entry.memberItems = own.map((m) => ({ bundle: entry.bundle, typeIndex: m.typeIndex, squad: key, generation: 1 }));
+        }
       }
       out.push(entry);
     }
@@ -222,6 +225,8 @@ export class SimClient {
     this.twins = new Map();
     this.found = new Set();
     this.visited = new Set();
+    this.been = new Set(); // every target ever walked to
+    this.since = new Map(); // monitor row key -> when the auto player first saw it asked about
     this.held = new Set(); // monitors held by hand (or by a split party): the player's own place does not change them
     this.usedConsoles = new Set(); // used since the script last touched them: the auto player leaves those alone
     this.unreached = new Set();
@@ -282,6 +287,7 @@ export class SimClient {
   observe(out) {
     for (const m of out) {
       if (m.type === "phase") this.entered(m);
+      else if (m.type === "ready") this.unresolved = m.unresolved;
       else if (m.type === "rows") {
         // Members first: a squad of named members only is as large as its members.
         for (const change of [...m.changes].sort((a, b) => (b.kind === "actor") - (a.kind === "actor"))) this.changed(change);
@@ -291,6 +297,7 @@ export class SimClient {
       else if (m.type === "ended") this.end("ended");
       else if (m.type === "error") this.note(`error: ${m.text}`);
       else if (m.type === "log" && (m.text.startsWith("sandbox: ") || m.missing)) this.note(m.text);
+      else if (m.type === "log" && m.text.includes("draft-step ")) this.draftStep = /draft-step (s\d+)/.exec(m.text)?.[1];
     }
   }
 
@@ -335,8 +342,9 @@ export class SimClient {
     else if (kind === "object") this.objectChanged(key, item, s);
     else if (kind === "playerTrigger") {
       const had = this.state.get(key);
-      const armed = s.enabled === true;
-      this.show(key, { armed, at: s.armedAt, fired: had?.at === s.armedAt ? had.fired : false });
+      // Armed anew: an entry counts again, also for a player who stands in it.
+      const again = had?.at !== s.armedAt;
+      this.show(key, { armed: s.enabled === true, at: s.armedAt, fired: again ? false : had.fired, inside: again ? false : had.inside });
     } else if (kind === "sequence") {
       const playing = Boolean(s.playing);
       const until = playing ? this.t + (this.rows.get(key)?.row.sequenceDurationSeconds || 3) : 0;
@@ -376,7 +384,12 @@ export class SimClient {
   // ---- Squads and members -----------------------------------------------------------------------------------
 
   membersOf(squadKey) {
-    return [...this.actors.values()].filter((a) => a.squad === squadKey);
+    const out = [...this.actors.values()].filter((a) => a.squad === squadKey);
+    // Members the squad brings with it, which the session never names on their own.
+    for (const m of this.rows.get(squadKey)?.memberItems ?? []) {
+      if (!out.some((a) => a.typeIndex === m.typeIndex && a.bundle === m.bundle)) out.push(m);
+    }
+    return out;
   }
 
   squadChanged(key, item, s) {
@@ -404,7 +417,11 @@ export class SimClient {
     const token = this.squads.get(key).token + 1;
     this.setSquad(key, { state: "placed", want, alive: 0, token, step: this.phase });
     // A transport never falls and nothing waits on it: not reported, as mission-player.mjs does.
-    if (this.isTransport(this.rows.get(key)?.row)) return;
+    // A member the scripts ask about (a turret) is still reported standing.
+    if (this.isTransport(this.rows.get(key)?.row)) {
+      this.later(DT_ALIVE, () => this.squads.get(key)?.token === token && this.membersOf(key).forEach((a) => this.member(a, false)));
+      return;
+    }
     this.later(DT_ALIVE, () => {
       if (this.squads.get(key)?.token !== token) return;
       this.report(key, item, want, "alive");
@@ -453,7 +470,9 @@ export class SimClient {
     if (known?.state === "alive" && had?.generation !== actor.generation) this.later(DT_ALIVE, () => this.member(actor, false));
     const command = s.commandScript;
     if (command) {
-      this.later(3, () => this.actors.get(key) === actor && this.member(actor, false, command.cookie & 0x7fffffff, command.atoms.length));
+      // The order is reported done, unless the member fell meanwhile: a dead one says nothing.
+      this.later(3, () => this.actors.get(key) === actor && this.squads.get(squadKey)?.state !== "dead"
+        && this.member(actor, false, command.cookie & 0x7fffffff, command.atoms.length));
     }
   }
 
@@ -469,7 +488,7 @@ export class SimClient {
   }
 
   nextHit(key, item, token) {
-    this.later(HIT, () => {
+    this.later(HIT / this.party, () => {
       const squad = this.squads.get(key);
       if (!squad || squad.token !== token || squad.state !== "alive") return;
       if (this.fight && this.near(key)) this.hit(key, item);
@@ -562,11 +581,10 @@ export class SimClient {
 
   fire(key) {
     const entry = this.rows.get(key);
-    const state = this.state.get(key);
-    if (state) state.fired = true;
+    const state = { ...this.state.get(key), fired: true };
     this.note(`trigger ${entry.name}`);
     this.input({ type: "trigger", bundle: entry.bundle, type_index: entry.row.typeIndex, key: "0" });
-    if (state) this.show(key, state);
+    this.show(key, state);
   }
 
   monitor(key, count) {
@@ -594,8 +612,11 @@ export class SimClient {
 
   go(p) {
     const path = this.walk.path(this.pos, p);
-    this.path = path ?? [];
-    return path !== null;
+    const length = path?.reduce((sum, q, i) => sum + dist(i ? path[i - 1] : this.pos, q), 0);
+    // A way round that is many times the straight line is a gap in the walk map (lifts, jumps), not a walk.
+    const useful = path !== null && length <= 4 * dist(this.pos, p) + 60;
+    this.path = useful ? path : [];
+    return useful;
   }
 
   put(p) {
@@ -629,8 +650,11 @@ export class SimClient {
         if (!box && !at) continue;
         const inside = box ? inBox(box, this.pos) : dist(at, this.pos) <= USE_RANGE;
         if (entry.kind === "trigger") {
-          const state = this.state.get(key);
-          if (inside && state?.armed && !state.fired) this.fire(key);
+          // The game reports every entry, armed or not (early_triggers.mjs).
+          if (inside && !this.state.get(key)?.inside) {
+            this.state.set(key, { ...this.state.get(key), inside: true });
+            this.fire(key);
+          } else if (!inside && this.state.get(key)?.inside) this.state.get(key).inside = false;
         } else if (!this.held.has(key) && inside !== Boolean(this.state.get(key)?.inside)) this.monitor(key, inside ? this.party : 0);
       } else if (entry.kind === "object" && this.state.get(key)?.usable) {
         const state = this.state.get(key);
@@ -656,6 +680,8 @@ export class SimClient {
     this.tickNo++;
     const moving = this.path.length > 0;
     this.move();
+    // A long first walk somewhere is not standing still.
+    if (moving && this.target && !this.been.has(this.target.id)) this.progressAt = this.t;
     if (moving) this.onEvent({ type: "row", t: round(this.t), key: "player", kind: "player", state: { p: this.pos.map(round) } });
     const due = this.scheduled.filter((e) => e.at <= this.tickNo);
     this.scheduled = this.scheduled.filter((e) => e.at > this.tickNo);
@@ -700,7 +726,7 @@ export class SimClient {
     this.farMarker();
     const timed = threads.some((t) => Number(/^until time ([\d.]+)/.exec(t.waitingOn)?.[1]) > this.session.runtime.now);
     const idle = this.t - this.progressAt;
-    if (!this.outcome && this.waits.length > 0 && idle >= (timed ? STUCK_TIMED : STUCK)) {
+    if (!this.outcome && (this.session.activity?.phases.length ?? 0) > 0 && this.waits.length > 0 && idle >= (timed ? STUCK_TIMED : STUCK)) {
       this.finding("stuck", { step: this.stepName(), waits: this.why(), seconds: Math.round(idle) }, `nothing has moved for ${Math.round(idle)} s in the simulation`, `stuck ${this.phase}`);
     }
   }
@@ -714,7 +740,6 @@ export class SimClient {
     const rows = this.asked("trigger", "monitor", "object");
     const notes = (key) => {
       const out = [];
-      if (this.rows.get(key).kind === "trigger" && !this.state.get(key)?.armed) out.push("never armed");
       if (this.map && !this.place(key) && !this.boxOf(key)) out.push("no known place");
       if (this.unreached.has(key)) out.push("out of reach of the walk map");
       return `${this.name(key)}${out.length ? ` (${out.join(", ")})` : ""}`;
@@ -735,7 +760,7 @@ export class SimClient {
   // The player-side rows a step waits on: triggers armed, monitors asked, consoles open.
   playerWaits() {
     return [
-      ...this.asked("trigger").filter((k) => this.state.get(k)?.armed),
+      ...this.asked("trigger"),
       ...this.asked("monitor"),
       ...[...this.state].filter(([k, s]) => s.usable && !this.usedConsoles.has(k)).map(([k]) => k),
     ];
@@ -746,7 +771,7 @@ export class SimClient {
   }
 
   noMarker() {
-    const waiting = [...this.asked("trigger").filter((k) => this.state.get(k)?.armed), ...this.asked("monitor", "object").filter((k) => this.rows.get(k).kind === "monitor" || this.state.get(k)?.usable)];
+    const waiting = [...this.asked("trigger"), ...this.asked("monitor", "object").filter((k) => this.rows.get(k).kind === "monitor" || this.state.get(k)?.usable)];
     if (this.markers().length > 0 || waiting.length === 0) this.markerSince = this.t;
     else if (this.t - this.markerSince >= 10) {
       this.finding("no_marker", { step: this.stepName() }, "the step waits on the player with no objective marker", `no_marker ${this.phase}`);
@@ -754,7 +779,7 @@ export class SimClient {
   }
 
   farMarker() {
-    const centres = [...this.asked("trigger").filter((k) => this.state.get(k)?.armed), ...this.asked("monitor")]
+    const centres = [...this.asked("trigger"), ...this.asked("monitor")]
       .map((k) => this.boxOf(k)?.c)
       .filter(Boolean);
     if (centres.length === 0) return;
@@ -819,7 +844,8 @@ export class SimClient {
       out.push({
         id: `wait ${key}`, key, p: box?.c ?? this.place(key),
         act: () => {
-          if (kind === "trigger") this.state.get(key)?.armed && this.fire(key);
+          // Still asked about after the party got there: they step out and in again.
+          if (kind === "trigger") this.fire(key);
           else if (kind === "monitor" && !this.held.has(key)) {
             this.monitor(key, this.party);
             // With no place to walk away from, the visit ends by itself (as mission-player.mjs does).
@@ -874,9 +900,17 @@ export class SimClient {
   autoStep() {
     // Nothing moves and the script asks about several places at once (plates): somebody stands on each.
     const places = this.asked("monitor").filter((k) => !this.held.has(k));
-    if (places.length > 0 && this.t - this.progressAt > 30) {
+    for (const key of places) if (!this.since.has(key)) this.since.set(key, this.t);
+    // Also when the fight goes on around them: a plate asked about for a minute wants somebody to stay.
+    if (places.length > 0 && (this.t - this.progressAt > 30 || places.some((k) => this.t - this.since.get(k) > 60))) {
       this.note(`the party splits to hold ${places.map((k) => this.name(k)).join(", ")}`);
       for (const key of places) this.hold(key, true);
+      this.progressAt = this.t;
+    }
+    // Nobody stands on a plate for ever: some waits want it empty again.
+    if (this.held.size > 0 && this.t - this.progressAt > 40 && this.threads().some((t) => /^not .*(occupied|inside)/.test(t.waitingOn))) {
+      for (const key of this.held) this.hold(key, false);
+      this.since.clear();
       this.progressAt = this.t;
     }
     if (this.path.length > 0 || this.tickNo % (this.hz / 2) !== 0) return;
@@ -884,6 +918,7 @@ export class SimClient {
       if (this.t < this.target.until) return;
       this.target.act?.();
       this.visited.add(this.target.id);
+      this.been.add(this.target.id);
       this.target = undefined;
       return;
     }
@@ -1014,6 +1049,16 @@ export class SimClient {
         need("sequence");
         action("start");
         break;
+      case "stop":
+        need("sequence");
+        action("stop");
+        break;
+      case "incident": {
+        if (!/^\w{1,64}$/.test(command.name ?? "")) throw new Error("incident wants a name");
+        this.note(`incident ${command.name}`);
+        this.input({ type: "incident", name: command.name, key: "0" });
+        break;
+      }
       case "film":
         need("film");
         action("start");
@@ -1034,10 +1079,17 @@ export class SimClient {
     }
   }
 
+  // The scripts' own flags and counters, from the debugger's view of the encounters.
+  variables() {
+    return [];
+  }
+
   snapshot() {
     return {
       t: round(this.t),
       step: { index: this.phase, name: this.stepName() },
+      draftStep: this.draftStep ?? null,
+      variables: this.variables(),
       phases: (this.session.activity?.phases ?? []).map((p) => p.name),
       outcome: this.outcome ?? null,
       player: { p: this.pos.map(round), path: this.path.map((p) => p.map(round)) },
@@ -1064,6 +1116,7 @@ export class SimClient {
       if (stuckAt && this.t - stuckAt.t >= 60) break;
     }
     this.finish();
+    if (!this.outcome && (this.session.activity.phases?.length ?? 0) === 0) return "patrol";
     return this.outcome ?? (stuckAt ? "stuck" : "limit");
   }
 }
