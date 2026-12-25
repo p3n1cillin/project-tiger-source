@@ -132,6 +132,7 @@ void d1_ui_wheel(float dy) {
 static char g_mod_open[33];
 static D1ModSetting g_mod_set[32];
 static int g_mod_sets;
+static int g_mod_unsaved; // the last change could not be written
 static float g_mod_scroll;
 static void json_text(const char* s, char* out, size_t cap) {
     size_t n = 0;
@@ -146,7 +147,7 @@ static void json_text(const char* s, char* out, size_t cap) {
 static void set_text(int i, const char* value) {
     char json[1700];
     json_text(value, json, sizeof json);
-    if (i >= 0 && i < g_mod_sets) d1mod_set_setting(g_mod_open, g_mod_set[i].key, json);
+    if (i >= 0 && i < g_mod_sets) g_mod_unsaved = !d1mod_set_setting(g_mod_open, g_mod_set[i].key, json);
 }
 void d1_ui_text(const char* utf8) {
     pthread_mutex_lock(&g_um);
@@ -797,14 +798,14 @@ static void mod_settings(void) {
         D1ModSetting* s = &g_mod_set[i];
         if (s->type == D1MOD_BOOL) {
             int v = !strcmp(s->value, "true");
-            if (checkbox(s->label, &v)) d1mod_set_setting(g_mod_open, s->key, v ? "true" : "false");
+            if (checkbox(s->label, &v)) g_mod_unsaved = !d1mod_set_setting(g_mod_open, s->key, v ? "true" : "false");
         } else if (s->type == D1MOD_NUMBER) {
             float v = (float)atof(s->value);
             if (slider(s->label, &v, s->min, s->max, "%g")) {
                 v = s->min + roundf((v - s->min) / s->step) * s->step;
                 char json[32];
                 snprintf(json, sizeof json, "%g", v > s->max ? s->max : v);
-                if (strcmp(json, s->value)) d1mod_set_setting(g_mod_open, s->key, json);
+                if (strcmp(json, s->value)) g_mod_unsaved = !d1mod_set_setting(g_mod_open, s->key, json);
             }
         } else if (s->type == D1MOD_CHOICE) {
             const char* names[8];
@@ -831,12 +832,13 @@ static void mod_settings(void) {
 static void tab_mods(int area_h) {
     static D1ModInfo list[64];
     if (!d1_mods_on()) {
-        label_wrap("Mods are off: the game was started without a mods file (D1_MODS_STATE).", COL_DIM);
+        label_wrap("No mods: the game found no mods folder beside it.", COL_DIM);
         return;
     }
     int n = d1mod_list(list, 64);
     label("A mod is extra: each is off until you switch it on. Changes apply at once.", COL_DIM);
     label("These came with the game. Player-made mods come later.", COL_DIM);
+    if (g_mod_unsaved) label_wrap("Not saved: mods.json could not be written. The change lasts until you close the game.", COL_ACC);
     if (!n) { label("No mods found.", COL_DIM); return; }
     // the list scrolls: it is drawn into its own strip of the panel
     int top = cy + U(4), height = area_h - g_line - U(40) - top;
@@ -857,7 +859,7 @@ static void tab_mods(int area_h) {
             snprintf(g_mod_open, sizeof g_mod_open, "%s", open ? "" : m->id);
             g_wait_mod = g_type_mod = -1;
         }
-        if (button_at(cx + cw - U(80), cy, U(80), h, m->on ? "On" : "Off", m->on)) d1mod_set_on(m->id, !m->on);
+        if (button_at(cx + cw - U(80), cy, U(80), h, m->on ? "On" : "Off", m->on)) g_mod_unsaved = !d1mod_set_on(m->id, !m->on);
         cy += h + U(6);
         if (m->problem[0]) label_wrap(m->problem, COL_ACC);
         if (strcmp(g_mod_open, m->id)) continue;

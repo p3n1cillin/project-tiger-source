@@ -95,12 +95,14 @@ void d1mod_net(const char* json, size_t n);
 void d1mod_net_state(int up);
 /* for the F10 page: fills up to max entries, returns how many mods there are */
 int d1mod_list(D1ModInfo* out, int max);
-/* switches a mod on or off now and writes it to the state file */
-void d1mod_set_on(const char* id, int on);
+/* switches a mod on or off now and writes it to the state file; 0 when it could not be written
+ * (it still applies until the game is closed) or there is no such mod */
+int d1mod_set_on(const char* id, int on);
 /* fills up to max of the mod's settings, returns how many it has */
 int d1mod_settings(const char* id, D1ModSetting* out, int max);
 /* json_value: true, 2.5, "Large". 1 when it fits what mod.json says: written to the state file and
- * given to the running mod at once; else 0 and nothing changes. */
+ * given to the running mod at once; else 0 and nothing changes. 0 too when the file could not be
+ * written: the value then applies until the game is closed. */
 int d1mod_set_setting(const char* id, const char* key, const char* json_value);
 void d1mod_stop(void);
 

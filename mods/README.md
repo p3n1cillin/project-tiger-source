@@ -4,10 +4,12 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
 
 ## For players
 
-- The native game shows a switch for each mod on its F10 page (**Mods**). Switches in the launcher come in
-  the next step, and so does mod support in the emulator.
+- The native game shows a switch for each mod on its F10 page (**Mods**). That page is the only place to
+  switch them; mod support in the emulator comes later.
 - **Only the mods that come with a release run.** They are in its `mods` folder. Player-made mods come later:
   they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
+- **The files in `mods` are not checked for changes.** Whatever is in that folder runs when you switch it on, so
+  don't put files from anyone else there. An update of the game puts its own versions back.
 - A mod only draws on the screen, reads the keys you press and talks to the server you play on. It cannot read
   or write your files, start programs or reach the internet on its own, and it is told nothing about enemies or
   positions.
@@ -82,7 +84,9 @@ never sees F10, and Esc (or leaving the window) gives the keyboard back before t
 ### Limits
 
 32 MB of memory and 256 KB of stack. Aim for under 4 ms for each event: three events over 20 ms within a
-minute, one over 100 ms (it is stopped there), or one error you did not catch, switches the mod off until the game is restarted. No `eval`, `Function`, `import`, files,
+minute, one over 100 ms (it is stopped there), or one error you did not catch, switches the mod off until the game is restarted.
+Time counts when both the clock and the processor time used say so, so a busy PC or a slow disk is not held
+against a mod. No `eval`, `Function`, `import`, files,
 network, processes or `Date`. A file above 1 MB, a link that leads out of the folder, or a `mod.json` that is
 not complete refuses the mod, with the reason in the log and on the F10 page. At most 64 mods.
 

@@ -74,6 +74,8 @@ mkdir "$dst"
       --exclude=./SHA256SUMS.txt --exclude='*.pkg' --exclude=eboot.bin --exclude='*.key' --exclude='tester-key*' . ) | ( cd "$dst" && tar -xf - )
 # the base was packed on Windows, which keeps no run permission: without it the launcher hides "Run without an emulator"
 find "$dst" -name '*.sh' -exec chmod 755 {} +
+# the native game is built from native/ here and takes ../mods
+[[ ! -f "$dst/native/Makefile" || -f "$dst/mods/chat/mod.json" ]] || die "the base has the native game but no mods/chat"
 # refuse to ship anything that looks like game data or a credential
 bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg' -o -name 'tester-key*' -o -name 'install-id*' \) | head -5)
 [[ -z "$bad" ]] || die "refusing to ship: $bad"

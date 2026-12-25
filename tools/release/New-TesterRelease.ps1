@@ -42,6 +42,8 @@ param(
     [Parameter(Mandatory)][string]$PythonZip,
     # Tests only (needs the test pin above): the SHA-256 of a synthetic Python zip.
     [string]$TestPythonSha256,
+    # Tests only (needs the test pin above): the SHA-256 of a synthetic SDL3 zip.
+    [string]$TestSdlSha256,
     # Optional native bundle (the launcher's "Run without the emulator" option): d1native.exe (native/build-win.ps1) and the official
     # SDL3 Windows zip (pinned below). It goes in bin/native/ under the emulator's file name, which is how the contained boot finds it;
     # OpenSSL comes from the pinned Python zip above (python.org's libssl-3.dll and libcrypto-3.dll). Both parameters, or neither.
@@ -86,6 +88,10 @@ if ($TestPinVersion -or $TestPinSha256) {
 # The native bundle's SDL3: the official libsdl-org release zip (https://github.com/libsdl-org/SDL/releases), SHA-256 of SDL3-<version>-win32-x64.zip.
 $Sdl = @{ Version = '3.4.22'; Sha256 = '274a51d063f1e66dc4a529af80e52e5f9de382be3f045b84f0560d76b277f417' }
 $Python = @{ Version = '3.14.11'; Sha256 = '52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964' }
+if ($TestSdlSha256) {
+    if (-not $IsTestPin) { throw 'New-TesterRelease: -TestSdlSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
+    $Sdl.Sha256 = $TestSdlSha256.ToLowerInvariant()
+}
 if ($TestPythonSha256) {
     if (-not $IsTestPin) { throw 'New-TesterRelease: -TestPythonSha256 is for the tests only (it needs -TestPinVersion, -TestPinSha256 and D1_RELEASE_TESTPIN=1)' }
     $Python.Sha256 = $TestPythonSha256.ToLowerInvariant()
@@ -203,7 +209,7 @@ if ($DryRun) {
     foreach ($x in $emuExtra) { Write-Host "  $($x.Path)" }
     Write-Host "  bin/pwsh/  <-  PowerShell $($Pwsh.Version) ($($pwshEntries.Count) entries, hash verified)"
     if ($PythonZip) { Write-Host "  bin/python/  <-  Python $($Python.Version) embeddable ($($pythonEntries.Count) entries, hash verified)" }
-    if ($NativeExe) { Write-Host "  bin/native/  <-  $(Split-Path -Leaf $NativeExe) as shadPS4.exe, SDL3 $($Sdl.Version) (hash verified), OpenSSL from the Python zip" }
+    if ($NativeExe) { Write-Host "  bin/native/  <-  $(Split-Path -Leaf $NativeExe) as shadPS4.exe, SDL3 $($Sdl.Version) (hash verified), OpenSSL from the Python zip, mods/ (the commit's mods)" }
     Write-Host '  RELEASE.txt'; Write-Host '  SHA256SUMS.txt'
     Write-Host "  beside the ZIP: $zipSumsName"
     return
@@ -262,6 +268,17 @@ try {
         try { foreach ($n in 'SDL3.dll', 'LICENSE.txt') { [IO.Compression.ZipFileExtensions]::ExtractToFile($sz.GetEntry($n), (Join-Path $nativeDir $n), $true) } } finally { $sz.Dispose() }
         foreach ($n in 'libssl-3.dll', 'libcrypto-3.dll') { Copy-Item -LiteralPath (Join-Path $pythonDir $n) -Destination $nativeDir }
         $nativeFiles = @('shadPS4.exe', 'SDL3.dll', 'LICENSE.txt', 'libssl-3.dll', 'libcrypto-3.dll') | ForEach-Object { "bin/native/$_" }
+        # The game takes the mods beside it: every mod of the released commit (a folder of mods/ with a mod.json).
+        $mods = @(Get-ChildItem -LiteralPath (Join-Path $stage 'mods') -Directory -ErrorAction SilentlyContinue | Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'mod.json') })
+        if (-not $mods) { Fail 'the commit has no mods (mods/<name>/mod.json) for the native bundle' }
+        foreach ($m in $mods) {
+            foreach ($f in Get-ChildItem -LiteralPath $m.FullName -Recurse -File -Name) {
+                $rel = "bin/native/mods/$($m.Name)/$($f -replace '\\', '/')"
+                New-Item -ItemType Directory -Force -Path (Split-Path -Parent (Join-Path $stage $rel)) | Out-Null
+                Copy-Item -LiteralPath (Join-Path $m.FullName $f) -Destination (Join-Path $stage $rel)
+                $nativeFiles += $rel
+            }
+        }
     }
 
     $exeLines = foreach ($k in $binaries.Keys) { '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $stage $k) -Algorithm SHA256).Hash.ToLowerInvariant(), $k }
@@ -278,7 +295,7 @@ try {
         ''
         "Bundled PowerShell $($Pwsh.Version) in bin/pwsh/ (the official portable zip, SHA-256 $($Pwsh.Sha256)). Licence: MIT; bin/pwsh/LICENSE.txt and bin/pwsh/ThirdPartyNotices.txt are its own. Source: https://github.com/PowerShell/PowerShell/releases/tag/v$($Pwsh.Version)"
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
-        if ($NativeExe) { "Native bundle (optional) in bin/native/: d1native (native/, GPL-2.0-or-later) as shadPS4.exe, SDL3 $($Sdl.Version) (the official libsdl-org zip, SHA-256 $($Sdl.Sha256); zlib licence, bin/native/LICENSE.txt), and OpenSSL's libssl-3.dll and libcrypto-3.dll from the bundled Python (Apache-2.0)." }
+        if ($NativeExe) { "Native bundle (optional) in bin/native/: d1native (native/, GPL-2.0-or-later) as shadPS4.exe, SDL3 $($Sdl.Version) (the official libsdl-org zip, SHA-256 $($Sdl.Sha256); zlib licence, bin/native/LICENSE.txt), and OpenSSL's libssl-3.dll and libcrypto-3.dll from the bundled Python (Apache-2.0). Its mods (all off until switched on) are in bin/native/mods/." }
         if ($TimPage) { 'TIM, the Tiger Item Manager, in tools/item_manager/tim/: Destiny Item Manager (https://github.com/DestinyItemManager/DIM, MIT) at the commit pinned in tools/tim/build.py, with tools/tim/tim.patch. Its licences are beside it.' }
         ''
         $Licence

@@ -197,7 +197,7 @@ build/controls_replay_test: tools/controls_replay_test.c src/input.c src/d1mouse
 
 build/mods_glue_test: tools/mods_glue_test.c src/input.c src/d1mouse.c src/settings.c src/d1mods.c src/d1mods.h src/ui.h $(MOD_OBJS)
 	@mkdir -p build
-	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< $(MOD_OBJS) -pthread -ldl -lm
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -DD1MOD_DEV -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< $(MOD_OBJS) -pthread -ldl -lm
 
 build/mouse_device_test: tools/mouse_device_test.c src/d1mouse.c src/d1.h src/settings.h src/ui.h
 	@mkdir -p build

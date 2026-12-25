@@ -48,7 +48,8 @@ class Bootstrap(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             base, out = Path(tmp) / "base.zip", Path(tmp) / "out.zip"
             with zipfile.ZipFile(base, "w") as z:
-                for name, text in (("RELEASE.txt", "Project Tiger tester release 9.9.9\n"), ("native/d1native-emu.sh", "#!/bin/bash\n")):
+                for name, text in (("RELEASE.txt", "Project Tiger tester release 9.9.9\n"), ("native/d1native-emu.sh", "#!/bin/bash\n"),
+                                   ("native/Makefile", "all:\n"), ("mods/chat/mod.json", "{}"), ("mods/chat/main.js", "chat\n")):
                     info = zipfile.ZipInfo(name)
                     info.create_system = 0  # Windows
                     z.writestr(info, text)
@@ -58,6 +59,8 @@ class Bootstrap(unittest.TestCase):
             with zipfile.ZipFile(out) as z:
                 modes = {i.filename.split("/", 1)[1]: i.external_attr >> 16 for i in z.infolist()}
             self.assertEqual(modes["native/d1native-emu.sh"] & 0o777, 0o755)
+            # native/d1native takes ../mods
+            self.assertIn("mods/chat/main.js", modes)
 
     def test_no_package_manager_prints_the_list_and_continues(self):
         self.assertIn("Please install:", BOOT)

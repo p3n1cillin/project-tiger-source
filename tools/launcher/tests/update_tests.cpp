@@ -277,11 +277,16 @@ void testFilesystemSwapAndCleanup(const fs::path& base) {
     put(install / "user-config.txt", "user-kept");
     put(unpacked / "Destiny.exe", "new-exe");
     put(unpacked / "RELEASE.txt", "Project Tiger tester release 0.1.8\n");
+    // the native game's mods: a changed one replaces the old, a new one arrives, the player's files stay
+    put(install / "bin" / "native" / "mods" / "chat" / "main.js", "old-chat");
+    put(install / "bin" / "native" / "user" / "mods.json", "player's");
+    put(unpacked / "bin" / "native" / "mods" / "chat" / "main.js", "new-chat");
+    put(unpacked / "bin" / "native" / "mods" / "new" / "mod.json", "{}");
 
     std::vector<std::string> rels;
     std::string why;
     EXPECT(listFiles(unpacked.wstring(), rels, why));
-    EXPECT(rels.size() == 2 && rels[0] == "Destiny.exe" && rels[1] == "RELEASE.txt");
+    EXPECT(rels.size() == 4);
     EXPECT(existsIn(install.wstring(), "Destiny.exe") == ExistsIn::File);
     EXPECT(existsIn(install.wstring(), "bin") == ExistsIn::Folder);
     EXPECT(existsIn(install.wstring(), "missing") == ExistsIn::No);
@@ -293,6 +298,9 @@ void testFilesystemSwapAndCleanup(const fs::path& base) {
     EXPECT(slurp(install / "Destiny.exe") == "new-exe");
     EXPECT(slurp(install / "RELEASE.txt") == "Project Tiger tester release 0.1.8\n");
     EXPECT(slurp(install / "bin" / "keep.txt") == "keep-me");
+    EXPECT(slurp(install / "bin" / "native" / "mods" / "chat" / "main.js") == "new-chat");
+    EXPECT(slurp(install / "bin" / "native" / "mods" / "new" / "mod.json") == "{}");
+    EXPECT(slurp(install / "bin" / "native" / "user" / "mods.json") == "player's");
     EXPECT(slurp(backup / "Destiny.exe") == "old-exe");
     EXPECT(undoSwap(install.wstring(), unpacked.wstring(), backup.wstring(), plan, why));
     EXPECT(slurp(install / "Destiny.exe") == "old-exe");

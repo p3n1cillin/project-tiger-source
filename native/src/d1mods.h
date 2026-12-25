@@ -5,7 +5,8 @@
 
 #include "d1.h"
 
-void d1_mods_start(void);   // the input thread, once the window is there; nothing without D1_MODS_STATE
+void d1_mods_start(void);   // the input thread, once the window is there; nothing without a mods folder
+int d1_mods_find(const char* program_dir, char* out, size_t cap); // that folder; 0 when there is none
 void d1_mods_stop(void);    // on the way out
 int d1_mods_on(void);       // the runtime is running (a mods file was given)
 int d1_mods_captured(void); // a mod's text box has the keyboard: the game gets no keys or mouse

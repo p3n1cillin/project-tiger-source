@@ -18,6 +18,12 @@ const TEXT = {
 const COLOUR = { fireteam: 0x5cb3ffff, global: 0xffffffff, whisper: 0xff80d5ff, system: 0xffe066ff, refused: 0xff5c5cff };
 const SIZE = { Small: 15, Medium: 18, Large: 22 };
 const SHOWN = 6, KEPT = 200, FADE = 10, MAX = 200, COUNT_FROM = 160;
+// longer than anything the server writes: a longer one is dropped, as is anything of another shape
+const LONG = 2000, NAME = 100;
+const isText = (v, max = LONG) => typeof v === 'string' && v.length <= max;
+const isObject = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const isName = v => v === undefined || v === null || isText(v, NAME);
+const isLine = v => isObject(v) && isText(v.text) && isName(v.from) && isName(v.title);
 
 const box = mod.textbox({ max: MAX });
 const lines = [], typed = [];
@@ -35,7 +41,7 @@ function add(line, at) {
     const text = tidy(line.text);
     // ids start again when the server does, so the time and the words count too
     if (line.id !== undefined && lines.some(l => l.id === line.id && l.t === line.t && l.text === text)) return;
-    lines.push({ id: line.id, t: line.t, ch: COLOUR[line.ch] ? line.ch : 'system', from: line.from && tidy(line.from),
+    lines.push({ id: line.id, t: line.t, ch: Object.hasOwn(COLOUR, line.ch) ? line.ch : 'system', from: line.from && tidy(line.from),
                  title: line.title && tidy(line.title), text, at });
     if (lines.length > KEPT) lines.shift();
     if (scroll > 0) scroll = Math.min(scroll + 1, Math.max(0, lines.length - SHOWN));
@@ -171,10 +177,11 @@ mod.on('disconnected', () => {
 mod.on('game', () => { if (hidden()) close(); });
 
 mod.on('net', m => {
+    if (!isObject(m)) return;
     switch (m.op) {
     case 'state':
-        you = (m.you && m.you.name) || '';
-        if (Array.isArray(m.muted)) muted = m.muted.map(String);
+        you = isObject(m.you) && isText(m.you.name, NAME) ? m.you.name : '';
+        if (Array.isArray(m.muted)) muted = m.muted.filter(v => isText(v, NAME)).slice(0, KEPT);
         if (Array.isArray(m.channels)) {
             const known = m.channels.filter(c => c === 'fireteam' || c === 'global');
             if (known.length) channels = known;
@@ -187,19 +194,21 @@ mod.on('net', m => {
         break;
     case 'history':
         // old lines: there to scroll back to, not to pop up
-        for (const line of m.lines || []) add(line, -FADE);
+        if (Array.isArray(m.lines)) for (const line of m.lines.slice(-KEPT)) if (isLine(line)) add(line, -FADE);
         break;
     case 'line':
+        if (!isLine(m)) break;
         add(m, mod.now());
         if (m.ch === 'whisper' && m.from && m.from !== you) whisperer = m.from;
         if (hidden()) unread++;
         break;
     case 'note':
+        if (!isText(m.text)) break;
         if (m.kind !== 'refused') {
-            system(String(m.text));
+            system(m.text);
             break;
         }
-        refusal = { text: String(m.text), until: mod.now() + 8 };
+        refusal = { text: m.text, until: mod.now() + 8 };
         // give the refused text back, unless something new is being typed
         if (sent && (m.n === undefined || m.n === sent.n) && !box.length) {
             box.set(sent.draft);
@@ -208,7 +217,7 @@ mod.on('net', m => {
         }
         break;
     case 'join':
-        mod.join(m.session, m.invitation);
+        if (isText(m.session) && isText(m.invitation)) mod.join(m.session, m.invitation);
         break;
     case 'unavailable':
         if (available) system(TEXT.unavailable);

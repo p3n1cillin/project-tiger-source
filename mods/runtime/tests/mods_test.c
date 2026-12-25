@@ -17,11 +17,19 @@
 
 #ifdef _WIN32
 #include <direct.h>
+#include <process.h>
+#include <windows.h>
 #define make_dir(p) _mkdir(p)
+#define remove_dir(p) _rmdir(p)
+#define pid() _getpid()
+#define sleep_ms(n) Sleep(n)
 #else
 #include <sys/stat.h>
 #include <unistd.h>
 #define make_dir(p) mkdir(p, 0755)
+#define remove_dir(p) rmdir(p)
+#define pid() getpid()
+#define sleep_ms(n) usleep((n) * 1000)
 #endif
 
 static char out[1 << 20];
@@ -51,11 +59,14 @@ static float text_width(void* u, float size, const char* s) {
     return 0.5f * size * (float)n;
 }
 static void clip(void* u, float x, float y, float w, float h) {}
+/* a host call that works for so long */
+static void work(double seconds) {
+    for (double until = d1os_cpu() + seconds; d1os_cpu() < until;) {}
+}
 static void logged(void* u, const char* mod, const char* line) {
-    if (!strcmp(line, "slow"))
-        for (double until = d1os_clock() + 0.035; d1os_clock() < until;) {}
-    if (!strcmp(line, "stuck"))
-        for (double until = d1os_clock() + 0.15; d1os_clock() < until;) {}
+    if (!strcmp(line, "slow")) work(0.040);
+    if (!strcmp(line, "stuck")) work(0.15);
+    if (!strcmp(line, "waits")) sleep_ms(150); /* a blocked socket, a descheduled thread */
     note("log %s: %s\n", mod, line);
 }
 static int send_json(void* u, const char* json, size_t n) {
@@ -746,13 +757,16 @@ static void reviewed(void) {
     r = folder("slow");
     mod(r, "slow", "mod.on('draw', () => mod.log('slow'));");
     mod(r, "stuck", "mod.on('draw', () => mod.log('stuck'));");
-    start(r, NULL, "test", "slow stuck");
+    mod(r, "waits", "mod.on('draw', () => mod.log('waits'));");
+    mod(r, "spins", "mod.on('draw', () => { for (;;); });");
+    start(r, NULL, "test", "slow stuck waits spins");
     frame(1);
-    CHECK(info("slow").running && !info("stuck").running);
+    CHECK(info("slow").running && !info("stuck").running && !info("spins").running);
+    CHECK(info("waits").running);
     frame(1);
     CHECK(info("slow").running);
     frame(1);
-    CHECK(!info("slow").running);
+    CHECK(!info("slow").running && info("waits").running); /* waiting is no strike either */
 
     /* 4: Esc and F10 are the host's, and a lost window gives the keyboard back */
     r = folder("grab");
@@ -792,6 +806,7 @@ static void reviewed(void) {
     net("{\"op\":\"join\",\"session\":\"s2\",\"invitation\":\"i2\"}");
     frame(0.1);
     NOT_SAW("join s2 i2"); /* too soon after the last */
+    SAW("You joined a fireteam a moment ago."); /* and said so */
 
     /* 6: mods.json */
     r = folder("files");
@@ -815,9 +830,18 @@ static void reviewed(void) {
     d1os_file_unlock(lock);
     d1mod_set_on("aa", 0);
     CHECK(!info("aa").on);
+    /* the file can't be written: reported, and it holds for this run */
+    snprintf(path, sizeof path, "%s.%lu.new", state, (unsigned long)pid());
+    make_dir(path);
+    clear();
+    CHECK(!d1mod_set_on("aa", 1));
+    SAW("mods.json could not be saved");
+    CHECK(info("aa").on);
+    remove_dir(path);
+    CHECK(d1mod_set_on("aa", 0));
 
     /* 8: cut between characters, and names are cleaned */
-    char name[200] = "\"a\\u202e\\u3164\\u00ad\\udb40\\udc41", want[64] = "a";
+    char name[200] = "\"a\\u202e\\u3164\\u2800\\u00ad\\udb40\\udc41", want[64] = "a";
     for (int i = 0; i < 30; i++) strcat(name, "\xe3\x81\x82");
     strcat(name, "\"");
     for (int i = 0; i < 20; i++) strcat(want, "\xe3\x81\x82");
@@ -825,6 +849,45 @@ static void reviewed(void) {
     manifest_mod(r, "utf", manifest("utf", "name", name), "");
     start(r, NULL, "test", "utf");
     CHECK(!strcmp(info("utf").name, want));
+    /* the notice and the log cut between characters too */
+    manifest_mod(r, "utf", manifest("utf", "name", name), "mod.log('ab' + '\\u3042'.repeat(200)); mod.on('draw', () => { throw 1; });");
+    start(r, NULL, "test", "");
+    clear();
+    d1mod_set_on("utf", 1);
+    frame(0.1);
+    frame(0.1);
+    SAW("\xe3\x81\x82\n");
+    SAW("\xe3\x81\x82\" stopped working");
+
+    /* a server message of another shape or size is dropped, never an error */
+    chat_start();
+    net(STATE);
+    static char huge[16300];
+    int at = snprintf(huge, sizeof huge, "{\"op\":\"line\",\"ch\":\"global\",\"from\":\"Ada\",\"t\":0,\"text\":\"");
+    memset(huge + at, 'x', 16000);
+    strcpy(huge + at + 16000, "\"}");
+    static const char* bad[] = {
+        "null", "5", "\"line\"", "[null]", "{}",
+        "{\"op\":\"history\",\"lines\":5}",
+        "{\"op\":\"history\",\"lines\":[null,1,\"a\",[],{\"text\":5},{\"text\":\"x\",\"from\":{\"toString\":1}}]}",
+        "{\"op\":\"line\",\"text\":{\"toString\":1,\"valueOf\":1}}",
+        "{\"op\":\"state\",\"you\":5,\"muted\":[null,{\"toString\":1}],\"channels\":7,\"fireteam\":{}}",
+        "{\"op\":\"note\",\"kind\":\"refused\",\"text\":{\"toString\":1}}",
+        "{\"op\":\"join\",\"session\":{\"toString\":1},\"invitation\":[]}",
+        "{\"op\":\"line\",\"ch\":\"toString\",\"from\":\"Ada\",\"text\":\"odd channel\",\"t\":0}",
+    };
+    for (size_t i = 0; i < sizeof bad / sizeof *bad; i++) {
+        net(bad[i]);
+        frame(0.1);
+    }
+    net(huge);
+    clear();
+    line(70, "global", "Ada", "still here");
+    frame(0.1);
+    CHECK(info("chat").running);
+    SAW("Ada: still here|");
+    SAW("Ada: odd channel|");
+    NOT_SAW("xxxxxxxx");
 
     /* 7 and 9: in the chat */
     chat_start();

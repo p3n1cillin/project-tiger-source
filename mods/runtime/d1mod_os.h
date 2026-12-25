@@ -16,6 +16,8 @@ void d1os_lock(int which);
 void d1os_unlock(int which);
 
 double d1os_clock(void); /* seconds, monotonic */
+/* seconds of processor time the calling thread has had; Windows counts it in steps of 15.6 ms */
+double d1os_cpu(void);
 
 /* what is at path, without following a link there */
 int d1os_kind(const char* path);

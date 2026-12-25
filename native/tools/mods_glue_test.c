@@ -83,15 +83,41 @@ static PadState sample(void) {
 }
 static int quiet(void) { PadState s = sample(); return !s.buttons && s.ly == 128; }
 
+const char* g_userdir;
+
+// the program finds mods beside itself, and ../mods only in a source checkout
+static void finds_mods(void) {
+    char found[1024];
+    mkdir("build/mods_glue/release", 0755);
+    mkdir("build/mods_glue/release/mods", 0755);
+    assert(d1_mods_find("build/mods_glue/release", found, sizeof found));
+    assert(!strcmp(found, "build/mods_glue/release/mods"));
+    mkdir("build/mods_glue/bin", 0755);
+    mkdir("build/mods_glue/mods", 0755);
+    remove("build/mods_glue/bin/Makefile");
+    assert(!d1_mods_find("build/mods_glue/bin", found, sizeof found));
+    FILE *f = fopen("build/mods_glue/bin/Makefile", "w");
+    assert(f);
+    fclose(f);
+    assert(d1_mods_find("build/mods_glue/bin", found, sizeof found));
+    assert(!strcmp(found, "build/mods_glue/bin/../mods"));
+    // this very program's checkout: the chat is found from native/
+    assert(d1_mods_find(".", found, sizeof found) && !strcmp(found, "./../mods"));
+}
+
 int main(void) {
     mkdir("build", 0755);
     mkdir("build/mods_glue", 0755);
+    finds_mods();
     FILE *f = fopen("build/mods_glue/mods.json", "w");
     assert(f);
     fputs("{\"v\":1,\"on\":{\"chat\":true},\"settings\":{}}", f);
     fclose(f);
+    // build/ has a folder "mods" of its own (the runtime's objects), so the checkout's are named;
+    // the state file is the default one, in the user folder
     setenv("D1_MODS_DIR", "../mods", 1);
-    setenv("D1_MODS_STATE", "build/mods_glue/mods.json", 1);
+    unsetenv("D1_MODS_STATE");
+    g_userdir = "build/mods_glue";
 
     pSDL_GetKeyboardState = key_state;
     pSDL_StartTextInput = start_typing;

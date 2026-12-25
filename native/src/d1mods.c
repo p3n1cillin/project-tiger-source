@@ -6,12 +6,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifndef _WIN32
+#include <unistd.h>
+#endif
 #ifdef _WIN32
 #include <windows.h>
 #endif
 
 #include "d1.h"
 #include "d1mod.h"
+#include "d1mod_os.h"
 #include "d1mods.h"
 #include "ui.h"
 
@@ -35,6 +39,11 @@ static void h_capture(void* u, int on) { __atomic_store_n(&g_capture, on, __ATOM
 static int h_join(void* u, const char* session, const char* invitation) { return d1_invite_join(session, invitation); }
 static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join};
 
+static int is_folder(const char* path) {
+    int kind = d1os_kind(path);
+    return kind == D1OS_DIR || kind == D1OS_LINK;
+}
+
 // an environment value as UTF-8 (Windows holds it wide: paths carry the user's name)
 static const char* env_utf8(const char* name, char out[1024]) {
 #ifdef _WIN32
@@ -51,11 +60,58 @@ static const char* env_utf8(const char* name, char out[1024]) {
 #endif
 }
 
+// The game's own mods: the folder "mods" beside the program, as every release has it. A program
+// built in a source checkout (its folder has the Makefile) takes ../mods.
+int d1_mods_find(const char* program_dir, char* out, size_t cap) {
+    char mark[1024];
+    if ((size_t)snprintf(out, cap, "%s/mods", program_dir) < cap && is_folder(out)) return 1;
+    if ((size_t)snprintf(mark, sizeof mark, "%s/Makefile", program_dir) >= sizeof mark || d1os_kind(mark) != D1OS_FILE) return 0;
+    return (size_t)snprintf(out, cap, "%s/../mods", program_dir) < cap && is_folder(out);
+}
+
+static int program_dir(char out[1024]) {
+#ifdef _WIN32
+    wchar_t w[1024];
+    DWORD n = GetModuleFileNameW(NULL, w, 1024);
+    if (!n || n >= 1024 || !WideCharToMultiByte(CP_UTF8, 0, w, -1, out, 1024, NULL, NULL)) return 0;
+    for (char* p = out; *p; p++)
+        if (*p == '\\') *p = '/';
+#else
+    ssize_t n = readlink("/proc/self/exe", out, 1023);
+    if (n <= 0 || n >= 1023) return 0;
+    out[n] = 0;
+#endif
+    char* cut = strrchr(out, '/');
+    if (cut) *cut = 0;
+    return cut != NULL;
+}
+
+// mods.json in the game's own settings folder, beside settings.ini
+static int state_path(char out[1024]) {
+    const char* dir = g_userdir ? g_userdir : ".";
+#ifdef _WIN32
+    // the folder's name comes from the environment in the system's code page
+    wchar_t w[1024];
+    char utf8[1024];
+    if (!MultiByteToWideChar(CP_ACP, 0, dir, -1, w, 1024) || !WideCharToMultiByte(CP_UTF8, 0, w, -1, utf8, 1024, NULL, NULL)) return 0;
+    dir = utf8;
+#endif
+    return snprintf(out, 1024, "%s/mods.json", dir) < 1024;
+}
+
 void d1_mods_start(void) {
     static char mods[1024], state[1024], server[1024];
-    const char* file = env_utf8("D1_MODS_STATE", state);
-    if (!file || !*file) return;
-    int n = d1mod_start(&k_host, env_utf8("D1_MODS_DIR", mods), NULL, file, env_utf8("D1_MODS_SERVER", server));
+    const char *folder = NULL, *file = NULL;
+    char here[1024];
+#ifdef D1MOD_DEV
+    // the runtime's own tests; no release sets it, so no environment variable names a mods folder
+    folder = env_utf8("D1_MODS_DIR", mods);
+    file = env_utf8("D1_MODS_STATE", state);
+#endif
+    if (!folder && program_dir(here) && d1_mods_find(here, mods, sizeof mods)) folder = mods;
+    if (!file && state_path(state)) file = state;
+    if (!folder || !file) return;
+    int n = d1mod_start(&k_host, folder, NULL, file, env_utf8("D1_MODS_SERVER", server));
     if (n < 0) {
         d1_log("[mods] could not start");
         return;

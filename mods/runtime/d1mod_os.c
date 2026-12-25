@@ -30,6 +30,14 @@ double d1os_clock(void) {
     return (double)c.QuadPart / (double)f.QuadPart;
 }
 
+double d1os_cpu(void) {
+    FILETIME made, ended, kernel, user;
+    if (!GetThreadTimes(GetCurrentThread(), &made, &ended, &kernel, &user)) return d1os_clock();
+    return (double)(((unsigned long long)kernel.dwHighDateTime << 32 | kernel.dwLowDateTime) +
+                    ((unsigned long long)user.dwHighDateTime << 32 | user.dwLowDateTime)) *
+           1e-7;
+}
+
 static int wide(const char* s, wchar_t* out) {
     return MultiByteToWideChar(CP_UTF8, 0, s, -1, out, D1OS_PATH) > 0;
 }
@@ -68,6 +76,15 @@ static FILE* open_file(const char* path, const wchar_t* mode) {
 static int swap_in(const char* tmp, const char* path) {
     wchar_t a[D1OS_PATH], b[D1OS_PATH];
     return wide(tmp, a) && wide(path, b) && MoveFileExW(a, b, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+}
+
+static void pause_ms(int ms) {
+    Sleep((DWORD)ms);
+}
+
+static void discard(const char* path) {
+    wchar_t w[D1OS_PATH];
+    if (wide(path, w)) DeleteFileW(w);
 }
 
 static unsigned long process(void) {
@@ -130,6 +147,12 @@ double d1os_clock(void) {
     return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
 }
 
+double d1os_cpu(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
+    return (double)t.tv_sec + (double)t.tv_nsec * 1e-9;
+}
+
 int d1os_kind(const char* path) {
     struct stat s;
     if (lstat(path, &s)) return D1OS_MISSING;
@@ -157,6 +180,14 @@ int d1os_stat(const char* path, long long* size, long long* stamp) {
 
 static int swap_in(const char* tmp, const char* path) {
     return rename(tmp, path) == 0;
+}
+
+static void pause_ms(int ms) {
+    usleep((useconds_t)ms * 1000);
+}
+
+static void discard(const char* path) {
+    unlink(path);
 }
 
 static unsigned long process(void) {
@@ -224,5 +255,12 @@ int d1os_replace(const char* path, const char* data, size_t n) {
     if (!f) return 0;
     int ok = fwrite(data, 1, n, f) == n;
     ok = fclose(f) == 0 && ok;
-    return ok && swap_in(tmp, path);
+    /* a virus scanner or indexer may hold the file for a moment */
+    for (int i = 0; ok; i++) {
+        if (swap_in(tmp, path)) return 1;
+        if (i == 9) break;
+        pause_ms(20);
+    }
+    discard(tmp);
+    return 0;
 }
