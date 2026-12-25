@@ -244,6 +244,35 @@ class TesterRelease(unittest.TestCase):
             self.assertIn("bin/python/pythonw.exe", z.read("SHA256SUMS.txt").decode())
             self.assertIn("Bundled Python", z.read("RELEASE.txt").decode())
 
+    def test_the_native_bundle_has_the_mods_beside_the_game(self):
+        for name, text in (("mods/chat/mod.json", "{}"), ("mods/chat/main.js", "chat\n"),
+                           ("mods/runtime/d1mod.h", "h\n"), ("native/Makefile", "all:\n")):
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, newline="\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "mods")
+        self.python_files.update({"libssl-3.dll": b"ssl", "libcrypto-3.dll": b"crypto"})
+        self.make_python_zip(self.python_files)
+        exe, sdl = self.tmp / "d1native.exe", self.tmp / "sdl.zip"
+        exe.write_bytes(b"native")
+        with zipfile.ZipFile(sdl, "w") as z:
+            z.writestr("SDL3.dll", b"sdl")
+            z.writestr("LICENSE.txt", b"zlib")
+        r = self.run_script("-NativeExe", str(exe), "-SdlZip", str(sdl),
+                            "-TestSdlSha256", hashlib.sha256(sdl.read_bytes()).hexdigest())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            names = set(z.namelist())
+            sums = z.read("SHA256SUMS.txt").decode()
+            # beside the game (bin/native/shadPS4.exe), and in the source for the Linux build (native/../mods)
+            for name in ("bin/native/shadPS4.exe", "bin/native/mods/chat/mod.json", "bin/native/mods/chat/main.js",
+                         "mods/chat/mod.json", "mods/chat/main.js", "native/Makefile"):
+                self.assertIn(name, names)
+            self.assertEqual(z.read("bin/native/mods/chat/main.js"), z.read("mods/chat/main.js"))
+            self.assertIn("  bin/native/mods/chat/main.js", sums)
+            self.assertNotIn("bin/native/mods/runtime/d1mod.h", names)
+
     def test_tim_is_bundled_with_its_licences_and_under_the_same_rules(self):
         tim = self.out.parent / "tim"
         (tim / "static").mkdir(parents=True)

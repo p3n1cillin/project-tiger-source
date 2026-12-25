@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Windows launcher's React UI on Linux and macOS (linux/d1-launcher.py, linux/d1_ui_bridge.py), offline.
 

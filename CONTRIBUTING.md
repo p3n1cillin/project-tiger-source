@@ -30,6 +30,11 @@ quiet. Everything merged is credited in [CREDITS.md](CREDITS.md) and the release
 With PowerShell, run `./tiger.ps1 doctor` for a path-free readiness summary and tool availability.
 Run `./tiger.ps1 check` for contributor checks; run `./tiger.ps1 check --scripts` separately for mission scripts.
 
+## Working on missions
+
+The [mission sandbox](docs/SANDBOX.md) runs a mission's scripts without the game, in your browser: look at it, take it
+apart, change it, test it, and turn the change into a pull request.
+
 ## Opening a pull request
 
 1. Fork, branch from `main`, and keep the change small and focused.

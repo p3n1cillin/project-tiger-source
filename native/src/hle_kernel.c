@@ -32,6 +32,7 @@
 #include <x86intrin.h>
 
 #include "d1.h"
+#include "d1mods.h"
 #include "guest_time.h"
 
 void d1_install_altstack(void);
@@ -1716,9 +1717,17 @@ s64 hle_posix_read(int fd, void* buf, u64 n) {
     return r < 0 ? posix_fail(errno) : r;
 }
 HLE(libkernel)
-s64 sceKernelWrite(int fd, const void* buf, u64 n) { ssize_t r = write(fd, buf, n); return r < 0 ? kerr_errno(errno) : r; }
+s64 sceKernelWrite(int fd, const void* buf, u64 n) {
+    ssize_t r = write(fd, buf, n);
+    if (r > 0 && (fd == 1 || fd == 2)) d1_mods_game_log(buf, (size_t)r);
+    return r < 0 ? kerr_errno(errno) : r;
+}
 HLE(libScePosix, write)
-s64 hle_posix_write(int fd, const void* buf, u64 n) { ssize_t r = write(fd, buf, n); return r < 0 ? posix_fail(errno) : r; }
+s64 hle_posix_write(int fd, const void* buf, u64 n) {
+    ssize_t r = write(fd, buf, n);
+    if (r > 0 && (fd == 1 || fd == 2)) d1_mods_game_log(buf, (size_t)r);
+    return r < 0 ? posix_fail(errno) : r;
+}
 HLE(libkernel)
 s64 sceKernelPread(int fd, void* buf, u64 n, s64 off) {
     ssize_t r = pread(fd, buf, n, off);

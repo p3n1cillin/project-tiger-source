@@ -19,6 +19,7 @@
 #include <sys/time.h>
 
 #include "d1.h"
+#include "d1mods.h"
 #include "d1rules.h"
 #include "pad_select.h"
 #include "settings.h"
@@ -110,6 +111,8 @@ static bool (*pSDL_SavePNG)(void*, const char*);  // SDL 3.4+
 static bool (*pSDL_SaveBMP)(void*, const char*);
 static int local_url_port(const char* e);
 static bool (*pSDL_OpenURL)(const char*);
+static bool (*pSDL_StartTextInput)(void*);
+static bool (*pSDL_StopTextInput)(void*);
 static int fullscreen;
 // The window's size in pixels (the swapchain follows it; Wayland leaves it to the application)
 int d1_input_window_pixels(u32* w, u32* h) {
@@ -177,6 +180,8 @@ static int load_sdl(void) {
     pSDL_SetCursor = dlsym(sdl, "SDL_SetCursor");
     pSDL_GetDefaultCursor = dlsym(sdl, "SDL_GetDefaultCursor");
     pSDL_OpenURL = dlsym(sdl, "SDL_OpenURL");
+    pSDL_StartTextInput = dlsym(sdl, "SDL_StartTextInput"); // SDL 3: typed characters are asked for
+    pSDL_StopTextInput = dlsym(sdl, "SDL_StopTextInput");
     pSDL_SavePNG = dlsym(sdl, "SDL_SavePNG");
     pSDL_SaveBMP = dlsym(sdl, "SDL_SaveBMP");
     pSDL_WaitEventTimeout = dlsym(sdl, "SDL_WaitEventTimeout");
@@ -682,12 +687,13 @@ static void poll_kbm(D1KbmGameplayState* gp, PadState* ui_pad) {
     int n = 0;
     const bool* k = pSDL_GetKeyboardState(&n);
     if (!k || n < 230) return;
-    if (d1_ui_open() || !g_focus) return;
+    if (d1_ui_open() || !g_focus || d1_mods_captured()) return;
     // a shortcut's key does only the shortcut (handle_event): the game's actions never see it
     static bool held[512];
     int teleport = d1_teleport_on();
     if (n > 512) n = 512;
     memcpy(held, k, (size_t)n * sizeof *held);
+    d1_mods_mask(held, n); // keys a mod used, until they are let go
     for (int sc = 0; sc < n; sc++)
         if (held[sc] && d1_hotkey((u16)sc, teleport) >= 0) held[sc] = false;
     k = held;
@@ -1112,6 +1118,31 @@ static int hotkey_press(u16 code) {
     }
 }
 
+// Typed text is asked for while a mod's box or one of the panel's has the keyboard. Taking the
+// keyboard also lets go of what the game is being given (mouse buttons, wheel steps).
+static void sync_typing(void) {
+    static int captured, typing;
+    int c = d1_mods_captured(), t = c || d1_ui_typing();
+    if (c && !captured) {
+        g_mb = 0;
+        g_wheel_until = g_gp_wheel_until = 0;
+        g_wheel_accum = 0.0f;
+        g_kbm_tap_flush_seq++;
+    }
+    captured = c;
+    if (t == typing) return;
+    typing = t;
+    bool (*f)(void*) = t ? pSDL_StartTextInput : pSDL_StopTextInput;
+    if (f) f(window);
+}
+
+// While a mod's box has the keyboard only the panel's key works; the other shortcuts too when
+// their key types nothing (F1 to F12).
+static int shortcut_first(u16 sc) {
+    int act = d1_hotkey(sc, d1_teleport_on());
+    return !d1_mods_captured() || act == D1_KEY_PANEL || (sc >= 58 && sc <= 69);
+}
+
 static void handle_event(const u8* ev) {
     u32 type = *(const u32*)ev;
     float f0, f1, f2, f3;
@@ -1119,13 +1150,34 @@ static void handle_event(const u8* ev) {
     case 0x300: {  // key down
         u32 sc = *(const u32*)(ev + 24);
         int repeat = ev[37];
-        if (repeat) break;
+        u16 mod;
+        memcpy(&mod, ev + 32, 2);
+        // repeats only matter to a box being typed in
+        if (repeat && !d1_mods_captured() && !d1_ui_typing()) break;
         d1_prompts_input(0);
-        if (hotkey_press((u16)sc)) break;
+        if (!repeat && shortcut_first((u16)sc) && hotkey_press((u16)sc)) break;
         if (d1_ui_open()) {
             d1_ui_key((u16)sc);
             if (!d1_ui_open()) g_blocked = 1;
-        } else d1_input_note_device(D1_INPUT_DEV_KBM);
+        } else {
+            d1_mods_key((u16)sc, 1, repeat, mod);
+            d1_input_note_device(D1_INPUT_DEV_KBM);
+        }
+        sync_typing();
+        break;
+    }
+    case 0x301: {  // key up: the mods are told (the game reads the keyboard's state)
+        u16 mod;
+        memcpy(&mod, ev + 32, 2);
+        d1_mods_key((u16)*(const u32*)(ev + 24), 0, 0, mod);
+        sync_typing();
+        break;
+    }
+    case 0x303: {  // typed text
+        const char* typed;
+        memcpy(&typed, ev + 24, sizeof typed);
+        if (d1_ui_open()) d1_ui_text(typed);
+        else d1_mods_text(typed);
         break;
     }
     case 0x400:  // mouse motion
@@ -1133,6 +1185,8 @@ static void handle_event(const u8* ev) {
         if (d1_ui_open()) {
             float k = point_scale();
             d1_ui_mouse_move(f0 * k, f1 * k);
+        } else if (d1_mods_captured()) {
+            break;
         } else if (g_modal_ptr_active) {
             float k = point_scale(), nx = 0.5f, ny = 0.5f;
             if (win_pixels_to_game_norm(f0 * k, f1 * k, &nx, &ny)) {
@@ -1160,6 +1214,8 @@ static void handle_event(const u8* ev) {
             d1_ui_mouse_move(f0 * k, f1 * k);
             int ub = b == 1 ? 0 : b == 3 ? 1 : b == 2 ? 2 : b == 4 ? 3 : b == 5 ? 4 : -1;
             d1_ui_mouse_button(ub, down);
+        } else if (d1_mods_captured()) {
+            if (down) break;
         } else if (g_modal_ptr_active && b == 1 && down) {
             float k = point_scale(), nx = 0.5f, ny = 0.5f;
             if (win_pixels_to_game_norm(f0 * k, f1 * k, &nx, &ny)) {
@@ -1188,7 +1244,7 @@ static void handle_event(const u8* ev) {
     case 0x403:  // wheel
         memcpy(&f1, ev + 28, 4);
         if (d1_ui_open()) d1_ui_wheel(f1);
-        else if (g_focus && f1 != 0 && g_set.mouse) {
+        else if (g_focus && f1 != 0 && !d1_mods_wheel(f1) && g_set.mouse) {
             D1MouseUiMode m = d1_mouse_ui_mode();
             if (m == D1_UI_MODE_CURSOR) {
                 g_wheel_btn = (f1 > 0.0f) ? B_UP : B_DOWN;
@@ -1215,9 +1271,9 @@ static void handle_event(const u8* ev) {
             }
         }
         break;
-    case 0x20E: g_focus = 1; break;
+    case 0x20E: g_focus = 1; d1_mods_focus(1); break;
     case 0x20F:  // focus loss takes effect before the next event, not just at the next poll
-        g_focus = 0; g_mb = 0; g_kbm_held = 0; g_kbm_want_switch = 0; g_wheel_until = 0; g_gp_wheel_until = 0; g_wheel_accum = 0.0f; g_kbm_tap_flush_seq++; g_esc_mode = 0; break;
+        g_focus = 0; g_mb = 0; g_kbm_held = 0; g_kbm_want_switch = 0; g_wheel_until = 0; g_gp_wheel_until = 0; g_wheel_accum = 0.0f; g_kbm_tap_flush_seq++; g_esc_mode = 0; d1_mods_focus(0); sync_typing(); break;
     }
 }
 
@@ -1384,6 +1440,7 @@ int d1_input_loop(volatile int* game_running) {
 shown:
     pSDL_ShowWindow(window);
     pSDL_RaiseWindow(window);
+    d1_mods_start();
 
     d1_log("[input] window open. Default keys (F10 > Controls changes them): F10 settings (keys, mouse, frame rate, FSR, field of view, volume), "
            "WASD move, mouse look, Space jump, Shift sprint, Ctrl crouch, R reload / E interact, C melee, Q grenade, "
@@ -1394,11 +1451,13 @@ shown:
             u32 type = *(u32*)ev;
             if (type == 0x100 || type == 0x210) { // quit / window close
                 d1_log("[input] window closed");
+                d1_mods_stop();
                 d1_exit_summary(0);
             }
             handle_event(ev);
         }
-        if (d1_ui_exit_requested()) { d1_log("[input] exit from the F10 panel"); d1_exit_summary(0); }
+        if (d1_ui_exit_requested()) { d1_log("[input] exit from the F10 panel"); d1_mods_stop(); d1_exit_summary(0); }
+        sync_typing();  // a mod can take or give back the keyboard from the drawing thread
         if (d1_ui_take_fullscreen_request()) set_fullscreen(!fullscreen);
         {
             char url[256];
