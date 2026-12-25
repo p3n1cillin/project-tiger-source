@@ -1393,10 +1393,11 @@ impl ActivityInstance {
     }
 
     /// The players' kills are counted here: on a step-driven activity and on patrol, whose enemies no mission counts.
-    /// A scripted run has its own accounting.
+    /// A scripted mission has its own accounting; a scripted patrol has none ([`crate::script_bridge`]'s `enemy_kills`), its
+    /// enemies are the public areas' and are reported to them.
     fn counts_kills(&self) -> bool {
-        (self.mission_steps.contains_key(&self.activity_index) || self.activity_name.contains("patrol"))
-            && !self.script_bridge.as_ref().is_some_and(|b| b.scripted())
+        self.activity_name.contains("patrol")
+            || (self.mission_steps.contains_key(&self.activity_index) && !self.script_bridge.as_ref().is_some_and(|b| b.scripted()))
     }
 
     /// One chain supplies the score, any kill XP and the loot cache's grant, where [`Self::counts_kills`].
@@ -2297,7 +2298,7 @@ impl ActivityInstance {
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
         // a Private Match game type is also the playlist the client takes the mode from
-        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref());
+        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient());
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -2534,7 +2535,7 @@ impl ActivityInstance {
                     .unwrap_or(self.activity_index);
                 let map = self.group.as_ref().and_then(|g| g.launched_map(host, mode)).filter(|m| *m != mode);
                 self.launched_mode = map
-                    .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref()))
+                    .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient()))
                     .map(|_| mode);
                 if let (Some(_), Some(map)) = (self.launched_mode, map) {
                     tracing::info!("⭐ private match: game type {mode} on map {map}");
@@ -4246,15 +4247,28 @@ impl ActivityInstance {
 /// it the scoreboard definition. With them 0 the client took activity 0's (the Tower's) mode, whose
 /// team list has no score (native run, 14 Dec). Which entry the live service named is open; 0 is
 /// the first. Unset, or the index not listed: the state is not touched.
-fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>) {
-    if playlist_named(index, knob) {
+///
+/// A patrol ([`PATROL_PLAYLISTS`]) counts as listed with `D1_AH_PUBLIC_AMBIENT=1`, for the same reason: the mode also carries
+/// the activity's options and the extras the client adds to a player by them (`0x7DDC60`), and those of activity 0 are the
+/// Tower's.
+fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>, ambient: bool) {
+    if playlist_named(index, knob, ambient) {
         s.set_playlist(index, 0);
     }
 }
 
-/// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`.
-fn playlist_named(index: u16, knob: Option<&str>) -> bool {
-    knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+/// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`, or `ambient` is on and it is a patrol.
+fn playlist_named(index: u16, knob: Option<&str>, ambient: bool) -> bool {
+    ambient && PATROL_PLAYLISTS.contains(&index)
+        || knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+}
+
+/// The patrol activities.
+pub const PATROL_PLAYLISTS: [u16; 9] = [9, 10, 11, 93, 94, 95, 96, 97, 424];
+
+/// `D1_AH_PUBLIC_AMBIENT=1`.
+pub fn public_ambient() -> bool {
+    std::env::var("D1_AH_PUBLIC_AMBIENT").is_ok_and(|v| v.trim() == "1")
 }
 
 /// How long a `sandbox` line waits for the instance that runs the mission.
@@ -4688,15 +4702,19 @@ mod tests {
         };
         for knob in [None, Some(""), Some("400,402"), Some("junk")] {
             let mut s = base();
-            name_playlist(&mut s, 401, knob);
+            name_playlist(&mut s, 401, knob, true);
             assert_eq!(s.blob, base().blob, "knob {knob:?}: byte-identical");
         }
         let mut s = base();
-        name_playlist(&mut s, 401, Some("400, 401"));
+        name_playlist(&mut s, 401, Some("400, 401"), false);
         let at = GlobalActivityState::ACTIVITY_INDEX + 2;
         let diff: Vec<usize> = s.blob.iter().zip(&base().blob).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect();
         assert!(diff.iter().all(|i| (at..at + 6).contains(i)), "only +0x682..+0x688 change: {diff:?}");
         assert_eq!(u16::from_le_bytes([s.blob[at], s.blob[at + 1]]), 401);
+        // the patrols are listed only with D1_AH_PUBLIC_AMBIENT on
+        for index in PATROL_PLAYLISTS {
+            assert!(playlist_named(index, None, true) && !playlist_named(index, Some("400,401"), false), "{index}");
+        }
     }
 
     /// Tests that set the public-threshold knobs own the process environment one at a time.

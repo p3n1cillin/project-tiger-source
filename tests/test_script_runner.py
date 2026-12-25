@@ -17,6 +17,18 @@ from d1script.runtime import SCRIPT_EXT, Runtime  # noqa: E402
 
 
 class ScriptRunnerTests(unittest.TestCase):
+    def test_a_table_of_nav_points_gives_their_places(self):
+        sys.path.insert(0, str(RUNNER / 'tools'))
+        from navpoints import places
+        import struct
+        points = [(0x1111, 44, 7, (1.5, -2.25, 3.0)), (0x1111, 44, 9, (10.5, -20.25, 30.75))]
+        d = bytearray(0x220) + struct.pack('<QQQQQ', 0, 2, 0x20, 2, 0x60)
+        d = d.ljust(0x260, b'\0') + b''.join(struct.pack('<QIHhiI', 0, bundle, kind, index, 21, 0) for bundle, kind, index, _ in points)
+        d = d.ljust(0x2B0, b'\0') + b''.join(struct.pack('<II8x4f4f', 0xAB, index, 0, 0, 0, 1, *at, 1) for _, _, index, at in points)
+        self.assertEqual(places(bytes(d)), {(0x1111, 7): [1.5, -2.25, 3.0], (0x1111, 9): [10.5, -20.25, 30.75]})
+        self.assertEqual(places(bytes(d[:-1])), {}, 'cut short')
+        self.assertEqual(places(b''), {})
+
     def test_every_script_in_the_repository_parses(self):
         files = [p for p in sorted((REPO / 'ps4' / 'scripts' / '56578').rglob('*')) if p.suffix in SCRIPT_EXT and p.is_file()]
         self.assertGreater(len(files), 1000, 'the project scripts')
@@ -60,6 +72,18 @@ def go():
             rt.load([str(over), str(base)], 'w', None)
             loaded = sorted(Path(m.path).relative_to(t).as_posix() for m in rt.all_mods)
         self.assertEqual(loaded, ['base/w/es/w/a.es', 'over/w/es/w/b.es'])
+
+    def test_only_a_patrols_scripts_have_their_user_import_run(self):
+        for activity, bound in (('patrol_x', True), ('mission_x', False)):
+            with tempfile.TemporaryDirectory() as t:
+                (Path(t) / activity / 'es' / activity).mkdir(parents=True)
+                (Path(t) / activity / 'es' / activity / f'{activity}.es').write_text(
+                    f'@activity("{activity}")\n\n'
+                    'bool bound = false\ndef user_import():\n    bound = true\n', encoding='utf-8')
+                rt = Runtime(lambda m: None, lambda line: None)
+                rt.handle({'type': 'hello', 'proto': 1, 'build': '56578', 'activity': activity, 'tick_hz': 10}, [str(Path(t) / activity)])
+                rt.handle({'type': 'start'}, [])
+                self.assertEqual(rt.root.fields['bound'], bound, activity)
 
     def test_devils_lair_plays_to_its_end_against_a_simulated_game(self):
         bundles = os.environ.get('D1_BUNDLES_DIR')
