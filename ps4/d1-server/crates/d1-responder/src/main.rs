@@ -82,6 +82,7 @@ mod tables;
 mod vendors;
 mod social_hooks;
 mod age_of_triumph; // D1_AOT_STUB: logs the record-book progression rows (Age of Triumph is data only)
+mod chat; // D1_CHAT: the chat mod's server side (needs D1_MP=1)
 mod mp; // MP(H): multiplayer services, D1_MP=1
 mod players; // stream O3: which player each connection and op is for (D1_MP=1)
 mod investment; // ⭐ stream P: 402 turn-in, 406, 801/802, 804, 904, 1801-1803 (investment/mod.rs)
@@ -3410,6 +3411,16 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_MP_FIRETEAM_CAP", "3", "MP(H): the fireteam cap with no activity selected"),
     ("D1_ROSTER_ACTIVITY", "0", "MP(H): 1 = a player's roster card names the activity it is in, and the server answers its friends' Player Details page, which shows it"),
     ("D1_MP_FRIENDS", "<unset>", "MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set"),
+    ("D1_CHAT", "0", "1 (with D1_MP): the chat mod's channels, commands and moderation; needs shadnet-server --mod-forward; chat.rs"),
+    ("D1_CHAT_BIND", "<unset>", "with D1_CHAT: the loopback UDP address shadnet-server's --mod-forward sends to"),
+    ("D1_CHAT_VOUCHED", "0", "with D1_CHAT: 1 = only connections the relay vouches for may chat (set for the hosted shared sets)"),
+    ("D1_CHAT_ROLES", "<unset>", "with D1_CHAT: TSV tester<TAB>title<TAB>admin 0|1, read again as it changes; only for connections the relay vouches for"),
+    ("D1_CHAT_SEAT_BIND", "<unset>", "with D1_CHAT: a loopback address:port serving the web API for the relay's vouched connections; unset: no fireteam chat"),
+    ("D1_CHAT_SECRET_FILE", "<unset>", "with D1_CHAT: the file with the set's secret, which shadnet-server and the relay send; needed with D1_CHAT_VOUCHED"),
+    ("D1_CHAT_STATE", "<unset>", "with D1_CHAT: JSON file keeping mutes across restarts"),
+    ("D1_CHAT_REPORTS", "<unset>", "with D1_CHAT: folder /report writes to (at most 200 files); unset: no reports"),
+    ("D1_CHAT_JOIN", "0", "with D1_CHAT: 1 = ordinary players may /join an open fireteam; admins' /pull and /goto work either way"),
+    ("D1_CHAT_HUB", "<unset>", "with D1_CHAT (Linux): a 0700 folder where the server sets pass each other global lines and mutes"),
     ("D1_MP_RECONNECT_GRACE_MS", "120000", "MP(H): how long a disconnected member keeps their fireteam slot"),
     ("D1_AH_ACTIVITY_FRAMEWORK", "<unset>", "stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists"),
     ("D1_AH_PUBLIC_INSTANCES_FILE", "<unset>", "stream O2 (with D1_MP=1): the activity host's public-instance snapshot; slot-1 bubble searches place a fireteam there and hold its slots (public_feed.rs)"),
@@ -4125,6 +4136,8 @@ async fn main() -> Result<()> {
     }
     let cfg = Cfg { npid: args.npid.clone(), account_id: args.account_id };
     mp::init(&args.npid, env_soid_raw("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001)); // MP(H)
+    chat::start();
+    chat::serve_web_seat(router(cfg.clone()));
 
     let mut tasks = Vec::new();
 

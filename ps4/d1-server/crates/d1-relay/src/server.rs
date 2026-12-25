@@ -856,6 +856,11 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         s.items_port,
         seat.as_ref().map(|p| p.link()),
     );
+    // The shared set's ShadNet learns who this is from us, not from the name the game types.
+    if let Some(p) = &seat {
+        let secret = shared.and_then(|_| s.sets.seat_secret(lease.slot));
+        mux.vouch(&player_name(account.as_ref().map_or(&tester, |a| &a.name), p.nth), &tester, secret.as_deref());
+    }
     // The player's Discord status, to a client that can take it. Test servers: every session of a tester
     // but the Our servers' shared set.
     let status = hello.status.then(|| {

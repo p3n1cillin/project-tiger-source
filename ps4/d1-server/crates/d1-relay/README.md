@@ -89,6 +89,8 @@ a key revokes it at the next poll; `{"keys":[]}` revokes everybody.
   messages are at most 70000 bytes. Pre-authentication connection limits beyond that (per-IP rates,
   slowloris) are the reverse proxy's job; behind it every peer is the proxy, so there are no per-IP
   limits here.
+- `--seat-dir DIR` (default `/run/d1set`) holds the secret file of each shared set (`ps4/hosting/README.md`); without
+  the file the set has no chat.
 - `--max-sessions-per-tester` (default 2); more are refused with `too many sessions`.
 - Queues are bounded on both sides. A stream with more than 4 MiB waiting for its local socket holds up
   the session (the WebSocket is not read) for up to 10 s, which gives bulk transfers hop-by-hop flow

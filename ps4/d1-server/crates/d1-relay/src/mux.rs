@@ -33,6 +33,14 @@ use tokio::task::AbortHandle;
 /// How many of the program's first bytes an items stream keeps to tell HTTP from anything else.
 const SNIFF_LEN: usize = 16;
 
+/// ShadNet on a session's own loopback address, and its listener for vouched connections (`--seat-bind`). Only the
+/// relay opens the second one: a client that could would name itself anyone.
+const SHADNET_PORT: u16 = 31313;
+pub const SEAT_PORT: u16 = 31317;
+/// The web API in a shared set, and its listener for vouched connections (`D1_CHAT_SEAT_BIND`).
+const WEBAPI_PORT: u16 = 31315;
+pub const SEAT_WEB_PORT: u16 = 31319;
+
 const ITEMS_UNAVAILABLE_BODY: &str = "<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\
 <title>Items is not available</title></head><body>\
 <h1>Items is not available in this session</h1>\
@@ -313,6 +321,8 @@ pub struct Mux {
     items: Option<u16>,
     /// The shared set's player-to-player UDP (None: PEER frames are dropped).
     peer: Option<PeerLink>,
+    /// Server, shared set: who this session is, the first line of its ShadNet connections ([`Mux::vouch`]).
+    seat: OnceLock<String>,
     inbound: Arc<AtomicUsize>,
     state: Mutex<State>,
     /// Server: what this session is connected to (the Discord status, [`crate::status`]).
@@ -349,6 +359,11 @@ impl Mux {
         Mux::with_peer(side, out, ports, label, limits, items, None)
     }
 
+    /// Vouch for this session's player: its ShadNet and web API connections open on the seat ports with this line.
+    pub fn vouch(&self, name: &str, tester: &str, secret: Option<&str>) {
+        let _ = self.seat.set(format!("{}\n", serde_json::json!({ "name": name, "tester": tester, "secret": secret })));
+    }
+
     /// As `with_items`, with the shared set's peer link.
     pub fn with_peer(
         side: Side,
@@ -367,6 +382,7 @@ impl Mux {
             limits,
             items,
             peer,
+            seat: OnceLock::new(),
             inbound: Arc::new(AtomicUsize::new(0)),
             state: Mutex::new(State {
                 closed: false,
@@ -557,7 +573,7 @@ impl Mux {
             return Err(End::Protocol(format!("stream id {id} reused or out of order")));
         }
         st.last_open = id;
-        if !self.ports.tcp_allowed(role, port) {
+        if port == SEAT_PORT || port == SEAT_WEB_PORT || !self.ports.tcp_allowed(role, port) {
             tracing::warn!(session = %self.label, role, port, "OPEN_TCP refused: port not allowed");
             self.out.send(&Frame::OpenResult { id, status: ST_NOT_ALLOWED });
             return Ok(());
@@ -567,16 +583,34 @@ impl Mux {
             return Ok(());
         }
         let addr = targets.addr(role, port);
-        self.spawn_connect(&mut st, id, addr, port, false);
+        let seat_port = match port {
+            SHADNET_PORT => Some(SEAT_PORT),
+            WEBAPI_PORT => Some(SEAT_WEB_PORT),
+            _ => None,
+        };
+        let seat = seat_port
+            .filter(|_| role == 1)
+            .and_then(|p| self.seat.get().map(|line| (targets.addr(role, p), line.clone())));
+        self.spawn_connect(&mut st, id, addr, port, false, seat);
         Ok(())
     }
 
     /// Connect to `addr` in a task and run the stream over it; the result goes back as OPEN_RESULT.
-    fn spawn_connect(self: &Arc<Self>, st: &mut State, id: u32, addr: SocketAddr, port: u16, items: bool) {
+    /// `seat`: try this address first and open it with the line; a set without the listener gets `addr` as before.
+    fn spawn_connect(self: &Arc<Self>, st: &mut State, id: u32, addr: SocketAddr, port: u16, items: bool, seat: Option<(SocketAddr, String)>) {
         let (tx, rx) = mpsc::unbounded_channel();
         let me = self.clone();
         let h = tokio::spawn(async move {
-            match tokio::time::timeout(CONNECT_TIMEOUT, TcpStream::connect(addr)).await {
+            let connect = async {
+                if let Some((seat_addr, line)) = seat {
+                    if let Ok(mut s) = TcpStream::connect(seat_addr).await {
+                        s.write_all(line.as_bytes()).await?;
+                        return Ok(s);
+                    }
+                }
+                TcpStream::connect(addr).await
+            };
+            match tokio::time::timeout(CONNECT_TIMEOUT, connect).await {
                 Ok(Ok(s)) => {
                     if items {
                         tracing::info!(session = %me.short_id(), "items stream opened");
@@ -646,7 +680,7 @@ impl Mux {
             return Ok(());
         }
         let addr = targets.addr(1, port);
-        self.spawn_connect(&mut st, id, addr, 0, true);
+        self.spawn_connect(&mut st, id, addr, 0, true, None);
         Ok(())
     }
 

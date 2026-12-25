@@ -97,6 +97,9 @@ enum Mode {
         store_root: PathBuf,
         #[arg(long, default_value = "logs")]
         log_root: PathBuf,
+        /// Where d1-slot writes the shared sets' seat secrets (D1H_ENV_DIR).
+        #[arg(long, default_value = "/run/d1set")]
+        seat_dir: PathBuf,
         /// Seconds to wait for D1R_LAB_ADDR:443 after launch.
         #[arg(long, default_value_t = 120)]
         ready_timeout: u64,
@@ -220,7 +223,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
             }
         }
         Mode::Server {
-            listen, keys, ports, max_sets, max_conns, max_sessions_per_tester, busy_wait, sentinel_addr, launch_cmd, stop_cmd, store_root, log_root, ready_timeout,
+            listen, keys, ports, max_sets, max_conns, max_sessions_per_tester, busy_wait, sentinel_addr, launch_cmd, stop_cmd, store_root, log_root, seat_dir, ready_timeout,
             idle_stop, addr_template, loop_template, target_port_offset, admin_listen, admin_token_file,
             session_map, activities, items_port,
         } => {
@@ -249,6 +252,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 stop_cmd,
                 store_root,
                 log_root,
+                seat_dir,
                 ready_timeout: Duration::from_secs(ready_timeout),
                 idle_stop: Duration::from_secs(idle_stop),
                 lab_template: addr_template,
