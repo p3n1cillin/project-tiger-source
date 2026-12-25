@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // A world's mission as the sandbox takes it apart and puts it back (sandbox/draft_ops.js has the draft's shape).
@@ -379,7 +379,8 @@ export function saveDraft(data, draft) {
   writeAtomic(join(draftDir(data, draft.name), "draft.json"), JSON.stringify(draft, null, 1));
 }
 
-export const loadDraft = (data, name) => JSON.parse(readFileSync(join(draftDir(data, name), "draft.json"), "utf8"));
+// the folder names the draft: one from somebody else must not be saved over another of yours
+export const loadDraft = (data, name) => ({ ...JSON.parse(readFileSync(join(draftDir(data, name), "draft.json"), "utf8")), name });
 
 export function listDrafts(data) {
   const dir = join(data, "drafts");
@@ -390,10 +391,12 @@ export function listDrafts(data) {
   });
 }
 
-// mods/<id>/: mod.json, a main.js the mod rules ask for, and the mission's scripts.
+const MAIN = "// Nothing to run: this mod is its mission scripts (missions/).\n";
+
+// mods/<id>/: mod.json, a main.js the mod rules ask for, and the mission's scripts. Only a mod made here is replaced.
 export function exportMod(draft, worldDir, modsDir, id = draft.name) {
   const dir = join(modsDir, named(id));
-  if (existsSync(dir) && !existsSync(join(dir, "missions"))) throw new Error(`there is another mod named ${id}`);
+  if (existsSync(dir) && !(existsSync(join(dir, "main.js")) && readFileSync(join(dir, "main.js"), "utf8") === MAIN)) throw new Error(`there is another mod named ${id}`);
   compile(draft, worldDir, join(dir, "missions", draft.world));
   const mod = {
     id, name: draft.title || id, version: "1.0.0", author: "", description: `A mission changed in the sandbox: ${draft.world}.`,
@@ -401,7 +404,7 @@ export function exportMod(draft, worldDir, modsDir, id = draft.name) {
     missions: [{ world: draft.world, title: draft.title || id }],
   };
   writeAtomic(join(dir, "mod.json"), JSON.stringify(mod, null, 2));
-  writeAtomic(join(dir, "main.js"), "// Nothing to run: this mod is its mission scripts (missions/).\n");
+  writeAtomic(join(dir, "main.js"), MAIN);
   return dir;
 }
 

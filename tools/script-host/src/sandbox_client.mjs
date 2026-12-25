@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The mission sandbox's simulated client (tools/sandbox.mjs): a player on a map who answers what an ActivitySession

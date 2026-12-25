@@ -30,7 +30,7 @@ and open the address it prints (`http://127.0.0.1:8791/`). The server listens on
 
 Without game data every mission opens and runs on stand-in rows, with no places and no 3D, and the lists show only some
 of the rows the scripts name (no enemy groups). With it you get the world's
-real rows, places, walk map and (where made) level geometry. All of it stays on your computer, outside the repository.
+real rows, places and walk map. All of it stays on your computer, outside the repository.
 
 ```sh
 node tools/script-host/tools/export-bundles.mjs <your packages folder> <an export folder outside the repository>
@@ -43,7 +43,9 @@ Set `D1_BUNDLES_DIR` to that export folder and start the sandbox again. A world'
 python tools/ps4_setup/d1-sandbox-map.py <world>
 ```
 
-which needs Python and the variables named at the top of that file (`D1_NAV_PACKAGES` for your packages). The page
+which needs Python and the variables named at the top of that file (`D1_NAV_PACKAGES` for your packages). Its unpacker
+is a Windows program by default; on Linux and macOS `D1_TIGER_UNPACK` names yours, and `D1_OODLE_DIR` the folder of its
+library. The page
 says in one line what is still missing. Maps and drafts are kept under `<user data>/ProjectTiger/sandbox`
 (`%LOCALAPPDATA%` on Windows, `~/.local/share` on Linux, `~/Library/Application Support` on macOS); `D1_SANDBOX_DATA`
 moves that folder, `D1_SANDBOX_MAPS` or `--maps` the maps.
@@ -95,10 +97,15 @@ Then run `node --test` in `tools/script-host` and open a pull request as [CONTRI
 Say that you tried it in the sandbox, and say separately if you saw it in game. Never add map files, exports, drafts
 with game data or captures to the repository.
 
+## Drafts from other people
+
+A draft is code: opening one runs its script. It runs in the script machine, which has no way to files, the network or
+other programs that we know of, but it can hang the sandbox or use up its memory. Look at it before you open it.
+
 ## What it does not simulate
 
 AI and combat, player abilities, carried objects, how long the game takes to load or stream, other players in a public
 area. Findings (`stuck`, `quiet`, `leftover`, `twin`, `far_marker`, `no_marker`) are things to look into.
 
-The lists, buttons and steps follow ideas of the activity panel of Sunrise (stanuwu) and the mission graph of Sunrise
-Studio; no code of theirs is used.
+The lists, buttons and steps follow ideas of the activity panel and mission graph of Sunrise
+([stanuwu/Sunrise](https://github.com/stanuwu/Sunrise)); no code of it is used.

@@ -79,6 +79,13 @@ test("drafts and mods on disk, and names are checked", () => {
   const dir = exportMod(draft, WORLD, join(tmp, "mods"));
   assert.deepEqual(JSON.parse(read(dir, "mod.json")).missions, [{ world: "w", title: "my-edit" }]);
   assert.equal(read(dir, "missions/w/es/w/w/w_one.esp"), read(WORLD, "es/w/w/w_one.esp"));
+  exportMod(draft, WORLD, join(tmp, "mods"));
+  writeFileSync(join(dir, "main.js"), "mod.log('mine')");
+  assert.throws(() => exportMod(draft, WORLD, join(tmp, "mods")), /another mod/);
+  saveDraft(join(tmp, "got"), { ...draft, name: "friend" });
+  const got = join(tmp, "got/drafts/friend/draft.json");
+  writeFileSync(got, readFileSync(got, "utf8").replace('"friend"', '"my-edit"'));
+  assert.equal(loadDraft(join(tmp, "got"), "friend").name, "friend");
   assert.throws(() => compile({ ...draft, phases: [{ phase: "nine", steps: [] }] }, WORLD, join(tmp, "bad")), /not a draft/);
 });
 

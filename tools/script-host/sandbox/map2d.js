@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The flat map from above, for computers without 3D and for a quick overview.
 import { $, act, app, boxOf, corners, el, place } from "./common.js";

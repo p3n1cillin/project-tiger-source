@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // The mission as steps along the bottom, and the settings of the step picked. A draft can be changed; the world's own

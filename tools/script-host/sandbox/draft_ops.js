@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // What a mission draft is and what can be done to it, used by the page and by the server (src/sandbox_mission.mjs).

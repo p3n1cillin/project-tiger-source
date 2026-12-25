@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The list of this world's rows, with a button for everything that can be done to one by hand.
 import { $, act, app, button, el, isDoor, place } from "./common.js";

@@ -1,3 +1,4 @@
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """d1-sandbox-map - the mission sandbox's map of a world (build 56578), read from the user's own packages.
 
@@ -310,7 +311,9 @@ def build_world(world, bundles, out, packages, node):
 
 
 def default_maps():
-    """<user data>/ProjectTiger/sandbox/maps, as tools/script-host/tools/sandbox.mjs has it."""
+    """<user data>/ProjectTiger/sandbox/maps, or in D1_SANDBOX_DATA, as tools/script-host/tools/sandbox.mjs has it."""
+    if os.environ.get('D1_SANDBOX_DATA'):
+        return Path(os.environ['D1_SANDBOX_DATA']) / 'maps'
     if sys.platform == 'win32':
         user = os.environ.get('LOCALAPPDATA') or Path.home() / 'AppData' / 'Local'
     elif sys.platform == 'darwin':

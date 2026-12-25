@@ -232,7 +232,7 @@ every 1.5 s (divided by the party size) while the player is within 40 m; a film 
 4 m; a raid runs with six players. Its walk map has no jumps or drops, so it allows drops and jumps of 3 m up and 6 m
 across, and teleports (counted) where there is still no way.
 
-The lists and buttons follow the activity panel of Sunrise (stanuwu) and the mission graph of Sunrise Studio; no code
+The lists and buttons follow the activity panel and mission graph of Sunrise (stanuwu); no code
 of theirs is used.
 
 ## Layout
