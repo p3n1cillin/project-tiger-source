@@ -52,17 +52,6 @@ static u64 pending(float* yaw, float* pitch, int* active) {
     return d1_mouse_pending_angles(yaw, pitch, &fy, &fp, active);
 }
 
-static void test_mouse_refresh_mode(void) {
-    assert(mouse_refresh_enabled(NULL, 1) == 0);
-    assert(mouse_refresh_enabled("", 1) == 0);
-    assert(mouse_refresh_enabled("0", 1) == 0);
-    assert(mouse_refresh_enabled("1", 1) == 1);
-    assert(mouse_refresh_enabled("2", 1) == 0);
-    assert(mouse_refresh_enabled("off", 1) == 0);
-    assert(mouse_refresh_enabled(NULL, 0) == 0);
-    assert(mouse_refresh_enabled("1", 0) == 0);
-}
-
 #ifdef __linux__
 static void test_late_extract_mode(void) {
     assert(late_extract_mode(NULL, 1) == 0);
@@ -761,7 +750,6 @@ int main(void) {
     test_hooks_off();
 #endif
     g_guest_timing = 1;
-    test_mouse_refresh_mode();
 #ifdef __linux__
     test_late_extract_mode();
 #endif

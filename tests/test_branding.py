@@ -24,6 +24,17 @@ def load_script():
 
 @unittest.skipUnless(Image, "Pillow, fontTools or brotli is not installed")
 class RenderLogo(unittest.TestCase):
+    def test_the_artwork_set_has_every_picture_the_discord_status_can_name(self) -> None:
+        kinds = "orbit tower social mission strike raid crucible arena patrol"
+        places = "cosmodrome plaguelands moon venus mars dreadnought"
+        badges = "solo fireteam native testing host"
+        status = ROOT / "branding" / "status"
+        want = {f"{n}.jpg" for n in f"{kinds} {places}".split()} | {f"badge_{n}.png" for n in badges.split()}
+        self.assertEqual({p.name for p in status.iterdir()}, want)
+        for name in want:
+            with Image.open(status / name) as im:
+                self.assertEqual(im.size, (512, 512) if name.endswith(".jpg") else (256, 256), name)
+
     def test_the_font_and_its_licence_are_in_the_tree(self):
         self.assertTrue(FONT.is_file())
         self.assertIn("SIL OPEN FONT LICENSE", (ROOT / "branding" / "fonts" / "OFL.txt").read_text(encoding="utf-8").upper())
