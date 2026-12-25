@@ -36,19 +36,21 @@ static PS4_SYSV_ABI long game_lroundf(float v) { return lroundf(v); }
 static u8* at_clock;  // the game's clock struct
 
 // Runs a detoured site with the given registers, up to a ret written behind it: edx, the remainder.
-typedef struct { u64 rax, rbx, rcx, r12, r14, rbp; } Regs;
-s32 enter_site(const Regs* regs, float* xmm0, u64 site);
+typedef struct { u64 rax, rbx, rcx, r12, r14, rbp, r13; } Regs;
+s32 enter_site(const Regs* regs, float* xmm01, u64 site);  // xmm0 in and out, xmm1 in
 __asm__(".text\n"
         "enter_site:\n"
-        "  push %rbx; push %rbp; push %r12; push %r14\n"
+        "  push %rbx; push %rbp; push %r12; push %r13; push %r14\n"
+        "  sub $8, %rsp\n"
         "  mov %rdx, %r9\n"
-        "  movss (%rsi), %xmm0\n"
+        "  movss (%rsi), %xmm0; movss 4(%rsi), %xmm1\n"
         "  mov 0(%rdi), %rax; mov 8(%rdi), %rbx; mov 16(%rdi), %rcx\n"
-        "  mov 24(%rdi), %r12; mov 32(%rdi), %r14; mov 40(%rdi), %rbp\n"
+        "  mov 24(%rdi), %r12; mov 32(%rdi), %r14; mov 40(%rdi), %rbp; mov 48(%rdi), %r13\n"
         "  call *%r9\n"
         "  movss %xmm0, (%rsi)\n"
         "  mov %edx, %eax\n"
-        "  pop %r14; pop %r12; pop %rbp; pop %rbx\n"
+        "  add $8, %rsp\n"
+        "  pop %r14; pop %r13; pop %r12; pop %rbp; pop %rbx\n"
         "  ret\n");
 
 static void end_site(u32 va, u32 len) {
@@ -70,6 +72,7 @@ static void callbacks(void) {
     end_site(D1_CLOCK_EMIT_LOCAL, 7);
     end_site(D1_CLOCK_EVERY_SITE, 5);
     end_site(D1_CLOCK_STAGGER_SITE, 5);
+    end_site(D1_CLOCK_CLIP_SITE, 9);
     static u8 def[0x400];
     static u8 local[0x100];  // a frame: rbp = local + 0xE8
     const float two = 2, one = 1;
@@ -79,14 +82,16 @@ static void callbacks(void) {
     memcpy(local + 8, &sixty, 4);  // [rbp-0xE0]: 2 s at 30
     s32 divisor = 60;
     memcpy(local + 4, &divisor, 4);   // [rbp-0xE4]
-    float x = 0;
+    float x[2] = {0};
+    s32 frames = 45;  // a 1.5 s clip, [rbp-0x3C]
+    memcpy(local + 0xE8 - 0x3C, &frames, 4);
 
     // no rate change: the game's own remainders
     ((PS4_SYSV_ABI void (*)(u32))(uintptr_t)(EB + 0x591700))(600);
     Regs own = {.rax = 600, .rbx = 7, .rcx = 7, .r12 = (u64)(uintptr_t)def, .r14 = (u64)(uintptr_t)def};
-    assert(enter_site(&own, &x, EB + D1_CLOCK_EVERY_SITE) == 600 % 7);
-    assert(enter_site(&own, &x, EB + k_d1clock_emit[0]) == 600 % 7);
-    assert(enter_site(&own, &x, EB + D1_CLOCK_TRIGGER_SITE) == 7 % 7);
+    assert(enter_site(&own, x, EB + D1_CLOCK_EVERY_SITE) == 600 % 7);
+    assert(enter_site(&own, x, EB + k_d1clock_emit[0]) == 600 % 7);
+    assert(enter_site(&own, x, EB + D1_CLOCK_TRIGGER_SITE) == 7 % 7);
 
     // 60 at tick 607, then 30: elapsed time is (607 / 60) + (tick - 607) / 30
     ((PS4_SYSV_ABI void (*)(u32))(uintptr_t)(EB + 0x591700))(607);
@@ -98,41 +103,63 @@ static void callbacks(void) {
         const s32 start = 300;
         Regs r = {.rax = (u64)t, .rbx = (u64)(t - start), .rcx = 60, .r14 = (u64)(uintptr_t)def};
         // 0x3D01D0: every 2 s since tick 300
-        int rem = enter_site(&r, &x, EB + D1_CLOCK_TRIGGER_SITE);
+        int rem = enter_site(&r, x, EB + D1_CLOCK_TRIGGER_SITE);
         assert((rem == 0) == passes(t, 2, -start / 60.0));
         fired[0] += !rem;
         // the emitters and 0x651940: every 2 s and every second of elapsed time
         for (int i = 0; i < 3; i++) {
-            x = 60;  // period x rate
-            assert((enter_site(&r, &x, EB + k_d1clock_emit[i]) == 0) == passes(t, 2, 0));
+            x[0] = 60;  // period x rate
+            assert((enter_site(&r, x, EB + k_d1clock_emit[i]) == 0) == passes(t, 2, 0));
         }
         r.rbp = (u64)(uintptr_t)local + 0xE8;
-        assert((enter_site(&r, &x, EB + D1_CLOCK_EMIT_LOCAL) == 0) == passes(t, 2, 0));
+        r.r12 = (u64)(uintptr_t)def - 0x20;  // [r12 + r13 + 0x60] = the period, 2 s
+        r.r13 = 0x20;
+        memcpy(def + 0x60, &two, 4);
+        assert((enter_site(&r, x, EB + D1_CLOCK_EMIT_LOCAL) == 0) == passes(t, 2, 0));
+        // the loop's next pass: an emission has put a position where period x rate was
+        const float position = 12345.5f;
+        memcpy(local + 8, &position, 4);
+        assert((enter_site(&r, x, EB + D1_CLOCK_EMIT_LOCAL) == 0) == passes(t, 2, 0));
+        // the clip: its time in seconds is the elapsed time modulo its 1.5 s
+        r.rbp = (u64)(uintptr_t)local + 0xE8;
+        x[0] = 30;
+        x[1] = 7;
+        enter_site(&r, x, EB + D1_CLOCK_CLIP_SITE);
+        assert(fabs(remainder(x[0] - sec_at(t), 1.5)) < 0.001 && x[0] >= 0 && x[0] <= 1.5f);
         r.r12 = (u64)(uintptr_t)def;
         r.rbx = 30;
-        rem = enter_site(&r, &x, EB + D1_CLOCK_EVERY_SITE);
+        rem = enter_site(&r, x, EB + D1_CLOCK_EVERY_SITE);
         assert((rem == 0) == passes(t, 1, 0));
         fired[1] += !rem;
         // 0x907D40: a player a second into the 5 s
         r.rax = (u64)(t + 30);
         r.rcx = 150;
-        rem = enter_site(&r, &x, EB + D1_CLOCK_STAGGER_SITE);
+        rem = enter_site(&r, x, EB + D1_CLOCK_STAGGER_SITE);
         assert((rem == 0) == passes(t, 5, 1));
         fired[2] += !rem;
         // the effect's saw: where the seconds since tick 300 are in 2 s, in ticks
         r.rax = (u64)(t - start);
         r.rbx = (u64)(uintptr_t)def;
         r.r12 = 60;
-        rem = enter_site(&r, &x, EB + D1_CLOCK_SAW_SITE);
+        rem = enter_site(&r, x, EB + D1_CLOCK_SAW_SITE);
         assert(fabs(remainder(rem / 30.0 - (sec_at(t) - sec_at(start)), 2)) <= 0.5 / 30 + 1e-4);
         // the frame record
         float record[8] = {0, 0, 0, 1, 2};
         r.rbx = (u64)(uintptr_t)record;
-        x = 0.25f;
-        enter_site(&r, &x, EB + D1_CLOCK_FRAME_SITE);
+        x[0] = 0.25f;
+        enter_site(&r, x, EB + D1_CLOCK_FRAME_SITE);
         assert(fabs(record[3] - fmod(sec_at(t), 28800)) < 0.001 && fabs(record[4] - fmod(sec_at(t), 420)) < 0.001);
-        assert(fabs(remainder(record[5] - sec_at(t), 1)) < 0.001 && x == record[5]);
+        assert(fabs(remainder(record[5] - sec_at(t), 1)) < 0.001 && x[0] == record[5]);
     }
+    // at 30 with no change since the game set the tick: the game's own remainder
+    ((PS4_SYSV_ABI void (*)(u32))(uintptr_t)(EB + 0x591700))(5000);
+    u32 tick = 5000;
+    memcpy(at_clock + 0x0C, &tick, 4);
+    Regs clip = {.rbp = (u64)(uintptr_t)local + 0xE8};
+    x[0] = 30;
+    x[1] = 7;
+    enter_site(&clip, x, EB + D1_CLOCK_CLIP_SITE);
+    assert(x[0] == (float)(5000 % 45) / 30.0f);
     assert(fired[0] >= 9 && fired[1] >= 19 && fired[2] >= 3);
 }
 
@@ -147,7 +174,7 @@ int main(void) {
     assert(f);
     static const u64 fixed[] = {0x241190, 0x2A2F6F, 0x434C88, 0x46CDD4, 0x585ECD, 0x591632, 0x6638F0,
                                 0x239230, 0x3D0A6D, 0x3D1EA7, 0x82F514, 0x12AB480, 0x161FBD8, 0x3EB586,
-                                0x3EECF0, 0x3F0C6F, 0x3EE5A2, 0x6519D9, 0x907E31, CADENCE_PTR, CLOCK_PTR};
+                                0x3EECF0, 0x3F0C6F, 0x3EE5A2, 0x6519D9, 0x907E31, 0x523DD7, CADENCE_PTR, CLOCK_PTR};
     const unsigned nfixed = sizeof fixed / sizeof *fixed, nsince = sizeof k_d1clock_since / sizeof *k_d1clock_since;
     for (unsigned i = 0; i < nfixed + nsince; i++) {
         u64 va = i < nfixed ? fixed[i] : k_d1clock_since[i - nfixed];

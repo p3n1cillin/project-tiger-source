@@ -68,6 +68,7 @@ static void eboot_sites(const char* path) {
     assert(!memcmp(image + D1_CLOCK_EMIT_LOCAL, k_d1clock_emit_local_code, sizeof k_d1clock_emit_local_code));
     assert(!memcmp(image + D1_CLOCK_EVERY_SITE, k_d1clock_every_code, sizeof k_d1clock_every_code));
     assert(!memcmp(image + D1_CLOCK_STAGGER_SITE, k_d1clock_emit_code, sizeof k_d1clock_emit_code));
+    assert(!memcmp(image + D1_CLOCK_CLIP_SITE, k_d1clock_clip_code, sizeof k_d1clock_clip_code));
 }
 
 // the game's own phase: (tick % lroundf(period x rate)) x tick length
