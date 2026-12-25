@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Play-macOS.command: double-click to start Project Tiger on a Mac with an Apple chip and macOS 26 or newer.
 # A small menu around macos/d1-mac.sh: your game folder once, your tester key once, then play on our servers (the VPS).

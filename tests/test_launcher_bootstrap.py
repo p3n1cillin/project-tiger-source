@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """linux/d1-bootstrap.sh: the starters run it, the release scripts ship it, its pins are well formed. Offline; nothing is downloaded."""
 import os

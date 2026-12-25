@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # d1-bootstrap.sh <launcher.py> [launcher args]: what Play-Linux.sh and Play-macOS.command run, so Play needs nothing installed first.
 #   1. Python 3.10+ (the system one, else a pinned python-build-standalone build, SHA-256 checked, kept in the launcher data folder)

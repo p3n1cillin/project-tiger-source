@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Windows launcher's web UI on Linux and macOS: the bridge without any Qt.
 
