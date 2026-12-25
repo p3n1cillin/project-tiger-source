@@ -65,7 +65,7 @@ def check(out, world):
 def refused(out):
     """Whether OUT (resolved) lies in a checkout. d1-linux.sh's default folder never counts: a home folder can be one itself."""
     data = os.environ.get('XDG_DATA_HOME') or Path.home() / '.local' / 'share'
-    if out == (Path(data) / 'D1Reimagined' / 'content-56578').resolve():
+    if out in [(Path(data) / below / 'content-56578').resolve() for below in ('ProjectTiger/data', 'D1Reimagined')]:
         return False
     # REPO too: a downloaded release has no .git
     return any(p == REPO or (p / '.git').exists() for p in (out, *out.parents))

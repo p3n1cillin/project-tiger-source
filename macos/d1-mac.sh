@@ -30,18 +30,18 @@
 # reopen Terminal. Without it macOS hands no gamepad to the emulator.
 #   d1-mac.sh status     what is set up and what is listening
 #
-# Settings come from the environment or ~/.config/d1reimagined/mac.env (KEY=VALUE lines):
+# Settings come from the environment or ~/.config/ProjectTiger/mac.env (KEY=VALUE lines):
 #   D1_GAME     the base dump folder (holds eboot.bin, sce_sys, packages)
 #   D1_UPDATE   the update folder (default: $D1_GAME-UPDATE, or $D1_GAME-patch when only that is there)
 #   D1_SRC      the project-tiger-source checkout
 #   D1_EMU      the folder holding the built shadps4 (build-d1)
-#   D1_DATA     where generated files and run folders go (default ~/Library/Application Support/D1Reimagined)
+#   D1_DATA     where generated files and run folders go (default ~/Library/Application Support/ProjectTiger/data)
 #   D1_PLAYER_NAME  the Guardian name a run signs in as (3 to 16 letters, digits, _ or -; default D1Guardian): users.json user
 #               1000's shadnet_npid is set to it by config and at every hosted start
 #   D1_CREATE_GUARDIAN=1  on This PC the game's own character creation (race, gender, class, look) at sign-in, until a Guardian has been
 #               created, instead of the ready-made Titan (the responder's D1_CREATE_IF_NEW; the same opt-in as linux/d1-linux.sh)
 #
-# Hosted play also needs, in ~/.config/d1reimagined/:
+# Hosted play also needs, in ~/.config/ProjectTiger/:
 #   tester-key     your tester key, one line (mode 600; /tester-key in our Discord). It is only ever handed to d1-relay as a file.
 #   launcher.env   a line D1_RELAY_URL=... (also looked for in $D1_SRC and the folder above this script), or set
 #                  D1_LAUNCHER_RELAY_URL for one run. Without either, the address is asked of the project's API with the key,
@@ -63,7 +63,11 @@ CONTAINED_HOST=127.77.0.2   # the contained network's host side
 LOW_PORT_OFFSET=20000       # d1-relay listens for the guest's ports 80 and 443 at 20080 and 20443 (no root for the relay)
 BEGIN='# >>> D1 local redirects (d1-mac.sh)'
 END='# <<< D1 local redirects'
-CONF_DIR="$HOME/.config/d1reimagined"
+# The folders under their new names, moved from the old ones before anything is opened in them (d1-folders.sh, beside this file in a
+# release and in ../linux in the source tree).
+_d1f="$(dirname "$0")/d1-folders.sh"; [[ -f "$_d1f" ]] || _d1f="$(dirname "$0")/../linux/d1-folders.sh"
+. "$_d1f"; d1_move_old_folders; unset _d1f
+CONF_DIR="$(d1_folder "$HOME/.config/ProjectTiger" "$HOME/.config/d1reimagined")"
 CONF="$CONF_DIR/mac.env"
 [[ -f "$CONF" ]] && set -a && . "$CONF" && set +a
 # One set of setting names on all three systems: the Windows launcher's (launcher.env). The older Linux names D1_FPS60, D1_WIDTH and
@@ -88,7 +92,7 @@ resolve_monitor_fps() {
     export D1_FPS="$cap"
 }
 resolve_monitor_fps
-D1_DATA="${D1_DATA:-$HOME/Library/Application Support/D1Reimagined}"
+D1_DATA="${D1_DATA:-$(d1_folder "$HOME/Library/Application Support/ProjectTiger/data" "$HOME/Library/Application Support/D1Reimagined")}"
 D1_GAME="${D1_GAME:-}"; [[ "$D1_GAME" == /*[^/]/ ]] && D1_GAME="${D1_GAME%/}"
 if [[ -z "${D1_UPDATE:-}" && ! -d "${D1_GAME:-}-UPDATE" && -d "${D1_GAME:-}-patch" ]]; then D1_UPDATE="$D1_GAME-patch"; fi
 D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
@@ -113,7 +117,8 @@ fi
 ELF="$D1_DATA/eboot-56578.elf"
 MANIFEST="$D1_DATA/manifest-56578.bin"
 PATCH="$D1_DATA/d1-lab-orbit-0133.xml"
-PF_ANCHOR=com.apple/d1reimagined
+PF_ANCHOR=com.apple/projecttiger
+PF_OLD_ANCHOR=com.apple/d1reimagined   # releases before the rename
 PF_TOKEN="$D1_DATA/pf-token"
 out=""
 pids=()
@@ -221,7 +226,7 @@ write_hosts() { # $1 = target address, or empty to remove the block
 }
 
 pf_off() { # remove the old pf rule and release the pf enable this script took (if any)
-    sudo pfctl -a "$PF_ANCHOR" -F all >/dev/null 2>&1 || true
+    for a in "$PF_ANCHOR" "$PF_OLD_ANCHOR"; do sudo pfctl -a "$a" -F all >/dev/null 2>&1 || true; done
     if [[ -s "$PF_TOKEN" ]]; then sudo pfctl -X "$(cat "$PF_TOKEN")" >/dev/null 2>&1 || true; rm -f "$PF_TOKEN"; fi
 }
 
@@ -525,7 +530,7 @@ EOF
         D1_PKGDIR="$(package_dirs)"; [[ -z "$D1_PKGDIR" ]] || export D1_PKGDIR
     fi
     # D1_STORE_SUFFIX (the launcher's "Test server on This PC"): a Guardian of its own, in the store folder with the suffix added (as d1-linux.sh)
-    [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$HOME/.d1reimagined/player-store}$D1_STORE_SUFFIX"
+    [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}$D1_STORE_SUFFIX"
     # D1_CREATE_GUARDIAN=1: the game's own character creation at sign-in, until a Guardian has been created, instead of the ready-made
     # Titan (the same opt-in as linux/d1-linux.sh; the responder's D1_CREATE_IF_NEW; after the profile, so its lines cannot turn it off)
     if [[ "${D1_CREATE_GUARDIAN:-}" == 1 ]]; then
@@ -890,7 +895,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
         fi
         if [[ -n "$bad" ]]; then
             case "$bad" in
-                *"refused: server full"*) say "Hosted servers: $bad"; say "All places are taken: wait a while and start again."; exit 75 ;;
+                *"refused: server full"*) say "Hosted servers: $bad"; say "The servers are full or being updated: wait a while and start again."; exit 75 ;;
                 *"refused: unknown key"*) say "Hosted servers: $bad"; say "Check your tester key with /tester-key in our Discord."; exit 76 ;;
                 *"refused: unknown session"*) ! shared_session "$session" || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"cannot bind"*) die "Hosted servers: $bad (is the address on lo0? run d1-mac.sh net-up)" ;;
@@ -1169,7 +1174,7 @@ cmd_store_dir() {
     done < "$tmp/profile/server.env"
     rm -rf "$tmp"
     (( found )) || dir="${D1_STORE_DIR:-}"
-    printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}${D1_STORE_SUFFIX:-}"
+    printf '%s\n' "${dir:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}${D1_STORE_SUFFIX:-}"
 }
 
 # Exit 0 when a This PC session is running, from any source (its servers), else 1.

@@ -295,6 +295,7 @@ typedef struct {
 void d1_shadnet_start(void);
 int d1_shadnet_token(char* out, size_t cap); // 1 with the web API token while signed in
 void d1_shadnet_status(char* out, size_t cap);
+int d1_shadnet_mod_send(const char* json, size_t n); // a mod's message (ModMessage); 1 when it went out
 void d1_webapi_push(const D1Push* ev);      // hle_net.c: queue a push for the game (any thread)
 void d1_sysevent_push(u32 type, const void* param, size_t n); // hle_system.c: a system service event
 // fireteam invitations (hle_net.c)
@@ -302,6 +303,8 @@ typedef struct { char invitation[61], session[46], from[17]; u64 from_account; s
 int d1_invites(D1Invite* out, int max);      // pending, newest last
 int d1_invite_accept(const char* invitation); // tells the game (SESSION_INVITATION); 0 when unknown
 void d1_invite_decline(const char* invitation);
+// the server says to join that fireteam (a mod's "join"): as accepting that invitation
+int d1_invite_join(const char* session, const char* invitation);
 PS4_SYSV_ABI int d1_invite_send(const char* session, const char* const* to, int n, const char* message); // 1 when sent // sysv: it calls the sysv HLE functions (gcc cannot mix the two in one frame here)
 // Play together (hle_net.c): this game's own address among the players, 0 without one
 u32 d1_net_self(void);

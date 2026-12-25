@@ -221,6 +221,20 @@ line, so the host logs it as `sidecar: script-host: trace: ...`. It is never a p
 value is passed only when it differs from the last one passed for that subject: no line per tick, and at most 4000 lines a session.
 `src/call_trace.mjs`, tests in `test/call_trace.test.mjs`.
 
+## Mission sandbox
+
+A world's mission scripts against a simulated player, with a page to watch, take apart and change them:
+`node tools/sandbox.mjs` (from this folder). The guide is [docs/SANDBOX.md](../../docs/SANDBOX.md). The sidecar's script
+settings are those of `ps4/profiles/full-game.env`.
+
+The simulated client's own values: 7 m/s; a squad stands 0.3 s after its placement and, with fight on, loses a member
+every 1.5 s (divided by the party size) while the player is within 40 m; a film lasts 2 s; a console takes 3 s within
+4 m; a raid runs with six players. Its walk map has no jumps or drops, so it allows drops and jumps of 3 m up and 6 m
+across, and teleports (counted) where there is still no way.
+
+The lists and buttons follow the activity panel and mission graph of Sunrise (stanuwu); no code
+of theirs is used.
+
 ## Layout
 
 | Path | What it does |
@@ -233,6 +247,9 @@ value is passed only when it differs from the last one passed for that subject: 
 | `src/natives56578.mjs` | the 56578 native stubs (each one logs when called) and the missing-native checks |
 | `src/incidents.mjs` | incident id ↔ name hash, from Codex's catalogue (`ps4/fixtures/56578/incidents-56578.tsv`) |
 | `src/bullshcript.mjs` | finds and loads the BullShcript checkout |
+| `src/sandbox_client.mjs` | the mission sandbox's simulated client, auto player and findings |
+| `src/sandbox_mission.mjs` | the sandbox's drafts: take apart, compile, warnings, mod export |
+| `tools/sandbox.mjs`, `sandbox/` | the mission sandbox: command line, page server and page (three.js in `sandbox/vendor/`) |
 | `tools/coverage.mjs` | the coverage report |
 | `tools/strike-gen/` | the generator behind `ps4/scripts/56578/strike_{tracker,oath,starfish,turtle_dlc03}` (below) |
 | `tools/strike-gen/ttk-a/gen.mjs` | regenerates the script folders of `strike_pandora`, `strike_reliquary`, `strike_overlord` and `strike_kingpin` from the content export (`D1_BUNDLES_DIR` or `--bundles`) |

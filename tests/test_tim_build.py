@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """tools/tim/build.py leaves the game's pictures and signs out of what it publishes, also inside scripts and styles."""
 import base64

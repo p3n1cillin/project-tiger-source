@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Project Tiger launcher - typed JSON bridge contract between the Win32 C++ core and the
@@ -107,6 +107,7 @@ struct InfoSnapshot {
     std::string setupHint;      // that step's hint
     std::string activitiesWhy;  // why Missions & strikes is off, in a sentence; "" when it is on
     GameLanguages languages;    // left out of the message while unknown
+    std::string teleportKey = "F1";  // the test teleport's key, as the Keys page labels it
 };
 std::string encodeInfoMessage(const InfoSnapshot& info);
 

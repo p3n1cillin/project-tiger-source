@@ -948,7 +948,7 @@ pub struct ActivityInstance {
     in_world: bool,
     /// the list ([`Self::frames_installed`]) sent since it did, and how often,
     list_sends: (u64, u32),
-    /// and the list it answered after that one's repeat.
+    /// and the list it answered since its first send there.
     list_answered: Option<u64>,
     /// ── stream O2 hook ── the activity framework's run of the activity this instance serves
     /// ([`crate::activity_driver`]), when `D1_AH_ACTIVITY_FRAMEWORK` installed the framework and
@@ -2025,6 +2025,9 @@ impl ActivityInstance {
         if self.in_world {
             let before = if self.list_sends.0 == self.frames_installed { self.list_sends.1 } else { 0 };
             self.list_sends = (self.frames_installed, before.saturating_add(1));
+            if before == 1 && self.own_list_held() {
+                self.log_list_held();
+            }
         }
         if let Some(mut r) = self.pending_results.take() {
             if r.board.is_some() {
@@ -3445,17 +3448,22 @@ impl ActivityInstance {
                 a.list_taken();
             }
         }
-        // An answer to the first send inside the world can be a late one, to an older list or from the load: only after
-        // a repeat is this list surely there.
-        if self.list_sends.0 == self.frames_installed && self.list_sends.1 >= 2 && self.list_answered != Some(self.frames_installed) {
+        // An answer to the first send inside the world can be a late one, to an older list or from the load: the list is
+        // surely there only after a repeat as well (`own_list_held`). The repeat itself changes nothing the client would
+        // answer, so in a quiet patrol no second answer comes.
+        if self.list_sends.0 == self.frames_installed && self.list_sends.1 >= 1 && self.list_answered != Some(self.frames_installed) {
             self.list_answered = Some(self.frames_installed);
             if self.own_list_held() {
-                tracing::info!("⭐ {}: the client holds the activity's own list; it is not repeated (D1_AH_PUBLIC_AMBIENT)", self.activity_name);
+                self.log_list_held();
             }
         }
         if let Some(b) = self.script_bridge.as_mut() {
             b.client_sensed(now);
         }
+    }
+
+    fn log_list_held(&self) {
+        tracing::info!("⭐ {}: the client holds the activity's own list; it is not repeated (D1_AH_PUBLIC_AMBIENT)", self.activity_name);
     }
 
     /// `D1_AH_PUBLIC_AMBIENT`: the own list (the mission host's) of a patrol, or of a mission that starts in a public
@@ -3465,6 +3473,8 @@ impl ActivityInstance {
     // shortcut: a step-driven activity still repeats its list (none starts in such an area); when one does
     fn own_list_held(&self) -> bool {
         self.list_answered == Some(self.frames_installed)
+            && self.list_sends.0 == self.frames_installed
+            && self.list_sends.1 >= 2
             && (self.activity_name.contains("patrol") || self.start_region.is_some_and(|(r, _)| self.region_is_public(r)))
             && !self.mission_steps.contains_key(&self.activity_index)
             && self.public.as_ref().is_some_and(|p| !p.is_public_instance() && p.selected().is_none() && p.runs_ambient())
@@ -6892,8 +6902,10 @@ mod tests {
         i.in_world = true;
         assert_eq!(lists_sent(&mut i, now, 30..40), 1);
         assert!(!i.own_list_held(), "one send inside the world, though answered");
-        assert_eq!(lists_sent(&mut i, now, 40..100), 1);
-        assert!(i.own_list_held());
+        // The client answered the first send only: nothing of a repeat is new to it (two players in the Steppes, 25 December 2026).
+        assert!(i.sensor_due(now + Duration::from_secs(40)).is_some());
+        assert!(i.own_list_held(), "held without another answer");
+        assert_eq!(lists_sent(&mut i, now, 41..100), 0);
 
         // A new list: a late answer to the old one, before and after its first send, holds nothing.
         (i.sensor_sent, i.frames_installed) = (false, i.frames_installed + 1);
@@ -6912,8 +6924,8 @@ mod tests {
         assert_eq!(lists_sent(&mut i, now, 200..260), 2);
     }
 
-    /// The own list of a patrol, or of a mission that starts in a public area, stops repeating once the client answered
-    /// its repeat from inside the world, and only with the ambient runs on: it names the start area's enemies as not placed.
+    /// The own list of a patrol, or of a mission that starts in a public area, stops repeating once it was sent twice
+    /// inside the world and answered, and only with the ambient runs on: it names the start area's enemies as not placed.
     #[test]
     fn an_activitys_own_list_is_not_repeated_once_the_client_holds_it() {
         let lists = |ambient: bool, name: &str, inside: bool, public_start: bool, steps: bool| {

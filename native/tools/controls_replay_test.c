@@ -35,21 +35,35 @@ static bool mock_pad_get_btn(void *p, int b) { (void)p; return b >= 0 && b < 32 
 static s16 mock_pad_get_axis(void *p, int a) { (void)p; return a >= 0 && a < 8 ? mock_pad_axis[a] : 0; }
 
 
+// no mods (tools/mods_glue_test.c has them)
+void d1_mods_start(void) {}
+void d1_mods_stop(void) {}
+int d1_mods_captured(void) { return 0; }
+int d1_mods_key(u16 sc,int down,int repeat,u16 mod) { (void)sc;(void)down;(void)repeat;(void)mod;return 0; }
+void d1_mods_mask(bool *k,int n) { (void)k;(void)n; }
+void d1_mods_focus(int f) { (void)f; }
+void d1_mods_text(const char *s) { (void)s; }
+int d1_mods_wheel(float y) { (void)y;return 0; }
+int d1_ui_typing(void) { return 0; }
+void d1_ui_text(const char *s) { (void)s; }
+
 int d1_ui_open(void) { return panel; }
 void d1_ui_toggle(void) { panel=!panel; }
 void d1_ui_key(u16 sc) { (void)sc; }
+static int hot_capture, shots, teleports, tele_on;
+int d1_ui_capturing_hotkey(void) { return hot_capture; }
 void d1_ui_mouse_move(float x,float y) { (void)x;(void)y; }
 void d1_ui_mouse_button(int b,int down) { (void)b;(void)down; }
 void d1_ui_wheel(float y) { (void)y; }
 void d1_capture_request(void) {}
-void d1_shot_request(void) {}
+void d1_shot_request(void) { shots++; }
 void d1_log(const char *fmt,...) { (void)fmt; }
 int d1_ui_invite_key(int key,int down) { (void)key;(void)down;return 0; }
 void d1_ui_invite_poll(void) {}
 void d1_ui_teleport_status(const char *s){(void)s;}
 float d1_ui_teleport_distance(void){return 0;}
-void d1_teleport(float metres,char *status,int n){(void)metres;(void)status;(void)n;}
-int d1_teleport_on(void){return 0;}
+void d1_teleport(float metres,char *status,int n){(void)metres;(void)status;(void)n;teleports++;}
+int d1_teleport_on(void){return tele_on;}
 
 // The event bytes are authored SDL3 ABI records, not traces from a player.
 static void event(u32 type,int button,float x,float y) {
@@ -58,6 +72,12 @@ static void event(u32 type,int button,float x,float y) {
     if(type==0x400) { memcpy(e.raw+36,&x,4); memcpy(e.raw+40,&y,4); }
     if(type==0x401 || type==0x402) {e.raw[24]=(u8)button; e.raw[25]=type==0x401;}
     if(type==0x403) memcpy(e.raw+28,&y,4);
+    handle_event(e.raw);
+}
+static void key_down(u32 sc) {
+    union { u32 aligned[32]; u8 raw[128]; } e={0};
+    u32 type=0x300;
+    memcpy(e.raw,&type,4); memcpy(e.raw+24,&sc,4);
     handle_event(e.raw);
 }
 static PadState sample(void) {
@@ -582,6 +602,20 @@ int main(void) {
         keys[44] = 1; assert(sample().buttons & B_SQUARE); keys[44] = 0;
         sample();
     }
+
+    // Shortcuts. F1: Character / menu while the teleport is off, the teleport alone while it is on.
+    d1_settings_default_keys(); r_mount[12] = 0x0001; on_gameplay_layout_flags(r_mount, NULL);
+    memset(keys, 0, sizeof keys); sample();
+    keys[58] = 1; key_down(58); assert(sample().buttons == B_OPTIONS && !teleports); keys[58] = 0; sample();
+    tele_on = 1;
+    keys[58] = 1; key_down(58); assert(!sample().buttons && teleports == 1); keys[58] = 0;
+    keys[12] = 1; assert(sample().buttons == B_OPTIONS); keys[12] = 0; sample();  // I still opens it
+    // A shortcut on an action's key or on Mouse 4 does only the shortcut; a rebind in the panel gets the press.
+    d1_keys_bind(D1_KEY_SCREENSHOT, 0, D1_BIND_MB4);
+    event(0x401, 4, 0, 0); assert(shots == 1 && !sample().buttons); event(0x402, 4, 0, 0);
+    hot_capture = 1; key_down(67); assert(!panel); hot_capture = 0;
+    key_down(67); assert(panel); key_down(67); assert(!panel);
+    tele_on = 0;
 
     puts("PASS: movement/fire, pending look angles, remap, menu cursor/buttons, menu Triangle, arrow cursor, dual-device, Sparrow/vehicle, and Sword replay");
 }

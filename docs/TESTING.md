@@ -189,7 +189,7 @@ Controls and Keys. **Save** keeps your changes and **Cancel** leaves without sav
 
 If you run the project's local servers kit (see `ps4/hosting/README.md`), Play can use your relay instead of Our
 servers. Copy the kit's tester key to the place the launcher reads it from (the same file as for Our servers), then add one line to
-`%APPDATA%\d1reimagined\launcher.env`, with the address the kit prints (the kit's relay is `ws://127.0.0.1:8475/relay/v1`):
+`%APPDATA%\ProjectTiger\launcher.env`, with the address the kit prints (the kit's relay is `ws://127.0.0.1:8475/relay/v1`):
 
 ```
 D1_LOCAL_RELAY_URL=ws://127.0.0.1:8475/relay/v1
@@ -198,7 +198,7 @@ D1_LOCAL_RELAY_URL=ws://127.0.0.1:8475/relay/v1
 The address must be `ws://` or `wss://` to `127.0.0.1`, `localhost` or `[::1]` (a port and a path are as the kit prints them); a plain
 `ws://` to any other computer is refused, so your key never crosses a network in clear. While it is active, Home says "Servers: your own
 local servers (host:port)", Destiny asks the website for no address, notice or account (Settings > Change name is switched off), and a bug
-report is saved in `%LOCALAPPDATA%/d1reimagined/pending-reports/` instead of being sent: it is never uploaded, now or later, so hand it over
+report is saved in `%LOCALAPPDATA%/ProjectTiger/pending-reports/` instead of being sent: it is never uploaded, now or later, so hand it over
 yourself (the update check is unchanged). A wrong address, a key spelled in another letter case, or a `launcher.env` that is not saved as
 UTF-8 or cannot be read is shown on Home, and Play stops with "D1_LOCAL_RELAY_URL in launcher.env is not a local address: ...".
 Delete the line to go back to Our servers.
@@ -233,7 +233,7 @@ four things:
   and Windows Firewall judges each program by its exact path. For `d1-responder.exe`, `d1-activity-host.exe`
   and `shadnet-server.exe` in that folder (found from the setup script's own location, never from an
   environment variable; a network, subst or relative path is refused), the setup adds inbound **Allow** rules
-  named `D1 server - <name>` in the firewall group "D1 Reimagined servers" (TCP; the responder has a second
+  named `D1 server - <name>` in the firewall group "Project Tiger servers" (TCP; the responder has a second
   one for UDP). Each rule covers only that exact program, your lab address 10.77.0.2 (and 127.0.0.1), and
   connections from 10.77.0.0/24 (and 127.0.0.1): nothing else on your network can reach the servers.
   The setup also deletes the block rules Windows creates when its prompt for these servers is cancelled
@@ -276,7 +276,7 @@ It finds the hosts block whichever folder wrote it. It:
   `# <<< D1 local redirects`, including ones written by an older install folder; all other lines stay as they were,
   and a `hosts.d1-backup-<date>` copy is saved next to the file),
 - puts the firewall rule back to blocking all outbound traffic for the emulator,
-- deletes the firewall group "D1 Reimagined servers" (the allow rules for the servers).
+- deletes the firewall group "Project Tiger servers" (the allow rules for the servers).
 
 It does **not** delete the adapter or the emulator's firewall rule. To remove those too:
 
@@ -424,7 +424,7 @@ Open a [tester report](https://github.com/p3n1cillin/project-tiger-source/issues
 Fill in every field. Please attach:
 
 - the **bug report zip** (or, by hand: the **emulator log** of the run and the **launcher log**,
-  `%LOCALAPPDATA%\d1reimagined\destiny-launcher.log`).
+  `%LOCALAPPDATA%\ProjectTiger\destiny-launcher.log`).
 
 Keep the run folder, but never attach or post it. We may ask you for parts of it privately.
 
@@ -442,7 +442,7 @@ Reports with game material are removed.
 1. Run the undo steps above, including the optional ones.
 2. Delete the folder you unzipped.
 3. Delete the data folders the Setup window named (the prepared game data, and the launcher's
-   `%APPDATA%\d1reimagined` and `%LOCALAPPDATA%\d1reimagined`).
+   `%APPDATA%\ProjectTiger` and `%LOCALAPPDATA%\ProjectTiger`).
 4. Your dump was never changed. Keep it or delete it.
 
 ## Running the repository's checks yourself

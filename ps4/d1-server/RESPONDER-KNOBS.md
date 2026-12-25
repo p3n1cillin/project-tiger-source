@@ -188,7 +188,7 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_VENDOR_ITEM_TEMPLATE` | `<unset>` | a decoded 0x80801732 item element, the template for bought instances |
 | `D1_VENDOR_ACCOUNT_SLOTS` | `<unset>` | slot:content:quantity,... - the account slots D1_ACCOUNT_FILE serves (e.g. 308:869:25000 = Glimmer) |
 | `D1_STORE` | `<unset>` | 💾 1 = persist the account and character (seeded from the knobs above on first sign-on, then served from it). Unset = off, as before |
-| `D1_STORE_DIR` | `<%LOCALAPPDATA%/d1reimagined/player-store>` | 💾 where the store keeps identities.json and account-<soid>.json (OUTSIDE the repo) |
+| `D1_STORE_DIR` | `<%LOCALAPPDATA%/ProjectTiger/player-store>` | 💾 where the store keeps identities.json and account-<soid>.json (OUTSIDE the repo) |
 | `D1_STORE_IMPORT` | `<unset>` | 💾 TSV `player name<TAB>their store folder`: a player with no record here yet starts from a copy of their Guardian there |
 | `D1_STORE_SEED_COMPLETED` | `<unset>` | ⚠ LAB ONLY: activity indices (164,…) completed aside in the profile served at sign-on when the record has no completion of them, so the client launches the next story activity itself (run fg2j) |
 | `D1_STORE_PLAYER` | `local` | 💾 the player name the identity is filed under (the first player gets the D1_*_SOID knobs) |
