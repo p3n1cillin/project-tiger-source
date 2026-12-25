@@ -125,12 +125,12 @@ static void action_label(int a, int second, char* out, size_t n) {
     key_label(second ? (k1 ? k1 : k0) : (k0 ? k0 : k1), out, n);
 }
 
-// The name for button icon U+E000+ic; "" leaves the icon.
-static void icon_label(u32 ic, char* out, size_t n) {
+// The name for button icon U+E000+ic; "" leaves the icon. lone: the text is this icon alone (L1 and R1: a menu's tab mark).
+static void icon_label(u32 ic, int lone, char* out, size_t n) {
     out[0] = 0;
     if (g_debug) { snprintf(out, n, "%04X", 0xE000 + ic); return; }
     int menu = d1_mouse_menu();
-    int tabs = g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR;
+    int tabs = lone && g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR;
     int in_veh = !menu && d1_mouse_in_vehicle && d1_mouse_in_vehicle();
     int in_sword = !menu && !in_veh && d1_mouse_in_sword && d1_mouse_in_sword();
     switch (ic) {
@@ -325,7 +325,7 @@ static int icon_of(const Part* p) {
     return c >= 0xE000 && c < 0xE040 ? (int)(c - 0xE000) : -1;
 }
 static int face_named(void) {  // all four face buttons have a key: their discs can go
-    for (u32 i = IC_CROSS; i <= IC_TRIANGLE; i++) { char l[LABEL - 2]; icon_label(i, l, sizeof l); if (!l[0]) return 0; }
+    for (u32 i = IC_CROSS; i <= IC_TRIANGLE; i++) { char l[LABEL - 2]; icon_label(i, 0, l, sizeof l); if (!l[0]) return 0; }
     return 1;
 }
 static int is_disc(int ic) { return ic == 0x20 || ic == 0x21; }  // the coloured disc drawn behind a face button
@@ -359,9 +359,9 @@ static u64 swap(u64 rec) {
             if (is_disc(ic) && !g_debug && i + 1 < n) {  // goes with its button's icon
                 int nx = icon_of(&p[i + 1]);
                 char nn[LABEL - 2] = "";
-                if (nx >= 0 && !is_disc(nx)) icon_label((u32)nx, nn, sizeof nn);
+                if (nx >= 0 && !is_disc(nx)) icon_label((u32)nx, 0, nn, sizeof nn);
                 if (nn[0]) continue;
-            } else icon_label((u32)ic, name, sizeof name);
+            } else icon_label((u32)ic, n == 1, name, sizeof name);
             if (!name[0]) note_unmapped(ic);
         }
         Part* q = &b.p[out];
@@ -426,7 +426,7 @@ static int loose_icon(u32 ch, const char* where) {
     int ic = (int)(ch - 0xE000);
     if (is_disc(ic)) return face_named() ? 0 : -1;
     char name[LABEL - 2];
-    icon_label((u32)ic, name, sizeof name);
+    icon_label((u32)ic, 0, name, sizeof name);
     if (!name[0]) { note_unmapped(ic); return -1; }
     static atomic_ullong told;
     if (!(atomic_fetch_or(&told, 1ull << ic) >> ic & 1)) d1_log("[prompts] button icon U+%04X in %s: shown as %s", ch, where, name);
@@ -619,7 +619,7 @@ int d1_prompts_button(int button) {
         atomic_store_explicit(&g_orbit_prompt_ms, prompts_ms(), memory_order_relaxed);
     if (!g_on || g_debug || button < 0 || !keys_wanted()) return -1;
     char name[LABEL - 2];
-    icon_label((u32)button, name, sizeof name);
+    icon_label((u32)button, 0, name, sizeof name);
     if (!name[0]) { note_unmapped(button); return -1; }
     return pic_of(name);
 }
