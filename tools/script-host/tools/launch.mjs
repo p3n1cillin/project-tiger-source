@@ -4,7 +4,7 @@
 //
 // The launcher's "Mission sandbox" button, the same on Windows, Linux and macOS:
 //
-//   node launch.mjs --game <folder of the player's game copy> [--parent <pid>] [--no-open]
+//   node launch.mjs --game <folder of the player's game copy> [--update <folder>] [--parent <pid>] [--no-open]
 //
 // Serves the sandbox on this computer only (port 8791, or a free one), opens the page in the default browser and
 // sets it up from the player's own copy, which the page shows. A second start opens the running one. It ends with
@@ -20,11 +20,12 @@ import { createSandboxServer, dataDir } from "./sandbox.mjs";
 const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const NEEDED_BYTES = 2e9; // the rows, then each opened world's map, level and unpacked parts
 
-// The packages folders of a dump: the base's, then its update's when it is a folder of its own.
-export function packageDirs(game) {
+// The packages folders of a dump: the base's, then its update's when it is a folder of its own (`update`, else the
+// one beside the base that the emulator would overlay).
+export function packageDirs(game, update) {
   const root = game?.replace(/[\\/]+$/, "");
   if (!root) return [];
-  return [root, `${root}-UPDATE`, `${root}-patch`].map((d) => join(d, "packages")).filter((d) => existsSync(d)).slice(0, 2);
+  return [root, ...(update ? [update] : [`${root}-UPDATE`, `${root}-patch`])].map((d) => join(d, "packages")).filter((d) => existsSync(d)).slice(0, 2);
 }
 
 // Changes when the copy does: the packages' names and sizes.
@@ -37,8 +38,8 @@ export function fingerprint(dirs) {
 }
 
 // Reads the rows of every world (seconds) into data/bundles, again when the copy changed or a run was cut off.
-export async function setUp({ game, data, say, exportRows, free = (dir) => { const s = statfsSync(dir); return s.bavail * s.bsize; } }) {
-  const dirs = packageDirs(game);
+export async function setUp({ game, update, data, say, exportRows, free = (dir) => { const s = statfsSync(dir); return s.bavail * s.bsize; } }) {
+  const dirs = packageDirs(game, update);
   if (!game) throw new Error("Your copy of the game is not set up yet. Press Setup in the launcher, then try again.");
   if (!dirs.length || !readdirSync(dirs[0]).some((n) => n.endsWith(".pkg"))) {
     throw new Error("Your copy of the game is incomplete: it has no packages folder. Press Setup in the launcher.");
@@ -102,7 +103,7 @@ async function main(argv) {
   const run = async () => {
     Object.assign(state, { state: "working", line: "Starting…" });
     try {
-      const got = await setUp({ game: opt("--game"), data, exportRows, say: (line) => Object.assign(state, { line }) });
+      const got = await setUp({ game: opt("--game"), update: opt("--update"), data, exportRows, say: (line) => Object.assign(state, { line }) });
       process.env.D1_NAV_PACKAGES = got.packages;
       process.env.D1_BUNDLES_DIR = got.bundles;
       Object.assign(state, { state: "ready", line: "" });

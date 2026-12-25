@@ -22,6 +22,7 @@ import platform
 import re
 import shlex
 import shutil
+import signal
 import socket
 import stat
 import subprocess
@@ -2266,6 +2267,22 @@ def read_text_tail(path, limit):
     return data.decode("utf-8", "replace"), size > limit
 
 
+def sandbox_command(root, env, pid, mac=MAC, machine=None):
+    """The "Mission sandbox" command: the release's Node, tools/script-host/tools/launch.mjs, the game folders and the
+    launcher's process id (the sandbox ends with it). None when this folder has no sandbox."""
+    node = root / (f"bin/macos/node/{machine or platform.machine()}/node" if mac else "bin/linux/node/node")
+    if os.environ.get("D1_NODE"):       # a developer checkout can name its own
+        node = Path(os.environ["D1_NODE"])
+    script = root / "tools/script-host/tools/launch.mjs"
+    if not (node.is_file() and script.is_file()):
+        return None
+    command = [str(node), str(script), "--parent", str(pid)]
+    for flag, key in (("--game", "D1_GAME"), ("--update", "D1_UPDATE")):
+        if env.get(key):
+            command += [flag, env[key]]
+    return command
+
+
 def report_files(run, env, *, launcher_log=""):
     """[(name, text)] of a report for one run folder (or none): every text goes through scrub_report."""
     facts = pc_facts()
@@ -2292,6 +2309,9 @@ def report_files(run, env, *, launcher_log=""):
     out.insert(0, ("report.txt", scrub_report(build_report(run, env))))
     if launcher_log:
         out.append(("launcher-start.log", scrub_report(launcher_log)))
+    sandbox = read_text_tail(data_dir(env) / "sandbox" / "sandbox.log", 1024 * 1024)  # steps and errors, no game data
+    if sandbox is not None:
+        out.append(("sandbox.log", scrub_report(sandbox[0])))
     return out
 
 
@@ -2983,7 +3003,7 @@ def activity_problem(activities, hosted, index):
     return ""
 
 
-TEST_ONLY_MENU = ("Missions && strikes",)     # Launcher menu entries that belong to the Test server only
+TEST_ONLY_MENU = ("Missions && strikes", "Mission sandbox")     # Launcher menu entries that belong to the Test server only
 
 # ---------------------------------------------------------------- the window
 class Launcher(QMainWindow):
@@ -3018,6 +3038,7 @@ class Launcher(QMainWindow):
         self.player_name = ""      # this Play's Guardian name on the project's servers ("" = D1Guardian)
         self.items_proc = None     # the item manager (tools/item_manager), started by the Items button
         self.items_url = ""
+        self.sandbox_procs = []    # the mission sandbox (tools/open-sandbox)
         self.hosted_items_port = 0     # Our servers: the local port chosen for this session's item manager (the relay client's --items-port)
         self.hosted_run = ""           # and the run folder whose relay-items.txt answers it
         self.items_ticks = 0
@@ -3396,7 +3417,7 @@ class Launcher(QMainWindow):
         menu = self.menuBar().addMenu("&Launcher")
         for text, fn in (("Home", lambda: self.go(0)), ("Setup", lambda: self.go(1)), ("Settings", lambda: self.go(2)),
                          ("Diagnostics", lambda: self.go(3)), ("Missions && strikes", self.open_activities), ("Send report...", self.on_send_report),
-                         ("Copy report", self.copy_report), ("Check for updates", self.on_check_update),
+                         ("Copy report", self.copy_report), ("Check for updates", self.on_check_update), ("Mission sandbox", self.open_sandbox),
                          ("Known issues", lambda: QDesktopServices.openUrl(QUrl(KNOWN_ISSUES_URL)))):
             act = menu.addAction(text)
             act.triggered.connect(lambda _checked=False, f=fn, t=text: f() if t not in TEST_ONLY_MENU or self.test_allowed() else None)
@@ -3698,6 +3719,35 @@ class Launcher(QMainWindow):
         if not self.test_allowed():
             return
         self.on_items()
+
+    # tools/open-sandbox and the menu entry. A second start only opens the page of the running one.
+    def ui_tools_open_sandbox(self, act):
+        if self.test_allowed():
+            self.open_sandbox()
+
+    def open_sandbox(self):
+        env = read_env()
+        command = sandbox_command(HERE.parent, env, os.getpid())
+        if command is None:
+            QMessageBox.information(self, "Mission sandbox", "The mission sandbox is missing from this folder. Download the release again.")
+            return
+        try:
+            # A session of its own, so that ending it ends the tools it started too.
+            started = subprocess.Popen(command, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                       stderr=subprocess.DEVNULL, env={**os.environ, "D1_SANDBOX_DATA": str(data_dir(env) / "sandbox")})
+        except OSError as e:
+            self.say(f"mission sandbox: could not start ({e.strerror})")
+            QMessageBox.information(self, "Mission sandbox", "The mission sandbox could not be started.")
+            return
+        self.sandbox_procs = [p for p in self.sandbox_procs if p.poll() is None] + [started]
+
+    def stop_sandbox(self):
+        for p in self.sandbox_procs:
+            if p.poll() is None:
+                try:
+                    os.killpg(p.pid, signal.SIGTERM)
+                except OSError:
+                    p.terminate()
 
     # friends/action: the answer is the state/friends message; no key means "not available"
     def ui_friends_action(self, act):
@@ -5363,6 +5413,7 @@ class Launcher(QMainWindow):
             self.proc.terminate()
             self.proc.waitForFinished(15000)
         self.stop_items()
+        self.stop_sandbox()
         if self.acct_thread is not None:
             self.acct_thread.wait(3000)
         if self.mission_status_thread is not None:
