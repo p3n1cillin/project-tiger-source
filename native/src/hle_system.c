@@ -135,12 +135,6 @@ s32 sceUserServiceGetUserName(s32 id, char* buf, size_t size) {
 
 // ==========================================================================================
 // system service
-HLE(libSceSystemService)
-s32 sceSystemServiceGetStatus(u8* st) {
-    memset(st, 0, 12);
-    st[6] = 1; // is_cpu_mode7_cpu_normal
-    return 0;
-}
 // System service events (SceSystemServiceEvent: s32 type, then 8192 bytes of parameters): the fireteam
 // invitation the player accepted (SESSION_INVITATION, from hle_net.c) is the only one we raise.
 typedef struct SysEvent { struct SysEvent* next; u32 type; u32 n; u8 param[256]; } SysEvent;
@@ -155,6 +149,18 @@ void d1_sysevent_push(u32 type, const void* param, size_t n) {
     if (sysev_tail) sysev_tail->next = e; else sysev_head = e;
     sysev_tail = e;
     pthread_mutex_unlock(&sysev_lock);
+}
+HLE(libSceSystemService)
+s32 sceSystemServiceGetStatus(u8* st) {
+    memset(st, 0, 12);
+    // s32 event_num: the game asks for events only while this says that some wait
+    s32 n = 0;
+    pthread_mutex_lock(&sysev_lock);
+    for (SysEvent* e = sysev_head; e; e = e->next) n++;
+    pthread_mutex_unlock(&sysev_lock);
+    memcpy(st, &n, 4);
+    st[6] = 1; // is_cpu_mode7_cpu_normal
+    return 0;
 }
 HLE(libSceSystemService)
 s32 sceSystemServiceReceiveEvent(u8* ev) {

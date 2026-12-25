@@ -30,7 +30,7 @@ all: d1native gcndis gcnxlate
 d1native: src/d1preview.h src/input_timing.h src/d1pacer.h
 
 .PHONY: check-interp
-check-interp: build/interp_test build/preview_test build/input_latency_test build/display_pacer_test build/display_cap_test build/normalized_test build/event_queue_test build/kernel_hle_test build/render_guard_test build/stage_key_test build/audio_port_lifetime_test build/np_id_test build/swapchain_test build/video_gamma_test build/earlyz_test build/controls_replay_test build/sdl_lookup_test build/mouse_device_test build/win_compat_test build/wx_trampoline_test build/mods_glue_test
+check-interp: build/interp_test build/preview_test build/input_latency_test build/display_pacer_test build/display_cap_test build/normalized_test build/event_queue_test build/kernel_hle_test build/render_guard_test build/stage_key_test build/audio_port_lifetime_test build/np_id_test build/sysevent_test build/swapchain_test build/video_gamma_test build/earlyz_test build/controls_replay_test build/sdl_lookup_test build/mouse_device_test build/win_compat_test build/wx_trampoline_test build/mods_glue_test
 	./build/win_compat_test
 	./build/wx_trampoline_test
 	./build/controls_replay_test
@@ -49,6 +49,7 @@ check-interp: build/interp_test build/preview_test build/input_latency_test buil
 	./build/event_queue_test
 	./build/kernel_hle_test
 	./build/np_id_test
+	./build/sysevent_test
 	./build/video_gamma_test
 	./build/render_guard_test
 	@set -eu; tmp=$$(mktemp -d); trap 'rm -rf "$$tmp"' EXIT; \
@@ -77,6 +78,10 @@ build/kernel_hle_test: tools/kernel_hle_test.c src/hle_kernel.c src/d1.h src/gue
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -lm
 
 build/np_id_test: tools/np_id_test.c src/hle_net.c src/d1.h
+	@mkdir -p build
+	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
+
+build/sysevent_test: tools/sysevent_test.c src/hle_system.c src/d1.h
 	@mkdir -p build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections -o $@ $< -pthread -ldl -lm
 
@@ -226,7 +231,7 @@ clean:
 CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
 # run by check-interp and check-settings on Linux, with rules of their own above
 CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test display_pacer_test earlyz_test event_queue_test input_latency_test interp_test \
-    kernel_hle_test mods_glue_test mouse_device_test normalized_test np_id_test preview_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test wx_trampoline_test
+    kernel_hle_test mods_glue_test mouse_device_test normalized_test np_id_test preview_test sysevent_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test wx_trampoline_test
 CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
 ifeq ($(CHECK_PLATFORM),windows)
 # These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.
