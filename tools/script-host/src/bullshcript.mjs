@@ -41,6 +41,7 @@ export function bullshcriptCandidates(env = process.env) {
       resolve(REPO_ROOT, up, "third-party/Blam-Network_tiger/packages/bullshcript")
     );
   }
+  out.push(resolve(REPO_ROOT, "tools/script-host/third_party/tiger/packages/bullshcript"));
   return out;
 }
 

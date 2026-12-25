@@ -28,18 +28,16 @@ On Linux and macOS the button is the same. Python is the system's (the launcher 
 
 ## From a repository checkout (contributors)
 
-You need [Node 22 or newer](https://nodejs.org/) and a built copy of Blam Network's MIT
-[tiger](https://github.com/Blam-Network/tiger) libraries (not part of this repository). Once:
+You need [Node 22 or newer](https://nodejs.org/) and Blam Network's MIT libraries, whose source is in
+`tools/script-host/third_party/tiger`. Build them once:
 
 ```sh
-git clone https://github.com/Blam-Network/tiger.git
-cd tiger
-git checkout 82c57cb482767e0ba07030e988b7bfaa6b1a4bd9
-npm ci
+cd tools/script-host/third_party/tiger
+npm ci --ignore-scripts
 npm run build -w @blamnetwork/poodle -w @blamnetwork/gibbon -w @blamnetwork/bullshcript
 ```
 
-Set `D1_TIGER_DIR` to that `tiger` folder (or clone it to `third-party/Blam-Network_tiger` beside the repository). Then,
+Then,
 from the repository, the same command on Windows, Linux and macOS:
 
 ```sh

@@ -55,7 +55,8 @@ export function tigerDir(env = process.env) {
   const named = env.D1_TIGER || env.D1_TIGER_DIR || (env.D1_ROOT ? path.join(env.D1_ROOT, "third-party", "Blam-Network_tiger") : undefined);
   if (named) return named;
   const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-  return [repo, path.dirname(repo)].map((d) => path.join(d, "third-party", "Blam-Network_tiger")).find((d) => existsSync(d));
+  return [repo, path.dirname(repo)].map((d) => path.join(d, "third-party", "Blam-Network_tiger"))
+    .concat(path.join(repo, "tools", "script-host", "third_party", "tiger")).find((d) => existsSync(d));
 }
 
 // The packages of one folder, or of a split dump (base, then update, joined as in PATH): the newer patch of each
