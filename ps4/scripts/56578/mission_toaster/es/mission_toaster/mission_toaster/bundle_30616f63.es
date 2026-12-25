@@ -3,7 +3,7 @@
 #
 # es\mission_toaster\mission_toaster\bundle_30616f63.es
 #
-# The bundle 0x30616f63, written only for the objects made as the mission starts.
+# The bundle 0x30616f63, written only for the objects made when its area first loads.
 
 @activity_bundle(0x30616f63)
 static_array<object, 20> dynamic_objects

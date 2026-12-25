@@ -3,7 +3,7 @@
 #
 # es\mission_destroyer\mission_destroyer\bundle_6cfde22e.es
 #
-# The bundle 0x6cfde22e, written only for the objects made as the mission starts.
+# The bundle 0x6cfde22e, written only for the objects made when its area first loads.
 
 @activity_bundle(0x6cfde22e)
 static_array<object, 7> dynamic_objects

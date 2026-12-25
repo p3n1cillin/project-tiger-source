@@ -82,6 +82,18 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
     }
     assert.deepEqual(late, []);
   });
+  it("every world with a Vex conflux in its export makes it when its area loads", async () => {
+    const bs = await loadBullshcript();
+    const missing = [];
+    for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es", w, `${w}.es`)) && existsSync(bundlesPathFor(w, process.env) ?? ""))) {
+      const rows = readBundlesFile(bundlesPathFor(world, process.env)).bundles.flatMap((b) => b.rows.filter((r) => /^o_vex_(network_block|block_network)_a$/.test(r.name)).map((r) => `${b.bundle >>> 0}:${r.name}`));
+      if (!rows.length) continue;
+      const { events } = await replay(bs, world, 5);
+      const made = new Set(events.filter((e) => e.state.present).map((e) => `${e.bundle}:${e.name}`));
+      missing.push(...rows.filter((r) => !made.has(r)).map((r) => `${world} ${r}`));
+    }
+    assert.deepEqual(missing, []);
+  });
   it("Eye of a Gate Lord's pillar shows its charge and ends at 0", async () => {
     const { events } = await replay(await loadBullshcript(), "act_venus_m07_northern_tides", 3600);
     const pillar = events.filter((e) => e.name?.endsWith("pf_boss_pillar.o_altar") && e.state.device).map((e) => Math.round(e.state.device.position * 10) / 10);

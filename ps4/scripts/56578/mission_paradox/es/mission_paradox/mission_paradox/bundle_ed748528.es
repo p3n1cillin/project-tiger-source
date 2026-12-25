@@ -3,7 +3,7 @@
 #
 # es\mission_paradox\mission_paradox\bundle_ed748528.es
 #
-# The bundle 0xed748528, written only for the objects made as the mission starts.
+# The bundle 0xed748528, written only for the objects made when its area first loads.
 
 @activity_bundle(0xed748528)
 static_array<object, 3> teleporter_destination_objects

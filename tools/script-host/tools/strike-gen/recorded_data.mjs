@@ -880,7 +880,7 @@ export const RECORDED = {
 };
 
 // Passage objects (teleporters, lifts, warp gates, portals, bridges) and doors the original has at position 1 only, which
-// a recording of the original has from the moment the area loads: made as the mission starts (recorded.mjs). Each row is
+// a recording of the original has from the moment the area loads: made when it first does (recorded.mjs). Each row is
 // [world, bundle, rows made, rows made and set to position 1].
 export const AT_AREA = [
   ["act_cosmo_m6_rasputin", 0x60aa1f18, "", "o_door_minions01 o_door_minions02"],

@@ -3,7 +3,7 @@
 #
 # es\mars_portal_1_com01\mars_portal_1_com01\bundle_4b13d95c.es
 #
-# The bundle 0x4b13d95c, written only for the objects made as the mission starts.
+# The bundle 0x4b13d95c, written only for the objects made when its area first loads.
 
 @activity_bundle(0x4b13d95c)
 static_array<object, 10> candy_dynamic_objects

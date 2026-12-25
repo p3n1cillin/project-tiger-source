@@ -3,7 +3,7 @@
 #
 # es\venus_portal_2\venus_portal_2\bundle_b63afda3.es
 #
-# The bundle 0xb63afda3, written only for the objects made as the mission starts.
+# The bundle 0xb63afda3, written only for the objects made when its area first loads.
 
 @activity_bundle(0xb63afda3)
 static_array<object, 7> candy_dynamic_objects

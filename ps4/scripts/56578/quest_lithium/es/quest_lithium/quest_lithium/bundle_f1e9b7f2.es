@@ -3,7 +3,7 @@
 #
 # es\quest_lithium\quest_lithium\bundle_f1e9b7f2.es
 #
-# The bundle 0xf1e9b7f2, written only for the objects made as the mission starts.
+# The bundle 0xf1e9b7f2, written only for the objects made when its area first loads.
 
 @activity_bundle(0xf1e9b7f2)
 quest_lithium_rec_sp_shared_rubicon sp_shared_rubicon

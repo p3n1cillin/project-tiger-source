@@ -3,7 +3,7 @@
 #
 # es\mission_toaster\mission_toaster\bundle_586218df.es
 #
-# The bundle 0x586218df, written only for the objects made as the mission starts.
+# The bundle 0x586218df, written only for the objects made when its area first loads.
 
 @activity_bundle(0x586218df)
 static_array<object, 18> dynamic_objects

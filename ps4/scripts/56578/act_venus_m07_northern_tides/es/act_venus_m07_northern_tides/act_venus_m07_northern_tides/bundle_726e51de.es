@@ -3,7 +3,7 @@
 #
 # es\act_venus_m07_northern_tides\act_venus_m07_northern_tides\bundle_726e51de.es
 #
-# The bundle 0x726e51de, written only for the objects made as the mission starts.
+# The bundle 0x726e51de, written only for the objects made when its area first loads.
 
 @activity_bundle(0x726e51de)
 static_array<object, 7> candy_dynamic_objects

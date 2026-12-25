@@ -3,7 +3,7 @@
 #
 # es\strike_pandora\strike_pandora\bundle_307f4d66.es
 #
-# The bundle 0x307f4d66, written only for the objects made as the mission starts.
+# The bundle 0x307f4d66, written only for the objects made when its area first loads.
 
 @activity_bundle(0x307f4d66)
 static_array<object, 17> dynamic_objects

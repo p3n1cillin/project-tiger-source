@@ -9,9 +9,10 @@
 //
 // The two Vex confluxes (o_vex_network_block_a on Venus, o_vex_block_network_a on Mars) are listed for every world that has
 // their bundle: every recording that entered one of the two areas has it made with the area (4 worlds on Venus, 6 on Mars,
-// patrol among them), whatever the activity. A conflux a player can scan was there without its model.
+// patrol among them), whatever the activity. A conflux a player can scan was there without its model. 37 script worlds have
+// one (38 rows: Venus m01 has both names, in two bundles); a test fails for one that does not make it.
 //
-// 35 more script worlds have rows of the same families and are not listed, as a world is listed only on its own recordings:
+// 35 more script worlds have rows of the same scenery families and are not listed for them, as a world is listed only on its own recordings:
 // 14 have no recording, and in the recordings of the other 21 those rows are never made (none shows them made later than
 // the area's load). Many of their bundles are shared with listed worlds.
 //
@@ -19,6 +20,8 @@
 // script again with its rows as the host started them, makes them again.
 
 export const AREA_OBJECTS = [
+  ["ambient_mars", 0x61f2c2cd, "o_vex_block_network_a"],
+  ["ambient_venus", 0xe7880c24, "o_vex_network_block_a"],
   ["act_cosmo_m0_5_hangar", 0xd7f68da0, "candy_dynamic_objects[]"],
   ["act_cosmo_m1_dome_a", 0xd7f68da0, "candy_dynamic_objects[]"],
   ["act_cosmo_m2_dome_c", 0x96268dc5, "candy_dynamic_objects[0] candy_dynamic_objects[1] candy_dynamic_objects[2] candy_dynamic_objects[3] candy_dynamic_objects[4] candy_dynamic_objects[5] candy_dynamic_objects[7] candy_dynamic_objects[8]"],
@@ -45,7 +48,7 @@ export const AREA_OBJECTS = [
   ["act_moon_m6_reactor", 0x879f48fa, "sp_specops_reactor.o_reactor_core sp_specops_reactor.o_reactor_machine"],
   ["act_moon_m6_reactor", 0xbb01bfea, "dynamics[]"],
   ["act_moon_m7_selection", 0xc4e501ec, "dynamics[]"],
-  ["act_venus_m01_engineering", 0x288128f1, "candy_dynamic_objects[]"],
+  ["act_venus_m01_engineering", 0x288128f1, "o_vex_block_network_a candy_dynamic_objects[]"],
   ["act_venus_m01_engineering", 0x29cbd99a, "loot_venus_baby_shat_1.dynamic_object_candy[]"],
   ["act_venus_m01_engineering", 0xe7880c24, "o_vex_network_block_a"],
   ["act_venus_m02_southern_tides", 0x29cbd99a, "loot_venus_baby_shat_1.dynamic_object_candy[]"],

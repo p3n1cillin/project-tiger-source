@@ -3,7 +3,7 @@
 #
 # es\moon_portal_2\moon_portal_2\bundle_bb01bfea.es
 #
-# The bundle 0xbb01bfea, written only for the objects made as the mission starts.
+# The bundle 0xbb01bfea, written only for the objects made when its area first loads.
 
 @activity_bundle(0xbb01bfea)
 static_array<object, 10> dynamics

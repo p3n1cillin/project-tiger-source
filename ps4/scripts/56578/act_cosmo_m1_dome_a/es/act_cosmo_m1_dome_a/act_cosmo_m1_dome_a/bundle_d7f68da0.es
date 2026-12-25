@@ -3,7 +3,7 @@
 #
 # es\act_cosmo_m1_dome_a\act_cosmo_m1_dome_a\bundle_d7f68da0.es
 #
-# The bundle 0xd7f68da0, written only for the objects made as the mission starts.
+# The bundle 0xd7f68da0, written only for the objects made when its area first loads.
 
 @activity_bundle(0xd7f68da0)
 static_array<object, 10> candy_dynamic_objects

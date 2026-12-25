@@ -3,7 +3,7 @@
 #
 # es\venus_portal_2_redux\venus_portal_2_redux\bundle_29cbd99a.es
 #
-# The bundle 0x29cbd99a, written only for the objects made as the mission starts.
+# The bundle 0x29cbd99a, written only for the objects made when its area first loads.
 
 @activity_bundle(0x29cbd99a)
 venus_portal_2_redux_rec_loot_venus_baby_shat_1 loot_venus_baby_shat_1

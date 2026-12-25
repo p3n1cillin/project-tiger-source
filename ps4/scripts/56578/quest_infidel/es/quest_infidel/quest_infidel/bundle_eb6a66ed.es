@@ -3,7 +3,7 @@
 #
 # es\quest_infidel\quest_infidel\bundle_eb6a66ed.es
 #
-# The bundle 0xeb6a66ed, written only for the objects made as the mission starts.
+# The bundle 0xeb6a66ed, written only for the objects made when its area first loads.
 
 @activity_bundle(0xeb6a66ed)
 static_array<object, 10> candy_dynamic_objects

@@ -3,7 +3,7 @@
 #
 # es\act_venus_m02_southern_tides\act_venus_m02_southern_tides\bundle_b9d50318.es
 #
-# The bundle 0xb9d50318, written only for the objects made as the mission starts.
+# The bundle 0xb9d50318, written only for the objects made when its area first loads.
 
 @activity_bundle(0xb9d50318)
 static_array<object, 7> candy_dynamic_objects

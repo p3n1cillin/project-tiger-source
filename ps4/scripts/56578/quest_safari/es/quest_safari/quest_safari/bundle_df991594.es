@@ -3,7 +3,7 @@
 #
 # es\quest_safari\quest_safari\bundle_df991594.es
 #
-# The bundle 0xdf991594, written only for the objects made as the mission starts.
+# The bundle 0xdf991594, written only for the objects made when its area first loads.
 
 @activity_bundle(0xdf991594)
 static_array<object, 20> dynamic_object_candy

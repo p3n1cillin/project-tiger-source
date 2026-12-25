@@ -66,6 +66,8 @@ const orders = (refs, indent) => refs.flatMap((r) => [...make([r], indent), ...o
 // The orders of one bundle and phase, as a method of the bundle's script file.
 export function method(text, name, lines, comment) {
   const block = `${comment}\ndef ${name}():\n${lines.join("\n")}\n`;
+  // a row declared since can stand between make_area()'s comment and its def, which would leave the old comment behind
+  if (name === "make_area") text = text.replace(/^# objects a recording.*\n/gm, "");
   const had = new RegExp(`(?:^# (?:recorded opening orders|objects a recording|objects of the area).*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
   return had.test(text) ? text.replace(had, () => block) : `${text.replace(/\n+$/, "")}\n\n${block}`;
 }
@@ -176,6 +178,7 @@ function applyArea(top, variant, sites, rows, files, missions) {
   }
   for (const [bundle, { shut, open }] of bundles) {
     const file = bundleFile(dir, files, bundle, variant, "the objects made when its area first loads");
+    edit(file, (text) => text.replace("written only for the objects made as the mission starts", "written only for the objects made when its area first loads"));
     const { declaration, prefabMember } = writers(top, variant, bundle, rows);
     const all = [...new Set([...shut, ...open])].sort();
     const prefabs = new Set();

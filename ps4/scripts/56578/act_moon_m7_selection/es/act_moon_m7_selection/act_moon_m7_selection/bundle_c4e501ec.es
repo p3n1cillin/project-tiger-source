@@ -3,7 +3,7 @@
 #
 # es\act_moon_m7_selection\act_moon_m7_selection\bundle_c4e501ec.es
 #
-# The bundle 0xc4e501ec, written only for the objects made as the mission starts.
+# The bundle 0xc4e501ec, written only for the objects made when its area first loads.
 
 @activity_bundle(0xc4e501ec)
 static_array<object, 10> dynamics

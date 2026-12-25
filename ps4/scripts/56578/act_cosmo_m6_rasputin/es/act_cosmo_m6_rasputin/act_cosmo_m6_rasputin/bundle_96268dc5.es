@@ -3,7 +3,7 @@
 #
 # es\act_cosmo_m6_rasputin\act_cosmo_m6_rasputin\bundle_96268dc5.es
 #
-# The bundle 0x96268dc5, written only for the objects made as the mission starts.
+# The bundle 0x96268dc5, written only for the objects made when its area first loads.
 
 @activity_bundle(0x96268dc5)
 static_array<object, 10> candy_dynamic_objects

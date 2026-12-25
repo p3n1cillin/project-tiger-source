@@ -3,7 +3,7 @@
 #
 # es\act_moon_m4_uppercitadel\act_moon_m4_uppercitadel\bundle_c91e47bb.es
 #
-# The bundle 0xc91e47bb, written only for the objects made as the mission starts.
+# The bundle 0xc91e47bb, written only for the objects made when its area first loads.
 
 @activity_bundle(0xc91e47bb)
 static_array<object, 10> dynamics

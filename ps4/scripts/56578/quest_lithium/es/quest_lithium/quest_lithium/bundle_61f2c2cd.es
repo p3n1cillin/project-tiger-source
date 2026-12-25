@@ -3,12 +3,11 @@
 #
 # es\quest_lithium\quest_lithium\bundle_61f2c2cd.es
 #
-# The bundle 0x61f2c2cd, written only for the objects made as the mission starts.
+# The bundle 0x61f2c2cd, written only for the objects made when its area first loads.
 
 @activity_bundle(0x61f2c2cd)
 static_array<object, 10> can_dynamics
 
-# objects a recording of the original has from the moment the area loads: made when it first does
 object o_vex_block_network_a
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():

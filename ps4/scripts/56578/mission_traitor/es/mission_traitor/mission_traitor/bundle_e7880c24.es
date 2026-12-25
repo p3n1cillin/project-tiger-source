@@ -3,12 +3,11 @@
 #
 # es\mission_traitor\mission_traitor\bundle_e7880c24.es
 #
-# The bundle 0xe7880c24, written only for the objects made as the mission starts.
+# The bundle 0xe7880c24, written only for the objects made when its area first loads.
 
 @activity_bundle(0xe7880c24)
 static_array<object, 7> candy_dynamic_objects
 
-# objects a recording of the original has from the moment the area loads: made when it first does
 object o_vex_network_block_a
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():

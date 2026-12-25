@@ -3,7 +3,7 @@
 #
 # es\mission_topknot\mission_topknot\bundle_abd45f37.es
 #
-# The bundle 0xabd45f37, written only for the objects made as the mission starts.
+# The bundle 0xabd45f37, written only for the objects made when its area first loads.
 
 @activity_bundle(0xabd45f37)
 static_array<object, 7> dynamic_objects

@@ -3,7 +3,7 @@
 #
 # es\strike_overlord\strike_overlord\bundle_dbd6104a.es
 #
-# The bundle 0xdbd6104a, written only for the objects made as the mission starts.
+# The bundle 0xdbd6104a, written only for the objects made when its area first loads.
 
 @activity_bundle(0xdbd6104a)
 static_array<object, 17> dynamic_objects

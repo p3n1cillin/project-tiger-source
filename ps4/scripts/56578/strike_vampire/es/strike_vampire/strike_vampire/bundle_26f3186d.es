@@ -3,7 +3,7 @@
 #
 # es\strike_vampire\strike_vampire\bundle_26f3186d.es
 #
-# The bundle 0x26f3186d, written only for the objects made as the mission starts.
+# The bundle 0x26f3186d, written only for the objects made when its area first loads.
 
 @activity_bundle(0x26f3186d)
 object o_gate_rush

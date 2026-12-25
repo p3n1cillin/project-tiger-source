@@ -3,7 +3,7 @@
 #
 # es\venus_portal_1\venus_portal_1\bundle_8cc31436.es
 #
-# The bundle 0x8cc31436, written only for the objects made as the mission starts.
+# The bundle 0x8cc31436, written only for the objects made when its area first loads.
 
 @activity_bundle(0x8cc31436)
 static_array<object, 7> candy_dynamic_objects

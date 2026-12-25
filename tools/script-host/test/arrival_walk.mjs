@@ -34,7 +34,7 @@ export function phasesOf(world) {
     const text = readFileSync(join(dir, world, f), "utf8");
     const at = /^@activity_bundle\(("?)(\w+)\1\)/m.exec(text);
     // a file written only to make an area's objects (recorded.mjs) is no encounter: nothing waits on it
-    if (at && !text.includes("written only for the objects made as the mission starts")) own.set(f.slice(0, -3), { group: groupOf(at[2]), text });
+    if (at && !text.includes("written only for the objects made when its area first loads")) own.set(f.slice(0, -3), { group: groupOf(at[2]), text });
   }
   const loads = (r) => slices.find((s) => s.region_hash === r.hash)?.bundles ?? [];
   const used = new Set(); // bundles the phases so far have used

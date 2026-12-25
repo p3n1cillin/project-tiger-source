@@ -3,7 +3,7 @@
 #
 # es\act_venus_m05_vault\act_venus_m05_vault\bundle_b257c7aa.es
 #
-# The bundle 0xb257c7aa, written only for the objects made as the mission starts.
+# The bundle 0xb257c7aa, written only for the objects made when its area first loads.
 
 @activity_bundle(0xb257c7aa)
 static_array<object, 15> candy_dynamic_objects

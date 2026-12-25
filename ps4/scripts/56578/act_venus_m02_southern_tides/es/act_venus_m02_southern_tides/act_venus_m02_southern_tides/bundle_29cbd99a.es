@@ -3,7 +3,7 @@
 #
 # es\act_venus_m02_southern_tides\act_venus_m02_southern_tides\bundle_29cbd99a.es
 #
-# The bundle 0x29cbd99a, written only for the objects made as the mission starts.
+# The bundle 0x29cbd99a, written only for the objects made when its area first loads.
 
 @activity_bundle(0x29cbd99a)
 act_venus_m02_southern_tides_rec_loot_venus_baby_shat_1 loot_venus_baby_shat_1
