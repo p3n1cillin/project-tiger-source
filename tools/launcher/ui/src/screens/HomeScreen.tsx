@@ -67,7 +67,10 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
   ];
   return (
     <main className="min-h-screen bg-background p-6 text-foreground">
-      <h1 className="mb-4 text-xl font-semibold">Project Tiger</h1>
+      <h1 className="mb-4 flex items-center gap-3 text-xl font-semibold">
+        <img src="/assets/mark.png" alt="" className="h-10 w-10" />
+        Project Tiger
+      </h1>
       <nav aria-label="Launcher" className="mb-6 flex flex-wrap gap-2">
         {tools.filter((t) => testerMode || !t.tester).map((t) => (
           <Button key={t.target} size="sm" variant="outline" onClick={() => open(t.target)}>{t.label}</Button>
