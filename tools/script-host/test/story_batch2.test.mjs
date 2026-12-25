@@ -379,3 +379,104 @@ describe("The Dreadnaught waits for the nodes and for the link", () => {
     assert.match(read(4), /deploy_link_placement\.arm\(\)\n {4}sleep_until_timeout\(deploy_link_placement\.used\(\), 90\) {2}# open value: ours[^\n]*\n {4}deploy_link_placement\.disarm\(\)\n {4}if deploy_link_placement\.used\(\):\n {8}deploy_link_placement\._object\.set_device_position\(1\)[^\n]*\n {4}deploy_link\.finish\(\)/);
   });
 });
+
+// Siege of the Warmind's boss fight, driven by the squad reports a client would send (offline).
+describe("Siege of the Warmind's boss fight", () => {
+  const world = "act_cosmo_m6_rasputin";
+  const bundlesFile = bundlesPathFor(world);
+  const skip = skipCompile || (!bundlesFile && `D1_BUNDLES_DIR is not set to the content export folder holding ${world}.json`);
+
+  it("never needs Omnigul dead, shields the watcher before she comes, runs the waves in order and ends with the ogre", { skip }, async () => {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesFile);
+    const boss = bundles.bundles.find((b) => (b.bundle >>> 0) === 0x60aa1f18);
+    const nameOf = new Map(boss.rows.filter((r) => r.typeId === 1).map((r) => [r.typeIndex, r.name]));
+    const indexOf = new Map([...nameOf].map(([i, n]) => [n, i]));
+    const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
+    const session = await ActivitySession.create({ activity: world, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 2, scripts: synth.scripts });
+
+    const events = []; // squad names in the order placed, "shield" when the filter goes on the hop-on
+    const placedAt = new Map();
+    const changed = []; // every squad change's name
+    let complete = false;
+    const take = (out) => {
+      for (const m of out) {
+        if (m.type === "activity_complete") complete = true;
+        for (const c of m.type === "rows" ? m.changes : []) {
+          if (c.kind === "hopOn" && c.state.filter) events.push("shield");
+          if (c.kind !== "squad" || (c.item.bundle >>> 0) !== 0x60aa1f18 || c.initial) continue;
+          const name = nameOf.get(c.item.typeIndex);
+          changed.push(name);
+          if (c.state.placedAt !== undefined && placedAt.get(name) !== c.state.placedAt) events.push(name);
+          if (c.state.placedAt !== undefined) placedAt.set(name, c.state.placedAt);
+        }
+      }
+    };
+    let tick = 0;
+    const run = (seconds, done = () => false) => {
+      for (const end = tick + seconds * session.tickHz; tick < end && !done(); ) take(session.handle({ now: ++tick, type: "tick" }));
+    };
+    const report = (names, count) => names.forEach((n) => take(session.handle({ bundle: boss.bundle, count, type: "squad_alive", type_index: indexOf.get(n) })));
+    const wave = (names) => names.split(" ").map((n) => `sq_minions_${n}`);
+    const WAVE1 = wave("wizard3 a3 b3 c3 d3 a3_1 c3_1");
+    const WAVE2 = wave("wizard2 wizard4 a2 a4 b2 b4 c2 c4 d2 d4 a2_1 a4_1 c2_1 c4_1");
+    const has = (n) => events.includes(n);
+
+    take(session.handle({ type: "start" }));
+    take(session.handle({ key: "2", type: "player_spawned" }));
+    // Omnigul is never reported dead: the fight goes on without it
+    run(120, () => has("sq_minions_c3_1"));
+    assert.ok(events.indexOf("shield") >= 0 && events.indexOf("shield") < events.indexOf("sq_omnigul_watch"), "shielded, then placed");
+    assert.ok(events.indexOf("sq_omnigul") < events.indexOf("sq_omnigul_watch"));
+    assert.ok(WAVE1.every(has) && !WAVE2.some(has) && !has("sq_boss"), "the first wave alone");
+    report(WAVE1, 1);
+    run(30);
+    assert.ok(!WAVE2.some(has), "the second wave waits for the first");
+    report(WAVE1, 0);
+    run(30, () => has("sq_minions_c4_1"));
+    assert.ok(WAVE2.every(has) && !has("sq_boss"));
+    report(WAVE2, 1);
+    run(30);
+    assert.ok(!has("sq_boss"), "the ogre waits for the second wave");
+    report(WAVE2, 0);
+    run(30, () => has("sq_boss"));
+    report(["sq_boss"], 1);
+    run(300);
+    assert.deepEqual(events.filter((n) => n.startsWith("sq_ogre")), [0, 1, 2, 3, 4, 5, 6].map((n) => `sq_ogre_minions_r${n}`));
+    assert.ok(!complete, "not complete while the ogre lives");
+    const before = changed.length;
+    report(["sq_boss"], 0);
+    run(60, () => complete);
+    assert.ok(complete, "complete after the ogre's death");
+    assert.ok(changed.slice(before).includes("sq_omnigul_watch"), "the watcher is taken away");
+  });
+});
+
+// Over every committed world: a squad put in a filter that an invulnerability hop-on is on is not waited on for its death by the same
+// block before the protection is taken off.
+describe("no fight waits for the death of a squad it has made invulnerable", () => {
+  it("holds in every script", () => {
+    const problems = [];
+    const shielded = new Set();
+    for (const path of sourceFiles(SCRIPTS)) {
+      for (const block of readFileSync(path, "utf8").replace(/\r/g, "").split(/^(?=(?:def|script|command_script) )/m)) {
+        const filters = new Map(); // filter -> squads in it
+        const on = new Map(); // hop-on -> filter
+        for (const line of block.split("\n")) {
+          const [, obj, verb, arg = ""] = /^\s*(\w+)\.(add|remove|clear|set_filter|clear_filter)\((\w*?)(?:__\w+)?\)/.exec(line) ?? [];
+          if (verb === "add") filters.set(obj, (filters.get(obj) ?? new Set()).add(arg));
+          else if (verb === "remove") filters.get(obj)?.delete(arg);
+          else if (verb === "clear") filters.delete(obj);
+          else if (verb === "set_filter" && /invul|invinc/.test(obj)) on.set(obj, arg);
+          else if (verb === "clear_filter") on.delete(obj);
+          const held = [...on.values()].flatMap((f) => [...(filters.get(f) ?? [])]);
+          if (held.length) shielded.add(path);
+          if (!/\b(squads_dead|group_dead|arrays_dead|fight|wait_fall)\(|sleep_until.*\bnot\b|alive_count\(\) == 0/.test(line)) continue;
+          for (const sq of held) if (new RegExp(`\\b${sq}(__\\w+)?\\b`).test(line)) problems.push(`${path}: ${line.trim()}`);
+        }
+      }
+    }
+    assert.ok(shielded.size >= 2, "the scan sees the protected squads");
+    assert.deepEqual(problems, []);
+  });
+});
