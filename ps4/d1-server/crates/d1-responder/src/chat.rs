@@ -298,9 +298,17 @@ fn says(toks: &[Token], clauses: &[Vec<Token>], (imperative, phrase): &(bool, Ve
     })
 }
 
-/// The language filter on a cleaned text: as it may be shown (swearing starred, everything else as typed), or `None`,
-/// not to be shown at all (slurs against people, threats, sexual content about people).
-fn screen(text: &str) -> Option<String> {
+/// A text that passed the filter.
+struct Screened {
+    /// swearing starred
+    text: String,
+    /// swearing as typed, for the players who don't hide it; words that are also insults to a group stay starred
+    said: String,
+}
+
+/// The language filter on a cleaned text, or `None`: not to be shown at all (slurs against people, threats, sexual
+/// content about people).
+fn screen(text: &str) -> Option<Screened> {
     let w = words();
     let toks = tokens(text);
     let lower = text.to_lowercase();
@@ -328,23 +336,37 @@ fn screen(text: &str) -> Option<String> {
                 .censor()
                 .contains('*')
     };
+    let insults = |t: &&Token| {
+        !allowed(&t.0)
+            && !t.0.starts_with("bastard")
+            && Censor::from_str(&t.0).analyze().is(Type::OFFENSIVE & Type::MODERATE_OR_HIGHER)
+    };
     let hidden: Vec<_> = w
         .mask
         .iter()
         .flat_map(|p| found(&toks, p))
         .flatten()
         .chain(toks.iter().filter(swears))
+        .flat_map(|t| t.1.iter().cloned())
+        .collect();
+    let always: Vec<_> = toks
+        .iter()
+        .filter(insults)
         // Polish "pedał" is also a slur; without its ł it is the pedal everybody means.
         .chain(toks.iter().filter(|t| t.1.len() == 1 && text[t.1[0].clone()].to_lowercase() == "pedał"))
         .flat_map(|t| t.1.iter().cloned())
         .collect();
-    Some(text.char_indices().map(|(i, c)| if hidden.iter().any(|r| r.contains(&i)) { '*' } else { c }).collect())
+    let star = |lists: &[&Vec<std::ops::Range<usize>>]| {
+        let hit = |i: usize| lists.iter().any(|l| l.iter().any(|r| r.contains(&i)));
+        text.char_indices().map(|(i, c)| if hit(i) { '*' } else { c }).collect()
+    };
+    Some(Screened { text: star(&[&hidden, &always]), said: star(&[&always]) })
 }
 
 /// A name or title as shown: cleaned, bounded, and through the same filter.
 fn shown(name: &str) -> String {
     let name: String = clean(name).chars().take(NAME_MAX).collect();
-    screen(&name).unwrap_or_else(|| "*".repeat(name.chars().count()))
+    screen(&name).map(|s| s.text).unwrap_or_else(|| "*".repeat(name.chars().count()))
 }
 
 // ── what the chat asks of the rest of the server ─────────────────────────────────────────────
@@ -684,7 +706,7 @@ impl Chat {
     }
 
     /// The rules every sent text passes; the text as it may be shown, or `None` with the sender told why.
-    fn vet(&mut self, npid: &str, key: &str, text: &str, n: Option<i64>, now: u64, out: &mut Out) -> Option<String> {
+    fn vet(&mut self, npid: &str, key: &str, text: &str, n: Option<i64>, now: u64, out: &mut Out) -> Option<Screened> {
         let left = self.muted(key, now);
         if left > 0 {
             out.note(npid, true, format!("You are muted for {} more.", span(left)), n);
@@ -707,12 +729,12 @@ impl Chat {
             out.note(npid, true, why, n);
             return None;
         }
-        let Some(masked) = screen(&text) else {
+        let Some(screened) = screen(&text) else {
             out.note(npid, true, NOT_ALLOWED, n);
             self.strike(npid, key, now, out);
             return None;
         };
-        Some(masked)
+        Some(screened)
     }
 
     fn strike(&mut self, npid: &str, key: &str, now: u64, out: &mut Out) {
@@ -765,9 +787,15 @@ impl Chat {
     }
 
     /// Ids rise across restarts too: never below the clock in ms (lines come far slower than one a ms).
-    fn line(&mut self, ch: &str, from: &str, title: Option<&String>, text: &str, now: u64) -> Value {
+    /// `said` is sent only where it differs from the starred text.
+    fn line(&mut self, ch: &str, from: &str, title: Option<&String>, words: &Screened, now: u64) -> Value {
         self.next_line = (self.next_line + 1).max(now);
-        json!({ "op": "line", "id": self.next_line, "ch": ch, "from": from, "title": title, "text": text, "t": now / 1000 })
+        let mut line =
+            json!({ "op": "line", "id": self.next_line, "ch": ch, "from": from, "title": title, "text": words.text, "t": now / 1000 });
+        if words.said != words.text {
+            line["said"] = words.said.clone().into();
+        }
+        line
     }
 
     /// The sender's last lines, for a report.
@@ -813,7 +841,7 @@ impl Chat {
         if ch == "global" {
             self.remember_global(key, &line);
             // The identity is for the other set's mutes and reports; no client is ever sent it.
-            out.hub.push(json!({ "line": { "from": name, "title": title, "text": text, "npid": npid, "key": key } }));
+            out.hub.push(json!({ "line": { "from": name, "title": title, "text": text.said, "npid": npid, "key": key } }));
         }
         self.keep(key, &line);
         self.deliver(key, &audience, &line, n, npid, out);
@@ -954,15 +982,15 @@ impl Chat {
             "/say" => {
                 let Some(text) = self.vet(npid, key, rest, n, now, out) else { return };
                 info!(admin = %npid, admin_tester = ?who.tester, "chat: system line");
-                out.hub.push(json!({ "system": text }));
-                self.system(&text, now, out);
+                out.hub.push(json!({ "system": text.text }));
+                self.system(text.text, now, out);
             }
             _ => out.note(npid, true, "Unknown command. /help lists them.", n),
         }
     }
 
-    fn system(&mut self, text: &str, now: u64, out: &mut Out) {
-        let line = self.line("system", "Server", None, text, now);
+    fn system(&mut self, text: String, now: u64, out: &mut Out) {
+        let line = self.line("system", "Server", None, &Screened { said: text.clone(), text }, now);
         out.to.extend(self.online.keys().map(|npid| (npid.clone(), line.clone())));
     }
 
@@ -1130,7 +1158,7 @@ impl Chat {
             let all: Vec<String> = self.online.keys().cloned().collect();
             self.deliver(&key, &all, &line, None, "", &mut out);
         } else if let Some(body) = v.get("system").and_then(text) {
-            self.system(&body, now, &mut out);
+            self.system(body.text, now, &mut out);
         } else if let Some(m) = v.get("mute") {
             let (Some(key), Some(until)) = (identity(&m["key"]), m["until"].as_u64()) else { return out };
             let until = until.min(now + MODMUTE_MAX * 60_000);

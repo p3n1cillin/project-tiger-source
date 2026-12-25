@@ -12,6 +12,7 @@
     "settings": [
         { "key": "open", "type": "key", "label": "Open chat", "default": "enter" },
         { "key": "size", "type": "choice", "label": "Text size", "options": ["Small", "Medium", "Large"], "default": "Medium" },
-        { "key": "fade", "type": "bool", "label": "Hide after a few seconds", "default": true }
+        { "key": "fade", "type": "bool", "label": "Hide after a few seconds", "default": true },
+        { "key": "language", "type": "bool", "label": "Hide bad language", "default": false }
     ]
 }

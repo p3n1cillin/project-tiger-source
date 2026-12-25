@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Chat: a box bottom left. The server decides everything (who may say what, names, titles);
+// Chat: a box on the right. The server decides everything (who may say what, names, titles);
 // this draws what it sends and passes on what the player types, as plain text.
 'use strict';
 
@@ -38,11 +38,11 @@ const hidden = () => mod.game.where === 'title' || mod.game.where === 'loading';
 const tidy = s => String(s).replace(/\s+/g, ' ').trim();
 
 function add(line, at) {
-    const text = tidy(line.text);
+    const text = tidy(line.text), said = isText(line.said) ? tidy(line.said) : text;
     // ids start again when the server does, so the time and the words count too
     if (line.id !== undefined && lines.some(l => l.id === line.id && l.t === line.t && l.text === text)) return;
     lines.push({ id: line.id, t: line.t, ch: Object.hasOwn(COLOUR, line.ch) ? line.ch : 'system', from: line.from && tidy(line.from),
-                 title: line.title && tidy(line.title), text, at });
+                 title: line.title && tidy(line.title), text, said, at });
     if (lines.length > KEPT) lines.shift();
     if (scroll > 0) scroll = Math.min(scroll + 1, Math.max(0, lines.length - SHOWN));
 }
@@ -50,7 +50,7 @@ const system = text => add({ ch: 'system', text }, mod.now());
 
 function shown(line) {
     const who = line.from ? (line.title ? '[' + line.title + '] ' : '') + line.from + ': ' : '';
-    return who + line.text;
+    return who + (mod.settings.language ? line.text : line.said);
 }
 
 function close() {
@@ -270,7 +270,7 @@ mod.on('draw', () => {
     const size = (SIZE[mod.settings.size] || SIZE.Medium) * scale;
     const row = size * 1.3, pad = size * 0.4;
     const width = Math.min(w * 0.34, size * 30);
-    const x = w * 0.025;
+    const x = w * 0.975 - width; // on the right, clear of the health, weapons and destinations on the left
     const now = mod.now();
     let y = h * 0.76; // the bottom of the box, clear of what the game shows below
 
@@ -304,8 +304,8 @@ mod.on('draw', () => {
         if (now % 1 < 0.6) mod.draw.rect(left + caret, top, Math.max(1, scale * 2), size * 1.1, colour);
         mod.draw.clip();
         if (box.length >= COUNT_FROM)
-            write(x + width + 2 * pad, top, size * 0.8, box.length >= MAX ? COLOUR.refused : COLOUR.system,
-                  box.length + '/' + MAX, 1);
+            write(x - 2 * pad - mod.draw.width(size * 0.8, MAX + '/' + MAX), top, size * 0.8,
+                  box.length >= MAX ? COLOUR.refused : COLOUR.system, box.length + '/' + MAX, 1);
         y -= row + 2 * pad;
     }
 
@@ -330,7 +330,7 @@ mod.on('draw', () => {
 
 // wrapping is remembered per line: measuring text every frame would cost the game time
 function measured(line, size, width) {
-    const key = size + ' ' + width;
+    const key = size + ' ' + width + ' ' + mod.settings.language;
     if (line.key !== key) {
         line.key = key;
         line.rows = wrap(shown(line), size, width);
