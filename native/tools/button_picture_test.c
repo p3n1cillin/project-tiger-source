@@ -8,6 +8,7 @@ D1Settings g_set;
 static int logged, mock_menu, mock_veh_ctx;
 void d1_log(const char* fmt, ...) { (void)fmt; logged++; }
 int d1_mouse_menu(void) { return mock_menu; }
+D1MouseUiMode d1_mouse_ui_mode(void) { return mock_menu ? D1_UI_MODE_CURSOR : D1_UI_MODE_NONE; }
 int d1_mouse_vehicle_ctx(void) { return mock_veh_ctx; }
 int d1_mouse_in_vehicle(void) { return (mock_veh_ctx & D1_VEH_CTX_MASK) != 0; }
 int d1_mouse_in_sword(void) { return (mock_veh_ctx & D1_VEH_CTX_MASK) == 0 && (mock_veh_ctx & D1_SWORD_CTX_MASK) != 0; }
@@ -73,6 +74,8 @@ int main(void) {
     // Triangle: the right mouse button in menus, Return to Orbit (O) in gameplay (Ghost Nav Mode).
     g_set.mouse = 1;
     g_set.keys[D1_KEY_ORBIT][0] = 18;      // O
+    g_set.keys[D1_KEY_LEFT][0] = 4;        // A
+    g_set.keys[D1_KEY_RIGHT][0] = 7;       // D
     g_set.keys[D1_KEY_INTERACT][0] = 8;    // E
     g_set.keys[D1_KEY_VEH_FIRE][0] = D1_BIND_LMB;
     g_set.keys[D1_KEY_VEH_BOOST][0] = D1_BIND_RMB;
@@ -92,6 +95,9 @@ int main(void) {
     mock_menu = 1;
     icon_label(IC_TRIANGLE, lbl, sizeof lbl);
     assert(!strcmp(lbl, "RMB"));
+    // Menus change tabs with Left/Right.
+    icon_label(IC_L1, lbl, sizeof lbl); assert(!strcmp(lbl, "A"));
+    icon_label(IC_R1, lbl, sizeof lbl); assert(!strcmp(lbl, "D"));
 
     // Vehicle (unarmed Sparrow 0x20, armed vehicle 0x10) and Sword (0x80) prompt labels.
     mock_menu = 0;

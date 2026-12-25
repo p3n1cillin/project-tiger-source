@@ -130,6 +130,7 @@ static void icon_label(u32 ic, char* out, size_t n) {
     out[0] = 0;
     if (g_debug) { snprintf(out, n, "%04X", 0xE000 + ic); return; }
     int menu = d1_mouse_menu();
+    int tabs = g_set.mouse && d1_mouse_ui_mode() == D1_UI_MODE_CURSOR;
     int in_veh = !menu && d1_mouse_in_vehicle && d1_mouse_in_vehicle();
     int in_sword = !menu && !in_veh && d1_mouse_in_sword && d1_mouse_in_sword();
     switch (ic) {
@@ -168,9 +169,12 @@ static void icon_label(u32 ic, char* out, size_t n) {
         action_label(ic == IC_R2 ? A_FIRE : A_AIM, 0, out, n);
         if (!out[0] && g_set.mouse) snprintf(out, n, ic == IC_R2 ? "LMB" : "RMB");
         break;
-    case IC_L1: action_label(in_veh ? D1_KEY_VEH_DODGE_L : A_GRENADE, 0, out, n); break;
+    // With the mouse on, menus change tabs with Left/Right, not with the grenade and melee keys (input.c).
+    case IC_L1:
+        action_label(tabs ? A_LEFT : in_veh ? D1_KEY_VEH_DODGE_L : A_GRENADE, 0, out, n);
+        break;
     case IC_R1:
-        action_label(in_veh ? D1_KEY_VEH_DODGE_R : (in_sword ? D1_KEY_SWORD_LIGHT : A_MELEE), 0, out, n);
+        action_label(tabs ? A_RIGHT : in_veh ? D1_KEY_VEH_DODGE_R : (in_sword ? D1_KEY_SWORD_LIGHT : A_MELEE), 0, out, n);
         break;
     case IC_OPTIONS: action_label(A_MENU, 0, out, n); break;
     case IC_RSTICK: if (g_set.mouse) snprintf(out, n, "Mouse"); break;
