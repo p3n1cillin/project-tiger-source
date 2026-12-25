@@ -371,7 +371,7 @@ def equip_one(m, key, item_id):
 
 def set_lock(m, key, item_id, state):
     rec = m.read_store()
-    m.require_signed_in(rec)
+    signed_in(m, rec)
     obj, slot = find_slot(m, key, item_id)
     at = m.SLOTS + 32 * slot + LOCK_AT
     obj[at] = (obj[at] & ~1) | int(state)
@@ -380,6 +380,13 @@ def set_lock(m, key, item_id, state):
         m.backup_store("pre-lock")
         return m.push(obj, None, "item locked" if state else "item unlocked")
     m.audited("lock" if state else "unlock", m._audit_slot_item(slot), apply)
+
+
+def signed_in(m, rec):
+    """Refuses a change to a Guardian that is not the one in the game, or when nobody is."""
+    m.require_signed_in(rec)
+    if not m.signed_in():
+        raise m.Refused("no Guardian is signed in to the game")
 
 
 def stored(m, rec, inst, content):
@@ -412,14 +419,17 @@ def transfer(m, item_id, body):
         if content is None:
             raise m.Refused("no such item")
         what = str(content)
-    rec = m.read_store()
-    m.require_signed_in(rec)
-    if not m.signed_in():
-        raise m.Refused("no Guardian is signed in to the game")
-    if os.path.exists(m._push_path() or ""):  # it still has the item where it was: the game would get it twice, or lose it
-        raise m.Refused("the last change is still waiting for the game. Try again in a moment")
+    signed_in(m, m.read_store())
     left = quantity
     while left > 0:  # one command moves from one stack at most
+        for _ in range(20 if left < quantity else 1):  # our own move before this one reaches the game within seconds
+            waiting = os.path.exists(m._push_path() or "")
+            if not waiting:
+                break
+            time.sleep(0.5)
+        if waiting:  # it still has the item where it was: the game would get it twice, or lose it
+            raise m.Refused("the last change is still waiting for the game. Try again in a moment" if left == quantity else
+                            f"{quantity - left} of {quantity} were moved, then the game stopped taking changes. Try the rest again in a moment")
         before = stored(m, m.read_store(), inst, content)
         m.control(f"transfer {what} {'to-vault' if to_vault else 'from-vault'}{'' if inst else f' {left}'}")
         for _ in range(40):
@@ -428,6 +438,8 @@ def transfer(m, item_id, body):
                 break
             time.sleep(0.25)
         else:
+            if m.withdraw():
+                raise m.Refused(f"the game's server did not answer; {quantity - left} of {quantity} were moved")
             raise m.Refused(f"only {quantity - left} of {quantity} were moved: no more here, or no room there" if left < quantity else
                             "the game's server did not move it: no room there, the item is equipped, or it cannot be moved")
         left -= moved

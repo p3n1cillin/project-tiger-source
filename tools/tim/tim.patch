@@ -239,6 +239,18 @@ index c5f9baf..c880d95 100644
 +  // Item manager: game icons come from its own /icon/ route; bundled files stay as they are.
 +  return src.startsWith('/common/') || src.startsWith('/img/') ? `/icon/${src.split('/').pop()}` : src;
  }
+diff --git a/src/app/dim-ui/destiny-symbols/SymbolsPicker.tsx b/src/app/dim-ui/destiny-symbols/SymbolsPicker.tsx
+index c45c707..af1374b 100644
+--- a/src/app/dim-ui/destiny-symbols/SymbolsPicker.tsx
++++ b/src/app/dim-ui/destiny-symbols/SymbolsPicker.tsx
+@@ -36,5 +36,6 @@ export function WithSymbolsPicker<T extends HTMLTextAreaElement | HTMLInputEleme
+         {children}
+         <div className={styles.buttonDiv}>
+-          <SymbolsPickerButton input={input} setValue={setValue} />
++          {/* no picker: its signs are in a font this page is built without */}
++          {false && <SymbolsPickerButton input={input} setValue={setValue} />}
+         </div>
+       </>
 diff --git a/src/app/inventory/store/d1-store-factory.ts b/src/app/inventory/store/d1-store-factory.ts
 index b2f7400..bcbb7d9 100644
 --- a/src/app/inventory/store/d1-store-factory.ts

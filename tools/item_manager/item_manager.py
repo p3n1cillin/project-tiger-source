@@ -1169,6 +1169,15 @@ def control(command):
     return {"ok": True, "message": f"{command}: written; the servers will apply it within a few seconds"}
 
 
+def withdraw():
+    """Takes back commands the responder has not read, so that none runs later; True when there were any."""
+    try:
+        os.remove(_control_path())
+        return True
+    except OSError:
+        return False
+
+
 def name_file():
     return os.path.join(_store_dir(), "guardian-name.json")
 

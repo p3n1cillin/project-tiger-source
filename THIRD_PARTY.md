@@ -107,9 +107,10 @@ experiments and emulator patches) is not part of this repository.
 - [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT, its contributors), the page itself:
   `tools/tim/build.py` fetches the pinned commit, applies `tools/tim/tim.patch` (MIT) and builds static files; the
   release carries them in `tools/item_manager/tim/`. Its submodule [destiny-icons](https://github.com/justrealmilk/destiny-icons)
-  (CC0, vector symbols, as a font) comes the same way. Both licences are copied beside the built files, and
-  `THIRD-PARTY-LICENSES.txt` there holds those of the npm packages, installed as DIM's lockfile pins them. DIM's pictures
-  are left out. Neither project's code is in this repository beyond the lines the patch quotes.
+  (CC0, vector symbols) comes the same way. Both licences are copied beside the built files, and
+  `THIRD-PARTY-LICENSES.txt` there holds those of the npm packages, installed as DIM's lockfile pins them. Of DIM's
+  pictures only its own button drawings are in it, and not the web font with the game's signs. Neither project's code is
+  in this repository beyond the lines the patch quotes.
 
 ### Downloaded by the item manager at runtime (never shipped)
 

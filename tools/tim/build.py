@@ -8,6 +8,7 @@ Needs git, Node 22 or newer with corepack on PATH, about 1.5 GB free and interne
 Packages are installed exactly as DIM's lockfile pins them, without running their install scripts.
 The output holds no game data: the page asks the item manager for the public definitions and icons."""
 import argparse
+import base64
 import glob
 import json
 import os
@@ -28,6 +29,12 @@ SKIP_DIRS = {"data", "screenshots", "splash", ".well-known"}
 SKIP_ENDINGS = (".map", ".br", ".gz", ".php", ".htaccess", ".png", ".apng", ".jpg", ".ico")
 INLINE_PICTURE = re.compile(r"data:image/(?:png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+")  # small ones are inside the scripts and styles
 EMPTY_PICTURE = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+OWN_PICTURES = ("close.png", "arrows-in.png", "arrows-out.png")  # DIM's drawings for its buttons, in src/images
+INFUSE = "d2infuse.png"  # the game's picture on a button: an arrow stands in
+ARROW = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E"
+         "%3Cpath fill='%23aaa' d='M12 3l8 9h-5v9H9v-9H4z'/%3E%3C/svg%3E")
+GAME_FONT = "DestinySymbols"  # a web font with the game's signs; the patch takes away the picker that needs it
+FONT_FACE = re.compile(r"@font-face\{[^{}]*" + GAME_FONT + r"[^{}]*\}")
 MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
 files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
 modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software
@@ -87,19 +94,25 @@ def licences(work, env, out):
                 f.write(f"\nCopyright (c) {pack.get('author') or 'the authors of ' + pack['name']}\n\n{MIT}")
 
 
-def publish(dist, out):
+def publish(dist, out, images):
     if os.path.isdir(out):
         if os.listdir(out) and not os.path.isfile(os.path.join(out, "LICENSE.txt")):
             sys.exit(f"{out} holds something else; give an empty folder")
         shutil.rmtree(out)
     shutil.copytree(dist, out, ignore=lambda folder, names: [
-        n for n in names if n.endswith(SKIP_ENDINGS) or n in SKIP_FILES or (folder == dist and n in SKIP_DIRS)])
+        n for n in names if n.endswith(SKIP_ENDINGS) or n in SKIP_FILES or n.startswith(GAME_FONT) or (folder == dist and n in SKIP_DIRS)])
+    instead = {}
+    for name in (*OWN_PICTURES, INFUSE):
+        with open(os.path.join(images, name), "rb") as f:
+            url = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+        instead[url] = ARROW if name == INFUSE else url
     for file in glob.glob(os.path.join(glob.escape(out), "**", "*.[jc]s*"), recursive=True):
         with open(file, encoding="utf-8", newline="") as f:
             text = f.read()
-        if INLINE_PICTURE.search(text):
+        clean = FONT_FACE.sub("", INLINE_PICTURE.sub(lambda m: instead.get(m[0], EMPTY_PICTURE), text))
+        if clean != text:
             with open(file, "w", encoding="utf-8", newline="") as f:
-                f.write(INLINE_PICTURE.sub(EMPTY_PICTURE, text))
+                f.write(clean)
 
 
 def main():
@@ -129,7 +142,7 @@ def main():
         shutil.copyfile(os.path.join(work, "LICENSE.md"), os.path.join(work, "dist", "LICENSE.txt"))
         shutil.copyfile(os.path.join(work, "destiny-icons", "LICENSE"), os.path.join(work, "dist", "destiny-icons-LICENSE.txt"))
         licences(work, env, os.path.join(work, "dist", "THIRD-PARTY-LICENSES.txt"))
-        publish(os.path.join(work, "dist"), out)
+        publish(os.path.join(work, "dist"), out, os.path.join(work, "src", "images"))
     finally:
         if not args.work:
             shutil.rmtree(work, ignore_errors=True)
