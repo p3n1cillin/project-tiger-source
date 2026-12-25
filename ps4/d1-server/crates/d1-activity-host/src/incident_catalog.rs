@@ -203,6 +203,11 @@ impl IncidentCatalog {
         self.records.get(index as usize).map(|r| r.name_hash)
     }
 
+    /// Which metadata the incident's body is (56578 0x2554B0 picks the wire type by it).
+    pub fn payload_selector(&self, index: u32) -> Option<u8> {
+        self.records.get(index as usize).map(|r| r.payload_selector)
+    }
+
     pub fn index_of(&self, name_hash: u32) -> Option<u32> {
         self.by_hash.get(&name_hash).copied()
     }

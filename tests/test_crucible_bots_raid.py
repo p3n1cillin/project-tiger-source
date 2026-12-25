@@ -19,6 +19,7 @@ import raid  # noqa: E402
 
 NODE = shutil.which('node')
 SCRIPT = REPO / 'ps4' / 'scripts' / '56578' / 'venus_raid_1' / 'es' / 'venus_raid_1' / 'venus_raid_1.es'
+KINGS_FALL = REPO / 'ps4' / 'scripts' / '56578' / 'raid_epiphany' / 'es' / 'raid_epiphany' / 'raid_epiphany.es'
 CROTA = REPO / 'ps4' / 'scripts' / '56578' / 'moon_raid_1' / 'es' / 'moon_raid_1' / 'moon_raid_1.es'
 
 
@@ -34,7 +35,7 @@ def bots(n):
 class RaidSense(unittest.TestCase):
     def test_it_knows_the_phases_of_the_raids_own_script(self):
         phases = {}
-        for script, n in ((SCRIPT, 10), (CROTA, 6)):
+        for script, n in ((SCRIPT, 10), (CROTA, 6), (KINGS_FALL, 9)):
             phases[script.stem] = got = re.findall(r'^@phase\("(\w+)"', script.read_text(encoding='utf-8'), re.M)
             self.assertEqual(len(got), n)
         self.assertEqual(set(raid.PARTS), {p for got in phases.values() for p in got})
