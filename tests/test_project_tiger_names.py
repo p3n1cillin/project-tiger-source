@@ -38,6 +38,7 @@ ALLOWED = {
     'data/README.md': ['[d1reimagined]', '`d1reimagined`'],
     'docs/REPOSITORY-CONSOLIDATION.md': ['d1reimagined/master', 'd1reimagined/preserve', 'd1reimagined-master'],
     'tests/test_explorer.py': ["'d1reimagined'"],                              # the folder an earlier release left
+    'tests/test_forge.py': ["'d1reimagined'"],                              # the folder an earlier release left
     'tests/test_macos_tools.py': CONF,
     'tests/test_hosting_scripts.py': [r'd1reimagined\.com'],
 }
