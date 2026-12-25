@@ -2,7 +2,7 @@
 
 The source of poodle, gibbon and BullShcript by Codie and Blam Network, from https://github.com/Blam-Network/tiger at commit
 82c57cb482767e0ba07030e988b7bfaa6b1a4bd9, unchanged. That repository is no longer public, so the mission sandbox, the script
-tests and the releases build from this copy. Left out: the other packages, the tests, the pictures and the editor extension.
+tests and the releases build from this copy. Left out: the other packages, the tests, the readmes and pictures and the editor extension.
 
 Each package declares the MIT licence in its `package.json`, names no copyright holder and ships no licence file. The terms:
 
