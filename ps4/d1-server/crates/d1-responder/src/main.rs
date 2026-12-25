@@ -7628,7 +7628,7 @@ mod character_lifecycle_dispatch_tests {
         std::env::set_var("D1_CHARACTER_SELECT", "1");
         latch_created(Some(SEL_CHR)); // somebody's new Guardian is no reason to skip another player's screen
         let me = players::primary();
-        let other = player_store::Identity { account: me.account + 0x9000, character: me.character + 0x9000, profile: me.profile + 0x9000, ..me };
+        let other = player_store::Identity { account: me.account + 0x9000, character: me.character + 0x9000, profile: me.profile + 0x9000 };
         players::run_as(Some(other), || {
             let body = |sel| build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, other.account, other.character, "", sel);
             let mut sel = SelectState::new();
