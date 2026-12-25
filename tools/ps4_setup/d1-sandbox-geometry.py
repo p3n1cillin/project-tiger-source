@@ -38,12 +38,10 @@ def bubbles(world):
 
 
 def command():
-    """The binary (D1_SERVER_BIN, or the one a release's sandbox folder has in bin/), or the cargo line for it."""
+    """The binary (D1_SERVER_BIN, a release's server folder), or the cargo line that builds and runs it."""
     name = 'd1-world-geometry' + ('.exe' if os.name == 'nt' else '')
     if d1paths.is_set('server_bin'):
         return [str(d1paths.server_bin() / name)]
-    if (d1paths.REPO / 'bin' / name).is_file():
-        return [str(d1paths.REPO / 'bin' / name)]
     if not shutil.which('cargo'):
         raise SystemExit('d1-sandbox-geometry: needs Rust (cargo), or D1_SERVER_BIN with d1-world-geometry')
     return ['cargo', 'run', '--release', '--quiet', '--manifest-path', str(d1paths.REPO / 'ps4' / 'd1-server' / 'Cargo.toml'),

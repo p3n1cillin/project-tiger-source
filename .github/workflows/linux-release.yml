@@ -81,7 +81,7 @@ jobs:
       - name: Collect server binaries
         run: |
           mkdir -p linux-servers
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server; do
+          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
             install -m 755 "ps4/d1-server/target/release/$b" linux-servers/
           done
       - name: Fetch the Windows base zip; read its version and emulator commit
@@ -134,7 +134,8 @@ jobs:
           COMMIT: ${{ steps.base.outputs.commit }}
           EMU_TAG: ${{ steps.emu.outputs.tag }}
         run: |
-          bash linux/make-linux-release.sh --base base.zip --servers linux-servers \
+          curl -sSfLo node.tar.gz https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.gz   # pack_sandbox.py checks it
+          bash linux/make-linux-release.sh --node node.tar.gz --base base.zip --servers linux-servers \
             --appimage shadPS4.AppImage --linux-src linux --ui-dist tools/launcher/ui/dist --emulator-commit "$COMMIT" \
             --emulator-note "AppImage from $EMULATOR_REPO release $EMU_TAG" --out "ProjectTiger-linux-$VERSION.zip"
           sha256sum "ProjectTiger-linux-$VERSION.zip" > SHA256SUMS-linux.txt

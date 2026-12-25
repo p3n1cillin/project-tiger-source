@@ -24,7 +24,7 @@
 # (help: lines 4-24)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; ui=""; allow=0; enote=""; ecommit=""
+base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; ui=""; allow=0; enote=""; ecommit=""; node=""
 while [[ $# -gt 0 ]]; do
     case "$1" in --base|--servers|--appimage|--out|--linux-src|--emulator-note|--emulator-commit|--ui-dist)
         [[ $# -ge 2 ]] || { echo "make-linux-release: $1 needs a value (see --help)" >&2; exit 2; } ;; esac
@@ -32,6 +32,7 @@ while [[ $# -gt 0 ]]; do
         --base) base="$2"; shift 2 ;; --servers) servers="$2"; shift 2 ;; --appimage) appimage="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --linux-src) lsrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
         --emulator-commit) ecommit="$2"; shift 2 ;; --ui-dist) ui="$2"; shift 2 ;;
+        --node) node="$2"; shift 2 ;;
         -h|--help) sed -n '4,24p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -41,6 +42,7 @@ die() { echo "make-linux-release: $*" >&2; exit 1; }
 for f in d1-linux.sh d1-folders.sh d1-launcher.py d1_ui_bridge.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
 [[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
 need_bins=(d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
+[[ -z "$node" ]] || need_bins+=(d1-world-geometry)
 if [[ $allow -eq 0 ]]; then
     [[ -d "$servers" ]] || die "--servers <dir> is required"
     for b in "${need_bins[@]}"; do [[ -x "$servers/$b" ]] || die "missing or not executable: $servers/$b"; done
@@ -70,7 +72,7 @@ name="ProjectTiger-linux-${ver}"
 dst="$work/$name"
 mkdir "$dst"
 # copy everything except the Windows-only parts and anything that must not ship
-( cd "$src" && tar -cf - --exclude=./Destiny.exe --exclude=./bin/pwsh --exclude=./bin/shadPS4 --exclude=./bin/servers \
+( cd "$src" && tar -cf - --exclude=./Destiny.exe --exclude=./bin/pwsh --exclude=./bin/shadPS4 --exclude=./bin/servers --exclude=./bin/node \
       --exclude=./SHA256SUMS.txt --exclude='*.pkg' --exclude=eboot.bin --exclude='*.key' --exclude='tester-key*' . ) | ( cd "$dst" && tar -xf - )
 # the base was packed on Windows, which keeps no run permission: without it the launcher hides "Run without an emulator"
 find "$dst" -name '*.sh' -exec chmod 755 {} +
@@ -93,6 +95,12 @@ if [[ $allow -eq 0 ]]; then
 else
     echo "placeholder: put the Linux server builds here" > "$dst/bin/linux/servers/PLACEHOLDER.txt"
     echo "placeholder: put shadPS4.AppImage in bin/linux/" > "$dst/bin/linux/PLACEHOLDER.txt"
+fi
+# the mission sandbox: a base that carries it needs this platform's Node (and d1-world-geometry among the servers)
+if [[ -n "$node" ]]; then
+    python3 -I "$HERE/../tools/release/pack_sandbox.py" "$dst" --node "linux-x64=$node" >/dev/null || die "the sandbox's Node could not be packed"
+elif [[ $allow -eq 0 && -d "$dst/third-party/Blam-Network_tiger" ]]; then
+    die "the base has the mission sandbox: --node <node-v*-linux-x64.tar.gz> is required"
 fi
 cat > "$dst/Play-Linux.sh" <<'PLAY'
 #!/usr/bin/env bash

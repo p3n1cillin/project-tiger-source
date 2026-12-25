@@ -223,7 +223,8 @@ jobs:
           cargo build --locked --release -p d1-responder -p d1-activity-host -p shadnet-server -p d1-oracle -p d1-pkg -p d1-relay
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force -Path ../../ci-servers | Out-Null
-          foreach ($b in 'd1-responder','d1-activity-host','shadnet-server','d1-oracle','d1-pkg','d1-relay') {
+          # d1-world-geometry is a second program of d1-pkg: the mission sandbox's level.
+          foreach ($b in 'd1-responder','d1-activity-host','shadnet-server','d1-oracle','d1-pkg','d1-relay','d1-world-geometry') {
             Copy-Item -LiteralPath "target/release/$b.exe" -Destination ../../ci-servers/
           }
       # The home screen is the WebView2 UI (tools/launcher/ui, built with npm by build.ps1): without -WebViewUi the
@@ -286,11 +287,24 @@ jobs:
           corepack enable
           python tools/tim/build.py --out ci-tim
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # pack_sandbox.py checks the Node zip's SHA-256 and the tiger checkout's commit; npm takes packages by tiger's lock file.
+      - name: Fetch the pinned Node and build the pinned tiger packages (the mission sandbox)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip -OutFile ci-node.zip
+          git clone https://github.com/Blam-Network/tiger.git ci-tiger
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Set-Location ci-tiger
+          git checkout --detach 82c57cb482767e0ba07030e988b7bfaa6b1a4bd9
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npm ci --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($p in 'poodle','gibbon','bullshcript') { npm run build -w "@blamnetwork/$p"; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
       - name: Assemble the tester zip
         shell: pwsh
         run: |
           pwsh tools/release/New-TesterRelease.ps1 -Version $env:VERSION -LauncherExe ci-Destiny.exe -EmulatorDir ci-emulator `
-            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -TimPage ci-tim -ForkCommit $env:EMULATOR_COMMIT -Out dist
+            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -TimPage ci-tim -NodeZip ci-node.zip -TigerDir ci-tiger -ForkCommit $env:EMULATOR_COMMIT -Out dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check the result
         shell: pwsh
@@ -303,7 +317,7 @@ jobs:
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           try { $names = $z.Entries.FullName } finally { $z.Dispose() }
-          foreach ($n in 'RELEASE.txt','Destiny.exe','tools/item_manager/tim/index.html','bin/shadPS4/shadPS4.exe','bin/servers/d1-responder.exe','bin/native/shadPS4.exe','bin/native/SDL3.dll','bin/native/libssl-3.dll','bin/native/libcrypto-3.dll','bin/native/mods/chat/mod.json','bin/native/mods/chat/main.js','mods/chat/mod.json','mods/chat/main.js') { if ($names -notcontains $n) { throw "zip has no $n" } }
+          foreach ($n in 'RELEASE.txt','Destiny.exe','bin/node/node.exe','bin/servers/d1-world-geometry.exe','third-party/Blam-Network_tiger/packages/bullshcript/package.json','tools/item_manager/tim/index.html','bin/shadPS4/shadPS4.exe','bin/servers/d1-responder.exe','bin/native/shadPS4.exe','bin/native/SDL3.dll','bin/native/libssl-3.dll','bin/native/libcrypto-3.dll','bin/native/mods/chat/mod.json','bin/native/mods/chat/main.js','mods/chat/mod.json','mods/chat/main.js') { if ($names -notcontains $n) { throw "zip has no $n" } }
       - uses: actions/upload-artifact@v4
         with:
           name: rolling-tester-zip

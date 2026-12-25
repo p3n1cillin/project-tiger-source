@@ -36,7 +36,7 @@ export function bullshcriptCandidates(env = process.env) {
   if (env.D1_TIGER_DIR) {
     out.push(resolve(env.D1_TIGER_DIR, "packages/bullshcript"));
   }
-  for (const up of ["..", "../.."]) {
+  for (const up of [".", "..", "../.."]) { // ".": a release folder carries it (tools/release/pack_sandbox.py)
     out.push(
       resolve(REPO_ROOT, up, "third-party/Blam-Network_tiger/packages/bullshcript")
     );
