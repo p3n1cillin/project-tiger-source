@@ -1539,10 +1539,6 @@ pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> M
     }
 }
 
-/// The incidents a scoreboard definition counts precision kills from: five in the missions', the last in the raids'
-/// (read from build 56578's scoreboard definitions).
-const PRECISION_INCIDENTS: [u32; 6] = [0x5C49_9528, 0xBC0B_95D0, 0xC06E_35EF, 0xE343_FB23, 0x8AE9_1FC7, 0x833B_9721];
-
 /// F49: the loot cache opened: each of `players` gets their class's special weapon. The callers (a
 /// script run here, a step-driven instance in `state.rs`) hold it to once a run.
 pub(crate) fn grant_special_weapon(rewards: &Mutex<dyn ActivityRewards + Send>, players: &[CharacterRef]) {
@@ -2331,8 +2327,6 @@ struct Run {
     score: HashMap<[u8; 8], MissionScore>,
     /// The reports were not attributable to one player (logged once).
     score_unattributed_logged: bool,
-    /// Precision kills by player key.
-    precision: HashMap<[u8; 8], u32>,
     /// The scoreboard row was set at the completion at this time (the lifetime-7 spacing warning reads it).
     score_sent_at: Option<Instant>,
     /// The live board ([`ScriptBridge::board_live`]): when it is looked at next, the raid's page of the running
@@ -4420,7 +4414,6 @@ impl ScriptBridge {
             special_weapon_granted: false,
             score: HashMap::new(),
             score_unattributed_logged: false,
-            precision: HashMap::new(),
             score_sent_at: None,
             board_at: None,
             board_page: crate::scoreboard_rows::NONE_HASH,
@@ -4737,22 +4730,14 @@ impl ScriptBridge {
 
     /// `D1_AH_SCRIPTS_SCOREBOARD`: one udt 18 chain's kills and deaths, by the Crucible driver's
     /// classification: a kill for the player it names as the killer ([`crate::state::kill_credit`]), a death
-    /// for the player who sent it. A kill chain that also names one of [`PRECISION_INCIDENTS`] is a precision
-    /// kill (that the client's chains carry them is not yet seen).
+    /// for the player who sent it. Precision kills are not counted: the definitions name six incidents for them,
+    /// and players' clients sent none of the six in 557 kills.
     fn count_reports(&mut self, image: &[u8], counts: MissionScore) {
         let MissionScore { kills, deaths, orbs_created } = counts;
         if kills > 0 {
             let killer = self.killer(image).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
-            let n = image.get(0..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()).min(8) as usize);
-            let precise = (0..n)
-                .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
-                .filter_map(|b| self.config.incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
-                .any(|h| PRECISION_INCIDENTS.contains(&h));
             if let (Some(killer), Some(run)) = (killer, self.run.as_mut()) {
                 run.score.entry(killer).or_default().kills += kills;
-                if precise {
-                    *run.precision.entry(killer).or_default() += 1;
-                }
             }
         }
         if deaths == 0 && orbs_created == 0 {
@@ -5562,7 +5547,6 @@ impl ScriptBridge {
                         for s in run.score.values_mut() {
                             *s = MissionScore { orbs_created: s.orbs_created, ..Default::default() };
                         }
-                        run.precision.clear();
                         Self::send_scoreboard(&mut self.rows, run, &self.players, Some(&self.left_players), now);
                     }
                     self.rows.bump_generation();
@@ -6139,12 +6123,8 @@ impl ScriptBridge {
             players: players
                 .iter()
                 .map(|c| {
-                    let id = crate::scoreboard_rows::native_identity(&c.identity);
-                    let mut stats = id.and_then(|i| run.score.get(&i)).copied().unwrap_or_default().stats();
-                    // Under the raids' name for it: the mission list's `precision_kills` column stays 0.
-                    let precision = id.and_then(|i| run.precision.get(&i)).copied().unwrap_or_default();
-                    stats.push(crate::pvp::StatEntry { name_hash: crate::scoreboard_rows::RAID_PRECISION, value: precision.into() });
-                    PlayerStatsEntry { character_key: player_key(c), stats, team: None }
+                    let score = crate::scoreboard_rows::native_identity(&c.identity).and_then(|i| run.score.get(&i)).copied().unwrap_or_default();
+                    PlayerStatsEntry { character_key: player_key(c), stats: score.stats(), team: None }
                 })
                 .collect(),
             teams: Vec::new(),
@@ -6172,12 +6152,11 @@ impl ScriptBridge {
             return;
         }
         tracing::info!(
-            "⭐ script bridge: scoreboard{}: {} player(s), {} columns, page {page:#010x}, scores {:?}, precision {:?} (D1_AH_SCRIPTS_SCOREBOARD)",
+            "⭐ script bridge: scoreboard{}: {} player(s), {} columns, page {page:#010x}, scores {:?} (D1_AH_SCRIPTS_SCOREBOARD)",
             if run.complete { "" } else { " (live)" },
             players.len(),
             columns.player.len(),
             run.score.values().collect::<Vec<_>>(),
-            run.precision.values().collect::<Vec<_>>()
         );
     }
 
@@ -8165,6 +8144,7 @@ pub(crate) mod tests {
     }
 
     /// The table's scoreboard row: the player count and each row's (identity, stat count, orbs, kills).
+    #[allow(clippy::type_complexity)]
     fn board(b: &ScriptBridge) -> (Vec<([u8; 8], u32, f32, f32)>, u32) {
         use crate::scoreboard_rows as sr;
         let key = RowKey { group: b.run.as_ref().expect("a run").activity.lifetime.group, kind: 0xF, index: 0 };

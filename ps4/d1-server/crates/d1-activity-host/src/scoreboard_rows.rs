@@ -155,24 +155,19 @@ pub const OPTION_CAPACITY: usize = 50;
 /// `score_to_win`, the one option the client reads (`0x4001A0`).
 pub const SCORE_TO_WIN: u32 = 0xBE4D_B480;
 
-/// The stat column a raid's definition shows precision kills from (its name is not known).
-pub const RAID_PRECISION: u32 = 0xD0E4_1D61;
-
-/// A raid's own board, by its world: column 0 is the orbs created, 1 the kills, 2 the precision kills where the
-/// definition has them. Read from build 56578's scoreboard definitions. `None`: the mission list.
+/// A raid's own board, by its world: column 0 is the orbs created, 1 the kills. The third, precision
+/// kills in three of the four, stays empty: no client report names one. Read from build 56578's scoreboard definitions. `None`: the mission list.
 pub fn raid_columns(world: &str) -> Option<Columns> {
-    let (count, precision) = match world {
-        "venus_raid_1" => (34, true),
-        "moon_raid_1" => (15, false),
-        "raid_epiphany" => (54, true),
-        // That column 2 is the precision kills here too is inferred from the other raids.
-        "raid_promise" => (52, true),
+    let count = match world {
+        "venus_raid_1" => 34,
+        "moon_raid_1" => 15,
+        "raid_epiphany" => 54,
+        "raid_promise" => 52,
         _ => return None,
     };
     let mut player = vec![None; count];
     player[0] = Some(fnv1("orbs_created"));
     player[1] = Some(fnv1("kills"));
-    player[2] = precision.then_some(RAID_PRECISION);
     Some(Columns { player, team: Vec::new(), global: Vec::new() })
 }
 
