@@ -194,15 +194,51 @@ class PlatformTests(unittest.TestCase):
                 self.assertEqual(taken[0][at:at + len(want)], want)
         self.assertIsNone(self.m.SELECTED["key"])
 
+    def test_a_move_is_a_store_command_and_done_when_the_store_shows_it(self):
+        control, store = Path(self.tmp.name) / "control.txt", Path(self.tmp.name) / "store" / "account-made-up.json"
+        body = {"characterId": CHARACTER, "membershipType": 2, "itemId": str(SPARE), "itemReferenceHash": OTHER_RIFLE, "stackSize": 1}
+        commands = []
+
+        def server(change):
+            while not control.exists() or not control.read_text().endswith("\n"):
+                time.sleep(0.02)
+            commands.append(control.read_text())
+            control.unlink()
+            record = json.loads(store.read_text())
+            change(record["account"])
+            store.with_suffix(".new").write_text(json.dumps(record))
+            store.with_suffix(".new").replace(store)
+
+        def into(a):
+            a["slots"]["21"], a["slot_instances"]["21"] = [2, 1], SPARE
+
+        def out(a):
+            del a["slots"]["20"], a["slot_instances"]["20"]
+        for change, extra in ((into, {"transferToVault": True}), (out, {"transferToVault": False, "itemId": str(STORED)}),
+                              (lambda a: a["slots"].update({"60": [3, 2]}), {"transferToVault": True, "itemId": "0", "itemReferenceHash": HELMET, "stackSize": 2})):
+            thread = threading.Thread(target=server, args=(change,), daemon=True)
+            thread.start()
+            answer = self.call("/D1/Platform/Destiny/TransferItem/", dict(body, **extra))[1]
+            thread.join(15)
+            self.assertEqual(answer["ErrorCode"], 1, answer)
+        self.assertEqual(commands, ["transfer 0x502 to-vault\n", "transfer 0x503 from-vault\n", "transfer 3 to-vault 2\n"])
+        # taken, but not done by the server: never reported as moved
+        with mock.patch.object(self.p, "time"):
+            thread = threading.Thread(target=server, args=(lambda a: None,), daemon=True)
+            thread.start()
+            self.assertIn("did not move it", self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True, itemId=str(WORN)))[1]["Message"])
+
     def test_refusals_change_nothing(self):
         body = {"characterId": CHARACTER, "membershipType": 2, "itemId": str(SPARE)}
         equip = "/D1/Platform/Destiny/EquipItem/"
         self.assertEqual(self.call(equip, body, {"Origin": "http://example.com"})[0], 403)
         self.assertEqual(self.call(equip, body, {"Host": "example.com"})[0], 403)
         self.assertEqual(self.call(self.ACCOUNT, headers={"Host": "example.com"})[0], 403)
-        moved = self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True))[1]
-        self.assertNotEqual(moved["ErrorCode"], 1)
-        self.assertIn("Vault", moved["Message"])
+        for bad in (dict(body), dict(body, transferToVault=1), dict(body, transferToVault=True, itemId="0"),
+                    dict(body, transferToVault=True, itemId="0", itemReferenceHash=5, stackSize=1)):
+            with self.subTest(transfer=bad):
+                self.assertNotEqual(self.call("/D1/Platform/Destiny/TransferItem/", bad)[1]["ErrorCode"], 1)
+        self.assertFalse((Path(self.tmp.name) / "control.txt").exists())
         for bad in (dict(body, itemId=str(STORED)), dict(body, characterId="nobody"), dict(body, itemId=5), []):
             with self.subTest(bad=bad):
                 status, out = self.call(equip, bad)

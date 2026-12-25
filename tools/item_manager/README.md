@@ -98,9 +98,10 @@ It is unofficial and patched (`tools/dim/dim.patch`): no sign-in, and it talks o
 the rest of the tool.
 
 - **Works:** characters, carried and equipped items, the vault, currencies, progressions, weapon perks; **Equip** and
-  **lock/unlock** for the signed-in Guardian, through the same profile push as the item manager's own buttons.
-- **Does not work:** moving items to or from the vault (the responder has no store command for it: DIM shows that
-  message), giving and deleting (not offered), vendors, activities and record books. Armour's Intellect, Discipline and
+  **lock/unlock** for the signed-in Guardian, through the same profile push as the item manager's own buttons; moving
+  items and stacks between that Guardian and the vault, by the server's `transfer` command and the game's own rules (an
+  equipped item, a full bucket or an item that cannot be moved is refused, and DIM says so).
+- **Does not work:** changes to a Guardian that is not signed in, giving and deleting (not offered), vendors, activities and record books. Armour's Intellect, Discipline and
   Strength are not shown (they are rolled per copy and not derived here), and weapon stats are the item's base stats.
   A random perk whose roll cannot be told is left out.
 - On Our servers (hosted mode) there are no icons, as on the item manager's own page, and the operator has to build the

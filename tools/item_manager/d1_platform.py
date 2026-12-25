@@ -11,6 +11,7 @@ import json
 import os
 import re
 import struct
+import time
 
 # Error codes of the original service (bungie-api-ts PlatformErrorCodes): the page shows Message with them.
 SUCCESS = 1
@@ -357,7 +358,7 @@ def find_slot(m, key, item_id):
     _, obj = character_of(m, m.read_store(), key)
     slot = m.instance_slot(obj, int(item_id)) if item_id.isdigit() and int(item_id) else None
     if slot is None or m.bucket_of_slot(slot) is None:
-        raise m.Refused("that item is not on this Guardian (items in the vault: collect them in game first)")
+        raise m.Refused("that item is not on this Guardian (an item in the vault: take it out first)")
     return obj, slot
 
 
@@ -381,14 +382,53 @@ def set_lock(m, key, item_id, state):
     m.audited("lock" if state else "unlock", m._audit_slot_item(slot), apply)
 
 
+def stored(m, rec, inst, content):
+    """How many of an item the account's vault holds: 1 or 0 for one copy, the sum for a stack."""
+    account = rec.get("account", {})
+    slots, instances = account.get("slots", {}), account.get("slot_instances", {})
+    total = 0
+    for bucket in VAULT:
+        first, count, _ = m.BUCKETS[bucket]
+        for slot in map(str, range(first, first + count)):
+            held = slots.get(slot)
+            if held and held[0] != 0xFFFF and (int(instances.get(slot, 0)) == inst if inst else held[0] == content):
+                total += 1 if inst else held[1]
+    return total
+
+
+def transfer(m, item_id, body):
+    """Between the signed-in Guardian and the vault, by the store's own command: the game's server applies its rules
+    (room, equipped, not transferable) and tells the game. Done only once the store shows it."""
+    to_vault = body.get("transferToVault")
+    if not isinstance(to_vault, bool) or not item_id.isdigit():
+        raise ValueError("transfer")
+    inst, content = int(item_id), 0
+    what = f"{inst:#x}"
+    amount = ""
+    if not inst:
+        item_hash, quantity = body.get("itemReferenceHash"), body.get("stackSize", 1)
+        if type(item_hash) is not int or type(quantity) is not int or not 1 <= quantity <= 0xFFFFFF:
+            raise ValueError("stack")
+        content = next((c for c, x in m.ITEMS.items() if x.get("hash") and int(x["hash"], 16) == item_hash), None)
+        if content is None:
+            raise m.Refused("no such item")
+        what, amount = str(content), f" {quantity}"
+    rec = m.read_store()
+    m.require_signed_in(rec)
+    before = stored(m, rec, inst, content)
+    m.control(f"transfer {what} {'to-vault' if to_vault else 'from-vault'}{amount}")
+    for _ in range(40):
+        now = stored(m, m.read_store(), inst, content)
+        if now != before:
+            return
+        time.sleep(0.25)
+    raise m.Refused("the game's server did not move it: no room there, the item is equipped, or it cannot be moved")
+
+
 def post(m, path, body):
     """The answer for one POST under /D1/Platform/ (the caller holds m.LOCK and has checked Host and Origin)."""
     action = path.split("?", 1)[0][len(_PREFIX):].rstrip("/") if path.startswith(_PREFIX) else ""
-    if action == "TransferItem":
-        # The responder moves items to and from the vault only for the game's own message; it has no store command
-        # for it (player_store.rs parse_command), and writing the store behind its back would be overwritten.
-        return failure("Vault moves are not possible here yet: the server has no command for them. Use the Vault in game.", ACTION_FORBIDDEN)
-    if action not in ("EquipItem", "EquipItems", "SetLockState"):
+    if action not in ("EquipItem", "EquipItems", "SetLockState", "TransferItem"):
         return failure("Not available on this server.")
     selected = m.SELECTED["key"]
     try:
@@ -400,6 +440,10 @@ def post(m, path, body):
         m.SELECTED["key"] = key  # the tool's own paths act on the selected Guardian, and only on the signed-in one
         if action == "EquipItem":
             equip_one(m, key, _text(body, "itemId"))
+            return answer(0)
+        if action == "TransferItem":
+            item_id = _text(body, "itemId")
+            m.audited("transfer", f"item:{item_id} hash:{body.get('itemReferenceHash')}", transfer, m, item_id, body)
             return answer(0)
         if action == "SetLockState":
             if not isinstance(body.get("state"), bool):
