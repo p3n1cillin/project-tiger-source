@@ -134,8 +134,9 @@ it("adds a squad's fifth and sixth temperament itself", () => {
   assert.deepEqual(sent, [[1, 2, 3, 4, 0xe41ee95c], [1, 2, 3, 4, 0xe41ee95c, 77]]);
 });
 
-it("aims a hop-on at every player and adds every player to a filter", () => {
-  const { commands } = setup();
+it("aims a hop-on at every player and adds every player to a filter, without any row setting", () => {
+  const commands = {};
+  installZoneVerbs({ boundObjectOf: (v) => v, nativeRegistry: { rowVerb: () => {}, verb: (name, handler) => (commands[name] = handler) } });
   const sent = [];
   const self = (typeId) => ({ row: rowOf(typeId), types: { ...types, ObjectFilter: 33 }, path: "row", writer: { set: (row, change) => sent.push(change) }, objectRow: { filterPredicates: [] } });
   assert.equal(commands.set_all_players(self(24)), true);
