@@ -2592,6 +2592,8 @@ pub struct ScriptBridge {
     /// `D1_AH_HARD_WIPE=1` (default off): the live host's timed wipe sequence ([`Wipe`]).
     hard_wipe: bool,
     wipe: Option<Wipe>,
+    /// The last wipe's world restart, for the membership ([`WorldRestart`]).
+    restart: Option<WorldRestart>,
     /// The darkness zone is off until this tick ([`Self::wipe_light_on`]).
     wipe_light: Option<u32>,
     /// `D1_AH_HARD_WIPE_BY_SCRIPTS=1` (default off): the clients' death reports do not start a wipe, only the sidecar's
@@ -2986,6 +2988,7 @@ impl ScriptBridge {
             hard_wipe: on(hard_wipe_knob()),
             wipe_by_scripts: hard_wipe_by_scripts_knob(),
             wipe: None,
+            restart: None,
             wipe_armed: false,
             wipe_dead: 0,
             dead_players: Default::default(),
@@ -5380,8 +5383,37 @@ impl ScriptBridge {
         self.rows.set(key, row);
     }
 
+    /// The last wipe's world restart: every membership carries it from then on, a late joiner's too.
+    pub fn world_restart(&self) -> Option<WorldRestart> {
+        self.restart
+    }
+
+    /// Where the party starts again: the scripts' respawn point, else the phase's area.
+    fn restart_area(&self) -> Option<(u32, u32)> {
+        let run = self.run.as_ref()?;
+        run.respawn_point.flatten().or(run.phase_region.map(|r| (r, crate::spawn_transitions::UNNAMED)))
+    }
+
+    /// Move the restart to the state that is due (see [`RESTART_STATES`]).
+    fn restart_due(&mut self, tick: u32) {
+        let area = self.restart_area();
+        let Some(r) = self.restart.as_mut().filter(|r| r.state != 0) else { return };
+        let due = RESTART_STATES.iter().rev().find(|(after, _)| tick >= r.tick + after).map_or(1, |s| s.1);
+        if due == r.state {
+            return;
+        }
+        r.state = due;
+        r.slice = match due {
+            2 => area.map(|(set, name)| (2, set, name)),
+            _ => r.slice.map(|(_, set, name)| (0, set, name)),
+        };
+        tracing::info!("script bridge: world restart {}: state {due}, area {:?} (D1_AH_HARD_WIPE)", r.epoch, r.slice.map(|s| s.1));
+    }
+
     /// Run the wipe's steps that are due at `now` (see [`WIPE_STEPS`]).
     fn wipe_due(&mut self, now: Instant) {
+        let tick = self.rows.tick(now);
+        self.restart_due(tick);
         if self.wipe_light.is_some_and(|until| self.rows.tick(now) >= until) {
             self.wipe_light_on(None, now);
         }
@@ -5395,6 +5427,8 @@ impl ScriptBridge {
             self.wipe_row(w.start, w.start + after);
             match w.step {
                 0 => {
+                    let slice = self.restart.and_then(|r| r.slice);
+                    self.restart = Some(WorldRestart { epoch: self.rows.generation().wrapping_add(1), state: 1, tick: w.start + after, slice });
                     self.queue_wipe_incident(known::HARD_WIPE.index, |c| Some(hard_wipe_body(c, key)));
                     let first = self.encounters.saturating_mul(2);
                     // A wipe re-sends the FIRST index of the current encounter's pair.
@@ -6619,6 +6653,21 @@ pub const WIPE_ROW_DELAY: u32 = 6;
 /// LAB: the contract puts the reset list "+0.4 s after the incidents" but stamps it start + 72
 /// (+0.2 s); the stamp is pinned to 72 and the list goes out when it is due. 51539 test target.
 pub const WIPE_STEPS: [u32; 4] = [70, 72, 87, 96];
+/// `(deciseconds after the restart's tick, state)`. Six recorded raid wipes: state 1 with the wipe's incidents, 2 with
+/// the reset list, 3 with that list's repeat (1.8-3.2 s after the reset), 4 at 6.4-6.7 s, 0 at 7.0-7.5 s.
+pub const RESTART_STATES: [(u32, u8); 4] = [(2, 2), (20, 3), (67, 4), (73, 0)];
+
+/// A wipe's world restart as the membership carries it. The client throws away every row list whose generation is not
+/// this epoch, so a reset list without it leaves the old world standing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct WorldRestart {
+    pub epoch: u8,
+    pub state: u8,
+    pub tick: u32,
+    /// `(request state, slice set, spawn name)`: the area the party starts again in.
+    pub slice: Option<(u8, u32, u32)>,
+}
+
 /// Deciseconds after the lifetime 3 by which the client's respawn must have come (10 s; the capture's
 /// was 4.6-4.8 s). LAB: ours.
 pub const WIPE_RESPAWN_DEADLINE: u32 = 100;
@@ -11839,6 +11888,10 @@ pub(crate) mod tests {
         assert_eq!(rig.b.wipe, Some(Wipe { start: s, step: 0 }));
         rig.step(14.0, &shared);
 
+        // The membership's restart: the reset list's generation, and back to normal play.
+        let r = rig.b.world_restart().expect("a wipe restarts the world");
+        assert_eq!((r.epoch, r.state, r.tick), (gen0 + 1, 3, s + 70));
+
         // The incidents: 3026 then 3732 in one tick at start + 70, 370 at start + 96; one counter, +1 each.
         let inc = rig.incidents();
         let ids: Vec<(u32, u32)> = inc.iter().map(|(t, id, _)| (*t, *id)).collect();
@@ -11878,6 +11931,14 @@ pub(crate) mod tests {
         assert!(rig.b.wipe.is_some_and(|w| w.step == 4), "waiting for the client's respawn");
         rig.b.on_client_message(&chain(&[566, 3615, 2014]), 165, HOST, rig.t);
         assert_eq!(rig.b.wipe, None);
+        // The restart runs on to normal play without the wipe.
+        rig.step(2.0, &shared);
+        let r = rig.b.world_restart().unwrap();
+        assert_eq!((r.epoch, r.state), (gen0 + 1, 0));
+        let mut m = crate::messages::ReplicateMembership { image: vec![0; crate::messages::ReplicateMembership::STRUCT_SIZE] };
+        m.set_world_restart(&WorldRestart { state: 2, slice: Some((2, 120, 7)), ..r }, true).unwrap();
+        assert_eq!((&m.image[0x5008..0x500A], le(&m.image, 0x500C)), (&[gen0 + 1, 2][..], s + 70));
+        assert_eq!((m.slice_request(), m.image[0x5014]), (Some((2, 120)), gen0 + 1));
         rig.step(3.0, &shared);
         assert!(rig.incidents().len() == 3, "no more incidents after the wipe");
     }

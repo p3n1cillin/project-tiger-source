@@ -434,6 +434,11 @@ impl ScriptHandle {
         self.with(|s| s.bridge.teleport_finished(region, now));
     }
 
+    /// See [`ScriptBridge::world_restart`]: the same for every member.
+    pub fn world_restart(&self) -> Option<crate::script_bridge::WorldRestart> {
+        self.with(|s| s.bridge.world_restart())
+    }
+
     /// See [`ScriptBridge::client_sensed`]: any member's udt 6.
     pub fn client_sensed(&self, now: Instant) {
         self.with(|s| s.bridge.client_sensed_by(s.players.get(&self.member).copied(), now));

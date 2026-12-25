@@ -891,6 +891,27 @@ impl ReplicateMembership {
         Ok(())
     }
 
+    /// The world restart of a wipe: group block `+0x2E48` field `+0x21C0`, type `0x80800C93` = {u8 epoch, u3 state,
+    /// i32 tick}. The client's world takes its row generation from the epoch when it starts (56578 `0x2A0DF2`) and drops
+    /// every row frame of another generation (`0x2A1E88`); state 0 is normal play (`0x10BA00`).
+    pub const WORLD_RESTART: usize = 0x2E48 + 0x21C0;
+
+    /// Write the restart, and with `slice` the area it starts in (over [`Self::GROUP_SLICE_REQUEST`]).
+    pub fn set_world_restart(&mut self, r: &crate::script_bridge::WorldRestart, slice: bool) -> Result<(), String> {
+        let o = Self::WORLD_RESTART;
+        if self.image.len() < Self::GROUP_SLICE_REQUEST + 0x10 {
+            return Err(format!("membership image is {} bytes, too short for +0x{o:X}", self.image.len()));
+        }
+        self.image[o] = r.epoch;
+        self.image[o + 1] = r.state;
+        self.image[o + 4..o + 8].copy_from_slice(&r.tick.to_le_bytes());
+        if let Some((state, set, name)) = r.slice.filter(|_| slice) {
+            self.set_slice_request(state, set, name)?;
+            self.image[Self::GROUP_SLICE_REQUEST + 4] = r.epoch;
+        }
+        Ok(())
+    }
+
     /// The group slice-set request as (state, index).
     pub fn slice_request(&self) -> Option<(u8, u32)> {
         let o = Self::GROUP_SLICE_REQUEST;

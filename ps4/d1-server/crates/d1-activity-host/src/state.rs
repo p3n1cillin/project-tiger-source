@@ -885,6 +885,8 @@ pub struct ActivityInstance {
     held_step: Option<usize>,
     /// Re-publish `replicate_membership` on the next poll (a teleport state changed).
     membership_dirty: bool,
+    /// The wipe's world restart the last membership carried.
+    restart_sent: Option<crate::script_bridge::WorldRestart>,
     /// ⭐ The membership update number at image `+0x00` (the client's `MEM-%d`). The client's
     /// slice-set transition manager (56578 `0x778D60`) re-reads the PAH-tabulated region record
     /// only when this differs from the last one it processed (`sstm+0x3B0`), so every changed
@@ -1222,6 +1224,7 @@ impl ActivityInstance {
             slice_load: None,
             held_step: None,
             membership_dirty: false,
+            restart_sent: None,
             membership_update: 1,
             group: None, // MP(H)
             sensor_sent: false,
@@ -2387,6 +2390,11 @@ impl ActivityInstance {
                 tracing::warn!("⚠ teleport request not written: {e}");
             }
         }
+        if let Some(r) = self.script_bridge.as_ref().and_then(|b| b.world_restart()) {
+            if let Err(e) = m.set_world_restart(&r, self.slice_request.is_none()) {
+                tracing::warn!("⚠ world restart not written: {e}");
+            }
+        }
         match self.pah_region {
             Some((region, peer, token)) => match m.set_pah_region(region, peer, token) {
                 Ok(()) if first => tracing::info!(
@@ -3135,6 +3143,11 @@ impl ActivityInstance {
             link.share_region(self.region_view());
         }
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
+            self.membership_dirty = true;
+        }
+        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart());
+        if restart != self.restart_sent {
+            self.restart_sent = restart;
             self.membership_dirty = true;
         }
         if !self.membership_dirty || !matches!(self.state, InstanceState::Live) {
