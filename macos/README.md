@@ -84,6 +84,9 @@ Which network `hosted` uses is `D1_MAC_NET` (`auto`, `contained`, `lab`):
 
 `d1-relay` always listens for the guest's ports 80 and 443 at 20080 and 20443 (`--low-port-offset 20000`: macOS lets only root bind a specific address below 1024) and for the loopback only on the shadNet ports 31313 and 31315 (`--loop-ports`). `status` shows the network, the key and whether the relay is built, never the address.
 
+With the contained network, no `socat` relays and an emulator that reads `D1_NET_MOVED_PORTS`, a port another program holds is
+moved to a free one (`--move-taken-ports`), and the script says which.
+
 On a full set `hosted` exits with 75 (wait and start again); an unknown key exits with 76. Press X at the title. Closing the game or Ctrl-C stops the relay and the root relays.
 
 Not yet proven on a Mac: all of the above was written from the Linux runner and the relay's own sources and checked offline only (`tests/test_macos_tools.py`). The contained network on macOS and the `socat` path have not been run.

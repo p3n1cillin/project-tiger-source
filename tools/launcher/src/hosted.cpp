@@ -772,6 +772,11 @@ std::string hostedWaitDetail(long long secondsSinceStart, bool emulatorStarted) 
     return "Waiting for our servers to get your session ready. When they are busy this can take up to 5 minutes. If they are full, Destiny says so and tries again by itself.";
 }
 
+std::string graphicsWaitDetail(std::string_view bootProgress) {
+    if (bootProgress.find("still preparing its graphics") == std::string_view::npos) return "";
+    return "The game is still preparing its graphics. This can take a few minutes.";
+}
+
 std::string keyNewGaveUpText() {
     return "The servers still do not know your key. Check that you pasted it correctly, or get a new key: type /tester-key in our Discord.";
 }

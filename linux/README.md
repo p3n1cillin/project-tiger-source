@@ -189,6 +189,10 @@ The script reads the emulator's binary for `D1_NET_CONTAINED` and `D1_NET_LOW_PO
 | has `D1_NET_CONTAINED` only | contained, ports 80 and 443 as they are | `net-up ports` once |
 | neither (an older build) | the lab network: `10.77.0.2` on `lo` and `/etc/hosts` redirects | `net-up` once |
 
+An emulator that also reads `D1_NET_MOVED_PORTS` gets one more thing on the contained network: when another program holds one
+of the server ports, the relay (`--move-taken-ports`), or on This PC the script itself, opens a free one, says which, and the
+game is told. This PC's 8788 (the loadout editor's) does not move.
+
 That table is `run` and `hosted` with `auto`. `D1_LINUX_NET=contained` insists on the first two rows; `D1_LINUX_NET=lab` forces
 the last one. macOS This PC (`macos/d1-mac.sh run`) still uses the lab network.
 

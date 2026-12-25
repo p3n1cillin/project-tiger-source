@@ -38,6 +38,9 @@ This PC always uses the emulator. `native/Play-Native.sh` is the separate native
 Contained network on Windows: with `D1_NET_CONTAINED` (set by the launcher's boot) every host name resolves to the relay and a numeric
 address that is not on this PC is refused. `D1_NET_HOSTS` is not read (all names go to the relay), and `D1_NET_LOW_PORT_OFFSET` is not
 supported, so a PC where another program (often the system's HTTP service) holds port 80 or 443 on 127.77.0.2 can fail to start the relay.
+`D1_NET_MOVED_PORTS=P=Q[,P=Q...]` (set by the boot from the relay's `moved` lines, when another program holds one of the
+ports) sends the game's connections and datagrams for the relay's port P to Q, the http library and shadNet included, and shows P
+in the other direction. Decimal, up to 16 entries, no P or Q twice; only with the contained network, and a bad value stops the start.
 `D1_PLAYER_NAME` is now also the Guardian name for direct runs (after `D1_USER_NAME`), on Linux too.
 
 ## CPU-only synthetic draw measurement

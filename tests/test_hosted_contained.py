@@ -60,6 +60,7 @@ class P { static int Main(string[] a) {
   if (mode == "unknownsession") { Console.WriteLine("d1-relay: refused: unknown session"); return 3; }
   string peer = Environment.GetEnvironmentVariable("FAKE_PEER");
   if (!string.IsNullOrEmpty(peer)) Console.WriteLine(peer);
+  if (Environment.GetEnvironmentVariable("FAKE_MOVED") == "1" && string.Join(" ", a).Contains("--move-taken-ports")) Console.WriteLine("d1-relay: moved 8080=28180");
   Console.WriteLine("d1-relay: ready session=s-4242 slot=3");
   Thread.Sleep(120000); return 0; } }
 '''
@@ -80,7 +81,7 @@ class P { [STAThread] static int Main(string[] a) {
   string seen = Environment.GetEnvironmentVariable("FAKE_EMU_SEEN");
   if (!string.IsNullOrEmpty(seen)) {
     string t = "pid=" + System.Diagnostics.Process.GetCurrentProcess().Id + "\n";
-    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE", "D1_NET_SELF", "D1_NET_LOW_PORT_OFFSET" })
+    foreach (string k in new string[] { "D1_NET_CONTAINED", "D1_NET_HOSTS", "D1_GUEST_IP", "D1_LAUNCHER_RELAY_URL", "D1_LAUNCHER_STATUS_FILE", "D1_NET_SELF", "D1_NET_LOW_PORT_OFFSET", "D1_NET_MOVED_PORTS" })
       t += k + "=" + (Environment.GetEnvironmentVariable(k) ?? "<unset>") + "\n";
     File.WriteAllText(seen, t);
   }
@@ -132,6 +133,7 @@ function Get-NetRoute { [CmdletBinding()] param($InterfaceIndex, $DestinationPre
 function Get-NetTCPConnection { [CmdletBinding()] param($State, $LocalPort)
     Log 'Get-NetTCPConnection'
     if ($env:FAKE_OTHER_8080) { [pscustomobject]@{ LocalAddress = '127.0.0.1'; LocalPort = 8080; OwningProcess = 987654 } }
+    if ($env:FAKE_OTHER_4110) { [pscustomobject]@{ LocalAddress = '192.0.2.7'; LocalPort = 4110; OwningProcess = 987654 } }
     $relay = @(Microsoft.PowerShell.Management\Get-Process -Name 'd1-relay' -ErrorAction SilentlyContinue)
     # Local servers (stand-in d1-responder / shadnet-server): the listeners a started set would have (lab address 443, loopback 31313).
     if ($env:FAKE_OTHER_80) { [pscustomobject]@{ LocalAddress = '0.0.0.0'; LocalPort = 80; OwningProcess = 4 } }
@@ -183,6 +185,8 @@ class Base(unittest.TestCase):
         cls.relay_exe = compile_exe(RELAY_CS, t / 'd1-relay.exe')
         cls.emu_plain = compile_exe(EMU_CS, t / 'emu-plain.exe', refs=EMU_REFS)
         cls.emu_capable = compile_exe(EMU_CS, t / 'emu-capable.exe', capable=True, refs=EMU_REFS)
+        cls.emu_moving = t / 'emu-moving.exe'
+        cls.emu_moving.write_bytes(cls.emu_capable.read_bytes() + b'D1_NET_MOVED_PORTS\0')
 
     @classmethod
     def tearDownClass(cls):
@@ -580,6 +584,20 @@ class ContainedBoot(BootBase):
         self.assert_address_only_in_relay_args(out)
         self.assertIn('url_in_env=False', self.relay_env.read_text())   # not even the relay's environment has it
 
+    def test_moved_ports_reach_an_emulator_that_knows_them_and_no_other(self):
+        ambient = {'D1_NET_MOVED_PORTS': '1=2', 'FAKE_MOVED': '1'}
+        r, out = self.boot(self.emu_moving, extra_env=ambient)
+        self.assertEqual(r.returncode, 0, out)
+        self.assertIn('--move-taken-ports', self.args_file.read_text())
+        self.assertIn('D1_NET_MOVED_PORTS=8080=28180', self.seen.read_text())
+        self.assertIn('port 8080 is used by another program; Destiny uses 28180 instead', out)
+
+    def test_an_emulator_without_moved_ports_is_started_as_before(self):
+        r, out = self.boot(self.emu_capable, extra_env={'D1_NET_MOVED_PORTS': '1=2', 'FAKE_MOVED': '1'})
+        self.assertEqual(r.returncode, 0, out)
+        self.assertNotIn('--move-taken-ports', self.args_file.read_text())
+        self.assertIn('D1_NET_MOVED_PORTS=<unset>', self.seen.read_text())
+
     def test_an_older_emulator_takes_the_lab_network_as_before(self):
         r, out = self.boot(self.emu_plain)
         self.assertEqual(r.returncode, 0, out)
@@ -720,6 +738,21 @@ class LocalContainedBoot(BootBase):
             self.assertIn('--http-ports 20080,8080,31315,8788 --tls-ports 20443,32556', s)
         self.assertIn('ports 80/443 are moved +20000', (self.out / 'boot-progress.log').read_text())
 
+    def test_a_held_port_8080_moves_the_responders_and_tells_the_game(self):
+        emu = self.tmp / 'emu-moving.exe'
+        emu.write_bytes(Path(self.emu_capable).read_bytes() + b'D1_NET_LOW_PORT_OFFSET\0D1_NET_MOVED_PORTS\0')
+        out, servers = self.local(emu, '127.77.0.2', env={'FAKE_OTHER_8080': '1'})
+        self.assertIn('port 8080 is used by another program; Destiny uses 28180 instead', out)
+        responders = [s for s in servers if '--cert' in s]
+        self.assertEqual(len(responders), 2)
+        for s in responders:
+            self.assertIn('--http-ports 80,28180,31315,8788 --tls-ports 443,32556', s)
+            self.assertNotIn('--bap-port', s)
+        self.assertIn('D1_NET_MOVED_PORTS=8080=28180', self.seen.read_text())
+
+    def test_an_older_emulator_does_not_refuse_for_4110_on_another_address(self):
+        self.local(self.emu_capable, '127.77.0.2', env={'FAKE_OTHER_4110': '1'})
+
     def test_emulator_only_uses_the_ports_our_running_servers_listen_on(self):
         emu = self.tmp / 'emu-low.exe'
         emu.write_bytes(Path(self.emu_capable).read_bytes() + b'D1_NET_LOW_PORT_OFFSET')
@@ -766,7 +799,7 @@ class BootProgressStatic(unittest.TestCase):
                      '$emuPsi.UseShellExecute = $false', 'Unblock-File -LiteralPath $exe'):
             self.assertIn(step, text[:launch], step)
         self.assertIn("'emulator start failed'", text)
-        self.assertIn('ConnectAsync($target, 443 + $LowPortOffset).Wait(5000)', text)
+        self.assertIn('ConnectAsync($target, $serverPorts.Host[443]).Wait(5000)', text)
 
 
 class PlayTogether(BootBase):
@@ -1192,7 +1225,7 @@ class FailurePaths(unittest.TestCase):
         self.assertGreater(text.index("Write-D1Status 'ready'", confirmed), confirmed)
         self.assertGreater(text.index("Write-D1Status 'ready'"), text.index('$emu = [Diagnostics.Process]::Start($emuPsi)'))
         session = SESSION.read_text(encoding='utf-8')
-        self.assertIn('Exit-Session 0 420', session)   # the relay's up to 300 s, the emulator's 30 s and the start around them
+        self.assertIn('Exit-Session 0 ($D1RelayReadySeconds + $D1EmulatorLineSeconds + 120)', session)   # test_agr_run_wait.py adds them up
 
     def test_agr_run_waits_longer_than_the_boot_trap_can_take(self):
         text = (SETUP / 'd1-agr-run.ps1').read_text(encoding='utf-8')
