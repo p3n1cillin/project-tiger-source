@@ -364,13 +364,10 @@ def wait_fall(boss):
 
 # stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
-    o_door_minions02.snap_device_position(1)
     o_door_minions02.create()
     o_door_minions02.set_device_position(1)
-    o_door_minions01.snap_device_position(1)
     o_door_minions01.create()
     o_door_minions01.set_device_position(1)
-    o_door_core.snap_device_position(1)
     o_door_core.create()
     o_door_core.set_device_position(1)
 

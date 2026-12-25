@@ -10,6 +10,5 @@ object o_m1_sensor_cage_a
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_1():
-    o_m1_sensor_cage_a.snap_device_position(1)
     o_m1_sensor_cage_a.create()
     o_m1_sensor_cage_a.set_device_position(1)

@@ -10,7 +10,6 @@ object o_gate_rush
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
-    o_gate_rush.snap_device_position(1)
     o_gate_rush.create()
     o_gate_rush.set_device_position(1)
 

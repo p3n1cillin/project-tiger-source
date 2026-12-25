@@ -43,7 +43,6 @@ object o_lowergarden_door
 @startup()
 script ss_mars_portal_3():
     print("script startup")
-    o_lowergarden_door.snap_device_position(1)
     o_lowergarden_door.create()
     o_lowergarden_door.set_device_position(1)
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

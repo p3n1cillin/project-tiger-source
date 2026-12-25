@@ -10,6 +10,5 @@ object o_door_dummy
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_1():
-    o_door_dummy.snap_device_position(1)
     o_door_dummy.create()
     o_door_dummy.set_device_position(1)

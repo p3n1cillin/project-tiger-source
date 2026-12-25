@@ -618,6 +618,13 @@ const NO_ENCODING = new Set(["combatantType", "playersOnTeam"]);
 // In every activity as well: what an effect is put on, and the filter that says who has it. The host sends neither without its
 // setting (D1_AH_SCRIPTS_HOP_ONS).
 function installEffectVerbs(bs) {
+  // <object>.snap_device_position(position): the position goes out with the object; only with row settings on also as a
+  // command that puts it there at once (outgoing()).
+  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
+    const own = byWriter.get(self.writer);
+    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
+    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
+  });
   // A hop-on that names such a filter is not sent either: it would go on with no filter.
   bs.nativeRegistry.rowVerb(
     (self) => self.row !== undefined && self.row.typeId === self.types.HopOn,
@@ -724,11 +731,6 @@ export function installRowReportVerbs(bs) {
   bs.nativeRegistry.verb("make_carryable", (self) => {
     if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.carryable.add(byWriter.get(self.writer).itemKey(self.row.bundle, self.row.typeIndex));
     return true;
-  });
-  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
-    const own = byWriter.get(self.writer);
-    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
-    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
   });
   bs.nativeRegistry.verb("set_device_power", (self, args) => {
     if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.setPower(self, Number(args[0]) || 0);

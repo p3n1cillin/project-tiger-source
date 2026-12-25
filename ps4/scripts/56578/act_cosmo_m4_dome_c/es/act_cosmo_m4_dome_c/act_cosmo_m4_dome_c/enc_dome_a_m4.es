@@ -76,7 +76,6 @@ def open_gate():
     sq_hive_upper01.set_objective(obj_dome_a_hive_m4)
     sq_hive_upper02.set_objective(obj_dome_a_hive_m4)
     sq_hive_upper03.set_objective(obj_dome_a_hive_m4)
-    o_door01.snap_device_position(1)
     o_door01.create()
     o_door01.set_device_position(1)
 

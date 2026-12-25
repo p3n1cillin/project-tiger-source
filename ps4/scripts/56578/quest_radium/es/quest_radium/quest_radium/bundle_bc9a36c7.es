@@ -55,6 +55,5 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def open_door():
-    o_door.snap_device_position(1)
     o_door.create()
     o_door.set_device_position(1)

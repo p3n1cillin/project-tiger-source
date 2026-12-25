@@ -209,7 +209,6 @@ def make_area():
     candy_dynamic_objects[7].create()
     candy_dynamic_objects[8].create()
     candy_dynamic_objects[9].create()
-    strike_door_device.snap_device_position(1)
     strike_door_device.create()
     strike_door_device.set_device_position(1)
 

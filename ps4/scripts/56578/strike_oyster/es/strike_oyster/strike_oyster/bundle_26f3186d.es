@@ -50,6 +50,5 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def open_rush_gate():
-    o_gate_rush.snap_device_position(1)
     o_gate_rush.create()
     o_gate_rush.set_device_position(1)

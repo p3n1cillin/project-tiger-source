@@ -157,7 +157,9 @@ export const AREA_OBJECTS = [
 
 // The device position a recording of the original makes a row with (bundle: position: rows), where every recording that
 // writes the row agrees and it is not 0: recorded.mjs's applyPositions() gives it before every create() of the row. A row
-// made at 0 where the original has 1 stands unseen.
+// made at 0 where the original has 1 stands unseen. Left out: pf_io_door3._object and o_chest_device_controller[1] (their
+// create() cannot take it), and no_canal_cutter_start and
+// Queen's Ransom's cycling blocks (the original then moves them up and down: the script's own cycle does that, or nothing does).
 export const CREATE_POSITIONS = {
   "0x02136f70": { "0.1": "o_wizard_spawn" },
   "0x0c4fdbf5": { "1": "o_m06_subway_vexblock_a" },
@@ -175,12 +177,11 @@ export const CREATE_POSITIONS = {
   "0x41d61611": { "1": "o_door01" },
   "0x43f9e8c3": { "1": "o_gate_blocker o_gate_exit o_gate_intro" },
   "0x4a0f2dd9": { "0.9": "taken_fx_controller_blast.taken_area_fx_object" },
-  "0x4c527387": { "1": "timed_blocks_1[3].o_block timed_blocks_1[4].o_block timed_blocks_2[3].o_block timed_blocks_2[4].o_block" },
   "0x502ef694": { "1": "o_door" },
   "0x52f0f353": { "1": "o_gate_blocker o_gate_intro" },
   "0x542fad1e": { "0.2": "quest_well_of_light00.o_well quest_well_of_light01.o_well quest_well_of_light02.o_well quest_well_of_light03.o_well quest_well_of_light04.o_well quest_well_of_light05.o_well quest_well_of_light06.o_well quest_well_of_light07.o_well" },
   "0x5485bb38": { "1": "o_basement_door01" },
-  "0x55da9044": { "1": "hive_spawner_start_acolytes_1.spawner_object hive_spawner_start_acolytes_2.spawner_object no_canal_cutter_start" },
+  "0x55da9044": { "1": "hive_spawner_start_acolytes_1.spawner_object hive_spawner_start_acolytes_2.spawner_object" },
   "0x567c32f0": { "0.5": "epiphany_statue_lock[0].o_receptacle_start[0] epiphany_statue_lock[0].o_receptacle_start[1]", "1": "gateway.o_core_gateway" },
   "0x5de7d8e2": { "1": "strike_door_device" },
   "0x60aa1f18": { "1": "o_door_minions01 o_door_minions02" },
@@ -201,8 +202,6 @@ export const CREATE_POSITIONS = {
   "0x9e35e180": { "1": "shard_terminal_a" },
   "0xa773c623": { "0.4": "o_taken_effect_reactor" },
   "0xaa6b799a": { "1": "o_dummy_dn_ele_door_nw o_dummy_dn_ele_door_se o_dummy_door_atrium_to_dt_portal o_dummy_up_ele_door_sw" },
-  "0xb3175896": { "0.1": "pf_io_door3._object" },
-  "0xb9bf56f5": { "0.1": "pf_io_door3._object" },
   "0xbf405526": { "0.9": "o_taken_area_effect" },
   "0xc1381be8": { "0.9": "taken_fx_object" },
   "0xc2348fd9": { "1": "o_door_core o_door_minions01 o_door_minions02" },
@@ -217,7 +216,6 @@ export const CREATE_POSITIONS = {
   "0xe27c54a3": { "0.9": "o_taken_area_fx_cave" },
   "0xe7880c24": { "1": "o_vex_network_block_a" },
   "0xf3b33635": { "0.5": "third_door_locks[0].receptacle_object third_door_locks[1].receptacle_object third_door_locks[2].receptacle_object", "0.9": "taken_fx_object" },
-  "0xf72adf7f": { "1": "o_chest_device_controller[1]" },
   "0xfa1c069f": { "0.9": "taken_fx_object" },
   "0xfd4a8ee2": { "0.4": "o_taken_effect_wisdom" },
   "0xfe74a4d7": { "1": "o_device_control_1 o_device_control_2 o_device_control_3 o_device_control_4 o_device_control_5 o_device_control_6" },

@@ -48,6 +48,5 @@ script ss_quest_nitrogen():
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded():
-    o_door_lowergarden.snap_device_position(1)
     o_door_lowergarden.create()
     o_door_lowergarden.set_device_position(1)

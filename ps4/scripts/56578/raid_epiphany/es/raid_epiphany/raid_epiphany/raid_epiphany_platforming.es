@@ -144,7 +144,6 @@ def plates_held():
 
 script sc_canal():
     # The first cutter and the Hive that wait on it.
-    no_canal_cutter_start.snap_device_position(1)
     no_canal_cutter_start.create()
     for sq in sq_start_knight:
         carry_mark(sq)

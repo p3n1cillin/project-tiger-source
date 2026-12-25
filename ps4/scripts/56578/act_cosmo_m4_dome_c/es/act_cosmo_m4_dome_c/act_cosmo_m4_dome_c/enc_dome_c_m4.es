@@ -217,7 +217,6 @@ def wait_fall(boss):
 # The auto door opens as the mission starts, with nothing to wait for: the value 1 is the 56578 reference notes', the place is ours (the
 # reference does it at the bundle's startup, and the party meets this door before the control level's phase).
 def open_auto_door():
-    o_auto_door02.snap_device_position(1)
     o_auto_door02.create()
     o_auto_door02.set_device_position(1)
     for satellite in [o_hei_satellite_event_a01, o_hei_satellite_event_a02]:

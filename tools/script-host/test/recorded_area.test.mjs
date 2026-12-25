@@ -16,7 +16,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { overlaySet } from "../tools/replay-generated.mjs";
 import { withPositions, worldScripts } from "../tools/strike-gen/recorded.mjs";
-import { AREA_OBJECTS } from "../tools/strike-gen/recorded_area.mjs";
+import { AREA_OBJECTS, CREATE_POSITIONS, CREATE_POSITIONS_IN } from "../tools/strike-gen/recorded_area.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578", import.meta.url));
 const WORLDS = [...new Set(AREA_OBJECTS.map(([w]) => w))];
@@ -59,11 +59,11 @@ describe("script text", () => {
 const dir = process.env.D1_BUNDLES_DIR;
 
 // the object rows a world's replay makes and orders, up to `seconds` of script time
-async function replay(bs, world, seconds) {
+async function replay(bs, world, seconds, phaseIndex = 0) {
   const top = join(SCRIPTS, world);
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const session = await ActivitySession.create({ activity: world, assist: { seconds: 20, kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]) },
-    bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts: overlaySet(bs.api, top, top) });
+    bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex, scripts: overlaySet(bs.api, top, top) });
   const names = new Map(bundles.bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle >>> 0}:${r.typeId}:${r.typeIndex}`, r.name])));
   const events = [];
   let done = false;
@@ -79,7 +79,7 @@ async function replay(bs, world, seconds) {
   take(session.handle({ type: "start" }), 0);
   take(session.handle({ key: "0", type: "player_spawned" }), 0);
   for (let i = 1; i <= seconds * session.tickHz && !done; i++) take(session.handle({ now: i, type: "tick" }), i / session.tickHz);
-  return { events, bundles };
+  return { events, bundles, done };
 }
 
 describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the content export)" }, () => {
@@ -111,6 +111,40 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
       missing.push(...rows.filter((r) => !made.has(r)).map((r) => `${world} ${r}`));
     }
     assert.deepEqual(missing, []);
+  });
+  it("sends every listed create with its position, with no row setting on", async () => {
+    for (const key of Object.keys(process.env)) if (key.startsWith("D1_AH_SCRIPTS_")) delete process.env[key];
+    const bs = await loadBullshcript();
+    const at = (table) => Object.entries(table).flatMap(([bundle, values]) => Object.entries(values).flatMap(([value, names]) => names.split(" ").map((n) => [`${Number(bundle)}:${n}`, Number(value)])));
+    const wrong = new Set();
+    const sent = new Set();
+    for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es")) && existsSync(bundlesPathFor(w, process.env) ?? ""))) {
+      const text = worldScripts(world).map((file) => readFileSync(file, "utf8")).join("\n");
+      if (!text.includes(".snap_device_position(")) continue;
+      const listed = new Map([...at(CREATE_POSITIONS), ...Object.entries(CREATE_POSITIONS_IN[world] ?? {}).map(([k, v]) => [`${Number(k.slice(0, 10))}${k.slice(10)}`, Number(v)])]);
+      for (let phase = 0; phase < Math.max(1, (text.match(/^@phase\(/gm) ?? []).length); phase++) {
+        // a new object's first write holds its components back; the position comes with the next one of that incarnation
+        const made = new Map();
+        const { events, done } = await replay(bs, world, 5, phase);
+        for (const e of events) {
+          const value = listed.get(`${e.bundle}:${e.name}`);
+          if (value === undefined || !e.state.present) continue;
+          const once = `${e.bundle}:${e.name}:${e.state.incarnation}`;
+          const at = made.get(once) ?? made.set(once, { name: e.name, value }).get(once);
+          at.device ??= e.state.device;
+          sent.add(`${world}:${e.bundle}:${e.name}`);
+        }
+        for (const { name, value, device } of made.values()) {
+          if (device === undefined && done) continue;  // the activity was over before the next write
+          // a script may order another position in the same tick
+          const moved = text.includes(`${name.split(".").at(-1)}.set_device_position(`);
+          if (device === undefined || (!moved && Math.abs(device.position - value) > 1e-6)) wrong.add(`${world} ${name} ${JSON.stringify(device)}`);
+        }
+      }
+    }
+    assert.deepEqual([...wrong], []);
+    assert.ok([...sent].filter((s) => /:o_vex_(network_block|block_network)_a$/.test(s)).length >= 38, "confluxes sent");
+    console.log(`# ${sent.size} listed rows sent`);
   });
   it("Eye of a Gate Lord's pillar shows its charge and ends at 0", async () => {
     const { events } = await replay(await loadBullshcript(), "act_venus_m07_northern_tides", 3600);

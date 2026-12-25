@@ -12,7 +12,6 @@ object vex_infinity_portal_gate
 static_array<object, 7> candy_dynamic_objects
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_2():
-    vex_infinity_portal_gate.snap_device_position(1)
     vex_infinity_portal_gate.create()
     vex_infinity_portal_gate.set_device_position(1)
 

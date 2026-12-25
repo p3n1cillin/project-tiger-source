@@ -329,7 +329,6 @@ def entered():
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
-    o_crypt_entrance_door.snap_device_position(1)
     o_crypt_entrance_door.create()
     o_crypt_entrance_door.set_device_position(1)
 

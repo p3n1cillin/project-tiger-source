@@ -284,7 +284,7 @@ each world's phase times, assists and member count) and update the literals in `
 ## Objects standing from the area load
 
 A row the recordings make at a device position other than 0 (the Vex confluxes at 1, unseen without it) gets
-`snap_device_position()` before every `create()`: `CREATE_POSITIONS` and, where the recordings disagree, only for the
+`snap_device_position()` before each `create()` that no position order follows: `CREATE_POSITIONS` and, where the recordings disagree, only for the
 worlds whose own recording gives it, `CREATE_POSITIONS_IN` in `recorded_area.mjs`, written by
 `applyPositions()` after the other passes. A class member created inside its prefab class is not covered.
 

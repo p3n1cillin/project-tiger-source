@@ -459,7 +459,8 @@ export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) applyRecorded();
 
-// CREATE_POSITIONS: every create() of a listed row, in a generated script or a hand-kept one, gets the position first
+// CREATE_POSITIONS: every create() of a listed row, in a generated script or a hand-kept one, gets the position first, unless
+// the next line orders one
 const POSITIONS = new Map(Object.entries(CREATE_POSITIONS).flatMap(([bundle, at]) =>
   Object.entries(at).flatMap(([value, names]) => names.split(" ").map((name) => [`${Number(bundle)}:${name}`, value]))));
 
@@ -469,13 +470,17 @@ export function withPositions(files, world) {
   const bundles = new Map(files.map(([file, text]) => [path.basename(file).replace(/\.\w+$/, ""), bundleOf(text)]));
   return files.map(([file, text]) => {
     const out = [];
-    for (const line of text.split("\n")) {
+    const lines = text.split("\n");
+    for (const [n, line] of lines.entries()) {
       const [, indent, ref] = /^(\s*)([\w.[\]]+)\.create\(\)/.exec(line) ?? [];
       const [first, ...rest] = ref?.split(".") ?? [];
       const [bundle, name] = bundles.get(first) !== undefined ? [bundles.get(first), rest.join(".")] : [bundleOf(text), ref];
       const value = ref && (POSITIONS.get(`${bundle}:${name}`) ?? own[`0x${bundle?.toString(16).padStart(8, "0")}:${name}`]);
       const snap = value && `${indent}${ref}.snap_device_position(${value})`;
-      if (snap && out.at(-1) !== snap) out.push(snap);
+      // a position ordered right after the create goes out with it: no second write before it
+      const ordered = snap && lines[n + 1]?.trim().startsWith(`${ref}.set_device_position(`);
+      if (ordered && out.at(-1) === snap) out.pop();
+      if (snap && !ordered && out.at(-1) !== snap) out.push(snap);
       out.push(line);
     }
     return [file, out.join("\n")];

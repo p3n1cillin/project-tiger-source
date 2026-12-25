@@ -220,6 +220,7 @@ it("puts a device at its position at once when a script says so, and moves it ag
   const moved = [];
   const registry = { verb: (name, handler) => { commands[name] = handler; }, rowVerb: () => {}, lookup: () => (self, args) => moved.push(args[0]) };
   const bs = { api: { fnv1: () => 7 }, boundObjectOf: (value) => value, nativeRegistry: registry };
+  installZoneVerbs(bs);
   installRowReportVerbs(bs);
   const writer = {};
   const own = new RowReports({ writer, world: { at: () => undefined } }, types, itemKey);
