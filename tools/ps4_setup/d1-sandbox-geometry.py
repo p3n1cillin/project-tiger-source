@@ -68,7 +68,9 @@ def main(argv=None):
         found = bubbles(world) if re.fullmatch(r'[A-Za-z0-9_-]+', world) else []
         if not found:
             raise SystemExit(f'd1-sandbox-geometry: {world!r}: not in slice-sets.tsv')
-        args = command() + ['--packages', packages, '--node', node, '--unpacker', unpacker, '--out', str(out / (world + '.glb'))]
+        part = out / (world + '.glb.part')            # a run that is cut off leaves no half level behind
+        args = command() + ['--node', node, '--unpacker', unpacker, '--out', str(part)]
+        args += [x for folder in packages.split(os.pathsep) for x in ('--packages', folder)]
         args += [x for spec_ in found for x in ('--bubble', spec_)]
         walk = out / (world + '.map.json')
         if walk.is_file():
@@ -77,6 +79,7 @@ def main(argv=None):
             args += ['--limit', str(a.limit)]
         if subprocess.run(args).returncode:
             raise SystemExit(f'd1-sandbox-geometry: {world}: the geometry could not be read')
+        os.replace(part, out / (world + '.glb'))
     return 0
 
 

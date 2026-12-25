@@ -270,6 +270,12 @@ def node_map(node, packages, static_world, bubbles, tags):
     return json.loads(r.stdout)
 
 
+def pkg_table(packages, pid):
+    """objects.pkg_table over a split dump (folders joined as in PATH): the update's table first."""
+    tables = (objects.pkg_table(folder, pid) for folder in reversed(str(packages).split(os.pathsep)))
+    return next((t for t in tables if t), None)
+
+
 def build_world(world, bundles, out, packages, node):
     if not re.fullmatch(r'[A-Za-z0-9_-]+', world):
         raise SystemExit(f'not a world name: {world!r}')
@@ -294,7 +300,13 @@ def build_world(world, bundles, out, packages, node):
                 navs.setdefault(t, []).extend(bubbles[int(bi)])
     # The destination's own walk-map tags too: the Moon's bubbles name none of theirs (their slice set stays unknown).
     destination = next(r['destination'] for r in tsv(fixtures / 'worlds.tsv') if r['world'] == world)
-    for t, family, _ in nav.list_tags(packages, f'ps4_{destination}_destina'):
+    tiles = {}
+    for folder in str(packages).split(os.pathsep):       # a split dump: the update's copy of a package replaces the base's
+        found = {}
+        for t, family, _ in nav.list_tags(folder, f'ps4_{destination}_destina'):
+            found.setdefault(family, []).append(t)
+        tiles.update(found)
+    for t in (t for found in tiles.values() for t in found):
         navs.setdefault(t, [])
     if not navs:
         print(f'd1-sandbox-map: {world}: no walk map found', file=sys.stderr)
@@ -303,7 +315,7 @@ def build_world(world, bundles, out, packages, node):
     content_tags = set(host_tags)
     for b in export['bundles']:
         if b['rows']:
-            content_tags.update(objects.row_tags_for(lambda pid: objects.pkg_table(packages, pid), b['tag']))
+            content_tags.update(objects.row_tags_for(lambda pid: pkg_table(packages, pid), b['tag']))
     content = store.get(content_tags)
     keys = objects.collect_keys(content, {b['bundle'] for b in export['bundles']})
     rows = build_rows(export, keys, content, hosts, store.get(t for h in hosts for t in h[3:] if t))
@@ -317,8 +329,10 @@ def build_world(world, bundles, out, packages, node):
     doc = {'v': 1, 'world': world, 'build': '56578', 'rows': rows,
            'spawns': [{'p': list(p), 'yaw': h, 'set': slice_set_of(s)} for (p, h), s in spawns.items()], 'mesh': mesh}
     path = out / (world + '.map.json')
-    with open(path, 'w', encoding='utf-8') as f:
+    part = out / (world + '.map.json.part')           # a run that is cut off leaves no half map behind
+    with open(part, 'w', encoding='utf-8') as f:
         json.dump(doc, f, separators=(',', ':'))
+    os.replace(part, path)
     return doc, path
 
 

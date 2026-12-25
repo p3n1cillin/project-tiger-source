@@ -10,7 +10,7 @@
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { loadGibbon, tigerDir } from "../../ps4_setup/d1-worlds.mjs";
+import { loadGibbon, openSet, tigerDir } from "../../ps4_setup/d1-worlds.mjs";
 
 const [first, folder] = process.argv.slice(2);
 if (first === "--blocks") {
@@ -43,7 +43,7 @@ if (first === "--blocks") {
     held = data.length;
   });
 } else if (first && folder) {
-  const set = loadGibbon().c_package_set.open_directory(first);
+  const set = openSet(loadGibbon(), first);
   mkdirSync(folder, { recursive: true });
   for (const word of readFileSync(0, "utf8").split(/\s+/).filter(Boolean)) {
     const tag = Number.parseInt(word, 16) >>> 0;
