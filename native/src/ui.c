@@ -432,8 +432,10 @@ static void tab_video(void) {
     static const char* const paces[] = {"Off", "Early", "Deadline", "Adaptive"};
     static int pace0 = -1, refresh0;  // as the game started
     if (pace0 < 0) { pace0 = g_set.pace; refresh0 = g_set.mouse_refresh; }
-    options("Even frame pacing under a frame rate limit", paces, 4, &g_set.pace);
-    if (d1_interp_enabled()) checkbox("Read the mouse again just before drawing (under a limit)", &g_set.mouse_refresh);
+    if (d1_interp_enabled()) {  // both belong to the interpolated renderer
+        options("Even frame pacing under a frame rate limit", paces, 4, &g_set.pace);
+        checkbox("Read the mouse again just before drawing (under a limit)", &g_set.mouse_refresh);
+    }
     if (g_set.pace != pace0 || g_set.mouse_refresh != refresh0) label("Starts with the next launch.", COL_DIM);
     heading("Picture");
     int fixed, res = d1_settings_resolution(&fixed);

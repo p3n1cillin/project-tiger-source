@@ -58,7 +58,7 @@
 // D1_RATE_RULES=0 leaves the recoil, jump, ground-window, weapon, grenade, spinner and cursor rules alone.
 // D1_CLOTH_FIX=0 leaves the cloth step at 1/30 s when the simulation runs at the frame rate.
 // D1_FLIP_IMMEDIATE=0 presents on a 60 Hz timer as before, instead of as each frame arrives.
-// D1_PRESENT_PACE=1..3 paces capped non-FIFO presents (default 0: off; also "Frame pacing" in F10).
+// D1_PRESENT_PACE=1..3 paces capped non-FIFO presents (default 0: off; also in F10; only with interpolation).
 // D1_PACER_SLEEP=1 yields part of the guest's 3 ms busy-spin in the capped outer display loop (default off).
 #define _GNU_SOURCE
 #include <math.h>
@@ -666,6 +666,8 @@ static void publish_present_cadence(int fps) {
 }
 
 static void install_present_pacer(void) {
+    const char* e = getenv("D1_PRESENT_PACE");
+    if (e && *e && (*e < '0' || *e > '3' || e[1])) d1_log("[rate] D1_PRESENT_PACE=%s ignored (use 0..3)", e);
     if (!d1_flip_immediate()) {
         g_present_mode = 0;
         atomic_store_explicit(&g_present_cadence, 0, memory_order_release);

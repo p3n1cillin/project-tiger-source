@@ -654,7 +654,7 @@ void d1_settings_load(void) {
             if (!strcmp(k, "fps")) { g_set.fps = atoi(v); have_fps = 1; }
             else if (!strcmp(k, "fps_guard")) g_set.fps_guard = atoi(v);
             else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
-            else if (!strcmp(k, "pace") && v[0] >= '0' && v[0] <= '3') g_set.pace = v[0] - '0';
+            else if (!strcmp(k, "pace") && v[0] >= '0' && v[0] <= '3' && v[1] <= ' ') g_set.pace = v[0] - '0';
             else if (!strcmp(k, "mouse_refresh")) g_set.mouse_refresh = atoi(v) != 0;
             else if (!strcmp(k, "fullscreen") && (v[0] == '0' || v[0] == '1')) g_set.fullscreen = v[0] - '0';
             else if (!strcmp(k, "teleport_distance")) g_set.teleport_distance = (float)atof(v);
