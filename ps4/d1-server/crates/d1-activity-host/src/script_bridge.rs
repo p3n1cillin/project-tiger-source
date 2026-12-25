@@ -3571,7 +3571,7 @@ impl ScriptBridge {
         let answered = self.everyone_answered();
         let Some(run) = self.run.as_mut() else { return };
         if answered {
-            if let Some(Arrival::Cushion { region, until }) = run.arrival.filter(|a| matches!(a, Arrival::Cushion { until, .. } if now + ARRIVAL_ANSWERED < *until)) {
+            if let Some(Arrival::Cushion { region, .. }) = run.arrival.filter(|a| matches!(a, Arrival::Cushion { until, .. } if now + ARRIVAL_ANSWERED < *until)) {
                 run.arrival = Some(Arrival::Cushion { region, until: now + ARRIVAL_ANSWERED });
                 tracing::info!("script bridge: every player answered in slice set {region}; the script clock runs in {} s", ARRIVAL_ANSWERED.as_secs());
             }
