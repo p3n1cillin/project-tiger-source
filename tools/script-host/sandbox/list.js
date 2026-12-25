@@ -44,7 +44,7 @@ function actions(row, kind) {
     return [button("Open", () => act("device", { key, position: 1 })), button("Close", () => act("device", { key, position: 0 })), slider];
   }
   if (row.kind === "object") return [button("Use", () => act("use", { key }))];
-  if (row.kind === "sequence") return [button("Play", () => act("sequence", { key }))];
+  if (row.kind === "sequence") return [button("Play", () => act("sequence", { key })), button("Stop", () => act("stop", { key }))];
   if (row.kind === "film") return [button("Play", () => act("film", { key })), button("Finish", () => act("film_done", { key }))];
   if (row.kind === "objective") {
     return [button("Activate", () => act("objective", { key, to: "active" })), button("Complete", () => act("objective", { key, to: "complete" })),
