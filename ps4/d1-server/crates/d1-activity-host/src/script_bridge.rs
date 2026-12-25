@@ -3687,6 +3687,8 @@ impl ScriptBridge {
                 if let Some(id) = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE) {
                     let c = CharacterRef { identity: id.to_vec() };
                     let back = player_key_bytes(&c).is_some_and(|key| self.left_players.remove(&key));
+                    // Whoever joins, for the first time or again, loads the new world by itself: a wipe doesn't wait for it.
+                    self.restart_party.remove(&player_key_bytes(&c));
                     if !self.players.contains(&c) {
                         self.players.push(c);
                     }
@@ -4314,6 +4316,7 @@ impl ScriptBridge {
         self.party_told = None;
         self.wipe = None;
         self.restart = None;
+        self.rows.restart_generation(self.config.gen);
         self.phase_enemies.clear();
         self.wipe_armed = false;
         self.wipe_dead = 0;
@@ -5367,6 +5370,7 @@ impl ScriptBridge {
         let start = self.rows.tick(now) + WIPE_ROW_DELAY;
         tracing::info!("⭐ script bridge: every member is dead in a darkness zone: the hard wipe counts down from tick {start} (D1_AH_HARD_WIPE)");
         self.wipe = Some(Wipe { start, step: 0, held: 0 });
+        self.restart_party = self.present().map(player_key_bytes).collect();
     }
 
     /// The hard-wipe row (kind 34) at tick `at` of the wipe starting at `start`: counting down (+0 = 1,
@@ -5488,7 +5492,6 @@ impl ScriptBridge {
                 0 => {
                     let area = self.restart.and_then(|r| r.area);
                     self.restart_arrivals.clear();
-                    self.restart_party = self.present().map(player_key_bytes).collect();
                     self.restart = Some(WorldRestart { epoch: self.rows.generation().wrapping_add(1), step: 0, tick: w.start + after, area, request: 0 });
                     self.queue_wipe_incident(known::HARD_WIPE.index, |c| Some(hard_wipe_body(c, key)));
                     let first = self.encounters.saturating_mul(2);
@@ -12346,6 +12349,34 @@ pub(crate) mod tests {
         assert!(!party(&mut rig, &[a, b, c], &[a, b]), "C joined later and loads the new world by itself");
         assert!(party(&mut rig, &[b], &[a]), "A arrived and left; B is still on the way");
         assert!(!party(&mut rig, &[a], &[a]), "B left");
+        assert!(party(&mut rig, &[a, b], &[a]));
+        rig.b.on_client_message(&join(8), 165, HOST, rig.t);
+        assert!(!rig.b.restart_waits(0), "B joined again");
+    }
+
+    #[test]
+    fn a_wipes_party_is_who_was_there_when_it_began() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        let party = rig.b.restart_party.clone();
+        assert_eq!(party.len(), 1);
+        rig.b.on_client_message(&join(8), 165, HOST, rig.t);
+        while rig.b.wipe.is_some_and(|w| w.step == 0) {
+            rig.step(0.1, &shared);
+        }
+        assert_eq!(rig.b.restart_party, party, "one who joins during the countdown is not in it");
+    }
+
+    #[test]
+    fn a_new_run_starts_from_the_first_generation() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        let first = rig.b.rows.generation();
+        rig.b.rows.bump_generation();
+        rig.b.run.as_mut().unwrap().ended = true;
+        rig.b.on_client_message(&join(7), 165, HOST, rig.t);
+        assert_eq!((rig.b.rows.generation(), rig.b.world_restart()), (first, None), "its membership names no epoch");
     }
 
     #[test]
@@ -12405,10 +12436,12 @@ pub(crate) mod tests {
             rig.step(0.1, &shared);
             let (sent, key) = (rig.tick(), *rig.b.phase_enemies.first().unwrap());
             assert!(!rig.b.rows.is_dirty(&key), "the removal went out");
+            // Another frame on its way doesn't hold it up again.
+            rig.b.in_flight = Some(FramePlan { gen, full: false, init: false, authority: None, entries: vec![] });
             while rig.b.rows.generation() == gen {
                 rig.step(0.1, &shared);
             }
-            assert!(rig.tick() - sent >= 6, "the reset list {} deciseconds after it", rig.tick() - sent);
+            assert!((6..=9).contains(&(rig.tick() - sent)), "the reset list {} deciseconds after it", rig.tick() - sent);
         }
     }
 

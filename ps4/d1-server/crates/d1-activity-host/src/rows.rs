@@ -263,6 +263,11 @@ impl RowTable {
         self.gen
     }
 
+    /// A new run starts from the first generation again, as its membership does.
+    pub fn restart_generation(&mut self, gen: u8) {
+        self.gen = gen;
+    }
+
     /// The table's current generation.
     pub fn generation(&self) -> u8 {
         self.gen
