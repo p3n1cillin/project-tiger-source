@@ -837,6 +837,31 @@ int d1_ui_showing(void) {
 }
 // Draws what is showing into buf (at most cap bytes), in the window's pixel format; returns the
 // number of rectangles to copy to the window image.
+// A tab drawn into its own strip of the panel, height pixels from the layout cursor on: what does not fit is
+// reached with the wheel, and nothing is drawn or clicked outside the strip.
+static void scrolled(void (*tab)(void), float* scroll, int height) {
+    u32* canvas = C;
+    int canvas_h = CH, mouse_y = my, top = cy;
+    if (height < g_line) return;
+    if (over(0, top, CW, height)) *scroll -= g_wheel * (g_line + U(8)) * 2;
+    if (*scroll < 0) *scroll = 0;
+    my = my >= top && my < top + height ? my - top : -10000;
+    C += (size_t)top * CW;
+    CH = height;
+    cy = -(int)*scroll;
+    tab();
+    int content = cy + (int)*scroll, most = content > height ? content - height : 0;
+    if (most) {
+        int bh = height * height / content, at = (int)*scroll > most ? most : (int)*scroll;
+        fill(cx + cw + U(10), 0, U(4), height, COL_W);
+        fill(cx + cw + U(10), (int)((float)at / most * (height - bh)), U(4), bh, COL_DIM);
+    }
+    if (*scroll > most) *scroll = (float)most;
+    C = canvas;
+    CH = canvas_h;
+    my = mouse_y;
+}
+
 int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, int max) {
     int open = d1_ui_open();
     D1Invite inv;
@@ -913,17 +938,12 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
     for (int i = 0; i < 6; i++)
         if (button_at(U(18) + i * (tw + U(6)), ty, tw, g_line + U(8), tabs[i], g_tab == i)) { g_tab = i; g_wait_bind = -1; }
     cx = U(24); cw = pw - U(48); cy = ty + g_line + U(20);
-    switch (g_tab) {
-    case 0: tab_video(); break;
-    case 1: tab_mouse(); break;
-    case 2: tab_audio(); break;
-    case 3: tab_controls(ph); break;
-    case 4: tab_overlay(); break;
-    default: tab_tester(); break;
-    }
+    int by = ph - g_line - U(24), bh = g_line + U(8);  // the bottom row
+    static void (*const draw[])(void) = {tab_video, tab_mouse, tab_audio, NULL, tab_overlay, tab_tester};
+    static float scroll[6];
+    if (draw[g_tab]) scrolled(draw[g_tab], &scroll[g_tab], by - U(16) - cy);
+    else tab_controls(ph);  // scrolls its list under its own fixed rows
     g_wheel = 0;
-    // bottom row
-    int by = ph - g_line - U(24), bh = g_line + U(8);
     fill(0, by - U(12), pw, 1, COL_LINE);
     if (button_at(U(18), by, U(170), bh, g_exit_armed ? "Click to confirm" : "Exit game", g_exit_armed)) {
         if (g_exit_armed) g_exit_request = 1;  // the main thread exits
