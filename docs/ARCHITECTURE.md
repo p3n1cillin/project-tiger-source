@@ -66,7 +66,9 @@ flowchart LR
    interactables, cinematics, squads, phase, lifetime, last incident) that the lab bot reads; off when unset.
    With `D1_DISCORD_STATUS_FILE=<path>` the responder (sign-on, orbit) and the host (the activity it serves)
    write a small JSON status (details, state, image keys, start, updated) that the emulator's Discord presence reads;
-   the launcher sets it to `${RUN}/discord-status.json`. Off when unset.
+   the launcher sets it to `${RUN}/discord-status.json`. Off when unset. On hosted servers the host answers the
+   relay server instead (`D1_DISCORD_STATUS_QUERY=1`), and the relay client writes the file on the player's PC.
+   Wording and pictures (`branding/status/`) are in `crates/d1-status`.
 
 What a run looked like, step by step, is in the dated [notes](../notes/README.md). The newest notes
 are the most accurate.

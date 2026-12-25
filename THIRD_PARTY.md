@@ -59,6 +59,12 @@ in this repository. The settings generator is project code derived from the nati
   values its scripts give (from one retail capture), reproduced in our own code and words.
   The Buried City (`act_mars_m03_penthouse`) is the exception: its steps take their values from the 2014 build's scripts (v41375, the sibling `v41375_14_07_03_1501_live` folder's penthouse and atrium), not the 56578 build's; its tasks are checked against the 56578 content export.
 
+## The mission sandbox's page (`tools/script-host/sandbox/vendor/`)
+
+- [three.js](https://github.com/mrdoob/three.js) 0.188.0 (MIT, copyright three.js authors): the module build and the
+  glTF loader of the official npm package `three`, unmodified, with its `LICENSE` beside them. Served by the sandbox's
+  own server; nothing is loaded from the internet.
+
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
 
 `d1-activity-host`'s `encounter_framework.rs`, `pvp.rs` and the data under
@@ -74,6 +80,14 @@ in this repository. The settings generator is project code derived from the nati
   (encounter titles and item hashes), labelled `community` wherever used.
 - Bungie's Destiny 1 manifest, as [DIM](https://github.com/DestinyItemManager/DIM) distributes it,
   and the mobile world database: a local input to `tools/ps4_setup/d1-activities-export.py`.
+
+## The chat's language filter (`ps4/d1-server/crates/d1-responder/src/chat.rs`)
+
+- [rustrict](https://github.com/finnbear/rustrict) 0.7.40 (MIT OR Apache-2.0, Finn Bear and contributors): the English
+  profanity filter, built into `d1-responder`.
+- [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
+  by Shutterstock, Inc. and contributors ([CC BY 4.0](ps4/fixtures/chat/words/LICENSE.txt)): the German, French, Spanish,
+  Portuguese, Italian, Polish and Dutch lists in `ps4/fixtures/chat/words/`, built into `d1-responder`.
 
 ## The one-click launcher (`tools/launcher/`)
 
@@ -107,12 +121,22 @@ experiments and emulator patches) is not part of this repository.
   refuses any other file. `bin/python/LICENSE.txt` from that zip ships beside it, and `RELEASE.txt` names the version,
   licence and source.
 
+### Shipped in the release for the item manager's /tim/ page
+
+- [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT, its contributors), the page itself:
+  `tools/tim/build.py` fetches the pinned commit, applies `tools/tim/tim.patch` (MIT) and builds static files; the
+  release carries them in `tools/item_manager/tim/`. Its submodule [destiny-icons](https://github.com/justrealmilk/destiny-icons)
+  (CC0, vector symbols) comes the same way. Both licences are copied beside the built files, and
+  `THIRD-PARTY-LICENSES.txt` there holds those of the npm packages, installed as DIM's lockfile pins them. Of DIM's
+  pictures only its own button drawings are in it, and not the web font with the game's signs. Neither project's code is
+  in this repository beyond the lines the patch quotes.
+
 ### Downloaded by the item manager at runtime (never shipped)
 
 - [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT), its archive of Bungie's final Destiny 1
   manifest (`src/data/d1/manifests/d1-manifest-base.json.gz` and `d1-manifest-strings-en.json.gz`, from a pinned DIM
   commit): on first start `tools/item_manager/manifest_fetch.py` downloads these two files, checks their pinned
-  SHA-256, and keeps them in the tester's own data folder (`%LOCALAPPDATA%/d1reimagined/item-manager/manifest`) so the
+  SHA-256, and keeps them in the tester's own data folder (`%LOCALAPPDATA%/ProjectTiger/item-manager/manifest`) so the
   page can show item names, descriptions and icon filenames. The data is Bungie's, DIM's code is MIT: neither is
   copied into this repository or a release; they are fetched on the tester's PC only.
 - Item icons come from Bungie's public site (`www.bungie.net/common/destiny_content/icons/`), one at a time when the
@@ -161,6 +185,13 @@ Unless `D1L_WEBVIEW2_SDK` or `-WebView2Sdk` supplies an existing package, the sa
 (BSD 3-clause, copyright Microsoft Corporation) into the ignored `tools/launcher/.generated/` directory.
 Its headers and static loader are used to host the UI; its `LICENSE.txt` is in that downloaded package.
 The WebView2 Evergreen Runtime is supplied by Windows, not downloaded by this build.
+
+## The mod runtime (`mods/runtime/`)
+
+- [quickjs-ng](https://github.com/quickjs-ng/quickjs) 0.19.0 (MIT; Fabrice Bellard, Charlie Gordon, Ben Noordhuis,
+  Saúl Ibarra Corretgé and contributors): the script engine that runs mods, vendored, with a few marked changes of ours, from the project's
+  official release amalgam in `mods/runtime/third_party/quickjs-ng/`, with its licence and checksums there. It is
+  compiled into whatever links the runtime.
 
 Each upstream project retains its own licence. Consult that project's licence before copying
 or redistributing its implementation; these links do not grant additional rights.

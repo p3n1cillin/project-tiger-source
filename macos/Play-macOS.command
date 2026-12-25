@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # Play-macOS.command: double-click to start Project Tiger on a Mac with an Apple chip and macOS 26 or newer.
 # A small menu around macos/d1-mac.sh: your game folder once, your tester key once, then play on our servers (the VPS).
@@ -7,10 +7,13 @@
 set +x
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 SH="$ROOT/macos/d1-mac.sh"
-CONF_DIR="$HOME/.config/d1reimagined"
+[[ -f "$SH" ]] || SH="$ROOT/d1-mac.sh"   # started from inside macos/
+# The folders under their new names (moved from the old ones once), before anything is read from them.
+FOLDERS="$(dirname "$SH")/d1-folders.sh"; [[ -f "$FOLDERS" ]] || FOLDERS="$(dirname "$SH")/../linux/d1-folders.sh"
+. "$FOLDERS"; d1_move_old_folders
+CONF_DIR="$(d1_folder "$HOME/.config/ProjectTiger" "$HOME/.config/d1reimagined")"
 CONF="$CONF_DIR/mac.env"
 KEY="$CONF_DIR/tester-key"
-[[ -f "$SH" ]] || SH="$ROOT/d1-mac.sh"   # started from inside macos/
 # A downloaded zip is quarantined; the program inside is not signed. Clear the mark on this folder (harmless when it is not set).
 xattr -dr com.apple.quarantine "$ROOT" 2>/dev/null || true
 cd "$ROOT" || exit 1

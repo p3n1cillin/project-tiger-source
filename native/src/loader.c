@@ -706,7 +706,7 @@ static void apply_patch_file(const char* path) {
 }
 // ------------------------------------------------------------------------------------------
 // Guards for crashes in the game's own code (found and documented by the Project Tiger /
-// D1 Reimagined shadPS4 fork, d1_stability.cpp, build 56578). Each replaces one instruction with
+// Project Tiger shadPS4 fork, d1_stability.cpp, build 56578). Each replaces one instruction with
 // a jump to a few bytes of code near the eboot that check the pointer first.
 static void put32(u8* p, s64 v) { s32 x = (s32)v; memcpy(p, &x, 4); }
 
@@ -1119,6 +1119,7 @@ void d1_exit_summary(int code) {
     end_within(5, code);
     show_game_crash_report();                // first: the rest may wait for a lock the fallen thread holds
     if (code < 128) d1_input_rumble_stop();  // not from a crash handler
+    if (code < 128) d1_discord_stop();
     d1_render_summary();
     StubInfo* copy = malloc(sizeof(StubInfo) * (num_stubs ? num_stubs : 1));
     memcpy(copy, stubs, sizeof(StubInfo) * num_stubs);
@@ -1391,6 +1392,7 @@ int main(int argc, char** argv) {
     d1_prompts_install();
     d1_ammo_install();
     d1_shadnet_start();
+    d1_discord_start();
     if (stub_code) {
         __builtin___clear_cache((char*)stub_code, (char*)stub_code + (size_t)num_stubs * 32);
         if (mprotect(stub_code, MAX_STUBS * 32, PROT_READ | PROT_EXEC)) die("failed to seal stub page (W^X)");

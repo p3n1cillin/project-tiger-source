@@ -1,0 +1,211 @@
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
+// SPDX-License-Identifier: GPL-2.0-or-later
+import { $, act, api, app, el, say } from "./common.js";
+import { plain } from "./draft_ops.js";
+import { initList, refreshList, drawList, showRow } from "./list.js";
+import * as map2d from "./map2d.js";
+import { dropRow, editor, markRunning, openMission, render, renderInspector, takeApart, undo } from "./strip.js";
+import { createView3d } from "./view3d.js";
+
+const view3d = createView3d($("view3d"), { drop: (key) => dropRow(key) });
+let loaded = null;
+
+const front = () => ($("view").value === "3d" && view3d ? view3d : map2d);
+app.redraw = () => front().draw();
+app.select = (key) => {
+  app.selected = key;
+  showRow(key);
+  renderInspector();
+  if (front() === view3d) view3d.focus(key);
+  else map2d.draw();
+};
+
+// ---- The right column and the top bar ---------------------------------------------------------------------------
+
+const line = (e) => el("li", {}, el("span", { className: "time", textContent: `${e.t} s` }), e.text);
+const detail = (f) => Object.entries(f).filter(([k]) => !["finding", "text", "t"].includes(k))
+  .map(([k, v]) => `${k}: ${k === "waits" ? v.map((w) => w.on).join("; ") : [v].flat().join(", ")}`).join(" | ");
+
+// The spoken lines, films and goals of the last seconds, over the view.
+function captions() {
+  const now = app.state.t ?? 0;
+  const said = app.state.timeline.filter((e) => now - e.t <= 8 && /^(line or sequence|objective (active|incoming|complete)|film)/.test(e.text)).slice(-3);
+  $("captions").replaceChildren(...said.map((e) => el("div", { textContent: `${e.t} s  ${e.text}` })));
+}
+
+function panels() {
+  const { state } = app;
+  const why = state.why ?? [];
+  $("step").textContent = state.step ? `Step ${state.step.index}: ${state.step.name}` : "No step";
+  $("waits").replaceChildren(...(why.length ? why.map((w) => el("li", {}, plain(w.on), el("small", { textContent: `${w.thread}: ${w.on}${w.rows.length ? ` | ${w.rows.join("; ")}` : ""}` })))
+    : [el("li", { textContent: "nothing" })]));
+  $("findings").replaceChildren(...state.findings.slice(-50).map((f) => el("li", {},
+    el("span", { className: "time", textContent: `${f.t} s` }), `${f.finding}: ${f.text}`, el("small", { textContent: detail(f) }))));
+  if (state.findings.length === 0) $("findings").append(el("li", { textContent: "none so far" }));
+  $("timeline").replaceChildren(...state.timeline.slice(-100).reverse().map(line));
+  captions();
+  $("play").textContent = state.playing ? "Pause" : "Play";
+  $("speed").value = state.speed ?? 1;
+  $("auto").checked = Boolean(state.auto);
+  $("fight").checked = state.fight !== false;
+  if (document.activeElement !== $("party")) $("party").value = state.party ?? 1;
+  if (document.activeElement !== $("phase")) $("phase").value = state.step?.index ?? 0;
+  if (state.world) {
+    say(`${state.world}${state.draft ? ` (draft ${state.draft})` : ""} | ${state.t} s | ${state.outcome ?? (state.playing ? "running" : "paused")}${state.standIn ? " | stand-in rows, no content export" : ""}`);
+  }
+  markRunning();
+}
+
+function height() {
+  $("height").disabled = !$("slice").checked;
+  view3d?.cut($("slice").checked ? Number($("height").value) : null);
+  app.redraw();
+}
+
+function switchView() {
+  const three = $("view").value === "3d" && Boolean(view3d);
+  $("view3d").hidden = !three;
+  $("map").hidden = three;
+  $("camera").disabled = !three;
+  app.redraw();
+}
+
+// What the 3D view lacks, in one line with the command that makes it.
+async function setup(geometry = "none") {
+  const info = (await api("/api/setup")) ?? {};
+  const world = app.state.world;
+  let text = "";
+  if (info.runtime === false) text = "The script runtime is missing, so no mission can run: build BullShcript and set D1_TIGER_DIR (docs/SANDBOX.md).";
+  else if (!world) text = "";
+  else if (!info.bundles) text = "No game data: missions run with stand-in rows and no 3D. Export your own copy (docs/SANDBOX.md), then start again with D1_BUNDLES_DIR set.";
+  else if (!app.map) text = `No map for this world. Make it: python tools/ps4_setup/d1-sandbox-map.py ${world}`;
+  else if (geometry !== "level") text = info.geometry ? `No level geometry: walk map only. Make it: ${info.geometry.replace("WORLD", world)}` : "";
+  $("nomap").textContent = text;
+  $("makemap").hidden = !(world && info.bundles && !app.map);
+}
+
+// ---- Updates --------------------------------------------------------------------------------------------------------
+
+async function load() {
+  app.map = await api("/api/map");
+  app.rows = (await api("/api/rows")) ?? [];
+  app.ticked.clear();
+  app.selected = null;
+  $("phase").replaceChildren(...app.state.phases.map((name, i) => el("option", { value: i, textContent: `${i}. ${name}` })));
+  map2d.reset();
+  if (app.state.world) $("world").value = app.state.world;
+  drawList();
+  panels();
+  await setup(view3d ? await view3d.load() : "none");
+  const { world, draft } = app.state;
+  const shown = editor.mission?.draft;
+  if (world && (shown?.world !== world || Boolean(draft) !== editor.editing || (draft && shown.name !== draft))) await openMission(world, draft ?? undefined);
+  else render();
+  app.redraw();
+}
+
+let pending = false;
+function refresh() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => {
+    pending = false;
+    panels();
+    refreshList();
+    app.redraw();
+  });
+}
+
+new EventSource("/api/events").onmessage = (message) => {
+  const event = JSON.parse(message.data);
+  if (event.type === "state") {
+    const id = `${event.world} ${event.run} ${event.draft}`;
+    app.state = { rows: {}, phases: [], findings: [], timeline: [], ...event };
+    if (id !== loaded && event.world) {
+      loaded = id;
+      load();
+    } else refresh();
+    return;
+  }
+  const { state } = app;
+  if (event.type === "row") {
+    if (event.key === "player") {
+      if (state.player) state.player.p = event.state.p;
+    } else if (event.state) state.rows[event.key] = event.state;
+    else delete state.rows[event.key];
+  } else if (event.type === "log") state.timeline.push(event);
+  else return;
+  state.t = event.t;
+  refresh();
+};
+
+async function drafts() {
+  const list = (await api("/api/drafts")) ?? [];
+  $("drafts").replaceChildren(el("option", { value: "", textContent: "Open draft..." }), ...list.map((d) => el("option", { value: d.name, textContent: `${d.name} (${d.world})` })));
+}
+
+$("open").onclick = () => api("/api/open", { world: $("world").value });
+$("play").onclick = () => act(app.state.playing ? "pause" : "play");
+$("speed").onchange = () => act("speed", { x: Number($("speed").value) });
+for (const b of document.querySelectorAll("[data-advance]")) b.onclick = () => act("advance", { seconds: Number(b.dataset.advance) });
+$("restart").onclick = () => act("restart");
+$("auto").onchange = () => act("auto", { on: $("auto").checked });
+$("fight").onchange = () => act("fight", { on: $("fight").checked });
+$("party").onchange = () => act("party", { count: Number($("party").value) });
+$("wipe").onclick = () => act("wipe");
+$("phase").onchange = () => act("phase", { index: Number($("phase").value) });
+$("copy").onclick = async () => {
+  await navigator.clipboard.writeText(app.state.findings.map((f) => JSON.stringify({ world: app.state.world, ...f })).join("\n"));
+  say(`${app.state.findings.length} findings copied`);
+};
+$("view").onchange = switchView;
+$("camera").onchange = () => view3d.setMode($("camera").value);
+$("slice").onchange = height;
+$("height").oninput = height;
+$("centre").onclick = () => (front() === view3d ? view3d.frame() : map2d.centre());
+$("makemap").onclick = async () => {
+  say("making the map from your game data; this takes a few minutes...");
+  if (await api("/api/make", { world: app.state.world })) await act("restart");
+};
+$("takeapart").onclick = async () => {
+  const name = window.prompt("Name of the draft (a-z, 0-9, -)", `${app.state.world}-edit`.replaceAll("_", "-").slice(0, 32));
+  if (!name || !(await takeApart(name))) return;
+  await drafts();
+  await api("/api/open", { draft: name });
+};
+$("drafts").onchange = async () => {
+  const name = $("drafts").value;
+  if (!name) return;
+  say("opening the draft...");
+  if (await api("/api/open", { draft: name })) await openMission(undefined, name);
+};
+$("playdraft").onclick = async () => {
+  if (await api("/api/open", { draft: editor.mission.draft.name })) act("play");
+};
+$("export").onclick = async () => {
+  const answer = await api("/api/export", { draft: editor.mission.draft.name });
+  if (answer) window.alert(`Exported as the mod "${answer.mod}" to\n${answer.folder}`);
+};
+$("undo").onclick = () => undo();
+$("redo").onclick = () => undo(true);
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+  if (e.key === "z") undo(e.shiftKey);
+  else if (e.key === "y") undo(true);
+  else return;
+  e.preventDefault();
+});
+
+initList();
+if (!view3d) {
+  $("view").value = "map";
+  $("view").disabled = true;
+}
+switchView();
+render();
+setup();
+drafts();
+api("/api/worlds").then((worlds) => {
+  $("world").replaceChildren(...(worlds ?? []).map((w) => el("option", { value: w.world, textContent: `${w.name} (${w.world})${w.map ? "" : ", no map"}` })));
+  if (app.state.world) $("world").value = app.state.world;
+});

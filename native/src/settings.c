@@ -75,6 +75,12 @@ const D1Action d1_actions[D1_NACT] = {
     {"Sword light attack",  "light_attack",                      B_R1,          0,      0, {D1_BIND_LMB, 0}, SWD, {D1_KEY_FIRE, D1_KEY_FIRE}},   // Left Mouse Button
     {"Sword heavy attack",  "heavy_attack",                      B_R2,          0,      0, {D1_BIND_RMB, 0}, SWD, {D1_KEY_AIM, D1_KEY_AIM}},   // Right Mouse Button
     {"Sword block",         "block",                             B_L2,          0,      0, {6, 0}, SWD, {D1_KEY_MELEE, D1_KEY_MELEE}},             // C
+    {"Teleport forward (Test servers)",     NULL,                0,             0,      0, {58, 0}, D1_CTX_HOT},      // F1
+    {"Settings panel",                      NULL,                0,             0,      0, {67, 0}, D1_CTX_HOT},      // F10
+    {"Fullscreen",                          NULL,                0,             0,      0, {68, 0}, D1_CTX_HOT},      // F11
+    {"Screenshot",                          NULL,                0,             0,      0, {69, 0}, D1_CTX_HOT},      // F12
+    {"Join fireteam invitation (hold)",     NULL,                0,             0,      0, {28, 0}, D1_CTX_HOT},      // Y
+    {"Ignore fireteam invitation",          NULL,                0,             0,      0, {17, 0}, D1_CTX_HOT},      // N
 };
 #undef GUN
 #undef FOOT
@@ -97,6 +103,28 @@ int d1_key_moves(u16 code) {
         if (code && (g_set.keys[m][0] == code || g_set.keys[m][1] == code)) return 1;
     return 0;
 }
+// A keyboard key (SDL scancodes 4..231), or mouse 4 / 5: the left, right and middle buttons and the wheel would take
+// the clicks, and Escape closes the panel
+static int hotkey_code_ok(u16 code) { return !code || (code >= 4 && code <= 231 && code != 41) || code == D1_BIND_MB4 || code == D1_BIND_MB5; }
+// The panel always has a key, or nobody could get back into it: F10 again, taken from any other shortcut.
+static void keep_panel_key(void) {
+    for (int a = D1_KEY_TELEPORT; a < D1_NACT; a++)
+        for (int k = 0; k < 2; k++)
+            if (!hotkey_code_ok(g_set.keys[a][k])) g_set.keys[a][k] = 0;
+    if (g_set.keys[D1_KEY_PANEL][0] || g_set.keys[D1_KEY_PANEL][1]) return;
+    for (int a = D1_KEY_TELEPORT; a < D1_NACT; a++)
+        for (int k = 0; k < 2; k++)
+            if (g_set.keys[a][k] == d1_actions[D1_KEY_PANEL].def[0]) g_set.keys[a][k] = 0;
+    g_set.keys[D1_KEY_PANEL][0] = d1_actions[D1_KEY_PANEL].def[0];
+}
+int d1_hotkey(u16 code, int teleport_on) {
+    static const u8 order[] = {D1_KEY_PANEL, D1_KEY_TELEPORT, D1_KEY_FULLSCREEN, D1_KEY_SCREENSHOT};  // the panel first
+    for (unsigned i = 0; code && i < sizeof order; i++) {
+        if (order[i] == D1_KEY_TELEPORT && !teleport_on) continue;
+        if (g_set.keys[order[i]][0] == code || g_set.keys[order[i]][1] == code) return order[i];
+    }
+    return -1;
+}
 void d1_keys_follow(void) {
     for (int a = 0; a < D1_NACT; a++) {
         if (!(g_set.follow >> a & 1)) continue;
@@ -108,12 +136,16 @@ void d1_keys_follow(void) {
             if (src != D1_KEY_LEFT && src != D1_KEY_RIGHT && d1_key_moves(code)) code = 0;
             // nor is a default of its own (the horn's H) that anything else live on a vehicle has
             for (int i = 0; !src && code && i < D1_NACT; i++)
-                if (i != a && d1_actions[i].ctx != D1_CTX_SWORD && (g_set.keys[i][0] == code || g_set.keys[i][1] == code)) code = 0;
+                if (i != a && d1_actions[i].ctx != D1_CTX_SWORD && d1_actions[i].ctx != D1_CTX_HOT && (g_set.keys[i][0] == code || g_set.keys[i][1] == code)) code = 0;
             g_set.keys[a][k] = code;
         }
     }
 }
 void d1_keys_bind(int a, int slot, u16 code) {
+    if ((d1_actions[a].ctx & D1_CTX_HOT) && code && !hotkey_code_ok(code)) return;
+    // another shortcut can't have F10 while it is the panel's only key
+    const u16 f10 = d1_actions[D1_KEY_PANEL].def[0], *panel = g_set.keys[D1_KEY_PANEL];
+    if (code == f10 && a != D1_KEY_PANEL && (d1_actions[a].ctx & D1_CTX_HOT) && (!panel[0] || panel[0] == f10) && (!panel[1] || panel[1] == f10)) return;
     g_set.follow &= ~(1ull << a);
     if (!code) g_set.keys[a][slot] = 0;
     // A bind moves here from the actions live at the same time: first from the player's own, then, once the
@@ -132,6 +164,7 @@ void d1_keys_bind(int a, int slot, u16 code) {
         d1_keys_follow();
     }
     d1_keys_follow();
+    keep_panel_key();
 }
 // Pad buttons that can be left without a keyboard key. In menus the left and right mouse buttons
 // are Select and Inspect, so L2 ("Show Damage Types") and R2 get Z and X there unless Aim and Fire
@@ -430,7 +463,7 @@ int d1_cvars_poll_reload(void) {
 }
 
 static void write_cvar_line(FILE* f, const char* indent, int act) {
-    if (g_set.follow >> act & 1) return;  // not the player's: no line, so it goes on following
+    if (!d1_actions[act].cvar || (g_set.follow >> act & 1)) return;  // a shortcut; or not the player's: no line, so it goes on following
     char k0[24], k1[24];
     snprintf(k0, sizeof k0, "%s", d1_cvar_key_token(g_set.keys[act][0]));
     snprintf(k1, sizeof k1, "%s", d1_cvar_key_token(g_set.keys[act][1]));
@@ -568,13 +601,15 @@ static int legacy_key_taken(u16 sc, int exclude_act) {
 
 // The settings both the launcher's environment and F10 set (d1_env_value). settings.ini has the value in force,
 // "env.<name>": the launcher's at the last start ("-": none), and "was.<name>": the value before the launcher's.
-enum { E_FPS, E_FPS_GUARD, E_INTERP, E_FSR, E_FSR_SHARP, E_LOOK, E_ADS, E_INVERT, E_MOUSE, E_STATS, E_PROMPTS, E_FULLSCREEN, E_N };
+enum { E_FPS, E_FPS_GUARD, E_INTERP, E_PACE, E_MOUSE_REFRESH, E_FSR, E_FSR_SHARP, E_LOOK, E_ADS, E_INVERT, E_MOUSE, E_STATS, E_PROMPTS, E_FULLSCREEN, E_N };
 static const struct { const char *name, *env, *env2; size_t at; int real; } k_env[E_N] = {
 #define F(f) offsetof(D1Settings, f)
     [E_FPS] = {"fps", "D1_FPS", NULL, F(fps), 0},
     [E_FPS_GUARD] = {"fps_guard", "D1_FPS_GUARD", NULL, F(fps_guard), 0},
     // Its own name: the launcher sets D1_INTERP=1 for the emulator, and the port gets the same environment.
     [E_INTERP] = {"interp", "D1_NATIVE_INTERP", NULL, F(interp), 0},
+    [E_PACE] = {"pace", "D1_PRESENT_PACE", NULL, F(pace), 0},
+    [E_MOUSE_REFRESH] = {"mouse_refresh", "D1_MOUSE_REFRESH", NULL, F(mouse_refresh), 0},
     [E_FSR] = {"fsr", "D1_FSR", NULL, F(fsr), 0},
     [E_FSR_SHARP] = {"fsr_sharpness", "D1_FSR_SHARPNESS", NULL, F(fsr_sharp), 1},
     [E_LOOK] = {"look_sensitivity", "D1_MOUSE_LOOK_SENS", "D1_MOUSE_SENS", F(look_sens), 1},
@@ -600,6 +635,8 @@ static float from_env(int i, const char* e, float was) {
     switch (i) {
     case E_FPS: return (float)atoi(e);
     case E_FPS_GUARD: return *e == '2' ? 2 : (float)on;
+    case E_PACE: return *e >= '1' && *e <= '3' && !e[1] ? (float)(*e - '0') : 0;
+    case E_MOUSE_REFRESH: return !strcmp(e, "1");
     case E_FSR_SHARP: case E_LOOK: case E_ADS: return (float)atof(e);
     case E_STATS: return !on ? 0 : was ? was : 2;
     // off is the controller's buttons; on is the choice made in F10 (or, when that was the controller, the last used)
@@ -617,6 +654,7 @@ void d1_settings_load(void) {
     g_keys_newer = 0;
     g_set.fps = 60;
     g_set.fps_guard = 1;
+    g_set.pace = g_set.mouse_refresh = 0;
     g_set.fullscreen = -1;
     g_set.teleport_distance = 8;
     g_set.resolution = 1080;
@@ -649,6 +687,8 @@ void d1_settings_load(void) {
             if (!strcmp(k, "fps")) { g_set.fps = atoi(v); have_fps = 1; }
             else if (!strcmp(k, "fps_guard")) g_set.fps_guard = atoi(v);
             else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
+            else if (!strcmp(k, "pace") && v[0] >= '0' && v[0] <= '3' && v[1] <= ' ') g_set.pace = v[0] - '0';
+            else if (!strcmp(k, "mouse_refresh")) g_set.mouse_refresh = atoi(v) != 0;
             else if (!strcmp(k, "fullscreen") && (v[0] == '0' || v[0] == '1')) g_set.fullscreen = v[0] - '0';
             else if (!strcmp(k, "teleport_distance")) g_set.teleport_distance = (float)atof(v);
             else if (!strcmp(k, "resolution")) g_set.resolution = atoi(v);
@@ -741,6 +781,7 @@ void d1_settings_load(void) {
             d1_cvars_save(cp);
     }
     d1_keys_follow();
+    keep_panel_key();
     if (!g_keys_newer) note_saved_keys();
     if (!have_fps) g_set.fps = -1;  // -1: default to patch rate; 0: uncapped
     // the environment's (the launcher's) values win when new
@@ -803,6 +844,7 @@ static void write_ini(void) {
     if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
     if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
     if (g_set.interp) fprintf(f, "interp = 1\n");
+    fprintf(f, "pace = %d\nmouse_refresh = %d\n", g_set.pace, g_set.mouse_refresh);
     fprintf(f, "teleport_distance = %.3f\nresolution = %d\n", g_set.teleport_distance, g_set.resolution);
     fprintf(f, "fps_guard = %d\nfsr = %d\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, g_set.fsr_sharp, g_set.fov);
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,

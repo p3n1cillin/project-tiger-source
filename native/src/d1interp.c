@@ -618,10 +618,6 @@ static void on_cloth_tick(float* x) {
     set_xmm0(x, d1_cloth_step(stock, tick));
 }
 
-static int mouse_refresh_enabled(const char* env, int supported) {
-    return supported && env && !strcmp(env, "1");
-}
-
 // ------------------------------------------------------------------------------------------
 // Adaptive late extraction. Extraction, rendering and GNM submit can all run
 // ahead of one another; the handoffs use exact guest object identities.
@@ -2069,8 +2065,7 @@ int d1_interp_boot(void) {
     d1_log("[interp] UI backdrop layers: %s", layers_ok ? "per render frame" : "stock");
     const char* ll = getenv("D1_LATE_LATCH");
     g_late_latch_on = g_interp_on && !(ll && *ll == '0');
-    g_mouse_refresh = mouse_refresh_enabled(getenv("D1_MOUSE_REFRESH"),
-        g_late_latch_on && g_phase2_fp_ok);
+    g_mouse_refresh = g_set.mouse_refresh && g_late_latch_on && g_phase2_fp_ok;
     d1_log("[interp] mouse refresh at FP view switch: %s", g_mouse_refresh ? "capped only" : "off");
 #ifdef __linux__
     // Every hook below is written only when something that needs it is switched on.

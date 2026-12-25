@@ -1129,6 +1129,24 @@ impl Store {
         }
     }
 
+    /// Encode every held item that is still the raw struct ([`is_raw_element`]), of every character: the client drops
+    /// the connection at sign-on on one. A reward for a full bucket used to stay raw. Returns how many were encoded;
+    /// one that does not encode is logged and stays (it is not served, [`is_raw_element`]).
+    pub fn encode_raw_items(&mut self, encode: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>) -> usize {
+        let mut done = 0;
+        for i in self.record.characters.values_mut().flat_map(|c| c.items.iter_mut()).filter(|i| is_raw_element(i.soid, &i.element)) {
+            match encode(&i.element) {
+                Ok(e) if !e.is_empty() => {
+                    i.element = e;
+                    done += 1;
+                }
+                Ok(_) => tracing::warn!("      ⛔ item {:#x}: its raw element encoded to nothing; not served", i.soid),
+                Err(e) => tracing::warn!("      ⛔ item {:#x}: its raw element did not encode ({e:#}); not served", i.soid),
+            }
+        }
+        done
+    }
+
     pub fn remove_item(&mut self, soid: u64) {
         self.chr_mut().items.retain(|i| i.soid != soid);
     }
@@ -2147,13 +2165,45 @@ pub struct Config {
     pub control: Option<PathBuf>,
 }
 
-/// Where the store lives when `D1_STORE_DIR` is unset: `%LOCALAPPDATA%\d1reimagined\player-store`,
-/// else `$HOME/.d1reimagined/player-store` (never the repository).
+/// Where the store lives when `D1_STORE_DIR` is unset: `%LOCALAPPDATA%\ProjectTiger\player-store`,
+/// else `$HOME/.project-tiger/player-store` (never the repository).
 pub fn default_dir() -> PathBuf {
-    match std::env::var_os("LOCALAPPDATA") {
-        Some(d) => PathBuf::from(d).join("d1reimagined").join("player-store"),
-        None => PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".d1reimagined").join("player-store"),
-    }
+    default_dir_from(std::env::var_os("LOCALAPPDATA"), std::env::var_os("HOME"))
+}
+
+/// The folder of the new name if it can be opened, else the old name's if anything is there (also a link that leads nowhere today,
+/// unless it is our own, to the new name), else the new one (as d1paths.py user_folder; tests/folder_states.txt).
+pub(crate) fn default_dir_from(
+    local: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+) -> PathBuf {
+    let (base, new, old) = match local {
+        Some(d) => (PathBuf::from(d), "ProjectTiger", "d1reimagined"),
+        None => (
+            PathBuf::from(home.unwrap_or_else(|| ".".into())),
+            ".project-tiger",
+            ".d1reimagined",
+        ),
+    };
+    let (new, old) = (base.join(new), base.join(old));
+    // "Cannot tell" counts as there.
+    let there = !matches!(std::fs::symlink_metadata(&old), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
+    let ours = std::fs::read_link(&old).is_ok_and(|to| {
+        let to = to.to_string_lossy();
+        let to = to.strip_prefix(r"\\?\").unwrap_or(&to);
+        let new = new.to_string_lossy();
+        if cfg!(windows) {
+            to.eq_ignore_ascii_case(&new)
+        } else {
+            to == new
+        }
+    });
+    let folder = if std::fs::read_dir(&new).is_ok() || !there || ours {
+        new
+    } else {
+        old
+    };
+    folder.join("player-store")
 }
 
 impl Config {
@@ -2227,6 +2277,10 @@ fn global() -> Option<&'static Mutex<Store>> {
                 s.equip_held_emblem_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-emblem")));
                 s.clear_light_override_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-light")));
                 let template = std::env::var_os("D1_VENDOR_ITEM_TEMPLATE").and_then(|p| std::fs::read(p).ok());
+                let raw = s.encode_raw_items(encode_item);
+                if raw > 0 {
+                    tracing::warn!("      💾 {raw} item(s) stored raw are encoded");
+                }
                 s.match_items_to_profile_at_signon(
                     |p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-items-profile")),
                     |e| crate::vendor::decode_object(&oracle, "0x80801732", e, &crate::vendor::unique_name("signon-item-in")),
@@ -2379,6 +2433,14 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
             if light || slots {
                 if let Err(e) = reencode(&mut s) {
                     tracing::warn!("      ⛔ player store: re-encoding '{player}' after the sign-on edits failed ({e:#}); serving the last encoding");
+                }
+            }
+            let raw = s.encode_raw_items(encode_item);
+            if raw > 0 {
+                let what = format!("{raw} item(s) stored raw are encoded");
+                tracing::warn!("      💾 player store: '{player}': {what}");
+                if let Err(e) = s.save(&what) {
+                    tracing::warn!("      ⛔ player store: {e}");
                 }
             }
             if s.record.player != player {
@@ -6783,6 +6845,9 @@ pub enum Command {
     /// `give HASH [QTY]`: any item, by its manifest hash, into the character's inventory at no
     /// cost, delivered as a purchase is (`vendors::purchase::give`, `vendor::give_item`).
     Give(u32, u32),
+    /// `transfer 0xINSTANCE to-vault|from-vault` or `transfer CONTENT to-vault|from-vault [QTY]` (a stack; all of it
+    /// without QTY): between the character and the vault, by the rules of the game's own 405 (`vendor::transfer_item`).
+    Transfer { instance: u64, content: u16, dir: crate::inventory_ops::Direction, quantity: u32 },
     /// `objective ITEM_HASH SLOT VALUE`: a held bounty's or quest step's objective SLOT set to VALUE
     /// (absolute) and that item pushed (`investment::bounties::set_objective`, #1228).
     Objective(u32, usize, u32),
@@ -6907,6 +6972,24 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             anyhow::ensure!((1..=cap).contains(&quantity), "{line:?}: QTY is 1 to {cap}");
             Command::Give(hash, quantity)
         }
+        Some("transfer") => {
+            use crate::inventory_ops::Direction;
+            let [_, what, dir, rest @ ..] = f.as_slice() else { anyhow::bail!("{line:?}: transfer takes 0xINSTANCE|CONTENT to-vault|from-vault [QTY]") };
+            let (instance, content) = match what.strip_prefix("0x") {
+                Some(h) => (u64::from_str_radix(h, 16).ok().filter(|&i| i != 0), 0),
+                None => (Some(0), what.parse::<u16>().map_err(|e| anyhow::anyhow!("{line:?}: {what}: {e}"))?),
+            };
+            let instance = instance.ok_or_else(|| anyhow::anyhow!("{line:?}: {what:?} is not an instance"))?;
+            let dir = match *dir {
+                "to-vault" => Direction::ToVault,
+                "from-vault" => Direction::FromVault,
+                _ => anyhow::bail!("{line:?}: the direction is to-vault or from-vault"),
+            };
+            anyhow::ensure!(rest.len() <= usize::from(instance == 0), "{line:?}: only a stack takes a QTY, and one");
+            let quantity = if rest.is_empty() { 0 } else { num(3)? };
+            anyhow::ensure!(rest.is_empty() || quantity > 0, "{line:?}: QTY is at least 1");
+            Command::Transfer { instance, content, dir, quantity }
+        }
         Some("objective") => {
             anyhow::ensure!(f.len() == 4, "{line:?}: objective takes ITEM_HASH SLOT VALUE");
             let hash = f[1].strip_prefix("0x").map_or_else(|| f[1].parse::<u32>().ok(), |h| u32::from_str_radix(h, 16).ok())
@@ -6926,7 +7009,7 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             }
             Command::Unlock { add, clear }
         }
-        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, objective, set-xp, subclass-xp, account-stack, talent)"),
+        _ => anyhow::bail!("{line:?}: not a store command (activity, xp, complete, checkpoint, clear-checkpoint, lockout, grant, handoff, completed, started, ended, reputation, unlock, give, transfer, objective, set-xp, subclass-xp, account-stack, talent)"),
     })
 }
 
@@ -7117,6 +7200,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             }
             return Ok(what);
         }
+        Command::Transfer { instance, content, dir, quantity } => return crate::vendor::transfer_item(*instance, *content, *dir, *quantity),
         Command::Objective(hash, slot, value) => return run_objective(m, *hash, *slot, *value),
         Command::SubclassXp(n) => return set_subclass_xp(*n),
         Command::Talent(soid, node) => {
@@ -7626,6 +7710,7 @@ fn run_claim(claim: &d1_bap::loot::LootClaim) -> anyhow::Result<String> {
                 }
             }
         }
+        s.encode_raw_items(encode_item); // what found no free slot is kept too
         s.save(&what)?;
         (what, items.into_iter().map(|(soid, _)| soid).collect::<Vec<_>>())
     };
@@ -7858,12 +7943,19 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         let before = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
         let index = remote::ResponderIndex::from_slots(&before.0);
         let class = u32::from(guardian_class(s.chr().profile_object.as_deref()).unwrap_or(0));
-        let summary = remote::execute_with(&mut *s, g, &index, class, crate::mp::enabled(), template.as_deref())?;
+        let summary = match remote::execute_with(&mut *s, g, &index, class, crate::mp::enabled(), template.as_deref()) {
+            Ok(summary) => summary,
+            Err(e) => {
+                s.encode_raw_items(encode_item); // what it put before it failed
+                return Err(e);
+            }
+        };
         // Encoded before the turn goes: after it, the store's element is the only one written.
         let delivered: Vec<(u64, Vec<u8>)> = summary.delivered.iter()
             .filter_map(|id| s.chr().items.iter().find(|i| i.soid == *id).map(|i| (i.soid, i.element.clone())))
             .collect();
         let items = put_encoded(&mut s, &delivered, "rewards");
+        s.encode_raw_items(encode_item); // what found no free slot is kept too
         note_granted(g, &delivered);
         s.save(&format!("rewards: {}", summary.line))?;
         let after = (s.record.account.slots.clone(), s.record.account.slot_instances.clone());
@@ -7922,6 +8014,11 @@ pub fn completion_index(g: &crate::rewards::remote::GrantCommand) -> Option<u16>
         return None;
     }
     crate::tables::tables().activities.values().find(|a| a.hash == g.activity_hash).map(|a| a.index)
+}
+
+/// Whether an item's stored element is the raw struct (its own instance id first, little-endian) and not the client codec's bytes.
+pub fn is_raw_element(soid: u64, element: &[u8]) -> bool {
+    element.len() == crate::rewards::item_instance::ELEMENT_BYTES && element[..8] == soid.to_le_bytes()
 }
 
 /// An item's element as the client's codec writes it, only if the codec also reads it back.
@@ -10078,6 +10175,20 @@ mod tests {
     }
 
     #[test]
+    fn transfer_parses_an_instance_or_a_stack_and_a_direction() {
+        use crate::inventory_ops::Direction::{FromVault, ToVault};
+        let (instance, content) = (0xd100_0000_0001_003a, 718);
+        assert_eq!(parse_command("transfer 0xd10000000001003a to-vault").unwrap(), Command::Transfer { instance, content: 0, dir: ToVault, quantity: 0 });
+        assert_eq!(parse_command("transfer 718 from-vault").unwrap(), Command::Transfer { instance: 0, content, dir: FromVault, quantity: 0 });
+        assert_eq!(parse_command("transfer 718 to-vault 5").unwrap(), Command::Transfer { instance: 0, content, dir: ToVault, quantity: 5 });
+        assert!(matches!(parse_command("as 0xD100000000000101 transfer 718 to-vault").unwrap(), Command::As(..)));
+        for bad in ["transfer", "transfer 718", "transfer 718 vault", "transfer 70000 to-vault", "transfer 0x0 to-vault", "transfer 0xzz to-vault",
+                    "transfer 0xd1 to-vault 2", "transfer 718 to-vault 0", "transfer 718 to-vault 1 2"] {
+            assert!(parse_command(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
     fn give_parses_a_hash_and_a_quantity() {
         assert_eq!(parse_command("give 0x1cba8a98").unwrap(), Command::Give(0x1cba_8a98, 1));
         assert_eq!(parse_command("give 482 3").unwrap(), Command::Give(482, 3));
@@ -10766,6 +10877,26 @@ mod tests {
             w = w << 1 | u64::from(hay[bit / 8] >> (7 - bit % 8) & 1);
             bit >= 63 && w == id
         }) || hay.windows(8).any(|x| x == id.to_le_bytes())
+    }
+
+    /// Error porcupine: a reward for a full bucket stayed the raw struct, and the client dropped the next sign-on.
+    #[test]
+    fn a_raw_item_is_encoded_and_nothing_else_is_touched() {
+        let raw = |soid: u64| {
+            let mut e = vec![0u8; crate::rewards::item_instance::ELEMENT_BYTES];
+            e[..8].copy_from_slice(&soid.to_le_bytes());
+            e
+        };
+        let d = tempdir("raw-item");
+        let mut s = Store::open(&d.0, ACCT, CHR, PROF, &Sources::default()).unwrap();
+        s.put_item(1, &raw(1));
+        s.put_item(2, &[0xE8; 171]);
+        s.put_item(3, &raw(4)); // as long, but not this item's struct
+        assert_eq!(s.encode_raw_items(|_| anyhow::bail!("no codec")), 0);
+        assert_eq!(s.chr().items[0].element, raw(1), "kept when it cannot be encoded");
+        assert_eq!(s.encode_raw_items(|e| Ok(e[..171].to_vec())), 1);
+        assert_eq!(s.chr().items.iter().map(|i| i.element.len()).collect::<Vec<_>>(), [171, 171, 184]);
+        assert_eq!(s.encode_raw_items(|_| panic!("nothing left to encode")), 0);
     }
 
     #[test]

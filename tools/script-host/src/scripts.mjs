@@ -10,6 +10,8 @@
 // read from D1_SCRIPTS_DIR at run time and nothing derived from them is
 // written to disk or to this repository. Only names and counts leave here.
 
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import {
   BINDER_EXTRA_ROWS,
   BINDER_PLAYER_ROWS,
@@ -36,6 +38,10 @@ export function scriptsDirFromEnv(env = process.env, activity = undefined) {
       }
     }
   }
+  // A main folder that holds a folder per world (ps4/scripts/56578): only the activity's own. Two worlds may script the
+  // same bundle (the Cosmodrome's patrol and Restoration do), and in one set only one of the two scripts would run.
+  const own = activity && env.D1_SCRIPTS_DIR && join(env.D1_SCRIPTS_DIR, activity);
+  if (own && existsSync(join(own, "es"))) return own;
   return env.D1_SCRIPTS_DIR || undefined;
 }
 

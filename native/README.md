@@ -23,7 +23,7 @@ Tiger's servers, Our servers or This PC) through its own Vulkan renderer: the ga
 shaders are translated to SPIR-V, textures are untiled and uploaded, and the picture can be
 upscaled with FSR 1. Sound plays through SDL3. The game runs at 30 or 60 Hz (with fixes for
 recoil, jumping and the ground probes at 60), keyboard and mouse work alongside a controller, and
-F10 opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
+F10 (unless you changed it) opens a settings panel. Interpolated rendering (simulate at 30 Hz, draw faster) is there but off
 by default. F10 > Video raises the render size to 1440p or 4K (4K is not tried yet).
 
 On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions on the Test server (22 Dec). The Windows launcher runs it with Settings >
@@ -31,7 +31,7 @@ On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions o
 `libssl-3.dll` and `libcrypto-3.dll`); it takes the emulator's `-p PATCH -g eboot.bin` command line and logs to `user/log/shad_log.txt`.
 The Linux launcher (`linux/d1-launcher.py`) has the same toggle when the source has this `native/` folder: Settings >
 "Run without the emulator (experimental)" (`D1_LAUNCHER_NATIVE=1`). On Our servers and the Test server, Play then builds d1native
-(`make d1native`, only what changed; the first time can take a minute; the output is in `~/.local/share/D1Reimagined/d1native-build.log`)
+(`make d1native`, only what changed; the first time can take a minute; the output is in `~/.local/share/ProjectTiger/data/d1native-build.log`)
 and starts it through `d1native-emu.sh` with the 60 Hz client patch. It uses the lab network (the Network step), not a contained one: only the names in
 `tools/ps4_setup/d1-hosts.txt` are redirected, and nothing else is blocked. The setting does not change what `native/Play-Native.sh` runs.
 This PC always uses the emulator. `native/Play-Native.sh` is the separate native launcher.
@@ -107,7 +107,7 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 1. Set up Project Tiger's Linux side as usual (`linux/d1-linux.sh`, its `linux.env`, the 60 Hz
    lab-orbit patch if you want 60 fps).
 2. `make` in this folder (or let `d1native-emu.sh` build it on the first start).
-3. Point the script at d1native instead of shadPS4, in `~/.config/d1reimagined/linux.env`:
+3. Point the script at d1native instead of shadPS4, in `~/.config/ProjectTiger/linux.env`:
 
    ```
    D1_EMU_BIN=/path/to/project-tiger-source/native/d1native-emu.sh
@@ -121,8 +121,8 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 
 4. Start as usual: `linux/d1-linux.sh hosted orbit` (Our servers) or `linux/d1-linux.sh run`
    (This PC). The log is the run folder's `emulator.log`.
-5. In game: F10 settings (frame rate, FSR, mouse, keys, overlay, tester tools), F11 fullscreen,
-   F9 test teleport (Test servers only), F12 screenshot
+5. In game, by default: F10 settings (frame rate, FSR, mouse, keys, overlay, tester tools), F11 fullscreen,
+   F1 test teleport (Test servers only), F12 screenshot
    (saved in `screenshots` in the game's user folder).
 
 Or use the launcher: `./Play-Native.sh` (next section) does all of this from a window.
@@ -138,17 +138,17 @@ release updates. What's different:
 - **The game is d1native.** The servers, relay, patches and start script come from a Project
   Tiger release (or source checkout) on this PC. The launcher finds the newest one by itself, or
   you choose it on the Setup page. It runs that release's own `linux/d1-linux.sh`, copied to
-  `~/.local/share/D1Reimagined/native/d1-linux-native.sh` with d1native set as the emulator.
+  `~/.local/share/ProjectTiger/data/native/d1-linux-native.sh` with d1native set as the emulator.
   The copy is made again at each start, so it follows release updates. You can also run it from
   a terminal (`d1-linux-native.sh hosted orbit`).
 - **Setup** has a **Build d1native** step (gcc and make, plus SDL3, Vulkan and OpenSSL at run
   time) instead of the emulator's settings.
 - **Settings > Display / Controls** edit d1native's own `~/.local/share/d1native/settings.ini`
-  (the same file as the in-game F10 panel; KBM keybindings are also stored in Destiny 2
+  (the same file as the in-game settings panel, F10 unless you changed it; KBM keybindings are also stored in Destiny 2
   `~/.local/share/d1native/cvars.xml` format). A previous `D1N_FULLSCREEN` choice in
   `native.env` remains the fallback until you save a window mode. The shadPS4 fork's settings in `linux.env` are left
   alone for the original launcher, and aren't passed to d1native.
-- The launcher selects the 60 Hz clock patch. F10 sets the frame rate.
+- The launcher selects the 60 Hz clock patch. The settings panel sets the frame rate.
 - The server's client knobs (switches for the shadPS4 fork) are off, and **Send report** is gone,
   because d1native's problems aren't the project's. Copy report still works.
 - **Update** updates the Project Tiger release folder (servers, relay, patches); d1native isn't
@@ -178,7 +178,7 @@ make clean && make NAMES=/path/to/project-tiger-shadps4/src/core/aerolib/aerolib
 - If the update and the base game are in separate folders, point the argument at the
   update folder and set `D1_BASE=/path/to/base/folder`. Files that are missing from the
   update are then read from the base folder, including `sce_module/`.
-- Writable data goes to `~/.local/share/d1native/` (`/data`, `/temp0`, `/download0`,
+- Writable data goes to the user dir, `~/.local/share/d1native/` (on Windows `%LOCALAPPDATA%\d1native\`) (`/data`, `/temp0`, `/download0`,
   saves). You can pass a different folder as the second argument.
 
 Useful environment variables:
@@ -261,7 +261,23 @@ the two dodges). Your other keys keep doing what
 they do on foot unless a row above has them there: R still leaves a vehicle when held, Q and C still dodge on one,
 and on an armed vehicle Sprint stays L3.
 
-**F10** opens the settings panel (keys and mouse go to the panel while it is open):
+**Shortcuts** are keys too, changed in the same place (F10 > Controls > Shortcuts) and saved in `settings.ini`:
+
+| shortcut | default |
+|---|---|
+| Teleport forward (Test servers) | F1 |
+| Settings panel | F10 |
+| Fullscreen | F11 |
+| Screenshot | F12 |
+| Join fireteam invitation (hold) | Y |
+| Ignore fireteam invitation | N |
+
+A shortcut takes two keys, of the keyboard or mouse 4 / 5 (not Esc). The first four do only the shortcut, even if a
+game action has the key too; a key moves only from another shortcut. So F1 is the teleport on the Test servers, where
+I still opens the character screen, and F1 and I both open it everywhere else. The settings panel always has a key:
+clearing it or giving its only key to another shortcut brings F10 back. Join and Ignore apply while an invitation shows.
+
+**F10** (by default) opens the settings panel (keys and mouse go to the panel while it is open):
 - **Video**: render size (from the next start; the launcher's, when it gives one), frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
   Max), the frame-rate guard, "Interpolated rendering" (from the next launch), FSR 1 and
   its sharpening, fullscreen, a custom field of view (50-120 degrees; scope zoom is kept).
@@ -284,7 +300,7 @@ and on an armed vehicle Sprint stays L3.
   at the set rate). `D1_OVERLAY=1` turns the full box on: the Windows launcher and the emulator's Linux
   launcher set it with "Show the frame rate".
 - **Tester**: the Guardian's position; **Teleport forward** (1 to 30 m along the facing, also on
-  **F9**; for testing, it moves the physics body and both transform positions together; there only
+  **F1** by default; for testing, it moves the physics body and both transform positions together; there only
   with `D1_TELEPORT=1`, which the Windows launcher and `linux/d1-linux.sh` pass on the Test servers alone; `Play-Native.sh`
   has no Test server, so it has no teleport); **Open
   item manager** opens this session's item manager in the browser, once something answers there:
@@ -305,8 +321,8 @@ F10 saves general choices in `<user dir>/settings.ini` and KBM keybindings in De
 that 0.1.37 and earlier builds do not read `key.26`+ or mouse bind codes from `settings.ini`).
 In cursor menus the arrow keys also move the cursor, unless you move with them, and a hold-triangle prompt such as
 the results screen's Continue is held with the right mouse button. Sliders save on
-release or panel close. F11 changes window mode for the current session only.
-What a launcher or the environment sets (`D1_FPS`, `D1_FPS_GUARD`, `D1_NATIVE_INTERP`, `D1_FSR`, `D1_FSR_SHARPNESS`,
+release or panel close. The fullscreen key (F11) changes window mode for the current session only.
+What a launcher or the environment sets (`D1_FPS`, `D1_FPS_GUARD`, `D1_NATIVE_INTERP`, `D1_PRESENT_PACE`, `D1_MOUSE_REFRESH`, `D1_FSR`, `D1_FSR_SHARPNESS`,
 `D1_MOUSE_LOOK_SENS`, `D1_MOUSE_ADS_SENS`, `D1_MOUSE_INVERT_Y`, `D1_MOUSE`, `D1_OVERLAY`, `D1_KBM_PROMPTS`, `D1_FULLSCREEN`)
 and F10 changes too: a new value from the environment wins, and F10's choice stays while the environment says the same as at
 the last start (noted in `settings.ini` as `env.<name>`). A fresh `settings.ini` takes the environment's values; one from an
@@ -316,13 +332,28 @@ the system's sans-serif font (fontconfig; Segoe UI on Windows).
 The mouse reaches the game where its own code reads it (Project Tiger's findings): the menu cursor
 update (eboot+0x985d00) moves the cursor by the mouse, and the look update (eboot+0x91c7dc) adds the
 mouse to player 0's look rates, scaled by the frame's time. The mouse gets no aim assist (as on
-Destiny 2's PC mouse); a controller keeps the console's. F11 toggles fullscreen.
-F12 saves a screenshot of the window as `screenshots/<date>_<time>.png` in the user folder
+Destiny 2's PC mouse); a controller keeps the console's. F11 (by default) toggles fullscreen.
+F12 (by default) saves a screenshot of the window as `screenshots/<date>_<time>.png` in the user folder
 (`~/.local/share/d1native/`, on Windows `%LOCALAPPDATA%\d1native\`; a `.bmp` with SDL older than 3.4).
+
+### Mods
+
+Mods are extras such as text chat (see `../mods/README.md`). Every mod is off until you switch it on.
+**F10 > Mods** lists them with their switches and settings. While a mod's text box is open the keyboard types
+into it and the game gets no keys or mouse; F10 still opens the panel and a controller keeps playing.
+
+The game takes the mods in the `mods` folder beside the program (every release has it there; a build in this
+checkout takes `../mods`). The files there are not checked for changes. Switches and settings are saved in
+`mods.json` in the game's user folder, beside `settings.ini`, so updates keep them. `D1_MODS_SERVER` is the
+server's name, for mods that only run on some. Only a build made with `-DD1MOD_DEV` (the tests) also takes
+`D1_MODS_DIR` and `D1_MODS_STATE`.
+
+Chat needs a shadNet sign-in (below) to a server that passes messages on. It stays shut on the title and
+loading screens. The game log has `[mods]` lines for what runs and where the player is.
 
 ### Interpolated rendering (off by default)
 
-`D1_NATIVE_INTERP=1`, or "Interpolated rendering" in F10 (from the next launch; `D1_NATIVE_INTERP` wins over the
+`D1_NATIVE_INTERP=1`, or "Interpolated rendering" in the settings panel (F10 unless you changed it; from the next launch; `D1_NATIVE_INTERP` wins over the
 switch), keeps the simulation at 30 Hz, on the game's elapsed-time clock, and caps only the display:
 `D1_FPS` 30..240, or 0 / "Max" for uncapped. The renderer blends the camera, first-person and world
 poses and material time between ticks, and resets that history on a cut or a change of owner. The
@@ -333,10 +364,10 @@ everything works as with it off.
 
 - `D1_SIM_FPS=60`: simulate 60 ticks a second instead of 30.
 - `D1_LATE_LATCH=0`: don't turn the drawn view by the mouse motion the next tick hasn't taken yet.
-- `D1_PRESENT_PACE=1..3` (default `0`, off): pace capped, non-FIFO presents (`1` early, `2` deadline,
+- `D1_PRESENT_PACE=1..3` (default `0`, off; also "Even frame pacing" in F10 while interpolation is on, from the next launch): pace capped, non-FIFO presents (`1` early, `2` deadline,
   `3` adaptive). A frame is never held past one capped period after the previous one.
 - `D1_PACER_SLEEP=1` (default off): sleep through part of the 3 ms busy-spin of the capped outer display loop.
-- `D1_MOUSE_REFRESH=1` (default off): when capped with late latching, read the pending mouse again at the
+- `D1_MOUSE_REFRESH=1` (default off; also in F10 while interpolation is on, from the next launch): when capped with late latching, read the pending mouse again at the
   first-person view switch.
 - `D1_LATE_EXTRACT=1` or `2` (Linux, default off): defer the split-path view build to sample the camera
   later (`2` aims at the next counter check, `1` at the slower of two recent frames). It spins at most 2 ms per view.
@@ -399,7 +430,7 @@ the relay. NpMatching2 is not used. d1native does its side of this:
 - **Invitations**:
   - **Receiving**: a notice appears in the top-left corner ("Ada invited you to their
     fireteam"). Hold **Y** to join, press **N** to ignore. It goes after a minute, but stays
-    listed in F10 > Tester > Fireteam, with Join and Ignore buttons. Joining gives the game the
+    listed in the settings panel's Tester > Fireteam (F10 unless you changed it), with Join and Ignore buttons. Joining gives the game the
     system event SESSION_INVITATION, which opens its own join screens.
   - **Sending**: the roster's "Invite" (the invitation dialog, with the people the game chose)
     goes straight to the web API. There is no friend picker for the "choose people" form; that
@@ -517,8 +548,8 @@ Settings (environment variables):
 
 ## Frame capture (graphics groundwork)
 
-With `D1_CAPTURE_KEY=1`, **F12** captures the next frame's GPU work instead of taking a screenshot.
-Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `~/.local/share/d1native/captures/<time>-f<frame>/`
+With `D1_CAPTURE_KEY=1`, the screenshot key (**F12** by default) captures the next frame's GPU work instead of taking a screenshot.
+Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `<user dir>/captures/<time>-f<frame>/`
 (or `D1_CAPTURE_DIR`):
 
 - `summary.txt`: packet counts, the frame's passes (render-target changes) and shader counts
@@ -552,7 +583,7 @@ Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `~/.local/share/d
 - Descriptor tables: each draw copies just the table entries its shaders load (as shadPS4 does);
   buffers in command streams or in table-dump memory are copied when the draw is recorded, and a
   table dump that user data points at is copied once, when the first draw points at it.
-- Render size (F10 > Video, or the launchers' render size, which reaches d1native as `D1_RESOLUTION` and
+- Render size (the settings panel, F10 unless you changed it, > Video, or the launchers' render size, which reaches d1native as `D1_RESOLUTION` and
   then wins over F10): the game renders at 2560x1440 (`D1_RESOLUTION=1440p`) or 3840x2160 (`4k`) instead of 1920x1080.
   The game sizes its display buffers, full-screen targets and memory pools from a few constants
   in the eboot (the places the Project Tiger shadPS4 fork changes); each is checked for the
@@ -569,7 +600,7 @@ Or set `D1_CAPTURE_FRAME=N` to capture frame N. Captures go to `~/.local/share/d
 - GPU memory in 2 MiB pages (only with `D1_DMEM=host`): the graphics driver re-checks every page of the game's GPU memory on each submission, so every minute the log reports how much of it sits in 2 MiB pages (`[mem] GPU memory: ...`). Below 80%, d1native gathers it into 2 MiB pages in the background (MADV_COLLAPSE, Linux 6.1+; at most every 5 minutes). `D1_NO_COLLAPSE=1` leaves it alone.
 - `D1_FPS=N` (30..240): the game's frame rate, set at boot. Without it the patch file decides (60 with the lab-orbit 60 Hz patch, 30 without). Above 60 the 60 Hz patch's 60 fps cap on the present deadline is undone. The log shows `[rate] frame rate N` at start and, every 10 s, `[rate] last 10 s: ... frames/s, the engine at N ticks/s took X a second, game time Y x real`: game time below 1.00x means the engine can't simulate that many ticks a second there and the game runs in slow motion.
 - `D1_TEST_PUSH=1` (lab): 40 s after the game registers its web API push callbacks, hands it a friend push and then a presence push from a made-up friend, to exercise those callbacks when nobody else is online.
-- `D1_FPS_GUARD=0` / `1` / `2`: what happens when the PC can't hold the frame rate (no effect with interpolation). 1, the default: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. 2 (new, not yet the default): the frame limit stays, and while fewer frames are drawn the game takes one step a frame, with the step's length following the frames drawn, down to 30. Under 30 drawn it paces 30, two steps a frame, as rule 1 does (real time down to 15), and tries the limit again after 10 s at 30. At a time scale other than 1 it leaves the game as it is. The log shows `[rate] frame limit L: the clock steps N a second`. 0: off. The switch in F10 and the launcher is off (0) or on (1); 2 is set by `D1_FPS_GUARD=2` or `fps_guard = 2` in `settings.ini`.
+- `D1_FPS_GUARD=0` / `1` / `2`: what happens when the PC can't hold the frame rate (no effect with interpolation; in F10 "Do nothing", "Lower the rate", "Follow the picture"). 1, the default: when game time falls below real time, lower the rate to what the engine achieves, and try higher again after 10 s at real time. 2 (new, not yet the default): the frame limit stays, and while fewer frames are drawn the game takes one step a frame, with the step's length following the frames drawn, down to 30. Under 30 drawn it paces 30, two steps a frame, as rule 1 does (real time down to 15), and tries the limit again after 10 s at 30. At a time scale other than 1 it leaves the game as it is. The log shows `[rate] frame limit L: the clock steps N a second`. 0: off. The launcher's switch is off (0) or on (1); F10 has all three.
 - Rules the game counts in 30 Hz ticks are scaled to the rate (on by default; `D1_RATE_RULES=0` leaves them alone): the jump's hold boost and its 10-tick press buffer (at 60 a normal press jumped 15-19% higher than on PS4), the ground window after leaving a ledge, weapon shot intervals at rates that aren't multiples of 30, and the times in a grenade throw, which the game keeps in single bytes (at 144 the grenade never left the hand). The loading spinner and the menu cursor's smoothing follow real time too, with or without interpolation, and so does the cloth step (`D1_CLOTH_FIX=0` alone leaves that one). `D1_RECOIL_FIX=0` keeps the recoil the 60 Hz patch gives (about double the PS4's).
 - `D1_CLOCK_CONTINUITY=0`: let a live frame-rate change (F10, the FPS guard) move the game's elapsed time, as it did before. By default time of day and the time already elapsed on running timers stay as they were. Timers the game stores as a deadline tick, or compares as raw tick counts, still run faster or slower after a change.
 - `D1_FLIP_IMMEDIATE=0`: present on a fixed 60 Hz timer as before. By default each frame is presented as it arrives, so the game's own pacing reaches the screen (the timer was 60.00 Hz against the game's 59.94, which dropped a frame every ~17 s, and capped every rate at 60).

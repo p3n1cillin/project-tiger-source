@@ -396,10 +396,10 @@ conventions:
 #
 # Variables (CI/CD settings):
 #   RELEASE_BASE_URL          optional. A direct .zip URL of the base zip, or a folder URL holding
-#                             ProjectTiger-tester-<version>.zip (or the legacy D1Reimagined-tester-<version>.zip).
+#                             ProjectTiger-tester-<version>.zip.
 #   RELEASE_API_URL           optional. JSON describing the latest release; default
 #                             https://d1reimagined.com/api/releases/latest. Any URL in it that ends in
-#                             ProjectTiger-tester-*.zip (or the legacy name) is taken, the tag's version first.
+#                             ProjectTiger-tester-*.zip is taken, the tag's version first.
 #   EMULATOR_APPIMAGE_URL     required. URL of shadps4-d1-linux-appimage.zip (a zip holding the AppImage).
 #   EMULATOR_RELEASE_COMMIT   optional. The emulator commit that AppImage was built from; when set it must
 #                             match the commit RELEASE.txt of the base zip names, or the job fails.
@@ -442,14 +442,11 @@ linux-release:
         if [ -n "$url" ]; then
           curl -fsSL -o base.zip "$url" && got=1
         elif [ -n "${RELEASE_BASE_URL:-}" ]; then
-          # Releases before the rename carry only the D1Reimagined-tester zip; newer ones carry both names.
           curl -fsSL -o base.zip "${RELEASE_BASE_URL%/}/ProjectTiger-tester-$TAG_VERSION.zip" && got=1
-          [ "$got" = 1 ] || { curl -fsSL -o base.zip "${RELEASE_BASE_URL%/}/D1Reimagined-tester-$TAG_VERSION.zip" && got=1; }
         else
           json="$(curl -fsSL "${RELEASE_API_URL:-https://d1reimagined.com/api/releases/latest}" || true)"
-          links="$(printf '%s' "$json" | grep -oE 'https://[^" \\]+(ProjectTiger|D1Reimagined)-tester-[^" \\]+\.zip' | sort -u || true)"
-          pick="$(printf '%s\n' "$links" | grep -F "tester-$TAG_VERSION.zip" | grep -F ProjectTiger- | head -n 1 || true)"
-          [ -n "$pick" ] || pick="$(printf '%s\n' "$links" | grep -F "tester-$TAG_VERSION.zip" | head -n 1 || true)"
+          links="$(printf '%s' "$json" | grep -oE 'https://[^" \\]+ProjectTiger-tester-[^" \\]+\.zip' | sort -u || true)"
+          pick="$(printf '%s\n' "$links" | grep -F "tester-$TAG_VERSION.zip" | head -n 1 || true)"
           [ -z "$pick" ] || { curl -fsSL -o base.zip "$pick" && got=1; }
         fi
         [ "$got" = 1 ] && break
@@ -459,7 +456,7 @@ linux-release:
       rel="$(unzip -Z1 base.zip | grep -E '(^|/)RELEASE\.txt$' | head -n 1)"
       test -n "$rel" || { echo "ERROR: the base zip has no RELEASE.txt"; exit 1; }
       unzip -p base.zip "$rel" > base-RELEASE.txt
-      version="$(head -n 1 base-RELEASE.txt | sed -E 's/^(Project Tiger|D1 Reimagined) tester release //')"
+      version="$(head -n 1 base-RELEASE.txt | sed -E 's/^Project Tiger tester release //')"
       commit="$(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' base-RELEASE.txt | head -n 1)"
       expr "$version" : '[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$' > /dev/null || { echo "ERROR: no release version in RELEASE.txt line 1"; exit 1; }
       test -n "$commit" || { echo "ERROR: RELEASE.txt names no emulator commit"; exit 1; }
@@ -492,7 +489,7 @@ linux-release:
       sha256sum -c SHA256SUMS-linux.txt
       unzip -q "ProjectTiger-linux-$VERSION.zip" -d out && d=$(ls -d out/*/)
       apt-get install -y -q python3 > /dev/null
-      bash -n "$d/linux/d1-linux.sh" && python3 -I -m py_compile "$d/linux/d1-launcher.py"
+      bash -n "$d/linux/d1-linux.sh" && bash -n "$d/linux/d1-folders.sh" && python3 -I -m py_compile "$d/linux/d1-launcher.py"
       test -x "$d/bin/linux/shadPS4.AppImage" && test -x "$d/bin/linux/servers/d1-relay"
       grep -q "^Linux build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"
       (cd "$d" && sha256sum -c SHA256SUMS.txt --quiet)

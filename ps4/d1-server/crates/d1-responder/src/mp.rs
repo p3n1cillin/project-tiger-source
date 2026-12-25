@@ -18,6 +18,7 @@
 //!
 //! Every hook in `main.rs` is one line marked `MP(H)`.
 
+use std::collections::HashSet;
 use std::sync::{Mutex, OnceLock};
 use std::time::Instant;
 
@@ -30,10 +31,100 @@ use axum::{
     Json, Router,
 };
 use d1_mp::identity::{ConnectionId, OnlineId};
+use d1_mp::platform_session::PlatformSessions;
 use d1_mp::Services;
 use tracing::{info, warn};
 
 static SERVICES: OnceLock<Option<Mutex<Services>>> = OnceLock::new();
+
+tokio::task_local! {
+    /// The player whose own connection (the relay's word, chat.rs) the request being served came over.
+    pub(crate) static SEAT: String;
+}
+
+/// Which session memberships the chat may use: those made over the very player's own connection. The web API itself
+/// takes the name from the request, so anyone can put anyone anywhere.
+#[derive(Default)]
+struct Proofs {
+    /// (session, player).
+    members: HashSet<(String, String)>,
+    /// (session, player) a proven member invited.
+    invited: HashSet<(String, String)>,
+    /// Sessions a proven member declared `public`. Any other privacy, or none, is private: the stored request is
+    /// anyone's to change, so the chat does not read it.
+    public: HashSet<String>,
+}
+
+static PROOFS: Mutex<Option<Proofs>> = Mutex::new(None);
+
+fn proofs<R>(f: impl FnOnce(&mut Proofs) -> R) -> R {
+    f(PROOFS.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(Proofs::default))
+}
+
+impl Proofs {
+    fn pair(session: &str, npid: &str) -> (String, String) {
+        (session.to_owned(), npid.to_owned())
+    }
+
+    fn member(&mut self, session: &str, who: &str, seat: Option<&str>) {
+        if seat == Some(who) {
+            self.members.insert(Self::pair(session, who));
+        }
+    }
+
+    fn created(&mut self, sessions: &PlatformSessions, session: &str, who: &str, seat: Option<&str>) {
+        self.member(session, who, seat);
+        if let Ok(request) = sessions.describe(session) {
+            self.updated(session, &request, seat);
+        }
+    }
+
+    /// A `sessionPrivacy` named over a proven member's own connection.
+    fn updated(&mut self, session: &str, request: &serde_json::Value, seat: Option<&str>) {
+        if !seat.is_some_and(|who| self.members.contains(&Self::pair(session, who))) {
+            return;
+        }
+        match request.get("sessionPrivacy") {
+            Some(v) if v == "public" => self.public.insert(session.to_owned()),
+            Some(_) => self.public.remove(session),
+            None => false,
+        };
+    }
+
+    /// A private session takes only a player a proven member invited.
+    fn joined(&mut self, session: &str, who: &str, seat: Option<&str>) {
+        if self.public.contains(session) || self.invited.contains(&Self::pair(session, who)) {
+            self.member(session, who, seat);
+        }
+    }
+
+    fn invite(&mut self, session: &str, from: &str, to: &str, seat: Option<&str>) {
+        if seat == Some(from) && self.members.contains(&Self::pair(session, from)) {
+            self.invited.insert(Self::pair(session, to));
+        }
+    }
+
+    fn left(&mut self, session: &str, who: &str) {
+        self.members.remove(&Self::pair(session, who));
+        // Back in only with a new invitation.
+        self.invited.remove(&Self::pair(session, who));
+    }
+
+    /// `npid`'s fireteam as far as it is proven: the session and the proven members of it.
+    fn party(&self, sessions: &PlatformSessions, npid: &str) -> Option<crate::chat::Party> {
+        let proven = |id: &str, m: &str| self.members.contains(&Self::pair(id, m));
+        sessions.party_where(npid, |id| proven(id, npid)).map(|(session, record)| crate::chat::Party {
+            id: session.id.clone(),
+            members: session.members.iter().filter(|m| proven(&session.id, m)).cloned().collect(),
+            open: self.public.contains(&session.id),
+            record,
+        })
+    }
+}
+
+fn seat() -> Option<String> {
+    SEAT.try_with(String::clone).ok()
+}
 static EPOCH: OnceLock<Instant> = OnceLock::new();
 
 fn now_ms() -> u64 {
@@ -248,6 +339,7 @@ fn not_found(what: String) -> Response {
 pub fn create_session(headers: &HeaderMap, body: &Bytes) -> Option<Response> {
     with(|s| match s.sessions.create(&requester(headers), content_type(headers).as_deref(), body) {
         Ok((id, reply)) => {
+            proofs(|p| p.created(&s.sessions, &id, &requester(headers), seat().as_deref()));
             warn!("<-- 201 ** MP PSN SESSION CREATED ** {id} ({}B body)", body.len());
             (StatusCode::CREATED, Json(reply)).into_response()
         }
@@ -260,7 +352,17 @@ pub fn create_session(headers: &HeaderMap, body: &Bytes) -> Option<Response> {
 
 /// `PUT /v1/sessions/{id}`.
 pub fn update_session(id: &str, body: &Bytes) -> Option<Response> {
-    with(|s| (StatusCode::OK, Json(s.sessions.update(id, body))).into_response())
+    with(|s| {
+        let patch = serde_json::from_slice::<serde_json::Value>(body);
+        if patch.as_ref().is_ok_and(|v| !v.is_object()) {
+            warn!("<-- 400 MP: PUT /v1/sessions/{id}: not an object");
+            return StatusCode::BAD_REQUEST.into_response();
+        }
+        if let Ok(patch) = patch {
+            proofs(|p| p.updated(id, &patch, seat().as_deref()));
+        }
+        (StatusCode::OK, Json(s.sessions.update(id, body))).into_response()
+    })
 }
 
 /// `GET /v1/users/{npid}/friendList`: `None` when MP is off.
@@ -334,6 +436,7 @@ async fn join_session(AxPath(id): AxPath<String>, headers: HeaderMap, body: Byte
         .unwrap_or_else(|| requester(&headers));
     with(|s| match s.sessions.join(&id, &who) {
         Ok(()) => {
+            proofs(|p| p.joined(&id, &who, seat().as_deref()));
             warn!("<-- 200 MP: {who} joined session {id}");
             (StatusCode::OK, Json(serde_json::json!({"sessionId": id}))).into_response()
         }
@@ -345,6 +448,7 @@ async fn join_session(AxPath(id): AxPath<String>, headers: HeaderMap, body: Byte
 async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response {
     with(|s| match s.sessions.leave(&id, &npid) {
         Ok(ended) => {
+            proofs(|p| p.left(&id, &npid));
             warn!("<-- 204 MP: {npid} left session {id}{}", if ended { " (ended)" } else { "" });
             StatusCode::NO_CONTENT.into_response()
         }
@@ -450,7 +554,7 @@ const INVITATION_TTL: std::time::Duration = std::time::Duration::from_secs(3600)
 /// Tell the invitee's console: PSN's `sessionInvitation` push event, through shadNet (`D1_SHADNET_PUSH`, its
 /// `--push-bind`), the only connection the server can reach a console on. The emulator shows the
 /// invitation from the extended data alone; `data` is an empty object, as what PSN put there is not known.
-fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
+pub(crate) fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let until = (now + INVITATION_TTL).as_millis().to_string(); // ms since the epoch
     push("sessionInvitation", "np:service:invitation", from, to,
@@ -470,18 +574,68 @@ fn tell_friends(sessions: &d1_mp::platform_session::PlatformSessions, npid: &str
 }
 
 fn push(service: &str, event: &str, from: &str, to: &str, extended: &[(&str, &str)]) {
-    let Some(addr) = std::env::var("D1_SHADNET_PUSH").ok().filter(|a| !a.trim().is_empty()) else {
-        warn!("      ⚠ MP: D1_SHADNET_PUSH is unset: {to} is not told {event} of {from}");
-        return;
-    };
-    let frame = shadnet_wire::encode_web_api_push(service, event, "{}", from, to, extended);
-    let mut datagram = (to.len() as u32).to_le_bytes().to_vec();
-    datagram.extend_from_slice(to.as_bytes());
-    datagram.extend_from_slice(&frame);
-    match std::net::UdpSocket::bind("127.0.0.1:0").and_then(|s| s.send_to(&datagram, addr.trim())) {
-        Ok(_) => info!("      MP: told {to} {event} of {from}"),
+    match send_frame(to, &shadnet_wire::encode_web_api_push(service, event, "{}", from, to, extended)) {
+        Ok(()) => info!("      MP: told {to} {event} of {from}"),
         Err(e) => warn!("      ⚠ MP: could not tell {to} {event} of {from}: {e}"),
     }
+}
+
+/// One notification frame to one player, through shadnet-server's `--push-bind` (`D1_SHADNET_PUSH`).
+fn send_frame(to: &str, frame: &[u8]) -> std::io::Result<()> {
+    let addr = std::env::var("D1_SHADNET_PUSH").ok().filter(|a| !a.trim().is_empty());
+    let addr = addr.ok_or_else(|| std::io::Error::other("D1_SHADNET_PUSH is unset"))?;
+    let datagram = [&(to.len() as u32).to_le_bytes()[..], to.as_bytes(), frame].concat();
+    std::net::UdpSocket::bind("127.0.0.1:0")?.send_to(&datagram, addr.trim()).map(|_| ())
+}
+
+/// A chat message to `to`'s client (chat.rs). Nothing of it is logged.
+pub(crate) fn push_mod(to: &str, json: &[u8]) {
+    if let Err(e) = send_frame(to, &shadnet_wire::encode_mod_message(json)) {
+        warn!("      ⚠ chat: could not send to {to}: {e}");
+    }
+}
+
+/// The fireteam of `npid`, as far as it is proven ([`Proofs`]).
+pub(crate) fn chat_party(npid: &str) -> Option<crate::chat::Party> {
+    with(|s| proofs(|p| p.party(&s.sessions, npid)))?
+}
+
+/// The activity `npid` is in ([`crate::players::activity_of`]).
+pub(crate) fn chat_activity(npid: &str) -> Option<u16> {
+    let account = with(|s| Some(s.identity.account_for(&OnlineId::new(npid)?).0))??;
+    crate::players::activity_of(account)
+}
+
+/// An invitation of `to` into `session` from `from`, stored as the game's own are; its id.
+pub(crate) fn chat_invite(session: &str, from: &str, to: &str, record: &[u8]) -> Option<String> {
+    with(|s| {
+        // One unanswered invitation per pair: a repeat replaces it.
+        s.sessions.revoke(from, to);
+        let id = invite_direct(&mut s.sessions, session, from, to, record)?;
+        proofs(|p| p.invited.insert(Proofs::pair(session, to)));
+        Some(id)
+    })?
+}
+
+fn invite_direct(
+    sessions: &mut d1_mp::platform_session::PlatformSessions,
+    session: &str,
+    from: &str,
+    to: &str,
+    record: &[u8],
+) -> Option<String> {
+    const BOUNDARY: &str = "d1-chat-invite";
+    let mut body = Vec::new();
+    let request = serde_json::json!({ "to": [to] }).to_string();
+    for (role, part) in [("invitation-request", request.as_bytes()), ("invitation-data", record)] {
+        let head = format!("--{BOUNDARY}\r\nContent-Description: {role}\r\nContent-Length: {}\r\n\r\n", part.len());
+        body.extend_from_slice(head.as_bytes());
+        body.extend_from_slice(part);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+    let content_type = format!("multipart/mixed; boundary={BOUNDARY}");
+    sessions.invite(session, from, Some(&content_type), &body).ok()?.pop().map(|(id, _)| id)
 }
 
 async fn invite(AxPath(id): AxPath<String>, headers: HeaderMap, body: Bytes) -> Response {
@@ -491,6 +645,7 @@ async fn invite(AxPath(id): AxPath<String>, headers: HeaderMap, body: Bytes) -> 
         Ok(ids) => {
             warn!("<-- 200 MP: invitation(s) {ids:?} for session {id}");
             for (invitation, to) in &ids {
+                proofs(|p| p.invite(&id, &from, to, seat().as_deref()));
                 push_invitation(&id, invitation, &from, to);
             }
             (StatusCode::OK, Json(serde_json::json!({"invitationId": ids.first().map(|i| &i.0)}))).into_response()
@@ -636,6 +791,119 @@ mod tests {
             let back = crate::vendor::decode_object("", tag, &payload, "party").unwrap();
             assert_eq!(back[..object.len()], object, "{tag}");
         }
+    }
+
+    #[test]
+    fn a_chat_invitation_is_stored_with_the_record_byte_for_byte() {
+        let mut s = d1_mp::platform_session::PlatformSessions::new();
+        let ct = "multipart/mixed; boundary=b";
+        let body = b"--b\r\nContent-Description: session-data\r\nContent-Length: 1\r\n\r\nx\r\n--b--\r\n";
+        let (id, _) = s.create("Host", Some(ct), body).unwrap();
+        let record: Vec<u8> = (0..=0x4D).map(|i| [0x0D, 0x0A, 0x2D, 0x2D, 0x00, i][usize::from(i) % 6]).collect();
+        let invitation = invite_direct(&mut s, &id, "Host", "Joiner", &record).unwrap();
+        assert_eq!(s.invitation_data("Joiner", &invitation).unwrap(), record);
+        assert!(invite_direct(&mut s, "000-nope", "Host", "Joiner", &record).is_none());
+    }
+
+    /// A session `owner` created over `seat`'s connection.
+    fn session(s: &mut PlatformSessions, p: &mut Proofs, owner: &str, seat: Option<&str>) -> String {
+        session_of(s, p, owner, seat, "public")
+    }
+
+    fn session_of(s: &mut PlatformSessions, p: &mut Proofs, owner: &str, seat: Option<&str>, privacy: &str) -> String {
+        let ct = "multipart/mixed; boundary=b";
+        // A session record has its full length, or nobody gets it.
+        let request = serde_json::json!({ "sessionPrivacy": privacy }).to_string();
+        let head = format!(
+            "--b\r\nContent-Description: session-request\r\nContent-Length: {}\r\n\r\n{request}\r\n\
+             --b\r\nContent-Description: session-data\r\nContent-Length: 78\r\n\r\n",
+            request.len()
+        );
+        let body = [head.as_bytes(), &[0u8; 0x4E], b"\r\n--b--\r\n"].concat();
+        let (id, _) = s.create(owner, Some(ct), &body).unwrap();
+        p.created(s, &id, owner, seat);
+        id
+    }
+
+    fn join(s: &mut PlatformSessions, p: &mut Proofs, id: &str, who: &str, seat: Option<&str>) {
+        s.join(id, who).unwrap();
+        p.joined(id, who, seat);
+    }
+
+    fn members(s: &PlatformSessions, p: &Proofs, npid: &str) -> Vec<String> {
+        p.party(s, npid).map_or_else(Vec::new, |party| party.members)
+    }
+
+    #[test]
+    fn two_players_who_create_and_join_on_their_own_connections_are_a_fireteam() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session(&mut s, &mut p, "Alice", Some("Alice"));
+        join(&mut s, &mut p, &id, "Bob", Some("Bob"));
+        assert_eq!(members(&s, &p, "Alice"), ["Alice", "Bob"]);
+        assert_eq!(members(&s, &p, "Bob"), ["Alice", "Bob"]);
+    }
+
+    #[test]
+    fn a_stranger_joining_under_a_typed_name_gets_no_fireteam() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session(&mut s, &mut p, "Alice", Some("Alice"));
+        join(&mut s, &mut p, &id, "Ghost", Some("Eve"));
+        join(&mut s, &mut p, &id, "Eve2", None);
+        assert_eq!(members(&s, &p, "Alice"), ["Alice"]);
+        assert!(members(&s, &p, "Ghost").is_empty() && members(&s, &p, "Eve2").is_empty());
+    }
+
+    #[test]
+    fn a_victim_put_into_a_strangers_session_keeps_their_own_fireteam() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let own = session(&mut s, &mut p, "Alice", Some("Alice"));
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let trap = session(&mut s, &mut p, "Eve", Some("Eve"));
+        join(&mut s, &mut p, &trap, "Alice", Some("Eve"));
+        assert_eq!(p.party(&s, "Alice").unwrap().id, own);
+        assert_eq!(members(&s, &p, "Eve"), ["Eve"]);
+    }
+
+    /// Someone else's `PUT`, then a join on one's own connection.
+    fn put_then_join(privacy: &str, body: &[u8], seat: Option<&str>) -> Vec<String> {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session_of(&mut s, &mut p, "Alice", Some("Alice"), privacy);
+        s.update(&id, body);
+        if let Ok(patch) = serde_json::from_slice(body) {
+            p.updated(&id, &patch, seat);
+        }
+        join(&mut s, &mut p, &id, "Eve", Some("Eve"));
+        members(&s, &p, "Eve")
+    }
+
+    #[test]
+    fn a_strangers_put_does_not_open_a_private_fireteam() {
+        let public = br#"{"sessionPrivacy":"public"}"#;
+        for seat in [Some("Eve"), None] {
+            assert!(put_then_join("private", public, seat).is_empty());
+        }
+        assert!(put_then_join("private", b"1", Some("Eve")).is_empty());
+        assert_eq!(put_then_join("private", public, Some("Alice")), ["Alice", "Eve"], "its own member may");
+    }
+
+    #[test]
+    fn a_privacy_that_is_not_public_is_private() {
+        for privacy in ["friends-only", "Public", ""] {
+            assert!(put_then_join(privacy, b"{}", None).is_empty(), "{privacy}");
+        }
+    }
+
+    #[test]
+    fn a_removed_player_needs_a_new_invitation() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session_of(&mut s, &mut p, "Alice", Some("Alice"), "private");
+        p.invite(&id, "Alice", "Bob", Some("Alice"));
+        join(&mut s, &mut p, &id, "Bob", Some("Bob"));
+        assert_eq!(members(&s, &p, "Bob"), ["Alice", "Bob"]);
+        s.leave(&id, "Bob").unwrap();
+        p.left(&id, "Bob");
+        join(&mut s, &mut p, &id, "Bob", Some("Bob"));
+        assert!(members(&s, &p, "Bob").is_empty());
     }
 
     #[test]

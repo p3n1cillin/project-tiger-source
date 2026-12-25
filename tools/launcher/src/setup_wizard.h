@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Destiny.exe - the first-run Setup screen of the tester release: pick the game dump, see each prerequisite check, run
@@ -85,7 +85,7 @@ void requestDiscordSignIn();
 std::vector<d1l::CheckResult> lastChecks();
 // The launcher label that goes into the bug report ("Tester release 0.1.0").
 void setReleaseLabel(const std::string& label);
-// The data folder: paths.json "root", else %LOCALAPPDATA%\D1Reimagined.
+// The data folder: paths.json "root", else %LOCALAPPDATA%\ProjectTiger.
 std::wstring dataFolder();
 // The Staging folders whose old session folders a Play may remove (d1l/preflight.h): none outside a tester release.
 std::vector<std::filesystem::path> cleanableStaging();
