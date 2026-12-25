@@ -54,6 +54,12 @@ in this repository. The settings generator is project code derived from the nati
   values its scripts give (from one retail capture), reproduced in our own code and words.
   The Buried City (`act_mars_m03_penthouse`) is the exception: its steps take their values from the 2014 build's scripts (v41375, the sibling `v41375_14_07_03_1501_live` folder's penthouse and atrium), not the 56578 build's; its tasks are checked against the 56578 content export.
 
+## The mission sandbox's page (`tools/script-host/sandbox/vendor/`)
+
+- [three.js](https://github.com/mrdoob/three.js) 0.188.0 (MIT, copyright three.js authors): the module build and the
+  glTF loader of the official npm package `three`, unmodified, with its `LICENSE` beside them. Served by the sandbox's
+  own server; nothing is loaded from the internet.
+
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
 
 `d1-activity-host`'s `encounter_framework.rs`, `pvp.rs` and the data under
