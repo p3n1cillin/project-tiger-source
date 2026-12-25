@@ -63,7 +63,8 @@ in this repository. The settings generator is project code derived from the nati
 
 - [three.js](https://github.com/mrdoob/three.js) 0.188.0 (MIT, copyright three.js authors): the module build and the
   glTF loader of the official npm package `three`, unmodified, with its `LICENSE` beside them. Served by the sandbox's
-  own server; nothing is loaded from the internet.
+  own server; nothing is loaded from the internet. The lab's Forge editor (`lab/forge`) serves the same copy and adds
+  `TransformControls.js` of the same release under `lab/forge/web/vendor/`.
 
 ## Activity framework sources (strikes, raids, arenas, the Crucible)
 
