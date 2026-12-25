@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use serde_json::{json, Value};
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, PartialEq)]
 pub struct Geometry {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
@@ -110,6 +110,7 @@ impl Buffers {
     }
 }
 
+const BYTE: u32 = 5120;
 const SHORT: u32 = 5122;
 const U16: u32 = 5123;
 const U32: u32 = 5125;
@@ -173,13 +174,13 @@ pub fn write(scene: &Scene, low: bool) -> anyhow::Result<Vec<u8>> {
                         let s: [f32; 3] = std::array::from_fn(|k| v[k] * half[k]);
                         let len = s.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-12);
                         for k in 0..3 {
-                            n.extend(snorm(s[k] / len).to_le_bytes());
+                            n.push(((s[k] / len).clamp(-1.0, 1.0) * 127.0).round() as i8 as u8);
                         }
-                        n.extend([0, 0]);
+                        n.push(0);
                     }
                     let count = geo.positions.len();
                     let position = b.push(&p, Some(8), SHORT, count, "VEC3", true, Some(json!([lo, hi])));
-                    let normal = b.push(&n, Some(8), SHORT, count, "VEC3", true, None);
+                    let normal = b.push(&n, Some(4), BYTE, count, "VEC3", true, None);
                     (position, normal)
                 });
                 let index = *indices.entry(g).or_insert_with(|| {
@@ -266,7 +267,11 @@ fn size(half: [f32; 3], i: &Trs) -> f32 {
 
 /// The GLB within `limit` bytes: lower detail levels first, then without pieces under half a metre,
 /// then without the farthest ones. Returns the bytes and what had to be done.
-pub fn write_within(scene: &mut Scene, limit: usize) -> anyhow::Result<(Vec<u8>, Vec<String>)> {
+pub fn write_within(
+    scene: &mut Scene,
+    limit: usize,
+    near: &[[f32; 3]],
+) -> anyhow::Result<(Vec<u8>, Vec<String>)> {
     let mut done = Vec::new();
     let mut out = write(scene, false)?;
     if out.len() <= limit {
@@ -290,34 +295,69 @@ pub fn write_within(scene: &mut Scene, limit: usize) -> anyhow::Result<(Vec<u8>,
     }
     done.push(format!("left out {dropped} pieces under 0.5 m"));
     out = write(scene, true)?;
-    // "Far" is from the middle of all placements.
-    let mut axes: [Vec<f32>; 3] = Default::default();
-    for i in scene.instances.values().flatten() {
-        for k in 0..3 {
-            axes[k].push(i.t[k]);
-        }
-    }
-    let middle: [f32; 3] = std::array::from_fn(|k| {
-        axes[k].sort_by(f32::total_cmp);
-        axes[k].get(axes[k].len() / 2).copied().unwrap_or(0.0)
-    });
-    let distance = |i: &Trs| {
-        (0..3)
-            .map(|k| (i.t[k] - middle[k]).powi(2))
-            .sum::<f32>()
-            .sqrt()
+    // "Far" is from the walk map (its points, in 32 m cells), or from the middle of all placements
+    // without one; a piece is where its mesh's centre lands, less its own size.
+    let frames: Vec<([f32; 3], [f32; 3])> =
+        scene.meshes.iter().map(|m| frame(scene, &m.full)).collect();
+    let place = |m: usize, i: &Trs| {
+        let o = rotate(i.r, std::array::from_fn(|k| i.s[k] * frames[m].0[k]));
+        [i.t[0] + o[0], i.t[1] + o[1], i.t[2] + o[2]]
     };
-    let mut all: Vec<f32> = scene.instances.values().flatten().map(distance).collect();
+    let cell = |v: f32| (v / 32.0).floor() as i32;
+    let mut walked: Vec<(i32, i32)> = near.iter().map(|p| (cell(p[0]), cell(p[1]))).collect();
+    walked.sort_unstable();
+    walked.dedup();
+    let mut from: Vec<[f32; 2]> = walked
+        .iter()
+        .map(|&(x, y)| [x as f32 * 32.0 + 16.0, y as f32 * 32.0 + 16.0])
+        .collect();
+    let of = if from.is_empty() {
+        "the middle"
+    } else {
+        "the walk map"
+    };
+    if from.is_empty() {
+        let mut axes: [Vec<f32>; 2] = Default::default();
+        for ((_, m), placed) in &scene.instances {
+            for i in placed {
+                let p = place(*m, i);
+                axes[0].push(p[0]);
+                axes[1].push(p[1]);
+            }
+        }
+        from.push(std::array::from_fn(|k| {
+            axes[k].sort_by(f32::total_cmp);
+            axes[k].get(axes[k].len() / 2).copied().unwrap_or(0.0)
+        }));
+    }
+    let distance = |m: usize, i: &Trs| {
+        let p = place(m, i);
+        // a walked cell is 32 m across; `middle` is a point
+        let half = if near.is_empty() { 0.0 } else { 16.0 };
+        let out = |a: f32, b: f32| ((a - b).abs() - half).max(0.0).powi(2);
+        let d = from
+            .iter()
+            .map(|f| out(p[0], f[0]) + out(p[1], f[1]))
+            .fold(f32::MAX, f32::min);
+        d.sqrt() - size(frames[m].1, i) / 2.0
+    };
+    let mut all: Vec<f32> = scene
+        .instances
+        .iter()
+        .flat_map(|((_, m), placed)| placed.iter().map(move |i| (*m, i)))
+        .map(|(m, i)| distance(m, i))
+        .collect();
     all.sort_by(f32::total_cmp);
     let mut keep = all.len();
     while out.len() > limit && keep > 1 {
         keep = keep * 9 / 10;
         let radius = all[keep - 1];
-        for placed in scene.instances.values_mut() {
-            placed.retain(|i| distance(i) <= radius);
+        for ((_, m), placed) in scene.instances.iter_mut() {
+            placed.retain(|i| distance(*m, i) <= radius);
         }
-        done.retain(|d| !d.starts_with("left out all"));
-        done.push(format!("left out all beyond {radius:.0} m of the middle"));
+        done.retain(|d| !d.starts_with("left out the"));
+        let gone = all.len() - scene.instances.values().map(Vec::len).sum::<usize>();
+        done.push(format!("left out the {gone} pieces farthest from {of}"));
         out = write(scene, true)?;
     }
     Ok((out, done))

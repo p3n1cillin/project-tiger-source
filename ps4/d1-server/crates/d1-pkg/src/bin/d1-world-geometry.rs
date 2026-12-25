@@ -25,6 +25,9 @@ struct Args {
     /// `<static world hash>:<bubble index>:<slice set>`, repeatable.
     #[arg(long = "bubble", required = true)]
     bubbles: Vec<String>,
+    /// The sandbox's map of the world: what lies farthest from its walk map is left out first.
+    #[arg(long)]
+    near: Option<PathBuf>,
     /// Largest file, in bytes.
     #[arg(long, default_value_t = 60_000_000)]
     limit: usize,
@@ -63,14 +66,42 @@ fn main() -> anyhow::Result<()> {
             world::placed(&mut content, tag, set, &mut placed);
         }
     }
-    eprintln!("placed: {} static maps, {} terrains", placed.statics.len(), placed.terrains.len());
+    let near = args
+        .near
+        .as_deref()
+        .map(walk_points)
+        .transpose()?
+        .unwrap_or_default();
     let (mut scene, stats) = world::build(&mut content, &placed);
-    eprintln!("{}", serde_json::to_string(&stats)?);
-    let (bytes, done) = glb::write_within(&mut scene, args.limit)?;
+    let (bytes, done) = glb::write_within(&mut scene, args.limit, &near)?;
     std::fs::write(&args.out, &bytes)?;
     println!(
         "{}",
         serde_json::json!({"out": args.out, "bytes": bytes.len(), "reduced": done, "stats": stats})
     );
     Ok(())
+}
+
+/// The walk map's vertices: `mesh[].verts` of the sandbox's map file, three numbers each.
+fn walk_points(path: &std::path::Path) -> anyhow::Result<Vec<[f32; 3]>> {
+    let map: serde_json::Value = serde_json::from_slice(&std::fs::read(path)?)
+        .with_context(|| format!("{}", path.display()))?;
+    let numbers = |v: &serde_json::Value| {
+        v.as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|n| n.as_f64())
+            .collect::<Vec<_>>()
+    };
+    Ok(map["mesh"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .flat_map(|m| {
+            numbers(&m["verts"])
+                .chunks_exact(3)
+                .map(|p| [p[0] as f32, p[1] as f32, p[2] as f32])
+                .collect::<Vec<_>>()
+        })
+        .collect())
 }

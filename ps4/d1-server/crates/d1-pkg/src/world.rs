@@ -12,6 +12,7 @@
 //! destiny-1 notes. No code of either is used. Offsets were checked against the 56578 packages (offline).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::hash::{Hash, Hasher};
 
 use crate::glb::{Geometry, Mesh, Part, Scene, Trs};
 
@@ -265,6 +266,26 @@ fn face_normals(positions: &[[f32; 3]], indices: &[u32]) -> Vec<[f32; 3]> {
     out
 }
 
+/// One vertex for each distinct position and normal: the game splits them by texture coordinates, which
+/// are not kept.
+fn weld(g: Geometry) -> Geometry {
+    let mut at = HashMap::new();
+    let mut out = Geometry::default();
+    let renumbered: Vec<u32> = (0..g.positions.len())
+        .map(|i| {
+            let (p, n) = (g.positions[i], g.normals[i]);
+            *at.entry((p.map(f32::to_bits), n.map(|x| (x * 127.0).round() as i8)))
+                .or_insert_with(|| {
+                    out.positions.push(p);
+                    out.normals.push(n);
+                    out.positions.len() as u32 - 1
+                })
+        })
+        .collect();
+    out.indices = g.indices.iter().map(|&i| renumbered[i as usize]).collect();
+    out
+}
+
 /// The stream of a buffer header tag: its stride (vertex) or width flag (index) and its data.
 struct Stream {
     header: Vec<u8>,
@@ -333,6 +354,8 @@ struct Builder<'a, T> {
     scene: Scene,
     stats: Stats,
     geometry: HashMap<[u32; 5], Option<usize>>,
+    /// Content hash -> geometry: maps carry their own copies of shared pieces.
+    content: HashMap<u64, usize>,
     colour: HashMap<[u8; 3], usize>,
     material: HashMap<(u32, bool), usize>,
     mesh: HashMap<(Vec<Part>, Vec<Part>), usize>,
@@ -382,6 +405,24 @@ const STATIC_GREY: [u8; 3] = [128, 128, 128];
 const TERRAIN_GREY: [u8; 3] = [128, 116, 100];
 
 impl<T: Tags> Builder<'_, T> {
+    /// The geometry's number, the same one for the same content.
+    fn add(&mut self, g: Geometry) -> usize {
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        g.positions
+            .iter()
+            .chain(&g.normals)
+            .for_each(|p| p.map(f32::to_bits).hash(&mut h));
+        g.indices.hash(&mut h);
+        let all = &mut self.scene.geometries;
+        let next = all.len();
+        let at = *self.content.entry(h.finish()).or_insert(next);
+        if at != next && all[at] == g {
+            return at;
+        }
+        all.push(g);
+        next
+    }
+
     /// The colour of a material: the mean of its first sRGB pixel-shader texture (array at +0x2B8).
     fn material(&mut self, tag: u32, terrain: bool) -> usize {
         if let Some(&c) = self.material.get(&(tag, terrain)) {
@@ -447,10 +488,7 @@ impl<T: Tags> Builder<'_, T> {
         if built.is_none() {
             self.stats.unreadable += 1;
         }
-        let g = built.map(|g| {
-            self.scene.geometries.push(g);
-            self.scene.geometries.len() - 1
-        });
+        let g = built.map(|g| self.add(weld(g)));
         self.geometry.insert(key, g);
         g
     }
@@ -673,11 +711,8 @@ impl<T: Tags> Builder<'_, T> {
                     snorm(&n.data, i * 12 + 4)?,
                 ]);
             }
-            self.scene.geometries.push(g);
-            parts.push((
-                self.scene.geometries.len() - 1,
-                self.material(material, true),
-            ));
+            let g = self.add(weld(g));
+            parts.push((g, self.material(material, true)));
         }
         if !parts.is_empty() {
             self.scene.meshes.push(Mesh {
@@ -776,6 +811,7 @@ pub fn build(tags: &mut impl Tags, placed: &Placed) -> (Scene, Stats) {
         scene: Scene::default(),
         stats: Stats::default(),
         geometry: HashMap::new(),
+        content: HashMap::new(),
         colour: HashMap::new(),
         material: HashMap::new(),
         mesh: HashMap::new(),
@@ -917,6 +953,7 @@ mod tests {
                 _ => 4,
             };
             let width = match a["componentType"].as_u64().unwrap() {
+                5120 => 1,
                 5122 | 5123 => 2,
                 _ => 4,
             };
@@ -949,7 +986,7 @@ mod tests {
         assert_eq!(doc["nodes"][0]["name"], "z_up");
         // Too large: the small placement goes first, the far one after it.
         scene.instances.values_mut().next().unwrap()[0].s = [0.1; 3];
-        let (out, done) = glb::write_within(&mut scene, 0).unwrap();
+        let (out, done) = glb::write_within(&mut scene, 0, &[]).unwrap();
         check(&out);
         assert!(
             done.iter().any(|d| d == "left out 1 pieces under 0.5 m"),

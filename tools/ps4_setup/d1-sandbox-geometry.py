@@ -67,6 +67,9 @@ def main(argv=None):
             raise SystemExit(f'd1-sandbox-geometry: {world!r}: not in slice-sets.tsv')
         args = command() + ['--packages', packages, '--oodle', oodle, '--out', str(out / (world + '.glb'))]
         args += [x for spec_ in found for x in ('--bubble', spec_)]
+        walk = out / (world + '.map.json')
+        if walk.is_file():
+            args += ['--near', str(walk)]
         if a.limit:
             args += ['--limit', str(a.limit)]
         if subprocess.run(args).returncode:
