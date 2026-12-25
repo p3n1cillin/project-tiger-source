@@ -201,8 +201,9 @@ script sc_door():
     place_squads([door_minion6_squad, door_minion7_squad], [])
     sleep_until(squads_dead([door_minion6_squad, door_minion7_squad], []))
     place_squads([door_anchor1_squad], [])
+    sleep_until_timeout(group_dead([door_anchor1_squad]), 30)  # read from recordings of the original, one observation
+    place_group([door_minion4_squad, door_minion5_squad])
     sleep_until(squads_dead([door_anchor1_squad], []))
-    place_squads([door_minion4_squad, door_minion5_squad], [])
     sleep_until(squads_dead([door_minion4_squad, door_minion5_squad], []))
     door_done = true
 

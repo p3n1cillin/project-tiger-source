@@ -4,9 +4,10 @@
 // A group arrives when the original sent it, not always "after everything before it is down". waves.tsv holds, for pairs of groups our scripts
 // held apart, how the later one came in recordings of the original: with the earlier one (together), when few of it were left (few_left), after a
 // time with it still standing (time) or at a place (trigger, never followed). applyWaves() does one thing to a followed pair: it places the later
-// group in front of the one full kill wait between the two (behind a new few-left or time limit on the earlier group where the row says so). No
-// wait is removed or weakened, and a placement never crosses a trigger, door, objective, flag, dialogue or area wait. A row whose `left` column
-// names a reason is not followed; `most` is how many squads a followed row's block may have standing at once. Whether a row is already applied
+// group in front of the full kill wait between the two, or of several in a row on the earlier group's squads alone (behind a new few-left or
+// time limit on them where the row says so). No wait is removed or weakened,
+// and a placement never crosses a trigger, door, objective, flag, dialogue or area wait. A row whose `left` column names a reason is not followed; `most` is how many squads a followed row's block may have standing
+// at once. Whether a row is already applied
 // is read from the script itself. Ours: the 2 that are "few". Each generator calls applyWaves() after writing; running it again changes nothing (hand-written worlds too).
 // test/waves_as_recorded.test.mjs walks every row.
 
@@ -215,8 +216,8 @@ export const flags = (text) => ({
 const placements = (items, squad) => items.flatMap((it, i) => (it.kind === "place" && it.squads.includes(squad) ? [i] : []));
 
 // Where one row stands in the items of the block that places its later squad: { done } when nothing but placements lies between the earlier
-// group's last placement and it (or it already stands behind the row's limit), { w, p, last } when the one full kill wait on the earlier group
-// does, else { why }.
+// group's last placement and it (or it already stands behind the row's limit), { w, p, last, waited } when the full kill wait on the earlier group
+// does (or several in a row, each on squads of that group alone), else { why }.
 export function locate(items, row) {
   const later = placements(items, row.later);
   if (later.length !== 1) return { why: "placed more than once" };
@@ -230,12 +231,12 @@ export function locate(items, row) {
   const last = Math.max(...at.map((a) => a[0]));
   if (last > p || (last === p && first !== p) || items.slice(first, last).some((it) => it.kind === "wait" && has(it))) return { why: "the earlier group is not placed at once" };
   const steps = items.slice(last + 1, p).map((it, i) => ({ it, i: last + 1 + i })).filter(({ it }) => it.kind !== "place" && it.kind !== "note");
-  // the full wait after the placement has to name the whole earlier group
-  const whole = (it) => it.kind === "wait" && row.earlier.every((s) => it.squads.includes(s));
+  // the full waits after the placement have to name the whole earlier group
+  const whole = (list) => row.earlier.every((s) => list.some((it) => it.kind === "wait" && it.squads.includes(s)));
   // already there: nothing but placements and the row's own limit on the earlier group in between
   const limits = steps.filter(({ it }) => it.kind === "eased" && it.how === row.how && row.earlier.every((s) => it.squads.includes(s)));
   const done = () => {
-    if (!items.slice(p + 1).some(whole)) return { why: "no full wait on the whole earlier group" };
+    if (!whole(items.slice(p + 1))) return { why: "no full wait on the whole earlier group" };
     const own = row.how === "together" ? !steps.length : row.how === "few_left" ? limits.length === 1 : limits.reduce((n, { it }) => n + it.seconds, 0) === row.seconds;
     return own ? { done: true } : { why: "our script already places it with the earlier group" };
   };
@@ -244,28 +245,31 @@ export function locate(items, row) {
   if (row.how === "trigger") return { why: "our script has no trigger between them" };
   const waits = steps.filter(({ it }) => it.kind === "wait");
   if (waits.length === 0 && steps.every(({ it }) => it.kind === "eased")) return done();
-  if (waits.length !== 1 || !has(waits[0].it) || steps.at(-1) !== waits[0]) return { why: "a step between the two groups" };
-  if (steps.length > 1 && (row.how === "together" || !steps.slice(0, -1).every(({ it }) => it.kind === "eased"))) return { why: "a step between the two groups" };
-  if (!whole(waits[0].it)) return { why: "no full wait on the whole earlier group" };
-  return { w: waits[0].i, p, last };
+  const from = steps.indexOf(waits[0]);
+  const tail = steps.slice(from);
+  const several = tail.length > 1;
+  if (!waits.length || !has(waits[0].it) || tail.some(({ it }) => it.kind !== "wait" || (several && !it.squads.every((s) => members.has(s))))) return { why: "a step between the two groups" };
+  if (from > 0 && (row.how === "together" || !steps.slice(0, from).every(({ it }) => it.kind === "eased"))) return { why: "a step between the two groups" };
+  if (!whole(items.slice(waits[0].i))) return { why: "no full wait on the whole earlier group" };
+  return { w: waits[0].i, p, last, waited: tail.flatMap(({ it }) => it.squads) };
 }
 
 // Places the squads `moved` (all placed by the item at p) in front of the kill wait at w. Returns the new items, or a reason.
-function move(items, { w, p, last }, moved, how, seconds, { boss, kit }) {
+function move(items, { w, p, last, waited: killed }, moved, how, seconds, { boss, kit }) {
   const W = items[w];
   const P = items[p];
   const F = new Set(moved);
-  if (moved.some(boss) || (how !== "together" && W.squads.some(boss))) return { why: "a boss or the last fight" };
-  if (moved.some((s) => W.squads.includes(s))) return { why: "its own wait stands between" };
+  if (moved.some(boss) || (how !== "together" && killed.some(boss))) return { why: "a boss or the last fight" };
+  if (moved.some((s) => killed.includes(s))) return { why: "its own wait stands between" };
   if (P.unit && P.squads.length !== moved.length) return { why: "part of an array placed by one loop" };
   if (how === "few_left" && !kit) return { why: "no wait instance to count what is left" };
   const insert = [];
   if (how !== "together") {
     const limits = items.slice(last + 1, w).filter((it) => it.kind === "eased");
-    if (limits.some((it) => it.how !== how || it.squads.join() !== W.squads.join())) return { why: "the group's wait already has another limit" };
+    if (limits.some((it) => it.how !== how || it.squads.join() !== killed.join())) return { why: "the group's wait already has another limit" };
     // a second group by time counts from what the block already waited on the same earlier group
     const waited = limits.reduce((n, it) => n + (it.seconds ?? 0), 0);
-    if (how === "few_left" ? !limits.length : seconds > waited) insert.push({ kind: "eased", how, ...(how === "time" ? { seconds: seconds - waited } : {}), squads: W.squads, changed: true });
+    if (how === "few_left" ? !limits.length : seconds > waited) insert.push({ kind: "eased", how, ...(how === "time" ? { seconds: seconds - waited } : {}), squads: killed, changed: true });
   }
   // one squad's own lines (or a loop's) move as they are: they give it its task
   insert.push(P.unit ? P : { kind: "place", squads: moved, changed: true });
@@ -288,12 +292,12 @@ export function applyItems(items, list, script) {
   let low = false;
   while (todo.size) {
     const at = [];
+    // a row that does not hold yet may hold once another row's group has moved
     for (const r of todo) {
       const where = locate(items, r);
-      if (where.done || where.why) {
-        why.set(r, where.why ?? "");
-        todo.delete(r);
-      } else at.push({ r, ...where });
+      why.set(r, where.why ?? "");
+      if (where.done) todo.delete(r);
+      else if (!where.why) at.push({ r, ...where });
     }
     if (!at.length) break;
     at.sort((a, b) => a.w - b.w || ORDER.indexOf(a.r.how) - ORDER.indexOf(b.r.how) || a.r.seconds - b.r.seconds || a.p - b.p);

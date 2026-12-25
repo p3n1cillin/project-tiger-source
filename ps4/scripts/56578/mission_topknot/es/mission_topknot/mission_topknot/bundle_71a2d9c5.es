@@ -182,20 +182,21 @@ def activate_gateway():
 # The squads in the eight steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_assault():
     place_squads([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], [])
+    place_group([hive_minion1_squad])
+    place_group([hive_minion3_squad])
+    place_group([hive_minion4_squad])
     sleep_until(squads_dead([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], []))
-    place_squads([hive_minion1_squad], [])
     sleep_until(squads_dead([hive_minion1_squad], []))
-    place_squads([hive_minion3_squad], [])
     sleep_until(squads_dead([hive_minion3_squad], []))
-    place_squads([hive_minion4_squad], [])
     sleep_until(squads_dead([hive_minion4_squad], []))
     place_squads([taken_minion1_squad, taken_anchor1_squad], [])
+    place_group([taken_turret1_squad])
     sleep_until(squads_dead([taken_minion1_squad, taken_anchor1_squad], []))
-    place_squads([taken_turret1_squad, taken_summon1_squad], [])
+    place_group([taken_summon1_squad])
     sleep_until(squads_dead([taken_turret1_squad, taken_summon1_squad], []))
     place_squads([taken_minion2_squad], [])
+    place_group([taken_turret2_squad])
     sleep_until(squads_dead([taken_minion2_squad], []))
-    place_squads([taken_turret2_squad], [])
     sleep_until(squads_dead([taken_turret2_squad], []))
     assault_done = true
 
