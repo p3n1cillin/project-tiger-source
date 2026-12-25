@@ -338,7 +338,7 @@ fn screen(text: &str) -> Option<Screened> {
     };
     let insults = |t: &&Token| {
         !allowed(&t.0)
-            && !t.0.starts_with("bastard")
+            && !["bastard", "bitch"].iter().any(|s| t.0.starts_with(s))
             && Censor::from_str(&t.0).analyze().is(Type::OFFENSIVE & Type::MODERATE_OR_HIGHER)
     };
     let hidden: Vec<_> = w
