@@ -8,7 +8,7 @@
 @activity_bundle(0xc1381be8)
 object teleporter_object
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     teleporter_object.create()
 

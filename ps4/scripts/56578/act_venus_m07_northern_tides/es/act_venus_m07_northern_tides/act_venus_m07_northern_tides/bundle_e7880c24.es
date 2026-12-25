@@ -74,7 +74,7 @@ script sc_node_scan():
     sleep(6)  # ours: the scan's length is not observed
     pf_vex_node01._object.set_device_position(1)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     candy_dynamic_objects[0].create()
     candy_dynamic_objects[1].create()

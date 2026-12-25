@@ -485,7 +485,7 @@ def end_cleared():
 def entered():
     return sq_fallen_initial01.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_basement_door01.create()
     o_basement_door01.set_device_position(1)

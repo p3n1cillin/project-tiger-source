@@ -8,7 +8,7 @@
 @activity_bundle(0x61f2c2cd)
 static_array<object, 10> can_dynamics
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     can_dynamics[0].create()
     can_dynamics[1].create()

@@ -73,7 +73,7 @@ def open_doors():
 def place_exploders():
     place_squads([sq_m7_exploder1, sq_m7_exploder2], [])
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_gate_intro.create()
     o_gate_intro.set_device_position(1)

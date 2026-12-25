@@ -341,7 +341,7 @@ def cyclops_dead():
 def entered():
     return sq_hypo.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_door_hypogeum.create()
     o_door_hypogeum.set_device_position(1)

@@ -90,7 +90,7 @@ script sc_second_console():
     sleep(15)
     obj_placement_m0_5_o2._object.set_device_position(0)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     candy_dynamic_objects[0].create()
     candy_dynamic_objects[1].create()

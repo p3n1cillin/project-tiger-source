@@ -212,7 +212,7 @@ def is_boss_captured():
 def uses_capture():
     return sq_boss.capture_enabled()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     candy_dynamic_objects[0].create()
     candy_dynamic_objects[1].create()

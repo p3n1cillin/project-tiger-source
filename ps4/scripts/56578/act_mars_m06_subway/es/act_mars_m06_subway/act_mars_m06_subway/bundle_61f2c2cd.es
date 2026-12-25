@@ -64,7 +64,7 @@ def disarm_console():
     if pf_placement_m06_interact.used():
         pf_placement_m06_interact.scan(0.1, 6)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     can_dynamics[0].create()
     can_dynamics[1].create()

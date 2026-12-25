@@ -381,7 +381,7 @@ script sc_boss():
 def boss_dead():
     return boss_done
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     vex_warp_gate_portal_a_1.create()
 

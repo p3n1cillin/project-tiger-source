@@ -79,7 +79,7 @@ script sc_rubicon():
 def entered():
     return sq_second_floor_rear.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     sp_shared_rubicon.dynamics[0].create()
     sp_shared_rubicon.dynamics[10].create()

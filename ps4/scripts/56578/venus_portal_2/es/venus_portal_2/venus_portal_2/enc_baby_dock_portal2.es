@@ -136,7 +136,7 @@ script sc_back():
 def back_cleared():
     return back_done
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     candy_dynamic_objects[0].create()
     candy_dynamic_objects[10].create()

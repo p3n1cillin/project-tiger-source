@@ -63,7 +63,7 @@ def arm_objects():
     explosive_objects[3].create()
     explosive_objects[4].create()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     dynamic_objects[0].create()
     dynamic_objects[10].create()

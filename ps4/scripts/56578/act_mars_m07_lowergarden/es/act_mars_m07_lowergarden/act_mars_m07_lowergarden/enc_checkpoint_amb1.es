@@ -105,7 +105,7 @@ script sc_bunker_psions():
 def bunker_cleared():
     return bunker_done
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     can_objects_dynamic[0].create()
     can_objects_dynamic[1].create()

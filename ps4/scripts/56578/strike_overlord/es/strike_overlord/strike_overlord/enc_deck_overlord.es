@@ -168,7 +168,7 @@ def entered():
 def passed():
     return sq_performance01.area_passed()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     cs_dynamic_objects[0].create()
     cs_dynamic_objects[10].create()

@@ -340,7 +340,7 @@ script lane_atrium_up():
 def entered():
     return sq_office_cabal_support1.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_dummy_dn_ele_door_ne.create()
     o_dummy_dn_ele_door_ne.set_device_position(1)

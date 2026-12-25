@@ -68,7 +68,7 @@ def disarm_console():
 def entered():
     return pf_placement_button._object.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     dynamics[0].create()
     dynamics[1].create()

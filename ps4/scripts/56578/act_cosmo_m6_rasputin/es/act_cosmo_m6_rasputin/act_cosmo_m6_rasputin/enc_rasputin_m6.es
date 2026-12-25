@@ -125,7 +125,7 @@ def make_recorded_3():
 def open_recorded_3():
     o_core_lights.set_device_position(1)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_door_minions01.create()
     o_door_minions01.set_device_position(1)

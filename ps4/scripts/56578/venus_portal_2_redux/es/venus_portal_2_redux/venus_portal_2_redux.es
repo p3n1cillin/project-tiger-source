@@ -61,7 +61,7 @@ script ss_venus_portal_2_redux():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     phase_dock_defend_redux.o_fallen_door.create()
 

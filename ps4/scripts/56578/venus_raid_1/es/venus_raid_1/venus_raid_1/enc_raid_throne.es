@@ -171,7 +171,7 @@ script sc_unveil():
     sleep(3)
     o_ultra_minotaur_fx.set_device_position(0.2)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     dynamic_object_candy[0].create()
     dynamic_object_candy[1].create()

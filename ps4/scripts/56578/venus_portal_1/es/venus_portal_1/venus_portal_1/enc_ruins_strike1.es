@@ -74,7 +74,7 @@ script sc_ledge():
 def entered():
     return sq_ruins_ledge01.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     loot_venus_ruins_1.dynamic_object_candy[0].create()
     loot_venus_ruins_1.dynamic_object_candy[10].create()

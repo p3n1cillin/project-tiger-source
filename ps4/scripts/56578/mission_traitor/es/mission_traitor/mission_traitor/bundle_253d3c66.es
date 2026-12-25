@@ -231,7 +231,7 @@ def is_lift_up():
 def entered():
     return sq_fallen_btm01.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     candy_dynamic_objects[0].create()
     candy_dynamic_objects[10].create()

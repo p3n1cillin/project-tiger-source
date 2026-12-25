@@ -8,7 +8,7 @@
 @activity_bundle(0xf1e9b7f2)
 quest_lithium_rec_sp_shared_rubicon sp_shared_rubicon
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     sp_shared_rubicon.dynamics[0].create()
     sp_shared_rubicon.dynamics[10].create()

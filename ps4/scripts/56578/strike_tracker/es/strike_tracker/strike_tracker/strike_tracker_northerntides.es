@@ -350,7 +350,7 @@ def approach_cleared():
 def at_gate():
     return pt_gate.is_triggered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     vex_mega_warpgate.warpgate_large_animated.create()
 

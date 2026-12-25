@@ -327,7 +327,7 @@ def lights_out():
 def entered():
     return sq_stage1_minigunners.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_crypt_entrance_door.create()
     o_crypt_entrance_door.set_device_position(1)

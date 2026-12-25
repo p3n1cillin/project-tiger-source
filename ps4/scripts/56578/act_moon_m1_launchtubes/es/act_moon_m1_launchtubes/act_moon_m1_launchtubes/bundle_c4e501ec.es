@@ -82,7 +82,7 @@ def make_recorded_3():
 def open_recorded_3():
     o_m01_guardian_cage.set_device_position(1)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     dynamics[0].create()
     dynamics[1].create()

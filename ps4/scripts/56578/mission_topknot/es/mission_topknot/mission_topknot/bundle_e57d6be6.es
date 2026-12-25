@@ -69,7 +69,7 @@ def rest_gateway():
 def open_gateway():
     tower_gateway.move(1)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     tower_gateway.gateway_object.create()
     tower_gateway1_destination.create()

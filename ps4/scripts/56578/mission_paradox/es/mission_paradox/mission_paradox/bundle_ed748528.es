@@ -9,7 +9,7 @@
 static_array<object, 3> teleporter_destination_objects
 object teleporter_source_object
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     teleporter_destination_objects[0].create()
     teleporter_destination_objects[1].create()

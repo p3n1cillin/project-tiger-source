@@ -265,7 +265,7 @@ def entered():
 def passed():
     return sq_captain.area_passed()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_teleporter_destination.create()
     o_teleporter_destination_1.create()

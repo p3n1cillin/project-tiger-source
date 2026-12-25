@@ -8,7 +8,7 @@
 @activity_bundle(0xdf991594)
 static_array<object, 20> dynamic_object_candy
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     dynamic_object_candy[0].create()
     dynamic_object_candy[10].create()

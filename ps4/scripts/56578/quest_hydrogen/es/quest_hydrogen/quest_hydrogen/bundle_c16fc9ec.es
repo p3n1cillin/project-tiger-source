@@ -289,7 +289,7 @@ def attack_cleared():
 def entered():
     return wave00_primary_squads[0].area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     teleporter_object.create()
 

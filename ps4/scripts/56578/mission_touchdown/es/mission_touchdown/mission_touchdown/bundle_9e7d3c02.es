@@ -258,7 +258,7 @@ def place_breech():
 def entered():
     return intro_minion1_squad.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     core_gateway.o_core_gateway.create()
 

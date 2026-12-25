@@ -8,7 +8,7 @@
 @activity_bundle(0x29cbd99a)
 venus_portal_2_rec_loot_venus_baby_shat_1 loot_venus_baby_shat_1
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     loot_venus_baby_shat_1.dynamic_object_candy[0].create()
     loot_venus_baby_shat_1.dynamic_object_candy[10].create()
