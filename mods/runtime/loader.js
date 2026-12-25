@@ -45,8 +45,8 @@
             seen.add(s.key);
             const bad = () => fail('Its setting "' + s.key + '" is not complete or not valid.');
             if (typeof s.label !== 'string' || !s.label) bad();
-            if (s.type === 'choice' && !(Array.isArray(s.options) && s.options.length &&
-                                         s.options.every(o => typeof o === 'string'))) bad();
+            if (s.type === 'choice' && !(Array.isArray(s.options) && s.options.length && s.options.length <= 8 &&
+                                         s.options.every(o => typeof o === 'string' && o.length < 32))) bad();
             if (s.type === 'number' && !(Number.isFinite(s.min) && Number.isFinite(s.max) &&
                                          Number.isFinite(s.step) && s.step > 0 && s.min <= s.max)) bad();
             if (!valid(s, s.default)) bad();
@@ -86,6 +86,24 @@
             return JSON.stringify(s);
         },
         route: json => { const o = JSON.parse(json); if (!object(o)) fail('not an object'); return typeof o.mod === 'string' ? o.mod : ''; },
+        // one setting a line: fields apart by \x1f, a choice's options by \x1d
+        describe: (values, defs) => {
+            const v = JSON.parse(values);
+            return JSON.parse(defs).map(d => [d.key, d.type, d.label, String(v[d.key]), d.min || 0, d.max || 0,
+                                              d.step || 0, (d.options || []).join('\x1d')]
+                                             .map(f => String(f).replace(/[\x1e\x1f]/g, ' ')).join('\x1f')).join('\x1e');
+        },
+        // mods.json with that setting chosen; refused when it isn't one the mod describes
+        choose: (text, id, key, json, defs) => {
+            const def = JSON.parse(defs).find(d => d.key === key);
+            const value = read(json);
+            if (!def || !valid(def, value)) fail('not a value of this setting');
+            const s = state(text) || { on: {}, settings: {} };
+            s.v = 1;
+            if (!object(own(s.settings, id))) s.settings[id] = {};
+            s.settings[id][key] = value;
+            return JSON.stringify(s);
+        },
         address: (json, id) => {
             const o = JSON.parse(json);
             if (!object(o)) fail('mod.net.send needs an object');

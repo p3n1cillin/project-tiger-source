@@ -57,6 +57,18 @@ typedef struct {
     int own;           /* from the player's own folder */
 } D1ModInfo;
 
+/* one setting of a mod, for the F10 page */
+enum { D1MOD_BOOL, D1MOD_CHOICE, D1MOD_NUMBER, D1MOD_KEY, D1MOD_TEXT };
+typedef struct {
+    char key[33];
+    int type;
+    char label[64];
+    char value[800];     /* "true"/"false", a number, a choice, a key's name ("page_up") or the text */
+    float min, max, step; /* number */
+    int options;          /* choice */
+    char option[8][32];
+} D1ModSetting;
+
 /* mods: the release's folder; user_mods: the player's (may be NULL); state_file: mods.json
  * (NULL or empty: no mods, nothing is loaded); server: "our", "test" or "this-pc" (anything
  * else counts as "our"). The host struct is copied. Returns the number of mods running, or -1.
@@ -79,6 +91,11 @@ void d1mod_net_state(int up);
 int d1mod_list(D1ModInfo* out, int max);
 /* switches a mod on or off now and writes it to the state file */
 void d1mod_set_on(const char* id, int on);
+/* fills up to max of the mod's settings, returns how many it has */
+int d1mod_settings(const char* id, D1ModSetting* out, int max);
+/* json_value: true, 2.5, "Large". 1 when it fits what mod.json says: written to the state file and
+ * given to the running mod at once; else 0 and nothing changes. */
+int d1mod_set_setting(const char* id, const char* key, const char* json_value);
 void d1mod_stop(void);
 
 #ifdef __cplusplus

@@ -222,14 +222,13 @@ static JSValue is_key(JSContext* c, JSValueConst self, int argc, JSValueConst* a
 }
 
 /* calls loader.js; returns its result as text to free(), NULL with the reason in why */
-static char* tool(const char* name, const char* a, const char* b, const char* d, char* why, size_t cap) {
+static char* tool_all(const char* name, const char* const in[5], char* why, size_t cap) {
     JSContext* c = G.tool;
     JS_UpdateStackTop(G.tool_rt);
     JSValue f = JS_GetPropertyStr(c, G.loader, name);
-    const char* in[3] = {a, b, d};
-    JSValue argv[3];
+    JSValue argv[5];
     int argc = 0;
-    while (argc < 3 && in[argc]) argv[argc] = JS_NewString(c, in[argc]), argc++;
+    while (argc < 5 && in[argc]) argv[argc] = JS_NewString(c, in[argc]), argc++;
     JSValue r = JS_Call(c, f, G.loader, argc, argv);
     char* out = NULL;
     if (JS_IsException(r)) {
@@ -245,6 +244,11 @@ static char* tool(const char* name, const char* a, const char* b, const char* d,
     JS_FreeValue(c, r);
     JS_FreeValue(c, f);
     return out;
+}
+
+static char* tool(const char* name, const char* a, const char* b, const char* d, char* why, size_t cap) {
+    const char* in[5] = {a, b, d, NULL, NULL};
+    return tool_all(name, in, why, cap);
 }
 
 static int tool_true(const char* name, const char* a, const char* b) {
@@ -1062,21 +1066,82 @@ int d1mod_list(D1ModInfo* out, int max) {
     return count;
 }
 
+static Mod* find(const char* id) {
+    for (int i = 0; G.started && id && i < G.count; i++)
+        if (!strcmp(G.mods[i].info.id, id)) return &G.mods[i];
+    return NULL;
+}
+
+/* the next field of *p, cut off at sep */
+static char* field(char** p, char sep) {
+    char* f = *p;
+    char* end = strchr(f, sep);
+    if (end) *end = 0, *p = end + 1;
+    else *p = f + strlen(f);
+    return f;
+}
+
+int d1mod_settings(const char* id, D1ModSetting* out, int max) {
+    static const char* const types[] = {"bool", "choice", "number", "key", "text"};
+    int count = 0;
+    d1os_lock(D1OS_API);
+    Mod* m = find(id);
+    char* all = m && m->defs && m->settings ? tool("describe", m->settings, m->defs, NULL, NULL, 0) : NULL;
+    for (char* rest = all; rest && *rest; count++) {
+        char* line = field(&rest, '\x1e');
+        if (!out || count >= max) continue;
+        D1ModSetting* s = &out[count];
+        memset(s, 0, sizeof *s);
+        copy(s->key, sizeof s->key, field(&line, '\x1f'));
+        const char* type = field(&line, '\x1f');
+        for (int t = 0; t < 5; t++)
+            if (!strcmp(type, types[t])) s->type = t;
+        copy(s->label, sizeof s->label, field(&line, '\x1f'));
+        copy(s->value, sizeof s->value, field(&line, '\x1f'));
+        s->min = (float)atof(field(&line, '\x1f'));
+        s->max = (float)atof(field(&line, '\x1f'));
+        s->step = (float)atof(field(&line, '\x1f'));
+        while (*line && s->options < 8) copy(s->option[s->options++], 32, field(&line, '\x1d'));
+    }
+    free(all);
+    d1os_unlock(D1OS_API);
+    return count;
+}
+
+/* writes mods.json (next, which is consumed) and applies it */
+static void save(char* next) {
+    if (!d1os_replace(G.state_path, next, strlen(next))) say("mods", "mods.json could not be saved");
+    d1os_stat(G.state_path, &G.state_size, &G.state_stamp);
+    free(G.state);
+    G.state = next;
+    apply();
+}
+
+int d1mod_set_setting(const char* id, const char* key, const char* json_value) {
+    int done = 0;
+    d1os_lock(D1OS_API);
+    Mod* m = find(id);
+    if (m && m->defs && key && json_value) {
+        char* now = read_state();
+        const char* in[5] = {now, m->info.id, key, json_value, m->defs};
+        char* next = now ? tool_all("choose", in, NULL, 0) : NULL;
+        free(now);
+        if (next) {
+            save(next);
+            done = 1;
+        }
+    }
+    d1os_unlock(D1OS_API);
+    return done;
+}
+
 void d1mod_set_on(const char* id, int on) {
     d1os_lock(D1OS_API);
-    int known = 0;
-    for (int i = 0; G.started && id && i < G.count; i++) known |= !strcmp(G.mods[i].info.id, id);
-    if (known) {
+    if (find(id)) {
         char* now = read_state();
         char* next = now ? tool("write", now, id, on ? "1" : "", NULL, 0) : NULL;
         free(now);
-        if (next) {
-            if (!d1os_replace(G.state_path, next, strlen(next))) say("mods", "mods.json could not be saved");
-            d1os_stat(G.state_path, &G.state_size, &G.state_stamp);
-            free(G.state);
-            G.state = next;
-            apply();
-        }
+        if (next) save(next);
     }
     d1os_unlock(D1OS_API);
 }

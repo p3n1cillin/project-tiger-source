@@ -353,6 +353,17 @@ static void switching(void) {
     put(state, "{\"v\":1,\"on\":{\"echo\":true},\"settings\":{\"echo\":{\"loud\":true}}}");
     frame(2);
     SAW("now true");
+    D1ModSetting s[4];
+    CHECK(d1mod_settings("echo", s, 4) == 1 && !strcmp(s[0].key, "loud") && s[0].type == D1MOD_BOOL &&
+          !strcmp(s[0].value, "true") && !strcmp(s[0].label, "Loud"));
+    clear();
+    CHECK(d1mod_set_setting("echo", "loud", "false") == 1);
+    SAW("now false");
+    CHECK(!d1mod_set_setting("echo", "loud", "3") && !d1mod_set_setting("echo", "quiet", "true") &&
+          !d1mod_set_setting("nobody", "loud", "true") && !d1mod_set_setting("echo", "loud", "{"));
+    saved = d1os_read(state, 4096, &size);
+    CHECK(saved && strstr(saved, "\"loud\":false") && strstr(saved, "\"echo\":true"));
+    free(saved);
     put(state, "{\"v\":1,\"on\":{\"echo\":false},\"settings\":{}}");
     frame(2);
     SAW("log echo: down");
@@ -643,6 +654,10 @@ static void chat(void) {
     frame(0.1);
     SAW("1 new - Enter|");
 
+    D1ModSetting s[8];
+    CHECK(d1mod_settings("chat", s, 8) == 3 && s[1].type == D1MOD_CHOICE && s[1].options == 3 &&
+          !strcmp(s[1].option[2], "Large") && s[0].type == D1MOD_KEY && !strcmp(s[0].value, "enter"));
+
     net("{\"op\":\"join\",\"session\":\"s1\",\"invitation\":\"i1\"}");
     frame(0.1);
     SAW("join s1 i1");
@@ -675,6 +690,20 @@ static void chat(void) {
     clear();
     press(ENTER);
     SAW("\"text\":\"yo\"");
+
+    chat_start();
+    net(STATE);
+    frame(0.1);
+    /* who is muted: from state when it names them, else the server is asked */
+    say_line("/mute");
+    SAW("\"op\":\"cmd\",\"text\":\"/mute\"");
+    net("{\"op\":\"state\",\"muted\":[\"Ada\",\"Bo\"],\"fireteam\":2}");
+    frame(0.1);
+    clear();
+    say_line("/mute");
+    frame(0.1);
+    NOT_SAW("send ");
+    SAW("You have muted: Ada, Bo|");
 }
 
 int main(int argc, char** argv) {

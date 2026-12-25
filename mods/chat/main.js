@@ -11,6 +11,8 @@ const TEXT = {
     welcome: ': chat. Keep it friendly; /help for commands.',
     unavailable: "Chat isn't available on these servers.",
     notSent: "The message couldn't be sent.",
+    muted: 'You have muted: ',
+    mutedNobody: "You haven't muted anyone.",
     unread: ' new - ',
 };
 const COLOUR = { fireteam: 0x5cb3ffff, global: 0xffffffff, whisper: 0xff80d5ff, system: 0xffe066ff, refused: 0xff5c5cff };
@@ -22,6 +24,7 @@ const lines = [], typed = [];
 let open = false, connected = false, available = true, greeted = false;
 let channel = 'global', chosen = false, target = '', channels = ['fireteam', 'global'], you = '', whisperer = '';
 let scroll = 0, recall = -1, unread = 0, n = 0, sent = null, refusal = null;
+let muted = null; // names, when the server sends them
 
 const hidden = () => mod.game.where === 'title' || mod.game.where === 'loading';
 
@@ -79,6 +82,12 @@ function send() {
     }
     typed.push(text);
     if (typed.length > 50) typed.shift();
+    if (/^\/mute$/i.test(text) && muted) {
+        system(muted.length ? TEXT.muted + muted.join(', ') : TEXT.mutedNobody);
+        box.clear();
+        close();
+        return;
+    }
     const say = /^\/(g|f)\s+(.+)$/i.exec(text);
     let msg;
     if (say) msg = { op: 'say', ch: say[1].toLowerCase() === 'g' ? 'global' : 'fireteam', text: say[2], n: ++n };
@@ -159,6 +168,7 @@ mod.on('net', m => {
     switch (m.op) {
     case 'state':
         you = (m.you && m.you.name) || '';
+        if (Array.isArray(m.muted)) muted = m.muted.map(String);
         if (Array.isArray(m.channels)) {
             const known = m.channels.filter(c => c === 'fireteam' || c === 'global');
             if (known.length) channels = known;

@@ -28,7 +28,7 @@ Text chat with your fireteam and everyone online, bottom left of the screen.
 | Page Up / Page Down, mouse wheel | scroll back |
 
 Type `/g `, `/f ` or `/w name ` to switch to global, fireteam or a whisper; `/r ` answers the last whisper.
-`/help` lists the server's commands. While the box is open the game gets no keys.
+`/mute name` hides someone for you, `/mute` alone lists who is hidden. `/help` lists the server's commands. While the box is open the game gets no keys.
 
 ## For mod authors
 
