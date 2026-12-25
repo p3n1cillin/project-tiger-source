@@ -83,7 +83,7 @@ if len(sys.argv) > 1 and sys.argv[1] == "--askpass":
     askpass_main()
 
 from PyQt6.QtCore import QObject, QProcess, QProcessEnvironment, QRectF, QSettings, QSize, QThread, QTimer, QUrl, Qt, pyqtSignal  # noqa: E402
-from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QKeySequence, QPainter, QShortcut  # noqa: E402
+from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication, QIcon, QKeySequence, QPainter, QPixmap, QShortcut  # noqa: E402
 from PyQt6.QtNetwork import QLocalServer  # noqa: E402
 from PyQt6.QtWidgets import (  # noqa: E402
     QApplication, QButtonGroup, QCheckBox, QComboBox, QDialog, QFileDialog, QFormLayout, QFrame, QGridLayout, QGroupBox, QHBoxLayout,
@@ -3193,6 +3193,11 @@ class Launcher(QMainWindow):
         logo.setObjectName("logo")
         logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
         logo.setFixedSize(38, 38)
+        mark = mark_file()
+        if mark:
+            logo.setStyleSheet("border: none;")
+            logo.setScaledContents(True)
+            logo.setPixmap(QPixmap(str(mark)))
         top.addWidget(logo)
         brand = QLabel(BRAND)
         brand.setObjectName("brand")
@@ -5296,7 +5301,7 @@ class Launcher(QMainWindow):
         entry = d / "d1-reimagined.desktop"
         entry.write_text("[Desktop Entry]\nType=Application\nName=Project Tiger\nComment=Destiny 1 launcher\n"
                          f"Exec={shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))}\n"
-                         "Icon=applications-games\nTerminal=false\nCategories=Game;\n")
+                         f"Icon={mark_file() or 'applications-games'}\nTerminal=false\nCategories=Game;\n")
         QMessageBox.information(self, "Application menu", f"Added. It may take a moment to show up in the menu.\n{entry}")
 
     # ---------------------------------------------------------------- the sudo password dialog
@@ -5345,11 +5350,19 @@ class Launcher(QMainWindow):
         event.accept()
 
 
+def mark_file():
+    """The project's emblem (branding/mark-512.png), or None when this copy lacks it."""
+    return next((p for p in (Path(bridge.find_dist(HERE) or HERE) / "assets" / "mark.png", HERE.parent / "branding" / "mark-512.png") if p.is_file()), None)
+
+
 def main():
     if apply_staged_at_start():                         # an update the last run downloaded: swapped in before the window, no prompt
         os.chdir(REL)
         os.execv(sys.executable, [sys.executable, str(HERE / "d1-launcher.py"), *sys.argv[1:]])
     app = QApplication(sys.argv)
+    mark = mark_file()
+    if mark:
+        app.setWindowIcon(QIcon(str(mark)))
     w = Launcher()
     w.show()
     if os.environ.get("D1_LAUNCHER_SELFTEST") == "1":      # exit 0 on ui/ready, 1 if the page never gets there
