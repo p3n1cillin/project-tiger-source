@@ -100,16 +100,20 @@ fn target(s: &Snapshot, item: u64) -> Result<Target, Refusal> {
     let element = s.elements.get(&item).cloned().ok_or_else(|| Refusal::new(Status::NotFound, format!("instance {item:#x} has no element")))?;
     let def = item_def(content).ok_or_else(|| Refusal::new(Status::Invalid, format!("content {content} is not in the item table")))?;
     let grid = grid_of(def).ok_or_else(|| Refusal::new(Status::Invalid, format!("content {content} has no talent grid")))?;
-    // The client reads the element's grid: applying another grid's exclusive sets to it left two nodes
-    // of one set active and crashed the game. Subclasses only; the sign-on repair gives them their own.
-    if def.bucket == SUBCLASS_BUCKET && element.len() >= el::BYTES {
-        let has = el::u16_at(&element, el::GRID);
-        let want = crate::content::grid_index(grid.hash);
-        if has != 0xFFFF && Some(has) != want {
-            return Err(Refusal::new(Status::Invalid, format!("subclass {item:#x} (content {content}) has talent grid {has}, not {want:?}: no node changed")));
-        }
+    if let Some(why) = foreign_subclass_grid(content, &element) {
+        return Err(Refusal::new(Status::Invalid, why));
     }
     Ok(Target { element, def, grid })
+}
+
+/// Why no node may be picked: a subclass element whose talent grid is not its subclass's. The client
+/// reads the element's grid, so another grid's exclusive sets leave two nodes of one set active and
+/// crash the game. Subclasses only; the sign-on repair gives them their own.
+pub(crate) fn foreign_subclass_grid(content: u16, element: &[u8]) -> Option<String> {
+    let def = item_def(content).filter(|d| d.bucket == SUBCLASS_BUCKET)?;
+    let want = crate::content::grid_index(grid_of(def)?.hash)?;
+    let has = el::u16_at(element.get(..el::BYTES)?, el::GRID);
+    (has != 0xFFFF && has != want).then(|| format!("subclass content {content} has talent grid {has}, not {want}: no node changed"))
 }
 
 /// 801: activate `node`.
