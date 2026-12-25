@@ -125,6 +125,7 @@ export function HomeScreen({ info, friends, releaseLabel, testerMode = true, onA
                   Test teleport ({info.teleportKey})
                 </label>
                 <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-items" })}>Open item manager</Button>
+                <Button size="sm" variant="outline" onClick={() => onAction({ type: "tools/open-sandbox" })}>Mission sandbox</Button>
               </div>
             </fieldset>
             <Button size="sm" variant="outline" disabled={info.activitiesWhy !== ""} aria-describedby={info.activitiesWhy ? "activities-why" : undefined} onClick={() => open("activities")}>Missions &amp; strikes</Button>

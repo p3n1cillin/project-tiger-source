@@ -70,7 +70,8 @@ const exportRows = (packages, out) => new Promise((done, failed) =>
     (error, _out, err) => (error ? failed(new Error("Your copy of the game could not be read. It may be incomplete.", { cause: err })) : done())));
 
 function openBrowser(url) {
-  const [program, args] = process.platform === "win32" ? ["rundll32", ["url.dll,FileProtocolHandler", url]]
+  // explorer.exe hands the address to the running shell, so the browser is not in the launcher's job and stays open.
+  const [program, args] = process.platform === "win32" ? ["explorer.exe", [url]]
     : [process.platform === "darwin" ? "open" : "xdg-open", [url]];
   spawn(program, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref();
 }
