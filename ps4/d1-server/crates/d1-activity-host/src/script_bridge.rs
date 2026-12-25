@@ -7678,6 +7678,7 @@ pub(crate) mod tests {
     /// Alone a dead player may come back at once; from two players on the client holds it for its teammates.
     #[test]
     fn every_player_row_says_how_many_players_the_fireteam_has() {
+        const HOST: u64 = 0xD1A0_0000_0000_0051; // its own: the links are shared by every test of the process
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut b = interactable_bridge(&shared, true);
         let t = Instant::now();
