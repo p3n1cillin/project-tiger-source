@@ -32,6 +32,8 @@ static void load(FILE* f, u64 addr) {
     assert(!fseek(f, (long)(0x4000 + addr - EB), SEEK_SET) && fread((void*)addr, 1, 0x10000, f) == 0x10000);
 }
 
+static PS4_SYSV_ABI long game_lroundf(float v) { return lroundf(v); }
+
 int main(void) {
     const char* path = getenv("D1_EBOOT");
     if (!path || !*path) {
@@ -42,7 +44,7 @@ int main(void) {
     FILE* f = fopen(path, "rb");
     assert(f);
     static const u64 fixed[] = {0x241190, 0x2A2F6F, 0x434C88, 0x46CDD4, 0x585ECD, 0x591632, 0x6638F0,
-                                CADENCE_PTR, CLOCK_PTR};
+                                0x239230, 0x3D0A6D, 0x3D1EA7, 0x82F514, 0x12AB480, 0x161FBD8, CADENCE_PTR, CLOCK_PTR};
     const unsigned nfixed = sizeof fixed / sizeof *fixed, nsince = sizeof k_d1clock_since / sizeof *k_d1clock_since;
     for (unsigned i = 0; i < nfixed + nsince; i++) {
         u64 va = i < nfixed ? fixed[i] : k_d1clock_since[i - nfixed];
@@ -57,6 +59,12 @@ int main(void) {
     memcpy(at + CLOCK_PTR, &p, 8);
     p = (u64)(uintptr_t)cadence;
     memcpy(at + CADENCE_PTR, &p, 8);
+    // lroundf is an import, which the day phase calls: a jump to ours
+    u8 jump[12] = {0x48, 0xB8, 0, 0, 0, 0, 0, 0, 0, 0, 0xFF, 0xE0};
+    p = (u64)(uintptr_t)game_lroundf;
+    memcpy(jump + 2, &p, 8);
+    memcpy(at + 0x12AB480, jump, sizeof jump);
+    PS4_SYSV_ABI float (*day)(void) = (PS4_SYSV_ABI float (*)(void))(uintptr_t)(EB + 0x239230);
 
     // a game function that returns (tick - stored) x period with a tail jump
     static u8 obj[0x300];
@@ -66,15 +74,17 @@ int main(void) {
     memcpy(obj + 0x1FC, &stamp, 4);
     PS4_SYSV_ABI float (*age)(u8*, int) = (PS4_SYSV_ABI float (*)(u8*, int))(uintptr_t)(EB + 0x6638F0);
     PS4_SYSV_ABI float (*seconds)(void) = (PS4_SYSV_ABI float (*)(void))(uintptr_t)(EB + 0x5916B0);
-    const float age0 = age(obj, 0), sec0 = seconds();
+    const float age0 = age(obj, 0), sec0 = seconds(), day0 = day();
+    assert(day0 == 6000 * clk.period);
 
     install_clock_continuity();
     assert(g_clock_hooks_ok && !d1_detour_seal());
-    assert(age(obj, 0) == age0 && seconds() == sec0);  // no change: the same bits
+    assert(age(obj, 0) == age0 && seconds() == sec0 && day() == day0);  // no change: the same bits
 
     apply_rate_locked(30);
     assert(clk.rate == 30);
     assert(fabsf(age(obj, 0) - 10) < 0.001f && fabsf(seconds() - 100) < 0.001f);
+    assert(fabsf(day() - 100) < 0.001f);
     clk.tick += 60;  // 2 s at 30
     assert(fabsf(age(obj, 0) - 12) < 0.001f && fabsf(seconds() - 102) < 0.001f);
     // the game's set_tick, then a rate change: both from the new tick
