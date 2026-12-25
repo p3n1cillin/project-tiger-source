@@ -221,6 +221,37 @@ line, so the host logs it as `sidecar: script-host: trace: ...`. It is never a p
 value is passed only when it differs from the last one passed for that subject: no line per tick, and at most 4000 lines a session.
 `src/call_trace.mjs`, tests in `test/call_trace.test.mjs`.
 
+## Mission sandbox
+
+A world's mission scripts against a simulated player, with no game running. **Offline and synthetic**: it shows what
+the scripts do when a client answers as this simulation does, not what happens in game.
+
+```sh
+node tools/script-host/tools/sandbox.mjs [--world W] [--port 8791]      # a page on 127.0.0.1
+node tools/script-host/tools/sandbox.mjs --world W --auto --json        # headless: findings, then a summary
+```
+
+`--from N` starts at step N, `--limit S` stops a headless run after S simulated seconds (1800). Inputs: the built
+BullShcript checkout; `D1_BUNDLES_DIR`, the private content export (without it the rows are stand-ins); and
+optionally map files, `<world>.map.json` in `D1_SANDBOX_MAPS` or `--maps DIR` (default `~/.d1-sandbox/maps`). A map
+file holds game data of your own copy: never add one to the repository. Without one the lists and buttons work and
+the auto player goes to things at once. The sidecar's script settings are those of `ps4/profiles/full-game.env`.
+
+The page lists the world's squads, objects, volumes, triggers, consoles, doors, sequences, films and objectives with
+buttons for each, a map from above (click walks, shift-click puts the player there), the running step, what the
+scripts wait for and a timeline. The auto player goes to the objective's marker, then to what the scripts ask about,
+then to live squads.
+
+The simulated client's own values: 7 m/s; a squad stands 0.3 s after its placement and, with fight on, loses a member
+every 1.5 s while the player is within 40 m; a film lasts 2 s; a console takes 3 s within 4 m.
+
+Findings (`stuck`, `quiet`, `leftover`, `twin`, `far_marker`, `no_marker`) are observations of the simulation to
+look into, not proof of a fault. It does not simulate AI or combat, player abilities, carried objects and deposits,
+capture plates, hop-on effects, a public area's other players, or how long the game takes to load or stream anything.
+
+The lists and buttons follow the activity panel of Sunrise (stanuwu) and the mission graph of Sunrise Studio; no code
+of theirs is used.
+
 ## Layout
 
 | Path | What it does |
@@ -233,6 +264,8 @@ value is passed only when it differs from the last one passed for that subject: 
 | `src/natives56578.mjs` | the 56578 native stubs (each one logs when called) and the missing-native checks |
 | `src/incidents.mjs` | incident id ↔ name hash, from Codex's catalogue (`ps4/fixtures/56578/incidents-56578.tsv`) |
 | `src/bullshcript.mjs` | finds and loads the BullShcript checkout |
+| `src/sandbox_client.mjs` | the mission sandbox's simulated client, auto player and findings |
+| `tools/sandbox.mjs`, `sandbox/` | the mission sandbox: command line, page server and page (above) |
 | `tools/coverage.mjs` | the coverage report |
 | `tools/strike-gen/` | the generator behind `ps4/scripts/56578/strike_{tracker,oath,starfish,turtle_dlc03}` (below) |
 | `tools/strike-gen/ttk-a/gen.mjs` | regenerates the script folders of `strike_pandora`, `strike_reliquary`, `strike_overlord` and `strike_kingpin` from the content export (`D1_BUNDLES_DIR` or `--bundles`) |

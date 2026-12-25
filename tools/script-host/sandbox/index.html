@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project -->
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mission sandbox</title>
+<link rel="stylesheet" href="/page.css">
+</head>
+<body>
+<header>
+  <label>World <select id="world"></select></label>
+  <button id="open">Open</button>
+  <span class="group">
+    <button id="play">Play</button>
+    <label>Speed <select id="speed"><option value="1">1x</option><option value="4">4x</option><option value="16">16x</option></select></label>
+    <button data-advance="1">+1 s</button>
+    <button data-advance="10">+10 s</button>
+    <button id="restart">Restart</button>
+  </span>
+  <label><input type="checkbox" id="auto"> Auto player</label>
+  <label><input type="checkbox" id="fight" checked> Fight</label>
+  <label>Party <input type="number" id="party" min="1" max="12" value="1"></label>
+  <button id="wipe">Wipe</button>
+  <label>Step <select id="phase"></select></label>
+  <button id="copy">Copy findings</button>
+  <output id="status" aria-live="polite">nothing open</output>
+</header>
+<main>
+  <section id="left" aria-label="Rows">
+    <div class="bar">
+      <select id="kind" aria-label="Kind"></select>
+      <input type="search" id="search" placeholder="Search" aria-label="Search">
+    </div>
+    <div class="bar">
+      <button id="nearby">Tick nearby</button>
+      <button id="thisstep">Tick this step</button>
+      <button id="untick">Untick</button>
+    </div>
+    <ul id="list"></ul>
+  </section>
+  <section id="middle" aria-label="Map">
+    <canvas id="map" tabindex="0" aria-label="Map from above. Click walks there, shift-click puts the player there. Arrow keys pan, plus and minus zoom."></canvas>
+    <div class="bar">
+      <label><input type="checkbox" id="slice"> Height slice</label>
+      <input type="range" id="height" aria-label="Slice height" disabled>
+      <button id="centre">Centre on player</button>
+      <span id="nomap"></span>
+    </div>
+  </section>
+  <section id="right" aria-label="Mission">
+    <h2 id="step">No step</h2>
+    <h3>The scripts wait for</h3>
+    <ul id="waits"></ul>
+    <h3>Findings <small>observations of this simulation, not proof</small></h3>
+    <ul id="findings"></ul>
+    <h3>Timeline</h3>
+    <ol id="timeline"></ol>
+  </section>
+</main>
+<script src="/page.js"></script>
+</body>
+</html>
