@@ -2594,6 +2594,8 @@ pub struct ScriptBridge {
     wipe: Option<Wipe>,
     /// Whose game finished the restart's area change (see [`Self::restart_arrived`]).
     restart_arrivals: std::collections::BTreeSet<Option<[u8; 8]>>,
+    /// Who was in the activity when the restart began: whoever joins later loads the new world by itself.
+    restart_party: std::collections::BTreeSet<Option<[u8; 8]>>,
     /// The squads and named members the scripts wrote in this phase: a wipe takes them away.
     phase_enemies: std::collections::BTreeSet<RowKey>,
     /// The last wipe's world restart, for the membership ([`WorldRestart`]).
@@ -2993,6 +2995,7 @@ impl ScriptBridge {
             wipe_by_scripts: hard_wipe_by_scripts_knob(),
             wipe: None,
             restart_arrivals: Default::default(),
+            restart_party: Default::default(),
             phase_enemies: Default::default(),
             restart: None,
             wipe_armed: false,
@@ -4310,6 +4313,8 @@ impl ScriptBridge {
         // That may have dropped the fireteam's size with it: the next join tells it again.
         self.party_told = None;
         self.wipe = None;
+        self.restart = None;
+        self.phase_enemies.clear();
         self.wipe_armed = false;
         self.wipe_dead = 0;
         self.dead_players.clear();
@@ -5428,10 +5433,11 @@ impl ScriptBridge {
     /// Whether the reset list's repeat still waits for a player: a game that is changing areas drops the list, and
     /// without it the Guardian never comes back (lab kf160re: 3.1 s for the change, the repeat after 1.5 s).
     fn restart_waits(&self, late: u32) -> bool {
-        let arrived = |p| self.restart_arrivals.contains(&player_key_bytes(p));
+        let missing = |p| self.restart_party.contains(p) && !self.restart_arrivals.contains(p);
         late < WIPE_ARRIVAL_DEADLINE
             && self.restart.is_some_and(|r| r.area.is_some())
-            && !(self.present().all(arrived) || self.present().count() < 2 && !self.restart_arrivals.is_empty())
+            && self.present().map(player_key_bytes).any(|p| missing(&p))
+            && !(self.restart_party.len() < 2 && !self.restart_arrivals.is_empty())
     }
 
     /// Run the wipe's steps that are due at `now` (see [`WIPE_STEPS`]).
@@ -5452,7 +5458,8 @@ impl ScriptBridge {
             }
             // A frame still being encoded holds the removal up, and the reset list would then replace it (lab kf160rh:
             // the boss stood in the new world): the wipe waits for it to go out.
-            let unsent = self.in_flight.is_some() || self.phase_enemies.iter().any(|k| self.rows.is_dirty(k));
+            let encoding = |k: &RowKey| self.in_flight.as_ref().is_some_and(|p| p.entries.iter().any(|(key, _)| key == k));
+            let unsent = self.phase_enemies.iter().any(|k| self.rows.is_dirty(k) || encoding(k));
             let hold = (tick - w.start - WIPE_TAKE_AWAY).min(WIPE_HOLD - w.held);
             if unsent && hold > 0 {
                 w.start += hold;
@@ -5481,6 +5488,7 @@ impl ScriptBridge {
                 0 => {
                     let area = self.restart.and_then(|r| r.area);
                     self.restart_arrivals.clear();
+                    self.restart_party = self.present().map(player_key_bytes).collect();
                     self.restart = Some(WorldRestart { epoch: self.rows.generation().wrapping_add(1), step: 0, tick: w.start + after, area, request: 0 });
                     self.queue_wipe_incident(known::HARD_WIPE.index, |c| Some(hard_wipe_body(c, key)));
                     let first = self.encounters.saturating_mul(2);
@@ -5637,7 +5645,10 @@ impl ScriptBridge {
                 }
             }
             SidecarMsg::Phase { index, name, name_hash, slice_hash, region } => {
-                self.phase_enemies.clear();
+                // While a wipe runs they are still to be taken away.
+                if self.wipe.is_none() {
+                    self.phase_enemies.clear();
+                }
                 let name_hash = name_hash
                     .as_ref()
                     .and_then(hash_value)
@@ -12292,7 +12303,7 @@ pub(crate) mod tests {
         let shared = Arc::new(Mutex::new(Shared::default()));
         for (late, arrives) in [(0, true), (40, true), (WIPE_ARRIVAL_DEADLINE, false)] {
             let mut rig = WipeRig::new(&shared, true);
-        rig.arrive = false;
+            rig.arrive = false;
             rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
             rig.step(0.1 * (WIPE_ROW_DELAY + 74) as f32, &shared);
             rig.b.restart.as_mut().expect("the restart").area = Some((120, 7));
@@ -12313,6 +12324,28 @@ pub(crate) mod tests {
             let three = rig.frames().iter().find(|f| f.4 == Some(3)).expect("the lifetime 3").0;
             assert!((8..=11).contains(&(three - full[0])), "{} after the repeat", three - full[0]);
         }
+    }
+
+    #[test]
+    fn the_repeat_waits_for_those_who_were_there_and_still_are() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.on_client_message(&join(8), 165, HOST, rig.t);
+        rig.b.on_client_message(&join(9), 165, HOST, rig.t);
+        let all = rig.b.players.clone();
+        let [a, b, c] = [0, 1, 2];
+        let party = |rig: &mut WipeRig, there: &[usize], arrived: &[usize]| {
+            let keys = |of: &[usize]| of.iter().map(|&i| player_key_bytes(&all[i])).collect::<std::collections::BTreeSet<_>>();
+            rig.b.restart = Some(WorldRestart { epoch: 1, step: 1, tick: 0, area: Some((120, 7)), request: 0 });
+            rig.b.players = there.iter().map(|&i| all[i].clone()).collect();
+            (rig.b.restart_party, rig.b.restart_arrivals) = (keys(&[a, b]), keys(arrived));
+            rig.b.restart_waits(0)
+        };
+        assert!(party(&mut rig, &[a, b], &[a]), "B is still on the way");
+        assert!(!party(&mut rig, &[a, b], &[a, b]));
+        assert!(!party(&mut rig, &[a, b, c], &[a, b]), "C joined later and loads the new world by itself");
+        assert!(party(&mut rig, &[b], &[a]), "A arrived and left; B is still on the way");
+        assert!(!party(&mut rig, &[a], &[a]), "B left");
     }
 
     #[test]

@@ -1662,7 +1662,7 @@ impl ActivityInstance {
                 }
             }
             let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
-            if token != self.request_token {
+            if token != self.request_token && self.restart_sent.is_some() {
                 tracing::info!("the client took up slice-set request {token}; its place in the membership says so");
                 self.request_token = token;
                 self.membership_dirty = true;
