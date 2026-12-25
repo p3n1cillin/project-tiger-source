@@ -63,6 +63,11 @@ static void eboot_sites(const char* path) {
     assert(!memcmp(image + D1_CLOCK_FRAME_SITE, k_d1clock_frame_code, sizeof k_d1clock_frame_code));
     assert(!memcmp(image + D1_CLOCK_SAW_SITE, k_d1clock_saw_code, sizeof k_d1clock_saw_code));
     assert(!memcmp(image + D1_CLOCK_TRIGGER_SITE, k_d1clock_trigger_code, sizeof k_d1clock_trigger_code));
+    for (unsigned i = 0; i < sizeof k_d1clock_emit / sizeof *k_d1clock_emit; i++)
+        assert(!memcmp(image + k_d1clock_emit[i], k_d1clock_emit_code, sizeof k_d1clock_emit_code));
+    assert(!memcmp(image + D1_CLOCK_EMIT_LOCAL, k_d1clock_emit_local_code, sizeof k_d1clock_emit_local_code));
+    assert(!memcmp(image + D1_CLOCK_EVERY_SITE, k_d1clock_every_code, sizeof k_d1clock_every_code));
+    assert(!memcmp(image + D1_CLOCK_STAGGER_SITE, k_d1clock_emit_code, sizeof k_d1clock_emit_code));
 }
 
 // the game's own phase: (tick % lroundf(period x rate)) x tick length
@@ -97,7 +102,7 @@ static void phases(void) {
     // trigger once a period
     start(60, 1000);
     const int32_t from = clk.tick;
-    assert(d1clock_saw(&c, &clk, 77, 0.5f) == 77 && d1clock_trigger(&c, &clk, 77, 0.5f) == 77);
+    assert(d1clock_saw(&c, &clk, 77, 0.5f) == 77 && d1clock_trigger(&c, 77, from - 77, from, 0.5f, 0) == 77);
     double sec = 0;
     int fired = 0;
     for (int i = 0; i < 40; i++) {
@@ -109,7 +114,7 @@ static void phases(void) {
             const int32_t saw = d1clock_saw(&c, &clk, since, 0.5f);
             if (c.n && from < c.seg[c.n - 1].tick) {
                 assert(apart(saw % n * clk.period, sec, 0.5) < 1.5 * clk.period);
-                fired += d1clock_trigger(&c, &clk, since, 0.5f) % n == 0;
+                fired += d1clock_trigger(&c, since, from, clk.tick, 0.5f, 0) % n == 0;
             } else {
                 assert(saw == since);
                 fired += since % n == 0;
@@ -117,6 +122,32 @@ static void phases(void) {
         }
     }
     assert(abs(fired - (int)(sec / 0.5)) <= 1);
+}
+
+// The rate changes on the tick a trigger has just fired on: the next firing is one period later, not
+// the next tick, and not later.
+static void change_on_firing_tick(void) {
+    static const float periods[] = {0.1f, 0.5f, 1, 5, 7};
+    static const uint32_t from_rates[] = {30, 60, 120}, to_rates[] = {30, 49, 60, 120, 144, 240};
+    for (int p = 0; p < 5; p++)
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 6; j++) {
+                if (to_rates[j] == from_rates[i]) continue;  // no change, the game's own rule
+                const int32_t n = (int32_t)lroundf(periods[p] * (float)from_rates[i]);
+                for (int32_t k = 1; k <= 400; k++) {
+                    const int32_t from = k % 7;
+                    start(from_rates[i], from + k * n);
+                    set_rate(to_rates[j]);
+                    int32_t first = 0;
+                    const int32_t period = (int32_t)ceil((double)periods[p] * to_rates[j] - 1e-3);
+                    for (int32_t s = 1; s <= period && !first; s++) {
+                        clk.tick++;
+                        const int32_t since = clk.tick - from;
+                        if (!d1clock_trigger(&c, since, from, clk.tick, periods[p], 0)) first = s;
+                    }
+                    assert(first == period);
+                }
+            }
 }
 
 int main(void) {
@@ -207,6 +238,7 @@ int main(void) {
     assert(near_(d1clock_now(&c, &clk), 10.0 / 30));
 
     phases();
+    change_on_firing_tick();
 
     const char* eboot = getenv("D1_EBOOT");
     if (eboot && *eboot) eboot_sites(eboot);

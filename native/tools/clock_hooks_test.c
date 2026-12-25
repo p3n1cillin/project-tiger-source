@@ -33,6 +33,108 @@ static void load(FILE* f, u64 addr) {
 }
 
 static PS4_SYSV_ABI long game_lroundf(float v) { return lroundf(v); }
+static u8* at_clock;  // the game's clock struct
+
+// Runs a detoured site with the given registers, up to a ret written behind it: edx, the remainder.
+typedef struct { u64 rax, rbx, rcx, r12, r14, rbp; } Regs;
+s32 enter_site(const Regs* regs, float* xmm0, u64 site);
+__asm__(".text\n"
+        "enter_site:\n"
+        "  push %rbx; push %rbp; push %r12; push %r14\n"
+        "  mov %rdx, %r9\n"
+        "  movss (%rsi), %xmm0\n"
+        "  mov 0(%rdi), %rax; mov 8(%rdi), %rbx; mov 16(%rdi), %rcx\n"
+        "  mov 24(%rdi), %r12; mov 32(%rdi), %r14; mov 40(%rdi), %rbp\n"
+        "  call *%r9\n"
+        "  movss %xmm0, (%rsi)\n"
+        "  mov %edx, %eax\n"
+        "  pop %r14; pop %r12; pop %rbp; pop %rbx\n"
+        "  ret\n");
+
+static void end_site(u32 va, u32 len) {
+    assert(!mprotect((void*)((EB + va) & ~0xFFFull), 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC));
+    *(u8*)(EB + va + len) = 0xC3;
+}
+
+// the elapsed time when the rate went from 60 to 30 at tick 607
+static double sec_at(s32 t) { return t <= 607 ? t / 60.0 : 607 / 60.0 + (t - 607) / 30.0; }
+static int passes(s32 t, double period, double offset) {
+    return floor((sec_at(t) + offset) / period + 1e-6) != floor((sec_at(t - 1) + offset) / period + 1e-6);
+}
+
+static void callbacks(void) {
+    end_site(D1_CLOCK_FRAME_SITE, 5);
+    end_site(D1_CLOCK_SAW_SITE, 8);
+    end_site(D1_CLOCK_TRIGGER_SITE, 5);
+    for (int i = 0; i < 3; i++) end_site(k_d1clock_emit[i], 5);
+    end_site(D1_CLOCK_EMIT_LOCAL, 7);
+    end_site(D1_CLOCK_EVERY_SITE, 5);
+    end_site(D1_CLOCK_STAGGER_SITE, 5);
+    static u8 def[0x400];
+    static u8 local[0x100];  // a frame: rbp = local + 0xE8
+    const float two = 2, one = 1;
+    memcpy(def + 0x48, &two, 4);
+    memcpy(def + 0x3B0, &one, 4);
+    const float sixty = 60;
+    memcpy(local + 8, &sixty, 4);  // [rbp-0xE0]: 2 s at 30
+    s32 divisor = 60;
+    memcpy(local + 4, &divisor, 4);   // [rbp-0xE4]
+    float x = 0;
+
+    // no rate change: the game's own remainders
+    ((PS4_SYSV_ABI void (*)(u32))(uintptr_t)(EB + 0x591700))(600);
+    Regs own = {.rax = 600, .rbx = 7, .rcx = 7, .r12 = (u64)(uintptr_t)def, .r14 = (u64)(uintptr_t)def};
+    assert(enter_site(&own, &x, EB + D1_CLOCK_EVERY_SITE) == 600 % 7);
+    assert(enter_site(&own, &x, EB + k_d1clock_emit[0]) == 600 % 7);
+    assert(enter_site(&own, &x, EB + D1_CLOCK_TRIGGER_SITE) == 7 % 7);
+
+    // 60 at tick 607, then 30: elapsed time is (607 / 60) + (tick - 607) / 30
+    ((PS4_SYSV_ABI void (*)(u32))(uintptr_t)(EB + 0x591700))(607);
+    apply_rate_locked(30);
+    int fired[4] = {0};
+    for (s32 t = 608; t < 1200; t++) {
+        u32 tick = (u32)t;
+        memcpy(at_clock + 0x0C, &tick, 4);
+        const s32 start = 300;
+        Regs r = {.rax = (u64)t, .rbx = (u64)(t - start), .rcx = 60, .r14 = (u64)(uintptr_t)def};
+        // 0x3D01D0: every 2 s since tick 300
+        int rem = enter_site(&r, &x, EB + D1_CLOCK_TRIGGER_SITE);
+        assert((rem == 0) == passes(t, 2, -start / 60.0));
+        fired[0] += !rem;
+        // the emitters and 0x651940: every 2 s and every second of elapsed time
+        for (int i = 0; i < 3; i++) {
+            x = 60;  // period x rate
+            assert((enter_site(&r, &x, EB + k_d1clock_emit[i]) == 0) == passes(t, 2, 0));
+        }
+        r.rbp = (u64)(uintptr_t)local + 0xE8;
+        assert((enter_site(&r, &x, EB + D1_CLOCK_EMIT_LOCAL) == 0) == passes(t, 2, 0));
+        r.r12 = (u64)(uintptr_t)def;
+        r.rbx = 30;
+        rem = enter_site(&r, &x, EB + D1_CLOCK_EVERY_SITE);
+        assert((rem == 0) == passes(t, 1, 0));
+        fired[1] += !rem;
+        // 0x907D40: a player a second into the 5 s
+        r.rax = (u64)(t + 30);
+        r.rcx = 150;
+        rem = enter_site(&r, &x, EB + D1_CLOCK_STAGGER_SITE);
+        assert((rem == 0) == passes(t, 5, 1));
+        fired[2] += !rem;
+        // the effect's saw: where the seconds since tick 300 are in 2 s, in ticks
+        r.rax = (u64)(t - start);
+        r.rbx = (u64)(uintptr_t)def;
+        r.r12 = 60;
+        rem = enter_site(&r, &x, EB + D1_CLOCK_SAW_SITE);
+        assert(fabs(remainder(rem / 30.0 - (sec_at(t) - sec_at(start)), 2)) <= 0.5 / 30 + 1e-4);
+        // the frame record
+        float record[8] = {0, 0, 0, 1, 2};
+        r.rbx = (u64)(uintptr_t)record;
+        x = 0.25f;
+        enter_site(&r, &x, EB + D1_CLOCK_FRAME_SITE);
+        assert(fabs(record[3] - fmod(sec_at(t), 28800)) < 0.001 && fabs(record[4] - fmod(sec_at(t), 420)) < 0.001);
+        assert(fabs(remainder(record[5] - sec_at(t), 1)) < 0.001 && x == record[5]);
+    }
+    assert(fired[0] >= 9 && fired[1] >= 19 && fired[2] >= 3);
+}
 
 int main(void) {
     const char* path = getenv("D1_EBOOT");
@@ -44,7 +146,8 @@ int main(void) {
     FILE* f = fopen(path, "rb");
     assert(f);
     static const u64 fixed[] = {0x241190, 0x2A2F6F, 0x434C88, 0x46CDD4, 0x585ECD, 0x591632, 0x6638F0,
-                                0x239230, 0x3D0A6D, 0x3D1EA7, 0x82F514, 0x12AB480, 0x161FBD8, CADENCE_PTR, CLOCK_PTR};
+                                0x239230, 0x3D0A6D, 0x3D1EA7, 0x82F514, 0x12AB480, 0x161FBD8, 0x3EB586,
+                                0x3EECF0, 0x3F0C6F, 0x3EE5A2, 0x6519D9, 0x907E31, CADENCE_PTR, CLOCK_PTR};
     const unsigned nfixed = sizeof fixed / sizeof *fixed, nsince = sizeof k_d1clock_since / sizeof *k_d1clock_since;
     for (unsigned i = 0; i < nfixed + nsince; i++) {
         u64 va = i < nfixed ? fixed[i] : k_d1clock_since[i - nfixed];
@@ -56,6 +159,7 @@ int main(void) {
     static struct { u32 live, rate; float period; s32 tick; } clk = {1, 60, 1.0f / 60, 6000};
     static u64 cadence[16];
     u64 p = (u64)(uintptr_t)&clk;
+    at_clock = (u8*)&clk;
     memcpy(at + CLOCK_PTR, &p, 8);
     p = (u64)(uintptr_t)cadence;
     memcpy(at + CADENCE_PTR, &p, 8);
@@ -91,6 +195,7 @@ int main(void) {
     ((PS4_SYSV_ABI void (*)(u32))(uintptr_t)(EB + 0x591700))(900);
     apply_rate_locked(60);
     assert(clk.tick == 900 && fabsf(seconds() - 30) < 0.001f);
+    callbacks();
     puts("clock_hooks_test: PASS");
     return 0;
 }
