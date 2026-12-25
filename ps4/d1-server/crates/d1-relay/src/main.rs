@@ -50,6 +50,10 @@ enum Mode {
         /// Added to every role 0 port below 1024 (Linux under Wine/Proton refuses those ports to ordinary programs).
         #[arg(long, default_value_t = 0)]
         low_port_offset: u16,
+        /// A port another program holds is opened on a free one and said as `d1-relay: moved P=Q` before `ready`
+        /// (the game is told with D1_NET_MOVED_PORTS).
+        #[arg(long)]
+        move_taken_ports: bool,
         /// Bind only these TCP ports (and no UDP port) on the loopback address. Default: all of them.
         #[arg(long, value_delimiter = ',')]
         loop_ports: Option<Vec<u16>>,
@@ -160,7 +164,7 @@ fn main() {
 async fn real_main(cli: Cli) -> anyhow::Result<i32> {
     match cli.mode {
         Mode::Client {
-            url, key_file, install_id, release, session, launcher_version, lab_addr, loop_addr, ports, port_offset, low_port_offset, loop_ports, activity, items_port, peer_net,
+            url, key_file, install_id, release, session, launcher_version, lab_addr, loop_addr, ports, port_offset, low_port_offset, move_taken_ports, loop_ports, activity, items_port, peer_net,
         } => {
             if !client::url_allowed(&url) {
                 anyhow::bail!("--url: plain ws:// is only for this PC's own address (127.0.0.1, localhost or [::1]); use wss://");
@@ -185,6 +189,7 @@ async fn real_main(cli: Cli) -> anyhow::Result<i32> {
                 ports: Arc::new(allow),
                 port_offset,
                 low_port_offset,
+                move_taken_ports,
                 loop_ports,
                 activity,
                 items_port,

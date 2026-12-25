@@ -305,6 +305,8 @@ void d1_invite_decline(const char* invitation);
 PS4_SYSV_ABI int d1_invite_send(const char* session, const char* const* to, int n, const char* message); // 1 when sent // sysv: it calls the sysv HLE functions (gcc cannot mix the two in one frame here)
 // Play together (hle_net.c): this game's own address among the players, 0 without one
 u32 d1_net_self(void);
+int d1_net_moved_init(void);               // -1: D1_NET_MOVED_PORTS is malformed
+u16 d1_net_moved_port(u32 addr, u16 port); // addr in network byte order
 const char* d1_nid_name(const char* nid);
 void d1_exit_summary(int code) __attribute__((noreturn));
 void d1_end_process(int code) __attribute__((noreturn));  // at once, without the summary

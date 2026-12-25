@@ -7,7 +7,6 @@ real subcommands of linux/d1-linux.sh with a throw-away home and data folder. No
 import os
 import re
 import shutil
-import socket
 import subprocess
 import sys
 import tempfile
@@ -136,18 +135,16 @@ class StoreDirAndRunningTests(unittest.TestCase):
             self.assertIn(f"D1_STAGING={self.data.as_posix()}/runs\n", r.stdout)
             self.assertNotIn("D1_STORE_DIR", r.stdout, script.name)
 
-    def test_running_sees_the_servers_ports(self):
-        self.assertEqual(self.sh("running").returncode, 1)
-        s = socket.socket()
-        try:
-            try:
-                s.bind(("127.0.0.1", 4110))
-            except OSError:
-                self.skipTest("port 4110 is in use here")
-            s.listen(1)
-            self.assertEqual(self.sh("running").returncode, 0)
-        finally:
-            s.close()
+    def test_running_counts_our_servers_not_whoever_holds_a_port(self):
+        text = LINUX_SH.read_text(encoding="utf-8")
+        start = text.index("cmd_running() {")
+        fn = text[start:text.index("\n}\n", start) + 3]
+        proc = Path(self.tmp.name) / "proc"
+        (proc / "41").mkdir(parents=True)
+        script = "set -euo pipefail\nPIDFILE=/nonexistent\n" + fn.replace("/proc/", proc.as_posix() + "/") + "cmd_running\n"
+        for name, code in (("some-proxy", 1), ("d1-responder", 0), ("shadnet-server", 0), ("d1-activity-hos", 0)):
+            (proc / "41" / "comm").write_text(name + "\n", encoding="ascii", newline="\n")
+            self.assertEqual(subprocess.run([BASH, "-c", script], timeout=30).returncode, code, name)
 
 
 class StartOverTests(unittest.TestCase):

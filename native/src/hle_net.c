@@ -27,6 +27,7 @@
 #include <unistd.h>
 
 #include "d1.h"
+#include "d1_moved.h"
 #include "guest_time.h"
 
 #ifdef _WIN32
@@ -84,6 +85,32 @@ static u32 any_host(void) {
     if (rd && inet_pton(AF_INET, rd, &a) == 1 && ntohl(a.s_addr) >> 24 == 127)
         return (ntohl(a.s_addr) & ~0xFFu) | ((ntohl(a.s_addr) & 0xFF) == 1 ? 3 : 1);
     return inet_pton(AF_INET, guest_ip_env(), &a) == 1 && a.s_addr ? ntohl(a.s_addr) : INADDR_LOOPBACK;
+}
+// ---- ports another program holds on this PC: the relay (D1_NET_REDIRECT) listens elsewhere ------------------
+static D1Moved g_moved;
+static int g_moved_bad;
+static u32 g_moved_relay, g_moved_lab; // network byte order
+static pthread_once_t moved_once = PTHREAD_ONCE_INIT;
+static void moved_init(void) {
+    const char* rd = getenv("D1_NET_REDIRECT");
+    const char* e = getenv("D1_NET_MOVED_PORTS");
+    struct in_addr a;
+    if (!rd || !e || !e[strspn(e, " \t\r\n")] || inet_pton(AF_INET, rd, &a) != 1) return; // only on the contained network
+    g_moved_relay = a.s_addr;
+    if (inet_pton(AF_INET, guest_ip_env(), &a) == 1) g_moved_lab = a.s_addr;
+    g_moved_bad = d1_moved_parse(e, &g_moved);
+    if (!g_moved_bad) d1_log("[net] ports moved by the relay: %s", e);
+}
+int d1_net_moved_init(void) {
+    pthread_once(&moved_once, moved_init);
+    return g_moved_bad;
+}
+// the relay's loop side (127.0.0.1: WebAPI, shadNet), its contained address, or the lab address the game knows it by
+static int moved_at_relay(u32 addr) { return addr == htonl(INADDR_LOOPBACK) || addr == g_moved_relay || addr == g_moved_lab; }
+// the host port for a connection or datagram to the relay, else unchanged
+u16 d1_net_moved_port(u32 addr, u16 port) {
+    d1_net_moved_init();
+    return g_moved.n && moved_at_relay(addr) ? d1_moved_out(&g_moved, port) : port;
 }
 // sockets bound to "any" (shown back as 0.0.0.0)
 static unsigned char bound_any[4096];
@@ -176,6 +203,11 @@ static socklen_t to_host_addr(const u8* g, struct sockaddr_in* h) {
         h->sin_addr.s_addr = htonl(g_peer_host | (ip & 0xFFFF));
     return sizeof *h;
 }
+// where the game connects or sends to (never what it binds)
+static void to_dest_addr(const u8* g, struct sockaddr_in* h) {
+    to_host_addr(g, h);
+    h->sin_port = htons(d1_net_moved_port(h->sin_addr.s_addr, ntohs(h->sin_port)));
+}
 #ifdef _WIN32
 // Contained (D1_NET_REDIRECT set, the launcher's native option): the game reaches the relay on loopback and nothing else, so a numeric
 // address that is not on this PC is refused as the emulator's contained network does (names already all resolve to the relay).
@@ -189,7 +221,10 @@ static int contained_refuses(const struct sockaddr_in* h) {
 static void to_guest_addr(const struct sockaddr_in* h, u8* g, u32* glen) {
     if (!g) return;
     u8 tmp[16] = {16, 2};
-    memcpy(tmp + 2, &h->sin_port, 2);
+    u16 port = h->sin_port;
+    d1_net_moved_init();
+    if (g_moved.n && moved_at_relay(h->sin_addr.s_addr)) port = htons(d1_moved_in(&g_moved, ntohs(port)));
+    memcpy(tmp + 2, &port, 2);
     u32 ip = ntohl(h->sin_addr.s_addr);
     if (d1_net_self() && (ip & 0xFFFF0000u) == g_peer_host) ip = PEER_GUEST_NET | (ip & 0xFFFF);
     u32 nip = htonl(ip);
@@ -273,7 +308,7 @@ s32 sceNetListen(s32 s, s32 backlog) {
 HLE(libSceNet)
 s32 sceNetConnect(s32 s, const u8* addr, u32 len) {
     struct sockaddr_in h;
-    to_host_addr(addr, &h);
+    to_dest_addr(addr, &h);
     if (contained_refuses(&h)) return net_fail(ECONNREFUSED);
     char ip[32];
     inet_ntop(AF_INET, &h.sin_addr, ip, sizeof ip);
@@ -306,7 +341,7 @@ s32 sceNetSendto(s32 s, const void* buf, u64 n, s32 flags, const u8* addr, u32 a
     struct sockaddr_in h;
     ssize_t r;
     if (addr) {
-        to_host_addr(addr, &h);
+        to_dest_addr(addr, &h);
         if (contained_refuses(&h)) return net_fail(ECONNREFUSED);
         r = sendto(s, buf, n, map_msg_flags(flags), (struct sockaddr*)&h, sizeof h);
     } else {
@@ -329,7 +364,7 @@ HLE(libSceNet)
 s32 sceNetSendmsg(s32 s, const GMsghdr* m, s32 flags) {
     struct sockaddr_in h;
     struct msghdr hm = {0};
-    if (m->name) { to_host_addr(m->name, &h); if (contained_refuses(&h)) return net_fail(ECONNREFUSED); hm.msg_name = &h; hm.msg_namelen = sizeof h; }
+    if (m->name) { to_dest_addr(m->name, &h); if (contained_refuses(&h)) return net_fail(ECONNREFUSED); hm.msg_name = &h; hm.msg_namelen = sizeof h; }
     hm.msg_iov = (struct iovec*)m->iov; // same layout: pointer + 64-bit length
     hm.msg_iovlen = m->iovlen;
     ssize_t r = sendmsg(s, &hm, map_msg_flags(flags));
@@ -978,7 +1013,7 @@ static s32 http_connect(HttpObj* o) {
         return HTTP_ERR_NODNS;
     }
     o->fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
-    struct sockaddr_in sa = {.sin_family = AF_INET, .sin_port = htons(o->port), .sin_addr = a};
+    struct sockaddr_in sa = {.sin_family = AF_INET, .sin_port = htons(d1_net_moved_port(a.s_addr, o->port)), .sin_addr = a};
     struct timeval tv = {15, 0};
     if (o->connect_timeout_us) { tv.tv_sec = o->connect_timeout_us / 1000000; tv.tv_usec = o->connect_timeout_us % 1000000; }
     setsockopt(o->fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
@@ -1274,7 +1309,7 @@ s64 px_sendto(int s, const void* b, u64 n, int f, const u8* a, u32 l) {
     ssize_t r;
     if (a) {
         struct sockaddr_in h;
-        to_host_addr(a, &h);
+        to_dest_addr(a, &h);
         if (contained_refuses(&h)) return px_fail(ECONNREFUSED);
         r = sendto(s, b, n, map_msg_flags(f), (struct sockaddr*)&h, sizeof h);
     } else {

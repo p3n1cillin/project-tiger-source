@@ -14,7 +14,7 @@ import unittest
 from test_hosted_session import BOOT, EXTRACT, PWSH, run_pwsh
 
 UNBINDABLE = '192.0.2.1'  # TEST-NET-1: never a local address
-FUNCS = 'Assert-D1ContainedHostBindable,Get-D1HostPortsList,Set-D1NetHostPortsEnv,Get-D1RelayLabWords'
+FUNCS = 'Assert-D1ContainedHostBindable,Get-D1StillTaken,Get-D1HostPortsList,Set-D1NetHostPortsEnv,Get-D1RelayLabWords'
 
 
 @unittest.skipUnless(PWSH, 'pwsh is not installed')
@@ -89,6 +89,15 @@ try {{ 'used=' + (Assert-D1ContainedHostBindable '{address}' ${str(loopback_ok).
         want = {p + 20000 if p < 1024 else p for p in role0}
         self.assertEqual({int(p) for p in got}, want)
         self.assertEqual(len(got), len(want))
+
+    def test_only_the_holders_of_ports_the_relay_did_not_move_still_refuse(self):
+        out = self.run_driver('''
+$t = 20080, 8080, 4110 | ForEach-Object { [pscustomobject]@{ LocalPort = $_ } }
+"some=" + (@(Get-D1StillTaken $t @('80=20180', '8080=28180') 20000).LocalPort -join ',')
+"none=" + (@(Get-D1StillTaken $t @() 20000).LocalPort -join ',')
+''')
+        self.assertIn('some=4110', out)
+        self.assertIn('none=20080,8080,4110', out)
 
     def test_host_ports_env_is_set_or_cleared(self):
         out = self.run_driver('''

@@ -176,18 +176,25 @@ it("sends a trigger group with the volume its script bound it to, without any ro
   ]);
 });
 
-it("runs a performance over another and ends it", () => {
+it("runs a performance by itself or over another, gives it a cue, and ends it", () => {
   const { call } = setup();
   const sent = [];
-  const runtime = { writer: { set: (row, change) => sent.push(change.state.performance) }, world: { at: () => undefined } };
+  const runtime = { writer: { set: (row, change) => sent.push(change.state) }, world: { at: () => undefined } };
   new RowReports(runtime, types, itemKey);
-  assert.equal(call(rowOf(40), "start_performance", runtime.writer, ["cue"]), undefined, "one name: BullShcript's own verb");
+  call(rowOf(40), "start_performance", runtime.writer, ["cue"]);
   call(rowOf(40), "start_performance", runtime.writer, ["cue", "0x10"]);
+  call(rowOf(40), "cue_performance", runtime.writer, ["0x20"]);
+  call(rowOf(40), "cue_performance", runtime.writer, ["0x21", "0x11"]);
   call(rowOf(40), "stop_performance", runtime.writer);
-  assert.deepEqual(sent, [
-    { generation: 1, name: 7, override: 16 },
-    { generation: 2, name: 0x811c9dc5, override: 0x811c9dc5 },
+  // One count for all of them: the client starts what is new. A cue is for the one that runs, or for the one it names, and none outlives the end.
+  assert.deepEqual(sent.map((s) => s.performance), [
+    { generation: 1, name: 7, override: undefined },
+    { generation: 2, name: 7, override: 16 },
+    { generation: 2, name: 7, override: 16 },
+    { generation: 2, name: 7, override: 16 },
+    { generation: 3, name: 0x811c9dc5, override: 0x811c9dc5 },
   ]);
+  assert.deepEqual(sent.map((s) => s.cues), [[], [], [{ performance: 7, name: 0x20 }], [{ performance: 7, name: 0x20 }, { performance: 0x11, name: 0x21 }], []]);
 });
 
 it("sends the carry command with an object a script made carryable", () => {

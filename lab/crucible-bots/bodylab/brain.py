@@ -755,7 +755,7 @@ class Brain:
         if now >= getattr(self, 'navt_at', 0) or g_ is None or math.dist(g_[:2], goal[:2]) > 3.0:
             self.navt_goal = tuple(goal)
             self.navt_at = now + 1.5 + 0.07 * (self.i % 5)      # 21:45: staggered, a little less often
-            pth = NAV.path(me, goal)
+            pth = on_ground(NAV.path(me, goal), me)
             # a detour of more than 30 % means there is something in the way
             if pth and len(pth) > 1:
                 L = sum(math.dist(pth[i][:2], pth[i + 1][:2]) for i in range(len(pth) - 1))
@@ -817,7 +817,7 @@ class Brain:
                 self.nav_at = now + 0.3
                 self._nav_direct = True
             else:
-                self.nav_path = NAV.path(me, goal) if goal else None
+                self.nav_path = on_ground(NAV.path(me, goal), me) if goal else None
                 if goal is not None and not self.nav_path and (STRIKE_ROUTE or HOLD_JOB.get('spots', {}).get(self.i) or (RAID is not None and RAID.on)):
                     # no route over the AI mesh (the bot or the goal is off it): head for the goal itself
                     # instead of a random heading
@@ -3082,6 +3082,21 @@ def carried(game, now):
         return None
 
 
+def clock():
+    """The clock on the wall, as everybody else on this machine reads it (raid_hands.mjs: what was used since when)."""
+    return time.time()
+
+
+def fly(game, i, at):
+    """One step of a leap: the bot's feet are there now. The game ignores a bot's second press in the air
+    (1.27 m, whatever the pattern), so a leap is played along the arc a Guardian's would take, step by step and as fast (hands.arc)."""
+    import bodyops
+    ops = bodyops.of(game)
+    if ops is None:
+        raise OSError('the hook is not in')
+    ops.post(bodyops.PUT, i, *[float(v) for v in at[:3]])
+
+
 def take_up(game, i, s):
     """Bot i asks for the weapon that lies there (bodyops.BodyOps.take) -> (why not or 0, what the game said, what the request returned)."""
     import bodyops
@@ -3089,6 +3104,48 @@ def take_up(game, i, s):
     if ops is None:
         raise OSError('the hook is not in')
     return ops.take(i, s['thing'], s['part'])
+
+
+def who_has(game, thing):
+    """In whose hands that thing is, from the game itself: a player's number (0: you), -1 (it hangs on something else), None (it lies there); False: it cannot be read."""
+    try:
+        import carry
+        return carry.of(game).on(thing)
+    except (ImportError, OSError, AttributeError, struct.error):
+        return False
+
+
+def game_nav(path):
+    """The walking map at that path, built once and kept (in the user's own folder for such things, not in the mod's): a raid's takes a minute and a half to
+    build, and until then the bots stand there."""
+    import hashlib, inspect, pickle, sys, tempfile
+    import navmesh as nm_
+    try:
+        st, at = os.stat(path), os.path.join(os.environ.get('LOCALAPPDATA') or tempfile.gettempdir(), 'matchmaking-bots')
+        os.makedirs(at, exist_ok=True)
+        kept = os.path.join(at, os.path.basename(path) + '.built')
+        with open(nm_.__file__, 'rb') as f_:
+            key = [os.path.abspath(path), st.st_size, st.st_mtime_ns, sys.version, hashlib.sha1(f_.read()).hexdigest(), hashlib.sha1(inspect.getsource(GameNav).encode()).hexdigest()]
+        try:
+            with open(kept, 'rb') as f_:
+                if pickle.load(f_) == key:
+                    nav = GameNav.__new__(GameNav)
+                    nav.__dict__.update(pickle.load(f_))
+                    NAV_CACHE[os.path.normcase(os.path.abspath(path))] = nav
+                    return nav
+        except Exception:  # noqa: BLE001  (not there, cut off, of another time: it is built)
+            pass
+        nav, tmp = GameNav(path), f'{kept}.{os.getpid()}'
+        try:
+            with open(tmp, 'wb') as f_:
+                pickle.dump(key, f_, protocol=5)
+                pickle.dump(nav.__dict__, f_, protocol=5)
+            os.replace(tmp, kept)
+        except Exception as e_:  # noqa: BLE001
+            SAY(f'brains: the walking map cannot be kept ({e_!r}): it is built again the next time')
+        return nav
+    except OSError:
+        return GameNav(path)
 
 
 def on_mesh(at, snap=0.4):
@@ -3225,7 +3282,7 @@ def you_down_update(now, poses, bots, say):
     if by is None or poses.get(by) is None:
         far = (lambda j: RAID.way(poses[j], y['pos'])) if RAID is not None and RAID.on else (lambda j: math.dist(poses[j][:2], y['pos'][:2]))
         # a bot holding a plate is the last to leave it for a revive (+60 m in the choice)
-        live = [(far(j) + (60.0 if HOLD_JOB.get('spots', {}).get(j) else 0.0) + (40.0 if now - y.get('late', {}).get(j, -99.0) < 15.0 else 0.0), j)
+        live = [(far(j) + (60.0 if HOLD_JOB.get('spots', {}).get(j) else 0.0) + (300.0 if RAID is not None and RAID.needed(j) else 0.0) + (40.0 if now - y.get('late', {}).get(j, -99.0) < 15.0 else 0.0), j)
                 for j in bots if poses.get(j) is not None and (RAID is None or RAID.can_reach(poses[j], y['pos']))]
         # where nobody respawns, whoever is nearest comes, however far; elsewhere you are back by yourself in a few seconds,
         # so only one that is close by and holds no plate
@@ -3293,6 +3350,7 @@ ROUTE_CUT_M = float(os.environ.get('CB_ROUTE_CUT_M', '2.0'))         # your path
 ROUTE_PURSUIT_MAX = int(os.environ.get('CB_ROUTE_PURSUIT', '5'))      # points ahead a bot on the path aims at, at most
 ROUTE_OFFPATH_M = float(os.environ.get('CB_ROUTE_OFFPATH_M', '6.0'))  # farther than this from its place = off the path
 TEACHER = None                   # teacher.Teacher while a strike route runs (run_team)
+TRACK = None                     # the file raid.py writes everybody's place to, once a second (a real run only)
 COACH = None                     # coach.Coach with no route of yours (raids, arenas): habits from stars and marks
 RAID = None                      # raid.Raid in a raid it knows (raid.py): one job per bot for each part's mechanic
 STRAFE_VOTES = [0]               # which way +strafe goes, voted by all bots together (learn_strafe)
@@ -3744,7 +3802,12 @@ def write_poses(now):
                        # for how long you have been down: the raid's sidecar tells the host when the party is dead
                        'down': round(now - YOU_DOWN['since'], 1) if YOU_DOWN else 0,
                        # a bot stood there, held the use and you are still down
-                       'help': bool(YOU_DOWN.get('help')), 'away': bool(YOU_DOWN.get('away'))}, w_)
+                       'help': bool(YOU_DOWN.get('help')), 'away': bool(YOU_DOWN.get('away')),
+                       # which bot goes for which thing, and what they used: nobody's console says it for them (raid_hands.mjs)
+                       **({'fetch': {str(i_): j_['name'] for i_, j_ in RAID.mem.get('fetch', {}).items()}, 'uses': RAID.keep.get('uses', []),
+                             # (does the game know them by names of their own? raid.py say_names)
+                             **({} if RAID.keep.get('named') is None else {'named': RAID.keep['named']})}
+                          if RAID is not None and RAID.on else {})}, w_)
         os.replace(tmp_, _gen_path('bot-poses.json'))
     except OSError:
         pass
@@ -4567,6 +4630,10 @@ class GameNav:
                               **({'bridge': d['bridge']} if 'bridge' in d else {}))       # (the raid's: 0, its gaps are drops)
         self.NoRoute, self.CELL = _nm.NoRoute, _nm.CELL
         self.let_down_done = set()
+        for a_, b_, *_ in d.get('leaps') or ():              # (where a Guardian gets up, or down, in one leap)
+            self.leap_link(a_, b_)
+        for line_, z0_, z1_ in d.get('closed') or ():
+            self.shut(line_, z0_, z1_)
         self.areas = {}                                      # piece of floor -> square metres
         self.c = self.nm.polys
         # a map made from your packages (tools/nav_from_packages.py) has every room of the place already; no
@@ -4578,10 +4645,43 @@ class GameNav:
         for c_ in self.nm.cent:
             self.cells.setdefault((int(c_[0] // 10), int(c_[1] // 10)), []).append(c_[2])
 
+    def shut(self, line, z0, z1):
+        """A doorway the map leads through may be shut in the game (the places' "closed" lines): nothing leads
+        across this line any more: no floor, no step over a gap, no leap."""
+        nm_, legs = self.nm, list(zip(line, line[1:]))
+        side = lambda p, a, b: (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+
+        def over(p, q):
+            return z0 <= (p[2] + q[2]) / 2 <= z1 and any(side(p, a, b) * side(q, a, b) < 0 and side(a, p, q) * side(b, p, q) < 0 for a, b in legs)
+        x0, x1 = min(p[0] for p in line) - 12.0, max(p[0] for p in line) + 12.0
+        y0, y1 = min(p[1] for p in line) - 12.0, max(p[1] for p in line) + 12.0
+        for i, c in enumerate(nm_.cent):
+            if not (x0 < c[0] < x1 and y0 < c[1] < y1):
+                continue
+            keep = []
+            for j, a, b in nm_.adj[i]:
+                m = tuple((a[k] + b[k]) / 2 for k in range(3))
+                if not over(c, m) and not over(m, nm_.cent[j]) and not over(c, nm_.cent[j]):
+                    keep.append((j, a, b))
+            nm_.adj[i] = keep
+            nm_.jump[i] = [l for l in nm_.jump[i] if not over(l[1], l[2])]
+        nm_.islands = nm_._islands()
+        nm_.links_changed()
+
     def covered(self, at, dz=8.0):
         cx_, cy_ = int(at[0] // 10), int(at[1] // 10)
         return any(abs(z_ - at[2]) < dz for dx_ in (-1, 0, 1) for dy_ in (-1, 0, 1)
                    for z_ in self.cells.get((cx_ + dx_, cy_ + dy_), ()))
+
+    def leap_link(self, a, b):
+        nm_ = self.nm
+        f_ = [next(iter(nm_.locate_all(q_[0], q_[1], q_[2], 2.5, 1)), None) for q_ in (a, b)]
+        if None in f_ or f_[0][0] == f_[1][0]:
+            SAY(f'brains: no floor for the leap {a} -> {b}')
+            return
+        nm_.jump[f_[0][0]].append((f_[1][0], tuple(a), tuple(b), 'link'))
+        nm_.links_changed()
+        self.leaps = getattr(self, 'leaps', []) + [(tuple(a), tuple(b))]
 
     @staticmethod
     def steps_down(layer):
@@ -4663,7 +4763,7 @@ class GameNav:
         av_ = [(hx_, hy_, r_ + HAZARD_PAD + 0.5) for hx_, hy_, r_ in hazard_active()]
         for _ in range(2):
             try:
-                return [list(q) for q in self.nm.route(tuple(a[:3]), tuple(b[:3]), avoid=av_).points]
+                return self.straightened([list(q) for q in self.nm.route(tuple(a[:3]), tuple(b[:3]), avoid=av_).points])
             except self.NoRoute:
                 try:
                     if not self.let_down(a):
@@ -4671,6 +4771,29 @@ class GameNav:
                 except (TypeError, ValueError, IndexError):
                     return None
         return None
+
+    def straightened(self, pts):
+        """The way goes through the middles of
+        the map's pieces, and where a large one begins its first corner may lie behind you: from there the way is straight on, and a step further it leads back to that
+        corner. So a first corner close by that is a detour is left out when the way past it is all floor, an arm's length to either side as well."""
+        while len(pts) > 2 and math.dist(pts[0][:2], pts[1][:2]) < 3.0 and \
+                math.dist(pts[0][:2], pts[1][:2]) + math.dist(pts[1][:2], pts[2][:2]) - math.dist(pts[0][:2], pts[2][:2]) > 0.1 and self.all_floor(pts[0], pts[2]):
+            pts.pop(1)
+        return pts
+
+    def all_floor(self, a, b):
+        d = math.dist(a[:2], b[:2])
+        n = max(2, int(d / 0.5))
+        ux, uy = ((b[0] - a[0]) / d, (b[1] - a[1]) / d) if d > 0.01 else (0.0, 0.0)
+        for s in (0.0, 0.4, -0.4):
+            z = a[2]
+            for k in range(1, n + 1):
+                x, y = a[0] + (b[0] - a[0]) * k / n - uy * s, a[1] + (b[1] - a[1]) * k / n + ux * s
+                got = self.nm.locate_all(x, y, z, 0.05 if not s else 0.2, 1)
+                if not got or abs(got[0][1][2] - z) > 0.8:
+                    return False
+                z = got[0][1][2]
+        return True
 
     def near_spot(self, at, rmin=3.0, rmax=8.0, avoid=(), avoid_r=10.0):
         """06:20 strike respawn: a real nav-mesh polygon centre rmin..rmax m from `at`, on about the same floor,
@@ -4689,6 +4812,15 @@ class GameNav:
             if r_ and sum(math.dist(r_[k], r_[k + 1]) for k in range(len(r_) - 1)) < 2.0 * d_ + 2.0:
                 return (c_[0], c_[1], c_[2] + 0.3)
         return None
+
+
+def on_ground(pth, me):
+    """A walking map may lie up to a metre over the floor. The first point of a way is the bot's own place; 0.8 m over its feet
+    it was never 'reached', and the bot turned on the spot; and every step looked like one to jump up. So the way, lowered to the floor the bot stands on."""
+    if not pth or math.dist(pth[0][:2], me[:2]) > 0.6:
+        return pth
+    up_ = pth[0][2] - me[2]
+    return [[q_[0], q_[1], q_[2] - up_, *q_[3:]] for q_ in pth] if 0.15 < up_ < 1.1 else pth
 
 
 def corner_done(me, pth):
@@ -5454,9 +5586,12 @@ def _control_file():
         return None
 
 
-def match_join(bots, say):
+def match_join(bots, say, raid=False):
     """Each bot joins the match. The host puts a player with no fireteam of its own on the smaller team, as it
     would a console, so the other side joins first: with you on team A that leaves team B to them."""
+    if PVE_ONLY and not raid:
+        # (in a mission the host gives whoever joins a player bundle of his own; that is for bots with names of their own only: raid.py say_names)
+        return
     path = _control_file()
     if not path:
         return
@@ -5468,7 +5603,7 @@ def match_join(bots, say):
             if TEAM_MODE == 'ffa':
                 ft = 0xCB0BF00000000000 | i          # free-for-all: a fireteam of one
             f.write(f'crucible-bot-join {BOT_ID | i:#x} {ft:#x}\n')
-    say(f'brains: bots {order} join the Crucible match (other side first)')
+    say(f'brains: bots {order} ' + ('are named to the host: a player bundle for each' if raid else 'join the Crucible match (other side first)'))
 
 
 def match_report(i, incidents, say):
@@ -5902,6 +6037,8 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
             import coach as _coach
             COACH = _coach.Coach(_sysc.modules[__name__], say, memory, MAP_KEY, leash=LEASH_M)
             say(f'brains: COACH on ({MAP_KEY}): stars and marks become habits per bot; log {COACH.path}')
+            global TRACK
+            TRACK = str(COACH.path).replace('coach-', 'bots-') if 'coach-' in str(COACH.path) else None
         except Exception as e_:  # noqa: BLE001
             COACH = None
             say(f'brains: COACH did not start: {e_!r}')
@@ -6100,7 +6237,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
     try:
         # brainsrun already built this mesh for the route's gap
         # fills (~35 s for the strike's 3.8 MB mesh) and this built it a second time (35 s more): reuse it
-        NAV = (NAV_CACHE.get(os.path.normcase(os.path.abspath(mesh_))) or GameNav(mesh_)) if os.path.exists(mesh_) else None
+        NAV = (NAV_CACHE.get(os.path.normcase(os.path.abspath(mesh_))) or game_nav(mesh_)) if os.path.exists(mesh_) else None
         if NAV:
             say(f'brains: the game\'s own nav mesh: {len(NAV.c)} polygons')
     except Exception as exc:  # noqa: BLE001

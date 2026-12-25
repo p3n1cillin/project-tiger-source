@@ -201,6 +201,7 @@ static int dial(const char* spec) {
     struct sockaddr_in a = {.sin_family = AF_INET, .sin_port = htons((u16)port)};
     if (!strcmp(host, "localhost")) strcpy(host, "127.0.0.1");
     if (inet_pton(AF_INET, host, &a.sin_addr) != 1) return -1;
+    a.sin_port = htons(d1_net_moved_port(a.sin_addr.s_addr, (u16)port)); // where the relay moved it, if it did
     int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     if (fd < 0) return -1;
     struct timeval tv = {5, 0};

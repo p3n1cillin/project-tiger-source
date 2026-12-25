@@ -444,6 +444,72 @@ pub fn incident_sender(image: &[u8]) -> Option<[u8; 8]> {
     body_bits(image, 35, 64).map(u64::to_be_bytes)
 }
 
+/// Where the player stands in an incident's body: after the head (`0x8080056F`: counter, a 3-bit kind, the sender) comes the
+/// player's record (`0x80800D28`, 204 bits), which starts with the key.
+const INCIDENT_PLAYER_AT: usize = 99;
+const INCIDENT_PLAYER_END: usize = 303;
+
+/// The player key a client's report about one player names (its body is the player metadata `0x80800854` or starts like it:
+/// body selectors 3 and 15). `None` for a body that ends before the player's record does.
+pub fn incident_player(image: &[u8]) -> Option<[u8; 8]> {
+    let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+    let key = (len * 8 >= INCIDENT_PLAYER_END).then(|| body_bits(image, INCIDENT_PLAYER_AT, 64)).flatten()?;
+    (key != 0).then(|| key.to_be_bytes())
+}
+
+/// Whose death a client's report tells (`player_died`): the u64 at body bit 937, the second of the two players a kill chain's
+/// body has room for (the first, at 627, is the killer: [`kill_credit`]). At the same place in the deaths of hosted sessions
+/// and of a fireteam's recording, where each client told its own player's.
+pub fn incident_victim(image: &[u8]) -> Option<[u8; 8]> {
+    player_at(image, 937)
+}
+
+/// Who stands again, by a client's report of a spawn or a revive (`player_spawned`, `player_resurrected`): the u64 at body
+/// bit 102, in the same sessions.
+pub fn incident_spawned(image: &[u8]) -> Option<[u8; 8]> {
+    player_at(image, 102)
+}
+
+fn player_at(image: &[u8], bit: usize) -> Option<[u8; 8]> {
+    let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+    (len * 8 >= bit + 64).then(|| body_bits(image, bit, 64)).flatten().filter(|id| *id != 0).map(u64::to_be_bytes)
+}
+
+/// The player's record of a client's report about one player, as its 204 bits stand there (the last 4 are clear).
+pub type PlayerRecord = [u8; 26];
+const PLAYER_RECORD_BITS: usize = INCIDENT_PLAYER_END - INCIDENT_PLAYER_AT;
+
+pub fn incident_player_record(image: &[u8]) -> Option<PlayerRecord> {
+    incident_player(image)?;
+    let mut record = PlayerRecord::default();
+    for (n, byte) in record.iter_mut().enumerate() {
+        let bits = (PLAYER_RECORD_BITS - 8 * n).min(8);
+        *byte = (body_bits(image, INCIDENT_PLAYER_AT + 8 * n, bits)? as u8) << (8 - bits);
+    }
+    Some(record)
+}
+
+/// The body of an incident about one player that the host says itself: the head's 99 bits, then his record. `key` in place of
+/// the record's own makes it the record of somebody the clients report nothing about.
+pub fn player_incident_body(head: &[u8], record: &PlayerRecord, key: [u8; 8]) -> Vec<u8> {
+    let mut record = *record;
+    record[..8].copy_from_slice(&key);
+    let bit = |b: &[u8], i: usize| b[i / 8] >> (7 - i % 8) & 1;
+    let mut body = vec![0u8; INCIDENT_PLAYER_END.div_ceil(8)];
+    for i in 0..INCIDENT_PLAYER_END {
+        let set = if i < INCIDENT_PLAYER_AT { bit(head, i) } else { bit(&record, i - INCIDENT_PLAYER_AT) };
+        body[i / 8] |= set << (7 - i % 8);
+    }
+    body
+}
+
+/// Where the object of an incident-3569 image stands (`0x80802F35` +0x50, three floats after the identifier).
+pub fn interaction_place(image: &[u8]) -> Option<[f32; 3]> {
+    let len = image.get(0xD4..0xD8).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()) as usize);
+    let at = |i: usize| body_bits(image, INCIDENT_PLAYER_END + 32 + 32 * i, 32).map(|v| f32::from_bits(v as u32)).filter(|v| v.is_finite());
+    (len * 8 >= INCIDENT_PLAYER_END + 128).then(|| Some([at(0)?, at(1)?, at(2)?])).flatten()
+}
+
 /// The client's `interaction` incident (56578 index 3569, name hash `0xE882D22F`).
 pub const INCIDENT_INTERACTION: u32 = 3569;
 
@@ -3327,8 +3393,12 @@ impl ActivityInstance {
                     continue;
                 }
                 ["crucible-bot-join", id, ft] => {
-                    match (hex64(id), hex64(ft), self.crucible.as_mut()) {
-                        (Some(id), Some(ft), Some(c)) => c.bot_join(id, ft, Instant::now()),
+                    // In a scripted mission: a player bundle of its own, so that the scripts can mark it like any player. Asked
+                    // first, because a connection has its Crucible part whatever is being played.
+                    let mission = self.script_bridge.as_ref().filter(|b| b.scripted());
+                    match (hex64(id), hex64(ft), mission, self.crucible.as_mut()) {
+                        (Some(id), Some(_), Some(b), _) => b.guest_joins(id.to_be_bytes()),
+                        (Some(id), Some(ft), None, Some(c)) => c.bot_join(id, ft, Instant::now()),
                         _ => tracing::warn!("control: ignored line {line:?} (bad id, or no Crucible match)"),
                     }
                     continue;
