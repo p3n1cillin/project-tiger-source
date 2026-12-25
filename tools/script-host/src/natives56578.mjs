@@ -161,11 +161,12 @@ export function installNatives56578(bs, log) {
       });
     }
     // #945 (D1_AH_SCRIPTS_DEVICE_ROWS): BullShcript writes a device command only to an Object row. On a device row the position
-    // goes out as that row's own change, its stamp one up per command. Off, or on any other row, the shared verb answers.
+    // goes out as that row's own change, its stamp one up per command; snap_device_position() is there at once, without moving
+    // to it. Off, or on any other row, the shared verb answers.
     bs.nativeRegistry.rowVerb(
       (self) => self.row?.typeId === DEVICE_ROW_TYPE && process.env.D1_AH_SCRIPTS_DEVICE_ROWS === "1",
       (self, method, args) => {
-        if (method !== "set_device_position") return undefined;
+        if (method !== "set_device_position" && method !== "snap_device_position") return undefined;
         const { bundle, typeId, typeIndex } = self.row;
         // Creates the row's shared state if this is its first use.
         bs.nativeRegistry.lookup("get_device_position")(self, [], "get_device_position");
@@ -174,7 +175,8 @@ export function installNatives56578(bs, log) {
         // shortcut: ignores a client-reported stamp; take the newer of the two once the host sends a device sense.
         state.deviceRevision += 1;
         const { devicePosition: position, deviceRevision: revision } = state;
-        self.writer.set(self.row, { kind: "device", state: { position, revision } }, `device position ${position} stamp ${revision}`);
+        const change = method === "snap_device_position" ? { position, revision, snap: true } : { position, revision };
+        self.writer.set(self.row, { kind: "device", state: change }, `device position ${position} stamp ${revision}`);
         return true;
       }
     );
