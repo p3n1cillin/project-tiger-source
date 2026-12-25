@@ -1,4 +1,4 @@
-<!-- SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors -->
+<!-- SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # Project Tiger on Linux
 
@@ -86,7 +86,10 @@ If you have them prebuilt elsewhere, set `D1_SERVER_BIN` to that folder.
 
 ## Settings
 
-Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` (`KEY=VALUE` lines):
+The folders of releases before the rename are moved to the names below at the first start, with a link left at each old name
+(`d1-folders.sh`). Nothing is copied or deleted; a folder that cannot be moved stays in use where it is.
+
+Environment variables or `${XDG_CONFIG_HOME:-~/.config}/ProjectTiger/linux.env` (`KEY=VALUE` lines):
 
 | Key | Meaning |
 |---|---|
@@ -94,7 +97,7 @@ Environment variables or `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env` 
 | `D1_UPDATE` | the update folder (default: `$D1_GAME-UPDATE`, or `$D1_GAME-patch`) |
 | `D1_SRC` | this repository (or the release folder that holds `tools/` and `ps4/`) |
 | `D1_EMU` | the folder holding the built `shadps4` (with only `D1_EMU_BIN` set, `$D1_DATA/emulator` is used) |
-| `D1_DATA` | generated files and run folders (default `${XDG_DATA_HOME:-~/.local/share}/D1Reimagined`) |
+| `D1_DATA` | generated files and run folders (default `${XDG_DATA_HOME:-~/.local/share}/ProjectTiger/data`) |
 | `D1_SERVER_BIN` | the server programs, if not `$D1_SRC/ps4/d1-server/target/release` |
 | `D1_EMU_BIN` | the emulator program, if not `$D1_EMU/shadps4`: a program or a `.AppImage` (unpacked once into `$D1_DATA/appimage/`) |
 | `D1_USE_OWN` | `1`: inside the Linux release zip, keep your own `D1_SRC`, `D1_EMU`, `D1_SERVER_BIN` and `D1_EMU_BIN` (see below) |
@@ -149,7 +152,7 @@ and the same emulator profile as the other sessions (`tools/launcher/Start-D1Ses
 `-Session`; `Start-D1ContainedBoot.ps1` takes tower as a relay session). The steps file `lab-agr-quick-only-steps.txt` and the
 post-game watch belong to local servers (`d1-agr-run.ps1`) and are not used: the hosted servers run their own copy.
 
-Put these in `${XDG_CONFIG_HOME:-~/.config}/d1reimagined/`:
+Put these in `${XDG_CONFIG_HOME:-~/.config}/ProjectTiger/`:
 
 - `tester-key`: your key on one line, `chmod 600`. The script only checks that the file is not empty; it never prints or copies
   the key and hands it to `d1-relay` as the file's path (`--key-file`).
@@ -241,8 +244,8 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   at most 25 MB: the largest logs are left out first and `report.txt` says so). Tester keys, `wss://` addresses, install ids, the home folder,
   the user name, the PC name and the Guardian name are removed from every text, including the description. The meta carries the release and
   emulator commit, OS, CPU, RAM, GPU (from the emulator log), the time, your text and contact, and an install id: a random UUID made once in
-  `~/.local/share/d1reimagined/install-id.txt`. The key is never sent and no Authorization header is used. When the server cannot be reached
-  the dialog offers to keep the report in `~/.local/share/d1reimagined/pending-reports/`; the next start tries again (3 tries in all) and says
+  `~/.local/share/ProjectTiger/launcher/install-id.txt`. The key is never sent and no Authorization header is used. When the server cannot be reached
+  the dialog offers to keep the report in `~/.local/share/ProjectTiger/launcher/pending-reports/`; the next start tries again (3 tries in all) and says
   when one was sent. `D1_REPORT_API` points the launcher at a test server (plain http only to 127.0.0.1 or localhost).
 - **Updates** (release folders only): at start the launcher asks `https://d1reimagined.com/api/releases/latest` whether a newer release
   exists and shows **Update to X.Y.Z** in the top bar. The button asks first, then downloads `ProjectTiger-linux-X.Y.Z.zip`, checks its
@@ -267,9 +270,9 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   The last good document is kept in `client-knobs.cache.json` and used when the server cannot be reached. The applied keys (never values) go
   to the launcher's log pane.
 
-- **Options** (Display, Controls, Servers, Advanced) writes `~/.config/d1reimagined/linux.env`. Display: render size, window mode, frame rate target,
-  Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **F10 test teleport** (testing only: a Teleport forward
-  button in the game's F10 panel, for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
+- **Options** (Display, Controls, Servers, Advanced) writes `~/.config/ProjectTiger/linux.env`. Display: render size, window mode, frame rate target,
+  Keep game speed with its lowest frame rate, the frame counter, the 60 Hz option and the **Test teleport** (testing only; the switch names your key, F1 by default: a Teleport forward
+  button in the game's settings panel (F10 unless you changed it), for getting past stuck doors while testing missions; it sets `D1_TELEPORT=1`). Controls: the PC layout, keyboard prompts, invert Y and the mouse
   sensitivities. Servers: Our servers or This PC, where Play starts on This PC and the Test server (Automatic, Orbit, Mission 1, Tower), the tester key and your Guardian name.
   On This PC the game's own character creation always opens at
   sign-in until a Guardian exists (race, gender, class: Titan, Hunter or Warlock, and the look), and the Guardian is saved between sessions with its class's
@@ -291,7 +294,7 @@ where a new Guardian starts is up to the game and the servers), the "What works 
   On our servers the button works while a session runs and the server offers items: the launcher picks a free port on `127.0.0.1` and gives it to
   `d1-linux.sh hosted` as `D1_LAUNCHER_ITEMS_PORT`, which passes it to the relay client (`--items-port`) and writes the relay's answer to
   `relay-items.txt` in the run folder (the port, `none` or `cannot-bind`). The button opens `http://127.0.0.1:<port>` only when the answer is the chosen port;
-  otherwise it is greyed out and its tooltip says why. The game's F10 "Open item manager" gets `D1_ITEMS_URL` under the same condition, decided once at the start.
+  otherwise it is greyed out and its tooltip says why. The settings panel's "Open item manager" gets `D1_ITEMS_URL` under the same condition, decided once at the start.
 
 An AppImage is unpacked once and started through its own `AppRun`, which execs the emulator, so closing the game or pressing
 Ctrl-C ends the emulator itself. A Linux emulator is built against the glibc of the machine that built it: use the AppImage
@@ -328,7 +331,9 @@ The game language (Settings: English, French, Spanish, German, Italian, Japanese
 
 **Options** on the home screen opens the settings pages of the web UI, the same as on Windows: Display (render size, window mode, frame rate, keep game speed, the counter, the 60 Hz clock), Controls (the PC layout, key prompts, invert look, the sensitivities), Keys (a key, side button or wheel turn per action; see below), Game (Discord, without the emulator, Tower characters, the item manager), and Servers (the servers choice, the tester key, the Guardian name and, for This PC, Start over; each applies at once; removing a saved key is in **Other settings**). Each saves only its own keys in `linux.env` (`mac.env` on macOS); **Other settings** opens the Qt Settings page for the rest. A choice a start script does not apply would be left out (`d1_ui_bridge.DISPLAY_UNSUPPORTED`; none is today).
 
-The keys of the **Keys** page are kept in `~/.config/d1reimagined/input/` (`d1-pc.ini` and `d1-kbm-prompts.ini`, the files the Windows launcher writes). A start copies them into the emulator's `input_config` and puts the emulator's own files back when the game ends, or at the next start after a kill. With every key at its default there is nothing to copy, and the keys set in the game's F10 panel are used. They need the PC layout; the native game has its own keys (F10 there).
+The keys of the **Keys** page are kept in `~/.config/ProjectTiger/input/` (`d1-pc.ini` and `d1-kbm-prompts.ini`, the files the Windows launcher writes). A start copies them into the emulator's `input_config` and puts the emulator's own files back when the game ends, or at the next start after a kill. With every key at its default there is nothing to copy, and the keys set in the game's settings panel are used. They need the PC layout; the native game has its own keys (in its settings panel).
+The page's **Shortcuts** group moves the emulator's hotkeys the same way on Linux and macOS: the test teleport (F1 by default), the settings panel (F10), fullscreen (F11), the screenshot (F12),
+mouse as stick (F7) and reloading the key file (F8). Only a changed one is written, and an emulator build that does not read a name ignores it.
 
 Test-only features (the session picker, Missions && strikes, F10 teleport, the item manager) work only after a Test server Play (`test` or `test-this-pc`, the latter being This PC's servers with its own Guardian in the store folder plus `-test`); Our servers and This PC refuse them. Setup, Settings, Diagnostics and the
 report screens stay Qt pages: reach them from the **Launcher** menu. Offline checks: `tests/test_launcher_web_ui.py`. The macOS launcher is this same file

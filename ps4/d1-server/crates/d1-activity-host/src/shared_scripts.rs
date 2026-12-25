@@ -56,11 +56,11 @@ struct Outbox {
 }
 
 /// The slice set of a client's report (udt 21) that it is in an area: a named or public (empty-name
-/// hash) current slice set, as `State::track_current_slice` reads it. The area is its bits 3-8.
+/// hash) current slice set. The area is its bits 3-8. Every game's first report, slice set 0 without a
+/// name, comes while it still loads and is none.
 fn reported_area(msg: &ClientMessage) -> Option<u32> {
     let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg else { return None };
-    let u = |o: usize| struct_image.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
-    u(0xB8).filter(|index| index & 0x3FF != 0x3FF && u(0xBC).is_some_and(|hash| hash != 0))
+    current_set(struct_image)?
 }
 
 /// The slice set a udt 21 says the game is in: Some(None) between two; None when it does not say (a delta without
@@ -364,8 +364,14 @@ impl ScriptHandle {
                 }
             }
             s.bridge.set_reporter(s.players.get(&member).copied());
+            let alone = s.outboxes.len() < 2;
+            s.bridge.set_alone(alone);
             s.bridge.on_client_message(msg, activity_index, host_id, now);
             if let ClientMessage::JoinRequest { struct_image } = msg {
+                if let Some(o) = s.outboxes.get_mut(&member) {
+                    o.arrived = false; // another activity on the same connection: a new load
+                }
+                s.areas.at.remove(&member);
                 if let Some(machine) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..RM::JOIN_REQUEST_IDENTITY + 8) {
                     s.areas.machines.insert(member, machine.try_into().unwrap());
                     s.areas.gave_up.retain(|(m, _), _| *m != member);
@@ -377,7 +383,6 @@ impl ScriptHandle {
                     s.areas.gave_up.insert((member, usize::from(*block)), now + GIVE_BACK);
                 }
             }
-            let alone = s.outboxes.len() < 2;
             let mut arrived = None;
             if let Some(index) = reported_area(msg) {
                 s.areas.at.insert(member, (index >> 3 & 0x3F) as usize);

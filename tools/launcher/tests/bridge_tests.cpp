@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Unit tests for the typed WebView2 JSON bridge (d1l/ui_bridge.h).
@@ -221,7 +221,7 @@ int main() {
         binds["jump"] = "sidebuttonback";
         EXPECT(saveKeys().type == ActionType::SaveKeys && saveKeys().keys == binds);
         EXPECT(has(encodeKeysMessage(binds, true, false, true, ""), R"("type":"state/keys")") && has(encodeKeysMessage(binds, true, false, true, ""), R"("key":"sidebuttonback")"));
-        for (const char* bad : {"f8", "delete", "", "leftbutton"}) {
+        for (const char* bad : {"f4", "delete", "", "leftbutton"}) {
             binds["jump"] = bad;
             EXPECT(saveKeys().type == ActionType::Invalid && saveKeys().keys.empty());
         }

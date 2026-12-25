@@ -8,6 +8,7 @@
 #include <time.h>
 
 #include "d1.h"
+#include "d1mods.h"
 #include "d1rules.h"
 #include "guest_time.h"
 #ifdef _WIN32
@@ -58,10 +59,21 @@ int li_vsnprintf(char* b, size_t n, const char* f, GuestVaList ap) {
 }
 HLE(libSceLibcInternal, vprintf)
 int li_vprintf(const char* f, GuestVaList ap) {
+#ifndef _WIN32
+    if (d1_mods_on()) { // the game's state names go to the mods too
+        char seen[1024];
+        va_list copy;
+        va_copy(copy, ap);
+        int n = vsnprintf(seen, sizeof seen, f, copy);
+        va_end(copy);
+        if (n > 0) d1_mods_game_log(seen, n < (int)sizeof seen ? (size_t)n : sizeof seen - 1);
+    }
+#endif
 #ifdef _WIN32
     char line[4096];  // shortcut: a longer message is cut here, when one matters size it from the return value
     int r = d1_guest_vsnprintf(line, sizeof line, f, ap);
     fputs(line, stderr);
+    d1_mods_game_log(line, strlen(line));
     return r;
 #else
     return vfprintf(stderr, f, ap);

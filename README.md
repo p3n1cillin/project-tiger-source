@@ -136,6 +136,8 @@ Details and measurements: [native settings](notes/ps4-56578-native-video-setting
 
 ## Contributing
 
+Working on missions? Start with the [mission sandbox](docs/SANDBOX.md): it runs them without the game.
+
 Read [CONTRIBUTING.md](CONTRIBUTING.md). In short: a focused pull request titled `area: summary`, with what
 you ran and what you saw. CI checks it, a maintainer reviews it, and once approved and green it merges
 automatically. Labels show where it stands. Never attach game files, raw private traces, keys, credentials

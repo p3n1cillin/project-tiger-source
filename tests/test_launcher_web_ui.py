@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Windows launcher's React UI on Linux and macOS (linux/d1-launcher.py, linux/d1_ui_bridge.py), offline.
 
@@ -548,8 +548,8 @@ class Host(unittest.TestCase):
         act, why = B.parse_action(json.dumps({"type": "settings/start-over", "payload": {"confirmed": True}}))
         self.assertEqual(why, "")
         with tempfile.TemporaryDirectory() as tmp, patch.object(L.Path, "home", return_value=Path(tmp)):
-            store = Path(tmp) / ".d1reimagined" / "player-store"
-            other = Path(tmp) / ".d1reimagined" / "player-store-test"          # the Test server's own on This PC stays
+            store = Path(tmp) / ".project-tiger" / "player-store"
+            other = Path(tmp) / ".project-tiger" / "player-store-test"          # the Test server's own on This PC stays
             for d in (store, other):
                 d.mkdir(parents=True)
                 (d / "account-1.json").write_text("{}")
@@ -563,7 +563,7 @@ class Host(unittest.TestCase):
             where.assert_called_once_with(w.script, "orbit")
             (aside,) = store.parent.glob("player-store.*")
             self.assertTrue((aside / "account-1.json").is_file() and (other / "account-1.json").is_file())
-            self.assertEqual(self.shown(w)["notice"], f"Done. Your Guardian is kept in ~/.d1reimagined/{aside.name}. The next Play on This PC opens character creation.")
+            self.assertEqual(self.shown(w)["notice"], f"Done. Your Guardian is kept in ~/.project-tiger/{aside.name}. The next Play on This PC opens character creation.")
             self.assertNotIn(tmp, str(w.say.call_args_list))
 
     def test_start_over_asks_the_same_question_everywhere(self):
@@ -827,9 +827,29 @@ class Keys(unittest.TestCase):
             with patch.object(B.os, "replace", side_effect=OSError(28, "full")):
                 L.Launcher.ui_save_keys(w, act)
             self.assertEqual((shown()["saved"], shown()["error"]), (False, "The key bindings could not be written."))
+            L.Launcher.ui_save_keys(w, {"keys": {**B.default_keys(), "panel": "f12", "screenshot": "f10"}})
+            ini = (self.own / B.KEY_FILES[0]).read_text()
+            self.assertIn("\nhotkey_d1_panel = f12    # d1l:panel\n", ini)
+            self.assertNotIn("hotkey_d1_teleport", ini)            # a shortcut at its default has no line
+            lost = {**B.default_keys(), "screenshot": "q", "grenade": "f11", "fullscreen": "unmapped"}
+            act, why = B.parse_action(json.dumps({"type": "settings/save-keys", "payload": {"keys": lost}}))
+            self.assertEqual(why, "")
+            L.Launcher.ui_save_keys(w, act)
+            ini = (self.own / B.KEY_FILES[0]).read_text()
+            self.assertIn("\nhotkey_capture_frame = q    # d1l:screenshot\n", ini)
+            self.assertIn("\nhotkey_fullscreen = unmapped    # d1l:fullscreen\n", ini)
+            self.assertNotIn("hotkey_screenshot_with_overlays", ini)
+            self.assertEqual(B.read_keys(self.own), lost)
+            L.Launcher.ui_save_keys(w, {"keys": {**B.default_keys(), "panel": "q", "jump": "f10"}})
+            self.assertIn("\nhotkey_show_fps = unmapped\n", (self.own / B.KEY_FILES[0]).read_text())
+            L.Launcher.ui_save_keys(w, {"keys": {**B.default_keys(), "panel": "q"}})
+            self.assertNotIn("hotkey_show_fps", (self.own / B.KEY_FILES[0]).read_text())
+            L.Launcher.ui_save_keys(w, {"keys": lost})
+            for bad in ({**lost, "panel": "unmapped"}, {**lost, "jump": "unmapped"}, {**lost, "panel": "sidebuttonback"}, {**lost, "teleport": "mousewheelup"}):
+                self.assertIsNone(B.parse_action(json.dumps({"type": "settings/save-keys", "payload": {"keys": bad}}))[0], bad)
             L.Launcher.ui_save_keys(w, {"keys": B.default_keys()})
             self.assertFalse(any((self.own / n).exists() for n in B.KEY_FILES))
-        for bad in ({**keys, "jump": "f8"}, {**keys, "jump": "q\nl1 = w"}, {"jump": "q"}, "q"):
+        for bad in ({**keys, "jump": "f4"}, {**keys, "jump": "q\nl1 = w"}, {"jump": "q"}, "q"):
             self.assertIsNone(B.parse_action(json.dumps({"type": "settings/save-keys", "payload": {"keys": bad}}))[0], bad)
 
     def test_enter_and_esc_reach_the_web_home_and_belong_to_the_window_elsewhere(self):

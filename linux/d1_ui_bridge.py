@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Windows launcher's web UI on Linux and macOS: the bridge without any Qt.
 
@@ -113,7 +113,7 @@ def parse_action(text):
         return None, controls_problem(p)
     if kind == "settings/save-game" and not all(isinstance(p.get(k), bool) for k in GAME_KEYS):
         return None, "settings/save-game requires every Game setting"
-    if kind == "settings/save-keys" and not (isinstance(p.get("keys"), dict) and all(p["keys"].get(a[0]) in KEY_LABELS for a in KEY_ACTIONS)):
+    if kind == "settings/save-keys" and not (isinstance(p.get("keys"), dict) and all(isinstance(p["keys"].get(a[0]), str) and key_ok(a, p["keys"][a[0]]) for a in KEY_ACTIONS)):
         return None, "settings/save-keys requires a key that can be bound for every action"
     if kind == "settings/set-servers" and p.get("servers") not in ("hosted", "local"):
         return None, "settings/set-servers requires payload.servers of hosted or local"
@@ -371,9 +371,9 @@ def game_version_check(game, update="", native=False, cache=""):
 
 
 def info_message(rotation="", players="", status="", news="", teleport=False, language=1, setup="", setup_state="", setup_next="", setup_hint="",
-                 activities_why="", languages=None):
+                 activities_why="", languages=None, teleport_key="F1"):
     payload = {"rotation": sanitize(rotation), "players": sanitize(players), "status": sanitize(status),
-               "news": sanitize(news), "teleport": bool(teleport), "language": language if language in LANGUAGES else 1,
+               "news": sanitize(news), "teleport": bool(teleport), "teleportKey": sanitize(teleport_key), "language": language if language in LANGUAGES else 1,
                "setup": sanitize(setup), "setupState": sanitize(setup_state), "setupNext": sanitize(setup_next),
                "setupHint": sanitize(setup_hint), "activitiesWhy": sanitize(activities_why)}
     if languages is not None:       # the languages this copy of the game has data for; left out when that is not known
@@ -416,7 +416,12 @@ KEY_ACTIONS = (
     ("reload", "Reload", "r", ("square",)), ("interact", "Interact (hold)", "e", ("square",)), ("melee", "Melee", "c", ("r1",)),
     ("grenade", "Grenade", "q", ("l1",)), ("super", "Super", "f", ("l1", "r1")), ("switch", "Switch weapon", "1", ("triangle",)),
     ("heavy", "Heavy weapon (hold)", "3", ("triangle",)), ("character", "Character screen", "i", ("options",)),
-    ("ghost", "Ghost / Director", "tab", ("touchpad_center",)))
+    ("ghost", "Ghost / Director", "tab", ("touchpad_center",)),
+    # the shortcuts: their control is a hotkey of the emulator's, written only when it is not the default
+    ("teleport", "Teleport forward (Test servers)", "f1", ("hotkey_d1_teleport",)), ("panel", "Settings panel", "f10", ("hotkey_d1_panel",)),
+    ("fullscreen", "Fullscreen", "f11", ("hotkey_fullscreen",)), ("screenshot", "Screenshot", "f12", ("hotkey_capture_frame",)),
+    ("mousestick", "Mouse as stick on / off", "f7", ("hotkey_toggle_mouse_to_joystick",)),
+    ("reloadkeys", "Reload the key file", "f8", ("hotkey_reload_inputs",)))
 # Every key a binding can use, with its label. Not here: what the emulator and the game layer keep for themselves (bindings.h).
 KEY_LABELS = {
     **{c: c.upper() for c in "abcdefghijklmnopqrstuvwxyz0123456789"}, **{f"kp{n}": f"Numpad {n}" for n in range(10)},
@@ -426,7 +431,8 @@ KEY_LABELS = {
     "minus": "-", "equals": "=", "lbracket": "[", "rbracket": "]", "backslash": "\\", "semicolon": ";", "apostrophe": "'", "comma": ",",
     "period": ".", "slash": "/", "kpenter": "Numpad Enter", "kpasterisk": "Numpad *", "kpslash": "Numpad /", "kpperiod": "Numpad .",
     "sidebuttonback": "Mouse 4", "sidebuttonforward": "Mouse 5", "mousewheelup": "Wheel Up", "mousewheeldown": "Wheel Down",
-    "mousewheelleft": "Wheel Left", "mousewheelright": "Wheel Right"}
+    "mousewheelleft": "Wheel Left", "mousewheelright": "Wheel Right",
+    "f1": "F1", "f7": "F7", "f8": "F8", "f10": "F10", "f11": "F11", "f12": "F12"}
 KEY_EXTRAS = (("triangle", "2"), ("triangle", "grave"), ("triangle", "mousewheelup"), ("triangle", "mousewheeldown"), ("circle", "backspace"),
               ("touchpad_center", "m"), ("cross", "enter"), ("pad_up", "up"), ("pad_down", "down"), ("pad_left", "left"), ("pad_right", "right"),
               ("triangle", "kp8"), ("circle", "kp6"), ("cross", "kp2"), ("square", "kp4"))
@@ -474,20 +480,37 @@ def default_keys():
 def read_keys(folder):
     """The launcher's own bindings (action id -> key name); the defaults for what the file in `folder` does not say or cannot be bound."""
     keys = default_keys()
+    actions = {a[0]: a for a in KEY_ACTIONS}
     try:
         with open(os.path.join(folder, KEY_FILES[0]), encoding="utf-8", errors="replace") as fh:
             for line in fh:
                 m = re.fullmatch(r"[^=]*=([^=]*?)# d1l:(.*)", line.rstrip("\n"))
-                if m and m[2].strip() in keys and m[1].strip() in KEY_LABELS:
+                if m and m[2].strip() in keys and key_ok(actions[m[2].strip()], m[1].strip()):
                     keys[m[2].strip()] = m[1].strip()
     except OSError:
         pass
     return keys
 
 
+def is_shortcut(action):
+    return action[3][0].startswith("hotkey_")
+
+
+UNMAPPED = "unmapped"  # a shortcut that lost its key: the emulator's own default must not fire. Never a game action's or the panel's
+
+
+def key_ok(action, key):
+    if key == UNMAPPED:
+        return is_shortcut(action) and action[0] != "panel"
+    # the emulator's panel and teleport keys are keyboard keys only
+    return key in KEY_LABELS and not (action[0] in ("panel", "teleport") and ("button" in key or key.startswith("mousewheel")))
+
+
 def keys_ini(keys):
     used = [keys[a[0]] for a in KEY_ACTIONS]
-    return (KEYS_HEAD + "".join(f"{control} = {keys[a[0]]}    # d1l:{a[0]}\n" for a in KEY_ACTIONS for control in a[3]) +
+    return (KEYS_HEAD + "".join(f"{control} = {keys[a[0]]}    # d1l:{a[0]}\n" for a in KEY_ACTIONS if not (is_shortcut(a) and keys[a[0]] == a[2]) for control in a[3]) +
+            # with the panel off F10, global.ini's frame counter would fire on F10 beside whatever has that key here
+            ("hotkey_show_fps = unmapped\n" if keys["panel"] != "f10" and "f10" in used else "") +
             "\n# Fixed extras of the layout (left out when a binding above uses the key)\n" +
             "".join(f"{control} = {key}\n" for control, key in KEY_EXTRAS if key not in used) + KEYS_TAIL)
 
@@ -523,7 +546,7 @@ def save_keys(folder, keys):
 def keys_message(keys, env, has_native, saved=False, error=""):
     """The state/keys message (KeysState in messages.ts)."""
     return message("state/keys", {
-        "actions": [{"id": a[0], "label": a[1], "key": keys[a[0]], "defaultKey": a[2]} for a in KEY_ACTIONS], "names": KEY_LABELS,
+        "actions": [{"id": a[0], "label": a[1], "key": keys[a[0]], "defaultKey": a[2], "shortcut": is_shortcut(a)} for a in KEY_ACTIONS], "names": {**KEY_LABELS, UNMAPPED: "Not set"},
         "pcLayout": env.get("D1_PC_LAYOUT", "") != "0", "native": has_native and env.get("D1_LAUNCHER_NATIVE") == "1", "saved": bool(saved), "error": sanitize(error)})
 
 
@@ -854,14 +877,18 @@ def lab_workspace(environ):
     """True when run folders may be a lab's or a developer's (or that cannot be told): then none is removed."""
     if any(environ.get(k) for k in ("D1_STAGING", "D1_WORKSPACE", "D1_ROOT")):
         return True
-    config = environ.get("XDG_CONFIG_HOME") or os.path.join(environ.get("HOME") or str(Path.home()), ".config")
-    file = Path(environ.get("D1_PATHS_CONFIG") or os.path.join(config, "d1reimagined", "paths.json"))
+    config = environ.get("XDG_CONFIG_HOME") or ""
+    if not os.path.isabs(config):      # unset, or relative: ignored (XDG spec)
+        config = os.path.join(environ.get("HOME") or str(Path.home()), ".config")
     try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools" / "ps4_setup"))
+        import d1paths
+        file = Path(environ.get("D1_PATHS_CONFIG") or d1paths.user_folder(config) / "paths.json")
         if not file.is_file():
             return False
         keys = json.loads(file.read_text(encoding="utf-8-sig"))
         return "workspace" in keys or "staging" in keys
-    except (OSError, ValueError, TypeError):
+    except (ImportError, OSError, ValueError, TypeError):
         return True
 
 
