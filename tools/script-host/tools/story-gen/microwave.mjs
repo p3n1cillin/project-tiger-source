@@ -162,7 +162,6 @@ ${fight("encounter_c_wizard_squads", "encounter_c_shadow_squad", "encounter_c_ps
     encounter_c_polyp.raise()
     sleep_until(polyps_dead())
     c_done = true
-    end_fx()
 
 def polyps_dead():
     for p in polyps:
@@ -200,6 +199,7 @@ ${fight("boss_wave_2_squads")}
 ${fight("boss_wave_3_squads", "boss_quest_squad")}
     sleep_until(${e.D("boss_squad", "boss_shadow_squad", "boss_minion_squads")})
     boss_done = true
+    end_fx()  # one recording: as the boss objective ends
 
 def boss_cleared():
     return boss_done`;

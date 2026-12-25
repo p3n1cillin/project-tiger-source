@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { loadBullshcript } from "../src/bullshcript.mjs";
@@ -16,6 +16,7 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { overlaySet } from "../tools/replay-generated.mjs";
 import { withPositions, worldScripts } from "../tools/strike-gen/recorded.mjs";
+import { fnv1 } from "../tools/strike-gen/h.mjs";
 import { AREA_OBJECTS, CREATE_POSITIONS, CREATE_POSITIONS_IN } from "../tools/strike-gen/recorded_area.mjs";
 import { POSITIONS } from "../tools/strike-gen/recorded_positions.mjs";
 
@@ -59,25 +60,37 @@ describe("script text", () => {
 
 const dir = process.env.D1_BUNDLES_DIR;
 
-// the positions a world's scripts order for a row
-const orders = (text, name) => [...text.matchAll(new RegExp(`\\b${name.split(".").at(-1).replace(/[[\]]/g, "\\$&")}\\.set_device_position\\(\\s*([\\d.]+)`, "g"))].map((m) => Number(m[1]));
+// The bundle a script file is for, and the positions a world's scripts order, each for one row: "bundle:name". A row is named
+// in its bundle's own script, or as `<that script>.<row>`.
+const bundleOf = (text) => {
+  const id = /^@activity_bundle\(\s*(0x[0-9a-fA-F]+|"[^"]+")/m.exec(text)?.[1];
+  return id === undefined ? undefined : id.startsWith("0x") ? Number(id) >>> 0 : fnv1(id.slice(1, -1));
+};
+function ordersOf(files) {
+  const bundles = new Map(files.map(([file, text]) => [basename(file).replace(/\.\w+$/, ""), bundleOf(text)]));
+  return files.flatMap(([file, text]) => [...text.matchAll(/([\w.[\]]+)\.set_device_position\(\s*([\d.]+)/g)].map((m) => {
+    const [first, ...rest] = m[1].split(".");
+    const [bundle, name] = bundles.get(first) !== undefined ? [bundles.get(first), rest.join(".")] : [bundleOf(text), m[1]];
+    return { row: `${bundle}:${name}`, position: Number(m[2]), file, index: m.index };
+  }));
+}
 
 it("a listed row the recording moves on from its first pose is ordered later by its script", () => {
   const stays = [];
   for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es")))) {
-    const files = worldScripts(world).map((file) => readFileSync(file, "utf8").replace(/\r/g, ""));
-    for (const text of files) {
+    const files = worldScripts(world).map((file) => [file, readFileSync(file, "utf8").replace(/\r/g, "")]);
+    const orders = ordersOf(files);
+    for (const [file, text] of files) {
+      const bundle = bundleOf(text);
       for (const snap of text.matchAll(/([\w.[\]]+)\.snap_device_position\(([\d.]+)\)/g)) {
         const [, ref, value] = snap;
-        const row = ref.split(".").at(-1);
-        if (/^o_vex_(network_block|block_network)_a$/.test(row)) continue;  // a scan takes a conflux down
-        const bundle = Number(/activity_bundle\((0x\w+)/.exec(text)?.[1]);
-        const others = Object.entries(POSITIONS).filter(([b]) => !bundle || Number(b) === bundle).flatMap(([, sets]) =>
-          Object.entries(sets).filter(([, names]) => names.split(" ").includes(row)).flatMap(([set]) => set.split(",").map(Number)))
+        if (/(^|\.)o_vex_(network_block|block_network)_a$/.test(ref)) continue;  // a scan takes a conflux down
+        const others = Object.entries(POSITIONS).filter(([b]) => Number(b) === bundle).flatMap(([, sets]) =>
+          Object.entries(sets).filter(([, names]) => names.split(" ").includes(ref)).flatMap(([set]) => set.split(",").map(Number)))
           .filter((p) => p !== Number(value));
         // later: after the create in its own file, or in another file of the world
-        const given = [text.slice(snap.index), ...files.filter((f) => f !== text)].flatMap((t) => orders(t, ref));
-        if (others.length && !given.some((p) => others.includes(p))) stays.push(`${world} ${ref} ${value} -> ${[...new Set(others)]}`);
+        const given = orders.filter((o) => o.row === `${bundle}:${ref}` && (o.file !== file || o.index > snap.index));
+        if (others.length && !given.some((o) => others.includes(o.position))) stays.push(`${world} ${bundle?.toString(16)}:${ref} ${value} -> ${[...new Set(others)]}`);
       }
     }
   }
@@ -146,6 +159,7 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
     const sent = new Set();
     for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es")) && existsSync(bundlesPathFor(w, process.env) ?? ""))) {
       const text = worldScripts(world).map((file) => readFileSync(file, "utf8")).join("\n");
+      const orders = ordersOf(worldScripts(world).map((file) => [file, readFileSync(file, "utf8").replace(/\r/g, "")]));
       if (!text.includes(".snap_device_position(")) continue;
       const listed = new Map([...at(CREATE_POSITIONS), ...Object.entries(CREATE_POSITIONS_IN[world] ?? {}).map(([k, v]) => [`${Number(k.slice(0, 10))}${k.slice(10)}`, Number(v)])]);
       for (let phase = 0; phase < Math.max(1, (text.match(/^@phase\(/gm) ?? []).length); phase++) {
@@ -156,14 +170,14 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
           const value = listed.get(`${e.bundle}:${e.name}`);
           if (value === undefined || !e.state.present) continue;
           const once = `${e.bundle}:${e.name}:${e.state.incarnation}`;
-          const at = made.get(once) ?? made.set(once, { name: e.name, value }).get(once);
+          const at = made.get(once) ?? made.set(once, { row: `${e.bundle}:${e.name}`, name: e.name, value }).get(once);
           at.device ??= e.state.device;
           sent.add(`${world}:${e.bundle}:${e.name}`);
         }
-        for (const { name, value, device } of made.values()) {
+        for (const { row, name, value, device } of made.values()) {
           if (device === undefined && done) continue;  // the activity was over before the next write
           // the script may already have ordered another position: then it is one the script gives this row
-          const moved = orders(text, name).some((p) => p !== value && Math.abs(device?.position - p) <= 1e-6);
+          const moved = orders.some((o) => o.row === row && o.position !== value && Math.abs(device?.position - o.position) <= 1e-6);
           if (device === undefined || (!moved && Math.abs(device.position - value) > 1e-6)) wrong.add(`${world} ${name} ${JSON.stringify(device)}`);
         }
       }
