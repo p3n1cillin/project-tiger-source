@@ -4999,23 +4999,32 @@ static void pcache_open(void) {
     if (D.pcache) d1_log("[draw] pipeline cache: %s (%zu KB loaded)", D.pcache_path, len / 1024);
     free(data);
 }
-static void pcache_save(void) {
-    if (!D.pcache || D.npipes == D.pipes_saved) return;
+static int pcache_busy;
+static void* pcache_write(void* npipes) {
     size_t n = 0;
-    if (vkGetPipelineCacheData(D.dev, D.pcache, &n, NULL) || !n) return;
-    void* buf = malloc(n);
-    if (!buf) return;
-    if (!vkGetPipelineCacheData(D.dev, D.pcache, &n, buf)) {
+    void* buf = NULL;
+    if (!vkGetPipelineCacheData(D.dev, D.pcache, &n, NULL) && n) buf = malloc(n);
+    if (buf && !vkGetPipelineCacheData(D.dev, D.pcache, &n, buf)) {
         char tmp[540];
         snprintf(tmp, sizeof tmp, "%s.tmp", D.pcache_path);
         FILE* f = fopen(tmp, "wb");
         if (f) {
             int ok = fwrite(buf, 1, n, f) == n;
             ok &= fclose(f) == 0;
-            if (ok && !rename(tmp, D.pcache_path)) D.pipes_saved = D.npipes;
+            if (ok && !rename(tmp, D.pcache_path)) __atomic_store_n(&D.pipes_saved, (int)(intptr_t)npipes, __ATOMIC_RELAXED);
         }
     }
     free(buf);
+    __atomic_store_n(&pcache_busy, 0, __ATOMIC_RELEASE);
+    return NULL;
+}
+// On a thread of its own: the file grows to tens of MB, and the caller records the frame.
+static void pcache_save(void) {
+    if (!D.pcache || D.npipes == __atomic_load_n(&D.pipes_saved, __ATOMIC_RELAXED)) return;
+    if (__atomic_exchange_n(&pcache_busy, 1, __ATOMIC_ACQUIRE)) return;
+    pthread_t t;
+    if (pthread_create(&t, NULL, pcache_write, (void*)(intptr_t)D.npipes)) __atomic_store_n(&pcache_busy, 0, __ATOMIC_RELEASE);
+    else pthread_detach(t);
 }
 
 int d1_draw_init(void) {
