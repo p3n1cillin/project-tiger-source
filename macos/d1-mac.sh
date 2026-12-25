@@ -895,7 +895,7 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
         fi
         if [[ -n "$bad" ]]; then
             case "$bad" in
-                *"refused: server full"*) say "Hosted servers: $bad"; say "All places are taken: wait a while and start again."; exit 75 ;;
+                *"refused: server full"*) say "Hosted servers: $bad"; say "The servers are full or being updated: wait a while and start again."; exit 75 ;;
                 *"refused: unknown key"*) say "Hosted servers: $bad"; say "Check your tester key with /tester-key in our Discord."; exit 76 ;;
                 *"refused: unknown session"*) ! shared_session "$session" || die "$TOGETHER_UNSUPPORTED"; die "Hosted servers: $bad" ;;
                 *"cannot bind"*) die "Hosted servers: $bad (is the address on lo0? run d1-mac.sh net-up)" ;;
