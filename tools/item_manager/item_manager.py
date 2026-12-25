@@ -2346,6 +2346,9 @@ class Handler(BaseHTTPRequestHandler):
             if self.path in ("/", "/index.html"):
                 with open(os.path.join(HERE, "index.html"), "rb") as f:
                     return self._send(200, f.read(), "text/html; charset=utf-8")
+            if self.path == "/mark.png":  # the emblem, from tools/branding/render-mark.py
+                with open(os.path.join(HERE, "mark.png"), "rb") as f:
+                    return self._send(200, f.read(), "image/png")
             if self.path.startswith("/icon/"):
                 if HOSTED:  # no download, and nothing from a name in the request
                     return self._send(403, NOT_AVAILABLE)
