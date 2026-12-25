@@ -17,6 +17,10 @@ license and corresponding modified source if redistributed; no such executable
 is distributed here. Public-only synthetic fixtures and opt-in native golden
 tests are documented in `ps4/README.md`.
 
+`d1-responder`'s chat builds in the `rustrict` crate (MIT OR Apache-2.0, Finn Bear and contributors) and the word
+lists of the List of Dirty, Naughty, Obscene, and Otherwise Bad Words by Shutterstock, Inc. and contributors (CC BY 4.0,
+`ps4/fixtures/chat/words/`). Details and links: [THIRD_PARTY.md](THIRD_PARTY.md).
+
 Python dependencies are obtained separately through requirements.txt and retain their own licences. The data/ directory holds schemas, logs and update diffs derived from the PS3 research snapshot. Extracted executables, package assets and the oo2core_3_win64.dll binary were removed from the repository and its history on 26 October 2026; supply your own authorised copies. Derived data keeps its original ownership and is not relicensed by the project source licence. Firmware, private keys and account databases are not included. Destiny and related names and content belong to their respective rights holders. The source licence grants no rights to those materials.
 
 Project-authored patch modifications are published as scoped changes on 12 October 2026. Their upstream context remains attributed to its original contributors; the source publication does not claim upstream authorship.

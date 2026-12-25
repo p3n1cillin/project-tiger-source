@@ -198,6 +198,9 @@ fn phrases(list: &str) -> Vec<Vec<String>> {
 struct Words {
     mask: Vec<Vec<String>>,
     refuse: Vec<Vec<String>>,
+    /// `=word` entries of `refuse.txt`: only as written, because without the accents it is an everyday word.
+    exact: Vec<String>,
+    allow: Vec<Vec<String>>,
 }
 
 fn words() -> &'static Words {
@@ -209,13 +212,15 @@ fn words() -> &'static Words {
     }
     W.get_or_init(|| {
         let allow = phrases(list!("allow"));
-        let refuse = phrases(list!("refuse"));
+        let refuse = list!("refuse");
+        let exact = refuse.lines().filter_map(|l| l.strip_prefix('=')).map(str::to_owned).collect();
+        let refuse = phrases(&refuse.lines().filter(|l| !l.starts_with('=')).collect::<Vec<_>>().join("\n"));
         let mask = [list!("de"), list!("es"), list!("fr"), list!("it"), list!("nl"), list!("pl"), list!("pt")]
             .iter()
             .flat_map(|l| phrases(l))
             .filter(|p| !allow.contains(p))
             .collect();
-        Words { mask, refuse }
+        Words { mask, refuse, exact, allow }
     })
 }
 
@@ -224,32 +229,44 @@ fn found<'a>(tokens: &'a [Token], phrase: &'a [String]) -> impl Iterator<Item = 
     tokens.windows(phrase.len()).filter(move |w| w.iter().zip(phrase).all(|(t, p)| t.0 == *p))
 }
 
-/// The language filter on a cleaned text: as it may be shown (swearing masked), or `None`, not to be shown at all
-/// (slurs, sexual content, threats).
+/// The language filter on a cleaned text: as it may be shown (swearing starred, everything else as typed), or `None`,
+/// not to be shown at all (slurs against people, threats, sexual content about people).
 fn screen(text: &str) -> Option<String> {
+    let w = words();
     let toks = tokens(text);
-    if words().refuse.iter().any(|p| found(&toks, p).next().is_some()) {
+    let lower = text.to_lowercase();
+    if w.refuse.iter().any(|p| found(&toks, p).next().is_some())
+        || lower.split(|c: char| !c.is_alphanumeric()).any(|word| w.exact.iter().any(|e| e == word))
+    {
         return None;
     }
-    let refused = (Type::OFFENSIVE & Type::MODERATE_OR_HIGHER)
-        | (Type::SEXUAL & Type::MODERATE_OR_HIGHER)
-        | (Type::MEAN & Type::SEVERE);
-    let (masked, kind) = Censor::from_str(text)
-        .with_censor_threshold(Type::PROFANE | Type::OFFENSIVE | Type::SEXUAL)
-        .with_censor_first_character_threshold(Type::OFFENSIVE & Type::SEVERE)
-        .censor_and_analyze();
-    if kind.is(refused) {
+    // rustrict knows the evasions of English slurs. It also rates "bastard" (only swearing) and "negra" (es, pt:
+    // black) as slurs.
+    let allowed = |t: &str| w.allow.iter().any(|a| a.len() == 1 && a[0] == t);
+    let rated: Vec<&str> =
+        toks.iter().map(|t| t.0.as_str()).filter(|t| !t.starts_with("bastard") && !allowed(t)).collect();
+    let kind = Censor::from_str(&rated.join(" ")).analyze();
+    let you = toks.iter().any(|t| matches!(t.0.as_str(), "you" | "your" | "ur" | "u"));
+    if kind.is(Type::OFFENSIVE & Type::SEVERE) || (you && kind.is(Type::SEXUAL & Type::SEVERE)) {
         return None;
     }
-    let toks = tokens(&masked);
-    let hidden: Vec<_> = words()
+    // rustrict rewrites what it censors (accents are lost), so it only says which words to star.
+    let swears = |t: &&Token| {
+        !allowed(&t.0)
+            && Censor::from_str(&t.0)
+                .with_censor_threshold(Type::PROFANE | Type::OFFENSIVE | Type::SEXUAL)
+                .censor()
+                .contains('*')
+    };
+    let hidden: Vec<_> = w
         .mask
         .iter()
         .flat_map(|p| found(&toks, p))
         .flatten()
+        .chain(toks.iter().filter(swears))
         .flat_map(|t| t.1.iter().cloned())
         .collect();
-    Some(masked.char_indices().map(|(i, c)| if hidden.iter().any(|r| r.contains(&i)) { '*' } else { c }).collect())
+    Some(text.char_indices().map(|(i, c)| if hidden.iter().any(|r| r.contains(&i)) { '*' } else { c }).collect())
 }
 
 /// A name or title as shown: cleaned, bounded, and through the same filter.
@@ -366,6 +383,8 @@ pub struct Config {
     pub reports: Option<PathBuf>,
     /// `D1_CHAT_VOUCHED`: only connections the relay vouched for may chat (the shared sets of hosted servers).
     pub vouched_only: bool,
+    /// `D1_CHAT_JOIN`: ordinary players may `/join`. Off until a lab run shows what a closed fireteam does.
+    pub join: bool,
 }
 
 /// What to send: to players here, and to the other server sets.
@@ -777,6 +796,7 @@ impl Chat {
                 let list = if titles.is_empty() { "You have no titles.".into() } else { titles.join(", ") };
                 out.note(npid, false, list, n);
             }
+            "/join" if !self.cfg.join => out.note(npid, true, "Joining isn't open yet; ask for an /invite.", n),
             "/join" => self.move_to(npid, first, n, false, world, out),
             "/invite" => self.invite(npid, key, first, n, world, out),
             "/mute" | "/unmute" => match self.seen(first) {
@@ -1235,6 +1255,7 @@ pub fn start() {
         state: var("D1_CHAT_STATE").map(PathBuf::from),
         reports: var("D1_CHAT_REPORTS").map(PathBuf::from),
         vouched_only: crate::env_flag("D1_CHAT_VOUCHED", false),
+        join: crate::env_flag("D1_CHAT_JOIN", false),
     };
     if let Some(dir) = cfg.state.as_ref().and_then(|p| p.parent()) {
         if let Err(e) = std::fs::create_dir_all(dir) {

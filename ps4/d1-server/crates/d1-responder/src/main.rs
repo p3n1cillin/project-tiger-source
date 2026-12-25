@@ -3408,6 +3408,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_CHAT_ROLES", "<unset>", "with D1_CHAT: TSV tester<TAB>title<TAB>admin 0|1, read again as it changes; only for connections the relay vouches for"),
     ("D1_CHAT_STATE", "<unset>", "with D1_CHAT: JSON file keeping mutes across restarts"),
     ("D1_CHAT_REPORTS", "<unset>", "with D1_CHAT: folder /report writes to (at most 200 files); unset: no reports"),
+    ("D1_CHAT_JOIN", "0", "with D1_CHAT: 1 = ordinary players may /join an open fireteam; admins' /pull and /goto work either way"),
     ("D1_CHAT_HUB", "<unset>", "with D1_CHAT (Linux): a 0700 folder where the server sets pass each other global lines and mutes"),
     ("D1_MP_RECONNECT_GRACE_MS", "120000", "MP(H): how long a disconnected member keeps their fireteam slot"),
     ("D1_AH_ACTIVITY_FRAMEWORK", "<unset>", "stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists"),

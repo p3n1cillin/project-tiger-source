@@ -279,6 +279,9 @@ sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 * `<D1H_STORE_ROOT>/.chat/` (made by the set, mode 0700): `state-together.json` and `state-test-together.json` (mutes),
   `reports/` (`/report` files, at most 200: read and delete them) and `hub/` (the sets' sockets, through which global lines
   and mutes cross). A set that is not running misses a mute made meanwhile.
+* `/join` answers "Joining isn't open yet" for ordinary players unless `D1_CHAT_JOIN=1`; it is left off until a lab run
+  shows what a closed fireteam does. Admins' `/pull` and `/goto` work either way, and they do **not** check whether the
+  player moved is loading or in a raid fight: the server does not know either. Use them only when you know they are not.
 
 ### Playing together
 

@@ -70,6 +70,14 @@ in this repository. The settings generator is project code derived from the nati
 - Bungie's Destiny 1 manifest, as [DIM](https://github.com/DestinyItemManager/DIM) distributes it,
   and the mobile world database: a local input to `tools/ps4_setup/d1-activities-export.py`.
 
+## The chat's language filter (`ps4/d1-server/crates/d1-responder/src/chat.rs`)
+
+- [rustrict](https://github.com/finnbear/rustrict) 0.7.40 (MIT OR Apache-2.0, Finn Bear and contributors): the English
+  profanity filter, built into `d1-responder`.
+- [List of Dirty, Naughty, Obscene, and Otherwise Bad Words](https://github.com/LDNOOBW/List-of-Dirty-Naughty-Obscene-and-Otherwise-Bad-Words)
+  by Shutterstock, Inc. and contributors ([CC BY 4.0](ps4/fixtures/chat/words/LICENSE.txt)): the German, French, Spanish,
+  Portuguese, Italian, Polish and Dutch lists in `ps4/fixtures/chat/words/`, built into `d1-responder`.
+
 ## The one-click launcher (`tools/launcher/`)
 
 `Destiny.exe` is adapted from the launcher of **Platinum Banner**, by

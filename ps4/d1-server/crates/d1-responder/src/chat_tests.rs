@@ -44,7 +44,7 @@ fn temp(name: &str) -> PathBuf {
 
 fn config(dir: &Path) -> Config {
     std::fs::write(dir.join("roles.tsv"), "# tester\ttitle\tadmin\nboss\tFounder\t1\nhelper\tGuide\t0\n").unwrap();
-    Config { roles: Some(dir.join("roles.tsv")), state: Some(dir.join("state.json")), reports: Some(dir.join("reports")), vouched_only: false }
+    Config { roles: Some(dir.join("roles.tsv")), state: Some(dir.join("state.json")), reports: Some(dir.join("reports")), vouched_only: false, join: false }
 }
 
 struct Room {
@@ -147,6 +147,7 @@ fn ordinary_game_talk_is_left_alone() {
         "Cocytus", "assassin", "Scunthorpe", "class", "Cryptarch", "Titan", "Thorn", "grenade", "shotgun",
         "kill the boss", "Nightstalker", "Dreadnaught", "Hive ritual", "analyse", "Skolas", "Vex", "Crota's end",
         "Schuss", "matar al jefe", "nicht so schnell", "bitte", "con la escopeta", "el dragón negro",
+        "el año que viene", "ele pede ajuda", "press the pedal", "es ist sehr hell",
         "Do you have the Gjallarhorn?", "Atheon is in the Vault of Glass", "gg, that was a close one",
         "I died again", "pass the ball", "got 1280 kills", "raid at 20:30?", "version 1.2.3", "e.g. the hammer",
     ] {
@@ -163,12 +164,44 @@ fn swearing_is_masked_and_slurs_and_threats_are_not_sent() {
     }
     for text in [
         "nigger", "n1gger", "you faggot", "kys", "k y s", "just kill yourself", "go die", "i will rape you",
-        "neger", "maricón", "MARICON", "send nudes",
+        "neger", "maricón", "MARICON", "send nudes", "n i g g e r", "suck my dick", "show me your vagina",
+        "i will kill you", "pédé", "ty pedał",
     ] {
         assert_eq!(screen(text), None, "{text}");
     }
+    assert_eq!(screen("el dragón, fuck: ¡qué año!").as_deref(), Some("el dragón, ****: ¡qué año!"));
+    assert_eq!(screen("f u c k this").as_deref(), Some("* * * * this"));
+    assert!(screen("you bastard").is_some_and(|s| s.contains('*')));
     assert!(!shown("xXfuckXx").contains("fuck"));
     assert_eq!(shown("@everyone <b>"), "@everyone <b>", "plain text to the client: no markup is read");
+}
+
+/// Everyday words of each covered language: none is starred or refused because it is bad in another.
+const EVERYDAY: &[(&str, &str)] = &[
+    ("en", "the and you that this with have from they we one all there their what out about who get which go me when make can like time just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us hell bite die kill boss gun pass ball hard long hot wet head hand box nut pot cock pit end bum fun sand bit got hit mist gift rat bin man men van von brief mode pedal rope bone come organ member joint screw blow job nail beaver balls"),
+    ("de", "der die das und ist nicht ich du er sie es wir ihr ein eine mit auf für von zu den dem im an bei nach aus wie was wer wo wann warum ja nein bitte danke gut schlecht hallo tschüss heute morgen gestern jetzt dann noch schon sehr viel wenig groß klein alt neu dick dünn hell dunkel schnell langsam spät früh fahrt gift mist rat bad hose fass kurz lang warte komm geh schau boss waffe schuss tor art bald arm kind mann frau glocke nackt latte sack ei eier nuss"),
+    ("fr", "le la les un une des et est pas je tu il elle nous vous ils avec pour dans sur par de du au aux que qui quoi quand comment pourquoi oui non merci salut bonjour bonsoir bien mal très trop peu beaucoup grand petit vieux neuf bon mauvais vite tard tôt rat bite con queue chatte poule bourré baiser pine cul pet slip string noir douche figue prune bouton nouille sucer"),
+    ("es", "el la los las un una y es no yo tú él ella nosotros ellos con para en por de del al que quién qué cuando cómo sí gracias hola adiós bien mal muy mucho poco grande pequeño viejo nuevo bueno malo año años día noche negro negra blanco rojo pollo polla huevo huevos leche concha coger pico bicho cola mono pata pato pájaro bollo conejo perra zorra culo"),
+    ("pt", "o a os as um uma e é não eu tu ele ela nós eles com para em por de do da no na que quem quando como sim obrigado olá tchau bem mal muito pouco grande pequeno velho novo bom mau ano anos dia noite negro negra branco pede pedir peito pau pinto saco veado bicha fila rola bunda cueca puto gozar comer pica broche"),
+    ("it", "il lo la i gli le un uno una e è non io tu lui lei noi voi loro con per in su da di del al che chi quando come perché sì no grazie ciao bene male molto poco grande piccolo vecchio nuovo buono cattivo anno giorno notte nero negro bianco figa fico pesce uccello palla palle sega scopa scopare tette pene ano culo topa mona"),
+    ("pl", "i w na z do nie tak to jest są ja ty on ona my wy oni się że co kto gdzie kiedy jak dlaczego dziękuję proszę cześć dobrze źle bardzo dużo mało duży mały stary nowy dobry zły rok dzień noc czarny biały fart pizza kot pies laska pała jaja członek rura broń strzał szef czekaj idź"),
+    ("nl", "de het een en is niet ik jij hij zij wij met voor in op van naar uit bij aan dat die dit wat wie waar wanneer hoe waarom ja nee dank hallo doei goed slecht heel veel weinig groot klein oud nieuw dik dun licht donker snel langzaam laat vroeg lul kut pik poes zak bal ballen neuken slet hoer vent mens kind"),
+];
+
+/// Swearing in its own language that stays starred although it is in the list above.
+const STILL_STARRED: &str = "cock balls nackt latte sucer baiser chatte pine cul polla culo leche coger zorra perra puto pica broche gozar bunda \
+    figa scopare tette pene sega lul kut neuken slet hoer";
+
+#[test]
+fn everyday_words_of_one_language_are_left_alone() {
+    let starred: Vec<&str> = STILL_STARRED.split_whitespace().collect();
+    let wrong: Vec<String> = EVERYDAY
+        .iter()
+        .flat_map(|(lang, words)| words.split_whitespace().map(move |w| (lang, w)))
+        .filter(|(_, w)| !starred.contains(w) && screen(w).as_deref() != Some(*w))
+        .map(|(lang, w)| format!("{lang}:{w} -> {:?}", screen(w)))
+        .collect();
+    assert_eq!(wrong, Vec::<String>::new());
 }
 
 #[test]
@@ -327,6 +360,12 @@ fn a_personal_mute_holds_for_its_owner_only() {
 #[test]
 fn join_needs_an_open_fireteam_with_room() {
     let (mut r, _) = trio("join");
+    r.world.parties = vec![vec!["Cara"], vec!["Bob"]];
+    let out = r.send("Bob", "/join Cara");
+    assert!(note(&out, "Bob").contains("isn't open yet") && got(&out, "Bob", "join").is_empty());
+    assert!(r.world.invitations.is_empty());
+    r.chat.cfg.join = true;
+    r.world.parties = vec![];
     assert!(note(&r.send("Bob", "/join Cara"), "Bob").contains("no fireteam"));
     r.world.parties = vec![vec!["Cara", "Dan", "Eve"], vec!["Bob"]];
     let out = r.send("Bob", "/join cara");
