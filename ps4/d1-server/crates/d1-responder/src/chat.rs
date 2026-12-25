@@ -1094,7 +1094,7 @@ impl Chat {
     }
 
     /// A message from another server set, checked like a client's.
-    pub fn from_hub(&mut self, body: &[u8], now: u64) -> Out {
+    pub fn hub_line(&mut self, body: &[u8], now: u64) -> Out {
         let mut out = Out::default();
         let Ok(v) = serde_json::from_slice::<Value>(body) else { return out };
         let text = |v: &Value| {
@@ -1486,7 +1486,7 @@ pub fn start() {
             let mut buf = vec![0u8; hub::MAX];
             while let Some(hub) = &service.hub {
                 match hub.recv(&mut buf) {
-                    Ok(n) => service.with(|chat, _| chat.from_hub(&buf[..n], now_ms())),
+                    Ok(n) => service.with(|chat, _| chat.hub_line(&buf[..n], now_ms())),
                     Err(_) => std::thread::sleep(Duration::from_millis(100)),
                 }
             }

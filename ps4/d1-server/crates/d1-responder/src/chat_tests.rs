@@ -229,11 +229,11 @@ fn a_player_on_another_set_can_be_muted_reported_and_modmuted() {
     let mut b = Room::new(config(&dir));
     b.join("Dan", Some("dan"));
     let hub = a.send("Alice", "/g hello over there").hub;
-    let out = b.chat.from_hub(hub[0].to_string().as_bytes(), b.now);
+    let out = b.chat.hub_line(hub[0].to_string().as_bytes(), b.now);
     assert!(!json!(got(&out, "Dan", "line")).to_string().contains("t:boss"), "the key stays on the server");
     assert!(note(&b.send("Dan", "/report Alice rude"), "Dan").starts_with("Reported"));
     assert!(note(&b.send("Dan", "/mute Alice"), "Dan").contains("muted for you"));
-    assert!(got(&b.chat.from_hub(hub[0].to_string().as_bytes(), b.now), "Dan", "line").is_empty());
+    assert!(got(&b.chat.hub_line(hub[0].to_string().as_bytes(), b.now), "Dan", "line").is_empty());
     let history = b.chat.history_for("t:dan", b.now);
     assert_eq!(history["lines"], json!([]), "history honours the mute");
     assert!(note(&b.send("Dan", "/w Alice hi"), "Dan").contains("isn't on this server set"));
@@ -540,16 +540,16 @@ fn an_unreadable_state_file_is_not_written_over() {
 #[test]
 fn what_another_server_set_sends_is_checked_again() {
     let (mut r, _) = trio("hub");
-    let out = r.chat.from_hub(br#"{"line":{"from":"Far\u202e","title":null,"text":"hi there","npid":"Far","key":"t:far"}}"#, r.now);
+    let out = r.chat.hub_line(br#"{"line":{"from":"Far\u202e","title":null,"text":"hi there","npid":"Far","key":"t:far"}}"#, r.now);
     assert_eq!(got(&out, "Bob", "line")[0]["from"], "Far");
     assert!(out.hub.is_empty(), "not passed on again");
     for bad in [r#"{"line":{"from":"Far","text":"kys","npid":"Far","key":"t:far"}}"#, r#"{"line":{"from":"Far","text":"www.x.com","npid":"Far","key":"t:far"}}"#, "junk"] {
-        assert!(r.chat.from_hub(bad.as_bytes(), r.now).to.is_empty(), "{bad}");
+        assert!(r.chat.hub_line(bad.as_bytes(), r.now).to.is_empty(), "{bad}");
     }
     let mute = json!({ "mute": { "key": "t:bob", "name": "Bob", "until": r.now + 60_000 } });
-    r.chat.from_hub(mute.to_string().as_bytes(), r.now);
+    r.chat.hub_line(mute.to_string().as_bytes(), r.now);
     assert!(note(&r.fast("Bob", "global", "hi"), "Bob").starts_with("You are muted"));
-    r.chat.from_hub(br#"{"unmute":"t:bob"}"#, r.now);
+    r.chat.hub_line(br#"{"unmute":"t:bob"}"#, r.now);
     assert_eq!(got(&r.send("Bob", "hi"), "Alice", "line").len(), 1);
 }
 
