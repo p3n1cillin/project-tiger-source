@@ -1137,15 +1137,15 @@ int d1_ui_showing(void) {
     char msg[201], when[32];
     return d1_ui_open() || g_set.stats || notice_current(&inv) || maint_current(msg, when, sizeof when);
 }
-// Draws what is showing into buf (at most cap bytes), in the window's pixel format; returns the
-// number of rectangles to copy to the window image.
 // A tab drawn into its own strip of the panel, height pixels from the layout cursor on: what does not fit is
 // reached with the wheel, and nothing is drawn or clicked outside the strip.
-static void scrolled(void (*tab)(void), float* scroll, int height) {
+// scroll[1]: how far it could go when last drawn, so that a turn of the wheel never draws the tab past its end.
+static void scrolled(void (*tab)(void), float scroll[2], int height) {
     u32* canvas = C;
     int canvas_h = CH, mouse_y = my, top = cy;
     if (height < g_line) return;
     if (over(0, top, CW, height)) *scroll -= g_wheel * (g_line + U(8)) * 2;
+    if (*scroll > scroll[1]) *scroll = scroll[1];
     if (*scroll < 0) *scroll = 0;
     my = my >= top && my < top + height ? my - top : -10000;
     C += (size_t)top * CW;
@@ -1154,16 +1154,18 @@ static void scrolled(void (*tab)(void), float* scroll, int height) {
     tab();
     int content = cy + (int)*scroll, most = content > height ? content - height : 0;
     if (most) {
-        int bh = height * height / content, at = (int)*scroll > most ? most : (int)*scroll;
+        int bh = height * height / content, at = (int)*scroll > most ? most : (int)*scroll;  // more than most: a row has just gone
         fill(cx + cw + U(10), 0, U(4), height, COL_W);
         fill(cx + cw + U(10), (int)((float)at / most * (height - bh)), U(4), bh, COL_DIM);
     }
-    if (*scroll > most) *scroll = (float)most;
+    scroll[1] = (float)most;
     C = canvas;
     CH = canvas_h;
     my = mouse_y;
 }
 
+// Draws what is showing into buf (at most cap bytes), in the window's pixel format; returns the
+// number of rectangles to copy to the window image.
 int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, int max) {
     int open = d1_ui_open();
     D1Invite inv;
@@ -1245,8 +1247,8 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
     cx = U(24); cw = pw - U(48); cy = ty + g_line + U(20);
     int by = ph - g_line - U(24), bh = g_line + U(8);  // the bottom row
     static void (*const draw[])(void) = {tab_video, tab_mouse, tab_audio, NULL, tab_overlay, tab_mods, tab_tester};
-    static float scroll[7];
-    if (draw[g_tab]) scrolled(draw[g_tab], &scroll[g_tab], by - U(16) - cy);
+    static float scroll[7][2];
+    if (draw[g_tab]) scrolled(draw[g_tab], scroll[g_tab], by - U(16) - cy);
     else tab_controls(ph);  // scrolls its list under its own fixed rows
     g_wheel = 0;
     fill(0, by - U(12), pw, 1, COL_LINE);

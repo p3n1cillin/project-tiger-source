@@ -256,7 +256,7 @@ class ExportFolder(unittest.TestCase):
             (home / '.git').mkdir()
             eboot = home / 'eboot'
             eboot.touch()
-            out = home / '.local' / 'share' / 'D1Reimagined' / 'content-56578'
+            out = home / '.local' / 'share' / 'ProjectTiger' / 'data' / 'content-56578'
             with mock.patch.dict(os.environ, XDG_DATA_HOME=''), mock.patch.object(Path, 'home', return_value=home), mock.patch('sys.stderr'):
                 # past the folder check: it fails on the made-up packages folder instead
                 self.assertEqual(worldexport.main(['oracle', str(eboot), str(out), str(home / 'pkgs'), WORLD]), 1)

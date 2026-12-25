@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 # make-linux-release.sh: turn a Windows tester release into the Linux release zip.
 #
@@ -8,7 +8,7 @@
 #   --base      the normal (Windows) release. Everything in it is kept except the Windows-only parts.
 #   --servers   Linux builds of d1-activity-host, d1-oracle, d1-pkg, d1-relay, d1-responder, shadnet-server
 #   --appimage  the shadPS4 AppImage built from project-tiger-shadps4 (branch d1)
-#   --linux-src folder with d1-linux.sh, d1-launcher.py and d1_ui_bridge.py (default: the folder this script is in)
+#   --linux-src folder with d1-linux.sh, d1-folders.sh, d1-launcher.py and d1_ui_bridge.py (default: the folder this script is in)
 #   --ui-dist   the built launcher screen (tools/launcher/ui: npm ci && npm run build, its dist folder): the same React UI the Windows
 #               launcher shows. Required unless --allow-missing; it goes to linux/ui/.
 #   --emulator-commit the fork commit the AppImage was built from; it must be the one the base's RELEASE.txt names
@@ -17,7 +17,7 @@
 #   --allow-missing   build a skeleton without servers or AppImage (for layout checks only; never publish it)
 #
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/shadPS4, bin/servers/*.exe.
-# Added: linux/ (d1-linux.sh, d1-launcher.py, d1_ui_bridge.py, ui/), bin/linux/servers/, bin/linux/shadPS4.AppImage,
+# Added: linux/ (d1-linux.sh, d1-folders.sh, d1-launcher.py, d1_ui_bridge.py, ui/), bin/linux/servers/, bin/linux/shadPS4.AppImage,
 #        Play-Linux.sh, LINUX-RELEASE.md. RELEASE.txt gains a "Linux build" line (line 1 stays as it was,
 #        because d1-linux.sh reads the release version from it). SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
@@ -38,7 +38,7 @@ while [[ $# -gt 0 ]]; do
 done
 die() { echo "make-linux-release: $*" >&2; exit 1; }
 [[ -n "$base" ]] || die "--base is required"
-for f in d1-linux.sh d1-launcher.py d1_ui_bridge.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
+for f in d1-linux.sh d1-folders.sh d1-launcher.py d1_ui_bridge.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
 [[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
 need_bins=(d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
 if [[ $allow -eq 0 ]]; then
@@ -56,7 +56,7 @@ if [[ -f "$base" ]]; then
         src="$(find "$work/in" -mindepth 1 -maxdepth 1)"; else src="$work/in"; fi
 else src="$base"; fi
 [[ -f "$src/RELEASE.txt" ]] || die "$src has no RELEASE.txt: not a release"
-ver="$(head -n1 "$src/RELEASE.txt" | sed -E 's/^(Project Tiger|D1 Reimagined) tester release //')"
+ver="$(head -n1 "$src/RELEASE.txt" | sed -E 's/^Project Tiger tester release //')"
 # the AppImage must be of the release's own emulator commit
 bcommit="$(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' "$src/RELEASE.txt" | head -n1)"
 if [[ -n "$ecommit" ]]; then
@@ -81,6 +81,7 @@ bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg
 [[ -z "$bad" ]] || die "refusing to ship: $bad"
 mkdir -p "$dst/linux" "$dst/bin/linux/servers"
 install -m 755 "$lsrc/d1-linux.sh" "$dst/linux/d1-linux.sh"
+install -m 755 "$lsrc/d1-folders.sh" "$dst/linux/d1-folders.sh"
 install -m 644 "$lsrc/d1-launcher.py" "$dst/linux/d1-launcher.py"
 install -m 644 "$lsrc/d1_ui_bridge.py" "$dst/linux/d1_ui_bridge.py"
 install -m 755 "$lsrc/d1-bootstrap.sh" "$dst/linux/d1-bootstrap.sh"

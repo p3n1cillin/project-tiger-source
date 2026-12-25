@@ -31,7 +31,7 @@ On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions o
 `libssl-3.dll` and `libcrypto-3.dll`); it takes the emulator's `-p PATCH -g eboot.bin` command line and logs to `user/log/shad_log.txt`.
 The Linux launcher (`linux/d1-launcher.py`) has the same toggle when the source has this `native/` folder: Settings >
 "Run without the emulator (experimental)" (`D1_LAUNCHER_NATIVE=1`). On Our servers and the Test server, Play then builds d1native
-(`make d1native`, only what changed; the first time can take a minute; the output is in `~/.local/share/D1Reimagined/d1native-build.log`)
+(`make d1native`, only what changed; the first time can take a minute; the output is in `~/.local/share/ProjectTiger/data/d1native-build.log`)
 and starts it through `d1native-emu.sh` with the 60 Hz client patch. It uses the lab network (the Network step), not a contained one: only the names in
 `tools/ps4_setup/d1-hosts.txt` are redirected, and nothing else is blocked. The setting does not change what `native/Play-Native.sh` runs.
 This PC always uses the emulator. `native/Play-Native.sh` is the separate native launcher.
@@ -107,7 +107,7 @@ A build without the switch is a plain `-O3` build with link-time optimisation (`
 1. Set up Project Tiger's Linux side as usual (`linux/d1-linux.sh`, its `linux.env`, the 60 Hz
    lab-orbit patch if you want 60 fps).
 2. `make` in this folder (or let `d1native-emu.sh` build it on the first start).
-3. Point the script at d1native instead of shadPS4, in `~/.config/d1reimagined/linux.env`:
+3. Point the script at d1native instead of shadPS4, in `~/.config/ProjectTiger/linux.env`:
 
    ```
    D1_EMU_BIN=/path/to/project-tiger-source/native/d1native-emu.sh
@@ -138,7 +138,7 @@ release updates. What's different:
 - **The game is d1native.** The servers, relay, patches and start script come from a Project
   Tiger release (or source checkout) on this PC. The launcher finds the newest one by itself, or
   you choose it on the Setup page. It runs that release's own `linux/d1-linux.sh`, copied to
-  `~/.local/share/D1Reimagined/native/d1-linux-native.sh` with d1native set as the emulator.
+  `~/.local/share/ProjectTiger/data/native/d1-linux-native.sh` with d1native set as the emulator.
   The copy is made again at each start, so it follows release updates. You can also run it from
   a terminal (`d1-linux-native.sh hosted orbit`).
 - **Setup** has a **Build d1native** step (gcc and make, plus SDL3, Vulkan and OpenSSL at run

@@ -49,9 +49,18 @@ import d1_platform  # noqa: E402
 
 
 def _local(*parts):
-    """A folder under the per-user data folder (%LOCALAPPDATA%/d1reimagined), as the store's default."""
-    base = os.environ.get("LOCALAPPDATA") or os.path.join(os.path.expanduser("~"), ".local", "share")
-    return os.path.join(base, "d1reimagined", *parts)
+    """A folder under the per-user data folder (%LOCALAPPDATA%/ProjectTiger), as the store's default."""
+    base = os.environ.get("LOCALAPPDATA")
+    if base:
+        return os.path.join(d1paths.user_folder(base), *parts)
+    # Linux and macOS: the launcher's data folder. With XDG_DATA_HOME set, what was saved in ~/.local/share before is still found.
+    shares = [os.path.join(os.path.expanduser("~"), ".local", "share")]
+    xdg = os.environ.get("XDG_DATA_HOME")
+    if xdg and os.path.isabs(xdg):  # a relative XDG folder is ignored
+        shares.insert(0, xdg)
+    folders = [os.path.join(d1paths.user_folder(s, "ProjectTiger/launcher", "d1reimagined"), *parts) for s in shares]
+    # The first that really holds it: an empty new folder in one place must not hide the saved copies in the other.
+    return next((f for f in folders if os.path.isdir(f) and os.listdir(f)), folders[0])
 
 
 def _location(name, default=""):
@@ -218,7 +227,7 @@ PKGDIR = (os.environ.get("D1_PKGDIR") or _pkgdir(_location("game"), _run_files()
 # found from the newest run folder.
 # A run that names no folder saves where the responder does by default (player_store.rs default_dir).
 STORE_DIR = os.environ.get("D1_STORE_DIR") or (
-    _local("player-store") if os.name == "nt" else os.path.join(os.path.expanduser("~"), ".d1reimagined", "player-store"))
+    _local("player-store") if os.name == "nt" else str(d1paths.user_folder(os.path.expanduser("~"), ".project-tiger", ".d1reimagined") / "player-store"))
 CONTROL = os.environ.get("D1_STORE_CONTROL", "")
 PUSH = os.environ.get("D1_PROFILE_PUSH_FILE", "")
 _INITIAL_STORE_DIR, _INITIAL_CONTROL, _INITIAL_PUSH = STORE_DIR, CONTROL, PUSH
@@ -1385,7 +1394,7 @@ PLAYER_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{3,16}$")
 
 def launcher_env():
     base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
-    return os.path.join(base, "d1reimagined", "launcher.env")
+    return str(d1paths.user_folder(base) / "launcher.env")
 
 
 def get_player_name():

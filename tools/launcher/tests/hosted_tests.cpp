@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Unit tests for playing on the hosted servers (d1l/hosted.h and the hosted parts of d1l/setup.h and d1l/report.h): the mode rule, the

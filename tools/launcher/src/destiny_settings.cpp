@@ -4,6 +4,7 @@
 // Destiny.exe - the Settings screen. The settings, their knobs and the files they are written to are those of the former classic
 // window (README, "Settings"); only the presentation moved into the main window.
 #include "destiny_settings.h"
+#include "d1l/folders.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -85,13 +86,13 @@ struct State {
 
 std::wstring settingsPath() {
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    return appdata.empty() ? std::wstring() : appdata + L"\\d1reimagined\\launcher.env";
+    return appdata.empty() ? std::wstring() : d1l::userFolder(appdata) + L"\\launcher.env";
 }
 // The bindings are kept here, by the launcher; a session copies them into the emulator's input_config for its
 // own length only (destiny_main.cpp), so the deployed emulator's files end every session unchanged.
 std::wstring inputDir() {
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    return appdata.empty() ? std::wstring() : appdata + L"\\d1reimagined\\input";
+    return appdata.empty() ? std::wstring() : d1l::userFolder(appdata) + L"\\input";
 }
 std::wstring bindingsPath() { return inputDir() + L"\\d1-pc.ini"; }
 std::wstring promptsPath() { return inputDir() + L"\\d1-kbm-prompts.ini"; }

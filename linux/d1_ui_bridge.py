@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Windows launcher's web UI on Linux and macOS: the bridge without any Qt.
 
@@ -877,14 +877,18 @@ def lab_workspace(environ):
     """True when run folders may be a lab's or a developer's (or that cannot be told): then none is removed."""
     if any(environ.get(k) for k in ("D1_STAGING", "D1_WORKSPACE", "D1_ROOT")):
         return True
-    config = environ.get("XDG_CONFIG_HOME") or os.path.join(environ.get("HOME") or str(Path.home()), ".config")
-    file = Path(environ.get("D1_PATHS_CONFIG") or os.path.join(config, "d1reimagined", "paths.json"))
+    config = environ.get("XDG_CONFIG_HOME") or ""
+    if not os.path.isabs(config):      # unset, or relative: ignored (XDG spec)
+        config = os.path.join(environ.get("HOME") or str(Path.home()), ".config")
     try:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools" / "ps4_setup"))
+        import d1paths
+        file = Path(environ.get("D1_PATHS_CONFIG") or d1paths.user_folder(config) / "paths.json")
         if not file.is_file():
             return False
         keys = json.loads(file.read_text(encoding="utf-8-sig"))
         return "workspace" in keys or "staging" in keys
-    except (OSError, ValueError, TypeError):
+    except (ImportError, OSError, ValueError, TypeError):
         return True
 
 

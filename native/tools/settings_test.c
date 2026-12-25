@@ -260,23 +260,26 @@ int main(void) {
     {
         static const int sizes[][2] = {{1280, 720}, {1920, 1080}, {3840, 2160}, {900, 500}};
         u64 cap = 3840ull * 2160 * 4;
-        u8 *a = malloc(cap), *first = malloc(cap);
-        UiRect r[4];
-        assert(a && first);
+        u8 *a = malloc(cap), *b = malloc(cap), *first = malloc(cap);
+        UiRect r[4], r2[4];
+        assert(a && b && first);
         g_set.fov = 90; g_set.fsr = 1;
         d1_ui_mouse_button(0, 0);
         if (!d1_ui_open()) d1_ui_toggle();
         for (int s = 0; s < 4; s++) {
             int w = sizes[s][0], h = sizes[s][1];
-            for (int t = 0; t < 7; t++)
+            for (int t = 0; t < 6; t++)
                 for (int down = 0; down < 2; down++) {
                     g_tab = t;
                     d1_ui_mouse_move(w / 2.0f, h / 2.0f);
                     if (down) d1_ui_wheel(-100);
                     int n = d1_ui_draw(a, cap, w, h, 1, r, 4);
-                    if (down) n = d1_ui_draw(a, cap, w, h, 1, r, 4);  // at the end of the tab
                     assert(n >= 1);
                     UiRect* q = &r[n - 1];
+                    if (down) {  // at the end of the tab already: the next picture is the same one
+                        assert(d1_ui_draw(b, cap, w, h, 1, r2, 4) == n);
+                        assert(!memcmp(a + q->off, b + r2[n - 1].off, (size_t)q->h * q->w * 4));
+                    }
                     int row = q->h - g_line - U(24) - U(12);
                     u8* bottom = a + q->off + (size_t)row * q->w * 4;
                     size_t size = (size_t)(q->h - row) * q->w * 4;
@@ -284,7 +287,7 @@ int main(void) {
                     else assert(!memcmp(first, bottom, size));
                 }
         }
-        free(a); free(first);
+        free(a); free(b); free(first);
     }
     g_set.fps = 144;
     d1_settings_save();

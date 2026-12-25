@@ -3424,7 +3424,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_VENDOR_ACCOUNT_SLOTS", "<unset>", "slot:content:quantity,... - the account slots D1_ACCOUNT_FILE serves (e.g. 308:869:25000 = Glimmer)"),
     // ── the player store (notes/ps4-56578-player-store-2026-11-05.md) ──────────────────────────
     ("D1_STORE", "<unset>", "💾 1 = persist the account and character (seeded from the knobs above on first sign-on, then served from it). Unset = off, as before"),
-    ("D1_STORE_DIR", "<%LOCALAPPDATA%/d1reimagined/player-store>", "💾 where the store keeps identities.json and account-<soid>.json (OUTSIDE the repo)"),
+    ("D1_STORE_DIR", "<%LOCALAPPDATA%/ProjectTiger/player-store>", "💾 where the store keeps identities.json and account-<soid>.json (OUTSIDE the repo)"),
     ("D1_STORE_IMPORT", "<unset>", "💾 TSV `player name<TAB>their store folder`: a player with no record here yet starts from a copy of their Guardian there"),
     ("D1_STORE_SEED_COMPLETED", "<unset>", "⚠ LAB ONLY: activity indices (164,…) completed aside in the profile served at sign-on when the record has no completion of them, so the client launches the next story activity itself (run fg2j)"),
     ("D1_STORE_PLAYER", "local", "💾 the player name the identity is filed under (the first player gets the D1_*_SOID knobs)"),
@@ -6598,6 +6598,69 @@ fn set_push_aside(path: &std::path::Path) {
 
 #[cfg(test)]
 mod tests {
+    /// Every row of tests/folder_states.txt, which the other resolvers are held to as well.
+    #[test]
+    fn the_player_store_folder_follows_the_table_of_old_and_new_names() {
+        fn link(to: &std::path::Path, at: &std::path::Path) {
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(to, at).unwrap();
+            #[cfg(windows)]
+            assert!(std::process::Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .arg(at)
+                .arg(to)
+                .output()
+                .unwrap()
+                .status
+                .success());
+        }
+        let base =
+            std::env::temp_dir().join(format!("d1-store-name Jos\u{e9}-{}", std::process::id()));
+        let table = include_str!("../../../../../tests/folder_states.txt");
+        let mut rows = 0;
+        for (local, new, old) in [
+            (true, "ProjectTiger", "d1reimagined"),
+            (false, ".project-tiger", ".d1reimagined"),
+        ] {
+            for row in table.lines().filter(|l| !l.starts_with('#')) {
+                let w: Vec<&str> = row.split_whitespace().collect();
+                rows += 1;
+                let home = base.join(rows.to_string());
+                std::fs::create_dir_all(&home).unwrap();
+                for (name, state) in [(old, w[0]), (new, w[1])] {
+                    let at = home.join(name);
+                    let target = home.join(if state == "ours" {
+                        new.into()
+                    } else {
+                        format!("{name}-target")
+                    });
+                    match state {
+                        "folder" => std::fs::create_dir(&at).unwrap(),
+                        "file" => std::fs::write(&at, "a file").unwrap(),
+                        "live" | "dead" | "ours" => {
+                            std::fs::create_dir(&target).unwrap();
+                            link(&target, &at);
+                            if state != "live" {
+                                std::fs::remove_dir(&target).unwrap();
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+                let dir = Some(home.clone().into_os_string());
+                let (a, b) = if local { (dir, None) } else { (None, dir) };
+                let want = home.join(if w[2] == "new" { new } else { old });
+                assert_eq!(
+                    crate::player_store::default_dir_from(a, b),
+                    want.join("player-store"),
+                    "{new}: {row}"
+                );
+            }
+        }
+        assert_eq!(rows, 60);
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
     #[test]
     fn an_empty_push_item_is_set_aside_and_a_full_one_is_taken() {
         let dir = std::env::temp_dir().join(format!("d1-push-item-{}", std::process::id()));

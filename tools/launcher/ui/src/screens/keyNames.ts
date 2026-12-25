@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The emulator's name for a key, mouse button or wheel turn the page sees ("" for one it has no name for). It names keys by what the player's
 // keyboard layout prints on them, with the digits row always digits, as SDL does; so must this.

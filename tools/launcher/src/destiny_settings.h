@@ -14,8 +14,8 @@
 namespace d1l_settings {
 
 // Opens the screen over the home screen. Saving writes:
-//   %APPDATA%\d1reimagined\launcher.env     the D1_* knobs (read by tools/launcher/Start-D1Session.ps1);
-//   %APPDATA%\d1reimagined\input\*.ini      the key bindings, when a key is changed.
+//   %APPDATA%\ProjectTiger\launcher.env     the D1_* knobs (read by tools/launcher/Start-D1Session.ps1);
+//   %APPDATA%\ProjectTiger\input\*.ini      the key bindings, when a key is changed.
 // A session applies the render size to <emulator>\user\config.json and copies the key bindings into <emulator>\user\input_config for
 // its own length only (destiny_main.cpp), and puts the originals back. Everything applies at the next start.
 void open();

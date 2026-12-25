@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The Windows launcher's React UI on Linux and macOS (linux/d1-launcher.py, linux/d1_ui_bridge.py), offline.
 
@@ -548,8 +548,8 @@ class Host(unittest.TestCase):
         act, why = B.parse_action(json.dumps({"type": "settings/start-over", "payload": {"confirmed": True}}))
         self.assertEqual(why, "")
         with tempfile.TemporaryDirectory() as tmp, patch.object(L.Path, "home", return_value=Path(tmp)):
-            store = Path(tmp) / ".d1reimagined" / "player-store"
-            other = Path(tmp) / ".d1reimagined" / "player-store-test"          # the Test server's own on This PC stays
+            store = Path(tmp) / ".project-tiger" / "player-store"
+            other = Path(tmp) / ".project-tiger" / "player-store-test"          # the Test server's own on This PC stays
             for d in (store, other):
                 d.mkdir(parents=True)
                 (d / "account-1.json").write_text("{}")
@@ -563,7 +563,7 @@ class Host(unittest.TestCase):
             where.assert_called_once_with(w.script, "orbit")
             (aside,) = store.parent.glob("player-store.*")
             self.assertTrue((aside / "account-1.json").is_file() and (other / "account-1.json").is_file())
-            self.assertEqual(self.shown(w)["notice"], f"Done. Your Guardian is kept in ~/.d1reimagined/{aside.name}. The next Play on This PC opens character creation.")
+            self.assertEqual(self.shown(w)["notice"], f"Done. Your Guardian is kept in ~/.project-tiger/{aside.name}. The next Play on This PC opens character creation.")
             self.assertNotIn(tmp, str(w.say.call_args_list))
 
     def test_start_over_asks_the_same_question_everywhere(self):

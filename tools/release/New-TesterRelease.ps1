@@ -14,8 +14,7 @@
       manager (tools/item_manager) for the launcher's "Items (This PC)" button, so a tester installs no Python
     tools/item_manager/tim/ (TIM, the built page of tools/tim/build.py; with -TimPage)
     RELEASE.txt, SHA256SUMS.txt (hashes of the bundled files)
-  Publish the ZIP and the separate SHA256SUMS.txt beside it: both assets, every release. (0.1.11 to 0.1.15 also
-  carried a copy named D1Reimagined-tester-<version>.zip for launchers 0.1.14 and older; retired at 0.1.16.) This second file contains the ZIP's hash for the
+  Publish the ZIP and the separate SHA256SUMS.txt beside it: both assets, every release. This second file contains the ZIP's hash for the
   launcher's updater. Use a separate -Out directory for each release. A test pin uses SHA256SUMS-TESTPIN.txt.
   -PwshZip must be the official PowerShell-<version>-win-x64.zip: its SHA-256 is pinned in this script and any other
   file is refused. The pinned zip is exempt from the name, folder and size rules; everything else is not.
@@ -316,8 +315,6 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory($stage, $archiveTemp, [IO.Compression.CompressionLevel]::Optimal, $false)
     $zipSha = (Get-FileHash -LiteralPath $archiveTemp -Algorithm SHA256).Hash.ToLowerInvariant()
     $sumsText = "$zipSha  $zipName`n"
-    # The legacy copy D1Reimagined-tester-<version>.zip (for launchers 0.1.14 and older) was retired at 0.1.16 by the
-    # owner: one name only. A launcher that old is updated once by hand from the site.
     [IO.File]::WriteAllText($zipSumsTemp, $sumsText, $utf8)
     [IO.File]::Move($archiveTemp, $zip, $true)
     [IO.File]::Move($zipSumsTemp, $zipSums, $true)

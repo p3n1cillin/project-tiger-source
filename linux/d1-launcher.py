@@ -7,7 +7,7 @@ Put this file next to d1-linux.sh (the macos/ folder of the source tree) and run
 Needs PyQt6:  sudo dnf install python3-pyqt6   (Fedora)
 
 Everything the command line does is here: a Setup checklist that shows what is done and runs what is
-missing, Play / Stop, Settings (edits ~/.config/d1reimagined/linux.env and the tester key file), and a
+missing, Play / Stop, Settings (edits ~/.config/ProjectTiger/linux.env and the tester key file), and a
 Diagnostics tab that makes a bug report with keys and addresses removed. Administrator passwords are asked
 in a dialog (sudo --askpass). The tester key is never shown or logged.
 """
@@ -41,6 +41,14 @@ VERSION = "0.2"
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import d1_ui_bridge as bridge  # noqa: E402  (the web UI's bridge, no Qt)
+sys.path.insert(0, str(HERE.parent / "tools" / "ps4_setup"))
+import d1paths  # noqa: E402
+for _k in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):      # a relative XDG folder is ignored, as the XDG spec says
+    if _k in os.environ and not os.path.isabs(os.environ[_k]):
+        del os.environ[_k]
+# Run as the launcher (not imported, not sudo's askpass helper): the folders move to their new names before anything is read from them.
+if __name__ == "__main__" and os.name != "nt" and sys.argv[1:2] != ["--askpass"]:
+    subprocess.run(["bash", str(HERE / "d1-folders.sh")], stdin=subprocess.DEVNULL, check=False)
 # One launcher for Linux and macOS: PLAT picks the runner script, the settings file and the release folders.
 MAC = sys.platform == "darwin"
 NET_KEY = "D1_MAC_NET" if MAC else "D1_LINUX_NET"  # the setting the platform's script reads
@@ -49,7 +57,7 @@ SCRIPT_NAME = "d1-mac.sh" if MAC else "d1-linux.sh"
 # Release mode: the launcher sits in <release>/linux/ (or macos/) of the release zip, which carries its own servers
 # (bin/<PLAT>/servers) and emulator (bin/linux/shadPS4.AppImage, bin/macos/shadps4). Nothing needs building or locating.
 REL = HERE.parent if (HERE.name == PLAT and (HERE.parent / "RELEASE.txt").is_file() and (HERE.parent / "bin" / PLAT).is_dir()) else None
-CONF_DIR = Path.home() / ".config" / "d1reimagined"
+CONF_DIR = d1paths.user_folder(Path.home() / ".config")
 KEYS_DIR = CONF_DIR / "input"                    # the key bindings of Settings > Keys; the start scripts lend them to the emulator
 CONF = CONF_DIR / ("mac.env" if MAC else "linux.env")
 KEYFILE = next((f for f in (CONF_DIR / "tester-key.txt", CONF_DIR / "tester-key") if f.is_file()), CONF_DIR / "tester-key.txt")   # Play-macOS.command wrote the second
@@ -193,7 +201,8 @@ def discord_lines(on, old):
 
 def data_dir(env=None):
     env = env if env is not None else read_env()
-    default = Path.home() / "Library" / "Application Support" / "D1Reimagined" if MAC else Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "D1Reimagined"
+    share = Path.home() / "Library" / "Application Support" if MAC else Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+    default = d1paths.user_folder(share, "ProjectTiger/data", "D1Reimagined")
     return Path(env.get("D1_DATA") or default)
 
 
@@ -641,7 +650,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 def account_request(method, key, name="", start=""):
-    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"}
+    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"}
     body = None
     if method == "PUT":
         payload = {"name": name}
@@ -677,7 +686,7 @@ def read_test_relay():
 def friends_call(key, op, name=""):
     """GET (refresh) or POST <op> of the project's friends API with the tester key; (HTTP status, body), (0, b"") with no answer."""
     get = op == "refresh"
-    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"}
+    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"}
     if not get:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(bridge.FRIENDS_URL + ("" if get else "/" + op), data=None if get else json.dumps({"name": name}).encode(),
@@ -1195,7 +1204,7 @@ def url_allowed(url):
 
 def linux_zip_names(v):
     t = version_text(v)
-    return [f"ProjectTiger-{PLAT}-{t}.zip", f"D1Reimagined-{PLAT}-{t}.zip"]
+    return [f"ProjectTiger-{PLAT}-{t}.zip"]
 
 
 def parse_latest_release(text):
@@ -1356,7 +1365,7 @@ class _SameHostRedirect(_SafeRedirect):
 def http_open(url, accept="*/*", timeout=20, same_host=False):
     if not url_allowed(url):
         raise UpdateError("that address is not allowed (https only)")
-    req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"})
+    req = urllib.request.Request(url, headers={"Accept": accept, "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"})
     return urllib.request.build_opener(_SameHostRedirect if same_host else _SafeRedirect).open(req, timeout=timeout)
 
 
@@ -1525,7 +1534,7 @@ def verify_tree(root, rels, cancelled=lambda: False):
 
 def forget_old_unpacks(keep_appimage):
     """The emulator's AppImage is unpacked once into a folder named size-time; drop the folders of older AppImages."""
-    base = Path(os.environ.get("D1_DATA") or (Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "D1Reimagined")) / "appimage"
+    base = Path(os.environ.get("D1_DATA") or d1paths.user_folder(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share", "ProjectTiger/data", "D1Reimagined")) / "appimage"
     try:
         st = Path(keep_appimage).stat()
         keep = f"{st.st_size}-{int(st.st_mtime)}"
@@ -2143,7 +2152,7 @@ REPORT_MAX = 25 * 1024 * 1024                     # the whole request
 REPORT_RESERVE = 64 * 1024                        # room kept for the meta part and the part headers
 DESCRIPTION_MAX = 4000
 PENDING_MAX_ATTEMPTS = 3
-DATA_DIR = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "d1reimagined"
+DATA_DIR = d1paths.user_folder(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share", "ProjectTiger/launcher", "d1reimagined")
 PENDING_DIR = DATA_DIR / "pending-reports"
 INSTALL_ID_FILE = DATA_DIR / "install-id.txt"
 NOTICE_FILE = DATA_DIR / "notice.txt"
@@ -2362,7 +2371,7 @@ def post_report(meta_json, zip_bytes):
         return "too_large", ""
     req = urllib.request.Request(url, data=body, method="POST", headers={
         "Content-Type": "multipart/form-data; boundary=" + boundary, "Accept": "application/json",
-        "User-Agent": f"D1ReimaginedLinuxLauncher/{VERSION}"})
+        "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"})
     try:
         with urllib.request.build_opener(_NoFollow).open(req, timeout=60) as r:
             status, answer = r.status, r.read(100_000)
@@ -2988,7 +2997,16 @@ class Launcher(QMainWindow):
                 pass
         self.setWindowTitle(f"Project Tiger{ver} - {'macOS' if MAC else 'Linux'}")
         self.resize(1200, 780)
-        self.qs = QSettings("d1reimagined", "linux-launcher")
+        # Linux: the .conf file is in the config folder, so it goes by that folder's name. macOS keeps its own store: copied over once.
+        org = "ProjectTiger" if sys.platform == "darwin" else d1paths.user_folder(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config").name
+        self.qs = QSettings(org, "linux-launcher")
+        if sys.platform == "darwin":
+            old = QSettings("d1reimagined", "linux-launcher")
+            for store in (self.qs, old):
+                store.setFallbacksEnabled(False)
+            if not self.qs.allKeys():
+                for key in old.allKeys():
+                    self.qs.setValue(key, old.value(key))
         self.script = self.find_script()
         self.proc = None
         self.queue = []
@@ -5310,10 +5328,13 @@ class Launcher(QMainWindow):
     def add_desktop_entry(self):
         d = Path.home() / ".local" / "share" / "applications"
         d.mkdir(parents=True, exist_ok=True)
-        entry = d / "d1-reimagined.desktop"
+        entry = d / "project-tiger.desktop"
         entry.write_text("[Desktop Entry]\nType=Application\nName=Project Tiger\nComment=Destiny 1 launcher\n"
                          f"Exec={shlex.quote(sys.executable)} {shlex.quote(str(Path(__file__).resolve()))}\n"
                          f"Icon={mark_file() or 'applications-games'}\nTerminal=false\nCategories=Game;\n")
+        old = d / "d1-reimagined.desktop"      # the name before the rename: removed when it is this launcher's
+        if old.is_file() and Path(__file__).name in old.read_text(errors="replace"):
+            old.unlink()
         QMessageBox.information(self, "Application menu", f"Added. It may take a moment to show up in the menu.\n{entry}")
 
     # ---------------------------------------------------------------- the sudo password dialog
