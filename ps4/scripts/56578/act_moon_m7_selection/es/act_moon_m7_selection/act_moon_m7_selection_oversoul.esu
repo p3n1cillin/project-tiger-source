@@ -13,4 +13,4 @@ def place_oversoul():
     sq_oversoul.place()
 
 def oversoul_dead():
-    return sq_oversoul.alive_count() == 0
+    return sq_oversoul.was_reported_alive() and sq_oversoul.alive_count() == 0

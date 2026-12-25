@@ -8,13 +8,14 @@
 # capture serves. Written, ours (the capture serves none of them; the grouping is read from the
 # row names): the arena squads (the four wizards with their major wizard actors, the four knights,
 # thralls and troopers and the two minion troopers), placed together when the party enters the
-# Crota volume, then the oversoul prefab's squad (sp_specops_oversoul.sq_oversoul) once they are
-# dead. Stand-in: which actor is Crota and what kills him is not in our data. Not written: the
-# rest of the bundle (the twist knights and troopers, the hall's knights and troopers, the cave,
-# the deck and its ogre, the boss objective obj_selection_m7_boss, the Crota thrall spawns, the
-# flame sequences, the enforcers, the oversoul's crystal, darkness and cast objects, the triggers
-# and monitors): one run of the live capture does not serve them and what places them is not in
-# the rows.
+# Crota volume. Written: the oversoul prefab's squad (sp_specops_oversoul.sq_oversoul), placed as
+# the boss phase starts (one run of the live capture shows it populated from the slice load) and
+# waited on once the arena squads are dead (ours). What binds and wakes him is not in our data.
+# Not written: the rest of the bundle (the twist knights and troopers, the hall's knights and
+# troopers, the cave, the deck and its ogre, the boss objective obj_selection_m7_boss, the Crota
+# thrall spawns, the flame sequences, the enforcers, the oversoul's crystal, darkness and cast
+# objects, the triggers and monitors): one run of the live capture does not serve them and what
+# places them is not in the rows.
 
 @activity_bundle("enc_selection_m7")
 bool arena_done = false
@@ -221,13 +222,15 @@ def wait_fall(boss):
 def place_twist():
     place_squads([sq_twist_left_trooper, sq_twist_right_trooper], [])
 
+def place_soul():
+    sp_specops_oversoul.place_oversoul()
+
 def begin_arena():
     sc_arena.wake()
 
-# Stand-in (ours): the arena squads, then the oversoul, are the fight; the capture shows neither, and which actor is Crota is not in our data.
+# Stand-in (ours): the arena squads, then the oversoul (placed earlier, by place_soul()), are the fight.
 script sc_arena():
     fight([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d, sq_arena_a_knight_a, sq_arena_a_knight_b, sq_arena_a_knight_c, sq_arena_a_knight_d, sq_arena_a_thrall_a, sq_arena_a_thrall_b, sq_arena_a_thrall_c, sq_arena_a_thrall_d, sq_arena_a_trooper_a, sq_arena_a_trooper_b, sq_arena_a_trooper_c, sq_arena_a_trooper_d, sq_arena_minion_trooper_a, sq_arena_minion_trooper_b], [])
-    sp_specops_oversoul.place_oversoul()
     sleep_until(sp_specops_oversoul.oversoul_dead())
     arena_done = true
 

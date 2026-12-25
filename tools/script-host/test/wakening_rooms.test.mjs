@@ -96,3 +96,48 @@ describe("The Wakening on the content export", { skip }, () => {
     assert.ok(events.slice(second).some((e) => e === "door:o_gate_rush"), "Strength's gates open with the second phase");
   });
 });
+
+describe("The Wakening's Soul of Crota", () => {
+  it("is placed as the boss phase starts and waited on only after the arena squads, by a reported death", () => {
+    const p = read(`${W}_mission4.esp`);
+    const place = p.indexOf("enc_selection_m7.place_soul()");
+    assert.ok(place > 0 && place < p.indexOf("sleep_until(pt_crota.is_triggered())"));
+    const arena = read("enc_selection_m7.es").split("script sc_arena():")[1].split("def arena_cleared")[0];
+    assert.doesNotMatch(arena, /place_oversoul/);
+    const wizard = arena.indexOf("sq_arena_a_wizard_a");
+    assert.ok(wizard >= 0 && wizard < arena.indexOf("oversoul_dead()"));
+    assert.match(readFileSync(join(SCRIPTS, W, "es", W, `${W}_oversoul.esu`), "utf8"), /return sq_oversoul\.was_reported_alive\(\) and sq_oversoul\.alive_count\(\) == 0/);
+  });
+
+  it("replays with him standing before the arena squads and the mission still completing, with no row settings", { skip }, async () => {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(exportPath);
+    const names = new Map();
+    for (const b of bundles.bundles) for (const r of b.rows) names.set(`${b.bundle}:${r.typeIndex}`, r.name);
+    const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, W)), bundles);
+    const session = await ActivitySession.create({
+      activity: W,
+      assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: 20 }, // ours
+      bs,
+      bundles,
+      emit: () => undefined,
+      incidents: IncidentTable.load(),
+      phaseIndex: 0,
+      scripts: synth.scripts,
+    });
+    const squads = [];
+    let done = false;
+    const take = (out) => {
+      for (const m of out) {
+        if (m.type === "activity_complete") done = true;
+        if (m.type === "rows") for (const c of m.changes) if (c.kind === "squad") squads.push(names.get(`${c.item.bundle}:${c.item.typeIndex}`));
+      }
+    };
+    take(session.handle({ type: "start" }));
+    take(session.handle({ key: "0", type: "player_spawned" }));
+    for (let tick = 1; tick <= 1500 * session.tickHz && !done; tick++) take(session.handle({ now: tick, type: "tick" }));
+    const soul = squads.indexOf("sp_specops_oversoul.sq_oversoul");
+    assert.ok(soul >= 0 && soul < squads.indexOf("sq_arena_a_wizard_a"), "he is placed before the Wakers");
+    assert.ok(done, "the mission completes");
+  });
+});
