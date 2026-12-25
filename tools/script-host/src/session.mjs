@@ -18,8 +18,10 @@ import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
 import { bindCues, bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { NamedMembers } from "./named_members.mjs";
+import { keepVerbs } from "./verb_names.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
+import { Players, installPlayerVerbs } from "./players.mjs";
 import { RowReports, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -104,6 +106,7 @@ export class ActivitySession {
     this.stubs = installNatives56578(bs, (line) => this.log(line));
     installZoneVerbs(bs);
     if (rowsOn()) installRowReportVerbs(bs);
+    installPlayerVerbs(bs);
     this.activity =
       scripts.activity(options.activity) ??
       (options.stub && options.bundles ? scripts.stubActivity(options.activity) : undefined);
@@ -155,6 +158,7 @@ export class ActivitySession {
       this.standIn = true;
       this.bundleNotes = made.notes;
     }
+    keepVerbs(options.bs, this.bundles);
     this.namedMembers = namedSquads() && !this.standIn ? new NamedMembers(this.bundles, this.types) : undefined;
     if (this.namedMembers) this.bundleNotes.push(`named members: ${this.namedMembers.size} members of squads in the content`);
     const scriptByTag = new Map();
@@ -251,8 +255,10 @@ export class ActivitySession {
         t.rows.filter((r) => r.typeId === this.types.NavPoint).map((r) => ({ bundle: t.bundle, typeIndex: r.typeIndex }))
       ),
       onActivityComplete: () => this.activityComplete(),
-      onActivityFlag: (hash, active) =>
-        this.out.push({ active, hash: hash >>> 0, type: "activity_flag" }),
+      onActivityFlag: (hash, active) => {
+        this.who?.everybody(hash, active);
+        this.out.push({ active, hash: hash >>> 0, type: "activity_flag" });
+      },
       onItemChange: (change) => {
         if (change.kind === "passenger" && memberStates()) change = this.passengerChange(change);
         if (change.kind === "squad") change = splitSquad(change, this.cells?.get(this.api.itemKey(change.item.bundle, change.item.typeIndex)));
@@ -260,6 +266,7 @@ export class ActivitySession {
         this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
         this.rowReports?.changed(change);
+        this.who?.changed(change);
         if (change.kind === "squad" && squadCounts() && change.state?.placedAt != null) {
           const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
           if (this.sincePlaced.get(key)?.placedAt !== change.state.placedAt) {
@@ -294,6 +301,8 @@ export class ActivitySession {
       onItemsCleared: (items) => {
         for (const row of items) {
           this.rowReports?.forget(row);
+          this.who?.forget(row);
+          this.carriers?.forget(row);
           if (row.typeId === this.types.Actor) {
             this.actorCommands.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.members.delete(this.api.itemKey(row.bundle, row.typeIndex));
@@ -337,11 +346,18 @@ export class ActivitySession {
     });
     bindDeviceReset(this.runtime);
     bindCues(this.runtime);
+    this.who = new Players({
+      itemKey: this.api.itemKey,
+      keys: () => this.playerList().map((p) => p.characterKey),
+      out: (message) => this.out.push(message),
+      runtime: this.runtime,
+      types: this.types,
+    });
     // Only in the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES: what the client reports of a row beyond what BullShcript keeps,
     // a killed thread that runs no more, and a player who lives again (lives()).
     if (rowsOn()) {
       stopKilledThreads(this.runtime.scheduler);
-      this.rowReports = new RowReports(this.runtime, this.types, this.api.itemKey, this.namedMembers);
+      this.rowReports = new RowReports(this.runtime, this.types, this.api.itemKey, this.namedMembers, this.bundles);
       // A member placed anew with its squad: what was reported of the one before says nothing of it.
       if (this.namedMembers) this.namedMembers.onPlaced = (bundle, typeIndex) => this.rowReports.members.delete(this.api.itemKey(bundle, typeIndex));
     }
@@ -349,7 +365,10 @@ export class ActivitySession {
     this.carriers = carriersOn() && this.namedMembers
       ? new Carriers(this.types, this.namedMembers, { reset: (row) => this.runtime.reportActorDropAck(row, 0, false) })
       : undefined;
-    if (this.carriers) this.rowReports.onPlacing = (row, verb) => this.carriers.placed(row, verb);
+    if (this.carriers) {
+      this.rowReports.onPlacing = (row, verb) => this.carriers.placed(row, verb);
+      this.rowReports.onPutDown = (row, squad) => this.carriers.puts(row, squad, this.now / this.tickHz);
+    }
     this.letGo = [];
     // OPT-IN (D1_SCRIPTS_EARLY_TRIGGERS): unset, nothing is installed.
     this.earlyTriggers = options.earlyTriggers ? keepEarlyTriggers(this.runtime, (line) => this.log(line)) : undefined;
@@ -470,7 +489,7 @@ export class ActivitySession {
       // incidents for an import identifier and have no row in any bundle; the
       // content export confirms it), so they are listed apart, not as gaps.
       host_side: this.runtime.unresolvedBindings.filter((p) => this.hostSide(p)),
-      unresolved: this.runtime.unresolvedBindings.filter((p) => !this.hostSide(p)),
+      unresolved: this.runtime.unresolvedBindings.filter((p) => !this.hostSide(p) && !this.rowReports?.boundHere.has(p)),
     });
   }
 
@@ -683,6 +702,7 @@ export class ActivitySession {
           this.now = Number(msg.now);
         }
         r.tick();
+        this.rowReports?.lateTimers();
         this.consoles?.tick(this.endedSent || r.activityEnded);
         this.assist?.scan();
         this.ticks += 1;
@@ -732,12 +752,15 @@ export class ActivitySession {
         break;
       case "player_died":
         r.reportPlayerDied(String(msg.key));
+        this.who.died(msg.key);
         break;
       case "player_respawned":
         r.reportPlayerRespawned(String(msg.key));
+        this.who.lives(msg.key);
         break;
       case "trigger":
         this.earlyTriggers?.fired(this.api.itemKey(item(msg).bundle, item(msg).typeIndex));
+        this.who.trips(item(msg), msg.key);
         r.reportTriggerFired(item(msg));
         break;
       case "cinematic_finished":
@@ -762,6 +785,7 @@ export class ActivitySession {
         const row = item(msg);
         const key = this.api.itemKey(row.bundle, row.typeIndex);
         const state = Number(msg.state);
+        this.rowReports?.take(msg, row);
         // D1_AH_SCRIPTS_SQUAD_COUNTS: a squad placed again (Devil's Lair's second rushers, sq_objective_fallen02e) went
         // state 2, 3, then 1 with no count at all for that placement, and the refinery waited on it at "2 of 3". The
         // client's own state 1 after 2 or 3 is "was up, now none" (as below for squads that never had a count): with no
@@ -818,6 +842,9 @@ export class ActivitySession {
       case "hop_on":
       case "object_held":
       case "monitor_all":
+      case "actor_events":
+      case "actor_shield":
+        if (msg.type === "object_held") this.who.holds(msg, item(msg));
         this.rowReports?.take(msg, item(msg));
         break;
       case "player_monitor":
@@ -840,6 +867,9 @@ export class ActivitySession {
         if (this.carriers) msg.drop_id = this.carriers.scriptsDrop(item(msg), msg.drop_id);
         r.reportActorDropAck(item(msg), msg.drop_id, Boolean(msg.in_progress));
         if (this.carriers) this.land(this.carriers.ack(item(msg), msg.drop_id, Boolean(msg.in_progress)));
+        break;
+      case "squad_drop_ack":
+        if (this.carriers) this.land(this.carriers.putAck(item(msg), Number(msg.drop_id), Boolean(msg.in_progress)));
         break;
       case "actor_standing":
         r.reportActorStanding(item(msg), msg.epoch, Boolean(msg.standing));
@@ -930,6 +960,7 @@ export class ActivitySession {
         break;
       case "interaction": {
         const names = new Set((msg.names ?? []).map((n) => Number(n) >>> 0));
+        this.interaction(names, this.who.who(msg.key));
         const report = () => r.reportInteraction((n) => names.has(n >>> 0));
         if (this.consoles) this.consoles.interaction(report);
         else report();
@@ -959,6 +990,7 @@ export class ActivitySession {
         this.namedMembers?.wiped();
         this.earlyTriggers?.wiped();
         this.consoles?.forget();
+        this.who.wiped();
         r.resetCurrentPhase();
         this.kills?.reset();
         this.arena?.reset();
@@ -1023,6 +1055,7 @@ export class ActivitySession {
   // without this a player's first death counts for the rest of the run, and a second one is never seen. It changes when
   // `all_dead` is said, so it is kept to the activities it was seen in (rowsOn).
   lives(key) {
+    this.who.lives(key);
     if (!this.rowReports) return;
     for (const k of key === undefined ? this.playerList().map((p) => p.characterKey) : [key]) {
       this.runtime.reportPlayerRespawned(k);
@@ -1045,6 +1078,27 @@ export class ActivitySession {
     }
   }
 
+  // Somebody used an object: by its name, or, where it has none, the one that is open to him (its row's name joins `names`).
+  interaction(names, player) {
+    const rows = this.bundles.flatMap((t) =>
+      t.rows
+        .filter((r) => r.typeId === this.types.Object && (names.has(r.importIdent >>> 0) || names.has(r.nameHash >>> 0)))
+        .map((r) => this.api.itemKey(t.bundle, r.typeIndex))
+    );
+    if (names.size === 0) {
+      if (!this.rowReports) return; // whose object it was is only known where the scripts open them to single players
+      const used = this.who.usedBy(player);
+      const row = used && this.runtime.nameHashOf({ bundle: used.item.bundle, typeId: used.item.typeId, typeIndex: used.item.typeIndex });
+      if (row === undefined) {
+        this.log(`an interaction names no object, and none is open to ${player}: not passed on`);
+        return;
+      }
+      names.add(row >>> 0);
+      rows.push(used.key);
+    }
+    for (const key of rows) this.who.used(key, player);
+  }
+
   incident(msg) {
     const found = this.incidents.resolve(msg, this.api.fnv1);
     if (!found) {
@@ -1057,8 +1111,8 @@ export class ActivitySession {
         return;
       case "player_resurrected":
       case "self_resurrection":
-        // the report names nobody: with one player it can only be that one
-        if (this.playerList().length === 1) this.lives(msg.key === undefined ? undefined : String(msg.key));
+        // without a name, with one player it can only be that one
+        if (msg.key !== undefined || this.playerList().length === 1) this.lives(msg.key === undefined ? undefined : String(msg.key));
         break;
       case "cinematic_finished":
         if (msg.bundle !== undefined) {
@@ -1075,6 +1129,7 @@ export class ActivitySession {
       default:
         break;
     }
+    this.who.incident(found.hash >>> 0, msg.key);
     this.arena?.incident(found.name);
     if (found.name === "kill") this.kills?.onKillIncident(this.now / this.tickHz);
     this.runtime.reportClientIncident(found.hash >>> 0);

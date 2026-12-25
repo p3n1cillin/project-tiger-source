@@ -60,24 +60,25 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `event_stop` | `bundle`, `event_id` | the event's time ran out or the instance goes away | the bundle leaves the active set, so its threads stop; its rows keep their values; answers `event` |
 | `players` | `players[]`: `{key, slot?, power?, team?, ready?}` | the membership roster changes | the roster the scripts see; until it is sent, the sidecar assumes one player who becomes ready on `player_spawned` |
 | `player_joined` / `player_left` | `key` | join / eviction | the host-synthesized `player_joined` / `player_left` incidents |
-| `player_spawned` | `key?` | client incident `player_spawned` | marks the player ready; the scripts start waiting on players |
-| `player_died` / `player_respawned` | `key` | kill classification / player sense | dead players, for a hard wipe |
-| `trigger` | `bundle, type_index` | incident 3403 (`player_trigger`) | the player trigger fired |
+| `player_spawned` | `key?` | client incident `player_spawned` | marks the player ready; the scripts start waiting on players. `key`: whom the report names, a guest too; else who sent it |
+| `player_died` / `player_respawned` | `key` | client incident `player_died` / player sense | dead players, for a hard wipe and for `is_down()`. `key`: as with `player_spawned` |
+| `trigger` | `bundle, type_index, key?` | incident 3403 (`player_trigger`) | the player trigger fired; `key`: who tripped it (`<player_trigger>.tripped_by()`) |
 | `cinematic_finished` | `bundle, type_index` | incident 891, with the row from its body | the cinematic row is done |
 | `cinematic_skipped` | `bundle, type_index, key` | incident 1726 | counted per player; the cinematic finishes once every listed player asked (one player: at once). The host may instead decide and send `cinematic_finished` |
 | `incident` | `id` or `name_hash` or `name`; `bundle`/`type_index`/`key` where the name needs them | any other client incident | translated through the 56578 catalogue (below); `player_spawned`, `cinematic_finished` and `cinematic_skip` with a row go where the messages above go, and anything else goes to the scripts' incident listeners by name hash |
 | `squad_alive` | `bundle, type_index, count` | udt 6, squad live count (`sense.rs`) | `alive_count()` |
-| `squad_state` | `bundle, type_index, state` | udt 6, the squad record's state byte (B image `+0x19`) on a decoded change | only for a squad that never sent `squad_alive`: a `1` after a `2` or `3` counts as reported alive then at 0 (`held_down()`); a `2`/`3` after that stands it back up. Meaning of the states not established: one tester run (15 Dec) |
+| `squad_state` | `bundle, type_index, state` | udt 6, the squad record's state byte (B image `+0x19`) on a decoded change | only for a squad that never sent `squad_alive`: a `1` after a `2` or `3` counts as reported alive then at 0 (`held_down()`); a `2`/`3` after that stands it back up. Meaning of the states not established: one tester run (15 Dec). `<squad>.is_fighting()` is the state 3 |
 | `squad_combat` | `…, count` | udt 6 | in-combat count |
 | `squad_tally` | `…, tally[]` | udt 6, B image `+0x20` (`D1_AH_SCRIPTS_SQUAD_GENERATION`) | the bodies lost per cell since the squad's generation began; `squad_alive` is then what was asked for less these |
 | `squad_at_area` | `…, count` | udt 6, B image `+0xC` (`D1_AH_SCRIPTS_SQUAD_GENERATION`) | `count_at_firing_area()`: how many stand at the firing area of the squad's task |
 | `squad_engaged` | `…, engaged` | udt 6, B image `+0x1A` (`D1_AH_SCRIPTS_SQUAD_GENERATION`) | `is_engaged()`: a member has seen somebody |
+| `squad_drop_ack` | `…, drop_id, in_progress` | udt 6 kind 1, B image `+0x14` and `+0x18` (`D1_AH_SCRIPTS_SQUAD_GENERATION`) | the squad its members put down last (`<squad>.drop_squad(squad[, n])`), and whether they are still at it; at the end that squad stands by itself |
 | `hop_on` | `…, active` | udt 6 kind 0x18, B image `+4` (`D1_AH_SCRIPTS_HOP_ONS`) | `is_active()`: the effect is on something |
 | `squad_kill` | `ident, at?` | kill incidents | a kill credited to the squads with that identifier |
 | `kill` | `details` (BullShcript's `KillFilterDetails`) | kill incidents | kill listeners |
 | `object_alive` | `…, alive` | udt 6 kind 4, B image `+4`, of the incarnation the scripts last made (`D1_AH_SCRIPTS_OBJECT_STATES`) | `is_alive()` |
 | `object_held` | `…, held, key?` | udt 6 kind 4, the carry component in B (`D1_AH_SCRIPTS_OBJECT_STATES`) | `is_held()`: somebody carries the object (`key`: which player) |
-| `safe_zone` | `bundle, type_index, inside` | udt 6 kind 0x1B (B tag 0x8080077E), i32 at image +0, on a change (`D1_AH_SCRIPTS_OBJECT_STATES`) | `any_objects_are_inside()`: how many objects of its filter stand in the zone |
+| `safe_zone` | `bundle, type_index, inside` | udt 6 kind 0x1B (B tag 0x8080077E), i32 at image +0, on a change (`D1_AH_SCRIPTS_OBJECT_STATES`) | `any_objects_are_inside()`: how many objects of its filter stand in the zone; `<safe_zone>.count_inside()` |
 | `monitor_all` | `bundle, type_index, all` | udt 6 kind 0x1C (B tag 0x808005C3), bool at image +1, on a change (`D1_AH_SCRIPTS_OBJECT_STATES`) | `pm_*.test_all_inside()`: every player stands in the volume |
 | `player_monitor` | `bundle, type_index, count` | udt 6 kind 0x1C (B tag 0x808005C3), count at image +4, on a decoded change only (`D1_AH_SCRIPTS_PLAYER_MONITOR`) | `pm_*.get_count()` / `test_any_inside()` |
 | `actor_state` | `bundle, type_index, generation, cookie, pc, heartbeat?, failed` | udt 6 kind 2 (B tag 0x808005D9) on a decoded change (`D1_AH_SCRIPTS_MEMBER_STATES`): the incarnation the member applied (+0), its command script's current order (+0xC; the order count once the script ended), the cookie it took (+0x10), creation failed (+0x44); `heartbeat` (+0x14, up every few seconds while an order runs) only where the row settings are on | a named member's command script progress (covers the planned `actor_command_script`) |
@@ -85,7 +86,9 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `health` | `…, current, max` | udt 6 (later) | |
 | `objective_count` | `…, slot?, count` | udt 6 (later) | objective slot counts |
 | `actor_bound` | `…, flag7, flag8` | udt 6 (later) | |
-| `actor_health` | `…, fraction` | udt 6 (later) | |
+| `actor_health` | `…, fraction` | udt 6 kind 2, B image `+0x3C`, on a change (the row settings) | `<squad_member>.get_health_fraction()` |
+| `actor_shield` | `…, fraction` | udt 6 kind 2, B image `+0x40`, on a change (the row settings) | `<squad_member>.get_shield_fraction()`: what is left, 0 to 1, of its second health: a shield's, or that of a boss' part which can be hurt by itself. 1 until something is reported |
+| `actor_events` | `…, counts[4], fired` | udt 6 kind 2, B image `+0x1C` and `+0x2C`, on a change (the row settings) | `<squad_member>.event_has_come(name)`: how often the unit has taken up each of the four events its row asks for, and a bit for each that has come since |
 | `actor_drop_ack` | `…, drop_id, in_progress` | udt 6 kind 2, B image `+0x30` and `+0x34` (`D1_AH_SCRIPTS_SQUAD_GENERATION`) | the drop a carrier took last, counted from 1 each time it is placed, and whether it is still at it: `is_dropping()`; with `D1_AH_SCRIPTS_CARRIERS` the end of a drop lets its squads go (`spawnMode` 3, then 2) |
 | `actor_standing` | `…, epoch, standing` | udt 6 (later) | |
 | `actor_command_script` | `…, cookie_running?, heartbeat?, pc_reached?` | udt 6 (later) | |
@@ -96,7 +99,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `capturable` | `…, sense` (`{locked, lockStamp, owner, progressTenths?, resetStamp}`) | udt 6 (later) | |
 | `faction` | `…, faction` | udt 6 (later) | |
 | `safe_zone` | `…, inside` | udt 6 (later) | |
-| `interaction` | `names[]` (hashes) | interaction incidents | |
+| `interaction` | `names[]` (hashes), `key?`, `at?` | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`) |
 | `loot` | `materials[]` (hashes) | gather incidents | |
 | `hard_wipe` | none | the membership hard-wipe handshake completed | the running phase resets (`resetCurrentPhase`) |
 | `sandbox` | `args[]` (the words after `sandbox` in a control line) | `D1_SANDBOX=1` (#1150): `phase N`, `place SQUAD [COUNT]`, `clear SQUAD\|all`, `trigger NAME`, `list` | the named step, through BullShcript's own phase jump and row actions; a bad word logs one `sandbox:` line and changes nothing (`scale` stays in the host) |
@@ -169,7 +172,8 @@ encounters (`enc_*`) are separate bundles, and only content lists which ones an 
 | `rows` | `changes[]`: BullShcript's `ItemChange` exactly (`{item:{bundle,typeId,typeIndex}, kind, state, initial?}`), plus `wire` on lifetime changes (`{phase}`) and loot changes (`{material}`, what a pickup incident is matched against) | update the row table, encode the A/B images, and send the dirty entries in the next udt 5 frame |
 | `rows_cleared` | `items[]` | those rows back to fresh/default (hard wipe) |
 | `phase` | `index`, `name` (the phase row), `name_hash`, `decl` (the mission class), `slice`, `slice_hash` | the lifetime's mission fields (index, phase hash, bubble, resolved from content by `slice_hash`); the GAS state for that region; teleport if the slice changed |
-| `activity_flag` | `hash`, `active` | the player rows' flags |
+| `activity_flag` | `hash`, `active`, `player?` | the player rows' flags; `player`: that player's only |
+| `announce` | `name_hash`, `player?` | the host says the incident itself, to everybody: a line in the feed, an effect that waits for it (`<incident_listener>.announce(name[, player])`) |
 | `event` | `bundle`, `event_id`, `state` (`started`, `stopped` or `refused`), `reason?` | the answer to `event_start` / `event_stop`; `refused` when the activity loads no such bundle |
 | `activity_complete` | `id` (965), `name: "activity_complete"`, `name_hash` (`0x42660690`) | send host incident 965 (udt 18): the host sends the completion envelope (965 → 3235 → 2937 → 2009 → 614) with its `0x80800595` body, decoded in #318 (`d1-activity-host/src/completion.rs`) |
 | `ended` | none; sent once | stop ticking; BAP completion through d1-responder |
@@ -197,6 +201,16 @@ BullShcript's scheduler is left as it is.
 |---|---|---|---|
 | `squad` | `roster[]` | `D1_AH_SCRIPTS_SQUAD_CELLS` | the squad's bodies per cell, split as the content has them. BullShcript gives the split only for a squad whose script names its counts, and the sum alone (`bodies`) for every other one |
 | `squad`, `actor` | `spawnMode` | `D1_AH_SCRIPTS_CARRIERS` | how the squad, and a named member of it, comes: 3 while a carrier has it (`drop_squad()`), 2 once it let go and after a `respawn()`; absent: placed. The host writes it with `D1_AH_SCRIPTS_SQUAD_GENERATION` |
+| `squad` | `drop` | `<squad>.drop_squad(squad[, n])` | `{id, squads[]}`: the squad its members are to put down, and which drop that is, counted from 1 |
+| `actor` | `events[]` | `listen_for_event(name)`, `stop_listening(name)` | up to four `{name, count}`: the events of its own behaviour its unit is to report; the count goes up each time one is asked for anew |
+| `actor` | `behaviour.awarenessFlags`, `awarenessMask` | `set_control_flag(8 or 16, on)` | the two flags go with BullShcript's own four, in the same words |
+| `object` | `commands[]` | `make_carryable()`, `show_marker(which)`, `hide_marker(which)`, `snap_device_position(p)` | `{carry}`, `{marker: {shown, which}}`, `{device: {channels}}`: what the client is to do with the object besides making it |
+| `device` | `snap` | `snap_device_position(p)` on a device row | the device is there at once; without it, it moves there |
+| `object` | `objectTimer.total` | `activate(seconds)`, `add_time(seconds)` | the whole of its time, which is what the client draws the rest against |
+| `machine` | `performance`, `cues[]` | `start_performance(name, over)`, `cue_performance(name[, of])`, `stop_performance()` | `{generation, name, override}`: a performance by name and the one that is to follow it, and the cues given since |
+| `objectFilter` | `predicates[]` | `add_player`, `add_status`, `leave_out_status`, `leave_out(volume)`, `keep_in(volume)` | besides BullShcript's: `{kind: "player", item: {player}}`, `{kind: "status", statusNameHash, remove}`, `{kind: "volume", item, inside, remove}`, applied one after the other |
+| `hopOn` | `players`, `volume`, `once` | `set_all_players()`, `keep_all_players()`, `set_volume(volume)`, `set_filter_once(filter)` | whom the effect goes on besides what a filter names; `once`: the client does not put it back on whoever has lost it |
+| `lifetime` | `quarantine` | `set_quarantine(slice_set, volume, name)`, `clear_quarantine()` | `{sliceSet, volume, name}`: where the party has to be; the client puts whoever stays out of the volume at the spawn points of that name. `null` = nowhere again; absent = as it was |
 | `lifetime` | `respawnPoint` | `set_respawn_point(slice_set, name)`, `clear_respawn_point()` | `{sliceSet, name}`: the named spawn points the party comes back at. `null` = none again; absent = as it was |
 | `objective` | `slots[]`, `unk1` | `reset()` | one value for every task the objective has (BullShcript changes the first one's) and the count of resets |
 | `sequence` | `pairs[]` | `set_switch_mask(mask)` | a pair whose `value` is the empty name's hash is a switch mask, its `name` the mask; one pair a switch, up to three |
