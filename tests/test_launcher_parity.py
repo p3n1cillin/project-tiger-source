@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Inventory source-declared launcher contracts without importing or starting a launcher."""
 import ast
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -218,9 +222,25 @@ class Parity(unittest.TestCase):
         for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
             with self.subTest(path=path):
                 shell = read(path)
-                self.assertIn('export D1_PKGDIR="$D1_UPDATE/packages"', shell)
-                self.assertIn('export D1_PKGDIR="$D1_GAME/packages"', shell)
+                self.assertEqual(shell.count('"$(package_dirs)"'), 2)  # the servers and the item manager
                 self.assertIn("export D1_ORACLE=", shell)
+        self.assertRegex(read("tools/ps4_setup/Start-D1ContainedBoot.ps1"),
+                         r"dumpInfo\.Base.*\$dumpInfo\.Update[^\n]*\n[^\n]*'packages'[^\n]*\n[^\n]*D1_PKGDIR")
+
+    @unittest.skipIf(os.name == "nt", "the scripts' own systems")
+    def test_a_split_dump_gives_the_base_and_the_update(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            game = Path(tmp) / "CUSA 1"
+            (game / "packages").mkdir(parents=True)
+            for path in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
+                body = re.search(r"^package_dirs\(\) \{.*?^\}", read(path), re.M | re.S).group(0)
+                def ask():
+                    return subprocess.run(["bash", "-euc", body + "\npackage_dirs"], capture_output=True, text=True, check=True,
+                                          env={**os.environ, "D1_GAME": str(game), "D1_UPDATE": f"{game}-UPDATE"}).stdout
+                self.assertEqual(ask(), f"{game}/packages", path)
+                (Path(f"{game}-UPDATE") / "packages").mkdir(parents=True)
+                self.assertEqual(ask(), f"{game}/packages:{game}-UPDATE/packages", path)
+                shutil.rmtree(f"{game}-UPDATE")
 
     def test_platform_entrypoints(self):
         linux = unix_commands(read("linux/d1-linux.sh"))

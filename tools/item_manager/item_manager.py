@@ -62,7 +62,7 @@ def _location(name, default=""):
 
 
 SELF_MAGIC = bytes([0x4F, 0x15, 0x3D, 0x1D])  # first bytes of an encrypted SELF, as the dump's eboot.bin is
-RUN_KEYS = ("D1_STORE", "D1_STORE_DIR", "D1_STORE_CONTROL", "D1_PROFILE_PUSH_FILE", "D1_ACCOUNT_PUSH_FILE", "D1_EBOOT", "D1_ORACLE")
+RUN_KEYS = ("D1_STORE", "D1_STORE_DIR", "D1_STORE_CONTROL", "D1_PROFILE_PUSH_FILE", "D1_ACCOUNT_PUSH_FILE", "D1_EBOOT", "D1_ORACLE", "D1_PKGDIR")
 
 
 # Everything this tool downloads or caches: the item database, icons, codec work files, backups.
@@ -191,12 +191,19 @@ def _oracle_path(run=None):
 
 
 ORACLE = _oracle_path()
-# What d1-oracle reads the game's content from: the plain ELF (D1_EBOOT, or what Setup prepared) and the
-# dump's packages/ folder (D1_GAME), unless D1_PKGDIR names it.
+# What d1-oracle reads the game's content from: the plain ELF (D1_EBOOT, or what Setup prepared) and the packages/ folders,
+# as in PATH: D1_PKGDIR, else what the last run's server used, else the dump's own (D1_GAME) and those of the update beside it.
 EBOOT = _eboot()
-_GAME_PKG = os.path.join(_location("game", ""), "packages") if _location("game", "") else ""
-PKGDIR = os.environ.get("D1_PKGDIR") or (_GAME_PKG if _GAME_PKG and os.path.isdir(_GAME_PKG)
-                                         else os.path.join(os.path.dirname(EBOOT), "packages"))
+
+
+def _package_dirs(game):
+    game = game.rstrip("/\\")
+    dirs = [os.path.join(d, "packages") for d in (game, game + "-UPDATE", game + "-patch")] if game else []
+    return os.pathsep.join([d for d in dirs if os.path.isdir(d)][:2])
+
+
+PKGDIR = (os.environ.get("D1_PKGDIR") or _run_files().get("D1_PKGDIR") or _package_dirs(_location("game"))
+          or os.path.join(os.path.dirname(EBOOT), "packages"))
 # The responder's player store and its control and push files: set these to the values the
 # responder runs with (D1_STORE_DIR, D1_STORE_CONTROL, D1_PROFILE_PUSH_FILE), or leave them to be
 # found from the newest run folder.
