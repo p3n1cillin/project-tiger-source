@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Activity flags the recordings have in every player row from the join to the end, by world. No name is known for them, so they are
-// numbers. The Black Garden's is what its valley gate asks a player for; nothing in the content was found to ask for the others.
+// numbers. The Black Garden's is what its valley gate asks a player for. Door filters of the two strikes name theirs (our scripts move
+// those doors themselves); what the others do is open.
 export const PLAYER_FLAGS = {
   act_mars_m07_lowergarden: ["0x530DB6CC"],
   act_moon_m4_uppercitadel: ["0x1C26B3D9"],
