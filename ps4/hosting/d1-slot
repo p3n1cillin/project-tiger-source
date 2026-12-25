@@ -165,14 +165,14 @@ if [[ $D1R_SESSION == together || $D1R_SESSION == test-together ]]; then
   chmod 640 "$ENV_DIR/$slot.players.tmp"
   mv "$ENV_DIR/$slot.players.tmp" "$ENV_DIR/$slot.players.tsv"
   # chat.on: the secret this set and the relay share (a loopback port alone says nothing about who is on it). One file
-  # in the env folder, which only root writes: the relay owns it (the owner of its store root), the set's group reads
-  # it. Without it the set still runs; only its chat stays off.
+  # in the env folder, which only root writes: the relay owns it (D1H_RELAY_USER), the set's group reads it. Without
+  # it the set still runs; only its chat stays off.
   rm -f "$ENV_DIR/$slot.seat"
   if d1h_flag chat.on; then
     seat=
     { seat=$(mktemp "$ENV_DIR/.seat.XXXXXX") &&
       head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$seat" &&
-      { [[ $EUID -ne 0 ]] || chown "$(stat -c %u "$STORE_ROOT"):${D1H_SRV_GROUP:-0}" "$seat"; } &&
+      { [[ $EUID -ne 0 ]] || chown "${D1H_RELAY_USER:-$(stat -c %u "$STORE_ROOT")}:${D1H_SRV_GROUP:-0}" "$seat"; } &&
       chmod 640 "$seat" && mv "$seat" "$ENV_DIR/$slot.seat"; } ||
       { rm -f "$seat"; echo "d1-slot: chat: no secret for slot $slot, its chat stays off" >&2; }
   fi

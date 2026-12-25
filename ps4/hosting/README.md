@@ -275,8 +275,8 @@ sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 
 * Each set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`, and serves
   the web API once more on `<loopback>:31319` for the relay. With `chat.on`, `d1-slot` (root) makes a new secret at
-  each start of a shared set, `<D1H_ENV_DIR>/<slot>.seat`, owned by the relay's account (`d1relay`: the owner of
-  `D1H_STORE_ROOT`), group `d1srv` (`D1H_SRV_GROUP`), mode 0640, so the relay (`--seat-dir`) and the set can both read
+  each start of a shared set, `<D1H_ENV_DIR>/<slot>.seat`, owned by the relay's account (`D1H_RELAY_USER`, here
+  `d1relay`; unset: the owner of `D1H_STORE_ROOT`), group `d1srv` (`D1H_SRV_GROUP`), mode 0640, so the relay (`--seat-dir`) and the set can both read
   it and nobody else can write it. Without it the set runs as usual and nobody is vouched for. A player whose game signs in under another name than the relay's still plays, but has no chat.
 * Fireteam chat (`/f`), `/invite`, `/pull` and `/goto` count only the sessions a player made or joined over their own
   relay connection, because the web API takes the name in a request on trust.
