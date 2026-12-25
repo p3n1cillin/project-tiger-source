@@ -9,15 +9,20 @@
 # it. The oversoul squad (sp_specops_oversoul.sq_oversoul, the Soul of Crota of the objective's
 # text; that it is him is read from the row name) is placed as the phase starts: one run of the
 # live capture shows it already populated when the slice loads, before the wizards, and not
-# changed until a few seconds after the last wizard is dead. No row or verb of ours holds him
-# bound or immune: that is left to his own character (open). Once the party has entered the volume
-# the arena squads of the bundle enc_selection_m7 (the wizards, knights, thralls and troopers and
-# the two minion troopers; placed together, ours: the capture does not serve them and their order
-# and timing are not in the rows) are placed and, once they are dead, the oversoul squad is waited
-# on too: it must have been reported alive and then dead. Stand-in (ours): he is not counted until
-# the arena squads are dead. The bundle holds two AI objectives (obj_selection_m7 and
-# obj_selection_m7_boss) and which squad belongs to which is not in the rows, so no squad is
-# pointed at either. The arena volume is not written.
+# changed until a few seconds after the last wizard is dead. He is placed with the temperament
+# temper_combat_no_attack, which the recording takes off him 3.7 s after the last Waker (the four
+# arena wizards) is dead; its dialogue and music cues follow 3 s later, the troopers come about 8
+# s after the wake, and about 50 s after it his only temperament is temper_crystal_turret_berserk
+# (what triggers that is not known: the time is ours). Not written: the recording's control flag
+# 16 on him (the verb is one of the raids'). Nothing in the rows we decoded makes him immune while
+# bound: that is left to his own character (open). Once the party has entered the volume the arena
+# squads of the bundle enc_selection_m7 (the wizards, knights, thralls and the two minion
+# troopers, placed together, and the troopers after the wake; ours: the capture does not serve
+# them and their order and timing are not in the rows) are placed and, once they are dead, the
+# oversoul squad is waited on too: it must have been reported alive and then dead. Stand-in
+# (ours): he is not counted until the arena squads are dead. The bundle holds two AI objectives
+# (obj_selection_m7 and obj_selection_m7_boss) and which squad belongs to which is not in the
+# rows, so no squad is pointed at either. The arena volume is not written.
 
 act_moon_m7_selection_objective sp_objective_kill
 nav_point np_arena

@@ -8,14 +8,15 @@
 # capture serves. Written, ours (the capture serves none of them; the grouping is read from the
 # row names): the arena squads (the four wizards with their major wizard actors, the four knights,
 # thralls and troopers and the two minion troopers), placed together when the party enters the
-# Crota volume. Written: the oversoul prefab's squad (sp_specops_oversoul.sq_oversoul), placed as
-# the boss phase starts (one run of the live capture shows it populated from the slice load) and
-# waited on once the arena squads are dead (ours). What binds and wakes him is not in our data.
-# Not written: the rest of the bundle (the twist knights and troopers, the hall's knights and
-# troopers, the cave, the deck and its ogre, the boss objective obj_selection_m7_boss, the Crota
-# thrall spawns, the flame sequences, the enforcers, the oversoul's crystal, darkness and cast
-# objects, the triggers and monitors): one run of the live capture does not serve them and what
-# places them is not in the rows.
+# Crota volume, the troopers after the wake. Written: the oversoul prefab's squad
+# (sp_specops_oversoul.sq_oversoul), placed as the boss phase starts (one run of the live capture
+# shows it populated from the slice load) and waited on once the arena squads are dead (ours). His
+# temperaments and wake follow one run of the live capture; whether he can be hurt while bound is
+# open. Not written: the rest of the bundle (the twist knights and troopers, the hall's knights
+# and troopers, the cave, the deck and its ogre, the boss objective obj_selection_m7_boss, the
+# Crota thrall spawns, the flame sequences, the enforcers, the oversoul's crystal, darkness and
+# cast objects, the triggers and monitors): one run of the live capture does not serve them and
+# what places them is not in the rows.
 
 @activity_bundle("enc_selection_m7")
 bool arena_done = false
@@ -33,13 +34,14 @@ squad sq_arena_a_thrall_a
 squad sq_arena_a_thrall_b
 squad sq_arena_a_thrall_c
 squad sq_arena_a_thrall_d
+squad sq_arena_minion_trooper_a
+squad sq_arena_minion_trooper_b
 squad sq_arena_a_trooper_a
 squad sq_arena_a_trooper_b
 squad sq_arena_a_trooper_c
 squad sq_arena_a_trooper_d
-squad sq_arena_minion_trooper_a
-squad sq_arena_minion_trooper_b
 act_moon_m7_selection_oversoul sp_specops_oversoul
+encounter_handle bundle_995fbd7f
 act_moon_m7_selection_squadwait cw_0
 act_moon_m7_selection_squadwait cw_1
 act_moon_m7_selection_squadwait cw_2
@@ -228,10 +230,22 @@ def place_soul():
 def begin_arena():
     sc_arena.wake()
 
-# Stand-in (ours): the arena squads, then the oversoul (placed earlier, by place_soul()), are the fight.
+# The arena squads and the oversoul (placed earlier, by place_soul()) are the fight (ours). The wake is 3.7 s after the last Waker in one run of the live
+# capture: the shared wait already holds a count at 0 for 3 s before it says dead, so nothing is added. The later times are that run's, but for the berserk's.
 script sc_arena():
-    fight([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d, sq_arena_a_knight_a, sq_arena_a_knight_b, sq_arena_a_knight_c, sq_arena_a_knight_d, sq_arena_a_thrall_a, sq_arena_a_thrall_b, sq_arena_a_thrall_c, sq_arena_a_thrall_d, sq_arena_a_trooper_a, sq_arena_a_trooper_b, sq_arena_a_trooper_c, sq_arena_a_trooper_d, sq_arena_minion_trooper_a, sq_arena_minion_trooper_b], [])
+    place_squads([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d, sq_arena_a_knight_a, sq_arena_a_knight_b, sq_arena_a_knight_c, sq_arena_a_knight_d, sq_arena_a_thrall_a, sq_arena_a_thrall_b, sq_arena_a_thrall_c, sq_arena_a_thrall_d, sq_arena_minion_trooper_a, sq_arena_minion_trooper_b], [])
+    sleep_until(squads_dead([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d], []))
+    sp_specops_oversoul.wake()
+    sleep(3)
+    bundle_995fbd7f.wake_cues()
+    sleep(5)
+    place_squads([sq_arena_a_trooper_a, sq_arena_a_trooper_b, sq_arena_a_trooper_c, sq_arena_a_trooper_d], [])
+    sleep_until_timeout(sp_specops_oversoul.oversoul_dead(), 42)  # ours: 50 s after the wake; the trigger is not known
+    if not sp_specops_oversoul.oversoul_dead():
+        sp_specops_oversoul.go_berserk()
     sleep_until(sp_specops_oversoul.oversoul_dead())
+    sleep_until(squads_dead([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d, sq_arena_a_knight_a, sq_arena_a_knight_b, sq_arena_a_knight_c, sq_arena_a_knight_d, sq_arena_a_thrall_a, sq_arena_a_thrall_b, sq_arena_a_thrall_c, sq_arena_a_thrall_d, sq_arena_a_trooper_a, sq_arena_a_trooper_b, sq_arena_a_trooper_c, sq_arena_a_trooper_d, sq_arena_minion_trooper_a, sq_arena_minion_trooper_b], []))
+    bundle_995fbd7f.stop_music()
     arena_done = true
 
 def arena_cleared():
