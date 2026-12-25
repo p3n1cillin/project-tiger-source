@@ -179,7 +179,7 @@ kill_ai.finish()`,
 ${ARENA}.open_arena_door()  # again, for a start at this phase (one run of the live capture shows it as this objective starts)
 ${ARENA}.rest_gateway()
 ${TOWER}.place_visage()
-sleep_until(${ORYX}.oryx_line_crossed())
+sleep_until_timeout(${ORYX}.oryx_line_crossed(), 180)  # ours: the waypoint is outside this volume
 # One run of the live capture shuts the arena door again after the visage appears; not written, so that nobody is shut out.
 pursue_oryx_tower.finish()
 kill_henchmen.announce()

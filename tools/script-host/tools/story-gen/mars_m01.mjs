@@ -74,7 +74,7 @@ sleep_until(sp_cinematic_bookend.done())`,
       trigs: ["pt_dunes", "pt_control", "pt_control_near"],
       encs: [PL],
       body: `sp_objective_vent.announce()
-sleep_until(pt_dunes.is_triggered())
+sleep_until_timeout(pt_dunes.is_triggered(), 180)  # ours: the waypoint is outside this volume
 ${PL}.begin_plains()
 ${PL}.place_garage()
 ${PL}.arm_vent()

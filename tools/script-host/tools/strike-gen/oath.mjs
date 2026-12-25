@@ -106,7 +106,7 @@ done(pobj_hubsilo)`,
       trigs: ["pt_bossdoor"],
       defs: SHOW,
       body: `show(pobj_gotoboss)
-sleep_until(pt_bossdoor.is_triggered())
+sleep_until_timeout(pt_bossdoor.is_triggered(), 180)  # ours: the waypoint is outside this volume
 done(pobj_gotoboss)`,
     },
     {

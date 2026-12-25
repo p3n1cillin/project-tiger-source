@@ -118,7 +118,7 @@ pf_objective_lobby_n_trigger.finish()`,
       objectives: ["pf_objective_subway_goto"],
       monitors: ["pm_subway_bubble"],
       body: `pf_objective_subway_goto.announce()
-sleep_until(pf_objective_subway_goto.reached())
+sleep_until_timeout(pf_objective_subway_goto.reached(), 180)  # ours: the waypoint is outside this volume
 pf_objective_subway_goto.finish()`,
     },
     {
