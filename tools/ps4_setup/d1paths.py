@@ -81,14 +81,26 @@ def env_name(name):
 
 
 def user_folder(base, new='ProjectTiger', old='d1reimagined'):
-    """`base`/`new` if it is a folder that can be opened, else `base`/`old` if that is, else `base`/`new`: which folder every script uses. Only the launchers
+    """`base`/`new` if it is a folder that can be opened, else `base`/`old` if anything is there (also a link that leads nowhere today,
+    unless it is our own, to `new`), else `base`/`new` (tests/folder_states.txt). Which folder every script uses; only the launchers
     move the old one (linux/d1-folders.sh, tools/launcher/src/folders.cpp)."""
     now, was = Path(base) / new, Path(base) / old
     try:
         os.scandir(now).close()
         return now
     except OSError:
-        return was if was.is_dir() else now
+        pass
+    try:
+        os.lstat(was)
+    except (FileNotFoundError, NotADirectoryError):
+        return now
+    except OSError:
+        return was
+    try:
+        to = os.readlink(was).removeprefix('\\\\?\\')
+    except (OSError, ValueError):       # not a link
+        return was
+    return now if os.path.normcase(os.path.normpath(to)) == os.path.normcase(str(now)) else was
 
 
 def config_file():
@@ -98,7 +110,9 @@ def config_file():
     if os.name == 'nt':
         base = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
     else:
-        base = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
+        base = os.environ.get('XDG_CONFIG_HOME') or ''
+        if not os.path.isabs(base):      # unset, or relative: ignored (XDG spec)
+            base = os.path.join(os.path.expanduser('~'), '.config')
     return user_folder(base) / 'paths.json'
 
 

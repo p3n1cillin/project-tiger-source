@@ -55,8 +55,22 @@ except ImportError:      # a copy of native/ kept apart from the source tree: d1
             os.scandir(now).close()
             return now
         except OSError:
-            return was if was.is_dir() else now
+            pass
+        try:
+            os.lstat(was)
+        except (FileNotFoundError, NotADirectoryError):
+            return now
+        except OSError:
+            return was
+        try:
+            to = os.readlink(was).removeprefix("\\\\?\\")
+        except (OSError, ValueError):       # not a link
+            return was
+        return now if os.path.normcase(os.path.normpath(to)) == os.path.normcase(str(now)) else was
     d1paths = type("d1paths", (), {"user_folder": staticmethod(_user_folder)})
+for _k in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):      # a relative XDG folder is ignored, as the XDG spec says
+    if _k in os.environ and not os.path.isabs(os.environ[_k]):
+        del os.environ[_k]
 # Run as the launcher (not imported, not sudo's askpass helper): the folders move to their new names before anything is read from them.
 if __name__ == "__main__" and os.name != "nt" and sys.argv[1:2] != ["--askpass"] and (HERE.parents[1] / "linux" / "d1-folders.sh").is_file():
     subprocess.run(["bash", str(HERE.parents[1] / "linux" / "d1-folders.sh")], stdin=subprocess.DEVNULL, check=False)

@@ -80,8 +80,9 @@ END='# <<< D1 local redirects'
 # The folders under their new names, moved from the old ones before anything is opened in them (d1-folders.sh). An older native launcher
 # runs a copy of this script from a folder without that file: the same rule then, and no move.
 _d1f="$(dirname "${BASH_SOURCE[0]}")/d1-folders.sh"
+for _d1v in XDG_CONFIG_HOME XDG_DATA_HOME; do [[ -z "${!_d1v:-}" || "${!_d1v}" == /* ]] || unset "$_d1v"; done; unset _d1v
 if [[ -f "$_d1f" ]]; then . "$_d1f"; d1_move_old_folders
-else d1_folder() { if [[ -d "$1" && -r "$1" && -x "$1" || ! -d "$2" ]]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }; fi
+else d1_folder() { if [[ -d "$1" && -r "$1" && -x "$1" || ! -e "$2" && ! -L "$2" || -L "$2" && "$(readlink "$2")" == "$1" ]]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }; fi
 unset _d1f
 CONF_DIR="$(d1_folder "${XDG_CONFIG_HOME:-$HOME/.config}/ProjectTiger" "${XDG_CONFIG_HOME:-$HOME/.config}/d1reimagined")"
 CONF="$CONF_DIR/linux.env"

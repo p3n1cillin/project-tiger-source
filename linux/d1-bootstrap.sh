@@ -29,7 +29,7 @@ die() { say "$*" >&2; exit 1; }
 OS="$(uname -s)"; ARCH="$(uname -m)"; [[ "$ARCH" == arm64 ]] && ARCH=aarch64
 case "$OS" in
     Darwin) DATA="$HOME/Library/Application Support/ProjectTiger"; TRIPLE="$ARCH-apple-darwin" ;;
-    Linux)  DATA="${XDG_DATA_HOME:-$HOME/.local/share}/ProjectTiger"; TRIPLE="$ARCH-unknown-linux-gnu" ;;
+    Linux)  [[ "${XDG_DATA_HOME:-}" == /* ]] || XDG_DATA_HOME="$HOME/.local/share"; DATA="$XDG_DATA_HOME/ProjectTiger"; TRIPLE="$ARCH-unknown-linux-gnu" ;;
     *) die "this starter is for Linux and macOS" ;;
 esac
 VENV="$DATA/venv"; VPY="$VENV/bin/python"; STAMP="$VENV/.tiger-pins"

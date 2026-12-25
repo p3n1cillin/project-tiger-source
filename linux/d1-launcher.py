@@ -43,6 +43,9 @@ sys.path.insert(0, str(HERE))
 import d1_ui_bridge as bridge  # noqa: E402  (the web UI's bridge, no Qt)
 sys.path.insert(0, str(HERE.parent / "tools" / "ps4_setup"))
 import d1paths  # noqa: E402
+for _k in ("XDG_CONFIG_HOME", "XDG_DATA_HOME"):      # a relative XDG folder is ignored, as the XDG spec says
+    if _k in os.environ and not os.path.isabs(os.environ[_k]):
+        del os.environ[_k]
 # Run as the launcher (not imported, not sudo's askpass helper): the folders move to their new names before anything is read from them.
 if __name__ == "__main__" and os.name != "nt" and sys.argv[1:2] != ["--askpass"]:
     subprocess.run(["bash", str(HERE / "d1-folders.sh")], stdin=subprocess.DEVNULL, check=False)

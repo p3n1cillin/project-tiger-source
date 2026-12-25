@@ -55,8 +55,10 @@ def _local(*parts):
         return os.path.join(d1paths.user_folder(base), *parts)
     # Linux and macOS: the launcher's data folder. With XDG_DATA_HOME set, what was saved in ~/.local/share before is still found.
     shares = [os.environ.get("XDG_DATA_HOME"), os.path.join(os.path.expanduser("~"), ".local", "share")]
-    folders = [d1paths.user_folder(s, "ProjectTiger/launcher", "d1reimagined") for s in shares if s]
-    return os.path.join(next((f for f in folders if f.is_dir()), folders[0]), *parts)
+    folders = [os.path.join(d1paths.user_folder(s, "ProjectTiger/launcher", "d1reimagined"), *parts)
+               for s in shares if s and os.path.isabs(s)]      # a relative XDG folder is ignored
+    # The first that really holds it: an empty new folder in one place must not hide the saved copies in the other.
+    return next((f for f in folders if os.path.isdir(f) and os.listdir(f)), folders[0])
 
 
 def _location(name, default=""):

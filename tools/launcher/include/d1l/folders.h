@@ -7,7 +7,8 @@
 
 namespace d1l {
 
-// <base>\ProjectTiger if it is a folder that can be opened, else <base>\d1reimagined if that is, else <base>\ProjectTiger. "" when `base` is empty.
+// <base>\ProjectTiger if it is a folder that can be opened, else <base>\d1reimagined if anything is there (also a junction that leads
+// nowhere today, unless it is our own, to ProjectTiger), else <base>\ProjectTiger. "" when `base` is empty. tests/folder_states.txt
 std::wstring userFolder(const std::wstring& base);
 
 enum class FolderMove {

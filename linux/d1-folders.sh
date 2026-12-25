@@ -5,10 +5,16 @@
 # Sourced by d1-linux.sh, d1-mac.sh and Play-macOS.command; run directly (the Python launchers) it only moves.
 # Works with bash 3.2 under set -euo pipefail.
 
+# A relative XDG folder is ignored, as the XDG spec says.
+for _d1v in XDG_CONFIG_HOME XDG_DATA_HOME; do [[ -z "${!_d1v:-}" || "${!_d1v}" == /* ]] || unset "$_d1v"; done; unset _d1v
+
 # A folder that can be opened: not a file, not a link that leads nowhere.
 d1_usable() { [[ -d "$1" && -r "$1" && -x "$1" ]]; }
-# d1_folder NEW OLD: NEW if it can be opened, else OLD if that is there, else NEW (tools/ps4_setup/d1paths.py user_folder).
-d1_folder() { if d1_usable "$1" || [[ ! -d "$2" ]]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
+# d1_ours OLD NEW: OLD is a link whose target is exactly NEW, as d1_move_folder makes it.
+d1_ours() { [[ -L "$1" && "$(readlink "$1")" == "$2" ]]; }
+# d1_folder NEW OLD: NEW if it can be opened, else OLD if anything is there (also a link that leads nowhere today, unless it is our own),
+# else NEW (tools/ps4_setup/d1paths.py user_folder, tests/folder_states.txt).
+d1_folder() { if d1_usable "$1" || [[ ! -e "$2" && ! -L "$2" ]] || d1_ours "$2" "$1"; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 
 d1_device() { stat -c %d "$1" 2>/dev/null || stat -f %d "$1" 2>/dev/null || true; }
 d1_link() { [[ ! -e "$2" && ! -L "$2" ]] && ln -s "$1" "$2" 2>/dev/null; }  # never into a folder that appeared there
@@ -19,6 +25,7 @@ d1_link() { [[ ! -e "$2" && ! -L "$2" ]] && ln -s "$1" "$2" 2>/dev/null; }  # ne
 # older launcher too; with "make" a new player gets the NEW folder for it.
 d1_move_folder() { # OLD NEW [make]
     local old="$1" new="$2" parent
+    if d1_ours "$old" "$new"; then [[ -e "$new" || -L "$new" ]] || mkdir -p "$new" 2>/dev/null || true; return 0; fi
     if [[ ! -e "$old" && ! -L "$old" ]]; then
         [[ -e "$new" || -L "$new" || "${3:-}" != make ]] || mkdir -p "$new" 2>/dev/null || return 0
         if d1_usable "$new" && mkdir -p "$(dirname "$old")" 2>/dev/null && d1_link "$new" "$old"; then d1_moved+=("left a link at $old to $new"); fi

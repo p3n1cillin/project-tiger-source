@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <sstream>
 #include <string>
 
 #include "d1l/folders.h"
@@ -104,12 +105,53 @@ int main() {
             EXPECT(moveOldFolder(b.wstring()) == FolderMove::NewUnusable && !isLink(old) && slurp(key(old)) == "keep");
         }
     }
-    {  // the new folder was deleted and the old name's junction is left: the new name again, and the junction leads there
+    {  // the new folder was deleted and our junction is left: the new name again, made again behind it
         const fs::path b = base(), old = b / "d1reimagined", now = b / "ProjectTiger";
         EXPECT(moveOldFolder(b.wstring()) == FolderMove::Linked);
         fs::remove(now);
         EXPECT(userFolder(b.wstring()) == now.wstring() && moveOldFolder(b.wstring()) == FolderMove::Nothing);
+        EXPECT(fs::is_directory(now) && isLink(old));
     }
+    {  // a player's own junction whose drive is away today: nothing is made beside it, and it is used again when the drive is back
+        const fs::path b = base(), old = b / "d1reimagined", drive = dir / "drive";
+        put(key(drive), "far");
+        EXPECT(makeJunction(old.wstring(), drive.wstring()));
+        fs::rename(drive, dir / "away");
+        EXPECT(userFolder(b.wstring()) == old.wstring() && moveOldFolder(b.wstring()) == FolderMove::Nothing);
+        EXPECT(!fs::exists(b / "ProjectTiger") && isLink(old));
+        fs::rename(dir / "away", drive);
+        EXPECT(slurp(key(userFolder(b.wstring()))) == "far");
+    }
+    {  // stopped while the junction was being made: the empty leftover under the other name is no obstacle
+        const fs::path b = base(), now = b / "ProjectTiger", old = b / "d1reimagined";
+        put(key(now), "half");
+        fs::create_directories(b / "d1reimagined.new");
+        EXPECT(moveOldFolder(b.wstring()) == FolderMove::Linked && isLink(old) && !fs::exists(b / "d1reimagined.new"));
+    }
+    // The table every resolver is held to (tests/folder_states.txt).
+    std::ifstream table(fs::path(__FILE__).parent_path() / "../../../tests/folder_states.txt");
+    int rows = 0;
+    for (std::string line; std::getline(table, line);) {
+        std::istringstream in(line);
+        std::string was, is, used;
+        if (line[0] == '#' || !(in >> was >> is >> used)) continue;
+        ++rows;
+        const fs::path b = base(), old = b / "d1reimagined", now = b / "ProjectTiger";
+        const auto make = [&](const fs::path& at, const std::string& state) {
+            const fs::path target = state == "ours" ? now : fs::path(at.wstring() + L"-target");
+            if (state == "folder") fs::create_directories(at);
+            if (state == "file") put(at, "a file");
+            if (state == "live" || state == "dead" || state == "ours") {
+                fs::create_directories(target);
+                EXPECT(makeJunction(at.wstring(), target.wstring()));
+                if (state != "live") fs::remove(target);
+            }
+        };
+        make(old, was);
+        make(now, is);
+        expect(userFolder(b.wstring()) == (used == "new" ? now : old).wstring(), line.c_str(), __LINE__);
+    }
+    EXPECT(rows == 30);
     {  // both real: the new one is used, the old one is left as it is
         const fs::path b = base(), old = b / "d1reimagined", now = b / "ProjectTiger";
         put(key(old), "old");

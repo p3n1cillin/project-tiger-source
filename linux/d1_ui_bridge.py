@@ -854,7 +854,9 @@ def lab_workspace(environ):
     """True when run folders may be a lab's or a developer's (or that cannot be told): then none is removed."""
     if any(environ.get(k) for k in ("D1_STAGING", "D1_WORKSPACE", "D1_ROOT")):
         return True
-    config = environ.get("XDG_CONFIG_HOME") or os.path.join(environ.get("HOME") or str(Path.home()), ".config")
+    config = environ.get("XDG_CONFIG_HOME") or ""
+    if not os.path.isabs(config):      # unset, or relative: ignored (XDG spec)
+        config = os.path.join(environ.get("HOME") or str(Path.home()), ".config")
     try:
         sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "tools" / "ps4_setup"))
         import d1paths

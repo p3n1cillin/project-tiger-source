@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 import unittest
 from pathlib import Path
 
@@ -17,36 +18,80 @@ import d1paths  # noqa: E402
 FOLDERS = ROOT / 'linux' / 'd1-folders.sh'
 PWSH = shutil.which('pwsh')
 BASH = None if os.name == 'nt' else shutil.which('bash')     # Git Bash's ln copies: the script moves nothing there
-# which of (old, new) exist -> which one is used
-CASES = ((False, False, 'new'), (True, False, 'old'), (False, True, 'new'), (True, True, 'new'))
+# (old, new, used): the states of the two names and which one is used; folders_tests.cpp and the responder's test read the same file
+TABLE = [line.split() for line in (ROOT / 'tests' / 'folder_states.txt').read_text().splitlines() if not line.startswith('#')]
+
+
+def link(target: Path, at: Path):
+    if os.name == 'nt':
+        import _winapi
+        _winapi.CreateJunction(str(target), str(at))
+    else:
+        at.symlink_to(target)
+
+
+def make(base: Path, name: str, state: str):
+    at, target = base / name, base / 'ProjectTiger' if state == 'ours' else base / f'{name}-target'
+    if state == 'folder':
+        at.mkdir()
+    elif state == 'file':
+        at.write_text('a file')
+    elif state != 'absent':
+        target.mkdir()
+        link(target, at)
+        if state != 'live':
+            target.rmdir()
 
 
 class Resolvers(unittest.TestCase):
-    def layouts(self):
-        with self.subTest('a file at the new name'), tempfile.TemporaryDirectory() as tmp:
-            (Path(tmp) / 'd1reimagined').mkdir()
-            (Path(tmp) / 'ProjectTiger').write_text('not a folder')
-            yield Path(tmp), Path(tmp) / 'd1reimagined'
-        for old, new, used in CASES:
-            with self.subTest(old=old, new=new), tempfile.TemporaryDirectory(prefix='d1 Jos\u00e9 ') as tmp:
-                names = {'old': Path(tmp) / 'd1reimagined', 'new': Path(tmp) / 'ProjectTiger'}
-                for key, there in (('old', old), ('new', new)):
-                    if there:
-                        names[key].mkdir()
-                yield Path(tmp), names[used]
+    """Every row of the table through every resolver that runs here."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix='d1 Jos\u00e9 ')
+        self.addCleanup(tmp.cleanup)
+        self.bases, self.want = [], []
+        for number, (old, new, used) in enumerate(TABLE):
+            base = Path(tmp.name) / str(number)
+            base.mkdir()
+            make(base, 'd1reimagined', old)
+            make(base, 'ProjectTiger', new)
+            self.bases.append(base)
+            self.want.append(f"{old} {new} {used}")
+
+    def compare(self, answers):
+        got = [f"{old} {new} {'new' if Path(a).name == 'ProjectTiger' else 'old'}" for (old, new, _), a in zip(TABLE, answers)]
+        self.assertEqual(len(answers), len(TABLE))
+        self.assertEqual(got, self.want)
 
     def test_python(self):
-        for base, want in self.layouts():
-            self.assertEqual(d1paths.user_folder(base), want)
+        self.compare([d1paths.user_folder(base) for base in self.bases])
+
+    def test_the_native_launcher_without_d1paths(self):
+        source = (ROOT / 'native' / 'launcher' / 'd1-native-launcher.py').read_text(encoding='utf-8')
+        body = source[source.index('    def _user_folder('):source.index('    d1paths = type(')]
+        names = {'os': os, 'Path': Path}
+        exec(textwrap.dedent(body), names)
+        self.compare([names['_user_folder'](base) for base in self.bases])
 
     @unittest.skipUnless(PWSH, 'pwsh is not installed')
     def test_powershell(self):
-        for base, want in self.layouts():
-            r = subprocess.run([PWSH, '-NoProfile', '-Command', '[Console]::OutputEncoding = [Text.Encoding]::UTF8; . $env:D1_TEST_PATHS; Get-D1UserFolder $env:D1_TEST_BASE'],
-                               env={**os.environ, 'D1_TEST_PATHS': str(ROOT / 'tools' / 'ps4_setup' / 'D1Paths.ps1'), 'D1_TEST_BASE': str(base)},
-                               capture_output=True, text=True, encoding='utf-8', stdin=subprocess.DEVNULL, timeout=60)
+        code = ('[Console]::OutputEncoding = [Text.Encoding]::UTF8; . $env:D1_TEST_PATHS; '
+                '$env:D1_TEST_BASES -split "`n" | ForEach-Object { Get-D1UserFolder $_ }')
+        r = subprocess.run([PWSH, '-NoProfile', '-Command', code], capture_output=True, text=True, encoding='utf-8', stdin=subprocess.DEVNULL,
+                           timeout=60, env={**os.environ, 'D1_TEST_PATHS': str(ROOT / 'tools' / 'ps4_setup' / 'D1Paths.ps1'),
+                                            'D1_TEST_BASES': '\n'.join(map(str, self.bases))})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.compare(r.stdout.split('\n')[:-1])
+
+    @unittest.skipUnless(BASH, 'needs a Unix bash (Linux, macOS or WSL)')
+    def test_shell_and_the_copy_in_d1_linux(self):
+        inline = next(line for line in (ROOT / 'linux' / 'd1-linux.sh').read_text(encoding='utf-8').splitlines()
+                      if line.startswith('else d1_folder()')).removeprefix('else ').removesuffix(' fi')
+        for define in (f'. "{FOLDERS}"', inline):
+            code = f'set -euo pipefail\n{define}\nfor b; do d1_folder "$b/ProjectTiger" "$b/d1reimagined"; done'
+            r = subprocess.run([BASH, '-c', code, 'test', *map(str, self.bases)], capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
-            self.assertEqual(Path(r.stdout.strip()).name, want.name)
+            self.compare(r.stdout.splitlines())
 
 
 @unittest.skipUnless(BASH, 'needs a Unix bash (Linux, macOS or WSL)')
@@ -127,6 +172,26 @@ class UnixMove(unittest.TestCase):
             self.assertFalse((self.home / old).is_symlink())
             self.assertEqual(self.run_sh(f'd1_folder "$HOME/{new}" "$HOME/{old}"').stdout.strip(), f'{self.home}/{old}')
         self.assertEqual(sum('cannot be opened' in line or 'not a folder that can be opened' in line for line in self.log()), 2)
+
+    def test_an_own_link_of_the_player_that_leads_nowhere_today_is_not_shadowed(self):
+        drive = self.home / 'drive'
+        self.put(['drive'])
+        (self.home / '.d1reimagined').symlink_to(drive)
+        drive.rename(self.home / 'away')
+        self.run_sh()
+        self.assertFalse((self.home / '.project-tiger').exists())
+        self.assertEqual(self.run_sh('d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined"').stdout.strip(), f'{self.home}/.d1reimagined')
+
+    def test_our_link_without_its_folder_gets_it_back(self):
+        (self.home / '.d1reimagined').symlink_to(self.home / '.project-tiger')
+        self.run_sh()
+        self.assertTrue((self.home / '.project-tiger').is_dir() and (self.home / '.d1reimagined').is_symlink())
+
+    def test_a_relative_xdg_folder_is_ignored(self):
+        self.put(['.local/share/d1reimagined'])
+        self.run_sh(env={'XDG_DATA_HOME': 'rel', 'XDG_CONFIG_HOME': 'rel'})
+        self.assertFalse((ROOT / 'rel').exists())
+        self.assertTrue((self.home / '.local/share/d1reimagined').is_symlink())
 
     def test_two_launchers_at_once(self):
         self.put(self.pairs)

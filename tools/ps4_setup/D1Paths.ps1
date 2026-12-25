@@ -56,9 +56,14 @@ $D1EmulatorLineSeconds = 540   # the emulator's network line at the latest (it r
 function Get-D1UserFolder([string]$Base) {
     $new = Join-Path $Base 'ProjectTiger'
     $old = Join-Path $Base 'd1reimagined'
-    # The new name counts only when it can be listed: a file, or a junction that leads nowhere, does not.
-    $opens = try { $null = [IO.Directory]::GetFileSystemEntries($new); $true } catch { $false }
-    if ($opens -or -not (Test-Path -LiteralPath $old -PathType Container)) { $new } else { $old }
+    try { $null = [IO.Directory]::GetFileSystemEntries($new); return $new } catch {}   # a folder that can be listed
+    # Anything at the old name counts, also a junction whose drive is away (Test-Path says True or False for those by its own rules).
+    try { $null = [IO.File]::GetAttributes($old) }
+    catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] { return $new }
+    catch { return $old }
+    # Unless it is our own link, whose folder is gone: then there is no old name.
+    $to = "$(@((Get-Item -LiteralPath $old -Force -ErrorAction SilentlyContinue).Target)[0])" -replace '^(\\\\\?\\|\\\?\?\\)', ''
+    if ($to -eq $new) { $new } else { $old }
 }
 
 function Get-D1PathConfigFile {
@@ -67,7 +72,7 @@ function Get-D1PathConfigFile {
     if ($isWin) {
         $base = if ($env:APPDATA) { $env:APPDATA } else { Join-Path $HOME 'AppData\Roaming' }
     } else {
-        $base = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }
+        $base = if ("$env:XDG_CONFIG_HOME".StartsWith('/')) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }
     }
     Join-Path (Get-D1UserFolder $base) 'paths.json'
 }

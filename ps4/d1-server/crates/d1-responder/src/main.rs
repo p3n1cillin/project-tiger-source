@@ -6590,37 +6590,66 @@ fn set_push_aside(path: &std::path::Path) {
 
 #[cfg(test)]
 mod tests {
+    /// Every row of tests/folder_states.txt, which the other resolvers are held to as well.
     #[test]
-    fn the_player_store_folder_keeps_the_old_name_until_the_new_one_is_there() {
+    fn the_player_store_folder_follows_the_table_of_old_and_new_names() {
+        fn link(to: &std::path::Path, at: &std::path::Path) {
+            #[cfg(unix)]
+            std::os::unix::fs::symlink(to, at).unwrap();
+            #[cfg(windows)]
+            assert!(std::process::Command::new("cmd")
+                .args(["/c", "mklink", "/J"])
+                .arg(at)
+                .arg(to)
+                .output()
+                .unwrap()
+                .status
+                .success());
+        }
         let base =
             std::env::temp_dir().join(format!("d1-store-name Jos\u{e9}-{}", std::process::id()));
+        let table = include_str!("../../../../../tests/folder_states.txt");
+        let mut rows = 0;
         for (local, new, old) in [
             (true, "ProjectTiger", "d1reimagined"),
             (false, ".project-tiger", ".d1reimagined"),
         ] {
-            let home = base.join(new);
-            let ask = || {
+            for row in table.lines().filter(|l| !l.starts_with('#')) {
+                let w: Vec<&str> = row.split_whitespace().collect();
+                rows += 1;
+                let home = base.join(rows.to_string());
+                std::fs::create_dir_all(&home).unwrap();
+                for (name, state) in [(old, w[0]), (new, w[1])] {
+                    let at = home.join(name);
+                    let target = home.join(if state == "ours" {
+                        new.into()
+                    } else {
+                        format!("{name}-target")
+                    });
+                    match state {
+                        "folder" => std::fs::create_dir(&at).unwrap(),
+                        "file" => std::fs::write(&at, "a file").unwrap(),
+                        "live" | "dead" | "ours" => {
+                            std::fs::create_dir(&target).unwrap();
+                            link(&target, &at);
+                            if state != "live" {
+                                std::fs::remove_dir(&target).unwrap();
+                            }
+                        }
+                        _ => {}
+                    }
+                }
                 let dir = Some(home.clone().into_os_string());
                 let (a, b) = if local { (dir, None) } else { (None, dir) };
-                crate::player_store::default_dir_from(a, b)
-            };
-            assert_eq!(ask(), home.join(new).join("player-store"), "a fresh player");
-            std::fs::create_dir_all(home.join(old)).unwrap();
-            std::fs::write(home.join(new), "a file").unwrap();
-            assert_eq!(
-                ask(),
-                home.join(old).join("player-store"),
-                "a file at the new name"
-            );
-            std::fs::remove_file(home.join(new)).unwrap();
-            assert_eq!(
-                ask(),
-                home.join(old).join("player-store"),
-                "only the old folder"
-            );
-            std::fs::create_dir_all(home.join(new)).unwrap();
-            assert_eq!(ask(), home.join(new).join("player-store"), "both");
+                let want = home.join(if w[2] == "new" { new } else { old });
+                assert_eq!(
+                    crate::player_store::default_dir_from(a, b),
+                    want.join("player-store"),
+                    "{new}: {row}"
+                );
+            }
         }
+        assert_eq!(rows, 60);
         std::fs::remove_dir_all(&base).unwrap();
     }
 
