@@ -568,13 +568,15 @@ static int legacy_key_taken(u16 sc, int exclude_act) {
 
 // The settings both the launcher's environment and F10 set (d1_env_value). settings.ini has the value in force,
 // "env.<name>": the launcher's at the last start ("-": none), and "was.<name>": the value before the launcher's.
-enum { E_FPS, E_FPS_GUARD, E_INTERP, E_FSR, E_FSR_SHARP, E_LOOK, E_ADS, E_INVERT, E_MOUSE, E_STATS, E_PROMPTS, E_FULLSCREEN, E_N };
+enum { E_FPS, E_FPS_GUARD, E_INTERP, E_PACE, E_MOUSE_REFRESH, E_FSR, E_FSR_SHARP, E_LOOK, E_ADS, E_INVERT, E_MOUSE, E_STATS, E_PROMPTS, E_FULLSCREEN, E_N };
 static const struct { const char *name, *env, *env2; size_t at; int real; } k_env[E_N] = {
 #define F(f) offsetof(D1Settings, f)
     [E_FPS] = {"fps", "D1_FPS", NULL, F(fps), 0},
     [E_FPS_GUARD] = {"fps_guard", "D1_FPS_GUARD", NULL, F(fps_guard), 0},
     // Its own name: the launcher sets D1_INTERP=1 for the emulator, and the port gets the same environment.
     [E_INTERP] = {"interp", "D1_NATIVE_INTERP", NULL, F(interp), 0},
+    [E_PACE] = {"pace", "D1_PRESENT_PACE", NULL, F(pace), 0},
+    [E_MOUSE_REFRESH] = {"mouse_refresh", "D1_MOUSE_REFRESH", NULL, F(mouse_refresh), 0},
     [E_FSR] = {"fsr", "D1_FSR", NULL, F(fsr), 0},
     [E_FSR_SHARP] = {"fsr_sharpness", "D1_FSR_SHARPNESS", NULL, F(fsr_sharp), 1},
     [E_LOOK] = {"look_sensitivity", "D1_MOUSE_LOOK_SENS", "D1_MOUSE_SENS", F(look_sens), 1},
@@ -600,6 +602,8 @@ static float from_env(int i, const char* e, float was) {
     switch (i) {
     case E_FPS: return (float)atoi(e);
     case E_FPS_GUARD: return *e == '2' ? 2 : (float)on;
+    case E_PACE: return *e >= '1' && *e <= '3' && !e[1] ? (float)(*e - '0') : 0;
+    case E_MOUSE_REFRESH: return !strcmp(e, "1");
     case E_FSR_SHARP: case E_LOOK: case E_ADS: return (float)atof(e);
     case E_STATS: return !on ? 0 : was ? was : 2;
     // off is the controller's buttons; on is the choice made in F10 (or, when that was the controller, the last used)
@@ -617,6 +621,7 @@ void d1_settings_load(void) {
     g_keys_newer = 0;
     g_set.fps = 60;
     g_set.fps_guard = 1;
+    g_set.pace = g_set.mouse_refresh = 0;
     g_set.fullscreen = -1;
     g_set.teleport_distance = 8;
     g_set.resolution = 1080;
@@ -649,6 +654,8 @@ void d1_settings_load(void) {
             if (!strcmp(k, "fps")) { g_set.fps = atoi(v); have_fps = 1; }
             else if (!strcmp(k, "fps_guard")) g_set.fps_guard = atoi(v);
             else if (!strcmp(k, "interp")) g_set.interp = atoi(v) != 0;
+            else if (!strcmp(k, "pace") && v[0] >= '0' && v[0] <= '3' && v[1] <= ' ') g_set.pace = v[0] - '0';
+            else if (!strcmp(k, "mouse_refresh")) g_set.mouse_refresh = atoi(v) != 0;
             else if (!strcmp(k, "fullscreen") && (v[0] == '0' || v[0] == '1')) g_set.fullscreen = v[0] - '0';
             else if (!strcmp(k, "teleport_distance")) g_set.teleport_distance = (float)atof(v);
             else if (!strcmp(k, "resolution")) g_set.resolution = atoi(v);
@@ -803,6 +810,7 @@ static void write_ini(void) {
     if (g_set.fps >= 0) fprintf(f, "fps = %d\n", g_set.fps);
     if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
     if (g_set.interp) fprintf(f, "interp = 1\n");
+    fprintf(f, "pace = %d\nmouse_refresh = %d\n", g_set.pace, g_set.mouse_refresh);
     fprintf(f, "teleport_distance = %.3f\nresolution = %d\n", g_set.teleport_distance, g_set.resolution);
     fprintf(f, "fps_guard = %d\nfsr = %d\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, g_set.fsr_sharp, g_set.fov);
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
