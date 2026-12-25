@@ -900,6 +900,8 @@ impl ReplicateMembership {
     /// game took up. After a request with a token of its own the client loads nothing until every member's copy in this
     /// list carries it (56578 `0x7825F7`, "Waiting on PAH peer mask").
     pub const MEMBER_REQUEST_TOKEN: usize = 0x1F9;
+    /// The client's own teleport state in its udt 21 (56578 `0x7898C4`): 0 = none, 3 = arrived, waits for the host's 3.
+    pub const CLIENT_TELEPORT_STATE: usize = 0x208;
 
     /// Write the restart, and with `slice` the area it starts in (over [`Self::GROUP_SLICE_REQUEST`]).
     pub fn set_world_restart(&mut self, r: &crate::script_bridge::WorldRestart, slice: bool) -> Result<(), String> {
@@ -910,8 +912,8 @@ impl ReplicateMembership {
         self.image[o] = r.epoch;
         self.image[o + 1] = r.state();
         self.image[o + 4..o + 8].copy_from_slice(&r.tick.to_le_bytes());
-        if let Some((state, set, name)) = r.slice().filter(|_| slice) {
-            self.set_slice_request(state, set, name)?;
+        if let Some((set, name)) = r.area.filter(|_| slice) {
+            self.set_slice_request(r.request, set, name)?;
             self.image[Self::GROUP_SLICE_REQUEST + 4] = if r.step == 0 { r.epoch.wrapping_sub(1) } else { r.epoch };
         }
         Ok(())

@@ -2592,6 +2592,10 @@ pub struct ScriptBridge {
     /// `D1_AH_HARD_WIPE=1` (default off): the live host's timed wipe sequence ([`Wipe`]).
     hard_wipe: bool,
     wipe: Option<Wipe>,
+    /// Whose game finished the restart's area change (see [`Self::restart_arrived`]).
+    restart_arrivals: std::collections::BTreeSet<Option<[u8; 8]>>,
+    /// The squads and named members the scripts wrote in this phase: a wipe takes them away.
+    phase_enemies: std::collections::BTreeSet<RowKey>,
     /// The last wipe's world restart, for the membership ([`WorldRestart`]).
     restart: Option<WorldRestart>,
     /// The darkness zone is off until this tick ([`Self::wipe_light_on`]).
@@ -2988,6 +2992,8 @@ impl ScriptBridge {
             hard_wipe: on(hard_wipe_knob()),
             wipe_by_scripts: hard_wipe_by_scripts_knob(),
             wipe: None,
+            restart_arrivals: Default::default(),
+            phase_enemies: Default::default(),
             restart: None,
             wipe_armed: false,
             wipe_dead: 0,
@@ -5355,7 +5361,7 @@ impl ScriptBridge {
         }
         let start = self.rows.tick(now) + WIPE_ROW_DELAY;
         tracing::info!("⭐ script bridge: every member is dead in a darkness zone: the hard wipe counts down from tick {start} (D1_AH_HARD_WIPE)");
-        self.wipe = Some(Wipe { start, step: 0 });
+        self.wipe = Some(Wipe { start, step: 0, held: 0 });
     }
 
     /// The hard-wipe row (kind 34) at tick `at` of the wipe starting at `start`: counting down (+0 = 1,
@@ -5398,7 +5404,10 @@ impl ScriptBridge {
     fn restart_due(&mut self, tick: u32) {
         let area = self.restart_area();
         let Some(r) = self.restart.as_mut() else { return };
-        let due = RESTART_STEPS.iter().rposition(|(after, ..)| tick >= r.tick + after).unwrap_or(0);
+        let mut due = RESTART_STEPS.iter().rposition(|(after, _)| tick >= r.tick + after).unwrap_or(0);
+        if self.wipe.is_some_and(|w| w.step <= WIPE_REPEAT) {
+            due = due.min(1); // state 3 comes with the repeat, never before it
+        }
         if due <= r.step {
             return;
         }
@@ -5406,7 +5415,23 @@ impl ScriptBridge {
             r.area = area;
         }
         r.step = due;
-        tracing::info!("script bridge: world restart {}: state {}, area {:?}, request {} (D1_AH_HARD_WIPE)", r.epoch, r.state(), r.area.map(|a| a.0), RESTART_STEPS[due].2);
+        tracing::info!("script bridge: world restart {}: state {}, area {:?} (D1_AH_HARD_WIPE)", r.epoch, r.state(), r.area.map(|a| a.0));
+    }
+
+    /// The reporting member's game finished the area change of the restart `epoch`.
+    pub fn restart_arrived(&mut self, epoch: u8) {
+        if self.restart.is_some_and(|r| r.epoch == epoch) {
+            self.restart_arrivals.insert(self.reporter);
+        }
+    }
+
+    /// Whether the reset list's repeat still waits for a player: a game that is changing areas drops the list, and
+    /// without it the Guardian never comes back (lab kf160re: 3.1 s for the change, the repeat after 1.5 s).
+    fn restart_waits(&self, late: u32) -> bool {
+        let arrived = |p| self.restart_arrivals.contains(&player_key_bytes(p));
+        late < WIPE_ARRIVAL_DEADLINE
+            && self.restart.is_some_and(|r| r.area.is_some())
+            && !(self.present().all(arrived) || self.present().count() < 2 && !self.restart_arrivals.is_empty())
     }
 
     /// Run the wipe's steps that are due at `now` (see [`WIPE_STEPS`]).
@@ -5419,15 +5444,44 @@ impl ScriptBridge {
         let Some(mut w) = self.wipe else { return };
         let key = wipe_incident_key(self.host_id);
         let tick = self.rows.tick(now);
+        if w.step == 0 && tick >= w.start + WIPE_TAKE_AWAY {
+            for k in &self.phase_enemies {
+                if let Some(row) = self.encoders.take_away(k) {
+                    self.rows.set(*k, row);
+                }
+            }
+            // A frame still being encoded holds the removal up, and the reset list would then replace it (lab kf160rh:
+            // the boss stood in the new world): the wipe waits for it to go out.
+            let unsent = self.in_flight.is_some() || self.phase_enemies.iter().any(|k| self.rows.is_dirty(k));
+            let hold = (tick - w.start - WIPE_TAKE_AWAY).min(WIPE_HOLD - w.held);
+            if unsent && hold > 0 {
+                w.start += hold;
+                w.held += hold;
+                self.wipe = Some(w);
+            }
+        }
         while let Some(&after) = WIPE_STEPS.get(w.step) {
             if tick < w.start + after {
                 break;
+            }
+            if w.step == WIPE_REPEAT {
+                let late = tick - w.start - after;
+                if self.restart_waits(late) {
+                    break;
+                }
+                // The rest of the wipe keeps its distances to the repeat.
+                w.start += late;
+                if let Some(r) = self.restart.as_mut() {
+                    r.tick += late;
+                }
+                tracing::info!("script bridge: hard wipe: {} of {} players arrived; the list goes out again {late} deciseconds late", self.restart_arrivals.len(), self.present().count());
             }
             self.wipe_row(w.start, w.start + after);
             match w.step {
                 0 => {
                     let area = self.restart.and_then(|r| r.area);
-                    self.restart = Some(WorldRestart { epoch: self.rows.generation().wrapping_add(1), step: 0, tick: w.start + after, area });
+                    self.restart_arrivals.clear();
+                    self.restart = Some(WorldRestart { epoch: self.rows.generation().wrapping_add(1), step: 0, tick: w.start + after, area, request: 0 });
                     self.queue_wipe_incident(known::HARD_WIPE.index, |c| Some(hard_wipe_body(c, key)));
                     let first = self.encounters.saturating_mul(2);
                     // A wipe re-sends the FIRST index of the current encounter's pair.
@@ -5437,7 +5491,12 @@ impl ScriptBridge {
                 }
                 1 => {
                     // The reset list, generation + 1, lifetime 0.
-                    let changed = self.rows.wipe_reset();
+                    let mut changed = self.rows.wipe_reset();
+                    // The game builds its new world from this list: in it they were never placed, as at the start.
+                    for k in std::mem::take(&mut self.phase_enemies) {
+                        self.encoders.forget(&k);
+                        changed += usize::from(self.rows.reset(k));
+                    }
                     self.rows.bump_generation();
                     if let Some(run) = self.run.as_mut() {
                         run.lifetime_state = 0;
@@ -5447,7 +5506,7 @@ impl ScriptBridge {
                     self.wipe_pin = Some(w.start + after);
                     tracing::info!("⭐ script bridge: hard wipe: reset list (generation {}, {changed} rows reset, lifetime 0)", self.rows.generation());
                 }
-                2 => self.rows.request_full(),
+                WIPE_REPEAT => self.rows.request_full(),
                 _ => {
                     if let Some(run) = self.run.as_mut() {
                         run.lifetime_state = 3;
@@ -5569,11 +5628,8 @@ impl ScriptBridge {
                 let reports = &mut self.run.as_mut().expect("checked").reports;
                 for k in groups {
                     reports.forget(&k);
-                    let changed = match self.encoders.forget(&k) {
-                        Some(row) => self.rows.set(k, row),
-                        None => self.rows.reset(k),
-                    };
-                    if changed && self.routed_consoles.contains(&k) {
+                    self.encoders.forget(&k);
+                    if self.rows.reset(k) && self.routed_consoles.contains(&k) {
                         if let (Some(row), Some((mh, q))) = (self.rows.get(&k), self.interaction_link.as_ref()) {
                             public_row_links().route_row(*mh, Arc::as_ptr(q) as usize, k, row);
                         }
@@ -5581,6 +5637,7 @@ impl ScriptBridge {
                 }
             }
             SidecarMsg::Phase { index, name, name_hash, slice_hash, region } => {
+                self.phase_enemies.clear();
                 let name_hash = name_hash
                     .as_ref()
                     .and_then(hash_value)
@@ -6168,6 +6225,12 @@ impl ScriptBridge {
             .filter(|r| r.a.is_some() || r.b.is_some())
             .or_else(|| run.activity.served_value(&key))
             .or(held);
+        if matches!(key.kind, crate::row_encoders::KIND_SQUAD | crate::row_encoders::KIND_ACTOR) {
+            if self.wipe.is_some_and(|w| w.step < WIPE_STEPS.len() && ctx.stamp_tick >= w.start + WIPE_TAKE_AWAY) {
+                return; // from the scripts a wipe is about to start again: nobody joins the world it empties
+            }
+            self.phase_enemies.insert(key);
+        }
         match self.encoders.encode(key, &c.kind, &c.state, base.as_ref(), ctx, &map) {
             Encoded::Row(mut row) => {
                 // F52: a rule's prop carries the live host's device command (at rest until armed).
@@ -6643,6 +6706,8 @@ struct Wipe {
     start: u32,
     /// How many of [`WIPE_STEPS`] have run.
     step: usize,
+    /// How long it has waited for the removal to go out ([`WIPE_HOLD`]).
+    held: u32,
 }
 
 /// The countdown's start, after the last member's death report. LAB: the live row came 0.5-0.7 s after.
@@ -6652,13 +6717,18 @@ pub const WIPE_ROW_DELAY: u32 = 6;
 /// LAB: the contract puts the reset list "+0.4 s after the incidents" but stamps it start + 72
 /// (+0.2 s); the stamp is pinned to 72 and the list goes out when it is due. 51539 test target.
 pub const WIPE_STEPS: [u32; 4] = [70, 72, 87, 96];
-/// `(deciseconds after the restart's tick, restart state, area request state)`. Six recorded raid wipes: state 1 with the
-/// wipe's incidents, 2 with the reset list, 3 with that list's repeat (1.8-3.2 s after the reset), 4 at 6.4-6.7 s, 0 at
-/// 7.0-7.5 s. The area request is the teleport's own handshake: 2 = go, 3 = everybody may come out (1.1 s, King's Fall).
-/// A client whose request ends before it saw the 3 stays in its black loading screen, so ours keeps the 3 as long as a
-/// teleport waits for a slow one (`TELEPORT_GIVE_UP`); the recordings drop it with state 3.
-pub const RESTART_STEPS: [(u32, u8, u8); 7] =
-    [(0, 1, 0), (2, 2, 2), (13, 2, 3), (20, 3, 3), (67, 4, 3), (73, 0, 3), (1250, 0, 0)];
+/// When whoever the scripts placed in this phase goes, 0.7 s before the reset list as recorded at Oryx: the client must
+/// have done it before its world restarts, or they stand in the new one (lab kf160rg: 0.2 s was too short 1 time in 4).
+pub const WIPE_TAKE_AWAY: u32 = WIPE_STEPS[1] - 7;
+/// The longest a wipe waits for that to go out, in deciseconds (ours).
+const WIPE_HOLD: u32 = 50;
+/// The reset list's repeat in [`WIPE_STEPS`]: goes out when everybody arrived, or after this many deciseconds more
+/// (ours; the 56578 client gives a wipe 120 s).
+const WIPE_REPEAT: usize = 2;
+const WIPE_ARRIVAL_DEADLINE: u32 = 600;
+/// `(deciseconds after the restart's tick, state)`. Six recorded raid wipes: state 1 with the wipe's incidents, 2 with
+/// the reset list, 3 with that list's repeat (1.8-3.2 s after the reset), 4 at 6.4-6.7 s, 0 at 7.0-7.5 s.
+pub const RESTART_STEPS: [(u32, u8); 5] = [(0, 1), (2, 2), (20, 3), (67, 4), (73, 0)];
 
 /// A wipe's world restart as the membership carries it. The client throws away every row list whose generation is not
 /// this epoch, so a reset list without it leaves the old world standing.
@@ -6670,6 +6740,8 @@ pub struct WorldRestart {
     pub tick: u32,
     /// `(slice set, spawn name)`: the area the party starts again in.
     pub area: Option<(u32, u32)>,
+    /// One member's area request: 2 = go, 3 = you may come out, 0 = none. Each member's own (see [`Self::next_after`]).
+    pub request: u8,
 }
 
 impl WorldRestart {
@@ -6677,27 +6749,21 @@ impl WorldRestart {
         RESTART_STEPS[self.step].1
     }
 
-    /// `(request state, slice set, spawn name)`; at the first step still the last restart's, if there was one.
-    pub fn slice(&self) -> Option<(u8, u32, u32)> {
-        self.area.map(|(set, name)| (RESTART_STEPS[self.step].2, set, name))
-    }
-
     /// What a member that was last sent `sent` is told next. A membership goes out less often than the steps change, and
-    /// a client that misses one never gets its player back: so none is left out, and the request only moves on once this
-    /// member's client has taken it up (`taken` = the request it last reported).
-    pub fn next_after(self, sent: Option<WorldRestart>, taken: u8) -> WorldRestart {
-        let step = match sent.filter(|s| s.epoch == self.epoch) {
-            None => 0,
-            Some(s) if s.step >= self.step => s.step,
-            Some(s) if s.step == 1 && self.area.is_some() && taken != self.epoch => 1,
-            Some(s) => s.step + 1,
+    /// a client that misses one never gets its player back: so none is left out.
+    ///
+    /// The request is a handshake with that member's client, which reports the request it took up (`taken`) and its own
+    /// teleport state (`busy`, 0 = none). It waits for the 3 in its black loading screen, and stays in it until the
+    /// request is gone again (56578 `0x41CA80`: both states 0). King's Fall recorded: 2, 3 after 1.1 s, 0 after 2 s.
+    pub fn next_after(self, sent: Option<WorldRestart>, taken: u8, busy: u8) -> WorldRestart {
+        let Some(s) = sent.filter(|s| s.epoch == self.epoch) else { return WorldRestart { step: 0, request: 0, ..self } };
+        let request = match s.request {
+            _ if s.step == 0 => if self.area.is_some() && self.step > 0 { 2 } else { 0 },
+            2 if taken == self.epoch => 3,
+            3 if busy == 0 => 0,
+            same => same,
         };
-        WorldRestart { step, ..self }
-    }
-
-    /// For somebody who joins: a restart that is over asks nothing of them.
-    pub fn for_joiner(self) -> WorldRestart {
-        WorldRestart { step: if self.state() == 0 { RESTART_STEPS.len() - 1 } else { self.step }, ..self }
+        WorldRestart { step: self.step.min(s.step + 1).max(s.step), request, ..self }
     }
 }
 
@@ -10458,7 +10524,7 @@ pub(crate) mod tests {
             report(&shared, &mut b, k[0], died, t);
             b.run.as_mut().unwrap().phase_region = Some(phase);
             let start = b.rows.tick(t);
-            b.wipe = Some(Wipe { start: start.saturating_sub(WIPE_STEPS[WIPE_STEPS.len() - 1]), step: WIPE_STEPS.len() - 1 });
+            b.wipe = Some(Wipe { start: start.saturating_sub(WIPE_STEPS[WIPE_STEPS.len() - 1]), step: WIPE_STEPS.len() - 1, held: 0 });
             b.wipe_due(t);
             assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe));
             let sent = areas_sent(&shared).len();
@@ -11784,6 +11850,8 @@ pub(crate) mod tests {
         out: Vec<Out>,
         seen_frames: usize,
         group: u32,
+        /// The players' games finish the restart's area change at once.
+        arrive: bool,
     }
 
     impl WipeRig {
@@ -11817,7 +11885,7 @@ pub(crate) mod tests {
                 Row { has_a: true, has_b: false, a: Some((crate::row_encoders::TAG_PLAYER_BUNDLE, vec![0x55; 0x78])), b: None },
             );
             b.apply(SidecarMsg::HardWipeArmed { armed: true }, t);
-            let mut rig = Self { b, t, out: Vec::new(), seen_frames: 0, group };
+            let mut rig = Self { b, t, out: Vec::new(), seen_frames: 0, group, arrive: true };
             rig.step(0.5, shared); // the rows above go out; start from a quiet table
             rig.out.clear();
             rig
@@ -11833,6 +11901,10 @@ pub(crate) mod tests {
             let end = self.t + Duration::from_secs_f32(secs);
             while self.t < end {
                 self.t += Duration::from_millis(100);
+                if self.arrive && self.b.wipe.is_some_and(|w| w.step > 0) {
+                    let all: Vec<_> = self.b.present().map(player_key_bytes).collect();
+                    self.b.restart_arrivals.extend(all);
+                }
                 let frame = self.b.sensor_due(self.t);
                 let tick = self.b.rows.tick(self.t);
                 let s = shared.lock().unwrap();
@@ -11918,7 +11990,7 @@ pub(crate) mod tests {
         let (t0, host_counter) = (rig.tick(), (HOST & 0xFFFF) as u32);
         rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
         let s = t0 + WIPE_ROW_DELAY;
-        assert_eq!(rig.b.wipe, Some(Wipe { start: s, step: 0 }));
+        assert_eq!(rig.b.wipe, Some(Wipe { start: s, step: 0, held: 0 }));
         rig.step(14.0, &shared);
 
         // The membership's restart: the reset list's generation, and back to normal play.
@@ -11926,17 +11998,16 @@ pub(crate) mod tests {
         assert_eq!((r.epoch, r.state(), r.tick), (gen0 + 1, 3, s + 70));
 
         // A member polled too late gets every step all the same, one membership each, once its client took the area up.
-        let done = WorldRestart { step: RESTART_STEPS.len() - 1, area: Some((120, 7)), ..r };
+        let done = WorldRestart { step: 4, area: Some((120, 7)), request: 0, ..r };
         let mut sent = Some(WorldRestart { epoch: r.epoch - 1, ..done });
         let mut told = Vec::new();
-        for taken in [0, 0, 0, r.epoch, r.epoch, r.epoch, r.epoch, r.epoch, r.epoch] {
-            sent = Some(done.next_after(sent, taken));
-            told.push(sent.map(|t| (t.state(), t.slice().map(|s| s.0))).unwrap());
+        for (taken, busy) in [(0, 0), (0, 0), (0, 0), (r.epoch, 1), (r.epoch, 3), (r.epoch, 0), (r.epoch, 0)] {
+            sent = Some(done.next_after(sent, taken, busy));
+            told.push(sent.map(|t| (t.state(), t.request)).unwrap());
         }
-        assert_eq!(told, [(1, Some(0)), (2, Some(2)), (2, Some(2)), (2, Some(3)), (3, Some(3)), (4, Some(3)), (0, Some(3)), (0, Some(0)), (0, Some(0))]);
-        // Somebody who joins after it is asked nothing, now or later.
-        let late = WorldRestart { step: 5, ..done };
-        assert_eq!(late.next_after(Some(late.for_joiner()), 0).slice(), Some((0, 120, 7)));
+        assert_eq!(told, [(1, 0), (2, 2), (3, 2), (4, 3), (0, 3), (0, 0), (0, 0)]);
+        // Somebody who joined after it is asked nothing.
+        assert_eq!(done.next_after(Some(done), 0, 0), done);
 
         // The incidents: 3026 then 3732 in one tick at start + 70, 370 at start + 96; one counter, +1 each.
         let inc = rig.incidents();
@@ -11982,7 +12053,7 @@ pub(crate) mod tests {
         let r = rig.b.world_restart().unwrap();
         assert_eq!((r.epoch, r.state()), (gen0 + 1, 0));
         let mut m = crate::messages::ReplicateMembership { image: vec![0; crate::messages::ReplicateMembership::STRUCT_SIZE] };
-        m.set_world_restart(&WorldRestart { step: 1, area: Some((120, 7)), ..r }, true).unwrap();
+        m.set_world_restart(&WorldRestart { step: 1, area: Some((120, 7)), request: 2, ..r }, true).unwrap();
         assert_eq!((&m.image[0x5008..0x500A], le(&m.image, 0x500C)), (&[gen0 + 1, 2][..], s + 70));
         assert_eq!((m.slice_request(), m.image[0x5014]), (Some((2, 120)), gen0 + 1));
         rig.step(3.0, &shared);
@@ -12214,6 +12285,98 @@ pub(crate) mod tests {
         assert!(rig.b.wipe.is_some_and(|w| w.step == 4));
         rig.b.on_client_message(&incident(2014, None), 165, HOST, rig.t); // a new joiner's initial spawn
         assert!(rig.b.wipe.is_some(), "only 566 / 3615 are a respawn");
+    }
+
+    #[test]
+    fn the_reset_lists_repeat_waits_for_the_arrival_and_the_rest_keeps_its_distance() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        for (late, arrives) in [(0, true), (40, true), (WIPE_ARRIVAL_DEADLINE, false)] {
+            let mut rig = WipeRig::new(&shared, true);
+        rig.arrive = false;
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            rig.step(0.1 * (WIPE_ROW_DELAY + 74) as f32, &shared);
+            rig.b.restart.as_mut().expect("the restart").area = Some((120, 7));
+            rig.out.clear();
+            rig.step(0.1 * late as f32 + if late == 0 { 0.0 } else { 1.3 }, &shared);
+            if arrives {
+                assert!(rig.frames().iter().all(|f| !f.3), "no repeat into a game that is changing areas");
+                assert_eq!(rig.b.world_restart().unwrap().state(), 2);
+                rig.b.restart_arrived(rig.b.world_restart().unwrap().epoch.wrapping_add(1));
+                assert!(rig.b.restart_arrivals.is_empty(), "another restart's arrival");
+                rig.b.restart_arrived(rig.b.world_restart().unwrap().epoch);
+            }
+            rig.step(0.8 + if late == 0 { 1.3 } else { 0.0 }, &shared);
+            let full: Vec<u32> = rig.frames().iter().filter(|f| f.3).map(|f| f.0).collect();
+            assert_eq!(full.len(), 1, "one repeat, {late} late");
+            assert_eq!(rig.b.world_restart().unwrap().state(), 3);
+            rig.step(1.0, &shared);
+            let three = rig.frames().iter().find(|f| f.4 == Some(3)).expect("the lifetime 3").0;
+            assert!((8..=11).contains(&(three - full[0])), "{} after the repeat", three - full[0]);
+        }
+    }
+
+    #[test]
+    fn a_wipe_takes_the_phases_enemies_away_and_then_lists_them_as_never_placed() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.encoders.set_squad_generation(true);
+        let boss = || SidecarMsg::Rows {
+            changes: vec![
+                change("squad", 9, 1, serde_json::json!({"wave": 1, "bodies": 1, "cells": [1]})),
+                change("actor", 10, 2, serde_json::json!({"placed": true, "incarnation": 1})),
+            ],
+        };
+        // The squad's generation and bodies, the member's incarnation and whether it stands; None is the client's default.
+        let rows = |b: &ScriptBridge| {
+            let image = |kind| b.rows.rows().find(|(k, _)| k.kind == kind && matches!(k.index, 9 | 10)).and_then(|(_, r)| r.a.clone()).map(|(_, i)| i);
+            (image(1).map(|i| (le(&i, 0x44), i[0x30])), image(2).map(|i| (le(&i, 0), i[6])))
+        };
+        rig.b.apply(boss(), rig.t);
+        let (Some((g, 1)), Some((m, 1))) = rows(&rig.b) else { panic!("placed: {:?}", rows(&rig.b)) };
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        let start = rig.b.wipe.map(|w| w.start).unwrap();
+        while rig.tick() < start + WIPE_TAKE_AWAY {
+            rig.step(0.1, &shared);
+        }
+        assert_eq!(rows(&rig.b), (Some((g + 1, 0)), Some((m + 1, 0))), "gone while the old world stands");
+        rig.b.apply(boss(), rig.t);
+        assert_eq!(rows(&rig.b).0, Some((g + 1, 0)), "the old scripts place nobody any more");
+        rig.step(0.5, &shared);
+        assert_eq!(rows(&rig.b).0, Some((g + 1, 0)), "still the same removal when the restart begins");
+        rig.step(0.4, &shared);
+        assert_eq!(rows(&rig.b), (None, None), "never placed, in the list the new world is built from");
+        rig.step(2.5, &shared);
+        rig.b.apply(boss(), rig.t);
+        assert!(matches!(rows(&rig.b), (Some((_, 1)), Some((_, 1)))), "started again they are placed");
+    }
+
+    #[test]
+    fn a_wipe_waits_until_the_removal_of_its_enemies_went_out() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        // (how long a frame is being encoded, whether the wipe can wait that long)
+        for (busy, waits) in [(2.0, true), (20.0, false)] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.seen_frames = shared.lock().unwrap().frames.len();
+            rig.b.encoders.set_squad_generation(true);
+            rig.b.apply(SidecarMsg::Rows { changes: vec![change("squad", 9, 1, serde_json::json!({"wave": 1, "bodies": 1, "cells": [1]}))] }, rig.t);
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            rig.step(0.1 * (WIPE_ROW_DELAY + WIPE_TAKE_AWAY - 5) as f32, &shared);
+            let gen = rig.b.rows.generation();
+            rig.b.in_flight = Some(FramePlan { gen, full: false, init: false, authority: None, entries: vec![] });
+            rig.step(busy, &shared);
+            assert_eq!(rig.b.wipe.is_some_and(|w| w.step == 0), waits, "busy for {busy} s");
+            if !waits {
+                continue;
+            }
+            rig.b.in_flight = None;
+            rig.step(0.1, &shared);
+            let (sent, key) = (rig.tick(), *rig.b.phase_enemies.first().unwrap());
+            assert!(!rig.b.rows.is_dirty(&key), "the removal went out");
+            while rig.b.rows.generation() == gen {
+                rig.step(0.1, &shared);
+            }
+            assert!(rig.tick() - sent >= 6, "the reset list {} deciseconds after it", rig.tick() - sent);
+        }
     }
 
     #[test]

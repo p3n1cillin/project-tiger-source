@@ -439,6 +439,14 @@ impl ScriptHandle {
         self.with(|s| s.bridge.world_restart())
     }
 
+    /// See [`ScriptBridge::restart_arrived`].
+    pub fn restart_arrived(&self, epoch: u8) {
+        self.with(|s| {
+            s.bridge.set_reporter(s.players.get(&self.member).copied());
+            s.bridge.restart_arrived(epoch);
+        });
+    }
+
     /// See [`ScriptBridge::client_sensed`]: any member's udt 6.
     pub fn client_sensed(&self, now: Instant) {
         self.with(|s| s.bridge.client_sensed_by(s.players.get(&self.member).copied(), now));

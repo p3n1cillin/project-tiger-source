@@ -343,6 +343,11 @@ impl RowTable {
         self.full_delivered
     }
 
+    /// Whether `key` waits for the next delta.
+    pub fn is_dirty(&self, key: &RowKey) -> bool {
+        self.dirty.contains(key)
+    }
+
     /// Rows waiting for the next delta.
     pub fn dirty_len(&self) -> usize {
         self.dirty.len()

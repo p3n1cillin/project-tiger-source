@@ -887,6 +887,8 @@ pub struct ActivityInstance {
     membership_dirty: bool,
     /// The wipe's world restart the last membership carried.
     restart_sent: Option<crate::script_bridge::WorldRestart>,
+    /// The client's last [`ReplicateMembership::CLIENT_TELEPORT_STATE`].
+    teleport_state: u8,
     /// The client's answer to the last slice-set request ([`ReplicateMembership::MEMBER_REQUEST_TOKEN`]).
     request_token: u8,
     /// ⭐ The membership update number at image `+0x00` (the client's `MEM-%d`). The client's
@@ -1227,6 +1229,7 @@ impl ActivityInstance {
             held_step: None,
             membership_dirty: false,
             restart_sent: None,
+            teleport_state: 0,
             request_token: 0,
             membership_update: 1,
             group: None, // MP(H)
@@ -1648,6 +1651,16 @@ impl ActivityInstance {
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
             self.track_current_slice(struct_image);
             self.follow_slice_target(struct_image, now);
+            let busy = struct_image.get(ReplicateMembership::CLIENT_TELEPORT_STATE).copied().unwrap_or(0);
+            if busy != self.teleport_state {
+                tracing::info!("the client's teleport state: {} -> {busy}", self.teleport_state);
+                self.teleport_state = busy;
+                if let Some(r) = self.restart_sent.filter(|r| busy == 0 && r.request != 0) {
+                    if let Some(b) = self.script_bridge.as_mut() {
+                        b.restart_arrived(r.epoch);
+                    }
+                }
+            }
             let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
             if token != self.request_token {
                 tracing::info!("the client took up slice-set request {token}; its place in the membership says so");
@@ -2724,7 +2737,7 @@ impl ActivityInstance {
                     // ⭐⭐ Built by [`Self::build_membership`], which is ALSO what the `udt 17`
                     // refresh arm below calls. Do not apply a membership field here - the refresh
                     // rebuilds this object 0.37 s later and would zero it. See that function.
-                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.for_joiner());
+                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart());
                     if let Some(m) = self.build_membership(struct_image) {
                         self.published_membership = true;
                         out.push(AhPush::new(recipient, AhMessage::ReplicateMembership(m)));
@@ -3161,7 +3174,7 @@ impl ActivityInstance {
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
             self.membership_dirty = true;
         }
-        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token));
+        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state));
         if restart != self.restart_sent {
             self.restart_sent = restart;
             self.membership_dirty = true;

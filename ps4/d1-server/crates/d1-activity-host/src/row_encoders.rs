@@ -375,27 +375,6 @@ impl SquadWire {
         (self.asked, self.objective, self.cells, self.placed_at) = (asked, p.objective, p.cells, p.placed_at);
         (self.wave, self.killed) = (self.wave.max(p.wave), self.killed.max(p.killed));
     }
-
-    /// The scripts put the squad back to where it started (a hard wipe): a generation that takes away who stands, and
-    /// their counts start over. The client's own default would leave them standing (its `+0x74` is -1).
-    fn clear(&mut self) {
-        if !self.empty {
-            (self.generation, self.policy, self.empty) = (self.generation.wrapping_add(1), 0, true);
-        }
-        (self.asked, self.cells, self.objective) = (0, Vec::new(), None);
-        (self.wave, self.placed_at, self.killed) = (0, None, 0);
-    }
-
-    fn cleared_row(&self) -> Row {
-        let mut image = squad_default();
-        put_u32(&mut image, 0x2C, 1); // one count, of nobody: without one the client takes the content's own
-        put_u32(&mut image, 0x44, self.generation);
-        put_u32(&mut image, 0x60, self.binding);
-        put_u32(&mut image, 0x68, u32::MAX);
-        put_u32(&mut image, 0x6C, u32::MAX);
-        image[0x74] = self.policy as u8;
-        Row { has_a: true, has_b: false, a: Some((TAG_SQUAD, image)), b: None }
-    }
 }
 
 /// A named member's incarnation, as the client counts it. A new value at `+0` puts the unit it has away by `+4` (0 erases,
@@ -425,19 +404,6 @@ impl ActorWire {
             next(self, 0, true);
         }
         (self.incarnation, self.killed) = (incarnation, self.killed.max(killed));
-    }
-
-    /// As [`SquadWire::clear`]. The scripts' incarnations are 1 and up: 0 lets the next placement be a new one.
-    fn clear(&mut self) {
-        self.step(false, self.incarnation, self.killed);
-        (self.incarnation, self.killed) = (0, 0);
-    }
-
-    fn cleared_row(&self) -> Row {
-        let mut image = actor_default();
-        put_u32(&mut image, 0, self.generation);
-        (image[4], image[6]) = (self.policy as u8, 0);
-        Row { has_a: true, has_b: false, a: Some((TAG_ACTOR, image)), b: None }
     }
 }
 
@@ -1380,17 +1346,31 @@ impl RowEncoders {
         self.object_timers.clear();
     }
 
-    /// A row the scripts put back to where it started (a hard wipe). A squad or a named member they had placed goes out
-    /// as the value returned, which takes it away; any other row as the client's default.
-    pub fn forget(&mut self, key: &RowKey) -> Option<Row> {
-        self.objects_up.remove(key);
-        if let Some(w) = self.squads.get_mut(key) {
-            w.clear();
-            return Some(w.cleared_row());
+    /// The row that takes away who stands of a squad or a named member the scripts placed, just before a wipe starts the
+    /// world again. The client's own default would leave them.
+    pub fn take_away(&mut self, key: &RowKey) -> Option<Row> {
+        if let Some(w) = self.squads.get(key).filter(|w| !w.empty) {
+            let mut image = squad_default();
+            put_u32(&mut image, 0x2C, 1); // one count, of nobody: without one the client takes the content's own
+            put_u32(&mut image, 0x44, w.generation.wrapping_add(1));
+            put_u32(&mut image, 0x60, w.binding);
+            put_u32(&mut image, 0x68, u32::MAX);
+            put_u32(&mut image, 0x6C, u32::MAX);
+            image[0x74] = 0;
+            return Some(Row { has_a: true, has_b: false, a: Some((TAG_SQUAD, image)), b: None });
         }
-        let w = self.actors.get_mut(key)?;
-        w.clear();
-        Some(w.cleared_row())
+        let w = self.actors.get(key).filter(|w| w.up)?;
+        let mut image = actor_default();
+        put_u32(&mut image, 0, w.generation.wrapping_add(1));
+        (image[4], image[6]) = (0, 0);
+        Some(Row { has_a: true, has_b: false, a: Some((TAG_ACTOR, image)), b: None })
+    }
+
+    /// A row the scripts put back to where it started (a hard wipe): what is made of it next counts from the start.
+    pub fn forget(&mut self, key: &RowKey) {
+        self.squads.remove(key);
+        self.actors.remove(key);
+        self.objects_up.remove(key);
     }
 
     /// A squad row as it last went out; `None` for a squad never placed (or without `squad_generation`).
@@ -1526,9 +1506,9 @@ impl RowEncoders {
                     || state.get("bodies").and_then(Value::as_i64).is_some_and(|n| n > 0)
                     || roster.as_ref().is_some_and(|r| r.iter().any(|n| *n > 0))
                     || state.get("placedAt").is_some_and(|p| !p.is_null());
-                if let Some(w) = self.squads.get_mut(&key).filter(|_| !placed) {
-                    w.clear();
-                    return Encoded::Row(w.cleared_row());
+                if !placed {
+                    // The row goes back to a value of generation 0, so the next placement counts from the start.
+                    self.squads.remove(&key);
                 }
                 if !placed && squad_unplaced_explicit() {
                     // The live host sent every squad explicitly, an unplaced one too (A Guardian
@@ -1951,11 +1931,7 @@ impl RowEncoders {
                 if self.squad_generation && (placed || self.actors.contains_key(&key)) {
                     let killed = state.get("kill").and_then(|k| k.get("epoch")).and_then(Value::as_u64).unwrap_or(0);
                     let w = self.actors.entry(key).or_insert(ActorWire { generation: incarnation, policy: 0, up: placed, incarnation, killed });
-                    if !placed && killed < w.killed {
-                        w.clear(); // back to where it started: the kills are gone too
-                    } else {
-                        w.step(placed, incarnation, killed);
-                    }
+                    w.step(placed, incarnation, killed);
                     wire = Some(*w);
                 }
                 if !placed && wire.is_none() {
@@ -2840,18 +2816,9 @@ mod squad_generation_tests {
         assert!(e.squad_wire(&KEY).unwrap().empty);
         assert_eq!(sent(&mut e, squad(0, [2, 1], 120, 1, 5)), (5, 0, 2, vec![2, 1]), "placed after the kill");
         assert_eq!(sent(&mut e, squad(1, [2, 1], 150, 1, 5)), (6, 0, 2, vec![2, 1]), "a new wave");
-        // Put back to where it started (a hard wipe): who stands is taken away, and the script's counts start over.
-        assert_eq!(sent(&mut e, json!({"wave": 0, "bodies": 0})), (7, 0, 2, vec![0]));
-        assert_eq!(sent(&mut e, json!({"wave": 0, "bodies": 0})), (7, 0, 2, vec![0]), "once");
-        assert_eq!(sent(&mut e, squad(0, [2, 1], 200, 0, 4)), (8, 0, 3, vec![2, 1]));
-        assert_eq!(sent(&mut e, squad(0, [2, 1], 200, 1, 4)), (9, 1, 3, vec![0, 0]), "a kill after the wipe still is one");
-        // The same for a row the runtime clears without a state.
-        let Some(Row { a: Some((_, i)), .. }) = e.forget(&KEY) else { panic!("placed once: never the client's default") };
-        assert_eq!((u32_at(&i, 0x44), i[0x74], u32_at(&i, 0x2C), i[0x30]), (Some(9), 1, Some(1), 0), "dead already");
-        assert_eq!(sent(&mut e, squad(0, [2, 1], 300, 0, 4)).0, 10);
-        let Some(Row { a: Some((_, i)), .. }) = e.forget(&KEY) else { panic!("placed") };
-        assert_eq!((u32_at(&i, 0x44), i[0x74]), (Some(11), 0), "taken away");
-        assert_eq!(e.forget(&RowKey { index: 99, ..KEY }), None, "never placed: the client's own default");
+        // Back to the client's default (a phase set up anew): the next placement counts from the start.
+        assert!(matches!(e.encode(KEY, "squad", &json!({"wave": 0, "bodies": 0}), None, CTX, &map), Encoded::Row(Row { a: None, .. })));
+        assert_eq!(sent(&mut e, squad(0, [2, 1], 200, 0, 4)), (1, 0, 1, vec![2, 1]));
     }
 
     /// The rows of a carrier's trip as the live host sent them: the squad and its named member carried, let go, and the
@@ -2962,14 +2929,6 @@ mod squad_generation_tests {
         assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 2, "kill": {"epoch": 1}})), Some((5, 1, 0, 0)), "killed");
         assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 2, "kill": {"epoch": 1}})), Some((5, 1, 0, 0)), "and stays so");
         assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 3, "kill": {"epoch": 1}})), Some((6, 0, 1, 0)));
-        // A hard wipe takes away a boss that stands, and brings back one that was killed.
-        let gone = |r: Option<Row>| r.and_then(|r| r.a).map(|(_, i)| (u32_at(&i, 0).unwrap(), i[4] as i8, i[6]));
-        assert_eq!(gone(e.forget(&key)), Some((7, 0, 0)));
-        assert_eq!(e.actor_incarnation(&key, 7), None);
-        assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 1})), Some((8, 0, 1, 0)));
-        assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 1, "kill": {"epoch": 1}})), Some((9, 1, 0, 0)));
-        assert_eq!(sent(&mut e, json!({"placed": false, "incarnation": 1})), Some((9, 1, 0, 0)));
-        assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 1})), Some((10, 0, 1, 0)));
         e.set_squad_generation(false);
         let mut e = RowEncoders::new();
         e.set_squad_generation(false);
