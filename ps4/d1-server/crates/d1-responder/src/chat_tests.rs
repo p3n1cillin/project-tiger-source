@@ -200,6 +200,7 @@ fn ordinary_sentences_are_not_taken_for_threats() {
 #[test]
 fn an_order_to_the_reader_is_refused_wherever_it_stands() {
     for text in [
+        "why dont you kill yourself", "why don't you just go die", "Why don't you go die", "i hope you kill yourself", "can you end your life pls",
         "kill yourself noob", "dude kill yourself", "lol. kill yourself", "lol kill yourself and leave", "hang yourself idiot",
         "@bob go die", "noob just end your life", "bring dich um du opfer", "geh sterben du noob", "häng dich auf du lappen",
         "suicide toi sale noob", "va te pendre connard", "mátate idiota", "suicídate ya", "muérete basura", "vai te matar lixo",
