@@ -46,7 +46,7 @@ in this repository. The settings generator is project code derived from the nati
 
 - [BullShcript](https://github.com/Blam-Network/tiger/tree/main/packages/bullshcript) (MIT, Blam
   Network; `"license": "MIT"` in its `package.json`), the BungieScript compiler and VM by Codie.
-  An unchanged copy of its source (tiger `82c57cb`) is in
+  A copy of its source (tiger `82c57cb`) is in
   `tools/script-host/third_party/tiger`, because that repository is no longer public; `D1_TIGER_DIR` or
   `D1_BULLSHCRIPT_DIR` names another built checkout. The sidecar's
   native-type to row-type table was derived from BullShcript's MIT TU0 test tables, and its

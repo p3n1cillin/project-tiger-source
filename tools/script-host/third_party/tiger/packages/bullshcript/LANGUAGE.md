@@ -347,7 +347,7 @@ The same goes for every other script a class uses: a member declared with a scri
 
 ## Compiling and editor support
 
-To compile scripts or set up syntax highlighting, see the [README](README.md).
+To compile scripts or set up syntax highlighting, see the README.
 
 ## What Bungie's source looks like
 
