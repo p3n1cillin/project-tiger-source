@@ -28,7 +28,8 @@ export function createView3d(host, { drop }) {
   host.append(names);
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x101318);
-  scene.add(new THREE.HemisphereLight(0xdde6ff, 0x30281c, 1.3));
+  const sky = new THREE.HemisphereLight(0xdde6ff, 0x30281c, 1.3);
+  scene.add(sky);
   const sun = new THREE.DirectionalLight(0xffffff, 0.9);
   sun.position.set(1, 0.5, 2);
   scene.add(sun);
@@ -277,7 +278,11 @@ export function createView3d(host, { drop }) {
   function aim() {
     const player = app.state.player?.p;
     if (view.mode === "follow" && player) view.target.set(...player);
-    if (view.mode === "walk" && player) {
+    // Indoors and from eye height most faces are turned from the sun: more light there, also from below.
+    const eye = view.mode === "walk";
+    sky.intensity = eye ? 2.4 : 1.3;
+    sky.groundColor.set(eye ? 0x8a8070 : 0x30281c);
+    if (eye && player) {
       camera.position.set(player[0], player[1], player[2] + EYE);
       camera.lookAt(camera.position.clone().sub(direction()));
       return;

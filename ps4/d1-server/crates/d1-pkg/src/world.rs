@@ -362,6 +362,15 @@ struct Builder<'a, T> {
     seen: HashSet<(usize, [u32; 12])>,
 }
 
+/// Many materials keep masks in their first sRGB texture (each channel means something else to the shader, which
+/// takes the colour from constants): seen as purple, orange or acid green. A surface's own colour is muted, or an
+/// earthy red to yellow; anything else is drawn neutral.
+fn is_colour([r, g, b]: [u8; 3]) -> bool {
+    let (max, min) = (u32::from(r.max(g).max(b)), u32::from(r.min(g).min(b)));
+    let limit = if r >= g && g >= b { 75 } else { 35 };
+    (max - min) * 100 <= max * limit
+}
+
 /// Mean colour (sRGB) of block-compressed or RGBA8 texture data. Block order does not matter for a mean,
 /// so the data needs no detiling; all-zero blocks (padding) are left out.
 pub fn average(data_format: u16, data: &[u8]) -> Option<[u8; 3]> {
@@ -401,7 +410,8 @@ pub fn average(data_format: u16, data: &[u8]) -> Option<[u8; 3]> {
     (n > 0).then(|| std::array::from_fn(|k| (sum[k] / n) as u8))
 }
 
-const STATIC_GREY: [u8; 3] = [128, 128, 128];
+// Neutral grey-browns, where a material has no colour of its own to read.
+const STATIC_GREY: [u8; 3] = [116, 108, 100];
 const TERRAIN_GREY: [u8; 3] = [128, 116, 100];
 
 impl<T: Tags> Builder<'_, T> {
@@ -456,6 +466,7 @@ impl<T: Tags> Builder<'_, T> {
             }
             break;
         }
+        let found = found.filter(|&c| is_colour(c));
         match found {
             Some(_) => self.stats.materials_from_texture += 1,
             None => self.stats.materials_grey += 1,
@@ -848,6 +859,16 @@ pub fn build(tags: &mut impl Tags, placed: &Placed) -> (Scene, Stats) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn mask_colours_are_not_drawn() {
+        for mask in [[205, 72, 0], [165, 127, 3], [143, 80, 219], [121, 139, 58]] {
+            assert!(!super::is_colour(mask), "{mask:?}");
+        }
+        for natural in [[160, 90, 55], [87, 89, 86], [125, 135, 150]] {
+            assert!(super::is_colour(natural), "{natural:?}");
+        }
+    }
+
     use super::*;
     use crate::glb;
 
@@ -886,7 +907,7 @@ mod tests {
         w.iter().flat_map(|w| w.to_le_bytes()).collect()
     }
 
-    /// One triangle, placed twice (scaled by 2 and 4), with a red BC1 texture.
+    /// One triangle, placed twice (scaled by 2 and 4), with a brick-red BC1 texture.
     fn made_up() -> (Fake, Placed) {
         let mut t = HashMap::new();
         let mut map = vec![0; 0x90];
@@ -928,7 +949,7 @@ mod tests {
         let mut texture = vec![0; 0x30];
         put(&mut texture, 6, &((9u16 << 10) | (35 << 4)).to_le_bytes());
         t.insert(8, (texture, 80));
-        t.insert(80, (shorts(&[0xF800u16 as i16, 0xF800u16 as i16, 0, 0]), 0));
+        t.insert(80, (shorts(&[0x9AC6u16 as i16, 0x9AC6u16 as i16, 0, 0]), 0));
         let placed = Placed {
             statics: BTreeMap::from([(1, BTreeSet::from([8]))]),
             terrains: BTreeMap::new(),
@@ -979,7 +1000,7 @@ mod tests {
             ),
             (2, 1, 0, 0)
         );
-        assert_eq!(scene.colours, vec![[252, 0, 0]]);
+        assert_eq!(scene.colours, vec![[156, 88, 48]]);
         let doc = check(&glb::write(&scene, false).unwrap());
         assert_eq!(doc["nodes"][2]["name"], "set_8");
         assert_eq!(doc["meshes"].as_array().unwrap().len(), 1);
