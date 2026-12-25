@@ -179,6 +179,7 @@ fn swearing_is_masked_and_slurs_and_threats_are_not_sent() {
 #[test]
 fn ordinary_sentences_are_not_taken_for_threats() {
     for text in [
+        "lets go die", "let's go die", "we go die here", "wanna go die together", "you kill yourself with that rocket every time",
         "let it go, die Hexe kommt", "let me go die in peace", "you will find it, i will find you a chest", "go and die again later", "the boss will go. die and retry",
         "wait for my super", "nice shot, do that again", "i always die at the jumping puzzle", "who has the relic", "we wiped on the last phase",
         "ich geh sterben, kurz warten", "cuidado, o boss vai te matar", "ele vai se matar caindo ali", "careful, the fall will kill you",
@@ -200,6 +201,7 @@ fn ordinary_sentences_are_not_taken_for_threats() {
 #[test]
 fn an_order_to_the_reader_is_refused_wherever_it_stands() {
     for text in [
+        "you kill yourself", "you hang yourself", "tu suicídate", "o mátate", "no kill yourself", "shut up and go die",
         "why dont you kill yourself", "why don't you just go die", "Why don't you go die", "i hope you kill yourself", "can you end your life pls",
         "kill yourself noob", "dude kill yourself", "lol. kill yourself", "lol kill yourself and leave", "hang yourself idiot",
         "@bob go die", "noob just end your life", "bring dich um du opfer", "geh sterben du noob", "häng dich auf du lappen",

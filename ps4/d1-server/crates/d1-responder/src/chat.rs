@@ -257,6 +257,12 @@ const DESCRIBES: &[&str] = &[
     "nie", // pl
 ];
 
+/// These alone in front of an imperative that ends the clause are the order itself ("you kill yourself", "tu suicídate").
+const ORDERS: &[&str] = &["you", "tu", "o", "no"];
+
+/// Players going down together: before "go die" only ("let's go die", "we go die here").
+const TOGETHER: &[&str] = &["lets", "s", "we", "wanna", "gotta", "to"];
+
 /// Does the line hold this refused phrase? Words of one phrase stand in one clause: "let it go, die" is not "go die".
 fn says(toks: &[Token], clauses: &[Vec<Token>], (imperative, phrase): &(bool, Vec<String>)) -> bool {
     if *imperative {
@@ -266,7 +272,13 @@ fn says(toks: &[Token], clauses: &[Vec<Token>], (imperative, phrase): &(bool, Ve
                 let rest = &clause[i..];
                 let here = rest[0].0 == joined
                     || (rest.len() >= phrase.len() && rest.iter().zip(phrase).all(|(t, p)| t.0 == *p));
-                here && !(i > 0 && DESCRIBES.contains(&clause[i - 1].0.as_str()))
+                let words = if rest[0].0 == joined { 1 } else { phrase.len() };
+                let described = i > 0 && {
+                    let before = clause[i - 1].0.as_str();
+                    let order = i == 1 && rest.len() == words && ORDERS.contains(&before);
+                    (DESCRIBES.contains(&before) && !order) || (joined == "godie" && TOGETHER.contains(&before))
+                };
+                here && !described
             })
         });
     }
