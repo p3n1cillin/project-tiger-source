@@ -2542,6 +2542,10 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         // sign-in past the client's investment timeout (lab run lg1: 34 s).
                                                                         let mut filled = Vec::new();
                                                                         for (i, (key, raw, name)) in items.into_iter().enumerate() {
+                                                                            if player_store::is_raw_element(key, &raw) {
+                                                                                warn!("      ⛔ inventory item {i}: {key:#018x} is not encoded; not served, the client would drop the connection");
+                                                                                continue;
+                                                                            }
                                                                             // A store item filled here is stored filled too, so the 801/802
                                                                             // handlers read the grid the client was served.
                                                                             let before = (name == "player store" && rewards::item_instance::grids_on_serve()).then(|| raw.clone());
@@ -2978,8 +2982,8 @@ fn inspect_summary(chr: &[u8], items: usize) -> String {
     )
 }
 
-/// The stored elements an inspect may send: an empty one fails the client's whole answer (pony, #1371), so it
-/// is dropped here and its slot is blanked like any other unsent item.
+/// The stored elements an inspect may send: an empty one fails the client's whole answer (pony, #1371), and an
+/// element that is not encoded ends the connection, so both are dropped here and the slot is blanked like any other unsent item.
 fn inspect_sendable(stored: Vec<(u64, Vec<u8>)>) -> Vec<(u64, Vec<u8>)> {
     stored
         .into_iter()
@@ -2987,7 +2991,11 @@ fn inspect_sendable(stored: Vec<(u64, Vec<u8>)>) -> Vec<(u64, Vec<u8>)> {
             if e.is_empty() {
                 warn!("      ⛔ INSPECT: stored item {soid:#018x} is empty; not sent, its slot is blanked");
             }
-            !e.is_empty()
+            let raw = player_store::is_raw_element(*soid, e);
+            if raw {
+                warn!("      ⛔ INSPECT: stored item {soid:#018x} is not encoded; not sent, its slot is blanked");
+            }
+            !e.is_empty() && !raw
         })
         .collect()
 }
@@ -3422,7 +3430,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_STORE_PLAYER", "local", "💾 the player name the identity is filed under (the first player gets the D1_*_SOID knobs)"),
     ("D1_STORE_SAVE_SECS", "300", "💾 the periodic save (important events save at once)"),
     ("D1_CREATE_IF_NEW", "<unset>", "💾 with D1_STORE=1 and a non-zero D1_CHARACTER_SOID: creation is offered only while the record has no created Guardian; the 501 returns D1_CHARACTER_SOID and marks it created (saved at once); later sign-ons serve it and never offer creation or rewrite its creation record. Unset, empty and 0 are off. D1_STORE_CONTROL `start-over` removes the characters so creation is offered again"),
-    ("D1_STORE_CONTROL", "<unset>", "💾 a command file the store polls: activity N | xp N | complete N | checkpoint N STEP | checkpoint N - | lockout N ENCOUNTER week=W | grant CHARACTER HASH OUTCOME (D1_REWARDS=1) | handoff CHARACTER N | completed CHARACTER HASH [aside] | started CHARACTER HASH | ended CHARACTER HASH | reputation NAME N | give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) | objective ITEM_HASH SLOT VALUE (a held bounty's or quest step's count, pushed with its item) | start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) | unlock +N -N; the store writes <file>.state.json back"),
+    ("D1_STORE_CONTROL", "<unset>", "💾 a command file the store polls: activity N | xp N | complete N | checkpoint N STEP | checkpoint N - | lockout N ENCOUNTER week=W | grant CHARACTER HASH OUTCOME (D1_REWARDS=1) | handoff CHARACTER N | completed CHARACTER HASH [aside] | started CHARACTER HASH | ended CHARACTER HASH | reputation NAME N | give ITEM_HASH [QTY] (an item into the inventory at no cost, delivered as a purchase is; needs D1_VENDOR_SALES) | transfer 0xINSTANCE to-vault|from-vault, or CONTENT and [QTY] for a stack (the same rules as the game's own move; needs D1_VENDOR_SALES) | objective ITEM_HASH SLOT VALUE (a held bounty's or quest step's count, pushed with its item) | start-over (D1_CREATE_IF_NEW: remove every character, offer creation again) | unlock +N -N; the store writes <file>.state.json back"),
     ("D1_KILL_XP", "<unset>", "XP per enemy kill, pushed at once to the character and its equipped items (grid.xp_share): the activity host writes a `kill CHARACTER [count=N]` line for each kill report of a PvE client (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL), the store pays N x this. Unset, empty or 0 = off; above 10000 is refused. 20 is a stand-in (kill.xp): the commonest amount of six live captures"),
     ("D1_ENEMY_DROPS", "<unset>", "1 = an enemy kill can leave an engram where the enemy died (44 Rare and 2 Legendary in 2,046 kills, counted in live sessions; at level 15 or below they are all Uncommon), and walking onto it puts it in the inventory: the activity host writes a `drop CHARACTER SERIAL ID` line for each kill of the player whose client reported it, the responder keeps a pending-loot record in the profile and gives the item on the 601 claim (needs D1_REWARDS, D1_STORE, D1_STORE_CONTROL, D1_VENDOR_ITEM_TEMPLATE, D1_PROFILE_PUSH_FILE; step-driven missions and patrol also need D1_AH_STEP_KILLS=1). Unclaimed drops are cleared at sign-on, and so is one picked up with no engram slot free (no Postmaster yet). all = lab only: every such kill drops a Rare engram. Unset/0 = off. The drop, the pickup and the decode were seen in the game with `all` on 24 Dec 2026 (56578, This PC)"),
     ("D1_BOUNTY_COUNTS", "0", "1 = a finished Crucible match counts on the held bounties that ask for it (#1228: wins for Live Fire Exercise and Making an Impact, Trials matches for Trial Run); needs D1_STORE=1 and D1_REWARDS=1; Private Matches count too"),
@@ -7644,7 +7652,9 @@ mod character_lifecycle_dispatch_tests {
     #[test]
     fn inspect_skips_an_empty_stored_element_and_blanks_its_slot() {
         let (a, b) = (0xD100_0000_0000_0A01u64, 0xD100_0000_0000_0A02u64);
-        let stored = inspect_sendable(vec![(a, vec![1]), (b, vec![])]);
+        let mut raw = vec![0u8; rewards::item_instance::ELEMENT_BYTES];
+        raw[..8].copy_from_slice(&(b + 1).to_le_bytes());
+        let stored = inspect_sendable(vec![(a, vec![1]), (b, vec![]), (b + 1, raw)]);
         assert_eq!(stored, vec![(a, vec![1])]);
         let mut peer = vec![0u8; 2632];
         for i in 0..INSPECT_SLOTS {

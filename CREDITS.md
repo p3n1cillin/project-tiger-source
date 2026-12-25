@@ -96,6 +96,12 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - **The people behind [RPCS3 issue #12802](https://github.com/RPCS3/rpcs3/issues/12802)**. They
   showed Destiny reaching character select against private servers.
 
+## Destiny Item Manager
+
+TIM, the Tiger Item Manager (the item manager's `/tim/` page), is [Destiny Item Manager](https://github.com/DestinyItemManager/DIM)
+(MIT), made by its contributors, with a patch and our name on it; the answers it reads are built from your Guardian by
+`tools/item_manager/d1_platform.py`. Unofficial: the DIM project is not involved with it.
+
 ## Other games' revival servers (read for design)
 
 - **[PocketRelay](https://github.com/PocketRelay)**: [PocketRelay](https://github.com/PocketRelay/Server)
