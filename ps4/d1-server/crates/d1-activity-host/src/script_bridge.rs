@@ -6668,6 +6668,22 @@ pub struct WorldRestart {
     pub slice: Option<(u8, u32, u32)>,
 }
 
+impl WorldRestart {
+    /// What a member that was last sent `sent` is told next. A membership goes out less often than the states change, and
+    /// a client that misses one (seen with 4) never spawns its player again: so none is left out.
+    pub fn next_after(self, sent: Option<WorldRestart>) -> WorldRestart {
+        const ORDER: [u8; 5] = [1, 2, 3, 4, 0];
+        let at = |state| ORDER.iter().position(|s| *s == state).unwrap_or(ORDER.len() - 1);
+        let next = sent.filter(|s| s.epoch == self.epoch).map_or(0, |s| at(s.state) + 1);
+        if next >= at(self.state) {
+            return self;
+        }
+        let state = ORDER[next];
+        let slice = self.slice.filter(|_| state != 1).map(|(_, set, name)| (if state == 2 { 2 } else { 0 }, set, name));
+        WorldRestart { state, slice, ..self }
+    }
+}
+
 /// Deciseconds after the lifetime 3 by which the client's respawn must have come (10 s; the capture's
 /// was 4.6-4.8 s). LAB: ours.
 pub const WIPE_RESPAWN_DEADLINE: u32 = 100;
@@ -11891,6 +11907,14 @@ pub(crate) mod tests {
         // The membership's restart: the reset list's generation, and back to normal play.
         let r = rig.b.world_restart().expect("a wipe restarts the world");
         assert_eq!((r.epoch, r.state, r.tick), (gen0 + 1, 3, s + 70));
+
+        // A member polled too late gets every state all the same, one membership each; then nothing more.
+        let done = WorldRestart { state: 0, slice: Some((0, 120, 7)), ..r };
+        let mut sent = Some(WorldRestart { epoch: r.epoch - 1, ..done });
+        let told: Vec<_> = (0..6).map(|_| { sent = Some(done.next_after(sent)); sent.unwrap() }).collect();
+        assert_eq!(told.iter().map(|t| (t.state, t.slice.map(|s| s.0))).collect::<Vec<_>>(),
+            [(1, None), (2, Some(2)), (3, Some(0)), (4, Some(0)), (0, Some(0)), (0, Some(0))]);
+        assert_eq!(done.next_after(None).state, 1);
 
         // The incidents: 3026 then 3732 in one tick at start + 70, 370 at start + 96; one counter, +1 each.
         let inc = rig.incidents();
