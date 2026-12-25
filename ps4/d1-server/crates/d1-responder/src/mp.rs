@@ -445,6 +445,16 @@ async fn join_session(AxPath(id): AxPath<String>, headers: HeaderMap, body: Byte
     .unwrap_or_else(|| not_found("D1_MP is off".into()))
 }
 
+/// `DELETE /v1/sessions/{id}`: a game ends its own session before it joins another player's. Taken as its player
+/// leaving, so nobody ends a session under the others in it.
+async fn delete_session(AxPath(id): AxPath<String>) -> Response {
+    let who = seat().or_else(|| with(|s| s.sessions.session(&id).map(|x| x.owner.clone()))?);
+    match who {
+        Some(who) => leave_session(AxPath((id, who))).await,
+        None => not_found(format!("no session {id}")),
+    }
+}
+
 async fn leave_session(AxPath((id, npid)): AxPath<(String, String)>) -> Response {
     with(|s| match s.sessions.leave(&id, &npid) {
         Ok(ended) => {
@@ -709,6 +719,7 @@ pub fn add_routes<S: Clone + Send + Sync + 'static>(r: Router<S>) -> Router<S> {
     }
     r.route("/v1/sessions/{id}/sessionData", get(session_data))
         .route("/v1/sessions/{id}/changeableSessionData", get(get_changeable).put(put_changeable))
+        .route("/v1/sessions/{id}", axum::routing::delete(delete_session))
         .route("/v1/sessions/{id}/members", post(join_session))
         .route("/v1/sessions/{id}/members/{npid}", axum::routing::delete(leave_session))
         .route("/v1/sessions/{id}/invitations", post(invite))
@@ -840,6 +851,18 @@ mod tests {
         let id = session(&mut s, &mut p, "Alice", Some("Alice"));
         join(&mut s, &mut p, &id, "Bob", Some("Bob"));
         assert_eq!(members(&s, &p, "Alice"), ["Alice", "Bob"]);
+        assert_eq!(members(&s, &p, "Bob"), ["Alice", "Bob"]);
+    }
+
+    #[test]
+    fn whoever_joins_leaves_the_session_they_made_before() {
+        let (mut s, mut p) = (PlatformSessions::default(), Proofs::default());
+        let id = session(&mut s, &mut p, "Alice", Some("Alice"));
+        std::thread::sleep(std::time::Duration::from_millis(2));
+        let own = session(&mut s, &mut p, "Bob", Some("Bob")); // the newer of the two
+        assert!(s.leave(&own, "Bob").unwrap());
+        p.left(&own, "Bob");
+        join(&mut s, &mut p, &id, "Bob", Some("Bob"));
         assert_eq!(members(&s, &p, "Bob"), ["Alice", "Bob"]);
     }
 

@@ -272,7 +272,7 @@ mod.on('draw', () => {
     const width = Math.min(w * 0.34, size * 30);
     const x = w * 0.975 - width; // on the right, clear of the health, weapons and destinations on the left
     const now = mod.now();
-    let y = h * 0.76; // the bottom of the box, clear of what the game shows below
+    let y = h * 0.73; // the bottom of the box, above the game's "Waiting for Fireteam Leader"
 
     const end = lines.length - (open ? scroll : 0);
     const visible = [];
