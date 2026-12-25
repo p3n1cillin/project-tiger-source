@@ -108,6 +108,8 @@ pub struct Member {
     in_world: bool,
     /// Kill reports from this group's physics host, consumed by this connection.
     step_kills: u32,
+    /// Its answer to the group's slice-set request ([`RM::MEMBER_REQUEST_TOKEN`]).
+    request_token: u8,
 }
 
 impl Member {
@@ -220,6 +222,7 @@ impl InstanceGroup {
             image[base..base + RM::IDENTITY_SIZE].copy_from_slice(&m.identity);
             let p = base + RM::MEMBER_PROPERTIES;
             image[p..p + m.properties.len()].copy_from_slice(&m.properties);
+            image[p + RM::MEMBER_REQUEST_TOKEN] = m.request_token;
             mask |= 1 << m.slot;
             in_world |= u32::from(m.in_world) << m.slot;
         }
@@ -357,7 +360,7 @@ impl InstanceGroups {
                 g.next_join
             }
         };
-        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined, in_world: false, step_kills: 0 });
+        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined, in_world: false, step_kills: 0, request_token: 0 });
         let migration = if g.physics_host.is_none() { Some(g.elect_earliest()) } else { None };
         g.generation += 1;
         Ok(Joined { slot, physics_host: g.physics_host, generation: g.generation, migration })
@@ -589,6 +592,17 @@ impl GroupLink {
         let Some(g) = groups.groups.get_mut(&host) else { return };
         if let Some(m) = g.members.get_mut(&slot).filter(|m| !m.in_world) {
             m.in_world = true;
+            g.generation += 1;
+        }
+    }
+
+    /// This member's game took up a slice-set request: every member's list says so.
+    pub fn answered_request(&self, token: u8) {
+        let (Some(host), Some(slot)) = (self.host, self.slot) else { return };
+        let mut groups = self.lock();
+        let Some(g) = groups.groups.get_mut(&host) else { return };
+        if let Some(m) = g.members.get_mut(&slot).filter(|m| m.request_token != token) {
+            m.request_token = token;
             g.generation += 1;
         }
     }
