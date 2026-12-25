@@ -1187,8 +1187,11 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     unset D1_LAUNCHER_ITEMS_PORT D1_ITEMS_URL
     rm -f "$out/relay-items.txt"
     [[ -z "$items_port" ]] || _d1_relay_args+=(--items-port "$items_port")
+    # The Discord status of a hosted session: the relay writes it into the file the emulator reads (the Settings switch off: none).
+    local statusfile; statusfile="$(sed -n 's/^D1_DISCORD_STATUS_FILE=//p' "$out/profile/emulator.env" | tail -n 1)"
+    [[ "${D1_LAUNCHER_DISCORD:-}" != 0 ]] || statusfile=""
     # The address is on d1-relay's own command line and nowhere else.
-    "$bin/d1-relay" "${_d1_relay_args[@]}" </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
+    D1_DISCORD_STATUS_FILE="$statusfile" "$bin/d1-relay" "${_d1_relay_args[@]}" </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     say "connecting to our servers (the first start of a session can take a few minutes)..."
     local t=0 line="" bad=""
