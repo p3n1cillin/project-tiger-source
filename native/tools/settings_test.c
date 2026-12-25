@@ -6,6 +6,7 @@
 
 const char* g_userdir;
 void d1_log(const char* fmt, ...) {}
+int d1_mods_on(void) { return 0; }
 
 int main(void) {
     assert(getenv("D1_FPS") && !strcmp(getenv("D1_FPS"), "60"));  // the shared profile's, passed on

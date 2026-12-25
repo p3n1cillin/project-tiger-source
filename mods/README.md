@@ -4,8 +4,8 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
 
 ## For players
 
-- A build with mod support shows a switch for each mod in the launcher and on the F10 page in the game.
-  (This folder is the part both games share: the mod system and the mods. The switches are added to each game.)
+- The native game shows a switch for each mod on its F10 page (**Mods**). Switches in the launcher come in
+  the next step, and so does mod support in the emulator.
 - The mods that come with a release are in its `mods` folder. Mods you got elsewhere go in the `mods` folder
   of your own user data, one folder per mod.
 - **On Our servers only the release's own mods run**, so everybody plays by the same rules. Your own mods work

@@ -336,6 +336,24 @@ Destiny 2's PC mouse); a controller keeps the console's. F11 (by default) toggle
 F12 (by default) saves a screenshot of the window as `screenshots/<date>_<time>.png` in the user folder
 (`~/.local/share/d1native/`, on Windows `%LOCALAPPDATA%\d1native\`; a `.bmp` with SDL older than 3.4).
 
+### Mods
+
+Mods are extras such as text chat (see `../mods/README.md`). Every mod is off until you switch it on, and
+with no mods file the game is exactly as before. **F10 > Mods** lists them with their switches and settings.
+While a mod's text box is open the keyboard types into it and the game gets no keys or mouse; F10 still
+opens the panel and a controller keeps playing. The launcher does not set this up yet (next step), so set
+these before starting the game:
+
+| Variable | What it is |
+| --- | --- |
+| `D1_MODS_STATE` | the file that remembers switches and settings; without it mods are off |
+| `D1_MODS_DIR` | the mods that came with the game (the `mods` folder of this checkout) |
+| `D1_USER_MODS_DIR` | your own mods |
+| `D1_MODS_SERVER` | the server's name, for mods that only run on some |
+
+Chat needs a shadNet sign-in (below) to a server that passes messages on. It stays shut on the title and
+loading screens. The game log has `[mods]` lines for what runs and where the player is.
+
 ### Interpolated rendering (off by default)
 
 `D1_NATIVE_INTERP=1`, or "Interpolated rendering" in the settings panel (F10 unless you changed it; from the next launch; `D1_NATIVE_INTERP` wins over the

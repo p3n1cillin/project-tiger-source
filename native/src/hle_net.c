@@ -1618,6 +1618,7 @@ void d1_invite_decline(const char* id) {
     pthread_mutex_unlock(&invite_lock);
     d1_log("[fireteam] invitation ignored");
 }
+static void join_fireteam(D1Invite inv);
 int d1_invite_accept(const char* id) {
     D1Invite inv;
     int found = 0;
@@ -1632,6 +1633,19 @@ int d1_invite_accept(const char* id) {
         }
     pthread_mutex_unlock(&invite_lock);
     if (!found) return 0;
+    join_fireteam(inv);
+    return 1;
+}
+int d1_invite_join(const char* session, const char* invitation) {
+    if (d1_invite_accept(invitation)) return 1; // its notice arrived: it names who invited
+    D1Invite inv = {0};
+    if (!session || !*session || !invitation) return 0;
+    snprintf(inv.session, sizeof inv.session, "%s", session);
+    snprintf(inv.invitation, sizeof inv.invitation, "%s", invitation);
+    join_fireteam(inv);
+    return 1;
+}
+static void join_fireteam(D1Invite inv) {
     // SceNpSessionInvitationEventParam, 176 bytes: session id (45+1, padding 2), invitation id (60+1, padding 3),
     // s32 flag (1: an invitation) at 112, the accepting user's online id (20) at 120 and user id at 140, the inviter's
     // online id (20) at 144 and account id at 168
@@ -1647,7 +1661,6 @@ int d1_invite_accept(const char* id) {
     memcpy(p + 168, &inv.from_account, 8);
     d1_sysevent_push(0x10000002, p, sizeof p); // SESSION_INVITATION
     d1_log("[fireteam] joining %s's fireteam (session %s)", inv.from[0] ? inv.from : "the", inv.session);
-    return 1;
 }
 
 void d1_webapi_push(const D1Push* ev) {

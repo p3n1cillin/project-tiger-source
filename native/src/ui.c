@@ -17,7 +17,10 @@
 #include <unistd.h>
 
 #include "d1.h"
+#include "d1mod.h"
+#include "d1mods.h"
 #include "settings.h"
+#include "ui.h"
 
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -44,8 +47,13 @@ static void save_changes(void) {
     if (g_dirty) d1_settings_save();
     g_dirty = 0;
 }
+static int g_wait_mod = -1;       // a mod's key setting waiting for a key
+static int g_type_mod = -1;       // a mod's text setting being typed
+static char g_typed[800];
+int d1_ui_typing(void) { return __atomic_load_n(&g_type_mod, __ATOMIC_RELAXED) >= 0; }
 static void close_panel(void) {
     g_open = 0;
+    g_wait_mod = g_type_mod = -1;
     g_active = 0;
     memset(g_down, 0, sizeof g_down);
     memset(g_pressed, 0, sizeof g_pressed);
@@ -67,6 +75,7 @@ void d1_ui_toggle(void) {
     if (g_open) close_panel();
     else g_open = 1;
     g_wait_bind = -1;
+    g_wait_mod = g_type_mod = -1;
     g_exit_armed = 0;
     pthread_mutex_unlock(&g_um);
 }
@@ -119,10 +128,57 @@ void d1_ui_wheel(float dy) {
     g_wheel += dy;
     pthread_mutex_unlock(&g_um);
 }
+// The Mods page: which mod is unfolded, its settings, and what a key or a typed line was for.
+static char g_mod_open[33];
+static D1ModSetting g_mod_set[32];
+static int g_mod_sets;
+static float g_mod_scroll;
+static void json_text(const char* s, char* out, size_t cap) {
+    size_t n = 0;
+    out[n++] = '"';
+    for (; *s && n + 8 < cap; s++) {
+        if (*s == '"' || *s == '\\') out[n++] = '\\';
+        if ((u8)*s >= 32) out[n++] = *s;
+    }
+    out[n++] = '"';
+    out[n] = 0;
+}
+static void set_text(int i, const char* value) {
+    char json[1700];
+    json_text(value, json, sizeof json);
+    if (i >= 0 && i < g_mod_sets) d1mod_set_setting(g_mod_open, g_mod_set[i].key, json);
+}
+void d1_ui_text(const char* utf8) {
+    pthread_mutex_lock(&g_um);
+    size_t n = strlen(g_typed), add = utf8 ? strlen(utf8) : 0;
+    if (g_type_mod >= 0 && n + add < 256) memcpy(g_typed + n, utf8, add + 1);
+    pthread_mutex_unlock(&g_um);
+}
+// a key for a mod's setting; 1 when one was waiting. Called with g_um held.
+static int mod_setting_key(u16 sc) {
+    if (g_wait_mod >= 0) {
+        if (sc != 41) set_text(g_wait_mod, d1_cvar_key_token(sc));
+        g_wait_mod = -1;
+        return 1;
+    }
+    if (g_type_mod < 0) return 0;
+    if (sc == 42) { // backspace: the last character, whole
+        size_t n = strlen(g_typed);
+        while (n && ((u8)g_typed[n - 1] & 0xC0) == 0x80) n--;
+        if (n) n--;
+        g_typed[n] = 0;
+    } else if (sc == 40 || sc == 88) {
+        set_text(g_type_mod, g_typed);
+        g_type_mod = -1;
+    } else if (sc == 41) g_type_mod = -1;
+    return 1;
+}
+
 // a key while the panel is open: a rebind takes it; Esc closes (or cancels a rebind)
 void d1_ui_key(u16 sc) {
     pthread_mutex_lock(&g_um);
-    if (g_wait_bind >= 0) {
+    if (mod_setting_key(sc)) {
+    } else if (g_wait_bind >= 0) {
         if (sc != 41)  // not Esc (a shortcut's key only arrives here while a shortcut is being rebound)
             commit_bind(sc);
         else
@@ -240,6 +296,182 @@ static void font_bake(int px) {
     g_font_ok = g_atlas && stbtt_BakeFontBitmap(g_ttf, 0, (float)px, g_atlas, g_aw, g_ah, 32, 96, g_chars) != 0;
     g_px = px;
     g_line = (int)(px * 1.25f);
+}
+
+// ---- what the mods draw: a list filled by the runtime's callbacks, painted with their alpha ----
+typedef struct { float x, y, w, h, r; u32 rgba; int text; float cx0, cy0, cx1, cy1; } ModCmd;  // text < 0: a rectangle
+static ModCmd g_cmd[4096];
+static char g_cmd_text[1 << 16];
+static int g_ncmd, g_ntext;
+static float g_clip[4] = {0, 0, 1e9f, 1e9f};
+static stbtt_fontinfo g_info;
+static int g_info_ok;
+static pthread_once_t g_info_once = PTHREAD_ONCE_INIT;
+static void info_load(void) {
+    font_ready();
+    g_info_ok = g_ttf && stbtt_InitFont(&g_info, g_ttf, 0);
+}
+static int info_ready(void) {
+    pthread_once(&g_info_once, info_load);
+    return g_info_ok;
+}
+// the next code point of valid UTF-8 (the runtime passes nothing else)
+static u32 utf8_next(const char** s) {
+    const u8* p = (const u8*)*s;
+    u32 c = *p++;
+    if (c >= 0xC0) {
+        c &= c >= 0xF0 ? 7u : c >= 0xE0 ? 15u : 31u;
+        while ((*p & 0xC0) == 0x80) c = c << 6 | (*p++ & 0x3F);
+    }
+    *s = (const char*)p;
+    return c;
+}
+static float mod_size(float size) { return size < 4 ? 4 : size > 200 ? 200 : size; }
+// the advance of one character; glyph 0: the font doesn't have it, and a box stands in
+static float advance(u32 cp, float size, int* glyph) {
+    *glyph = info_ready() ? stbtt_FindGlyphIndex(&g_info, (int)cp) : 0;
+    if (!*glyph) return size * (cp == ' ' ? 0.3f : 0.55f);
+    int adv, lsb;
+    stbtt_GetGlyphHMetrics(&g_info, *glyph, &adv, &lsb);
+    return adv * stbtt_ScaleForPixelHeight(&g_info, size);
+}
+float d1_ui_mod_text_width(float size, const char* s) {
+    float w = 0;
+    int g;
+    size = mod_size(size);
+    while (*s) w += advance(utf8_next(&s), size, &g);
+    return w;
+}
+void d1_ui_mod_begin(void) {
+    g_ncmd = g_ntext = 0;
+    d1_ui_mod_clip(0, 0, 0, 0);
+}
+void d1_ui_mod_clip(float x, float y, float w, float h) {
+    g_clip[0] = w > 0 ? x : 0;
+    g_clip[1] = w > 0 ? y : 0;
+    g_clip[2] = w > 0 ? x + w : 1e9f;
+    g_clip[3] = w > 0 ? y + h : 1e9f;
+}
+static void mod_add(float x, float y, float w, float h, float r, u32 rgba, int text_at) {
+    if (g_ncmd == (int)(sizeof g_cmd / sizeof *g_cmd) || !(rgba & 255)) return;
+    g_cmd[g_ncmd++] = (ModCmd){x, y, w, h, r, rgba, text_at, g_clip[0], g_clip[1], g_clip[2], g_clip[3]};
+}
+void d1_ui_mod_rect(float x, float y, float w, float h, u32 rgba, float radius) {
+    if (w > 0 && h > 0) mod_add(x, y, w, h, radius, rgba, -1);
+}
+void d1_ui_mod_text(float x, float y, float size, u32 rgba, const char* s) {
+    size_t n = strlen(s) + 1;
+    if ((size_t)g_ntext + n > sizeof g_cmd_text) return;
+    memcpy(g_cmd_text + g_ntext, s, n);
+    size = mod_size(size);
+    int before = g_ncmd;
+    mod_add(x, y, d1_ui_mod_text_width(size, s), size, 0, rgba, g_ntext);
+    if (g_ncmd != before) g_ntext += (int)n;
+}
+int d1_ui_mod_bounds(int win_w, int win_h, UiRect* box) {
+    float x0 = 1e9f, y0 = 1e9f, x1 = 0, y1 = 0;
+    for (int i = 0; i < g_ncmd; i++) {
+        const ModCmd* c = &g_cmd[i];
+        // glyphs reach a little past their advance and below their line
+        float pad = c->text < 0 ? 0 : c->h * 0.35f;
+        float a = fmaxf(c->x - pad, c->cx0), b = fmaxf(c->y - pad, c->cy0);
+        float d = fminf(c->x + c->w + pad, c->cx1), e = fminf(c->y + c->h + pad, c->cy1);
+        if (d <= a || e <= b) continue;
+        x0 = fminf(x0, a);
+        y0 = fminf(y0, b);
+        x1 = fmaxf(x1, d);
+        y1 = fmaxf(y1, e);
+    }
+    x0 = fmaxf(floorf(x0), 0);
+    y0 = fmaxf(floorf(y0), 0);
+    x1 = fminf(ceilf(x1), (float)win_w);
+    y1 = fminf(ceilf(y1), (float)win_h);
+    if (x1 <= x0 || y1 <= y0) return 0;
+    *box = (UiRect){(int)x0, (int)y0, (int)(x1 - x0), (int)(y1 - y0), 0};
+    return 1;
+}
+// colour over pixel: both premultiplied, bytes R G B A; cover 0..255 is how much of the pixel
+static inline void over_pixel(u32* dst, u32 rgba, u32 cover) {
+    u32 a = (rgba & 255) * cover / 255;
+    if (!a) return;
+    u32 d = *dst, keep = 255 - a;
+    u32 r = ((rgba >> 24) * a + (d & 255) * keep + 127) / 255;
+    u32 g = ((rgba >> 16 & 255) * a + (d >> 8 & 255) * keep + 127) / 255;
+    u32 b = ((rgba >> 8 & 255) * a + (d >> 16 & 255) * keep + 127) / 255;
+    u32 o = a + ((d >> 24) * keep + 127) / 255;
+    *dst = r | g << 8 | b << 16 | o << 24;
+}
+// rasterised characters, kept: the same ones are drawn every frame (drawing thread only)
+typedef struct { u32 key; int w, h, x, y; u8* bits; } Glyph;
+static Glyph g_glyph[1024];
+static const Glyph* glyph_of(int glyph, float size) {
+    u32 px = (u32)(size * 4 + 0.5f), key = (u32)glyph << 10 | px;  // quarter pixels, up to 255
+    Glyph* g = &g_glyph[(key * 2654435761u) >> 22];
+    if (g->key != key || !g->bits) {
+        free(g->bits);
+        float k = stbtt_ScaleForPixelHeight(&g_info, (float)px / 4);
+        int x1, y1;
+        stbtt_GetGlyphBitmapBox(&g_info, glyph, k, k, &g->x, &g->y, &x1, &y1);
+        g->w = x1 - g->x;
+        g->h = y1 - g->y;
+        g->key = key;
+        g->bits = g->w > 0 && g->h > 0 ? calloc((size_t)g->w, (size_t)g->h) : NULL;
+        if (g->bits) stbtt_MakeGlyphBitmap(&g_info, g->bits, g->w, g->h, g->w, k, k, glyph);
+    }
+    return g;
+}
+void d1_ui_mod_paint(u32* px, const UiRect* box) {
+    memset(px, 0, (size_t)box->w * box->h * 4);
+    for (int i = 0; i < g_ncmd; i++) {
+        const ModCmd* c = &g_cmd[i];
+        int l = (int)fmaxf(c->cx0, (float)box->x), t = (int)fmaxf(c->cy0, (float)box->y);
+        int r = (int)fminf(c->cx1, (float)(box->x + box->w)), b = (int)fminf(c->cy1, (float)(box->y + box->h));
+        if (c->text < 0) {
+            float rad = fminf(c->r, fminf(c->w, c->h) / 2);
+            int x0 = (int)fmaxf(c->x, (float)l), x1 = (int)fminf(c->x + c->w + 0.5f, (float)r);
+            int y0 = (int)fmaxf(c->y, (float)t), y1 = (int)fminf(c->y + c->h + 0.5f, (float)b);
+            for (int y = y0; y < y1; y++) {
+                u32* row = px + (size_t)(y - box->y) * box->w - box->x;
+                float dy = fmaxf(0, fmaxf(c->y + rad - (y + 0.5f), y + 0.5f - (c->y + c->h - rad)));
+                for (int x = x0; x < x1; x++) {
+                    float cover = 1;
+                    if (rad > 0 && dy > 0) {
+                        float dx = fmaxf(0, fmaxf(c->x + rad - (x + 0.5f), x + 0.5f - (c->x + c->w - rad)));
+                        if (dx > 0) cover = fminf(1, fmaxf(0, rad + 0.5f - sqrtf(dx * dx + dy * dy)));
+                    }
+                    over_pixel(&row[x], c->rgba, (u32)(cover * 255 + 0.5f));
+                }
+            }
+            continue;
+        }
+        const char* s = g_cmd_text + c->text;
+        float pen = c->x;
+        int base = (int)(c->y + c->h * 0.8f + 0.5f);
+        while (*s) {
+            u32 cp = utf8_next(&s);
+            int glyph;
+            float adv = advance(cp, c->h, &glyph);
+            if (glyph) {
+                const Glyph* g = glyph_of(glyph, c->h);
+                for (int j = 0; g->bits && j < g->h; j++) {
+                    int y = base + g->y + j;
+                    if (y < t || y >= b) continue;
+                    for (int k = 0; k < g->w; k++) {
+                        int x = (int)(pen + 0.5f) + g->x + k;
+                        if (x >= l && x < r && g->bits[j * g->w + k])
+                            over_pixel(&px[(size_t)(y - box->y) * box->w + x - box->x], c->rgba, g->bits[j * g->w + k]);
+                    }
+                }
+            } else if (cp != ' ') { // a box rather than nothing
+                int x0 = (int)(pen + 1.5f), x1 = (int)(pen + adv - 0.5f), y0 = (int)(base - c->h * 0.55f), y1 = base;
+                for (int y = y0; y < y1; y++)
+                    for (int x = x0; x < x1; x++)
+                        if (x >= l && x < r && y >= t && y < b && (x == x0 || x == x1 - 1 || y == y0 || y == y1 - 1))
+                            over_pixel(&px[(size_t)(y - box->y) * box->w + x - box->x], c->rgba, 255);
+            }
+            pen += adv;
+        }
+    }
 }
 
 // ---- drawing into the canvas (0xAARRGGBB colours, opaque output) ----
@@ -554,6 +786,90 @@ static void tab_overlay(void) {
     static const char* const names[] = {"Off", "FPS", "Full"};
     options(NULL, names, 3, &g_set.stats);
     label("Shown in the top-right corner, also while this panel is closed. Full adds a graph of the frame times.", COL_DIM);
+}
+
+// ---- Mods (../../mods): each with its switch; one unfolded to what it says and its settings ----
+static void mod_settings(void) {
+    for (int i = 0; i < g_mod_sets; i++) {
+        D1ModSetting* s = &g_mod_set[i];
+        if (s->type == D1MOD_BOOL) {
+            int v = !strcmp(s->value, "true");
+            if (checkbox(s->label, &v)) d1mod_set_setting(g_mod_open, s->key, v ? "true" : "false");
+        } else if (s->type == D1MOD_NUMBER) {
+            float v = (float)atof(s->value);
+            if (slider(s->label, &v, s->min, s->max, "%g")) {
+                v = s->min + roundf((v - s->min) / s->step) * s->step;
+                char json[32];
+                snprintf(json, sizeof json, "%g", v > s->max ? s->max : v);
+                if (strcmp(json, s->value)) d1mod_set_setting(g_mod_open, s->key, json);
+            }
+        } else if (s->type == D1MOD_CHOICE) {
+            const char* names[8];
+            int at = -1;
+            for (int j = 0; j < s->options; j++) {
+                names[j] = s->option[j];
+                if (!strcmp(s->value, s->option[j])) at = j;
+            }
+            if (s->options && options(s->label, names, s->options, &at) && at >= 0) set_text(i, s->option[at]);
+        } else {
+            text(cx, cy + U(4), s->label, COL_TXT);
+            int key = s->type == D1MOD_KEY, waiting = key ? g_wait_mod == i : g_type_mod == i;
+            u16 code = key ? d1_cvar_parse_key(s->value) : 0;
+            const char* shown = waiting ? (key ? "press a key..." : g_typed) : key ? (code ? d1_key_name(code) : s->value) : s->value;
+            if (button_at(cx + cw - U(280), cy, U(280), g_line + U(6), shown, waiting)) {
+                g_wait_mod = key ? i : -1;
+                g_type_mod = key ? -1 : i;
+                if (!key) snprintf(g_typed, sizeof g_typed, "%s", s->value);
+            }
+            cy += g_line + U(14);
+        }
+    }
+}
+static void tab_mods(int area_h) {
+    static D1ModInfo list[64];
+    if (!d1_mods_on()) {
+        label_wrap("Mods are off: the game was started without a mods file (D1_MODS_STATE).", COL_DIM);
+        return;
+    }
+    int n = d1mod_list(list, 64);
+    label("A mod is extra: each is off until you switch it on. Changes apply at once.", COL_DIM);
+    if (!n) { label("No mods found.", COL_DIM); return; }
+    // the list scrolls: it is drawn into its own strip of the panel
+    int top = cy + U(4), height = area_h - g_line - U(40) - top;
+    if (height < g_line) return;
+    u32* canvas = C;
+    int canvas_h = CH, mouse_y = my;
+    if (over(0, top, CW, height) && g_wheel != 0) g_mod_scroll -= g_wheel * (g_line + U(8)) * 2;
+    my = my >= top && my < top + height ? my - top : -10000;
+    C += (size_t)top * CW;
+    CH = height;
+    cy = -(int)g_mod_scroll;
+    for (int i = 0; i < n && i < 64; i++) {
+        D1ModInfo* m = &list[i];
+        int open = !strcmp(g_mod_open, m->id), h = g_line + U(6);
+        char line[220];
+        snprintf(line, sizeof line, "%s %s%s%s", m->name, m->version, m->author[0] ? "  by " : "", m->author);
+        if (button_at(cx, cy, cw - U(90), h, line, open)) {
+            snprintf(g_mod_open, sizeof g_mod_open, "%s", open ? "" : m->id);
+            g_wait_mod = g_type_mod = -1;
+        }
+        if (button_at(cx + cw - U(80), cy, U(80), h, m->on ? "On" : "Off", m->on)) d1mod_set_on(m->id, !m->on);
+        cy += h + U(6);
+        if (m->problem[0]) label_wrap(m->problem, COL_ACC);
+        if (strcmp(g_mod_open, m->id)) continue;
+        if (m->description[0]) label_wrap(m->description, COL_DIM);
+        if (m->own) label("From your own mods folder.", COL_DIM);
+        g_mod_sets = d1mod_settings(m->id, g_mod_set, 32);
+        if (g_mod_sets > 32) g_mod_sets = 32;
+        mod_settings();
+        cy += U(8);
+    }
+    float max = cy + g_mod_scroll - height;
+    if (g_mod_scroll > max) g_mod_scroll = max;
+    if (g_mod_scroll < 0) g_mod_scroll = 0;
+    C = canvas;
+    CH = canvas_h;
+    my = mouse_y;
 }
 
 // ---- Tester: position, teleport, item manager ----
@@ -905,10 +1221,13 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
     text(U(18), U(12), "d1native", COL_TXT);
     text(U(18) + text_w("d1native") + U(12), U(12), "settings", COL_DIM);
     // tabs
-    static const char* const tabs[] = {"Video", "Mouse", "Audio", "Controls", "Overlay", "Tester"};
-    int ty = g_line + U(28), tw = (pw - U(36) - U(6) * 5) / 6;
-    for (int i = 0; i < 6; i++)
-        if (button_at(U(18) + i * (tw + U(6)), ty, tw, g_line + U(8), tabs[i], g_tab == i)) { g_tab = i; g_wait_bind = -1; }
+    static const char* const tabs[] = {"Video", "Mouse", "Audio", "Controls", "Overlay", "Mods", "Tester"};
+    int ty = g_line + U(28), tw = (pw - U(36) - U(6) * 6) / 7;
+    for (int i = 0; i < 7; i++)
+        if (button_at(U(18) + i * (tw + U(6)), ty, tw, g_line + U(8), tabs[i], g_tab == i)) {
+            g_tab = i;
+            g_wait_bind = g_wait_mod = g_type_mod = -1;
+        }
     cx = U(24); cw = pw - U(48); cy = ty + g_line + U(20);
     switch (g_tab) {
     case 0: tab_video(); break;
@@ -916,6 +1235,7 @@ int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, in
     case 2: tab_audio(); break;
     case 3: tab_controls(ph); break;
     case 4: tab_overlay(); break;
+    case 5: tab_mods(ph); break;
     default: tab_tester(); break;
     }
     g_wheel = 0;
