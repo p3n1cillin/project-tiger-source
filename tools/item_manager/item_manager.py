@@ -1180,6 +1180,7 @@ def withdraw(command):
         os.replace(ctrl, W(mine))
     except OSError:
         return False
+    time.sleep(0.05)  # whoever had the file open finishes its line, as the server waits when it takes the file
     with open(mine, encoding="utf-8") as f:
         lines = f.read().splitlines()
     found = command in lines
