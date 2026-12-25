@@ -77,6 +77,10 @@ def make_area():
     can_dynamics[8].create()
     can_dynamics[9].create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

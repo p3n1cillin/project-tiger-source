@@ -47,12 +47,8 @@ mission_destroyer_mission2 recon_core_phase
 mission_destroyer_mission3 contain_block_phase
 mission_destroyer_mission4 kraken_block_phase
 mission_destroyer_mission5 phase_destroyer_outro
-encounter_handle bundle_50e92c05
-encounter_handle bundle_6cfde22e
 
 @startup()
 script ss_mission_destroyer():
-    bundle_6cfde22e.make_area()
-    bundle_50e92c05.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

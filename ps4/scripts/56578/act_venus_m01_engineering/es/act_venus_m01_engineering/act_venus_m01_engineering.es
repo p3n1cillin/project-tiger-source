@@ -52,14 +52,10 @@ act_venus_m01_engineering_mission3 phase_entrance_goto
 act_venus_m01_engineering_mission4 phase_entrance_vex_conflux
 act_venus_m01_engineering_mission5 phase_entrance_resist_vex
 act_venus_m01_engineering_mission6 phase_engineering_outro
-encounter_handle enc_entrance_m01
-encounter_handle bundle_29cbd99a
 encounter_handle bundle_529d4bdc  # recorded sequences
 
 @startup()
 script ss_act_venus_m01_engineering():
-    bundle_29cbd99a.make_area()
-    enc_entrance_m01.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

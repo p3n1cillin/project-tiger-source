@@ -262,6 +262,10 @@ def entered():
 def make_area():
     core_gateway.o_core_gateway.create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

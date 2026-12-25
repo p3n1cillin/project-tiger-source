@@ -270,6 +270,10 @@ def passed():
 def make_area():
     vex_warp_gate_portal_a_1.create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

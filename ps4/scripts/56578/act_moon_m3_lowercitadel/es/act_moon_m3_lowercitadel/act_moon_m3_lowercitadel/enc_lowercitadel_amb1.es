@@ -316,3 +316,7 @@ def make_area():
     dynamics[7].create()
     dynamics[8].create()
     dynamics[9].create()
+
+@startup()
+script sc_area():
+    make_area()

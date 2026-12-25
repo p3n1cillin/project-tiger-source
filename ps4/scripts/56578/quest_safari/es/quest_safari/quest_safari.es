@@ -50,14 +50,10 @@ quest_safari_mission2 phase_baby_ruins
 quest_safari_mission3 phase_raid_bridge
 quest_safari_mission4 phase_raid_bridge_boss
 quest_safari_mission5 phase_raid_bridge_end
-encounter_handle bundle_726e51de
-encounter_handle bundle_df991594
 sequence fallen_kill_dialog  # recorded sequences
 sequence mission_done_dialog  # recorded sequences
 
 @startup()
 script ss_quest_safari():
-    bundle_df991594.make_area()
-    bundle_726e51de.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

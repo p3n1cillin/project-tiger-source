@@ -273,3 +273,7 @@ def make_area():
     o_teleporter_gravlift.create()
     o_teleporter_illum.create()
     o_teleporter_phantom.create()
+
+@startup()
+script sc_area():
+    make_area()

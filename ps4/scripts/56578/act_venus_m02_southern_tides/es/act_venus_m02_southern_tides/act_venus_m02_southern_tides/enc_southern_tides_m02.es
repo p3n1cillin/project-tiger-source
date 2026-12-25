@@ -347,6 +347,10 @@ def make_area():
     candy_dynamic_objects[8].create()
     candy_dynamic_objects[9].create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

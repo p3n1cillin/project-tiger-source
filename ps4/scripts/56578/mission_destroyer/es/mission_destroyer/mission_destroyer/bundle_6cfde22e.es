@@ -16,3 +16,7 @@ def make_area():
     dynamic_objects[3].create()
     dynamic_objects[4].create()
     dynamic_objects[6].create()
+
+@startup()
+script sc_area():
+    make_area()

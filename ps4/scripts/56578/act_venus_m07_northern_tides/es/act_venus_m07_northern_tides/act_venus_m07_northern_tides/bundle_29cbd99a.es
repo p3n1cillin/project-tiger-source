@@ -30,3 +30,7 @@ def make_area():
     loot_venus_baby_shat_1.dynamic_object_candy[7].create()
     loot_venus_baby_shat_1.dynamic_object_candy[8].create()
     loot_venus_baby_shat_1.dynamic_object_candy[9].create()
+
+@startup()
+script sc_area():
+    make_area()

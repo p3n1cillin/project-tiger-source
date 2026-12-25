@@ -90,3 +90,7 @@ def make_area():
     bridge02.create()
     bridge03.create()
     bridge04.create()
+
+@startup()
+script sc_area():
+    make_area()

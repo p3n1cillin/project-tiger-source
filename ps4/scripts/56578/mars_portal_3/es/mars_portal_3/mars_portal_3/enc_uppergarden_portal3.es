@@ -347,3 +347,7 @@ def make_area():
     o_door_hypogeum.set_device_position(1)
     o_door_lowergarden.create()
     o_door_lowergarden.set_device_position(1)
+
+@startup()
+script sc_area():
+    make_area()

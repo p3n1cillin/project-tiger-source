@@ -16,3 +16,7 @@ def make_area():
     candy_dynamic_objects[5].create()
     candy_dynamic_objects[6].create()
     candy_dynamic_objects[8].create()
+
+@startup()
+script sc_area():
+    make_area()

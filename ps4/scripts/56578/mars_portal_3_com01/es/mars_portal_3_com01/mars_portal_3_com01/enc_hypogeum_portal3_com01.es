@@ -389,6 +389,10 @@ def make_area():
 def passed():
     return sq_entry_probe.area_passed()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

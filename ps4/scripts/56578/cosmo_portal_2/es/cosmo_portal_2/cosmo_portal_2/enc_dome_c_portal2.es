@@ -490,6 +490,10 @@ def make_area():
     o_basement_door01.create()
     o_basement_door01.set_device_position(1)
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

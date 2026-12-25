@@ -236,3 +236,7 @@ def make_area():
     candy_dynamic_objects[8].create()
     candy_dynamic_objects[9].create()
     vex_mega_warpgate.warpgate_large_animated.create()
+
+@startup()
+script sc_area():
+    make_area()

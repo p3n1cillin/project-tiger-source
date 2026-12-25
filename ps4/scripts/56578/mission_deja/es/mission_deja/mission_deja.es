@@ -69,12 +69,10 @@ mission_deja_mission9 launchtubes_escape_a_phase
 mission_deja_mission10 launchtubes_escape_b_phase
 mission_deja_mission11 moonbay_phase
 device secret_door_device
-encounter_handle bundle_c1381be8
 encounter_handle bundle_28edd4dd  # recorded sequences
 
 @startup()
 script ss_mission_deja():
-    bundle_c1381be8.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

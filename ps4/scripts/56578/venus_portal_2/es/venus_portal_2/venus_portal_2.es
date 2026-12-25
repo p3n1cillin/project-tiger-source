@@ -60,12 +60,7 @@ encounter_handle bundle_989f44bc  # recorded sequences
 
 @startup()
 script ss_venus_portal_2():
-    bundle_b63afda3.make_area()
-    enc_technogod_portal2.make_area()
-    enc_fallen_dock_portal2.make_area()
     make_area()
-    bundle_29cbd99a.make_area()
-    enc_baby_dock_portal2.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

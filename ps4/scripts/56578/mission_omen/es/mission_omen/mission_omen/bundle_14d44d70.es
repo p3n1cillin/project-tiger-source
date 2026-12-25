@@ -215,6 +215,10 @@ def echo_dead():
 def make_area():
     pf_gateway.gateway_object.create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

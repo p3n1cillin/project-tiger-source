@@ -90,6 +90,10 @@ def make_area():
     loot_venus_ruins_1.dynamic_object_candy[8].create()
     loot_venus_ruins_1.dynamic_object_candy[9].create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # volume switches as a recording of the original does them
 def zones_boss():
     tg_strike_boss.activate()

@@ -76,3 +76,7 @@ def make_area():
     tower_gateway2_destination.create()
     tower_gateway3_destination.create()
     tower_gateway_source.create()
+
+@startup()
+script sc_area():
+    make_area()

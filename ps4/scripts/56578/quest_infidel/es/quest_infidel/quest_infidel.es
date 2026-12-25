@@ -48,7 +48,6 @@ quest_infidel_mission1 phase_graveyard
 quest_infidel_mission2 phase_breach
 quest_infidel_mission3 phase_highway
 quest_infidel_mission4 phase_highway_end
-encounter_handle bundle_eb6a66ed
 sequence escape_dialog  # recorded sequences
 sequence fang_dialog  # recorded sequences
 sequence graveyard_exit_dialog  # recorded sequences
@@ -59,7 +58,6 @@ sequence traps_dialog  # recorded sequences
 
 @startup()
 script ss_quest_infidel():
-    bundle_eb6a66ed.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

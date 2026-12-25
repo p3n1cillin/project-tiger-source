@@ -7,7 +7,7 @@
 // content export (D1_BUNDLES_DIR) and skip without it. Offline: nothing here says anything is seen in game.
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -25,7 +25,7 @@ describe("script text", () => {
   it("every listed world has scripts that make its area objects, and none of them is explosive", () => {
     for (const [world, , names] of AREA_OBJECTS) {
       assert.ok(existsSync(join(SCRIPTS, world, "es")), world);
-      assert.match(read(world, `${world}.es`), /make_area\(\)/, world);
+      assert.ok(areaRows(world).length, world);
       assert.ok(!/explosive/.test(names), `${world}: ${names}`);
     }
   });
@@ -87,5 +87,69 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
     const pillar = events.filter((e) => e.name?.endsWith("pf_boss_pillar.o_altar") && e.state.device).map((e) => Math.round(e.state.device.position * 10) / 10);
     assert.ok(pillar.includes(0.1), String(pillar));
     assert.equal(pillar.at(-1), 0);
+  });
+});
+
+// Every make_area() of a world: "bundle:name" of the rows it makes, from the scripts that hold one.
+function areaRows(world) {
+  const top = join(SCRIPTS, world, "es", world);
+  const files = [join(top, `${world}.es`), ...readdirSync(join(top, world)).filter((f) => f.endsWith(".es")).map((f) => join(top, world, f))];
+  return files.flatMap((file) => {
+    const text = readFileSync(file, "utf8").replace(/\r/g, "");
+    const body = /^def make_area\(\):\n((?: {4}.*\n|\n)+)/m.exec(text)?.[1];
+    if (!body) return [];
+    const at = /^@activity_bundle\(("?)(\w+)\1\)/m.exec(text)[2];
+    const bundle = at.startsWith("0x") ? Number(at) >>> 0 : [...at].reduce((h, c) => (Math.imul(h, 0x01000193) ^ c.charCodeAt(0)) >>> 0, 0x811c9dc5);
+    return [...body.matchAll(/^ {4}(.+)\.create\(\)$/gm)].map((m) => `${bundle}:${m[1]}`);
+  });
+}
+
+// the phases (by index) a world's party can wipe in
+function wipePhases(world) {
+  const root = read(world, `${world}.es`);
+  return [...root.matchAll(/^(\w+_mission\d+) \w+$/gm)].flatMap((m, i) => (/^@hard_wipe\(\)$/m.test(read(world, join(world, `${m[1]}.esp`))) ? [i] : []));
+}
+
+describe("hard wipes", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the content export)" }, () => {
+  it("leave every row a make_area() makes standing as it stood, in every phase that can wipe", async () => {
+    const bs = await loadBullshcript();
+    const lost = [];
+    let wiped = 0;
+    for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es", w, `${w}.es`)))) {
+      const rows = areaRows(world);
+      if (!rows.length) continue;
+      const bundles = readBundlesFile(bundlesPathFor(world, process.env));
+      const names = new Map(bundles.bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle >>> 0}:${r.typeId}:${r.typeIndex}`, r.name])));
+      // ready only: the phase stays at its first step; all kinds: it goes on, and its encounters write, which restarts them at a wipe
+      for (const [phaseIndex, kinds] of wipePhases(world).flatMap((i) => [[i, ["ready"]], [i, ["squad", "trigger", "interactable", "cinematic", "ready"]]])) {
+        const top = join(SCRIPTS, world);
+        const session = await ActivitySession.create({ activity: world, assist: { seconds: 2, kinds: new Set(kinds) }, bs, bundles, emit: () => undefined,
+          incidents: IncidentTable.load(), phaseIndex, scripts: overlaySet(bs.api, top, top) });
+        const now = new Map(); // "bundle:name" -> [present, device position]
+        const take = (messages) => {
+          for (const m of messages) {
+            for (const c of m.type === "rows" ? m.changes : []) {
+              if (c.kind === "object") now.set(`${c.item.bundle >>> 0}:${names.get(`${c.item.bundle >>> 0}:${c.item.typeId}:${c.item.typeIndex}`)}`, [c.state.present, c.state.device?.position ?? 0]);
+            }
+          }
+        };
+        let tick = 0;
+        const run = (seconds) => {
+          for (const end = tick + seconds * session.tickHz; tick < end; ) take(session.handle({ now: ++tick, type: "tick" }));
+          return new Map(rows.map((r) => [r, String(now.get(r))]));
+        };
+        take(session.handle({ type: "start" }));
+        take(session.handle({ key: "0", type: "player_spawned" }));
+        const before = run(20); // long enough for the phase's encounters to write, which is what restarts them
+        if (!session.runtime.hardWipeArmed) continue; // the assist has carried the script past the phases that can wipe
+        take(session.handle({ type: "hard_wipe" }));
+        const after = run(10);
+        wiped += 1;
+        lost.push(...rows.filter((r) => before.get(r) !== after.get(r)).map((r) => `${world} phase ${phaseIndex + 1} ${r}: ${before.get(r)} -> ${after.get(r)}`));
+      }
+    }
+    console.log(`# hard wipes replayed: ${wiped}`);
+    assert.ok(wiped > 0);
+    assert.deepEqual(lost, []);
   });
 });

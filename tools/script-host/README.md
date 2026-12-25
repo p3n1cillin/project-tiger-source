@@ -264,6 +264,13 @@ member counts in it are literals copied from the export and the test output when
 a change to a spec or the export, rerun `gen.mjs`, run `node --test test/strikes_ttk_b.test.mjs` (it prints
 each world's phase times, assists and member count) and update the literals in `readme.mjs` by hand.
 
+## Objects standing from the area load
+
+`tools/strike-gen/recorded_area.mjs` lists, per world, the loose scenery a recording of the original has from the
+moment its area loads; `recorded.mjs` writes it as each bundle's `make_area()`, run at the start and again after a
+hard wipe. 35 more script worlds have rows of the same families and are left out, as a world is listed only on its
+own recordings: 14 have no recording, and in the recordings of the other 21 those rows are never made.
+
 ## The Lua BullShcript emits (bs-to-lua)
 
 `tools/bs-to-lua.mjs` writes the Lua BullShcript's compiler produces for the project's own 56578 scripts

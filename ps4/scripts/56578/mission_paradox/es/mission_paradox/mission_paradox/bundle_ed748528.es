@@ -15,3 +15,7 @@ def make_area():
     teleporter_destination_objects[1].create()
     teleporter_destination_objects[2].create()
     teleporter_source_object.create()
+
+@startup()
+script sc_area():
+    make_area()

@@ -101,3 +101,7 @@ def make_area():
     sp_shared_rubicon.dynamics[7].create()
     sp_shared_rubicon.dynamics[8].create()
     sp_shared_rubicon.dynamics[9].create()
+
+@startup()
+script sc_area():
+    make_area()

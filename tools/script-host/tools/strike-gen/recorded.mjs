@@ -164,7 +164,7 @@ const indices = (rows, bundle, name) => {
   return out;
 };
 
-// AT_AREA and AREA_OBJECTS: a bundle's make_area(), called first by the activity's own startup script
+// AT_AREA and AREA_OBJECTS: a bundle's make_area(), run by the bundle's own startup thread (the activity bundle's: by the root's)
 function applyArea(top, variant, sites, rows, files, missions) {
   const dir = path.join(top, variant);
   const main = path.join(top, `${variant}.es`);
@@ -205,14 +205,19 @@ function applyArea(top, variant, sites, rows, files, missions) {
       return method(text, "make_area", lines, "# objects a recording of the original has from the moment the area loads: made as the mission starts");
     });
     for (const [cls, leaf] of [...prefabs].map((p) => p.split("\n"))) edit(path.join(top, `${cls}.esu`), (text) => makeOnce(text, leaf));
-    const stem = path.basename(file, ".es");
-    edit(main, (text) => {
-      const call = file === main ? "make_area()" : `${stem}.make_area()`;
-      const root = file === main ? text : declare(text, `encounter_handle ${stem}`, stem);
-      const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(root);
-      if (startup) return atStart(root, startup[1], [`    ${call}`]);
-      return `${root.replace(/\n+$/, "")}\n\n@startup()\nscript sc_recorded():\n    ${call}\n`;
-    });
+    if (file === main) {
+      edit(main, (root) => {
+        const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(root);
+        if (startup) return atStart(root, startup[1], ["    make_area()"]);
+        return `${root.replace(/\n+$/, "")}\n\n@startup()\nscript sc_recorded():\n    make_area()\n`;
+      });
+      continue;
+    }
+    // The bundle's own startup thread, not a call from the root: a hard wipe starts the bundle's script again with its rows as the
+    // host started them, and only its own startup threads run then.
+    edit(file, (text) => (text.includes("script sc_area():") ? text : `${text.replace(/\n+$/, "")}\n\n@startup()\nscript sc_area():\n    make_area()\n`));
+    // a hand-kept root may still hold the call
+    edit(main, (root) => root.replace(new RegExp(`\n@startup\\(\\)\nscript sc_recorded\\(\\):\n    ${path.basename(file, ".es")}\\.make_area\\(\\)\n(?!    )`), "").replace(new RegExp(`^    ${path.basename(file, ".es")}\\.make_area\\(\\)\n`, "gm"), ""));
   }
 }
 

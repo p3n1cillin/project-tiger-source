@@ -310,6 +310,10 @@ def make_area():
     sp_specops_reactor.o_reactor_core.create()
     sp_specops_reactor.o_reactor_machine.create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

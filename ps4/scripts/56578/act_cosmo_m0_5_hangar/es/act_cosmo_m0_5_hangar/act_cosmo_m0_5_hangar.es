@@ -28,10 +28,8 @@
 act_cosmo_m0_5_hangar_mission1 cosmo_m0_5_phase00_delta_s
 act_cosmo_m0_5_hangar_mission2 cosmo_m0_5_phase01_hangar
 act_cosmo_m0_5_hangar_mission3 cosmo_m0_5_phase02_hangar
-encounter_handle bundle_d7f68da0
 
 @startup()
 script ss_act_cosmo_m0_5_hangar():
-    bundle_d7f68da0.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

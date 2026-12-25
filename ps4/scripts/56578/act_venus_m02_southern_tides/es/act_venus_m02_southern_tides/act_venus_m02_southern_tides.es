@@ -48,18 +48,10 @@ act_venus_m02_southern_tides_mission2 phase_goto_tides
 act_venus_m02_southern_tides_mission3 phase01
 act_venus_m02_southern_tides_mission4 phase02
 act_venus_m02_southern_tides_mission5 phase_southern_tides_outro
-encounter_handle bundle_29cbd99a
-encounter_handle enc_southern_tides_m02
-encounter_handle bundle_726e51de
-encounter_handle bundle_b9d50318
 encounter_handle bundle_7e8804eb  # recorded sequences
 
 @startup()
 script ss_act_venus_m02_southern_tides():
-    bundle_b9d50318.make_area()
-    bundle_726e51de.make_area()
-    enc_southern_tides_m02.make_area()
-    bundle_29cbd99a.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

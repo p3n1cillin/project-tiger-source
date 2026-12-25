@@ -45,12 +45,8 @@
 quest_lithium_mission1 lithium_rubicon_goto_phase
 quest_lithium_mission2 lithium_mesa_goto_phase
 quest_lithium_mission3 lithium_mesa_main_phase
-encounter_handle bundle_61f2c2cd
-encounter_handle bundle_f1e9b7f2
 
 @startup()
 script ss_quest_lithium():
-    bundle_f1e9b7f2.make_area()
-    bundle_61f2c2cd.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

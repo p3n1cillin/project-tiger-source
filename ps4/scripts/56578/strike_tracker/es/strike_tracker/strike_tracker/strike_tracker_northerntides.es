@@ -353,3 +353,7 @@ def at_gate():
 # objects a recording of the original has from the moment the area loads: made as the mission starts
 def make_area():
     vex_mega_warpgate.warpgate_large_animated.create()
+
+@startup()
+script sc_area():
+    make_area()

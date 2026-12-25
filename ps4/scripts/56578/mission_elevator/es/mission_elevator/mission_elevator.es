@@ -47,10 +47,8 @@ mission_elevator_mission2 gantry_ball_phase
 mission_elevator_mission3 climb_ball_phase
 mission_elevator_mission4 boss_ball_phase
 mission_elevator_mission5 get_item_ball_phase
-encounter_handle bundle_9d6d5f70
 
 @startup()
 script ss_mission_elevator():
-    bundle_9d6d5f70.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

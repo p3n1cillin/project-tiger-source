@@ -50,6 +50,5 @@ encounter_handle bundle_77e0c26a
 
 @startup()
 script ss_mars_portal_2_com01():
-    bundle_77e0c26a.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

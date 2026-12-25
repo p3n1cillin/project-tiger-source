@@ -47,18 +47,10 @@ act_venus_m05_vault_mission3 phase_goto_vault
 act_venus_m05_vault_mission4 phase_vault_objective02
 act_venus_m05_vault_mission5 phase_vault_outro
 object light_seq_event1
-encounter_handle bundle_29cbd99a
-encounter_handle bundle_8cc31436
-encounter_handle bundle_b257c7aa
-encounter_handle enc_vault_m05
 encounter_handle bundle_a7fdba00  # recorded sequences
 
 @startup()
 script ss_act_venus_m05_vault():
-    enc_vault_m05.make_area()
-    bundle_b257c7aa.make_area()
-    bundle_8cc31436.make_area()
-    bundle_29cbd99a.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

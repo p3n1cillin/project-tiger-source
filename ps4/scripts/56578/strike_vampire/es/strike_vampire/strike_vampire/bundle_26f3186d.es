@@ -12,3 +12,7 @@ object o_gate_rush
 def make_area():
     o_gate_rush.create()
     o_gate_rush.set_device_position(1)
+
+@startup()
+script sc_area():
+    make_area()

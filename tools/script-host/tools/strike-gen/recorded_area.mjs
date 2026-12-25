@@ -10,6 +10,9 @@
 // 35 more script worlds have rows of the same families and are not listed, as a world is listed only on its own recordings:
 // 14 have no recording, and in the recordings of the other 21 those rows are never made (none shows them made later than
 // the area's load). Many of their bundles are shared with listed worlds.
+//
+// Each bundle's own startup thread makes its rows (the activity bundle's: the root's), so a hard wipe, which starts a bundle's
+// script again with its rows as the host started them, makes them again.
 
 export const AREA_OBJECTS = [
   ["act_cosmo_m0_5_hangar", 0xd7f68da0, "candy_dynamic_objects[]"],

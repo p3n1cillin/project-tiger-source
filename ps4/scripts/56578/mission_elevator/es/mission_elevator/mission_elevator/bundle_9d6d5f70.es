@@ -284,3 +284,7 @@ def make_area():
     specops_ball_elevator_a.o_elevator.create()
     specops_ball_elevator_b.o_elevator.create()
     specops_ball_elevator_c.o_elevator.create()
+
+@startup()
+script sc_area():
+    make_area()

@@ -58,8 +58,6 @@ encounter_handle bundle_da38da7b  # recorded sequences
 @startup()
 script ss_venus_portal_2_redux():
     make_area()
-    bundle_b63afda3.make_area()
-    bundle_29cbd99a.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 

@@ -50,16 +50,8 @@ strike_overlord_mission4 overlord_deck_goto_phase
 strike_overlord_mission5 overlord_crux_goto_phase
 strike_overlord_mission6 overlord_crux_boss_phase
 strike_overlord_mission7 overlord_crux_post_boss_phase
-encounter_handle bundle_30616f63
-encounter_handle bundle_586218df
-encounter_handle enc_deck_overlord
-encounter_handle bundle_dbd6104a
 
 @startup()
 script ss_strike_overlord():
-    bundle_dbd6104a.make_area()
-    enc_deck_overlord.make_area()
-    bundle_586218df.make_area()
-    bundle_30616f63.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

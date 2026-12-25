@@ -211,3 +211,7 @@ def make_area():
     candy_dynamic_objects[9].create()
     strike_door_device.create()
     strike_door_device.set_device_position(1)
+
+@startup()
+script sc_area():
+    make_area()

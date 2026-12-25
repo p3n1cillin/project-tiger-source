@@ -191,6 +191,10 @@ def make_area():
     cs_dynamic_objects[8].create()
     cs_dynamic_objects[9].create()
 
+@startup()
+script sc_area():
+    make_area()
+
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():

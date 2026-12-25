@@ -54,16 +54,8 @@ strike_pandora_mission5 pandora_cell_goto_phase
 strike_pandora_mission6 pandora_cell_intro_phase
 strike_pandora_mission7 pandora_cell_boss_phase
 strike_pandora_mission8 pandora_cell_post_boss_phase
-encounter_handle bundle_307f4d66
-encounter_handle bundle_50e92c05
-encounter_handle bundle_6cfde22e
-encounter_handle bundle_7f1e0001
 
 @startup()
 script ss_strike_pandora():
-    bundle_7f1e0001.make_area()
-    bundle_6cfde22e.make_area()
-    bundle_50e92c05.make_area()
-    bundle_307f4d66.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

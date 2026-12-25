@@ -20,3 +20,7 @@ def make_area():
     can_dynamics[7].create()
     can_dynamics[8].create()
     can_dynamics[9].create()
+
+@startup()
+script sc_area():
+    make_area()

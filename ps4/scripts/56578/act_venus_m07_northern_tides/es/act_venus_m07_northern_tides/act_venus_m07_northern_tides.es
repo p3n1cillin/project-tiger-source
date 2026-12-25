@@ -48,23 +48,11 @@ act_venus_m07_northern_tides_mission2 phase_southern_tides_goto
 act_venus_m07_northern_tides_mission3 phase_northern_tides_ascend_steps
 act_venus_m07_northern_tides_mission4 phase_northern_tides_boss
 act_venus_m07_northern_tides_mission5 phase_northern_tides_outro
-encounter_handle enc_south_tides_m07
-encounter_handle bundle_29cbd99a
-encounter_handle bundle_726e51de
-encounter_handle bundle_b63afda3
-encounter_handle enc_north_tides_m07
-encounter_handle bundle_e7880c24
 encounter_handle bundle_3854b365  # recorded sequences
 
 @startup()
 script ss_act_venus_m07_northern_tides():
-    bundle_e7880c24.make_area()
-    enc_north_tides_m07.make_area()
     make_area()
-    bundle_b63afda3.make_area()
-    bundle_726e51de.make_area()
-    bundle_29cbd99a.make_area()
-    enc_south_tides_m07.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
