@@ -121,7 +121,8 @@ impl Content {
         let id = u16::try_from(tag_pkg(tag)).ok()?;
         let package = *self.newest.get(&id)?;
         let entry = self.estate.packages[package].entry(tag_index(tag))?;
-        entry.has_data().then_some((package, entry))
+        // not `has_data()`: that is false under 16 bytes, and a vertex buffer header has 12.
+        (entry.size() > 0).then_some((package, entry))
     }
 
     /// The class word of an entry. For a resource header this is the tag of its data.

@@ -63,7 +63,9 @@ fn main() -> anyhow::Result<()> {
             world::placed(&mut content, tag, set, &mut placed);
         }
     }
+    eprintln!("placed: {} static maps, {} terrains", placed.statics.len(), placed.terrains.len());
     let (mut scene, stats) = world::build(&mut content, &placed);
+    eprintln!("{}", serde_json::to_string(&stats)?);
     let (bytes, done) = glb::write_within(&mut scene, args.limit)?;
     std::fs::write(&args.out, &bytes)?;
     println!(
