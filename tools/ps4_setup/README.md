@@ -256,6 +256,18 @@ synthetic inputs only (`tests/test_mission_objects.py`).
 python tools/ps4_setup/d1-mission-objects.py <world>
 ```
 
+## Mission sandbox map
+
+`d1-sandbox-map.py WORLD [WORLD ...]` writes `<world>.map.json` under `D1_SANDBOX_CACHE` (default
+`<D1_ROOT>/private/sandbox-map`) for the mission sandbox: squad spawn places, object placements, nav points, trigger
+volumes (box and polygon), player spawn points and walk maps, from the bundle export (`D1_BUNDLES_DIR`) and packages.
+It also needs Node (`D1_NODE`) and a built tiger checkout (`D1_TIGER`), as `export-bundles.mjs` does. The output is
+game data, so it stays out of the repository. Tests use synthetic inputs only (`tests/test_sandbox_map.py`).
+
+```sh
+python tools/ps4_setup/d1-sandbox-map.py <world>
+```
+
 ## Tower list for all three areas
 
 `d1-tower-npcs.py --out LIST [--world-table OUT]` extends the hand list of Tower North
