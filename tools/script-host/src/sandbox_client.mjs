@@ -92,12 +92,24 @@ export function walkMap(meshes) {
       }
     }
   }
+  const CELL = 15;
+  const grid = new Map();
+  for (const n of nodes) {
+    const id = `${Math.floor(n.c[0] / CELL)},${Math.floor(n.c[1] / CELL)}`;
+    if (!grid.has(id)) grid.set(id, []);
+    grid.get(id).push(n);
+  }
   const nearest = (p) => {
     let best;
-    let d = 15;
-    for (const n of nodes) {
-      const here = dist(n.c, p);
-      if (here < d) [best, d] = [n, here];
+    let d = CELL;
+    const [x, y] = [Math.floor(p[0] / CELL), Math.floor(p[1] / CELL)];
+    for (let i = x - 1; i <= x + 1; i++) {
+      for (let j = y - 1; j <= y + 1; j++) {
+        for (const n of grid.get(`${i},${j}`) ?? []) {
+          const here = dist(n.c, p);
+          if (here < d) [best, d] = [n, here];
+        }
+      }
     }
     return best;
   };
@@ -210,6 +222,7 @@ export class SimClient {
     this.twins = new Map();
     this.found = new Set();
     this.visited = new Set();
+    this.held = new Set(); // monitors held by hand (or by a split party): the player's own place does not change them
     this.usedConsoles = new Set(); // used since the script last touched them: the auto player leaves those alone
     this.unreached = new Set();
     this.target = undefined;
@@ -293,6 +306,7 @@ export class SimClient {
     this.phase = m.index;
     this.progressAt = this.markerSince = this.t;
     this.visited.clear();
+    this.held.clear();
     this.note(`step ${m.index}: ${m.name}`);
     this.onEvent({ type: "step", t: round(this.t), index: m.index, name: m.name });
     const set = this.slices.find((s) => s.region_hash === m.slice_hash);
@@ -564,6 +578,12 @@ export class SimClient {
     this.input({ type: "monitor_all", ...at, all: count >= this.party });
   }
 
+  hold(key, on) {
+    if (on) this.held.add(key);
+    else this.held.delete(key);
+    this.monitor(key, on ? this.party : 0);
+  }
+
   filmDone(key) {
     const entry = this.rows.get(key);
     this.show(key, { playing: false });
@@ -600,9 +620,9 @@ export class SimClient {
   }
 
   physics() {
-    for (const [key, known] of Object.entries(this.map?.rows ?? {})) {
+    this.placedRows ??= Object.entries(this.map?.rows ?? {}).filter(([key]) => ["trigger", "monitor", "object"].includes(this.rows.get(key)?.kind));
+    for (const [key, known] of this.placedRows) {
       const entry = this.rows.get(key);
-      if (!entry) continue;
       if (entry.kind === "trigger" || entry.kind === "monitor") {
         const box = this.boxOf(key);
         const at = box ? null : known.places?.[0]?.p;
@@ -611,7 +631,7 @@ export class SimClient {
         if (entry.kind === "trigger") {
           const state = this.state.get(key);
           if (inside && state?.armed && !state.fired) this.fire(key);
-        } else if (inside !== Boolean(this.state.get(key)?.inside)) this.monitor(key, inside ? this.party : 0);
+        } else if (!this.held.has(key) && inside !== Boolean(this.state.get(key)?.inside)) this.monitor(key, inside ? this.party : 0);
       } else if (entry.kind === "object" && this.state.get(key)?.usable) {
         const state = this.state.get(key);
         const at = this.place(key);
@@ -800,21 +820,26 @@ export class SimClient {
         id: `wait ${key}`, key, p: box?.c ?? this.place(key),
         act: () => {
           if (kind === "trigger") this.state.get(key)?.armed && this.fire(key);
-          else if (kind === "monitor") {
+          else if (kind === "monitor" && !this.held.has(key)) {
             this.monitor(key, this.party);
             // With no place to walk away from, the visit ends by itself (as mission-player.mjs does).
-            if (!this.boxOf(key) && !this.place(key)) this.later(USE_TIME, () => this.monitor(key, 0));
+            if (!this.boxOf(key) && !this.place(key)) this.later(USE_TIME, () => this.held.has(key) || this.monitor(key, 0));
           }
           else if (this.state.get(key)?.usable) this.use(key);
         },
       });
+    }
+    // Deposits and relics the script asks about (is_active): used by hand, as the "Use" button does.
+    for (const key of this.asked("object", "device")) {
+      if (this.reads.get(key).method !== "is_active" || this.state.get(key)?.usable || this.usedConsoles.has(key)) continue;
+      out.push({ id: `deposit ${key}`, key, p: this.place(key), act: () => this.use(key) });
     }
     // Things the script asks whether they still stand: shot, with fight on.
     for (const key of this.asked("object")) {
       if (!this.fight || this.reads.get(key).method !== "is_alive" || !this.state.get(key)?.present || this.state.get(key).usable) continue;
       const entry = this.rows.get(key);
       out.push({
-        id: `destroy ${key}`, key, p: this.place(key), always: true,
+        id: `destroy ${key}`, key, p: this.place(key),
         act: () => {
           this.note(`destroyed ${entry.name}`);
           this.input({ type: "object_alive", bundle: entry.bundle, type_index: entry.row.typeIndex, alive: false });
@@ -830,7 +855,7 @@ export class SimClient {
         if (!this.session.bundles.some((b) => b.bundle >>> 0 === bundle)) continue;
         const key = [...this.rows.values()].find((r) => r.bundle === bundle && this.place(r.key))?.key;
         out.push({
-          id: `area ${encounter}`, key, p: key && this.place(key), always: true,
+          id: `area ${encounter}`, key, p: key && this.place(key),
           act: () => {
             const active = [...(this.session.activeBundles ?? this.session.bundles.map((b) => b.bundle))];
             const slice = this.slices.find((s) => s.bundles.includes(bundle));
@@ -847,6 +872,13 @@ export class SimClient {
   }
 
   autoStep() {
+    // Nothing moves and the script asks about several places at once (plates): somebody stands on each.
+    const places = this.asked("monitor").filter((k) => !this.held.has(k));
+    if (places.length > 0 && this.t - this.progressAt > 30) {
+      this.note(`the party splits to hold ${places.map((k) => this.name(k)).join(", ")}`);
+      for (const key of places) this.hold(key, true);
+      this.progressAt = this.t;
+    }
     if (this.path.length > 0 || this.tickNo % (this.hz / 2) !== 0) return;
     if (this.target) {
       if (this.t < this.target.until) return;
@@ -964,7 +996,7 @@ export class SimClient {
       case "fire":
         need("trigger", "monitor");
         if (entry.kind === "trigger") this.fire(key);
-        else this.monitor(key, this.state.get(key)?.inside ? 0 : this.party);
+        else this.hold(key, !this.state.get(key)?.inside);
         break;
       case "use":
         need("object", "device");
