@@ -431,17 +431,18 @@ def transfer(m, item_id, body):
             raise m.Refused("the last change is still waiting for the game. Try again in a moment" if left == quantity else
                             f"{quantity - left} of {quantity} were moved, then the game stopped taking changes. Try the rest again in a moment")
         before = stored(m, m.read_store(), inst, content)
-        m.control(f"transfer {what} {'to-vault' if to_vault else 'from-vault'}{'' if inst else f' {left}'}")
+        command = f"transfer {what} {'to-vault' if to_vault else 'from-vault'}{'' if inst else f' {left}'}"
+        m.control(command)
         for _ in range(40):
             moved = (stored(m, m.read_store(), inst, content) - before) * (1 if to_vault else -1)
             if moved > 0:
                 break
             time.sleep(0.25)
         else:
-            if m.withdraw():
+            if m.withdraw(command):
                 raise m.Refused(f"the game's server did not answer; {quantity - left} of {quantity} were moved")
-            raise m.Refused(f"only {quantity - left} of {quantity} were moved: no more here, or no room there" if left < quantity else
-                            "the game's server did not move it: no room there, the item is equipped, or it cannot be moved")
+            raise m.Refused(f"only {quantity - left} of {quantity} were moved so far: no more here, no room there, or the server is slow" if left < quantity else
+                            "not moved so far: no room there, the item is equipped or cannot be moved, or the server is slow. Look again in a moment")
         left -= moved
 
 

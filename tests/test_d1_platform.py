@@ -239,7 +239,15 @@ class PlatformTests(unittest.TestCase):
         with mock.patch.object(self.p, "time"):
             thread = threading.Thread(target=server, args=(lambda a: None,), daemon=True)
             thread.start()
-            self.assertIn("did not move it", self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True, itemId=str(WORN)))[1]["Message"])
+            self.assertIn("not moved so far", self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True, itemId=str(WORN)))[1]["Message"])
+        # never read: our own line is taken back, the game's lines in the same file stay
+        control = Path(self.tmp.name) / "control.txt"
+        control.write_text("checkpoint 7\n")
+        with mock.patch.object(self.p, "time"):
+            self.assertIn("did not answer", self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True))[1]["Message"])
+        self.assertEqual([f.name for f in Path(self.tmp.name).glob("control.*")], ["control.txt"])
+        self.assertEqual(control.read_text(), "checkpoint 7\n")
+        control.unlink()
 
     def test_refusals_change_nothing(self):
         body = {"characterId": CHARACTER, "membershipType": 2, "itemId": str(SPARE)}

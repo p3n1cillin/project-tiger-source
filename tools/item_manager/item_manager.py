@@ -271,6 +271,8 @@ def _exact_files():
     out = [_control_path(), push]
     if push:
         out += [push + ".tmp", os.path.splitext(push)[0] + ".item", os.path.splitext(push)[0] + ".soid"]
+    if out[0]:
+        out.append(os.path.splitext(out[0])[0] + ".back")  # withdraw()
     return [p for p in out if p]
 
 
@@ -1169,13 +1171,25 @@ def control(command):
     return {"ok": True, "message": f"{command}: written; the servers will apply it within a few seconds"}
 
 
-def withdraw():
-    """Takes back commands the responder has not read, so that none runs later; True when there were any."""
+def withdraw(command):
+    """Takes `command` back when the responder has not read it, so that it can't run later; True when it was still
+    there. The game's own lines in that file (rewards, checkpoints) stay: they are written once."""
+    ctrl = _control_path()
+    mine = os.path.splitext(ctrl)[0] + ".back"
     try:
-        os.remove(_control_path())
-        return True
+        os.replace(ctrl, W(mine))
     except OSError:
         return False
+    with open(mine, encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    found = command in lines
+    if found:
+        lines.remove(command)
+    if lines:
+        with open(W(ctrl), "a", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+    os.remove(mine)
+    return found
 
 
 def name_file():
