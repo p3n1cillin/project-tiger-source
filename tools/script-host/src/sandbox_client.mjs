@@ -1125,17 +1125,11 @@ export class SimClient {
     }
   }
 
-  // The scripts' own flags and counters, from the debugger's view of the encounters.
-  variables() {
-    return [];
-  }
-
   snapshot() {
     return {
       t: round(this.t),
       step: { index: this.phase, name: this.stepName() },
       draftStep: this.draftStep ?? null,
-      variables: this.variables(),
       phases: (this.session.activity?.phases ?? []).map((p) => p.name),
       outcome: this.outcome ?? null,
       player: { p: this.pos.map(round), path: this.path.map((p) => p.map(round)) },

@@ -251,7 +251,8 @@ export function phaseText(original, steps) {
   const typeOf = (name) => declared.get(name);
   const parts = steps.filter((s) => !s.off).map((s) => ({ id: s.id, lines: s.items.flatMap((i) => statements(i, need, typeOf)) }));
   const body = parts.flatMap((p) => p.lines);
-  if (added.size === 0 && body.join("\n") === main.body.join("\n")) return undefined;
+  // Several steps are written out even with the same statements: each says when it starts.
+  if (parts.length < 2 && added.size === 0 && body.join("\n") === main.body.join("\n")) return undefined;
   // A phase of several steps says which one runs, for the sandbox's timeline.
   const marked = parts.flatMap((p) => (parts.length > 1 ? [`print("draft-step ${p.id}")`, ...p.lines] : p.lines));
   const before = [...main.before];

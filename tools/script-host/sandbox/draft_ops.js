@@ -206,3 +206,7 @@ export const moveItem = (draft, id, by) => change(draft, (d) => {
   const [moved] = items.splice(i, 1);
   items.splice(i + by, 0, moved);
 });
+
+export const rename = (draft, id, title) => change(draft, (d) => {
+  locate(d, id).step.title = String(title).slice(0, 60);
+});

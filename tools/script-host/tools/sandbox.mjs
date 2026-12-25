@@ -13,11 +13,13 @@
 // <world>.glb) and drafts/. Exported mods go to <user data>/ProjectTiger/mods (D1_USER_MODS_DIR).
 
 import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
 import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { findBullshcript } from "../src/bullshcript.mjs";
 import { bossTest } from "./strike-gen/carry.mjs";
 import { listRows, SimClient, walkMap } from "../src/sandbox_client.mjs";
 import {
@@ -31,6 +33,8 @@ const REPO = resolve(HERE, "../../..");
 const SCRIPTS = join(REPO, "ps4/scripts/56578");
 const FIXTURES = join(REPO, "ps4/fixtures/56578");
 const SITE = join(HERE, "../sandbox");
+const MAP_TOOL = join(REPO, "tools/ps4_setup/d1-sandbox-map.py");
+const GEO_TOOL = join(REPO, "tools/ps4_setup/d1-sandbox-geometry.py");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const MAX_BODY = 4096;
 const MAX_DRAFT = 1 << 20;
@@ -227,6 +231,17 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     send(state());
   }
 
+  // The world's map file, made from the user's own game data by tools/ps4_setup/d1-sandbox-map.py.
+  function makeMap(name) {
+    worldDir(name);
+    if (!process.env.D1_BUNDLES_DIR) throw new Error("making a map needs your own game data: set D1_BUNDLES_DIR and start the sandbox again");
+    const python = process.env.D1_PYTHON || (process.platform === "win32" ? "python" : "python3");
+    return new Promise((done, failed) => execFile(python, [MAP_TOOL, name, "--out", maps], { timeout: 15 * 60 * 1000, maxBuffer: 1 << 24 }, (error, _out, err) => {
+      if (error) failed(new Error(`the map could not be made: ${String(err || error.message).trim().slice(-400)}`));
+      else done();
+    }));
+  }
+
   // ---- Drafts ----
 
   const worldDir = (name) => {
@@ -318,7 +333,10 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         if (pathname === "/api/rows") {
           if (!client) return json(200, []);
           const phases = client.session.activity.phases.map((p) => p.name);
-          return json(200, listRows(client.session).map(({ row, bundle, ...entry }) => ({ ...entry, declare: declarable(entry, phases) })));
+          return json(200, listRows(client.session).map(({ row, bundle, memberItems, ...entry }) => ({ ...entry, declare: declarable(entry, phases) })));
+        }
+        if (pathname === "/api/setup") {
+          return json(200, { runtime: Boolean(findBullshcript()), bundles: Boolean(process.env.D1_BUNDLES_DIR), geometry: existsSync(GEO_TOOL) ? `python ${relative(REPO, GEO_TOOL).replaceAll("\\", "/")} WORLD` : null });
         }
         if (pathname === "/api/drafts") return json(200, listDrafts(data));
         if (pathname === "/api/mission") {
@@ -335,7 +353,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           res.write(`data: ${JSON.stringify(state())}\n\n`);
           return undefined;
         }
-      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/export"].includes(pathname)) {
+      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/export", "/api/make"].includes(pathname)) {
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(415, { error: "want application/json" });
         const limit = pathname === "/api/draft" ? MAX_DRAFT : MAX_BODY;
         const chunks = [];
@@ -349,7 +367,9 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           chunks.push(chunk);
         }
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        if (pathname === "/api/open") {
+        if (pathname === "/api/make") {
+          await makeMap(String(body.world));
+        } else if (pathname === "/api/open") {
           const integer = (v) => (Number.isInteger(v) && v >= 0 ? v : undefined);
           if (body.draft) {
             const draft = loadDraft(data, String(body.draft));
@@ -380,8 +400,8 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
 
 // ---- Command line ---------------------------------------------------------------------------------------------
 
-export async function headless({ world, maps, from, limit = 1800 }) {
-  const client = await openWorld({ world, maps, phase: from, auto: true });
+export async function headless({ world, maps, scripts, from, limit = 1800 }) {
+  const client = await openWorld({ world, scripts, maps, phase: from, auto: true });
   try {
     const outcome = client.run(limit);
     const counts = {};
@@ -425,5 +445,8 @@ async function main(argv) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  await main(process.argv.slice(2));
+  await main(process.argv.slice(2)).catch((error) => {
+    console.error(`mission sandbox: ${error.message}`);
+    process.exitCode = 1;
+  });
 }

@@ -34,3 +34,33 @@ h3 small { text-transform: none; font-weight: normal; }
 #waits small, #findings small { color: var(--dim); display: block; }
 .time { color: var(--dim); margin-right: 6px; }
 .bar label, .bar button { white-space: nowrap; }
+.stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+#view3d { flex: 1; min-height: 0; position: relative; overflow: hidden; border: 1px solid var(--line); border-radius: 4px; }
+#view3d canvas { position: absolute; inset: 0; display: block; }
+[hidden] { display: none !important; }
+.names { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.names span { position: absolute; transform: translate(-50%, -100%); font-size: 11px; white-space: nowrap; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+#captions { position: absolute; left: 8px; right: 8px; bottom: 8px; pointer-events: none; text-align: center; text-shadow: 0 0 4px #000, 0 0 4px #000; }
+#middle .bar { flex-wrap: wrap; }
+footer { border-top: 1px solid var(--line); height: 210px; flex: none; }
+#strip { display: flex; gap: 8px; height: 100%; overflow-x: auto; padding: 6px 8px; }
+#strip .group { display: flex; flex-direction: column; gap: 4px; min-height: 0; }
+#strip .group ol { display: flex; gap: 6px; flex: 1; min-height: 0; }
+#strip .phase { display: flex; gap: 4px; align-items: center; color: var(--dim); white-space: nowrap; }
+#strip .phase span { max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+#strip .step { width: 200px; flex: none; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 4px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; }
+#strip .step.selected { border-color: var(--accent); }
+#strip .step.running { background: #24405f; box-shadow: inset 0 3px 0 #ffd24a; }
+#strip .step.off { opacity: 0.45; }
+#strip .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+#strip .track { width: 100%; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#strip .track b { color: var(--dim); font-weight: normal; }
+.warn { color: #ffb454; }
+#inspect { display: flex; flex-direction: column; gap: 5px; }
+#inspect:not(:empty) { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+#inspect .items li { border-bottom: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
+#inspect .what, #inspect .cond, #inspect .bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 3px; }
+#inspect .what span { flex: 1 1 100%; }
+#inspect select { max-width: 100%; min-width: 0; }
+#inspect pre { margin: 3px 0; white-space: pre-wrap; font-size: 11px; color: var(--dim); }
+#nomap { flex-basis: 100%; }

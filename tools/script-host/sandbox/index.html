@@ -7,6 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mission sandbox</title>
 <link rel="stylesheet" href="/page.css">
+<script type="importmap">{"imports":{"three":"/vendor/three/build/three.module.js"}}</script>
 </head>
 <body>
 <header>
@@ -25,6 +26,16 @@
   <button id="wipe">Wipe</button>
   <label>Step <select id="phase"></select></label>
   <button id="copy">Copy findings</button>
+  <button id="makemap" hidden>Make the map</button>
+  <span class="group">
+    <span id="draftname"></span>
+    <button id="takeapart">Take apart</button>
+    <select id="drafts" aria-label="Drafts"></select>
+    <button id="undo">Undo</button>
+    <button id="redo">Redo</button>
+    <button id="playdraft">Play draft</button>
+    <button id="export">Export as mod</button>
+  </span>
   <output id="status" aria-live="polite">nothing open</output>
 </header>
 <main>
@@ -32,6 +43,7 @@
     <div class="bar">
       <select id="kind" aria-label="Kind"></select>
       <input type="search" id="search" placeholder="Search" aria-label="Search">
+      <label><input type="checkbox" id="near"> Near</label>
     </div>
     <div class="bar">
       <button id="nearby">Tick nearby</button>
@@ -40,16 +52,23 @@
     </div>
     <ul id="list"></ul>
   </section>
-  <section id="middle" aria-label="Map">
-    <canvas id="map" tabindex="0" aria-label="Map from above. Click walks there, shift-click puts the player there. Arrow keys pan, plus and minus zoom."></canvas>
+  <section id="middle" aria-label="World">
+    <div class="stage">
+      <div id="view3d"></div>
+    <canvas id="map" hidden tabindex="0" aria-label="Map from above. Click walks there, shift-click puts the player there. Arrow keys pan, plus and minus zoom."></canvas>
+      <div id="captions" aria-live="polite"></div>
+    </div>
     <div class="bar">
-      <label><input type="checkbox" id="slice"> Height slice</label>
+      <label>View <select id="view"><option value="3d">3D</option><option value="map">Flat map</option></select></label>
+      <label>Camera <select id="camera"><option value="orbit">Orbit</option><option value="follow">Follow player</option><option value="walk">Walk like the player</option><option value="top">From above</option></select></label>
+      <label><input type="checkbox" id="slice"> Cut above</label>
       <input type="range" id="height" aria-label="Slice height" disabled>
       <button id="centre">Centre on player</button>
       <span id="nomap"></span>
     </div>
   </section>
   <section id="right" aria-label="Mission">
+    <div id="inspect"></div>
     <h2 id="step">No step</h2>
     <h3>The scripts wait for</h3>
     <ul id="waits"></ul>
@@ -59,6 +78,7 @@
     <ol id="timeline"></ol>
   </section>
 </main>
-<script src="/page.js"></script>
+<footer aria-label="Mission steps"><ol id="strip"></ol></footer>
+<script type="module" src="/main.js"></script>
 </body>
 </html>
