@@ -1539,6 +1539,10 @@ pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> M
     }
 }
 
+/// The incidents a scoreboard definition counts precision kills from: five in the missions', the last in the raids'
+/// (read from build 56578's scoreboard definitions).
+const PRECISION_INCIDENTS: [u32; 6] = [0x5C49_9528, 0xBC0B_95D0, 0xC06E_35EF, 0xE343_FB23, 0x8AE9_1FC7, 0x833B_9721];
+
 /// F49: the loot cache opened: each of `players` gets their class's special weapon. The callers (a
 /// script run here, a step-driven instance in `state.rs`) hold it to once a run.
 pub(crate) fn grant_special_weapon(rewards: &Mutex<dyn ActivityRewards + Send>, players: &[CharacterRef]) {
@@ -2327,8 +2331,15 @@ struct Run {
     score: HashMap<[u8; 8], MissionScore>,
     /// The reports were not attributable to one player (logged once).
     score_unattributed_logged: bool,
-    /// The scoreboard row was set at this time (the lifetime-7 spacing warning reads it).
+    /// Precision kills by player key.
+    precision: HashMap<[u8; 8], u32>,
+    /// The scoreboard row was set at the completion at this time (the lifetime-7 spacing warning reads it).
     score_sent_at: Option<Instant>,
+    /// The live board ([`ScriptBridge::board_live`]): when it is looked at next, the raid's page of the running
+    /// phase, and whether a list without the row's value was logged.
+    board_at: Option<Instant>,
+    board_page: u32,
+    board_missing_logged: bool,
     /// The rewards screen's items are being looked for: the store's lines from before this grant, and until when.
     board_items: Option<BoardItems>,
     /// F52: device armings due (when, object), and the props already armed.
@@ -2633,7 +2644,8 @@ pub struct ScriptBridge {
     /// The incidents that open a chest ([`crate::activity_driver::chest_incidents`]). One client reports it, on its own
     /// connection or a public area's; as a framework event every member's run hears of it, so everybody is paid.
     chests: std::collections::BTreeSet<u32>,
-    /// `D1_AH_SCRIPTS_SCOREBOARD=1`: the kind-15 scoreboard row goes out at the completion.
+    /// `D1_AH_SCRIPTS_SCOREBOARD=1`: the kind-15 scoreboard row goes out at the completion, and all the way
+    /// through where [`Self::board_live`] holds.
     scoreboard: bool,
     /// Where the player store names the items of its grants ([`crate::checkpoints::granted_file_for`]).
     granted: Option<std::path::PathBuf>,
@@ -4408,7 +4420,11 @@ impl ScriptBridge {
             special_weapon_granted: false,
             score: HashMap::new(),
             score_unattributed_logged: false,
+            precision: HashMap::new(),
             score_sent_at: None,
+            board_at: None,
+            board_page: crate::scoreboard_rows::NONE_HASH,
+            board_missing_logged: false,
             board_items: None,
             device_arming: Vec::new(),
             devices_armed: Default::default(),
@@ -4721,13 +4737,22 @@ impl ScriptBridge {
 
     /// `D1_AH_SCRIPTS_SCOREBOARD`: one udt 18 chain's kills and deaths, by the Crucible driver's
     /// classification: a kill for the player it names as the killer ([`crate::state::kill_credit`]), a death
-    /// for the player who sent it. Precision kills are not counted (no client incident found).
+    /// for the player who sent it. A kill chain that also names one of [`PRECISION_INCIDENTS`] is a precision
+    /// kill (that the client's chains carry them is not yet seen).
     fn count_reports(&mut self, image: &[u8], counts: MissionScore) {
         let MissionScore { kills, deaths, orbs_created } = counts;
         if kills > 0 {
             let killer = self.killer(image).and_then(|c| crate::scoreboard_rows::native_identity(&c.identity));
+            let n = image.get(0..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap()).min(8) as usize);
+            let precise = (0..n)
+                .filter_map(|k| image.get(4 + 4 * k..8 + 4 * k))
+                .filter_map(|b| self.config.incidents.name_hash(u32::from_le_bytes(b.try_into().unwrap())))
+                .any(|h| PRECISION_INCIDENTS.contains(&h));
             if let (Some(killer), Some(run)) = (killer, self.run.as_mut()) {
                 run.score.entry(killer).or_default().kills += kills;
+                if precise {
+                    *run.precision.entry(killer).or_default() += 1;
+                }
             }
         }
         if deaths == 0 && orbs_created == 0 {
@@ -4790,6 +4815,27 @@ impl ScriptBridge {
         if queued > 0 {
             tracing::info!("⭐ script bridge: trigger {trigger} reported: {queued} props arm, 0.2 s apart, as the live host's tripwires (F52)");
         }
+    }
+
+    /// The scoreboard is kept up to date all the way through (the wipe screen lists every Guardian's numbers from
+    /// it) only in an activity `D1_AH_SCRIPTS_ROWS_ACTIVITIES` names; elsewhere it goes out at the completion.
+    fn board_live(&self, activity: u16) -> bool {
+        // An empty list holds for every activity, this one included, but names none.
+        self.scoreboard && self.encoders.rows_here(u32::from(activity)) && !self.encoders.rows_here(u32::MAX)
+    }
+
+    /// The live board, looked at twice a second, so that a burst of kills is one row for everybody; an unchanged
+    /// one is not sent again. From the completion on the row is the completion's, with its rewards.
+    fn board_due(&mut self, now: Instant) {
+        if !self.run.as_ref().is_some_and(|r| self.board_live(r.activity.index)) {
+            return;
+        }
+        let Some(run) = self.run.as_mut() else { return };
+        if run.complete || run.ended || run.lifetime_state >= 7 || run.board_at.is_some_and(|at| now < at) {
+            return;
+        }
+        run.board_at = Some(now + Duration::from_millis(500));
+        Self::send_scoreboard(&mut self.rows, run, &self.players, Some(&self.left_players), now);
     }
 
     /// The ACTIVITY REWARDS screen shows what each player's grant gave: the board went out at the completion with no
@@ -5510,6 +5556,15 @@ impl ScriptBridge {
                         self.encoders.forget(&k);
                         changed += usize::from(self.rows.reset(k));
                     }
+                    // The board starts again with the world, the orbs apart: it is part of the reset list.
+                    let live = self.run.as_ref().is_some_and(|r| self.board_live(r.activity.index));
+                    if let Some(run) = self.run.as_mut().filter(|_| live) {
+                        for s in run.score.values_mut() {
+                            *s = MissionScore { orbs_created: s.orbs_created, ..Default::default() };
+                        }
+                        run.precision.clear();
+                        Self::send_scoreboard(&mut self.rows, run, &self.players, Some(&self.left_players), now);
+                    }
                     self.rows.bump_generation();
                     if let Some(run) = self.run.as_mut() {
                         run.lifetime_state = 0;
@@ -5695,6 +5750,7 @@ impl ScriptBridge {
                     name.as_deref().unwrap_or("")
                 );
                 if let Some(n) = name.clone().filter(|n| !n.is_empty()) {
+                    run.board_page = crate::scoreboard_rows::raid_page(&run.activity.world, &n);
                     use crate::encounter_framework::Event;
                     self.framework_events.push(if begins_here { Event::ScriptsBeginAt(n) } else { Event::ScriptPhase(n) });
                 }
@@ -5914,7 +5970,9 @@ impl ScriptBridge {
             SidecarMsg::ActivityComplete {} => {
                 run.complete = true;
                 if self.scoreboard {
-                    Self::send_scoreboard(&mut self.rows, run, &self.players, now);
+                    // `board_live`, spelled out: `run` is borrowed from `self` here.
+                    let listed = self.encoders.rows_here(u32::from(run.activity.index)) && !self.encoders.rows_here(u32::MAX);
+                    Self::send_scoreboard(&mut self.rows, run, &self.players, listed.then_some(&self.left_players), now);
                 }
                 self.framework_events.push(crate::encounter_framework::Event::ActivityCompleted);
                 // Run fg2h: the profile's completion goes now, in the 965 chain's tick, as the
@@ -6046,10 +6104,17 @@ impl ScriptBridge {
     }
 
     /// `D1_AH_SCRIPTS_SCOREBOARD`: the world's kind-15 scoreboard row (A), one player row per joined
-    /// player with this run's kills and deaths. Set once at the completion, before the completion
+    /// player with this run's numbers; its only publisher. Set at the completion, before the completion
     /// incidents and the lifetime-7 change (sense49: it must reach the client at least one sensor
-    /// resend, ~10 s, before the 7); kept set afterwards so a later full list carries it.
-    fn send_scoreboard(rows: &mut RowTable, run: &mut Run, players: &[CharacterRef], now: Instant) {
+    /// resend, ~10 s, before the 7); kept set afterwards so a later full list carries it. `live` holds where
+    /// [`Self::board_live`] does, and names who left: they keep no row, and a raid has its own columns.
+    fn send_scoreboard(
+        rows: &mut RowTable,
+        run: &mut Run,
+        players: &[CharacterRef],
+        live: Option<&std::collections::BTreeSet<[u8; 8]>>,
+        now: Instant,
+    ) {
         use crate::pvp::{PlayerStatsEntry, ScoreboardState};
         if run.lifetime_state >= 7 {
             tracing::warn!("script bridge: scoreboard not sent: the lifetime is already {} (D1_AH_SCRIPTS_SCOREBOARD)", run.lifetime_state);
@@ -6059,8 +6124,14 @@ impl ScriptBridge {
         // not all of them (worlds/activities.tsv).
         let key = RowKey { group: run.activity.lifetime.group, kind: crate::row_encoders::KIND_SCOREBOARD, index: 0 };
         let Some(held) = rows.get(&key).cloned() else {
-            tracing::warn!("script bridge: scoreboard not sent: the world's list has no row {key} (D1_AH_SCRIPTS_SCOREBOARD)");
+            if !std::mem::replace(&mut run.board_missing_logged, true) {
+                tracing::warn!("script bridge: scoreboard not sent: the world's list has no row {key} (D1_AH_SCRIPTS_SCOREBOARD)");
+            }
             return;
+        };
+        let players: Vec<&CharacterRef> = match live {
+            Some(left) => present_of(players, left).collect(),
+            None => players.iter().collect(),
         };
         let state = ScoreboardState {
             global: Vec::new(),
@@ -6068,35 +6139,53 @@ impl ScriptBridge {
             players: players
                 .iter()
                 .map(|c| {
-                    let score = crate::scoreboard_rows::native_identity(&c.identity).and_then(|i| run.score.get(&i)).copied().unwrap_or_default();
-                    PlayerStatsEntry {
-                        character_key: player_key(c),
-                        stats: score.stats(),
-                        team: None,
-                    }
+                    let id = crate::scoreboard_rows::native_identity(&c.identity);
+                    let mut stats = id.and_then(|i| run.score.get(&i)).copied().unwrap_or_default().stats();
+                    // Under the raids' name for it: the mission list's `precision_kills` column stays 0.
+                    let precision = id.and_then(|i| run.precision.get(&i)).copied().unwrap_or_default();
+                    stats.push(crate::pvp::StatEntry { name_hash: crate::scoreboard_rows::RAID_PRECISION, value: precision.into() });
+                    PlayerStatsEntry { character_key: player_key(c), stats, team: None }
                 })
                 .collect(),
             teams: Vec::new(),
         };
         let by_key: HashMap<String, [u8; 8]> =
             players.iter().filter_map(|c| Some((player_key(c), crate::scoreboard_rows::native_identity(&c.identity)?))).collect();
-        let image = crate::scoreboard_rows::image(&state, &crate::scoreboard_rows::Columns::default(), &|k| by_key.get(k).copied());
-        rows.set(key, Row { has_a: true, has_b: held.has_b, a: Some((crate::scoreboard_rows::TAG, image)), b: held.b });
+        let columns = live.and_then(|_| crate::scoreboard_rows::raid_columns(&run.activity.world)).unwrap_or_default();
+        // Only a raid's phases name a page; anywhere else it stays the hash of nothing.
+        let page = if live.is_some() { run.board_page } else { crate::scoreboard_rows::NONE_HASH };
+        let mut image = crate::scoreboard_rows::image(&state, &columns, &|k| by_key.get(k).copied());
+        let at = crate::scoreboard_rows::CATEGORY;
+        image[at..at + 4].copy_from_slice(&page.to_le_bytes());
+        let changed = rows.set(key, Row { has_a: true, has_b: held.has_b, a: Some((crate::scoreboard_rows::TAG, image)), b: held.b });
         // The table keeps the held row's shape: a list that names the row without an A value
         // would drop the image, so say so instead of claiming a send.
         if rows.get(&key).is_none_or(|r| r.a.is_none()) {
-            tracing::warn!("script bridge: scoreboard not sent: the world's list names row {key} without an A value (D1_AH_SCRIPTS_SCOREBOARD)");
+            if !std::mem::replace(&mut run.board_missing_logged, true) {
+                tracing::warn!("script bridge: scoreboard not sent: the world's list names row {key} without an A value (D1_AH_SCRIPTS_SCOREBOARD)");
+            }
             return;
         }
-        run.score_sent_at = Some(now);
+        if run.complete {
+            run.score_sent_at = Some(now);
+        } else if !changed {
+            return;
+        }
         tracing::info!(
-            "⭐ script bridge: scoreboard: {} player(s), scores {:?} (D1_AH_SCRIPTS_SCOREBOARD; precision kills not counted)",
+            "⭐ script bridge: scoreboard{}: {} player(s), {} columns, page {page:#010x}, scores {:?}, precision {:?} (D1_AH_SCRIPTS_SCOREBOARD)",
+            if run.complete { "" } else { " (live)" },
             players.len(),
-            run.score.values().collect::<Vec<_>>()
+            columns.player.len(),
+            run.score.values().collect::<Vec<_>>(),
+            run.precision.values().collect::<Vec<_>>()
         );
     }
 
     fn apply_change(&mut self, mut c: ItemChange, now: Instant) {
+        // The live board has one publisher ([`Self::send_scoreboard`]).
+        if c.kind == "scoreboard" && self.run.as_ref().is_some_and(|r| self.board_live(r.activity.index)) {
+            return;
+        }
         self.sandbox_scaled(&mut c);
         if let Some(status) = self.status.as_mut() {
             status.observe_change(crate::status_file::Ref::new(c.item.bundle, c.item.type_id, c.item.type_index), &c.kind, &c.state);
@@ -6446,6 +6535,7 @@ impl ScriptBridge {
         self.board_items_due(now);
         self.list_retry_due(now);
         self.drive(now);
+        self.board_due(now);
         self.wipe_due(now);
         let mut frame = None;
         // Results come back in submission order: frames and completion bodies.
@@ -8057,6 +8147,90 @@ pub(crate) mod tests {
         let _ = std::fs::remove_file(&file);
         assert_eq!(scoreboard_frames(&shared).len(), sent, "the item goes out once");
         assert!(b.run.as_ref().unwrap().board_items.is_none(), "the activity is over (a film ends its lifetime right away)");
+    }
+
+    /// The King's Fall world's own list, its board live, the one Guardian joined.
+    fn kings_fall(shared: &Arc<Mutex<Shared>>) -> (ScriptBridge, Instant) {
+        let (activity, _) = profile_activity(160);
+        let mut b = bridge_of(shared, false, false, activity);
+        Arc::get_mut(&mut b.config).expect("one owner").incidents = kill_catalogue();
+        b.set_scoreboard(true);
+        b.set_hard_wipe(true);
+        // The table's row is King's Fall's 160; the test's bridge serves it under 165.
+        b.encoders.set_rows_activities(vec![160, 165]);
+        let mut t = Instant::now();
+        b.on_client_message(&join(7), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.75, &mut Vec::new());
+        (b, t)
+    }
+
+    /// The table's scoreboard row: the player count and each row's (identity, stat count, orbs, kills).
+    fn board(b: &ScriptBridge) -> (Vec<([u8; 8], u32, f32, f32)>, u32) {
+        use crate::scoreboard_rows as sr;
+        let key = RowKey { group: b.run.as_ref().expect("a run").activity.lifetime.group, kind: 0xF, index: 0 };
+        let image = &b.rows.get(&key).and_then(|r| r.a.as_ref()).expect("row 15 has its value").1;
+        let rows = (0..u32_at(image, sr::PLAYER_COUNT) as usize)
+            .map(|i| {
+                let at = sr::PLAYER_STRIDE * i;
+                let row = sr::PLAYER_ROWS + at;
+                let id = image[row..row + 8].try_into().unwrap();
+                (id, u32_at(image, row + sr::ROW_STAT_COUNT), f32_at(image, stat_at(0) + at), f32_at(image, stat_at(1) + at))
+            })
+            .collect();
+        (rows, u32_at(image, sr::CATEGORY))
+    }
+
+    #[test]
+    fn a_raids_board_is_live_and_starts_again_at_a_wipe_but_for_the_orbs() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, mut t) = kings_fall(&shared);
+        let mut wire = Vec::new();
+        assert_eq!(board(&b), (vec![([7; 8], 54, 0.0, 0.0)], crate::scoreboard_rows::NONE_HASH), "at the run's start");
+        b.apply(phase(8, "oryx_boss_phase"), t);
+        b.on_client_message(&chain_by(&[734, 1825], 0x0707_0707_0707_0707), 165, HOST, t);
+        b.run.as_mut().unwrap().score.get_mut(&[7; 8]).unwrap().orbs_created = 3;
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        assert_eq!(board(&b), (vec![([7; 8], 54, 3.0, 1.0)], 0xB7D2_2610), "before any completion");
+
+        b.apply(SidecarMsg::HardWipeArmed { armed: true }, t);
+        let generation = b.rows.generation();
+        b.on_client_message(&incident(2079, None), 165, HOST, t);
+        for _ in 0..200 {
+            if b.rows.generation() != generation {
+                break;
+            }
+            assert_eq!(board(&b).0[0].3, 1.0, "the wipe screen shows the attempt's numbers");
+            run_for(&mut b, &mut t, 0.1, &mut wire);
+        }
+        assert_ne!(b.rows.generation(), generation, "the reset list");
+        assert_eq!(board(&b), (vec![([7; 8], 54, 3.0, 0.0)], 0xB7D2_2610));
+    }
+
+    #[test]
+    fn a_leaver_keeps_no_row_on_the_live_board() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let (mut b, mut t) = kings_fall(&shared);
+        let mut wire = Vec::new();
+        b.on_client_message(&join(9), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        assert_eq!(board(&b).0.iter().map(|r| r.0).collect::<Vec<_>>(), [[7; 8], [9; 8]]);
+        b.player_left([9; 8], t);
+        run_for(&mut b, &mut t, 0.75, &mut wire);
+        assert_eq!(board(&b).0.iter().map(|r| r.0).collect::<Vec<_>>(), [[7; 8]]);
+    }
+
+    #[test]
+    fn every_raid_script_has_its_board() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../scripts/56578");
+        let raids: Vec<String> = std::fs::read_dir(dir)
+            .expect("the scripts")
+            .filter_map(|e| e.ok()?.file_name().into_string().ok())
+            .filter(|n| n.contains("raid"))
+            .collect();
+        assert!(raids.len() >= 4, "{raids:?}");
+        for r in raids {
+            assert!(crate::scoreboard_rows::raid_columns(&r).is_some(), "{r} has no board layout");
+        }
     }
 
     #[test]
