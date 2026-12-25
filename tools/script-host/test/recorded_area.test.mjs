@@ -15,6 +15,7 @@ import { loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 import { overlaySet } from "../tools/replay-generated.mjs";
+import { withPositions, worldScripts } from "../tools/strike-gen/recorded.mjs";
 import { AREA_OBJECTS } from "../tools/strike-gen/recorded_area.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578", import.meta.url));
@@ -22,6 +23,23 @@ const WORLDS = [...new Set(AREA_OBJECTS.map(([w]) => w))];
 const read = (w, file) => readFileSync(join(SCRIPTS, w, "es", w, file), "utf8").replace(/\r/g, "");
 
 describe("script text", () => {
+  it("no object a recording makes away from position 0 is created without that position", () => {
+    let conflux = 0;
+    for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es")))) {
+      const files = worldScripts(world).map((file) => [file, readFileSync(file, "utf8").replace(/\r/g, "")]);
+      for (const [i, [file, text]] of withPositions(files, world).entries()) assert.equal(text, files[i][1], `${file}: regenerate`);
+      for (const [file, text] of files) {
+        const lines = text.split("\n").map((l) => l.trim());
+        lines.forEach((line, n) => {
+          const at = /(?:^|\.)(o_vex_(?:network_block|block_network)_a)\.create\(\)$/.exec(line);
+          if (!at) return;
+          assert.equal(lines[n - 1], `${line.slice(0, -".create()".length)}.snap_device_position(1)`, file);
+          conflux++;
+        });
+      }
+    }
+    assert.ok(conflux >= 38, `${conflux} confluxes`);
+  });
   it("every listed world has scripts that make its area objects, and none of them is explosive", () => {
     for (const [world, , names] of AREA_OBJECTS) {
       assert.ok(existsSync(join(SCRIPTS, world, "es")), world);

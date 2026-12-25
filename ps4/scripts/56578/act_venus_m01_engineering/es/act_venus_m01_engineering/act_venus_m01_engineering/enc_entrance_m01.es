@@ -108,6 +108,12 @@ def block_used():
 def block_disarm():
     pf_vex_block.disarm()
     pf_vex_block.scan(0.1, 7)
+    sc_conflux_gone.wake()
+
+# one recording: the conflux goes about 0.8 s after the use
+script sc_conflux_gone():
+    sleep(0.8)
+    o_vex_block_network_a.set_device_position(0)
 
 def begin_dummies():
     place_squads([sq_dummies], [])
@@ -207,6 +213,7 @@ def make_area():
     candy_dynamic_objects[7].create()
     candy_dynamic_objects[8].create()
     candy_dynamic_objects[9].create()
+    o_vex_block_network_a.snap_device_position(1)
     o_vex_block_network_a.create()
 
 @startup()

@@ -283,6 +283,11 @@ each world's phase times, assists and member count) and update the literals in `
 
 ## Objects standing from the area load
 
+A row the recordings make at a device position other than 0 (the Vex confluxes at 1, unseen without it) gets
+`snap_device_position()` before every `create()`: `CREATE_POSITIONS` and, where the recordings disagree, only for the
+worlds whose own recording gives it, `CREATE_POSITIONS_IN` in `recorded_area.mjs`, written by
+`applyPositions()` after the other passes. A class member created inside its prefab class is not covered.
+
 `tools/strike-gen/recorded_area.mjs` lists, per world, the loose scenery a recording of the original has from the
 moment its area loads; `recorded.mjs` writes it as each bundle's `make_area()`, run at the start and again after a
 hard wipe. 35 more script worlds have rows of the same scenery families and are left out, as a world is listed only on its

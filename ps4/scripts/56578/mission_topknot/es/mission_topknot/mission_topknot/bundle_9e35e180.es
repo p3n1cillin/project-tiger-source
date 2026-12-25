@@ -73,5 +73,6 @@ def entered():
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_2():
+    shard_terminal_a.snap_device_position(1)
     shard_terminal_a.create()
     shard_terminal_a.set_device_position(1)

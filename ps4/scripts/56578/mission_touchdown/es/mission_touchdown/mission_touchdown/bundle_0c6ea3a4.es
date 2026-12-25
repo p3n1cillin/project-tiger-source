@@ -130,6 +130,7 @@ def thinned(sq, size, n):
 def begin_breech():
     for sq in [cabal_w1s1_squad, cabal_w1s2_squad, cabal_w1s3_squad, cabal_w1s4_squad, cabal_w2s1_squad, cabal_w2s2_squad, cabal_w2s3_squad, cabal_w2s4_squad, hive_intro_squad, hive_w1s1_squad, hive_w1s2_squad, hive_w2s1_squad, hive_w3s2_squad, hive_w3s3_squad, hive_w3s4_squad, goliath_squad]:
         sq.set_objective(assault_objective)
+    door_stern.snap_device_position(0.4)
     door_stern.create()
     door_stern.set_device_position(0.4)
     cabal_w1s1_squad.set_task("0xE5135CA6")

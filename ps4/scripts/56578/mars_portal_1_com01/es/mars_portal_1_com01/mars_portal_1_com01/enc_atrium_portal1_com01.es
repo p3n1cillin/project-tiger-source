@@ -478,12 +478,16 @@ def turrets_cleared():
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_1():
+    o_dummy_dn_ele_door_nw.snap_device_position(1)
     o_dummy_dn_ele_door_nw.create()
     o_dummy_dn_ele_door_nw.set_device_position(1)
+    o_dummy_dn_ele_door_se.snap_device_position(1)
     o_dummy_dn_ele_door_se.create()
     o_dummy_dn_ele_door_se.set_device_position(1)
+    o_dummy_door_atrium_to_dt_portal.snap_device_position(1)
     o_dummy_door_atrium_to_dt_portal.create()
     o_dummy_door_atrium_to_dt_portal.set_device_position(1)
+    o_dummy_up_ele_door_sw.snap_device_position(1)
     o_dummy_up_ele_door_sw.create()
     o_dummy_up_ele_door_sw.set_device_position(1)
 

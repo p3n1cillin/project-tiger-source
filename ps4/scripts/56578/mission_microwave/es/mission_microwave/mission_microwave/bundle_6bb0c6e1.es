@@ -293,6 +293,7 @@ def begin_c():
     sc_c.wake()
 
 script sc_c():
+    taken_fx_object.snap_device_position(0.9)
     taken_fx_object.create()
     encounter_c_trigger.reset()
     sleep_until(encounter_c_trigger.is_triggered())

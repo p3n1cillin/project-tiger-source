@@ -64,6 +64,12 @@ def disarm_console():
     pf_placement_m06_interact.disarm()
     if pf_placement_m06_interact.used():
         pf_placement_m06_interact.scan(0.1, 6)
+        sc_conflux_gone.wake()
+
+# one recording: the conflux goes about 0.8 s after the use
+script sc_conflux_gone():
+    sleep(0.8)
+    o_vex_block_network_a.set_device_position(0)
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
@@ -77,6 +83,7 @@ def make_area():
     can_dynamics[7].create()
     can_dynamics[8].create()
     can_dynamics[9].create()
+    o_vex_block_network_a.snap_device_position(1)
     o_vex_block_network_a.create()
 
 @startup()

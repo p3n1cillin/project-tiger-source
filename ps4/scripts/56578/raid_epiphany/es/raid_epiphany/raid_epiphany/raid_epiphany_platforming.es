@@ -144,11 +144,14 @@ def plates_held():
 
 script sc_canal():
     # The first cutter and the Hive that wait on it.
+    no_canal_cutter_start.snap_device_position(1)
     no_canal_cutter_start.create()
     for sq in sq_start_knight:
         carry_mark(sq)
         sq.place()
+    hive_spawner_start_acolytes_1.spawner_object.snap_device_position(1)
     hive_spawner_start_acolytes_1.spawn()
+    hive_spawner_start_acolytes_2.spawner_object.snap_device_position(1)
     hive_spawner_start_acolytes_2.spawn()
     sleep_until(pm_canal_cutter_start.test_any_inside())
     # Second stage: the pair of cutters, and the Hive on each side as the party

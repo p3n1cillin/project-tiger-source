@@ -75,12 +75,16 @@ def place_exploders():
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
+    o_gate_intro.snap_device_position(1)
     o_gate_intro.create()
     o_gate_intro.set_device_position(1)
+    o_gate_rush.snap_device_position(1)
     o_gate_rush.create()
     o_gate_rush.set_device_position(1)
+    o_gate_selection.snap_device_position(1)
     o_gate_selection.create()
     o_gate_selection.set_device_position(1)
+    o_gate_selection_b.snap_device_position(1)
     o_gate_selection_b.create()
     o_gate_selection_b.set_device_position(1)
 

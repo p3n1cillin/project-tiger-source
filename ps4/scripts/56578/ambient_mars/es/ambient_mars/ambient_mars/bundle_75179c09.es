@@ -108,5 +108,6 @@ script sc_sp_encounter_simple_vex_lower():
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded():
+    o_door.snap_device_position(1)
     o_door.create()
     o_door.set_device_position(1)

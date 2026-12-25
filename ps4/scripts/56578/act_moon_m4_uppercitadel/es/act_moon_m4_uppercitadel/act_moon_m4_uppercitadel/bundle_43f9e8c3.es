@@ -58,9 +58,12 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 def open_gates():
+    o_gate_exit.snap_device_position(1)
     o_gate_exit.create()
     o_gate_exit.set_device_position(1)
+    o_gate_intro.snap_device_position(1)
     o_gate_intro.create()
     o_gate_intro.set_device_position(1)
+    o_gate_blocker.snap_device_position(1)
     o_gate_blocker.create()
     o_gate_blocker.set_device_position(1)

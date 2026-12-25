@@ -89,11 +89,15 @@ def place_patrols():
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_1():
+    cabal_screen_a.snap_device_position(1)
     cabal_screen_a.create()
     cabal_screen_a.set_device_position(1)
+    cabal_screen_b.snap_device_position(1)
     cabal_screen_b.create()
     cabal_screen_b.set_device_position(1)
+    hive_console_a.snap_device_position(1)
     hive_console_a.create()
     hive_console_a.set_device_position(1)
+    hive_console_b.snap_device_position(1)
     hive_console_b.create()
     hive_console_b.set_device_position(1)

@@ -12,7 +12,7 @@ import { writeReadme } from "./readme.mjs";
 import { OUT, write } from "../strike-gen/lib.mjs";
 import { WORLD } from "./build.mjs";
 import { applySteps } from "./steps.mjs";
-import { applyRecorded } from "../strike-gen/recorded.mjs";
+import { applyPositions, applyRecorded } from "../strike-gen/recorded.mjs";
 import { applySequences } from "../strike-gen/sequences.mjs";
 
 const stats = LEVELS.map(buildLevel);
@@ -32,4 +32,5 @@ write(
 );
 applyRecorded();
 applySequences();
+applyPositions();
 console.log(JSON.stringify(stats));

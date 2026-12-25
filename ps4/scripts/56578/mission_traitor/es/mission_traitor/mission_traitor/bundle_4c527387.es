@@ -124,7 +124,9 @@ script timed_block_2():
 script timed_block_3():
     sleep(15)
     while not blocks_stopped:
+        timed_blocks_1[3].o_block.snap_device_position(1)
         timed_blocks_1[3].o_block.create()
+        timed_blocks_2[3].o_block.snap_device_position(1)
         timed_blocks_2[3].o_block.create()
         sleep(0.5)
         timed_blocks_1[3].o_block.set_device_position(1)
@@ -140,7 +142,9 @@ script timed_block_3():
 script timed_block_4():
     sleep(20)
     while not blocks_stopped:
+        timed_blocks_1[4].o_block.snap_device_position(1)
         timed_blocks_1[4].o_block.create()
+        timed_blocks_2[4].o_block.snap_device_position(1)
         timed_blocks_2[4].o_block.create()
         sleep(0.5)
         timed_blocks_1[4].o_block.set_device_position(1)

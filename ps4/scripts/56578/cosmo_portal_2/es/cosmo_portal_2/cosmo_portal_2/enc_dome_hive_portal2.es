@@ -595,6 +595,7 @@ def entered():
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
 def open_recorded_5():
+    o_device_control_invisible.snap_device_position(1)
     o_device_control_invisible.create()
     o_device_control_invisible.set_device_position(1)
 

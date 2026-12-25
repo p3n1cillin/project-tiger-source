@@ -127,6 +127,7 @@ script sc_grotto():
     for point in [grotto_tp_source, grotto_tp_dest01, grotto_tp_dest02, grotto_tp_dest03]:
         point.delete_object()
     sleep(3)  # one recording
+    o_wizard_spawn.snap_device_position(0.1)
     o_wizard_spawn.create()
     sleep(1)  # one recording
     place_squads([sq_knight_boss], [])

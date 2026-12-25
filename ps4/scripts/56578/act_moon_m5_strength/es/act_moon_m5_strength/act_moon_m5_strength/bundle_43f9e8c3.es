@@ -95,10 +95,13 @@ def place_tubes():
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
+    o_gate_blocker.snap_device_position(1)
     o_gate_blocker.create()
     o_gate_blocker.set_device_position(1)
+    o_gate_exit.snap_device_position(1)
     o_gate_exit.create()
     o_gate_exit.set_device_position(1)
+    o_gate_intro.snap_device_position(1)
     o_gate_intro.create()
     o_gate_intro.set_device_position(1)
 

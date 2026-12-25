@@ -21,6 +21,7 @@ def make_area():
     can_dynamics[7].create()
     can_dynamics[8].create()
     can_dynamics[9].create()
+    o_vex_block_network_a.snap_device_position(1)
     o_vex_block_network_a.create()
 
 @startup()

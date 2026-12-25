@@ -11,7 +11,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { AREA_OBJECTS } from "./recorded_area.mjs";
+import { AREA_OBJECTS, CREATE_POSITIONS, CREATE_POSITIONS_IN } from "./recorded_area.mjs";
 import { ENTRANCES, AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES, ZONE_LEFT_OUT, ZONE_SITES, ZONES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
@@ -458,3 +458,36 @@ export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) applyRecorded();
+
+// CREATE_POSITIONS: every create() of a listed row, in a generated script or a hand-kept one, gets the position first
+const POSITIONS = new Map(Object.entries(CREATE_POSITIONS).flatMap(([bundle, at]) =>
+  Object.entries(at).flatMap(([value, names]) => names.split(" ").map((name) => [`${Number(bundle)}:${name}`, value]))));
+
+// `files` is a world's scripts as [path, text]; a row is named in its bundle's own script, or as `<that script>.<row>`
+export function withPositions(files, world) {
+  const own = CREATE_POSITIONS_IN[world] ?? {};
+  const bundles = new Map(files.map(([file, text]) => [path.basename(file).replace(/\.\w+$/, ""), bundleOf(text)]));
+  return files.map(([file, text]) => {
+    const out = [];
+    for (const line of text.split("\n")) {
+      const [, indent, ref] = /^(\s*)([\w.[\]]+)\.create\(\)/.exec(line) ?? [];
+      const [first, ...rest] = ref?.split(".") ?? [];
+      const [bundle, name] = bundles.get(first) !== undefined ? [bundles.get(first), rest.join(".")] : [bundleOf(text), ref];
+      const value = ref && (POSITIONS.get(`${bundle}:${name}`) ?? own[`0x${bundle?.toString(16).padStart(8, "0")}:${name}`]);
+      const snap = value && `${indent}${ref}.snap_device_position(${value})`;
+      if (snap && out.at(-1) !== snap) out.push(snap);
+      out.push(line);
+    }
+    return [file, out.join("\n")];
+  });
+}
+
+export const worldScripts = (world) => readdirSync(path.join(SCRIPTS, world, "es"), { recursive: true })
+  .filter((f) => /\.es[pu]?$/.test(f)).map((f) => path.join(SCRIPTS, world, "es", f));
+
+export function applyPositions() {
+  for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(path.join(SCRIPTS, w, "es")))) {
+    const files = worldScripts(world).map((file) => [file, readFileSync(file, "utf8").replace(/\r\n/g, "\n")]);
+    for (const [i, [file, text]] of withPositions(files, world).entries()) if (text !== files[i][1]) edit(file, () => text);
+  }
+}

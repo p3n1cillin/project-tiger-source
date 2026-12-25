@@ -84,6 +84,7 @@ def make_area():
     candy_dynamic_objects[4].create()
     candy_dynamic_objects[5].create()
     candy_dynamic_objects[6].create()
+    o_vex_network_block_a.snap_device_position(1)
     o_vex_network_block_a.create()
 
 @startup()

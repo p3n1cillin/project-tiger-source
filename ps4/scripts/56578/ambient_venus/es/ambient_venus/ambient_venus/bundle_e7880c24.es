@@ -107,6 +107,7 @@ script sc_vexcloud_hydra_bridge():
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
+    o_vex_network_block_a.snap_device_position(1)
     o_vex_network_block_a.create()
 
 @startup()
