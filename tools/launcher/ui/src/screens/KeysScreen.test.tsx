@@ -9,7 +9,7 @@ import { KeysScreen } from "./KeysScreen";
 
 afterEach(cleanup);
 
-const action = (id: string, label: string, key: string, defaultKey = key) => ({ id, label, key, defaultKey });
+const action = (id: string, label: string, key: string, defaultKey = key, shortcut = false) => ({ id, label, key, defaultKey, shortcut });
 const saved: KeysState = {
   actions: [action("jump", "Jump", "space"), action("reload", "Reload", "r"), action("melee", "Melee", "v", "c")],
   names: { space: "Space", r: "R", v: "V", c: "C", q: "Q", enter: "Enter", sidebuttonback: "Mouse 4", mousewheelup: "Wheel Up" },
@@ -44,7 +44,7 @@ describe("KeysScreen", () => {
     show();
     fireEvent.click(button("Jump: Space"));
     fireEvent.keyDown(window, { code: "Enter", key: "Enter", repeat: true });
-    fireEvent.keyDown(window, { code: "F8", key: "F8" });
+    fireEvent.keyDown(window, { code: "F4", key: "F4" });
     expect(screen.getByRole("note").textContent).toContain("cannot be used");
     expect(fireEvent.keyDown(window, { code: "Escape", key: "Escape" })).toBe(false);
     expect(button("Jump: Space")).toBeTruthy();
@@ -74,7 +74,46 @@ describe("KeysScreen", () => {
     again({ pcLayout: false });
     expect(screen.getByText(/need the PC layout/)).toBeTruthy();
     again({ native: true });
-    expect(screen.getByText(/F10 in the game changes them/)).toBeTruthy();
+    expect(screen.getByText(/F10 unless you changed it/)).toBeTruthy();
+  });
+});
+
+describe("the shortcuts", () => {
+  const teleport = action("teleport", "Teleport", "f1", "f1", true);
+  const panel = action("panel", "Panel", "f10", "f10", true);
+  const actions = [...saved.actions, teleport, panel];
+  const names = { ...saved.names, f1: "F1", f10: "F10", f12: "F12", unmapped: "Not set" };
+
+  it("are a group of their own that takes function keys; a shortcut whose key is taken is left unmapped", () => {
+    const { onAction } = show({ actions, names });
+    expect(screen.getByRole("region", { name: "Shortcuts" }).textContent).toContain("Teleport");
+    fireEvent.click(button("Jump: Space"));
+    fireEvent.keyDown(window, { code: "F1", key: "F1" });
+    expect([button("Jump: F1"), button("Teleport: Not set")]).toHaveLength(2);
+    fireEvent.click(button("Save"));
+    expect(onAction.mock.calls[0][0].payload.keys).toEqual({ jump: "f1", reload: "r", melee: "v", teleport: "unmapped", panel: "f10" });
+  });
+
+  it("takes only a keyboard key for the panel and the teleport", () => {
+    show({ actions, names: { ...names, sidebuttonback: "Mouse 4", mousewheelup: "Wheel Up" } });
+    fireEvent.click(button("Panel: F10"));
+    fireEvent.mouseDown(window, { button: 3 });
+    expect(screen.getByRole("note").textContent).toContain("keyboard key");
+    fireEvent.wheel(window, { deltaY: -120 });
+    expect(screen.getByRole("button", { name: "Panel: press a key" })).toBeTruthy();
+  });
+
+  it("never leaves the panel without a key", () => {
+    const { onAction } = show({ actions, names });
+    fireEvent.click(button("Jump: Space"));
+    fireEvent.keyDown(window, { code: "F10", key: "F10" });
+    expect(screen.getByRole("note").textContent).toContain("without a key");
+    fireEvent.click(button("Panel: F10"));
+    fireEvent.keyDown(window, { code: "F12", key: "F12" });
+    fireEvent.click(button("Teleport: F1"));
+    fireEvent.keyDown(window, { code: "F12", key: "F12" });  // taken from the panel: it goes back to F10
+    fireEvent.click(button("Save"));
+    expect(onAction.mock.calls[0][0].payload.keys).toEqual({ jump: "space", reload: "r", melee: "v", teleport: "f12", panel: "f10" });
   });
 });
 

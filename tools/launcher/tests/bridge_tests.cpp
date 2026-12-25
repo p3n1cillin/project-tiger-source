@@ -221,7 +221,7 @@ int main() {
         binds["jump"] = "sidebuttonback";
         EXPECT(saveKeys().type == ActionType::SaveKeys && saveKeys().keys == binds);
         EXPECT(has(encodeKeysMessage(binds, true, false, true, ""), R"("type":"state/keys")") && has(encodeKeysMessage(binds, true, false, true, ""), R"("key":"sidebuttonback")"));
-        for (const char* bad : {"f8", "delete", "", "leftbutton"}) {
+        for (const char* bad : {"f4", "delete", "", "leftbutton"}) {
             binds["jump"] = bad;
             EXPECT(saveKeys().type == ActionType::Invalid && saveKeys().keys.empty());
         }

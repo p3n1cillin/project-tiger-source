@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// d1native: the local Guardian, its position and "teleport forward" (testing; F9 or F10 > Tester, on the Test servers).
+// d1native: the local Guardian, its position and "teleport forward" (testing; F1 by default or F10 > Tester, on the Test servers).
 //
 // The structures come from Project Tiger's findings for build 56578 (d1_teleport.cpp): the local
 // player is one of the table at [[eboot+0x273EA80]+8] (local_player); its unit handle is at +0x644, resolved through the object table

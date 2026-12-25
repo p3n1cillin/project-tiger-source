@@ -107,6 +107,7 @@ struct InfoSnapshot {
     std::string setupHint;      // that step's hint
     std::string activitiesWhy;  // why Missions & strikes is off, in a sentence; "" when it is on
     GameLanguages languages;    // left out of the message while unknown
+    std::string teleportKey = "F1";  // the test teleport's key, as the Keys page labels it
 };
 std::string encodeInfoMessage(const InfoSnapshot& info);
 

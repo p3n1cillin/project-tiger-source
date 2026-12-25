@@ -262,14 +262,8 @@ std::string save() {
     return problems;
 }
 
-void assignKey(const std::string& key) {
-    const auto& actions = d1l::bindActions();
-    const std::string id = actions[static_cast<size_t>(s.capturing)].id;
-    // A key does one thing: the action that had this key takes the one being replaced.
-    for (const auto& a : actions) {
-        if (s.keys[a.id] == key && id != a.id) s.keys[a.id] = s.keys[id];
-    }
-    s.keys[id] = key;
+bool assignKey(const std::string& key) {
+    return d1l::assignKey(s.keys, d1l::bindActions()[static_cast<size_t>(s.capturing)].id, key);
 }
 
 constexpr const char* kKeysHint = "Click a key to change it, then press the new one, Mouse 4 or 5, or turn the wheel.";
@@ -368,6 +362,7 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
     fieldRow("##floor", dl, x, y, "Lowest frame rate", s.floorFps, "10 to 60. Empty uses 30.", "30", &right);
     y += S(kRowH);
     const float rowW = S(480);
+    const std::string teleportLabel = "Test teleport (" + d1l::keyLabel(s.keys["teleport"]) + ", Test server only)";
     struct Toggle {
         const char* id;
         const char* label;
@@ -383,13 +378,13 @@ float displayPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
                                "Uses the 60 Hz game clock so the in-game frame-rate setting can go above 30. Known issue: a crash in the first mission between the Breach and the Divide (#662).",
                                &s.fps60},
                               {"##native", "Run without the emulator (experimental)",
-                               "Plays on Our servers or the Test server with Project Tiger's own game runner instead of the emulator. It uses the 60 Hz game clock, as Frame rate above 30 does (the rate is set in the game's F10 panel). Needs this release's native files; without them Play uses the emulator.",
+                               "Plays on Our servers or the Test server with Project Tiger's own game runner instead of the emulator. It uses the 60 Hz game clock, as Frame rate above 30 does (the rate is set in the game's settings panel). Needs this release's native files; without them Play uses the emulator.",
                                &s.native},
                               {"##startitems", "Start the item manager with the launcher (Test server only)",
                                "On a Test server Play on This PC, the item manager starts and opens in your browser when you press Play.",
                                &s.startItems},
-                              {"##teleport", "F10 test teleport (Test server only)",
-                               "Adds a Teleport forward button to the in-game F10 panel, for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};
+                              {"##teleport", teleportLabel.c_str(),
+                               "Adds a Teleport forward button to the in-game settings panel (F10 unless you changed it), for getting past stuck doors and checking load zones. It works on the Test server only; Our servers and This PC ignore it.", &s.teleport}};
     // Only a release that has the native files (bin\\native) offers to run them.
     static const bool hasNative = GetFileAttributesW((d1lw::ownExeDir() + L"\\bin\\native\\shadPS4.exe").c_str()) != INVALID_FILE_ATTRIBUTES;
     for (const Toggle& t : toggles) {
@@ -434,11 +429,17 @@ float controlsPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
 float keysPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
     const float pad = S(28);
     const auto& actions = d1l::bindActions();
-    const int perCol = static_cast<int>((actions.size() + 1) / 2);
+    const size_t game = actions.size() - static_cast<size_t>(std::count_if(actions.begin(), actions.end(), d1l::isShortcut));  // the shortcuts are last
+    const int perCol = static_cast<int>((game + 1) / 2), shortCol = static_cast<int>((actions.size() - game + 1) / 2);
     const float colW = (max.x - min.x - 2 * pad - S(40)) * 0.5f, rowH = S(48);
+    const float shortTop = min.y + S(10) + static_cast<float>(perCol) * rowH;
+    drawTextMid(dl, fonts.inter600, ds::body - 1, min.x + pad, shortTop + rowH * 0.5f, colour::gold, "Shortcuts");
     for (size_t i = 0; i < actions.size(); ++i) {
-        const int col = static_cast<int>(i) / perCol, row = static_cast<int>(i) % perCol;
-        const float x = min.x + pad + static_cast<float>(col) * (colW + S(40)), y = min.y + S(10) + static_cast<float>(row) * rowH, cy = y + rowH * 0.5f;
+        const bool shortcut = i >= game;
+        const int n = static_cast<int>(shortcut ? i - game : i), per = shortcut ? shortCol : perCol;
+        const int col = n / per, row = n % per;
+        const float x = min.x + pad + static_cast<float>(col) * (colW + S(40)),
+                    y = (shortcut ? shortTop + rowH : min.y + S(10)) + static_cast<float>(row) * rowH, cy = y + rowH * 0.5f;
         drawTextMid(dl, fonts.inter600, ds::body - 1, x, cy, colour::text, actions[i].label);
         const bool waiting = static_cast<int>(i) == s.capturing;
         const std::string key = waiting ? "Press a key\xE2\x80\xA6" : d1l::keyLabel(s.keys[actions[i].id]);
@@ -448,7 +449,7 @@ float keysPage(ImDrawList* dl, ImVec2 min, ImVec2 max) {
             s.hint = "Press the key, Mouse 4 or 5, or turn the wheel. Esc cancels.";
         }
     }
-    return min.y + S(10) + static_cast<float>(perCol) * rowH;
+    return shortTop + static_cast<float>(1 + shortCol) * rowH;
 }
 
 // Servers (a tester release only): where the game's servers are, and the tester key.
@@ -629,16 +630,21 @@ bool preTranslate(const MSG& msg) {
     } else {
         const std::string key = mouse.empty() ? d1l::keyNameFromVirtualKey(vk, extended) : mouse;
         if (key.empty()) {
-            s.hint = "That key cannot be used (Esc, the function keys, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
+            s.hint = "That key cannot be used (Esc, F2 to F6, F9, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
             return true;
         }
         // The PC layout's game layer presses square for Mouse 4 and circle for Mouse 5 as well, whatever is bound here.
         const std::string_view control = d1l::bindActions()[static_cast<size_t>(s.capturing)].control;
         const bool alsoReload = s.pcLayout && key == "sidebuttonback" && control != "square";
         const bool alsoCrouch = s.pcLayout && key == "sidebuttonforward" && control != "circle";
-        assignKey(key);
+        if (!d1l::bindableFor(d1l::bindActions()[static_cast<size_t>(s.capturing)], key)) {
+            s.hint = "The settings panel and the teleport take a keyboard key, not a mouse button or the wheel. Press another.";
+            return true;
+        }
+        const bool bound = assignKey(key);
         s.capturing = -1;
-        s.hint = alsoReload   ? "Bound. In game, Mouse 4 also reloads / interacts (part of the PC layout)."
+        s.hint = !bound     ? "Not changed: the settings panel or an action would be left without a key. Change that one first."
+                 : alsoReload   ? "Bound. In game, Mouse 4 also reloads / interacts (part of the PC layout)."
                  : alsoCrouch ? "Bound. In game, Mouse 5 also crouches (part of the PC layout)."
                               : kKeysHint;
     }

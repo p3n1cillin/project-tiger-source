@@ -3423,7 +3423,7 @@ class Launcher(QMainWindow):
             self.nf["fps"] = PillChoice([(str(n), str(n)) for n in (30, 60, 72, 120, 144)])
             label_row(form, "Frame rate", self.nf["fps"], "72 is half of a 144 Hz screen: frame generation at 2x fills it evenly.")
             self.nf["fullscreen"] = PillChoice([("Default", ""), ("Windowed", "0"), ("Fullscreen", "1")])
-            label_row(form, "Window", self.nf["fullscreen"], "F11 switches for this session. F10 saves the window mode.")
+            label_row(form, "Window", self.nf["fullscreen"], "The fullscreen key (F11 unless you changed it) switches for this session. The settings panel saves the window mode.")
             self.nf["resolution"] = PillChoice([("1080p (console)", "1080"), ("1440p", "1440"), ("4K", "2160")])
             label_row(form, "Render size", self.nf["resolution"], "What the game draws at, from the next start. Higher sizes need a faster graphics card.")
             self.nf["stats"] = PillChoice([("Off", "0"), ("Frame rate", "1"), ("Full", "2")])
@@ -3452,8 +3452,8 @@ class Launcher(QMainWindow):
             self.f["D1_LAUNCHER_START_ITEMS"] = Switch()
             cl.addWidget(toggle_row("Start the item manager with the launcher", "On This PC, starts the item manager when the launcher starts "
                                     "(it ends when the launcher closes). Off by default.", self.f["D1_LAUNCHER_START_ITEMS"]))
-            cl.addWidget(hint_label("These are d1native's own settings, the same as the in-game F10 panel (Video, Audio, Overlay): a change in either "
-                                    "place is saved for both. While the game runs, change them in F10; the game keeps its own copy until it closes."))
+            cl.addWidget(hint_label("These are d1native's own settings, the same as the in-game settings panel (F10 unless you changed it) (Video, Audio, Overlay): a change in either "
+                                    "place is saved for both. While the game runs, change them in that panel; the game keeps its own copy until it closes."))
 
         def controls(cl):
             self.nf["mouse"] = Switch()
@@ -3474,7 +3474,7 @@ class Launcher(QMainWindow):
                 label_row(form, title, e, hint)
             cl.addLayout(form)
             cl.addWidget(hint_label("Keys follow Destiny 2's PC layout (WASD, Space, Shift, Ctrl, R, Q, F, C, 1-3, I, Tab). Change them in the game: "
-                                    "F10 > Controls. A controller works alongside the keyboard and mouse."))
+                                    "its settings panel > Controls. A controller works alongside the keyboard and mouse."))
 
         def servers(cl):
             form = QFormLayout()

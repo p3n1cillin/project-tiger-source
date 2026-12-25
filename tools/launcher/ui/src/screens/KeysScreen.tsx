@@ -13,11 +13,32 @@ interface KeysScreenProps {
 }
 
 type Keys = Record<string, string>;  // action id -> key name
+const UNMAPPED = "unmapped";  // a shortcut that lost its key
+const KEYBOARD_ONLY = ["panel", "teleport"];  // the emulator takes no mouse button or wheel for these
+const ONE_KEY = "The settings panel and the teleport take a keyboard key, not a mouse button or the wheel. Press another.";
+const NO_KEY = "Not changed: the settings panel or an action would be left without a key. Change that one first.";
 const HINT = "Choose a key to change it, then press the new one, Mouse 4 or 5, or turn the wheel.";
 const WAITING = "Press the key, Mouse 4 or 5, or turn the wheel. Esc cancels.";
-const REFUSED = "That key cannot be used (Esc, the function keys, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
+const REFUSED = "That key cannot be used (Esc, F2 to F6, F9, Delete, keypad + and - and the left, right and middle mouse buttons are reserved). Press another.";
 
 const keysOf = (s: KeysState, field: "key" | "defaultKey" = "key"): Keys => Object.fromEntries(s.actions.map((a) => [a.id, a[field]]));
+// The rule of bindings.cpp's assignKey. Whoever had the key: a game action takes the replaced one, a shortcut is left unmapped, the settings panel
+// goes back to F10. null when that cannot be done (the panel would have no key, or a game action none).
+function assign(state: KeysState, keys: Keys, id: string, name: string): Keys | null {
+  const next = { ...keys, [id]: name };
+  const panel = state.actions.find((a) => a.id === "panel");
+  const fromPanel = panel !== undefined && id !== panel.id && keys[panel.id] === name;
+  if (fromPanel && name === panel.defaultKey) return null;
+  for (const taken of fromPanel ? [name, panel.defaultKey] : [name]) {
+    for (const a of state.actions) {
+      if (a.id === id || a.id === panel?.id || keys[a.id] !== taken) continue;
+      if (!a.shortcut && keys[id] === UNMAPPED) return null;
+      next[a.id] = a.shortcut ? UNMAPPED : keys[id];
+    }
+  }
+  if (fromPanel) next[panel.id] = panel.defaultKey;
+  return next;
+}
 const same = (a: Keys, b: Keys) => Object.keys(a).every((id) => a[id] === b[id]);
 
 export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
@@ -36,9 +57,11 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
       event.preventDefault();
       event.stopPropagation();
       if (!Object.hasOwn(names, name)) { setHint(REFUSED); return; }
-      // A key does one thing: the action that had this key takes the one being replaced.
-      setDraft((old) => old && { ...Object.fromEntries(Object.entries(old).map(([id, key]) => [id, key === name ? old[waiting] : key])), [waiting]: name });
+      if (KEYBOARD_ONLY.includes(waiting) && /button|^mousewheel/.test(name)) { setHint(ONE_KEY); return; }
+      const next = draft && assign(state, draft, waiting, name);  // a key does one thing
       setWaiting(null);
+      if (!next) { setHint(NO_KEY); return; }
+      setDraft(next);
       // The PC layout itself presses reload for Mouse 4 and crouch for Mouse 5 as well, whatever is bound here.
       setHint(name === "sidebuttonback" && waiting !== "reload" && waiting !== "interact" ? "In the game, Mouse 4 also reloads (part of the PC layout)."
         : name === "sidebuttonforward" && waiting !== "crouch" ? "In the game, Mouse 5 also crouches (part of the PC layout)." : HINT);
@@ -65,7 +88,7 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
       window.removeEventListener("mousedown", onMouse, true);
       window.removeEventListener("wheel", onWheel, true);
     };
-  }, [state, waiting]);
+  }, [state, waiting, draft]);
   useEffect(() => {
     const release = (e: MouseEvent) => { if (pressed.current && keyNameFromButton(e.button)) { pressed.current = false; e.preventDefault(); } };
     window.addEventListener("mouseup", release, true);
@@ -74,7 +97,7 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
 
   const dirty = state !== null && draft !== null && !same(draft, keysOf(state));
   const save = () => { if (draft && dirty) onAction({ type: "settings/save-keys", payload: { keys: draft } }); };
-  const unused = !state ? "" : state.native ? "The game runs without the emulator now (Game settings) and has its own keys there: F10 in the game changes them."
+  const unused = !state ? "" : state.native ? "The game runs without the emulator now (Game settings) and has its own keys there: its settings panel (F10 unless you changed it) changes them."
     : !state.pcLayout ? "These keys are not in use now: they need the PC layout (Controls settings)." : "";
 
   return (
@@ -82,8 +105,11 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
       {state && draft ? (
         <>
           {unused ? <p className="mb-4 rounded-md border border-accent px-3 py-2 text-sm">{unused}</p> : null}
+          {[false, true].map((shortcuts) => (
+          <section key={String(shortcuts)} aria-label={shortcuts ? "Shortcuts" : "Game keys"}>
+          {shortcuts ? <h3 className="mb-2 text-sm font-semibold text-accent">Shortcuts</h3> : null}
           <ul className="mb-4 grid gap-x-10 gap-y-2 sm:grid-cols-2">
-            {state.actions.map((a) => (
+            {state.actions.filter((a) => !!a.shortcut === shortcuts).map((a) => (
               <li key={a.id} className="flex items-center justify-between gap-3">
                 <span className="text-sm font-semibold">{a.label}</span>
                 <Button
@@ -98,12 +124,14 @@ export function KeysScreen({ state, onAction, nav }: KeysScreenProps) {
               </li>
             ))}
           </ul>
+          </section>
+          ))}
           <p role="note" aria-live="polite" className="mb-4 text-xs text-muted">{hint}</p>
           <Button size="sm" variant="outline" className="mb-4" disabled={same(draft, keysOf(state, "defaultKey"))} onClick={() => { setDraft(keysOf(state, "defaultKey")); setHint(HINT); }}>
             Use the default keys
           </Button>
           <p className="mb-5 text-xs text-muted">
-            Keys changed here are used instead of the ones from the game's F10 panel. With all of them at their defaults, the F10 panel's are used.
+            Keys changed here are used instead of the ones from the game's settings panel. With all of them at their defaults, the panel's are used.
           </p>
           <SaveRow dirty={dirty} valid={waiting === null} state={state} onCancel={() => { setWaiting(null); reset(); }} onBack={nav.onBack} />
         </>

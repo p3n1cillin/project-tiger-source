@@ -431,7 +431,7 @@ impl ScriptHandle {
 
     /// See [`ScriptBridge::client_sensed`]: any member's udt 6.
     pub fn client_sensed(&self, now: Instant) {
-        self.with(|s| s.bridge.client_sensed(now));
+        self.with(|s| s.bridge.client_sensed_by(s.players.get(&self.member).copied(), now));
     }
 
     /// See [`ScriptBridge::player_team_sensed`]: each member reports its own player's team.
