@@ -1346,6 +1346,26 @@ impl RowEncoders {
         self.object_timers.clear();
     }
 
+    /// The row that takes away who stands of a squad or a named member the scripts placed, just before a wipe starts the
+    /// world again. The client's own default would leave them.
+    pub fn take_away(&mut self, key: &RowKey) -> Option<Row> {
+        if let Some(w) = self.squads.get(key).filter(|w| !w.empty) {
+            let mut image = squad_default();
+            put_u32(&mut image, 0x2C, 1); // one count, of nobody: without one the client takes the content's own
+            put_u32(&mut image, 0x44, w.generation.wrapping_add(1));
+            put_u32(&mut image, 0x60, w.binding);
+            put_u32(&mut image, 0x68, u32::MAX);
+            put_u32(&mut image, 0x6C, u32::MAX);
+            image[0x74] = 0;
+            return Some(Row { has_a: true, has_b: false, a: Some((TAG_SQUAD, image)), b: None });
+        }
+        let w = self.actors.get(key).filter(|w| w.up)?;
+        let mut image = actor_default();
+        put_u32(&mut image, 0, w.generation.wrapping_add(1));
+        (image[4], image[6]) = (0, 0);
+        Some(Row { has_a: true, has_b: false, a: Some((TAG_ACTOR, image)), b: None })
+    }
+
     /// A row the scripts put back to where it started (a hard wipe): what is made of it next counts from the start.
     pub fn forget(&mut self, key: &RowKey) {
         self.squads.remove(key);

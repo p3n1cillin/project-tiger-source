@@ -885,6 +885,12 @@ pub struct ActivityInstance {
     held_step: Option<usize>,
     /// Re-publish `replicate_membership` on the next poll (a teleport state changed).
     membership_dirty: bool,
+    /// The wipe's world restart the last membership carried.
+    restart_sent: Option<crate::script_bridge::WorldRestart>,
+    /// The client's last [`ReplicateMembership::CLIENT_TELEPORT_STATE`].
+    teleport_state: u8,
+    /// The client's answer to the last slice-set request ([`ReplicateMembership::MEMBER_REQUEST_TOKEN`]).
+    request_token: u8,
     /// ⭐ The membership update number at image `+0x00` (the client's `MEM-%d`). The client's
     /// slice-set transition manager (56578 `0x778D60`) re-reads the PAH-tabulated region record
     /// only when this differs from the last one it processed (`sstm+0x3B0`), so every changed
@@ -1222,6 +1228,9 @@ impl ActivityInstance {
             slice_load: None,
             held_step: None,
             membership_dirty: false,
+            restart_sent: None,
+            teleport_state: 0,
+            request_token: 0,
             membership_update: 1,
             group: None, // MP(H)
             sensor_sent: false,
@@ -1642,6 +1651,25 @@ impl ActivityInstance {
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
             self.track_current_slice(struct_image);
             self.follow_slice_target(struct_image, now);
+            let busy = struct_image.get(ReplicateMembership::CLIENT_TELEPORT_STATE).copied().unwrap_or(0);
+            if busy != self.teleport_state {
+                tracing::info!("the client's teleport state: {} -> {busy}", self.teleport_state);
+                self.teleport_state = busy;
+                if let Some(r) = self.restart_sent.filter(|r| busy == 0 && r.request != 0) {
+                    if let Some(b) = self.script_bridge.as_mut() {
+                        b.restart_arrived(r.epoch);
+                    }
+                }
+            }
+            let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
+            if token != self.request_token && self.restart_sent.is_some() {
+                tracing::info!("the client took up slice-set request {token}; its place in the membership says so");
+                self.request_token = token;
+                self.membership_dirty = true;
+                if let Some(link) = &self.group {
+                    link.answered_request(token);
+                }
+            }
             self.track_target_search(struct_image, now);
             self.track_public_session(struct_image);
             // ── stream G hook ── a public instance learns its region from this report.
@@ -2364,6 +2392,9 @@ impl ActivityInstance {
             );
         }
 
+        m.image[ReplicateMembership::MEMBERS + ReplicateMembership::MEMBER_PROPERTIES + ReplicateMembership::MEMBER_REQUEST_TOKEN] =
+            self.request_token;
+
         // MP(H): in a shared instance, every member's identity and properties, the occupancy masks
         // and the elected physics host replace the solo echo (crate::group).
         if let Some(link) = &self.group {
@@ -2385,6 +2416,11 @@ impl ActivityInstance {
         if let Some((state, index, _)) = self.slice_request {
             if let Err(e) = m.set_slice_request(state, index, self.area_spawn(index)) {
                 tracing::warn!("⚠ teleport request not written: {e}");
+            }
+        }
+        if let Some(r) = self.restart_sent {
+            if let Err(e) = m.set_world_restart(&r, self.slice_request.is_none()) {
+                tracing::warn!("⚠ world restart not written: {e}");
             }
         }
         match self.pah_region {
@@ -2701,6 +2737,10 @@ impl ActivityInstance {
                     // ⭐⭐ Built by [`Self::build_membership`], which is ALSO what the `udt 17`
                     // refresh arm below calls. Do not apply a membership field here - the refresh
                     // rebuilds this object 0.37 s later and would zero it. See that function.
+                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart());
+                    if self.restart_sent.is_none() {
+                        self.request_token = 0; // a new run counts its epochs from the first again
+                    }
                     if let Some(m) = self.build_membership(struct_image) {
                         self.published_membership = true;
                         out.push(AhPush::new(recipient, AhMessage::ReplicateMembership(m)));
@@ -3135,6 +3175,11 @@ impl ActivityInstance {
             link.share_region(self.region_view());
         }
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
+            self.membership_dirty = true;
+        }
+        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state));
+        if restart != self.restart_sent {
+            self.restart_sent = restart;
             self.membership_dirty = true;
         }
         if !self.membership_dirty || !matches!(self.state, InstanceState::Live) {
@@ -5535,12 +5580,27 @@ mod tests {
         img[0x158..0x15C].copy_from_slice(&24u32.to_le_bytes());
         img[0x15C..0x160].copy_from_slice(&0x4415_15C2u32.to_le_bytes());
         img[0x1F8] = 3;
-        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img }, now);
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
         let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
             panic!("expected a membership")
         };
         assert_eq!(number(&m), 2, "the next update number");
         assert_eq!(m.pah_region_id(), 24);
+        // The client took up a request with a token of its own: before a wipe nothing answers it.
+        assert!(i.membership_due(now).is_none());
+        img[ReplicateMembership::MEMBER_REQUEST_TOKEN] = 1;
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        assert!(i.membership_due(now).is_none());
+        // From a wipe on its list entry answers with it, once.
+        i.restart_sent = Some(crate::script_bridge::WorldRestart { epoch: 1, step: 0, tick: 0, area: None, request: 2 });
+        for _ in 0..2 {
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        }
+        let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
+            panic!("expected a membership")
+        };
+        assert_eq!((number(&m), m.image[0x229]), (3, 1), "56578 0x7825EF reads the first member's token there (its record at +8 of the group it walks)");
+        assert!(i.membership_due(now).is_none());
     }
 
     /// ⭐ A host incident goes out as udt 18 with its type and body in place.
