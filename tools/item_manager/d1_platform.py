@@ -403,8 +403,7 @@ def transfer(m, item_id, body):
     if not isinstance(to_vault, bool) or not item_id.isdigit():
         raise ValueError("transfer")
     inst, content = int(item_id), 0
-    what = f"{inst:#x}"
-    amount = ""
+    what, quantity = f"{inst:#x}", 1
     if not inst:
         item_hash, quantity = body.get("itemReferenceHash"), body.get("stackSize", 1)
         if type(item_hash) is not int or type(quantity) is not int or not 1 <= quantity <= 0xFFFFFF:
@@ -412,17 +411,26 @@ def transfer(m, item_id, body):
         content = next((c for c, x in m.ITEMS.items() if x.get("hash") and int(x["hash"], 16) == item_hash), None)
         if content is None:
             raise m.Refused("no such item")
-        what, amount = str(content), f" {quantity}"
+        what = str(content)
     rec = m.read_store()
     m.require_signed_in(rec)
-    before = stored(m, rec, inst, content)
-    m.control(f"transfer {what} {'to-vault' if to_vault else 'from-vault'}{amount}")
-    for _ in range(40):
-        now = stored(m, m.read_store(), inst, content)
-        if now != before:
-            return
-        time.sleep(0.25)
-    raise m.Refused("the game's server did not move it: no room there, the item is equipped, or it cannot be moved")
+    if not m.signed_in():
+        raise m.Refused("no Guardian is signed in to the game")
+    if os.path.exists(m._push_path() or ""):  # it still has the item where it was: the game would get it twice, or lose it
+        raise m.Refused("the last change is still waiting for the game. Try again in a moment")
+    left = quantity
+    while left > 0:  # one command moves from one stack at most
+        before = stored(m, m.read_store(), inst, content)
+        m.control(f"transfer {what} {'to-vault' if to_vault else 'from-vault'}{'' if inst else f' {left}'}")
+        for _ in range(40):
+            moved = (stored(m, m.read_store(), inst, content) - before) * (1 if to_vault else -1)
+            if moved > 0:
+                break
+            time.sleep(0.25)
+        else:
+            raise m.Refused(f"only {quantity - left} of {quantity} were moved: no more here, or no room there" if left < quantity else
+                            "the game's server did not move it: no room there, the item is equipped, or it cannot be moved")
+        left -= moved
 
 
 def post(m, path, body):

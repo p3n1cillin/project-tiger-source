@@ -222,6 +222,19 @@ class PlatformTests(unittest.TestCase):
             thread.join(15)
             self.assertEqual(answer["ErrorCode"], 1, answer)
         self.assertEqual(commands, ["transfer 0x502 to-vault\n", "transfer 0x503 from-vault\n", "transfer 3 to-vault 2\n"])
+        # the server moves from one stack a time: the rest is asked for again, and what is not there is not reported as moved
+        def stacks(*changes):
+            for change in changes:
+                server(change)
+        for changes, message in (((lambda a: a["slots"].update({"61": [3, 3]}), lambda a: a["slots"].update({"62": [3, 1]})), None),
+                                 ((lambda a: a["slots"].update({"63": [3, 1]}), lambda a: None), "only 1 of 4")):
+            del commands[:]
+            thread = threading.Thread(target=stacks, args=changes, daemon=True)
+            thread.start()
+            answer = self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True, itemId="0", itemReferenceHash=HELMET, stackSize=4))[1]
+            thread.join(15)
+            self.assertEqual(commands, ["transfer 3 to-vault 4\n", f"transfer 3 to-vault {3 if message else 1}\n"])
+            self.assertIn(message or "Ok", answer["Message"])
         # taken, but not done by the server: never reported as moved
         with mock.patch.object(self.p, "time"):
             thread = threading.Thread(target=server, args=(lambda a: None,), daemon=True)
@@ -238,6 +251,13 @@ class PlatformTests(unittest.TestCase):
                     dict(body, transferToVault=True, itemId="0", itemReferenceHash=5, stackSize=1)):
             with self.subTest(transfer=bad):
                 self.assertNotEqual(self.call("/D1/Platform/Destiny/TransferItem/", bad)[1]["ErrorCode"], 1)
+        # an earlier change the game has not taken yet still has the item where it was
+        self.push.write_bytes(b"waiting")
+        self.assertIn("still waiting", self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True))[1]["Message"])
+        self.push.unlink()
+        (Path(self.tmp.name) / "state.json").write_text("{}")
+        self.assertIn("signed in", self.call("/D1/Platform/Destiny/TransferItem/", dict(body, transferToVault=True))[1]["Message"])
+        (Path(self.tmp.name) / "state.json").write_text(json.dumps({"character": CHARACTER}))
         self.assertFalse((Path(self.tmp.name) / "control.txt").exists())
         for bad in (dict(body, itemId=str(STORED)), dict(body, characterId="nobody"), dict(body, itemId=5), []):
             with self.subTest(bad=bad):

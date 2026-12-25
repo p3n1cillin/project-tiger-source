@@ -24,8 +24,22 @@ ICONS = ("https://github.com/justrealmilk/destiny-icons", "394ed051455e938f72ddd
 VERSION = "8.154.0"  # package.json at that commit
 # Not served: the definitions (the item manager has its own copy), maps, precompressed copies, pages for signing in, and the
 # pictures (Destiny 2 artwork and the app icons; the page's own drawings are .svg).
-SKIP_DIRS = {"data", "screenshots", "splash"}
-SKIP_ENDINGS = (".map", ".br", ".gz", ".php", ".htaccess", ".png", ".jpg", ".ico")
+SKIP_DIRS = {"data", "screenshots", "splash", ".well-known"}
+SKIP_ENDINGS = (".map", ".br", ".gz", ".php", ".htaccess", ".png", ".apng", ".jpg", ".ico")
+INLINE_PICTURE = re.compile(r"data:image/(?:png|jpe?g|gif|webp|avif);base64,[A-Za-z0-9+/=]+")  # small ones are inside the scripts and styles
+EMPTY_PICTURE = "data:image/gif;base64,R0lGODlhAQABAAAAACw="
+MIT = """Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation
+files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy,
+modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+"""
 SKIP_FILES = {"manifest-webapp.json", "safari-pinned-tab.svg", "service-worker.js", "return.html", "backup.html", "404.html", "robots.txt"}
 
 
@@ -63,10 +77,14 @@ def licences(work, env, out):
         f.write("TIM is built with these npm packages.\n")
         for pack in sorted((p for packs in listed.values() for p in packs), key=lambda p: p["name"]):
             f.write(f"\n{'=' * 80}\n{pack['name']} {', '.join(pack['versions'])} ({pack['license']}) {pack.get('homepage') or ''}\n")
-            for text in sorted(glob.glob(os.path.join(glob.escape(pack["paths"][0]), "[Ll][Ii][Cc][Ee][Nn][CcSs][Ee]*"))):
-                if os.path.isfile(text):
-                    with open(text, encoding="utf-8", errors="replace") as t:
-                        f.write("\n" + t.read().strip() + "\n")
+            texts = [t for t in sorted(glob.glob(os.path.join(glob.escape(pack["paths"][0]), "[Ll][Ii][Cc][Ee][Nn][CcSs][Ee]*"))) if os.path.isfile(t)]
+            for text in texts:
+                with open(text, encoding="utf-8", errors="replace") as t:
+                    f.write("\n" + t.read().strip() + "\n")
+            if not texts:
+                if pack["license"] != "MIT":
+                    sys.exit(f"{pack['name']} ({pack['license']}) brings no licence text")
+                f.write(f"\nCopyright (c) {pack.get('author') or 'the authors of ' + pack['name']}\n\n{MIT}")
 
 
 def publish(dist, out):
@@ -76,6 +94,12 @@ def publish(dist, out):
         shutil.rmtree(out)
     shutil.copytree(dist, out, ignore=lambda folder, names: [
         n for n in names if n.endswith(SKIP_ENDINGS) or n in SKIP_FILES or (folder == dist and n in SKIP_DIRS)])
+    for file in glob.glob(os.path.join(glob.escape(out), "**", "*.[jc]s*"), recursive=True):
+        with open(file, encoding="utf-8", newline="") as f:
+            text = f.read()
+        if INLINE_PICTURE.search(text):
+            with open(file, "w", encoding="utf-8", newline="") as f:
+                f.write(INLINE_PICTURE.sub(EMPTY_PICTURE, text))
 
 
 def main():

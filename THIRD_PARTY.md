@@ -102,13 +102,15 @@ experiments and emulator patches) is not part of this repository.
   refuses any other file. `bin/python/LICENSE.txt` from that zip ships beside it, and `RELEASE.txt` names the version,
   licence and source.
 
-### Built on your PC for the item manager's /tim/ page (never shipped)
+### Shipped in the release for the item manager's /tim/ page
 
 - [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT, its contributors), the page itself:
-  `tools/tim/build.py` fetches the pinned commit, applies `tools/tim/tim.patch` (MIT) and builds static files into the
-  item manager's data folder. Its submodule [destiny-icons](https://github.com/justrealmilk/destiny-icons) comes the same
-  way. Both licences are copied beside the built files. Neither project's code is in this repository beyond the lines the
-  patch quotes; npm packages are installed as DIM's lockfile pins them and keep their own licences.
+  `tools/tim/build.py` fetches the pinned commit, applies `tools/tim/tim.patch` (MIT) and builds static files; the
+  release carries them in `tools/item_manager/tim/`. Its submodule [destiny-icons](https://github.com/justrealmilk/destiny-icons)
+  (CC0, vector symbols, as a font) comes the same way. Both licences are copied beside the built files, and
+  `THIRD-PARTY-LICENSES.txt` there holds those of the npm packages, installed as DIM's lockfile pins them. DIM's pictures
+  are left out. Neither project's code is in this repository beyond the lines the patch quotes.
+
 ### Downloaded by the item manager at runtime (never shipped)
 
 - [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT), its archive of Bungie's final Destiny 1

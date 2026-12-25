@@ -716,19 +716,19 @@ ICONS = os.path.join(DATA, "icons")
 # TIM (Destiny Item Manager, patched), built by tools/tim/build.py; served under /tim/ when the folder is there.
 # A release has it beside this file.
 TIM_DIR = os.environ.get("D1_TIM_DIR") or os.path.join(HERE if os.path.isdir(os.path.join(HERE, "tim")) else DATA, "tim")
-DIM_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
+TIM_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".wasm": "application/wasm", ".svg": "image/svg+xml",
              ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2"}
 # The page may only talk to and load from the address it came from.
-DIM_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
+TIM_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; "
            "connect-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
-_DIM_MANIFEST = re.compile(r"/data/d1/manifests/d1-manifest-(base|strings-[a-z-]{2,5})\.json")
+_TIM_MANIFEST = re.compile(r"/data/d1/manifests/d1-manifest-(base|strings-[a-z-]{2,5})\.json")
 
 
 def tim_file(path):
     """(file, content type, extra headers) for a /tim/ page file or the definitions it asks for, or None."""
     path = path.split("?", 1)[0]
-    found = _DIM_MANIFEST.fullmatch(path)
+    found = _TIM_MANIFEST.fullmatch(path)
     if found and os.path.isdir(TIM_DIR):  # the English strings stand in for the languages that are not downloaded
         name = "base" if found[1] == "base" else "strings-en"
         return os.path.join(MANIFEST, f"d1-manifest-{name}.json.gz"), "application/json", {"Content-Encoding": "gzip"}
@@ -742,7 +742,7 @@ def tim_file(path):
         if parts and "." in parts[-1]:
             return None
         file = os.path.join(TIM_DIR, "index.html")  # the page's own routes
-    return file, DIM_TYPES.get(os.path.splitext(file)[1].lower(), "application/octet-stream"), {"Content-Security-Policy": DIM_CSP}
+    return file, TIM_TYPES.get(os.path.splitext(file)[1].lower(), "application/octet-stream"), {"Content-Security-Policy": TIM_CSP}
 
 
 DAMAGE = {1: "Kinetic", 2: "Arc", 3: "Solar", 4: "Void"}
