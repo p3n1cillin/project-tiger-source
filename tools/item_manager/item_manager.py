@@ -713,8 +713,8 @@ def encode(tag, obj, name):
 # ── tables ──────────────────────────────────────────────────────────────────────────────────
 MANIFEST = os.environ.get("D1_DIM_MANIFEST_DIR", os.path.join(DATA, "manifest"))
 ICONS = os.path.join(DATA, "icons")
-# Destiny Item Manager's page, built by tools/dim/build.py; served under /dim/ when the folder is there.
-DIM_DIR = os.environ.get("D1_DIM_DIR", os.path.join(DATA, "dim"))
+# TIM (Destiny Item Manager, patched), built by tools/tim/build.py; served under /tim/ when the folder is there.
+TIM_DIR = os.environ.get("D1_TIM_DIR", os.path.join(DATA, "tim"))
 DIM_TYPES = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8",
              ".json": "application/json", ".txt": "text/plain; charset=utf-8", ".wasm": "application/wasm", ".svg": "image/svg+xml",
              ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".woff": "font/woff", ".woff2": "font/woff2"}
@@ -724,23 +724,23 @@ DIM_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inli
 _DIM_MANIFEST = re.compile(r"/data/d1/manifests/d1-manifest-(base|strings-[a-z-]{2,5})\.json")
 
 
-def dim_file(path):
-    """(file, content type, extra headers) for a /dim/ page file or the definitions it asks for, or None."""
+def tim_file(path):
+    """(file, content type, extra headers) for a /tim/ page file or the definitions it asks for, or None."""
     path = path.split("?", 1)[0]
     found = _DIM_MANIFEST.fullmatch(path)
-    if found and os.path.isdir(DIM_DIR):  # the English strings stand in for the languages that are not downloaded
+    if found and os.path.isdir(TIM_DIR):  # the English strings stand in for the languages that are not downloaded
         name = "base" if found[1] == "base" else "strings-en"
         return os.path.join(MANIFEST, f"d1-manifest-{name}.json.gz"), "application/json", {"Content-Encoding": "gzip"}
-    if not (path == "/dim" or path.startswith("/dim/")) or not os.path.isfile(os.path.join(DIM_DIR, "index.html")):
+    if not (path == "/tim" or path.startswith("/tim/")) or not os.path.isfile(os.path.join(TIM_DIR, "index.html")):
         return None
     parts = [p for p in path[4:].split("/") if p]
     if any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.\-]*", p) for p in parts):
         return None
-    file = os.path.join(DIM_DIR, *parts)
+    file = os.path.join(TIM_DIR, *parts)
     if not os.path.isfile(file):
         if parts and "." in parts[-1]:
             return None
-        file = os.path.join(DIM_DIR, "index.html")  # the page's own routes
+        file = os.path.join(TIM_DIR, "index.html")  # the page's own routes
     return file, DIM_TYPES.get(os.path.splitext(file)[1].lower(), "application/octet-stream"), {"Content-Security-Policy": DIM_CSP}
 
 
@@ -2342,7 +2342,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send(404, {"error": "no icon"})
                 with open(path, "rb") as f:
                     return self._send(200, f.read(), "image/png" if name.endswith(".png") else "image/jpeg")
-            page = dim_file(self.path)
+            page = tim_file(self.path)
             if page and os.path.isfile(page[0]):
                 with open(page[0], "rb") as f:
                     return self._send(200, f.read(), page[1], page[2])

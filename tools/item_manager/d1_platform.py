@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The stored Guardian in the shape of the original Destiny 1 web service, so a page written for that
-service (tools/dim/: Destiny Item Manager) can show and change it.
+service (TIM, tools/tim/) can show and change it.
 
 `m` is the running item_manager module: its item table, store reader, codec and equip checks are the
 only source of items and the only way to change them. Nothing here gives or deletes an item."""

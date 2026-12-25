@@ -98,8 +98,8 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 
 ## Destiny Item Manager
 
-The item manager's `/dim/` page is [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT), made by
-its contributors, with a small patch; the answers it reads are built from your Guardian by
+TIM, the Tiger Item Manager (the item manager's `/tim/` page), is [Destiny Item Manager](https://github.com/DestinyItemManager/DIM)
+(MIT), made by its contributors, with a patch and our name on it; the answers it reads are built from your Guardian by
 `tools/item_manager/d1_platform.py`. Unofficial: the DIM project is not involved with it.
 
 ## Other games' revival servers (read for design)

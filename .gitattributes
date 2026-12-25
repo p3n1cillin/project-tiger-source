@@ -42,4 +42,4 @@ lab/crucible-bots/** export-ignore
 data/logs/** export-ignore
 notes/** export-ignore
 macos/*.command text eol=lf
-tools/dim/dim.patch -text whitespace=-blank-at-eol,-space-before-tab
+tools/tim/tim.patch -text whitespace=-blank-at-eol,-space-before-tab

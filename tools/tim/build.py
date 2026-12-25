@@ -1,14 +1,16 @@
 # SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""Build the item manager's /dim/ page: Destiny Item Manager (MIT) at a pinned commit with dim.patch.
+"""Build the item manager's /tim/ page, TIM (Tiger Item Manager): Destiny Item Manager (MIT) at a pinned commit with tim.patch.
 
-    python tools/dim/build.py [--source DIM_CHECKOUT] [--out FOLDER] [--work FOLDER]
+    python tools/tim/build.py [--source DIM_CHECKOUT] [--out FOLDER] [--work FOLDER]
 
 Needs git, Node 22 or newer with corepack on PATH, about 1.5 GB free and internet for the packages.
 Packages are installed exactly as DIM's lockfile pins them, without running their install scripts.
 The output holds no game data: the page asks the item manager for the public definitions and icons."""
 import argparse
+import glob
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -40,6 +42,16 @@ def checkout(pin, folder, source=None):
     run(["git", "-c", "core.autocrlf=false", "checkout", "-q", "-f", commit], cwd=folder)
 
 
+def rename(folder):
+    """The page's own texts say TIM, in every language: the DIM team does not make or support this copy."""
+    for file in glob.glob(os.path.join(folder, "*.json")):
+        with open(file, encoding="utf-8", newline="") as f:
+            text = f.read()
+        text = re.sub(r"\bDIM\b", "TIM", text.replace("Destiny Item Manager", "Tiger Item Manager"))
+        with open(file, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+
+
 def publish(dist, out):
     if os.path.isdir(out):
         if os.listdir(out) and not os.path.isfile(os.path.join(out, "LICENSE.txt")):
@@ -52,23 +64,24 @@ def publish(dist, out):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--source", help="a DIM checkout that already has the commit (otherwise it is fetched from GitHub)")
-    ap.add_argument("--out", help="where the page goes (default: the item manager's D1_DIM_DIR)")
+    ap.add_argument("--out", help="where the page goes (default: the item manager's D1_TIM_DIR)")
     ap.add_argument("--work", help="an empty build folder to keep; default: a temporary one, removed afterwards")
     args = ap.parse_args()
     out = args.out
     if not out:
         sys.path.insert(0, os.path.join(os.path.dirname(HERE), "item_manager"))
         import item_manager
-        out = item_manager.DIM_DIR
+        out = item_manager.TIM_DIR
     out = os.path.abspath(out)
-    work = os.path.abspath(args.work) if args.work else tempfile.mkdtemp(prefix="dim-build-")
-    env = dict(os.environ, PUBLIC_PATH="/dim/", VERSION=VERSION, COREPACK_ENABLE_DOWNLOAD_PROMPT="0",
+    work = os.path.abspath(args.work) if args.work else tempfile.mkdtemp(prefix="tim-build-")
+    env = dict(os.environ, PUBLIC_PATH="/tim/", VERSION=VERSION, COREPACK_ENABLE_DOWNLOAD_PROMPT="0",
                COREPACK_DEFAULT_TO_LATEST="0", RAYON_NUM_THREADS="3",
                NODE_OPTIONS="--experimental-require-module --max-old-space-size=4096")  # the flag: needed before Node 22.12
     try:
         checkout(DIM, work, args.source)
         checkout(ICONS, os.path.join(work, "destiny-icons"))
-        run(["git", "-c", "core.autocrlf=false", "apply", os.path.join(HERE, "dim.patch")], cwd=work)
+        run(["git", "-c", "core.autocrlf=false", "apply", os.path.join(HERE, "tim.patch")], cwd=work)
+        rename(os.path.join(work, "src", "locale"))
         run(["corepack", "pnpm", "install", "--frozen-lockfile", "--ignore-scripts"], cwd=work, env=env)
         run(["node", os.path.join("node_modules", "@rspack", "cli", "bin", "rspack.js"), "--config", "./config/webpack.ts",
              "--env=pr", "--node-env=production"], cwd=work, env=env)

@@ -257,15 +257,15 @@ class PageTests(unittest.TestCase):
     def test_page_files_stay_inside_the_folder(self):
         m = load()
         with tempfile.TemporaryDirectory() as tmp:
-            m.DIM_DIR = tmp
-            self.assertIsNone(m.dim_file("/dim/"), "nothing is built yet")
+            m.TIM_DIR = tmp
+            self.assertIsNone(m.tim_file("/tim/"), "nothing is built yet")
             (Path(tmp) / "index.html").write_text("page")
-            file, kind, headers = m.dim_file("/dim/1/d1/inventory")
+            file, kind, headers = m.tim_file("/tim/1/d1/inventory")
             self.assertEqual((Path(file).name, kind.split(";")[0]), ("index.html", "text/html"))
             self.assertIn("default-src 'self'", headers["Content-Security-Policy"])
-            for bad in ("/dim/../item_manager.py", "/dim/..%2fx", "/dim/missing.js", "/dimx"):
-                self.assertIsNone(m.dim_file(bad), bad)
-            self.assertTrue(m.dim_file("/data/d1/manifests/d1-manifest-strings-fr.json?v=1")[0].endswith("strings-en.json.gz"))
+            for bad in ("/tim/../item_manager.py", "/tim/..%2fx", "/tim/missing.js", "/timx"):
+                self.assertIsNone(m.tim_file(bad), bad)
+            self.assertTrue(m.tim_file("/data/d1/manifests/d1-manifest-strings-fr.json?v=1")[0].endswith("strings-en.json.gz"))
 
 
 if __name__ == "__main__":

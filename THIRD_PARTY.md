@@ -102,10 +102,10 @@ experiments and emulator patches) is not part of this repository.
   refuses any other file. `bin/python/LICENSE.txt` from that zip ships beside it, and `RELEASE.txt` names the version,
   licence and source.
 
-### Built on your PC for the item manager's /dim/ page (never shipped)
+### Built on your PC for the item manager's /tim/ page (never shipped)
 
 - [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT, its contributors), the page itself:
-  `tools/dim/build.py` fetches the pinned commit, applies `tools/dim/dim.patch` (MIT) and builds static files into the
+  `tools/tim/build.py` fetches the pinned commit, applies `tools/tim/tim.patch` (MIT) and builds static files into the
   item manager's data folder. Its submodule [destiny-icons](https://github.com/justrealmilk/destiny-icons) comes the same
   way. Both licences are copied beside the built files. Neither project's code is in this repository beyond the lines the
   patch quotes; npm packages are installed as DIM's lockfile pins them and keep their own licences.

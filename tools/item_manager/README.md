@@ -83,29 +83,31 @@ them those three buttons get "unknown command" from the responder; everything el
 - **Saved Guardians.** Lists Guardians saved in the store's `guardians` folder (class, level,
   Light). "Bring back" marks one in `guardian-swap.json` for `dress_guardian.py` to restore.
 
-## Destiny Item Manager's page (/dim/)
+## TIM, the Tiger Item Manager (/tim/)
 
-[Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT) can show the same Guardian. Build it once (needs
+TIM is a patched copy of [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT) that shows and changes the
+same Guardian. Build it once (needs
 git, Node 22 or newer and about 1.5 GB while building; the page itself is under 10 MB), restart the item manager and
-open `http://127.0.0.1:8777/dim/`:
+open `http://127.0.0.1:8777/tim/`:
 
 ```
-python tools/dim/build.py
+python tools/tim/build.py
 ```
 
-It is unofficial and patched (`tools/dim/dim.patch`): no sign-in, and it talks only to the address it came from.
+The patch (`tools/tim/tim.patch`) takes the sign-in out, lets it talk only to the address it came from, and gives it its own
+name, logo and links: the DIM team does not make or support this copy.
 `d1_platform.py` answers its calls under `/D1/Platform/` from the player store, with the same Host and Origin checks as
 the rest of the tool.
 
 - **Works:** characters, carried and equipped items, the vault, currencies, progressions, weapon perks; **Equip** and
   **lock/unlock** for the signed-in Guardian, through the same profile push as the item manager's own buttons; moving
   items and stacks between that Guardian and the vault, by the server's `transfer` command and the game's own rules (an
-  equipped item, a full bucket or an item that cannot be moved is refused, and DIM says so).
-- **Does not work:** changes to a Guardian that is not signed in, giving and deleting (not offered), vendors, activities and record books. Armour's Intellect, Discipline and
-  Strength are not shown (they are rolled per copy and not derived here), and weapon stats are the item's base stats.
+  equipped item, a full bucket or an item that cannot be moved is refused, and TIM says so).
+- **Does not work:** changes to a Guardian that is not signed in, giving and deleting (not offered), vendors, activities and
+  record books. Armour's Intellect, Discipline and Strength are not shown (they are rolled per copy and not derived here), and weapon stats are the item's base stats.
   A random perk whose roll cannot be told is left out.
 - On Our servers (hosted mode) there are no icons, as on the item manager's own page, and the operator has to build the
-  page and point `D1_DIM_DIR` at it.
+  page and point `D1_TIM_DIR` at it.
 
 ## The helper scripts
 
@@ -124,7 +126,7 @@ the rest of the tool.
 | Variable | Default | What it is |
 |---|---|---|
 | `D1_ITEM_MANAGER_PORT` | `8777` | Port for the page. |
-| `D1_DIM_DIR` | `<data>/dim` | The built `/dim/` page (`tools/dim/build.py` writes it there). |
+| `D1_TIM_DIR` | `<data>/tim` | The built `/tim/` page (`tools/tim/build.py` writes it there). |
 | `D1_ITEM_MANAGER_DATA` | `%LOCALAPPDATA%/d1reimagined/item-manager` | Saved copies, backups, icons, manifest. |
 | `D1_STORE_DIR` | `%LOCALAPPDATA%/d1reimagined/player-store` | The responder's player store (same variable as the responder). |
 | `D1_STORE_CONTROL` | the newest run's | The responder's store command file. None found: give, equip, remove, XP and currency refuse. |
