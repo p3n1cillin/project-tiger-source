@@ -8,15 +8,21 @@
 //   node tools/script-host/tools/sandbox.mjs [--world W] [--port N] [--maps DIR]
 //   node tools/script-host/tools/sandbox.mjs --world W --auto --json [--from N] [--limit SECONDS]
 //
-// D1_BUNDLES_DIR: the private content export (without it, stand-in rows). D1_SANDBOX_MAPS or --maps: the folder of
-// <world>.map.json files (default <home>/.d1-sandbox/maps).
+// D1_BUNDLES_DIR: the private content export (without it, stand-in rows). The data folder is
+// <user data>/ProjectTiger/sandbox (D1_SANDBOX_DATA): maps/ (or D1_SANDBOX_MAPS, --maps: <world>.map.json and
+// <world>.glb) and drafts/. Exported mods go to <user data>/ProjectTiger/mods (D1_USER_MODS_DIR).
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
+import { createHash } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { listRows, SimClient } from "../src/sandbox_client.mjs";
+import { bossTest } from "./strike-gen/carry.mjs";
+import { listRows, SimClient, walkMap } from "../src/sandbox_client.mjs";
+import {
+  checkShape, compile, declarable, draftDir, exportMod, listDrafts, loadDraft, readWorld, saveDraft, takeApart, usesOf, warnings,
+} from "../src/sandbox_mission.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
@@ -24,8 +30,10 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = resolve(HERE, "../../..");
 const SCRIPTS = join(REPO, "ps4/scripts/56578");
 const FIXTURES = join(REPO, "ps4/fixtures/56578");
-const PAGE = { "/": ["index.html", "text/html"], "/page.js": ["page.js", "text/javascript"], "/page.css": ["page.css", "text/css"] };
+const SITE = join(HERE, "../sandbox");
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 const MAX_BODY = 4096;
+const MAX_DRAFT = 1 << 20;
 const MAX_ADVANCE = 600;
 // The host empties these outside D1_AH_SCRIPTS_ROWS_ACTIVITIES (full-game.env says so).
 const ROWS_ONLY = ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "ABILITIES", "CARRIERS"].map((k) => `D1_AH_SCRIPTS_${k}`);
@@ -76,10 +84,32 @@ export function listWorlds(maps) {
     });
 }
 
-export const mapsDir = (flag, env = process.env) => resolve(flag ?? env.D1_SANDBOX_MAPS ?? join(homedir(), ".d1-sandbox/maps"));
+export function dataDir(env = process.env, platform = process.platform) {
+  if (env.D1_SANDBOX_DATA) return resolve(env.D1_SANDBOX_DATA);
+  const user = platform === "win32" ? (env.LOCALAPPDATA ?? join(homedir(), "AppData/Local"))
+    : platform === "darwin" ? join(homedir(), "Library/Application Support")
+      : (env.XDG_DATA_HOME || join(homedir(), ".local/share"));
+  return join(user, "ProjectTiger/sandbox");
+}
+
+export const mapsDir = (flag, env = process.env) => resolve(flag || env.D1_SANDBOX_MAPS || join(dataDir(env), "maps"));
+export const modsDir = (data, env = process.env) => resolve(env.D1_USER_MODS_DIR || join(data, "../mods"));
+
+// The page's own files, by the path they are asked for.
+export function siteFiles() {
+  const out = new Map();
+  for (const e of readdirSync(SITE, { recursive: true, withFileTypes: true })) {
+    const type = TYPES[e.name.slice(e.name.lastIndexOf("."))];
+    if (!e.isFile() || !type) continue;
+    const full = join(e.parentPath, e.name);
+    out.set(`/${relative(SITE, full).replaceAll("\\", "/")}`, { full, type });
+  }
+  out.set("/", out.get("/index.html"));
+  return out;
+}
 
 // A started SimClient of one world, set up as the sidecar sets up a live one.
-export async function openWorld({ world, index, phase, maps, seed = 1, ...options }) {
+export async function openWorld({ world, index, phase, maps = mapsDir(), scripts, seed = 1, ...options }) {
   const entry = listWorlds(maps).find((w) => w.world === world);
   if (!entry) throw new Error(`no scripts for world ${world}`);
   const activityIndex = index ?? entry.index;
@@ -93,7 +123,7 @@ export async function openWorld({ world, index, phase, maps, seed = 1, ...option
   Object.assign(process.env, knobs);
 
   const out = [];
-  const env = { ...process.env, D1_SCRIPTS_DIR: join(SCRIPTS, world), D1_SCRIPTS_DIR_FOR: "" };
+  const env = { ...process.env, D1_SCRIPTS_DIR: scripts ?? join(SCRIPTS, world), D1_SCRIPTS_DIR_FOR: "" };
   const sidecar = new Sidecar({ write: (m) => out.push(m), env, logLua: false });
   await sidecar.line(JSON.stringify({ type: "hello", activity, seed }));
   const session = sidecar.session;
@@ -108,12 +138,14 @@ export async function openWorld({ world, index, phase, maps, seed = 1, ...option
   client.standIn = session.standIn;
   client.compileErrors = session.loaded().compile_errors;
   client.start(phase);
+  // A raid is a fireteam of six: they hold several places and clear them as fast.
+  if (world.includes("raid")) client.act({ do: "party", count: 6 });
   return client;
 }
 
 // ---- The page -------------------------------------------------------------------------------------------------
 
-export function createSandboxServer({ maps = mapsDir(), open = openWorld, world } = {}) {
+export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world } = {}) {
   let client;
   let opening = Promise.resolve();
   let playing = false;
@@ -124,18 +156,37 @@ export function createSandboxServer({ maps = mapsDir(), open = openWorld, world 
     const line = `data: ${JSON.stringify(event)}\n\n`;
     for (const res of streams) res.write(line);
   };
-  const state = () => ({ type: "state", world: client?.world ?? null, standIn: client?.standIn ?? false, playing, speed, ...(client ? client.snapshot() : { t: 0 }) });
+  let runs = 0;
+  const state = () => ({
+    type: "state", world: client?.world ?? null, draft: opened?.draft ?? null, run: runs,
+    standIn: client?.standIn ?? false, playing, speed, ...(client ? client.snapshot() : { t: 0 }),
+  });
   const fail = (error) => {
     playing = false;
     send({ type: "log", t: client?.t ?? 0, text: `the simulation stopped: ${error.message}` });
   };
-  const openNow = (request) => {
+  // `until`: play with the auto player up to this step, so that what came before it has really happened.
+  const openNow = ({ until, ...request }) => {
     opening = opening.catch(() => {}).then(async () => {
       playing = false;
       client?.close();
       client = undefined;
-      client = await open({ ...request, maps, onEvent: (e) => e.type !== "state" && send(e) });
+      const scripts = request.draft ? join(draftDir(data, request.draft), "build") : undefined;
+      let quiet = Boolean(until);
+      client = await open({ ...request, maps, scripts, onEvent: (e) => quiet || send(e) });
+      runs++;
       opened = request;
+      if (until) {
+        const { auto } = client;
+        client.auto = true;
+        while (!client.outcome && client.phase < until && client.t < 1800) client.tick();
+        if (client.phase < until) {
+          client.note(`the auto player did not get there: jumped to step ${until}`);
+          client.act({ do: "phase", index: until });
+        }
+        client.auto = auto;
+        quiet = false;
+      }
       send(state());
     });
     return opening;
@@ -146,7 +197,7 @@ export function createSandboxServer({ maps = mapsDir(), open = openWorld, world 
     try {
       for (let i = 0; i < speed && !client.outcome; i++) client.tick();
       if (client.outcome) playing = false;
-      if (++beat % 5 === 0 || !playing) send(state());
+      if (++beat % 3 === 0 || !playing) send(state());
     } catch (error) {
       fail(error);
     }
@@ -154,10 +205,11 @@ export function createSandboxServer({ maps = mapsDir(), open = openWorld, world 
   timer.unref();
 
   async function act(command) {
-    if (command.do === "restart") {
+    if (command.do === "restart" || command.do === "goto") {
       if (!opened) throw new Error("nothing is open");
       const { auto, fight, party } = client ?? {};
-      await openNow({ ...opened, auto, fight, party });
+      const until = command.do === "goto" && Number.isInteger(command.phase) && command.phase > 0 ? command.phase : undefined;
+      await openNow({ ...opened, auto, fight, party, until });
       return;
     }
     if (command.do === "play" || command.do === "pause") playing = command.do === "play";
@@ -175,13 +227,65 @@ export function createSandboxServer({ maps = mapsDir(), open = openWorld, world 
     send(state());
   }
 
+  // ---- Drafts ----
+
+  const worldDir = (name) => {
+    if (!listWorlds(maps).some((w) => w.world === name)) throw new Error(`no scripts for world ${name}`);
+    return join(SCRIPTS, name);
+  };
+
+  // The mission as steps: the saved draft of that name, or the world's own taken apart; with what each item touches
+  // and what is odd about it.
+  function mission(draft, info) {
+    const uses = {};
+    for (const p of draft.phases) {
+      for (const step of p.steps) {
+        for (const item of step.items) {
+          if (item.code !== undefined) uses[item.id] = usesOf(info, p.phase, item.code);
+        }
+      }
+    }
+    const live = client?.world === draft.world ? client : undefined;
+    const rows = live ? listRows(live.session) : [];
+    const walk = live?.map?.mesh?.length ? walkMap(live.map.mesh) : undefined;
+    const notes = warnings(draft, info, {
+      rows, walk, place: (key) => live?.place(key), isBoss: bossTest(),
+      rowReports: Boolean(live?.session.rowReports),
+    });
+    return {
+      draft, uses, warnings: notes,
+      phases: info.phases.map((p) => ({ phase: p.phase, region: p.region, editable: Boolean(p.main) })),
+    };
+  }
+
+  // Saves, compiles and tries the draft once: the compiler's and the binder's complaints go with the warnings.
+  async function saveAndCheck(draft) {
+    const dir = worldDir(String(draft?.world));
+    checkShape(draft, readWorld(dir, draft.world));
+    saveDraft(data, draft);
+    const build = join(draftDir(data, draft.name), "build");
+    const { info, changed, reordered } = compile(draft, dir, build);
+    const trial = await open({ world: draft.world, maps, scripts: build });
+    const errors = trial.compileErrors.map(String);
+    const unbound = trial.unresolved ?? [];
+    trial.close();
+    const answer = mission(draft, info);
+    for (const text of errors) answer.warnings.push({ text: `the scripts do not compile: ${text}` });
+    for (const name of unbound) answer.warnings.push({ text: `${name} binds to no row of this world` });
+    return { ...answer, changed, reordered };
+  }
+
+  const site = siteFiles();
+  // The page's one inline script is its import map.
+  const inline = /<script type="importmap">([\s\S]*?)<\/script>/.exec(readFileSync(site.get("/").full, "utf8"))?.[1];
+  const scriptSrc = inline ? ` 'sha256-${createHash("sha256").update(inline.replaceAll("\r\n", "\n")).digest("base64")}'` : "";
+  const policy = `default-src 'self'; script-src 'self'${scriptSrc}; img-src 'self' blob: data:; connect-src 'self' blob:; frame-ancestors 'none'`;
+
   const server = createServer(async (req, res) => {
     const reply = (status, body, type = "application/json") => {
       res.writeHead(status, {
-        "Cache-Control": "no-store",
-        "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'",
-        "Content-Type": `${type}; charset=utf-8`,
-        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store", "Content-Security-Policy": policy,
+        "Content-Type": `${type}; charset=utf-8`, "X-Content-Type-Options": "nosniff",
       });
       res.end(body);
     };
@@ -193,17 +297,36 @@ export function createSandboxServer({ maps = mapsDir(), open = openWorld, world 
       return json(403, { error: "refused" });
     }
     try {
-      const { pathname } = new URL(req.url, "http://127.0.0.1");
+      const { pathname, searchParams } = new URL(req.url, "http://127.0.0.1");
       if (req.method === "GET") {
-        if (Object.hasOwn(PAGE, pathname)) return reply(200, readFileSync(join(HERE, "../sandbox", PAGE[pathname][0])), PAGE[pathname][1]);
+        const file = site.get(pathname);
+        // Line ends as the hash above has them, however the files were checked out.
+        if (file) return reply(200, pathname === "/" ? readFileSync(file.full, "utf8").replaceAll("\r\n", "\n") : readFileSync(file.full), file.type);
         if (pathname === "/favicon.ico") return reply(204, "");
         if (pathname === "/api/worlds") return json(200, listWorlds(maps).map(({ index, world: w, name, map }) => ({ index, world: w, name, map })));
         if (pathname === "/api/map") {
           const path = client && join(maps, `${client.world}.map.json`);
           return path && existsSync(path) ? reply(200, readFileSync(path)) : reply(204, "");
         }
+        if (pathname === "/api/geo") {
+          const path = client && join(maps, `${client.world}.glb`);
+          if (!path || !existsSync(path)) return reply(204, "");
+          res.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "model/gltf-binary", "Content-Length": statSync(path).size });
+          createReadStream(path).pipe(res);
+          return undefined;
+        }
         if (pathname === "/api/rows") {
-          return json(200, client ? listRows(client.session).map(({ row, bundle, ...entry }) => entry) : []);
+          if (!client) return json(200, []);
+          const phases = client.session.activity.phases.map((p) => p.name);
+          return json(200, listRows(client.session).map(({ row, bundle, ...entry }) => ({ ...entry, declare: declarable(entry, phases) })));
+        }
+        if (pathname === "/api/drafts") return json(200, listDrafts(data));
+        if (pathname === "/api/mission") {
+          const name = searchParams.get("draft");
+          const draft = name ? loadDraft(data, name) : undefined;
+          const w = draft?.world ?? searchParams.get("world");
+          const info = readWorld(worldDir(w), w);
+          return json(200, mission(draft ?? takeApart(info), info));
         }
         if (pathname === "/api/events") {
           res.writeHead(200, { "Cache-Control": "no-store", "Content-Type": "text/event-stream" });
@@ -212,13 +335,14 @@ export function createSandboxServer({ maps = mapsDir(), open = openWorld, world 
           res.write(`data: ${JSON.stringify(state())}\n\n`);
           return undefined;
         }
-      } else if (req.method === "POST" && (pathname === "/api/open" || pathname === "/api/do")) {
+      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/export"].includes(pathname)) {
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(415, { error: "want application/json" });
+        const limit = pathname === "/api/draft" ? MAX_DRAFT : MAX_BODY;
         const chunks = [];
         let size = 0;
         for await (const chunk of req) {
           size += chunk.length;
-          if (size > MAX_BODY) {
+          if (size > limit) {
             res.setHeader("Connection", "close");
             return json(413, { error: "too large" });
           }
@@ -227,7 +351,16 @@ export function createSandboxServer({ maps = mapsDir(), open = openWorld, world 
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
         if (pathname === "/api/open") {
           const integer = (v) => (Number.isInteger(v) && v >= 0 ? v : undefined);
-          await openNow({ world: String(body.world), index: integer(body.index), phase: integer(body.phase) });
+          if (body.draft) {
+            const draft = loadDraft(data, String(body.draft));
+            await saveAndCheck(draft);
+            await openNow({ world: draft.world, draft: draft.name });
+          } else await openNow({ world: String(body.world), index: integer(body.index), phase: integer(body.phase) });
+        } else if (pathname === "/api/draft") return json(200, await saveAndCheck(body.draft));
+        else if (pathname === "/api/export") {
+          const draft = loadDraft(data, String(body.draft));
+          const dir = exportMod(draft, worldDir(draft.world), modsDir(data));
+          return json(200, { ok: true, mod: draft.name, folder: dir });
         } else await act(body);
         return json(200, { ok: true });
       }
