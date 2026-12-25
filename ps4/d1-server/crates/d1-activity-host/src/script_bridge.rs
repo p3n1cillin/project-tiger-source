@@ -5433,7 +5433,7 @@ impl ScriptBridge {
     /// Whether the reset list's repeat still waits for a player: a game that is changing areas drops the list, and
     /// without it the Guardian never comes back (lab kf160re: 3.1 s for the change, the repeat after 1.5 s).
     fn restart_waits(&self, late: u32) -> bool {
-        let missing = |p| self.restart_party.contains(p) && !self.restart_arrivals.contains(p);
+        let missing = |p: &Option<[u8; 8]>| self.restart_party.contains(p) && !self.restart_arrivals.contains(p);
         late < WIPE_ARRIVAL_DEADLINE
             && self.restart.is_some_and(|r| r.area.is_some())
             && self.present().map(player_key_bytes).any(|p| missing(&p))
