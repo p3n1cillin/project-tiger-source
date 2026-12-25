@@ -175,7 +175,7 @@ function applyArea(top, variant, sites, rows, files, missions) {
     at.open.push(...open.split(" ").filter(Boolean));
   }
   for (const [bundle, { shut, open }] of bundles) {
-    const file = bundleFile(dir, files, bundle, variant, "the objects made as the mission starts");
+    const file = bundleFile(dir, files, bundle, variant, "the objects made when its area first loads");
     const { declaration, prefabMember } = writers(top, variant, bundle, rows);
     const all = [...new Set([...shut, ...open])].sort();
     const prefabs = new Set();
@@ -202,7 +202,7 @@ function applyArea(top, variant, sites, rows, files, missions) {
         text = makeOnce(text, full);
       }
       const lines = all.flatMap((full) => [`    ${full}.create()`, ...(open.includes(full) ? [`    ${full}.set_device_position(1)`] : [])]);
-      return method(text, "make_area", lines, "# objects a recording of the original has from the moment the area loads: made as the mission starts");
+      return method(text, "make_area", lines, "# objects a recording of the original has from the moment the area loads: made when it first does");
     });
     for (const [cls, leaf] of [...prefabs].map((p) => p.split("\n"))) edit(path.join(top, `${cls}.esu`), (text) => makeOnce(text, leaf));
     if (file === main) {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Objects a recording of the original has standing from the moment their area loads, which our scripts made later or not at
-// all: recorded.mjs makes them as the mission starts, as AT_AREA's (the host shows them once the area is active). Each row is
+// all: recorded.mjs makes them when the area first loads, as AT_AREA's (the host shows them once the area is active). Each row is
 // [world, bundle, rows]; "name[]" is every index of a row family the export has. Only loose scenery (the families named
 // *dynamic* and can_dynamics, never the explosive ones) and what a finding names: nothing that arms, hurts, rewards, gives a
 // prompt or shuts a way is added here, the two hatch doors of Winter's Run excepted (shut until the defence is over).
