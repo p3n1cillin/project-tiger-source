@@ -1080,6 +1080,21 @@ native_ready() {
     [[ -n "$c" && "$(head -n 1 "$m")" == "$c" ]]
 }
 
+# d1native opens SDL3, Vulkan and OpenSSL itself (dlopen, the names in native/src), so ldd cannot see them: the loader is asked for each.
+can_load() { # true when the loader finds one of these names
+    local so
+    for so in "$@"; do [[ "$(LD_PRELOAD="$so" cat /dev/null 2>&1)" == *"cannot be preloaded"* ]] || return 0; done
+    return 1
+}
+native_libs() { # stops the start, before any server, when one of them is missing
+    local miss=""
+    can_load libSDL3.so.0 libSDL3.so || miss+=$'\n  libSDL3.so.0: SDL3 (Fedora: SDL3, Arch: sdl3, Debian and Ubuntu 25.04 on: libsdl3-0; Ubuntu 22.04 and 24.04 have no package)'
+    can_load libvulkan.so.1 libvulkan.so || miss+=$'\n  libvulkan.so.1: the Vulkan loader (Fedora: vulkan-loader, Arch: vulkan-icd-loader, Debian and Ubuntu: libvulkan1)'
+    can_load libssl.so.3 libssl.so || miss+=$'\n  libssl.so.3: OpenSSL 3 (Fedora: openssl-libs, Arch: openssl, Debian and Ubuntu: libssl3)'
+    [[ -z "$miss" ]] || die "Run without the emulator: d1native needs libraries this system does not have:$miss
+Install them, or turn it off in Settings to play with the emulator."
+}
+
 # make in its own process group, so that a stop (the launcher's Stop, Ctrl-C) ends the compilers too: install_traps comes later in the start.
 # The lock is held by make as well: a build that outlived its script (kill -9) still keeps a second one out of the folder.
 native_build() { # $1 = the native folder, $2 = the log
@@ -1112,6 +1127,7 @@ native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native
         say "Run without the emulator: not used, this install has no native files ($nd); Play uses the emulator"
         return 0
     fi
+    native_libs
     for c in gcc make python3; do has_cmd "$c" || miss+=("$c"); done
     if native_ready; then       # never make: this system may have no compiler or C headers (SteamOS, Bazzite)
         local lost; lost="$(ldd "$nd/d1native" 2>&1 | grep 'not found' || true)"

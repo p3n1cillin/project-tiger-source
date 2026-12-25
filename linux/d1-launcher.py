@@ -780,6 +780,8 @@ FRIENDLY = [
      "Open Diagnostics > Copy bug report and send it to the project."),
     (r"building d1native (failed|needs)", "The native game runner could not be built.",
      "The log says what is missing. Or turn off Run without the emulator in Settings."),
+    (r"d1native needs libraries this system does not have", "A library the native game needs is missing.",
+     "The log names it and its package. Or turn off Run without the emulator in Settings."),
     (r"ready-built d1native cannot start", "The native game runner cannot start on this system.",
      "The log names what is missing. Or turn off Run without the emulator in Settings."),
     (r"earlier build of d1native is still running", "The native game runner is still being built.", "Wait a minute, then press Play again."),
