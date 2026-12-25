@@ -304,6 +304,7 @@ script sc_c():
     encounter_c_polyp.raise()
     sleep_until(polyps_dead())
     c_done = true
+    end_fx()
 
 def polyps_dead():
     for p in polyps:
@@ -350,3 +351,6 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+def end_fx():
+    taken_fx_object.set_device_position(0)  # one recording

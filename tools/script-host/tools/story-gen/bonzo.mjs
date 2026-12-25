@@ -146,6 +146,10 @@ ${plain("sq_wave05")}`;
     {
       bundle: GROTTO,
       id: 0x02136f70,
+      // in `after`: a position order in a body would switch the squad arming off for the whole world (build.mjs)
+      after: `script sc_spawn_effect():
+    sleep(16.4)  # one recording
+    o_wizard_spawn.set_device_position(1)`,
       header: `The grotto: the bundle 0x02136f70 (slice set 120; no name found for it). The boss's entrance follows the one recording of the original (Xbox 360, build 51539): a player in the middle of the room, where he will stand (pt_intro: its volume is centred on his place), takes the jump away from everyone in the room (ho_grounded, which goes on whoever of_grounded names; kept to the volume tv_grounded is ours), the four teleport points go, three seconds later his spawn effect shows and a second after that he stands; the hall thrall and the shooters come 10.5 s after him and the lake thrall 40 s after those. With him dead the others are taken away and the jump comes back. Ours: a party that stays out of the middle for 180 s meets him all the same. Not written: the two boomer squads (never placed in that recording), the 28 cloud trap placements and the kill volumes.`,
       body(e) {
         e.trig("pt_intro", "pt_grounded");
@@ -171,6 +175,7 @@ script sc_grotto():
         point.delete_object()
     sleep(3)  # one recording
     o_wizard_spawn.create()
+    sc_spawn_effect.wake()
     sleep(1)  # one recording
     ${e.P("sq_knight_boss")}
     boss_up = true

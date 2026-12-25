@@ -137,6 +137,9 @@ set_activity_complete()`,
     {
       bundle: BASE,
       id: 0x6bb0c6e1,
+      // in `after`: a position order in a body would switch the squad arming off for the whole world (build.mjs)
+      after: `def end_fx():
+    taken_fx_object.set_device_position(0)  # one recording`,
       header: `The base: the bundle 0x6bb0c6e1 (slice set 8; no name found for it). The order of its encounters in the script (d, then c, then the boss) is from one live capture (51539). Written: encounter c (two wizard squads, the shadow squad, two psion squads, the centurion squad, the four polyps and the encounter's own polyp, its trigger with its volume), encounter d (primary, anchor and secondary squads and the spawn owner), and the boss (the boss squad, its minions, the three waves, the quest, shadow, turret and ammo owner squads, the mines, the thermal vents, the darkness pools and the shade spawner). The order of the encounters (d, c, then the boss), the waves one after the other and what is placed with the boss are ours (inferred from the names). Not written: the floor toggles and volumes, the boss's teleport points and performance, the hop-on and its filter, the firing areas and influencer sets, the squad groups, the utility rows and the objectives: nothing says what places them.`,
       body(e) {
         e.trig("encounter_c_trigger:encounter_c_trigger_volume");
@@ -159,6 +162,7 @@ ${fight("encounter_c_wizard_squads", "encounter_c_shadow_squad", "encounter_c_ps
     encounter_c_polyp.raise()
     sleep_until(polyps_dead())
     c_done = true
+    end_fx()
 
 def polyps_dead():
     for p in polyps:

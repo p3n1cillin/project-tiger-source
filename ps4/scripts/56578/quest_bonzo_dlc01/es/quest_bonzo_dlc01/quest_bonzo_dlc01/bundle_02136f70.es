@@ -129,6 +129,7 @@ script sc_grotto():
     sleep(3)  # one recording
     o_wizard_spawn.snap_device_position(0.1)
     o_wizard_spawn.create()
+    sc_spawn_effect.wake()
     sleep(1)  # one recording
     place_squads([sq_knight_boss], [])
     boss_up = true
@@ -153,3 +154,7 @@ script sc_fight():
 
 def fight_cleared():
     return fight_done
+
+script sc_spawn_effect():
+    sleep(16.4)  # one recording
+    o_wizard_spawn.set_device_position(1)
