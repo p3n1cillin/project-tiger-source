@@ -2360,7 +2360,9 @@ struct Run {
     /// A phase moved the client to another slice set: the script clock is held until it arrives
     /// and the arrival cushion has passed (run fg2e).
     arrival: Option<Arrival>,
-    /// Who answered the list of the arrival's slice set (see [`ARRIVAL_ANSWERED`]).
+    /// Who reported being in the arrival's slice set, and who of them has answered its list since (see
+    /// [`ARRIVAL_ANSWERED`]).
+    arrival_in: std::collections::BTreeSet<Option<[u8; 8]>>,
     arrival_answers: std::collections::BTreeSet<Option<[u8; 8]>>,
 }
 
@@ -3376,8 +3378,8 @@ impl ScriptBridge {
     pub fn client_sensed_by(&mut self, who: Option<[u8; 8]>, now: Instant) {
         let (players, delivered) = (self.present().count().max(1), self.rows.full_delivered());
         let Some(run) = self.run.as_mut() else { return };
-        if let Some(Arrival::Cushion { region, until }) = run.arrival {
-            if delivered && run.arrival_answers.insert(who) && run.arrival_answers.len() >= players && now + ARRIVAL_ANSWERED < until {
+        if delivered && run.arrival_in.contains(&who) && run.arrival_answers.insert(who) && run.arrival_answers.len() >= players {
+            if let Some(Arrival::Cushion { region, until }) = run.arrival.filter(|a| matches!(a, Arrival::Cushion { until, .. } if now + ARRIVAL_ANSWERED < *until)) {
                 run.arrival = Some(Arrival::Cushion { region, until: now + ARRIVAL_ANSWERED });
                 tracing::info!("script bridge: every player answered the list of slice set {region}; the script clock runs in {} s", ARRIVAL_ANSWERED.as_secs());
             }
@@ -3432,13 +3434,16 @@ impl ScriptBridge {
     /// (a cinematic already marked playing is seen playing once the set has loaded), and the
     /// script clock runs again after the arrival cushion.
     fn arrived(&mut self, region: u32, now: Instant, how: &str) {
-        let cushion = self.config.arrival_cushion;
+        let (mut cushion, players) = (self.config.arrival_cushion, self.present().count().max(1));
         let Some(run) = self.run.as_mut() else { return };
         if run.host_moved == Some(region) {
             run.move_reached = true;
         }
+        // A film's set answers its first list only, before the move's end is known here.
+        if run.arrival_answers.len() >= players {
+            cushion = cushion.min(ARRIVAL_ANSWERED);
+        }
         run.arrival = Some(Arrival::Cushion { region, until: now + cushion });
-        run.arrival_answers.clear();
         let secs = cushion.as_secs_f64();
         if self.relist_slice(region) {
             tracing::info!("script bridge: arrival in slice set {region} ({how}); its list was restored, the script clock runs in {secs:.0} s");
@@ -3530,6 +3535,11 @@ impl ScriptBridge {
                 }
                 if let (Some(index), Some(hash)) = (u(0xB8), u(0xBC)) {
                     let region = index & 0x3FF;
+                    if let Some(run) = self.run.as_mut() {
+                        if matches!(run.arrival, Some(Arrival::Moving { region: r, .. } | Arrival::Cushion { region: r, .. }) if r == region) {
+                            run.arrival_in.insert(self.reporter);
+                        }
+                    }
                     if !matches!(hash, 0 | 0x811C_9DC5) && region != 0x3FF {
                         if let Some(run) = self.run.as_mut() {
                             run.reported_slice = Some(region);
@@ -4197,6 +4207,7 @@ impl ScriptBridge {
             phase_now: None,
             before_start: VecDeque::new(),
             arrival: None,
+            arrival_in: Default::default(),
             arrival_answers: Default::default(),
         });
     }
@@ -5384,6 +5395,8 @@ impl ScriptBridge {
                         self.config.arrival_cushion.as_secs_f64()
                     );
                     run.arrival = Some(Arrival::Moving { region: r, since: now });
+                    run.arrival_in.clear();
+                    run.arrival_answers.clear();
                 }
                 // The cinematic hold ends with the phase that held it (F35). BullShcript puts the
                 // lifetime in the hold when a phase's cinematic plays and never takes it out (only
@@ -8660,7 +8673,10 @@ pub(crate) mod tests {
             b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
             run_for(&mut b, &mut t, 0.5, &mut Vec::new());
             assert!(b.holding_for_arrival());
-            b.on_client_message(&slice(26), 165, HOST, t);
+            for p in 0..players {
+                b.set_reporter(Some([3 + p; 8]));
+                b.on_client_message(&slice(26), 165, HOST, t);
+            }
             for p in 0..players {
                 b.client_sensed_by(Some([3 + p; 8]), t);
             }
@@ -8675,6 +8691,35 @@ pub(crate) mod tests {
             b.client_sensed_by(Some([4; 8]), t);
             run_for(&mut b, &mut t, 2.5, &mut Vec::new());
             assert!(!b.holding_for_arrival());
+        }
+    }
+
+    /// A film's slice set reports the empty-name hash: its list goes out on the report and is answered before the
+    /// teleport is known to be finished. That answer counts; one from a player still in the old set does not.
+    #[test]
+    fn an_answer_before_the_move_is_finished_counts() {
+        for (reported, seconds) in [(true, 2.5), (false, 19.0)] {
+            let shared = Arc::new(Mutex::new(Shared::default()));
+            let mut b = bridge_delayed(&shared, false, false, profile_reveal(true), Duration::ZERO);
+            Arc::get_mut(&mut b.config).unwrap().arrival_cushion = Duration::from_secs(20);
+            b.set_served_start(Some(25));
+            let mut t = Instant::now();
+            b.on_client_message(&join(3), 165, HOST, t);
+            b.set_reporter(Some([3; 8]));
+            run_for(&mut b, &mut t, 3.0, &mut Vec::new());
+            b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            if reported {
+                b.on_client_message(&slice_unnamed(26), 165, HOST, t);
+            }
+            run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+            b.client_sensed_by(Some([3; 8]), t);
+            assert!(b.holding_for_arrival());
+            b.teleport_finished(26, t);
+            run_for(&mut b, &mut t, 1.5, &mut Vec::new());
+            assert!(b.holding_for_arrival());
+            run_for(&mut b, &mut t, seconds - 1.5, &mut Vec::new());
+            assert_eq!(b.holding_for_arrival(), !reported);
         }
     }
 
