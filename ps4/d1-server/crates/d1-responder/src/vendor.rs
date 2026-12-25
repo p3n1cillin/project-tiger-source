@@ -2491,6 +2491,14 @@ mod tests {
     /// The in-world loadout follows when the profile names an instance or content the peer card does
     /// not (empty, unreadable or another one), for the ship, primary and armour; equal entries ask for nothing.
     #[test]
+    fn every_equipment_entry_but_the_emblem_is_followed() {
+        for ordinal in 0..=u8::MAX {
+            let followed = equipped_index(ordinal).is_some() && ordinal != 0x19;
+            assert_eq!(FOLLOW_BUCKETS.contains(&ordinal), followed, "bucket {ordinal:#x}");
+        }
+    }
+
+    #[test]
     fn the_loadout_follows_when_the_peer_card_lags_the_profile() {
         let mut p = st(0).profile;
         put_item(&mut p, 123, 111, 0xD100_0000_0000_0E01);

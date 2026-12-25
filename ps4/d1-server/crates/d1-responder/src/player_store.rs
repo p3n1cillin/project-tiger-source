@@ -3604,6 +3604,29 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
 /// `look` (from [`peer_card_look_fix`]) is written into both first, and its class picks the art. An
 /// item that cannot be followed is logged and left; an error when nothing at all can be written.
 pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::character_lifecycle::LOOK_BYTES]>) -> anyhow::Result<String> {
+    let mut items = items.to_vec();
+    // A write is dropped when the loadout changed while it was built; it is built again from what is worn then.
+    for _ in 0..3 {
+        {
+            let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
+            let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+            if let Some(profile) = store_profile_object(&s) {
+                let asked = items.len();
+                items.retain(|g| equipped_at(&profile, g.2) == g.0);
+                if asked > 0 && items.is_empty() && look.is_none() {
+                    return Ok("nothing to follow: none of these is equipped any more".into());
+                }
+            }
+        }
+        if let Some(done) = try_follow_equips(&items, look)? {
+            return Ok(done);
+        }
+    }
+    anyhow::bail!("the loadout kept changing while it was followed")
+}
+
+/// One attempt of [`follow_equips`]; None when the loadout changed under it and nothing was written.
+fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::character_lifecycle::LOOK_BYTES]>) -> anyhow::Result<Option<String>> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
     let oracle = crate::vendor::oracle_path();
     let env_class = std::env::var("D1_CHARACTER_CLASS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0u8);
@@ -3644,7 +3667,7 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     if ready.is_empty() && look.is_none() {
         return Err(failed.unwrap_or_else(|| anyhow::anyhow!("nothing to follow")));
     }
-    let (peer_at, peer, key, (character, stored)) = {
+    let (peer_at, peer, key, (character, stored), generation) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let peer_at = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-")).ok_or_else(no_card)?;
         let card = &s.chr().roster[peer_at];
@@ -3652,7 +3675,7 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
             .and_then(|k| u64::from_str_radix(k, 16).ok())
             .ok_or_else(|| anyhow::anyhow!("peer card name {:?} has no key", card.name))?;
         let character = character_or_derived(&s, &oracle)?;
-        (peer_at, card.payload.clone(), key, character)
+        (peer_at, card.payload.clone(), key, character, current_loadout_generation())
     };
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     let (level, light, part) = m.lock().ok().map(|s| (store_level(&s), store_gear_light(&s), store_level_part(&s))).unwrap_or((None, None, None));
@@ -3768,6 +3791,12 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     remember_decoded(CARD_TAG, &character, &char_obj);
     {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        // Checked under the write's lock: a gear change since the objects were read is not overwritten.
+        if current_loadout_generation() != generation
+            || store_profile_object(&s).is_some_and(|p| ready.iter().any(|r| equipped_at(&p, r.2) != r.0))
+        {
+            return Ok(None);
+        }
         s.chr_mut().roster[peer_at].payload = peer.clone();
         if stored {
             s.chr_mut().character = Some(character.clone());
@@ -3786,7 +3815,7 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     if rebuild_later {
         request_perk_rebuild(std::time::Duration::ZERO);
     }
-    Ok(format!("{}{table_note}; peer card and character queued", notes.join("; ")))
+    Ok(Some(format!("{}{table_note}; peer card and character queued", notes.join("; "))))
 }
 
 /// Equipment entries that feed the character perks and the derived stats.
