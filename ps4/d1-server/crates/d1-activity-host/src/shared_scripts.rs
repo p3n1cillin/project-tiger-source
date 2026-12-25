@@ -371,6 +371,7 @@ impl ScriptHandle {
                 if let Some(o) = s.outboxes.get_mut(&member) {
                     o.arrived = false; // another activity on the same connection: a new load
                 }
+                s.areas.at.remove(&member);
                 if let Some(machine) = struct_image.get(RM::JOIN_REQUEST_IDENTITY..RM::JOIN_REQUEST_IDENTITY + 8) {
                     s.areas.machines.insert(member, machine.try_into().unwrap());
                     s.areas.gave_up.retain(|(m, _), _| *m != member);
