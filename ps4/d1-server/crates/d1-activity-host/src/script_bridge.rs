@@ -578,6 +578,8 @@ pub struct PublicInbox {
     pub rows: Vec<(RowKey, Row)>,
     /// `Some(list)` when the flag list changed since the last drain (an empty list is a clear).
     pub flags: Option<Vec<u32>>,
+    /// The fireteam's size, when it changed since the last drain.
+    pub party: Option<u8>,
 }
 
 pub type PublicInboxRef = Arc<Mutex<PublicInbox>>;
@@ -589,6 +591,8 @@ struct MissionRouted {
     /// The current value of every row routed, for a public instance that registers later.
     rows: BTreeMap<RowKey, Row>,
     flags: Option<Vec<u32>>,
+    /// The fireteam's size: the players', not a run's, so a new run keeps it.
+    party: Option<u8>,
     inboxes: Vec<std::sync::Weak<Mutex<PublicInbox>>>,
 }
 
@@ -618,8 +622,19 @@ impl PublicRowLinks {
             let mut i = inbox.lock().unwrap_or_else(|e| e.into_inner());
             i.rows = e.rows.iter().map(|(k, r)| (*k, r.clone())).collect();
             i.flags = e.flags.clone();
+            i.party = e.party;
         }
         e.inboxes.push(Arc::downgrade(inbox));
+    }
+
+    /// The mission's fireteam has `n` players now.
+    pub fn route_party(&self, mission_host: u64, n: u8) {
+        let mut m = self.lock();
+        let e = m.entry(mission_host).or_default();
+        e.party = Some(n);
+        for inbox in e.inboxes.iter().filter_map(std::sync::Weak::upgrade) {
+            inbox.lock().unwrap_or_else(|e| e.into_inner()).party = Some(n);
+        }
     }
 
     /// Claim `mission_host`'s route for `owner`: a different bridge (a new run under the same id)
@@ -2542,6 +2557,8 @@ pub struct ScriptBridge {
     /// `D1_AH_SCRIPTS_INTERACTABLE`: this bridge's place in the process-wide interaction link
     /// (the host id it is registered under, and its queue of hashes public instances deliver).
     interaction_link: Option<(u64, InteractionQueue)>,
+    /// The mission host and fireteam size last told to the public instances beside it.
+    party_told: Option<(u64, u8)>,
     /// The consoles and filters routed to the public instances: every later value of theirs follows.
     routed_consoles: std::collections::BTreeSet<RowKey>,
     /// `D1_AH_SCRIPTS_READY_ON_SENSE`: a player is ready at the client's second, changed
@@ -2947,6 +2964,7 @@ impl ScriptBridge {
             world_bubbles: None,
             host_id: 0,
             interaction_link: None,
+            party_told: None,
             routed_consoles: Default::default(),
             ready_on_sense: on(ready_on_sense_knob()),
             start_on_sense: on(start_on_sense_knob()),
@@ -3503,6 +3521,30 @@ impl ScriptBridge {
         }
     }
 
+    /// Every player bundle says how many players the fireteam has ([`crate::row_encoders::PLAYER_PARTY`]),
+    /// here and in the public instances beside this mission.
+    fn tell_party(&mut self) {
+        use crate::row_encoders as re;
+        let n = self.present().count().min(PLAYER_BUNDLES) as u8;
+        if let Some((mh, _)) = self.interaction_link.as_ref() {
+            if n > 0 && self.party_told != Some((*mh, n)) {
+                public_row_links().route_party(*mh, n);
+                self.party_told = Some((*mh, n));
+            }
+        }
+        let Some(run) = self.run.as_ref() else { return };
+        let group = run.activity.lifetime.group;
+        let first = players_0_row(self.rows.rows().map(|(k, _)| k), group, &run.activity.world);
+        for index in first..first + PLAYER_BUNDLES as i16 {
+            let key = RowKey { group, kind: re::KIND_PLAYER_BUNDLE, index };
+            let Some(mut row) = self.rows.get(&key).cloned() else { continue };
+            if row.a.as_mut().is_some_and(|(tag, image)| *tag == re::TAG_PLAYER_BUNDLE && re::set_player_party(image, n)) {
+                self.rows.set(key, row);
+                tracing::info!("⭐ script bridge: the player bundle {key} says the fireteam has {n} player(s)");
+            }
+        }
+    }
+
     /// The instance's teleport request to `region` finished (`state.rs`: state 1, then 3, then
     /// dropped). `state.rs` calls this when the client reports the slice set, or 30 s after the
     /// request when no such report is read (a slice set whose report carries no name hash).
@@ -3634,6 +3676,7 @@ impl ScriptBridge {
                     }
                 }
                 self.join(activity_index, now);
+                self.tell_party();
                 // A joiner of a running party takes back nothing the party has passed.
                 let key = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE).and_then(|id| player_key_bytes(&CharacterRef { identity: id.to_vec() }));
                 // It loads again: what it answered on an earlier connection no longer counts.
@@ -4237,6 +4280,8 @@ impl ScriptBridge {
         if let Some((mh, q)) = self.interaction_link.as_ref() {
             public_row_links().forget_if(*mh, Arc::as_ptr(q) as usize);
         }
+        // That may have dropped the fireteam's size with it: the next join tells it again.
+        self.party_told = None;
         self.wipe = None;
         self.wipe_armed = false;
         self.wipe_dead = 0;
@@ -5248,6 +5293,7 @@ impl ScriptBridge {
         self.wipe_dead = self.wipe_dead.min(before as u32 - 1);
         tracing::info!("script bridge: a player left; {} of {before} remain", before - 1);
         self.send_players();
+        self.tell_party();
         // The leaver's area stops running, and what only it was short of is passed now.
         if let Some(run) = self.run.as_mut() {
             run.whereabouts.remove(&Some(player));
@@ -7919,6 +7965,41 @@ pub(crate) mod tests {
             b.player_team_sensed(&rows);
         }
         assert_eq!(player_rows(&b), now);
+    }
+
+    /// Alone a dead player may come back at once; from two players on the client holds it for its teammates.
+    #[test]
+    fn every_player_row_says_how_many_players_the_fireteam_has() {
+        const HOST: u64 = 0xD1A0_0000_0000_0051; // its own: the links are shared by every test of the process
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = interactable_bridge(&shared, true);
+        let t = Instant::now();
+        let party = |b: &ScriptBridge| player_rows(b).iter().map(|(_, i)| i[crate::row_encoders::PLAYER_PARTY]).collect::<Vec<_>>();
+        let inbox = PublicInboxRef::default();
+        public_row_links().register(HOST, &inbox);
+        let told = || inbox.lock().unwrap().party.take();
+        b.on_client_message(&join(7), 165, HOST, t);
+        assert_eq!((party(&b), told()), (vec![0], Some(1)));
+        b.on_client_message(&join(8), 165, HOST, t);
+        assert_eq!((party(&b), told()), (vec![2, 2], Some(2)));
+        b.on_client_message(&join(8), 165, HOST, t);
+        assert_eq!((party(&b), told()), (vec![2, 2], None), "the same player again");
+        let ClientMessage::JoinRequest { struct_image } = join(8) else { panic!() };
+        use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
+        let id = struct_image[JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE].to_vec();
+        b.player_left(player_key_bytes(&CharacterRef { identity: id }).unwrap(), t);
+        assert_eq!((party(&b), told()), (vec![1, 1], Some(1)), "alone again");
+        let late = PublicInboxRef::default();
+        public_row_links().register(HOST, &late);
+        assert_eq!(late.lock().unwrap().party, Some(1), "an instance made later is told too");
+        // A new run while no public instance is alive: one made afterwards still hears the size.
+        b.on_client_message(&join(8), 165, HOST, t);
+        drop((inbox, late));
+        b.on_client_message(&join(7), 166, HOST, t);
+        b.on_client_message(&join(8), 166, HOST, t);
+        let new = PublicInboxRef::default();
+        public_row_links().register(HOST, &new);
+        assert_eq!(new.lock().unwrap().party, Some(2), "a new run keeps it");
     }
 
     #[test]
