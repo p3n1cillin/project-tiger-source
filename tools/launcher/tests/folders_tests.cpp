@@ -47,10 +47,12 @@ int main() {
     const auto base = [&] { const fs::path b = dir / std::to_wstring(n++); fs::create_directories(b); return b; };
     const auto key = [](const fs::path& folder) { return folder / "sub" / "tester-key.txt"; };
 
-    {  // a fresh player: the new name, and nothing is made
-        const fs::path b = base();
-        EXPECT(userFolder(b.wstring()) == (b / "ProjectTiger").wstring());
-        EXPECT(moveOldFolder(b.wstring()) == FolderMove::Nothing && fs::is_empty(b));
+    {  // a fresh player: the new name, with the old one linked to it so an older launcher finds the same data
+        const fs::path b = base(), now = b / "ProjectTiger", old = b / "d1reimagined";
+        EXPECT(userFolder(b.wstring()) == now.wstring());
+        EXPECT(moveOldFolder(b.wstring()) == FolderMove::Linked && !isLink(now) && isLink(old));
+        put(key(now), "fresh");
+        EXPECT(slurp(key(old)) == "fresh" && moveOldFolder(b.wstring()) == FolderMove::Nothing);
         EXPECT(userFolder(L"").empty() && moveOldFolder(L"") == FolderMove::Nothing);
     }
     {  // only the old folder (under either spelling): moved, a hidden junction left, old saved paths still open the file; twice is the same
@@ -80,6 +82,33 @@ int main() {
         EXPECT(moveOldFolder(b.wstring(), 300, noLink) == FolderMove::KeptOld);
         EXPECT(!isLink(old) && !fs::exists(b / "ProjectTiger") && slurp(key(old)) == "back");
         EXPECT(!makeJunction((b / "j").wstring(), L"\\\\server\\share\\x") && !fs::exists(b / "j"));  // a share: no junction
+    }
+    {  // stopped between the rename and the link: the next start makes the link
+        const fs::path b = base(), now = b / "ProjectTiger", old = b / "d1reimagined";
+        put(key(now), "cut");
+        EXPECT(moveOldFolder(b.wstring(), 300, noLink) == FolderMove::Nothing && !fs::exists(old));
+        EXPECT(moveOldFolder(b.wstring()) == FolderMove::Linked && isLink(old) && slurp(key(old)) == "cut");
+    }
+    {  // the new name is a file, or a junction that leads nowhere: the old folder stays in use
+        for (const bool dangling : {false, true}) {
+            const fs::path b = base(), old = b / "d1reimagined", now = b / "ProjectTiger", gone = dir / "gone";
+            put(key(old), "keep");
+            if (dangling) {
+                fs::create_directories(gone);
+                EXPECT(makeJunction(now.wstring(), gone.wstring()));
+                fs::remove(gone);
+            } else {
+                put(now, "a file");
+            }
+            EXPECT(userFolder(b.wstring()) == old.wstring());
+            EXPECT(moveOldFolder(b.wstring()) == FolderMove::NewUnusable && !isLink(old) && slurp(key(old)) == "keep");
+        }
+    }
+    {  // the new folder was deleted and the old name's junction is left: the new name again, and the junction leads there
+        const fs::path b = base(), old = b / "d1reimagined", now = b / "ProjectTiger";
+        EXPECT(moveOldFolder(b.wstring()) == FolderMove::Linked);
+        fs::remove(now);
+        EXPECT(userFolder(b.wstring()) == now.wstring() && moveOldFolder(b.wstring()) == FolderMove::Nothing);
     }
     {  // both real: the new one is used, the old one is left as it is
         const fs::path b = base(), old = b / "d1reimagined", now = b / "ProjectTiger";

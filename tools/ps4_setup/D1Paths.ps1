@@ -56,7 +56,9 @@ $D1EmulatorLineSeconds = 540   # the emulator's network line at the latest (it r
 function Get-D1UserFolder([string]$Base) {
     $new = Join-Path $Base 'ProjectTiger'
     $old = Join-Path $Base 'd1reimagined'
-    if ((Test-Path -LiteralPath $new -PathType Container) -or -not (Test-Path -LiteralPath $old -PathType Container)) { $new } else { $old }
+    # The new name counts only when it can be listed: a file, or a junction that leads nowhere, does not.
+    $opens = try { $null = [IO.Directory]::GetFileSystemEntries($new); $true } catch { $false }
+    if ($opens -or -not (Test-Path -LiteralPath $old -PathType Container)) { $new } else { $old }
 }
 
 function Get-D1PathConfigFile {

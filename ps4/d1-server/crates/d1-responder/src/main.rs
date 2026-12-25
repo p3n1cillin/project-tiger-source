@@ -6606,6 +6606,13 @@ mod tests {
             };
             assert_eq!(ask(), home.join(new).join("player-store"), "a fresh player");
             std::fs::create_dir_all(home.join(old)).unwrap();
+            std::fs::write(home.join(new), "a file").unwrap();
+            assert_eq!(
+                ask(),
+                home.join(old).join("player-store"),
+                "a file at the new name"
+            );
+            std::fs::remove_file(home.join(new)).unwrap();
             assert_eq!(
                 ask(),
                 home.join(old).join("player-store"),

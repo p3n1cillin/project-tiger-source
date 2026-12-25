@@ -102,7 +102,8 @@ of the game is in the zip.
    **Data folder**: where game data and run files go (default `%LOCALAPPDATA%\ProjectTiger`). The folders under `%APPDATA%` and
    `%LOCALAPPDATA%` that launchers up to 0.1.39 used are renamed to `ProjectTiger` at the first start, with a hidden junction left at the
    old name, so saved paths and an older launcher keep using the same files. Nothing is copied or deleted; a folder that cannot be
-   renamed stays in use under its old name and is tried again at the next start (`src/folders.cpp`).
+   renamed stays in use under its old name and is tried again at the next start (`src/folders.cpp`). Going back to an older release: its
+   network-rule removal does not know the new firewall group name (`Project Tiger servers`), so remove the rules with this release first.
    **Game dump**: the `CUSA00219` folder (it holds `eboot.bin`, `sce_sys\param.sfo` and `packages\`), or the folder
    that contains exactly one `CUSA00219` folder. Choosing one writes
    `%APPDATA%\ProjectTiger\paths.json`, or the file `D1_PATHS_CONFIG` names as in `tools/ps4_setup/D1Paths.ps1` (`root`, `game`, `shadps4`, `server_bin`; other keys already in it are kept) and runs

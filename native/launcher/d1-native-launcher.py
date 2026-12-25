@@ -46,9 +46,19 @@ from pathlib import Path
 VERSION = "0.2-native.1"
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "tools" / "ps4_setup"))
-import d1paths  # noqa: E402
+try:
+    import d1paths  # noqa: E402
+except ImportError:      # a copy of native/ kept apart from the source tree: d1paths.user_folder's rule, and no move
+    def _user_folder(base, new="ProjectTiger", old="d1reimagined"):
+        now, was = Path(base) / new, Path(base) / old
+        try:
+            os.scandir(now).close()
+            return now
+        except OSError:
+            return was if was.is_dir() else now
+    d1paths = type("d1paths", (), {"user_folder": staticmethod(_user_folder)})
 # Run as the launcher (not imported, not sudo's askpass helper): the folders move to their new names before anything is read from them.
-if __name__ == "__main__" and os.name != "nt" and sys.argv[1:2] != ["--askpass"]:
+if __name__ == "__main__" and os.name != "nt" and sys.argv[1:2] != ["--askpass"] and (HERE.parents[1] / "linux" / "d1-folders.sh").is_file():
     subprocess.run(["bash", str(HERE.parents[1] / "linux" / "d1-folders.sh")], stdin=subprocess.DEVNULL, check=False)
 D1N_HOME = HERE.parent      # the d1native folder: d1native-emu.sh, the Makefile and (once built) d1native
 # The Project Tiger folder this launcher uses (native.env D1N_TIGER): a Linux release (RELEASE.txt, bin/linux/servers) or a

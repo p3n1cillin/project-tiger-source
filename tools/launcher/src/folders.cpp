@@ -16,6 +16,21 @@ bool isDir(const std::wstring& p) {
     return a != INVALID_FILE_ATTRIBUTES && (a & FILE_ATTRIBUTE_DIRECTORY);
 }
 
+// A folder that can really be listed: not a file, not a link or junction that leads nowhere.
+bool opens(const std::wstring& p) {
+    WIN32_FIND_DATAW found{};
+    HANDLE list = FindFirstFileW((p + L"\\*").c_str(), &found);
+    if (list == INVALID_HANDLE_VALUE) return false;
+    FindClose(list);
+    return true;
+}
+
+bool linkOld(const std::wstring& was, const std::wstring& now, MakeLink link) {
+    if (!link(was, now)) return false;
+    SetFileAttributesW(was.c_str(), GetFileAttributesW(was.c_str()) | FILE_ATTRIBUTE_HIDDEN);
+    return true;
+}
+
 // The previous launcher's browser processes may still be closing, so a refused rename is tried again for a while.
 bool renameRetrying(const std::wstring& from, const std::wstring& to, unsigned retryMs) {
     const ULONGLONG until = GetTickCount64() + retryMs;
@@ -31,7 +46,9 @@ bool renameRetrying(const std::wstring& from, const std::wstring& to, unsigned r
 std::wstring userFolder(const std::wstring& base) {
     if (base.empty()) return {};
     const std::wstring now = base + L"\\ProjectTiger", was = base + L"\\d1reimagined";
-    return isDir(now) || !isDir(was) ? now : was;
+    const DWORD a = GetFileAttributesW(was.c_str());
+    const bool old = isDir(was) && (!(a & FILE_ATTRIBUTE_REPARSE_POINT) || opens(was));  // a junction to nowhere is no folder
+    return opens(now) || !old ? now : was;
 }
 
 bool makeJunction(const std::wstring& link, const std::wstring& target) {
@@ -57,12 +74,7 @@ bool makeJunction(const std::wstring& link, const std::wstring& target) {
         ok = DeviceIoControl(dir, FSCTL_SET_REPARSE_POINT, buffer.data(), static_cast<DWORD>(buffer.size()), nullptr, 0, &got, nullptr) != FALSE;
         CloseHandle(dir);
     }
-    if (ok) {  // a mapped network drive takes the junction but cannot be reached through it
-        WIN32_FIND_DATAW found{};
-        HANDLE list = FindFirstFileW((link + L"\\*").c_str(), &found);
-        ok = list != INVALID_HANDLE_VALUE;
-        if (ok) FindClose(list);
-    }
+    ok = ok && opens(link);  // a mapped network drive takes the junction but cannot be reached through it
     if (!ok) RemoveDirectoryW(link.c_str());  // removes the empty folder or the junction itself, never what it leads to
     return ok;
 }
@@ -71,13 +83,14 @@ FolderMove moveOldFolder(const std::wstring& base, unsigned retryMs, MakeLink li
     if (base.empty()) return FolderMove::Nothing;
     const std::wstring now = base + L"\\ProjectTiger", was = base + L"\\d1reimagined";
     const DWORD old = GetFileAttributesW(was.c_str());
-    if (old == INVALID_FILE_ATTRIBUTES || !(old & FILE_ATTRIBUTE_DIRECTORY) || (old & FILE_ATTRIBUTE_REPARSE_POINT)) return FolderMove::Nothing;
-    if (GetFileAttributesW(now.c_str()) != INVALID_FILE_ATTRIBUTES) return isDir(now) ? FolderMove::BothExist : FolderMove::KeptOld;
-    if (!renameRetrying(was, now, retryMs)) return FolderMove::KeptOld;
-    if (link(was, now)) {
-        SetFileAttributesW(was.c_str(), GetFileAttributesW(was.c_str()) | FILE_ATTRIBUTE_HIDDEN);
-        return FolderMove::Moved;
+    if (old == INVALID_FILE_ATTRIBUTES) {  // no old name: after a move that was cut short, or for a new player; an older launcher needs it
+        CreateDirectoryW(now.c_str(), nullptr);  // fails, changing nothing, when something is already there
+        return opens(now) && linkOld(was, now, link) ? FolderMove::Linked : FolderMove::Nothing;
     }
+    if (!(old & FILE_ATTRIBUTE_DIRECTORY) || (old & FILE_ATTRIBUTE_REPARSE_POINT)) return FolderMove::Nothing;
+    if (GetFileAttributesW(now.c_str()) != INVALID_FILE_ATTRIBUTES) return opens(now) ? FolderMove::BothExist : FolderMove::NewUnusable;
+    if (!renameRetrying(was, now, retryMs)) return FolderMove::KeptOld;
+    if (linkOld(was, now, link)) return FolderMove::Moved;
     return renameRetrying(now, was, retryMs) ? FolderMove::KeptOld : FolderMove::MovedNoLink;
 }
 

@@ -23,6 +23,10 @@ CASES = ((False, False, 'new'), (True, False, 'old'), (False, True, 'new'), (Tru
 
 class Resolvers(unittest.TestCase):
     def layouts(self):
+        with self.subTest('a file at the new name'), tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / 'd1reimagined').mkdir()
+            (Path(tmp) / 'ProjectTiger').write_text('not a folder')
+            yield Path(tmp), Path(tmp) / 'd1reimagined'
         for old, new, used in CASES:
             with self.subTest(old=old, new=new), tempfile.TemporaryDirectory(prefix='d1 Jos\u00e9 ') as tmp:
                 names = {'old': Path(tmp) / 'd1reimagined', 'new': Path(tmp) / 'ProjectTiger'}
@@ -80,9 +84,16 @@ class UnixMove(unittest.TestCase):
     def snapshot(self):
         return sorted((str(p.relative_to(self.home)), p.is_symlink()) for p in self.home.rglob('*'))
 
-    def test_a_fresh_player_gets_the_new_names_and_nothing_is_made(self):
+    def linked(self, pairs):
+        for old, new in pairs.items():
+            with self.subTest(old=old):
+                self.assertTrue((self.home / old).is_symlink() and (self.home / new).is_dir())
+                (self.home / new / 'probe').write_text(old)
+                self.assertEqual((self.home / old / 'probe').read_text(), old)
+
+    def test_a_fresh_player_gets_the_new_names_linked_from_the_old_ones(self):
         self.run_sh()
-        self.assertEqual(self.snapshot(), [])
+        self.linked(self.pairs)
         r = self.run_sh('d1_folder "$HOME/new" "$HOME/old"')
         self.assertEqual(r.stdout.strip(), f'{self.home}/new')
 
@@ -99,6 +110,44 @@ class UnixMove(unittest.TestCase):
         self.assertEqual(sum('left a link' in line for line in log), len(self.pairs))
         self.run_sh()                                        # twice: the same
         self.assertEqual((self.snapshot(), self.log()), (after, log))
+
+    def test_a_move_cut_short_before_the_link_is_finished(self):
+        self.put(self.pairs.values())                        # renamed, no link yet
+        self.run_sh()
+        self.linked(self.pairs)
+        for old, new in self.pairs.items():
+            self.assertEqual((self.home / old / 'sub' / 'file').read_text(), new)
+
+    def test_a_new_name_that_cannot_be_opened_leaves_the_old_one_in_use(self):
+        self.put(['.config/d1reimagined', '.d1reimagined'])
+        (self.home / '.config/ProjectTiger').write_text('a file')
+        (self.home / '.project-tiger').symlink_to(self.home / 'gone')
+        self.run_sh()
+        for old, new in (('.config/d1reimagined', '.config/ProjectTiger'), ('.d1reimagined', '.project-tiger')):
+            self.assertFalse((self.home / old).is_symlink())
+            self.assertEqual(self.run_sh(f'd1_folder "$HOME/{new}" "$HOME/{old}"').stdout.strip(), f'{self.home}/{old}')
+        self.assertEqual(sum('cannot be opened' in line or 'not a folder that can be opened' in line for line in self.log()), 2)
+
+    def test_two_launchers_at_once(self):
+        self.put(self.pairs)
+        lock = self.home / '.project-tiger.lock'
+        lock.mkdir()
+        self.run_sh()                                        # another one is moving: a short wait, then nothing is touched
+        self.assertFalse(any((self.home / old).is_symlink() for old in self.pairs))
+        os.utime(lock, (0, 0))                               # left by a killed run: removed, and the next start moves
+        self.run_sh()
+        self.assertFalse(lock.exists())
+        self.run_sh()
+        self.linked(self.pairs)
+        self.assertFalse(lock.exists())
+        for old, new in self.pairs.items():
+            (self.home / old).unlink()
+            (self.home / new).rename(self.home / old)
+        r = subprocess.run([BASH, '-c', 'for i in 1 2 3 4 5 6; do bash "$1" & done; wait', 'test', str(FOLDERS)], capture_output=True,
+                           env={'HOME': str(self.home), 'PATH': os.environ['PATH']}, stdin=subprocess.DEVNULL, timeout=60)
+        self.assertEqual(r.returncode, 0)
+        self.linked(self.pairs)
+        self.assertEqual(sorted(str(p.relative_to(self.home)) for p in self.home.rglob('*') if p.is_symlink()), sorted(self.pairs))
 
     def test_set_xdg_folders_move_too(self):
         env = {'XDG_CONFIG_HOME': str(self.home / 'c f g'), 'XDG_DATA_HOME': str(self.home / 'd a t a')}
@@ -128,8 +177,7 @@ class UnixMove(unittest.TestCase):
         self.assertFalse((self.home / '.project-tiger').exists())
         self.assertEqual(os.readlink(self.home / '.d1reimagined'), str(elsewhere))
         self.run_sh()
-        self.assertEqual([line for line in self.log() if 'both' in line], self.log())
-        self.assertEqual(len(self.log()), 1)
+        self.assertEqual(sum('both' in line for line in self.log()), 1)      # written once
 
 
 class BeforeAnythingIsRead(unittest.TestCase):

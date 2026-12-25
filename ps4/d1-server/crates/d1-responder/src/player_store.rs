@@ -2153,7 +2153,7 @@ pub fn default_dir() -> PathBuf {
     default_dir_from(std::env::var_os("LOCALAPPDATA"), std::env::var_os("HOME"))
 }
 
-/// The folder of the new name if it is there, else the old name's if that is, else the new one (as d1paths.py user_folder).
+/// The folder of the new name if it can be opened, else the old name's if that is, else the new one (as d1paths.py user_folder).
 pub(crate) fn default_dir_from(
     local: Option<std::ffi::OsString>,
     home: Option<std::ffi::OsString>,
@@ -2167,7 +2167,7 @@ pub(crate) fn default_dir_from(
         ),
     };
     let (new, old) = (base.join(new), base.join(old));
-    let folder = if new.is_dir() || !old.is_dir() {
+    let folder = if std::fs::read_dir(&new).is_ok() || !old.is_dir() {
         new
     } else {
         old

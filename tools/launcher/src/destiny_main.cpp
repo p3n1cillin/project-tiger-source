@@ -3583,6 +3583,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         const wchar_t* what = nullptr;
         switch (moved[i]) {
         case d1l::FolderMove::Nothing: continue;
+        case d1l::FolderMove::Linked: what = L"left a link at d1reimagined to ProjectTiger"; break;
+        case d1l::FolderMove::NewUnusable: what = L"ProjectTiger is not a folder that can be opened, so d1reimagined stays in use"; break;
         case d1l::FolderMove::Moved: what = L"moved d1reimagined to ProjectTiger and left a link at the old name"; break;
         case d1l::FolderMove::KeptOld: what = L"d1reimagined could not be moved, so it stays in use (tried again at the next start)"; break;
         case d1l::FolderMove::MovedNoLink: what = L"moved d1reimagined to ProjectTiger; no link could be left at the old name"; break;

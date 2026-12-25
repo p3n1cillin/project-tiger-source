@@ -81,10 +81,14 @@ def env_name(name):
 
 
 def user_folder(base, new='ProjectTiger', old='d1reimagined'):
-    """`base`/`new` if it is there, else `base`/`old` if that is, else `base`/`new`: which folder every script uses. Only the launchers
+    """`base`/`new` if it is a folder that can be opened, else `base`/`old` if that is, else `base`/`new`: which folder every script uses. Only the launchers
     move the old one (linux/d1-folders.sh, tools/launcher/src/folders.cpp)."""
     now, was = Path(base) / new, Path(base) / old
-    return now if now.is_dir() or not was.is_dir() else was
+    try:
+        os.scandir(now).close()
+        return now
+    except OSError:
+        return was if was.is_dir() else now
 
 
 def config_file():

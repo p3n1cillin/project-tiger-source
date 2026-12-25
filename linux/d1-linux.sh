@@ -81,7 +81,7 @@ END='# <<< D1 local redirects'
 # runs a copy of this script from a folder without that file: the same rule then, and no move.
 _d1f="$(dirname "${BASH_SOURCE[0]}")/d1-folders.sh"
 if [[ -f "$_d1f" ]]; then . "$_d1f"; d1_move_old_folders
-else d1_folder() { if [[ -d "$1" || ! -d "$2" ]]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }; fi
+else d1_folder() { if [[ -d "$1" && -r "$1" && -x "$1" || ! -d "$2" ]]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }; fi
 unset _d1f
 CONF_DIR="$(d1_folder "${XDG_CONFIG_HOME:-$HOME/.config}/ProjectTiger" "${XDG_CONFIG_HOME:-$HOME/.config}/d1reimagined")"
 CONF="$CONF_DIR/linux.env"

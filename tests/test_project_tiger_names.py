@@ -31,7 +31,7 @@ ALLOWED = {
     'tools/ps4_setup/d1_cui_settings.py': ["fnv('d1reimagined.video.'", "fnv('d1reimagined_video')"],   # ids in the game's data
     'tools/launcher/src/folders.cpp': [r'L"\\d1reimagined"'],
     'tools/launcher/include/d1l/folders.h': [r'\d1reimagined'],
-    'tools/launcher/src/destiny_main.cpp': ['D1ReimaginedDestinyLauncher', 'moved d1reimagined to', 'd1reimagined could not', 'both d1reimagined and'],
+    'tools/launcher/src/destiny_main.cpp': ['D1ReimaginedDestinyLauncher', 'moved d1reimagined to', 'd1reimagined could not', 'both d1reimagined and', 'a link at d1reimagined to', 'so d1reimagined stays'],
     'ps4/d1-server/crates/d1-responder/src/player_store.rs': RUST,
     'ps4/d1-server/crates/d1-responder/src/main.rs': RUST,
     'README.md': ['former `d1reimagined`'],

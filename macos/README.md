@@ -35,7 +35,8 @@ Local/contained runner and setup helper (`d1-mac.sh`) for macOS Apple Silicon ru
 ## Configuration and Usage
 
 Folders of releases before the rename are moved to the names below at the first start, with a link left at each old name
-(`linux/d1-folders.sh`; nothing is copied or deleted).
+(`linux/d1-folders.sh`; nothing is copied or deleted). Going back to an older release: its network-rule removal does not know the
+new `pf` anchor name (`com.apple/projecttiger`), so remove the rules with this release first.
 
 Settings can come from the environment or `~/.config/ProjectTiger/mac.env` (`KEY=VALUE`):
 - `D1_GAME`: path to base dump folder (`eboot.bin`, `sce_sys`, `packages`)
