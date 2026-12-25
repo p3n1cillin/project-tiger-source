@@ -45,6 +45,12 @@ EXPECTED_DEFAULT_KEYS = {
 }
 
 
+def bash_path(p: Path) -> str:
+    """An absolute path as bash writes it: the scripts ignore an XDG folder that does not start with "/" (Git Bash: C:/x is /c/x)."""
+    s = p.as_posix()
+    return f"/{s[0].lower()}{s[2:]}" if s[1:2] == ":" else s
+
+
 def make_env(tmp: Path) -> dict:
     shim = tmp / "shim"
     shim.mkdir(exist_ok=True)
@@ -57,8 +63,8 @@ def make_env(tmp: Path) -> dict:
     env.update(
         PATH=f"{shim.as_posix()}{os.pathsep}{os.environ['PATH']}",
         HOME=(tmp / "home").as_posix(),
-        XDG_CONFIG_HOME=(tmp / "cfg").as_posix(),
-        XDG_DATA_HOME=(tmp / "xdg_data").as_posix(),
+        XDG_CONFIG_HOME=bash_path(tmp / "cfg"),
+        XDG_DATA_HOME=bash_path(tmp / "xdg_data"),
         D1_SRC=REPO.as_posix(),
         D1_DATA=(tmp / "data").as_posix(),
     )
