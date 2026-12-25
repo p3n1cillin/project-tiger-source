@@ -140,6 +140,8 @@ export function splitSquad(change, cells) {
 export const rowsOn = () =>
   ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "CARRIERS"].some((k) => process.env[`D1_AH_SCRIPTS_${k}`] === "1");
 
+import { leavesOnly } from "./named_members.mjs";
+
 const byWriter = new WeakMap();
 const installed = new WeakSet();
 
@@ -575,6 +577,19 @@ function moreOf(bs, self, method, args) {
 }
 
 const zoneVerbs = new WeakSet();
+
+const leaveVerbs = new WeakSet();
+
+// Where a squad only leaves (named_members.mjs) its kill() empties it too, or the next place() would change nothing. It does
+// nothing anywhere else. Once per verb table.
+export function installLeaveVerbs(bs) {
+  if (leaveVerbs.has(bs.nativeRegistry)) return;
+  leaveVerbs.add(bs.nativeRegistry);
+  bs.nativeRegistry.rowVerb(
+    (self) => leavesOnly() && self.row !== undefined && self.row.typeId === self.types.Squad,
+    (self, method) => (method === "kill" ? killed(bs, self) : undefined)
+  );
+}
 
 // In every activity, not only those of D1_AH_SCRIPTS_ROWS_ACTIVITIES: activate() and deactivate() of a trigger group bound
 // to a volume name it. A group bound to none stays BullShcript's. Once per verb table, ahead of installRowReportVerbs.

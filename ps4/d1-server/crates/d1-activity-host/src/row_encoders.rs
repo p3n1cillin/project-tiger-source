@@ -365,7 +365,8 @@ impl SquadWire {
         if p.killed > self.killed {
             self.bumps += 1;
             (self.policy, self.empty, self.gone) = (1, true, true);
-        } else if asked == 0 && before > 0 {
+        } else if asked == 0 && before > 0 && !self.empty {
+            // (not the bodies a kill takes back: that generation has to stay a kill)
             self.bumps += 1;
             (self.policy, self.empty, self.gone) = (0, false, true);
         } else if self.gone && asked > 0 && (before == 0 || (self.empty && (asked > before || p.placed_at != self.placed_at))) {
@@ -3033,6 +3034,10 @@ mod squad_generation_tests {
         assert_eq!(sent(&mut e, squad(1, 4, 50, 1)), (5, 1, 0), "and stays so");
         assert_eq!(sent(&mut e, squad(1, 5, 60, 1)), (6, -1, 5), "placed after the kill");
         assert_eq!(sent(&mut e, squad(2, 5, 70, 1)), (7, -1, 5), "a wave on top");
+        // The sidecar takes a killed squad's bodies back: still a kill, and it comes again.
+        assert_eq!(sent(&mut e, squad(2, 5, 70, 2)), (8, 1, 0), "killed");
+        assert_eq!(sent(&mut e, squad(2, 0, 70, 2)), (8, 1, 0), "emptied");
+        assert_eq!(sent(&mut e, squad(2, 5, 80, 2)), (9, -1, 5), "placed again");
     }
 
     #[test]

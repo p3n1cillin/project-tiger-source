@@ -22,7 +22,7 @@ import { keepVerbs } from "./verb_names.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
 import { Players, installPlayerVerbs } from "./players.mjs";
-import { RowReports, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
+import { RowReports, installLeaveVerbs, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
   lifetimeWirePhase,
@@ -105,6 +105,7 @@ export class ActivitySession {
     this.types = types56578(this.api.ActivityBundleItemType);
     this.stubs = installNatives56578(bs, (line) => this.log(line));
     installZoneVerbs(bs);
+    installLeaveVerbs(bs);
     if (rowsOn()) installRowReportVerbs(bs);
     installPlayerVerbs(bs);
     this.activity =

@@ -203,6 +203,37 @@ it("where a squad only leaves, a member comes and goes with the scripts, not wit
   }
 });
 
+it("where a squad only leaves, a killed squad of named members comes again with place()", { skip: skip || (!bundlesPathFor("quest_bonzo_dlc01", process.env) && "no content export (set D1_BUNDLES_DIR)") }, async () => {
+  const restore = leavesEnv();
+  try {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesPathFor("quest_bonzo_dlc01", process.env));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, "quest_bonzo_dlc01")), bundles);
+    const session = await ActivitySession.create({ activity: "quest_bonzo_dlc01", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), scripts });
+    session.handle({ type: "start" });
+    const named = session.namedMembers;
+    const [key, sq] = [...named.squads].find(([, s]) => s.cells > 0 && s.members.length >= s.cells);
+    const [bundle, typeIndex] = key.split(":").map(Number);
+    let now = 0;
+    const act = (verb) => {
+      session.sandboxApi.runRowAction(session.runtime, bundle, session.types.Squad, typeIndex, verb, []);
+      // (the clock runs on: a place() of the same tick keeps its placedAt)
+      let out = [];
+      for (let i = 0; i < 2 * session.tickHz; i++) out = out.concat(session.handle({ now: (now += 1), type: "tick" }));
+      return out.flatMap((m) => (m.type === "rows" ? m.changes : [])).filter((c) => c.item.bundle >>> 0 === bundle);
+    };
+    const member = (changes) => changes.filter((c) => c.kind === "actor" && c.item.typeIndex === sq.members[0]).at(-1)?.state;
+    const first = member(act("place"));
+    assert.equal(first?.placed, true);
+    act("kill");
+    const back = act("place");
+    assert.equal(back.filter((c) => c.kind === "squad" && c.item.typeIndex === typeIndex).at(-1).state.named, true);
+    assert.deepEqual([member(back)?.placed, member(back)?.incarnation > (first.incarnation ?? 1)], [true, true]);
+  } finally {
+    restore();
+  }
+});
+
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
 // The squads a world's scripts kill() or remove(), by the names in the script (a loop's `sq` by the list it walks).
@@ -253,6 +284,17 @@ describe("every world whose scripts kill() or remove() a squad says so without t
             const placed = act(row, "place");
             const gone = act(row, verb);
             walked += 1;
+            if (verb === "kill") {
+              // Emptied, so the next place() and a respawn() say something.
+              for (const again of ["place", "respawn"]) {
+                // (a respawn() tops up what the client says is gone: its count of 0)
+                if (again === "respawn") session.handle({ type: "squad_alive", bundle: row.bundle, type_index: row.typeIndex, count: 0 });
+                const back = act(row, again);
+                if (!(back?.bodies > 0 || back?.named)) problems.push(`${world}: ${r.name} kill() then ${again}() -> ${JSON.stringify(back)}`);
+                act(row, "kill");
+              }
+              if (gone?.bodies > 0) problems.push(`${world}: ${r.name}.kill() keeps ${gone.bodies} bodies`);
+            }
             // A squad of named members only sends no bodies either way: it says that they stand (named) until they do not.
             const ok = verb === "kill" ? (gone?.killed ?? 0) > (placed?.killed ?? 0) : !!gone && !gone.named && !(gone.bodies > 0);
             if (!ok) problems.push(`${world}: ${r.name}.${verb}() -> ${JSON.stringify(gone)}`);
