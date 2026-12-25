@@ -113,7 +113,7 @@ pub const UNREPORTED_DELAYS: u32 = 6;
 /// start cushion (run fg2e, 6 November: a play 4 s after the move to 26 never started; the step
 /// schedule's played 900 s after it).
 pub const DEFAULT_ARRIVAL_CUSHION_S: f64 = 20.0;
-/// The hold ends this long after every present player answered the new slice set's list with a udt 6 (3.2 s at
+/// The hold ends this long after every present player, once in the new slice set, sent a udt 6 with a full list out (3.2 s at
 /// most after the arrival in 122 of 124 hosted moves, 22-24 December); the cushion is for a player who never does.
 pub const ARRIVAL_ANSWERED: Duration = Duration::from_secs(2);
 /// A move with no arrival seen (no udt 21 report, no teleport finished) is taken as arrived after
@@ -2416,7 +2416,7 @@ struct Run {
     /// A phase moved the client to another slice set: the script clock is held until it arrives
     /// and the arrival cushion has passed (run fg2e).
     arrival: Option<Arrival>,
-    /// Who reported being in the arrival's slice set, and who of them has answered its list since (see
+    /// Who reported being in the arrival's slice set, and who of them has sent a udt 6 since, with a full list out (see
     /// [`ARRIVAL_ANSWERED`]).
     arrival_in: std::collections::BTreeSet<Option<[u8; 8]>>,
     arrival_answers: std::collections::BTreeSet<Option<[u8; 8]>>,
@@ -3531,7 +3531,7 @@ impl ScriptBridge {
         if answered {
             if let Some(Arrival::Cushion { region, until }) = run.arrival.filter(|a| matches!(a, Arrival::Cushion { until, .. } if now + ARRIVAL_ANSWERED < *until)) {
                 run.arrival = Some(Arrival::Cushion { region, until: now + ARRIVAL_ANSWERED });
-                tracing::info!("script bridge: every player answered the list of slice set {region}; the script clock runs in {} s", ARRIVAL_ANSWERED.as_secs());
+                tracing::info!("script bridge: every player answered in slice set {region}; the script clock runs in {} s", ARRIVAL_ANSWERED.as_secs());
             }
         }
         if run.sensed_at.is_none() {
@@ -3636,6 +3636,11 @@ impl ScriptBridge {
                 self.join(activity_index, now);
                 // A joiner of a running party takes back nothing the party has passed.
                 let key = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE).and_then(|id| player_key_bytes(&CharacterRef { identity: id.to_vec() }));
+                // It loads again: what it answered on an earlier connection no longer counts.
+                if let Some(run) = self.run.as_mut() {
+                    run.arrival_in.remove(&key);
+                    run.arrival_answers.remove(&key);
+                }
                 if let (Some(run), Some(key)) = (self.run.as_mut().filter(|r| r.started), key) {
                     let passed = run.areas_sent.as_ref().map_or(&[][..], |(_, p)| p.as_slice());
                     run.whereabouts.entry(Some(key)).or_insert_with(|| Whereabouts::seeded(passed));
@@ -5215,7 +5220,7 @@ impl ScriptBridge {
         }
     }
 
-    /// Every present player answered the list of the slice set the last move went to (see [`ARRIVAL_ANSWERED`]).
+    /// Every present player answered in the slice set the last move went to (see [`ARRIVAL_ANSWERED`]).
     fn everyone_answered(&self) -> bool {
         self.run.as_ref().is_some_and(|run| {
             !run.arrival_answers.is_empty() && self.present().all(|p| run.arrival_answers.contains(&player_key_bytes(p)))
@@ -9131,10 +9136,11 @@ pub(crate) mod tests {
         b.on_client_message(&incident(891, Some((CINE, 6, 0))), 165, HOST, t);
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         b.set_reporter(Some([3; 8]));
-        b.on_client_message(&slice(26), 165, HOST, t);
+        b.on_client_message(&slice_unnamed(26), 165, HOST, t);
         run_for(&mut b, &mut t, 0.5, &mut Vec::new());
         b.client_sensed_by(Some([3; 8]), t);
         b.player_left([3; 8], t);
+        b.teleport_finished(26, t);
         run_for(&mut b, &mut t, 5.0, &mut Vec::new());
         assert!(b.holding_for_arrival(), "the one who is left has not answered");
         b.set_reporter(Some([4; 8]));
