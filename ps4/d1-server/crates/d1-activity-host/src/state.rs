@@ -707,6 +707,8 @@ pub struct ActivityInstance {
     /// The activity this connection shows in Discord (`discord_status::announce`); dropped when it
     /// leaves or closes.
     presence: Option<crate::discord_status::Announced>,
+    /// The connection's far end (`note_presence`), kept for the next join's status.
+    presence_peer: String,
     /// ⭐⭐ The activity checksum published at `global_activity_state+0x5C`. `0` reproduces every
     /// run to date and is rejected by `FUN_00299100` with `Activity checksum mismatch!`.
     activity_checksum: u32,
@@ -1148,6 +1150,7 @@ impl ActivityInstance {
             // 0 is what every run so far sent, and naming what 0 means is the point.
             activity_index: 0,
             presence: None,
+            presence_peer: String::new(),
             activity_checksum: 0,
             bubble_count: 0,
             bubble_chosen: Vec::new(),
@@ -1262,10 +1265,17 @@ impl ActivityInstance {
     }
 
     /// Tell the Discord status which relay connection this is and how big the fireteam is now.
-    pub fn note_presence(&self, peer: &str) {
-        if let Some(p) = &self.presence {
-            p.seen(peer, self.group.as_ref().map_or(1, |g| g.fireteam_size()));
+    pub fn note_presence(&mut self, peer: &str) {
+        if self.presence_peer != peer {
+            self.presence_peer = peer.to_string();
         }
+        if let Some(p) = &self.presence {
+            p.seen(peer, self.fireteam_size());
+        }
+    }
+
+    fn fireteam_size(&self) -> usize {
+        self.group.as_ref().map_or(1, |g| g.fireteam_size())
     }
 
     /// MP(H): share instances with the other connections in `link` (see [`crate::group`]).
@@ -2494,7 +2504,7 @@ impl ActivityInstance {
                     tracing::info!("⭐ private match: game type {mode} on map {map}");
                     self.activity_index = map;
                 }
-                self.presence = crate::discord_status::announce(self.activity_index);
+                self.presence = crate::discord_status::announce(self.activity_index, &self.presence_peer, self.fireteam_size());
                 self.cast = None;
                 let mut cast = None;
                 if let Some(w) = self.world_table.get(&self.activity_index).cloned() {

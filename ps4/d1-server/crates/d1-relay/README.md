@@ -339,7 +339,9 @@ A client with `D1_DISCORD_STATUS_FILE` set (and `D1_DISCORD` not `0`) asks for i
 does the server ask the set's activity host (`D1_DISCORD_STATUS_QUERY=1`, UDP on port 4110 of the set's
 own loopback address) what is being played, naming the addresses its own connections for this session
 come from, and send each change down as STATUS. The client writes it to the file. An older client is never
-sent the frame (it would close on it), and an older server ignores the Hello field.
+sent the frame (it would close on it), and an older server ignores the Hello field. When the session drops,
+or the set has not answered for 30 s, the file shows orbit until the next answer. The client takes only
+the project's own picture addresses and short lines from the server.
 
 ## Tests
 

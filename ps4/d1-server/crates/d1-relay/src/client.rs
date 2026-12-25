@@ -670,6 +670,9 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 }
                 let end = pump(mux, stream, sink, out_rx, None).await;
                 let _ = cur_tx.send(None);
+                if let Some(write) = &status {
+                    write(&[]); // nobody vouches for the activity now
+                }
                 tracing::warn!(%session, ?end, "relay session ended");
                 if let Some(why) = terminal(&end) {
                     return ClientError::Ended(why.into());

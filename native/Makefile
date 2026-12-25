@@ -286,6 +286,7 @@ build/check/pass_merge_test build/check/direct_vsharp_test: CHECK_LIBS := -pthre
 # the flat loads take 40-bit pointers: the test's tables must lie low
 build/check/direct_vsharp_test: CHECK_EXTRA += -fno-pie -no-pie
 build/check/discord_test$(CHECK_SUFFIX): src/d1discord.c src/d1.h
+build/check/discord_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread
 build/check/code_poke_test$(CHECK_SUFFIX): src/detour.c src/trampoline.h src/d1.h
 build/check/code_poke_test$(CHECK_SUFFIX): CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections -fno-asynchronous-unwind-tables
 build/check/code_poke_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread

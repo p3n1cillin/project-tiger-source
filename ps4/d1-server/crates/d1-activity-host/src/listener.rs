@@ -841,7 +841,7 @@ async fn drive(
     tracing::info!("AH connection from {peer}");
     let mut last_tick = Instant::now();
     loop {
-        conn.instance().note_presence(&peer);
+        conn.instance.note_presence(&peer);
         let n = match tokio::time::timeout(poll, sock.read(&mut chunk)).await {
             Ok(r) => r?,
             // ⭐⭐ Nothing arrived. The client's liveness test is OUR transmit idle time, so this

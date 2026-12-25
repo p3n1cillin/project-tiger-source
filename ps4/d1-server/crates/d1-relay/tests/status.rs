@@ -82,6 +82,29 @@ async fn set(answers: bool) -> u16 {
     port - AH
 }
 
+/// A way to the relay that can be cut: returns the URL through it and the switch.
+async fn wire(url: String) -> (String, tokio::sync::broadcast::Sender<()>) {
+    let to = url.strip_prefix("ws://").unwrap().split('/').next().unwrap().to_string();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (cut, _) = tokio::sync::broadcast::channel::<()>(1);
+    let cuts = cut.clone();
+    tokio::spawn(async move {
+        loop {
+            let (mut a, _) = listener.accept().await.unwrap();
+            let mut b = TcpStream::connect(&to).await.unwrap();
+            let mut cut = cuts.subscribe();
+            tokio::spawn(async move {
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut a, &mut b) => {}
+                    _ = cut.recv() => {}
+                }
+            });
+        }
+    });
+    (format!("ws://{addr}/relay/v1"), cut)
+}
+
 /// A relay server in front of that set; returns its URL.
 async fn relay(offset: u16) -> String {
     let dir = temp("keys");
@@ -157,6 +180,22 @@ async fn the_player_sees_their_own_activity_then_orbit() {
     assert!(v["small_image"].as_str().unwrap().ends_with("badge_testing.png"), "{v}");
     drop(ah);
     assert_eq!(shows(&file, "Orbit").await["state"], "In orbit");
+    h.abort();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_session_shows_orbit_and_the_next_answer_restores() {
+    let (url, cut) = wire(relay(set(true).await).await).await;
+    let (h, file) = start(url, "127.0.0.64").await;
+    let _bap = TcpStream::connect(("127.0.0.64", BAP)).await.unwrap();
+    let _ah = TcpStream::connect(("127.0.0.64", AH)).await.unwrap();
+    shows(&file, "Dust Palace").await;
+    cut.send(()).unwrap();
+    shows(&file, "Orbit").await;
+    // the client reconnects by itself; the game connects again
+    tokio::time::sleep(Duration::from_secs(3)).await;
+    let _ah = TcpStream::connect(("127.0.0.64", AH)).await.unwrap();
+    shows(&file, "Dust Palace").await;
     h.abort();
 }
 

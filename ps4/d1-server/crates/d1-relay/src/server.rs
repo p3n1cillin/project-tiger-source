@@ -861,7 +861,7 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
     let status = hello.status.then(|| {
         let badge = if !public && hello.session != SHARED_SESSION { d1_status::Badge::Testing } else { d1_status::Badge::Solo };
         let ah = lease.targets.addr(0, crate::status::AH_PORT);
-        tokio::spawn(crate::status::push(mux.dialed.clone(), status_out, ah, badge)).abort_handle()
+        tokio::spawn(crate::status::push(mux.dialed.clone(), status_out, ah, badge, crate::status::STALE)).abort_handle()
     });
     let end = pump(mux, stream, sink, out_rx, Some(kill_rx)).await;
     if let Some(s) = status {

@@ -5,16 +5,19 @@
 //! come from (never anything the client says), and sends the answer down the session as a STATUS
 //! frame; the client writes it to `D1_DISCORD_STATUS_FILE`. Only a client that asked for it in its
 //! Hello is sent the frame: an older one would end the session on a type it does not know.
+//!
+//! The file never keeps an activity nobody vouches for: a set that stops answering is shown as orbit
+//! after [`STALE`], and so is a dropped session, until the next real answer.
 
 use crate::mux::OutQueue;
 use crate::frame::{Frame, MAX_STATUS};
-use d1_status::{Badge, Status, Writer};
+use d1_status::{Badge, Status, Writer, IMAGES};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
 
 /// The set's activity host: its TCP port, and its status question on the same UDP port.
@@ -24,6 +27,8 @@ const BAP_PORT: u16 = 3075;
 
 const EVERY: Duration = Duration::from_secs(2);
 const ANSWER_WITHIN: Duration = Duration::from_millis(500);
+/// Unanswered this long, what was sent last is no longer shown.
+pub const STALE: Duration = Duration::from_secs(30);
 
 /// What a server session has connected to on its player's behalf.
 #[derive(Default)]
@@ -73,35 +78,75 @@ async fn ask(sock: &UdpSocket, peers: &[String]) -> Option<Answer> {
     serde_json::from_slice(&buf[..n]).ok()
 }
 
+fn send(out: &OutQueue, s: &Status) -> bool {
+    match serde_json::to_vec(s) {
+        Ok(json) if json.len() <= MAX_STATUS => out.send(&Frame::Status(json)),
+        _ => return false,
+    }
+    true
+}
+
 /// Keep the client told until its session is gone. A set that never answers is told nothing.
-pub async fn push(dialed: Arc<Dialed>, out: OutQueue, ah: SocketAddr, badge: Badge) {
+pub async fn push(dialed: Arc<Dialed>, out: OutQueue, ah: SocketAddr, badge: Badge, stale: Duration) {
     let sock = match UdpSocket::bind("0.0.0.0:0").await {
         Ok(s) if s.connect(ah).await.is_ok() => s,
         _ => return tracing::warn!("Discord status: no socket to ask the set with"),
     };
     let mut sent: Option<Status> = None;
+    let mut answered = Instant::now();
     let mut tick = tokio::time::interval(EVERY);
     while !out.gone() {
         tick.tick().await;
-        let Some(answer) = ask(&sock, &dialed.peers()).await else { continue };
+        let Some(answer) = ask(&sock, &dialed.peers()).await else {
+            if sent.is_some() && answered.elapsed() >= stale && send(&out, &d1_status::orbit().badged(badge)) {
+                sent = None; // the next real answer is sent, whatever it says
+            }
+            continue;
+        };
+        answered = Instant::now();
         let orbit = || dialed.signed_on.load(Ordering::Relaxed).then(d1_status::orbit);
         let Some(now) = answer.status.or_else(orbit).map(|s| s.badged(badge)) else { continue };
-        if sent.as_ref() != Some(&now) {
-            match serde_json::to_vec(&now) {
-                Ok(json) if json.len() <= MAX_STATUS => out.send(&Frame::Status(json)),
-                _ => continue,
-            }
+        if sent.as_ref() != Some(&now) && send(&out, &now) {
             sent = Some(now);
         }
     }
 }
 
-/// The client's side: what to do with a STATUS frame's payload.
+/// What a server may put on a player's profile: the project's own pictures, and lines of at most
+/// Discord's length without control characters.
+fn cleaned(mut s: Status) -> Status {
+    for t in [&mut s.details, &mut s.state, &mut s.large_text, &mut s.small_text] {
+        t.retain(|c| !c.is_control());
+        let mut n = t.len().min(127);
+        while !t.is_char_boundary(n) {
+            n -= 1;
+        }
+        t.truncate(n);
+    }
+    for url in [&mut s.large_image, &mut s.small_image] {
+        let ours = url.strip_prefix(IMAGES).is_some_and(|f| {
+            f.len() <= 32 && !f.contains("..") && f.bytes().all(|b| b.is_ascii_lowercase() || b == b'_' || b == b'.')
+        });
+        if !ours {
+            url.clear();
+        }
+    }
+    s
+}
+
+/// The client's side: what to do with a STATUS frame's payload. Empty: the session is lost, so what
+/// was shown gives way to orbit (nothing is written where nothing was shown).
 pub fn file_writer(path: PathBuf) -> Arc<dyn Fn(&[u8]) + Send + Sync> {
     let w = Arc::new(Mutex::new(Writer::new(path)));
+    let shown = AtomicBool::new(false);
     Arc::new(move |json| {
-        if let Ok(s) = serde_json::from_slice::<Status>(json) {
-            d1_status::set_shared(&w, s);
+        if json.is_empty() {
+            if shown.load(Ordering::Relaxed) {
+                d1_status::set_shared(&w, d1_status::orbit());
+            }
+        } else if let Ok(s) = serde_json::from_slice::<Status>(json) {
+            shown.store(true, Ordering::Relaxed);
+            d1_status::set_shared(&w, cleaned(s));
         }
     })
 }
@@ -121,5 +166,50 @@ mod tests {
         assert!(d.signed_on.load(Ordering::Relaxed));
         drop(a);
         assert!(d.peers().is_empty());
+    }
+
+    #[test]
+    fn a_foreign_server_puts_no_picture_and_no_flood_on_a_profile() {
+        let good = format!("{IMAGES}strike.jpg");
+        let s = cleaned(Status {
+            details: "a\nb".into(),
+            state: "\u{e9}".repeat(100),
+            large_image: "https://elsewhere.invalid/x.png".into(),
+            small_image: format!("{IMAGES}../../x.png"),
+            ..Status::default()
+        });
+        assert_eq!(s.details, "ab");
+        assert_eq!(s.state.len(), 126);
+        assert!(s.large_image.is_empty() && s.small_image.is_empty());
+        assert_eq!(cleaned(Status { large_image: good.clone(), ..Status::default() }).large_image, good);
+    }
+
+    #[tokio::test]
+    async fn a_set_that_stops_answering_is_shown_as_orbit_until_it_answers_again() {
+        let set = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let (out, mut rx) = crate::mux::out_queue();
+        let task = tokio::spawn(push(Arc::default(), out, set.local_addr().unwrap(), Badge::Solo, Duration::from_secs(3)));
+        let mut buf = [0u8; 512];
+        let answer = br#"{"status":{"details":"Dust Palace"}}"#;
+        let mut seen = Vec::new();
+        // answer once, stay silent until orbit was sent, then answer again
+        let mut quiet = false;
+        while seen.len() < 3 {
+            tokio::select! {
+                got = set.recv_from(&mut buf) => {
+                    let (_, from) = got.unwrap();
+                    if !quiet {
+                        set.send_to(answer, from).await.unwrap();
+                    }
+                }
+                frame = rx.recv() => {
+                    let Frame::Status(json) = Frame::decode(&frame.unwrap()).unwrap() else { panic!("not STATUS") };
+                    seen.push(serde_json::from_slice::<Status>(&json).unwrap().details);
+                    quiet = seen.len() == 1;
+                }
+            }
+        }
+        assert_eq!(seen, ["Dust Palace", "Orbit", "Dust Palace"]);
+        task.abort();
     }
 }

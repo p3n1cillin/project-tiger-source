@@ -107,6 +107,15 @@ pub fn parse_tables(activities_tsv: &str, worlds_tsv: &str) -> HashMap<u16, Acti
         .collect()
 }
 
+/// The game's own activity and world tables (build 56578), built in: a host started without
+/// `D1_AH_WORLDS` (Mission 1, the Tower) still names what it serves, and serves the same worlds.
+pub fn tables() -> HashMap<u16, Activity> {
+    parse_tables(
+        include_str!("../../../../fixtures/56578/worlds/activities.tsv"),
+        include_str!("../../../../fixtures/56578/worlds/worlds.tsv"),
+    )
+}
+
 /// The place a destination of our world table is, and its picture when there is one.
 fn place(destination: &str) -> Option<(&'static str, Option<&'static str>)> {
     Some(match destination {
@@ -375,7 +384,7 @@ mod tests {
 
     #[test]
     fn every_activity_of_the_table_gets_a_status() {
-        let table = parse_tables(ACTIVITIES, WORLDS);
+        let table = tables();
         let rows = ACTIVITIES.lines().filter(|l| l.split('\t').next().is_some_and(|f| f.parse::<u16>().is_ok())).count();
         assert_eq!(table.len(), rows);
         for (i, a) in &table {
