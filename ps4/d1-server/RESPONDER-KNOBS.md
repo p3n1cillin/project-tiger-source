@@ -164,6 +164,13 @@ cargo run --manifest-path ps4/d1-server/Cargo.toml --bin d1-responder -- --knobs
 | `D1_MP_FIRETEAM_CAP` | `3` | MP(H): the fireteam cap with no activity selected |
 | `D1_ROSTER_ACTIVITY` | `0` | MP(H): 1 = a player's roster card names the activity it is in, and the server answers its friends' Player Details page, which shows it |
 | `D1_MP_FRIENDS` | `<unset>` | MP(H): TSV of accepted friend pairs (name<TAB>name) the in-game roster lists; unset = every player of the set |
+| `D1_CHAT` | `0` | 1 (with D1_MP): the chat mod's channels, commands and moderation; needs shadnet-server --mod-forward; chat.rs |
+| `D1_CHAT_BIND` | `<unset>` | with D1_CHAT: the loopback UDP address shadnet-server's --mod-forward sends to |
+| `D1_CHAT_VOUCHED` | `0` | with D1_CHAT: 1 = only connections the relay vouches for may chat (set for the hosted shared sets) |
+| `D1_CHAT_ROLES` | `<unset>` | with D1_CHAT: TSV tester<TAB>title<TAB>admin 0\|1, read again as it changes; only for connections the relay vouches for |
+| `D1_CHAT_STATE` | `<unset>` | with D1_CHAT: JSON file keeping mutes across restarts |
+| `D1_CHAT_REPORTS` | `<unset>` | with D1_CHAT: folder /report writes to (at most 200 files); unset: no reports |
+| `D1_CHAT_HUB` | `<unset>` | with D1_CHAT (Linux): a 0700 folder where the server sets pass each other global lines and mutes |
 | `D1_MP_RECONNECT_GRACE_MS` | `120000` | MP(H): how long a disconnected member keeps their fireteam slot |
 | `D1_AH_ACTIVITY_FRAMEWORK` | `<unset>` | stream O2 (with D1_MP=1): the activity framework folder (or 1); its matchmaking-playlists.tsv feeds the matchmaker's playlists |
 | `D1_AH_PUBLIC_INSTANCES_FILE` | `<unset>` | stream O2 (with D1_MP=1): the activity host's public-instance snapshot; slot-1 bubble searches place a fireteam there and hold its slots (public_feed.rs) |

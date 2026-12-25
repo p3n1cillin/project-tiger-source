@@ -3262,3 +3262,51 @@ async fn a_tester_named_like_a_shared_set_is_refused() {
         }
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shared_seat_is_vouched_on_shadnets_seat_port_only() {
+    // ShadNet (31313) and its seat listener (31317), moved up by one offset.
+    let (seats, plain, offset) = loop {
+        let base = free_port();
+        let Some(offset) = base.checked_sub(31313).filter(|_| base < u16::MAX - 4) else { continue };
+        let Ok(plain) = TcpListener::bind((ip(TARGET_LOOP), base)).await else { continue };
+        let Ok(seats) = TcpListener::bind((ip(TARGET_LOOP), base + 4)).await else { continue };
+        break (seats, plain, offset);
+    };
+    let keys_path = write_keys(&[(KEY, "alice")]);
+    let state = Arc::new(ServerState::new(
+        KeyStore::open(keys_path).unwrap(),
+        Arc::new(Allowlist { role0: RolePorts::default(), role1: RolePorts { tcp: vec![31313, 31317], udp: vec![] } }),
+        Sets::Static { slot: 1, targets: Targets { lab: ip(TARGET_LAB), loopback: ip(TARGET_LOOP), port_offset: offset } },
+        ServerLimits::default(),
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = server::serve(listener, state, std::future::pending::<()>()).await;
+    });
+
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    let ack = raw_hello_as(&mut sink, &mut stream, KEY, "together").await;
+    assert_eq!(ack["ok"], true, "{ack}");
+    let open = |id, port| Message::Binary(Frame::OpenTcp { id, role: 1, port }.encode().into());
+
+    // The client may not reach the seat port itself, even if a port list names it.
+    sink.send(open(1, 31317)).await.unwrap();
+    assert!(matches!(raw_frame(&mut stream).await, Frame::OpenResult { id: 1, status: 2 }));
+
+    sink.send(open(2, 31313)).await.unwrap();
+    let (mut s, _) = tokio::time::timeout(Duration::from_secs(10), seats.accept()).await.unwrap().unwrap();
+    let mut line = Vec::new();
+    while line.last() != Some(&b'\n') {
+        line.push(s.read_u8().await.unwrap());
+    }
+    let line: serde_json::Value = serde_json::from_slice(&line).unwrap();
+    assert_eq!((&line["name"], &line["tester"]), (&ack["player"], &serde_json::json!("alice")));
+
+    // A set without the listener is reached as before, with nothing in front.
+    drop(seats);
+    assert!(matches!(raw_frame(&mut stream).await, Frame::OpenResult { id: 2, status: 0 }));
+    sink.send(open(3, 31313)).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(20), plain.accept()).await.unwrap().unwrap();
+}

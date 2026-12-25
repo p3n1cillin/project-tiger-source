@@ -855,6 +855,10 @@ async fn session(s: Arc<ServerState>, sock: WebSocket) {
         s.items_port,
         seat.as_ref().map(|p| p.link()),
     );
+    // The shared set's ShadNet learns who this is from us, not from the name the game types.
+    if let Some(p) = &seat {
+        mux.vouch(&player_name(account.as_ref().map_or(&tester, |a| &a.name), p.nth), &tester);
+    }
     let end = pump(mux, stream, sink, out_rx, Some(kill_rx)).await;
     tracing::info!(%tester, session = %session_id, ?end, "session end");
     lease.finish().await;

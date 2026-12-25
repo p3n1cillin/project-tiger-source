@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Never sent: slurs, and telling someone to harm themselves or threatening them. Whole words or phrases, one per line.
+# en
+kys
+kill yourself
+kill your self
+go die
+go and die
+hang yourself
+neck yourself
+end your life
+drink bleach
+i will kill you
+i will find you
+i will rape you
+i hope you die
+heil hitler
+sieg heil
+# de
+neger
+nigger
+kanake
+schwuchtel
+kampflesbe
+bring dich um
+häng dich auf
+geh sterben
+ich bringe dich um
+ich bring dich um
+# fr
+nègre
+pédé
+gouine
+suicide toi
+va mourir
+va crever
+je vais te tuer
+# es
+maricón
+mariconazo
+marica
+bollera
+suicídate
+mátate
+muérete
+te voy a matar
+# pt
+paneleiro
+bicha
+mata te
+vai morrer
+vou te matar
+# it
+frocio
+froscio
+culattone
+culattina
+recchione
+ammazzati
+ucciditi
+ti ammazzo
+# pl
+pedał
+zabij się
+zabiję cię
+# nl
+flikker
+nikker
+pleeg zelfmoord
+ik maak je dood

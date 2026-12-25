@@ -241,6 +241,7 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
 | `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
+| `chat.on` | the chat mod's server side in `together` and `test-together` (below). Absent: nothing changes |
 
 ### The item manager of a set (`items.on`)
 
@@ -265,6 +266,19 @@ read-only for the service user only if you make it so (`d1-release` as root does
 a separate uid per set (or a firewall rule on the owner uid) and `IPAddressDeny=any` with `IPAddressAllow=localhost` on the set unit. Until
 those are in place another set's process of the same user can reach this port on a neighbour's loopback address, so turn `items.on` on
 only where you accept that.
+
+### Chat in the shared sets (`chat.on`)
+
+Needs a release whose `shadnet-server`, `d1-responder` and `d1-relay` have it: restart the relay service with the new binary,
+which is what vouches for each player (port 31317, never opened for a client). With an older relay nobody can chat on these
+sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
+
+* Each set adds `shadnet-server --seat-bind <loopback>:31317 --mod-forward <loopback>:31318` and `D1_CHAT=1`.
+* `<D1H_PRIVATE>/chat-roles.tsv` (optional, read again as it changes): one row per title, `tester<TAB>title<TAB>admin 0|1`;
+  `tester` is the key's tester id in `keys.json`. Readable by the set's user.
+* `<D1H_STORE_ROOT>/.chat/` (made by the set, mode 0700): `state-together.json` and `state-test-together.json` (mutes),
+  `reports/` (`/report` files, at most 200: read and delete them) and `hub/` (the sets' sockets, through which global lines
+  and mutes cross). A set that is not running misses a mute made meanwhile.
 
 ### Playing together
 

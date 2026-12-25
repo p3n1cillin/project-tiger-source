@@ -550,3 +550,117 @@ async fn signaling_answers_for_a_room_member_and_refuses_for_a_stranger() {
         .await;
     assert_eq!(err, ErrorType::NotFound, "a refusal, never a fabricated port");
 }
+
+// ── mod messages (chat) ──────────────────────────────────────────────────────────────────────
+
+impl Client {
+    /// A vouched connection: the relay's line first, then the server's hello.
+    async fn seated(addr: std::net::SocketAddr, line: &str) -> Self {
+        let mut stream = TcpStream::connect(addr).await.unwrap();
+        stream.write_all(line.as_bytes()).await.unwrap();
+        let mut c = Self { stream, next_id: 1 };
+        assert_eq!(c.read().await.packet_type, PacketType::ServerInfo);
+        c
+    }
+
+    async fn login_error(&mut self, npid: &str) -> u8 {
+        let req = pb::LoginRequest { npid: npid.into(), ..Default::default() };
+        self.send(Command::Login, &req.encode_to_vec()).await;
+        self.read().await.payload[0]
+    }
+
+    async fn mod_message(&mut self, json: &[u8]) -> u8 {
+        let mut p = vec![0u8];
+        p.extend_from_slice(&shadnet_wire::MOD_MESSAGE_COMMAND.to_le_bytes());
+        p.extend_from_slice(&((HEADER_SIZE + 4 + json.len()) as u32).to_le_bytes());
+        p.extend_from_slice(&7u64.to_le_bytes());
+        p.extend_from_slice(&(json.len() as u32).to_le_bytes());
+        p.extend_from_slice(json);
+        self.stream.write_all(&p).await.unwrap();
+        self.read().await.payload[0]
+    }
+}
+
+/// A server with the seat listener; mod messages go to the returned socket (`forward`).
+async fn start_seats(forward: bool) -> (std::net::SocketAddr, std::net::SocketAddr, std::net::UdpSocket) {
+    let responder = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+    responder.set_read_timeout(Some(std::time::Duration::from_secs(10))).unwrap();
+    let mut state = ServerState::new(config(false));
+    if forward {
+        let out = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        out.connect(responder.local_addr().unwrap()).unwrap();
+        state.mods = Some(out);
+    }
+    let state = Arc::new(state);
+    let mut addrs = Vec::new();
+    for vouched in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        addrs.push(listener.local_addr().unwrap());
+        let st = state.clone();
+        tokio::spawn(async move {
+            loop {
+                let Ok((stream, peer)) = listener.accept().await else { return };
+                let s = st.clone();
+                if vouched {
+                    tokio::spawn(Session::run_vouched(stream, peer, s));
+                } else {
+                    tokio::spawn(Session::run(stream, peer, s));
+                }
+            }
+        });
+    }
+    (addrs[0], addrs[1], responder)
+}
+
+fn datagram(socket: &std::net::UdpSocket) -> (serde_json::Value, String) {
+    let mut buf = [0u8; 8192];
+    let n = socket.recv(&mut buf).unwrap();
+    let head = u32::from_le_bytes(buf[..4].try_into().unwrap()) as usize;
+    (serde_json::from_slice(&buf[4..4 + head]).unwrap(), String::from_utf8(buf[4 + head..n].to_vec()).unwrap())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_mod_message_carries_who_the_relay_said_and_no_other_name_gets_in() {
+    let (plain, seats, responder) = start_seats(true).await;
+    let mut a = Client::seated(seats, "{\"name\":\"Alice\",\"tester\":\"t-1\"}\n").await;
+    assert_eq!(a.mod_message(br#"{"mod":"chat"}"#).await, ErrorType::Unauthorized as u8, "before Login");
+    assert_eq!(a.login_error("Boss").await, ErrorType::LoginInvalidUsername as u8);
+    assert_eq!(a.login_error("").await, ErrorType::LoginInvalidUsername as u8);
+    assert_eq!(a.login_error("Alice").await, 0);
+    assert_eq!(a.mod_message(br#"{"mod":"chat","op":"hello"}"#).await, 0);
+    let (head, json) = datagram(&responder);
+    assert_eq!((&head["npid"], &head["tester"]), (&"Alice".into(), &"t-1".into()));
+    assert_eq!(json, r#"{"mod":"chat","op":"hello"}"#);
+
+    // The plain port vouches for nobody, whatever its client types first.
+    let mut b = Client::connect(plain).await;
+    assert_eq!(b.login_error("Bob").await, 0);
+    assert_eq!(b.mod_message(br#"{"mod":"chat","tester":"t-1"}"#).await, 0);
+    assert!(datagram(&responder).0["tester"].is_null());
+
+    let big = format!("{{\"x\":\"{}\"}}", "a".repeat(5000));
+    assert_eq!(b.mod_message(big.as_bytes()).await, ErrorType::TooLarge as u8);
+    assert_eq!(b.mod_message(b"hi").await, ErrorType::Malformed as u8);
+    let mut refused = 0;
+    for _ in 0..20 {
+        refused += u32::from(b.mod_message(b"{}").await == ErrorType::TooSoon as u8);
+    }
+    assert!(refused >= 8, "{refused}");
+
+    drop(a);
+    loop {
+        let (head, json) = datagram(&responder);
+        if head["npid"] == "Alice" {
+            assert_eq!(json, r#"{"mod":"chat","op":"bye"}"#);
+            break;
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn without_mod_forward_a_mod_message_is_unsupported() {
+    let (plain, _, _responder) = start_seats(false).await;
+    let mut a = Client::connect(plain).await;
+    assert_eq!(a.login_error("Alice").await, 0);
+    assert_eq!(a.mod_message(b"{}").await, ErrorType::Unsupported as u8);
+}

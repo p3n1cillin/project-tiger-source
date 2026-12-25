@@ -450,7 +450,7 @@ const INVITATION_TTL: std::time::Duration = std::time::Duration::from_secs(3600)
 /// Tell the invitee's console: PSN's `sessionInvitation` push event, through shadNet (`D1_SHADNET_PUSH`, its
 /// `--push-bind`), the only connection the server can reach a console on. The emulator shows the
 /// invitation from the extended data alone; `data` is an empty object, as what PSN put there is not known.
-fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
+pub(crate) fn push_invitation(session: &str, invitation: &str, from: &str, to: &str) {
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
     let until = (now + INVITATION_TTL).as_millis().to_string(); // ms since the epoch
     push("sessionInvitation", "np:service:invitation", from, to,
@@ -470,18 +470,69 @@ fn tell_friends(sessions: &d1_mp::platform_session::PlatformSessions, npid: &str
 }
 
 fn push(service: &str, event: &str, from: &str, to: &str, extended: &[(&str, &str)]) {
-    let Some(addr) = std::env::var("D1_SHADNET_PUSH").ok().filter(|a| !a.trim().is_empty()) else {
-        warn!("      ⚠ MP: D1_SHADNET_PUSH is unset: {to} is not told {event} of {from}");
-        return;
-    };
-    let frame = shadnet_wire::encode_web_api_push(service, event, "{}", from, to, extended);
-    let mut datagram = (to.len() as u32).to_le_bytes().to_vec();
-    datagram.extend_from_slice(to.as_bytes());
-    datagram.extend_from_slice(&frame);
-    match std::net::UdpSocket::bind("127.0.0.1:0").and_then(|s| s.send_to(&datagram, addr.trim())) {
-        Ok(_) => info!("      MP: told {to} {event} of {from}"),
+    match send_frame(to, &shadnet_wire::encode_web_api_push(service, event, "{}", from, to, extended)) {
+        Ok(()) => info!("      MP: told {to} {event} of {from}"),
         Err(e) => warn!("      ⚠ MP: could not tell {to} {event} of {from}: {e}"),
     }
+}
+
+/// One notification frame to one player, through shadnet-server's `--push-bind` (`D1_SHADNET_PUSH`).
+fn send_frame(to: &str, frame: &[u8]) -> std::io::Result<()> {
+    let addr = std::env::var("D1_SHADNET_PUSH").ok().filter(|a| !a.trim().is_empty());
+    let addr = addr.ok_or_else(|| std::io::Error::other("D1_SHADNET_PUSH is unset"))?;
+    let datagram = [&(to.len() as u32).to_le_bytes()[..], to.as_bytes(), frame].concat();
+    std::net::UdpSocket::bind("127.0.0.1:0")?.send_to(&datagram, addr.trim()).map(|_| ())
+}
+
+/// A chat message to `to`'s client (chat.rs). Nothing of it is logged.
+pub(crate) fn push_mod(to: &str, json: &[u8]) {
+    if let Err(e) = send_frame(to, &shadnet_wire::encode_mod_message(json)) {
+        warn!("      ⚠ chat: could not send to {to}: {e}");
+    }
+}
+
+/// The fireteam of `npid`: the PSN session they are in.
+pub(crate) fn chat_party(npid: &str) -> Option<crate::chat::Party> {
+    with(|s| {
+        s.sessions.party_of(npid).map(|(session, record)| crate::chat::Party {
+            id: session.id.clone(),
+            members: session.members.clone(),
+            open: session.request.get("sessionPrivacy").and_then(|v| v.as_str()) != Some("private"),
+            record,
+        })
+    })?
+}
+
+/// The activity `npid` is in ([`crate::players::activity_of`]).
+pub(crate) fn chat_activity(npid: &str) -> Option<u16> {
+    let account = with(|s| Some(s.identity.account_for(&OnlineId::new(npid)?).0))??;
+    crate::players::activity_of(account)
+}
+
+/// An invitation of `to` into `session` from `from`, stored as the game's own are; its id.
+pub(crate) fn chat_invite(session: &str, from: &str, to: &str, record: &[u8]) -> Option<String> {
+    with(|s| invite_direct(&mut s.sessions, session, from, to, record))?
+}
+
+fn invite_direct(
+    sessions: &mut d1_mp::platform_session::PlatformSessions,
+    session: &str,
+    from: &str,
+    to: &str,
+    record: &[u8],
+) -> Option<String> {
+    const BOUNDARY: &str = "d1-chat-invite";
+    let mut body = Vec::new();
+    let request = serde_json::json!({ "to": [to] }).to_string();
+    for (role, part) in [("invitation-request", request.as_bytes()), ("invitation-data", record)] {
+        let head = format!("--{BOUNDARY}\r\nContent-Description: {role}\r\nContent-Length: {}\r\n\r\n", part.len());
+        body.extend_from_slice(head.as_bytes());
+        body.extend_from_slice(part);
+        body.extend_from_slice(b"\r\n");
+    }
+    body.extend_from_slice(format!("--{BOUNDARY}--\r\n").as_bytes());
+    let content_type = format!("multipart/mixed; boundary={BOUNDARY}");
+    sessions.invite(session, from, Some(&content_type), &body).ok()?.pop().map(|(id, _)| id)
 }
 
 async fn invite(AxPath(id): AxPath<String>, headers: HeaderMap, body: Bytes) -> Response {
@@ -636,6 +687,18 @@ mod tests {
             let back = crate::vendor::decode_object("", tag, &payload, "party").unwrap();
             assert_eq!(back[..object.len()], object, "{tag}");
         }
+    }
+
+    #[test]
+    fn a_chat_invitation_is_stored_with_the_record_byte_for_byte() {
+        let mut s = d1_mp::platform_session::PlatformSessions::new();
+        let ct = "multipart/mixed; boundary=b";
+        let body = b"--b\r\nContent-Description: session-data\r\nContent-Length: 1\r\n\r\nx\r\n--b--\r\n";
+        let (id, _) = s.create("Host", Some(ct), body).unwrap();
+        let record: Vec<u8> = (0..=0x4D).map(|i| [0x0D, 0x0A, 0x2D, 0x2D, 0x00, i][usize::from(i) % 6]).collect();
+        let invitation = invite_direct(&mut s, &id, "Host", "Joiner", &record).unwrap();
+        assert_eq!(s.invitation_data("Joiner", &invitation).unwrap(), record);
+        assert!(invite_direct(&mut s, "000-nope", "Host", "Joiner", &record).is_none());
     }
 
     #[test]

@@ -92,6 +92,7 @@ fi
 # `test-together` is the Test servers' own such set (store D1H_STORE_ROOT/test-together): the same path, except that the
 # together-*.on flags are not about it and a player with no Guardian of their own always makes one.
 together=0; testset=0
+CHAT_ARGS=()
 [[ $D1R_SESSION == test-together ]] && testset=1
 [[ $D1R_SESSION == together || $testset == 1 ]] && { together=1; D1R_SESSION=orbit; }
 # The reverse: an orbit set whose player has no Guardian that finished A Guardian Rises (no store yet, no character, or
@@ -346,6 +347,16 @@ if [[ $together == 1 ]]; then
   # together-fresh.on: Our servers keep their own Guardians, so a new player starts with a new Guardian here instead of
   # a copy of the one their key's own store has (that one is the Test server's, with its test gear).
   if [[ $testset == 0 ]] && d1h_flag together-fresh.on; then printf '%s\n' "D1_STORE_IMPORT=" >> "$RUN/together.env"; fi
+  # chat.on: the chat mod's server side, in both shared sets. ShadNet takes the relay's vouched connections on 31317 (the
+  # relay opens no such port for a client) and passes mod messages to the responder on 31318. What it keeps is under the
+  # store root (a set may write there, not under D1H_PRIVATE); the hub folder is how the two sets reach each other.
+  if d1h_flag chat.on; then
+    chat=$D1H_STORE_ROOT/.chat
+    [[ $DRY == 1 ]] || (umask 077; mkdir -p "$chat/hub" "$chat/reports") || log "chat: cannot make $chat"
+    printf '%s\n' D1_CHAT=1 D1_CHAT_VOUCHED=1 "D1_CHAT_BIND=$D1R_LOOP_ADDR:31318" "D1_CHAT_ROLES=$D1H_PRIVATE/chat-roles.tsv" \
+      "D1_CHAT_STATE=$chat/state-$(basename "$D1R_STORE_DIR").json" "D1_CHAT_REPORTS=$chat/reports" "D1_CHAT_HUB=$chat/hub" >> "$RUN/together.env"
+    CHAT_ARGS=(--seat-bind "$D1R_LOOP_ADDR:31317" --mod-forward "$D1R_LOOP_ADDR:31318")
+  fi
   merge_env "$RUN/together.env"
   name=together; [[ $testset == 1 ]] && name=test-together
   log "$name: the shared set, store=$D1R_STORE_DIR"
@@ -434,7 +445,7 @@ fi
 if [[ $DRY == 1 ]]; then
   echo "d1-set-run: dry run: slot $slot tester=$D1R_TESTER session=$D1R_SESSION activity=${D1R_ACTIVITY:--}; environment in $LOGS/server-environment.txt, decisions in $LOGS/set.log"
   [[ ${D1_ACTIVITY_HOST:-0} == 1 ]] && echo "would start: ${AH_DUMP[*]} $AH_BIN serve --bind $D1R_LAB_ADDR:4110 ${AH_ARGS[*]}"
-  echo "would start: $CUR/bin/shadnet-server --bind $D1R_LOOP_ADDR:31313"
+  echo "would start: $CUR/bin/shadnet-server --bind $D1R_LOOP_ADDR:31313 ${CHAT_ARGS[*]}"
   echo "would start: $RESP_BIN --bind $D1R_LAB_ADDR --cert $RUN/tls.crt --key $RUN/tls.key"
   echo "would start: $RESP_BIN --bind $D1R_LOOP_ADDR (without the primary-only knobs)"
   [[ ${#ITEMS_CMD[@]} -gt 0 ]] && echo "would start: item-manager: $(printf '%q ' "${ITEMS_CMD[@]}")"
@@ -469,7 +480,7 @@ log "identity: npid=${D1R_NPID:-D1Guardian (default)} store_player=$(grep -s -o 
 # answers the friends and session pages too (the loopback responder has no players).
 SHADNET_ARGS=("${NPID_ARGS[@]}"); WEBAPI=()
 if [[ $together == 1 ]]; then
-  SHADNET_ARGS=(--identity-mode per-client --push-bind "$D1R_LOOP_ADDR:31316"); WEBAPI=(--webapi-bind "$D1R_LOOP_ADDR:31315")
+  SHADNET_ARGS=(--identity-mode per-client --push-bind "$D1R_LOOP_ADDR:31316" "${CHAT_ARGS[@]}"); WEBAPI=(--webapi-bind "$D1R_LOOP_ADDR:31315")
 fi
 start shadnet "$CUR/bin/shadnet-server" --bind "$D1R_LOOP_ADDR:31313" "${SHADNET_ARGS[@]}"
 [[ $RESP_BIN != "$CUR/bin/d1-responder" ]] && log "responder: dev build $RESP_BIN"
