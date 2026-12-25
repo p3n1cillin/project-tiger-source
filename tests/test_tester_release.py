@@ -245,6 +245,26 @@ class TesterRelease(unittest.TestCase):
             self.assertIn("bin/python/pythonw.exe", z.read("SHA256SUMS.txt").decode())
             self.assertIn("Bundled Python", z.read("RELEASE.txt").decode())
 
+    def test_tim_is_bundled_with_its_licences_and_under_the_same_rules(self):
+        tim = self.out.parent / "tim"
+        (tim / "static").mkdir(parents=True)
+        for name in ("index.html", "LICENSE.txt", "static/main.js"):
+            (tim / name).write_text(name, encoding="utf-8")
+        r = self.run_script("-TimPage", str(tim))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("THIRD-PARTY-LICENSES.txt", said(r))
+        (tim / "THIRD-PARTY-LICENSES.txt").write_text("x", encoding="utf-8")
+        r = self.run_script("-TimPage", str(tim))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            self.assertEqual(z.read("tools/item_manager/tim/static/main.js"), b"static/main.js")
+            self.assertIn("tools/item_manager/tim/static/main.js", z.read("SHA256SUMS.txt").decode())
+            self.assertIn("Tiger Item Manager", z.read("RELEASE.txt").decode())
+        (tim / "static" / "config.json").write_text("{}", encoding="utf-8")
+        r = self.run_script("-TimPage", str(tim))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("config.json", said(r))
+
     def test_refuses_a_python_zip_with_a_different_hash_or_layout(self):
         self.python_files["pythonw.exe"] = b"tampered"
         pin = self.python_pin

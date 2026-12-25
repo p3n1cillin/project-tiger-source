@@ -109,6 +109,26 @@ int main(void) {
     assert(g_set.fps == 60);
     for (int i = 0; i < 6; i++) unsetenv(both[i]);
 
+    // frame pacing and the second mouse read: from the environment, kept from F10, and an unknown value is off
+    static const struct { const char* env; int pace; } paces[] = {{"2", 2}, {"0", 0}, {"3", 3}, {"3x", 0}, {"1", 1}, {"20", 0}, {"9", 0}};
+    for (int i = 0; i < 7; i++) {
+        setenv("D1_PRESENT_PACE", paces[i].env, 1);
+        setenv("D1_MOUSE_REFRESH", i & 1 ? "off" : "1", 1);
+        d1_settings_load();
+        assert(g_set.pace == paces[i].pace && g_set.mouse_refresh == !(i & 1));
+    }
+    unsetenv("D1_PRESENT_PACE");
+    unsetenv("D1_MOUSE_REFRESH");
+    d1_settings_load();  // the environment's value is gone
+    g_set.pace = 2; g_set.mouse_refresh = 1;
+    d1_settings_save();
+    d1_settings_load();
+    assert(g_set.pace == 2 && g_set.mouse_refresh);
+    g_set.pace = g_set.mouse_refresh = 0;
+    d1_settings_save();
+    d1_settings_load();
+    assert(!g_set.pace && !g_set.mouse_refresh);
+
     // the first start after an update (values, no notes): the saved ones stay, then a new launcher value wins
     char ini[4200];
     snprintf(ini, sizeof ini, "%s/settings.ini", g_userdir);
