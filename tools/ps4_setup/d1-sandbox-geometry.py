@@ -38,10 +38,12 @@ def bubbles(world):
 
 
 def command():
-    """The binary, or the cargo line that builds and runs it."""
+    """The binary (D1_SERVER_BIN, or the one a release's sandbox folder has in bin/), or the cargo line for it."""
     name = 'd1-world-geometry' + ('.exe' if os.name == 'nt' else '')
     if d1paths.is_set('server_bin'):
         return [str(d1paths.server_bin() / name)]
+    if (d1paths.REPO / 'bin' / name).is_file():
+        return [str(d1paths.REPO / 'bin' / name)]
     if not shutil.which('cargo'):
         raise SystemExit('d1-sandbox-geometry: needs Rust (cargo), or D1_SERVER_BIN with d1-world-geometry')
     return ['cargo', 'run', '--release', '--quiet', '--manifest-path', str(d1paths.REPO / 'ps4' / 'd1-server' / 'Cargo.toml'),
@@ -60,12 +62,15 @@ def main(argv=None):
     if out == repo or repo in out.parents:
         raise SystemExit(f'd1-sandbox-geometry: refusing to write inside the repository ({out}): the geometry is game data')
     packages = str(sandbox_map.nav.packages_dir(a.packages))
-    oodle = str(sandbox_map.nav.oodle_dir())
+    node = os.environ.get('D1_NODE') or shutil.which('node')
+    if not node:
+        raise SystemExit('d1-sandbox-geometry: node not found (set D1_NODE)')
+    unpacker = str(d1paths.REPO / 'tools' / 'script-host' / 'tools' / 'unpack.mjs')
     for world in a.worlds:
         found = bubbles(world) if re.fullmatch(r'[A-Za-z0-9_-]+', world) else []
         if not found:
             raise SystemExit(f'd1-sandbox-geometry: {world!r}: not in slice-sets.tsv')
-        args = command() + ['--packages', packages, '--oodle', oodle, '--out', str(out / (world + '.glb'))]
+        args = command() + ['--packages', packages, '--node', node, '--unpacker', unpacker, '--out', str(out / (world + '.glb'))]
         args += [x for spec_ in found for x in ('--bubble', spec_)]
         walk = out / (world + '.map.json')
         if walk.is_file():

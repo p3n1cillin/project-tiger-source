@@ -258,7 +258,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     worldDir(name);
     if (!process.env.D1_BUNDLES_DIR) throw new Error("making a map needs your own game data: set D1_BUNDLES_DIR and start the sandbox again");
     const python = process.env.D1_PYTHON || (process.platform === "win32" ? "python" : "python3");
-    return makeWorld(name, maps, (tool) => new Promise((done, failed) => execFile(python, [tool, name, "--out", maps], { timeout: 15 * 60 * 1000, maxBuffer: 1 << 24 }, (error, _out, err) => {
+    return makeWorld(name, maps, (tool) => new Promise((done, failed) => execFile(python, [tool, name, "--out", maps], { env: { ...process.env, D1_NODE: process.env.D1_NODE || process.execPath }, timeout: 15 * 60 * 1000, maxBuffer: 1 << 24 }, (error, _out, err) => {
       if (error) failed(new Error(String(err || error.message)));
       else done();
     })));

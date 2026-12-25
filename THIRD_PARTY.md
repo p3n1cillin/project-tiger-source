@@ -50,6 +50,9 @@ in this repository. The settings generator is project code derived from the nati
   checked at tiger `82c57cb`). None of its code is copied into this repository. The sidecar's
   native-type to row-type table was derived from BullShcript's MIT TU0 test tables, and its
   command-script order names from BullShcript's `command_script.ts`.
+- [poodle and gibbon](https://github.com/Blam-Network/tiger) (MIT, Blam Network): the Oodle LZH decoder and the
+  package reader the mission sandbox uses for the player's own packages (checked at tiger `82c57cb`), imported from a
+  built checkout or a release's copy of it. No Oodle library is used by the sandbox.
 - [Fukugen Daihon](https://github.com/Blam-Network/tiger/tree/main/packages/fukugen-daihon)
   (Blam Network; **no licence**): the restored mission scripts the sidecar runs, read from a
   local checkout through `D1_SCRIPTS_DIR` under the owner's exception in

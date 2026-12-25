@@ -24,8 +24,8 @@ Read from the packages (offline):
     (their box is the corner pair at +0xa4, which d1-mission-objects.py reads).
 yaw is degrees around z, 0 along +x. A row with no known place stays in the file without one.
 
-Locations: D1_BUNDLES_DIR, D1_NAV_PACKAGES, D1_TIGER_UNPACK, D1_OODLE_DIR (as the tools named above), D1_NODE (default:
-node on PATH), D1_TIGER (export-bundles.mjs), D1_SANDBOX_MAPS (--out, default <user data>/ProjectTiger/sandbox/maps, where the sandbox looks; unpacked
+Locations: D1_BUNDLES_DIR, D1_NAV_PACKAGES (as the tools named above), D1_NODE (default: node on PATH), D1_TIGER
+(a built tiger checkout, whose gibbon and poodle read the packages; export-bundles.mjs, unpack.mjs), D1_SANDBOX_MAPS (--out, default <user data>/ProjectTiger/sandbox/maps, where the sandbox looks; unpacked
 tags go to OUT/tags).
 """
 import argparse
@@ -235,18 +235,30 @@ def world_bubbles(world, fixtures):
 class Tags:
     """Unpacked tag bodies, cached in one folder (d1-mission-objects' recipe, in larger batches)."""
 
-    def __init__(self, cache, packages):
-        self.cache, self.packages = cache, packages
-        objects.UNPACK_BATCH = 256
+    def __init__(self, cache, packages, node):
+        self.cache, self.packages, self.node = cache, packages, node
 
     def get(self, tags):
         tags = set(tags)
-        objects.unpack(sorted(tags), str(self.cache), self.packages)
+        unpack(self.node, self.packages, self.cache, tags)
         have = {}
         for f in os.listdir(self.cache):
             if re.match(r'[0-9A-Fa-f]{8}_', f):
                 have[int(f[:8], 16)] = self.cache / f
         return {t: have[t].read_bytes() for t in tags if t in have}
+
+
+def unpack(node, packages, cache, tags):
+    """Unpack the tags missing from the cache, with tools/script-host/tools/unpack.mjs."""
+    cache.mkdir(parents=True, exist_ok=True)
+    have = {int(f[:8], 16) for f in os.listdir(cache) if re.match(r'[0-9A-Fa-f]{8}_', f)}
+    todo = sorted(set(tags) - have)
+    if not todo:
+        return
+    r = subprocess.run([node, str(HERE.parents[1] / 'tools' / 'script-host' / 'tools' / 'unpack.mjs'), str(packages), str(cache)],
+                       input=''.join('%08x\n' % t for t in todo), capture_output=True, text=True, encoding='utf-8')
+    if r.returncode:
+        raise SystemExit(f'd1-sandbox-map: unpack.mjs failed ({r.returncode}): {r.stderr.strip()[-400:]}')
 
 
 def node_map(node, packages, static_world, bubbles, tags):
@@ -287,7 +299,7 @@ def build_world(world, bundles, out, packages, node):
     if not navs:
         print(f'd1-sandbox-map: {world}: no walk map found', file=sys.stderr)
 
-    store = Tags(out / 'tags', packages)
+    store = Tags(out / 'tags', packages, node)
     content_tags = set(host_tags)
     for b in export['bundles']:
         if b['rows']:

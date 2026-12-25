@@ -32,7 +32,7 @@
 // repository (npm ci && npm run build) and point D1_TIGER at its folder (default
 // third-party/Blam-Network_tiger below D1_ROOT). All 224 worlds take about a minute.
 import { createRequire } from "node:module";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -49,7 +49,16 @@ export function fnv1(s) {
   return h >>> 0;
 }
 
-export function loadGibbon(tiger = process.env.D1_TIGER ?? (process.env.D1_ROOT ? path.join(process.env.D1_ROOT, "third-party", "Blam-Network_tiger") : undefined)) {
+// The built tiger checkout: D1_TIGER, D1_TIGER_DIR, below D1_ROOT, else third-party/ in this folder or beside it
+// (a release's sandbox folder carries it there).
+export function tigerDir(env = process.env) {
+  const named = env.D1_TIGER || env.D1_TIGER_DIR || (env.D1_ROOT ? path.join(env.D1_ROOT, "third-party", "Blam-Network_tiger") : undefined);
+  if (named) return named;
+  const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+  return [repo, path.dirname(repo)].map((d) => path.join(d, "third-party", "Blam-Network_tiger")).find((d) => existsSync(d));
+}
+
+export function loadGibbon(tiger = tigerDir()) {
   if (!tiger) throw new Error("set D1_TIGER (a built Blam-Network tiger checkout) or D1_ROOT (then third-party/Blam-Network_tiger below it)");
   // The CommonJS build: the ES-module one imports cstruct without file extensions, which Node 22 refuses.
   return createRequire(import.meta.url)(

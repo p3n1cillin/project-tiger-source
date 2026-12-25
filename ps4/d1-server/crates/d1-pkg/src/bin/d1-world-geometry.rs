@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//! The level geometry of a world as one GLB, from the user's own packages. `d1-world-geometry.py` is the
+//! The level geometry of a world as one GLB, from the user's own packages. `d1-sandbox-geometry.py` is the
 //! usual way to run this: it turns a world's name into the bubbles to read.
 //!
 //! The output is game data: it is refused inside a source checkout.
@@ -16,9 +16,12 @@ struct Args {
     /// Packages folder; repeat for a split dump (base, then update).
     #[arg(long, required = true)]
     packages: Vec<PathBuf>,
-    /// Folder holding the Oodle decoder library.
+    /// The Node program.
+    #[arg(long, default_value = "node")]
+    node: PathBuf,
+    /// tools/script-host/tools/unpack.mjs, which decodes the packages' blocks.
     #[arg(long)]
-    oodle: PathBuf,
+    unpacker: PathBuf,
     /// The GLB to write.
     #[arg(long)]
     out: PathBuf,
@@ -48,7 +51,7 @@ fn main() -> anyhow::Result<()> {
             .any(|a| a.join(".git").exists()),
         "refusing to write inside a source checkout: the geometry is game data"
     );
-    let mut content = Content::open(&args.packages, &args.oodle)?;
+    let mut content = Content::open(&args.packages, &args.node, &args.unpacker)?;
     let manifests = content.of_class(world::MANIFEST);
     let mut placed = world::Placed::default();
     let mut worlds = std::collections::BTreeMap::new();
