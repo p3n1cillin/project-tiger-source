@@ -3688,7 +3688,9 @@ impl ScriptBridge {
                     let c = CharacterRef { identity: id.to_vec() };
                     let back = player_key_bytes(&c).is_some_and(|key| self.left_players.remove(&key));
                     // Whoever joins, for the first time or again, loads the new world by itself: a wipe doesn't wait for it.
-                    self.restart_party.remove(&player_key_bytes(&c));
+                    let key = player_key_bytes(&c);
+                    self.restart_party.remove(&key);
+                    self.restart_arrivals.remove(&key);
                     if !self.players.contains(&c) {
                         self.players.push(c);
                     }
@@ -12352,6 +12354,9 @@ pub(crate) mod tests {
         assert!(party(&mut rig, &[a, b], &[a]));
         rig.b.on_client_message(&join(8), 165, HOST, rig.t);
         assert!(!rig.b.restart_waits(0), "B joined again");
+        assert!(party(&mut rig, &[a, b], &[b]));
+        rig.b.on_client_message(&join(8), 165, HOST, rig.t);
+        assert!(rig.b.restart_waits(0), "B arrived and joined again; A is still on its way");
     }
 
     #[test]
