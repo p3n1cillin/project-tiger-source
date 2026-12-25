@@ -2724,7 +2724,7 @@ impl ActivityInstance {
                     // ⭐⭐ Built by [`Self::build_membership`], which is ALSO what the `udt 17`
                     // refresh arm below calls. Do not apply a membership field here - the refresh
                     // rebuilds this object 0.37 s later and would zero it. See that function.
-                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart());
+                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.for_joiner());
                     if let Some(m) = self.build_membership(struct_image) {
                         self.published_membership = true;
                         out.push(AhPush::new(recipient, AhMessage::ReplicateMembership(m)));
@@ -3161,7 +3161,7 @@ impl ActivityInstance {
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
             self.membership_dirty = true;
         }
-        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent));
+        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token));
         if restart != self.restart_sent {
             self.restart_sent = restart;
             self.membership_dirty = true;

@@ -5394,20 +5394,19 @@ impl ScriptBridge {
         run.respawn_point.flatten().or(run.phase_region.map(|r| (r, crate::spawn_transitions::UNNAMED)))
     }
 
-    /// Move the restart to the state that is due (see [`RESTART_STATES`]).
+    /// Move the restart to the step that is due (see [`RESTART_STEPS`]).
     fn restart_due(&mut self, tick: u32) {
         let area = self.restart_area();
-        let Some(r) = self.restart.as_mut().filter(|r| r.state != 0) else { return };
-        let due = RESTART_STATES.iter().rev().find(|(after, _)| tick >= r.tick + after).map_or(1, |s| s.1);
-        if due == r.state {
+        let Some(r) = self.restart.as_mut() else { return };
+        let due = RESTART_STEPS.iter().rposition(|(after, ..)| tick >= r.tick + after).unwrap_or(0);
+        if due <= r.step {
             return;
         }
-        r.state = due;
-        r.slice = match due {
-            2 => area.map(|(set, name)| (2, set, name)),
-            _ => r.slice.map(|(_, set, name)| (0, set, name)),
-        };
-        tracing::info!("script bridge: world restart {}: state {due}, area {:?} (D1_AH_HARD_WIPE)", r.epoch, r.slice.map(|s| s.1));
+        if r.step == 0 {
+            r.area = area;
+        }
+        r.step = due;
+        tracing::info!("script bridge: world restart {}: state {}, area {:?}, request {} (D1_AH_HARD_WIPE)", r.epoch, r.state(), r.area.map(|a| a.0), RESTART_STEPS[due].2);
     }
 
     /// Run the wipe's steps that are due at `now` (see [`WIPE_STEPS`]).
@@ -5427,8 +5426,8 @@ impl ScriptBridge {
             self.wipe_row(w.start, w.start + after);
             match w.step {
                 0 => {
-                    let slice = self.restart.and_then(|r| r.slice);
-                    self.restart = Some(WorldRestart { epoch: self.rows.generation().wrapping_add(1), state: 1, tick: w.start + after, slice });
+                    let area = self.restart.and_then(|r| r.area);
+                    self.restart = Some(WorldRestart { epoch: self.rows.generation().wrapping_add(1), step: 0, tick: w.start + after, area });
                     self.queue_wipe_incident(known::HARD_WIPE.index, |c| Some(hard_wipe_body(c, key)));
                     let first = self.encounters.saturating_mul(2);
                     // A wipe re-sends the FIRST index of the current encounter's pair.
@@ -6653,34 +6652,52 @@ pub const WIPE_ROW_DELAY: u32 = 6;
 /// LAB: the contract puts the reset list "+0.4 s after the incidents" but stamps it start + 72
 /// (+0.2 s); the stamp is pinned to 72 and the list goes out when it is due. 51539 test target.
 pub const WIPE_STEPS: [u32; 4] = [70, 72, 87, 96];
-/// `(deciseconds after the restart's tick, state)`. Six recorded raid wipes: state 1 with the wipe's incidents, 2 with
-/// the reset list, 3 with that list's repeat (1.8-3.2 s after the reset), 4 at 6.4-6.7 s, 0 at 7.0-7.5 s.
-pub const RESTART_STATES: [(u32, u8); 4] = [(2, 2), (20, 3), (67, 4), (73, 0)];
+/// `(deciseconds after the restart's tick, restart state, area request state)`. Six recorded raid wipes: state 1 with the
+/// wipe's incidents, 2 with the reset list, 3 with that list's repeat (1.8-3.2 s after the reset), 4 at 6.4-6.7 s, 0 at
+/// 7.0-7.5 s. The area request is the teleport's own handshake: 2 = go, 3 = everybody may come out (1.1 s, King's Fall).
+/// A client whose request ends before it saw the 3 stays in its black loading screen, so ours keeps the 3 as long as a
+/// teleport waits for a slow one (`TELEPORT_GIVE_UP`); the recordings drop it with state 3.
+pub const RESTART_STEPS: [(u32, u8, u8); 7] =
+    [(0, 1, 0), (2, 2, 2), (13, 2, 3), (20, 3, 3), (67, 4, 3), (73, 0, 3), (1250, 0, 0)];
 
 /// A wipe's world restart as the membership carries it. The client throws away every row list whose generation is not
 /// this epoch, so a reset list without it leaves the old world standing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WorldRestart {
     pub epoch: u8,
-    pub state: u8,
+    /// Index into [`RESTART_STEPS`].
+    pub step: usize,
     pub tick: u32,
-    /// `(request state, slice set, spawn name)`: the area the party starts again in.
-    pub slice: Option<(u8, u32, u32)>,
+    /// `(slice set, spawn name)`: the area the party starts again in.
+    pub area: Option<(u32, u32)>,
 }
 
 impl WorldRestart {
-    /// What a member that was last sent `sent` is told next. A membership goes out less often than the states change, and
-    /// a client that misses one (seen with 4) never spawns its player again: so none is left out.
-    pub fn next_after(self, sent: Option<WorldRestart>) -> WorldRestart {
-        const ORDER: [u8; 5] = [1, 2, 3, 4, 0];
-        let at = |state| ORDER.iter().position(|s| *s == state).unwrap_or(ORDER.len() - 1);
-        let next = sent.filter(|s| s.epoch == self.epoch).map_or(0, |s| at(s.state) + 1);
-        if next >= at(self.state) {
-            return self;
-        }
-        let state = ORDER[next];
-        let slice = self.slice.filter(|_| state != 1).map(|(_, set, name)| (if state == 2 { 2 } else { 0 }, set, name));
-        WorldRestart { state, slice, ..self }
+    pub fn state(&self) -> u8 {
+        RESTART_STEPS[self.step].1
+    }
+
+    /// `(request state, slice set, spawn name)`; at the first step still the last restart's, if there was one.
+    pub fn slice(&self) -> Option<(u8, u32, u32)> {
+        self.area.map(|(set, name)| (RESTART_STEPS[self.step].2, set, name))
+    }
+
+    /// What a member that was last sent `sent` is told next. A membership goes out less often than the steps change, and
+    /// a client that misses one never gets its player back: so none is left out, and the request only moves on once this
+    /// member's client has taken it up (`taken` = the request it last reported).
+    pub fn next_after(self, sent: Option<WorldRestart>, taken: u8) -> WorldRestart {
+        let step = match sent.filter(|s| s.epoch == self.epoch) {
+            None => 0,
+            Some(s) if s.step >= self.step => s.step,
+            Some(s) if s.step == 1 && self.area.is_some() && taken != self.epoch => 1,
+            Some(s) => s.step + 1,
+        };
+        WorldRestart { step, ..self }
+    }
+
+    /// For somebody who joins: a restart that is over asks nothing of them.
+    pub fn for_joiner(self) -> WorldRestart {
+        WorldRestart { step: if self.state() == 0 { RESTART_STEPS.len() - 1 } else { self.step }, ..self }
     }
 }
 
@@ -11906,15 +11923,20 @@ pub(crate) mod tests {
 
         // The membership's restart: the reset list's generation, and back to normal play.
         let r = rig.b.world_restart().expect("a wipe restarts the world");
-        assert_eq!((r.epoch, r.state, r.tick), (gen0 + 1, 3, s + 70));
+        assert_eq!((r.epoch, r.state(), r.tick), (gen0 + 1, 3, s + 70));
 
-        // A member polled too late gets every state all the same, one membership each; then nothing more.
-        let done = WorldRestart { state: 0, slice: Some((0, 120, 7)), ..r };
+        // A member polled too late gets every step all the same, one membership each, once its client took the area up.
+        let done = WorldRestart { step: RESTART_STEPS.len() - 1, area: Some((120, 7)), ..r };
         let mut sent = Some(WorldRestart { epoch: r.epoch - 1, ..done });
-        let told: Vec<_> = (0..6).map(|_| { sent = Some(done.next_after(sent)); sent.unwrap() }).collect();
-        assert_eq!(told.iter().map(|t| (t.state, t.slice.map(|s| s.0))).collect::<Vec<_>>(),
-            [(1, None), (2, Some(2)), (3, Some(0)), (4, Some(0)), (0, Some(0)), (0, Some(0))]);
-        assert_eq!(done.next_after(None).state, 1);
+        let mut told = Vec::new();
+        for taken in [0, 0, 0, r.epoch, r.epoch, r.epoch, r.epoch, r.epoch, r.epoch] {
+            sent = Some(done.next_after(sent, taken));
+            told.push(sent.map(|t| (t.state(), t.slice().map(|s| s.0))).unwrap());
+        }
+        assert_eq!(told, [(1, Some(0)), (2, Some(2)), (2, Some(2)), (2, Some(3)), (3, Some(3)), (4, Some(3)), (0, Some(3)), (0, Some(0)), (0, Some(0))]);
+        // Somebody who joins after it is asked nothing, now or later.
+        let late = WorldRestart { step: 5, ..done };
+        assert_eq!(late.next_after(Some(late.for_joiner()), 0).slice(), Some((0, 120, 7)));
 
         // The incidents: 3026 then 3732 in one tick at start + 70, 370 at start + 96; one counter, +1 each.
         let inc = rig.incidents();
@@ -11958,9 +11980,9 @@ pub(crate) mod tests {
         // The restart runs on to normal play without the wipe.
         rig.step(2.0, &shared);
         let r = rig.b.world_restart().unwrap();
-        assert_eq!((r.epoch, r.state), (gen0 + 1, 0));
+        assert_eq!((r.epoch, r.state()), (gen0 + 1, 0));
         let mut m = crate::messages::ReplicateMembership { image: vec![0; crate::messages::ReplicateMembership::STRUCT_SIZE] };
-        m.set_world_restart(&WorldRestart { state: 2, slice: Some((2, 120, 7)), ..r }, true).unwrap();
+        m.set_world_restart(&WorldRestart { step: 1, area: Some((120, 7)), ..r }, true).unwrap();
         assert_eq!((&m.image[0x5008..0x500A], le(&m.image, 0x500C)), (&[gen0 + 1, 2][..], s + 70));
         assert_eq!((m.slice_request(), m.image[0x5014]), (Some((2, 120)), gen0 + 1));
         rig.step(3.0, &shared);

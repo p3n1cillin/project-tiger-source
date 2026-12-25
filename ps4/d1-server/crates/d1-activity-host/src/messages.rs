@@ -908,11 +908,11 @@ impl ReplicateMembership {
             return Err(format!("membership image is {} bytes, too short for +0x{o:X}", self.image.len()));
         }
         self.image[o] = r.epoch;
-        self.image[o + 1] = r.state;
+        self.image[o + 1] = r.state();
         self.image[o + 4..o + 8].copy_from_slice(&r.tick.to_le_bytes());
-        if let Some((state, set, name)) = r.slice.filter(|_| slice) {
+        if let Some((state, set, name)) = r.slice().filter(|_| slice) {
             self.set_slice_request(state, set, name)?;
-            self.image[Self::GROUP_SLICE_REQUEST + 4] = r.epoch;
+            self.image[Self::GROUP_SLICE_REQUEST + 4] = if r.step == 0 { r.epoch.wrapping_sub(1) } else { r.epoch };
         }
         Ok(())
     }
