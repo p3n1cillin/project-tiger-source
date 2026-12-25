@@ -182,10 +182,13 @@ pub fn raid_page(world: &str, phase: &str) -> u32 {
         ("venus_raid_1", "bridge_phase03") => 0xDAA8_7108,
         ("venus_raid_1", "pit_phase00") => 0xE12C_5D5C,
         ("venus_raid_1", "throne_phase02") => 0xC877_9C49,
+        // Crota's End: the two pages of the recorded boards, by the time in that run.
+        ("moon_raid_1", "raid1_abyss_maze_phase") => 0xF263_0B0A,
+        ("moon_raid_1", "raid1_lens_finale_phase") => 0xF15C_33C3,
         ("raid_epiphany", "knight_boss_phase") => 0x27CA_16E4,
         ("raid_epiphany", "ogre_boss_phase") => 0x1413_1016,
         ("raid_epiphany", "oryx_boss_phase") => 0xB7D2_2610,
-        // shortcut: no page for the other phases, Crota's End or Wrath of the Machine: which of their pages is
+        // shortcut: no page for the other phases or Wrath of the Machine: which of their pages is
         // whose is not known; a recorded board per encounter settles it.
         _ => NONE_HASH,
     }
