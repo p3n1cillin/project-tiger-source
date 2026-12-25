@@ -5583,9 +5583,13 @@ mod tests {
         };
         assert_eq!(number(&m), 2, "the next update number");
         assert_eq!(m.pah_region_id(), 24);
-        // The client took up a request with a token of its own (a wipe's): its list entry answers with it, once.
+        // The client took up a request with a token of its own: outside a wipe nothing answers it.
         assert!(i.membership_due(now).is_none());
         img[ReplicateMembership::MEMBER_REQUEST_TOKEN] = 1;
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        assert!(i.membership_due(now).is_none());
+        // During one its list entry answers with it, once.
+        i.restart_sent = Some(crate::script_bridge::WorldRestart { epoch: 1, step: 0, tick: 0, area: None, request: 2 });
         for _ in 0..2 {
             i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
         }
