@@ -338,13 +338,12 @@ script sc_cave():
     fight([sq_cave_exit_back_anchor, sq_cave_exit_back_support1])
     fight([sq_taken_cave_entrance_front, sq_taken_cave_entrance_back, sq_taken_cave_sniper1, sq_taken_cave_sniper2, sq_taken_cave_sniper3, sq_taken_cave_sniper4])
     place_group([sq_taken_cave_pit_defend, sq_taken_cave_pit_attack, sq_taken_cave_pit_skirmish, sq_taken_cave_bridge_left])
-    sleep_until_timeout(group_dead([sq_taken_cave_pit_defend, sq_taken_cave_pit_attack, sq_taken_cave_pit_skirmish, sq_taken_cave_bridge_left]), 8)  # read from recordings of the original: the spacing of one recording
     place_group([sq_taken_cave_platform])
     place_group([sq_taken_cave_platform_anchor])
     sleep_until(group_dead([sq_taken_cave_pit_defend, sq_taken_cave_pit_attack, sq_taken_cave_pit_skirmish, sq_taken_cave_bridge_left]))
     place_group([sq_taken_cave_platform_support])
     place_group([sq_taken_cave_back_mid, sq_taken_cave_back_taken_left])
-    sleep_until_timeout(group_dead([sq_taken_cave_platform_support]), 7)  # read from recordings of the original: the spacing of one recording
+    sleep(3)  # read from recordings of the original: the spacing of one recording
     place_group([sq_taken_cave_back_huts])
     sleep_until(group_dead([sq_taken_cave_platform, sq_taken_cave_platform_support, sq_taken_cave_platform_anchor]))
     place_group([sq_taken_cave_back_taken_right, sq_taken_cave_back_beast])

@@ -298,7 +298,6 @@ script sc_bomb():
     place_squads([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad], [])
     sleep_until(squads_dead([taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad], []))
     place_squads([taken_left_adds_squad, taken_right_adds_squad], [])
-    sleep(3)  # read from recordings of the original: the spacing of one recording
     place_group([taken_right_squad, taken_left_squad])
     sleep_until(squads_dead([taken_left_adds_squad, taken_right_adds_squad], []))
     sleep_until(squads_dead([taken_right_squad, taken_left_squad], []))

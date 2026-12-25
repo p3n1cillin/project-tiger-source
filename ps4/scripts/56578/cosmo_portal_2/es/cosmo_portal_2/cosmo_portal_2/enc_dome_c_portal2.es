@@ -442,8 +442,9 @@ script sc_array():
     place_group([sq_objective_dropsquad03])
     sleep_until(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]))
     place_group([sq_objective_dropsquad04])
-    sleep_until_timeout(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]), 5)  # read from recordings of the original: the spacing of one recording
+    sleep_until_timeout(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]), 4)  # read from recordings of the original: the spacing of one recording
     place_group([sq_objective_dropsquad05])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_objective_dropsquad06])
     sleep_until(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]))
     sleep_until(group_dead([sq_objective_dropsquad05, sq_objective_dropsquad06]))

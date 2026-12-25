@@ -217,6 +217,7 @@ script sc_wisdom():
     pt_wisdom_hall.reset()
     sleep_until(pt_wisdom_hall.is_triggered())
     place_squads([sq_hall_wisdom], [])
+    sleep(2)  # read from recordings of the original: the spacing of one recording
     arm_squad(sq_wisdom_trans)
     sq_wisdom_trans.set_task("0xDE76F79F")  # ours (name match)
     carry_mark(sq_wisdom_trans)

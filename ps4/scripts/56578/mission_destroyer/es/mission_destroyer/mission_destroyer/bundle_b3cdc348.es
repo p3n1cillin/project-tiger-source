@@ -490,7 +490,6 @@ script sc_kraken():
     place_group([swarm_s08_squad])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s09_squad])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s10_squad])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s11_squad])
@@ -506,7 +505,6 @@ script sc_kraken():
     place_group([swarm_s16_squad])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s17_squad])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s18_squad])
     sleep_until(squads_dead([swarm_s01_squad], []))
     sleep_until(squads_dead([swarm_s02_squad], []))
@@ -527,7 +525,6 @@ script sc_kraken():
     sleep_until(squads_dead([swarm_s17_squad], []))
     sleep_until(squads_dead([swarm_s18_squad], []))
     place_squads([swarm_s19_squad], [])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s20_squad])
     sleep_until(squads_dead([swarm_s19_squad], []))
     sleep_until(squads_dead([swarm_s20_squad], []))

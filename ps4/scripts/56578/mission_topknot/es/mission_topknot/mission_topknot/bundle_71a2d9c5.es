@@ -181,7 +181,6 @@ def activate_gateway():
 # The squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
 script sc_assault():
     place_squads([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], [])
-    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([hive_minion1_squad])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([hive_minion3_squad])

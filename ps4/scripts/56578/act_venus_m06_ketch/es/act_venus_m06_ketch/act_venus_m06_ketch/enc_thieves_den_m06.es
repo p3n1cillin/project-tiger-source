@@ -184,8 +184,10 @@ def begin_fight():
 
 script sc_fight():
     place_group([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03])
-    sleep_until_timeout(group_dead([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03]), 63)  # read from recordings of the original: the spacing of one recording
-    place_group([sq_den_ledge01, sq_den_ledge02])
+    sleep(3)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_den_ledge02])
+    sleep(2)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_den_ledge01])
     sleep_until(group_dead([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03]))
     place_group([sq_den_ledge03, sq_ledge_sniper01, sq_vandal_shank_support])
     sleep_until(group_dead([sq_den_ledge01, sq_den_ledge02, sq_den_ledge03, sq_ledge_sniper01, sq_vandal_shank_support]))
