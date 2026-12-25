@@ -4965,13 +4965,20 @@ static int make_placeholders(void) {
     return 0;
 }
 
-// Compiled pipelines are kept between runs in ~/.cache/d1native (built on this machine, never shared).
+// Compiled pipelines are kept between runs in ~/.cache/d1native, on Windows in %LOCALAPPDATA%/d1native, which has no
+// HOME unless a shell sets it (built on this machine, never shared).
 static void pcache_open(void) {
+#ifdef _WIN32
+    const char* local = getenv("LOCALAPPDATA");
+    if (!local || !*local) { d1_log("[draw] pipeline cache: none (no LOCALAPPDATA)"); return; }
+    snprintf(D.pcache_path, sizeof D.pcache_path, "%s/d1native", local);
+#else
     const char* x = getenv("XDG_CACHE_HOME");
     const char* home = getenv("HOME");
     if (x && *x) snprintf(D.pcache_path, sizeof D.pcache_path, "%s/d1native", x);
     else if (home) snprintf(D.pcache_path, sizeof D.pcache_path, "%s/.cache/d1native", home);
-    else return;
+    else { d1_log("[draw] pipeline cache: none (no HOME)"); return; }
+#endif
     mkdir(D.pcache_path, 0755);
     strncat(D.pcache_path, "/pipelines.bin", sizeof D.pcache_path - strlen(D.pcache_path) - 1);
     void* data = NULL;
