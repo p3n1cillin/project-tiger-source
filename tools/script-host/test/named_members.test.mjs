@@ -14,6 +14,7 @@ import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { NamedMembers } from "../src/named_members.mjs";
+import { bindSquadReports } from "../src/natives56578.mjs";
 import { installLeaveVerbs } from "../src/row_reports.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
@@ -268,9 +269,52 @@ it("what the scripts remove() or kill() reads as gone at once, though the client
       assert.equal(act(Squad, typeIndex, "alive_count"), "0", `${typeId}.${verb}() then the squad's count`);
       assert.equal(act(Actor, member, "is_alive"), "false", `${typeId}.${verb}() then the member`);
     }
+    // The member's kill() not as the last step: the squad goes after it and is placed again.
+    for (const verb of ["remove", "kill"]) {
+      up();
+      act(Actor, member, "kill");
+      act(Squad, typeIndex, verb);
+      act(Squad, typeIndex, "place");
+      session.handle({ type: "actor_state", bundle, type_index: member, generation: session.namedMembers.members.get(`${bundle}:${member}`).n, cookie: 0, pc: 0, failed: false });
+      session.handle({ type: "squad_alive", bundle, type_index: typeIndex, count: 1 });
+      assert.notEqual(act(Squad, typeIndex, "alive_count"), "0", `member.kill(), squad.${verb}(), place()`);
+      assert.notEqual(act(Actor, member, "is_alive"), "false", `member.kill(), squad.${verb}(), place()`);
+    }
   } finally {
     restore();
     if (counts === undefined) delete process.env.D1_AH_SCRIPTS_SQUAD_COUNTS; else process.env.D1_AH_SCRIPTS_SQUAD_COUNTS = counts;
+  }
+});
+
+it("after a squad left, an order to its member is no placement of him", () => {
+  const restore = leavesEnv();
+  try {
+    let bodies = 0;
+    const writer = { bodies: (_row, n) => { bodies = n; }, set: () => undefined };
+    const runtime = { writer, now: 0, context: { state: { squad: () => ({ bodies }) } } };
+    const named = { squads: new Map([["1:0", { cells: 1, members: [5] }]]), squadOf: new Map([["1:5", "1:0"]]), members: new Map(), memberAlive: new Map() };
+    const state = { gone: new Set(), goneMembers: new Map(), named, down: new Map() };
+    bindSquadReports(runtime, new Map(), (bundle, i) => `${bundle.toString(16)}:${i}`, undefined, state);
+    const squad = { bundle: 1, typeId: 1, typeIndex: 0 };
+    const order = (more = {}) => writer.set({ bundle: 1, typeId: 2, typeIndex: 5 }, { kind: "actor", state: { placed: true, ...more } });
+    const read = () => [state.gone.has("1:0"), (state.goneMembers.get("1:5")?.gone ?? false) !== false];
+    writer.bodies(squad, 1);
+    order();
+    writer.bodies(squad, 0);
+    order();
+    assert.deepEqual(read(), [true, true], "squad gone, then an order");
+    writer.bodies(squad, 1);
+    assert.deepEqual(read(), [false, false], "placed again");
+    order({ kill: { epoch: 1 } });
+    order();
+    order({ kill: { epoch: 1 } });
+    assert.deepEqual(read(), [false, true], "his own kill(), then orders");
+    writer.bodies(squad, 0);
+    writer.bodies(squad, 1);
+    order({ kill: { epoch: 1 } });
+    assert.deepEqual(read(), [false, false], "the old kill is not a new one");
+  } finally {
+    restore();
   }
 });
 

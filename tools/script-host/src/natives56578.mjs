@@ -52,13 +52,20 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
   writer.bodies = (row, count, change) => {
     // The script's own remove() or kill(), where it reaches the client (named_members.mjs comeAndGo): gone at once.
     if (waitState?.gone && comeAndGo()) {
-      if (count > 0) waitState.gone.delete(itemKey(row.bundle, row.typeIndex));
-      else if (runtime.context.state.squad(row).bodies > 0) {
-        waitState.gone.add(itemKey(row.bundle, row.typeIndex));
-        // Its named members leave with it (named_members.mjs follow()).
-        for (const i of waitState.named?.squads.get(`${row.bundle >>> 0}:${row.typeIndex}`)?.members ?? []) {
-          noteMember(waitState, itemKey(row.bundle, i), `${row.bundle >>> 0}:${i}`, { placed: false });
+      const key = itemKey(row.bundle, row.typeIndex);
+      const members = (waitState.named?.squads.get(`${row.bundle >>> 0}:${row.typeIndex}`)?.members ?? [])
+        .map((i) => [itemKey(row.bundle, i), `${row.bundle >>> 0}:${i}`]);
+      if (count > 0) {
+        waitState.gone.delete(key);
+        // Placed anew: who left with the squad or was killed stands again.
+        for (const [member] of members) {
+          const m = waitState.goneMembers.get(member);
+          if (m?.gone === "taken") m.gone = false;
         }
+      } else if (runtime.context.state.squad(row).bodies > 0) {
+        waitState.gone.add(key);
+        // Its named members leave with it (named_members.mjs follow()).
+        for (const [member, sidecarKey] of members) takeMember(waitState, member, sidecarKey);
       }
     }
     if (count > 0 && (!change?.carried || change.wave !== undefined)) {
@@ -80,27 +87,33 @@ export function bindSquadReports(runtime, reports, itemKey, assistReports, waitS
   };
 }
 
-// sidecarKey: the member as named_members.mjs keys it.
-function noteMember({ gone, goneMembers, named }, key, sidecarKey, { placed, incarnation = 1, kill }) {
+// sidecarKey: the member as named_members.mjs keys it. gone: false, "removed" (his own placed: false) or "taken" (killed, or
+// with his squad): an order still says placed: true of a taken one, so only a placement brings him back.
+function memberOf({ goneMembers }, key) {
   const m = goneMembers.get(key) ?? { stood: false, epoch: 0, gone: false };
   goneMembers.set(key, m);
-  const epoch = kill?.epoch ?? 0;
-  if (placed === false) {
-    // One held back before he ever stood is not gone: nobody took him away.
-    // (one named_members.mjs stands for the script never came through here)
-    if (m.stood || named?.members.get(sidecarKey)?.up) m.gone = true;
-    m.stood = false;
-  } else if (epoch > m.epoch) {
-    Object.assign(m, { gone: incarnation, stood: false });
-  } else if (m.gone === false || m.gone === true || incarnation > m.gone) {
-    Object.assign(m, { gone: false, stood: true });
-    // A member placed by himself: his squad stands again.
-    const squad = named?.squadOf.get(sidecarKey);
-    if (squad) gone.delete(`${key.slice(0, key.indexOf(":"))}:${squad.split(":")[1]}`);
-  }
-  m.epoch = epoch;
+  return m;
+}
+
+// One held back before he ever stood is not gone: nobody took him away. (One named_members.mjs stands for the script never
+// came through writer.set.)
+function takeMember(state, key, sidecarKey, how = "taken") {
+  const m = memberOf(state, key);
+  if (m.gone === false && (m.stood || state.named?.members.get(sidecarKey)?.up)) m.gone = how;
+  m.stood = false;
   // What the client last said of him is of one who is no more: it would hold his squad's count of 0 off (squadCount).
-  if (m.gone !== false) named?.memberAlive.delete(sidecarKey);
+  if (m.gone !== false) state.named?.memberAlive.delete(sidecarKey);
+}
+
+function noteMember(state, key, sidecarKey, { placed, kill }) {
+  const m = memberOf(state, key);
+  if (placed === false) takeMember(state, key, sidecarKey, "removed");
+  else if (kill?.epoch > m.epoch) {
+    Object.assign(m, { gone: "taken", stood: false });
+    state.named?.memberAlive.delete(sidecarKey);
+  } else if (m.gone !== "taken") Object.assign(m, { gone: false, stood: true });
+  // (a write without a kill says nothing of the last one)
+  if (kill) m.epoch = kill.epoch;
 }
 
 // What the scripts read of a squad or a named member they took away themselves: gone, whatever the client last said.
@@ -116,6 +129,15 @@ function goneVerbs(bs) {
     // A squad of named members only, each of them taken away one by one.
     return !!sq && sq.cells > 0 && members.length >= sq.cells && members.every((m) => (state.goneMembers.get(m)?.gone ?? false) !== false);
   };
+  // A member's own place() or respawn(): he stands again, and so does his squad. BullShcript's verb then runs.
+  bs.nativeRegistry.rowVerb((self) => comeAndGo() && self.row?.typeId === self.types.Actor, (self, method) => {
+    const state = method === "place" || method === "respawn" ? waitStateByWriter.get(self.writer) : undefined;
+    if (!state?.gone) return undefined;
+    memberOf(state, keyOf(self.row)).gone = false;
+    const squad = state.named?.squadOf.get(`${self.row.bundle >>> 0}:${self.row.typeIndex}`);
+    if (squad) state.gone.delete(bs.api.itemKey(self.row.bundle, Number(squad.split(":")[1])));
+    return undefined;
+  });
   bs.nativeRegistry.rowVerb((self) => comeAndGo() && self.row?.typeId === self.types.Actor, (self, method) => {
     if (method !== "is_alive" && method !== "alive_count") return undefined;
     const state = waitStateByWriter.get(self.writer);
