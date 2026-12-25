@@ -76,7 +76,7 @@ std::wstring previousLogPath(const std::wstring& launcherLog);
 // The "game" folder of paths.json ("" without one).
 std::wstring gameFolderFromPathsJson();
 
-// The folder that holds the launcher's own logs (%LOCALAPPDATA%\d1reimagined).
+// The folder that holds the launcher's own logs (%LOCALAPPDATA%\ProjectTiger).
 std::wstring launcherLogFolder();
 
 // Opens a folder in Explorer.

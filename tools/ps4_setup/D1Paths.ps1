@@ -3,7 +3,7 @@
 # Resolution (first match wins): environment variable (D1_ROOT, D1_TOOLS, ...), then for a
 # packaged tester release (RELEASE.txt beside Destiny.exe) the release's own bundled bin\shadPS4
 # and bin\servers, then the same name lowercase without D1_ ("root", "tools", ...) in
-# %APPDATA%\d1reimagined\paths.json (Windows) or ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/paths.json
+# %APPDATA%\ProjectTiger\paths.json (Windows) or ${XDG_CONFIG_HOME:-~/.config}/ProjectTiger/paths.json
 # (D1_PATHS_CONFIG overrides), then the default below. Nothing is resolved until asked, so a script
 # whose parameters are all given never needs D1_ROOT.
 #
@@ -51,6 +51,14 @@ $script:D1RepoRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $D1RelayReadySeconds = 300     # d1-relay's `ready` for a cold hosted set
 $D1EmulatorLineSeconds = 540   # the emulator's network line at the latest (it reads every saved shader first, from a cold disk)
 
+# The per-user folder below $Base: ProjectTiger if it is there, else d1reimagined if that is, else ProjectTiger (the launcher moves it;
+# as d1paths.py user_folder).
+function Get-D1UserFolder([string]$Base) {
+    $new = Join-Path $Base 'ProjectTiger'
+    $old = Join-Path $Base 'd1reimagined'
+    if ((Test-Path -LiteralPath $new -PathType Container) -or -not (Test-Path -LiteralPath $old -PathType Container)) { $new } else { $old }
+}
+
 function Get-D1PathConfigFile {
     if ($env:D1_PATHS_CONFIG) { return $env:D1_PATHS_CONFIG }
     $isWin = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
@@ -59,7 +67,7 @@ function Get-D1PathConfigFile {
     } else {
         $base = if ($env:XDG_CONFIG_HOME) { $env:XDG_CONFIG_HOME } else { Join-Path $HOME '.config' }
     }
-    Join-Path (Join-Path $base 'd1reimagined') 'paths.json'
+    Join-Path (Get-D1UserFolder $base) 'paths.json'
 }
 
 function Get-D1ConfigDir { Split-Path ([IO.Path]::GetFullPath((Get-D1PathConfigFile))) -Parent }

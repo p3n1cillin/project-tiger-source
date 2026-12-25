@@ -405,7 +405,7 @@ class OldRunTests(unittest.TestCase):
         self.assertTrue((outside / "keep.txt").is_file())
 
     def test_a_lab_or_developer_workspace_is_left_alone(self):
-        config = self.tmp / "home" / ".config" / "d1reimagined"
+        config = self.tmp / "home" / ".config" / "ProjectTiger"
         config.mkdir(parents=True)
         before = self.left()
         for env in ({**self.env, "D1_ROOT": "x"}, {**self.env, "D1_STAGING": "x"}, {**self.env, "D1_WORKSPACE": "x"}):

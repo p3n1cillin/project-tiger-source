@@ -3,6 +3,7 @@
 //
 // Project Tiger launcher - first-run setup logic (see d1l/setup.h).
 #include "d1l/setup.h"
+#include "d1l/folders.h"
 
 #include <algorithm>
 #include <chrono>
@@ -228,7 +229,7 @@ ReleasePaths releasePaths(const fs::path& exeDir) {
 
 std::string defaultDataRoot(std::string_view localAppData) {
     if (localAppData.empty()) return {};
-    return forward(pathFromUtf8(localAppData) / "D1Reimagined");
+    return forward(fs::path(userFolder(pathFromUtf8(localAppData).wstring())));
 }
 
 std::string cleanPathInput(std::string_view text) {

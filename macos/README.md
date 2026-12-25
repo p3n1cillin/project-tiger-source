@@ -15,7 +15,7 @@
    The programs are not signed, so without this Gatekeeper refuses to open them. (Or right-click `Play-macOS.command` > Open, then confirm.)
 2. Double-click `Play-macOS.command`. Choose **2) First-time setup** once: it asks for the game folder and the tester key, writes the client
    patch and sets the emulator up. It uses `sudo` for the network aliases (once per boot of the Mac).
-3. Choose **1) Play on our servers** (hosted play on the VPS; `hosted together`, the shared server set, so you have one Guardian there). The key stays in `~/.config/d1reimagined/tester-key`, mode 600; it is never printed.
+3. Choose **1) Play on our servers** (hosted play on the VPS; `hosted together`, the shared server set, so you have one Guardian there). The key stays in `~/.config/ProjectTiger/tester-key`, mode 600; it is never printed.
 
 Local play (the servers run on your Mac, no VPS) is `macos/d1-mac.sh prepare`, `net-up`, `config`, then `run`, as described below; the
 release already points `d1-mac.sh` at `bin/macos/` (set `D1_USE_OWN=1` to use your own build instead). Maintainers: [MACOS-RELEASE.md](MACOS-RELEASE.md).
@@ -34,13 +34,16 @@ Local/contained runner and setup helper (`d1-mac.sh`) for macOS Apple Silicon ru
 
 ## Configuration and Usage
 
-Settings can come from the environment or `~/.config/d1reimagined/mac.env` (`KEY=VALUE`):
+Folders of releases before the rename are moved to the names below at the first start, with a link left at each old name
+(`linux/d1-folders.sh`; nothing is copied or deleted).
+
+Settings can come from the environment or `~/.config/ProjectTiger/mac.env` (`KEY=VALUE`):
 - `D1_GAME`: path to base dump folder (`eboot.bin`, `sce_sys`, `packages`)
 - `D1_UPDATE`: update dump folder (defaults to `${D1_GAME}-UPDATE`, or `${D1_GAME}-patch`). The emulator only loads an update with one of these two names next to the game folder; a start stops with the folder to rename when the program that would run is the old 1.00 one. Nothing is renamed or moved for you.
 - `D1_SRC`: path to `project-tiger-source` checkout
 - `D1_LAUNCHER_WIDTH`, `D1_LAUNCHER_HEIGHT` (render size for `config`), `D1_LAUNCHER_FPS60=1` (the 60 Hz game clock), `D1_LAUNCHER_TOWER_NPCS=0` (This PC: only Tower North's characters): as in [linux/README.md](../linux/README.md)
 - `D1_EMU`: folder holding built `shadps4`
-- `D1_DATA`: output folder for generated files and run folders (defaults to `~/Library/Application Support/D1Reimagined`)
+- `D1_DATA`: output folder for generated files and run folders (defaults to `~/Library/Application Support/ProjectTiger/data`)
 
 A start also stops, and says what to copy again, when package or module files the game needs to start are missing, damaged or still
 encrypted: the same check as the Windows Setup. The packages are read once per copy (`package-check.json` in the data folder).
@@ -64,7 +67,7 @@ The game plays on our servers (the VPS) through `d1-relay` and your tester key. 
 
 `hosted tower` plays a short Mission 1, then Activity Rewards, hold CONTINUE, Tower North, as on Linux and in the Windows launcher. `hosted mission1 ACTIVITY` asks for a 56578 activity index (1 to 65535, `tools/launcher/activities.tsv`).
 
-Put these in `~/.config/d1reimagined/`:
+Put these in `~/.config/ProjectTiger/`:
 
 - `tester-key`: your key on one line, `chmod 600` (get one with `/tester-key` in our Discord). The script only checks that the file is not empty; it never prints or copies the key and hands `d1-relay` the file's path (`--key-file`).
 - `launcher.env` (optional): a line `D1_RELAY_URL=...`. Without one the script asks the project's API for the address with your key, as the Windows launcher does (`GET https://d1reimagined.com/api/tester/relay`, the key in a mode 600 header file, never on a command line). It also looks for a `launcher.env` in `D1_SRC` and in the folder above `macos/`. `D1_LAUNCHER_RELAY_URL` sets it for one run. The script never prints, logs or writes the address, switches xtrace off, and takes it, the key and any `D1_RELAY_*` setting out of the environment before the emulator starts. `d1-relay`'s own logs in the run folder can name our servers: do not post `relay.log` or `relay.err.log` as they are.
@@ -96,5 +99,5 @@ Not yet proven on a Mac: all of the above was written from the Linux runner and 
 `Play-macOS.command` opens the same launcher as Windows and Linux: `d1-launcher.py` (the one file in `linux/`, copied to `macos/` in the zip) shows the
 React screen of the Windows launcher from `macos/ui/` and drives `d1-mac.sh`. The first start installs what it needs by itself
 (`macos/d1-bootstrap.sh`: a Python 3.10 or newer, else a pinned python-build-standalone build checked against a SHA-256; a venv in
-`~/Library/Application Support/ProjectTiger` with pinned `PyQt6` and `PyQt6-WebEngine`; Rosetta 2 on Apple Silicon); if that fails the starter says why and shows its text menu instead. The launcher reads and writes `~/.config/d1reimagined/mac.env`, the file `d1-mac.sh` reads (set the game folder on the launcher's Setup page, or keep using the menu).
+`~/Library/Application Support/ProjectTiger` with pinned `PyQt6` and `PyQt6-WebEngine`; Rosetta 2 on Apple Silicon); if that fails the starter says why and shows its text menu instead. The launcher reads and writes `~/.config/ProjectTiger/mac.env`, the file `d1-mac.sh` reads (set the game folder on the launcher's Setup page, or keep using the menu).
 Not yet run on a Mac.

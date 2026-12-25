@@ -5,6 +5,7 @@
 // about which records count are d1l/diag.h (unit tested); this file only reads Windows. Never read here: the computer name, the user
 // name, e-mail, serial numbers, network addresses, installed programs, window titles.
 #include "diag_win.h"
+#include "d1l/folders.h"
 
 #include <dxgi.h>
 #include <intrin.h>
@@ -515,7 +516,7 @@ d1l::SystemFacts gatherSystemFacts(const Inputs& in) {
     }
 
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    if (!appdata.empty()) f.settings = d1l::knownKnobLines(d1l::parseKnobs(readLocalFile(appdata + L"\\d1reimagined\\launcher.env")));
+    if (!appdata.empty()) f.settings = d1l::knownKnobLines(d1l::parseKnobs(readLocalFile(d1l::userFolder(appdata) + L"\\launcher.env")));
 
     const bool started = !in.session.mode.empty();
     f.mode = started ? d1l::Val::of(in.session.mode) : d1l::Val::fail("no session was started since the launcher opened");

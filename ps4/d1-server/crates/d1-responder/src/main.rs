@@ -3416,7 +3416,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_VENDOR_ACCOUNT_SLOTS", "<unset>", "slot:content:quantity,... - the account slots D1_ACCOUNT_FILE serves (e.g. 308:869:25000 = Glimmer)"),
     // ── the player store (notes/ps4-56578-player-store-2026-11-05.md) ──────────────────────────
     ("D1_STORE", "<unset>", "💾 1 = persist the account and character (seeded from the knobs above on first sign-on, then served from it). Unset = off, as before"),
-    ("D1_STORE_DIR", "<%LOCALAPPDATA%/d1reimagined/player-store>", "💾 where the store keeps identities.json and account-<soid>.json (OUTSIDE the repo)"),
+    ("D1_STORE_DIR", "<%LOCALAPPDATA%/ProjectTiger/player-store>", "💾 where the store keeps identities.json and account-<soid>.json (OUTSIDE the repo)"),
     ("D1_STORE_IMPORT", "<unset>", "💾 TSV `player name<TAB>their store folder`: a player with no record here yet starts from a copy of their Guardian there"),
     ("D1_STORE_SEED_COMPLETED", "<unset>", "⚠ LAB ONLY: activity indices (164,…) completed aside in the profile served at sign-on when the record has no completion of them, so the client launches the next story activity itself (run fg2j)"),
     ("D1_STORE_PLAYER", "local", "💾 the player name the identity is filed under (the first player gets the D1_*_SOID knobs)"),
@@ -6590,6 +6590,33 @@ fn set_push_aside(path: &std::path::Path) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_player_store_folder_keeps_the_old_name_until_the_new_one_is_there() {
+        let base =
+            std::env::temp_dir().join(format!("d1-store-name Jos\u{e9}-{}", std::process::id()));
+        for (local, new, old) in [
+            (true, "ProjectTiger", "d1reimagined"),
+            (false, ".project-tiger", ".d1reimagined"),
+        ] {
+            let home = base.join(new);
+            let ask = || {
+                let dir = Some(home.clone().into_os_string());
+                let (a, b) = if local { (dir, None) } else { (None, dir) };
+                crate::player_store::default_dir_from(a, b)
+            };
+            assert_eq!(ask(), home.join(new).join("player-store"), "a fresh player");
+            std::fs::create_dir_all(home.join(old)).unwrap();
+            assert_eq!(
+                ask(),
+                home.join(old).join("player-store"),
+                "only the old folder"
+            );
+            std::fs::create_dir_all(home.join(new)).unwrap();
+            assert_eq!(ask(), home.join(new).join("player-store"), "both");
+        }
+        std::fs::remove_dir_all(&base).unwrap();
+    }
+
     #[test]
     fn an_empty_push_item_is_set_aside_and_a_full_one_is_taken() {
         let dir = std::env::temp_dir().join(format!("d1-push-item-{}", std::process::id()));

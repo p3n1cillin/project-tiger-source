@@ -117,7 +117,7 @@ experiments and emulator patches) is not part of this repository.
 - [Destiny Item Manager](https://github.com/DestinyItemManager/DIM) (MIT), its archive of Bungie's final Destiny 1
   manifest (`src/data/d1/manifests/d1-manifest-base.json.gz` and `d1-manifest-strings-en.json.gz`, from a pinned DIM
   commit): on first start `tools/item_manager/manifest_fetch.py` downloads these two files, checks their pinned
-  SHA-256, and keeps them in the tester's own data folder (`%LOCALAPPDATA%/d1reimagined/item-manager/manifest`) so the
+  SHA-256, and keeps them in the tester's own data folder (`%LOCALAPPDATA%/ProjectTiger/item-manager/manifest`) so the
   page can show item names, descriptions and icon filenames. The data is Bungie's, DIM's code is MIT: neither is
   copied into this repository or a release; they are fetched on the tester's PC only.
 - Item icons come from Bungie's public site (`www.bungie.net/common/destiny_content/icons/`), one at a time when the

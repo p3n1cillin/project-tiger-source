@@ -28,12 +28,12 @@
 #                               binary has one (This PC and hosted; nothing is set up on the system), else the lab network
 #                               that net-up makes
 #
-# Settings come from the environment or ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/linux.env (KEY=VALUE lines):
+# Settings come from the environment or ${XDG_CONFIG_HOME:-~/.config}/ProjectTiger/linux.env (KEY=VALUE lines):
 #   D1_GAME        the base dump folder (holds eboot.bin, sce_sys, packages)
 #   D1_UPDATE      the update folder (default: $D1_GAME-UPDATE, or $D1_GAME-patch when only that is there)
 #   D1_SRC         the project-tiger-source checkout (or the release folder that holds tools/ and ps4/)
 #   D1_EMU         the folder holding the built shadps4 (the build folder)
-#   D1_DATA        where generated files and run folders go (default ${XDG_DATA_HOME:-~/.local/share}/D1Reimagined)
+#   D1_DATA        where generated files and run folders go (default ${XDG_DATA_HOME:-~/.local/share}/ProjectTiger/data)
 #   D1_SERVER_BIN  the folder of the server programs (default $D1_SRC/ps4/d1-server/target/release)
 #   D1_EMU_BIN     the emulator program when it is not $D1_EMU/shadps4: a path to a program or to a .AppImage (unpacked once
 #                  into $D1_DATA/appimage/ and started from there, so stopping it stops the game)
@@ -57,7 +57,7 @@
 #                  launcher's "Frame rate above 30 (experimental)". Off by default: above 30 the first mission's Breach -> Divide
 #                  transition has a confirmed crash (project issue 662)
 #
-# Hosted play also needs, in ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/:
+# Hosted play also needs, in ${XDG_CONFIG_HOME:-~/.config}/ProjectTiger/:
 #   tester-key     your tester key, one line (mode 600; /tester-key in our Discord). It is only ever handed to d1-relay as a file.
 #   launcher.env   a line D1_RELAY_URL=... (also looked for in $D1_SRC and the folder above this script), or set
 #                  D1_LAUNCHER_RELAY_URL for one run. Without either, the address is asked of the project's API with the key,
@@ -77,7 +77,13 @@ CONTAINED_HOST=127.77.0.2   # the contained network's host side
 LOW_PORT_OFFSET=20000       # guest ports 80 and 443 become 20080 and 20443 on the host (no root needed)
 BEGIN='# >>> D1 local redirects (d1-linux.sh)'
 END='# <<< D1 local redirects'
-CONF_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/d1reimagined"
+# The folders under their new names, moved from the old ones before anything is opened in them (d1-folders.sh). An older native launcher
+# runs a copy of this script from a folder without that file: the same rule then, and no move.
+_d1f="$(dirname "${BASH_SOURCE[0]}")/d1-folders.sh"
+if [[ -f "$_d1f" ]]; then . "$_d1f"; d1_move_old_folders
+else d1_folder() { if [[ -d "$1" || ! -d "$2" ]]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }; fi
+unset _d1f
+CONF_DIR="$(d1_folder "${XDG_CONFIG_HOME:-$HOME/.config}/ProjectTiger" "${XDG_CONFIG_HOME:-$HOME/.config}/d1reimagined")"
 CONF="$CONF_DIR/linux.env"
 [[ -f "$CONF" ]] && set -a && . "$CONF" && set +a
 # One set of setting names on all three systems: the Windows launcher's (launcher.env). The older Linux names D1_FPS60, D1_WIDTH and
@@ -110,7 +116,7 @@ if [[ -f "$_here/../RELEASE.txt" && -d "$_here/../bin/linux" && "${D1_USE_OWN:-}
     [[ -f "$D1_EMU/shadPS4.AppImage" ]] && D1_EMU_BIN="$D1_EMU/shadPS4.AppImage"
 fi
 unset _here
-D1_DATA="${D1_DATA:-${XDG_DATA_HOME:-$HOME/.local/share}/D1Reimagined}"
+D1_DATA="${D1_DATA:-$(d1_folder "${XDG_DATA_HOME:-$HOME/.local/share}/ProjectTiger/data" "${XDG_DATA_HOME:-$HOME/.local/share}/D1Reimagined")}"
 D1_GAME="${D1_GAME:-}"; [[ "$D1_GAME" == /*[^/]/ ]] && D1_GAME="${D1_GAME%/}"
 if [[ -z "${D1_UPDATE:-}" && ! -d "${D1_GAME:-}-UPDATE" && -d "${D1_GAME:-}-patch" ]]; then D1_UPDATE="$D1_GAME-patch"; fi
 D1_UPDATE="${D1_UPDATE:-${D1_GAME:-}-UPDATE}"
@@ -907,7 +913,7 @@ EOF
     # The game's own character creation at sign-in (see the header), always: after the profile, so the profile's lines cannot turn it off
     export D1_CREATE_IF_NEW=1
     # D1_STORE_SUFFIX (the launcher's "Test server on This PC"): a Guardian of its own, in the store folder with the suffix added
-    [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$HOME/.d1reimagined/player-store}$D1_STORE_SUFFIX"
+    [[ -n "${D1_STORE_SUFFIX:-}" ]] && export D1_STORE_DIR="${D1_STORE_DIR:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}$D1_STORE_SUFFIX"
     # The Mission 1 session has no player store (the ready-made tutorial Guardian is served from files); creation needs the store, so
     # that session gets the same store knobs as the Orbit session (ps4/profiles/full-game.env). Its tutorial files seed the store's
     # first sign-on, then the created look and the class's starting kit are applied over them.
@@ -1278,7 +1284,7 @@ cmd_store_dir() {
     done < "$tmp/profile/server.env"
     rm -rf "$tmp"
     (( found )) || dir="${D1_STORE_DIR:-}"
-    printf '%s\n' "${dir:-$HOME/.d1reimagined/player-store}${D1_STORE_SUFFIX:-}"
+    printf '%s\n' "${dir:-$(d1_folder "$HOME/.project-tiger" "$HOME/.d1reimagined")/player-store}${D1_STORE_SUFFIX:-}"
 }
 
 # Exit 0 when a This PC session is running, from any source (this script's pid file, or one of our servers), else 1. Another program

@@ -706,7 +706,7 @@ static void apply_patch_file(const char* path) {
 }
 // ------------------------------------------------------------------------------------------
 // Guards for crashes in the game's own code (found and documented by the Project Tiger /
-// D1 Reimagined shadPS4 fork, d1_stability.cpp, build 56578). Each replaces one instruction with
+// Project Tiger shadPS4 fork, d1_stability.cpp, build 56578). Each replaces one instruction with
 // a jump to a few bytes of code near the eboot that check the pointer first.
 static void put32(u8* p, s64 v) { s32 x = (s32)v; memcpy(p, &x, 4); }
 

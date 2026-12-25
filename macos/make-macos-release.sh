@@ -44,7 +44,7 @@ done
 die() { echo "make-macos-release: $*" >&2; exit 1; }
 [[ -n "$base" ]] || die "--base is required"
 for f in d1-mac.sh d1-profile.py d1-self-to-elf.py mission1.env Play-macOS.command; do [[ -f "$msrc/$f" ]] || die "missing $msrc/$f"; done
-for f in d1-launcher.py d1_ui_bridge.py; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
+for f in d1-launcher.py d1_ui_bridge.py d1-folders.sh; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
 [[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
 need_bins=(d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
 emubin=""
@@ -65,7 +65,7 @@ if [[ -f "$base" ]]; then
         src="$(find "$work/in" -mindepth 1 -maxdepth 1)"; else src="$work/in"; fi
 else src="$base"; fi
 [[ -f "$src/RELEASE.txt" ]] || die "$src has no RELEASE.txt: not a release"
-ver="$(head -n1 "$src/RELEASE.txt" | sed -E 's/^(Project Tiger|D1 Reimagined) tester release //')"
+ver="$(head -n1 "$src/RELEASE.txt" | sed -E 's/^Project Tiger tester release //')"
 # the emulator must be of the release's own emulator commit
 bcommit="$(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' "$src/RELEASE.txt" | head -n1)"
 if [[ -n "$ecommit" ]]; then
@@ -95,6 +95,7 @@ done
 install -m 755 "$lsrc/d1-launcher.py" "$dst/macos/d1-launcher.py"
 install -m 644 "$lsrc/d1_ui_bridge.py" "$dst/macos/d1_ui_bridge.py"
 install -m 755 "$lsrc/d1-bootstrap.sh" "$dst/macos/d1-bootstrap.sh"
+install -m 755 "$lsrc/d1-folders.sh" "$dst/macos/d1-folders.sh"
 if [[ -f "$ui/index.html" ]]; then mkdir -p "$dst/macos/ui" && cp -R "$ui/." "$dst/macos/ui/"; fi
 if [[ $allow -eq 0 ]]; then
     for b in "${need_bins[@]}"; do install -m 755 "$servers/$b" "$dst/bin/macos/servers/$b"; done

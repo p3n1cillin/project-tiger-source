@@ -195,7 +195,7 @@ bool httpGet(const std::string& url, const wchar_t* accept, bool quick, DWORD bu
     const bool secure = u.nScheme == INTERNET_SCHEME_HTTPS;
     const std::wstring host(u.lpszHostName, u.dwHostNameLength);
     const std::wstring path = std::wstring(u.lpszUrlPath, u.dwUrlPathLength) + std::wstring(u.lpszExtraInfo, u.dwExtraInfoLength);
-    const std::wstring agent = widen(std::string("D1ReimaginedLauncher/") + D1L_VERSION);
+    const std::wstring agent = widen(std::string("ProjectTigerLauncher/") + D1L_VERSION);
     Handle session(WinHttpOpen(agent.c_str(), WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0));
     if (!session.h) {
         error = "no connection could be opened";

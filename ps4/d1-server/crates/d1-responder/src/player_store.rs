@@ -2147,13 +2147,32 @@ pub struct Config {
     pub control: Option<PathBuf>,
 }
 
-/// Where the store lives when `D1_STORE_DIR` is unset: `%LOCALAPPDATA%\d1reimagined\player-store`,
-/// else `$HOME/.d1reimagined/player-store` (never the repository).
+/// Where the store lives when `D1_STORE_DIR` is unset: `%LOCALAPPDATA%\ProjectTiger\player-store`,
+/// else `$HOME/.project-tiger/player-store` (never the repository).
 pub fn default_dir() -> PathBuf {
-    match std::env::var_os("LOCALAPPDATA") {
-        Some(d) => PathBuf::from(d).join("d1reimagined").join("player-store"),
-        None => PathBuf::from(std::env::var_os("HOME").unwrap_or_else(|| ".".into())).join(".d1reimagined").join("player-store"),
-    }
+    default_dir_from(std::env::var_os("LOCALAPPDATA"), std::env::var_os("HOME"))
+}
+
+/// The folder of the new name if it is there, else the old name's if that is, else the new one (as d1paths.py user_folder).
+pub(crate) fn default_dir_from(
+    local: Option<std::ffi::OsString>,
+    home: Option<std::ffi::OsString>,
+) -> PathBuf {
+    let (base, new, old) = match local {
+        Some(d) => (PathBuf::from(d), "ProjectTiger", "d1reimagined"),
+        None => (
+            PathBuf::from(home.unwrap_or_else(|| ".".into())),
+            ".project-tiger",
+            ".d1reimagined",
+        ),
+    };
+    let (new, old) = (base.join(new), base.join(old));
+    let folder = if new.is_dir() || !old.is_dir() {
+        new
+    } else {
+        old
+    };
+    folder.join("player-store")
 }
 
 impl Config {

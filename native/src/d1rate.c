@@ -5,7 +5,7 @@
 // raises the engine's time control to 60, and with D1_FPS=N this file sets any rate from 30 to
 // 240 at boot instead. With D1_NATIVE_INTERP=1 (off by default) the simulation stays at 30 Hz and
 // D1_FPS only caps the display, with d1interp.c drawing the frames in between.
-// Facts about the executable come from the D1 Reimagined research notes
+// Facts about the executable come from the Project Tiger research notes
 // (the project's 56578 frame-rate notes) and the Project Tiger shadPS4 fork's findings
 // (d1_frame_rate.cpp, d1_recoil.cpp); the code here is our own.
 //

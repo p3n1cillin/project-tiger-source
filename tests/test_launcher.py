@@ -29,8 +29,8 @@ class LauncherFiles(unittest.TestCase):
         for p in SOURCES:
             head = p.read_text(encoding="utf-8")[:600]
             self.assertIn("SPDX-License-Identifier: GPL-2.0-or-later", head, p.name)
-            self.assertTrue("Copyright 2026 xpbeats00-sudo (Platinum Banner)" in head or "Copyright 2026 D1 Reimagined contributors" in head,
-                            p.name)
+            self.assertTrue("Copyright 2026 xpbeats00-sudo (Platinum Banner)" in head or "Copyright 2026 D1 Reimagined contributors" in head
+                            or "Copyright 2026 Project Tiger contributors" in head, p.name)
 
     def test_vendored_ui_code_and_fonts_carry_their_licences_and_are_listed(self):
         third = LAUNCHER / "third_party"

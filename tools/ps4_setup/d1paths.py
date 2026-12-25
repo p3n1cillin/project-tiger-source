@@ -7,8 +7,8 @@ Every location resolves lazily, so importing this module never fails. Sources, f
   2. for a packaged tester release (RELEASE.txt at root), the release's own bundled
      bin/shadPS4 and bin/servers;
   3. the same name, lowercase without the D1_ prefix ("root", "tools", ...), in the per-user
-     config file: %APPDATA%\\d1reimagined\\paths.json on Windows,
-     ${XDG_CONFIG_HOME:-~/.config}/d1reimagined/paths.json elsewhere (D1_PATHS_CONFIG overrides);
+     config file: %APPDATA%\\ProjectTiger\\paths.json on Windows,
+     ${XDG_CONFIG_HOME:-~/.config}/ProjectTiger/paths.json elsewhere (D1_PATHS_CONFIG overrides);
   4. the default, relative to another location (below).
 
   root         D1_ROOT         (required unless every location you use is set directly)
@@ -80,6 +80,13 @@ def env_name(name):
     return 'D1_' + name.upper()
 
 
+def user_folder(base, new='ProjectTiger', old='d1reimagined'):
+    """`base`/`new` if it is there, else `base`/`old` if that is, else `base`/`new`: which folder every script uses. Only the launchers
+    move the old one (linux/d1-folders.sh, tools/launcher/src/folders.cpp)."""
+    now, was = Path(base) / new, Path(base) / old
+    return now if now.is_dir() or not was.is_dir() else was
+
+
 def config_file():
     explicit = os.environ.get('D1_PATHS_CONFIG')
     if explicit:
@@ -88,7 +95,7 @@ def config_file():
         base = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
     else:
         base = os.environ.get('XDG_CONFIG_HOME') or os.path.join(os.path.expanduser('~'), '.config')
-    return Path(base) / 'd1reimagined' / 'paths.json'
+    return user_folder(base) / 'paths.json'
 
 
 def _config():

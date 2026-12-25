@@ -3,7 +3,7 @@
 //
 // Thin Win32 WebView2 host for Destiny.exe (DESIGN-WEBVIEW2-UI.md §2).
 // Serves offline assets from embedded RCDATA (or a debug-only D1_LAUNCHER_UI_DIR override) on
-// synthetic origin https://ui.d1reimagined.local/ with strict CSP and browser lockdown.
+// synthetic origin https://ui.projecttiger.local/ with strict CSP and browser lockdown.
 #pragma once
 
 #include <windows.h>

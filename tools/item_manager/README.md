@@ -127,8 +127,8 @@ the rest of the tool.
 |---|---|---|
 | `D1_ITEM_MANAGER_PORT` | `8777` | Port for the page. |
 | `D1_TIM_DIR` | `tim` beside `item_manager.py` (releases), else `<data>/tim` | The built `/tim/` page (`tools/tim/build.py` writes it there). |
-| `D1_ITEM_MANAGER_DATA` | `%LOCALAPPDATA%/d1reimagined/item-manager` | Saved copies, backups, icons, manifest. |
-| `D1_STORE_DIR` | `%LOCALAPPDATA%/d1reimagined/player-store` | The responder's player store (same variable as the responder). |
+| `D1_ITEM_MANAGER_DATA` | `%LOCALAPPDATA%/ProjectTiger/item-manager` | Saved copies, backups, icons, manifest. |
+| `D1_STORE_DIR` | `%LOCALAPPDATA%/ProjectTiger/player-store` | The responder's player store (same variable as the responder). |
 | `D1_STORE_CONTROL` | the newest run's | The responder's store command file. None found: give, equip, remove, XP and currency refuse. |
 | `D1_PROFILE_PUSH_FILE` | the newest run's | The responder's profile push file. |
 | `D1_ORACLE` | the newest run's, else `d1paths` server bin, else `target/release` | `d1-oracle` executable. |

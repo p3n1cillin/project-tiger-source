@@ -224,7 +224,7 @@ function Resolve-Profile([string]$Wanted) {
 # own start (the hosted set plays Mission 1, then goes on to the Tower): it takes Mission 1's branch and profile, with the relay session 'tower'.
 $Hosted = (Resolve-D1ServersMode $(if ($hosting.Contains('D1_SERVERS')) { $hosting['D1_SERVERS'] } else { '' })) -eq 'hosted'
 # The Test server on This PC has its own Guardian: its own store folder, beside the one Our servers and This PC share.
-$testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path $env:LOCALAPPDATA 'd1reimagined\player-store-test' } else { '' }
+$testStore = if ($env:D1_LAUNCHER_SERVERS -eq 'test-this-pc' -and -not $Hosted) { Join-Path (Get-D1UserFolder $env:LOCALAPPDATA) 'player-store-test' } else { '' }
 if ($Activity -ne 0 -and $Session -ne 'mission1') { throw "-Activity $Activity needs -Session mission1: a story mission, strike or raid plays on the Mission 1 session (this one is $Session)." }
 if ($Activity -ne 0 -and -not $Hosted) { throw "-Activity $Activity needs hosted servers (our servers): This PC cannot start a story mission, strike or raid." }
 $shared = $Session -in 'together', 'test-together'   # a shared server set: Our servers' or the Test servers' own
@@ -321,7 +321,7 @@ function Get-D1ReleaseVersion([string]$ReleaseFile) {
 $relay = $null
 if ($Hosted) {
     if (-not $relayUrl) { throw 'Hosted servers: no relay address set.' }
-    $appData = Join-Path $env:LOCALAPPDATA 'd1reimagined'
+    $appData = Get-D1UserFolder $env:LOCALAPPDATA
     $keyFile = Join-Path $appData 'tester-key.txt'
     # The key is only checked for being there; it is never printed, logged or copied, and the relay gets the file's path.
     $keyLine = if (Test-Path -LiteralPath $keyFile -PathType Leaf) { @(Get-Content -LiteralPath $keyFile -TotalCount 1)[0] } else { '' }

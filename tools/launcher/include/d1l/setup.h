@@ -25,7 +25,7 @@ struct ReleasePaths {
 };
 ReleasePaths releasePaths(const std::filesystem::path& exeDir);
 
-// The default data folder: <LOCALAPPDATA>/D1Reimagined ("" when LOCALAPPDATA is empty).
+// The default data folder: <LOCALAPPDATA>/ProjectTiger ("" when LOCALAPPDATA is empty).
 std::string defaultDataRoot(std::string_view localAppData);
 
 // The known Destiny 1 PS4 title ids with a short region label ("CUSA00219" -> "US", "CUSA00568" -> "EU"). The one place the
