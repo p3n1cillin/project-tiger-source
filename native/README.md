@@ -152,8 +152,8 @@ release updates. What's different:
 - The launcher selects the 60 Hz clock patch. The settings panel sets the frame rate.
 - The server's client knobs (switches for the shadPS4 fork) are off, and **Send report** is gone,
   because d1native's problems aren't the project's. Copy report still works.
-- **Update** updates the Project Tiger release folder (servers, relay, patches); d1native isn't
-  changed by it.
+- **Update** updates the Project Tiger release folder (servers, relay, patches). A release that brings
+  d1native ready-built replaces that too; one you built yourself isn't changed.
 
 Your linux.env, tester key, Guardian name and game folders are shared with the original
 launcher, so both keep working side by side. `launcher/` is GPL-2.0-or-later, like the Project

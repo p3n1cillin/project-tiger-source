@@ -1082,8 +1082,8 @@ native_ready() {
 
 # d1native opens SDL3, Vulkan and OpenSSL itself (dlopen, the names in native/src), so ldd cannot see them: the loader is asked for each.
 can_load() { # true when the loader finds one of these names
-    local so
-    for so in "$@"; do [[ "$(LD_PRELOAD="$so" cat /dev/null 2>&1)" == *"cannot be preloaded"* ]] || return 0; done
+    local so said
+    for so in "$@"; do said="$(LD_PRELOAD="$so" cat /dev/null 2>&1)" && [[ "$said" != *"cannot be preloaded"* ]] && return 0; done
     return 1
 }
 native_libs() { # stops the start, before any server, when one of them is missing
