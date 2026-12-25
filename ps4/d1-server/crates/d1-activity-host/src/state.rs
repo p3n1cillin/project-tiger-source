@@ -1422,6 +1422,8 @@ impl ActivityInstance {
             },
         };
         let crate::scoreboard_rows::MissionScore { kills, deaths, orbs_created } = crate::script_bridge::pve_counts(catalog, image, n);
+        // A fireteam bot's death is nobody's.
+        let deaths = if incident_victim(image).is_some_and(d1_mp::identity::is_bot_key) { 0 } else { deaths };
         let Some(id) = self.joined_identity() else { return };
         let Some(player) = crate::scoreboard_rows::native_identity(id) else { return };
         // The physics host can report kills made by another player. Deaths
@@ -3372,6 +3374,11 @@ impl ActivityInstance {
         if only_clients_for_others(path, self.conn_id) {
             return;
         }
+        // `fireteam-bots` names no connection, and whoever takes it says whose console plays the bots: one that has not joined
+        // an instance leaves it.
+        if self.group.as_ref().and_then(|g| g.host()).is_none() && holds_fresh_bots_line(path) {
+            return;
+        }
         if let Err(e) = std::fs::rename(path, &taken) {
             tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
             return;
@@ -3447,6 +3454,15 @@ impl ActivityInstance {
                         b.sandbox(rest);
                     } else {
                         tracing::warn!("control: ignored {line:?}: no scripted mission is running on this instance");
+                    }
+                    continue;
+                }
+                // `fireteam-bots N`: N seats in all in the fireteam of the console that holds this instance's simulation; bots, which
+                // that console plays, fill what its people leave (`lab/crucible-bots/bodylab/together.py` writes it; 0 takes them out).
+                ["fireteam-bots", n] => {
+                    match (n.parse::<usize>().ok().filter(|n| *n < crate::group::MEMBER_CAPACITY), self.group.as_ref()) {
+                        (Some(n), Some(g)) => tracing::info!("⭐ control: bots fill the fireteam to {n}{}", if g.set_bots(n) { "" } else { " (no change)" }),
+                        _ => tracing::warn!("control: ignored line {line:?} (a number below 20, and D1_AH_SHARED_INSTANCES=1)"),
                     }
                     continue;
                 }
@@ -4283,6 +4299,16 @@ fn only_clients_for_others(path: &std::path::Path, me: Option<u64>) -> bool {
         .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
     let other = |l: &str| split_clients(l.trim()).and_then(|(s, _)| s).is_some_and(|s| me.is_none() || s.parse::<u64>().ok() != me);
     fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || other(l)))
+}
+
+/// `path` holds a `fireteam-bots` line written in the last [`CLIENTS_LINE_WAIT`] (an older one is taken, so that a host
+/// without shared instances cannot have its file blocked).
+fn holds_fresh_bots_line(path: &std::path::Path) -> bool {
+    let fresh = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
+    let bots = |l: &str| l.split_whitespace().next() == Some("fireteam-bots");
+    fresh && std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(bots))
 }
 
 /// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
@@ -6310,6 +6336,29 @@ mod tests {
         let worst = ActivityInstance::HOST_HEARTBEAT_MS + ActivityInstance::HOST_HEARTBEAT_MS / 4;
         assert!(worst * 2 <= CLIENT_DROUGHT_WARN_MS, "worst gap {worst} ms is not half the 5 s drought line");
         assert!(CLIENT_DROUGHT_WARN_MS < HOST_SILENCE_LIMIT_MS);
+    }
+
+    #[test]
+    fn a_fireteam_bots_line_waits_for_a_joined_connection() {
+        let now = Instant::now();
+        let (groups, host) = (crate::group::InstanceGroups::shared(), 0xD1A0_0000_0000_0B07u64);
+        let dir = std::env::temp_dir().join(format!("d1ah-bots-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        std::fs::write(&control, "fireteam-bots 3\n").unwrap();
+        let mut i = ActivityInstance::new(host, "d1ah-pvp", now);
+        i.set_control_file(control.clone());
+        i.set_group(crate::group::GroupLink::new(groups.clone(), 0));
+        i.poll_control();
+        assert!(control.exists(), "not joined: left for one that is");
+        let mut link = crate::group::GroupLink::new(groups, 1);
+        let mut join = vec![0u8; 0x100];
+        join[8..16].copy_from_slice(&host.to_le_bytes());
+        link.join(host, &join).unwrap();
+        i.set_group(link);
+        i.poll_control();
+        assert!(!control.exists(), "a joined connection takes it");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A `clients` control line is built off the tick (run sense98: a 30-state list built on it

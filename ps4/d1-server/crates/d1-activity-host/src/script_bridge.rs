@@ -3484,11 +3484,17 @@ impl ScriptBridge {
         self.name_later_players();
     }
 
+    /// Somebody who plays along and is no member: a lab bot that joined ([`Self::guest_joins`]), or a fireteam bot, known by its
+    /// key ([`crate::group::InstanceGroup::compose`] lists those).
+    fn is_guest(&self, key: [u8; 8]) -> bool {
+        self.guests.contains(&key) || d1_mp::identity::is_bot_key(key)
+    }
+
     /// How the sidecar knows the player with this key: a member by [`player_key`], a guest by the key as it lies in his client's
     /// memory, the lowest byte first.
     fn label_of(&self, key: [u8; 8]) -> Option<String> {
         let member = self.players.iter().find(|c| player_key_bytes(c) == Some(key)).map(player_key);
-        member.or_else(|| self.guests.contains(&key).then(|| key.iter().rev().map(|b| format!("{b:02x}")).collect()))
+        member.or_else(|| self.is_guest(key).then(|| key.iter().rev().map(|b| format!("{b:02x}")).collect()))
     }
 
     /// The bundle row of everybody who has one, by how the sidecar knows him.
@@ -4489,7 +4495,7 @@ impl ScriptBridge {
         let Some(n) = image.get(0..4).map(|b| u32::from_le_bytes(b.try_into().unwrap())) else { return };
         let mut counts = pve_counts(&self.config.incidents, image, n);
         // A guest's death is not a member's: it counts for nobody's score and for no wipe.
-        let guest = |k: Option<[u8; 8]>| k.is_some_and(|k| self.guests.contains(&k));
+        let guest = |k: Option<[u8; 8]>| k.is_some_and(|k| self.is_guest(k));
         let (guest_died, guest_stands) = (guest(crate::state::incident_victim(image)), guest(crate::state::incident_spawned(image)));
         if guest_died {
             counts.deaths = 0;
@@ -8283,6 +8289,28 @@ pub(crate) mod tests {
         b.apply(SidecarMsg::ActivityFlag { hash: 7, active: true, player: Some("0300000000000bcb".into()) }, t);
         assert_eq!((flags_in(&b, 0), flags_in(&b, 1), flags_in(&b, 15)), (vec![], vec![], vec![7]));
         assert_eq!(b.present().count(), 2, "he counts for nothing else");
+    }
+
+    /// A fireteam bot (`InstanceGroup::compose`) is no member: its death counts for no wipe and no score.
+    #[test]
+    fn a_fireteam_bots_death_is_not_a_players() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.set_scoreboard(true);
+        rig.b.set_reporter(Some([7; 8]));
+        let t = rig.t;
+        let died = |key: [u8; 8]| {
+            let image = crate::state::incident_image(known::PLAYER_DIED.index, &body_naming(key, 937, 168));
+            ClientMessage::Other { user_defined_type: 18, struct_image: image }
+        };
+        let deaths = |b: &ScriptBridge| b.run.as_ref().expect("run").score.values().map(|s| s.deaths).sum::<u32>();
+        for n in 0..5 {
+            rig.b.on_client_message(&died(d1_mp::identity::bot_ids(n)[2].to_be_bytes()), 165, HOST, t);
+        }
+        assert_eq!((rig.b.wipe_dead, rig.b.wipe, deaths(&rig.b)), (0, None, 0));
+        rig.b.on_client_message(&died([7; 8]), 165, HOST, t);
+        assert_eq!(deaths(&rig.b), 1);
+        assert!(rig.b.wipe.is_some(), "the only person is dead");
     }
 
     #[test]
