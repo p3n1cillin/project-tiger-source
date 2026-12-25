@@ -5536,8 +5536,11 @@ impl ScriptBridge {
                 let reports = &mut self.run.as_mut().expect("checked").reports;
                 for k in groups {
                     reports.forget(&k);
-                    self.encoders.forget(&k);
-                    if self.rows.reset(k) && self.routed_consoles.contains(&k) {
+                    let changed = match self.encoders.forget(&k) {
+                        Some(row) => self.rows.set(k, row),
+                        None => self.rows.reset(k),
+                    };
+                    if changed && self.routed_consoles.contains(&k) {
                         if let (Some(row), Some((mh, q))) = (self.rows.get(&k), self.interaction_link.as_ref()) {
                             public_row_links().route_row(*mh, Arc::as_ptr(q) as usize, k, row);
                         }
