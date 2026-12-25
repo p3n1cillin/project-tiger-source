@@ -11314,6 +11314,12 @@ mod tests {
         mark_created();
         assert!(!crate::serves_no_characters(CHR), "a created account is not");
         assert!(m.lock().unwrap().any_created());
+        // The select screen's "+" (501) beside a saved Guardian: that one is named, and its record is not touched.
+        let me = Identity { character: CHR, ..crate::players::primary() };
+        let (before, id) = (m.lock().unwrap().generation(), d1_bap::character_lifecycle::CREATE_CHARACTER);
+        let reply = crate::players::run_as(Some(me), || crate::character_lifecycle_reply(id, &[0u8; 64], &[0u8; 66]));
+        assert_eq!(reply, Some(d1_bap::character_lifecycle::create_character_response_body(CHR)));
+        assert_eq!(m.lock().unwrap().generation(), before, "no new Guardian was begun");
         // 502 removes only this player's own character, and creation is offered again.
         assert!(!delete_character(CHR + 1) && !crate::serves_no_characters(CHR));
         // When no copy can be kept (its folder is a file here), nothing is deleted.
