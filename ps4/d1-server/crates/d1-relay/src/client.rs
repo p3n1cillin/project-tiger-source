@@ -687,7 +687,10 @@ pub async fn run(cfg: ClientConfig, events: mpsc::UnboundedSender<ClientEvent>) 
                 }
             }
             // The servers are paused for an update, or full, with a game running: it gets back in when they open.
-            Attempt::Refused(r) if r == "server full" && announced => tracing::warn!("the servers take no one in now; trying again"),
+            Attempt::Refused(r) if r == "server full" && announced => {
+                busy_since = None;
+                tracing::warn!("the servers take no one in now; trying again");
+            }
             Attempt::Refused(r) => return ClientError::Refused(r),
             Attempt::Failed(e) => tracing::warn!("relay connect failed: {e}"),
         }
