@@ -12,7 +12,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
 import { AREA_OBJECTS, CREATE_POSITIONS, CREATE_POSITIONS_IN } from "./recorded_area.mjs";
-import { AFTER_FILM, ENTRANCES, AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES, ZONE_LEFT_OUT, ZONE_SITES, ZONES } from "./recorded_data.mjs";
+import { ENTRANCES, AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES, ZONE_LEFT_OUT, ZONE_SITES, ZONES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
@@ -182,7 +182,6 @@ function applyArea(top, variant, sites, rows, files, missions) {
     const { declaration, prefabMember } = writers(top, variant, bundle, rows);
     const all = [...new Set([...shut, ...open])].sort();
     const prefabs = new Set();
-    const film = AFTER_FILM[`${variant}:${bundle.toString(16).padStart(8, "0")}`];
     edit(file, (text) => {
       for (const full of all) {
         // a row of the activity bundle that a phase holds ("phase.row"): made through the root's handle on the phase
@@ -206,8 +205,7 @@ function applyArea(top, variant, sites, rows, files, missions) {
         text = makeOnce(text, full);
       }
       const lines = all.flatMap((full) => [`    ${full}.create()`, ...(open.includes(full) ? [`    ${full}.set_device_position(1)`] : [])]);
-      return method(text, "make_area", lines, film ? "# objects a recording of the original has from the moment the area loads: made after the film here, which would leave them deaf to orders"
-        : "# objects a recording of the original has from the moment the area loads: made when it first does");
+      return method(text, "make_area", lines, "# objects a recording of the original has from the moment the area loads: made when it first does");
     });
     for (const [cls, leaf] of [...prefabs].map((p) => p.split("\n"))) edit(path.join(top, `${cls}.esu`), (text) => makeOnce(text, leaf));
     if (file === main) {
@@ -216,12 +214,6 @@ function applyArea(top, variant, sites, rows, files, missions) {
         if (startup) return atStart(root, startup[1], ["    make_area()"]);
         return `${root.replace(/\n+$/, "")}\n\n@startup()\nscript sc_recorded():\n    make_area()\n`;
       });
-      continue;
-    }
-    if (film) {
-      const stem = path.basename(file, ".es");
-      edit(file, (text) => text.replace(/\n*^@startup\(\)\nscript sc_area\(\):\n    make_area\(\)$/m, ""));
-      edit(path.join(dir, `${missions[film[0] - 1].cls}.esp`), (text) => inMain(addHandle(text, stem), film[1], [`    ${stem}.make_area()`]));
       continue;
     }
     // The bundle's own startup thread, not a call from the root: a hard wipe starts the bundle's script again with its rows as the

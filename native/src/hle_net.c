@@ -679,7 +679,11 @@ s32 sceNpGetParentalControlInfo(s32 id, const void* online_id, s8* age, u8* info
     return 0;
 }
 HLE(libSceNpManager)
-s32 sceNpGetGamePresenceStatus(const void* online_id, s32* st) { *st = 1; return 0; } // online
+s32 sceNpGetGamePresenceStatus(const void* online_id, s32* st) {
+    if (!online_id || !st) return (s32)0x80550003; // SCE_NP_ERROR_INVALID_ARGUMENT
+    *st = !strncmp(online_id, d1_user_name(), 16); // as the emulator: online (1) only for the user here
+    return 0;
+}
 HLE(libSceNpManager)
 s32 sceNpNotifyPlusFeature(const void* p) { return 0; }
 
