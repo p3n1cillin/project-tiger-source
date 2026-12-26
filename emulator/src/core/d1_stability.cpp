@@ -95,8 +95,18 @@
 //                            its own thread and no job is left to finish late. The record is
 //                            still marked for the drain (0x4D15C3), which reads it as before.
 //                            Set 0 to keep the background jobs.
+//   D1_DEVICE_ORDERS_ALL=0   default on for 56578: a device group's value (a door, a shutter) is
+//                            set by 0x5D7980/0x5D7A80/0x5D7B80 and handed to every member by
+//                            0x5D18A0/0x5D1900/0x5D1960, which skip a member whose bit in the
+//                            active-entity table [0x267FE58] is clear (`bt ecx,eax; jae`). A
+//                            map-placed door seen in the Exclusion Zone has that bit clear on our
+//                            hosts, so the order reached the group and never the door (what turns
+//                            it on in the original is not known). The three jumps become nops:
+//                            an order reaches every member. Only an order is ever handed out, so
+//                            nothing moves that no script moves. Set 0 to keep the skip.
 // Unset D1_HITCH_HALT: no hitch detour; the game halts as on the console.
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -213,6 +223,10 @@ constexpr std::array<u8, 6> CastOutNext = {0x74, 0x05,        // je +5 (skips th
                                            0x8B, 0x4D, 0xDC,  // mov ecx,[rbp-0x24]
                                            0x89};             // mov [rax],ecx
 constexpr u64 CastOutOffset = 0x16C;
+// jae after `bt ecx,eax` in the three device-group applies
+constexpr std::array<u64, 3> DeviceSkipSites = {0x5D18C4, 0x5D1924, 0x5D1984};
+constexpr std::array<u8, 5> DeviceSkipCode = {0x0F, 0xA3, 0xC1, 0x73, 0x26};
+
 constexpr u64 GroundCastSite = 0x4D14FD;
 constexpr std::array<u8, 7> GroundCastSpan = {0x80, 0xBD, 0x87, 0xF9, 0xFF, 0xFF, 0x00};
 constexpr std::array<u8, 2> GroundCastNext = {0x74, 0x17}; // je 0x4D151D (the job)
@@ -735,6 +749,24 @@ void Install() {
         } else {
             LOG_INFO(Core, "D1 cast-out guard: out pointers other than context+0x16c at "
                            "eboot+0x20f34f skip the store");
+        }
+    }
+    const char* dv = std::getenv("D1_DEVICE_ORDERS_ALL");
+    if (dv == nullptr || std::strcmp(dv, "0") != 0) {
+        const auto found = [](u64 site) {
+            return std::memcmp(
+                       reinterpret_cast<const u8*>(MemoryPatcher::g_eboot_address + site - 3),
+                       DeviceSkipCode.data(), DeviceSkipCode.size()) == 0;
+        };
+        if (!std::all_of(DeviceSkipSites.begin(), DeviceSkipSites.end(), found)) {
+            LOG_ERROR(Core, "D1 device orders: 56578 sites eboot+0x5d18c4/0x5d1924/0x5d1984 were "
+                            "not found; left alone");
+        } else {
+            for (const u64 site : DeviceSkipSites) {
+                std::memset(reinterpret_cast<void*>(MemoryPatcher::g_eboot_address + site), 0x90,
+                            2);
+            }
+            LOG_INFO(Core, "D1 device orders: a door that is not active gets its order too");
         }
     }
     const char* gc = std::getenv("D1_GROUND_CAST_INLINE");
