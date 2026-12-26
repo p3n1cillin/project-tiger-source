@@ -6378,6 +6378,34 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
 }
 
+/// Another player's roster cards while they are off, for a viewer. Read only: nothing is opened, seeded,
+/// repaired, saved or cached, as another server process may own the record. A store already open here is
+/// read, else the file in `dir` (or its `.prev`).
+pub fn offline_roster_cards(dir: &Path, id: &Identity) -> Option<Vec<(String, Vec<u8>)>> {
+    let pairs = |cards: &[Card]| cards.iter().map(|c| (c.name.clone(), c.payload.clone())).collect::<Vec<_>>();
+    let open = other_stores().lock().ok()?.get(&id.account).copied();
+    let cards = match open {
+        Some(m) => {
+            let s = m.lock().ok()?;
+            (s.identity() == *id).then(|| pairs(&s.chr().roster))?
+        }
+        None => {
+            let path = Store::file_for(dir, id.account);
+            let record = [path.clone(), sidecar(&path, "prev")]
+                .iter()
+                .find_map(|p| migrate(serde_json::from_slice(&std::fs::read(p).ok()?).ok()?).ok())
+                .filter(|r| r.account_soid == id.account)?;
+            pairs(&record.characters.get(&soid_key(id.character))?.roster)
+        }
+    };
+    if cards.is_empty() {
+        return None;
+    }
+    // Keyed as `roster_cards` serves them, so the card pushed when they return has the same key.
+    let account = (*id != crate::players::primary()).then_some(id.account);
+    Some(if account.is_some() || roster_cards_profile_soid_enabled() { cards_keyed_to(id.profile, account, cards) } else { cards })
+}
+
 /// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact, ship, vehicle, shader.
 const WEAPON_BUCKETS: [u8; 7] = [0x02, 0x03, 0x04, 0x24, 0x0C, 0x0D, 0x1B];
 
