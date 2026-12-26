@@ -205,6 +205,12 @@ fn hand_row(
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    // Every world's destination from the world table: most story and quest names carry no planet.
+    if let Some(dir) = std::env::var("D1_AH_WORLDS").ok().filter(|d| !d.is_empty()) {
+        let table = d1_activity_host::generated::read_destinations(std::path::Path::new(&dir))
+            .map_err(|e| anyhow::anyhow!("D1_AH_WORLDS {dir}: {e:#}"))?;
+        d1_activity_host::open_world::set_world_destinations(table);
+    }
     match cli.command {
         Command::Controls => std::process::exit(d1_activity_host::controls::main()),
         Command::CheckScripts { activity, jobs, budget, worlds, strict } => {
