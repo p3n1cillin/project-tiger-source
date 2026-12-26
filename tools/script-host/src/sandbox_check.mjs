@@ -72,7 +72,59 @@ export function waitedNeverPlaced(files) {
   for (const name of declared) {
     const word = new RegExp(`(?<![\\w.])${name}(?![\\w\\[])|\\.${name}(?![\\w\\[])`);
     const uses = files.flatMap((f) => f.lines.flatMap((l, i) => (word.test(l) && !/^(squad|static_array)\b/.test(l) ? [{ file: f.file, line: i + 1, text: l }] : [])));
-    if (uses.length > 0 && uses.every((u) => WAIT_LINE.test(u.text))) out.push({ name, file: uses[0].file, line: uses[0].line, code: uses[0].text.trim() });
+    // a member of it at work elsewhere (a ship's pilot is placed by itself) brings the group
+    const member = new RegExp(`(?<![\\w.])${name}__\\w`);
+    const through = files.some((f) => f.lines.some((l) => member.test(l) && !/^squad_member\b/.test(l) && !WAIT_LINE.test(l)));
+    if (!through && uses.length > 0 && uses.every((u) => WAIT_LINE.test(u.text))) out.push({ name, file: uses[0].file, line: uses[0].line, code: uses[0].text.trim() });
+  }
+  return out;
+}
+
+// A group's member (`sq_x__boss`) is waited on, and no line places the group: the wait sees a member that never was,
+// which a `not alive` wait takes for a dead one. Generous about what places: a call of anything that places, a loop over
+// a list, or the group handed on to another name.
+export function membersNeverPlaced(files) {
+  const all = files.flatMap((f) => f.lines.map((text, i) => ({ file: f.file, line: i + 1, text })));
+  const members = new Set(all.map((l) => /^squad_member (\w+?__\w+)/.exec(l.text)?.[1]).filter(Boolean));
+  if (!members.size) return [];
+  const blocks = []; // { name, body }
+  for (const f of files) {
+    let block;
+    for (const line of f.lines) {
+      const start = /^(?:script|def) (\w+)\(/.exec(line);
+      if (start) blocks.push((block = { name: start[1], body: "" }));
+      else if (/^\S/.test(line)) block = undefined;
+      else if (block) block.body += `${line}\n`;
+    }
+  }
+  // the names that place, and those that wait, directly or through another
+  const reaching = (direct) => {
+    const out = new Set(blocks.filter((b) => direct.test(b.body)).map((b) => b.name));
+    for (let more = true; more;) {
+      more = false;
+      for (const b of blocks) {
+        if (!out.has(b.name) && [...out].some((n) => new RegExp(`(?<![\\w.])${n}\\(`).test(b.body))) more = Boolean(out.add(b.name));
+      }
+    }
+    return out;
+  };
+  const places = reaching(/\.place\(/);
+  const waits = reaching(/\bsleep_until/);
+  const calls = (names, text) => [...text.matchAll(/(\w+)\(/g)].some((m) => names.has(m[1]));
+  const out = [];
+  for (const member of members) {
+    const full = member.split("__")[0];
+    const word = (name) => new RegExp(`(?<![\\w.])${name}(?![\\w])`);
+    const wanted = word(member);
+    const at = all.filter((l) => wanted.test(l.text) && !/^squad_member\b/.test(l.text) && (WAIT_LINE.test(l.text) || (!/^\S/.test(l.text) && calls(waits, l.text))));
+    if (!at.length) continue;
+    // one of a set of groups is named `set_0__member`
+    const groups = [full, full.replace(/_\d+$/, "")].map(word);
+    // a ship's pilot is placed by itself, not with its group
+    const alone = all.some(({ text }) => wanted.test(text) && (new RegExp(`${wanted.source}\\.place\\(`).test(text) || (!/^\S/.test(text) && calls(places, text))));
+    const placed = alone || all.some(({ text }) => !/^(squad|static_array|squad_member)\b/.test(text) && groups.some((g) => g.test(text))
+      && (groups.some((g) => new RegExp(`${g.source}(\\[[^\\]]*\\])?\\.place\\(`).test(text)) || calls(places, text) || /^\s*for \w+ in |^\s*[\w[\]]+\s*=\s*[^=()]*$|\bbind\w*\(/.test(text)));
+    if (!placed) for (const l of at) out.push({ name: member, squad: full, file: l.file, line: l.line, code: l.text.trim() });
   }
   return out;
 }
@@ -194,6 +246,10 @@ export async function checkWorld({ world, scripts, api, open, limit = 1800, wipe
   for (const p of timerSteps(api, scripts, world, lines.files)) add(p);
   for (const n of waitedNeverPlaced(lines.files)) {
     add({ kind: "never", sure: "certain", file: n.file, line: n.line, text: `${n.name} is only ever asked about (${n.code}); no script places it` });
+  }
+
+  for (const n of membersNeverPlaced(lines.files)) {
+    add({ kind: "never", sure: "certain", file: n.file, line: n.line, text: `${n.name} is waited on (${n.code}), and no script places its group ${n.squad}` });
   }
 
   const skipped = [];
