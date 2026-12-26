@@ -835,6 +835,9 @@ pub struct Store {
     glimmer_paid: Option<(u16, std::time::Instant)>,
     /// Items made or changed since they last went to the client ([`Store::unsent_items`]). Never written to the file.
     unsent: std::collections::BTreeSet<u64>,
+    /// The player a hosted "reset my Guardian" names, and the newest reset this copy was loaded after ([`crate::player_reset`]).
+    reset_player: Option<String>,
+    reset_at: u64,
 }
 
 /// What a vendor change (901, 403, 402) leaves: vendor.rs's state after it, encoded.
@@ -863,7 +866,7 @@ impl Store {
     #[allow(dead_code)] // an entry point for streams I, M, J and H; not called by the responder yet
     pub fn in_memory(id: Identity, src: &Sources) -> Store {
         Store { path: None, record: seed(src, id.account, id.character, id.profile), character: id.character,
-                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default() }
+                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), reset_player: None, reset_at: 0 }
     }
 
     /// [`Store::open`] for a player named in `identities.json` (allocated on first sight).
@@ -889,6 +892,16 @@ impl Store {
     pub fn open_importing(dir: &Path, account: u64, character: u64, profile_soid: u64, src: &Sources, import: Option<&Path>) -> anyhow::Result<Store> {
         std::fs::create_dir_all(dir)?;
         let path = Self::file_for(dir, account);
+        let reset_player = filed_player(dir, &Identity { account, character, profile: profile_soid });
+        let reset_at = match &reset_player {
+            Some(p) => match crate::player_reset::lock(dir, Some(p))? {
+                Some(_lock) => crate::player_reset::apply(dir, &path, p)?,
+                None => crate::player_reset::asked(dir, p), // none waits
+            },
+            None => 0,
+        };
+        // A reset player starts afresh: not from a copy of the Guardian in another store.
+        let import = import.filter(|_| reset_at == 0);
         let mut seeded = false;
         let record = if path.exists() {
             let (v, recovered) = read_json_recovering(&path)?;
@@ -911,7 +924,8 @@ impl Store {
                 .unwrap_or_else(|| seed(src, account, character, profile_soid))
         };
         let mut s = Store { path: Some(path), record, character, curves: Curves::load(), rewards: Rewards::load(),
-                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default() };
+                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(),
+                            reset_player, reset_at };
         if !s.record.characters.contains_key(&soid_key(character)) {
             let mut extra = BTreeMap::new();
             let chr = seed_character(src, Identity { account, character, profile: profile_soid }, &mut extra);
@@ -1083,6 +1097,15 @@ impl Store {
 
     /// Persist now (with whatever was waiting for the periodic save): [`atomic_write`].
     pub fn save(&mut self, what: &str) -> anyhow::Result<()> {
+        let lock = match self.path.as_deref().and_then(Path::parent) {
+            Some(dir) => crate::player_reset::lock(dir, self.reset_player.as_deref())?,
+            None => None,
+        };
+        // Reset since this copy was loaded: it is the old Guardian, never written again.
+        if self.stale() {
+            drop(lock);
+            return self.reload();
+        }
         self.record.revision += 1;
         let what = match self.dirty.len() {
             0 => what.to_string(),
@@ -1096,6 +1119,32 @@ impl Store {
             tracing::warn!("      💾 player store r{}: {what}", self.record.revision);
         }
         self.dirty.clear();
+        Ok(())
+    }
+
+    /// Whether a reset was asked for after this copy was loaded.
+    fn stale(&self) -> bool {
+        match (self.path.as_deref().and_then(Path::parent), &self.reset_player) {
+            (Some(dir), Some(p)) => crate::player_reset::asked(dir, p) > self.reset_at,
+            _ => false,
+        }
+    }
+
+    /// Drop this copy, waiting changes included, and load what the reset leaves: a new record.
+    fn reload(&mut self) -> anyhow::Result<()> {
+        let dir = self.path.as_deref().and_then(Path::parent).ok_or_else(|| anyhow::anyhow!("an in-memory store"))?.to_path_buf();
+        let id = self.identity();
+        let generation = self.generation + 1; // a look thread of the old Guardian is discarded
+        let mut fresh = Store::open(&dir, id.account, id.character, id.profile, &Sources::from_env())?;
+        fresh.generation = generation;
+        fresh.record.player = fresh.reset_player.clone().unwrap_or_default();
+        *self = fresh;
+        if id == crate::players::primary() {
+            crate::reset_created_state();
+        }
+        if self.encode_raw_items(encode_item) > 0 {
+            self.save("item(s) stored raw are encoded")?;
+        }
         Ok(())
     }
 
@@ -2508,17 +2557,27 @@ pub fn filed_character(dir: &Path, character: u64) -> Option<Identity> {
 pub fn store_of(id: &Identity) -> Option<&'static Mutex<Store>> {
     let primary = global()?;
     if primary.lock().ok().is_some_and(|s| s.identity() == *id) {
-        return Some(primary);
+        return Some(current(primary));
     }
     let cfg = Config::from_env()?;
     open_other(&cfg.dir, id)
+}
+
+/// `m`, reloaded first if its Guardian was reset. A store another thread holds is left to its next save or use.
+fn current(m: &'static Mutex<Store>) -> &'static Mutex<Store> {
+    if let Ok(mut s) = m.try_lock() {
+        if let Err(e) = if s.stale() { s.reload() } else { Ok(()) } {
+            tracing::warn!("      ⛔ player store: the reset was not applied ({e:#}); the Guardian stays");
+        }
+    }
+    m
 }
 
 /// [`store_of`] for another player, in `dir`.
 fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
     let mut map = other_stores().lock().ok()?;
     if let Some(m) = map.get(&id.account) {
-        return m.lock().ok().is_some_and(|s| s.identity() == *id).then_some(*m);
+        return m.lock().ok().is_some_and(|s| s.identity() == *id).then(|| current(m));
     }
     let Some(player) = filed_player(dir, id) else {
         tracing::warn!("      ⛔ player store: no player in identities.json is {:#x}/{:#x}/{:#x}", id.account, id.character, id.profile);
@@ -2626,7 +2685,7 @@ pub fn current_store() -> Option<&'static Mutex<Store>> {
     }
     match crate::players::current() {
         Some(id) if crate::players::current_is_other() => store_of(&id),
-        _ => global(),
+        _ => global().map(current),
     }
 }
 
@@ -11477,6 +11536,13 @@ mod tests {
         assert_eq!(m.lock().unwrap().record.player, "friend");
         assert!(std::ptr::eq(m, open_other(&d.0, &b).unwrap()), "opened once");
         assert!(open_other(&d.0, &Identity::allocated(77)).is_none(), "never for an unfiled identity");
+        // "Reset my Guardian" while the record is cached: the next use loads a new one, nothing to save first.
+        m.lock().unwrap().chr_mut().created = true;
+        m.lock().unwrap().save("created").unwrap();
+        d1_status::reset::write(&d1_status::reset::marker(&d.0, "friend"), 1000).unwrap();
+        let again = open_other(&d.0, &b).unwrap();
+        assert!(std::ptr::eq(m, again) && !again.lock().unwrap().any_created());
+        let _ = std::fs::remove_dir_all(d.0.parent().unwrap().join(".reset").join(d.0.file_name().unwrap()));
     }
 
     #[test]

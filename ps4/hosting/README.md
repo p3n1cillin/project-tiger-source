@@ -240,6 +240,7 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `new-guardian-orbit.on` | an orbit set of a saved Guardian can also make a new one, who plays A Guardian Rises first; a mission1 set without a pick starts there too. `new-guardian-orbit-lab.on`: dev keys only |
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
+| `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
 | `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
 | `chat.on` | the chat mod's server side in `together` and `test-together` (below). Absent: nothing changes |
 
@@ -290,6 +291,32 @@ sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 * `/join` answers "Joining isn't open yet" for ordinary players unless `D1_CHAT_JOIN=1`; it is left off until a lab run
   shows what a closed fireteam does. Admins' `/pull` and `/goto` work either way, and they do **not** check whether the
   player moved is loading or in a raid fight: the server does not know either. Use them only when you know they are not.
+
+### Reset my Guardian
+
+The launcher's "Start over" on Our servers or the Test server is `POST /relay/v1` on the relay's own address
+(`Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`; the front must pass `POST` to the relay).
+`ok` means the request is recorded: the Guardian is set aside when a server next loads or saves that player. If that
+rename fails the old Guardian stays and the responder's log says `was NOT applied`; the player is not told.
+
+The launchers' Play on Our servers is always the shared `together` set, so "ours" resets only that set's Guardian; the
+pick gate is not run for it. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
+tester id) is the same as its own, and `session_open` while any key of its account is in a game.
+
+Character creation at the next sign-in needs the flags that already give a new player one: `together-new.on` for Our
+servers; `store-lab.on` (and, for orbit sets, `new-guardian-orbit.on` with `pick-orbit.on`) for the Test server.
+
+It is refused while that key has a session open, and once per account and server in 24 hours. The relay writes the
+request to `<D1H_STORE_ROOT>/.reset/<store folder>/<player>` (the limit: `.reset-limit/`), so the store root must be
+writable by the relay's account and readable by the sets'. Where it is not owned by that account, make both once:
+`install -d -o d1relay -g d1srv -m 0755 <D1H_STORE_ROOT>/.reset <D1H_STORE_ROOT>/.reset-limit`.
+Release the responder and `d1-pick-gate` first and restart every running set, then the relay: a set still running the
+old responder would save the old Guardian back.
+
+The responder that next serves or saves the player renames `account-<id>.json` and its `.prev` to
+`*.pre-reset-<unix time>` and notes it in `.reset-applied-<player>`; until then the file is where it was. To undo,
+wait until no set using that store folder runs, move the new `account-<id>.json` and `.prev` away and rename the
+`pre-reset` files back. `identities.json`, friends, chat and roster records are not touched.
 
 ### Playing together
 
@@ -388,7 +415,7 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
 
 The hosted server's lab experiments are in `d1-set-run` behind flag files (all off without them, and dev keys only):
 `orbit-agr-steps.lab`, `store-pick-lab.on`, `store-activity-clear.on`, `lab-direct-pick.on`, `ah-frames-lab.on`,
-`pick-arm-extra.env` with `pick-arm-extra.testers`, the `*-lab.on` variants of `pick-orbit`, `mission-gear` and
+`pick-arm-extra.env` with `pick-arm-extra.testers`, the `*-lab.on` variants of `pick-orbit` and
 `new-guardian-orbit`, the `.recomplete-pending` and `.restore-activity164` marker files of a store, and the candidate
 `d1-activity-env.next` overlay. Two helper scripts they call are not in this folder yet, so those two experiments do
 nothing without them: `d1-store-new` (agr-steps) and `d1-recomplete-watch` (the pick-uncomplete experiment).

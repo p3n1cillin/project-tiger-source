@@ -1179,6 +1179,100 @@ def start_over_done(aside):
     return f"Done. Your Guardian is kept in {where}. The next Play on This PC opens character creation."
 
 
+# "Start over" on a hosted server: the relay that holds the Guardian sets it aside (POST on its own address, the tester key as the
+# Bearer token). The same words as the Windows launcher (tools/launcher/src/hosted.cpp) and the Servers page.
+GUARDIAN_SERVERS = {"this-pc": "This PC", "ours": "Our servers", "test": "the Test server"}
+RELAY_API = "https://d1reimagined.com/api/tester/relay"
+RESET_DONE = ("Done. At your next sign-in on {} the game opens character creation, and your old Guardian is set aside then. "
+              "An operator can undo this.")
+RESET_SESSION_OPEN = "A game of yours is still connected to {}. Close it, wait a minute and try again."
+RESET_AGAIN = "You have already started over on {} in the last 24 hours. Try again in {} hour{}."
+RESET_OLD_SERVER = "Starting over is not available on this server yet."
+RESET_OFFLINE = "Can't reach {}. Check your internet connection and try again."
+RESET_FAILED = "The server could not start over. Your Guardian is unchanged. Try again later."
+
+
+def hosted_start_over_ask(server):
+    where = GUARDIAN_SERVERS[server]
+    return (f"Your Guardian's level, gear and progress on {where} start again, and the next Play there opens character creation. "
+            "Your name and friends stay. An operator can undo this.")
+
+
+def reset_text(server, status, body):
+    """(what worked, "") or ("", why not) for the relay's answer; status 0 is no answer."""
+    where = GUARDIAN_SERVERS[server]
+    try:
+        d = json.loads(body.decode("utf-8"))
+        result, retry = d.get("result"), d.get("retry")
+    except (ValueError, UnicodeDecodeError, AttributeError):
+        result, retry = None, None
+    if status == 200 and result == "ok":
+        return RESET_DONE.format(where), ""
+    if status == 0:
+        return "", RESET_OFFLINE.format(where)
+    if status == 401:
+        return "", KEY_REFUSED_TEXT
+    if status == 409 and result == "session_open":
+        return "", RESET_SESSION_OPEN.format(where)
+    if status == 429 and result == "already_reset":
+        hours = max(1, (retry + 3599) // 3600) if isinstance(retry, int) else 24
+        return "", RESET_AGAIN.format(where, hours, "" if hours == 1 else "s")
+    if result == "failed":
+        return "", RESET_FAILED
+    if status in (200, 403, 404, 405, 426):        # a server that does not know the call, or does not offer it to this key
+        return "", RESET_OLD_SERVER
+    return "", f"The servers gave an answer Destiny does not understand (status {status}). Try again in a little while."
+
+
+def key_request(url, key, body=None):
+    """(HTTP status, body) of one request with the tester key as the Bearer token; (0, b"") with no answer. No redirect is followed."""
+    headers = {"Authorization": "Bearer " + key, "Accept": "application/json", "User-Agent": f"ProjectTigerLinuxLauncher/{VERSION}"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(urllib.request.Request(url, data=body, headers=headers), timeout=30) as r:
+            return r.status, r.read(BODY_MAX + 1)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read(BODY_MAX + 1)
+    except (urllib.error.URLError, OSError, ValueError):
+        return 0, b""
+
+
+def reset_relay_url(server, key, src):
+    """(the relay address of `server` as d1-linux.sh hosted finds it, "") or ("", why not). Never logged."""
+    url = read_test_relay() if server == "test" else ""
+    url = url or os.environ.get("D1_LAUNCHER_RELAY_URL", "")
+    for folder in (CONF_DIR, Path(src) if src else None, HERE.parent):
+        if url or folder is None:
+            continue
+        try:
+            for line in (folder / "launcher.env").read_text(encoding="utf-8-sig").splitlines():
+                k, eq, v = line.partition("=")
+                if eq and k.strip() == "D1_RELAY_URL":
+                    url = v.strip()
+        except OSError:
+            pass
+    if not url:
+        status, body = key_request(os.environ.get("D1_RELAY_API") or RELAY_API, key)
+        if status in (401, 403):
+            return "", KEY_REFUSED_TEXT
+        try:
+            url = json.loads(body.decode("utf-8"))["relay_url"] if status == 200 else ""
+        except (ValueError, UnicodeDecodeError, KeyError, TypeError):
+            url = ""
+    if not isinstance(url, str) or not re.match(r"wss?://[^\s\"']+$", url):
+        return "", RESET_OFFLINE.format(GUARDIAN_SERVERS[server])
+    return url, ""
+
+
+def reset_hosted_guardian(key, server, src):
+    """(notice, error) after asking the server `server` ("ours" or "test") to start the key's Guardian over. Blocking."""
+    url, why = reset_relay_url(server, key, src)
+    if not url:
+        return "", why
+    return reset_text(server, *key_request("http" + url[2:], key, json.dumps({"server": server}).encode()))
+
+
 def local_session_running(script):
     """True when a This PC session is running from any source (d1-linux.sh running: its pid file, or one of our servers)."""
     try:
@@ -3642,7 +3736,7 @@ class Launcher(QMainWindow):
     def ui_get_servers(self, act=None, notice="", error=""):
         acct, saved = read_account_cache(), bool(read_key())
         self.ui_send(bridge.servers_message("local" if self.rb_local.isChecked() else "hosted", acct["name"] if acct else "", saved,
-                                            "" if saved else RENAME_BLOCKED, notice, error))
+                                            "" if saved else RENAME_BLOCKED, notice, error, self.reset_blocked()))
 
     def ui_save_key(self, act):
         why = store_key(act["key"])
@@ -3682,6 +3776,9 @@ class Launcher(QMainWindow):
         self.ui_call(account_request, ("PUT", key, act["name"]), answered)
 
     def ui_start_over(self, act):           # settings/start-over: the page has asked "are you sure" (parse_action requires it)
+        if act["server"] != "this-pc":
+            self.start_over_hosted(act["server"], lambda notice, error: self.ui_get_servers(notice=notice, error=error))
+            return
         store, why, _bad = start_over_store(self)
         done = None
         if store is not None:
@@ -3689,6 +3786,24 @@ class Launcher(QMainWindow):
         if done:
             self.say(f"This PC Guardian set aside: {done.name}")
         self.ui_get_servers(notice=start_over_done(done) if done else "", error=why)
+
+    def reset_blocked(self):
+        """Why a Guardian cannot be started over now; "" when it can."""
+        return "Close the game first." if self.proc is not None or self.queue else ""
+
+    def start_over_hosted(self, server, done):
+        """Ask Our servers or the Test server to start the Guardian over; done(notice, error) with the answer."""
+        key = read_key()
+        why = self.reset_blocked() or ("" if key else RENAME_BLOCKED)
+        if why:
+            done("", why)
+            return
+
+        def answered(ans):
+            notice, error = ans or ("", RESET_FAILED)
+            self.say(f"Guardian start-over on {GUARDIAN_SERVERS[server]}: {'done' if notice else 'refused'}")
+            done(notice, error)
+        self.ui_call(reset_hosted_guardian, (key, server, read_env().get("D1_SRC", "")), answered)
 
     def save_page(self, upd):
         """Write one settings page's keys; "" or why it did not work. The Qt Settings window then shows (and would save) the same values."""
@@ -4087,11 +4202,15 @@ class Launcher(QMainWindow):
             lh = QWidget()
             ll = QHBoxLayout(lh)
             ll.setContentsMargins(0, 0, 0, 0)
-            b = QPushButton("Start over on This PC...")
-            b.clicked.connect(self.on_start_over_local)
+            self.guardian_choice = QComboBox()
+            self.guardian_choice.setAccessibleName("Which Guardian starts over")
+            self.fill_guardian_choice()
+            ll.addWidget(self.guardian_choice)
+            b = QPushButton("Start over...")
+            b.clicked.connect(self.on_start_over)
             ll.addWidget(b)
             ll.addStretch()
-            label_row(form, "New Guardian (This PC)", lh, "Keeps the old Guardian aside; the game's character creation opens at the next sign-in.")
+            label_row(form, "New Guardian", lh, "Keeps the old Guardian aside; the game's character creation opens at the next sign-in.")
             cl.addLayout(form)
 
         def advanced(cl):
@@ -4511,6 +4630,8 @@ class Launcher(QMainWindow):
             self.refresh_all()
 
     def update_key_state(self):
+        if hasattr(self, "guardian_choice"):
+            self.fill_guardian_choice()
         self.key_state.setText("key saved" if key_saved() else "no key yet")
 
     def restore_choices(self):
@@ -5001,6 +5122,36 @@ class Launcher(QMainWindow):
         else:
             QMessageBox.warning(self, "Guardian name", failed_text(ans))
         self.set_banner("Ready.", "ok")
+
+    def fill_guardian_choice(self):
+        """The Guardians that can start over: the Test server's only with a tester key."""
+        keep = self.guardian_choice.currentData()
+        self.guardian_choice.clear()
+        for server, name in (("this-pc", "This PC"), ("ours", "Our servers"), ("test", "Test server")):
+            if server != "test" or read_key():
+                self.guardian_choice.addItem(name, server)
+        self.guardian_choice.setCurrentIndex(max(0, self.guardian_choice.findData(keep)))
+
+    def on_start_over(self):
+        server = self.guardian_choice.currentData()
+        if server == "this-pc":
+            self.on_start_over_local()
+            return
+        title = f"Start over on {GUARDIAN_SERVERS[server]}"
+        why = self.reset_blocked()
+        if why:
+            QMessageBox.information(self, title, why)
+            return
+        yes, no = QMessageBox.StandardButton.Yes, QMessageBox.StandardButton.No
+        if QMessageBox.question(self, title + "?", hosted_start_over_ask(server), yes | no, no) != yes:      # Enter keeps the Guardian
+            return
+
+        def done(notice, error):
+            if error:
+                QMessageBox.warning(self, title, error)
+            else:
+                self.set_banner(notice, "ok")
+        self.start_over_hosted(server, done)
 
     def on_start_over_local(self):
         """The Settings window's button: the same steps as the Servers page (ui_start_over), with its question in a message box."""

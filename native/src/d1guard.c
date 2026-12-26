@@ -33,6 +33,11 @@
 //   hitch halt     0x92A875 je 0x92AC1B: the thread BLOCK_DETECT ends the game when a watched job stands longer than its
 //                  limit (a disk or a driver on a PC can). The je becomes a jmp: the game's own report-only path, and the
 //                  game carries on when the job does. D1_HITCH_HALT=1 keeps the halt.
+//   device orders  eleven jae after bt ecx,eax: an order to a device group, to one device or object, a device's whole state, and
+//                  the check for a door that opens for who comes near all skip a device whose bit in the active-entity
+//                  table is clear. A map-placed door (the Exclusion Zone's garage, the first door of The Coming War)
+//                  stays shut for good that way. The jumps become nops: the order reaches every device.
+//                  D1_DEVICE_ORDERS_ALL=0 keeps the skip.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
 #include <stdlib.h>
@@ -151,6 +156,30 @@ static int hitch_halt(void) {
     return 0;
 }
 
+// -1: other bytes there, 1: kept, 0: left out
+static int device_skip(void) {
+    static const u8 test[3] = {0x0F, 0xA3, 0xC1};  // bt ecx,eax
+    static const struct { u32 site; u8 n, jae[6]; } s[] = {
+        {0x5D18C4, 2, {0x73, 0x26}}, {0x5D1924, 2, {0x73, 0x26}}, {0x5D1984, 2, {0x73, 0x26}},  // device groups: position, power, lock
+        {0x5D2CA6, 6, {0x0F, 0x83, 0x0C, 1, 0, 0}}, {0x5D2E48, 2, {0x73, 0x4B}}, {0x5D2F4B, 6, {0x0F, 0x83, 0x21, 1, 0, 0}},  // doors that open for who comes near
+        {0x5D3DBA, 2, {0x73, 0x39}}, {0x5D3E4A, 2, {0x73, 0x39}}, {0x5D3EDA, 2, {0x73, 0x39}},  // one device: position, power, lock
+        {0x404178, 6, {0x0F, 0x83, 0x8B, 0, 0, 0}},  // an object's own order
+        {0x5D33CE, 6, {0x0F, 0x83, 0x6C, 1, 0, 0}},  // a device's whole state
+    };
+    enum { N = sizeof s / sizeof *s };
+    const char* e = getenv("D1_DEVICE_ORDERS_ALL");
+    if (e && *e == '0') return 1;
+    for (int i = 0; i < N; i++) {
+        const u8* code = (u8*)(u64)(0x400000 + s[i].site);
+        if (memcmp(code - 3, test, 3) || memcmp(code, s[i].jae, s[i].n)) return -1;
+    }
+    for (int i = 0; i < N; i++) {
+        memset((u8*)(u64)(0x400000 + s[i].site), 0x90, s[i].n);
+        d1_detour_track_code(0x400000 + s[i].site, s[i].n);
+    }
+    return 0;
+}
+
 void d1_guards_install(void) {
     const char* e = getenv("D1_CRASH_GUARDS");
     if (e && *e == '0') { d1_log("[guard] D1_CRASH_GUARDS=0: the crash guards are left out"); return; }
@@ -230,6 +259,8 @@ void d1_guards_install(void) {
         }
     }
     if (guard_render_object(&g_counts[4])) ok |= 64;
+    int dv = device_skip();
+    d1_log("[guard] device orders: %s", dv < 0 ? "NOT FOUND" : dv ? "doors that are not active are skipped (D1_DEVICE_ORDERS_ALL=0)" : "reach every door");
     int h = hitch_halt();
     d1_log("[guard] the game's halt on a long pause: %s", h < 0 ? "NOT FOUND" : h ? "kept (D1_HITCH_HALT=1)" : "left out");
     d1_log("[guard] crash guards: entity bucket %s, handle slot loop %s, handle slot object %s, ground probes %s, probe result store %s, render object lookup %s (D1_CRASH_GUARDS=0 to leave them out)",

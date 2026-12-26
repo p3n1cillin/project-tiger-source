@@ -2231,8 +2231,15 @@ impl RowEncoders {
                         put_u32(&mut image, ACTOR_EVENTS + 8 * i + 4, of("count").unwrap_or(0).min(0x7FFF_FFFF) as u32);
                     }
                 }
-                if let Some(b) = state.get("behaviour").filter(|b| self.rows() && !b.is_null()) {
-                    put_behaviour(&mut image, b);
+                if let Some(b) = state.get("behaviour").filter(|b| !b.is_null()) {
+                    if self.rows() {
+                        put_behaviour(&mut image, b);
+                    } else if self.rows_wanted.0 && b.get("channels").and_then(Value::as_array).is_some_and(|c| !c.is_empty()) {
+                        // Outside the row knobs' activities: only what a channel needs to be taken (a Vex gate's glow).
+                        let incarnation = b.get("incarnation").and_then(Value::as_u64).unwrap_or(0);
+                        put_u32(&mut image, ACTOR_BEHAVIOUR, incarnation.min(0x7FFF_FFFF) as u32);
+                        put_channels(&mut image, b);
+                    }
                 }
                 if let Some(cs) = state.get("commandScript").filter(|c| !c.is_null()) {
                     match command_script(cs, map) {
@@ -2778,6 +2785,12 @@ fn put_behaviour(image: &mut [u8], b: &Value) {
     for i in 0..ACTOR_TEMPERAMENTS {
         put_u32(image, ACTOR_BEHAVIOUR + 12 + 4 * i, names.get(i).copied().unwrap_or(0));
     }
+    put_channels(image, b);
+}
+
+/// The behaviour's channels, over whatever the image held.
+fn put_channels(image: &mut [u8], b: &Value) {
+    let list = |k: &str| b.get(k).and_then(Value::as_array).map(Vec::as_slice).unwrap_or_default();
     image[ACTOR_CHANNELS..ACTOR_SCRIPT].fill(0);
     let channels = &list("channels")[..list("channels").len().min(ACTOR_MAX_CHANNELS)];
     put_u32(image, ACTOR_CHANNELS, channels.len() as u32);
@@ -3167,6 +3180,33 @@ mod squad_generation_tests {
         assert_eq!((u32_at(&g, 0x58), u32_at(&g, 0xB0)), (Some(u32::MAX), Some(0)), "its place and its orders stay");
         let many = sent(&mut e, json!({"placed": true, "behaviour": {"incarnation": 3, "temperaments": [1, 2, 3, 4, 5, 6, 7]}}));
         assert_eq!((u32_at(&many, 0x34), u32_at(&many, 0x4C), u32_at(&many, 0x5C)), (Some(6), Some(6), Some(0)));
+    }
+
+    #[test]
+    fn outside_the_row_knobs_activities_a_member_carries_only_its_channels() {
+        let key = RowKey { group: 7, kind: KIND_ACTOR, index: 4 };
+        let sent = |e: &mut RowEncoders, state: Value| {
+            let Encoded::Row(Row { a: Some((_, i)), .. }) = e.encode(key, "actor", &state, None, CTX, &map) else { panic!("no member value") };
+            i
+        };
+        let state = json!({"placed": true, "behaviour": {
+            "incarnation": 2, "awarenessFlags": 1, "awarenessMask": 3, "temperaments": [7], "channels": [{"id": 5, "values": [0.5]}]}});
+        let mut plain = RowEncoders::new();
+        let without = sent(&mut plain, json!({"placed": true}));
+        assert_eq!(sent(&mut plain, state.clone()), without, "the generations not wanted: the row is what it was");
+        let mut wanted = run_of(1);
+        let without = sent(&mut wanted, json!({"placed": true}));
+        let got = sent(&mut wanted, state.clone());
+        let mut expected = without.clone();
+        put_u32(&mut expected, ACTOR_BEHAVIOUR, 2);
+        put_channels(&mut expected, &state["behaviour"]);
+        assert_eq!(got, expected, "the number and the channels, no flags and no temperaments");
+        assert_eq!((u32_at(&got, ACTOR_CHANNELS), u32_at(&got, ACTOR_CHANNELS + 4)), (Some(1), Some(5)));
+        let none = json!({"placed": true, "behaviour": {"incarnation": 3, "awarenessFlags": 1, "temperaments": [7], "channels": []}});
+        assert_eq!(sent(&mut wanted, none), without, "no channel: nothing");
+        let mut named = run_of(12);
+        let all = sent(&mut named, state);
+        assert_eq!((all[ACTOR_BEHAVIOUR + 4], u32_at(&all, ACTOR_BEHAVIOUR + 8)), (1, Some(1)), "in a named activity: all of it");
     }
 
     #[test]

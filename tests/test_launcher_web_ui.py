@@ -559,7 +559,9 @@ class Host(unittest.TestCase):
     def test_start_over_sets_this_pcs_guardian_aside_after_the_page_asked(self):
         for bad in ({}, {"confirmed": False}, {"confirmed": 1}, {"confirmed": "true"}):
             self.assertIsNone(B.parse_action(json.dumps({"type": "settings/start-over", "payload": bad}))[0], bad)
-        act, why = B.parse_action(json.dumps({"type": "settings/start-over", "payload": {"confirmed": True}}))
+        for bad in ({"confirmed": True}, {"confirmed": True, "server": "elsewhere"}):
+            self.assertIsNone(B.parse_action(json.dumps({"type": "settings/start-over", "payload": bad}))[0], bad)
+        act, why = B.parse_action(json.dumps({"type": "settings/start-over", "payload": {"confirmed": True, "server": "this-pc"}}))
         self.assertEqual(why, "")
         with tempfile.TemporaryDirectory() as tmp, patch.object(L.Path, "home", return_value=Path(tmp)):
             store = Path(tmp) / ".project-tiger" / "player-store"
@@ -581,9 +583,58 @@ class Host(unittest.TestCase):
             self.assertNotIn(tmp, str(w.say.call_args_list))
 
     def test_start_over_asks_the_same_question_everywhere(self):
+        cpp = re.sub(r'"\s*\n\s*"', "", (ROOT / "tools/launcher/src/hosted.cpp").read_text(encoding="utf-8"))
+        for words in (L.RESET_OLD_SERVER, L.RESET_FAILED, "Your name and friends stay. An operator can undo this.",
+                      "Check your internet connection and try again.", "Close it, wait a minute and try again.", "in the last 24 hours. Try again in "):
+            self.assertIn(words, cpp)
+        for server in ("ours", "test"):
+            page = " ".join((ROOT / "tools/launcher/ui/src/screens/ServersScreen.tsx").read_text(encoding="utf-8").split())
+            self.assertIn(" ".join(L.hosted_start_over_ask(server).replace(L.GUARDIAN_SERVERS[server], "{where}").split()), page)
         words = " ".join(L.START_OVER_ASK.split())
         for path in ("tools/launcher/src/destiny_main.cpp", "tools/launcher/ui/src/screens/ServersScreen.tsx"):
             self.assertIn(words, " ".join((ROOT / path).read_text(encoding="utf-8").split()), path)
+
+    def test_start_over_on_a_hosted_server_asks_that_server_and_shows_its_answer(self):
+        for server in ("ours", "test"):
+            w = self.servers_window()
+            w.proc, w.queue = None, []
+            w.reset_blocked = lambda: L.Launcher.reset_blocked(w)
+            w.start_over_hosted = lambda *a: L.Launcher.start_over_hosted(w, *a)
+            w.ui_call = lambda fn, args, then: then(fn(*args))
+            with patch.object(L, "read_key", return_value="d1t_x"), patch.object(L, "read_env", return_value={}), \
+                    patch.object(L, "reset_hosted_guardian", return_value=("", "Already today.")) as asked:
+                L.Launcher.ui_start_over(w, {"server": server})
+            asked.assert_called_once_with("d1t_x", server, "")
+            self.assertEqual(self.shown(w)["error"], "Already today.")
+            w.proc = object()                                     # a game this launcher started is running
+            with patch.object(L, "read_key", return_value="d1t_x"), patch.object(L, "reset_hosted_guardian") as asked:
+                L.Launcher.ui_start_over(w, {"server": server})
+            asked.assert_not_called()
+            self.assertEqual((self.shown(w)["error"], self.shown(w)["resetWhy"]), ("Close the game first.", "Close the game first."))
+
+    def test_every_refusal_of_a_hosted_start_over_is_in_plain_words(self):
+        say = lambda status, body=b"": L.reset_text("ours", status, body)
+        self.assertEqual(say(200, b'{"result":"ok"}')[1], "")
+        for status in (200, 403, 404, 405, 426):                  # a server that does not know the call says nothing else
+            self.assertEqual(say(status, b"Method Not Allowed"), ("", "Starting over is not available on this server yet."), status)
+        for status, body, words in ((0, b"", "Can't reach Our servers"), (401, b"", "tester key"), (409, b'{"result":"session_open"}', "still connected"),
+                                    (429, b'{"result":"already_reset","retry":3601}', "Try again in 2 hours."),
+                                    (500, b'{"result":"failed"}', "unchanged"), (502, b"", "status 502")):
+            self.assertIn(words, say(status, body)[1], status)
+
+    def test_start_over_asks_the_relay_of_the_chosen_server(self):
+        calls = []
+
+        def answer(url, key, body=None):
+            calls.append((url, body))
+            return (200, b'{"relay_url":"wss://ours.example/relay/v1"}') if body is None else (200, b'{"result":"ok"}')
+        with tempfile.TemporaryDirectory() as tmp, patch.object(L, "CONF_DIR", Path(tmp)), patch.object(L, "HERE", Path(tmp) / "x"), \
+                patch.object(L, "key_request", side_effect=answer), patch.dict(L.os.environ, {}, clear=True):
+            (Path(tmp) / "launcher.env").write_text("D1_TEST_RELAY_URL=wss://test.example/relay/v1\n", encoding="utf-8")
+            for server in ("ours", "test"):
+                self.assertTrue(L.reset_hosted_guardian("d1t_x", server, "")[0], server)
+        self.assertEqual(calls, [(L.RELAY_API, None), ("https://ours.example/relay/v1", b'{"server": "ours"}'),
+                                 ("https://test.example/relay/v1", b'{"server": "test"}')])
 
     GAME = {"discord": True, "native": True, "towerNpcs": False, "startItems": True}
 

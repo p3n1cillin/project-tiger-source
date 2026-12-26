@@ -61,6 +61,10 @@ d1l::LinkStart startLink();
 d1l::LinkPoll pollLink(const std::string& poll);
 bool openLink(const std::string& link);
 
+// "Start over" on Our servers, or the Test server (`test`): blocking; use a worker thread; the same request rules as fetchRelay, on the
+// relay's own address.
+d1l::ResetResult resetGuardian(const std::string& key, bool test);
+
 // Friends on our servers (blocking; use a worker thread; the same request rules as fetchRelay). `op` is "refresh" (GET) or request / accept /
 // decline / remove (POST {"name"}). The result is the "state/friends" bridge message (d1l::encodeFriendsMessage), never an empty string.
 std::string friendsMessage(const std::string& key, const std::string& op, const std::string& name);

@@ -83,7 +83,7 @@ class StaticTests(unittest.TestCase):
             self.skipTest("PyYAML is not installed")
         wf = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
         on = wf.get("on", wf.get(True))
-        self.assertEqual(set(on["workflow_dispatch"]["inputs"]), {"release_tag", "emulator_repo", "emulator_tag", "upload", "arm_runner"})
+        self.assertEqual(set(on["workflow_dispatch"]["inputs"]), {"release_tag", "emulator_tag", "upload", "arm_runner"})
         jobs = wf["jobs"]
         arm = "${{ inputs.arm_runner }}"
         self.assertEqual(on["workflow_dispatch"]["inputs"]["arm_runner"]["default"], "macos-26")

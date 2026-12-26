@@ -90,21 +90,23 @@ Each change is a commit on `d1` (most arrive as a numbered pull request), with t
 
 ### Prebuilt binaries
 
-Every push to `d1` that builds and passes its tests (Windows, Linux and macOS) replaces the
-[`d1-latest` pre-release](https://github.com/p3n1cillin/project-tiger-shadps4/releases/tag/d1-latest):
+Every push to `main` of [project-tiger-source](https://github.com/p3n1cillin/project-tiger-source) that changes `emulator/`
+and builds and passes its tests (Windows, Linux and macOS) replaces the
+[`emulator-latest` pre-release](https://github.com/p3n1cillin/project-tiger-source/releases/tag/emulator-latest):
 `shadps4-d1-win64.zip` (`shadPS4.exe`), `shadps4-d1-linux-appimage.zip` (the AppImage),
 `shadps4-d1-macos.zip` and `SHA256SUMS.txt`. It is the emulator only. Project Tiger's tester releases
-(built every 6 hours when CI is green) bundle this emulator for Windows, Linux and macOS with the servers and
+(started by a maintainer) bundle this emulator for Windows, Linux and macOS with the servers and
 the launcher; they come from [project-tiger-source](https://github.com/p3n1cillin/project-tiger-source/releases).
 
 ### Windows (the reference setup)
 
 Requirements: Visual Studio 2022 Build Tools (C++ workload and Windows SDK), CMake 3.24 or newer,
-Ninja, and LLVM/clang-cl (the reference build uses LLVM 23.1.3). Clone with submodules:
+Ninja, and LLVM/clang-cl (the reference build uses LLVM 23.1.3). The emulator is the `emulator/` folder of
+project-tiger-source; clone that repository with submodules:
 
 ```
-git clone --recursive -b d1 https://github.com/p3n1cillin/project-tiger-shadps4.git
-cd project-tiger-shadps4
+git clone --recursive -c core.longpaths=true https://github.com/p3n1cillin/project-tiger-source.git
+cd project-tiger-source\emulator
 d1\Build-D1ShadPS4.cmd
 ```
 
@@ -124,7 +126,7 @@ file name, close the game window, then `llvm-profdata merge -sparse -o d1/pgo/wi
 
 ### Linux
 
-The fork's CI builds `d1` on Ubuntu 24.04 on every push and pull request, once with Clang 19
+CI (`.github/workflows/emulator.yml`) builds `emulator/` on Ubuntu 24.04 on pushes and pull requests that change it, once with Clang 19
 (`linux-sdl`, which also makes the AppImage) and once with GCC 14 (`linux-sdl-gcc`). These are the
 packages and commands those jobs use, so they are the tested set. For other distributions, see
 upstream's `documents/building-linux.md`.
@@ -145,8 +147,8 @@ For GCC instead, install `gcc-14` in place of `clang-19` and skip the apt.llvm.o
 Build with Clang:
 
 ```
-git clone --recursive -b d1 https://github.com/p3n1cillin/project-tiger-shadps4.git
-cd project-tiger-shadps4
+git clone --recursive https://github.com/p3n1cillin/project-tiger-source.git
+cd project-tiger-source/emulator
 cmake -S . -B build-d1 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
     -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=mold \
     -DENABLE_DISCORD_RPC=ON -DENABLE_UPDATER=OFF
@@ -155,7 +157,7 @@ cmake --build build-d1 --parallel $(nproc)
 
 With GCC, use `-DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14`. The result is
 `build-d1/shadps4`. CI also adds `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE=ON` and ccache, which
-are optional. A build from a fork of this repository has the updater off anyway (`CMakeLists.txt`
+are optional. A build from this repository has the updater off anyway (`CMakeLists.txt`
 turns it off for anything but upstream's `main`).
 
 The Windows-only parts of the D1 mouse and keyboard code (`src/core/d1_native_mouse.cpp`) sit behind
@@ -208,6 +210,7 @@ All are off unless set. None of them changes behaviour that upstream games rely 
 | `D1_HANDLE_UNHOOK_GUARD=0` | Default on for 56578. The handle-unhook function (eboot+0x7d6a20) loads each id of an object's array at eboot+0x7d6aa6; after a world change a stale object can point that array at unmapped memory (orbit crashes at eboot+0x7D6AA6). When the 4 bytes are unreadable it reads the invalid-handle id 0xFFFFFFFF instead (nothing to unhook) and ends the loop after that pass. `0` keeps the crash. Logs an install line and up to 5 `unreadable id array` warnings. |
 | `D1_CAST_OUT_GUARD=0` | Default on for 56578. The physics cast job (eboot+0x20f2d0) ends by storing its result through `[context+8]` (eboot+0x20f35b); the context (built at 0x4d3bc0, `[context+8]` = context+0x16c) was seen with that field overwritten by two packed floats after the job was spawned (the #666 crash and the #662 Breach to Divide crash above 30 fps). When the loaded pointer is neither zero nor context+0x16c, it is zeroed so the game's own null test skips the store. `0` keeps the crash. Logs an install line and up to 5 `bad out pointer` warnings. |
 | `D1_GROUND_CAST_INLINE=0` | Default on for 56578. A character's ground probe (enqueue eboot+0x4d12b0) takes a record from a 64-record pool and either casts at once (0x4d2b40, the path its stack records already take) or spawns the linear-cast job 0x20f2d0 into the record. The drain (0x4cd6a0) reads the record without waiting for that job, and the next frame clears the record and hands it out again, so a job that ends late writes its hit count into a fresh, empty collector: counts of 18 to 23 over its capacity of 16 with zeroed entries, then the faults at eboot+0x4d2ebf, +0x20f30c and +0xc5a2a9 (and the store `D1_CAST_OUT_GUARD` catches). It came within one to five minutes once many characters move, as in the Reef with its people's idles playing. At eboot+0x4d14fd (`cmp byte [rbp-0x679],0`, then `je` to the job) the zero flag is cleared after the compare, so every probe casts at once on its own thread; the record is still left for the drain, which reads it as before. `0` keeps the background jobs. Logs an install line. |
+| `D1_DEVICE_ORDERS_ALL=0` | Default on for 56578. The game leaves a device whose bit in the active-entity table is clear out of every order: device groups (eboot+0x5d18c4, +0x5d1924, +0x5d1984), doors that open for who comes near (+0x5d2ca6, +0x5d2e48, +0x5d2f4b), one device (+0x5d3dba, +0x5d3e4a, +0x5d3eda), an object's own order (+0x404178) and a device's whole state (+0x5d33ce). Map-placed doors have that bit clear on our hosts, at times from the start and at times after the area is loaded again: the Exclusion Zone's garage door and the first door of The Coming War stayed shut. These jumps (`jae` after `bt ecx,eax`) become nops. `0` keeps them. Logs an install line. |
 | `D1_FOCUS_INPUT_GATE=0` | Default on in D1 mode (56578 with D1 Video enabled). Keyboard presses, mouse presses, wheel and motion are ignored while the game window lacks input focus, so typing in another window cannot reach the game; releases still pass, a physical gamepad is unaffected, and a replay's injected input always passes. `0` turns the gate off (the lab posts keys to an unfocused window). Logs the choice once and each focus change. |
 | `D1_VOLUME_SLICES=0..3` | How a render target over the colour-grading LUT is handled. Default 3 (a fresh 2D image, the fix); 1 and 2 are earlier experiments; 0 is upstream's handling of that case. The other LUT fixes (expanding, extending the predecessor) are always on. |
 | `D1_LUT_ONCE=1` | Off by default. Once the colour-grading LUT is known to be a 3D volume at its address, the render target's 2D array is created at the volume's full depth (32 layers), so the per-slice requests find it instead of growing it one layer at a time (31 image creates and 31 copies a frame without it). Logs once when it takes effect, and `D1 LUT: N expansions in 10 s` every 10 s with or without it. |
@@ -435,13 +438,13 @@ Everyone whose work Project Tiger uses is named in
 
 ## Contributing
 
-1. Fork, branch from `d1`, and make one fix per pull request. Mark fork-local code with a `D1` comment
+1. Fork project-tiger-source, branch from `main`, and make one fix per pull request. Mark fork-local code with a `D1` comment
    so it stays easy to find when rebasing onto a newer upstream. Put behaviour that could affect other
    games behind a `D1_*` variable, and add it to the table above.
 2. Build it (above) and check the fix in the game: say what you saw before and after, in which scene,
    on which GPU and OS. The pull request template asks for exactly that.
-3. CI builds every pull request on Windows, Linux and macOS and checks `clang-format`. A maintainer
-   reviews it; merges are squashed, so the `d1` series stays one commit per fix.
+3. CI builds every pull request that changes `emulator/` on Windows and Linux (macOS after the merge) and checks `clang-format`. A maintainer
+   reviews it; merges are squashed, so each fix stays one commit.
 
 Rendering, stability and performance problems that also happen on upstream shadPS4 belong
 [upstream](https://github.com/shadps4-emu/shadPS4), and fixes that aren't Destiny-specific are worth

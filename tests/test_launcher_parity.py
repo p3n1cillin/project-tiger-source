@@ -181,6 +181,22 @@ class Parity(unittest.TestCase):
         self.assertTrue(enum_errors(args[0].replace('["", "contained", "lab"]', '["", "contained", "lab", "fixture-only"]'), *args[1:]))
         self.assertTrue(enum_errors(*args[:2], args[2].replace("D1_LINUX_NET:-auto", "D1_FIXTURE_NET:-auto"), args[3]))
 
+    def test_start_over_offers_the_same_guardians_everywhere(self):
+        import re as _re
+        bridge = _re.search(r'^GUARDIANS = \((.*?)\)', read("linux/d1_ui_bridge.py"), _re.M)[1]
+        unix = set(_re.findall(r'"([^"]+)"', bridge))
+        self.assertEqual(unix, {"this-pc", "ours", "test"})
+        cpp = read("tools/launcher/src/ui_bridge.cpp")
+        self.assertEqual(set(_re.findall(r'to != "([^"]+)"', cpp)), unix, "Windows")
+        ts = _re.search(r'export type GuardianServer = (.*?);', read("tools/launcher/ui/src/bridge/messages.ts"))[1]
+        self.assertEqual(set(_re.findall(r'"([^"]+)"', ts)), unix, "the Servers page")
+        page = read("tools/launcher/ui/src/screens/ServersScreen.tsx")
+        self.assertEqual(set(_re.findall(r'\{ value: "([^"]+)", label: "My Guardian', page)), unix)
+        qt = read("linux/d1-launcher.py").split("def fill_guardian_choice", 1)[1].split("def ", 1)[0]
+        self.assertEqual(set(_re.findall(r'\("([\w-]+)", "[^"]+"\)', qt)), unix, "the Linux and macOS settings window")
+        imgui = read("tools/launcher/src/destiny_settings.cpp")
+        self.assertEqual(len(_re.findall(r'offer\("##startover', imgui)), len(unix), "the Windows settings screen")
+
     def test_shared_actions_and_options(self):
         src = read("linux/d1_ui_bridge.py")
         unix = unix_contract(src)

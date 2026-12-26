@@ -130,7 +130,7 @@ const github=(env,path)=>githubFetch(env,'/repos/'+GITHUB_OWNER+'/'+path);
 const feedCommits=async since=>{try{const body=await githubFetch(null,'https://github.com/'+GITHUB_OWNER+'/project-tiger-source/commits.atom',{text:true});if(body===null)return {count:0};const entries=[...body.matchAll(/<entry>[\s\S]*?<updated>([^<]+)<\/updated>/g)],count=entries.filter(m=>new Date(m[1]).toISOString()>=since).length;return {count,more:count>=20&&count===entries.length};}catch{return {count:0};}};
 async function digest(env,now=new Date()){
  const since=new Date(now.getTime()-7*86400000).toISOString();
- const [commits,...lists]=await Promise.all([github(env,'project-tiger-source/commits?per_page=100&since='+since),github(env,'project-tiger-source/issues?state=open&per_page=50'),github(env,'project-tiger-shadps4/issues?state=open&per_page=50')]);
+ const [commits,...lists]=await Promise.all([github(env,'project-tiger-source/commits?per_page=100&since='+since),github(env,'project-tiger-source/issues?state=open&per_page=50')]);
  const issues=lists.flatMap(l=>Array.isArray(l)?l:[]).filter(i=>!i.pull_request&&i.labels?.some(l=>['help wanted','good first issue'].includes(l.name))).map(i=>({title:String(i.title),url:String(i.html_url)}));
  const blogs=(await blogRecords(env)).map(r=>r.blog);
  return weeklyDigest({blogs,top:await topGainer(env),mission:await readRegisterCounts(env),...(Array.isArray(commits)?{commits:commits.length,commitsMore:commits.length>=100}:await feedCommits(since).then(f=>({commits:f.count,commitsMore:f.more}))),issues,issuesKnown:lists.every(Array.isArray),videos:await channelFeed(env),now,origin});

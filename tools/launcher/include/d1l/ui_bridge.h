@@ -58,6 +58,7 @@ struct BridgeAction {
     Servers servers = Servers::Hosted;  // SetServers
     std::string name;    // RenameGuardian: a valid Guardian name. Friends (not refresh): a valid Guardian name (accountNameOk)
     std::string key;     // SaveKey: the text as pasted, not checked yet; a secret (wipe it after use, never log it)
+    std::string server;  // StartOver: "this-pc", "ours" or "test"
     std::map<std::string, std::string> keys;  // SaveKeys: action id -> key name, one for every action, each a bindableKey
     std::string error;   // non-empty when Invalid; never the payload
 };
@@ -126,6 +127,7 @@ struct ServersSnapshot {
     Servers servers = Servers::Hosted;
     bool keySaved = false;
     std::string thisPcWhy, guardian, renameWhy, notice, error;
+    std::string resetWhy{};  // why a Guardian cannot be started over now; "" when it can
 };
 std::string encodeServersMessage(const ServersSnapshot& s);
 

@@ -31,14 +31,13 @@ checks them on an Intel runner too.
 
 ## Dispatching the workflow
 
-1. The emulator side first: the release's emulator commit needs a `d1-<sha7>` (old fork) or `emulator-<sha7>` release with
-   `shadps4-d1-macos.zip` (beside `shadps4-d1-linux-appimage.zip`). `emulator.yml` publishes the latter; the variable
-   `EMULATOR_REPO` chooses ([docs/RELEASING.md](../docs/RELEASING.md#where-the-emulator-builds-come-from)).
+1. The emulator side first: the release's emulator commit needs an `emulator-<sha7>` release (or be what `emulator-latest`
+   was built from) with `shadps4-d1-macos.zip` (beside `shadps4-d1-linux-appimage.zip`). `emulator.yml` publishes them
+   ([docs/RELEASING.md](../docs/RELEASING.md#where-the-emulator-builds-come-from)).
    The zip holds `shadps4`, `libvulkan.dylib`, `libvulkan_kosmickrisp.dylib` and `kosmickrisp_mesa_icd.json` (at its root or in one folder).
 2. Actions > macos-release > Run workflow:
    - `release_tag`: the source release whose Windows zip is the base, e.g. `v0.1.12`
-   - `emulator_repo`: empty (the variable `EMULATOR_REPO`, else the old fork)
-   - `emulator_tag`: empty (`<prefix>-<sha7>` of the base's emulator commit, else `<prefix>-latest` while it is still that commit; `<prefix>` is `emulator` for this repository's builds, else `d1`), or an explicit tag
+   - `emulator_tag`: empty (`emulator-<sha7>` of the base's emulator commit, else `emulator-latest` while it is still that commit), or an explicit tag
    - `upload`: true to attach `ProjectTiger-macos-<version>.zip` and `SHA256SUMS-macos.txt` to the source release (only the last job can write)
 3. The run fails if the emulator release is not of the commit the base's `RELEASE.txt` names.
 
@@ -47,7 +46,7 @@ Jobs: `macos-servers-build` (macos-26 for arm64 and macos-15-intel for x86_64, c
 assembles with `make-macos-release.sh` from the commit the run started on, so an older base still gets the current `macos/` files),
 `macos-smoke` (macos-26 and macos-15-intel, unpacks the zip, checks checksums, architectures and `--help` of the servers), `attach`.
 
-By hand: `macos/make-macos-release.sh --base ProjectTiger-tester-X.zip --servers <dir with the 6 universal servers> --emulator <unpacked emulator zip> --emulator-commit <fork commit> --out ProjectTiger-macos-X.zip`
+By hand: `macos/make-macos-release.sh --base ProjectTiger-tester-X.zip --servers <dir with the 6 universal servers> --emulator <unpacked emulator zip> --emulator-commit <emulator commit> --out ProjectTiger-macos-X.zip`
 (needs GNU `sort -z`, `zip` and `unzip`; `--allow-missing` builds a layout-only skeleton, never publish it).
 
 ## Known limits

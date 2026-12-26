@@ -690,7 +690,7 @@ if ($statusFilePath) { $extra += "D1_DISCORD_STATUS_FILE=$statusFilePath" }
 if ($missionTower) { $extra += 'D1_AH_HOLD_STEPS_IN_SLICE_LOAD=1' }   # as the hosted tower session (#625)
 # #966 D1_LAUNCHER_MISSION_GEAR=1 (off by default): a picked mission's shared Guardian wears a full set (special, heavy, artifact, the
 # Khvostov, armour, class item, Ghost) at the tutorial fixtures' Light (385), with the tutorial's own
-# progress flags. Our servers do the same through the flag file mission-gear.on (ps4/hosting/d1-set-run). Here it applies to local servers
+# progress flags. Our servers do the same by default (mission-gear.off there, ps4/hosting/d1-set-run). Here it applies to local servers
 # that play a pick (-Activity above 0), which this script refuses today (hosted servers only, above): the lines are ready for the
 # day This PC can start one. Fixtures: tools/ps4_setup/d1-mission-gear.py. A plain Mission 1 never takes it.
 if ($own['D1_LAUNCHER_MISSION_GEAR'] -and $own['D1_LAUNCHER_MISSION_GEAR'] -ne '0' -and $Activity -gt 0 -and -not $Hosted) {
