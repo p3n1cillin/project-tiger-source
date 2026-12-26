@@ -10,6 +10,7 @@ What these protect (audit findings H2, H4, M1, M7 --locked, M17):
 
 The checks read the workflow text, so they need no PyYAML and cannot skip on CI. When PyYAML is importable the files are
 also parsed. The ci-gate script is run under bash with a stub `gh` (skipped only where bash is missing, never on Linux CI)."""
+import json
 import os
 import re
 import shutil
@@ -454,25 +455,10 @@ class EmulatorNeverStale(unittest.TestCase):
                 self.assertEqual(r.returncode, int(fails), r.stdout + r.stderr)
                 self.assertEqual("run emulator.yml on main" in r.stdout, fails)
 
-    @unittest.skipUnless(find_bash(), "needs bash")
-    def test_the_hourly_run_builds_only_a_difference(self):
-        script = step_script(job_block(self.EMU, "get-info"), "Is there anything to build", indent=8)
-        for event, released, differs, build in (("schedule", True, False, "false"), ("schedule", True, True, "true"),
-                                                ("schedule", False, False, "true"), ("push", True, False, "true")):
-            stubs = (f'gh() {{ {"echo abc" if released else "return 1"}; }}\n'
-                     f'git() {{ [ "$1" = diff ] && return {int(differs)}; return 0; }}\n')
-            with self.subTest(event=event, released=released, differs=differs):
-                r, out = self.run_bash(script, stubs, dict(EVENT=event))
-                self.assertEqual(r.returncode, 0, r.stderr)
-                self.assertEqual(out.strip(), f"build={build}")
-
-    def test_every_build_waits_for_that_answer_and_main_builds_one_at_a_time(self):
-        self.assertRegex(self.EMU, r"(?m)^  schedule:\n    - cron: '\d+ \* \* \* \*'$")
-        self.assertIn("  group: emulator-${{ github.ref }}\n", self.EMU)
-        for job in ("reuse", "test", "windows-sdl", "macos-sdl", "linux-sdl", "linux-sdl-gcc"):
-            block = job_block(self.EMU, job)
-            self.assertIn("needs: get-info", block, job)
-            self.assertIn("needs.get-info.outputs.build == 'true'", block, job)
+    def test_a_hand_merge_of_an_emulator_change_builds_it(self):
+        push = self.EMU[self.EMU.index("  push:\n"):self.EMU.index("  pull_request:\n")]
+        self.assertIn("branches: [main]", push)
+        self.assertIn("paths: ['emulator/**', '.gitmodules', '.github/workflows/emulator.yml']", push)
 
     @unittest.skipUnless(shutil.which("node"), "needs node")
     def test_auto_merge_is_never_on_for_an_emulator_change(self):
@@ -498,7 +484,41 @@ class EmulatorNeverStale(unittest.TestCase):
                                    capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertEqual(r.stdout.strip(), calls)
-        self.assertIn(r"emulator\/|\.gitmodules$", github_script(WF / "sweep.yml"))
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_sweep_leaves_an_approved_emulator_change_for_a_hand_merge(self):
+        harness = """
+          const files = JSON.parse(process.argv[1]);
+          const calls = [];
+          const pr = { number: 1, node_id: 'n', title: 't', draft: false, auto_merge: null, labels: [], user: { login: 'c' },
+            head: { sha: 's', label: 'c:b' } };
+          const lists = { pulls: [pr], reviews: [{ user: { login: 'o' }, state: 'APPROVED', commit_id: 's' }], files, none: [] };
+          const github = {
+            request: async () => ({ data: [] }),
+            paginate: async (name) => lists[name],
+            graphql: async () => calls.push('auto'),
+            rest: {
+              pulls: { list: 'pulls', listReviews: 'reviews', listFiles: 'files', get: async () => ({ data: { mergeable_state: 'clean' } }),
+                merge: async () => calls.push('merge') },
+              issues: { listComments: 'none', addLabels: async (a) => calls.push(...a.labels), removeLabel: async () => {} },
+              checks: { listForRef: 'none' },
+              actions: { listWorkflowRunsForRepo: async () => ({ data: { total_count: 0, workflow_runs: [] } }) },
+            },
+          };
+          const context = { repo: { owner: 'o', repo: 'r' } };
+          const core = { info() {}, warning: (m) => calls.push(m) };
+          (async () => {
+          SCRIPT
+          })().then(() => console.log(JSON.stringify(calls)));
+        """.replace("SCRIPT", github_script(WF / "sweep.yml"))
+        held, merged = '["approved","maintainer merge"]', '["approved","merge"]'
+        for files, calls in (([{"filename": "docs/a.md"}], merged), ([{"filename": "emulator/a.cpp"}], held),
+                             ([{"filename": "docs/a.cpp", "previous_filename": "emulator/a.cpp"}], held)):
+            with self.subTest(files=files):
+                r = subprocess.run(["node", "-e", harness, "--", json.dumps(files)], capture_output=True, text=True, timeout=30,
+                                   stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout.strip(), calls)
 
 
 class Locked(unittest.TestCase):

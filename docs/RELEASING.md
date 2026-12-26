@@ -51,9 +51,8 @@ The emulator's source is [`emulator/`](../emulator/). `.github/workflows/emulato
 pre-releases `emulator-latest` and `emulator-<sha7>` with the same asset names as the old fork's `d1-latest`. They are never
 marked Latest and are not player releases. It keeps the newest five `emulator-<sha7>` and every one a `vX.Y.Z` release names.
 A merge made by another workflow (auto-merge) starts no push run, so pull requests that touch `emulator/`, `.gitmodules` or
-`emulator.yml` are merged by hand once green (the emulator build is not a required check). An hourly run of `emulator.yml`
-builds `main` when `emulator/` differs from what `emulator-latest` was built from. With the switch on, `rolling-release`
-fails until `emulator-latest` is up to date.
+`emulator.yml` are merged by hand once green (the emulator build is not a required check). With the switch on,
+`rolling-release` fails until `emulator-latest` is up to date.
 
 One switch says where `rolling-release`, `linux-release` and `macos-release` take the emulator from: the repository's Actions
 variable `EMULATOR_REPO`.

@@ -105,11 +105,11 @@ if ($TestPythonSha256) {
 $PythonRequired ='python.exe', 'pythonw.exe', 'LICENSE.txt'
 $PwshRequired = 'pwsh.exe', 'LICENSE.txt', 'ThirdPartyNotices.txt'
 $ServerExes = 'd1-responder.exe', 'd1-activity-host.exe', 'shadnet-server.exe', 'd1-oracle.exe', 'd1-pkg.exe', 'd1-relay.exe'
-$Licence = 'Licence: GPL-2.0-or-later. The source for everything in this zip is in this zip (the repository snapshot) and at https://github.com/p3n1cillin/project-tiger-source ; the emulator is https://github.com/p3n1cillin/project-tiger-shadps4 (branch d1), whose history is also kept in the first repository under refs/archive/emulator/.'
+$Licence = 'Licence: GPL-2.0-or-later. The source for everything in this zip is in this zip (the repository snapshot) and at https://github.com/p3n1cillin/project-tiger-source ; the emulator is https://github.com/p3n1cillin/project-tiger-shadps4 (branch d1).'
 $EmulatorLabel = 'project-tiger-shadps4, branch d1'
 if ($EmulatorInRepo) {
     $EmulatorLabel = 'project-tiger-source, emulator/'
-    $Licence = $Licence -replace '; the emulator is .*$', "; the emulator's source is https://github.com/p3n1cillin/project-tiger-source/tree/$ForkCommit/emulator (the emulator/ folder at that commit)."
+    $Licence = $Licence -replace '; the emulator is .*$', "; the emulator's source is https://github.com/p3n1cillin/project-tiger-source/tree/$ForkCommit/emulator (the emulator/ folder at that commit); the history of the earlier fork is in that repository under refs/archive/emulator/."
 }
 # Names that must never ship, matched on the file name or a folder name of the relative path.
 $ForbiddenName = '(?i)\.(pkg|pcap|pcapng|rif|pfs|key|pem|pfx|p12)$|^eboot(\.[^/]*)?$|^config\.json$|^param\.sfo$|\.(elf|self|sprx|sdat|edat|rap|dmp|cap|har)$'

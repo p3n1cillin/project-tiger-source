@@ -135,7 +135,7 @@ jobs:
               if (last.commit_id !== pr.head.sha) { await setState(pr, 'needs review'); continue; }
               const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 });
               if (labels.has('do not merge')) { await setState(pr, 'approved'); continue; }
-              if (files.some((f) => /^(\.github\/|emulator\/|\.gitmodules$)/.test(f.filename))) { await setState(pr, 'approved', ['maintainer merge']); continue; }
+              if (files.flatMap((f) => [f.filename, f.previous_filename || '']).some((n) => /^(\.github\/|emulator\/|\.gitmodules$)/.test(n))) { await setState(pr, 'approved', ['maintainer merge']); continue; }
               await setState(pr, 'approved');
               if (pr.auto_merge) continue;
               // GitHub only accepts auto-merge while a PR is still waiting on checks; one that is already green
