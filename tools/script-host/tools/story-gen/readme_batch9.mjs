@@ -246,7 +246,7 @@ const WOLVES = {
   openList: "Open: the slice each objective is first served in outside slice 128; what the spear captain's squad is; the conditions of every trigger; the squads no run of the capture shows change; the cinematics.",
   notWritten: [
     "The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them, the headlands and warp ruins volumes.",
-    "The bridge bundle's dreg squads and captain squad, the finale objective, the six vex security prefabs (destruct objects, sounds, hop-ons and filters), the damage hop-on, the two filters, the main trigger and volume and the kill volumes.",
+    "The bridge bundle's dreg squads and captain squad, the finale objective, the hop-ons and filters of the six vex security prefabs (the Oracles; their objects and sounds are written, one at a time in one recording's order and nothing waits on them), the damage hop-on, the two filters, the main trigger and volume and the kill volumes.",
     "The Oracle navigation points and the fallback monitor and volume of the bridge phase.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,

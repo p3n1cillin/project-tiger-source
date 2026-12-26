@@ -2165,7 +2165,7 @@ quest_safari	f300fb1f	vex_security_fa._sound	start	objective_done	phase_raid_bri
 quest_safari	f300fb1f	vex_security_fa._sound	stop	placed	sq_or_1_guard_b	0.0	1	ends by itself
 quest_safari	f300fb1f	vex_security_mi._sound	start	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	2.8	1	cued by an objective's count: which count is not recorded
 quest_safari	f300fb1f	vex_security_mi._sound	stop	fallen	sq_or_3_guard_b	0.8	1	ends by itself
-quest_safari	f300fb1f	vex_security_re._sound	start	fallen	sq_or_1_guard_a	0.8	1	-
+quest_safari	f300fb1f	vex_security_re._sound	start	fallen	sq_or_1_guard_a	0.8	1	our scripts name it: left to them
 quest_safari	f300fb1f	vex_security_re._sound	stop	fallen	sq_or_2_guard_a	0.0	1	ends by itself
 quest_safari	f300fb1f	vex_security_so._sound	start	objcount	phase_raid_bridge.kill_captain_generic_objective._player_objective	2.4	1	cued by an objective's count: which count is not recorded
 quest_safari	f300fb1f	vex_security_so._sound	stop	after	oracle_last_dialog	0.3	1	ends by itself

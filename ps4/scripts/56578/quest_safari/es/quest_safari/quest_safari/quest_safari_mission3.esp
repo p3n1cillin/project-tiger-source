@@ -10,8 +10,9 @@
 # (ours: a hosted run on 21 Dec reported the vault trigger and never the bridge's trough trigger,
 # so the trigger alone stalled the phase)). The bridge bundle's intro table (bundle_f300fb1f) is
 # started first: it places the ambush a second after the outer volume is crossed. The kill-captain
-# objective runs the guard table: the oracle nodes are not written, so the objective is done once
-# the guards are dead (ours), and the captains are the next phase's.
+# objective runs the guard table and shows the six Oracles beside it; what the Oracles decide is
+# not shown, so the objective is done once the guards are dead (ours), and the captains are the
+# next phase's.
 
 quest_safari_goto_nav vault_trigger_volume_objective
 quest_safari_goto_nav trough_trigger_volume_objective

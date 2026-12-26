@@ -11,10 +11,10 @@
 # captain with the second, the intro captain with the third; and the second squads of the intro,
 # left and right captains; and the outer trigger with its volume (pt_outer), declared and not
 # waited on (what it gates is not observed). Which objective each belongs to is ours. Not written:
-# the dreg squads and the captain squad, the finale objective, the six vex security prefabs
-# (destruct objects, sounds, hop-ons and filters), the damage hop-on, the two filters, the main
-# trigger and the kill volumes, the prefabs' objectives and monitors: one run of the live capture
-# does not show them change and what places them is not in the rows.
+# the dreg squads and the captain squad, the finale objective, the tier hop-ons and filters of the
+# six vex security prefabs (the Oracles; their objects and sounds are written), the damage hop-on,
+# the two filters, the main trigger and the kill volumes, the prefabs' objectives and monitors:
+# one run of the live capture does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xf300fb1f)
 bool intro_cleared = false
@@ -45,6 +45,12 @@ squad sq_cap_add_3_b
 squad sq_cap_add_1_rush
 squad sq_cap_add_2_rush
 squad sq_cap_add_3_rush
+quest_safari_oracle vex_security_fa
+quest_safari_oracle vex_security_re
+quest_safari_oracle vex_security_do
+quest_safari_oracle vex_security_mi
+quest_safari_oracle vex_security_ti
+quest_safari_oracle vex_security_so
 quest_safari_prefab6 enc_intro_wave
 quest_safari_prefab2 enc_intro_snipe
 quest_safari_squadwait cw_0
@@ -62,7 +68,6 @@ quest_safari_squadwait cw_11
 quest_safari_squadwait cw_12
 quest_safari_squadwait cw_13
 quest_safari_squadwait cw_14
-quest_safari_rec_vex_security_re vex_security_re  # recorded sequences
 
 # The wait on a squad (ours, see quest_safari_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -229,6 +234,7 @@ def is_intro_cleared():
 
 def begin_oracles():
     begin_oracles_0.wake()
+    begin_oracles_1.wake()
 
 script begin_oracles_0():
     sq_or_1_guard_a.set_objective(main_objective)
@@ -265,6 +271,26 @@ script begin_oracles_0():
     sq_or_3_guard_b.place()
     sleep_until(squads_dead([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a], []))
     oracles_cleared = true
+
+script begin_oracles_1():
+    sleep(5)
+    vex_security_fa.appear()
+    sleep_until(not vex_security_fa.standing)
+    sleep(3)
+    vex_security_re.appear()
+    sleep_until(not vex_security_re.standing)
+    sleep(3)
+    vex_security_do.appear()
+    sleep_until(not vex_security_do.standing)
+    sleep(3)
+    vex_security_mi.appear()
+    sleep_until(not vex_security_mi.standing)
+    sleep(3)
+    vex_security_ti.appear()
+    sleep_until(not vex_security_ti.standing)
+    sleep(3)
+    vex_security_so.appear()
+    sleep_until(not vex_security_so.standing)
 
 def is_oracles_cleared():
     return oracles_cleared
@@ -342,12 +368,3 @@ def is_captains_cleared():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_or_1_guard_a.area_entered()
-
-# recorded sequences (tools/strike-gen/sequences.tsv)
-@startup()
-script seq_cue_1():
-    sleep_until(sq_or_1_guard_a.was_reported_alive())
-    sleep_until(sq_or_1_guard_a.alive_count() == 0)
-    sleep(0.8)
-    vex_security_re._sound.cue_start()
-# end of recorded sequences

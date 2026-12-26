@@ -304,11 +304,11 @@ export function applyArrival(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
       const lines = main.split("\n");
       let first = true;
       for (const wait of waits) {
-        const at = lines.flatMap((l, k) => (l.trim().startsWith("sleep_until(") && l.includes(wait) ? [k] : []));
+        const at = lines.flatMap((l, k) => (/^sleep_until(_timeout)?\(/.test(l.trim()) && l.includes(wait) ? [k] : []));
         if (!at.length) throw new Error(`${world} phase ${phase}: no wait with ${wait}`);
         for (const k of at) {
           const [code, ...note] = lines[k].split("  #");
-          if (!code.includes(`${enc}.${method}()`)) lines[k] = [code.trimEnd().replace(/\)$/, ` or ${enc}.${method}())`), ...note].join("  #");
+          if (!code.includes(`${enc}.${method}()`)) lines[k] = [code.trimEnd().replace(/(, [\d.]+)?\)$/, (_, limit = "") => ` or ${enc}.${method}()${limit})`), ...note].join("  #");
         }
         if (first && !lines.some((l) => l.trim() === why)) lines.splice(at[0], 0, /^\s*/.exec(lines[at[0]])[0] + why);
         first = false;
