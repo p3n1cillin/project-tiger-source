@@ -11,7 +11,7 @@ import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { hung, parseLog, stateAt } from "../src/sandbox_back.mjs";
 import { exitCode, jobsOf } from "../tools/sandbox-cli.mjs";
-import { checkWorld, fromBox, scriptLines, scriptName, timerSteps, waitedNeverPlaced } from "../src/sandbox_check.mjs";
+import { checkWorld, fromBox, scriptLines, scriptName, membersNeverPlaced, timerSteps, waitedNeverPlaced } from "../src/sandbox_check.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578/", import.meta.url));
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
@@ -101,6 +101,18 @@ test("scripts that do not compile are listed even when nothing can be simulated"
   const out = await checkWorld({ world: "strike_vampire", scripts: join(SCRIPTS, "strike_vampire"), api, open });
   assert.ok(out.problems.some((p) => p.kind === "compile"));
   assert.match(out.skipped[0], /no content export/);
+});
+
+test("a wait on a member whose group no script places is found, and no world has one now", () => {
+  const worlds = readdirSync(SCRIPTS, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(SCRIPTS, e.name, "es"))).map((e) => e.name);
+  for (const world of worlds) assert.deepEqual(membersNeverPlaced(scriptLines(join(SCRIPTS, world), world).files), [], world);
+  const files = scriptLines(join(SCRIPTS, "strike_vampire"), "strike_vampire").files;
+  const without = files.map((f) => ({ ...f, lines: f.lines.map((l) => l.replace("place_squads([sq_tank, sq_tank_drop]", "place_squads([sq_tank_drop]")) }));
+  assert.deepEqual(membersNeverPlaced(without).map((n) => [n.name, n.squad]), [["sq_tank__pilot", "sq_tank"]]);
+  const pilot = [{ file: "a.es", lines: ["squad_member sq_ship__pilot", "def ship_in(p):", "    p.place()", "script s():", "    ship_in(sq_ship__pilot)", "    sleep_until(not sq_ship__pilot.is_alive())"] }];
+  assert.deepEqual(membersNeverPlaced(pilot), []);
+  assert.deepEqual(waitedNeverPlaced([{ file: "a.es", lines: ["squad sq_ship", ...pilot[0].lines, "    sleep_until(ship_gone(sq_ship))"] }]), []);
+  for (const world of worlds) assert.deepEqual(waitedNeverPlaced(scriptLines(join(SCRIPTS, world), world).files), [], world);
 });
 
 const LOG = (seconds, text) => `2026-01-01T00:${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}.000000Z  INFO x: ${text}`;
