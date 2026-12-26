@@ -28,7 +28,7 @@ const DECLARATION = /^((?:static\s+)?[\w<>, ]+?)\s+(\w+)(?:\s*=.*|\s+bind\(.*\))
 const BLOCK = /^(?:script|def)\s+(\w+)\s*\(/;
 
 // Top-level declarations of a script file: name -> type.
-function declarations(text) {
+export function declarations(text) {
   const out = new Map();
   for (const line of text.split(/\r?\n/)) {
     const m = !/^(\s|#|@|script\b|def\b)/.test(line) && DECLARATION.exec(line);
@@ -291,13 +291,12 @@ function rootText(info, draft) {
   }).join("\n");
 }
 
-// Writes the draft's scripts to <outDir>/es; the answer says which phases differ from the original.
-export function compile(draft, worldDir, outDir) {
+// The scripts the draft changes, [{ path, text }], and which phases differ from the original.
+export function changedFiles(draft, worldDir) {
   const info = readWorld(worldDir, draft.world);
   checkShape(draft, info);
-  rmSync(join(outDir, "es"), { recursive: true, force: true });
-  cpSync(join(worldDir, "es"), join(outDir, "es"), { recursive: true });
   const changed = [];
+  const files = [];
   for (const p of draft.phases) {
     const original = info.phases.find((x) => x.phase === p.phase);
     if (!p.steps.some((s) => !s.off)) continue;
@@ -307,12 +306,21 @@ export function compile(draft, worldDir, outDir) {
     }
     const text = phaseText(original, p.steps);
     if (text === undefined) continue;
-    writeFileSync(join(outDir, original.file.path), text);
+    files.push({ path: original.file.path, text });
     changed.push(p.phase);
   }
   const root = rootText(info, draft);
-  if (root !== undefined) writeFileSync(join(outDir, info.root.path), root);
-  return { info, changed, reordered: root !== undefined };
+  if (root !== undefined) files.push({ path: info.root.path, text: root });
+  return { info, files, changed, reordered: root !== undefined };
+}
+
+// Writes the draft's scripts to <outDir>/es.
+export function compile(draft, worldDir, outDir) {
+  const result = changedFiles(draft, worldDir);
+  rmSync(join(outDir, "es"), { recursive: true, force: true });
+  cpSync(join(worldDir, "es"), join(outDir, "es"), { recursive: true });
+  for (const { path, text } of result.files) writeFileSync(join(outDir, path), text);
+  return result;
 }
 
 // ---- Warnings ----------------------------------------------------------------------------------------------------

@@ -137,6 +137,22 @@ node tools/script-host/tools/sandbox.mjs --world <world> --auto --json
 
 It prints one line per finding and a summary. `--from N` starts at step N, `--limit S` stops after S simulated seconds.
 
+**The same from the command line**, on a draft of your own, with undo, and the change as a patch against the world's
+scripts for whoever writes their generator (a generated script edited by hand is overwritten):
+
+```sh
+node tools/script-host/tools/sandbox-cli.mjs take --world <world> --draft <name>
+node tools/script-host/tools/sandbox-cli.mjs steps --draft <name>                 # step and item ids
+node tools/script-host/tools/sandbox-cli.mjs add --draft <name> --step s1 --place <group>    # or --create <object>
+node tools/script-host/tools/sandbox-cli.mjs move --draft <name> --item i3 --step s2 --at 0
+node tools/script-host/tools/sandbox-cli.mjs remove --draft <name> --item i3
+node tools/script-host/tools/sandbox-cli.mjs undo --draft <name>
+node tools/script-host/tools/sandbox-cli.mjs diff --draft <name> --out <file>
+```
+
+A move is a move in the script's order, within one phase: no script can set where a group or an object stands. A group
+that an encounter script places cannot be taken out on its own, only the call that starts the encounter.
+
 **Export as mod** writes `<user data>/ProjectTiger/mods/<name>/` (`mod.json` and the mission's scripts) for your own
 This PC or local Test server. To play it there, start the server with `D1_SCRIPTS_MOD=<that folder>` in its
 environment (mission scripts on, as for any scripted activity): the mod's world then runs the mod's scripts, every other

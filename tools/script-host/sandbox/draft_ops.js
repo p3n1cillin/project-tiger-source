@@ -207,6 +207,15 @@ export const moveItem = (draft, id, by) => change(draft, (d) => {
   items.splice(i + by, 0, moved);
 });
 
+// Item `id` to step `to` of the same phase, before its item `index` (at the end without one).
+export const moveItemTo = (draft, id, to, index) => change(draft, (d) => {
+  const [items, i] = itemAt(d, id);
+  const target = locate(d, to);
+  if (!d.phases[target.pi].steps.some((s) => s.items === items)) throw new Error("an item stays in its phase: what it names is that phase's");
+  const [moved] = items.splice(i, 1);
+  target.step.items.splice(index ?? target.step.items.length, 0, moved);
+});
+
 export const rename = (draft, id, title) => change(draft, (d) => {
   locate(d, id).step.title = String(title).slice(0, 60);
 });
