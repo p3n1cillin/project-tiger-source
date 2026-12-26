@@ -3064,12 +3064,39 @@ fn fill_empty_weapon_tables(peer_obj: &mut [u8]) -> usize {
     n
 }
 
+/// Give each held entry of an equipment list whose dye block was never written (all zero, which the game
+/// draws without colours; the seed cards are so) its item's default dyes from the committed table, the
+/// shader in entry 13 over the armour (entries 1-5). A written block stays.
+fn fill_unwritten_dyes(list: &mut [u8]) {
+    let shader_at = 64 * SHADER_ENTRY + 8;
+    let shader = list.get(shader_at..shader_at + 2)
+        .and_then(|c| fixture_default_dyes(u16::from_le_bytes([c[0], c[1]])))
+        .unwrap_or_default();
+    for (i, entry) in list.chunks_exact_mut(64).enumerate() {
+        if entry[..8] == [0; 8] || entry[EQUIPMENT_DYES_AT..EQUIPMENT_DYES_AT + 4 * DYE_SLOTS].iter().any(|b| *b != 0) {
+            continue;
+        }
+        let content = u16::from_le_bytes([entry[8], entry[9]]);
+        let Some(mut dyes) = fixture_default_dyes(content) else { continue };
+        if (1..=5).contains(&i) {
+            let mut over = shader.clone();
+            over.retain(|d| !dye_locked(content, d.0));
+            dyes = shader_over(&dyes, &over);
+        }
+        write_entry_dyes(entry, &dyes);
+    }
+}
+
 /// The weapon stat tables of a peer view (`shift` 0) or character object (`shift`
 /// `CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT`) made ready to send: each never-written one filled
-/// ([`fill_empty_weapon_tables`]) and each held weapon's Attack set from `attacks`. Returns how many
+/// ([`fill_empty_weapon_tables`]) and each held weapon's Attack set from `attacks`; never-written dyes
+/// are filled too ([`fill_unwritten_dyes`]). Returns how many
 /// were filled.
 fn finish_weapon_tables(obj: &mut [u8], shift: usize, attacks: &std::collections::HashMap<u64, u32>) -> usize {
     let Some(view) = obj.get_mut(shift..) else { return 0 };
+    if let Some(list) = view.get_mut(PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES) {
+        fill_unwritten_dyes(list);
+    }
     let filled = fill_empty_weapon_tables(view);
     for (slot, &t) in PEER_WEAPON_TABLES.iter().enumerate() {
         let e = PEER_EQUIPMENT_AT + PEER_EQUIPMENT_STRIDE * (6 + slot);
@@ -5220,6 +5247,10 @@ pub fn apply_kit_to_card(card: &mut [u8], class: u8, wants: &[(u8, u16)]) -> Vec
         }
         entry[8..10].copy_from_slice(&content.to_le_bytes());
         entry[0x0C..0x0E].copy_from_slice(&arrangement.to_le_bytes());
+        // The new item's own colours, not the replaced one's.
+        if let Some(dyes) = fixture_default_dyes(content) {
+            write_entry_dyes(entry, &dyes);
+        }
         events.push(format!("card gear: entry {ordinal} {was} -> {content} (arrangement {arrangement})"));
     }
     events
@@ -9719,7 +9750,8 @@ mod tests {
         want0[0x30..0x34].copy_from_slice(&1u32.to_le_bytes());
         want0[0x38..0x3C].copy_from_slice(&1f32.to_le_bytes());
         assert!(fill_vehicle_object(&mut want0), "the fixture's vehicle names the Ghost");
-        assert_eq!(after0, want0, "peer: only the level words and the vehicle's object change");
+        fill_unwritten_dyes(&mut want0[PEER_EQUIPMENT_AT..PEER_EQUIPMENT_AT + EQUIPMENT_BYTES]);
+        assert_eq!(after0, want0, "peer: only the level words, the vehicle's object and the unwritten dyes change");
         let mut want2 = before2.clone();
         want2[0x10..0x14].copy_from_slice(&1u32.to_le_bytes());
         assert_eq!(after2, want2, "roster card: only the level word changes");
@@ -12904,6 +12936,47 @@ content_index	stats
         assert_eq!(peer_equipped_entry(1), Some((instance, was)), "the unequipped helmet was not written");
         take_loadout_push();
         TEST_STORE.with(|t| t.set(None));
+    }
+
+    /// The seed cards' dye blocks are all zero: the card is sent with the items' own colours.
+    #[test]
+    fn a_card_is_sent_with_dyes_on_every_held_entry() {
+        let mut card = vec![0u8; 0xA48];
+        let entry = |i: usize| PEER_EQUIPMENT_AT + 64 * i;
+        // helmet, primary weapon, an entry dyed before, and one with no instance
+        for (i, soid, content) in [(1usize, 1u64, 6514u16), (6, 2, 5043), (2, 3, 5942), (3, 0, 3886)] {
+            card[entry(i)..entry(i) + 8].copy_from_slice(&soid.to_le_bytes());
+            card[entry(i) + 8..entry(i) + 10].copy_from_slice(&content.to_le_bytes());
+        }
+        write_entry_dyes(&mut card[entry(2)..entry(2) + 64], &[(0, 42)]);
+        card[entry(SHADER_ENTRY) + 8..entry(SHADER_ENTRY) + 10].copy_from_slice(&0xFFFFu16.to_le_bytes());
+        finish_weapon_tables(&mut card, 0, &Default::default());
+        let dyes = |card: &[u8], i: usize| entry_dyes_block(card, entry(i));
+        let written = |d: &[(u8, u16)]| {
+            let mut e = [0u8; 64];
+            write_entry_dyes(&mut e, d);
+            e[EQUIPMENT_DYES_AT..].to_vec()
+        };
+        assert_eq!(dyes(&card, 1), written(&[(0, 7917), (1, 7918), (2, 7919)]), "the helmet's own");
+        assert_eq!(dyes(&card, 6), written(&[(5, 8086), (6, 8087)]), "the weapon's own");
+        assert_eq!(dyes(&card, 2), written(&[(0, 42)]), "a written block stays");
+        assert_eq!(dyes(&card, 3), vec![0; 24], "no instance, no dyes");
+        // A shader (content 4 lists channels 2, 1, 0) goes over the armour, not the weapon.
+        let mut shaded = card.clone();
+        for i in [1usize, 6] {
+            shaded[entry(i) + EQUIPMENT_DYES_AT..entry(i) + 64].fill(0);
+        }
+        shaded[entry(SHADER_ENTRY)..entry(SHADER_ENTRY) + 8].copy_from_slice(&4u64.to_le_bytes());
+        shaded[entry(SHADER_ENTRY) + 8..entry(SHADER_ENTRY) + 10].copy_from_slice(&4u16.to_le_bytes());
+        finish_weapon_tables(&mut shaded, 0, &Default::default());
+        let over: Vec<(u8, u16)> = [(0u8, 7917u16), (1, 7918), (2, 7919)].iter()
+            .map(|&(ch, own)| (ch, if dye_locked(6514, ch) { own } else { u16::from(ch) })).collect();
+        assert_eq!(dyes(&shaded, 1), written(&over));
+        assert_eq!(dyes(&shaded, 6), written(&[(5, 8086), (6, 8087)]));
+    }
+
+    fn entry_dyes_block(card: &[u8], at: usize) -> Vec<u8> {
+        card[at + EQUIPMENT_DYES_AT..at + 64].to_vec()
     }
 
     /// #1391: a saved Hunter whose stored card is still the stand-in Titan's gets the Hunter's look,
