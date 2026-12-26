@@ -78,6 +78,30 @@ above** takes off roofs. The strip at the bottom is the mission as steps (**Go**
 the scripts wait for, findings and the timeline. The lists on the left have a button for everything that can be done by
 hand.
 
+## Problems, and the command line
+
+**Check this mission** under Problems lists what looks wrong: a step closed by a timer alone, a wait for a group no
+script places, a wait nothing ended, a squad sent without orders, a door left shut on the way, a marker far from the
+trigger the step waits on, a named boss alive twice, a mission that hangs after the party dies. Each entry names the
+file and line, **Show** goes to the spot, and each says how sure it is: `certain` (read from the script text), `seen`
+(happened in the simulation) or `maybe` (a limit of the simulation can cause it too). None is proof of anything in
+game, and several are things a mission does on purpose (a sniper who stays where it spawns). A second player who stays
+behind is not checked. **All missions** shows the list made by `check --all`.
+
+The same without the page, `--json` for other tools:
+
+```sh
+node tools/script-host/tools/sandbox-cli.mjs check --world <world>   # or --all
+node tools/script-host/tools/sandbox-cli.mjs play --world <world>
+node tools/script-host/tools/sandbox-cli.mjs back <activity-host.log> [--at <seconds>]
+```
+
+`check` needs your own content export (`D1_BUNDLES_DIR`) for the simulated runs and a map of the world for places;
+without them it reads the script text only. `back` reads a finished run's server log (your own, or one from a bug
+report): when each step ran, which groups had members alive, which areas and triggers were reported, and the longest
+quiet stretch with the waits in that step's script. The log does not say what a script was waiting for, or where the
+player stood.
+
 ## Take it apart, change it, test it
 
 **Take apart** makes a draft of the mission. Each of the game's phases starts as one step; click a step to see its

@@ -9,6 +9,7 @@ import { createView3d } from "./view3d.js";
 
 const view3d = createView3d($("view3d"), { drop: (key) => dropRow(key) });
 let loaded = null;
+let loading;
 
 const front = () => ($("view").value === "3d" && view3d ? view3d : map2d);
 app.redraw = () => front().draw();
@@ -165,7 +166,7 @@ new EventSource("/api/events").onmessage = (message) => {
     app.state = { rows: {}, phases: [], findings: [], timeline: [], ...event };
     if (id !== loaded && event.world) {
       loaded = id;
-      load();
+      loading = load();
     } else refresh();
     return;
   }
@@ -209,6 +210,41 @@ $("height").oninput = height;
 $("centre").onclick = () => (front() === view3d ? view3d.frame() : map2d.centre());
 $("makemap").onclick = makeMap;
 $("retry").onclick = () => api("/api/retry", {});
+
+// ---- Problems ---------------------------------------------------------------------------------------------------
+
+// Opens the problem's world if another is shown, then looks at the spot.
+async function showProblem(p) {
+  if (app.state.world !== p.world) {
+    $("world").value = p.world;
+    await api("/api/open", { world: p.world });
+    // Its state comes by the event stream; then its map is read.
+    for (let i = 0; i < 100 && app.state.world !== p.world; i++) await new Promise((done) => setTimeout(done, 100));
+    await loading;
+  }
+  if (p.key) app.select(p.key);
+  else if (p.at && front() === view3d) view3d.look(p.at);
+}
+
+async function problems(world) {
+  $("checknote").textContent = world ? "Running the mission twice in the simulation…" : "";
+  $("problems").replaceChildren();
+  const found = await api(world ? `/api/problems?world=${encodeURIComponent(world)}` : "/api/problems");
+  if (!found) {
+    $("checknote").textContent = world ? "" : "No list over all missions yet. Make it with: node tools/script-host/tools/sandbox-cli.mjs check --all";
+    return;
+  }
+  const worlds = found.worlds ?? [found];
+  const list = worlds.flatMap((w) => w.problems);
+  $("checknote").textContent = [`${list.length} listed`, ...(world ? found.skipped : []), ...found.notChecked ?? []].join("; ");
+  $("problems").replaceChildren(...list.slice(0, 500).map((p) => {
+    const button = el("button", { textContent: "Show", disabled: !p.key && !p.at });
+    button.onclick = () => showProblem(p);
+    return el("li", {}, button, ` ${p.sure}: ${p.text}`, el("small", { textContent: `${p.world} | ${p.file ? `${p.file}:${p.line}` : "no line"}` }));
+  }));
+}
+$("check").onclick = () => app.state.world && problems(app.state.world);
+$("checkall").onclick = () => problems();
 $("takeapart").onclick = async () => {
   const name = window.prompt("Name of the draft (a-z, 0-9, -)", `${app.state.world}-edit`.replaceAll("_", "-").slice(0, 32));
   if (!name || !(await takeApart(name))) return;

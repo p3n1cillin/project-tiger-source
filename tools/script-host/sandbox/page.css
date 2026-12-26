@@ -32,8 +32,8 @@ ul, ol { list-style: none; margin: 0; padding: 0; }
 h2 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
 h3 { font-size: 11px; text-transform: uppercase; color: var(--dim); margin: 8px 0 0; }
 h3 small { text-transform: none; font-weight: normal; }
-#waits li, #findings li, #timeline li { padding: 3px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-#waits small, #findings small { color: var(--dim); display: block; }
+#waits li, #findings li, #problems li, #timeline li { padding: 3px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#waits small, #findings small, #problems small { color: var(--dim); display: block; }
 .time { color: var(--dim); margin-right: 6px; }
 .bar label, .bar button { white-space: nowrap; }
 .stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }

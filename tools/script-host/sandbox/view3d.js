@@ -390,7 +390,9 @@ export function createView3d(host, { drop }) {
 
   // Orbit around what was picked.
   function focus(key) {
-    const at = place(key);
+    look(place(key));
+  }
+  function look(at) {
     if (at) {
       view.target.set(...at);
       if (view.mode !== "top") view.mode = "orbit";
@@ -429,5 +431,5 @@ export function createView3d(host, { drop }) {
     }));
   });
 
-  return { load, draw, frame, focus, setMode, cut, choose, areas, layered: () => level.children.length > 0 };
+  return { load, draw, frame, focus, look, setMode, cut, choose, areas, layered: () => level.children.length > 0 };
 }

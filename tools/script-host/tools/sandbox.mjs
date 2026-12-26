@@ -25,6 +25,7 @@ import { listRows, SimClient, walkMap } from "../src/sandbox_client.mjs";
 import {
   checkShape, compile, declarable, draftDir, exportMod, listDrafts, loadDraft, readWorld, saveDraft, takeApart, usesOf, warnings,
 } from "../src/sandbox_mission.mjs";
+import { NOT_CHECKED } from "../src/sandbox_check.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
@@ -253,6 +254,23 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
     send(state());
   }
 
+  // One world's problem list, from the command line tool in a process of its own: the page keeps answering.
+  const checking = new Map();
+  function problemsOf(name) {
+    worldDir(name);
+    if (!checking.has(name)) {
+      const args = [join(HERE, "sandbox-cli.mjs"), "check", "--world", name, "--maps", maps, "--json"];
+      checking.set(name, new Promise((done, failed) => execFile(process.execPath, args, { maxBuffer: 1 << 26, timeout: 10 * 60 * 1000 }, (error, out) => {
+        try {
+          done({ ...JSON.parse(out), notChecked: NOT_CHECKED });
+        } catch {
+          failed(new Error(`the check did not finish${error ? `: ${reason(error.message)}` : ""}`));
+        }
+      })).finally(() => checking.delete(name)));
+    }
+    return checking.get(name);
+  }
+
   // The world's map and level, made from the user's own game data by the two tools in tools/ps4_setup.
   const making = new Map(); // by world: a second open while it is being made waits for the first
   function makeMap(name) {
@@ -366,6 +384,13 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           return json(200, { runtime: Boolean(findBullshcript()), bundles: Boolean(process.env.D1_BUNDLES_DIR), geometry: existsSync(GEO_TOOL) ? `python ${relative(REPO, GEO_TOOL).replaceAll("\\", "/")} WORLD` : null, launcher: setup?.status() });
         }
         if (pathname === "/api/drafts") return json(200, listDrafts(data));
+        if (pathname === "/api/problems") {
+          const name = searchParams.get("world");
+          if (name) return json(200, await problemsOf(name));
+          // The list over all missions is made by `sandbox-cli.mjs check --all`.
+          const path = join(data, "problems.json");
+          return existsSync(path) ? reply(200, readFileSync(path)) : reply(204, "");
+        }
         if (pathname === "/api/mission") {
           const name = searchParams.get("draft");
           const draft = name ? loadDraft(data, name) : undefined;
