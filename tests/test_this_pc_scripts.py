@@ -99,7 +99,7 @@ class ThisPcScripts(unittest.TestCase):
         (self.run_dir / 'mission-scripts.env').write_text('old', encoding='utf-8')
         for prepare, why in ((broken, 'Your copy of the game is incomplete.'), (lambda *_: {**self.got, 'bundles': str(self.tmp / 'none')}, 'missing')):
             code, said, out = self.tool(prepare)
-            self.assertEqual(code, 1)
+            self.assertEqual(code, 3)
             self.assertRegex(said, r'^Mission scripts: off for this session\. .*' + re.escape(why))
             self.assertEqual(len(said.splitlines()), 1)
             self.assertFalse(out.exists())
@@ -113,13 +113,16 @@ class ThisPcScripts(unittest.TestCase):
         self.node.chmod(0o755)
         code = f'. "{REPO}/linux/d1-folders.sh"; D1_SRC="{REPO}"; D1_DATA="{self.tmp}"; D1_GAME=x; mission_scripts /p/base.env "{self.run_dir}" "$1"'
         env = {k: v for k, v in os.environ.items() if not k.startswith('D1')}
-        for node, want in ((self.node, 0), (self.tmp / 'none', 1)):
-            r = subprocess.run([find_bash(), '-c', code, 'x', str(node)], capture_output=True, text=True, env=env, timeout=60)
+        killed = 'python3() { return 137; }; '
+        for before, node, want in (('', self.node, 0), ('', self.tmp / 'none', 1), (killed, self.node, 1)):
+            r = subprocess.run([find_bash(), '-c', before + code, 'x', str(node)], capture_output=True, text=True, env=env, timeout=60)
             self.assertEqual(r.returncode, want, r.stdout + r.stderr)
+            self.assertEqual(len(re.findall('(?m)^Mission scripts: off', r.stdout)), want, r.stdout)
         self.assertTrue((self.run_dir / 'this-pc.env').read_text(encoding='utf-8').startswith('@include /p/base.env\n'))
         for script in ('linux/d1-linux.sh', 'macos/d1-mac.sh'):
             text = (REPO / script).read_text(encoding='utf-8')
             self.assertRegex(text, r'"\$want" == orbit \]\] && mission_scripts "\$profile" "\$out" "\$D1_SRC/bin/(linux|macos)/node/.*; then profile="\$out/this-pc.env"; fi', script)
+            self.assertIn('[[ "$want" != mission1 ]] || say "Mission scripts: off', text, script)
 
     @unittest.skipUnless(PWSH, 'pwsh is not installed')
     def test_the_windows_start_reads_the_quoted_command_as_the_host_does(self):

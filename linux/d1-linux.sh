@@ -902,6 +902,7 @@ EOF
     profile="$(pick_profile "$want")"
     mkdir -p "$D1_DATA/staging/sensor-cache"
     if [[ "$want" == orbit ]] && mission_scripts "$profile" "$out" "$D1_SRC/bin/linux/node/node"; then profile="$out/this-pc.env"; fi
+    [[ "$want" != mission1 ]] || say "Mission scripts: off for this session. Mission 1 and the Tower play without them: start Orbit for the other missions."
     read_profile "$profile" "$out/profile" "$bin" "$out"
     ACTIVITY="$(awk -F= '$1=="ACTIVITY"{print substr($0, index($0,"=")+1)}' "$out/profile/launch.env")"
     export D1_ACTIVITY_HOST=1 D1_AH_HOST_TOKEN=0xD1A0000000000001 D1_AH_HOST_TEXT=d1ah-d1a0000000000001 D1_AH_PORT=4110

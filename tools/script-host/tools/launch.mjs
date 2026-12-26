@@ -44,10 +44,24 @@ export function fingerprint(dirs) {
 const readerVersion = () => {
   const hash = createHash("sha256");
   for (const f of ["tools/script-host/tools/export-bundles.mjs", "tools/ps4_setup/d1-worlds.mjs"]) hash.update(readFileSync(join(REPO, f)));
+  // The tiger libraries of the release, which do the reading.
+  hash.update(/^TIGER_COMMIT = .*$/m.exec(readFileSync(join(REPO, "tools/release/pack_sandbox.py"), "utf8"))[0].trim());
   return hash.digest("hex");
 };
 
+const PART = /^bundles\.part(?:-(\d+)(?:-old)?)?$/;
+const running = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+};
+
 // Reads the rows of every world (seconds) into data/bundles, again when the copy or the reader changed or a run was cut off.
+// The sandbox and a This PC session may do it at the same moment: each reads into its own folder, and the stamp is in that
+// folder, so data/bundles is only ever a complete one.
 export async function setUp({ game, update, data, say, exportRows, needed = NEEDED_BYTES, reader = readerVersion(), free = (dir) => { const s = statfsSync(dir); return s.bavail * s.bsize; } }) {
   const dirs = packageDirs(game, update);
   if (!game) throw new Error("Your copy of the game is not set up yet. Press Setup in the launcher, then try again.");
@@ -55,23 +69,44 @@ export async function setUp({ game, update, data, say, exportRows, needed = NEED
     throw new Error("Your copy of the game is incomplete: it has no packages folder. Press Setup in the launcher.");
   }
   mkdirSync(data, { recursive: true });
-  const stamp = join(data, "setup.json");
   const bundles = join(data, "bundles");
   const want = fingerprint(dirs);
-  let have;
-  try {
-    have = JSON.parse(readFileSync(stamp, "utf8"));
-  } catch {
-    have = undefined; // never set up, or cut off while writing it
+  const stamp = (dir) => {
+    try {
+      return JSON.parse(readFileSync(join(dir, "setup.json"), "utf8"));
+    } catch {
+      return undefined; // never set up
+    }
+  };
+  const ready = () => {
+    const have = stamp(bundles);
+    return have?.copy === want && have.reader === reader && existsSync(join(bundles, "index.json"));
+  };
+  for (const name of readdirSync(data)) {
+    const [part, pid] = PART.exec(name) ?? [];
+    if (part && !(pid && running(Number(pid)))) rmSync(join(data, part), { recursive: true, force: true }); // left by a read that was cut off
   }
-  if (have?.copy !== want || have.reader !== reader || !existsSync(join(bundles, "index.json"))) {
+  if (!ready()) {
     if (free(data) < needed) throw new Error(`There is not enough free disk space in ${data}: it needs about ${needed / 1e6} MB.`);
     say("Reading your copy of the game…");
-    // Maps made from another copy go; the drafts stay.
-    for (const old of ["setup.json", ...(have?.copy === want ? [] : ["maps"]), "bundles", "bundles.part"]) rmSync(join(data, old), { recursive: true, force: true });
-    await exportRows(dirs.join(delimiter), join(data, "bundles.part"));
-    renameSync(join(data, "bundles.part"), bundles);
-    writeFileSync(stamp, JSON.stringify({ copy: want, reader }));
+    const part = join(data, `bundles.part-${process.pid}`);
+    try {
+      await exportRows(dirs.join(delimiter), part);
+      writeFileSync(join(part, "setup.json"), JSON.stringify({ copy: want, reader }));
+      if (!ready()) {
+        // Maps made from another copy go; the drafts stay. (0.1.39 and older kept the stamp beside the rows.)
+        if ((stamp(bundles) ?? stamp(data))?.copy !== want) rmSync(join(data, "maps"), { recursive: true, force: true });
+        rmSync(join(data, "setup.json"), { force: true });
+        try {
+          if (existsSync(bundles)) renameSync(bundles, `${part}-old`);
+          renameSync(part, bundles);
+        } catch (error) {
+          if (!ready()) throw error; // else the other one was first
+        }
+      }
+    } finally {
+      for (const dir of [part, `${part}-old`]) rmSync(dir, { recursive: true, force: true });
+    }
   }
   return { packages: dirs.join(delimiter), bundles };
 }

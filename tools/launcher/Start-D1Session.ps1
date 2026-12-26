@@ -237,6 +237,8 @@ if ($ItemsPort -ne 0 -and (-not $Hosted -or $ItemsPort -lt 1 -or $ItemsPort -gt 
 # #660 A tester release's Tower is Mission 1's own start on either servers: the player plays Mission 1, the post-game watch
 # publishes the rewards screens and CONTINUE goes to the Tower (activity 165 on world-table-tower.txt). The lab's tower stays d1-full-game.ps1's.
 $missionTower = $Session -eq 'tower' -and (Test-D1TesterMode)
+# As our servers' mission1 and tower sets, which have no script bridge either: these sessions run on their own step lists.
+if (-not $Hosted -and -not $DryRun -and ($Session -eq 'mission1' -or $missionTower)) { 'Mission scripts: off for this session. Mission 1 and the Tower play without them: start Orbit for the other missions.' }
 $hostedTower = $Hosted -and $missionTower
 if (-not $Profile) { $Profile = $env:D1_LAUNCHER_PROFILE }
 if (-not $Profile) { $Profile = Join-Path $PSScriptRoot $(if ($Session -eq 'tower' -and -not $missionTower) { 'session-tower.env' } else { 'session-base.env' }) }
@@ -600,6 +602,7 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
                 & $python -I (Join-Path $Setup 'd1-this-pc-scripts.py') --node $node --run $stage --out $out `
                     --game $(if ($dump.Base) { $dump.Base } else { $game }) "--update=$($dump.Update)" | Out-Host
                 if ($LASTEXITCODE -eq 0) { $scriptsProfile = [IO.File]::ReadAllText($out) }
+                elseif ($LASTEXITCODE -ne 3) { "Mission scripts: off for this session. Their setup stopped (exit $LASTEXITCODE)." }   # 3: it said why itself
             }
             catch { "Mission scripts: off for this session. $($_.Exception.Message)" }
         }

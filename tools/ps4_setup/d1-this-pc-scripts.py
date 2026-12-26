@@ -10,7 +10,7 @@ the Mission sandbox's folder, one copy for both), then writes PROFILE: the [serv
 tools/launcher/session-base.env, which has the scripts off. The values are the hosted ones: ps4/hosting/d1-orbit-env itself
 makes them, and what our servers keep in sessions/base.env comes from ps4/profiles/full-game.env.
 
-Exit 1 with one line "Mission scripts: off ..." when anything is missing: the session then plays on session-base.env alone.
+Exit 3 with one line "Mission scripts: off ..." when anything is missing: the session then plays on session-base.env alone.
 """
 import argparse
 import importlib.util
@@ -104,7 +104,7 @@ def main(argv=None):
         a.out.write_text('\n'.join(lines) + '\n', encoding='utf-8')
     except Exception as e:   # whatever it is, the session starts without them and the launcher says so
         print(f'Mission scripts: off for this session. {e}', flush=True)
-        return 1
+        return 3
     print('Mission scripts: on', flush=True)
     return 0
 
