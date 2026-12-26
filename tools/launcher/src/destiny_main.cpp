@@ -206,6 +206,7 @@ struct App {
     int retriesFull = 0, retriesKey = 0, waitSeconds = 0;
     ULONGLONG waitStart = 0;
     int deferredAutostart = 0;
+    bool oneRun = false;  // started by --orbit, --mission1, --tower or --activity: the launcher ends with the game
     // Missions & strikes (activities.tsv): the list, the activity of this start (0: none; Mission 1 on our servers only), the last one picked,
     // and the list screen.
     std::vector<d1l::Activity> activities;
@@ -507,7 +508,8 @@ void setStatus(const std::wstring& line, const std::wstring& detail = L"") {
     app.detailLine = detail;
     invalidate();
 }
-void showChoice(bool) {
+void showChoice(bool home) {
+    if (home) app.oneRun = false;  // the player is at Home now: a Play from here stays open
     // Back at the home screen: no session, so no item manager address and the Items button is idle again.
     app.itemsPort = 0;
     d1items::hostedEnd();
@@ -1940,6 +1942,15 @@ void clearRelay() {
     app.relayStage = false;
 }
 
+// The run is over: the launcher comes forward on the Home screen, so the player can play again or report a problem.
+void backHome() {
+    d1ui::gfxShowWindow(app.window);
+    app.gameSeen = false;
+    app.phase = Phase::Choose;
+    showChoice(true);
+    setStatus(kChoosePrompt);
+}
+
 // Back to the home screen, whatever was going on (a request, a countdown); an answer still on its way counts for nothing.
 // A story mission, strike or raid picked in Missions & strikes (activity 0 is the first story's own route, which ends in the Tower).
 bool missionRoute() { return app.session == d1l::Session::Mission1 && app.activity != 0; }
@@ -2286,12 +2297,8 @@ void tick() {
         const std::string emulatorLog = d1_report::emulatorLogForFailure(runFolder, app.root, (GetTickCount64() - app.startedAt) / 1000 + 5);
         const std::string text = d1l::windowFailureText(refused, bootErr, tail, narrow(app.logPath), tester, app.hosted, d1_hosted::secretsForRedaction(), emulatorLog);
         if (!d1l::fatalExplanation(emulatorLog).empty()) logEvent(L"the emulator's log has a known fatal line: its explanation is shown");
-        d1ui::gfxShowWindow(app.window);
         app.exitCode = 1;
-        app.gameSeen = false;
-        app.phase = Phase::Choose;  // let the player fix the cause and try again
-        showChoice(true);
-        setStatus(L"Choose where to start");
+        backHome();  // let the player fix the cause and try again
         fail(widen(text), true);
         if (d1l::setupOpensAfterFailure(tester, refused, bootErr)) d1l_wizard::open(app.window, app.root, app.pwsh, true);
         return;
@@ -2312,11 +2319,7 @@ void tick() {
             setOutcome(L"the game closed after the servers ended the session: " + widen(d1l::sessionEndWord(ended)));
             maybeAutoReport("log", "session ended by servers", false);
             clearRelay();  // the next Play asks for a fresh address
-            app.gameSeen = false;
-            app.phase = Phase::Choose;  // as after a failed start: Play works at once; the exit code stays 0
-            d1ui::gfxShowWindow(app.window);
-            showChoice(true);
-            setStatus(kChoosePrompt);
+            backHome();  // as after a failed start: Play works at once; the exit code stays 0
             showKeyOrInfoDialog("Your session ended", d1l::sessionEndedText(ended), false);
             return;
         }
@@ -2339,11 +2342,7 @@ void tick() {
             if (d1l::endedAtTimeLimit(exitLog)) {
                 logEvent(L"the session reached its time limit and the script stopped the game");
                 setOutcome(L"the session reached its time limit");
-                app.gameSeen = false;
-                app.phase = Phase::Choose;
-                d1ui::gfxShowWindow(app.window);
-                showChoice(true);
-                setStatus(kChoosePrompt);
+                backHome();
                 showKeyOrInfoDialog("Your session ended", "The session reached its time limit, so the game was closed.", false);
                 return;
             }
@@ -2355,11 +2354,7 @@ void tick() {
                 setOutcome(L"the game closed unexpectedly; the emulator ended with " + widen(d1l::exitCodeText(facts.emulatorExitCode)));
                 maybeAutoReport("crash", "game closed unexpectedly", false);
                 app.exitCode = 1;
-                app.gameSeen = false;
-                app.phase = Phase::Choose;
-                d1ui::gfxShowWindow(app.window);
-                showChoice(true);
-                setStatus(kChoosePrompt);
+                backHome();
                 fail(widen(unexpected), true, "game-closed-unexpectedly", "The game closed unexpectedly");
                 return;
             }
@@ -2369,17 +2364,14 @@ void tick() {
             setOutcome(L"the game closed itself with a known fatal line");
             maybeAutoReport("crash", "game closed with fatal error", false);
             app.exitCode = 1;
-            app.gameSeen = false;
-            app.phase = Phase::Choose;
-            d1ui::gfxShowWindow(app.window);
-            showChoice(true);
-            setStatus(kChoosePrompt);
+            backHome();
             fail(widen(why), true, "game-closed-itself", "The game closed");
             return;
         }
     }
-    maybeAutoReport("log", "run ended", true);
-    DestroyWindow(app.window);
+    maybeAutoReport("log", "run ended", app.oneRun);  // waited for only when the launcher ends here
+    if (app.oneRun) DestroyWindow(app.window);
+    else backHome();
 }
 
 // --- the window and its frame ---------------------------------------------------------------------------
@@ -2854,6 +2846,7 @@ void enterNormalStart() {
     if (app.deferredAutostart) {
         const int id = app.deferredAutostart;
         app.deferredAutostart = 0;
+        app.oneRun = true;
         PostMessageW(app.window, WM_COMMAND, id, 0);
     } else if (d1l_wizard::testerMode()) {
         d1l_wizard::startBackgroundCheck(app.window, app.root, app.pwsh);

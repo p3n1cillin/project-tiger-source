@@ -261,6 +261,9 @@ so keep it inside the checkout (or set `D1_REPO` to it). A shortcut works from a
 | `Destiny.exe --dry-run [--orbit \| --mission1 \| --tower]` | prints the exact commands each session would run (all three by default), starts nothing |
 | `Destiny.exe --snapshot <folder> [--size WxH[,WxH...]] [--scale 1.0\|1.5]` | draws every screen from fixed sample data into one PNG each (`<screen>_<W>x<H>[@<scale>x].png`) and exits 0; no window is shown, no session starts, and `paths.json`, `launcher.env` and your dump are not read or written. `--size` is the window in pixels at 100% (several, comma separated: `1280x720,960x600,1920x1080`), `--scale` the display scale (the PNG is size x scale pixels). It is how the design is reviewed. |
 
+When the game ends, the launcher comes back to the home screen, so you can play again or report a problem. A start from
+the command line (`--orbit`, `--mission1`, `--tower`, `--activity`) closes the launcher with the game.
+
 The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Session.ps1`):
 
 - **orbit**: `tools/ps4_setup/d1-full-game.ps1 -Profile tools/launcher/session-base.env`. That profile is
