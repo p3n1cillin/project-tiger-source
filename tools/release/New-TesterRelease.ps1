@@ -48,6 +48,11 @@ param(
     # OpenSSL comes from the pinned Python zip above (python.org's libssl-3.dll and libcrypto-3.dll). Both parameters, or neither.
     [string]$NativeExe,
     [string]$SdlZip,
+    # Optional mission sandbox (the launcher's "Mission sandbox" button): the official Node win-x64 zip and a built Blam-Network
+    # tiger checkout; tools/release/pack_sandbox.py pins and checks both. -ServerDir then also holds d1-world-geometry.exe.
+    # Needs python on PATH. Both parameters, or neither.
+    [string]$NodeZip,
+    [string]$TigerDir,
     # Optional: TIM, the page tools/tim/build.py writes; it goes in tools/item_manager/tim/, where the item manager looks for it.
     [string]$TimPage,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{7,40}$')][string]$ForkCommit,
@@ -127,6 +132,12 @@ if ($dirty) { Fail "the tracked tree has uncommitted changes; commit or stash th
 
 $binaries = [ordered]@{ 'Destiny.exe' = $LauncherExe; 'bin/shadPS4/shadPS4.exe' = (Join-Path $EmulatorDir 'shadPS4.exe') }
 foreach ($n in $ServerExes) { $binaries["bin/servers/$n"] = Join-Path $ServerDir $n }
+if ([bool]$NodeZip -ne [bool]$TigerDir) { Fail 'the mission sandbox needs both -NodeZip and -TigerDir, or neither' }
+if ($NodeZip) {
+    $binaries['bin/servers/d1-world-geometry.exe'] = Join-Path $ServerDir 'd1-world-geometry.exe'
+    if (-not (Test-Path -LiteralPath $NodeZip -PathType Leaf)) { Fail "missing Node zip: $NodeZip" }
+    if (-not (Test-Path -LiteralPath $TigerDir -PathType Container)) { Fail "missing tiger checkout: $TigerDir" }
+}
 foreach ($k in $binaries.Keys) { if (-not (Test-Path -LiteralPath $binaries[$k] -PathType Leaf)) { Fail "missing binary for ${k}: $($binaries[$k])" } }
 
 # The launcher must report this release's version (build.ps1 -Version): its exe holds "D1L-VERSION=<version>" as a plain string.
@@ -209,6 +220,7 @@ if ($DryRun) {
     Write-Host "  bin/pwsh/  <-  PowerShell $($Pwsh.Version) ($($pwshEntries.Count) entries, hash verified)"
     if ($PythonZip) { Write-Host "  bin/python/  <-  Python $($Python.Version) embeddable ($($pythonEntries.Count) entries, hash verified)" }
     if ($NativeExe) { Write-Host "  bin/native/  <-  $(Split-Path -Leaf $NativeExe) as shadPS4.exe, SDL3 $($Sdl.Version) (hash verified), OpenSSL from the Python zip, mods/ (the commit's mods)" }
+    if ($NodeZip) { Write-Host '  bin/node/ and third-party/Blam-Network_tiger/  <-  the mission sandbox (tools/release/pack_sandbox.py)' }
     Write-Host '  RELEASE.txt'; Write-Host '  SHA256SUMS.txt'
     Write-Host "  beside the ZIP: $zipSumsName"
     return
@@ -280,6 +292,13 @@ try {
         }
     }
 
+    # The mission sandbox goes in like PowerShell: after the name and size rules, from pinned inputs only.
+    $sandboxFiles = @()
+    if ($NodeZip) {
+        $sandboxFiles = @(& python -I (Join-Path $PSScriptRoot 'pack_sandbox.py') $stage --tiger $TigerDir --node "win-x64=$NodeZip")
+        if ($LASTEXITCODE -ne 0) { Fail 'pack_sandbox.py failed (see above)' }
+    }
+
     $exeLines = foreach ($k in $binaries.Keys) { '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $stage $k) -Algorithm SHA256).Hash.ToLowerInvariant(), $k }
     $release = @(
         "Project Tiger tester release $Version"
@@ -295,6 +314,7 @@ try {
         "Bundled PowerShell $($Pwsh.Version) in bin/pwsh/ (the official portable zip, SHA-256 $($Pwsh.Sha256)). Licence: MIT; bin/pwsh/LICENSE.txt and bin/pwsh/ThirdPartyNotices.txt are its own. Source: https://github.com/PowerShell/PowerShell/releases/tag/v$($Pwsh.Version)"
         if ($PythonZip) { "Bundled Python $($Python.Version) in bin/python/ (the official python.org embeddable zip, SHA-256 $($Python.Sha256)). Licence: Python Software Foundation License; bin/python/LICENSE.txt is its own. Source: https://www.python.org/downloads/release/python-$($Python.Version -replace '\.', '')/. It runs only tools/item_manager." }
         if ($NativeExe) { "Native bundle (optional) in bin/native/: d1native (native/, GPL-2.0-or-later) as shadPS4.exe, SDL3 $($Sdl.Version) (the official libsdl-org zip, SHA-256 $($Sdl.Sha256); zlib licence, bin/native/LICENSE.txt), and OpenSSL's libssl-3.dll and libcrypto-3.dll from the bundled Python (Apache-2.0). Its mods (all off until switched on) are in bin/native/mods/." }
+        if ($NodeZip) { 'Mission sandbox: the official Node program in bin/node/ (its LICENSE beside it) and Blam Network''s poodle, gibbon and BullShcript (MIT) with @craftycodie/cstruct (MIT) in third-party/; versions and hashes are in tools/release/pack_sandbox.py, licences in THIRD_PARTY.md.' }
         if ($TimPage) { 'TIM, the Tiger Item Manager, in tools/item_manager/tim/: Destiny Item Manager (https://github.com/DestinyItemManager/DIM, MIT) at the commit pinned in tools/tim/build.py, with tools/tim/tim.patch. Its licences are beside it.' }
         ''
         $Licence
@@ -305,7 +325,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $stage 'RELEASE.txt'), $release + "`n", $utf8)
 
     # SHA256SUMS.txt: every file we added to the snapshot (binaries, runtime files, RELEASE.txt).
-    $added = @($binaries.Keys) + @($emuExtra.Path) + $pwshFiles + $pythonFiles + $nativeFiles + 'RELEASE.txt' | Sort-Object -Unique
+    $added = @($binaries.Keys) + @($emuExtra.Path) + $pwshFiles + $pythonFiles + $nativeFiles + $sandboxFiles + 'RELEASE.txt' | Sort-Object -Unique
     $sums = foreach ($p in $added) { '{0}  {1}' -f (Get-FileHash -LiteralPath (Join-Path $stage $p) -Algorithm SHA256).Hash.ToLowerInvariant(), $p }
     [IO.File]::WriteAllText((Join-Path $stage 'SHA256SUMS.txt'), ($sums -join "`n") + "`n", $utf8)
 

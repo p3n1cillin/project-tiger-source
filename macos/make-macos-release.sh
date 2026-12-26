@@ -21,6 +21,8 @@
 #   --emulator-note   free text for a "macOS emulator" line (e.g. which release the emulator came from)
 #   --allow-missing   build a skeleton without servers or emulator (for layout checks only; never publish it)
 #
+#   --node-x64, --node-arm64
+#               the official Node archives for both architectures, needed when the base carries the mission sandbox
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/shadPS4, bin/servers/*.exe.
 # Added: bin/macos/ (shadps4 and its Vulkan files), bin/macos/servers/, Play-macOS.command, MACOS-RELEASE.md,
 #        and the current macos/ runner files. RELEASE.txt gains a "macOS build" line (line 1 stays as it was).
@@ -29,7 +31,7 @@
 # (help: lines 4-26)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-base=""; servers=""; emu=""; out=""; msrc="$HERE"; lsrc="$HERE/../linux"; ui=""; allow=0; enote=""; ecommit=""
+base=""; servers=""; emu=""; out=""; msrc="$HERE"; lsrc="$HERE/../linux"; ui=""; allow=0; enote=""; ecommit=""; node_x64=""; node_arm64=""
 while [[ $# -gt 0 ]]; do
     case "$1" in --base|--servers|--emulator|--out|--macos-src|--emulator-note|--emulator-commit|--ui-dist|--launcher-src)
         [[ $# -ge 2 ]] || { echo "make-macos-release: $1 needs a value (see --help)" >&2; exit 2; } ;; esac
@@ -37,6 +39,7 @@ while [[ $# -gt 0 ]]; do
         --base) base="$2"; shift 2 ;; --servers) servers="$2"; shift 2 ;; --emulator) emu="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --macos-src) msrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
         --emulator-commit) ecommit="$2"; shift 2 ;; --ui-dist) ui="$2"; shift 2 ;; --launcher-src) lsrc="$2"; shift 2 ;;
+        --node-x64) node_x64="$2"; shift 2 ;; --node-arm64) node_arm64="$2"; shift 2 ;;
         -h|--help) sed -n '4,26p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
@@ -47,6 +50,7 @@ for f in d1-mac.sh d1-profile.py d1-self-to-elf.py mission1.env Play-macOS.comma
 for f in d1-launcher.py d1_ui_bridge.py d1-folders.sh; do [[ -f "$lsrc/$f" ]] || die "missing $lsrc/$f"; done
 [[ $allow -eq 1 || -f "$ui/index.html" ]] || die "--ui-dist <the built tools/launcher/ui dist folder> is required"
 need_bins=(d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server)
+[[ -z "$node_x64$node_arm64" ]] || need_bins+=(d1-world-geometry)
 emubin=""
 if [[ $allow -eq 0 ]]; then
     [[ -d "$servers" ]] || die "--servers <dir> is required"
@@ -79,7 +83,7 @@ name="ProjectTiger-macos-${ver}"
 dst="$work/$name"
 mkdir "$dst"
 # copy everything except the Windows-only parts and anything that must not ship
-( cd "$src" && tar -cf - --exclude=./Destiny.exe --exclude=./bin/pwsh --exclude=./bin/shadPS4 --exclude=./bin/servers \
+( cd "$src" && tar -cf - --exclude=./Destiny.exe --exclude=./bin/pwsh --exclude=./bin/shadPS4 --exclude=./bin/servers --exclude=./bin/node \
       --exclude=./SHA256SUMS.txt --exclude='*.pkg' --exclude=eboot.bin --exclude='*.key' --exclude='tester-key*' . ) | ( cd "$dst" && tar -xf - )
 # refuse to ship anything that looks like game data or a credential
 bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg' -o -name 'tester-key*' -o -name 'install-id*' \) | head -5)
@@ -105,6 +109,14 @@ if [[ $allow -eq 0 ]]; then
 else
     echo "placeholder: put the macOS server builds here" > "$dst/bin/macos/servers/PLACEHOLDER.txt"
     echo "placeholder: put shadps4 and its Vulkan files in bin/macos/" > "$dst/bin/macos/PLACEHOLDER.txt"
+fi
+# the mission sandbox: a base that carries it needs Node for both architectures (and d1-world-geometry among the servers)
+if [[ -n "$node_x64$node_arm64" ]]; then
+    [[ -n "$node_x64" && -n "$node_arm64" ]] || die "--node-x64 and --node-arm64 go together"
+    python3 -I "$HERE/../tools/release/pack_sandbox.py" "$dst" --node "darwin-x64=$node_x64" --node "darwin-arm64=$node_arm64" >/dev/null \
+        || die "the sandbox's Node could not be packed"
+elif [[ $allow -eq 0 && -d "$dst/third-party/Blam-Network_tiger" ]]; then
+    die "the base has the mission sandbox: --node-x64 and --node-arm64 <node-v*-darwin-*.tar.gz> are required"
 fi
 # the double-clickable starter sits at the top, beside RELEASE.txt
 install -m 755 "$msrc/Play-macOS.command" "$dst/Play-macOS.command"

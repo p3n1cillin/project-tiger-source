@@ -8,6 +8,7 @@ D1Settings g_set;
 static int logged, mock_menu, mock_veh_ctx;
 void d1_log(const char* fmt, ...) { (void)fmt; logged++; }
 int d1_mouse_menu(void) { return mock_menu; }
+D1MouseUiMode d1_mouse_ui_mode(void) { return mock_menu ? D1_UI_MODE_CURSOR : D1_UI_MODE_NONE; }
 int d1_mouse_vehicle_ctx(void) { return mock_veh_ctx; }
 int d1_mouse_in_vehicle(void) { return (mock_veh_ctx & D1_VEH_CTX_MASK) != 0; }
 int d1_mouse_in_sword(void) { return (mock_veh_ctx & D1_VEH_CTX_MASK) == 0 && (mock_veh_ctx & D1_SWORD_CTX_MASK) != 0; }
@@ -73,6 +74,8 @@ int main(void) {
     // Triangle: the right mouse button in menus, Return to Orbit (O) in gameplay (Ghost Nav Mode).
     g_set.mouse = 1;
     g_set.keys[D1_KEY_ORBIT][0] = 18;      // O
+    g_set.keys[D1_KEY_LEFT][0] = 4;        // A
+    g_set.keys[D1_KEY_RIGHT][0] = 7;       // D
     g_set.keys[D1_KEY_INTERACT][0] = 8;    // E
     g_set.keys[D1_KEY_VEH_FIRE][0] = D1_BIND_LMB;
     g_set.keys[D1_KEY_VEH_BOOST][0] = D1_BIND_RMB;
@@ -87,26 +90,34 @@ int main(void) {
     char lbl[LABEL];
     mock_menu = 0;
     d1_prompts_button(IC_TRIANGLE);
-    icon_label(IC_TRIANGLE, lbl, sizeof lbl);
+    icon_label(IC_TRIANGLE, 0, lbl, sizeof lbl);
     assert(!strcmp(lbl, "O") && d1_prompts_orbit_visible());
     mock_menu = 1;
-    icon_label(IC_TRIANGLE, lbl, sizeof lbl);
+    icon_label(IC_TRIANGLE, 0, lbl, sizeof lbl);
     assert(!strcmp(lbl, "RMB"));
+    // Menus change tabs with Left/Right.
+    icon_label(IC_L1, 1, lbl, sizeof lbl); assert(!strcmp(lbl, "A"));
+    icon_label(IC_R1, 1, lbl, sizeof lbl); assert(!strcmp(lbl, "D"));
+    // Not in a sentence, and not without the mouse.
+    icon_label(IC_L1, 0, lbl, sizeof lbl); assert(strcmp(lbl, "A"));
+    g_set.mouse = 0;
+    icon_label(IC_L1, 1, lbl, sizeof lbl); assert(strcmp(lbl, "A"));
+    g_set.mouse = 1;
 
     // Vehicle (unarmed Sparrow 0x20, armed vehicle 0x10) and Sword (0x80) prompt labels.
     mock_menu = 0;
     mock_veh_ctx = 0x20;
-    icon_label(IC_L2, lbl, sizeof lbl); assert(!strcmp(lbl, "RMB"));
-    icon_label(IC_R2, lbl, sizeof lbl); assert(!strcmp(lbl, "Shift"));
-    icon_label(IC_CIRCLE, lbl, sizeof lbl); assert(!strcmp(lbl, "H"));
-    icon_label(IC_L1, lbl, sizeof lbl); assert(!strcmp(lbl, "A"));
-    icon_label(IC_R1, lbl, sizeof lbl); assert(!strcmp(lbl, "D"));
+    icon_label(IC_L2, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "RMB"));
+    icon_label(IC_R2, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "Shift"));
+    icon_label(IC_CIRCLE, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "H"));
+    icon_label(IC_L1, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "A"));
+    icon_label(IC_R1, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "D"));
     mock_veh_ctx = 0x10;
-    icon_label(IC_R2, lbl, sizeof lbl); assert(!strcmp(lbl, "LMB"));
+    icon_label(IC_R2, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "LMB"));
     mock_veh_ctx = 0x80;
-    icon_label(IC_R1, lbl, sizeof lbl); assert(!strcmp(lbl, "LMB"));
-    icon_label(IC_R2, lbl, sizeof lbl); assert(!strcmp(lbl, "RMB"));
-    icon_label(IC_L2, lbl, sizeof lbl); assert(!strcmp(lbl, "C"));
+    icon_label(IC_R1, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "LMB"));
+    icon_label(IC_R2, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "RMB"));
+    icon_label(IC_L2, 0, lbl, sizeof lbl); assert(!strcmp(lbl, "C"));
     mock_veh_ctx = 0;
     puts("PASS: button pictures");
     return 0;

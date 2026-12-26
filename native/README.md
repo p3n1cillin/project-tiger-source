@@ -30,7 +30,8 @@ On Windows it builds with MinGW-w64 (`build-win.ps1`) and plays story missions o
 "Run without the emulator (experimental)", from the release's `bin/native/` (d1native under the emulator's file name, with `SDL3.dll`,
 `libssl-3.dll` and `libcrypto-3.dll`); it takes the emulator's `-p PATCH -g eboot.bin` command line and logs to `user/log/shad_log.txt`.
 The Linux launcher (`linux/d1-launcher.py`) has the same toggle when the source has this `native/` folder: Settings >
-"Run without the emulator (experimental)" (`D1_LAUNCHER_NATIVE=1`). On Our servers and the Test server, Play then builds d1native
+"Run without the emulator (experimental)" (`D1_LAUNCHER_NATIVE=1`). The Linux release zip brings `d1native` ready-built (glibc 2.35 or
+newer), so it needs no compiler or system headers. From a source checkout, Play on Our servers and the Test server builds d1native
 (`make d1native`, only what changed; the first time can take a minute; the output is in `~/.local/share/ProjectTiger/data/d1native-build.log`)
 and starts it through `d1native-emu.sh` with the 60 Hz client patch. It uses the lab network (the Network step), not a contained one: only the names in
 `tools/ps4_setup/d1-hosts.txt` are redirected, and nothing else is blocked. The setting does not change what `native/Play-Native.sh` runs.
@@ -151,8 +152,8 @@ release updates. What's different:
 - The launcher selects the 60 Hz clock patch. The settings panel sets the frame rate.
 - The server's client knobs (switches for the shadPS4 fork) are off, and **Send report** is gone,
   because d1native's problems aren't the project's. Copy report still works.
-- **Update** updates the Project Tiger release folder (servers, relay, patches); d1native isn't
-  changed by it.
+- **Update** updates the Project Tiger release folder (servers, relay, patches). A release that brings
+  d1native ready-built replaces that too; one you built yourself isn't changed.
 
 Your linux.env, tester key, Guardian name and game folders are shared with the original
 launcher, so both keep working side by side. `launcher/` is GPL-2.0-or-later, like the Project

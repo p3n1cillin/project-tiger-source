@@ -38,7 +38,7 @@ def bubbles(world):
 
 
 def command():
-    """The binary, or the cargo line that builds and runs it."""
+    """The binary (D1_SERVER_BIN, a release's server folder), or the cargo line that builds and runs it."""
     name = 'd1-world-geometry' + ('.exe' if os.name == 'nt' else '')
     if d1paths.is_set('server_bin'):
         return [str(d1paths.server_bin() / name)]
@@ -60,12 +60,17 @@ def main(argv=None):
     if out == repo or repo in out.parents:
         raise SystemExit(f'd1-sandbox-geometry: refusing to write inside the repository ({out}): the geometry is game data')
     packages = str(sandbox_map.nav.packages_dir(a.packages))
-    oodle = str(sandbox_map.nav.oodle_dir())
+    node = os.environ.get('D1_NODE') or shutil.which('node')
+    if not node:
+        raise SystemExit('d1-sandbox-geometry: node not found (set D1_NODE)')
+    unpacker = str(d1paths.REPO / 'tools' / 'script-host' / 'tools' / 'unpack.mjs')
     for world in a.worlds:
         found = bubbles(world) if re.fullmatch(r'[A-Za-z0-9_-]+', world) else []
         if not found:
             raise SystemExit(f'd1-sandbox-geometry: {world!r}: not in slice-sets.tsv')
-        args = command() + ['--packages', packages, '--oodle', oodle, '--out', str(out / (world + '.glb'))]
+        part = out / (world + '.glb.part')            # a run that is cut off leaves no half level behind
+        args = command() + ['--node', node, '--unpacker', unpacker, '--out', str(part)]
+        args += [x for folder in packages.split(os.pathsep) for x in ('--packages', folder)]
         args += [x for spec_ in found for x in ('--bubble', spec_)]
         walk = out / (world + '.map.json')
         if walk.is_file():
@@ -74,6 +79,7 @@ def main(argv=None):
             args += ['--limit', str(a.limit)]
         if subprocess.run(args).returncode:
             raise SystemExit(f'd1-sandbox-geometry: {world}: the geometry could not be read')
+        os.replace(part, out / (world + '.glb'))
     return 0
 
 

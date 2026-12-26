@@ -1,86 +1,67 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! Decompressed entry payloads of the PS4 packages, by tag.
 //!
-//! The Oodle decoder is loaded at run time from a library the user provides (`oo2core_3_win64.dll`, or
-//! `liblinoodle3.so` on Linux), the one `d1-navmesh.py` already asks for (`D1_OODLE_DIR`). Nothing here
-//! implements a compression format. `d1-oracle` reads the same bytes with the client's own decoder.
+//! Compressed blocks are decoded by a child process, `node tools/script-host/tools/unpack.mjs --blocks` (Blam
+//! Network's MIT poodle), so no Oodle library is needed. `d1-oracle` reads the same bytes with the client's own decoder.
 
 use std::collections::{HashMap, VecDeque};
-use std::ffi::c_void;
+use std::io::{Read, Write};
 use std::path::Path;
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+
+use anyhow::Context;
 
 use crate::{tag_index, tag_pkg, Entry, Estate, BLOCK_PLAIN_SIZE};
 
-type Decompress = unsafe extern "system" fn(
-    *const u8,
-    i64,
-    *mut u8,
-    i64,
-    i32,
-    i32,
-    i32,
-    *mut c_void,
-    *mut c_void,
-    *mut c_void,
-    *mut c_void,
-    *mut c_void,
-    i64,
-    i32,
-) -> i64;
-
-#[cfg(windows)]
-fn symbol(path: &Path, name: &[u8]) -> Option<*mut c_void> {
-    use std::os::windows::ffi::OsStrExt;
-    #[link(name = "kernel32")]
-    extern "system" {
-        fn LoadLibraryW(path: *const u16) -> *mut c_void;
-        fn GetProcAddress(module: *mut c_void, name: *const u8) -> *mut c_void;
-    }
-    let wide: Vec<u16> = path.as_os_str().encode_wide().chain([0]).collect();
-    // SAFETY: both strings are NUL-terminated; the module stays loaded for the life of the process.
-    unsafe {
-        let module = LoadLibraryW(wide.as_ptr());
-        let found = if module.is_null() {
-            module
-        } else {
-            GetProcAddress(module, name.as_ptr())
-        };
-        (!found.is_null()).then_some(found)
-    }
+/// The decoding process: a u32 length and the stored block go in, a u32 length and the plain bytes come back. It
+/// ends when its input closes, which dropping this does.
+struct Decoder {
+    _child: Child,
+    input: ChildStdin,
+    output: ChildStdout,
 }
 
-#[cfg(unix)]
-fn symbol(path: &Path, name: &[u8]) -> Option<*mut c_void> {
-    use std::os::unix::ffi::OsStrExt;
-    #[cfg_attr(target_os = "linux", link(name = "dl"))]
-    extern "C" {
-        fn dlopen(path: *const u8, flags: i32) -> *mut c_void;
-        fn dlsym(module: *mut c_void, name: *const u8) -> *mut c_void;
+impl Decoder {
+    fn start(node: &Path, script: &Path) -> anyhow::Result<Self> {
+        let mut child = Command::new(node)
+            .arg(script)
+            .arg("--blocks")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .spawn()
+            .with_context(|| format!("cannot start {}", node.display()))?;
+        let input = child.stdin.take().context("no input pipe")?;
+        let output = child.stdout.take().context("no output pipe")?;
+        Ok(Self {
+            _child: child,
+            input,
+            output,
+        })
     }
-    let mut c = path.as_os_str().as_bytes().to_vec();
-    c.push(0);
-    // SAFETY: both strings are NUL-terminated; 2 is RTLD_NOW; the module is never closed.
-    unsafe {
-        let module = dlopen(c.as_ptr(), 2);
-        let found = if module.is_null() {
-            module
-        } else {
-            dlsym(module, name.as_ptr())
-        };
-        (!found.is_null()).then_some(found)
+
+    fn decode(&mut self, stored: &[u8]) -> anyhow::Result<Vec<u8>> {
+        self.input
+            .write_all(&u32::try_from(stored.len())?.to_le_bytes())?;
+        self.input.write_all(stored)?;
+        self.input.flush()?;
+        let mut size = [0; 4];
+        self.output.read_exact(&mut size)?;
+        let size = u32::from_le_bytes(size) as usize;
+        anyhow::ensure!(
+            (1..=BLOCK_PLAIN_SIZE).contains(&size),
+            "a block did not decode"
+        );
+        let mut plain = vec![0; size];
+        self.output.read_exact(&mut plain)?;
+        // A block may be shorter than the ceiling; the rest reads as zeros.
+        plain.resize(BLOCK_PLAIN_SIZE, 0);
+        Ok(plain)
     }
 }
-
-/// The library file name inside the folder `D1_OODLE_DIR` names.
-pub const OODLE_LIBRARY: &str = if cfg!(windows) {
-    "oo2core_3_win64.dll"
-} else {
-    "liblinoodle3.so"
-};
 
 pub struct Content {
     estate: Estate,
-    decompress: Decompress,
+    decoder: Decoder,
     cache: HashMap<(usize, u32), Vec<u8>>,
     order: VecDeque<(usize, u32)>,
     newest: HashMap<u16, usize>,
@@ -89,13 +70,11 @@ pub struct Content {
 const CACHE_BLOCKS: usize = 512;
 
 impl Content {
-    pub fn open(packages: &[std::path::PathBuf], oodle_dir: &Path) -> anyhow::Result<Self> {
-        let library = oodle_dir.join(OODLE_LIBRARY);
-        let found = symbol(&library, b"OodleLZ_Decompress\0").ok_or_else(|| {
-            anyhow::anyhow!("cannot load the Oodle decoder {}", library.display())
-        })?;
-        // SAFETY: the exported OodleLZ_Decompress has this signature.
-        let decompress = unsafe { std::mem::transmute::<*mut c_void, Decompress>(found) };
+    pub fn open(
+        packages: &[std::path::PathBuf],
+        node: &Path,
+        unpacker: &Path,
+    ) -> anyhow::Result<Self> {
         let (estate, _) = Estate::load_dirs_lenient(packages)?;
         // Locale 0 packages, the newest generation of each id.
         let mut newest: HashMap<u16, usize> = HashMap::new();
@@ -110,7 +89,7 @@ impl Content {
         anyhow::ensure!(!newest.is_empty(), "no packages found");
         Ok(Self {
             estate,
-            decompress,
+            decoder: Decoder::start(node, unpacker)?,
             cache: HashMap::new(),
             order: VecDeque::new(),
             newest,
@@ -156,31 +135,7 @@ impl Content {
                 .ok_or_else(|| anyhow::anyhow!("{}: no block {index}", p.name))?;
             let stored = self.estate.read_block_stored(p, &block)?;
             let plain = if block.compressed() {
-                let mut out = vec![0u8; BLOCK_PLAIN_SIZE];
-                let null = std::ptr::null_mut();
-                // SAFETY: both buffers live across the call and their lengths are passed with them.
-                // A block may decode to less than the ceiling; the decoder then reports 0 although
-                // every stored byte was used, so its result is not checked (the stored bytes are
-                // SHA-1 verified above and the tail stays zero).
-                unsafe {
-                    (self.decompress)(
-                        stored.as_ptr(),
-                        stored.len() as i64,
-                        out.as_mut_ptr(),
-                        out.len() as i64,
-                        1,
-                        0,
-                        0,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        0,
-                        3,
-                    );
-                }
-                out
+                self.decoder.decode(&stored)?
             } else {
                 stored
             };

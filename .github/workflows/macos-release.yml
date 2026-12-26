@@ -121,7 +121,7 @@ jobs:
           ARCH: ${{ matrix.arch }}
         run: |
           mkdir -p macos-servers
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server; do
+          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
             install -m 755 "ps4/d1-server/target/release/$b" macos-servers/
             [ "$(lipo -archs "macos-servers/$b")" = "$ARCH" ] || { echo "::error::$b is not a plain $ARCH Mach-O program"; exit 1; }
           done
@@ -143,7 +143,7 @@ jobs:
       - name: Join with lipo
         run: |
           mkdir -p macos-servers
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server; do
+          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
             lipo -create "arm64/$b" "x86_64/$b" -output "macos-servers/$b"
             chmod 755 "macos-servers/$b"
             a="$(lipo -archs "macos-servers/$b")"
@@ -236,7 +236,8 @@ jobs:
         run: |
           # an artifact zip does not keep execute bits
           chmod 755 macos-servers/*
-          bash macos/make-macos-release.sh --base base.zip --servers macos-servers \
+          for a in x64 arm64; do curl -sSfLo node-$a.tar.gz https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-$a.tar.gz; done   # pack_sandbox.py checks them
+          bash macos/make-macos-release.sh --node-x64 node-x64.tar.gz --node-arm64 node-arm64.tar.gz --base base.zip --servers macos-servers \
             --emulator emu --macos-src macos --ui-dist tools/launcher/ui/dist --emulator-commit "$COMMIT" \
             --emulator-note "from $EMULATOR_REPO release $EMU_TAG" --out "ProjectTiger-macos-$VERSION.zip"
           sha256sum "ProjectTiger-macos-$VERSION.zip" > SHA256SUMS-macos.txt

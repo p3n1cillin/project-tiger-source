@@ -172,6 +172,7 @@ export type ClientAction =
   | { type: "settings/start-over"; payload: { confirmed: true } }  // only after the page's own "are you sure"
   | { type: "tools/teleport"; payload: { enabled: boolean } }
   | { type: "tools/open-items" }
+  | { type: "tools/open-sandbox" }
   | { type: "friends/action"; payload: { op: FriendsOp; name?: string } }
   | { type: "window/close" }
   | { type: "open/external"; payload: { target: "discord" | "logs-folder" | "data-folder" } };

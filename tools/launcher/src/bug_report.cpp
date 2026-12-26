@@ -624,6 +624,12 @@ std::wstring collect(const std::wstring& root, const std::string& releaseLabel, 
         std::error_code ec;
         if (!launcherLogFolder().empty() && fs::is_regular_file(p, ec)) sources.push_back({"launcher/" + narrow(name), p, kLogMax});
     }
+    // The mission sandbox's log (steps and errors, no game data).
+    if (!launcherLogFolder().empty()) {
+        const fs::path p = fs::path(launcherLogFolder()) / L"sandbox" / L"sandbox.log";
+        std::error_code ec;
+        if (fs::is_regular_file(p, ec)) sources.push_back({"launcher/sandbox.log", p, kLogMax});
+    }
     // The newest mark file the emulator wrote (marks-<UTC yyyymmdd-hhmmss>.tsv, D1_MARK_FILE), when it is a plain file under 256 KiB.
     if (!launcherLogFolder().empty()) {
         std::vector<std::string> names;
