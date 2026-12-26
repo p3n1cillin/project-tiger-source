@@ -52,6 +52,7 @@ MODES = ("ours", "this-pc", "test", "test-this-pc")
 TEST_MODES = ("test", "test-this-pc")      # every test feature (session picker, activities, teleport, items, lab toggles) is for these only
 LOCAL_MODES = ("this-pc", "test-this-pc")
 SESSIONS = ("orbit", "mission1", "tower")
+GUARDIANS = ("this-pc", "ours", "test")      # whose Guardian "Start over" can set aside
 FRIEND_OPS = ("refresh", "request", "accept", "decline", "remove")
 EXTERNAL = ("discord", "logs-folder", "data-folder")
 HOME_TARGETS = ("settings", "setup", "report-send", "report-save", "activities", "known-issues")      # "activities" is test-only
@@ -122,6 +123,8 @@ def parse_action(text):
         return None, "settings/save-key requires payload.key"         # what is wrong with a key is said by the launcher (key_problem)
     if kind == "settings/start-over" and p.get("confirmed") is not True:
         return None, "settings/start-over requires payload.confirmed"
+    if kind == "settings/start-over" and p.get("server") not in GUARDIANS:
+        return None, "settings/start-over requires payload.server of this-pc, ours or test"
     if kind == "settings/rename-guardian" and not name_ok(p.get("name")):
         return None, "settings/rename-guardian requires a valid payload.name"
     if kind == "tools/teleport" and not isinstance(p.get("enabled"), bool):
@@ -583,10 +586,10 @@ def lend_keys(folder, input_config):
         replace_file(str(file), want)
 
 
-def servers_message(servers, guardian, key_saved, rename_why="", notice="", error=""):
+def servers_message(servers, guardian, key_saved, rename_why="", notice="", error="", reset_why=""):
     """The state/servers message (ServersState in messages.ts). There is no field for the tester key, on purpose: only whether one is saved."""
     return message("state/servers", {"servers": "local" if servers == "local" else "hosted", "thisPcWhy": "", "keySaved": bool(key_saved), "guardian": guardian if name_ok(guardian) else "",
-                                     "renameWhy": sanitize(rename_why), "notice": sanitize(notice), "error": sanitize(error)})
+                                     "renameWhy": sanitize(rename_why), "resetWhy": sanitize(reset_why), "notice": sanitize(notice), "error": sanitize(error)})
 
 
 def byte_text(n):

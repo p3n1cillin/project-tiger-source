@@ -69,7 +69,7 @@ struct State {
     std::string keyMasked;     // the saved key as shown ("" when none)
     std::string guardian, started;  // the saved account as shown (account.json): the name and "Started: fresh" ("" when none)
     bool renameRequest = false;     // "Change name..." was pressed
-    bool startOverRequest = false;  // "Start over on This PC" was pressed (the caller confirms first)
+    int startOverRequest = 0;  // "Start over" was pressed for 1 This PC, 2 Our servers, 3 the Test server (the caller confirms first)
     int resolution = 0, mode = 0, rate = 0, guard = 0;
     // The mouse values as loaded: a change here beats what the F10 panel kept (d1video.json) for that value.
     std::string loadedLook, loadedAim;
@@ -493,13 +493,19 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
         y += S(kRowH) + S(16);
     }
     // A new Guardian on This PC: the saved one is set aside (the caller asks first), so the next Play there opens character creation.
-    if (s.servers == 1) {
-        const float scy = y + h * 0.5f;
+    {
+        const float scy = y + h * 0.5f, bw = S(200), bh = S(ds::medium), by = scy - bh * 0.5f;
         drawTextMid(dl, fonts.inter600, ds::body - 1, x, scy, colour::text, "New Guardian");
-        if (button("##startover", ImVec2(fx, scy - S(ds::medium) * 0.5f), ImVec2(S(250), S(ds::medium)), "Start over on This PC\xE2\x80\xA6", ButtonKind::Outline).pressed && !s.preview) {
-            s.startOverRequest = true;
-        }
-        drawTextMid(dl, fonts.inter400, ds::caption, fx, scy + S(36), colour::muted, "Sets the saved Guardian aside; the next Play on This PC opens character creation. Nothing is deleted.");
+        float bx = fx;
+        const auto offer = [&](const char* id, const char* label, bool shown, int which) {
+            if (!shown) return;
+            if (button(id, ImVec2(bx, by), ImVec2(bw, bh), label, ButtonKind::Outline).pressed && !s.preview) s.startOverRequest = which;
+            bx += bw + S(12);
+        };
+        offer("##startover", "On This PC\xE2\x80\xA6", !wine, 1);
+        offer("##startoverours", "On Our servers\xE2\x80\xA6", true, 2);
+        offer("##startovertest", "On the Test server\xE2\x80\xA6", !s.keyMasked.empty(), 3);
+        drawTextMid(dl, fonts.inter400, ds::caption, fx, scy + S(36), colour::muted, "Start over: sets that Guardian aside; the next Play there opens character creation. Nothing is deleted.");
         y += S(kRowH) + S(16);
     }
     // The tester terms: accepting them turns on the play trace and the automatic reports; withdrawing turns both off (Play is never locked).
@@ -526,9 +532,9 @@ float serversPage(ImDrawList* dl, ImVec2 min, ImVec2) {
 
 }  // namespace
 
-bool takeStartOverRequest() {
-    const bool asked = s.startOverRequest;
-    s.startOverRequest = false;
+int takeStartOverRequest() {
+    const int asked = s.startOverRequest;
+    s.startOverRequest = 0;
     return asked;
 }
 

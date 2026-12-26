@@ -13,6 +13,8 @@
 //! The small picture, the first that applies: fireteam (2 or more players); native (put on by d1native
 //! itself); testing (Test servers); host (servers on this PC); solo.
 
+pub mod reset;
+
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};

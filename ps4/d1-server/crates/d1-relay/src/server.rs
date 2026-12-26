@@ -328,6 +328,12 @@ impl Registry {
         Some((SessionToken { reg: self.clone(), tester: tester.to_string(), id, _done: dtx }, krx))
     }
 
+    /// Run `f` while no session of `tester` is live and none can register; None when one is.
+    fn if_idle<T>(&self, tester: &str, f: impl FnOnce() -> T) -> Option<T> {
+        let g = self.live.lock().unwrap();
+        (!g.contains_key(tester)).then(f)
+    }
+
     /// End this tester's older sessions from the same install; the receivers resolve when each
     /// is fully gone.
     fn supersede(&self, tester: &str, install: &str) -> Vec<oneshot::Receiver<()>> {
@@ -413,8 +419,80 @@ pub fn clean(s: &str) -> String {
 pub fn router(state: Arc<ServerState>) -> Router {
     Router::new()
         .route("/healthz", get(|| async { "ok" }))
-        .route(PATH, get(relay))
+        .route(PATH, get(relay).post(reset).layer(DefaultBodyLimit::max(RESET_BODY_LIMIT)))
         .with_state(state)
+}
+
+const RESET_BODY_LIMIT: usize = 256;
+/// One Guardian reset per account and server in this many seconds.
+const RESET_EVERY: u64 = 86_400;
+
+/// "Reset my Guardian": `POST /relay/v1`, `Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`. The
+/// answer is `{"result":..}`: 200 ok, 400 bad_request, 401 key_refused, 403/404 not_available, 409 session_open,
+/// 429 already_reset (with `retry`, seconds), 500 failed. Only the key's own Guardians are named.
+async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum::body::Bytes) -> Response {
+    let answer = |status: StatusCode, result: &str, retry: u64| {
+        let mut v = serde_json::json!({ "result": result });
+        if retry > 0 {
+            v["retry"] = retry.into();
+        }
+        (status, Json(v)).into_response()
+    };
+    let key = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()).and_then(|v| v.strip_prefix("Bearer "));
+    let Some(hit) = key.and_then(|k| s.keys.lookup_hit(k)).filter(|h| shared_set(&h.tester).is_none()) else {
+        return answer(StatusCode::UNAUTHORIZED, "key_refused", 0);
+    };
+    let server = serde_json::from_slice::<serde_json::Value>(&body).ok();
+    let server = match server.as_ref().and_then(|v| v.get("server")).and_then(|v| v.as_str()) {
+        Some("ours") => "ours",
+        Some("test") if !hit.public => "test",
+        Some("test") => return answer(StatusCode::FORBIDDEN, "not_available", 0),
+        _ => return answer(StatusCode::BAD_REQUEST, "bad_request", 0),
+    };
+    let Some(root) = s.sets.store_root() else { return answer(StatusCode::NOT_FOUND, "not_available", 0) };
+    // The folders and names d1-set-run files this key's Guardians under.
+    let leaf = hit.account.as_ref().map_or(&hit.tester, |a| &a.account).clone();
+    let name = player_name(hit.account.as_ref().map_or(&hit.tester, |a| &a.name), 1);
+    let targets = match server {
+        "ours" => vec![d1_status::reset::marker(&root.join(SHARED_SESSION), &name)],
+        _ => vec![d1_status::reset::marker(&root.join(&leaf), &leaf), d1_status::reset::marker(&root.join(TEST_SHARED_SESSION), &name)],
+    };
+    let limit = root.join(".reset-limit").join(format!("{server}-{leaf}"));
+    // Their own set, idle, still holds the old Guardian and was set up for it.
+    s.sets.stop_idle(&hit.tester).await;
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    // Under the sessions' lock: a session that starts now loads its player after the request is on disk.
+    let Some(done) = s.sessions.if_idle(&hit.tester, || ask_reset(&limit, &targets, now)) else {
+        return answer(StatusCode::CONFLICT, "session_open", 0);
+    };
+    let (status, result, retry) = match done {
+        Ok(0) => (StatusCode::OK, "ok", 0),
+        Ok(wait) => (StatusCode::TOO_MANY_REQUESTS, "already_reset", wait),
+        Err(e) => {
+            tracing::warn!("guardian reset not written: {e}");
+            (StatusCode::INTERNAL_SERVER_ERROR, "failed", 0)
+        }
+    };
+    tracing::info!(tester = %hit.tester, %server, %result, "guardian reset");
+    answer(status, result, retry)
+}
+
+/// Write the reset request to every marker, or to none. Ok(seconds left) when one was made too recently.
+fn ask_reset(limit: &std::path::Path, targets: &[std::path::PathBuf], now: u64) -> std::io::Result<u64> {
+    use d1_status::reset::{stamp, write};
+    let last = stamp(limit)?;
+    if now < last.saturating_add(RESET_EVERY) {
+        return Ok(last + RESET_EVERY - now);
+    }
+    let before: Vec<u64> = targets.iter().map(|t| stamp(t)).collect::<std::io::Result<_>>()?;
+    let result = targets.iter().try_for_each(|t| write(t, now)).and_then(|()| write(limit, now));
+    if let Err(e) = result {
+        for (t, &was) in targets.iter().zip(&before) {
+            let _ = if was == 0 { std::fs::remove_file(t) } else { write(t, was) };
+        }
+        return Err(e);
+    }
+    Ok(0)
 }
 
 /// Largest accepted admin request body.
@@ -695,6 +773,23 @@ fn not_on_our_servers(public: bool, session: &str, activity: Option<u16>) -> boo
 #[cfg(test)]
 mod tier_tests {
     use super::*;
+
+    #[test]
+    fn no_session_registers_while_a_reset_is_written() {
+        let r = Arc::new(Registry::new(4));
+        let (tx, rx) = std::sync::mpsc::channel();
+        let other = r.clone();
+        r.if_idle("a", || {
+            std::thread::spawn(move || {
+                let token = other.register("a", "install", None, false);
+                tx.send(()).unwrap();
+                drop(token);
+            });
+            assert!(rx.recv_timeout(Duration::from_millis(200)).is_err(), "registered during the write");
+        })
+        .unwrap();
+        rx.recv_timeout(Duration::from_secs(5)).unwrap();
+    }
 
     #[test]
     fn public_keys_get_orbit_and_together_only() {
