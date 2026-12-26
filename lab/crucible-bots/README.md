@@ -99,6 +99,36 @@ and the `crucible-bot-join` / `crucible-bot-report` control lines only do someth
 This is a lab tool: every bot lives inside your one client, so a match simulates a 6v6 rather than exercising
 Crucible matchmaking. Bots that join through `d1-mp`/shadnet matchmaking would test that, later.
 
+## Bots every player sees (`together.py`)
+
+The bots above live inside one client: nobody else sees them. With `"pve_bots": true` and `"shared_bots": true` in `mod.json`, `matchbots.py` fills strikes, raids,
+missions and patrols with players of the fireteam's own session instead, as many as the fireteam is short of. The servers need two
+settings: `D1_AH_SHARED_INSTANCES=1` for the activity host and `D1_BOT_CARDS=1` for the responder (both off by default).
+
+1. The activity host lists them as members of the activity, with the machine id of the console that holds the session: that console plays
+   them. `fireteam-bots N` in its control file says how many seats the fireteam has in all (0: no bots); the host lists N less the
+   fireteam's players, at most 11, so a player who joins takes a bot's place in that list. They go when that console leaves, and an
+   instance somebody else holds (a public area) lists none. The line does not say which console ordered: the first connection in an
+   instance to read the control file takes it, and the holder of that instance's simulation is taken to play the bots. With more
+   than one person or instance on the server that can be the wrong console, so order with only your own fireteam on it.
+2. That console puts them on the session's player list with the game's "find or add player" (`together.c`). The game sends the list to the
+   others, and to whoever joins later, and every game makes the players itself.
+3. The console that holds the session builds their bodies and runs the brains.
+4. The responder answers for their accounts with the cards of the server's own player, under the bots' keys and the names "Bot 1", "Bot 2"
+   (`bot_cards.rs`), so that the others can show a Guardian with gear.
+
+A game takes one player of a console and no more, and each game sees to that itself. So **every** game of the fireteam needs the change
+(`together.py join`; `matchbots.py` makes it), not only the one that plays the bots. Only for one's own server.
+
+By hand, in an activity, on the PC of whoever holds the session (the first one in): `together.py 3` (three bots), then `brainsrun.py` as above.
+`together.py 0` takes them out, `together.py look` says who is on the list.
+
+**Seen in the game:** with one person in Crota's End (56578, tester release 0.1.38, emulator 0f031901), `matchbots.py` filled the raid with five bots;
+all five had bodies, moved with their brains and were still there minutes later, and in an earlier run `together.py 0` took the bots' bodies away. **Not tried yet:** a second person in the fireteam, so how the others see the bots move is open, and whether a
+friend can get into a session whose player list the bots have filled (their place is freed in the server's list, not yet in the game's);
+joining in orbit (they join when the activity has loaded); the Crucible, which still has the bots of one client.
+`tests/test_crucible_bots_together.py` runs the game's own session code on made-up sessions: every console has the same list.
+
 ## Running it
 
 You need Python 3 with numpy, a client of the project and the local servers, set up as in `tools/ps4_setup/README.md`

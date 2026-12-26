@@ -132,6 +132,38 @@ class RollingGate(unittest.TestCase):
         self.assertRegex(build, r"\$vkCommit = '[0-9a-f]{40}'")
         self.assertIn("is not the pinned", build)
 
+    def test_the_linux_zip_gets_a_ready_built_d1native(self):
+        # SteamOS and Bazzite have no C headers: without it "Run without the emulator" cannot start there.
+        job = job_block(TEXT["linux-release"], "linux-zip")
+        for needle in ("make -C native", '--native native/d1native --native-commit "$(git rev-parse HEAD)"', 'test -x "$d/native/d1native"',
+                       "GLIBC_2.35"):
+            self.assertIn(needle, job)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_linux_job_still_builds_a_tag_from_before_the_ready_built_d1native(self):
+        job = job_block(TEXT["linux-release"], "linux-zip")
+        build = step_script(job, "Build the native game (d1native), so that players need no compiler")
+        assemble = step_script(job, "Assemble")
+        stubs = 'curl() { echo CURL; return 1; }\nmake() { echo MAKE; return 1; }\ngit() { echo abc; }\nsha256sum() { :; }\n'
+        for new in (False, True):
+            with self.subTest(new=new), tempfile.TemporaryDirectory() as tmp:
+                (Path(tmp) / "linux").mkdir()
+                (Path(tmp) / "linux" / "make-linux-release.sh").write_text(
+                    'printf "%s\\n" "$@" > args\n' + ("# --native-commit)\n" if new else ""), newline="\n")
+                def run(script):
+                    return subprocess.run([find_bash(), "-e", "-c", stubs + script], cwd=tmp, capture_output=True, text=True, timeout=30,
+                                          stdin=subprocess.DEVNULL)
+                r = run(build)
+                if new:
+                    self.assertIn("CURL", r.stdout)
+                else:
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertNotIn("CURL", r.stdout)
+                r = run(assemble)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                args = (Path(tmp) / "args").read_text().split("\n")
+                self.assertEqual("--native" in args, new, args)
+
     def test_rolling_build_never_takes_githubs_latest(self):
         # The site publishes a rolling build after its checks and marks it Latest then; before that, GitHub's Latest
         # page must not offer it (testers installed an unreleased build from there, #1357).

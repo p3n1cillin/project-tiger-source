@@ -1,65 +1,72 @@
 # Mission sandbox
 
+**Click "Mission sandbox" in the launcher** (Test server, Test tools).
+
 A page on your own computer that runs a mission's real scripts against a simulated player: watch it in 3D or on a flat
 map, take it apart into steps, change it, play it again, export it as a mod. No game is running. What you see is what
 the scripts do when a client answers as this simulation does, **not** proof of what happens in game.
 
-## Start
+## With the launcher
 
-You need the repository, [Node 22 or newer](https://nodejs.org/) and a built copy of Blam Network's MIT
-[BullShcript](https://github.com/Blam-Network/tiger), the script runtime (not part of this repository). Once:
+You need the release and your own copy of the game, set up in the launcher. Nothing else: no Node, Python, Rust or
+decoder to install, no variables to set.
+
+- The first click reads your copy (some seconds) and the page says so. Later clicks open the page at once.
+- The first time you open a world, its map and level are made; that takes some seconds to half a minute.
+- It serves on this computer only (port 8791, or a free one), and ends when you close the launcher.
+- Everything it writes is in your Project Tiger data folder (`sandbox/`): the rows, maps, levels, your drafts and
+  `sandbox.log`. It is game data: do not share it. "Save report" includes `sandbox.log`, which names steps and errors.
+- If your copy of the game changes, it reads it again by itself. Drafts stay. It wants 2 GB of free disk for that.
+
+The level (`<world>.glb`) is the game's own buildings, terrain and rocks, one flat colour per material, at most 60 MB.
+Where a world is larger it uses the game's lower detail, then leaves out small pieces, then what is farthest from the
+walk map. Sky, water, decals, characters and placed objects are not in it. A colour is the average of the material's
+first colour texture; where that texture holds masks rather than colours, the surface is drawn a neutral grey-brown.
+Some places have no walk map in the game (the start of `strike_vampire`): Shift-click puts the player there.
+
+On Linux and macOS the button is the same. Python is the system's (the launcher needs it anyway).
+
+## From a repository checkout (contributors)
+
+You need [Node 22 or newer](https://nodejs.org/) and Blam Network's MIT libraries, whose source is in
+`tools/script-host/third_party/tiger`. Build them once:
 
 ```sh
-git clone https://github.com/Blam-Network/tiger.git
-cd tiger
-git checkout 82c57cb482767e0ba07030e988b7bfaa6b1a4bd9
-npm install
-npm run build -w @blamnetwork/bullshcript
+cd tools/script-host/third_party/tiger
+npm ci --ignore-scripts
+npm run build -w @blamnetwork/poodle -w @blamnetwork/gibbon -w @blamnetwork/bullshcript
 ```
 
-Set `D1_TIGER_DIR` to that `tiger` folder (or clone it to `third-party/Blam-Network_tiger` beside the repository). Then,
+Then,
 from the repository, the same command on Windows, Linux and macOS:
 
 ```sh
 node tools/script-host/tools/sandbox.mjs
 ```
 
-and open the address it prints (`http://127.0.0.1:8791/`). The server listens on your computer only.
-
-### With your own copy of the game
+and open the address it prints (`http://127.0.0.1:8791/`).
 
 Without game data every mission opens and runs on stand-in rows, with no places and no 3D, and the lists show only some
-of the rows the scripts name (no enemy groups). With it you get the world's
-real rows, places and walk map. All of it stays on your computer, outside the repository.
+of the rows the scripts name (no enemy groups). For your own copy's rows, places and maps, either start what the
+launcher starts:
+
+```sh
+node tools/script-host/tools/launch.mjs --game <your game folder>
+```
+
+or do the steps by hand: export the rows once, set `D1_BUNDLES_DIR` to the export folder, and make a world's map and
+level (the page's "Make the map", or the two tools):
 
 ```sh
 node tools/script-host/tools/export-bundles.mjs <your packages folder> <an export folder outside the repository>
-```
-
-Set `D1_BUNDLES_DIR` to that export folder and start the sandbox again. A world's map and its level are then one button
-on the page ("Make the map"), or
-
-```sh
 python tools/ps4_setup/d1-sandbox-map.py <world>
 python tools/ps4_setup/d1-sandbox-geometry.py <world>
 ```
 
-The first makes the walk map and the places, the second the level itself (`<world>.glb`): the game's own buildings,
-terrain and rocks, one flat colour per material. A level takes some seconds and at most 60 MB. Where a world is larger,
-it uses the game's lower detail, then leaves out small pieces, then what is farthest from the walk map. Sky, water,
-decals, characters and placed objects are not in it. A colour is the average of the material's first
-colour texture; where that texture holds masks rather than colours, the surface is drawn a neutral grey-brown.
-
-| | Needs for the map | Needs for the level as well |
-|---|---|---|
-| Windows | Python, `D1_NAV_PACKAGES` (your packages), the unpacker `D1_TIGER_UNPACK`, `D1_OODLE_DIR` with `oo2core_3_win64.dll` | [Rust](https://rustup.rs/) |
-| Linux | the same, with an unpacker built for Linux and `liblinoodle3.so` in `D1_OODLE_DIR` | Rust |
-| macOS | the same, with an unpacker built for macOS | not possible yet: we know no Oodle library for macOS |
-
-The variables are described at the top of `d1-navmesh.py`. Without a level the 3D view shows the walk map, and the page
-says in one line why. Maps, levels and drafts are kept under `<user data>/ProjectTiger/sandbox` (`%LOCALAPPDATA%` on
-Windows, `~/.local/share` on Linux, `~/Library/Application Support` on macOS); `D1_SANDBOX_DATA` moves that folder,
-`D1_SANDBOX_MAPS` or `--maps` the maps. They are game data: never add them to the repository.
+`D1_NAV_PACKAGES` names the packages folder (for a split dump both, base first, joined as in `PATH`). The level also
+needs [Rust](https://rustup.rs/), or `D1_SERVER_BIN` naming a folder with `d1-world-geometry`. Maps, levels and drafts
+are kept under `<user data>/ProjectTiger/sandbox`; `D1_SANDBOX_DATA` moves that folder, `D1_SANDBOX_MAPS` or `--maps`
+the maps. Never add them to the repository.
 
 ## Look at a mission
 

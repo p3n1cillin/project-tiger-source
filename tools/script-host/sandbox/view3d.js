@@ -361,8 +361,9 @@ export function createView3d(host, { drop }) {
     if (!was || was.moved || was.button !== 0 || !app.state.world) return;
     const picked = !e.shiftKey && under(e, things.children.filter((o) => o.userData.key));
     if (picked) return app.select(picked.object.userData.key);
-    // Walking goes by the walk map, also while only the level is shown.
-    const hit = under(e, walk.children.length ? walk.children.filter((o) => o.visible) : [level]);
+    // Walking goes by the walk map, also while only the level is shown. Where the game has no walk map (some spawns:
+    // strike_vampire's), the level is taken: Shift-click still puts the player there, and a click says there is no path.
+    const hit = under(e, walk.children.filter((o) => o.visible)) ?? under(e, [level]);
     if (hit) act(e.shiftKey ? "put" : "walk", { p: hit.point.toArray() });
     return undefined;
   });
