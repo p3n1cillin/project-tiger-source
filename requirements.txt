@@ -1,5 +1,5 @@
 # Python 3.14 packages for the loopback stand-ins (server/) and analysis scripts (scripts/).
-cryptography>=46
+cryptography>=51.0.1
 numpy>=2.5.5
 pillow>=11
 capstone>=5.0.9  # scripts/d1_eboot.py disasm only
