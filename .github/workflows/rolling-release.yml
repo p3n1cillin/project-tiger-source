@@ -323,7 +323,7 @@ jobs:
           $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path $zip))
           try { $names = $z.Entries.FullName } finally { $z.Dispose() }
           foreach ($n in 'RELEASE.txt','Destiny.exe','bin/node/node.exe','bin/servers/d1-world-geometry.exe','third-party/Blam-Network_tiger/packages/bullshcript/package.json','tools/item_manager/tim/index.html','bin/shadPS4/shadPS4.exe','bin/servers/d1-responder.exe','bin/native/shadPS4.exe','bin/native/SDL3.dll','bin/native/libssl-3.dll','bin/native/libcrypto-3.dll','bin/native/mods/chat/mod.json','bin/native/mods/chat/main.js','mods/chat/mod.json','mods/chat/main.js') { if ($names -notcontains $n) { throw "zip has no $n" } }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: rolling-tester-zip
           path: |
