@@ -27,8 +27,8 @@ under [What is not proven yet](#what-is-not-proven-yet).
 
 ## Build the emulator
 
-Build the `d1` branch of [project-tiger-shadps4](https://github.com/p3n1cillin/project-tiger-shadps4). The steps are the fork's
-own `documents/building-linux.md` (Clang 23 is the recommended compiler; GCC 14 also builds); this is the short form.
+Build [emulator/](../emulator/), the project's shadPS4. The steps are its
+own [documents/building-linux.md](../emulator/documents/building-linux.md) (Clang 23 is the recommended compiler; GCC 14 also builds); this is the short form.
 
 Fedora (KDE or any spin):
 
@@ -53,8 +53,8 @@ sudo apt install build-essential clang-23 git cmake libasound2-dev \
 Then, for either:
 
 ```sh
-git clone --recursive --branch d1 https://github.com/p3n1cillin/project-tiger-shadps4.git
-cd project-tiger-shadps4
+git clone --recursive https://github.com/p3n1cillin/project-tiger-source.git   # or, in your clone: git submodule update --init --recursive
+cd project-tiger-source/emulator
 cmake -S . -B build/ -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++   # clang-23 and clang++-23 on Ubuntu
 cmake --build ./build --parallel
 ```

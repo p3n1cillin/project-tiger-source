@@ -10,6 +10,7 @@ What these protect (audit findings H2, H4, M1, M7 --locked, M17):
 
 The checks read the workflow text, so they need no PyYAML and cannot skip on CI. When PyYAML is importable the files are
 also parsed. The ci-gate script is run under bash with a stub `gh` (skipped only where bash is missing, never on Linux CI)."""
+import json
 import os
 import re
 import shutil
@@ -33,15 +34,15 @@ def job_block(text: str, job: str) -> str:
     return m.group(1)
 
 
-def step_script(block: str, step_name: str) -> str:
+def step_script(block: str, step_name: str, indent: int = 10) -> str:
     """The `run: |` script of the step with that name, dedented."""
     i = block.index(f"- name: {step_name}")
     j = block.index("run: |\n", i)
     lines = []
     for line in block[j + len("run: |\n"):].split("\n"):
-        if line.strip() and not line.startswith("          "):
+        if line.strip() and not line.startswith(" " * indent):
             break
-        lines.append(line[10:])
+        lines.append(line[indent:])
     return "\n".join(lines) + "\n"
 
 
@@ -116,7 +117,7 @@ class RollingGate(unittest.TestCase):
         self.assertIn("!(github.event_name == 'workflow_dispatch' && inputs.dry_run)", job_block(self.text, "publish"))
         build = job_block(self.text, "build")
         for needle in ("New-TesterRelease.ps1", "-Version $env:VERSION", "SHA256SUMS.txt does not match the zip",
-                       "d1-latest moved", "PowerShell-7.7.0-win-x64.zip", "python-3.14.11-embed-amd64.zip",
+                       "$env:EMULATOR_TAG_PREFIX-latest moved", "PowerShell-7.7.0-win-x64.zip", "python-3.14.11-embed-amd64.zip",
                        "-PwshZip ci-pwsh.zip -PythonZip ci-python.zip"):
             self.assertIn(needle, build)
         self.assertIn("sha256sum -c SHA256SUMS.txt", job_block(self.text, "publish"))
@@ -189,7 +190,7 @@ class RollingGate(unittest.TestCase):
         self.assertIn("shadps4-d1-macos.zip", publish)
         self.assertIn('if [ "$mac" = start ]; then start macos-release.yml; fi', publish)
         self.assertIn("macOS: not built", publish)
-        self.assertIn('mactag="d1-${EMULATOR_COMMIT:0:7}"', publish)
+        self.assertIn('mactag="$EMULATOR_TAG_PREFIX-${EMULATOR_COMMIT:0:7}"', publish)
 
     def test_half_published_release_is_flagged(self):
         publish = job_block(self.text, "publish")
@@ -329,7 +330,7 @@ class TesterReleaseOnly(unittest.TestCase):
         gate = job_block(text, "gate")
         self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", gate)
         self.assertIn("shadps4-d1-macos.zip", gate)
-        self.assertIn('"d1-${commit:0:7}"', gate)   # d1-<commit> first, d1-latest after, as the zip job does
+        self.assertIn('"$EMULATOR_TAG_PREFIX-${commit:0:7}"', gate)   # <prefix>-<commit> first, -latest after, as the zip job does
         self.assertIn("::notice::Skipped", gate)
         first = job_block(text, "macos-servers-build")
         self.assertIn("needs: gate", first)
@@ -345,7 +346,7 @@ class TesterReleaseOnly(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools" / "release"))
         try:
             import rolling_plan as rp
-            tag = "v" + rp.next_version(["v0.1.18", "v0.1.19", "deps-tiger-trim-82c57cb"])
+            tag = "v" + rp.next_version(["v0.1.18", "v0.1.19", "deps-tiger-trim-82c57cb", "emulator-latest", "emulator-82c57cb"])
             plan_tag = rp.TAG_RE
         finally:
             sys.path.pop(0)
@@ -353,8 +354,171 @@ class TesterReleaseOnly(unittest.TestCase):
         pattern = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+$")
         self.assertEqual(plan_tag.pattern, r"^v(\d+)\.(\d+)\.(\d+)$")
         self.assertRegex(tag, pattern)
-        for other in ("deps-tiger-trim-82c57cb", "weekly-2026-12-13", "rolling-pending", "v0.1", "v0.1.19-rc1"):
+        for other in ("deps-tiger-trim-82c57cb", "emulator-latest", "emulator-82c57cb", "weekly-2026-12-13", "rolling-pending", "v0.1", "v0.1.19-rc1"):
             self.assertNotRegex(other, pattern)
+
+
+class EmulatorSwitch(unittest.TestCase):
+    """One switch, the variable EMULATOR_REPO: the old fork and d1-* tags (default), or this repository and emulator-* tags."""
+    OLD = "p3n1cillin/project-tiger-shadps4"
+    EMU = (WF / "emulator.yml").read_text(encoding="utf-8")
+
+    def test_every_workflow_reads_the_switch_and_defaults_to_the_old_fork(self):
+        for name, text in TEXT.items():
+            self.assertIn(f"vars.EMULATOR_REPO || '{self.OLD}'", text, name)
+            self.assertIn("== github.repository && 'emulator' || 'd1'", text, name)
+            # no tag is spelled out: every one is built from the prefix
+            code = "\n".join(line for line in text.split("\n") if not line.lstrip().startswith("#"))
+            self.assertNotRegex(code, r"\bd1-latest\b(?! \(emulator-latest\))|\"d1-\$", name)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_macos_gate_asks_for_the_tags_of_either_place(self):
+        script = step_script(job_block(TEXT["macos-release"], "gate"), "Only tester releases with a macOS emulator build get a macOS zip")
+        for prefix in ("d1", "emulator"):
+            for has_commit_release in (True, False):
+                want = f"{prefix}-abc1234" if has_commit_release else f"{prefix}-latest"
+                stub = ('gh() { case "$*" in\n'
+                        '  *"--json body"*) echo "Emulator commit (x): abc1234def" ;;\n'
+                        f'  "release view {want} "*"--json assets"*) echo shadps4-d1-macos.zip ;;\n'
+                        f'  "release view {prefix}-abc1234 "*) return {0 if has_commit_release else 1} ;;\n'
+                        '  *) return 1 ;;\n'
+                        'esac; }\n')
+                with self.subTest(prefix=prefix, want=want), tempfile.TemporaryDirectory() as tmp:
+                    env = dict(os.environ, RELEASE_TAG="v0.1.40", EMULATOR_TAG="", EMULATOR_TAG_PREFIX=prefix,
+                               EMULATOR_REPO="o/r", GITHUB_REPOSITORY="o/r", GITHUB_OUTPUT="out")
+                    r = subprocess.run([find_bash(), "-e", "-c", stub + script], cwd=tmp, env=env, capture_output=True, text=True,
+                                       timeout=30, stdin=subprocess.DEVNULL)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    self.assertEqual((Path(tmp) / "out").read_text().strip(), "run=true", r.stdout)
+
+    def test_emulator_builds_are_never_latest_or_a_player_release(self):
+        publish = job_block(self.EMU, "publish")
+        creates = [line for line in publish.split("\n") if "gh release create" in line]
+        self.assertEqual(len(creates), 2)
+        for line in creates:
+            self.assertRegex(line, r'create "?emulator-')
+            self.assertIn('--target "$GITHUB_SHA" --prerelease --latest=false', line)
+        for asset in ("win64", "linux-appimage", "macos"):
+            self.assertIn(f"shadps4-d1-{asset}.zip", publish)
+        self.assertIn("github.ref == 'refs/heads/main'", publish)
+        self.assertEqual(self.EMU.count("contents: write"), 1)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_pruning_keeps_the_newest_five_and_what_a_player_release_names(self):
+        script = step_script(job_block(self.EMU, "publish"), "Prune old emulator-<sha7> releases", indent=8)
+        rows = "".join(f"2026-12-{i:02d}T00:00:00Z emulator-000000{i}\\n" for i in range(1, 9))
+        stub = ('set -e -o pipefail\n'
+                'gh() { case "$*" in\n'
+                '  api*"^v[0-9]"*) echo "Emulator commit (x): 0000002abc" ;;\n'
+                f'  api*) printf "{rows}" ;;\n'
+                '  "release delete "*) echo "$3" >> deleted ;;\n'
+                'esac; }\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run([find_bash(), "-c", stub + script], cwd=tmp, capture_output=True, text=True, timeout=30,
+                               stdin=subprocess.DEVNULL, env=dict(os.environ, GH_REPO="o/r"))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((Path(tmp) / "deleted").read_text().split(), ["emulator-0000003", "emulator-0000001"])
+
+
+def github_script(path: Path) -> str:
+    """The first actions/github-script body of a workflow, dedented."""
+    text = path.read_text(encoding="utf-8")
+    lines = []
+    for line in text[text.index("          script: |\n"):].split("\n")[1:]:
+        if line.strip() and not line.startswith(" " * 12):
+            break
+        lines.append(line[12:])
+    return "\n".join(lines)
+
+
+class EmulatorNeverStale(unittest.TestCase):
+    """An auto-merge starts no push run: nothing may ship, or stay unbuilt, because of that."""
+    EMU = EmulatorSwitch.EMU
+
+    def run_bash(self, script, stubs, env):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run([find_bash(), "-e", "-c", stubs + script], cwd=tmp, capture_output=True, text=True, timeout=30,
+                               stdin=subprocess.DEVNULL, env=dict(os.environ, GITHUB_OUTPUT="out", GITHUB_STEP_SUMMARY="sum",
+                                                                  GITHUB_REPOSITORY="o/r", **env))
+            out = Path(tmp) / "out"
+            return r, out.read_text() if out.exists() else ""
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_a_release_refuses_an_emulator_older_than_its_emulator_folder(self):
+        script = step_script(job_block(TEXT["rolling-release"], "plan"), "Decide")
+        for prefix, differs, fails in (("emulator", True, True), ("emulator", False, False), ("d1", True, False)):
+            stubs = (f'gh() {{ case "$*" in *targetCommitish*) echo {"a" * 40} ;; *) echo "{{}}" ;; esac; }}\n'
+                     f'git() {{ return {int(differs)}; }}\n'
+                     'python3() { echo build=false; }\njq() { echo x; }\n')
+            with self.subTest(prefix=prefix, differs=differs):
+                r, _ = self.run_bash(script, stubs, dict(EMULATOR_TAG_PREFIX=prefix, EMULATOR_REPO="o/r", DRY_RUN="false"))
+                self.assertEqual(r.returncode, int(fails), r.stdout + r.stderr)
+                self.assertEqual("run emulator.yml on main" in r.stdout, fails)
+
+    def test_a_hand_merge_of_an_emulator_change_builds_it(self):
+        push = self.EMU[self.EMU.index("  push:\n"):self.EMU.index("  pull_request:\n")]
+        self.assertIn("branches: [main]", push)
+        self.assertIn("paths: ['emulator/**', '.gitmodules', '.github/workflows/emulator.yml']", push)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_auto_merge_is_never_on_for_an_emulator_change(self):
+        script = github_script(WF / "triage.yml")
+        harness = """
+          const [files, auto] = JSON.parse(process.argv[1]);
+          const calls = [];
+          const pr = { number: 1, node_id: 'n', state: 'open', draft: false, base: { ref: 'main' }, additions: 1, deletions: 0,
+            labels: [{ name: 'size/XS' }], auto_merge: auto ? {} : null, user: { login: 'o' } };
+          const github = { rest: { pulls: { get: async () => ({ data: pr }), listFiles: 'files' }, issues: {} },
+            paginate: async () => files.map((filename) => ({ filename })),
+            graphql: async (q) => calls.push(q.includes('disable') ? 'off' : 'on') };
+          const context = { repo: { owner: 'o', repo: 'r' }, payload: { action: 'synchronize', pull_request: pr } };
+          (async () => {
+          SCRIPT
+          })().then(() => console.log(JSON.stringify(calls)));
+        """.replace("SCRIPT", script)
+        for files, auto, calls in ((["docs/a.md"], False, '["on"]'), (["emulator/src/a.cpp"], False, "[]"),
+                                   ([".gitmodules"], False, "[]"), ([".github/workflows/emulator.yml"], False, "[]"),
+                                   (["docs/a.md", "emulator/x"], True, '["off"]')):
+            with self.subTest(files=files, auto=auto):
+                r = subprocess.run(["node", "-e", harness, "--", f"[{files!r}, {str(auto).lower()}]".replace("'", '"')],
+                                   capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout.strip(), calls)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_sweep_leaves_an_approved_emulator_change_for_a_hand_merge(self):
+        harness = """
+          const files = JSON.parse(process.argv[1]);
+          const calls = [];
+          const pr = { number: 1, node_id: 'n', title: 't', draft: false, auto_merge: null, labels: [], user: { login: 'c' },
+            head: { sha: 's', label: 'c:b' } };
+          const lists = { pulls: [pr], reviews: [{ user: { login: 'o' }, state: 'APPROVED', commit_id: 's' }], files, none: [] };
+          const github = {
+            request: async () => ({ data: [] }),
+            paginate: async (name) => lists[name],
+            graphql: async () => calls.push('auto'),
+            rest: {
+              pulls: { list: 'pulls', listReviews: 'reviews', listFiles: 'files', get: async () => ({ data: { mergeable_state: 'clean' } }),
+                merge: async () => calls.push('merge') },
+              issues: { listComments: 'none', addLabels: async (a) => calls.push(...a.labels), removeLabel: async () => {} },
+              checks: { listForRef: 'none' },
+              actions: { listWorkflowRunsForRepo: async () => ({ data: { total_count: 0, workflow_runs: [] } }) },
+            },
+          };
+          const context = { repo: { owner: 'o', repo: 'r' } };
+          const core = { info() {}, warning: (m) => calls.push(m) };
+          (async () => {
+          SCRIPT
+          })().then(() => console.log(JSON.stringify(calls)));
+        """.replace("SCRIPT", github_script(WF / "sweep.yml"))
+        held, merged = '["approved","maintainer merge"]', '["approved","merge"]'
+        for files, calls in (([{"filename": "docs/a.md"}], merged), ([{"filename": "emulator/a.cpp"}], held),
+                             ([{"filename": "docs/a.cpp", "previous_filename": "emulator/a.cpp"}], held)):
+            with self.subTest(files=files):
+                r = subprocess.run(["node", "-e", harness, "--", json.dumps(files)], capture_output=True, text=True, timeout=30,
+                                   stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout.strip(), calls)
 
 
 class Locked(unittest.TestCase):
