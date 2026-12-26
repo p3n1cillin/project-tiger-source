@@ -318,6 +318,20 @@ class SessionScript(unittest.TestCase):
         self.assertNotIn("D1_LAUNCHER", on)
 
     @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
+    def test_tower_characters_reach_mission1_and_0_turns_them_off(self):
+        off = self._dry("mission1", "D1_LAUNCHER_TOWER_NPCS=0\n")
+        self.assertNotIn("d1-tower-npcs.py", off)
+        on = self._dry("mission1", "")
+        self.assertRegex(on, r"--world-table \S+world-table-tower\.txt")
+        self.assertIn("sensor-clients-city_tower_all-areas.txt", on)
+
+    def test_linux_and_macos_set_up_the_tower_characters_for_orbit_and_mission1(self):
+        for script in ("linux/d1-linux.sh", "macos/d1-mac.sh"):
+            text = (ROOT / script).read_text(encoding="utf-8")
+            self.assertIn('[[ ( "$want" == orbit || "$want" == mission1 ) && "${D1_LAUNCHER_TOWER_NPCS:-1}" != 0 ]]', text, script)
+            self.assertIn('[[ "$2" == mission1 ]] && option=--world-table name=world-table-tower.txt', text, script)
+
+    @unittest.skipUnless(os.name == "nt", "the lab scripts' dry runs are Windows paths")
     def test_native_option_takes_the_60hz_client_patch_only_when_the_launcher_says_it_runs_d1native(self):
         self.assertNotIn("60hz", self._dry("tower", "D1_LAUNCHER_NATIVE=1\n"))  # the setting alone: the launcher may have fallen back to the emulator
         self.assertIn("-lab-orbit-60hz.xml", self._dry("tower", "", extra_env={"D1_LAUNCHER_NATIVE": "1", "D1_SHADPS4": str(ROOT / "bin" / "native")}))
