@@ -4386,7 +4386,7 @@ impl ScriptBridge {
                         );
                     }
                     if let Some(generation) = self.encoders.actor_incarnation(&key, generation) {
-                        let heartbeat = (self.encoders.rows() || self.encoders.carries()).then_some(heartbeat);
+                        let heartbeat = (self.encoders.rows() || self.encoders.holds(&key)).then_some(heartbeat);
                         out.push(HostMsg::ActorState { bundle, type_index: r.index, generation, cookie, pc, heartbeat, failed });
                         if let Some(fraction) = member_health(&r.image, MEMBER_HEALTH, run.reports.health.entry(key).or_default()) {
                             tracing::info!("⭐ member {:#010x}/0x2/{} health {fraction:.3}", r.group, r.index);

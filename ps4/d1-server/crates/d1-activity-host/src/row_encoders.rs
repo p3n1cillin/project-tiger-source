@@ -1237,6 +1237,8 @@ pub struct RowEncoders {
     /// `D1_AH_SCRIPTS_CARRIERS=1`, in every activity: ships and clouds bring their squads (what a member carries, and that a
     /// squad is carried), with or without the rest of the generations.
     carriers: bool,
+    /// The squad and member rows a carrier has had ([`Self::hold`]).
+    carried: HashSet<RowKey>,
     /// A public area's run: its objectives are public events' ([`RowEncoders::set_public_area`]).
     public_area: bool,
     /// `D1_AH_SCRIPTS_HOP_ONS=1`: hop-on rows and the filters they read go out, timer rows too, and the client's report of a
@@ -1327,6 +1329,7 @@ impl RowEncoders {
             countdown_wanted: object_countdown_knob(),
             squad_generation: knob("D1_AH_SCRIPTS_SQUAD_GENERATION"),
             carriers: false,
+            carried: HashSet::new(),
             public_area: false,
             hop_ons: knob("D1_AH_SCRIPTS_HOP_ONS"),
             hard_wipe: false,
@@ -1387,6 +1390,21 @@ impl RowEncoders {
     /// What a member carries goes out, and the client's word on it goes to the scripts.
     pub fn carries(&self) -> bool {
         self.squad_generation || self.carriers
+    }
+
+    /// Whether this row's carried fields go out. With the squad generations and in a public area every row's do, as far as
+    /// [`Self::carries`]. Anywhere else a row's do only once a carrier has had it (spawn mode 3, or a drop of its own), and
+    /// from then on: a row nothing drops stays as it is without the carriers, also where the scripts say respawn (mode 2).
+    pub fn holds(&self, key: &RowKey) -> bool {
+        self.carries() && (self.squad_generation || self.public_area || self.carried.contains(key))
+    }
+
+    /// [`Self::holds`], with what `state` says of the row.
+    fn hold(&mut self, key: RowKey, state: &Value) -> bool {
+        if self.carries() && (spawn_mode(state) == 3 || state.get("drop").is_some_and(|d| !d.is_null())) {
+            self.carried.insert(key);
+        }
+        self.holds(&key)
     }
 
     /// Whether the hard wipe runs in this activity.
@@ -1491,6 +1509,7 @@ impl RowEncoders {
         self.placements.clear();
         self.placements_logged.clear();
         self.squads.clear();
+        self.carried.clear();
         self.actors.clear();
         self.objects_up.clear();
         self.devices.clear();
@@ -1722,7 +1741,7 @@ impl RowEncoders {
                     if all {
                         put_u32(&mut image, 0x60, wire.binding);
                     }
-                    if self.carries() {
+                    if self.hold(key, state) {
                         image[0x75] = spawn_mode(state);
                     }
                     if all {
@@ -2132,11 +2151,13 @@ impl RowEncoders {
                 self.note_fields_rows(kind, state, &known, &["kill", "behaviour", "drop", "events", SPAWN_MODE]);
                 let placed = state.get("placed").and_then(Value::as_bool).unwrap_or(false);
                 let incarnation = state.get("incarnation").and_then(Value::as_u64).unwrap_or(1).clamp(1, 0x7FFF_FFFF) as u32;
+                let held = self.hold(key, state);
                 let mut wire = None;
                 if self.leaves() && (placed || self.actors.contains_key(&key)) {
-                    let quiet = !self.carries();
+                    let quiet = !held;
                     let killed = state.get("kill").and_then(|k| k.get("epoch")).and_then(Value::as_u64).unwrap_or(0);
                     let w = self.actors.entry(key).or_insert(ActorWire { generation: incarnation, policy: 0, up: placed, incarnation, killed, quiet });
+                    w.quiet &= !held;
                     w.step(placed, incarnation, killed);
                     wire = Some(*w).filter(|w| !w.quiet);
                 }
@@ -2154,19 +2175,19 @@ impl RowEncoders {
                         }
                     }
                     image[4] = w.policy as u8;
-                    if self.carries() {
+                    if held {
                         image[5] = spawn_mode(state);
                     }
                     image[6] = u8::from(w.up);
                     // What it carries, while it stands: how many squads (their references stay when it is gone) and the drop's number.
-                    let drop = state.get("drop").filter(|d| w.up && !d.is_null() && self.carries());
+                    let drop = state.get("drop").filter(|d| w.up && !d.is_null() && held);
                     let squads: Vec<MappedRef> = drop
                         .and_then(|d| d.get("squads"))
                         .and_then(Value::as_array)
                         .map(|a| a.iter().filter_map(map).take(ACTOR_DROP_SQUADS).collect())
                         .unwrap_or_default();
                     let id = drop.and_then(|d| d.get("id")).and_then(Value::as_u64).unwrap_or(0).min(0x7FFF_FFFF) as u32;
-                    if self.carries() {
+                    if held {
                         put_u32(&mut image, ACTOR_DROP, squads.len() as u32);
                         put_u32(&mut image, ACTOR_DROP_ID, if squads.is_empty() { 0 } else { id });
                     }
@@ -3439,6 +3460,65 @@ mod hop_on_tests {
         e.set_rows_activities(vec![12, 13]);
         e.for_activity(204);
         assert!(e.carries() && !e.squad_generation() && !e.rows());
+    }
+
+    /// A mission (no generations of its own, no public area): the carriers change no row of what nothing drops.
+    #[test]
+    fn a_missions_rows_that_nothing_drops_are_as_without_the_carriers() {
+        let mission = |carriers: bool| {
+            let mut e = RowEncoders::new();
+            e.set_squad_generation(true);
+            e.set_carriers(carriers);
+            e.set_rows_activities(vec![12]);
+            e.for_activity(204);
+            e
+        };
+        let (mut with, mut without) = (mission(true), mission(false));
+        let mut row = |kind: u8, name: &str, index: i16, state: Value| {
+            let key = RowKey { group: 7, kind, index };
+            // What the sidecar adds to these rows with the carriers on: a respawned squad's mode 2.
+            let mut marked = state.clone();
+            if kind == KIND_SQUAD {
+                marked["spawnMode"] = json!(2);
+            }
+            let Encoded::Row(a) = with.encode(key, name, &marked, None, CTX, &map) else { panic!("no row") };
+            let Encoded::Row(b) = without.encode(key, name, &state, None, CTX, &map) else { panic!("no row") };
+            assert_eq!(a.a, b.a, "{state}");
+            assert!(!with.holds(&key));
+        };
+        // Placed, respawned, reinforced, killed, placed again, removed.
+        for (wave, bodies, killed) in [(0, 3, 0), (1, 3, 0), (1, 5, 0), (1, 0, 1), (2, 3, 1), (2, 0, 1)] {
+            row(KIND_SQUAD, "squad", 6, json!({"wave": wave, "bodies": bodies, "roster": [bodies], "placedAt": 5, "killed": killed}));
+        }
+        // A named member: placed, killed, placed again, removed, back.
+        for (placed, incarnation, epoch) in [(true, 1, 0), (true, 1, 1), (true, 2, 1), (false, 2, 1), (true, 3, 1)] {
+            row(KIND_ACTOR, "actor", 5, json!({"placed": placed, "incarnation": incarnation, "kill": {"epoch": epoch}}));
+        }
+    }
+
+    /// A mission's carrier and what it drops say so from the drop on; let go, the squad stays with its mode 2.
+    #[test]
+    fn a_missions_dropped_rows_go_out_carried() {
+        let mut e = RowEncoders::new();
+        e.set_squad_generation(true);
+        e.set_carriers(true);
+        e.set_rows_activities(vec![12]);
+        e.for_activity(204);
+        let squad = |e: &mut RowEncoders, mode: u64| {
+            let state = json!({"wave": 0, "roster": [3], "placedAt": 5, "spawnMode": mode});
+            let Encoded::Row(Row { a: Some((_, i)), .. }) = e.encode(RowKey { group: 7, kind: KIND_SQUAD, index: 6 }, "squad", &state, None, CTX, &map) else { panic!("no squad value") };
+            i[0x75]
+        };
+        assert_eq!((squad(&mut e, 2), squad(&mut e, 3), squad(&mut e, 2)), (0, 3, 2));
+        let key = RowKey { group: 7, kind: KIND_ACTOR, index: 5 };
+        let ship = |e: &mut RowEncoders, state: Value| {
+            let Encoded::Row(Row { a: Some((_, i)), .. }) = e.encode(key, "actor", &state, None, CTX, &map) else { panic!("no member row") };
+            (u32_at(&i, ACTOR_DROP).unwrap(), u32_at(&i, ACTOR_DROP_ID).unwrap())
+        };
+        assert_eq!(ship(&mut e, json!({"placed": true})), (0, 0));
+        assert!(!e.holds(&key));
+        assert_eq!(ship(&mut e, json!({"placed": true, "drop": {"id": 1, "squads": [{"bundle": 7, "typeId": 1, "typeIndex": 6}]}})), (1, 1));
+        assert!(e.holds(&key));
     }
 
     #[test]

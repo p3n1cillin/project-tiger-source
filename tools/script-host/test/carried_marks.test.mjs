@@ -87,8 +87,8 @@ async function replay(bs, world, bundles, scripts, profile, off) {
   }
 }
 
-// A made-up mission: what is dropped and removed in one step is left without a mark for the next to place it.
-const FILES = [
+// A made-up mission: `main` is what a test of it does.
+const mission = (main) => [
   { path: "bs/activities/common/story_common.bs", text: `@activity_bundle("story_common")
 class c_encounter__story_common : c_encounter:
     lifetime lifetime
@@ -117,13 +117,41 @@ script complete():
     pass
 
 script main():
-    sq_ship.place()
+${main}` },
+];
+const REMOVED = `    sq_ship.place()
     sleep(1)
     sq_crew.set_task("0x6F994D3E")
     sq_ship__pilot.drop_squad(sq_crew)
     sq_crew.remove()
-` },
-];
+`;
+const TWICE = `    sq_ship.place()
+    sleep(1)
+    sq_ship__pilot.drop_squad(sq_crew)
+    sleep(20)
+    sq_ship__pilot.drop_squad(sq_crew)
+`;
+
+// The made-up mission's session, and everything it says while `seconds` go by; `answer(second, say)` talks back.
+async function play(main, seconds, answer = () => undefined) {
+  const bs = await loadBullshcript();
+  const scripts = new ScriptSet(bs.api, mission(main));
+  const make = (bundles) => ActivitySession.create({ activity: "test_marks", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), scripts });
+  const session = await make((await make()).bundles);
+  assert.deepEqual([...scripts.errorsByPath], []);
+  const rows = session.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
+  const said = [];
+  const say = (msg) => said.push(...session.handle(msg));
+  say({ type: "start" });
+  for (let now = 1; now <= seconds * session.tickHz; now++) {
+    say({ now, type: "tick" });
+    if (now % session.tickHz === 0) answer(now / session.tickHz, (msg, name) => {
+      const row = rows.find((r) => r.name.endsWith(name));
+      say({ bundle: row.bundle, type_index: row.typeIndex, ...msg });
+    });
+  }
+  return { session, changes: said.filter((m) => m.type === "rows").flatMap((m) => m.changes) };
+}
 
 describe("what a carrier drops comes with its mark", () => {
   const all = [...KNOBS, ...RAID_KNOBS];
@@ -135,19 +163,23 @@ describe("what a carrier drops comes with its mark", () => {
   set("");
   after(() => all.forEach((k, i) => (was[i] === undefined ? delete process.env[k] : (process.env[k] = was[i]))));
 
-  it("a squad removed as it is dropped keeps no mark", { skip: findBullshcript() ? false : "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" }, async () => {
-    const bs = await loadBullshcript();
-    const scripts = new ScriptSet(bs.api, FILES);
-    const make = (bundles) => ActivitySession.create({ activity: "test_marks", bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), scripts });
-    const session = await make((await make()).bundles);
-    assert.deepEqual([...scripts.errorsByPath], []);
-    session.handle({ type: "start" });
-    let dropped = false;
-    for (let now = 1; now <= 3 * session.tickHz; now++) {
-      dropped ||= session.handle({ now, type: "tick" }).some((m) => m.changes?.some((c) => c.state.drop));
-    }
-    assert.ok(dropped);
+  const madeUp = { skip: findBullshcript() ? false : "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" };
+  it("a squad removed as it is dropped keeps no mark", madeUp, async () => {
+    const { session, changes } = await play(REMOVED, 3);
+    assert.ok(changes.some((c) => c.state.drop));
     assert.deepEqual([...session.carriers.modes], []);
+  });
+
+  // A mission has no squad generations, so no dropsRunOn(): a new wave would have the client put the squad's members away.
+  it("a second drop on a squad with survivors stays in its wave", madeUp, async () => {
+    for (const survivors of [undefined, 2]) {
+      const { changes } = await play(TWICE, 30, (second, say) => {
+        if (second === 10 && survivors !== undefined) say({ type: "squad_alive", count: survivors }, "sq_crew");
+      });
+      const waves = changes.filter((c) => c.kind === "squad" && c.state.spawnMode === 3).map((c) => c.state.wave);
+      assert.ok(waves.length >= 2, "two drops");
+      assert.equal(new Set(waves).size, 1, `survivors ${survivors}: waves ${waves}`);
+    }
   });
 
   for (const world of worldsIn(SCRIPTS).filter((w) => drops(w) || w === "moon_raid_1")) {
