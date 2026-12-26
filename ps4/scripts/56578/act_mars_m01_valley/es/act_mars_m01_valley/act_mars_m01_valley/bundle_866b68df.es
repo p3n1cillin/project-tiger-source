@@ -78,7 +78,10 @@ def disarm_console():
     if scp_placement_monitor.used():
         scp_placement_monitor.scan(0.1, 14.5)
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_6():
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_6():
     o_m01_monitor_cage.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_6():
     o_m01_monitor_cage.set_device_position(1)

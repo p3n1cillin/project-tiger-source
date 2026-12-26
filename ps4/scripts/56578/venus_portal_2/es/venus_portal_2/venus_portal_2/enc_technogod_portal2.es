@@ -78,9 +78,10 @@ venus_portal_2_squadwait cw_22
 venus_portal_2_squadwait cw_23
 venus_portal_2_squadwait cw_24
 venus_portal_2_squadwait cw_25
-encounter_handle bundle_989f44bc  # recorded sequences
 
 # The wait on a squad (ours, see venus_portal_2_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+static_array<object, 15> candy_dynamic_objects
+encounter_handle bundle_989f44bc  # recorded sequences
 def carry_mark(sq):
     if sq == sq_fallen_init:
         cw_0.mark()
@@ -314,6 +315,28 @@ def boss_dead():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_fallen_init.area_passed()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    candy_dynamic_objects[0].create()
+    candy_dynamic_objects[10].create()
+    candy_dynamic_objects[11].create()
+    candy_dynamic_objects[12].create()
+    candy_dynamic_objects[13].create()
+    candy_dynamic_objects[14].create()
+    candy_dynamic_objects[1].create()
+    candy_dynamic_objects[2].create()
+    candy_dynamic_objects[3].create()
+    candy_dynamic_objects[4].create()
+    candy_dynamic_objects[5].create()
+    candy_dynamic_objects[6].create()
+    candy_dynamic_objects[7].create()
+    candy_dynamic_objects[8].create()
+    candy_dynamic_objects[9].create()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

@@ -93,7 +93,7 @@ def place_tubes():
     place_squads([sq_end_center_thrall], [])
     place_squads([sq_end_exit_thrall], [])
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_gate_blocker.create()
     o_gate_blocker.set_device_position(1)
@@ -101,3 +101,7 @@ def make_area():
     o_gate_exit.set_device_position(1)
     o_gate_intro.create()
     o_gate_intro.set_device_position(1)
+
+@startup()
+script sc_area():
+    make_area()

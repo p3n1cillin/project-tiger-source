@@ -61,9 +61,10 @@ act_mars_m01_valley_squadwait cw_0
 act_mars_m01_valley_squadwait cw_1
 act_mars_m01_valley_squadwait cw_2
 act_mars_m01_valley_squadwait cw_3
-encounter_handle bundle_11b7a83e  # recorded sequences
 
 # The wait on a squad (ours, see act_mars_m01_valley_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+static_array<object, 10> can_objects_dynamic
+encounter_handle bundle_11b7a83e  # recorded sequences
 def carry_mark(sq):
     if sq == sq_boss_phalanx_a:
         cw_0.mark()
@@ -266,6 +267,23 @@ def boss_cleared():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_road_front_legionary.area_passed()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    can_objects_dynamic[0].create()
+    can_objects_dynamic[1].create()
+    can_objects_dynamic[2].create()
+    can_objects_dynamic[3].create()
+    can_objects_dynamic[4].create()
+    can_objects_dynamic[5].create()
+    can_objects_dynamic[6].create()
+    can_objects_dynamic[7].create()
+    can_objects_dynamic[8].create()
+    can_objects_dynamic[9].create()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

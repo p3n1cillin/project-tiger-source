@@ -27,6 +27,12 @@ CI's `script-host` job builds BullShcript from the public tiger repository at a 
 runs `node --test`. It does not check out Fukugen Daihon, so the tests that need the 56578 scripts
 skip there.
 
+## The live view's state file (`D1_SCRIPTS_STATE=<folder>`; off when unset, and unset in every profile)
+
+The sidecar writes `<folder>/<activity>.<process id>.json` (step, waits, placed and alive groups, objects, triggers, monitors,
+objectives; no names, ids or keys of players) at most twice a second and only when it changed, for the
+[mission sandbox](../../docs/SANDBOX.md)'s **Live** view.
+
 ## Default task for placed squads (`D1_SCRIPTS_DEFAULT_TASK=1`; off when unset, and off in both profiles until a lab run shows squads moving)
 
 The 56578 client moves a squad to firing areas only when its squad row carries the objective reference and a top-level task index with that
@@ -109,6 +115,13 @@ firing area; in the original the task index 0 matched 1 call in 34). Offline, fr
 The client reports a trigger volume on entry, armed or not, and BullShcript forgets a report older than 10 s when the script arms the
 trigger: a player who ran ahead had to walk back. With the knob, a trigger's first arm keeps an earlier report of any age; later arms, and
 triggers crossed before a hard wipe, ask for a new entry. Offline only so far.
+
+## Recorded temperaments (`D1_SCRIPTS_RECORDED_TEMPERS=1`; off when unset, in no profile)
+
+Some behaviour of an enemy is read only while one of its squad's temperaments is on. `src/recorded_temperaments.tsv` lists, per world
+and squad, those the original switched on as it placed the squad and no script of ours does; with the knob they go out with the squad.
+A temperament is in it only when more than half of the squads that have it in the recordings get it on the placing row and keep
+it. Most rows rest on one recording (`m` = 1), and most temperaments have no known name or effect. Offline only so far.
 
 ## Kills derived from enemy status (`D1_SCRIPTS_KILLS_FROM_ALIVE=1`; on in ps4/profiles/full-game.env, off when unset)
 
@@ -280,6 +293,18 @@ lists that mention nav points predate this. `test/objective_nav.test.mjs` replay
 member counts in it are literals copied from the export and the test output when the specs were written. After
 a change to a spec or the export, rerun `gen.mjs`, run `node --test test/strikes_ttk_b.test.mjs` (it prints
 each world's phase times, assists and member count) and update the literals in `readme.mjs` by hand.
+
+## Objects standing from the area load
+
+A row the recordings make at a device position other than 0 (the Vex confluxes at 1, unseen without it) gets
+`snap_device_position()` before each `create()` that no position order follows: `CREATE_POSITIONS` and, where the recordings disagree, only for the
+worlds whose own recording gives it, `CREATE_POSITIONS_IN` in `recorded_area.mjs`, written by
+`applyPositions()` after the other passes. A class member created inside its prefab class is not covered.
+
+`tools/strike-gen/recorded_area.mjs` lists, per world, the loose scenery a recording of the original has from the
+moment its area loads; `recorded.mjs` writes it as each bundle's `make_area()`, run at the start and again after a
+hard wipe. 35 more script worlds have rows of the same scenery families and are left out, as a world is listed only on its
+own recordings: 14 have no recording, and in the recordings of the other 21 those rows are never made.
 
 ## The Lua BullShcript emits (bs-to-lua)
 

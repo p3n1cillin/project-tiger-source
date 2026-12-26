@@ -208,16 +208,22 @@ def bosses_dead():
     return bosses_done
 
 def arm_controls():
+    o_device_control_1.snap_device_position(1)
     o_device_control_1.create()
     _control1.enable_all_players()
+    o_device_control_2.snap_device_position(1)
     o_device_control_2.create()
     _control2.enable_all_players()
+    o_device_control_3.snap_device_position(1)
     o_device_control_3.create()
     _control3.enable_all_players()
+    o_device_control_4.snap_device_position(1)
     o_device_control_4.create()
     _control4.enable_all_players()
+    o_device_control_5.snap_device_position(1)
     o_device_control_5.create()
     _control5.enable_all_players()
+    o_device_control_6.snap_device_position(1)
     o_device_control_6.create()
     _control6.enable_all_players()
 

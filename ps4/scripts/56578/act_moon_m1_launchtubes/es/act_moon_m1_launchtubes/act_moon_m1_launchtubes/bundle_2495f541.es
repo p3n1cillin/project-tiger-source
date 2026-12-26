@@ -243,6 +243,12 @@ def drop_d_seen():
 def defend_cleared():
     return squads_dead([sq_interior_back, sq_interior_melee, sq_interior_front, sq_drop_initial, sq_drop_a, sq_drop_c, sq_drop_d], [])
 
+# The next Fallen come when a player crosses the volume. The objective is to defend the Ghost, so a
+# player may stay with it: with every enemy so far dead they come after 15 seconds (#1826).
+def walked_or_cleared(volume, squads):
+    sleep_until(volume.is_triggered() or squads_dead(squads, []))
+    sleep_until_timeout(volume.is_triggered(), 15)  # open value: ours
+
 def begin_false_start():
     false_start.wake()
 
@@ -257,7 +263,7 @@ script false_start():
     ship_in(sq_dropship_west__pilot, cps_dropship_west_enter, "enter_45", 1, true)
     sleep(4)
     pt_drop_exit.reset()
-    sleep_until(pt_drop_exit.is_triggered())
+    walked_or_cleared(pt_drop_exit, [sq_interior_back, sq_interior_melee])
     field(sq_interior_front, "0x437C398D")
     sleep(2)
     sq_drop_initial.set_task("0x81B1F773")
@@ -282,8 +288,7 @@ script true_start():
     ship_out(sq_dropship_east__pilot, cps_dropship_east_1_exit, "exit_90", true)
     sleep(15)
     ship_in(sq_dropship_east__pilot, cps_dropship_east_2_enter, "enter_45_stop", 0, true)
-    pt_accel_exit.reset()
-    sleep_until(pt_accel_exit.is_triggered())
+    walked_or_cleared(pt_accel_exit, [sq_interior_back, sq_interior_melee, sq_interior_front, sq_drop_initial, sq_drop_a, sq_drop_c])
     sq_drop_d.set_task("0x6D32C3A5")
     drop_from(sq_dropship_east__pilot, sq_drop_c)
     drop_from(sq_dropship_east__pilot, sq_drop_d)

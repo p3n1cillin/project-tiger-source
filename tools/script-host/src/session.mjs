@@ -16,6 +16,7 @@ import { ArenaAssist } from "./arena_assist.mjs";
 import { namedCommandAtoms } from "./command_atoms.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
+import { recordedTempers, withRecorded } from "./recorded_temperaments.mjs";
 import { bindCues, bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { NamedMembers } from "./named_members.mjs";
 import { keepVerbs } from "./verb_names.mjs";
@@ -223,6 +224,8 @@ export class ActivitySession {
     // reported at 0 (key -> script seconds; a count above 0 or a new placement drops it), and whether any squad has been reported alive since
     // the world began (a hard wipe starts it again). Only incoming squad_alive messages set them, never the assist.
     this.squadDown = new Map();
+    this.bodyReports = new Set(); // named members (item keys) the client has said something of
+    this.placedBodies = new Map(); // squad or member -> its last placement (forgetBody)
     this.reportFlow = { on: false };
     // For a named member who falls with his squad (natives56578.mjs), by squad key: when it was last reported above 0 since its
     // placement, and since when it has been at 0 with its bundle active all that time. By actor key: when the script last placed
@@ -250,6 +253,8 @@ export class ActivitySession {
     // did it send a count. Key -> {placedAt, up, counted}.
     this.sincePlaced = new Map();
     this.cells = splitSquads() ? this.squadCells() : undefined;
+    // OPT-IN (D1_SCRIPTS_RECORDED_TEMPERS).
+    this.tempers = options.recordedTempers ? recordedTempers(this.activity.name) : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -269,6 +274,7 @@ export class ActivitySession {
         change = this.rowReports?.outgoing(change) ?? change;
         this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
+        this.newBodies(change);
         this.rowReports?.changed(change);
         this.who?.changed(change);
         if (change.kind === "squad" && squadCounts() && change.state?.placedAt != null) {
@@ -341,7 +347,8 @@ export class ActivitySession {
       tickSeconds: 1 / this.tickHz,
       types: this.types,
     });
-    if (carriersOn()) dropsRunOn(this.runtime);
+    // Without generations (public areas) a new wave says nothing to the client by itself: the count must not run on.
+    if (carriersOn() && process.env.D1_AH_SCRIPTS_SQUAD_GENERATION === "1") dropsRunOn(this.runtime);
     // The Ghost comes back at every console (src/console_scans.mjs).
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
@@ -574,6 +581,8 @@ export class ActivitySession {
       }
       if (this.carriers) this.changes = [...this.letGo.splice(0), ...this.carriers.apply(this.changes, this.now / this.tickHz)];
       const changes = this.changes.map((change) => {
+        // Here, after named_members.mjs has said which squads are placed.
+        if (change.kind === "squad" && this.tempers) return withRecorded(change, this.tempers);
         if (change.kind === "playerObjective" && change.state.progress && progressCounters()) {
           const { progress: { min, max }, ...state } = change.state;
           if (!state.progressItem && Number.isInteger(min) && Number.isInteger(max)
@@ -863,9 +872,11 @@ export class ActivitySession {
         break;
       case "actor_bound":
         r.reportActorBound(item(msg), Boolean(msg.flag7), Boolean(msg.flag8));
+        this.bodyReports.add(this.api.itemKey(item(msg).bundle, item(msg).typeIndex));
         break;
       case "actor_health":
         r.reportActorHealth(item(msg), Number(msg.fraction));
+        this.bodyReports.add(this.api.itemKey(item(msg).bundle, item(msg).typeIndex));
         break;
       case "actor_drop_ack":
         if (this.carriers) msg.drop_id = this.carriers.scriptsDrop(item(msg), msg.drop_id);
@@ -901,6 +912,7 @@ export class ActivitySession {
         // failed when Devil's Lair's captain and each of its shanks died (56578, emulator bec4647), and only then.
         if (memberStates() && typeof msg.failed === "boolean" && Number.isInteger(msg.generation) && msg.generation > 0) {
           r.reportActorBound(row, msg.failed, !msg.failed);
+          this.bodyReports.add(this.api.itemKey(row.bundle, row.typeIndex));
         }
         if (memberStates() && typeof msg.failed === "boolean" && Number.isInteger(msg.generation) && msg.generation > 0) {
           this.rowReports?.member(row, !msg.failed);
@@ -997,6 +1009,8 @@ export class ActivitySession {
         this.earlyTriggers?.wiped();
         this.consoles?.forget();
         this.who.wiped();
+        for (const key of this.bodyReports) this.forgetBody(key);
+        this.rowReports?.members.clear(); // a member that fell before the wipe is not down for good
         r.resetCurrentPhase();
         this.kills?.reset();
         this.arena?.reset();
@@ -1014,6 +1028,33 @@ export class ActivitySession {
     }
     this.collect();
     return this.flush();
+  }
+
+  // What the client last said of a named member's body (health, second health, bound) says nothing of the next one: it goes
+  // at a hard wipe and when the member is placed again, until the client reports the new body.
+  forgetBody(key) {
+    const record = this.runtime?.world.at(key);
+    if (record) {
+      delete record.actorHealth;
+      delete record.actorBound;
+    }
+    this.rowReports?.shields.delete(key);
+  }
+
+  // A squad placed again, or a named member with a new incarnation.
+  newBodies(change) {
+    if (change.kind !== "squad" && change.kind !== "actor") return;
+    const now = change.kind === "squad" ? change.state?.placedAt : change.state?.incarnation;
+    if (now === undefined || now === null) return;
+    const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
+    const last = this.placedBodies.get(key);
+    this.placedBodies.set(key, now);
+    if (last === undefined || last === now) return;
+    if (change.kind === "actor") return this.forgetBody(key);
+    this.squadMembers ??= this.namedMembers ?? new NamedMembers(this.bundles, this.types);
+    for (const index of this.squadMembers.squads.get(`${change.item.bundle >>> 0}:${change.item.typeIndex}`)?.members ?? []) {
+      this.forgetBody(this.api.itemKey(change.item.bundle, index));
+    }
   }
 
   // One public event (PROTOCOL.md "Public events"): its bundle's threads

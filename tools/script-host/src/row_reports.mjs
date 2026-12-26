@@ -636,9 +636,30 @@ function volumeOf(bs, self, value) {
   return row?.typeId === self.types.TriggerVolume ? { bundle: row.bundle, typeId: row.typeId, typeIndex: row.typeIndex } : undefined;
 }
 
+// Filter predicates the host has no 56578 encoding for (row_encoders.rs predicates_image): such a filter row is never sent.
+const NO_ENCODING = new Set(["combatantType", "playersOnTeam"]);
+
 // In every activity as well: what an effect is put on, and the filter that says who has it. The host sends neither without its
 // setting (D1_AH_SCRIPTS_HOP_ONS).
 function installEffectVerbs(bs) {
+  // <object>.snap_device_position(position): the position goes out with the object; only with row settings on also as a
+  // command that puts it there at once (outgoing()).
+  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
+    const own = byWriter.get(self.writer);
+    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
+    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
+  });
+  // A hop-on that names such a filter is not sent either: it would go on with no filter.
+  bs.nativeRegistry.rowVerb(
+    (self) => self.row !== undefined && self.row.typeId === self.types.HopOn,
+    (self, method, args) => {
+      if (method !== "set_filter" && method !== "set_filter_once") return undefined;
+      const predicates = bs.boundObjectOf(args[0])?.objectRow?.filterPredicates;
+      if (!predicates?.some((p) => NO_ENCODING.has(p.kind))) return undefined;
+      self.writer.note(`${self.path}:${method}() not sent: the filter has a predicate with no encoding`);
+      return true;
+    }
+  );
   bs.nativeRegistry.verb("set_all_players", (self) => {
     if (self.row?.typeId === self.types.HopOn) {
       self.writer.set(self.row, { kind: "hopOn", state: { once: true, players: true } }, "hop-on set_all_players()");
@@ -734,11 +755,6 @@ export function installRowReportVerbs(bs) {
   bs.nativeRegistry.verb("make_carryable", (self) => {
     if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.carryable.add(byWriter.get(self.writer).itemKey(self.row.bundle, self.row.typeIndex));
     return true;
-  });
-  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
-    const own = byWriter.get(self.writer);
-    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
-    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
   });
   bs.nativeRegistry.verb("set_device_power", (self, args) => {
     if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.setPower(self, Number(args[0]) || 0);

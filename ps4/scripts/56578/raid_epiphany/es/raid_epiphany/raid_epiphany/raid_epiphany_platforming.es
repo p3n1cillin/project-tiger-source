@@ -162,6 +162,7 @@ def begin():
         sq.place()
     for spawner in [hive_spawner_start_acolytes_1, hive_spawner_start_acolytes_2]:
         spawner.hive_squad.set_task(0)
+        spawner.spawner_object.snap_device_position(1)
         spawner.spawn()
     pt_canal_b_right_spawns.reset()
     pt_canal_b_left_spawns.reset()

@@ -83,10 +83,14 @@ script sc_bridge():
     sleep(0.5)
     bridge04.set_device_position(1)
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     bridge00.create()
     bridge01.create()
     bridge02.create()
     bridge03.create()
     bridge04.create()
+
+@startup()
+script sc_area():
+    make_area()
