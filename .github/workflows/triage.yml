@@ -5,7 +5,7 @@
 #   on public repositories by default (December 2026);
 # - triage: welcome a first issue or PR; the open-PR limit (3 ready PRs until an author has a PR merged,
 #   then 20, none from 20; drafts don't count); "needs review"; size labels; auto-merge for the maintainer's and Dependabot's PRs
-#   (not for the emulator: its build is no required check, so those are merged by hand once green);
+#   (not for the emulator or the website: their builds are no required checks, so those are merged by hand once green);
 # - areas: labels from .github/labeler.yml (they group the weekly release notes);
 # - report: the automatic pre-review report on contributors' PRs (.github/scripts/pr_report.py).
 name: Triage
@@ -70,7 +70,7 @@ jobs:
               if (add.length) await github.rest.issues.addLabels({ owner, repo, issue_number: pr.number, labels: add });
               const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 });
               const emulator = files.flatMap((f) => [f.filename, f.previous_filename || ''])
-                .some((n) => n.startsWith('emulator/') || n === '.gitmodules' || n === '.github/workflows/emulator.yml');
+                .some((n) => n.startsWith('emulator/') || n === '.gitmodules' || n === '.github/workflows/emulator.yml' || n.startsWith('website/'));
               if (emulator) {
                 // also one switched on before an emulator change was pushed
                 if (pr.auto_merge) {

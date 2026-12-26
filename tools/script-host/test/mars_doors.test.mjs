@@ -68,8 +68,9 @@ describe("script text", () => {
     ].map((s) => k.indexOf(s));
     assert.ok(order.every((i) => i >= 0));
     assert.deepEqual(order, [...order].sort((a, b) => a - b));
-    // the block only comes up while the kiosk has not been used
-    assert.match(l, /if not kiosk_seen:\n {8}block_up = true/);
+    // the block comes up as the kiosk is offered, and goes down again if it was used before the block got to 1
+    assert.match(l, /def arm_kiosk\(\):\n {4}sc_block\.wake\(\)\n/);
+    assert.match(l, /if kiosk_seen:\n {8}o_block\.set_device_position\(0\)/);
   });
 });
 
@@ -238,8 +239,9 @@ describe("The Black Garden's doors on the content export", { skip }, () => {
     const open = one(e, heartDoor, "pos", 1);
     near(open, key + 27, "the heart's door 27 s after the lasers");
     near(one(e, "sp_specops_door.o_key_lasers", "gone"), open + 4, "the lasers go 4 s after the door");
-    // the door is open before the heart objective is done, and the block has not come up (the kiosk was used before the hydra fell)
+    // the door is open before the heart objective is done; the conflux stood at the kiosk, though it was used before the hydra fell
     assert.ok(open < complete(logs, "phase_lowergarden.sp_objective_heart_goto"), "before the heart objective is done");
-    assert.equal(ev(e, "o_block", "pos").length, 0, "no block once the kiosk has been used");
+    assert.ok(one(e, "o_block", "pos", 1) < k1, "the conflux stands before the scan");
+    near(one(e, "o_block", "pos", 0), k1 + 5, "and goes down when the scan is done");
   });
 });

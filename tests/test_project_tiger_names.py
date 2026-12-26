@@ -9,7 +9,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OLD = re.compile(r'd1[ _-]?reimagined', re.I)
 # Addresses that are live under the old name: the site, the repositories' former names and the video channel.
-ADDRESSES = re.compile(r'd1reimagined\.com|d1reimagined-(?:source|data|shadps4)|github\.com/p3n1cillin/d1reimagined|youtube\.com/@d1reimagined', re.I)
+# (the website's tests write some of them as regular expressions, with `\.` and `\/`)
+ADDRESSES = re.compile(r'd1reimagined\\?\.(?:com|bsky\.social)|d1reimagined-(?:source|data|shadps4)|github\.com/p3n1cillin/d1reimagined|youtube\\?\.com\\?/@d1reimagined', re.I)
 # Records of the past, and the lab's own research tools and patches. These tests of the old names are exempt too.
 SKIPPED = ('lab/', 'notes/', 'ps4/patches/', 'tests/test_project_tiger_', 'tests/test_server_firewall.py', 'tests/test_this_pc_guardian.py',
            'tools/launcher/tests/folders_tests.cpp')
@@ -41,6 +42,22 @@ ALLOWED = {
     'tests/test_forge.py': ["'d1reimagined'"],                              # the folder an earlier release left
     'tests/test_macos_tools.py': CONF,
     'tests/test_hosting_scripts.py': [r'd1reimagined\.com'],
+    # The website: the Cloudflare Worker, database and preview host names that are live, the old file name of the mark,
+    # the reserved player name, and the zips releases up to 0.1.14 were published as.
+    'website/wrangler.jsonc': ['"d1reimagined"', '"d1reimagined-content"'],
+    'website/wrangler.redirect.jsonc': ['"d1reimagined-www"'],
+    'website/ASSET_LICENSES.md': ['d1reimagined-mark-1024.png'],
+    'website/worker/discord-updates.mjs': ['D1Reimagined-tester-', "'D1Reimagined'"],
+    'website/worker/index.mjs': ['-d1reimagined.*.workers.dev'],
+    'website/worker/releases.mjs': ['D1Reimagined-*'],
+    'website/worker/tester-account.mjs': ["'d1reimagined'"],
+    'website/tests/bug-triage.test.mjs': ['D1Reimagined-report.zip'],
+    'website/tests/releases.test.mjs': ['D1Reimagined-tester-'],
+    'website/tests/reports.test.mjs': ['live-data-d1reimagined.'],
+    'website/tests/security.test.mjs': ['foundation-d1reimagined.'],
+    'website/tests/tester-account.test.mjs': ['preview.d1reimagined.workers.dev'],
+    'website/tests/tester-guides.test.mjs': ['D1Reimagined-tester-', 'D1Reimagined-linux-', 'then D1Reimagined up'],
+    'website/tests/tester-relay.test.mjs': ["'D1Reimagined/", 'tester-relay-d1reimagined.'],
 }
 
 

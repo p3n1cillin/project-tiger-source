@@ -985,6 +985,30 @@ impl Store {
         self.generation
     }
 
+    /// The starting profile gets the completion progressions while the 501 is still unanswered. The look's save adds them as
+    /// well, but takes seconds, and a client that fetched the empty table first crashed at eboot+0x573a73
+    /// ([`seed_created_progressions`]). A failure leaves the profile as it was, for the look's save to fill.
+    pub fn seed_starting_progressions(
+        &mut self,
+        decode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
+        encode: impl FnOnce(&[u8]) -> anyhow::Result<Vec<u8>>,
+    ) {
+        let Some(payload) = self.chr().profile.clone() else { return };
+        let mut said = String::new();
+        let seeded = decode(&payload).and_then(|mut object| {
+            said = seed_created_progressions(&mut object);
+            anyhow::ensure!(!said.starts_with('⛔'), "{said}");
+            encode(&object)
+        });
+        match seeded {
+            Ok(p) => {
+                self.chr_mut().profile = Some(p);
+                tracing::info!("      {said}");
+            }
+            Err(e) => tracing::warn!("      ⛔ player store: the starting profile's progressions wait for the look ({e:#})"),
+        }
+    }
+
     /// The look's save is about to be written (or failed): the mark goes into the same save.
     pub fn finish_created(&mut self) {
         if self.pending_created {
@@ -5643,7 +5667,15 @@ pub fn begin_created() -> Option<u64> {
         return None;
     }
     let mut s = current_store()?.lock().unwrap_or_else(|e| e.into_inner());
-    (s.character_soid() != 0).then(|| s.begin_created(&Sources::for_created()))
+    (s.character_soid() != 0).then(|| {
+        let generation = s.begin_created(&Sources::for_created());
+        let (oracle, tag, name) = (crate::vendor::oracle_path(), "0x80801743", "created-start-profile");
+        s.seed_starting_progressions(
+            |p| crate::vendor::decode_object(&oracle, tag, p, name),
+            |o| Ok(crate::vendor::encode(&oracle, tag, o, &crate::vendor::unique_name(name))?.0),
+        );
+        generation
+    })
 }
 
 /// 502 `login_delete_character` for this connection's player: the Guardian leaves the record (a copy
@@ -12086,6 +12118,22 @@ mod tests {
         let r: Record = serde_json::from_slice(&std::fs::read(&kept[0]).unwrap()).unwrap();
         let c = r.characters.values().next().unwrap();
         assert!(c.completions.contains_key(&164) && c.items.len() == fresh + 1);
+    }
+
+    /// Between the 501 and the look's save the client may already fetch the profile: its table is filled by then.
+    #[test]
+    fn a_new_guardians_first_profile_has_the_completion_progressions() {
+        use crate::progression::{layout, progressions, COMPLETION_PROGRESSIONS};
+        let src = lab_sources();
+        let d = tempdir("first-profile");
+        let mut s = open(&d.0, &src);
+        s.begin_created(&src);
+        let before = s.chr().profile.clone();
+        s.seed_starting_progressions(|_| anyhow::bail!("no codec"), |o| Ok(o.to_vec()));
+        assert!(before.is_some() && s.chr().profile == before, "a failure leaves the profile as it was");
+        s.seed_starting_progressions(|_| Ok(vec![0u8; layout::OBJECT_BYTES]), |o| Ok(o.to_vec()));
+        let p = progressions(s.chr().profile.as_ref().unwrap());
+        assert!(COMPLETION_PROGRESSIONS.iter().all(|id| p.get(id) == Some(&(0, 0, 0))), "{p:?}");
     }
 
     #[test]
