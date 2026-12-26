@@ -1018,6 +1018,7 @@ impl Store {
         c.checkpoints.clear();
         c.lockouts.clear();
         c.next_activity = None;
+        c.attributes.remove(crate::rewards::mission_items::ATTR_GIVEN);
     }
 
     /// A 501 answered with no look thread (the D1_INV_BODY_501 path): mark created and save at once.
@@ -2368,6 +2369,7 @@ fn global() -> Option<&'static Mutex<Store>> {
                 }
                 start_periodic_save(cfg.save_every);
                 crate::vendor::repair_loadout_after_signon(None);
+                crate::vendor::hand_out_mission_items(None);
                 Some(Mutex::new(s))
             }
             Err(e) => {
@@ -2518,6 +2520,7 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
             // The sign-on loadout repair global() runs for the responder's own player (a held,
             // unequipped ship or primary). It runs on its own thread, after this lock is released.
             crate::vendor::repair_loadout_after_signon(Some(*id));
+            crate::vendor::hand_out_mission_items(Some(*id));
             Some(m)
         }
         Err(e) => {
@@ -7428,7 +7431,12 @@ fn played_store(cmd: &Command) -> Option<&'static Mutex<Store>> {
 
 fn run_command(cmd: Command) -> anyhow::Result<String> {
     let played = played_store(&cmd);
+    let completed = completed_activity(&cmd).is_some();
     let out = run_command_inner(cmd)?;
+    // A story mission's item (nested completions run as the player they are for).
+    if completed {
+        crate::vendor::hand_out_mission_items(crate::players::current());
+    }
     if let Some(m) = played {
         if let Ok(mut s) = m.lock() {
             if !s.chr().played {
@@ -11955,12 +11963,14 @@ mod tests {
             s.set_checkpoint(168, "step");
             s.chr_mut().started.insert(164, 4);
             s.chr_mut().progress.insert("vanguard".into(), 10);
+            s.set_character_attribute(crate::rewards::mission_items::ATTR_GIVEN, serde_json::json!([1]));
         }
         TEST_STORE.with(|t| t.set(Some(m)));
         with("created look", |s| { s.forget_earlier_guardian(); s.save("created look")?; Ok(vec![]) });
         TEST_STORE.with(|t| t.set(None));
         let r = open(&d.0, &lab_sources());
         assert!(r.chr().completions.is_empty() && r.chr().started.is_empty() && r.chr().checkpoints.is_empty());
+        assert!(r.character_attribute(crate::rewards::mission_items::ATTR_GIVEN).is_none(), "the new one is given its own");
         assert_eq!(r.chr().progress.get("vanguard"), Some(&10), "reputation stays");
     }
 
