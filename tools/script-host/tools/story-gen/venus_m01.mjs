@@ -298,7 +298,7 @@ def sensor01_disarm():
     pf_sensor01.disarm()
 
 def sensor01_scan():
-    pf_sensor01.scan(0.3, 18)
+    pf_sensor01.scan_standing(0.3, 18)
 
 def open_cage_a():
     o_m1_sensor_cage_a.set_device_position(1)
@@ -313,7 +313,7 @@ def sensor02_disarm():
     pf_sensor02.disarm()
 
 def sensor02_scan():
-    pf_sensor02.scan(0.3, 11)
+    pf_sensor02.scan_standing(0.3, 11)
 
 def open_cage_b():
     o_m1_sensor_cage_b.set_device_position(1)`;

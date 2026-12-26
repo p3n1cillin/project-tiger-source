@@ -149,7 +149,10 @@ describe("Exclusion Zone's doors and cages on the content export", { skip }, () 
     const cage = one(e, "o_sparrow_terminal_cage", "pos", 1);
     near(cage, t0 + 23, "the cage goes to 1 3 s later");
     // the door and the lights go to 1 after the cage, before the kill objective is announced
-    const door = one(e, "o_door", "pos", 1);
+    const doors = ev(e, "o_door", "pos", 1).map((x) => x.t);
+    assert.equal(doors.length, 2, "the door is ordered with the control, and again on the way to the checkpoint");
+    assert.ok(doors[1] >= complete(logs, "phase_plains_base.sp_objective_kill"), "the second order comes after the kill");
+    const [door] = doors;
     assert.equal(one(e, "o_lights", "pos", 1), door, "the door and the lights open together");
     assert.ok(door >= cage, "after the cage");
     assert.ok(door < incoming(logs, "phase_plains_base.sp_objective_kill"), "before the kill objective is announced");
