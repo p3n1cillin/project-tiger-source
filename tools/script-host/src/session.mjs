@@ -222,6 +222,8 @@ export class ActivitySession {
     // reported at 0 (key -> script seconds; a count above 0 or a new placement drops it), and whether any squad has been reported alive since
     // the world began (a hard wipe starts it again). Only incoming squad_alive messages set them, never the assist.
     this.squadDown = new Map();
+    this.bodyReports = new Set(); // named members (item keys) the client has said something of
+    this.placedBodies = new Map(); // squad or member -> its last placement (forgetBody)
     this.reportFlow = { on: false };
     // For a named member who falls with his squad (natives56578.mjs), by squad key: when it was last reported above 0 since its
     // placement, and since when it has been at 0 with its bundle active all that time. By actor key: when the script last placed
@@ -265,6 +267,7 @@ export class ActivitySession {
         change = this.rowReports?.outgoing(change) ?? change;
         this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
+        this.newBodies(change);
         this.rowReports?.changed(change);
         this.who?.changed(change);
         if (change.kind === "squad" && squadCounts() && change.state?.placedAt != null) {
@@ -859,9 +862,11 @@ export class ActivitySession {
         break;
       case "actor_bound":
         r.reportActorBound(item(msg), Boolean(msg.flag7), Boolean(msg.flag8));
+        this.bodyReports.add(this.api.itemKey(item(msg).bundle, item(msg).typeIndex));
         break;
       case "actor_health":
         r.reportActorHealth(item(msg), Number(msg.fraction));
+        this.bodyReports.add(this.api.itemKey(item(msg).bundle, item(msg).typeIndex));
         break;
       case "actor_drop_ack":
         if (this.carriers) msg.drop_id = this.carriers.scriptsDrop(item(msg), msg.drop_id);
@@ -991,6 +996,8 @@ export class ActivitySession {
         this.earlyTriggers?.wiped();
         this.consoles?.forget();
         this.who.wiped();
+        for (const key of this.bodyReports) this.forgetBody(key);
+        this.rowReports?.members.clear(); // a member that fell before the wipe is not down for good
         r.resetCurrentPhase();
         this.kills?.reset();
         this.arena?.reset();
@@ -1008,6 +1015,33 @@ export class ActivitySession {
     }
     this.collect();
     return this.flush();
+  }
+
+  // What the client last said of a named member's body (health, second health, bound) says nothing of the next one: it goes
+  // at a hard wipe and when the member is placed again, until the client reports the new body.
+  forgetBody(key) {
+    const record = this.runtime?.world.at(key);
+    if (record) {
+      delete record.actorHealth;
+      delete record.actorBound;
+    }
+    this.rowReports?.shields.delete(key);
+  }
+
+  // A squad placed again, or a named member with a new incarnation.
+  newBodies(change) {
+    if (change.kind !== "squad" && change.kind !== "actor") return;
+    const now = change.kind === "squad" ? change.state?.placedAt : change.state?.incarnation;
+    if (now === undefined || now === null) return;
+    const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
+    const last = this.placedBodies.get(key);
+    this.placedBodies.set(key, now);
+    if (last === undefined || last === now) return;
+    if (change.kind === "actor") return this.forgetBody(key);
+    this.squadMembers ??= this.namedMembers ?? new NamedMembers(this.bundles, this.types);
+    for (const index of this.squadMembers.squads.get(`${change.item.bundle >>> 0}:${change.item.typeIndex}`)?.members ?? []) {
+      this.forgetBody(this.api.itemKey(change.item.bundle, index));
+    }
   }
 
   // One public event (PROTOCOL.md "Public events"): its bundle's threads

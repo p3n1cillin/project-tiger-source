@@ -452,6 +452,43 @@ describe("Siege of the Warmind's boss fight", () => {
   });
 });
 
+// After a wipe Omnigul is a new body: what the client said of the old one's health does not send her away at once.
+describe("Siege of the Warmind after a wipe", () => {
+  const world = "act_cosmo_m6_rasputin";
+  const bundlesFile = bundlesPathFor(world);
+  const skip = skipCompile || (!bundlesFile && `D1_BUNDLES_DIR is not set to the content export folder holding ${world}.json`);
+
+  it("keeps Omnigul until her new body is hurt or 12 s have passed", { skip }, async () => {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesFile);
+    const boss = bundles.bundles.find((b) => (b.bundle >>> 0) === 0x60aa1f18);
+    const row = (name) => boss.rows.find((r) => r.name === name);
+    const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
+    const session = await ActivitySession.create({ activity: world, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 2, scripts: synth.scripts });
+    const thrall = row("sq_minions_init_thrall").typeIndex;
+    let tick = 0;
+    let thrallAt; // the thrall come 7 s after her, or at once when she is read as hurt
+    const take = (out) => {
+      for (const c of out.flatMap((m) => (m.type === "rows" ? m.changes : []))) {
+        if (c.kind === "squad" && !c.initial && c.item.typeIndex === thrall && (c.item.bundle >>> 0) === 0x60aa1f18 && c.state.placedAt !== undefined) thrallAt ??= tick;
+      }
+    };
+    const untilThrall = () => {
+      thrallAt = undefined;
+      const from = tick;
+      while (thrallAt === undefined && tick < from + 120 * session.tickHz) take(session.handle({ now: ++tick, type: "tick" }));
+      return (thrallAt - from) / session.tickHz;
+    };
+    take(session.handle({ type: "start" }));
+    take(session.handle({ key: "2", type: "player_spawned" }));
+    const before = untilThrall();
+    take(session.handle({ bundle: boss.bundle, fraction: 0.3, type: "actor_health", type_index: row("sq_omnigul__wizard").typeIndex }));
+    take(session.handle({ type: "hard_wipe" }));
+    take(session.handle({ key: "2", type: "player_spawned" }));
+    assert.ok(untilThrall() >= before - 1, "the old body's health does not count for the new one");
+  });
+});
+
 // Over every committed world: a squad put in a filter that an invulnerability hop-on is on is not waited on for its death by the same
 // block before the protection is taken off.
 describe("no fight waits for the death of a squad it has made invulnerable", () => {
