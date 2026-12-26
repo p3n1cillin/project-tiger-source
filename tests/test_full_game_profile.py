@@ -196,6 +196,17 @@ class HostMoves(unittest.TestCase):
 class SharedDefaults(unittest.TestCase):
     """What a mission gets must not depend on where it is played."""
 
+    def test_story_and_quest_knobs_reach_every_server_set(self):
+        # Hosted responders read base.env; full-game.env's overlay carries only D1_AH_*.
+        for path in (PROFILES / "full-game.env", REPO / "ps4" / "hosting" / "sessions" / "base.env",
+                     REPO / "macos" / "mission1.env"):
+            lines = path.read_text(encoding="utf-8").splitlines()
+            for name in ("D1_QUEST_STARTER", "D1_STORY_FRONTIER"):
+                self.assertIn(f"{name}=1", lines, path.name)
+        for script in (REPO / "macos" / "d1-mac.sh", REPO / "linux" / "d1-linux.sh"):
+            text = script.read_text(encoding="utf-8")
+            self.assertIn("D1_QUEST_STARTER=1 D1_STORY_FRONTIER=1", text, script.name)
+
     def test_our_servers_have_every_script_setting_of_the_profile(self):
         section = (PROFILES / 'full-game.env').read_text(encoding='utf-8').split('\n[sidecar]\n')[1].split('\n[')[0]
         want = {line for line in section.splitlines() if re.fullmatch(r'D1_SCRIPTS_\w+=[^$]+', line)}

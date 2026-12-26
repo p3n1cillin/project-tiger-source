@@ -30,9 +30,15 @@ struct Row {
     /// Every clause must hold; any one of a clause's needs.
     after: Vec<Vec<Need>>,
     class: Option<u8>,
+    /// Flags the row is useless without: not held, the row is left out.
+    needs: Vec<u16>,
     open: Vec<u16>,
     open_values: Vec<(u16, u32)>,
     done_values: Vec<(u16, u32)>,
+    /// From this level the node opens without `open`.
+    flags_until: Option<u32>,
+    /// From this level `done_values` are served as if the row were done.
+    values_from: Option<u32>,
 }
 
 fn list(field: &str, sep: char) -> impl Iterator<Item = &str> {
@@ -61,19 +67,23 @@ fn rows() -> &'static [Row] {
             .filter(|l| !l.starts_with('#') && !l.starts_with("name\t") && !l.is_empty())
             .map(|l| {
                 let f: Vec<&'static str> = l.split('\t').collect();
-                assert_eq!(f.len(), 9, "story-frontier.tsv: {l}");
+                assert_eq!(f.len(), 12, "story-frontier.tsv: {l}");
                 let need = |x: &str| match x.strip_prefix('L') {
                     Some(level) => Need::Level(level.parse().expect("level")),
                     None => Need::Done(x.parse().expect("done flag")),
                 };
+                let level = |x: &str| x.strip_prefix('L').map(|l| l.parse().expect("level"));
                 Row {
                     name: f[0],
                     done: flags(f[2], '|'),
                     after: list(f[3], ',').map(|c| c.split('|').map(need).collect()).collect(),
                     class: f[4].parse().ok(),
-                    open: flags(f[5], ','),
-                    open_values: values(f[6]),
-                    done_values: values(f[7]),
+                    needs: flags(f[5], ','),
+                    open: flags(f[6], ','),
+                    open_values: values(f[7]),
+                    done_values: values(f[8]),
+                    flags_until: level(f[9]),
+                    values_from: level(f[10]),
                 }
             })
             .collect()
@@ -96,8 +106,12 @@ impl Row {
         self.done.iter().any(|f| p.done.contains(f))
     }
 
-    fn unlocked(&self, p: &Progress) -> bool {
+    fn class_of(&self, p: &Progress) -> bool {
         self.class.is_none_or(|c| p.class == Some(c))
+    }
+
+    fn unlocked(&self, p: &Progress) -> bool {
+        self.class_of(p)
             && self.after.iter().all(|clause| {
                 clause.iter().any(|n| match n {
                     Need::Done(f) => p.done.contains(f),
@@ -107,27 +121,57 @@ impl Row {
     }
 }
 
-/// `base` with the open flags of the unlocked, unfinished rows, never past [`LIST_MAX`]: a row
-/// that does not fit whole waits (its name is returned), later rows of the table first. `base`
-/// itself is never cut.
-pub fn open_flags(mut base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>) {
-    let mut dropped = Vec::new();
-    for r in rows().iter().filter(|r| !r.is_done(p) && r.unlocked(p)) {
-        let new: Vec<u16> = r.open.iter().copied().filter(|f| !base.contains(f)).collect();
-        if base.len() + new.len() > LIST_MAX {
-            dropped.push(r.name);
-        } else {
-            base.extend(new);
+fn reached(level: Option<u32>, p: &Progress) -> bool {
+    level.is_some_and(|l| p.level.is_some_and(|have| have >= l))
+}
+
+/// Adds what `list` lacks of `new`, all of it or nothing, never past [`LIST_MAX`].
+fn hold(list: &mut Vec<u16>, new: &[u16]) -> bool {
+    let new: Vec<u16> = new.iter().copied().filter(|f| !list.contains(f)).collect();
+    let fits = new.is_empty() || list.len() + new.len() <= LIST_MAX;
+    if fits {
+        list.extend(new);
+    }
+    fits
+}
+
+/// `base` with the open flags of the unlocked rows, never past [`LIST_MAX`]; `base` itself is never
+/// cut. Returns the names of the open, unfinished rows that do not fit.
+///
+/// Every unfinished row holds its places in table order, locked or not, and the first that does not
+/// fit ends the holding: a row's places only depend on the unfinished rows before it, so a mission
+/// that is open never closes later. Finished rows (kept for replay) fill what is left.
+pub fn open_flags(base: Vec<u16>, p: &Progress) -> (Vec<u16>, Vec<&'static str>) {
+    let live = || rows().iter().filter(|r| r.class_of(p) && !reached(r.flags_until, p));
+    let (mut held, mut out, mut dropped, mut full) = (base.clone(), base, Vec::new(), false);
+    for r in live().filter(|r| !r.is_done(p)) {
+        if !r.needs.iter().all(|f| held.contains(f)) {
+            continue;
+        }
+        let adds = r.open.iter().any(|f| !held.contains(f));
+        if (adds && full) || !hold(&mut held, &r.open) {
+            // The prerequisite row (never done) leaves the rows without needs their turn.
+            full |= !r.done.is_empty();
+            if r.unlocked(p) {
+                dropped.push(r.name);
+            }
+        } else if r.unlocked(p) {
+            hold(&mut out, &r.open);
         }
     }
-    (base, dropped)
+    for r in live().filter(|r| r.is_done(p)) {
+        if r.needs.iter().all(|f| held.contains(f)) && hold(&mut held, &r.open) {
+            hold(&mut out, &r.open);
+        }
+    }
+    (out, dropped)
 }
 
 /// The unlock values of the finished quest lines and of the quest steps now open.
 pub fn open_values(p: &Progress) -> Vec<(u16, u32)> {
     let mut out = BTreeMap::new();
     for r in rows() {
-        if r.is_done(p) {
+        if r.is_done(p) || reached(r.values_from, p) {
             out.extend(r.done_values.iter().copied());
         } else if r.unlocked(p) {
             out.extend(r.open_values.iter().copied());
@@ -243,10 +287,16 @@ mod tests {
     }
 
     impl World {
-        fn of(p: &Progress, on: bool) -> World {
-            let (served, values) = if on { (open_flags(base(), p).0, open_values(p)) } else { (base(), Vec::new()) };
-            assert!(served.len() <= LIST_MAX, "{} flags", served.len());
-            World { flags: served.into_iter().chain(p.done.iter().copied()).collect(), values }
+        fn of(p: &Progress) -> World {
+            World::on(&base(), p)
+        }
+        fn on(base: &[u16], p: &Progress) -> World {
+            let served = open_flags(base.to_vec(), p).0;
+            assert!(served.len() <= LIST_MAX && served.starts_with(base), "{} flags", served.len());
+            World { flags: served.into_iter().chain(p.done.iter().copied()).collect(), values: open_values(p) }
+        }
+        fn off(base: &[u16], p: &Progress) -> World {
+            World { flags: base.iter().chain(&p.done).copied().collect(), values: Vec::new() }
         }
         fn eval(&self, ops: &[Op]) -> bool {
             let flag = |r: u16| if self.flags.contains(&r) { 2 } else { 0 };
@@ -265,8 +315,8 @@ mod tests {
     }
 
     /// Nothing selectable or launchable with the knob off stops being so with it on.
-    fn nothing_closes(p: &Progress, nodes: &[Node], rules: &BTreeMap<u16, Rule>) {
-        let (off, on) = (World::of(p, false), World::of(p, true));
+    fn nothing_closes(base: &[u16], p: &Progress, nodes: &[Node], rules: &BTreeMap<u16, Rule>) {
+        let (off, on) = (World::off(base, p), World::on(base, p));
         for n in nodes {
             assert!(!matches!(off.state(n), 3 | 4) || matches!(on.state(n), 3 | 4), "node {:08x} closed at {:?}", n.hash, p.done);
         }
@@ -275,48 +325,84 @@ mod tests {
         }
     }
 
-    /// Plays every mission the Director offers, one at a time. Returns the longest served list.
-    fn walk(class: u8) -> usize {
+    const TOWER: [u32; 2] = [0x6796_a864, 0xff2d_2d5e];
+
+    /// Plays every mission the Director offers, one at a time, the first or the last of the table
+    /// each time. Returns the longest served list and what never fitted while open.
+    fn walk(base: &[u16], class: u8, level: u32, last_first: bool) -> (usize, BTreeSet<&'static str>) {
         let (nodes, row_nodes, rules) = (nodes(), row_nodes(), rules());
         let mut p = Progress { done: BTreeSet::new(), level: Some(1), class: Some(class) };
-        assert_eq!(open_flags(base(), &p).0, base(), "a new Guardian is served the list as it is");
+        assert_eq!(open_flags(base.to_vec(), &p).0, base, "a new Guardian is served the list as it is");
         assert!(open_values(&p).is_empty());
-        p.done.insert(BLACK_GARDEN);
-        let (mut longest, mut order) = (0, Vec::new());
+        // 131: A Guardian Rises, which every Guardian this far has done.
+        p.done.extend([131, BLACK_GARDEN]);
+        p.level = Some(level);
+        let (mut longest, mut waited, mut was_open) = (0, BTreeSet::new(), BTreeSet::new());
         loop {
-            let w = World::of(&p, true);
-            longest = longest.max(open_flags(base(), &p).0.len());
-            nothing_closes(&p, &nodes, &rules);
-            let mut next = None;
-            for (r, hash) in rows().iter().zip(&row_nodes).filter(|(r, _)| !r.done.is_empty()) {
-                if r.is_done(&p) {
-                    continue;
-                }
+            let w = World::on(base, &p);
+            let (served, dropped) = open_flags(base.to_vec(), &p);
+            longest = longest.max(served.len());
+            waited.extend(dropped.iter().copied());
+            nothing_closes(base, &p, &nodes, &rules);
+            assert!(w.selectable(&nodes, &TOWER), "no way to the Tower at {:?}", p.done);
+            let mut offered = Vec::new();
+            for (r, hash) in rows().iter().zip(&row_nodes).filter(|(r, _)| !r.done.is_empty() && r.class_of(&p) && !r.is_done(&p)) {
+                let open = !hash.is_empty() && w.selectable(&nodes, hash);
+                assert!(hash.is_empty() || open || !was_open.contains(r.name), "{} closed before it was done, at {:?}", r.name, p.done);
                 if !r.unlocked(&p) {
-                    assert!(!w.selectable(&nodes, hash), "{} is selectable too early", r.name);
-                } else if next.is_none() && (hash.is_empty() || w.selectable(&nodes, hash)) {
+                    assert!(level >= 40 || !open, "{} is selectable too early", r.name);
+                } else if open || hash.is_empty() {
                     let launches = crate::tables::tables().activities.values().any(|a| {
                         a.completion.is_some_and(|c| r.done.contains(&c.0)) && rules.get(&a.index).is_some_and(|rule| w.launches(rule))
                     });
                     assert!(launches, "{} shows but its launch rule fails", r.name);
-                    next = Some(r);
+                    was_open.insert(r.name);
+                    offered.push(r);
+                } else {
+                    assert!(dropped.contains(&r.name), "{} is unlocked and not shown at {:?}", r.name, p.done);
                 }
             }
-            let Some(r) = next else { break };
-            order.push(r.name);
+            let Some(r) = (if last_first { offered.pop() } else { offered.first().copied() }) else { break };
             p.done.insert(r.done[0]);
         }
-        for r in rows().iter().filter(|r| !r.done.is_empty() && r.class.is_none_or(|c| c == class)) {
-            assert!(r.is_done(&p), "{} is never reached (played {order:?})", r.name);
+        for r in rows().iter().filter(|r| !r.done.is_empty() && r.class_of(&p)) {
+            assert!(r.is_done(&p), "{} is never reached", r.name);
         }
-        longest
+        (longest, waited)
     }
 
     #[test]
-    fn a_new_guardian_reaches_every_story_node_in_turn() {
-        for class in 0..3 {
-            eprintln!("class {class}: longest served list {}", walk(class));
+    fn an_open_mission_stays_open_until_it_is_done() {
+        for extra in [0, 2, 6] {
+            let mut b = base();
+            b.extend((0..extra).map(|i| 6001 + i));
+            for class in 0..3 {
+                for (level, last_first) in [(1, false), (1, true), (40, false), (40, true)] {
+                    let (longest, waited) = walk(&b, class, level, last_first);
+                    eprintln!("base {} class {class} level {level} last {last_first}: longest {longest}, waited {waited:?}", b.len());
+                }
+            }
         }
+    }
+
+    #[test]
+    fn a_level_passes_a_mission_that_cannot_be_finished() {
+        // Nothing past The Black Garden done: at level 40 the whole chain is unlocked.
+        let p = Progress { done: [BLACK_GARDEN].into(), level: Some(40), class: Some(0) };
+        for r in rows().iter().filter(|r| r.class_of(&p)) {
+            let inside = matches!(r.name, "A Ranger Found" | "Bound by Fire" | "Patrol the Dreadnaught" | "Fear's Embrace");
+            assert!(inside || !r.after.iter().any(|c| c.contains(&Need::Done(3849))) || r.unlocked(&p), "{}", r.name);
+        }
+        let values = open_values(&p);
+        assert!(values.contains(&(982, u32::MAX)) && values.contains(&(1473, u32::MAX)), "{values:?}");
+    }
+
+    #[test]
+    fn without_room_for_its_prerequisites_a_row_adds_nothing() {
+        let full: Vec<u16> = (6001..6001 + LIST_MAX as u16 - 1).collect();
+        let p = Progress { done: [BLACK_GARDEN].into(), level: Some(25), class: Some(0) };
+        let served = open_flags(full.clone(), &p).0;
+        assert!(served.iter().all(|f| full.contains(f) || matches!(f, 5701..=5704)), "{served:?}");
     }
 
     #[test]
@@ -324,12 +410,12 @@ mod tests {
         let (nodes, rules) = (nodes(), rules());
         // The Dreadnaught picked from the launcher, nothing before it.
         let p = Progress { done: [3850].into(), level: Some(10), class: Some(1) };
-        let w = World::of(&p, true);
+        let w = World::of(&p);
         assert!(w.selectable(&nodes, &[0x13bc_934c]), "The Coming War");
         assert!(w.selectable(&nodes, &[0xbb66_2928]), "Enemy of My Enemy");
         assert!(w.selectable(&nodes, &[0x92cd_1476]), "Dread Patrol");
         assert!(!w.selectable(&nodes, &[0x5bf0_aa06]), "Cayde's Stash waits for The Coming War");
-        nothing_closes(&p, &nodes, &rules);
+        nothing_closes(&base(), &p, &nodes, &rules);
     }
 
     #[test]
@@ -339,21 +425,11 @@ mod tests {
         for index in [951, 982, 1473] {
             assert!(v.contains(&(index, u32::MAX)), "{index}: {v:?}");
         }
-        let w = World::of(&p, true);
+        let w = World::of(&p);
         let nodes = nodes();
         for (node, name) in [(0xacae_59ea, "King's Fall"), (0x2bb1_d9fe, "Patrol the Dreadnaught"), (0x410a_07b3, "Patrol the Plaguelands")] {
             assert!(w.selectable(&nodes, &[node]), "{name}");
         }
-    }
-
-    #[test]
-    fn a_full_list_drops_the_last_rows_and_never_the_base() {
-        let p = Progress { done: [3824, 3849].into(), level: Some(40), class: Some(0) };
-        let (served, dropped) = open_flags(base(), &p);
-        assert!(served.len() <= LIST_MAX && served.starts_with(&base()));
-        assert!(!dropped.is_empty() && served.contains(&435));
-        let full: Vec<u16> = (1..=LIST_MAX as u16).collect();
-        assert_eq!(open_flags(full.clone(), &p).0, full);
     }
 
     #[test]
