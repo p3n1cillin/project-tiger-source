@@ -23,10 +23,12 @@
 //   camera globals *0x273C3E0 [0x2723060]: +0x46C position, +0x494 forward, +0x4A0 up
 //
 // Phase 0 (per-frame units, wrong once frames outnumber ticks):
-//   director  F11's 0x4CCA40 [0x4cba50] calls the camera director 0x8EFAB0 [0x8ede20] at
-//             0x4CCA7C with XMM0 = h every frame. It now gets the wall time since its last run
-//             (0.5..100 ms), so its smoothing keeps wall speed. It must run every frame: gating it
-//             to tick frames (the 01.29 design) drew the first-person gun and the Ghost twice.
+//   director  F11's 0x4CCA40 [0x4cba50] stores h at 0x4CCA60 and hands it to both the director
+//             update 0x8E3290 (0x4CCA72; the springs of the camera behind a vehicle) and the
+//             observer update 0x8EFAB0 [0x8ede20] (0x4CCA7C), every frame. Both now get the wall
+//             time since their last run (0.5..100 ms), so their smoothing keeps wall speed. It must
+//             run every frame: gating it to tick frames (the 01.29 design) drew the first-person
+//             gun and the Ghost twice.
 //   fades     F10 passes the frame's share to 0x7CE920, 0x7D8C30, 0x873F50 [0x7ccca0, 0x7d6fb0,
 //             0x8722c0] on tick frames only: they now get h.
 //   cloth     0x7F2585 / 0x7F258F [0x7f0905 / 0x7f090f] load a constant 0.0333 s per solve: now
@@ -90,8 +92,8 @@ constexpr u64 OverrideByte = 0x18DCAA4;
 constexpr u64 OuterDeadline = 0x594A8E;
 constexpr std::array<u8, 2> OuterDeadlineSpan = {0x7F, 0x50}; // jg 0x594AE0
 
-constexpr u64 DirectorCall = 0x4CCA7C; // call 0x8EFAB0
-constexpr std::array<u8, 5> DirectorCallSpan = {0xE8, 0x2F, 0x30, 0x42, 0x00};
+constexpr u64 DirectorCall = 0x4CCA60; // vmovss [rbp-0x44],xmm0: h for both calls below it
+constexpr std::array<u8, 5> DirectorCallSpan = {0xC5, 0xFA, 0x11, 0x45, 0xBC};
 constexpr u64 DirectorReturn = 0x4CCA81; // mov r15,[rbx]; cmp byte [r15+2],0
 constexpr std::array<u8, 8> DirectorReturnSpan = {0x4C, 0x8B, 0x3B, 0x41, 0x80, 0x7F, 0x02, 0x00};
 
@@ -694,7 +696,7 @@ void Install() {
 
     // The director every frame with wall time; its return takes the tick snapshots.
     g_director.store(
-        Detour("director call", DirectorCall, DirectorCallSpan, DirectorBefore) &&
+        Detour("director time", DirectorCall, DirectorCallSpan, DirectorBefore) &&
             Detour("director return", DirectorReturn, DirectorReturnSpan, DirectorAfter),
         std::memory_order_relaxed);
     for (size_t i = 0; i < FadeEntries.size(); ++i) {
