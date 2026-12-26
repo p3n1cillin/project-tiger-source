@@ -73,8 +73,8 @@ jobs:
     - name: Get date and git hash
       id: vars
       run: |
-        echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
-        echo "shorthash=${GITHUB_SHA:0:7}" >> $GITHUB_OUTPUT
+        echo "date=$(date +'%Y-%m-%d')" >> "$GITHUB_OUTPUT"
+        echo "shorthash=${GITHUB_SHA:0:7}" >> "$GITHUB_OUTPUT"
     - name: Is there anything to build
       id: new
       env:
@@ -272,7 +272,7 @@ jobs:
       run: cmake --fresh -B ${{github.workspace}}/emulator/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_OSX_ARCHITECTURES=x86_64 -DCMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE=ON -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/emulator/build --config ${{env.BUILD_TYPE}} --parallel $(sysctl -n hw.ncpu)
+      run: cmake --build ${{github.workspace}}/emulator/build --config ${{env.BUILD_TYPE}} --parallel "$(sysctl -n hw.ncpu)"
 
     - name: Package and Upload macOS SDL artifact
       run: |
@@ -321,7 +321,7 @@ jobs:
       run: cmake --fresh -B ${{github.workspace}}/emulator/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE=ON -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=mold" -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=mold" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/emulator/build --config ${{env.BUILD_TYPE}} --parallel $(nproc)
+      run: cmake --build ${{github.workspace}}/emulator/build --config ${{env.BUILD_TYPE}} --parallel "$(nproc)"
 
     - name: Package and Upload Linux(ubuntu64) SDL artifact
       run: |
@@ -370,7 +370,7 @@ jobs:
       run: cmake --fresh -B ${{github.workspace}}/emulator/build -DCMAKE_BUILD_TYPE=${{env.BUILD_TYPE}} -DCMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE=ON -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14 -DCMAKE_EXE_LINKER_FLAGS="-fuse-ld=mold" -DCMAKE_SHARED_LINKER_FLAGS="-fuse-ld=mold" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
 
     - name: Build
-      run: cmake --build ${{github.workspace}}/emulator/build --config ${{env.BUILD_TYPE}} --parallel $(nproc)
+      run: cmake --build ${{github.workspace}}/emulator/build --config ${{env.BUILD_TYPE}} --parallel "$(nproc)"
 
   publish:
     # emulator-latest is replaced by every green build of main, so a stable link always has the newest one.
@@ -411,7 +411,7 @@ jobs:
         (cd ./artifacts/win64 && zip -r ../../dist/shadps4-d1-win64.zip .)
         (cd ./artifacts/linux && zip -r ../../dist/shadps4-d1-linux-appimage.zip .)
         (cd ./artifacts/macos && zip -r ../../dist/shadps4-d1-macos.zip .)
-        (cd ./dist && sha256sum *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
+        (cd ./dist && sha256sum -- *.zip > SHA256SUMS.txt && cat SHA256SUMS.txt)
 
     - name: Publish emulator-latest and emulator-<sha7>
       env:

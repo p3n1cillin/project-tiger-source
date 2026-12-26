@@ -142,3 +142,8 @@ path = ["d1/README.md", "d1/config.d1.json", "d1/Build-D1ShadPS4.cmd", "d1/PC-CO
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 Project Tiger contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"
+
+[[annotations]]
+path = "UPSTREAM"
+SPDX-FileCopyrightText = "Project Tiger contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
