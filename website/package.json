@@ -1,0 +1,33 @@
+{
+  "name": "project-tiger-site",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "wrangler dev --ip 127.0.0.1 --port 8767",
+    "test": "node --test tests/*.test.mjs",
+    "deploy": "node scripts/deploy-config.mjs && npm run release:check && wrangler deploy --config wrangler.deploy.jsonc",
+    "check": "npm run build && npm run lint && npm run typecheck && npm test && node scripts/check-artifacts.mjs && node scripts/check-contrast.mjs",
+    "lint": "node scripts/check-source.mjs",
+    "typecheck": "tsc --allowJs --checkJs --noEmit --target ES2022 --lib ES2022,DOM --skipLibCheck public/assets/site.js",
+    "test:browser": "playwright test",
+    "test:browser:chrome": "playwright test --project=chromium",
+    "preview:qa": "node scripts/preview.mjs",
+    "performance": "node scripts/performance.mjs",
+    "performance:ci": "node scripts/performance.mjs --browser=playwright",
+    "release:check": "npm run check && npm audit && npm run test:browser && npm run performance",
+    "smoke:security": "node scripts/security-smoke.mjs"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@fontsource-variable/space-grotesk": "^5.3.0",
+    "@playwright/test": "1.63.0",
+    "lighthouse": "13.5.0",
+    "typescript": "7.0.2",
+    "wrangler": "4.171.0"
+  },
+  "overrides": {
+    "sharp": "0.35.5"
+  }
+}

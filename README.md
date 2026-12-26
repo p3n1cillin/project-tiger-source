@@ -96,6 +96,7 @@ This is a research repository, not a ready-to-play installer. The `data/` direct
 | `native/` | d1native: runs the game natively on PC without the emulator (Linux and Windows). Work in progress, see `native/README.md` |
 | `docs/` | Current contributor checkpoint, full-game coverage matrix and publication provenance |
 | `notes/` | Imported PS3/PS4 research journals and historical evidence |
+| `website/` | The website (d1reimagined.com) and the Discord bot: a Cloudflare Worker, its pages and tests; see `website/README.md` |
 | `data/` | Derived PS3 schemas, logs, update diffs and checksum manifest (no game files) |
 
 ## Development

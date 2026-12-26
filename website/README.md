@@ -1,0 +1,52 @@
+# Project Tiger website
+
+Public site for the open-source Destiny 1 preservation project, live at [d1reimagined.com](https://d1reimagined.com). Everything it publishes is public: there are no accounts, sign-in or member-only content. It lives in `website/` of the preservation source, <https://github.com/p3n1cillin/project-tiger-source>; run the commands below from that folder. Licence: GPL-2.0-or-later, as the SPDX headers say; assets and fonts: [ASSET_LICENSES.md](ASSET_LICENSES.md).
+
+## Layout
+
+- `scripts/build.mjs` generates the pages; links (GitHub, Discord, YouTube) live in `scripts/site-config.mjs`.
+- `public/assets/site.css` holds the design tokens; Space Grotesk is self-hosted, body text uses system fonts.
+- `worker/` is the Cloudflare Worker: it serves the pages, merges published Dev Blogs from D1 at request time, and redirects the retired `/members`, `/sign-in` and `/request-membership` URLs (301), and serves the short links `/discord`, `/github` and `/youtube`.
+
+## Develop and test
+
+Node.js 24+. `npm ci`, then `npm run build` and `npm test`. `npm run check` adds the source, type and artifact audits (the artifact audit fails on any member-only wording or link). `npm run release:check` adds `npm audit`, the three-browser Playwright suite and Lighthouse gates. Run tests from a local clone, not a network share (Windows won't launch the test tools from a share). `npm run smoke:security` makes about 54 read-only requests to production (expected statuses, security headers, no private or retired references, no unescaped input) and exits non-zero on any finding; the report goes to `test-results/security-live.json`.
+
+## Deploy
+
+The D1 database id is not in the repository: `wrangler.jsonc` holds a placeholder. Set `WEBSITE_DATABASE_ID`, or write `{"database_id":"..."}` to the git-ignored `deployment.local.json`, then `npm run deploy` (all release checks, then the deploy). Only `npm run deploy` is supported: a bare `npx wrangler deploy` would upload the placeholder id. `node scripts/deploy-config.mjs` alone writes the git-ignored `wrangler.deploy.jsonc`; pass it with `--config` to `wrangler d1 ... --remote`. The Worker needs the D1 binding and secrets `PUBLISH_TOKEN`, `MAIL_KEY` and `PUBLIC_DENY_TERMS`. Optional: `DISCORD_DEVBLOG_WEBHOOK` (a #dev-updates webhook URL) posts each new Dev Blog to Discord; updates to an existing Dev Blog are not reposted, and a Discord failure never blocks publishing. `AUTH_PEPPER` and `INVITATION_EMAIL_KEY` belong to the retired membership system and must not be set. The legacy membership tables stay in D1 only because the publisher's backup tooling still expects them.
+
+## Maintenance notice
+
+`GET /api/notice` (public, `no-store`) returns `{"version":1}` or `{"version":1,"start":<unix seconds UTC, 0 = no time>,"message":"..."}`; a notice with `start` > 0 stops being served 5 minutes after `start`. Set it with an authenticated `PUT /api/internal/notice` (`Authorization: Bearer RELEASES_TOKEN`, JSON body as above; message 1 to 200 bytes, one line, no control characters) and clear it with `PUT` of `{"version":1}` or `DELETE`. Needs migration `0029_site_notice.sql`. A storage error serves the empty notice.
+
+## Discord bot
+
+Slash commands are answered by the Worker at `/api/discord/interactions` (all ephemeral unless `share` is set): `/status`, `/tasks`, `/faq`, `/latest`, `/video`, `/links`, plus `/where`, `/report`, `/setup`, `/known` and `/rules`. Channel mentions are resolved by name through the bot token and cached; a slash command never waits on Discord (it uses the cache, else plain `#names`, and refreshes the cache in the background). Register the full list with `node scripts/register-discord-commands.mjs <application-id>` (a PUT, so it replaces the global list; the token is prompted for and never stored).
+
+Scheduled helpers live in `worker/discord-automation.mjs`, run from Cron Triggers in `wrangler.jsonc` and need migration `0016_automation_state.sql`: every 5 minutes the channel helper (reads new messages in #general, #off-topic and #tester-chat over REST and points a clear bug report, game-file request, setup question or feature idea to the right channel, once per author per hour, never to bots or Vanguard/The Speaker) and bug-report hygiene (a #bug-reports post with no attachment or zip after 2 hours gets the Needs info tag and one reply, plus one reminder 24 hours later if there is still no zip; a Fixed post quiet for 7 days is archived and locked); a quiet nudge (when #general has had no messages for 3 days, one Destiny 1 conversation starter between 17:00 and 20:00 UTC, at most once a week, never repeated after an unanswered nudge, no pings); at 08:00 UTC a daily summary in #moderation-log (approximate member count and change since the day before, AutoMod blocks, open and needs-info bug posts). A run uses at most about 30 Discord requests and carries the rest to the next run. It needs the Worker secret `DISCORD_BOT_TOKEN` (`npx wrangler secret put DISCORD_BOT_TOKEN`; never put it in a file), the bot's Message Content intent (to read messages) and, for the member count, the Server Members intent. Without the token the jobs do nothing. `DISCORD_AUTOMATION_DRY_RUN` is `"1"` in `wrangler.jsonc`: the jobs log what they would do and write nothing until it is set to `"0"` and deployed.
+
+Announcements, dev updates and polls live in `worker/discord-updates.mjs` and run in the same five-minute job (the Worker already uses its five Cron Triggers). Merged pull requests in project-tiger-source go to #dev-updates as one digest per four hours at most, never between 22:00 and 08:00 UTC; once a day (09:00–21:00 UTC) a new or changed last row of `ps4/status/progress-history.tsv` posts the counts with their change; a newly published release (pre-releases marked) goes to #announcements with its first paragraph, mentioning the update-ping role (`DISCORD_UPDATE_ROLE_ID`) only for version tags like `v0.2.0`, and at most once every 20 hours (later releases still post, without the mention). Tags matching `DISCORD_RELEASE_SKIP_TAGS` (default `^(weekly|milestone)-`, announced already by the Sunday digest and the Dev Blog) are skipped. `/poll ask` posts a native poll in the channel it is run in, `/poll queue-add`, `queue-list` and `queue-remove` edit the weekly poll queue (first entry posted in #polls on Wednesdays at 18:00 UTC, three days long; an empty queue posts nothing); only the Vanguard role (`DISCORD_MOD_ROLE_ID` to override) can use it. When a poll the bot posted ends, it replies with a one-line result. These jobs have their own switch, `DISCORD_UPDATES_DRY_RUN` (live only when `"0"`), independent of `DISCORD_AUTOMATION_DRY_RUN`. First runs only record where to start (no backlog), cursors advance in dry run too, and every live post is logged as `discord_automation_posted`. GitHub is read without a token unless `GITHUB_TOKEN` is set; a rate limit just retries on a later run. If an update job fails three runs in a row (a thrown error, a network error, a GitHub error, or a Discord 401/403/429/5xx), one line with the job name and HTTP status goes to #moderation-log, at most once every six hours. After changing commands, register them again.
+
+## Content API
+
+Authenticated POSTs (`Authorization: Bearer PUBLISH_TOKEN` plus a stable `Idempotency-Key`) to `/api/internal/devblogs`, `/dev-events`, `/project-status`, `/media`, `/milestones` and `/media-upload` (clean WebP only). Unknown fields, private identifiers, external image URLs and browser-origin writes are rejected. One new Dev Blog per day (the project's daily time); updates and exact retries are allowed. A record's `public_slug`, if set, stays its canonical URL.
+
+`/emulation` answers the common search questions (shadPS4, private servers, downloads); its FAQ and the homepage FAQ carry FAQPage structured data built from the same questions. `/es`, `/pt-br`, `/de` and `/fr` are landing pages in the languages the YouTube videos are translated into (`scripts/localized.mjs`), linked with hreflang from the homepage and the footer. `/latest`, `/latest/thumbnail` and `/badge/*.json` (mission, latest, youtube, discord) feed the GitHub README. The Sunday digest adds the most-watched video of the week and the first mission's progress.
+
+`/llms.txt` gives AI assistants a plain summary of the project, its progress and the latest Dev Blogs, and the sitemap lists each Dev Blog video (Google video sitemap), both built from the published records on every request.
+
+Growth numbers live in `growth_daily` and `growth_sources` (one row per UTC day). The Worker records the public counts (Discord members, GitHub stars and issues, Dev Blogs, mission steps, website visits by source, YouTube uploads) on the hour; the publisher's growth job (09:00 and 18:00, while it ran; its server was retired 27 Nov 2026) added YouTube views and subscribers and GitHub traffic with an authenticated POST to `/api/internal/growth` (`{day, values, sources}`; a blank never replaces a number). The owner's growth dashboard reads both tables live.
+
+Each new Dev Blog, video and Short is also posted to Bluesky and Mastodon (`worker/social.mjs`) once the `BLUESKY_HANDLE`/`BLUESKY_APP_PASSWORD` and `MASTODON_INSTANCE`/`MASTODON_TOKEN` secrets are set, each item once per network (`social_posts`). The hourly growth run also posts one thank-you to #dev-updates (and those networks) when a video or the channel passes a view or subscriber milestone.
+
+Contact mail goes to an encrypted 30-day quarantine read through the authenticated `/api/internal/mail` endpoint.
+
+## Tester downloads (R2, free tier only)
+
+Releases are served from the private R2 bucket `project-tiger-releases` through the Worker only (`worker/releases.mjs`):
+`/api/releases/latest` (GitHub's releases JSON shape, for the launcher) and `/downloads/<tag>/<name>`. The bucket must stay
+inside Cloudflare's R2 free tier, so the Worker enforces hard caps and fails closed (503, "downloads paused") instead of
+ever going over: 200,000 R2 reads a day (cache hits are free and not counted), 500,000 Class A operations a month, 7 GB
+stored, and the latest 3 releases kept (daily cron). Never give the bucket public access, an r2.dev URL or another
+writer; uploads go through `/api/internal/releases/*` with `RELEASES_TOKEN`. Tests: `tests/releases.test.mjs`.

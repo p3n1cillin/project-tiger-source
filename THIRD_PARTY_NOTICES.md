@@ -25,6 +25,10 @@ Python dependencies are obtained separately through requirements.txt and retain 
 
 Project-authored patch modifications are published as scoped changes on 12 October 2026. Their upstream context remains attributed to its original contributors; the source publication does not claim upstream authorship.
 
+The website's line icons (`website/scripts/build.mjs`) are from [Lucide](https://lucide.dev) (ISC, Lucide Icons and
+Contributors; the icons derived from Feather are MIT, Copyright (c) 2013-present Cole Bemis). Full notices:
+[website/ASSET_LICENSES.md](website/ASSET_LICENSES.md).
+
 `Destiny.exe` (tools/launcher) embeds and links third-party code and fonts, each unmodified and with its licence in
 `tools/launcher/third_party/`: Dear ImGui 1.93.1 (MIT, Copyright (c) 2014-2026 Omar Cornut), Inter 4.1 (SIL OFL 1.1,
 Copyright (c) 2016 The Inter Project Authors) and Space Grotesk 2.0.0 (SIL OFL 1.1, Copyright 2020 The Space Grotesk

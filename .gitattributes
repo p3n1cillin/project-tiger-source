@@ -48,3 +48,5 @@ macos/*.command text eol=lf
 tools/tim/tim.patch -text whitespace=-blank-at-eol,-space-before-tab
 # Built into the releases, not shipped as source.
 tools/script-host/third_party/tiger export-ignore
+# The site hashes its own assets into the pages: the same bytes on every platform.
+website/** text=auto eol=lf
