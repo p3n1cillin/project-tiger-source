@@ -74,6 +74,11 @@ export const SITES = [
 export const VALUES = {
   "act_mars_m05_warbase:specops_warbase_key.o_minotaur_eye": 0.9,
   "quest_radium:o_core_lights": 0.5,
+  // Dust Palace's first two shutters (#1939): held at 0 until the first console's fight is done, which open_door1() does by hand
+  "mars_portal_1:o_dummy_door1": 0,
+  "mars_portal_1:o_dummy_door2": 0,
+  "mars_portal_1_com01:o_dummy_door1": 0,
+  "mars_portal_1_com01:o_dummy_door2": 0,
 };
 
 // The recorded rows a recording has at position 0 before their order, read from the raw captures (the command list leaves

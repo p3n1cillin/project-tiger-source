@@ -66,6 +66,9 @@ const orders = (refs, indent) => refs.flatMap((r) => [...make([r], indent), ...o
 // The orders of one bundle and phase, as a method of the bundle's script file.
 export function method(text, name, lines, comment) {
   const block = `${comment}\ndef ${name}():\n${lines.join("\n")}\n`;
+  // these very orders, kept by hand under a "# recorded:" note of their own, stay as they are
+  const kept = text.indexOf(`\ndef ${name}():\n${lines.join("\n")}\n`);
+  if (kept >= 0 && text.slice(text.lastIndexOf("\n", kept - 1) + 1, kept).startsWith("# recorded: ")) return text;
   // a row declared since can stand between make_area()'s comment and its def, which would leave the old comment behind
   if (name === "make_area") text = text.replace(/^# objects a recording.*\n/gm, "");
   const had = new RegExp(`(?:^# (?:recorded opening orders|objects a recording|objects of the area).*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
