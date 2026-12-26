@@ -196,16 +196,29 @@ class HostMoves(unittest.TestCase):
 class SharedDefaults(unittest.TestCase):
     """What a mission gets must not depend on where it is played."""
 
-    def test_story_and_quest_knobs_reach_every_server_set(self):
-        # Hosted responders read base.env; full-game.env's overlay carries only D1_AH_*.
-        for path in (PROFILES / "full-game.env", REPO / "ps4" / "hosting" / "sessions" / "base.env",
-                     REPO / "macos" / "mission1.env"):
-            lines = path.read_text(encoding="utf-8").splitlines()
-            for name in ("D1_QUEST_STARTER", "D1_STORY_FRONTIER"):
-                self.assertIn(f"{name}=1", lines, path.name)
-        for script in (REPO / "macos" / "d1-mac.sh", REPO / "linux" / "d1-linux.sh"):
+    def test_story_and_quest_knobs_reach_every_way_to_start(self):
+        names = ("D1_QUEST_STARTER", "D1_STORY_FRONTIER")
+        sessions = REPO / "ps4" / "hosting" / "sessions"
+        linux, mac = REPO / "linux" / "d1-linux.sh", REPO / "macos" / "d1-mac.sh"
+        windows = (REPO / "tools" / "launcher" / "Start-D1Session.ps1").read_text(encoding="utf-8")
+        # This PC, Orbit (Play) on Windows, Linux and macOS: session-base.env.
+        orbit = read_profile(REPO / "tools" / "launcher" / "session-base.env")
+        for name in names:
+            self.assertEqual(orbit[name][1], "1", name)
+            # This PC, Mission 1 (and the tester Tower) on Windows: the server knobs of the script itself.
+            self.assertIn(f"'{name}=1'", windows)
+        for script in (linux, mac):
             text = script.read_text(encoding="utf-8")
-            self.assertIn("D1_QUEST_STARTER=1 D1_STORY_FRONTIER=1", text, script.name)
+            self.assertIn('orbit) profile="$D1_SRC/tools/launcher/session-base.env"', text, script.name)
+            self.assertIn("D1_QUEST_STARTER=1 D1_STORY_FRONTIER=1", text, script.name)  # This PC, Mission 1
+        # Hosted: every session reads base.env first (orbit, mission1, activity, tower, together); no session file turns a knob off.
+        for path in (REPO / "macos" / "mission1.env", sessions / "base.env"):
+            for name in names:
+                self.assertIn(f"{name}=1", path.read_text(encoding="utf-8").splitlines(), path.name)
+        for path in sessions.glob("*.env"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                if line.startswith(names):
+                    self.assertTrue(line.endswith("=1"), f"{path.name}: {line}")
 
     def test_our_servers_have_every_script_setting_of_the_profile(self):
         section = (PROFILES / 'full-game.env').read_text(encoding='utf-8').split('\n[sidecar]\n')[1].split('\n[')[0]
