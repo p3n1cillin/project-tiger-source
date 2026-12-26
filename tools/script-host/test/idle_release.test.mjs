@@ -74,7 +74,9 @@ async function start(world, phaseIndex) {
   const released = () => logs.filter((l) => l.includes("nothing changed in this fight")).length;
   // an array of a fight: the rows <name>[i]
   const names = (fight) => [...fight.singles, ...fight.arrays.flatMap((a) => rows.filter((r) => r.typeId === s.types.Squad && new RegExp(`(^|\\.)${a}\\[\\d+\\]$`).test(r.name)).map((r) => r.name))];
-  return { advance, report, isPlaced, trigger, use, fall, released, names, logs, counts, watch };
+  // every player in one slice set (168 is the Lair), as the host says it
+  const at = (set) => send({ type: "active_bundles", bundles: bundles.slices.find((x) => x.slice_set === set).bundles });
+  return { advance, report, isPlaced, trigger, use, fall, released, names, logs, counts, watch, at, send };
 }
 
 // One fight: placed squads alive, a kill every 100 s for ten minutes, then survivors that stay.
@@ -110,7 +112,7 @@ const fightWith = (world, squad) => {
 describe("a fight that had a clock ends only when it falls or goes idle", { skip }, () => {
   it("counts the fights: a new one needs a replay here", () => {
     assert.deepEqual(Object.fromEntries(WORLDS.map((w) => [w, idleFights(w).length])),
-      { cosmo_portal_1: 11, mars_portal_3: 2, strike_vampire: 3, act_cosmo_m6_rasputin: 2, act_cosmo_m1_dome_a: 1 });
+      { cosmo_portal_1: 10, mars_portal_3: 2, strike_vampire: 3, act_cosmo_m6_rasputin: 2, act_cosmo_m1_dome_a: 1 });
   });
 
   it("The Devils' Lair: the fight before the console", async () => {
@@ -131,14 +133,76 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     for (const fight of idleFights("cosmo_portal_1").filter((f) => f.singles[0]?.startsWith("sq_objective_"))) await replay(t, fight);
   });
 
-  it("The Devils' Lair: the guards", async () => {
+  // phase05 with the guards out: they report as they are placed
+  async function guards() {
     const t = await start("cosmo_portal_1", 5);
+    const squads = [1, 2, 3, 4].map((i) => `sq_bossbattle_fallen0${i}`);
+    for (const n of squads) t.watch.add(n);
+    t.at(168);
     t.advance(30);
     t.trigger("obj_s1_phase05_m1._player_trigger");
     t.advance(40);
     t.trigger("pt_arenaentry01");
-    await replay(t, fightWith("cosmo_portal_1", "sq_bossbattle_fallen01"));
+    t.advance(10);
+    assert.deepEqual(squads.filter((n) => !t.counts.has(n)), [], "guards placed");
+    return { t, squads, boss: () => t.isPlaced("sq_bossbattle_boss01") };
+  }
+
+  // the lab's run of 26 December: the guards all alive, the Guardian out of the ship but still in the Lair's slice set
+  it("The Devils' Lair: no Sepiks while the guards live, wherever the party is; he comes when they are dead", async () => {
+    const { t, squads, boss } = await guards();
+    t.advance(600); // nobody touches them, in the same slice set
+    t.at(16);
+    t.advance(600); // everybody back in the blast yard
+    t.at(168);
+    t.advance(600);
+    for (const n of squads.slice(1)) t.report(n, 0); // three squads down, one stands
+    t.advance(600);
+    assert.ok(!boss(), "no boss while a guard lives");
+    assert.equal(t.released(), 0);
+    t.report(squads[0], 0);
+    t.advance(60);
+    assert.ok(boss(), "the boss once they are dead");
   });
+
+  // one wave of the refinery with a kill behind it, so only the idle time is left to count
+  async function wave() {
+    const t = await start("cosmo_portal_1", 2);
+    const squads = ["sq_objective_fallen01a", "sq_objective_fallen01b"];
+    for (const n of squads) t.watch.add(n);
+    t.at(152);
+    t.advance(30);
+    t.use("sp_placement_array._object");
+    t.advance(40);
+    // they report 10 each as they are placed
+    return { t, squads };
+  }
+
+  it("a fight nobody has killed anything in never goes idle", async () => {
+    const { t } = await wave();
+    t.advance(1200);
+    assert.equal(t.released(), 0);
+  });
+
+  for (const [name, leave, back] of [
+    ["everybody in another slice set", (t) => t.at(16), (t) => t.at(152)],
+    ["everybody down", (t) => t.send({ type: "player_died", key: "0" }), (t) => t.send({ type: "player_spawned", key: "0" })],
+  ]) {
+    it(`the idle time stands still with ${name}, and starts over after`, async () => {
+      const { t, squads } = await wave();
+      t.advance(5);
+      t.report(squads[0], 2); // a kill
+      t.advance(150);
+      leave(t);
+      t.advance(600);
+      assert.equal(t.released(), 0, "nothing while nobody is there");
+      back(t);
+      t.advance(170);
+      assert.equal(t.released(), 0, "the 150 s from before are gone");
+      t.advance(35);
+      assert.equal(t.released(), 1);
+    });
+  }
 
   it("The Devils' Lair: Sepiks's adds", async () => {
     const t = await start("cosmo_portal_1", 6);

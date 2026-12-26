@@ -104,9 +104,18 @@ export function slotMode(slot, finals, named, isBoss = bossTest(), isTransport =
 }
 
 // how long nothing changed in one squad, counted only while the game's reports reach the host
-const STILL = `    # ours: a loss, a new body and a new placement all change one of the two counts
+const STILL = `    # ours: a loss, a new body and a new placement all change one of the two counts. The time starts over after a pause of this script
+    # (nobody was in the area: was_away()) and while every player is down.
+    away = sq.was_away()
+    if not sq.anyone_standing():
+        away = true
     now = sq.alive_count() * 1000 + sq.count_at_firing_area()
-    if now != last or not sq.reports_flowing():
+    if away:
+        known = false
+    if known and now < last:
+        lost = true
+    known = not away and sq.was_reported_alive()
+    if away or now != last or not sq.reports_flowing():
         last = now
         still = 0
     else:
@@ -118,6 +127,10 @@ def still_for():
         return -1
     return still
 
+# the game reported bodies of this placement and then fewer: somebody is fighting it
+def was_fought():
+    return lost
+
 `;
 
 // A wait that may also end on an idle fight: squads_dead(a, b) written as squads_spent(a, b).
@@ -125,7 +138,7 @@ export const spent = (wait) => wait.replace(/^squads_dead\(/, "squads_spent(");
 
 // The world's wait class, text of <world>_squadwait.esu.
 export function waitClass(world, idle = false) {
-  const IDLE_NOTE = idle ? ` In this world an ordinary fight that was ended by a clock before (squads_spent() and fight_idle(); never a boss or a tank) also goes on once nothing in it has changed for ${OV.idle} s: no loss, no new body, no new squad (ours).` : "";
+  const IDLE_NOTE = idle ? ` In this world an ordinary fight that was ended by a clock before (squads_spent() and fight_idle(); never a boss or a tank) also goes on once nothing in it has changed for ${OV.idle} s: no loss, no new body, no new squad (ours). Only a fight with a reported loss counts, and the time starts over after nobody was in the squads' area (was_away(): the script's threads stand still then) or every player was down.` : "";
   return `${HDR.trim()}
 #
 # es\\${world}\\${className(world)}.esu
@@ -140,7 +153,7 @@ bool fell = false
 bool told = false
 int age = 0
 int quiet = 0
-${idle ? "int last = -1\nint still = 0\n" : ""}
+${idle ? "int last = -1\nint still = 0\nbool known = false\nbool lost = false\n" : ""}
 def mark():
     placed = true
     done = false
@@ -149,7 +162,7 @@ def mark():
     fell = false
     age = 0
     quiet = 0
-${idle ? "    last = -1\n    still = 0\n" : ""}
+${idle ? "    last = -1\n    still = 0\n    known = false\n    lost = false\n" : ""}
 # A transport squad: never part of a wait (ours); the line is written once per run (a new placement does not write it again).
 def skip(label):
     if not told:
@@ -377,22 +390,28 @@ ${clock.map((s) => {
             if n >= ${OV.logEvery}:
                 n = 0
                 print("${world}: no squad report from the game yet in this world: waits hold")`;
-  const each = (pad) => [`${pad}v = squad_still(sq)`, `${pad}if v >= 0 and (least < 0 or v < least):`, `${pad}    least = v`].join("\n");
+  const each = (pad) => [`${pad}v = squad_still(sq)`, `${pad}if v >= 0 and (least < 0 or v < least):`, `${pad}    least = v`, `${pad}fought = fought or squad_fought(sq)`].join("\n");
   const idleDefs = `
 
-# Ours: a fight that had a clock before also goes on once nothing in it has changed for ${OV.idle} s (no loss, no new body, no new squad)
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for ${OV.idle} s (no loss, no new body, no new squad),
+# somebody has killed something in it, and the party has been in the area and not all down for that long
 def squad_still(sq):
 ${clock.map((s) => `    if sq == ${s.ref}:\n        return cw_${slots.indexOf(s)}.still_for()`).join("\n")}
     return -1
 
+def squad_fought(sq):
+${clock.map((s) => `    if sq == ${s.ref}:\n        return cw_${slots.indexOf(s)}.was_fought()`).join("\n")}
+    return false
+
 def fight_idle(squads, groups):
     least = -1
+    fought = false
     for sq in squads:
 ${each("        ")}
     for group in groups:
         for sq in group:
 ${each("            ")}
-    if least >= ${OV.idle}:
+    if fought and least >= ${OV.idle}:
         print("${world}: nothing changed in this fight for ${OV.idle} s, going on")
         return true
     return false

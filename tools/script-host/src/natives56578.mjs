@@ -24,6 +24,9 @@ const SQUAD_QUERIES = ["has_report", "was_reported_alive"];
 // What the generated squad waits (tools/strike-gen/carry.mjs) read besides the two queries: per writer, the squads' reported-at-0 times, the
 // world's "a squad has been reported alive" flag and the script clock.
 const waitStateByWriter = new WeakMap();
+// was_away(): the longest pause between two looks of a running script at a squad (a sleep(1) stretched by a tick), in seconds
+const AWAY_SECONDS = 3;
+const lookedByWriter = new WeakMap(); // writer -> squad key -> when its script last asked
 // How long a squad's count must stay at 0 before a named member of it that was never reported dead is. In the hosted sessions'
 // logs of 22 Dec a boss or captain squad came back above 0 within a minute 25 times, after 17.9 s at most (a pooled captain's
 // flapped to 0 for up to 14.2 s; BullShcript notes that a teleporting boss dips too). The logs do not tell a dip from a new wave.
@@ -288,6 +291,20 @@ export function installNatives56578(bs, log) {
     // #1290 Queen's Ransom can capture the captain while his squad still stands.
     if (!bs.nativeRegistry.lookup("capture_enabled")) {
       bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");
+    }
+    // was_away(): more than AWAY_SECONDS passed since this script last asked about this squad. Only the threads of bundles in a slice set
+    // some present player is in run (active_bundles), so a pause means nobody was in the squad's area.
+    if (!bs.nativeRegistry.lookup("was_away")) {
+      bs.nativeRegistry.verb("was_away", (self) => {
+        const state = waitStateByWriter.get(self.writer);
+        if (!state || self.row?.typeId !== self.types.Squad) return false;
+        const key = bs.api.itemKey(self.row.bundle, self.row.typeIndex);
+        if (!lookedByWriter.has(self.writer)) lookedByWriter.set(self.writer, new Map());
+        const looked = lookedByWriter.get(self.writer);
+        const last = looked.get(key);
+        looked.set(key, state.now());
+        return last !== undefined && state.now() - last > AWAY_SECONDS;
+      });
     }
     // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`
     // (a count above 0 since then ends it; a new placement of the squad drops it). The host measures it from the client's own reports.

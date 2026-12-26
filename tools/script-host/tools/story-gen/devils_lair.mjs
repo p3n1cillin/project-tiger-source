@@ -17,7 +17,7 @@ const BLAST = "enc_blast_portal1";
 const SHIP = "enc_ship_portal1";
 
 // No clock ends a fight in which something happens: ordinary waits are the shared ones (strike-gen/carry.mjs), which also go on once the fight
-// has been idle for 180 s. The tank's and the boss's waits are pure.
+// has been idle for 180 s. The tank's and the boss's waits are pure, and so is the guards' before Sepiks.
 const dead = (e, ...pats) => `sleep_until(${spent(e.D(...pats))})`;
 const fight = (e, ...pats) => `${e.P(...pats)}\n    ${dead(e, ...pats)}`;
 
@@ -284,7 +284,9 @@ def begin_guards():
 
 script sc_guards():
     sleep_until(pt_arenaentry01.is_triggered())
-    ${fight(e, /^sq_bossbattle_fallen0[1-4]$/)}
+    ${e.P(/^sq_bossbattle_fallen0[1-4]$/)}
+    # the boss comes after these: no time limit of any kind (a tester's report, and the lab's run of 26 Dec: Sepiks placed with nobody there)
+    sleep_until(${e.D(/^sq_bossbattle_fallen0[1-4]$/)})
     guards_done = true
 
 def guards_cleared():
