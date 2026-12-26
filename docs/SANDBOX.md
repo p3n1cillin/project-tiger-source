@@ -16,6 +16,7 @@ decoder to install, no variables to set.
 - It serves on this computer only (port 8791, or a free one), and ends when you close the launcher.
 - Everything it writes is in your Project Tiger data folder (`sandbox/`): the rows, maps, levels, your drafts and
   `sandbox.log`. It is game data: do not share it. "Save report" includes `sandbox.log`, which names steps and errors.
+- A This PC session uses the same rows for its mission scripts, so whichever comes first reads them.
 - If your copy of the game changes, it reads it again by itself. Drafts stay. It wants 2 GB of free disk for that.
 
 The level (`<world>.glb`) is the game's own buildings, terrain and rocks, one flat colour per material, at most 60 MB.

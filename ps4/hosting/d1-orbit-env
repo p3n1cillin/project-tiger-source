@@ -31,7 +31,7 @@ def main():
     if len(sys.argv) != 4:
         o.die(WHO, 'usage: d1-orbit-env CUR RUN RENDERED')
     cur, run, _rendered = sys.argv[1:]
-    repo = os.path.join(cur, 'repo')
+    repo = os.environ.get('D1H_REPO') or os.path.join(cur, 'repo')  # D1H_REPO: This PC (d1-this-pc-scripts.py)
     fixtures = os.path.join(repo, 'ps4', 'fixtures', '56578')
     names = {'FIXTURES': fixtures, 'RUN': run, 'NODE': o.NODE, 'REPO': repo}
     root = os.path.join(repo, 'ps4', 'scripts', '56578')
