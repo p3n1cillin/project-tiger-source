@@ -303,6 +303,10 @@ script lane_garage():
 def garage_opened():
     return garage_done
 
+# the live capture orders the door to 1 twice: with the control, and again as the way to the checkpoint opens
+def order_garage_door():
+    o_door.set_device_position(1)
+
 def arm_vent():
     sp_placement_vent.arm()
 

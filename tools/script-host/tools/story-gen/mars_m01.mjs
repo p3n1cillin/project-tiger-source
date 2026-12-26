@@ -110,6 +110,7 @@ sleep(6)  # the 56578 reference notes' wait after the kill`,
       objectives: ["sp_objective_goto", "sp_objective_console"],
       encs: [CP],
       body: `sp_objective_goto.announce()
+${PL}.order_garage_door()  # the live capture's second order, as this objective comes up
 sleep_until(sp_objective_goto.reached())
 sp_objective_goto.finish()
 sp_objective_console.announce()
@@ -208,6 +209,10 @@ ${lane(e, "lane_garage", [
 
 def garage_opened():
     return garage_done
+
+# the live capture orders the door to 1 twice: with the control, and again as the way to the checkpoint opens
+def order_garage_door():
+    o_door.set_device_position(1)
 
 def arm_vent():
     sp_placement_vent.arm()
