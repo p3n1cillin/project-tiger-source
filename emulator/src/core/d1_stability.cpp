@@ -102,8 +102,10 @@
 //                            map-placed door seen in the Exclusion Zone has that bit clear on our
 //                            hosts, so the order reached the group and never the door (what turns
 //                            it on in the original is not known). The three jumps become nops:
-//                            an order reaches every member. Only an order is ever handed out, so
-//                            nothing moves that no script moves. Set 0 to keep the skip.
+//                            a group order reaches every member. Only an order is ever handed out,
+//                            so nothing moves that no script moves. Other users of the bit (orders
+//                            to a single device, the state copy, the first setup at 0x5D11D2) are
+//                            left as they are. Set 0 to keep the skip.
 // Unset D1_HITCH_HALT: no hitch detour; the game halts as on the console.
 
 #include <algorithm>

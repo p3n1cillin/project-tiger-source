@@ -69,6 +69,14 @@ int main(void) {
     assert(!setenv("D1_HITCH_HALT", "1", 1));
     assert(hitch_halt() == 1 && code[0x92A876] == 0x84);
     assert(!unsetenv("D1_HITCH_HALT"));
+    // Orders to a device group reach a member that is not active, only where all three sites have the known bytes.
+    assert(!mprotect(code + 0x5D1000, 4096, PROT_READ | PROT_WRITE));
+    assert(!setenv("D1_DEVICE_ORDERS_ALL", "0", 1));
+    assert(device_skip() == 1 && code[0x5D18C4] == 0x73);
+    assert(!unsetenv("D1_DEVICE_ORDERS_ALL"));
+    code[0x5D1985] ^= 1;
+    assert(device_skip() == -1 && code[0x5D18C4] == 0x73);
+    code[0x5D1985] ^= 1;
     assert(!setenv("D1_CRASH_GUARDS", "0", 1));
     d1_guards_install();
     assert(!g_counts && code[0x833411] == original);
@@ -76,6 +84,7 @@ int main(void) {
     d1_guards_install();
     assert(g_counts && code[0x833411] == 0xE9);
     assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
+    assert(code[0x5D18C4] == 0x90 && code[0x5D18C5] == 0x90 && code[0x5D1924] == 0x90 && code[0x5D1984] == 0x90);
     // the render guards: every site's bytes are the real executable's
     assert(code[0x935322] == 0xE9 && code[0x935341] == 0xE9 && code[0x7D6AA6] == 0xE9 && code[0x3458D3] == 0xE9);
     u64 rax = 1;

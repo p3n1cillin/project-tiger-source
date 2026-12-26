@@ -35,7 +35,7 @@
 //                  game carries on when the job does. D1_HITCH_HALT=1 keeps the halt.
 //   device orders  0x5D18C4 / 0x5D1924 / 0x5D1984 jae +0x26 (after bt ecx,eax): a door's order goes to its group, and a
 //                  member whose bit in the active-entity table is clear is skipped. A map-placed door (the Exclusion
-//                  Zone's garage) stays shut for good that way. The jumps become nops: an order reaches every member.
+//                  Zone's garage) stays shut for good that way. The jumps become nops: a group order reaches every member.
 //                  D1_DEVICE_ORDERS_ALL=0 keeps the skip.
 // D1_CRASH_GUARDS=0 leaves them all out. Each logs the first time and every 100th time it catches one.
 #define _GNU_SOURCE
