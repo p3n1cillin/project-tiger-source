@@ -291,7 +291,7 @@ jobs:
     steps:
       - run: |
           # The last weekly post, by tag: tester builds are full releases too, and must not start the notes.
-          last=$(gh release list --limit 50 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | startswith("weekly-"))][0].tagName // empty')
+          last=$(gh release list --limit 200 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | startswith("weekly-"))][0].tagName // empty')
           if [ -n "$last" ]; then
             since=$(gh release view "$last" --json createdAt --jq .createdAt)
           else

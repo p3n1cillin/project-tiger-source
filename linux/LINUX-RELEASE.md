@@ -9,7 +9,7 @@ a published release by `make-linux-release.sh`; nobody edits the zip by hand.
 |---|---|
 | `Destiny.exe` (launcher) | `Play-Linux.sh`, which starts `linux/d1-launcher.py` (Qt window) |
 | `bin/pwsh/` | removed; `linux/d1-linux.sh` does the work |
-| `bin/shadPS4/shadPS4.exe` | `bin/linux/shadPS4.AppImage` (built from `project-tiger-shadps4`, branch `d1`) |
+| `bin/shadPS4/shadPS4.exe` | `bin/linux/shadPS4.AppImage` (built from [`emulator/`](../emulator/)) |
 | `bin/servers/*.exe` | `bin/linux/servers/*` (same six servers, built on Linux) |
 | `SHA256SUMS.txt` | regenerated |
 
@@ -55,7 +55,7 @@ Only the attach job can write to the repository.
    the `d1-relay client` flags, `D1_NET_*` names, `tools/launcher/session-base.env`, `macos/mission1.env`,
    `macos/d1-profile.py` arguments, the `sku_config.txt`/PS4 file layout, or `ps4/d1-server` binary names.
    Compare `macos/` and `tools/ps4_setup/` between releases first.
-3. Emulator patches (mouse, FOV `IsReadablePtr`) belong in `project-tiger-shadps4`, not here.
+3. Emulator patches (mouse, FOV `IsReadablePtr`) belong in `emulator/`, not in `linux/`.
 4. Never ship game files, keys, install ids or personal paths. The assembly script refuses known cases;
    it is a guard, not a review.
 5. Test by hand on one real Linux machine with a legitimate dump before publishing: orbit, then hosted.

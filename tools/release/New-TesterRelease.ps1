@@ -56,6 +56,8 @@ param(
     # Optional: TIM, the page tools/tim/build.py writes; it goes in tools/item_manager/tim/, where the item manager looks for it.
     [string]$TimPage,
     [Parameter(Mandatory)][ValidatePattern('^[0-9a-f]{7,40}$')][string]$ForkCommit,
+    # -ForkCommit is a commit of this repository that built emulator/, not one of the old fork (docs/RELEASING.md).
+    [switch]$EmulatorInRepo,
     [string]$Out = (Join-Path (Get-Location) 'dist'),
     [string]$Repo = (Split-Path -Parent (Split-Path -Parent $PSScriptRoot)),
     [int]$MaxFileMB = 50,
@@ -104,6 +106,11 @@ $PythonRequired ='python.exe', 'pythonw.exe', 'LICENSE.txt'
 $PwshRequired = 'pwsh.exe', 'LICENSE.txt', 'ThirdPartyNotices.txt'
 $ServerExes = 'd1-responder.exe', 'd1-activity-host.exe', 'shadnet-server.exe', 'd1-oracle.exe', 'd1-pkg.exe', 'd1-relay.exe'
 $Licence = 'Licence: GPL-2.0-or-later. The source for everything in this zip is in this zip (the repository snapshot) and at https://github.com/p3n1cillin/project-tiger-source ; the emulator is https://github.com/p3n1cillin/project-tiger-shadps4 (branch d1).'
+$EmulatorLabel = 'project-tiger-shadps4, branch d1'
+if ($EmulatorInRepo) {
+    $EmulatorLabel = 'project-tiger-source, emulator/'
+    $Licence = $Licence -replace '; the emulator is .*$', "; the emulator's source is the emulator/ folder of that repository at commit $ForkCommit."
+}
 # Names that must never ship, matched on the file name or a folder name of the relative path.
 $ForbiddenName = '(?i)\.(pkg|pcap|pcapng|rif|pfs|key|pem|pfx|p12)$|^eboot(\.[^/]*)?$|^config\.json$|^param\.sfo$|\.(elf|self|sprx|sdat|edat|rap|dmp|cap|har)$'
 $ForbiddenDir = '(?i)^(sce_sys|\.git)$'
@@ -305,7 +312,7 @@ try {
         if ($IsTestPin) { 'TEST PIN, NOT A RELEASE: the bundled PowerShell was not checked against the official hash.' }
         ''
         "Source commit (project-tiger-source): $sha"
-        "Emulator commit (project-tiger-shadps4, branch d1): $ForkCommit"
+        "Emulator commit ($EmulatorLabel): $ForkCommit"
         "Build date (UTC): $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))"
         ''
         'SHA-256 of every executable:'

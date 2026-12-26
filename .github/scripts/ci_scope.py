@@ -6,7 +6,7 @@ A job is skipped only when every changed file is in a folder that job never read
 answer from git, runs it. Pushes to main always run everything."""
 import subprocess
 
-NOBODY = ("native/", "docs/", "linux/", "macos/", "tests/")  # read by none of these jobs
+NOBODY = ("native/", "docs/", "linux/", "macos/", "tests/", "emulator/")  # read by none of these jobs
 UNREAD = {
     # The Rust tests read ps4/ and replay scripts through tools/script-host.
     "rust": NOBODY + ("tools/launcher/",),

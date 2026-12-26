@@ -132,7 +132,7 @@ You can also specify the Game ID as an argument for which game to boot, as long 
 
 `cmake-gui` should be installed by default alongside `cmake`, if not search for the package in your package manager and install it.
 
-Open `cmake-gui` and specify the source code and build directories. If you cloned the source code to your Home directory, it would be `/home/user/shadPS4` and `/home/user/shadPS4/build`.
+Open `cmake-gui` and specify the source code and build directories. If you cloned the source code to your Home directory, it would be `<home>/shadPS4` and `<home>/shadPS4/build`.
 
 Click on Configure, select "Unix Makefiles", select "Specify native compilers", click Next and choose `clang-23` and `clang++-23` as the C and CXX compilers. Click on Finish and let it configure the project.
 

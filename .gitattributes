@@ -46,5 +46,9 @@ data/logs/** export-ignore
 notes/** export-ignore
 macos/*.command text eol=lf
 tools/tim/tim.patch -text whitespace=-blank-at-eol,-space-before-tab
+# The emulator's source (GPL-2.0-or-later, emulator/) is not part of the player zips.
+/emulator export-ignore
+emulator/** export-ignore
+.gitmodules export-ignore
 # Built into the releases, not shipped as source.
 tools/script-host/third_party/tiger export-ignore

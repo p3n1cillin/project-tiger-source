@@ -2,7 +2,7 @@
 # d1native - standalone loader for the Destiny 1 PS4 executable (Linux x86-64 only)
 #
 #   make                                  build ./d1native
-#   make NAMES=~/src/project-tiger-shadps4/src/core/aerolib/aerolib.inl
+#   make NAMES=../emulator/src/core/aerolib/aerolib.inl
 #                                         ...with readable function names in the logs
 #   ./d1native /path/to/CUSA00219         run against your own copy of the game
 #   make PGO=gen                          instrumented build (profile written to PGO_DIR=$D1_PGO_DIR)

@@ -25,7 +25,11 @@ concurrency:
   group: rolling-release
   cancel-in-progress: false
 env:
-  EMULATOR_REPO: p3n1cillin/project-tiger-shadps4
+  # The one switch for where the emulator builds come from (docs/RELEASING.md): the repository variable EMULATOR_REPO.
+  # Unset: the old fork and its d1-latest / d1-<sha7>. This repository's name: emulator-latest / emulator-<sha7>.
+  EMULATOR_REPO: ${{ vars.EMULATOR_REPO || 'p3n1cillin/project-tiger-shadps4' }}
+  EMULATOR_TAG_PREFIX: ${{ vars.EMULATOR_REPO == github.repository && 'emulator' || 'd1' }}
+  EMULATOR_LABEL: ${{ vars.EMULATOR_REPO == github.repository && 'project-tiger-source, emulator/' || 'project-tiger-shadps4, branch d1' }}
   # gh needs a repository where a job has no checkout (the CI gate starts ci.yml, publish starts the Linux and macOS zips):
   # without it "gh workflow run" fails with "not a git repository". An explicit --repo still wins.
   GH_REPO: ${{ github.repository }}
@@ -50,9 +54,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The emulator build to ship is the one the fork published as d1-latest; it must name its commit.
-          emu="$(gh release view d1-latest --repo "$EMULATOR_REPO" --json targetCommitish --jq .targetCommitish)"
-          [[ "$emu" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::d1-latest names no emulator commit"; exit 1; }
+          # The emulator build to ship is the one published as d1-latest (emulator-latest); it must name its commit.
+          emu="$(gh release view "$EMULATOR_TAG_PREFIX-latest" --repo "$EMULATOR_REPO" --json targetCommitish --jq .targetCommitish)"
+          [[ "$emu" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$EMULATOR_TAG_PREFIX-latest names no emulator commit"; exit 1; }
           # The release everything is compared with is the highest vX.Y.Z tag, the one the next version counts from.
           tag="$(python3 -I tools/release/rolling_plan.py max-tag)"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json publishedAt,body > last.json
@@ -243,11 +247,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download d1-latest --repo $env:EMULATOR_REPO --pattern 'shadps4-d1-win64.zip' --output emu.zip
+          gh release download "$env:EMULATOR_TAG_PREFIX-latest" --repo $env:EMULATOR_REPO --pattern 'shadps4-d1-win64.zip' --output emu.zip
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # d1-latest is replaced by every push: it must still be the commit the plan chose
-          $target = gh release view d1-latest --repo $env:EMULATOR_REPO --json targetCommitish --jq .targetCommitish
-          if ($target -ne $env:EMULATOR_COMMIT) { throw "d1-latest moved to $target during the run; it was $env:EMULATOR_COMMIT. The next run picks it up." }
+          # the -latest release is replaced by every build: it must still be the commit the plan chose
+          $target = gh release view "$env:EMULATOR_TAG_PREFIX-latest" --repo $env:EMULATOR_REPO --json targetCommitish --jq .targetCommitish
+          if ($target -ne $env:EMULATOR_COMMIT) { throw "$env:EMULATOR_TAG_PREFIX-latest moved to $target during the run; it was $env:EMULATOR_COMMIT. The next run picks it up." }
           Expand-Archive emu.zip -DestinationPath ci-emulator
           Get-ChildItem ci-emulator | Select-Object Name, Length
       - name: Fetch the pinned PowerShell and Python (New-TesterRelease checks their hashes)
@@ -300,7 +304,7 @@ jobs:
         shell: pwsh
         run: |
           pwsh tools/release/New-TesterRelease.ps1 -Version $env:VERSION -LauncherExe ci-Destiny.exe -EmulatorDir ci-emulator `
-            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -TimPage ci-tim -NodeZip ci-node.zip -TigerDir tools/script-host/third_party/tiger -ForkCommit $env:EMULATOR_COMMIT -Out dist
+            -ServerDir ci-servers -PwshZip ci-pwsh.zip -PythonZip ci-python.zip -NativeExe ci-d1native.exe -SdlZip ci-sdl3.zip -TimPage ci-tim -NodeZip ci-node.zip -TigerDir tools/script-host/third_party/tiger -ForkCommit $env:EMULATOR_COMMIT -EmulatorInRepo:($env:EMULATOR_TAG_PREFIX -eq 'emulator') -Out dist
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check the result
         shell: pwsh
@@ -361,7 +365,7 @@ jobs:
               echo "CI on this commit: $CI_STATE."
             fi
             echo
-            echo "Emulator commit (project-tiger-shadps4, branch d1): $EMULATOR_COMMIT"
+            echo "Emulator commit ($EMULATOR_LABEL): $EMULATOR_COMMIT"
             echo "Source commit (project-tiger-source): $GITHUB_SHA"
             echo
             echo "Commits since the last release (\`$RANGE\`):"
@@ -375,12 +379,12 @@ jobs:
             --title "$TAG" --notes-file notes.md --latest=false
       - name: Start the Linux and macOS zips for the new release
         run: |
-          # no macOS emulator build on d1-latest: the macOS zip workflow would only fail, so it is not started and the notes say so
+          # no macOS emulator build on the emulator release: the macOS zip workflow would only fail, so it is not started and the notes say so
           : > mac-note.txt
           mac=start
-          # the same order the macOS zip job uses: the d1-<commit> release if it exists, else d1-latest
-          mactag="d1-${EMULATOR_COMMIT:0:7}"
-          gh release view "$mactag" --repo "$EMULATOR_REPO" > /dev/null 2>&1 || mactag=d1-latest
+          # the same order the macOS zip job uses: the <prefix>-<commit> release if it exists, else <prefix>-latest
+          mactag="$EMULATOR_TAG_PREFIX-${EMULATOR_COMMIT:0:7}"
+          gh release view "$mactag" --repo "$EMULATOR_REPO" > /dev/null 2>&1 || mactag="$EMULATOR_TAG_PREFIX-latest"
           assets="$(gh release view "$mactag" --repo "$EMULATOR_REPO" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null || true)"
           case " $assets " in
             *" shadps4-d1-macos.zip "*) ;;

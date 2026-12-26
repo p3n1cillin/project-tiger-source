@@ -132,6 +132,15 @@ class TesterRelease(unittest.TestCase):
                "-ForkCommit", "abc1234def", "-Out", str(self.out), "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args(), *extra]
         return subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
 
+    def test_an_emulator_built_by_this_repository_is_named_as_such(self):
+        r = self.run_script("-EmulatorInRepo")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            release = z.read("RELEASE.txt").decode()
+        self.assertIn("Emulator commit (project-tiger-source, emulator/): abc1234def", release)
+        self.assertIn("emulator/ folder of that repository at commit abc1234def", release)
+        self.assertNotIn("project-tiger-shadps4", release)
+
     def test_the_mission_sandbox_is_packed_when_its_inputs_are_given(self):
         node_zip, tiger = os.environ.get("D1_NODE_ZIP"), os.environ.get("D1_TIGER_DIR")
         half = self.run_script("-NodeZip", str(self.launcher))
