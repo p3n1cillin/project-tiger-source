@@ -295,6 +295,13 @@ sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
 
 The launcher's "Start over" on Our servers or the Test server is `POST /relay/v1` on the relay's own address
 (`Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`; the front must pass `POST` to the relay).
+`ok` means the request is recorded: the Guardian is set aside when a server next loads or saves that player. If that
+rename fails the old Guardian stays and the responder's log says `was NOT applied`; the player is not told.
+
+The launchers' Play on Our servers is always the shared `together` set, so "ours" resets only that set's Guardian; the
+pick gate is not run for it. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
+tester id) is the same as its own, and `session_open` while any key of its account is in a game.
+
 Character creation at the next sign-in needs the flags that already give a new player one: `together-new.on` for Our
 servers; `store-lab.on` (and, for orbit sets, `new-guardian-orbit.on` with `pick-orbit.on`) for the Test server.
 

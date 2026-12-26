@@ -3457,6 +3457,32 @@ async fn reset_names_only_the_keys_own_guardians_and_is_limited() {
     assert_eq!(post_reset(&url, "key-b", r#"{"server":"ours"}"#).await.0, 200);
     assert!(at("together", "bob").is_some());
 
+    // another key of the same account in a game holds it too; a name another player could be filed under is left alone
+    let mut list: serde_json::Value = serde_json::from_slice(&std::fs::read(&keys).unwrap()).unwrap();
+    let entry = |key: &str, tester: &str, account: &str, name: &str| {
+        serde_json::json!({"key_sha256": sha256_hex(key), "tester": tester, "account": account, "name": name, "start": "fresh"})
+    };
+    let more = list["keys"].as_array_mut().unwrap();
+    more.push(entry("key-a2", "alice2", "a0123456789ab", "Alice_A"));
+    more.push(entry("key-c", "carol", "a00000000000c", "Zed"));
+    more.push(entry("key-d", "dan", "a00000000000d", "Zed-2"));
+    std::fs::write(&keys, list.to_string()).unwrap();
+    let url = reset_relay(&keys, &root, ready_port).await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    assert_eq!(raw_hello(&mut sink, &mut stream, "key-a2").await["ok"], true);
+    let ours = r#"{"server":"ours"}"#;
+    std::fs::remove_file(root.join(".reset-limit/ours-a0123456789ab")).unwrap();
+    assert_eq!(post_reset(&url, "key-a", ours).await.0, 409);
+    drop((sink, stream));
+    let (s, v) = post_reset(&url, "key-d", ours).await;
+    assert_eq!((s, v["result"].as_str()), (403, Some("not_available")));
+
+    // a garbled limit or request is written over
+    std::fs::write(root.join(".reset-limit/ours-a00000000000c"), "").unwrap();
+    std::fs::write(root.join(".reset/together/Zed"), "junk").unwrap();
+    assert_eq!(post_reset(&url, "key-c", ours).await.0, 200);
+    assert!(at("together", "Zed").is_some_and(|t| t.trim().parse::<u64>().is_ok()));
+
     // a marker that cannot be written: the answer says so and the other one is taken back
     let limit = root.join(".reset-limit/test-a0123456789ab");
     std::fs::write(&limit, "1\n").unwrap();

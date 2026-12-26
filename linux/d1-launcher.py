@@ -1183,7 +1183,8 @@ def start_over_done(aside):
 # Bearer token). The same words as the Windows launcher (tools/launcher/src/hosted.cpp) and the Servers page.
 GUARDIAN_SERVERS = {"this-pc": "This PC", "ours": "Our servers", "test": "the Test server"}
 RELAY_API = "https://d1reimagined.com/api/tester/relay"
-RESET_DONE = "Done. Your Guardian on {} is set aside, and the next sign-in there opens character creation. An operator can undo this."
+RESET_DONE = ("Done. At your next sign-in on {} the game opens character creation, and your old Guardian is set aside then. "
+              "An operator can undo this.")
 RESET_SESSION_OPEN = "A game of yours is still connected to {}. Close it, wait a minute and try again."
 RESET_AGAIN = "You have already started over on {} in the last 24 hours. Try again in {} hour{}."
 RESET_OLD_SERVER = "Starting over is not available on this server yet."

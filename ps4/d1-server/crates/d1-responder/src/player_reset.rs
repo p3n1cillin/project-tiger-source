@@ -4,31 +4,64 @@
 //! renamed to `<record>.pre-reset-<time>`, and `.reset-applied-<player>` in the store folder remembers the time, so a
 //! record put back by hand stays.
 
+use std::collections::BTreeSet;
 use std::fs::File;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use crate::player_store::sidecar;
 
-/// Held around every check and write of a record, across the processes that share the store folder.
-pub fn lock(dir: &Path) -> anyhow::Result<File> {
-    let f = File::options().create(true).truncate(false).write(true).open(dir.join(".reset.lock"))?;
-    f.lock()?;
-    Ok(f)
+/// Warn about `file` once: these checks run at every save and use.
+fn warn_once(file: &Path, what: &str) {
+    static SAID: Mutex<BTreeSet<PathBuf>> = Mutex::new(BTreeSet::new());
+    if SAID.lock().is_ok_and(|mut s| s.insert(file.to_path_buf())) {
+        tracing::warn!("      ⛔ player store: {}: {what}", file.display());
+    }
 }
 
-/// The time of the newest reset asked for `player` (0: none).
-pub fn asked(dir: &Path, player: &str) -> anyhow::Result<u64> {
-    Ok(d1_status::reset::stamp(&d1_status::reset::marker(dir, player))?)
+/// The time in a reset file; None (and one warning) when it cannot be read or is garbled.
+fn read(file: &Path) -> Option<u64> {
+    d1_status::reset::stamp(file).map_err(|e| warn_once(file, &format!("not read ({e})"))).ok()
+}
+
+/// The time of the newest reset asked for `player` (0: none, or the request cannot be read).
+pub fn asked(dir: &Path, player: &str) -> u64 {
+    read(&d1_status::reset::marker(dir, player)).unwrap_or(0)
+}
+
+fn applied_file(dir: &Path, player: &str) -> PathBuf {
+    dir.join(format!(".reset-applied-{player}"))
+}
+
+/// Whether a reset of `player` waits to be applied. An applied-record that cannot be read counts as applied: in doubt no
+/// Guardian is set aside.
+fn waiting(dir: &Path, player: &str, at: u64) -> bool {
+    at > 0 && read(&applied_file(dir, player)).is_some_and(|done| at > done)
+}
+
+/// Held around every check and write of a record, across the processes that share the store folder. None when it cannot
+/// be had and no reset waits for `player`: the store then works as before.
+pub fn lock(dir: &Path, player: Option<&str>) -> anyhow::Result<Option<File>> {
+    let file = dir.join(".reset.lock");
+    let got = File::options().create(true).truncate(false).write(true).open(&file).and_then(|f| f.lock().map(|()| f));
+    match got {
+        Ok(f) => Ok(Some(f)),
+        Err(e) => {
+            anyhow::ensure!(!player.is_some_and(|p| waiting(dir, p, asked(dir, p))), "{}: {e}, and a reset waits", file.display());
+            warn_once(&file, &format!("not taken ({e})"));
+            Ok(None)
+        }
+    }
 }
 
 /// Set `record` (and its previous copy, which a recovery would read) aside if a newer reset was asked than the last one
-/// applied. The caller holds [`lock`]. On an error both files are where they were.
+/// applied; the time of the newest request. The caller holds [`lock`]. On an error both files are where they were.
 pub fn apply(dir: &Path, record: &Path, player: &str) -> anyhow::Result<u64> {
-    let at = asked(dir, player)?;
-    let applied = dir.join(format!(".reset-applied-{player}"));
-    if at <= d1_status::reset::stamp(&applied)? {
+    let at = asked(dir, player);
+    if !waiting(dir, player, at) {
         return Ok(at);
     }
+    let applied = applied_file(dir, player);
     let mut moved = Vec::new();
     let result = (|| -> anyhow::Result<()> {
         for from in [sidecar(record, "prev"), record.to_path_buf()] {
@@ -46,6 +79,7 @@ pub fn apply(dir: &Path, record: &Path, player: &str) -> anyhow::Result<u64> {
         for (from, to) in moved.iter().rev() {
             let _ = std::fs::rename(to, from);
         }
+        tracing::warn!("      ⛔ player store: the reset of {} was NOT applied, the old Guardian stays: {e:#}", record.display());
         return Err(e);
     }
     tracing::warn!("      💾 player store: a Guardian reset was asked for; {} file(s) set aside (pre-reset-{at})", moved.len());
@@ -56,7 +90,6 @@ pub fn apply(dir: &Path, record: &Path, player: &str) -> anyhow::Result<u64> {
 mod tests {
     use super::*;
     use crate::player_store::{filed_player, identity_for, Identity, Sources, Store};
-    use std::path::PathBuf;
 
     /// `<temp>/<name>/together` with one filed player, Alice.
     fn folder(name: &str) -> (PathBuf, PathBuf, Identity) {
@@ -131,6 +164,29 @@ mod tests {
         assert!(created_on_disk(&file) && created_on_disk(&sidecar(&file, "prev")));
         assert!(!sidecar(&sidecar(&file, "prev"), "pre-reset-1000").exists());
         assert!(Store::open(&dir, id.account, id.character, id.profile, &Sources::default()).is_err());
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn a_player_without_a_reset_does_not_depend_on_the_reset_files() {
+        let (root, dir, id) = folder("unreadable");
+        let mut a = open(&dir, id);
+        played(&mut a);
+        // a folder where a file should be: neither the request nor the lock can be used
+        std::fs::create_dir_all(d1_status::reset::marker(&dir, "Alice")).unwrap();
+        std::fs::remove_file(dir.join(".reset.lock")).unwrap();
+        std::fs::create_dir(dir.join(".reset.lock")).unwrap();
+        a.save("still saved").unwrap();
+        assert!(open(&dir, id).any_created());
+        // an empty request is none
+        std::fs::remove_dir(d1_status::reset::marker(&dir, "Alice")).unwrap();
+        std::fs::write(d1_status::reset::marker(&dir, "Alice"), "").unwrap();
+        a.save("still saved").unwrap();
+        assert!(open(&dir, id).any_created());
+        // a reset that waits and no lock: the old Guardian is neither written nor moved
+        ask(&dir, 1000);
+        assert!(a.save("late").is_err());
+        assert!(created_on_disk(&Store::file_for(&dir, id.account)));
         let _ = std::fs::remove_dir_all(root);
     }
 

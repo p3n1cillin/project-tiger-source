@@ -719,7 +719,7 @@ ResetResult guardianResetAnswer(bool test, int status, std::string_view body) {
         if (const Json* r = json.find("retry"); r) retry = r->asInt(-1);
     }
     if (status == 200 && result == "ok") {
-        return {true, "Done. Your Guardian on " + where + " is set aside, and the next sign-in there opens character creation. An operator can undo this."};
+        return {true, "Done. At your next sign-in on " + where + " the game opens character creation, and your old Guardian is set aside then. An operator can undo this."};
     }
     if (status == 0) return {false, "Can't reach " + where + ". Check your internet connection and try again."};
     if (status == 401) return {false, relayDialog({RelayResult::KeyRefused, status}).text};

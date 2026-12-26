@@ -3,7 +3,7 @@
 //! Server mode: plain HTTP with a WebSocket at `/relay/v1`. Run it behind a TLS-terminating
 //! reverse proxy; it never sees or logs a peer address.
 
-use crate::keys::KeyStore;
+use crate::keys::{KeyHit, KeyStore};
 use crate::mux::{out_queue, End, Limits, Mux, Side};
 use crate::peer::PeerHub;
 use crate::ports::Allowlist;
@@ -328,10 +328,10 @@ impl Registry {
         Some((SessionToken { reg: self.clone(), tester: tester.to_string(), id, _done: dtx }, krx))
     }
 
-    /// Run `f` while no session of `tester` is live and none can register; None when one is.
-    fn if_idle<T>(&self, tester: &str, f: impl FnOnce() -> T) -> Option<T> {
+    /// Run `f` while no session of these testers is live and none can register; None when one is.
+    fn if_idle<T>(&self, testers: &[String], f: impl FnOnce() -> T) -> Option<T> {
         let g = self.live.lock().unwrap();
-        (!g.contains_key(tester)).then(f)
+        (!testers.iter().any(|t| g.contains_key(t))).then(f)
     }
 
     /// End this tester's older sessions from the same install; the receivers resolve when each
@@ -451,18 +451,36 @@ async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum
     };
     let Some(root) = s.sets.store_root() else { return answer(StatusCode::NOT_FOUND, "not_available", 0) };
     // The folders and names d1-set-run files this key's Guardians under.
-    let leaf = hit.account.as_ref().map_or(&hit.tester, |a| &a.account).clone();
-    let name = player_name(hit.account.as_ref().map_or(&hit.tester, |a| &a.name), 1);
+    let leaf_of = |h: &KeyHit| h.account.as_ref().map_or(&h.tester, |a| &a.account).clone();
+    let name_of = |h: &KeyHit| h.account.as_ref().map_or(&h.tester, |a| &a.name).clone();
+    let leaf = leaf_of(&hit);
+    let name = player_name(&name_of(&hit), 1);
+    let (same, others): (Vec<KeyHit>, Vec<KeyHit>) = s.keys.hits().into_iter().partition(|h| leaf_of(h) == leaf);
+    // Shared sets file players by name ("name-2" for a second PC), and a key without an account plays under its tester id:
+    // where another player could be filed under this name, nobody's Guardian is touched.
+    let seats = s.limits.max_sessions_per_tester.max(1);
+    if others.iter().any(|h| (1..=seats).any(|nth| player_name(&name_of(h), nth) == name)) {
+        return answer(StatusCode::FORBIDDEN, "not_available", 0);
+    }
+    // Every key of this account: they share the Guardians.
+    let testers: Vec<String> = same.into_iter().map(|h| h.tester).chain([hit.tester.clone()]).collect();
     let targets = match server {
         "ours" => vec![d1_status::reset::marker(&root.join(SHARED_SESSION), &name)],
         _ => vec![d1_status::reset::marker(&root.join(&leaf), &leaf), d1_status::reset::marker(&root.join(TEST_SHARED_SESSION), &name)],
     };
     let limit = root.join(".reset-limit").join(format!("{server}-{leaf}"));
-    // Their own set, idle, still holds the old Guardian and was set up for it.
-    s.sets.stop_idle(&hit.tester).await;
+    // Their own set, idle, still holds the old Guardian and was set up for it. In a task of its own: a client that
+    // goes away must not cancel a stop half-way.
+    let (state, idle) = (s.clone(), testers.clone());
+    let _ = tokio::spawn(async move {
+        for tester in &idle {
+            state.sets.stop_idle(tester).await;
+        }
+    })
+    .await;
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     // Under the sessions' lock: a session that starts now loads its player after the request is on disk.
-    let Some(done) = s.sessions.if_idle(&hit.tester, || ask_reset(&limit, &targets, now)) else {
+    let Some(done) = s.sessions.if_idle(&testers, || ask_reset(&limit, &targets, now)) else {
         return answer(StatusCode::CONFLICT, "session_open", 0);
     };
     let (status, result, retry) = match done {
@@ -480,6 +498,11 @@ async fn reset(State(s): State<Arc<ServerState>>, headers: HeaderMap, body: axum
 /// Write the reset request to every marker, or to none. Ok(seconds left) when one was made too recently.
 fn ask_reset(limit: &std::path::Path, targets: &[std::path::PathBuf], now: u64) -> std::io::Result<u64> {
     use d1_status::reset::{stamp, write};
+    // An empty or garbled file counts as none, and is written again.
+    let stamp = |f: &std::path::Path| match stamp(f) {
+        Err(e) if e.kind() == std::io::ErrorKind::InvalidData => Ok(0),
+        other => other,
+    };
     let last = stamp(limit)?;
     if now < last.saturating_add(RESET_EVERY) {
         return Ok(last + RESET_EVERY - now);
@@ -779,7 +802,7 @@ mod tier_tests {
         let r = Arc::new(Registry::new(4));
         let (tx, rx) = std::sync::mpsc::channel();
         let other = r.clone();
-        r.if_idle("a", || {
+        r.if_idle(&["a".to_string()], || {
             std::thread::spawn(move || {
                 let token = other.register("a", "install", None, false);
                 tx.send(()).unwrap();

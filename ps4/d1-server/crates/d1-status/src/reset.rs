@@ -30,7 +30,10 @@ pub fn write(file: &Path, at: u64) -> io::Result<()> {
     let made: Vec<&Path> = dir.ancestors().take_while(|d| !d.exists()).collect();
     std::fs::create_dir_all(dir)?;
     let tmp = dir.join(format!(".{}.tmp", file.file_name().unwrap_or_default().to_string_lossy()));
-    std::fs::write(&tmp, format!("{at}\n"))?;
+    let mut f = std::fs::File::create(&tmp)?;
+    io::Write::write_all(&mut f, format!("{at}\n").as_bytes())?;
+    f.sync_all()?;
+    drop(f);
     // Not the writer's umask: the sets run as another account.
     #[cfg(unix)]
     {

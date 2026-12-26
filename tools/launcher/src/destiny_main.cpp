@@ -1793,7 +1793,7 @@ void showReset(const d1l::ResetResult& r) {
         return;
     }
 #endif
-    d1ui::modalShow(r.done ? "Your Guardian is set aside" : "Start over", r.text, {{"OK", 1, true}});
+    d1ui::modalShow("Start over", r.text, {{"OK", 1, true}});
     invalidate();
 }
 

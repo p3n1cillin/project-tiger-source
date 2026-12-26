@@ -894,10 +894,10 @@ impl Store {
         let path = Self::file_for(dir, account);
         let reset_player = filed_player(dir, &Identity { account, character, profile: profile_soid });
         let reset_at = match &reset_player {
-            Some(p) => {
-                let _lock = crate::player_reset::lock(dir)?;
-                crate::player_reset::apply(dir, &path, p)?
-            }
+            Some(p) => match crate::player_reset::lock(dir, Some(p))? {
+                Some(_lock) => crate::player_reset::apply(dir, &path, p)?,
+                None => crate::player_reset::asked(dir, p), // none waits
+            },
             None => 0,
         };
         // A reset player starts afresh: not from a copy of the Guardian in another store.
@@ -1098,11 +1098,11 @@ impl Store {
     /// Persist now (with whatever was waiting for the periodic save): [`atomic_write`].
     pub fn save(&mut self, what: &str) -> anyhow::Result<()> {
         let lock = match self.path.as_deref().and_then(Path::parent) {
-            Some(dir) => Some(crate::player_reset::lock(dir)?),
+            Some(dir) => crate::player_reset::lock(dir, self.reset_player.as_deref())?,
             None => None,
         };
         // Reset since this copy was loaded: it is the old Guardian, never written again.
-        if self.stale()? {
+        if self.stale() {
             drop(lock);
             return self.reload();
         }
@@ -1123,11 +1123,11 @@ impl Store {
     }
 
     /// Whether a reset was asked for after this copy was loaded.
-    fn stale(&self) -> anyhow::Result<bool> {
-        Ok(match (self.path.as_deref().and_then(Path::parent), &self.reset_player) {
-            (Some(dir), Some(p)) => crate::player_reset::asked(dir, p)? != self.reset_at,
+    fn stale(&self) -> bool {
+        match (self.path.as_deref().and_then(Path::parent), &self.reset_player) {
+            (Some(dir), Some(p)) => crate::player_reset::asked(dir, p) > self.reset_at,
             _ => false,
-        })
+        }
     }
 
     /// Drop this copy, waiting changes included, and load what the reset leaves: a new record.
@@ -2566,7 +2566,7 @@ pub fn store_of(id: &Identity) -> Option<&'static Mutex<Store>> {
 /// `m`, reloaded first if its Guardian was reset. A store another thread holds is left to its next save or use.
 fn current(m: &'static Mutex<Store>) -> &'static Mutex<Store> {
     if let Ok(mut s) = m.try_lock() {
-        if let Err(e) = s.stale().and_then(|stale| if stale { s.reload() } else { Ok(()) }) {
+        if let Err(e) = if s.stale() { s.reload() } else { Ok(()) } {
             tracing::warn!("      ⛔ player store: the reset was not applied ({e:#}); the Guardian stays");
         }
     }
