@@ -158,22 +158,23 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_overlord: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_psions01, sq_psions02, sq_phalanx01, sq_enforcers_lite01, sq_enforcers_lite02, sq_legionary01, sq_legionary02, sq_centurion01, sq_enforcers_heavy01, sq_enforcers_heavy02, sq_mixed01, sq_mixed02, sq_mixed03, sq_enforcers_anchor01, sq_enforcers_anchor02], []) > 0:
-            cw_0.give_up("sq_psions01")
-            cw_1.give_up("sq_psions02")
-            cw_2.give_up("sq_phalanx01")
-            cw_3.give_up("sq_enforcers_lite01")
-            cw_4.give_up("sq_enforcers_lite02")
-            cw_5.give_up("sq_legionary01")
-            cw_6.give_up("sq_legionary02")
-            cw_7.give_up("sq_centurion01")
-            cw_8.give_up("sq_enforcers_heavy01")
-            cw_9.give_up("sq_enforcers_heavy02")
-            cw_10.give_up("sq_mixed01")
-            cw_11.give_up("sq_mixed02")
-            cw_12.give_up("sq_mixed03")
-            cw_13.give_up("sq_enforcers_anchor01")
-            cw_14.give_up("sq_enforcers_anchor02")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending():
+            if idle_after([sq_psions01, sq_psions02, sq_phalanx01, sq_enforcers_lite01, sq_enforcers_lite02, sq_legionary01, sq_legionary02, sq_centurion01, sq_enforcers_heavy01, sq_enforcers_heavy02, sq_mixed01, sq_mixed02, sq_mixed03, sq_enforcers_anchor01, sq_enforcers_anchor02], []) > 0:
+                cw_0.give_up("sq_psions01")
+                cw_1.give_up("sq_psions02")
+                cw_2.give_up("sq_phalanx01")
+                cw_3.give_up("sq_enforcers_lite01")
+                cw_4.give_up("sq_enforcers_lite02")
+                cw_5.give_up("sq_legionary01")
+                cw_6.give_up("sq_legionary02")
+                cw_7.give_up("sq_centurion01")
+                cw_8.give_up("sq_enforcers_heavy01")
+                cw_9.give_up("sq_enforcers_heavy02")
+                cw_10.give_up("sq_mixed01")
+                cw_11.give_up("sq_mixed02")
+                cw_12.give_up("sq_mixed03")
+                cw_13.give_up("sq_enforcers_anchor01")
+                cw_14.give_up("sq_enforcers_anchor02")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -218,6 +219,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -225,6 +228,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

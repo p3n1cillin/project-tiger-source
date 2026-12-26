@@ -283,14 +283,41 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_mutt: no squad report from the game yet in this world: waits hold")
-        if idle_after([hvac_dropdown_inf01_squad, hvac_midlevel_inf01_squad, hvac_midlevel_inf02_squad, hvac_defence_front01_squad, hvac_defence_front02_squad, hvac_defence_anchor01_squad, chamber_interior_mid01_squad, chamber_interior_upper01_squad, chamber_bridge_front01_squad, chamber_bridge_back01_squad, chamber_door_inf01_squad, chamber_door_anchor01_squad, tomb_iron_lord1_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad, tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad, tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad, tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad, escape_initial01_squad, escape_initial02_squad, escape_inf_squad[0], escape_inf_squad[1], escape_inf_squad[2], escape_inf_squad[3], escape_inf_squad[4]], []) > 0:
-            cw_26.give_up("escape_initial01_squad")
-            cw_27.give_up("escape_initial02_squad")
-            cw_28.give_up("escape_inf_squad[0]")
-            cw_29.give_up("escape_inf_squad[1]")
-            cw_30.give_up("escape_inf_squad[2]")
-            cw_31.give_up("escape_inf_squad[3]")
-            cw_32.give_up("escape_inf_squad[4]")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending():
+            if idle_after([hvac_dropdown_inf01_squad, hvac_midlevel_inf01_squad, hvac_midlevel_inf02_squad, hvac_defence_front01_squad, hvac_defence_front02_squad, hvac_defence_anchor01_squad, chamber_interior_mid01_squad, chamber_interior_upper01_squad, chamber_bridge_front01_squad, chamber_bridge_back01_squad, chamber_door_inf01_squad, chamber_door_anchor01_squad, tomb_iron_lord1_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad, tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad, tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad, tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad, escape_initial01_squad, escape_initial02_squad, escape_inf_squad[0], escape_inf_squad[1], escape_inf_squad[2], escape_inf_squad[3], escape_inf_squad[4]], []) > 0:
+                cw_0.give_up("hvac_dropdown_inf01_squad")
+                cw_1.give_up("hvac_midlevel_inf01_squad")
+                cw_2.give_up("hvac_midlevel_inf02_squad")
+                cw_3.give_up("hvac_defence_front01_squad")
+                cw_4.give_up("hvac_defence_front02_squad")
+                cw_5.give_up("hvac_defence_anchor01_squad")
+                cw_6.give_up("chamber_interior_mid01_squad")
+                cw_7.give_up("chamber_interior_upper01_squad")
+                cw_8.give_up("chamber_bridge_front01_squad")
+                cw_9.give_up("chamber_bridge_back01_squad")
+                cw_10.give_up("chamber_door_inf01_squad")
+                cw_11.give_up("chamber_door_anchor01_squad")
+                cw_12.give_up("tomb_iron_lord1_squad")
+                cw_13.give_up("tomb_iron_lord2_squad")
+                cw_14.give_up("tomb_iron_lord3_squad")
+                cw_15.give_up("tomb_wave1_infantry1_squad")
+                cw_16.give_up("tomb_wave1_infantry2_squad")
+                cw_17.give_up("tomb_wave1_infantry3_squad")
+                cw_18.give_up("tomb_wave2_infantry1_squad")
+                cw_19.give_up("tomb_wave2_infantry2_squad")
+                cw_20.give_up("tomb_wave2_infantry3_squad")
+                cw_21.give_up("tomb_wave3_infantry1_squad")
+                cw_22.give_up("tomb_wave3_infantry2_squad")
+                cw_23.give_up("tomb_wave3_infantry3_squad")
+                cw_24.give_up("tomb_wave3_infantry4_squad")
+                cw_25.give_up("tomb_wave3_infantry5_squad")
+                cw_26.give_up("escape_initial01_squad")
+                cw_27.give_up("escape_initial02_squad")
+                cw_28.give_up("escape_inf_squad[0]")
+                cw_29.give_up("escape_inf_squad[1]")
+                cw_30.give_up("escape_inf_squad[2]")
+                cw_31.give_up("escape_inf_squad[3]")
+                cw_32.give_up("escape_inf_squad[4]")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -371,6 +398,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -378,6 +407,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

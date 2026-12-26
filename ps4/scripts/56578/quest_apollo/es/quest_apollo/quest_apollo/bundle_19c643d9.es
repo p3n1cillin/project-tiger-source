@@ -115,6 +115,76 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_apollo: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
+            if idle_after([chase_a_squad, chase_b_squad, chase_c_phalanx_squad, chase_c_sniper_squad, chase_c_minotaur_squads[0], chase_c_minotaur_squads[1], chase_d_wizard_squad, chase_d_shadow_squad, chase_e_psion_squads[0], chase_e_psion_squads[1], chase_e_knight_squads[0], chase_e_knight_squads[1]], []) > 0:
+                cw_0.give_up("chase_a_squad")
+                cw_1.give_up("chase_b_squad")
+                cw_2.give_up("chase_c_phalanx_squad")
+                cw_3.give_up("chase_c_sniper_squad")
+                cw_4.give_up("chase_c_minotaur_squads[0]")
+                cw_5.give_up("chase_c_minotaur_squads[1]")
+                cw_6.give_up("chase_d_wizard_squad")
+                cw_7.give_up("chase_d_shadow_squad")
+                cw_8.give_up("chase_e_psion_squads[0]")
+                cw_9.give_up("chase_e_psion_squads[1]")
+                cw_10.give_up("chase_e_knight_squads[0]")
+                cw_11.give_up("chase_e_knight_squads[1]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == chase_a_squad:
+        return cw_0.still_for()
+    if sq == chase_b_squad:
+        return cw_1.still_for()
+    if sq == chase_c_phalanx_squad:
+        return cw_2.still_for()
+    if sq == chase_c_sniper_squad:
+        return cw_3.still_for()
+    if sq == chase_c_minotaur_squads[0]:
+        return cw_4.still_for()
+    if sq == chase_c_minotaur_squads[1]:
+        return cw_5.still_for()
+    if sq == chase_d_wizard_squad:
+        return cw_6.still_for()
+    if sq == chase_d_shadow_squad:
+        return cw_7.still_for()
+    if sq == chase_e_psion_squads[0]:
+        return cw_8.still_for()
+    if sq == chase_e_psion_squads[1]:
+        return cw_9.still_for()
+    if sq == chase_e_knight_squads[0]:
+        return cw_10.still_for()
+    if sq == chase_e_knight_squads[1]:
+        return cw_11.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

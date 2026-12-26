@@ -190,10 +190,26 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_venus_m05_vault: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_wave1_f1, sq_wave1_f4, sq_wave2_f1, sq_wave2_f2, sq_wave2_f4, sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6, sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int2_f1, sq_int2_f2, sq_int2_f6, sq_follow_f1, sq_follow_f3, sq_follow_f5], []) > 0:
-            cw_32.give_up("sq_follow_f1")
-            cw_34.give_up("sq_follow_f3")
-            cw_36.give_up("sq_follow_f5")
+        if cw_2.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_9.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_26.pending() or cw_27.pending() or cw_31.pending() or cw_32.pending() or cw_34.pending() or cw_36.pending():
+            if idle_after([sq_wave1_f1, sq_wave1_f4, sq_wave2_f1, sq_wave2_f2, sq_wave2_f4, sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6, sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int2_f1, sq_int2_f2, sq_int2_f6, sq_follow_f1, sq_follow_f3, sq_follow_f5], []) > 0:
+                cw_2.give_up("sq_wave1_f1")
+                cw_5.give_up("sq_wave1_f4")
+                cw_6.give_up("sq_wave2_f1")
+                cw_7.give_up("sq_wave2_f2")
+                cw_9.give_up("sq_wave2_f4")
+                cw_15.give_up("sq_wave4_f1")
+                cw_16.give_up("sq_wave4_f2")
+                cw_17.give_up("sq_wave4_f3")
+                cw_20.give_up("sq_wave4_f6")
+                cw_21.give_up("sq_int1_f1")
+                cw_22.give_up("sq_int1_f2")
+                cw_23.give_up("sq_int1_f3")
+                cw_26.give_up("sq_int2_f1")
+                cw_27.give_up("sq_int2_f2")
+                cw_31.give_up("sq_int2_f6")
+                cw_32.give_up("sq_follow_f1")
+                cw_34.give_up("sq_follow_f3")
+                cw_36.give_up("sq_follow_f5")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -244,6 +260,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -251,6 +269,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

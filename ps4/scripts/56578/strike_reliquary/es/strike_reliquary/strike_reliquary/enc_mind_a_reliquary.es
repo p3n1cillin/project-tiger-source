@@ -354,6 +354,160 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending():
+            if idle_after([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1, sq_mind_a_blight, sq_mind_a_blight_1, sq_mind_a_blight_2, sq_mind_a_blight_2a, sq_mind_a_blight_anchor, sq_mind_a_blight_1_anchor, sq_mind_a_blight_2_anchor, sq_mind_a_blight_2_anchor_named, sq_mind_a_blight_2_anchor_thrall, sq_mind_a_blight_2_anchor_named_thrall, sq_mind_a_blight_turrets, sq_mind_a_arc_hall, sq_mind_a_arc_hall_1, sq_mind_a_arc_hall_2, sq_mind_a_arc_hall_4, sq_mind_a_arc_hall_5, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c], []) > 0:
+                cw_0.give_up("sq_mind_a_fodder")
+                cw_1.give_up("sq_mind_a_fodder_anchor")
+                cw_2.give_up("sq_mind_a_fodder_1")
+                cw_3.give_up("sq_mind_a_fodder_1a")
+                cw_4.give_up("sq_mind_a_fodder_1b")
+                cw_5.give_up("sq_mind_a_fodder_1_named")
+                cw_6.give_up("sq_mind_a_fodder_anchor_1")
+                cw_7.give_up("sq_mind_a_fodder_2")
+                cw_8.give_up("sq_mind_a_fodder_2a")
+                cw_9.give_up("sq_mind_a_fodder_anchor_2")
+                cw_14.give_up("sq_mind_a_hallway_shanks")
+                cw_15.give_up("sq_mind_a_vents")
+                cw_16.give_up("sq_mind_a_vents_1")
+                cw_17.give_up("sq_mind_a_blight")
+                cw_18.give_up("sq_mind_a_blight_1")
+                cw_19.give_up("sq_mind_a_blight_2")
+                cw_20.give_up("sq_mind_a_blight_2a")
+                cw_21.give_up("sq_mind_a_blight_anchor")
+                cw_22.give_up("sq_mind_a_blight_1_anchor")
+                cw_23.give_up("sq_mind_a_blight_2_anchor")
+                cw_24.give_up("sq_mind_a_blight_2_anchor_named")
+                cw_25.give_up("sq_mind_a_blight_2_anchor_thrall")
+                cw_26.give_up("sq_mind_a_blight_2_anchor_named_thrall")
+                cw_27.give_up("sq_mind_a_blight_turrets")
+                cw_28.give_up("sq_mind_a_arc_hall")
+                cw_29.give_up("sq_mind_a_arc_hall_1")
+                cw_30.give_up("sq_mind_a_arc_hall_2")
+                cw_32.give_up("sq_mind_a_arc_hall_4")
+                cw_33.give_up("sq_mind_a_arc_hall_5")
+                cw_34.give_up("sq_mind_a_fallen")
+                cw_35.give_up("sq_mind_a_fallen_anchor")
+                cw_36.give_up("sq_mind_a_fallen_anchor_named")
+                cw_37.give_up("sq_mind_a_fallen_1")
+                cw_38.give_up("sq_mind_a_fallen_anchor_1")
+                cw_39.give_up("sq_mind_a_fallen_2")
+                cw_40.give_up("sq_mind_a_fallen_2a")
+                cw_41.give_up("sq_mind_a_fallen_3")
+                cw_42.give_up("sq_mind_a_fallen_3a")
+                cw_43.give_up("sq_mind_a_fallen_3b")
+                cw_44.give_up("sq_mind_a_fallen_3c")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_mind_a_fodder:
+        return cw_0.still_for()
+    if sq == sq_mind_a_fodder_anchor:
+        return cw_1.still_for()
+    if sq == sq_mind_a_fodder_1:
+        return cw_2.still_for()
+    if sq == sq_mind_a_fodder_1a:
+        return cw_3.still_for()
+    if sq == sq_mind_a_fodder_1b:
+        return cw_4.still_for()
+    if sq == sq_mind_a_fodder_1_named:
+        return cw_5.still_for()
+    if sq == sq_mind_a_fodder_anchor_1:
+        return cw_6.still_for()
+    if sq == sq_mind_a_fodder_2:
+        return cw_7.still_for()
+    if sq == sq_mind_a_fodder_2a:
+        return cw_8.still_for()
+    if sq == sq_mind_a_fodder_anchor_2:
+        return cw_9.still_for()
+    if sq == sq_mind_a_hallway_shanks:
+        return cw_14.still_for()
+    if sq == sq_mind_a_vents:
+        return cw_15.still_for()
+    if sq == sq_mind_a_vents_1:
+        return cw_16.still_for()
+    if sq == sq_mind_a_blight:
+        return cw_17.still_for()
+    if sq == sq_mind_a_blight_1:
+        return cw_18.still_for()
+    if sq == sq_mind_a_blight_2:
+        return cw_19.still_for()
+    if sq == sq_mind_a_blight_2a:
+        return cw_20.still_for()
+    if sq == sq_mind_a_blight_anchor:
+        return cw_21.still_for()
+    if sq == sq_mind_a_blight_1_anchor:
+        return cw_22.still_for()
+    if sq == sq_mind_a_blight_2_anchor:
+        return cw_23.still_for()
+    if sq == sq_mind_a_blight_2_anchor_named:
+        return cw_24.still_for()
+    if sq == sq_mind_a_blight_2_anchor_thrall:
+        return cw_25.still_for()
+    if sq == sq_mind_a_blight_2_anchor_named_thrall:
+        return cw_26.still_for()
+    if sq == sq_mind_a_blight_turrets:
+        return cw_27.still_for()
+    if sq == sq_mind_a_arc_hall:
+        return cw_28.still_for()
+    if sq == sq_mind_a_arc_hall_1:
+        return cw_29.still_for()
+    if sq == sq_mind_a_arc_hall_2:
+        return cw_30.still_for()
+    if sq == sq_mind_a_arc_hall_4:
+        return cw_32.still_for()
+    if sq == sq_mind_a_arc_hall_5:
+        return cw_33.still_for()
+    if sq == sq_mind_a_fallen:
+        return cw_34.still_for()
+    if sq == sq_mind_a_fallen_anchor:
+        return cw_35.still_for()
+    if sq == sq_mind_a_fallen_anchor_named:
+        return cw_36.still_for()
+    if sq == sq_mind_a_fallen_1:
+        return cw_37.still_for()
+    if sq == sq_mind_a_fallen_anchor_1:
+        return cw_38.still_for()
+    if sq == sq_mind_a_fallen_2:
+        return cw_39.still_for()
+    if sq == sq_mind_a_fallen_2a:
+        return cw_40.still_for()
+    if sq == sq_mind_a_fallen_3:
+        return cw_41.still_for()
+    if sq == sq_mind_a_fallen_3a:
+        return cw_42.still_for()
+    if sq == sq_mind_a_fallen_3b:
+        return cw_43.still_for()
+    if sq == sq_mind_a_fallen_3c:
+        return cw_44.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

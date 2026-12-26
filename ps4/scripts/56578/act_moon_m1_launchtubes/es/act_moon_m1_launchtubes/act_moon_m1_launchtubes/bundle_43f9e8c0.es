@@ -227,8 +227,31 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_moon_m1_launchtubes: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower, sq_tube_front, sq_tube_shuttle, sq_tube_rear, sq_tube_rear_upper, sq_tube_thrall_a, sq_tube_thrall_b, sq_tube_thrall_c, sq_end_right_a, sq_end_right_b, sq_end_right_thrall, sq_end_center_a, sq_end_center_b, sq_end_center_thrall, sq_end_exit_a, sq_end_exit_b, sq_end_exit_thrall, sq_court_high_b], []) > 0:
-            cw_22.give_up("sq_court_high_b")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending():
+            if idle_after([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower, sq_tube_front, sq_tube_shuttle, sq_tube_rear, sq_tube_rear_upper, sq_tube_thrall_a, sq_tube_thrall_b, sq_tube_thrall_c, sq_end_right_a, sq_end_right_b, sq_end_right_thrall, sq_end_center_a, sq_end_center_b, sq_end_center_thrall, sq_end_exit_a, sq_end_exit_b, sq_end_exit_thrall, sq_court_high_b], []) > 0:
+                cw_0.give_up("sq_hp_1_troopers_l")
+                cw_1.give_up("sq_hp_1_troopers_r")
+                cw_2.give_up("sq_hp_2_thrall")
+                cw_3.give_up("sq_hp_3_thrall")
+                cw_4.give_up("sq_hp_2_troopers")
+                cw_5.give_up("sq_hp_2_troopers_tower")
+                cw_6.give_up("sq_tube_front")
+                cw_7.give_up("sq_tube_shuttle")
+                cw_8.give_up("sq_tube_rear")
+                cw_9.give_up("sq_tube_rear_upper")
+                cw_10.give_up("sq_tube_thrall_a")
+                cw_11.give_up("sq_tube_thrall_b")
+                cw_12.give_up("sq_tube_thrall_c")
+                cw_13.give_up("sq_end_right_a")
+                cw_14.give_up("sq_end_right_b")
+                cw_15.give_up("sq_end_right_thrall")
+                cw_16.give_up("sq_end_center_a")
+                cw_17.give_up("sq_end_center_b")
+                cw_18.give_up("sq_end_center_thrall")
+                cw_19.give_up("sq_end_exit_a")
+                cw_20.give_up("sq_end_exit_b")
+                cw_21.give_up("sq_end_exit_thrall")
+                cw_22.give_up("sq_court_high_b")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -289,6 +312,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -296,6 +321,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

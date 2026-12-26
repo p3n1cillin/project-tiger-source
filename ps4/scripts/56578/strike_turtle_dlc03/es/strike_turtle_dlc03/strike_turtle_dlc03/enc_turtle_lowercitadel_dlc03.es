@@ -218,6 +218,109 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_turtle_dlc03: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_18.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending():
+            if idle_after([sq_hall_wizard, sq_hall_fodder, sq_hall_captain, sq_hall_fallen_fodder, sq_hall_fallen, sq_floor_boomer, sq_floor_fodder, sq_floor_sniper, sq_floor_fallen_fodder, sq_floor_reinf, sq_floor_fallen_reinf, sq_hall_reinf, sq_hall_fallen_reinf, sq_balcony_knight, sq_balcony_fodder, sq_balcony_wizard, sq_balcony_hive_fodder, sq_skiff_fallen, sq_ambush_shanks, sq_agitators_wizard, sq_tomb_wizard, sq_blocker_hive, sq_blocker_fallen], []) > 0:
+                cw_0.give_up("sq_hall_wizard")
+                cw_1.give_up("sq_hall_fodder")
+                cw_2.give_up("sq_hall_captain")
+                cw_3.give_up("sq_hall_fallen_fodder")
+                cw_4.give_up("sq_hall_fallen")
+                cw_5.give_up("sq_floor_boomer")
+                cw_6.give_up("sq_floor_fodder")
+                cw_7.give_up("sq_floor_sniper")
+                cw_8.give_up("sq_floor_fallen_fodder")
+                cw_9.give_up("sq_floor_reinf")
+                cw_10.give_up("sq_floor_fallen_reinf")
+                cw_11.give_up("sq_hall_reinf")
+                cw_12.give_up("sq_hall_fallen_reinf")
+                cw_13.give_up("sq_balcony_knight")
+                cw_14.give_up("sq_balcony_fodder")
+                cw_15.give_up("sq_balcony_wizard")
+                cw_16.give_up("sq_balcony_hive_fodder")
+                cw_18.give_up("sq_skiff_fallen")
+                cw_20.give_up("sq_ambush_shanks")
+                cw_21.give_up("sq_agitators_wizard")
+                cw_22.give_up("sq_tomb_wizard")
+                cw_23.give_up("sq_blocker_hive")
+                cw_24.give_up("sq_blocker_fallen")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_hall_wizard:
+        return cw_0.still_for()
+    if sq == sq_hall_fodder:
+        return cw_1.still_for()
+    if sq == sq_hall_captain:
+        return cw_2.still_for()
+    if sq == sq_hall_fallen_fodder:
+        return cw_3.still_for()
+    if sq == sq_hall_fallen:
+        return cw_4.still_for()
+    if sq == sq_floor_boomer:
+        return cw_5.still_for()
+    if sq == sq_floor_fodder:
+        return cw_6.still_for()
+    if sq == sq_floor_sniper:
+        return cw_7.still_for()
+    if sq == sq_floor_fallen_fodder:
+        return cw_8.still_for()
+    if sq == sq_floor_reinf:
+        return cw_9.still_for()
+    if sq == sq_floor_fallen_reinf:
+        return cw_10.still_for()
+    if sq == sq_hall_reinf:
+        return cw_11.still_for()
+    if sq == sq_hall_fallen_reinf:
+        return cw_12.still_for()
+    if sq == sq_balcony_knight:
+        return cw_13.still_for()
+    if sq == sq_balcony_fodder:
+        return cw_14.still_for()
+    if sq == sq_balcony_wizard:
+        return cw_15.still_for()
+    if sq == sq_balcony_hive_fodder:
+        return cw_16.still_for()
+    if sq == sq_skiff_fallen:
+        return cw_18.still_for()
+    if sq == sq_ambush_shanks:
+        return cw_20.still_for()
+    if sq == sq_agitators_wizard:
+        return cw_21.still_for()
+    if sq == sq_tomb_wizard:
+        return cw_22.still_for()
+    if sq == sq_blocker_hive:
+        return cw_23.still_for()
+    if sq == sq_blocker_fallen:
+        return cw_24.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

@@ -306,6 +306,10 @@ export function installNatives56578(bs, log) {
         return last !== undefined && state.now() - last > AWAY_SECONDS;
       });
     }
+    // is_lone(): the squad row declares one member
+    if (!bs.nativeRegistry.lookup("is_lone")) {
+      bs.nativeRegistry.verb("is_lone", (self) => self.row?.typeId === self.types.Squad && (self.row.cells ?? []).reduce((a, b) => a + b, 0) === 1);
+    }
     // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`
     // (a count above 0 since then ends it; a new placement of the squad drops it). The host measures it from the client's own reports.
     if (!bs.nativeRegistry.lookup("held_down")) {

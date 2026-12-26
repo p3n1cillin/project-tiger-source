@@ -84,6 +84,55 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_traitor: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
+            if idle_after([sq_fallen_reinf_left, sq_fallen_reinf_right, sq_fallen_sniper, sq_major_captain, sq_major_vandal_blade], []) > 0:
+                cw_0.give_up("sq_fallen_reinf_left")
+                cw_1.give_up("sq_fallen_reinf_right")
+                cw_2.give_up("sq_fallen_sniper")
+                cw_3.give_up("sq_major_captain")
+                cw_4.give_up("sq_major_vandal_blade")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_fallen_reinf_left:
+        return cw_0.still_for()
+    if sq == sq_fallen_reinf_right:
+        return cw_1.still_for()
+    if sq == sq_fallen_sniper:
+        return cw_2.still_for()
+    if sq == sq_major_captain:
+        return cw_3.still_for()
+    if sq == sq_major_vandal_blade:
+        return cw_4.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

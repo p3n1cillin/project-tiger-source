@@ -215,9 +215,29 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_souvenir: no squad report from the game yet in this world: waits hold")
-        if idle_after([wizard_squad, left_catwalk_patrol_squad, right_catwalk_patrol_squad, left_tower_patrol_squad, right_tower_patrol_squad, left_pit_patrol_squad, center_pit_patrol_squad, right_pit_patrol_squad, taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad], []) > 0:
-            cw_19.give_up("taken_right_back_squad")
-            cw_20.give_up("taken_left_back_squad")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending():
+            if idle_after([wizard_squad, left_catwalk_patrol_squad, right_catwalk_patrol_squad, left_tower_patrol_squad, right_tower_patrol_squad, left_pit_patrol_squad, center_pit_patrol_squad, right_pit_patrol_squad, taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad], []) > 0:
+                cw_0.give_up("wizard_squad")
+                cw_1.give_up("left_catwalk_patrol_squad")
+                cw_2.give_up("right_catwalk_patrol_squad")
+                cw_3.give_up("left_tower_patrol_squad")
+                cw_4.give_up("right_tower_patrol_squad")
+                cw_5.give_up("left_pit_patrol_squad")
+                cw_6.give_up("center_pit_patrol_squad")
+                cw_7.give_up("right_pit_patrol_squad")
+                cw_8.give_up("taken_right_sniper_squad")
+                cw_9.give_up("taken_left_sniper_squad")
+                cw_10.give_up("taken_bottom_squad")
+                cw_11.give_up("taken_right_thrall_squad")
+                cw_12.give_up("taken_left_thrall_squad")
+                cw_13.give_up("taken_left_adds_squad")
+                cw_14.give_up("taken_right_adds_squad")
+                cw_15.give_up("taken_right_squad")
+                cw_16.give_up("taken_left_squad")
+                cw_17.give_up("taken_left_tower_squad")
+                cw_18.give_up("taken_right_tower_squad")
+                cw_19.give_up("taken_right_back_squad")
+                cw_20.give_up("taken_left_back_squad")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -278,6 +298,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -285,6 +307,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

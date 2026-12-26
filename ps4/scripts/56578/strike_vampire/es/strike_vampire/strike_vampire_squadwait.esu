@@ -111,8 +111,11 @@ def still_for():
     return still
 
 # an ordinary squad of the last fight, once the whole fight is idle: the waits on it end
+def pending():
+    return placed and waited and not done and not fell
+
 def give_up(label):
-    if waited and not done and not fell:
+    if pending():
         done = true
         print("strike_vampire: nothing changed in this fight, going on without " + label)
 

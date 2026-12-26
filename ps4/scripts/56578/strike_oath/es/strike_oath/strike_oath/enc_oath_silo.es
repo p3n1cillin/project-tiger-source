@@ -393,27 +393,59 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_oath: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4, sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1, sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6, sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2, sq_oath_adds[0], sq_oath_adds[1], sq_oath_adds[2], sq_oath_adds[3], sq_oath_adds[4], sq_oath_addshank[0], sq_oath_addshank[1], sq_oath_addshank[2], sq_oath_addshank[3], sq_oath_addshank[4], sq_oath_addshank[5], sq_oath_addshank[6], sq_oath_addshank[7], sq_oath_addshank[8], sq_oath_addshank[9], sq_oath_addshank[10], sq_oath_addshank[11], sq_oath_addshank[12], sq_oath_addshank[13], sq_oath_addshank[14]], []) > 0:
-            cw_31.give_up("sq_oath_adds[0]")
-            cw_32.give_up("sq_oath_adds[1]")
-            cw_33.give_up("sq_oath_adds[2]")
-            cw_34.give_up("sq_oath_adds[3]")
-            cw_35.give_up("sq_oath_adds[4]")
-            cw_36.give_up("sq_oath_addshank[0]")
-            cw_37.give_up("sq_oath_addshank[1]")
-            cw_38.give_up("sq_oath_addshank[2]")
-            cw_39.give_up("sq_oath_addshank[3]")
-            cw_40.give_up("sq_oath_addshank[4]")
-            cw_41.give_up("sq_oath_addshank[5]")
-            cw_42.give_up("sq_oath_addshank[6]")
-            cw_43.give_up("sq_oath_addshank[7]")
-            cw_44.give_up("sq_oath_addshank[8]")
-            cw_45.give_up("sq_oath_addshank[9]")
-            cw_46.give_up("sq_oath_addshank[10]")
-            cw_47.give_up("sq_oath_addshank[11]")
-            cw_48.give_up("sq_oath_addshank[12]")
-            cw_49.give_up("sq_oath_addshank[13]")
-            cw_50.give_up("sq_oath_addshank[14]")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_50.pending():
+            if idle_after([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4, sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1, sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6, sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2, sq_oath_adds[0], sq_oath_adds[1], sq_oath_adds[2], sq_oath_adds[3], sq_oath_adds[4], sq_oath_addshank[0], sq_oath_addshank[1], sq_oath_addshank[2], sq_oath_addshank[3], sq_oath_addshank[4], sq_oath_addshank[5], sq_oath_addshank[6], sq_oath_addshank[7], sq_oath_addshank[8], sq_oath_addshank[9], sq_oath_addshank[10], sq_oath_addshank[11], sq_oath_addshank[12], sq_oath_addshank[13], sq_oath_addshank[14]], []) > 0:
+                cw_0.give_up("sq_oath_silo1")
+                cw_1.give_up("sq_oath_silo1_1")
+                cw_2.give_up("sq_oath_silo1_2")
+                cw_3.give_up("sq_oath_room1")
+                cw_4.give_up("sq_oath_room1_1")
+                cw_5.give_up("sq_oath_room1_2")
+                cw_6.give_up("sq_oath_room1_3")
+                cw_7.give_up("sq_oath_room1_4")
+                cw_8.give_up("sq_oath_silo2")
+                cw_9.give_up("sq_oath_silo2_1")
+                cw_10.give_up("sq_oath_silo2_2")
+                cw_11.give_up("sq_oath_silo2_3")
+                cw_12.give_up("sq_oath_room2")
+                cw_13.give_up("sq_oath_room2_1")
+                cw_14.give_up("sq_oath_silo3")
+                cw_15.give_up("sq_oath_silo3_1")
+                cw_16.give_up("sq_oath_silo3_2")
+                cw_17.give_up("sq_oath_room3")
+                cw_18.give_up("sq_oath_room3_1")
+                cw_19.give_up("sq_oath_room3_2")
+                cw_20.give_up("sq_oath_room3_3")
+                cw_21.give_up("sq_oath_room3_4")
+                cw_22.give_up("sq_oath_room3_5")
+                cw_23.give_up("sq_oath_room3_6")
+                cw_24.give_up("sq_oath_silo4")
+                cw_25.give_up("sq_oath_silo4_1")
+                cw_26.give_up("sq_oath_room4")
+                cw_27.give_up("sq_oath_room4_1")
+                cw_28.give_up("sq_oath_room5")
+                cw_29.give_up("sq_oath_room5_1")
+                cw_30.give_up("sq_oath_room5_2")
+                cw_31.give_up("sq_oath_adds[0]")
+                cw_32.give_up("sq_oath_adds[1]")
+                cw_33.give_up("sq_oath_adds[2]")
+                cw_34.give_up("sq_oath_adds[3]")
+                cw_35.give_up("sq_oath_adds[4]")
+                cw_36.give_up("sq_oath_addshank[0]")
+                cw_37.give_up("sq_oath_addshank[1]")
+                cw_38.give_up("sq_oath_addshank[2]")
+                cw_39.give_up("sq_oath_addshank[3]")
+                cw_40.give_up("sq_oath_addshank[4]")
+                cw_41.give_up("sq_oath_addshank[5]")
+                cw_42.give_up("sq_oath_addshank[6]")
+                cw_43.give_up("sq_oath_addshank[7]")
+                cw_44.give_up("sq_oath_addshank[8]")
+                cw_45.give_up("sq_oath_addshank[9]")
+                cw_46.give_up("sq_oath_addshank[10]")
+                cw_47.give_up("sq_oath_addshank[11]")
+                cw_48.give_up("sq_oath_addshank[12]")
+                cw_49.give_up("sq_oath_addshank[13]")
+                cw_50.give_up("sq_oath_addshank[14]")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -530,6 +562,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -537,6 +571,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

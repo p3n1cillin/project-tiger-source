@@ -270,6 +270,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -277,6 +279,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
@@ -324,11 +328,32 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mars_portal_1: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss01, sq_gate04_boss02, sq_gate04_boss03, sq_gate04_boss04, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2], []) > 0:
-            cw_0.give_up("sq_gate04_flayer3_minions")
-            cw_1.give_up("sq_gate04_flayer3_minions_1")
-            cw_2.give_up("sq_gate04_flayer3_minions_2")
-            cw_3.give_up("sq_gate04_flayer3")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending():
+            if idle_after([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss01, sq_gate04_boss02, sq_gate04_boss03, sq_gate04_boss04, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2], []) > 0:
+                cw_0.give_up("sq_gate04_flayer3_minions")
+                cw_1.give_up("sq_gate04_flayer3_minions_1")
+                cw_2.give_up("sq_gate04_flayer3_minions_2")
+                cw_3.give_up("sq_gate04_flayer3")
+                cw_4.give_up("sq_courtyard_cabal01a")
+                cw_5.give_up("sq_courtyard_cabal01b")
+                cw_6.give_up("sq_courtyard_cabal02")
+                cw_7.give_up("sq_gate04_cabal01")
+                cw_8.give_up("sq_gate04_cabal02")
+                cw_9.give_up("sq_gate04_psion03")
+                cw_10.give_up("sq_gate04_psion04")
+                cw_11.give_up("sq_gate04_ammo_psions")
+                cw_12.give_up("sq_reinf_cabal01")
+                cw_13.give_up("sq_reinf_cabal02")
+                cw_14.give_up("sq_reinf_cabal03")
+                cw_15.give_up("sq_reinf_cabal04")
+                cw_20.give_up("sq_gate04_flayer1")
+                cw_21.give_up("sq_gate04_flayer1_minions")
+                cw_22.give_up("sq_gate04_flayer1_minions_1")
+                cw_23.give_up("sq_gate04_flayer1_minions_2")
+                cw_24.give_up("sq_gate04_flayer2")
+                cw_25.give_up("sq_gate04_flayer2_minions")
+                cw_26.give_up("sq_gate04_flayer2_minions_1")
+                cw_27.give_up("sq_gate04_flayer2_minions_2")
 
 def place_group(squads):
     for sq in squads:

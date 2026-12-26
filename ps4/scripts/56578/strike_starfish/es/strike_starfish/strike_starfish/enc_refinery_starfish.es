@@ -284,6 +284,139 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_starfish: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending():
+            if idle_after([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01, sq_trash02_fallen01, sq_trash02_fallen02, sq_trash02_fallen03, sq_playfight_fallen01, sq_playfight_fallen02, sq_playfight_hive01, sq_playfight_hive02, sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c, sq_objective_fallen01d, sq_objective_fallen01e, sq_objective_fallen02a, sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e, sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04, sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03, sq_objective_suppressors04, sq_objective_suppressors05], []) > 0:
+                cw_0.give_up("sq_trash01_hive01")
+                cw_1.give_up("sq_trash01_hive02")
+                cw_2.give_up("sq_trash01_hive03")
+                cw_3.give_up("sq_trash01_fallen01")
+                cw_4.give_up("sq_trash02_fallen01")
+                cw_5.give_up("sq_trash02_fallen02")
+                cw_6.give_up("sq_trash02_fallen03")
+                cw_7.give_up("sq_playfight_fallen01")
+                cw_8.give_up("sq_playfight_fallen02")
+                cw_9.give_up("sq_playfight_hive01")
+                cw_10.give_up("sq_playfight_hive02")
+                cw_11.give_up("sq_objective_fallen01a")
+                cw_12.give_up("sq_objective_fallen01b")
+                cw_13.give_up("sq_objective_fallen01c")
+                cw_14.give_up("sq_objective_fallen01d")
+                cw_15.give_up("sq_objective_fallen01e")
+                cw_16.give_up("sq_objective_fallen02a")
+                cw_17.give_up("sq_objective_fallen02b")
+                cw_18.give_up("sq_objective_fallen02c")
+                cw_19.give_up("sq_objective_fallen02d")
+                cw_20.give_up("sq_objective_fallen02e")
+                cw_21.give_up("sq_objective_fallen03a")
+                cw_22.give_up("sq_objective_fallen03b")
+                cw_23.give_up("sq_objective_fallen03c")
+                cw_24.give_up("sq_objective_hive01")
+                cw_25.give_up("sq_objective_hive02")
+                cw_26.give_up("sq_objective_hive03")
+                cw_27.give_up("sq_objective_hive04")
+                cw_28.give_up("sq_objective_suppressors01")
+                cw_29.give_up("sq_objective_suppressors02")
+                cw_30.give_up("sq_objective_suppressors03")
+                cw_31.give_up("sq_objective_suppressors04")
+                cw_32.give_up("sq_objective_suppressors05")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_trash01_hive01:
+        return cw_0.still_for()
+    if sq == sq_trash01_hive02:
+        return cw_1.still_for()
+    if sq == sq_trash01_hive03:
+        return cw_2.still_for()
+    if sq == sq_trash01_fallen01:
+        return cw_3.still_for()
+    if sq == sq_trash02_fallen01:
+        return cw_4.still_for()
+    if sq == sq_trash02_fallen02:
+        return cw_5.still_for()
+    if sq == sq_trash02_fallen03:
+        return cw_6.still_for()
+    if sq == sq_playfight_fallen01:
+        return cw_7.still_for()
+    if sq == sq_playfight_fallen02:
+        return cw_8.still_for()
+    if sq == sq_playfight_hive01:
+        return cw_9.still_for()
+    if sq == sq_playfight_hive02:
+        return cw_10.still_for()
+    if sq == sq_objective_fallen01a:
+        return cw_11.still_for()
+    if sq == sq_objective_fallen01b:
+        return cw_12.still_for()
+    if sq == sq_objective_fallen01c:
+        return cw_13.still_for()
+    if sq == sq_objective_fallen01d:
+        return cw_14.still_for()
+    if sq == sq_objective_fallen01e:
+        return cw_15.still_for()
+    if sq == sq_objective_fallen02a:
+        return cw_16.still_for()
+    if sq == sq_objective_fallen02b:
+        return cw_17.still_for()
+    if sq == sq_objective_fallen02c:
+        return cw_18.still_for()
+    if sq == sq_objective_fallen02d:
+        return cw_19.still_for()
+    if sq == sq_objective_fallen02e:
+        return cw_20.still_for()
+    if sq == sq_objective_fallen03a:
+        return cw_21.still_for()
+    if sq == sq_objective_fallen03b:
+        return cw_22.still_for()
+    if sq == sq_objective_fallen03c:
+        return cw_23.still_for()
+    if sq == sq_objective_hive01:
+        return cw_24.still_for()
+    if sq == sq_objective_hive02:
+        return cw_25.still_for()
+    if sq == sq_objective_hive03:
+        return cw_26.still_for()
+    if sq == sq_objective_hive04:
+        return cw_27.still_for()
+    if sq == sq_objective_suppressors01:
+        return cw_28.still_for()
+    if sq == sq_objective_suppressors02:
+        return cw_29.still_for()
+    if sq == sq_objective_suppressors03:
+        return cw_30.still_for()
+    if sq == sq_objective_suppressors04:
+        return cw_31.still_for()
+    if sq == sq_objective_suppressors05:
+        return cw_32.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

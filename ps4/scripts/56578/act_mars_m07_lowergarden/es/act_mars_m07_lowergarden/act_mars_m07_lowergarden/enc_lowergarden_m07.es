@@ -338,34 +338,47 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_cloud_minions, sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f, sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b, sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a], []) > 0:
-            cw_12.give_up("sq_minions_init_goblin_a")
-            cw_13.give_up("sq_minions_init_goblin_b")
-            cw_14.give_up("sq_minions_init_goblin_c")
-            cw_15.give_up("sq_minions_init_goblin_d")
-            cw_16.give_up("sq_minions_init_goblin_e")
-            cw_17.give_up("sq_minions_init_goblin_f")
-            cw_18.give_up("sq_minions_init_goblin_g")
-            cw_19.give_up("sq_minions_init_goblin_h")
-            cw_20.give_up("sq_minions_init_goblin_i")
-            cw_21.give_up("sq_minions_init_hobgoblin_a")
-            cw_22.give_up("sq_minions_init_hobgoblin_b")
-            cw_23.give_up("sq_minions_init_hobgoblin_c")
-            cw_24.give_up("sq_cloud_minions")
-            cw_25.give_up("sq_minions_a_harpy_a")
-            cw_26.give_up("sq_minions_a_harpy_b")
-            cw_27.give_up("sq_minions_a_harpy_c")
-            cw_28.give_up("sq_minions_a_harpy_d")
-            cw_29.give_up("sq_minions_a_harpy_e")
-            cw_30.give_up("sq_minions_a_harpy_f")
-            cw_31.give_up("sq_minions_b_hobgoblin_a")
-            cw_32.give_up("sq_minions_b_hobgoblin_b")
-            cw_33.give_up("sq_minions_b_goblin_a")
-            cw_34.give_up("sq_minions_b_goblin_b")
-            cw_35.give_up("sq_minions_c_minotaur_a")
-            cw_36.give_up("sq_minions_c_minotaur_b")
-            cw_37.give_up("sq_minions_c_goblin_b")
-            cw_38.give_up("sq_minions_c_goblin_a")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending():
+            if idle_after([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_cloud_minions, sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f, sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b, sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a], []) > 0:
+                cw_0.give_up("sq_center_hydra")
+                cw_1.give_up("sq_glyph_a_hobgoblin")
+                cw_2.give_up("sq_glyph_a_goblin_a")
+                cw_3.give_up("sq_glyph_a_goblin_b")
+                cw_4.give_up("sq_glyph_b_harpy_a")
+                cw_5.give_up("sq_glyph_b_harpy_b")
+                cw_6.give_up("sq_glyph_b_harpy_c")
+                cw_7.give_up("sq_glyph_b_harpy_d")
+                cw_8.give_up("sq_glyph_a_anchor")
+                cw_9.give_up("sq_glyph_b_anchor")
+                cw_10.give_up("sq_nexus_a")
+                cw_11.give_up("sq_nexus_b")
+                cw_12.give_up("sq_minions_init_goblin_a")
+                cw_13.give_up("sq_minions_init_goblin_b")
+                cw_14.give_up("sq_minions_init_goblin_c")
+                cw_15.give_up("sq_minions_init_goblin_d")
+                cw_16.give_up("sq_minions_init_goblin_e")
+                cw_17.give_up("sq_minions_init_goblin_f")
+                cw_18.give_up("sq_minions_init_goblin_g")
+                cw_19.give_up("sq_minions_init_goblin_h")
+                cw_20.give_up("sq_minions_init_goblin_i")
+                cw_21.give_up("sq_minions_init_hobgoblin_a")
+                cw_22.give_up("sq_minions_init_hobgoblin_b")
+                cw_23.give_up("sq_minions_init_hobgoblin_c")
+                cw_24.give_up("sq_cloud_minions")
+                cw_25.give_up("sq_minions_a_harpy_a")
+                cw_26.give_up("sq_minions_a_harpy_b")
+                cw_27.give_up("sq_minions_a_harpy_c")
+                cw_28.give_up("sq_minions_a_harpy_d")
+                cw_29.give_up("sq_minions_a_harpy_e")
+                cw_30.give_up("sq_minions_a_harpy_f")
+                cw_31.give_up("sq_minions_b_hobgoblin_a")
+                cw_32.give_up("sq_minions_b_hobgoblin_b")
+                cw_33.give_up("sq_minions_b_goblin_a")
+                cw_34.give_up("sq_minions_b_goblin_b")
+                cw_35.give_up("sq_minions_c_minotaur_a")
+                cw_36.give_up("sq_minions_c_minotaur_b")
+                cw_37.give_up("sq_minions_c_goblin_b")
+                cw_38.give_up("sq_minions_c_goblin_a")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -458,6 +471,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -465,6 +480,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

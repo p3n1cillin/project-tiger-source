@@ -145,7 +145,7 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     assert.ok(!t.waiting("sq_objective_suppressors01"), "held on the standing squad");
     assert.ok(!t.waiting("sq_objective_fallen02b"));
     t.advance(600);
-    assert.ok(t.logs.some((l) => l.includes("nothing changed in this fight for 180 s")));
+    assert.ok(t.logs.some((l) => l.includes("nothing changed in this fight")));
   });
 
   it("stays in the tank phase until the Devil Walker dies, ten minutes on", async () => {

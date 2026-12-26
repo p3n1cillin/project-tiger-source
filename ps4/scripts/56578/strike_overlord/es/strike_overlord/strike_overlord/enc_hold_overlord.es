@@ -216,6 +216,112 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_overlord: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending():
+            if idle_after([engine_bay_squad1, engine_bay_squad2, engine_bay_squad3, hall_high_squad1, hall_low_squad1, hall_low_squad2, sq_firing_line1, sq_firing_line2, sq_firing_line3, sq_firing_line4, sq_tank_sentries, sq_tank_frontguard, sq_tank_backguard, sq_named_gladiator, sq_named_centurion, sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c, sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c, sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c], []) > 0:
+                cw_0.give_up("engine_bay_squad1")
+                cw_1.give_up("engine_bay_squad2")
+                cw_2.give_up("engine_bay_squad3")
+                cw_3.give_up("hall_high_squad1")
+                cw_4.give_up("hall_low_squad1")
+                cw_5.give_up("hall_low_squad2")
+                cw_6.give_up("sq_firing_line1")
+                cw_7.give_up("sq_firing_line2")
+                cw_8.give_up("sq_firing_line3")
+                cw_9.give_up("sq_firing_line4")
+                cw_10.give_up("sq_tank_sentries")
+                cw_11.give_up("sq_tank_frontguard")
+                cw_12.give_up("sq_tank_backguard")
+                cw_13.give_up("sq_named_gladiator")
+                cw_14.give_up("sq_named_centurion")
+                cw_15.give_up("sq_tank_adds1a")
+                cw_16.give_up("sq_tank_adds1b")
+                cw_17.give_up("sq_tank_adds1c")
+                cw_18.give_up("sq_tank_adds2a")
+                cw_19.give_up("sq_tank_adds2b")
+                cw_20.give_up("sq_tank_adds2c")
+                cw_21.give_up("sq_tank_adds3a")
+                cw_22.give_up("sq_tank_adds3b")
+                cw_23.give_up("sq_tank_adds3c")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == engine_bay_squad1:
+        return cw_0.still_for()
+    if sq == engine_bay_squad2:
+        return cw_1.still_for()
+    if sq == engine_bay_squad3:
+        return cw_2.still_for()
+    if sq == hall_high_squad1:
+        return cw_3.still_for()
+    if sq == hall_low_squad1:
+        return cw_4.still_for()
+    if sq == hall_low_squad2:
+        return cw_5.still_for()
+    if sq == sq_firing_line1:
+        return cw_6.still_for()
+    if sq == sq_firing_line2:
+        return cw_7.still_for()
+    if sq == sq_firing_line3:
+        return cw_8.still_for()
+    if sq == sq_firing_line4:
+        return cw_9.still_for()
+    if sq == sq_tank_sentries:
+        return cw_10.still_for()
+    if sq == sq_tank_frontguard:
+        return cw_11.still_for()
+    if sq == sq_tank_backguard:
+        return cw_12.still_for()
+    if sq == sq_named_gladiator:
+        return cw_13.still_for()
+    if sq == sq_named_centurion:
+        return cw_14.still_for()
+    if sq == sq_tank_adds1a:
+        return cw_15.still_for()
+    if sq == sq_tank_adds1b:
+        return cw_16.still_for()
+    if sq == sq_tank_adds1c:
+        return cw_17.still_for()
+    if sq == sq_tank_adds2a:
+        return cw_18.still_for()
+    if sq == sq_tank_adds2b:
+        return cw_19.still_for()
+    if sq == sq_tank_adds2c:
+        return cw_20.still_for()
+    if sq == sq_tank_adds3a:
+        return cw_21.still_for()
+    if sq == sq_tank_adds3b:
+        return cw_22.still_for()
+    if sq == sq_tank_adds3c:
+        return cw_23.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

@@ -491,6 +491,72 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_vampire: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_50.pending() or cw_51.pending() or cw_52.pending() or cw_53.pending() or cw_54.pending() or cw_55.pending() or cw_56.pending() or cw_57.pending() or cw_58.pending() or cw_59.pending() or cw_60.pending() or cw_61.pending() or cw_62.pending() or cw_63.pending():
+            if idle_after([sq_eye_capt_bouncer, sq_eye_snipers, sq_eye_shock_vandals, sq_eye_shanks, sq_eye_dagger_dregs, sq_eye_shank_bait, sq_eye_sword_vandal[0], sq_eye_sword_vandal[1], sq_eye_exit_dregs[0], sq_eye_exit_dregs[1], sq_eye_exit_dregs[2], sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals, sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right, sq_near_balcony_snipers, sq_front_right_vandals, sq_far_right_dregs, sq_mid_right_vandals, sq_front_right_captain, sq_mid_right_captain, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks, sq_chase_shanks, sq_chase_dregs, sq_chase_vandals, sq_boss_left_capt, sq_boss_right_vandal[0], sq_boss_right_vandal[1], sq_boss_right_shank[0], sq_boss_right_shank[1], sq_boss_right_shank[2], sq_boss_right_shank[3], sq_boss_right_shank[4], sq_boss_right_capt[0], sq_boss_right_capt[1], sq_boss_left_dreg[0], sq_boss_left_dreg[1], sq_boss_left_dreg[2], sq_boss_left_dreg[3], sq_boss_left_sniper[0], sq_boss_left_sniper[1], sq_boss_left_sniper[2], sq_boss_left_sniper[3], sq_boss_left_sniper[4], sq_boss_left_sniper[5], sq_boss_left_sniper[6], sq_boss_left_maj_shank[0], sq_boss_left_maj_shank[1], sq_end_dregs[0], sq_end_dregs[1], sq_end_dregs[2], sq_end_dregs[3]], []) > 0:
+                cw_0.give_up("sq_eye_capt_bouncer")
+                cw_1.give_up("sq_eye_snipers")
+                cw_2.give_up("sq_eye_shock_vandals")
+                cw_3.give_up("sq_eye_shanks")
+                cw_4.give_up("sq_eye_dagger_dregs")
+                cw_5.give_up("sq_eye_shank_bait")
+                cw_6.give_up("sq_eye_sword_vandal[0]")
+                cw_7.give_up("sq_eye_sword_vandal[1]")
+                cw_8.give_up("sq_eye_exit_dregs[0]")
+                cw_9.give_up("sq_eye_exit_dregs[1]")
+                cw_10.give_up("sq_eye_exit_dregs[2]")
+                cw_11.give_up("sq_front_left_dreg")
+                cw_12.give_up("sq_captain_left_flank")
+                cw_13.give_up("sq_mid_left_dreg")
+                cw_14.give_up("sq_far_left_vandals")
+                cw_15.give_up("sq_maj_captain_left_flank")
+                cw_16.give_up("sq_left_flank_vandals")
+                cw_17.give_up("sq_front_left_captain")
+                cw_18.give_up("sq_front_left_vandals")
+                cw_19.give_up("sq_far_balcony_sniper_left")
+                cw_20.give_up("sq_far_balcony_sniper_center")
+                cw_21.give_up("sq_far_balcony_sniper_right")
+                cw_22.give_up("sq_near_balcony_snipers")
+                cw_23.give_up("sq_front_right_vandals")
+                cw_24.give_up("sq_far_right_dregs")
+                cw_25.give_up("sq_mid_right_vandals")
+                cw_26.give_up("sq_front_right_captain")
+                cw_27.give_up("sq_mid_right_captain")
+                cw_28.give_up("sq_far_suicide_shanks")
+                cw_29.give_up("sq_near_suicide_shanks")
+                cw_30.give_up("sq_panic_vandal_front")
+                cw_31.give_up("sq_panic_vandal_back")
+                cw_32.give_up("sq_exit_dregs")
+                cw_33.give_up("sq_exit_shanks")
+                cw_34.give_up("sq_chase_shanks")
+                cw_35.give_up("sq_chase_dregs")
+                cw_36.give_up("sq_chase_vandals")
+                cw_37.give_up("sq_boss_left_capt")
+                cw_38.give_up("sq_boss_right_vandal[0]")
+                cw_39.give_up("sq_boss_right_vandal[1]")
+                cw_40.give_up("sq_boss_right_shank[0]")
+                cw_41.give_up("sq_boss_right_shank[1]")
+                cw_42.give_up("sq_boss_right_shank[2]")
+                cw_43.give_up("sq_boss_right_shank[3]")
+                cw_44.give_up("sq_boss_right_shank[4]")
+                cw_45.give_up("sq_boss_right_capt[0]")
+                cw_46.give_up("sq_boss_right_capt[1]")
+                cw_47.give_up("sq_boss_left_dreg[0]")
+                cw_48.give_up("sq_boss_left_dreg[1]")
+                cw_49.give_up("sq_boss_left_dreg[2]")
+                cw_50.give_up("sq_boss_left_dreg[3]")
+                cw_51.give_up("sq_boss_left_sniper[0]")
+                cw_52.give_up("sq_boss_left_sniper[1]")
+                cw_53.give_up("sq_boss_left_sniper[2]")
+                cw_54.give_up("sq_boss_left_sniper[3]")
+                cw_55.give_up("sq_boss_left_sniper[4]")
+                cw_56.give_up("sq_boss_left_sniper[5]")
+                cw_57.give_up("sq_boss_left_sniper[6]")
+                cw_58.give_up("sq_boss_left_maj_shank[0]")
+                cw_59.give_up("sq_boss_left_maj_shank[1]")
+                cw_60.give_up("sq_end_dregs[0]")
+                cw_61.give_up("sq_end_dregs[1]")
+                cw_62.give_up("sq_end_dregs[2]")
+                cw_63.give_up("sq_end_dregs[3]")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -633,6 +699,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -640,6 +708,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

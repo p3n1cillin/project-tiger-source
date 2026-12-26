@@ -132,6 +132,18 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_cosmo_m1_dome_a: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending():
+            if idle_after([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []) > 0:
+                cw_0.give_up("sq_hive_basement_thrall01")
+                cw_1.give_up("sq_hive_basement_troopers01")
+                cw_2.give_up("sq_hive_basement_troopers02")
+                cw_3.give_up("sq_hive_scare02a")
+                cw_4.give_up("sq_hive_scare02b")
+                cw_5.give_up("sq_hive_scare02c")
+                cw_6.give_up("sq_hive_scare02d")
+                cw_7.give_up("sq_hive_upper_front01")
+                cw_8.give_up("sq_hive_upper_front02")
+                cw_9.give_up("sq_hive_upper_front03")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -166,6 +178,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -173,6 +187,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

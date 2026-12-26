@@ -243,22 +243,32 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_venus_m02_southern_tides: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_fallen01, sq_fallen02, sq_fallen03, sq_fallen04, sq_fallen05, sq_fallen06, sq_fallen07, sq_fallen08, sq_fallen09, sq_wave1_v1, sq_wave1_v3, sq_wave1_v4, sq_wave2_v1, sq_wave2_v3, sq_wave2_v4, sq_wave2_v6, sq_wave2_v7, sq_wave3_v1, sq_wave3_v2, sq_wave3_v3, sq_wave3_v4, sq_wave3_v5, sq_wave4_v2, sq_wave4_v5], []) > 0:
-            cw_11.give_up("sq_wave1_v1")
-            cw_13.give_up("sq_wave1_v3")
-            cw_14.give_up("sq_wave1_v4")
-            cw_16.give_up("sq_wave2_v1")
-            cw_18.give_up("sq_wave2_v3")
-            cw_19.give_up("sq_wave2_v4")
-            cw_21.give_up("sq_wave2_v6")
-            cw_22.give_up("sq_wave2_v7")
-            cw_24.give_up("sq_wave3_v1")
-            cw_25.give_up("sq_wave3_v2")
-            cw_26.give_up("sq_wave3_v3")
-            cw_27.give_up("sq_wave3_v4")
-            cw_28.give_up("sq_wave3_v5")
-            cw_33.give_up("sq_wave4_v2")
-            cw_36.give_up("sq_wave4_v5")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_11.pending() or cw_13.pending() or cw_14.pending() or cw_16.pending() or cw_18.pending() or cw_19.pending() or cw_21.pending() or cw_22.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_33.pending() or cw_36.pending():
+            if idle_after([sq_fallen01, sq_fallen02, sq_fallen03, sq_fallen04, sq_fallen05, sq_fallen06, sq_fallen07, sq_fallen08, sq_fallen09, sq_wave1_v1, sq_wave1_v3, sq_wave1_v4, sq_wave2_v1, sq_wave2_v3, sq_wave2_v4, sq_wave2_v6, sq_wave2_v7, sq_wave3_v1, sq_wave3_v2, sq_wave3_v3, sq_wave3_v4, sq_wave3_v5, sq_wave4_v2, sq_wave4_v5], []) > 0:
+                cw_0.give_up("sq_fallen01")
+                cw_1.give_up("sq_fallen02")
+                cw_2.give_up("sq_fallen03")
+                cw_3.give_up("sq_fallen04")
+                cw_5.give_up("sq_fallen05")
+                cw_6.give_up("sq_fallen06")
+                cw_7.give_up("sq_fallen07")
+                cw_8.give_up("sq_fallen08")
+                cw_9.give_up("sq_fallen09")
+                cw_11.give_up("sq_wave1_v1")
+                cw_13.give_up("sq_wave1_v3")
+                cw_14.give_up("sq_wave1_v4")
+                cw_16.give_up("sq_wave2_v1")
+                cw_18.give_up("sq_wave2_v3")
+                cw_19.give_up("sq_wave2_v4")
+                cw_21.give_up("sq_wave2_v6")
+                cw_22.give_up("sq_wave2_v7")
+                cw_24.give_up("sq_wave3_v1")
+                cw_25.give_up("sq_wave3_v2")
+                cw_26.give_up("sq_wave3_v3")
+                cw_27.give_up("sq_wave3_v4")
+                cw_28.give_up("sq_wave3_v5")
+                cw_33.give_up("sq_wave4_v2")
+                cw_36.give_up("sq_wave4_v5")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -321,6 +331,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -328,6 +340,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

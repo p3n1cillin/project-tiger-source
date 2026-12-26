@@ -261,6 +261,108 @@ def squad_gone(sq):
         return cw_40.gone(sq_polyp_hypo_taken_e, "sq_polyp_hypo_taken_e", false, "")
     return sq.alive_count() == 0
 
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_entry_probe:
+        return cw_0.still_for()
+    if sq == sq_entry_anchor:
+        return cw_1.still_for()
+    if sq == sq_entry_upper:
+        return cw_2.still_for()
+    if sq == sq_bouncer360:
+        return cw_3.still_for()
+    if sq == sq_initial_sac:
+        return cw_4.still_for()
+    if sq == sq_sac_1:
+        return cw_5.still_for()
+    if sq == sq_sac_2:
+        return cw_6.still_for()
+    if sq == sq_ammo:
+        return cw_7.still_for()
+    if sq == sq_ammo_1:
+        return cw_8.still_for()
+    if sq == sq_vex_warped:
+        return cw_9.still_for()
+    if sq == sq_vex_warped_1:
+        return cw_10.still_for()
+    if sq == sq_vex_warped_2:
+        return cw_11.still_for()
+    if sq == sq_vex_warped_3:
+        return cw_12.still_for()
+    if sq == sq_vex_warped_4:
+        return cw_13.still_for()
+    if sq == sq_vex_warped_5:
+        return cw_14.still_for()
+    if sq == sq_back_bouncer:
+        return cw_15.still_for()
+    if sq == sq_hypo_vex_intro:
+        return cw_16.still_for()
+    if sq == sq_hypo_vex_gate:
+        return cw_17.still_for()
+    if sq == sq_hypo_taken_mid:
+        return cw_18.still_for()
+    if sq == sq_hypo_taken_right:
+        return cw_19.still_for()
+    if sq == sq_hypo_taken_left:
+        return cw_20.still_for()
+    if sq == sq_hypo_taken_sniper:
+        return cw_21.still_for()
+    if sq == sq_boss_intro01:
+        return cw_22.still_for()
+    if sq == sq_boss_intro02:
+        return cw_23.still_for()
+    if sq == sq_named_knight:
+        return cw_24.still_for()
+    if sq == sq_polyp_hypo_vex_a:
+        return cw_25.still_for()
+    if sq == sq_polyp_hypo_taken_a:
+        return cw_26.still_for()
+    if sq == sq_polyp_hypo_vex_b_2:
+        return cw_29.still_for()
+    if sq == sq_polyp_hypo_taken_b_2:
+        return cw_30.still_for()
+    if sq == sq_polyp_hypo_vex_c_2:
+        return cw_33.still_for()
+    if sq == sq_polyp_hypo_taken_c_2:
+        return cw_34.still_for()
+    if sq == sq_polyp_hypo_vex_d_2:
+        return cw_37.still_for()
+    if sq == sq_polyp_hypo_taken_d_2:
+        return cw_38.still_for()
+    if sq == sq_polyp_hypo_vex_e:
+        return cw_39.still_for()
+    if sq == sq_polyp_hypo_taken_e:
+        return cw_40.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
+
 @startup()
 script carry_clock():
     n = 0
@@ -307,6 +409,43 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mars_portal_3_com01: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_29.pending() or cw_30.pending() or cw_33.pending() or cw_34.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
+            if idle_after([sq_entry_probe, sq_entry_anchor, sq_entry_upper, sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1, sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5, sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate, sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left, sq_hypo_taken_sniper, sq_boss_intro01, sq_boss_intro02, sq_named_knight, sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a, sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2, sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2, sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2, sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e], []) > 0:
+                cw_0.give_up("sq_entry_probe")
+                cw_1.give_up("sq_entry_anchor")
+                cw_2.give_up("sq_entry_upper")
+                cw_3.give_up("sq_bouncer360")
+                cw_4.give_up("sq_initial_sac")
+                cw_5.give_up("sq_sac_1")
+                cw_6.give_up("sq_sac_2")
+                cw_7.give_up("sq_ammo")
+                cw_8.give_up("sq_ammo_1")
+                cw_9.give_up("sq_vex_warped")
+                cw_10.give_up("sq_vex_warped_1")
+                cw_11.give_up("sq_vex_warped_2")
+                cw_12.give_up("sq_vex_warped_3")
+                cw_13.give_up("sq_vex_warped_4")
+                cw_14.give_up("sq_vex_warped_5")
+                cw_15.give_up("sq_back_bouncer")
+                cw_16.give_up("sq_hypo_vex_intro")
+                cw_17.give_up("sq_hypo_vex_gate")
+                cw_18.give_up("sq_hypo_taken_mid")
+                cw_19.give_up("sq_hypo_taken_right")
+                cw_20.give_up("sq_hypo_taken_left")
+                cw_21.give_up("sq_hypo_taken_sniper")
+                cw_22.give_up("sq_boss_intro01")
+                cw_23.give_up("sq_boss_intro02")
+                cw_24.give_up("sq_named_knight")
+                cw_25.give_up("sq_polyp_hypo_vex_a")
+                cw_26.give_up("sq_polyp_hypo_taken_a")
+                cw_29.give_up("sq_polyp_hypo_vex_b_2")
+                cw_30.give_up("sq_polyp_hypo_taken_b_2")
+                cw_33.give_up("sq_polyp_hypo_vex_c_2")
+                cw_34.give_up("sq_polyp_hypo_taken_c_2")
+                cw_37.give_up("sq_polyp_hypo_vex_d_2")
+                cw_38.give_up("sq_polyp_hypo_taken_d_2")
+                cw_39.give_up("sq_polyp_hypo_vex_e")
+                cw_40.give_up("sq_polyp_hypo_taken_e")
 
 def place_group(squads):
     for sq in squads:

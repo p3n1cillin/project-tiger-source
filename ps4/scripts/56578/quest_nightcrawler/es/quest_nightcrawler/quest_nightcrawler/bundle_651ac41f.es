@@ -160,6 +160,82 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_nightcrawler: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending():
+            if idle_after([sq_hall_wisdom, sq_wisdom_trans, sq_wisdom_wave1, sq_wisdom_wave2, sq_drop_wisdom, sq_wormway, sq_hall_strength, sq_strength_trans, sq_strength_wave1, sq_strength_wave2, sq_drop_strength, sq_arena, sq_arena_minions, sq_arena_minions_2], []) > 0:
+                cw_0.give_up("sq_hall_wisdom")
+                cw_1.give_up("sq_wisdom_trans")
+                cw_2.give_up("sq_wisdom_wave1")
+                cw_3.give_up("sq_wisdom_wave2")
+                cw_4.give_up("sq_drop_wisdom")
+                cw_6.give_up("sq_wormway")
+                cw_7.give_up("sq_hall_strength")
+                cw_8.give_up("sq_strength_trans")
+                cw_9.give_up("sq_strength_wave1")
+                cw_10.give_up("sq_strength_wave2")
+                cw_11.give_up("sq_drop_strength")
+                cw_13.give_up("sq_arena")
+                cw_14.give_up("sq_arena_minions")
+                cw_15.give_up("sq_arena_minions_2")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_hall_wisdom:
+        return cw_0.still_for()
+    if sq == sq_wisdom_trans:
+        return cw_1.still_for()
+    if sq == sq_wisdom_wave1:
+        return cw_2.still_for()
+    if sq == sq_wisdom_wave2:
+        return cw_3.still_for()
+    if sq == sq_drop_wisdom:
+        return cw_4.still_for()
+    if sq == sq_wormway:
+        return cw_6.still_for()
+    if sq == sq_hall_strength:
+        return cw_7.still_for()
+    if sq == sq_strength_trans:
+        return cw_8.still_for()
+    if sq == sq_strength_wave1:
+        return cw_9.still_for()
+    if sq == sq_strength_wave2:
+        return cw_10.still_for()
+    if sq == sq_drop_strength:
+        return cw_11.still_for()
+    if sq == sq_arena:
+        return cw_13.still_for()
+    if sq == sq_arena_minions:
+        return cw_14.still_for()
+    if sq == sq_arena_minions_2:
+        return cw_15.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

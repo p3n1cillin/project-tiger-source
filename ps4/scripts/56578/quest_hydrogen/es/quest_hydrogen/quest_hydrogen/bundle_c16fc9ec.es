@@ -215,15 +215,35 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_hydrogen: no squad report from the game yet in this world: waits hold")
-        if idle_after([wave00_primary_squads[0], wave00_primary_squads[1], wave00_secondary_squads[0], wave00_anchor_squads[0], wave00_anchor_squads[1], wave01_primary_squads[0], wave01_primary_squads[1], wave01_secondary_squads[0], wave01_secondary_squads[1], wave01_primary_squads_b[0], wave01_anchor_squads_b[0], wave02_secondary_squads[0], wave02_anchor_squads[0], wave03_primary_squads[0], wave03_primary_squads[1], wave03_primary_squads[2], wave03_primary_squads[3], wave03_anchor_squads[0], wave03_anchor_squads[1], wave04_secondary_squads[0], wave04_primary_squads_b[0], wave04_primary_squads_b[1], wave05_boss_squad, wave05_primary_squads[0], wave05_primary_squads[1], wave05_primary_squads[2], wave05_primary_squads[3], wave05_primary_squads[4]], []) > 0:
-            cw_19.give_up("wave04_secondary_squads[0]")
-            cw_20.give_up("wave04_primary_squads_b[0]")
-            cw_21.give_up("wave04_primary_squads_b[1]")
-            cw_23.give_up("wave05_primary_squads[0]")
-            cw_24.give_up("wave05_primary_squads[1]")
-            cw_25.give_up("wave05_primary_squads[2]")
-            cw_26.give_up("wave05_primary_squads[3]")
-            cw_27.give_up("wave05_primary_squads[4]")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending():
+            if idle_after([wave00_primary_squads[0], wave00_primary_squads[1], wave00_secondary_squads[0], wave00_anchor_squads[0], wave00_anchor_squads[1], wave01_primary_squads[0], wave01_primary_squads[1], wave01_secondary_squads[0], wave01_secondary_squads[1], wave01_primary_squads_b[0], wave01_anchor_squads_b[0], wave02_secondary_squads[0], wave02_anchor_squads[0], wave03_primary_squads[0], wave03_primary_squads[1], wave03_primary_squads[2], wave03_primary_squads[3], wave03_anchor_squads[0], wave03_anchor_squads[1], wave04_secondary_squads[0], wave04_primary_squads_b[0], wave04_primary_squads_b[1], wave05_boss_squad, wave05_primary_squads[0], wave05_primary_squads[1], wave05_primary_squads[2], wave05_primary_squads[3], wave05_primary_squads[4]], []) > 0:
+                cw_0.give_up("wave00_primary_squads[0]")
+                cw_1.give_up("wave00_primary_squads[1]")
+                cw_2.give_up("wave00_secondary_squads[0]")
+                cw_3.give_up("wave00_anchor_squads[0]")
+                cw_4.give_up("wave00_anchor_squads[1]")
+                cw_5.give_up("wave01_primary_squads[0]")
+                cw_6.give_up("wave01_primary_squads[1]")
+                cw_7.give_up("wave01_secondary_squads[0]")
+                cw_8.give_up("wave01_secondary_squads[1]")
+                cw_9.give_up("wave01_primary_squads_b[0]")
+                cw_10.give_up("wave01_anchor_squads_b[0]")
+                cw_11.give_up("wave02_secondary_squads[0]")
+                cw_12.give_up("wave02_anchor_squads[0]")
+                cw_13.give_up("wave03_primary_squads[0]")
+                cw_14.give_up("wave03_primary_squads[1]")
+                cw_15.give_up("wave03_primary_squads[2]")
+                cw_16.give_up("wave03_primary_squads[3]")
+                cw_17.give_up("wave03_anchor_squads[0]")
+                cw_18.give_up("wave03_anchor_squads[1]")
+                cw_19.give_up("wave04_secondary_squads[0]")
+                cw_20.give_up("wave04_primary_squads_b[0]")
+                cw_21.give_up("wave04_primary_squads_b[1]")
+                cw_23.give_up("wave05_primary_squads[0]")
+                cw_24.give_up("wave05_primary_squads[1]")
+                cw_25.give_up("wave05_primary_squads[2]")
+                cw_26.give_up("wave05_primary_squads[3]")
+                cw_27.give_up("wave05_primary_squads[4]")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -294,6 +314,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -301,6 +323,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

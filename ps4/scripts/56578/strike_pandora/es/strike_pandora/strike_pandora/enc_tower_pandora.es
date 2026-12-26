@@ -357,6 +357,160 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_pandora: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending():
+            if idle_after([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2, sq_balcony1, sq_balcony2, sq_thrall1, sq_left, sq_right, sq_left_wizard, sq_right_wizard, sq_left_surge_wizard01, sq_left_surge_wizard02, sq_right_surge_wizard01, sq_right_surge_wizard02, sq_blight_left, sq_blight_right, sq_blight_left2, sq_blight_right2, sq_terrace_left, sq_terrace_right, sq_terrace_anchor, sq_lurkturret_left, sq_suppressturret_left, sq_lurkturret_right, sq_surpressturret_right, sq_suppress_left, sq_suppress_right, sq_door_guardian, sq_door_enforcer, sq_door_bouncer, sq_door_shadow, sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret, sq_sweeper1], []) > 0:
+                cw_0.give_up("sq_right_shrieker")
+                cw_1.give_up("sq_left_shrieker")
+                cw_2.give_up("sq_initial_fodder")
+                cw_3.give_up("sq_sentinel1")
+                cw_4.give_up("sq_sentinel2")
+                cw_5.give_up("sq_balcony1")
+                cw_6.give_up("sq_balcony2")
+                cw_7.give_up("sq_thrall1")
+                cw_13.give_up("sq_left")
+                cw_14.give_up("sq_right")
+                cw_15.give_up("sq_left_wizard")
+                cw_16.give_up("sq_right_wizard")
+                cw_17.give_up("sq_left_surge_wizard01")
+                cw_18.give_up("sq_left_surge_wizard02")
+                cw_19.give_up("sq_right_surge_wizard01")
+                cw_20.give_up("sq_right_surge_wizard02")
+                cw_21.give_up("sq_blight_left")
+                cw_22.give_up("sq_blight_right")
+                cw_23.give_up("sq_blight_left2")
+                cw_24.give_up("sq_blight_right2")
+                cw_25.give_up("sq_terrace_left")
+                cw_26.give_up("sq_terrace_right")
+                cw_27.give_up("sq_terrace_anchor")
+                cw_28.give_up("sq_lurkturret_left")
+                cw_29.give_up("sq_suppressturret_left")
+                cw_30.give_up("sq_lurkturret_right")
+                cw_31.give_up("sq_surpressturret_right")
+                cw_32.give_up("sq_suppress_left")
+                cw_33.give_up("sq_suppress_right")
+                cw_34.give_up("sq_door_guardian")
+                cw_35.give_up("sq_door_enforcer")
+                cw_36.give_up("sq_door_bouncer")
+                cw_37.give_up("sq_door_shadow")
+                cw_38.give_up("sq_stormers_weak")
+                cw_39.give_up("sq_stormers_strong")
+                cw_40.give_up("sq_after_door_fodder")
+                cw_41.give_up("sq_after_door_enforcer")
+                cw_42.give_up("sq_after_door_anchor")
+                cw_43.give_up("sq_after_door_turret")
+                cw_44.give_up("sq_sweeper1")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_right_shrieker:
+        return cw_0.still_for()
+    if sq == sq_left_shrieker:
+        return cw_1.still_for()
+    if sq == sq_initial_fodder:
+        return cw_2.still_for()
+    if sq == sq_sentinel1:
+        return cw_3.still_for()
+    if sq == sq_sentinel2:
+        return cw_4.still_for()
+    if sq == sq_balcony1:
+        return cw_5.still_for()
+    if sq == sq_balcony2:
+        return cw_6.still_for()
+    if sq == sq_thrall1:
+        return cw_7.still_for()
+    if sq == sq_left:
+        return cw_13.still_for()
+    if sq == sq_right:
+        return cw_14.still_for()
+    if sq == sq_left_wizard:
+        return cw_15.still_for()
+    if sq == sq_right_wizard:
+        return cw_16.still_for()
+    if sq == sq_left_surge_wizard01:
+        return cw_17.still_for()
+    if sq == sq_left_surge_wizard02:
+        return cw_18.still_for()
+    if sq == sq_right_surge_wizard01:
+        return cw_19.still_for()
+    if sq == sq_right_surge_wizard02:
+        return cw_20.still_for()
+    if sq == sq_blight_left:
+        return cw_21.still_for()
+    if sq == sq_blight_right:
+        return cw_22.still_for()
+    if sq == sq_blight_left2:
+        return cw_23.still_for()
+    if sq == sq_blight_right2:
+        return cw_24.still_for()
+    if sq == sq_terrace_left:
+        return cw_25.still_for()
+    if sq == sq_terrace_right:
+        return cw_26.still_for()
+    if sq == sq_terrace_anchor:
+        return cw_27.still_for()
+    if sq == sq_lurkturret_left:
+        return cw_28.still_for()
+    if sq == sq_suppressturret_left:
+        return cw_29.still_for()
+    if sq == sq_lurkturret_right:
+        return cw_30.still_for()
+    if sq == sq_surpressturret_right:
+        return cw_31.still_for()
+    if sq == sq_suppress_left:
+        return cw_32.still_for()
+    if sq == sq_suppress_right:
+        return cw_33.still_for()
+    if sq == sq_door_guardian:
+        return cw_34.still_for()
+    if sq == sq_door_enforcer:
+        return cw_35.still_for()
+    if sq == sq_door_bouncer:
+        return cw_36.still_for()
+    if sq == sq_door_shadow:
+        return cw_37.still_for()
+    if sq == sq_stormers_weak:
+        return cw_38.still_for()
+    if sq == sq_stormers_strong:
+        return cw_39.still_for()
+    if sq == sq_after_door_fodder:
+        return cw_40.still_for()
+    if sq == sq_after_door_enforcer:
+        return cw_41.still_for()
+    if sq == sq_after_door_anchor:
+        return cw_42.still_for()
+    if sq == sq_after_door_turret:
+        return cw_43.still_for()
+    if sq == sq_sweeper1:
+        return cw_44.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

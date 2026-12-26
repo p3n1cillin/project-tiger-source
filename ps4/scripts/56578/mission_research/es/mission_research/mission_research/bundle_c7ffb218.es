@@ -367,11 +367,45 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_research: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back, sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder, sq_left_bomb_guards, sq_left_upper, sq_left_rooftop, sq_left_back_rooftop_1, sq_left_back_rooftop_2, sq_left_back_hallway, sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder, sq_right_bomb_guards, sq_right_upper, sq_right_rooftop, sq_right_back_rooftop_1, sq_right_back_rooftop_2, sq_right_back_hallway, sq_boss, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], []) > 0:
-            cw_43.give_up("sq_boss_fodder1")
-            cw_44.give_up("sq_boss_fodder2")
-            cw_45.give_up("sq_boss_fodder3")
-            cw_46.give_up("sq_boss_fodder4")
+        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending():
+            if idle_after([sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back, sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder, sq_left_bomb_guards, sq_left_upper, sq_left_rooftop, sq_left_back_rooftop_1, sq_left_back_rooftop_2, sq_left_back_hallway, sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder, sq_right_bomb_guards, sq_right_upper, sq_right_rooftop, sq_right_back_rooftop_1, sq_right_back_rooftop_2, sq_right_back_hallway, sq_boss, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], []) > 0:
+                cw_1.give_up("sq_wave1_frontleft")
+                cw_2.give_up("sq_wave1_frontright")
+                cw_3.give_up("sq_wave1_back")
+                cw_5.give_up("sq_wave2_back")
+                cw_6.give_up("sq_wave2_frontright")
+                cw_7.give_up("sq_wave2_frontleft")
+                cw_10.give_up("sq_wave3_frontright")
+                cw_11.give_up("sq_wave3_frontleft")
+                cw_12.give_up("sq_wave3_back")
+                cw_15.give_up("sq_left_arch")
+                cw_16.give_up("sq_left_ledge")
+                cw_17.give_up("sq_left_courtyard")
+                cw_18.give_up("sq_left_catwalk")
+                cw_19.give_up("sq_left_hallway")
+                cw_20.give_up("sq_left_fodder")
+                cw_21.give_up("sq_left_bomb_guards")
+                cw_22.give_up("sq_left_upper")
+                cw_23.give_up("sq_left_rooftop")
+                cw_24.give_up("sq_left_back_rooftop_1")
+                cw_25.give_up("sq_left_back_rooftop_2")
+                cw_26.give_up("sq_left_back_hallway")
+                cw_29.give_up("sq_right_arch")
+                cw_30.give_up("sq_right_ledge")
+                cw_31.give_up("sq_right_courtyard")
+                cw_32.give_up("sq_right_catwalk")
+                cw_33.give_up("sq_right_hallway")
+                cw_34.give_up("sq_right_fodder")
+                cw_35.give_up("sq_right_bomb_guards")
+                cw_36.give_up("sq_right_upper")
+                cw_37.give_up("sq_right_rooftop")
+                cw_38.give_up("sq_right_back_rooftop_1")
+                cw_39.give_up("sq_right_back_rooftop_2")
+                cw_40.give_up("sq_right_back_hallway")
+                cw_43.give_up("sq_boss_fodder1")
+                cw_44.give_up("sq_boss_fodder2")
+                cw_45.give_up("sq_boss_fodder3")
+                cw_46.give_up("sq_boss_fodder4")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -462,6 +496,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -469,6 +505,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

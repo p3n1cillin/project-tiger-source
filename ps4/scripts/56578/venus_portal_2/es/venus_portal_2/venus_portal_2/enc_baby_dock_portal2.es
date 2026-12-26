@@ -74,6 +74,56 @@ def squad_gone(sq):
         return cw_8.gone(sq_mid_anchor, "sq_mid_anchor", false, "")
     return sq.alive_count() == 0
 
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_back_anchor_ledge:
+        return cw_0.still_for()
+    if sq == sq_back_ledge:
+        return cw_1.still_for()
+    if sq == sq_back_anchor_bottom:
+        return cw_2.still_for()
+    if sq == sq_back_bottom:
+        return cw_3.still_for()
+    if sq == sq_center:
+        return cw_4.still_for()
+    if sq == sq_mid_snipers:
+        return cw_5.still_for()
+    if sq == sq_mid01:
+        return cw_6.still_for()
+    if sq == sq_mid02:
+        return cw_7.still_for()
+    if sq == sq_mid_anchor:
+        return cw_8.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
+
 @startup()
 script carry_clock():
     n = 0
@@ -94,6 +144,17 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("venus_portal_2: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending():
+            if idle_after([sq_back_anchor_ledge, sq_back_ledge, sq_back_anchor_bottom, sq_back_bottom, sq_center, sq_mid_snipers, sq_mid01, sq_mid02, sq_mid_anchor], []) > 0:
+                cw_0.give_up("sq_back_anchor_ledge")
+                cw_1.give_up("sq_back_ledge")
+                cw_2.give_up("sq_back_anchor_bottom")
+                cw_3.give_up("sq_back_bottom")
+                cw_4.give_up("sq_center")
+                cw_5.give_up("sq_mid_snipers")
+                cw_6.give_up("sq_mid01")
+                cw_7.give_up("sq_mid02")
+                cw_8.give_up("sq_mid_anchor")
 
 def place_group(squads):
     for sq in squads:

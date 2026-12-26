@@ -164,11 +164,16 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_cosmo_m4_dome_c: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_fallen_flank01, sq_hive_assault_thrall_first2, sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_heavy03a], []) > 0:
-            cw_4.give_up("sq_hive_assault_trooper03a")
-            cw_5.give_up("sq_hive_assault_trooper03b")
-            cw_6.give_up("sq_hive_assault_trooper03c")
-            cw_7.give_up("sq_hive_assault_heavy03a")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
+            if idle_after([sq_fallen_flank01, sq_hive_assault_thrall_first2, sq_hive_assault_trooper02a, sq_hive_assault_trooper02b, sq_hive_assault_trooper03a, sq_hive_assault_trooper03b, sq_hive_assault_trooper03c, sq_hive_assault_heavy03a], []) > 0:
+                cw_0.give_up("sq_fallen_flank01")
+                cw_1.give_up("sq_hive_assault_thrall_first2")
+                cw_2.give_up("sq_hive_assault_trooper02a")
+                cw_3.give_up("sq_hive_assault_trooper02b")
+                cw_4.give_up("sq_hive_assault_trooper03a")
+                cw_5.give_up("sq_hive_assault_trooper03b")
+                cw_6.give_up("sq_hive_assault_trooper03c")
+                cw_7.give_up("sq_hive_assault_heavy03a")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -199,6 +204,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -206,6 +213,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

@@ -139,6 +139,74 @@ def squad_gone(sq):
         return cw_17.gone(sq_tier2_hydra, "sq_tier2_hydra", false, "")
     return sq.alive_count() == 0
 
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_fallen01:
+        return cw_0.still_for()
+    if sq == sq_fallen02:
+        return cw_1.still_for()
+    if sq == sq_vex01:
+        return cw_2.still_for()
+    if sq == sq_vex02:
+        return cw_3.still_for()
+    if sq == sq_vex_top:
+        return cw_4.still_for()
+    if sq == sq_vex_snipers:
+        return cw_5.still_for()
+    if sq == sq_wave01_minotaur:
+        return cw_6.still_for()
+    if sq == sq_wave01_goblins01:
+        return cw_7.still_for()
+    if sq == sq_wave01_goblins02:
+        return cw_8.still_for()
+    if sq == sq_wave02_goblins01:
+        return cw_9.still_for()
+    if sq == sq_wave02_goblins02:
+        return cw_10.still_for()
+    if sq == sq_wave02_hobgoblins:
+        return cw_11.still_for()
+    if sq == sq_wave02_snipers:
+        return cw_12.still_for()
+    if sq == sq_wave03_hydra:
+        return cw_13.still_for()
+    if sq == sq_wave03_harpies01:
+        return cw_14.still_for()
+    if sq == sq_wave03_harpies02:
+        return cw_15.still_for()
+    if sq == sq_tier2_hobgoblins:
+        return cw_16.still_for()
+    if sq == sq_tier2_hydra:
+        return cw_17.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
+
 @startup()
 script carry_clock():
     n = 0
@@ -168,6 +236,26 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("venus_portal_2: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending():
+            if idle_after([sq_fallen01, sq_fallen02, sq_vex01, sq_vex02, sq_vex_top, sq_vex_snipers, sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02, sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers, sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02, sq_tier2_hobgoblins, sq_tier2_hydra], []) > 0:
+                cw_0.give_up("sq_fallen01")
+                cw_1.give_up("sq_fallen02")
+                cw_2.give_up("sq_vex01")
+                cw_3.give_up("sq_vex02")
+                cw_4.give_up("sq_vex_top")
+                cw_5.give_up("sq_vex_snipers")
+                cw_6.give_up("sq_wave01_minotaur")
+                cw_7.give_up("sq_wave01_goblins01")
+                cw_8.give_up("sq_wave01_goblins02")
+                cw_9.give_up("sq_wave02_goblins01")
+                cw_10.give_up("sq_wave02_goblins02")
+                cw_11.give_up("sq_wave02_hobgoblins")
+                cw_12.give_up("sq_wave02_snipers")
+                cw_13.give_up("sq_wave03_hydra")
+                cw_14.give_up("sq_wave03_harpies01")
+                cw_15.give_up("sq_wave03_harpies02")
+                cw_16.give_up("sq_tier2_hobgoblins")
+                cw_17.give_up("sq_tier2_hydra")
 
 def place_group(squads):
     for sq in squads:

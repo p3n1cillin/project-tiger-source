@@ -146,6 +146,70 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_mars_m01_valley: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending():
+            if idle_after([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c], []) > 0:
+                cw_0.give_up("sq_base_legionary_a")
+                cw_1.give_up("sq_base_legionary_b")
+                cw_2.give_up("sq_base_legionary_c")
+                cw_3.give_up("sq_base_phalanx")
+                cw_4.give_up("sq_backup_legionary_a")
+                cw_5.give_up("sq_backup_legionary_b")
+                cw_7.give_up("sq_anchor_centurion")
+                cw_8.give_up("sq_sand_legionary_a")
+                cw_9.give_up("sq_sand_legionary_b")
+                cw_10.give_up("sq_sand_legionary_c")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_base_legionary_a:
+        return cw_0.still_for()
+    if sq == sq_base_legionary_b:
+        return cw_1.still_for()
+    if sq == sq_base_legionary_c:
+        return cw_2.still_for()
+    if sq == sq_base_phalanx:
+        return cw_3.still_for()
+    if sq == sq_backup_legionary_a:
+        return cw_4.still_for()
+    if sq == sq_backup_legionary_b:
+        return cw_5.still_for()
+    if sq == sq_anchor_centurion:
+        return cw_7.still_for()
+    if sq == sq_sand_legionary_a:
+        return cw_8.still_for()
+    if sq == sq_sand_legionary_b:
+        return cw_9.still_for()
+    if sq == sq_sand_legionary_c:
+        return cw_10.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

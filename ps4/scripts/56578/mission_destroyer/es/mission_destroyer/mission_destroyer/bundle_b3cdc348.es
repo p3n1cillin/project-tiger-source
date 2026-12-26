@@ -380,9 +380,53 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_destroyer: no squad report from the game yet in this world: waits hold")
-        if idle_after([summoner1_squad, summoner2_squad, summoner3_squad, mezzanine1_squad, mezzanine2_squad, shadow1_squad, shadow2_squad, shadow3_squad, sentry1_squad, sentry2_squad, hound3_squad, hound4_squad, hound5_squad, hound6_squad, sentry3_squad, sentry5_squad, sentry6_squad, swarm_s01_squad, swarm_s02_squad, swarm_s03_squad, swarm_s04_squad, swarm_s05_squad, swarm_s06_squad, swarm_s07_squad, swarm_s08_squad, swarm_s09_squad, swarm_s10_squad, swarm_s11_squad, swarm_s12_squad, swarm_s13_squad, swarm_s14_squad, swarm_s15_squad, swarm_s16_squad, swarm_s17_squad, swarm_s18_squad, swarm_s19_squad, swarm_s20_squad, kraken_add1_squad, kraken_add2_squad, kraken_add3_squad, kraken_add4_squad, kraken_add5_squad, kraken_add6_squad, kraken_add7_squad, kraken_add8_squad, kraken_squad], []) > 0:
-            cw_43.give_up("kraken_add7_squad")
-            cw_44.give_up("kraken_add8_squad")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending():
+            if idle_after([summoner1_squad, summoner2_squad, summoner3_squad, mezzanine1_squad, mezzanine2_squad, shadow1_squad, shadow2_squad, shadow3_squad, sentry1_squad, sentry2_squad, hound3_squad, hound4_squad, hound5_squad, hound6_squad, sentry3_squad, sentry5_squad, sentry6_squad, swarm_s01_squad, swarm_s02_squad, swarm_s03_squad, swarm_s04_squad, swarm_s05_squad, swarm_s06_squad, swarm_s07_squad, swarm_s08_squad, swarm_s09_squad, swarm_s10_squad, swarm_s11_squad, swarm_s12_squad, swarm_s13_squad, swarm_s14_squad, swarm_s15_squad, swarm_s16_squad, swarm_s17_squad, swarm_s18_squad, swarm_s19_squad, swarm_s20_squad, kraken_add1_squad, kraken_add2_squad, kraken_add3_squad, kraken_add4_squad, kraken_add5_squad, kraken_add6_squad, kraken_add7_squad, kraken_add8_squad, kraken_squad], []) > 0:
+                cw_0.give_up("summoner1_squad")
+                cw_1.give_up("summoner2_squad")
+                cw_2.give_up("summoner3_squad")
+                cw_3.give_up("mezzanine1_squad")
+                cw_4.give_up("mezzanine2_squad")
+                cw_5.give_up("shadow1_squad")
+                cw_6.give_up("shadow2_squad")
+                cw_7.give_up("shadow3_squad")
+                cw_8.give_up("sentry1_squad")
+                cw_9.give_up("sentry2_squad")
+                cw_10.give_up("hound3_squad")
+                cw_11.give_up("hound4_squad")
+                cw_12.give_up("hound5_squad")
+                cw_13.give_up("hound6_squad")
+                cw_14.give_up("sentry3_squad")
+                cw_15.give_up("sentry5_squad")
+                cw_16.give_up("sentry6_squad")
+                cw_17.give_up("swarm_s01_squad")
+                cw_18.give_up("swarm_s02_squad")
+                cw_19.give_up("swarm_s03_squad")
+                cw_20.give_up("swarm_s04_squad")
+                cw_21.give_up("swarm_s05_squad")
+                cw_22.give_up("swarm_s06_squad")
+                cw_23.give_up("swarm_s07_squad")
+                cw_24.give_up("swarm_s08_squad")
+                cw_25.give_up("swarm_s09_squad")
+                cw_26.give_up("swarm_s10_squad")
+                cw_27.give_up("swarm_s11_squad")
+                cw_28.give_up("swarm_s12_squad")
+                cw_29.give_up("swarm_s13_squad")
+                cw_30.give_up("swarm_s14_squad")
+                cw_31.give_up("swarm_s15_squad")
+                cw_32.give_up("swarm_s16_squad")
+                cw_33.give_up("swarm_s17_squad")
+                cw_34.give_up("swarm_s18_squad")
+                cw_35.give_up("swarm_s19_squad")
+                cw_36.give_up("swarm_s20_squad")
+                cw_37.give_up("kraken_add1_squad")
+                cw_38.give_up("kraken_add2_squad")
+                cw_39.give_up("kraken_add3_squad")
+                cw_40.give_up("kraken_add4_squad")
+                cw_41.give_up("kraken_add5_squad")
+                cw_42.give_up("kraken_add6_squad")
+                cw_43.give_up("kraken_add7_squad")
+                cw_44.give_up("kraken_add8_squad")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -489,6 +533,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -496,6 +542,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

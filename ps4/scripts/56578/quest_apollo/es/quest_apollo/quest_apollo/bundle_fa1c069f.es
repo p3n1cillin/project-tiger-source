@@ -124,10 +124,20 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_apollo: no squad report from the game yet in this world: waits hold")
-        if idle_after([wave_1_primary_squads[0], wave_1_assault_squads[0], wave_2_primary_squads[0], wave_2_primary_squads[1], wave_2_primary_squads[2], wave_2_assault_squads[0], wave_2_assault_squads[1], wave_2_sniper_squads[0], wave_2_sniper_squads[1], wave_3_primary_squads[0], wave_3_sniper_squads[0], wave_3_sniper_squads[1], boss_squad], []) > 0:
-            cw_9.give_up("wave_3_primary_squads[0]")
-            cw_10.give_up("wave_3_sniper_squads[0]")
-            cw_11.give_up("wave_3_sniper_squads[1]")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
+            if idle_after([wave_1_primary_squads[0], wave_1_assault_squads[0], wave_2_primary_squads[0], wave_2_primary_squads[1], wave_2_primary_squads[2], wave_2_assault_squads[0], wave_2_assault_squads[1], wave_2_sniper_squads[0], wave_2_sniper_squads[1], wave_3_primary_squads[0], wave_3_sniper_squads[0], wave_3_sniper_squads[1], boss_squad], []) > 0:
+                cw_0.give_up("wave_1_primary_squads[0]")
+                cw_1.give_up("wave_1_assault_squads[0]")
+                cw_2.give_up("wave_2_primary_squads[0]")
+                cw_3.give_up("wave_2_primary_squads[1]")
+                cw_4.give_up("wave_2_primary_squads[2]")
+                cw_5.give_up("wave_2_assault_squads[0]")
+                cw_6.give_up("wave_2_assault_squads[1]")
+                cw_7.give_up("wave_2_sniper_squads[0]")
+                cw_8.give_up("wave_2_sniper_squads[1]")
+                cw_9.give_up("wave_3_primary_squads[0]")
+                cw_10.give_up("wave_3_sniper_squads[0]")
+                cw_11.give_up("wave_3_sniper_squads[1]")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -168,6 +178,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -175,6 +187,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

@@ -333,13 +333,47 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_pandora: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_adds1, sq_inconcievable, sq_adds2, sq_boss, sq_adds3, sq_adds4, sq_adds5, sq_adds6], []) > 0:
-            cw_33.give_up("sq_adds1")
-            cw_35.give_up("sq_adds2")
-            cw_37.give_up("sq_adds3")
-            cw_38.give_up("sq_adds4")
-            cw_39.give_up("sq_adds5")
-            cw_40.give_up("sq_adds6")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_35.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
+            if idle_after([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_adds1, sq_inconcievable, sq_adds2, sq_boss, sq_adds3, sq_adds4, sq_adds5, sq_adds6], []) > 0:
+                cw_0.give_up("sq_fodder_left1")
+                cw_1.give_up("sq_fodder_left2")
+                cw_2.give_up("sq_fodder_left3")
+                cw_3.give_up("sq_fodder_right1")
+                cw_4.give_up("sq_fodder_right2")
+                cw_5.give_up("sq_fodder_right3")
+                cw_6.give_up("sq_enforcers")
+                cw_7.give_up("sq_shrieker_always1")
+                cw_8.give_up("sq_shrieker_always2")
+                cw_9.give_up("sq_shrieker_always3")
+                cw_10.give_up("sq_anchor_left")
+                cw_11.give_up("sq_anchor_right")
+                cw_12.give_up("sq_goalie_left")
+                cw_13.give_up("sq_goalie_right")
+                cw_14.give_up("sq_turret_left")
+                cw_15.give_up("sq_turret_right")
+                cw_16.give_up("sq_shrieker_left1")
+                cw_17.give_up("sq_shrieker_left2")
+                cw_18.give_up("sq_shrieker_left3")
+                cw_19.give_up("sq_shrieker_left4")
+                cw_20.give_up("sq_shrieker_right1")
+                cw_21.give_up("sq_shrieker_right2")
+                cw_22.give_up("sq_shrieker_right3")
+                cw_23.give_up("sq_shrieker_right4")
+                cw_24.give_up("sq_named_knight")
+                cw_25.give_up("sq_named_wizard")
+                cw_26.give_up("sq_bridge01")
+                cw_27.give_up("sq_bridge03")
+                cw_28.give_up("sq_bridge02")
+                cw_29.give_up("sq_bridge04")
+                cw_30.give_up("sq_blademaster0")
+                cw_31.give_up("sq_blademaster1")
+                cw_32.give_up("sq_blademaster2")
+                cw_33.give_up("sq_adds1")
+                cw_35.give_up("sq_adds2")
+                cw_37.give_up("sq_adds3")
+                cw_38.give_up("sq_adds4")
+                cw_39.give_up("sq_adds5")
+                cw_40.give_up("sq_adds6")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -436,6 +470,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -443,6 +479,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

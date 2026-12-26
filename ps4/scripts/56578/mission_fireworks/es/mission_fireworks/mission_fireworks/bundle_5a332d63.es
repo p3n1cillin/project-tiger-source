@@ -549,17 +549,78 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_fireworks: no squad report from the game yet in this world: waits hold")
-        if idle_after([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3, sq_highway_snipers, sq_pikes_right, sq_pikes_left, sq_bridge_guards, sq_base_guards_1, sq_base_guards_2, sq_tower_ledge, sq_tower_snipers, sq_tower_front, sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6, sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6, sq_tower_melee, sq_clearing_melee, sq_left_drop_1, sq_left_drop_2, sq_left_drop_3, sq_left_drop_4, sq_left_drop_5, sq_left_drop_6, sq_left_tower_1, sq_left_tower_2, sq_left_tower_3, sq_left_tower_4, sq_left_tower_5, sq_left_tower_6, sq_spidertank_1, sq_spidertank_2, sq_spidertank_shanks_1, sq_spidertank_shanks_2, sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4, sq_skiff_tank_dropper_1, sq_skiff_tank_dropper_2, sq_tower_exploders_1, sq_tower_exploders_2, sq_tower_fodder_1, sq_tower_fodder_2], []) > 0:
-            cw_63.give_up("sq_pike_1")
-            cw_64.give_up("sq_pike_2")
-            cw_65.give_up("sq_pike_3")
-            cw_66.give_up("sq_pike_4")
-            cw_67.give_up("sq_skiff_tank_dropper_1")
-            cw_68.give_up("sq_skiff_tank_dropper_2")
-            cw_69.give_up("sq_tower_exploders_1")
-            cw_70.give_up("sq_tower_exploders_2")
-            cw_71.give_up("sq_tower_fodder_1")
-            cw_72.give_up("sq_tower_fodder_2")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_50.pending() or cw_51.pending() or cw_52.pending() or cw_53.pending() or cw_54.pending() or cw_55.pending() or cw_56.pending() or cw_57.pending() or cw_58.pending() or cw_59.pending() or cw_60.pending() or cw_61.pending() or cw_62.pending() or cw_63.pending() or cw_64.pending() or cw_65.pending() or cw_66.pending() or cw_67.pending() or cw_68.pending() or cw_69.pending() or cw_70.pending() or cw_71.pending() or cw_72.pending():
+            if idle_after([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3, sq_highway_snipers, sq_pikes_right, sq_pikes_left, sq_bridge_guards, sq_base_guards_1, sq_base_guards_2, sq_tower_ledge, sq_tower_snipers, sq_tower_front, sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6, sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6, sq_tower_melee, sq_clearing_melee, sq_left_drop_1, sq_left_drop_2, sq_left_drop_3, sq_left_drop_4, sq_left_drop_5, sq_left_drop_6, sq_left_tower_1, sq_left_tower_2, sq_left_tower_3, sq_left_tower_4, sq_left_tower_5, sq_left_tower_6, sq_spidertank_1, sq_spidertank_2, sq_spidertank_shanks_1, sq_spidertank_shanks_2, sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4, sq_skiff_tank_dropper_1, sq_skiff_tank_dropper_2, sq_tower_exploders_1, sq_tower_exploders_2, sq_tower_fodder_1, sq_tower_fodder_2], []) > 0:
+                cw_0.give_up("sq_scouts_1")
+                cw_1.give_up("sq_scouts_2")
+                cw_2.give_up("sq_scouts_3")
+                cw_3.give_up("sq_airplane_scouts_1")
+                cw_4.give_up("sq_airplane_scouts_2")
+                cw_5.give_up("sq_airplane_scouts_3")
+                cw_6.give_up("sq_depot_scouts_1")
+                cw_7.give_up("sq_depot_scouts_2")
+                cw_8.give_up("sq_depot_scouts_3")
+                cw_9.give_up("sq_highway_snipers")
+                cw_10.give_up("sq_pikes_right")
+                cw_11.give_up("sq_pikes_left")
+                cw_12.give_up("sq_bridge_guards")
+                cw_13.give_up("sq_base_guards_1")
+                cw_14.give_up("sq_base_guards_2")
+                cw_15.give_up("sq_tower_ledge")
+                cw_16.give_up("sq_tower_snipers")
+                cw_17.give_up("sq_tower_front")
+                cw_19.give_up("sq_right_drop_1")
+                cw_20.give_up("sq_right_drop_2")
+                cw_21.give_up("sq_right_drop_3")
+                cw_22.give_up("sq_right_drop_4")
+                cw_23.give_up("sq_right_drop_5")
+                cw_24.give_up("sq_right_drop_6")
+                cw_25.give_up("sq_right_depot_1")
+                cw_26.give_up("sq_right_depot_2")
+                cw_27.give_up("sq_right_depot_3")
+                cw_28.give_up("sq_right_depot_4")
+                cw_29.give_up("sq_right_depot_5")
+                cw_30.give_up("sq_right_depot_6")
+                cw_32.give_up("sq_center_drop_1")
+                cw_33.give_up("sq_center_drop_2")
+                cw_34.give_up("sq_center_drop_3")
+                cw_35.give_up("sq_center_drop_4")
+                cw_36.give_up("sq_center_drop_5")
+                cw_37.give_up("sq_center_drop_6")
+                cw_38.give_up("sq_center_tower_1")
+                cw_39.give_up("sq_center_tower_2")
+                cw_40.give_up("sq_center_tower_3")
+                cw_41.give_up("sq_center_tower_4")
+                cw_42.give_up("sq_center_tower_5")
+                cw_43.give_up("sq_center_tower_6")
+                cw_44.give_up("sq_tower_melee")
+                cw_45.give_up("sq_clearing_melee")
+                cw_47.give_up("sq_left_drop_1")
+                cw_48.give_up("sq_left_drop_2")
+                cw_49.give_up("sq_left_drop_3")
+                cw_50.give_up("sq_left_drop_4")
+                cw_51.give_up("sq_left_drop_5")
+                cw_52.give_up("sq_left_drop_6")
+                cw_53.give_up("sq_left_tower_1")
+                cw_54.give_up("sq_left_tower_2")
+                cw_55.give_up("sq_left_tower_3")
+                cw_56.give_up("sq_left_tower_4")
+                cw_57.give_up("sq_left_tower_5")
+                cw_58.give_up("sq_left_tower_6")
+                cw_59.give_up("sq_spidertank_1")
+                cw_60.give_up("sq_spidertank_2")
+                cw_61.give_up("sq_spidertank_shanks_1")
+                cw_62.give_up("sq_spidertank_shanks_2")
+                cw_63.give_up("sq_pike_1")
+                cw_64.give_up("sq_pike_2")
+                cw_65.give_up("sq_pike_3")
+                cw_66.give_up("sq_pike_4")
+                cw_67.give_up("sq_skiff_tank_dropper_1")
+                cw_68.give_up("sq_skiff_tank_dropper_2")
+                cw_69.give_up("sq_tower_exploders_1")
+                cw_70.give_up("sq_tower_exploders_2")
+                cw_71.give_up("sq_tower_fodder_1")
+                cw_72.give_up("sq_tower_fodder_2")
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -714,6 +775,8 @@ def idle_after(squads, groups):
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
+        if v >= 0 and v < 180:
+            return 0
         if v >= 0:
             left = left + sq.alive_count()
     for group in groups:
@@ -721,6 +784,8 @@ def idle_after(squads, groups):
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
+            if v >= 0 and v < 180:
+                return 0
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:

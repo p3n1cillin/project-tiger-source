@@ -98,6 +98,70 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_apollo: no squad report from the game yet in this world: waits hold")
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending():
+            if idle_after([first_thrall_squad, second_thrall_squad, encounter_c_primary_squads[0], encounter_c_primary_squads[1], encounter_c_anchor_squads[0], encounter_c_anchor_squads[1], encounter_c_thrall_squads[0], encounter_c_thrall_squads[1], encounter_c_thrall_squads[2], encounter_c_thrall_squads[3]], []) > 0:
+                cw_0.give_up("first_thrall_squad")
+                cw_1.give_up("second_thrall_squad")
+                cw_2.give_up("encounter_c_primary_squads[0]")
+                cw_3.give_up("encounter_c_primary_squads[1]")
+                cw_4.give_up("encounter_c_anchor_squads[0]")
+                cw_5.give_up("encounter_c_anchor_squads[1]")
+                cw_6.give_up("encounter_c_thrall_squads[0]")
+                cw_7.give_up("encounter_c_thrall_squads[1]")
+                cw_8.give_up("encounter_c_thrall_squads[2]")
+                cw_9.give_up("encounter_c_thrall_squads[3]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == first_thrall_squad:
+        return cw_0.still_for()
+    if sq == second_thrall_squad:
+        return cw_1.still_for()
+    if sq == encounter_c_primary_squads[0]:
+        return cw_2.still_for()
+    if sq == encounter_c_primary_squads[1]:
+        return cw_3.still_for()
+    if sq == encounter_c_anchor_squads[0]:
+        return cw_4.still_for()
+    if sq == encounter_c_anchor_squads[1]:
+        return cw_5.still_for()
+    if sq == encounter_c_thrall_squads[0]:
+        return cw_6.still_for()
+    if sq == encounter_c_thrall_squads[1]:
+        return cw_7.still_for()
+    if sq == encounter_c_thrall_squads[2]:
+        return cw_8.still_for()
+    if sq == encounter_c_thrall_squads[3]:
+        return cw_9.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0 and v < 180:
+            return 0
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0 and v < 180:
+                return 0
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:
