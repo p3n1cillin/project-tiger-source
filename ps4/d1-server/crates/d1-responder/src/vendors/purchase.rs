@@ -16,7 +16,7 @@
 //! 1. the sale exists, and the vendor is not a package or preview (`inhibitBuying`): NotAvailable;
 //! 2. the vendor offers it now ([`super::rotation`]; Xûr off his weekend): OutsidePurchaseWindow;
 //! 3. the sale's `requiredLevel` (manifest) against the character's level: NoProgression. Not for a
-//!    sale that collects something already earned ([`claim`]);
+//!    sale that collects something already earned ([`short_of_level`], which 904 shares);
 //! 4. one at a time: a bounty already held (UniquenessViolation), a cosmetic already owned
 //!    (AlreadyOwned; Eva's emblem said "Can only hold one at a time", run sense69);
 //! 5. Armsday's order and delivery rules;
@@ -29,6 +29,8 @@
 
 use super::{armsday, cryptarch, refuse, rotation, Clock, Kind, Market, Refusal, Status};
 use crate::store::{self, CharacterId, Item, Owner, PlayerStore, Receipt};
+use crate::tables::Tables;
+use crate::vendor::Sale;
 
 /// Cosmetic buckets where an instanced item is held once (ships, vehicles, emblems, shaders,
 /// emotes, horns). Observed for emblems (sense69); the rest follow the same collection rule (LIKELY).
@@ -37,11 +39,21 @@ const HOLD_ONE: &[u8] = &[0x0c, 0x0d, 0x19, 0x1b, 0x1c, 0x1e];
 /// The bucket of mission items (`BUCKET_MISSION`).
 const MISSION: u8 = 0x0f;
 
-/// A sale that hands over something already earned, which no level may hold back: a mission reward
-/// priced in its mission item (the first special and heavy weapons open their slots this way), or an
-/// Armsday delivery priced in the order (orders open at level 30, deliveries say 40).
-fn claim(title: &str, costs: &[(u16, u32, u8)]) -> bool {
-    title == armsday::ARMSDAY_DELIVERY || costs.iter().any(|c| c.2 == MISSION && c.1 > 0)
+/// The level `sale` asks for, when a character of `level` is short of it. Nothing already earned is
+/// held back by a level:
+/// - a price in a mission item (the first special and heavy weapons open their slots this way) or in
+///   a bounty-slot item (exotic bounties);
+/// - a test weapon handed in for a temporary reward;
+/// - an Armsday delivery (orders open at level 30, deliveries say 40);
+/// - a free sale in a category hidden from purchase (rank, quest, event and loyalty rewards).
+pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, level: u32) -> Option<u32> {
+    let r = t.rules.get(&(vendor, sale))?;
+    let pays = |f: &dyn Fn(u8) -> bool| sold.costs.iter().any(|c| c.1 > 0 && f(c.2));
+    let claim = t.category_title(vendor, sale) == armsday::ARMSDAY_DELIVERY
+        || pays(&|b| b == MISSION || b == store::BOUNTIES)
+        || (sold.bucket == store::TEMPORARY && pays(&|b| (0x02..=0x04).contains(&b)))
+        || (!pays(&|_| true) && t.categories.get(&(vendor, r.category)).is_some_and(|c| c.hide));
+    (r.required_level > level && !claim).then_some(r.required_level)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,16 +119,14 @@ fn buy_with_quantity<S: PlayerStore + Clone>(s: &mut S, m: &Market, chr: Charact
         let st = if m.kind(vendor) == Kind::Xur { Status::OutsidePurchaseWindow } else { Status::NotAvailable };
         return refuse(st, format!("vendor {vendor} does not offer sale {sale} this period"));
     }
-    let title = m.t.category_title(vendor, sale).to_string();
     let rule = m.t.rules.get(&(vendor, sale)).copied();
-    if let Some(r) = rule {
-        if r.required_level > c.level && !claim(&title, &sold.costs) {
-            return refuse(Status::NoProgression, format!("sale {vendor}.{sale} requires level {} (the character is {})", r.required_level, c.level));
-        }
+    if let Some(need) = short_of_level(m.t, vendor, sale, &sold, c.level) {
+        return refuse(Status::NoProgression, format!("sale {vendor}.{sale} requires level {need} (the character is {})", c.level));
     }
     if m.t.decode_sales.contains_key(&(vendor, sale)) {
         return cryptarch::decode(s, m, chr, vendor, sale, &sold);
     }
+    let title = m.t.category_title(vendor, sale).to_string();
     let mut work = s.clone();
     if m.kind(vendor) == Kind::Gunsmith {
         armsday::check(&work, m, chr, vendor, sale, &title, clock)?;
@@ -485,29 +495,31 @@ mod tests {
     fn every_sale_level_against_level_1_and_40() {
         let m = market();
         let t = crate::tables::tables();
-        let short = |level: u32, v: u8, k: u16| {
-            let mut s = rich();
-            s.characters[0].level = level;
-            buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).is_err_and(|e| e.why.contains("requires level"))
-        };
-        let (mut refused, mut claims) = (0, 0);
+        let (mut refused, mut claims, mut slot_priced) = (0, 0, 0);
         for (&(v, k), r) in t.rules.iter().filter(|(_, r)| (2..=40).contains(&r.required_level)) {
             let Some(sold) = m.sales.get(&(v, k)) else { continue };
-            if m.vendor(v).is_some_and(|x| x.inhibit_buying) {
-                continue;
-            }
-            assert!(!short(40, v, k), "{v}.{k}");
-            if claim(t.category_title(v, k), &sold.costs) {
-                assert!(!short(1, v, k), "{v}.{k} is a claim");
+            assert_eq!(short_of_level(t, v, k, sold, 40), None, "{v}.{k}");
+            let free = sold.costs.iter().all(|c| c.1 == 0);
+            if short_of_level(t, v, k, sold, 1).is_none() {
                 claims += 1;
             } else {
-                assert!(short(1, v, k), "{v}.{k}");
                 assert!(!t.decode_sales.contains_key(&(v, k)) && !t.bounties.contains_key(&sold.item), "{v}.{k}");
-                assert!(!sold.costs.iter().any(|c| t.bounties.contains_key(&c.0)), "{v}.{k} hands a bounty in");
+                assert!(!sold.costs.iter().any(|c| t.bounties.contains_key(&c.0) || c.2 == MISSION || c.2 == crate::store::BOUNTIES), "{v}.{k} hands something in");
+                assert!(!(free && t.categories[&(v, r.category)].hide), "{v}.{k} is a reward");
                 refused += 1;
             }
+            if r.required_level == 20 && sold.costs.iter().any(|c| c.2 == crate::store::BOUNTIES) {
+                assert_eq!(short_of_level(t, v, k, sold, 1), None, "{v}.{k}");
+                slot_priced += 1;
+            }
         }
-        assert!(refused > 3000 && claims > 50, "{refused} refused, {claims} claims");
+        assert_eq!(slot_priced, 39);
+        assert!(refused > 3000 && claims > 200, "{refused} refused, {claims} claims");
+        // The buy path refuses by it.
+        let mut s = rich();
+        s.characters[0].level = 1;
+        let e = buy(&mut s, &m, CHR, 42, 149, at(WEDNESDAY), ANY_STOCK).unwrap_err();
+        assert!(e.why.contains("requires level 40"), "{}", e.why);
     }
 
     #[test]

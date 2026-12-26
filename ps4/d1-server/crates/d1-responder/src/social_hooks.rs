@@ -90,7 +90,12 @@ pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMa
     let mut character = served_character();
     character.class = crate::player_store::guardian_class(Some(&profile)).unwrap_or(character.class);
     // The level too: the knob's 40 let every Guardian buy what it was too low for (#1229).
-    character.level = crate::player_store::level_now().unwrap_or(character.level);
+    // A profile with no level entry says nothing about the level (it would read as 1).
+    let level = crate::player_store::current_store().and_then(|m| {
+        let s = m.lock().ok()?;
+        s.chr().summary.as_ref().filter(|m| m.progressions.contains_key(&crate::progression::CHARACTER_LEVEL_INDEX)).map(|m| m.level)
+    });
+    character.level = level.unwrap_or(character.level);
     WireStore { character, account, account_instances, profile, next_soid, side }
 }
 
@@ -349,8 +354,11 @@ mod tests {
         let id = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
         let store: &'static _ = Box::leak(Box::new(Mutex::new(Store::in_memory(id, &Default::default()))));
         TEST_STORE.with(|s| s.set(Some(store)));
-        for (level, status) in [(5, Status::NoProgression), (40, Status::NoFunds)] {
-            store.lock().unwrap().chr_mut().summary = Some(Summary { level, ..Default::default() });
+        let entry = BTreeMap::from([(crate::progression::CHARACTER_LEVEL_INDEX, 0)]);
+        // With no level entry the summary's 1 is not the Guardian's level.
+        let none = (1, BTreeMap::new(), 40, Status::NoFunds);
+        for (stored, progressions, level, status) in [(5, entry.clone(), 5, Status::NoProgression), (40, entry, 40, Status::NoFunds), none] {
+            store.lock().unwrap().chr_mut().summary = Some(Summary { level: stored, progressions, ..Default::default() });
             let mut w = wire_store(Default::default(), Default::default(), vec![0; 0x10000], 1);
             assert_eq!(w.character.level, level);
             let chr = w.character.id;

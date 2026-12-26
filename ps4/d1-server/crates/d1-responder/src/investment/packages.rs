@@ -273,7 +273,12 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
         s.set_attribute(&claimed_key(v.progression), json!(claimed + 1));
         return Ok(format!("{name} package {} (rank {rank}, interaction {a}/{b}): {} [{}]", claimed + 1, given.join(", "), c.rules.join(", ")));
     }
-    // Another Rewards sale: its item.
+    // Any other free sale: its item, at its level (rewards are not held back).
+    if let Some(level) = crate::progression::character_level(&s.profile) {
+        if let Some(need) = crate::vendors::purchase::short_of_level(t, v.index, sale, row, level) {
+            return Err(Refusal::new(Status::NotAvailable, format!("vendor {} sale {sale} requires level {need} (the character is {level})", v.index)));
+        }
+    }
     let what = if row.instanced {
         format!("{:#x}", s.give_instance(row.item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?)
     } else {
@@ -308,6 +313,17 @@ mod tests {
         let what = interact(&mut s, 9, 31, 0, -1, &T).unwrap();
         std::env::remove_var(q::VALUES_KNOB);
         assert_eq!(q::held(&s, 0).map(|h| h.1), Some(2), "{what}");
+    }
+
+/// A free sale from stock is held to its level; a reward hidden from purchase is not.
+    #[test]
+    fn a_free_sale_is_refused_below_its_level_but_a_reward_is_not() {
+        let mut s = snapshot();
+        s.minted = vec![0xD100_0000_0000_0901, 0xD100_0000_0000_0902];
+        crate::progression::set_progress(&mut s.profile, crate::progression::CHARACTER_LEVEL_INDEX, 0).unwrap();
+        let e = interact(&mut s, 42, 0, 0, 149, &T).unwrap_err();
+        assert!(e.why.contains("requires level 40"), "{}", e.why);
+        interact(&mut s, 9, 0, 0, 121, &T).unwrap();
     }
 
     fn dead_orbit() -> Snapshot {
