@@ -308,6 +308,9 @@ def unlock_gate():
     o_gate_intro.set_device_position(1)
 
 def begin_gate():
+    # ours: once more for a slow client, as the recording repeats it (608.4 s). The film dropped the bundle, so it may be
+    # ignored; on a gate that is not there (after a hard wipe) it makes nothing.
+    o_gate_intro.snap_device_position(1)
     open_gate.wake()
     at_spawn_court_turret.wake()
     at_spawn_court_interior.wake()

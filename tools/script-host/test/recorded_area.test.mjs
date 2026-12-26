@@ -88,6 +88,8 @@ it("a listed row the recording moves on from its first pose is ordered later by 
       for (const snap of text.matchAll(/([\w.[\]]+)\.snap_device_position\(([\d.]+)\)/g)) {
         const [, ref, value] = snap;
         if (/(^|\.)o_vex_(network_block|block_network)_a$/.test(ref)) continue;  // a scan takes a conflux down
+        // The Dark Beyond's gate: this snap repeats its open order after the film, it is not the pose the gate is made with
+        if (bundle === 0x43f9e8c0 && ref === "o_gate_intro") continue;
         const others = Object.entries(POSITIONS).filter(([b]) => Number(b) === bundle).flatMap(([, sets]) =>
           Object.entries(sets).filter(([, names]) => names.split(" ").includes(ref)).flatMap(([set]) => set.split(",").map(Number)))
           .filter((p) => p !== Number(value));

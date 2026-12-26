@@ -10,11 +10,11 @@
 # reference's audio sequences are not written). The great gate and its three rune locks stand shut
 # from the start of the phase; as it ends the locks are deleted and the gate is ordered open,
 # right before the film. One run of the live capture shows the gate opening after the film (1.4 s
-# after a report of its first lock): the order gate then film is that run's, ours is earlier
-# because the film moves the party to a slice set without the gate's bundle, and the client then
-# ignores orders to what it already has. The encounter bundle bundle_43f9e8c0 wakes on entering
-# slice 25 (capture); its helipad squads (sq_hp_*) are placed as the first objective starts (ours:
-# the reference does not script them).
+# after a report of its first lock): that run is film, then gate; ours is gate, then film, because
+# the film moves the party to a slice set without the gate's bundle, and the client then ignores
+# orders to what it already has. The encounter bundle bundle_43f9e8c0 wakes on entering slice 25
+# (capture); its helipad squads (sq_hp_*) are placed as the first objective starts (ours: the
+# reference does not script them).
 
 act_moon_m1_launchtubes_objective pf_gen_obj_find_guardian
 nav_point ap_find_guardian

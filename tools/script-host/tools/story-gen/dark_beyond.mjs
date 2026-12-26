@@ -145,7 +145,7 @@ pf_objective_goto.finish()`,
       name: "phase_3_launchtubes",
       region: "launchtubes",
       short: "find the Guardian, the button",
-      comment: `the launch tubes. Two objectives in the order the 56578 reference notes have them: pf_gen_obj_find_guardian (done a second after the party reaches the fallen Guardian, pt_guardian_down) and pf_objective_button_false (the button does nothing; the phase ends seven seconds after the press: a second, then the music's switch, then six more; the reference's audio sequences are not written). The great gate and its three rune locks stand shut from the start of the phase; as it ends the locks are deleted and the gate is ordered open, right before the film. One run of the live capture shows the gate opening after the film (1.4 s after a report of its first lock): the order gate then film is that run's, ours is earlier because the film moves the party to a slice set without the gate's bundle, and the client then ignores orders to what it already has. The encounter bundle ${LT} wakes on entering slice 25 (capture); its helipad squads (sq_hp_*) are placed as the first objective starts (ours: the reference does not script them).`,
+      comment: `the launch tubes. Two objectives in the order the 56578 reference notes have them: pf_gen_obj_find_guardian (done a second after the party reaches the fallen Guardian, pt_guardian_down) and pf_objective_button_false (the button does nothing; the phase ends seven seconds after the press: a second, then the music's switch, then six more; the reference's audio sequences are not written). The great gate and its three rune locks stand shut from the start of the phase; as it ends the locks are deleted and the gate is ordered open, right before the film. One run of the live capture shows the gate opening after the film (1.4 s after a report of its first lock): that run is film, then gate; ours is gate, then film, because the film moves the party to a slice set without the gate's bundle, and the client then ignores orders to what it already has. The encounter bundle ${LT} wakes on entering slice 25 (capture); its helipad squads (sq_hp_*) are placed as the first objective starts (ours: the reference does not script them).`,
       objectives: ["pf_gen_obj_find_guardian", "pf_objective_button_false"],
       trigs: ["pt_guardian_down"],
       instances: [[`${W}_interact`, "pf_placement_button_false"]],
@@ -390,6 +390,9 @@ ${LOCKS.map((n) => `    ${n}.delete_object()`).join("\n")}
     o_gate_intro.set_device_position(1)
 
 def begin_gate():
+    # ours: once more for a slow client, as the recording repeats it (608.4 s). The film dropped the bundle, so it may be
+    # ignored; on a gate that is not there (after a hard wipe) it makes nothing.
+    o_gate_intro.snap_device_position(1)
     open_gate.wake()
 ${COURT.map(([pt]) => `    at_${pt.slice(3)}.wake()`).join("\n")}
 
