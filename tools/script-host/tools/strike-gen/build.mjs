@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
 import { clearMarkers, mark } from "./markers.mjs";
+import { flagDecls, flagStartup } from "./player_flags.mjs";
 import { AT_REST } from "./recorded_data.mjs";
 import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, withKit, OUT, Phase, Rows, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
 
@@ -195,10 +196,10 @@ ${spec.phases.map((p) => `@phase("${p.name}", ${rg(p.region)})`).join("\n")}
 
 ${spec.phases.map((p, i) => `${spec.world}_mission${i + 1} ${p.name}`).join("\n")}
 
-${spec.rootDoors ? `# doors of the activity's own bundle that no phase holds (stand-in: opened at the start, never shut)\n${spec.rootDoors.map((d) => `object ${d}`).join("\n")}\n\n` : ""}@startup()
+${spec.rootDoors ? `# doors of the activity's own bundle that no phase holds (stand-in: opened at the start, never shut)\n${spec.rootDoors.map((d) => `object ${d}`).join("\n")}\n\n` : ""}${flagDecls(spec.world)}@startup()
 script ss_${spec.world}():
     print("script startup")
-${(spec.rootDoors ?? []).map((d) => `    ${d}.create()\n    ${d}.set_device_position(1)\n`).join("")}    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+${flagStartup(spec.world)}${(spec.rootDoors ?? []).map((d) => `    ${d}.create()\n    ${d}.set_device_position(1)\n`).join("")}    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 `;
   write(path.join(root, `${spec.world}.es`), rootText);
   return stats;
