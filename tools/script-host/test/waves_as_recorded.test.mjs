@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { applyRows, applyWaves, locate, mostStanding, parse, rows, scriptDir } from "../tools/strike-gen/waves.mjs";
+import { applyRows, applyWaves, locate, mostStanding, parse, rows, scriptDir, spacing } from "../tools/strike-gen/waves.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
@@ -36,6 +36,8 @@ const LEFT = new Set([
   "arena: the recording is of another level",
   "arena: a squad is used in an earlier round, its recorded birth is that one",
   "raid scripts changed on another branch", // moon_raid_1, raid_promise
+  "the recording does not show the group's arrival", // no time to follow
+  "the recording shows another order or time than together",
 ]);
 
 const read = (file) => readFileSync(file, "utf8").replace(/\r\n/g, "\n");
@@ -94,7 +96,7 @@ describe("waves arrive when the original sent them", () => {
     for (const f of readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => f.endsWith(".es"))) {
       for (const b of parse(read(join(SCRIPTS, f))).blocks) {
         (b.items ?? []).forEach((it, i) => {
-          if (it.kind === "eased" && !b.items.slice(i + 1).some((w) => w.kind === "wait" && it.squads.every((s) => w.squads.includes(s)))) bad.push(`${f} ${b.head.at(-1)}`);
+          if (it.kind === "eased" && !it.squads.every((s) => b.items.slice(i + 1).some((w) => w.kind === "wait" && w.squads.includes(s)))) bad.push(`${f} ${b.head.at(-1)}`);
         });
       }
     }
@@ -129,6 +131,54 @@ script sc_fight():
     sq_b.set_task("0x1")
     sq_b.place()
     sleep_until(group_dead([sq_a]))`), out);
+  });
+
+  it("a placement crosses kill waits in a row on the earlier group only", () => {
+    const text = (second) => `def place_group(squads):
+    pass
+
+script sc_fight():
+    place_group([sq_a])
+    place_group([sq_b])
+    sleep_until(group_dead([sq_a]))
+    sleep_until(group_dead([${second}]))
+    place_group([sq_c])
+    sleep_until(group_dead([sq_c]))`;
+    const row = [{ later: "sq_c", earlier: ["sq_a", "sq_b"], how: "together", seconds: 0, left: "" }];
+    const out = applyRows(text("sq_b"), row).text;
+    assert.ok(out.includes("    place_group([sq_c])\n    sleep_until(group_dead([sq_a]))"), out);
+    // a wait on another group is a step: nothing moves
+    assert.equal(applyRows(text("sq_other"), row).text, text("sq_other"));
+  });
+
+  it("a row recorded arriving one after the other has that spacing in front of it", () => {
+    const bad = placed.filter(({ r, items }) => r.how === "together" && r.seconds && items).flatMap(({ r, name, items }) => {
+      const p = items.findIndex((it) => it.kind === "place" && it.squads.includes(r.later));
+      const n = spacing(items, r.earlier, p);
+      return n >= r.seconds ? [] : [`${name}: ${n} s of ${r.seconds}`];
+    });
+    assert.deepEqual(bad, []);
+  });
+
+  it("every spacing the step wrote belongs to a followed row", () => {
+    const bad = [];
+    for (const f of readdirSync(SCRIPTS, { recursive: true }).map(String).filter((f) => f.endsWith(".es"))) {
+      for (const b of parsed(join(SCRIPTS, f)).blocks) {
+        (b.items ?? []).forEach((it, i) => {
+          if (it.gap && !placed.some(({ r, items }) => items === b.items && r.how === "together" && r.seconds >= it.gap && items.slice(i).some((x) => x.kind === "place" && x.squads.includes(r.later)))) bad.push(`${f}: ${it.gap}`);
+        });
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+
+  it("the Kraken swarm arrives one by one: the dialogue waiting on its 13th squad comes about 12 s in", () => {
+    const { items } = placed.find(({ r }) => r.world === "mission_destroyer" && r.later === "swarm_s13_squad");
+    const at = (squad) => items.findIndex((it) => it.kind === "place" && it.squads.includes(squad));
+    const between = items.slice(at("swarm_s01_squad"), at("swarm_s13_squad"));
+    const sum = between.reduce((n, it) => n + (it.gap ?? 0), 0);
+    assert.ok(sum >= 10 && sum <= 12, `${sum} s`);
+    assert.ok(!between.some((it) => it.kind === "wait"));
   });
 
   it("applying the rows again changes nothing", () => {

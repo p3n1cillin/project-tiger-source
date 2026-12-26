@@ -393,9 +393,10 @@ def begin_clear():
 script sc_clear():
     place_group([sq_fallen01, sq_fallen02])
     place_group([sq_vex01, sq_vex02])
+    place_group([sq_vex_top, sq_vex_snipers])
     sleep_until(group_dead([sq_fallen01, sq_fallen02]))
     sleep_until(group_dead([sq_vex01, sq_vex02]))
-    fight([sq_vex_top, sq_vex_snipers])
+    sleep_until(group_dead([sq_vex_top, sq_vex_snipers]))
     fight([sq_taken01, sq_taken02, sq_taken_top, sq_taken_snipers])
     clear_done = true
 

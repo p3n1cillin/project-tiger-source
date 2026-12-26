@@ -919,7 +919,6 @@ export const AT_REST = {
 export const LEFT_OUT = {
   // whole worlds
   worlds: {
-    raid_epiphany: "King's Fall is written on its own branch",
     moon_raid_1: "Crota's End is being changed on its own branch",
   },
   // kinds of rows, by name
@@ -1080,12 +1079,6 @@ export const ZONE_SITES = [
   ["venus_portal_2_redux", "enc_technogod_portal2_redux", "zones_end", undefined, "", "t_kv_sphere_top t_kv_sphere_mid t_kv_sphere_low t_kv_sphere_bottom", [7, "sleep_until(enc_technogod_portal2_redux.taken_boss_dead())"]],
   ["mission_touchdown", "bundle_9e7d3c02", "begin_core", "ring_of_blood_aod_floor.raise_floor()", "", toggles("ring_of_blood_aod_floor", `remove_fire_debuff ${SAFE}`)],
   ["ambient_hiveship", "bundle_c0b675d3", "sc_recorded", undefined, "", `${toggles("ring_of_blood_aod_floor", `remove_fire_debuff ${SAFE}`)} arena_spawn_override_toggle pit_high_spawn_override_toggle pit_low_spawn_override_toggle`],
-  ["raid_epiphany", "raid_epiphany_ring_of_blood", "sc_hall", undefined, "", toggles("fire_floor", `remove_fire_debuff ${SAFE}`)],
-  ["raid_epiphany", "raid_epiphany_ring_of_blood", "sc_hall", "teleporter_source.create()", "fire_floor.remove_fire_debuff_toggle", toggles("fire_floor", FLOORS)],
-  ["raid_epiphany", 3, "main", "sleep_until(light_deposits >= deposits_needed and dark_deposits >= deposits_needed)", "", under("control_phase", "t_damage_dark t_damage_light")],
-  ["raid_epiphany", "raid_epiphany_control", "begin", undefined, "toggle_apply_dark toggle_apply_light", ""],
-  ["raid_epiphany", "raid_epiphany_control", "reveal_chest", undefined, "", "toggle_apply_dark toggle_apply_light"],
-  ["raid_epiphany", "raid_epiphany_knight_boss", "sc_warpriest", "boss_dead = true", "", "t_phylactery_kill_volume"],
 ];
 
 // A boss's entrance: the one-step command (scripted_sequence) a recording of the original gives him once he is there.
@@ -1105,13 +1098,8 @@ export const ZONE_LEFT_OUT = {
     at("strike_tracker", "t_kv_stairs t_kv_center", 1),
     at("venus_portal_2_redux", "t_kv_sphere_top t_kv_sphere_mid t_kv_sphere_low t_kv_sphere_bottom", 1),
   ].join(" "),
-  "a damage zone, and whether somebody stands in it at that moment is not known": [
-    at("raid_epiphany", under("control_phase", "t_damage_dark t_damage_light"), 1),
-    at("raid_epiphany", "t_phylactery_kill_volume", 1),
-  ].join(" "),
   "a fire floor the party walks on, whose cycle no script of ours runs": [
     at("mission_touchdown", toggles("ring_of_blood_aod_floor", FLOORS), 1),
-    at("raid_epiphany", toggles("fire_floor", FLOORS), 1),
     at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 1),
     at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 0),
   ].join(" "),

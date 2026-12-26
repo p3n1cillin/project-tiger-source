@@ -2122,7 +2122,12 @@ impl Patrols {
             scripts: repo.join("ps4/scripts/56578"),
             ..Self::default()
         };
-        out.runner.push(repo.join("lab/script-runner/sidecar.py").display().to_string());
+        let runner = repo.join("lab/script-runner/sidecar.py");
+        if !runner.is_file() {
+            // Without it a patrol would start, wait for its scripts and give them up, with only its own log to say so.
+            return Err(format!("{} is missing", runner.display()));
+        }
+        out.runner.push(runner.display().to_string());
         for line in text.lines().map(|l| l.split('#').next().unwrap_or("").trim()).filter(|l| !l.is_empty()) {
             let world = line.split_whitespace().nth(1).unwrap_or_default();
             let export = content.map(|d| d.join(format!("{world}.json"))).filter(|p| p.is_file() && p.with_extension("ids.json").is_file());

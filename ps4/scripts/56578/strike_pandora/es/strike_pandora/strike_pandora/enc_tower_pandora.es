@@ -393,6 +393,7 @@ script sc_taken():
     sleep_until(pt_players_advanced.is_triggered())
     place_group([sq_cutter, sq_cutter_1, sq_cutter_2, sq_cutter_3, sq_left, sq_right, sq_left_wizard, sq_right_wizard])
     place_group([sq_left_surge_wizard01])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_right_surge_wizard01])
     sleep_until_timeout(group_dead([sq_cutter, sq_cutter_1, sq_cutter_2, sq_cutter_3, sq_left, sq_right, sq_left_wizard, sq_right_wizard]), 10)  # read from recordings of the original, one observation
     place_group([sq_left_surge_wizard02, sq_right_surge_wizard02])

@@ -330,7 +330,7 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
   `systemd/` (`--out DIR` only renders them). The accounts and groups (`d1relay`, `d1srv`, `d1reports`, `d1relayadmin`)
   are not created by anything here.
 - **A release copy per commit.** `d1-release` assembles `<D1H_RELEASES>/<rev>` (the four binaries, the fixtures,
-  scripts, profiles, the script sidecar, the post-game watcher, orbit's geared profile), flips `current`, and keeps the
+  scripts, profiles, the script sidecar, the patrols' script runner, the post-game watcher, orbit's geared profile), flips `current`, and keeps the
   three newest. Running sets keep the release they started with. The host builds each merged commit, stages it
   (`D1H_RELEASE_STAGE=1`), runs a **canary** (`d1-canary`: the binaries run, the tower environment's activity host listens on
   `127.77.99.2:4110` without a panic, and the scripts of three key activities load), then flips; it watches the next
