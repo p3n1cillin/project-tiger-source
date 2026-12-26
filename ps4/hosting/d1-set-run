@@ -193,7 +193,7 @@ fi
 #   pick-arm.off            see "armed from sign-in" below
 #   pick-orbit.on           a pick by a Guardian who has finished A Guardian Rises starts in orbit instead (above)
 #   new-guardian-orbit.on   an orbit set of a saved Guardian can make a new one, and plain mission1 starts there (above)
-#   mission-gear.on         a store-off pick's shared Guardian wears a full set (below)
+#   mission-gear.off        a store-off pick's shared Guardian wears the tutorial gear only, not a full set (below)
 #   together-new.on         the shared set makes a new Guardian for a player who has none, who plays A Guardian Rises first (#1255)
 # No flag, no store: a tester then plays the fixture Guardian.
 storemode=
@@ -292,6 +292,11 @@ if [[ -n $storemode ]]; then
     log "store: current activity put back to 164 (one-time, the Director needs it)"
   fi
 fi
+# #966: combat Light comes from the gear, so the shared Guardian's is served at Light 385 (the number it already shows).
+if [[ ${pickstoreoff:-} == 1 ]]; then
+  echo D1_SHARED_GEAR_LIGHT=385 > "$RUN/shared-gear.env"
+  merge_env "$RUN/shared-gear.env"
+fi
 # A store-off pick serves a new character with no weapons. Arm it from sign-in with the F53 path: the grant's own tutorial
 # profile (-th) and the Khvostov grant served at sign-in. The activity overlay unsets D1_LOOT_GRANT, so it is put back
 # here. The flag pick-arm.off reverts to the plain -t profile (if -th stops the launch).
@@ -305,10 +310,6 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
     "D1_ROSTER_DIR=$FX/characters/roster-def1200-helm-saint14" > "$RUN/pick-arm.env"
   merge_env "$RUN/pick-arm.env"
   log "pick $D1R_ACTIVITY: armed from sign-in (profile-tutorial-th + Khvostov grant 0x827dbaf0 at sign-in + after-pickup roster)"
-  # #966 mission-gear.on (dev keys: mission-gear-lab.on): the shared Guardian wears a full set (special, heavy, artifact besides the Khvostov, armour, class
-  # item and Ghost), at the tutorial fixtures' Light (385; the set itself sums to 207, too weak for late missions). The same
-  # tutorial progress flags, so the client still auto-launches 164 (tools/ps4_setup/d1-mission-gear.py builds the fixtures).
-  # A release without them keeps the tutorial Guardian.
   # Per-tester pick extras (an ability stopgap): lines in <flags>/pick-arm-extra.env are added to pick-arm.env for testers
   # listed (one id per line) in <flags>/pick-arm-extra.testers. Empty or absent: nothing.
   if [[ -s $D1H_FLAGS_DIR/pick-arm-extra.env && -s $D1H_FLAGS_DIR/pick-arm-extra.testers ]] \
@@ -317,7 +318,11 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
     merge_env "$RUN/pick-arm-extra.env"
     log "pick $D1R_ACTIVITY: pick extras for $D1R_TESTER ($(cut -d= -f1 "$RUN/pick-arm-extra.env" | paste -sd,))"
   fi
-  if d1h_flag_lab mission-gear; then
+  # #966: the shared Guardian wears a full set (special, heavy, artifact besides the Khvostov, armour, class item and
+  # Ghost), so every Light slot is filled. The same tutorial progress flags, so the client still auto-launches 164
+  # (tools/ps4_setup/d1-mission-gear.py builds the fixtures). mission-gear.off, or a release without them, keeps the
+  # tutorial gear.
+  if ! d1h_flag mission-gear.off; then
     if [[ -f $FX/characters/grants/profile-mission-gear-th.bin && -d $FX/characters/inventory-mission-gear && -d $FX/characters/roster-mission-gear ]]; then
       printf '%s\n' "D1_PROFILE_FILE=$FX/characters/grants/profile-mission-gear-th.bin" \
         "D1_LOOT_GRANT=0x827dbaf0=0xd100000000000401:$FX/characters/grants/khvostov-3598.bin|$FX/characters/grants/profile-mission-gear-th.bin" \
@@ -327,7 +332,7 @@ if [[ ${pickstoreoff:-} == 1 ]] && ! d1h_flag pick-arm.off; then
       merge_env "$RUN/mission-gear.env"
       log "pick $D1R_ACTIVITY: mission gear (full set)"
     else
-      log "pick $D1R_ACTIVITY: mission-gear.on is set but this release has no mission-gear fixtures; tutorial Guardian"
+      log "pick $D1R_ACTIVITY: this release has no mission-gear fixtures; tutorial Guardian"
     fi
   fi
 fi

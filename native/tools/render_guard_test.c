@@ -69,6 +69,15 @@ int main(void) {
     assert(!setenv("D1_HITCH_HALT", "1", 1));
     assert(hitch_halt() == 1 && code[0x92A876] == 0x84);
     assert(!unsetenv("D1_HITCH_HALT"));
+    // Orders reach a device that is not active, only where all eleven sites have the known bytes.
+    assert(!mprotect(code + 0x5D1000, 3 * 4096, PROT_READ | PROT_WRITE));
+    assert(!mprotect(code + 0x404000, 4096, PROT_READ | PROT_WRITE));
+    assert(!setenv("D1_DEVICE_ORDERS_ALL", "0", 1));
+    assert(device_skip() == 1 && code[0x5D18C4] == 0x73);
+    assert(!unsetenv("D1_DEVICE_ORDERS_ALL"));
+    code[0x5D33D0] ^= 1;  // the last site's displacement
+    assert(device_skip() == -1 && code[0x5D18C4] == 0x73);
+    code[0x5D33D0] ^= 1;
     assert(!setenv("D1_CRASH_GUARDS", "0", 1));
     d1_guards_install();
     assert(!g_counts && code[0x833411] == original);
@@ -76,6 +85,12 @@ int main(void) {
     d1_guards_install();
     assert(g_counts && code[0x833411] == 0xE9);
     assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
+    static const struct { u32 site; int n; } door[] = {{0x5D18C4, 2}, {0x5D1924, 2}, {0x5D1984, 2}, {0x5D2CA6, 6}, {0x5D2E48, 2}, {0x5D2F4B, 6},
+        {0x5D3DBA, 2}, {0x5D3E4A, 2}, {0x5D3EDA, 2}, {0x404178, 6}, {0x5D33CE, 6}};
+    for (int i = 0; i < 11; i++) {
+        for (int k = 0; k < door[i].n; k++) assert(code[door[i].site + k] == 0x90);
+        assert(code[door[i].site + door[i].n] != 0x90);
+    }
     // the render guards: every site's bytes are the real executable's
     assert(code[0x935322] == 0xE9 && code[0x935341] == 0xE9 && code[0x7D6AA6] == 0xE9 && code[0x3458D3] == 0xE9);
     u64 rax = 1;

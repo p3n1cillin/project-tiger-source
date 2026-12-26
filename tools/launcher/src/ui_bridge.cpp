@@ -434,6 +434,7 @@ std::string encodeServersMessage(const ServersSnapshot& s) {
     payload["keySaved"] = Json::boolean(s.keySaved);
     payload["guardian"] = Json::string(accountNameOk(s.guardian) ? s.guardian : std::string());
     payload["renameWhy"] = Json::string(sanitizeBridgeText(s.renameWhy));
+    payload["resetWhy"] = Json::string(sanitizeBridgeText(s.resetWhy));
     payload["notice"] = Json::string(sanitizeBridgeText(s.notice));
     payload["error"] = Json::string(sanitizeBridgeText(s.error));
     Json msg = Json::object();
@@ -752,6 +753,13 @@ BridgeAction parseClientAction(std::string_view jsonText) {
             act.error = "settings/start-over requires payload.confirmed";
             return act;
         }
+        const Json* server = payload->find("server");
+        const std::string to = server && server->isString() ? server->asString() : "";
+        if (to != "this-pc" && to != "ours" && to != "test") {
+            act.error = "settings/start-over requires payload.server of this-pc, ours or test";
+            return act;
+        }
+        act.server = to;
         act.type = ActionType::StartOver;
         return act;
     }

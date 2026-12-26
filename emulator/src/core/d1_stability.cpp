@@ -95,8 +95,19 @@
 //                            its own thread and no job is left to finish late. The record is
 //                            still marked for the drain (0x4D15C3), which reads it as before.
 //                            Set 0 to keep the background jobs.
+//   D1_DEVICE_ORDERS_ALL=0   default on for 56578: an order to a device group, to one device or
+//                            object, a device's whole state and the check for a door that opens
+//                            for who comes near all leave out a device whose bit in the
+//                            active-entity table [0x267FE58] is clear (`bt ecx,eax; jae`). Doors
+//                            of the map have that bit clear on our hosts, from the start (the
+//                            Exclusion Zone) or after the area is loaded again (The Coming War),
+//                            and stayed shut; what turns it on in the original is not known. The
+//                            eleven jumps become nops. Nothing moves that is not ordered or
+//                            walked up to. The first setup (0x5D11D2) is left as it is. Set 0 to
+//                            keep the skips.
 // Unset D1_HITCH_HALT: no hitch detour; the game halts as on the console.
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <chrono>
@@ -213,6 +224,27 @@ constexpr std::array<u8, 6> CastOutNext = {0x74, 0x05,        // je +5 (skips th
                                            0x8B, 0x4D, 0xDC,  // mov ecx,[rbp-0x24]
                                            0x89};             // mov [rax],ecx
 constexpr u64 CastOutOffset = 0x16C;
+// `bt ecx,eax; jae` = "this device is not active: leave the order out"
+struct DeviceSkip {
+    u64 site;
+    u8 size;
+    std::array<u8, 6> jump;
+};
+constexpr std::array<u8, 3> DeviceSkipTest = {0x0F, 0xA3, 0xC1};
+constexpr std::array<DeviceSkip, 11> DeviceSkips = {{
+    {0x5D18C4, 2, {0x73, 0x26}}, // device groups: position, power, lock
+    {0x5D1924, 2, {0x73, 0x26}},
+    {0x5D1984, 2, {0x73, 0x26}},
+    {0x5D2CA6, 6, {0x0F, 0x83, 0x0C, 0x01, 0x00, 0x00}}, // doors that open for who comes near
+    {0x5D2E48, 2, {0x73, 0x4B}},
+    {0x5D2F4B, 6, {0x0F, 0x83, 0x21, 0x01, 0x00, 0x00}},
+    {0x5D3DBA, 2, {0x73, 0x39}}, // one device: position, power, lock
+    {0x5D3E4A, 2, {0x73, 0x39}},
+    {0x5D3EDA, 2, {0x73, 0x39}},
+    {0x404178, 6, {0x0F, 0x83, 0x8B, 0x00, 0x00, 0x00}}, // an object's own order
+    {0x5D33CE, 6, {0x0F, 0x83, 0x6C, 0x01, 0x00, 0x00}}, // a device's whole state
+}};
+
 constexpr u64 GroundCastSite = 0x4D14FD;
 constexpr std::array<u8, 7> GroundCastSpan = {0x80, 0xBD, 0x87, 0xF9, 0xFF, 0xFF, 0x00};
 constexpr std::array<u8, 2> GroundCastNext = {0x74, 0x17}; // je 0x4D151D (the job)
@@ -735,6 +767,25 @@ void Install() {
         } else {
             LOG_INFO(Core, "D1 cast-out guard: out pointers other than context+0x16c at "
                            "eboot+0x20f34f skip the store");
+        }
+    }
+    const char* dv = std::getenv("D1_DEVICE_ORDERS_ALL");
+    if (dv == nullptr || std::strcmp(dv, "0") != 0) {
+        const auto found = [](const DeviceSkip& s) {
+            const auto* code = reinterpret_cast<const u8*>(MemoryPatcher::g_eboot_address + s.site);
+            return std::memcmp(code - DeviceSkipTest.size(), DeviceSkipTest.data(),
+                               DeviceSkipTest.size()) == 0 &&
+                   std::memcmp(code, s.jump.data(), s.size) == 0;
+        };
+        if (!std::all_of(DeviceSkips.begin(), DeviceSkips.end(), found)) {
+            LOG_ERROR(Core, "D1 device orders: a 56578 site (eboot+0x5d18c4 and ten more) was not "
+                            "found; left alone");
+        } else {
+            for (const DeviceSkip& s : DeviceSkips) {
+                std::memset(reinterpret_cast<void*>(MemoryPatcher::g_eboot_address + s.site), 0x90,
+                            s.size);
+            }
+            LOG_INFO(Core, "D1 device orders: a door that is not active gets its order too");
         }
     }
     const char* gc = std::getenv("D1_GROUND_CAST_INLINE");

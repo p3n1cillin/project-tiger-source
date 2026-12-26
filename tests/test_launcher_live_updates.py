@@ -321,7 +321,7 @@ class AllowList(unittest.TestCase):
         text = self.ALLOW.read_text(encoding="utf-8")
         names = L.parse_allow_list(text)
         self.assertGreaterEqual(len(names), 8)
-        for must in ("D1_GROUND_CAST_INLINE", "D1_CAST_OUT_GUARD", "D1_STALE_NODE_GUARD", "D1_HANDLE_UNHOOK_GUARD"):
+        for must in ("D1_GROUND_CAST_INLINE", "D1_CAST_OUT_GUARD", "D1_STALE_NODE_GUARD", "D1_HANDLE_UNHOOK_GUARD", "D1_DEVICE_ORDERS_ALL"):
             self.assertIn(must, names)
         lines = [ln for ln in text.splitlines() if ln.strip() and not ln.startswith("#")]
         self.assertEqual(len(lines), len(names))                   # every name line parsed, none ignored
