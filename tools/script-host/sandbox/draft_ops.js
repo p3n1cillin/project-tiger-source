@@ -216,6 +216,58 @@ export const moveItemTo = (draft, id, to, index) => change(draft, (d) => {
   target.step.items.splice(index ?? target.step.items.length, 0, moved);
 });
 
+// ---- Placements in an encounter script ---------------------------------------------------------------------------
+// draft.encounters holds the body lines of the encounter blocks that were changed: [{ unit, block, lines }].
+
+export const setBlock = (draft, unit, block, lines) => change(draft, (d) => {
+  d.encounters = [...(d.encounters ?? []).filter((e) => e.unit !== unit || e.block !== block), { unit, block, lines }];
+});
+
+const indentOf = (line) => /^\s*/.exec(line)[0];
+const LIST = /\[((?:[^[\]]|\[[^[\]]*\])*)\]/g; // a list, whose entries may be indexed
+const entries = (inner) => inner.split(",").map((x) => x.trim()).filter(Boolean);
+
+// `name` no longer placed by line `i`: taken out of its list, or the line goes.
+export function removePlacement(lines, i, name) {
+  const out = [...lines];
+  let listed = false;
+  const without = out[i].replace(LIST, (whole, inner) => {
+    const all = entries(inner);
+    const at = listed ? -1 : all.indexOf(name);
+    if (at < 0) return whole;
+    listed = true;
+    all.splice(at, 1);
+    return `[${all.join(", ")}]`;
+  });
+  if (listed) out[i] = without;
+  else {
+    // a block must keep a statement
+    const prev = out.slice(0, i).findLast((l) => l.trim() && !l.trim().startsWith("#"));
+    const next = out.slice(i + 1).find((l) => l.trim() && !l.trim().startsWith("#"));
+    const width = indentOf(out[i]).length;
+    const alone = (!prev || indentOf(prev).length < width) && (!next || indentOf(next).length < width);
+    out.splice(i, 1, ...(alone ? [`${indentOf(out[i])}pass`] : []));
+  }
+  return out;
+}
+
+// `name` placed where line `i` is: into that line's list of the same sort (single groups, or arrays of them), else as a
+// line of its own after it.
+export function addPlacement(lines, i, name, { array = false, verb = "place" } = {}, arrays = []) {
+  const out = [...lines];
+  const lists = verb === "place" ? [...out[i].matchAll(LIST)] : [];
+  const sort = (x) => arrays.includes(x);
+  const target = lists.find((m) => entries(m[1]).length && sort(entries(m[1])[0]) === array) ?? (lists[array ? 1 : 0] && !entries(lists[array ? 1 : 0][1]).length ? lists[array ? 1 : 0] : undefined);
+  if (target) {
+    const to = `[${[...entries(target[1]), name].join(", ")}]`;
+    out[i] = out[i].slice(0, target.index) + to + out[i].slice(target.index + target[0].length);
+    return out;
+  }
+  if (array) throw new Error("a set of groups is added to a call that already places sets");
+  out.splice(i + 1, 0, `${indentOf(out[i])}${out[i].trimEnd().endsWith(":") ? "    " : ""}${name}.${verb}()`);
+  return out;
+}
+
 export const rename = (draft, id, title) => change(draft, (d) => {
   locate(d, id).step.title = String(title).slice(0, 60);
 });

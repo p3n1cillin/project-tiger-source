@@ -137,6 +137,12 @@ node tools/script-host/tools/sandbox.mjs --world <world> --auto --json
 
 It prints one line per finding and a summary. `--from N` starts at step N, `--limit S` stops after S simulated seconds.
 
+**Groups an encounter script places** show under the step that starts the encounter, line by line: take a group out,
+move it to another line, or place one there. A step's own items move to another step of its phase with **move to step**.
+**Check my change** runs the check on the world's own mission and on your draft and lists only what your change brought
+(it takes as long as two checks). **Export patch** saves the change as a patch against the world's scripts, with a
+summary in words, to send to whoever writes the mission's generator.
+
 **The same from the command line**, on a draft of your own, with undo, and the change as a patch against the world's
 scripts for whoever writes their generator (a generated script edited by hand is overwritten):
 

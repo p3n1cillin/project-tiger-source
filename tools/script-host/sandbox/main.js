@@ -4,7 +4,7 @@ import { $, act, api, app, el, place, say } from "./common.js";
 import { plain } from "./draft_ops.js";
 import { initList, refreshList, drawList, showRow } from "./list.js";
 import * as map2d from "./map2d.js";
-import { dropRow, editor, markRunning, openMission, render, renderInspector, takeApart, undo } from "./strip.js";
+import { checkChange, exportPatch, dropRow, editor, markRunning, openMission, render, renderInspector, takeApart, undo } from "./strip.js";
 import { createView3d } from "./view3d.js";
 
 const view3d = createView3d($("view3d"), { drop: (key) => dropRow(key) });
@@ -372,6 +372,8 @@ $("export").onclick = async () => {
   const answer = await api("/api/export", { draft: editor.mission.draft.name });
   if (answer) window.alert(`Exported as the mod "${answer.mod}" to\n${answer.folder}`);
 };
+$("checkchange").onclick = () => checkChange();
+$("exportpatch").onclick = () => exportPatch();
 $("undo").onclick = () => undo();
 $("redo").onclick = () => undo(true);
 document.addEventListener("keydown", (e) => {

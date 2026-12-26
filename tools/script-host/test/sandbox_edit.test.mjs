@@ -7,9 +7,11 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { addItem, addStep, allSteps, moveItemTo, removeItem } from "../sandbox/draft_ops.js";
-import { editDraft, outline, patch, undoDraft, unified } from "../src/sandbox_edit.mjs";
-import { changedFiles, loadDraft, readWorld, saveDraft, takeApart } from "../src/sandbox_mission.mjs";
+import { addItem, addPlacement, addStep, allSteps, moveItemTo, removeItem, removePlacement, setBlock } from "../sandbox/draft_ops.js";
+import { editDraft, newProblems, outline, patch, undoDraft, unified } from "../src/sandbox_edit.mjs";
+import {
+  changedFiles, encounterLines, linesOfBlock, loadDraft, placeable, placements, readWorld, saveDraft, takeApart, threadsOf,
+} from "../src/sandbox_mission.mjs";
 import { CLI, SCRIPTS } from "../tools/sandbox-cli.mjs";
 
 const lines = (text) => text.replace(/\r/g, "").replace(/\n$/, "").split("\n");
@@ -73,6 +75,69 @@ describe("sandbox edits", () => {
     }
     assert.ok(worlds.length > 90 && patched > 90 && placing > 20, `${patched} patched, ${placing} placing, of ${worlds.length}`);
     console.log(`${patched} of ${worlds.length} worlds patched; ${placing} place a group or object in a phase itself`);
+  });
+
+  // every encounter block the mission's steps run that places something: [{ unit, block, lines, places }]
+  const threads = (info, draft) => [...new Set(draft.phases.flatMap((p) => p.steps.flatMap((s) => s.items.flatMap((i) => threadsOf(info, p.phase, i.code)))))]
+    .map((key) => {
+      const [unit, block] = key.split("/");
+      const lines = encounterLines(info, draft, unit, block);
+      return { unit, block, lines, places: placements(info.units.get(unit), lines) };
+    });
+
+  it("takes a placement out of an encounter in every world that has one, and the patch gives it", () => {
+    const worlds = readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es")));
+    let found = 0;
+    for (const world of worlds) {
+      const dir = join(SCRIPTS, world);
+      const info = readWorld(dir, world);
+      const whole = takeApart(info, "walk");
+      const [t] = threads(info, whole);
+      if (!t) continue;
+      found++;
+      const at = t.places.findIndex((p) => p.length);
+      const draft = setBlock(whole, t.unit, t.block, removePlacement(t.lines, at, t.places[at][0]));
+      const text = patch(draft, dir);
+      assert.match(text, new RegExp(`\n# ${t.unit}\\.${t.block}: no longer places `), world);
+      const { files } = changedFiles(draft, dir);
+      assert.equal(files.length, 1, world);
+      assert.deepEqual(apply(readFileSync(join(dir, files[0].path), "utf8"), text.slice(text.indexOf("--- a/"))), lines(files[0].text), world);
+    }
+    console.log(`${found} of ${worlds.length} worlds have an encounter a step runs that places something`);
+    assert.ok(found > 60, String(found));
+  });
+
+  it("adds, moves and removes a placement inside an encounter, as a patch git applies", () => {
+    const dir = join(SCRIPTS, "strike_vampire");
+    const info = readWorld(dir, "strike_vampire");
+    let draft = takeApart(info, "tt");
+    const t = threads(info, draft).find((x) => x.block === "sc_bay");
+    assert.ok(t, "the bay's encounter");
+    const [first, second] = t.places.flatMap((p, i) => (p.length ? [i] : []));
+    const known = placeable(info.units.get(t.unit));
+    const name = t.places[first][0];
+    let next = removePlacement(t.lines, first, name);
+    next = addPlacement(next, second, name); // into the next fight's list
+    next = addPlacement(next, second, "sq_tank"); // one more group
+    draft = setBlock(draft, t.unit, t.block, next);
+    const after = placements(info.units.get(t.unit), next);
+    assert.ok(known.has("sq_tank") && after[second].includes(name) && after[second].includes("sq_tank") && !after[first].includes(name));
+    const text = patch(draft, dir);
+    assert.match(text, /now also places sq_tank/);
+    assert.doesNotThrow(() => execFileSync("git", ["apply", "--check", "-"], { cwd: join(SCRIPTS, "../../.."), input: text, stdio: ["pipe", "pipe", "pipe"] }));
+    // back as it was: no difference
+    assert.equal(patch(setBlock(draft, t.unit, t.block, linesOfBlock(info.units.get(t.unit), t.block)), dir), "");
+    assert.throws(() => changedFiles(setBlock(draft, t.unit, t.block, ["script other():"]), dir), /encounter lines/);
+    assert.throws(() => changedFiles(setBlock(draft, t.unit, "nothing", []), dir), /not a draft: encounter/);
+  });
+
+  it("keeps a block with a statement, and counts only problems the change brought", () => {
+    assert.deepEqual(removePlacement(["    if x:", "        a.place()", "    b()"], 1, "a"), ["    if x:", "        pass", "    b()"]);
+    assert.deepEqual(removePlacement(["    a.place()", "    b()"], 0, "a"), ["    b()"]);
+    assert.deepEqual(addPlacement(["    fight([], [y])"], 0, "a", {}, ["y"]), ["    fight([a], [y])"]);
+    assert.deepEqual(addPlacement(["    sleep(1)"], 0, "a"), ["    sleep(1)", "    a.place()"]);
+    const stuck = (s) => ({ kind: "stuck", step: "p", text: `nothing moved for ${s} s` });
+    assert.deepEqual(newProblems([stuck(30)], [stuck(45), { kind: "never", text: "sq_2 is only asked about" }]).map((p) => p.kind), ["never"]);
   });
 
   it("moves an item between steps of its phase only, and undoes what is still the last change", () => {

@@ -8,7 +8,7 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { allSteps, describe } from "../sandbox/draft_ops.js";
-import { changedFiles, draftDir, loadDraft, saveDraft, takeApart } from "./sandbox_mission.mjs";
+import { changedFiles, draftDir, linesOfBlock, loadDraft, placements, saveDraft, takeApart } from "./sandbox_mission.mjs";
 
 const KEPT = 100; // edits that can be undone
 
@@ -112,6 +112,21 @@ function summary(draft, info) {
     say("changed", b.filter((item) => JSON.stringify(item) !== JSON.stringify(was.get(item.id))));
     say("moved", b.filter((item) => !stayed.has(item.id)));
   }
+  for (const e of draft.encounters ?? []) {
+    const unit = info.units.get(e.unit);
+    const before = linesOfBlock(unit, e.block);
+    if (before.join("\n") === e.lines.join("\n")) continue;
+    const [was, is] = [before, e.lines].map((lines) => placements(unit, lines).flat());
+    const less = (a, b) => {
+      const left = [...b];
+      return a.filter((x) => !(left.includes(x) && left.splice(left.indexOf(x), 1)));
+    };
+    const [removed, added] = [less(was, is), less(is, was)];
+    const at = `${e.unit}.${e.block}`;
+    if (removed.length) out.push(`${at}: no longer places ${removed.join(", ")}`);
+    if (added.length) out.push(`${at}: now also places ${added.join(", ")}`);
+    if (!removed.length && !added.length) out.push(`${at}: places the same in another order or call`);
+  }
   const order = (d) => d.phases.filter((p) => p.steps.some((s) => !s.off)).map((p) => p.phase).join(", ");
   if (order(draft) !== order(original)) out.push(`phases are now: ${order(draft)}`);
   return out;
@@ -128,6 +143,18 @@ export function patch(draft, worldDir) {
   if (!diffs) return "";
   const head = [`${draft.world}, draft ${draft.name}. Make the change in the mission's generator where it has one: a generated script edited by hand is overwritten.`, ...summary(draft, info)];
   return `${head.map((l) => `# ${l}`).join("\n")}\n${diffs}`;
+}
+
+// The problems of the changed scripts that the world's own do not have. Lines move with an edit and times differ from
+// run to run, so neither tells two problems apart.
+export function newProblems(before, after) {
+  const id = (p) => [p.kind, p.key, p.step, p.text?.replace(/\b\d+(?:\.\d+)? (s|m)\b/g, "# $1")].join("|");
+  const left = before.map(id);
+  return after.filter((p) => {
+    const at = left.indexOf(id(p));
+    if (at >= 0) left.splice(at, 1);
+    return at < 0;
+  });
 }
 
 // One line a step and item, with the ids the other commands take.

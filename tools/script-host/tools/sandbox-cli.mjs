@@ -35,9 +35,9 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 export const SCRIPTS = resolve(HERE, "../../../ps4/scripts/56578");
 export const CLI = fileURLToPath(import.meta.url);
 
-export async function check({ world, maps = mapsDir(), wipe = true }) {
+export async function check({ world, maps = mapsDir(), wipe = true, scripts = join(SCRIPTS, world) }) {
   const { api } = await loadBullshcript();
-  return checkWorld({ world, scripts: join(SCRIPTS, world), api, open: openWorld, maps, wipe });
+  return checkWorld({ world, scripts, api, open: openWorld, maps, wipe });
 }
 
 // How many worlds at once: never none, which would check nothing.
@@ -172,7 +172,7 @@ async function main([command, ...argv]) {
   if (command === "check") {
     const wipe = !argv.includes("--no-wipe");
     if (!world && !argv.includes("--all")) throw new Error("check wants --world W or --all");
-    const result = world ? await check({ world, maps, wipe })
+    const result = world ? await check({ world, maps, wipe, scripts: option(argv, "--scripts") })
       : await checkAll({ maps, wipe, jobs: Number(option(argv, "--jobs") ?? 2), say: (l) => console.error(l) });
     if (!world) {
       // The page's list over all missions reads this file.

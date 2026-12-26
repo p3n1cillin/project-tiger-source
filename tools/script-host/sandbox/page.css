@@ -63,6 +63,8 @@ footer { border-top: 1px solid var(--line); height: 210px; flex: none; }
 #inspect .items li { border-bottom: 1px solid var(--line); padding: 4px 0; overflow-wrap: anywhere; }
 #inspect .what, #inspect .cond, #inspect .bar { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 3px; }
 #inspect .what span { flex: 1 1 100%; }
+#inspect .thread { padding-left: 18px; }
+#inspect .thread code { font-size: 11px; white-space: pre-wrap; }
 #inspect select { max-width: 100%; min-width: 0; }
 #inspect pre { margin: 3px 0; white-space: pre-wrap; font-size: 11px; color: var(--dim); }
 #nomap { flex-basis: 100%; }
