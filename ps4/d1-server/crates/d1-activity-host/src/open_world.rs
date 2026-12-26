@@ -79,19 +79,16 @@ impl Destination {
     }
 
     /// The destination a world belongs to: what the world table says, which covers the story and
-    /// quest worlds whose names carry no planet (`mission_*`, `quest_*`, `strike_*`). A listed
-    /// world of any other content destination (a social space, a cinematic, a Crucible map) has
-    /// none. An unlisted world goes by [`Destination::from_name`].
+    /// quest worlds whose names carry no planet (`mission_*`, `quest_*`, `strike_*`). A world the
+    /// table does not list, or lists under another content folder (`moon_hive_raid1`, a social
+    /// space, a cinematic), goes by [`Destination::from_name`].
     pub fn from_world_name(world: &str) -> Option<Self> {
         Self::resolve(world, WORLD_DESTINATIONS.get())
     }
 
     fn resolve(world: &str, table: Option<&HashMap<String, String>>) -> Option<Self> {
         let w = world.to_ascii_lowercase();
-        match table.and_then(|t| t.get(&w)) {
-            Some(column) => Self::from_column(column),
-            None => Self::from_name(&w),
-        }
+        table.and_then(|t| Self::from_column(t.get(&w)?)).or_else(|| Self::from_name(&w))
     }
 
     /// One value of `worlds.tsv`'s `destination` column.
@@ -550,12 +547,6 @@ mod tests {
             vec![
                 // The name carries `cosmo`; the content is the Plaguelands.
                 ("ambient_cosmo_plaguelands", Destination::Earth, Some(Destination::Plaguelands)),
-                // Crota's End is content destination `moon_hive_raid1`, which has no public lists.
-                ("ambient_moon_hive_raid1", Destination::Moon, None),
-                // A Crucible map is no open-world destination.
-                ("ambient_pvp_venus_hcc", Destination::Venus, None),
-                ("moon_raid_1", Destination::Moon, None),
-                ("pvp_venus_hcc", Destination::Venus, None),
             ]
         );
         for (world, column) in &table {
