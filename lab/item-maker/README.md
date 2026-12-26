@@ -36,8 +36,9 @@ On hosted servers there is no such file, so nothing is changed there.
 ## Another vehicle instead of your sparrow
 
 While you are in a world, **Instead of your sparrow** lists the other vehicles the game has loaded there. Pick one and call your sparrow: it comes in its
-place. Leave its area and your sparrow comes again; go back and the pick counts again. Pick your own sparrow before
-you close the window: Windows ends the program at once, and the vehicle stays in until you open the item maker again or restart the game.
+place. Leave its area and your sparrow comes again; go back and the pick counts again. Closing the item maker (also its
+window) puts your sparrow back. If it could not, pick your own sparrow on the page or restart the game. While any connection to
+a server runs on this PC (`d1-relay`), nothing is written into the game.
 
 The server cannot do this, so the page changes one number in the running game, on this PC only, and no code (`vehicles.py`). It offers only vehicles that are loaded
 at that moment and have the part the game needs to call one, because the game does not check and would crash. Dropships are vehicles to the game too; what lacks a

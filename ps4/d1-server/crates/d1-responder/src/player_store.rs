@@ -3185,9 +3185,43 @@ pub fn is_vehicle_object(object: u16) -> bool {
         if !art_table_loaded() {
             return Default::default();
         }
-        let (Ok(slots), Ok(art)) = (art_slot_cache().lock(), art_cache().lock()) else { return Default::default() };
+        // The art cache first, as `absorb_art_rows` holds it while it takes the other.
+        let (Ok(art), Ok(slots)) = (art_cache().lock(), art_slot_cache().lock()) else { return Default::default() };
         art.iter().filter(|(k, _)| slots.get(&k.0) == Some(&(VEHICLE_ENTRY as u8))).map(|(_, a)| a.1).filter(|o| *o != 0xFFFF).collect()
     }).contains(&object)
+}
+
+/// Every model, dye and weapon stat value the committed item tables hold; all empty without them, so that nothing passes.
+pub fn known_item_numbers() -> &'static crate::custom_items::Known {
+    static T: OnceLock<crate::custom_items::Known> = OnceLock::new();
+    T.get_or_init(|| {
+        let mut known = crate::custom_items::Known::default();
+        if !art_table_loaded() {
+            return known;
+        }
+        for (ch, dye) in item_pairs("item-default-dyes.tsv").into_values().flatten() {
+            if let (Ok(ch), Ok(dye)) = (u8::try_from(ch), u16::try_from(dye)) {
+                known.channels.insert(ch);
+                known.dyes.insert(dye);
+            }
+        }
+        let stats = item_pairs("weapon-base-stats.tsv");
+        // The art cache first, as `absorb_art_rows` holds it while it takes the other.
+        let (Ok(art), Ok(slots)) = (art_cache().lock(), art_slot_cache().lock()) else { return known };
+        known.models = art.values().map(|a| a.0).filter(|m| *m != 0xFFFF).collect();
+        for (content, pairs) in stats {
+            if !slots.get(&content).is_some_and(|s| (6..9).contains(s)) {
+                continue;
+            }
+            for (key, value) in pairs {
+                if let Ok(key) = u8::try_from(key) {
+                    let most = known.stats.entry(key).or_default();
+                    *most = value.max(*most);
+                }
+            }
+        }
+        known
+    })
 }
 
 /// Equipment entry `+0x28`: six `{u8 channel, u8 pad, u16 dye}` (`0x808046BC` = 6 x `0x80801704`).

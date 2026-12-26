@@ -17,9 +17,10 @@
 //!                        "0xd10000000001003b": {"object": 207, "dyes": [[14, 3956]]}}}
 //! ```
 //!
-//! The file is read again when it changes. One that does not read is reported and nothing in it counts.
+//! The file is read again when it changes. One that does not read is reported and nothing in it counts. An item with a model,
+//! dye or weapon stat that the game's own item tables do not have is reported and left out ([`Known`]): other players receive them.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
@@ -61,6 +62,40 @@ pub struct Custom {
     pub options: Vec<(u32, u8)>,
     /// Weapon stat key -> value, over the item's own.
     pub stats: BTreeMap<u8, u32>,
+}
+
+/// The numbers the game's own item tables hold (`player_store::known_item_numbers`).
+#[derive(Debug, Default)]
+pub struct Known {
+    pub models: BTreeSet<u16>,
+    pub channels: BTreeSet<u8>,
+    pub dyes: BTreeSet<u16>,
+    /// Weapon stat key -> the largest value any gun has.
+    pub stats: BTreeMap<u8, u32>,
+}
+
+impl Known {
+    /// What of `c` no item of the game has. Perks are not looked at: no table of the game's perk numbers is committed.
+    fn wrong(&self, c: &Custom) -> Option<String> {
+        if let Some(m) = c.model.filter(|m| !self.models.contains(m)) {
+            return Some(format!("no model {m}"));
+        }
+        if let Some((ch, d)) = c.dyes.iter().find(|(ch, d)| !self.channels.contains(ch) || !self.dyes.contains(d)) {
+            return Some(format!("no dye {d} on channel {ch}"));
+        }
+        let over = c.stats.iter().find(|(k, v)| self.stats.get(k).is_none_or(|most| *v > most));
+        over.map(|(k, v)| format!("no weapon has {v} in stat {k}"))
+    }
+
+    fn keep(&self, items: &mut BTreeMap<u64, Custom>) {
+        items.retain(|id, c| match self.wrong(c) {
+            Some(why) => {
+                tracing::warn!("      ⛔ custom items: {id:#x} is left out: {why}");
+                false
+            }
+            None => true,
+        });
+    }
 }
 
 /// Where the parts of a loadout object lie that depend on which of the two it is.
@@ -145,16 +180,21 @@ fn file(knob: Option<&str>, store: impl Fn() -> Option<PathBuf>) -> Option<PathB
     }
 }
 
-/// Whether `D1_CUSTOM_ITEMS` names a file at all.
+/// The file of `D1_CUSTOM_ITEMS`, there or not.
+fn named() -> Option<PathBuf> {
+    file(std::env::var("D1_CUSTOM_ITEMS").ok().as_deref(), || crate::player_store::Config::from_env().map(|c| c.dir))
+}
+
+/// Whether there is such a file: without one, nothing is done differently.
 pub fn in_use() -> bool {
-    file(std::env::var("D1_CUSTOM_ITEMS").ok().as_deref(), || Some(PathBuf::new())).is_some()
+    named().is_some_and(|p| p.is_file())
 }
 
 /// The items of `D1_CUSTOM_ITEMS` as the file has them now; none when it is not set.
 pub fn current() -> BTreeMap<u64, Custom> {
     type Kept = Option<(PathBuf, Option<(SystemTime, u64)>, BTreeMap<u64, Custom>)>;
     static KEPT: OnceLock<Mutex<Kept>> = OnceLock::new();
-    let Some(path) = file(std::env::var("D1_CUSTOM_ITEMS").ok().as_deref(), || crate::player_store::Config::from_env().map(|c| c.dir)) else {
+    let Some(path) = named() else {
         return BTreeMap::new();
     };
     let stamp = std::fs::metadata(&path).ok().and_then(|m| Some((m.modified().ok()?, m.len())));
@@ -164,10 +204,13 @@ pub fn current() -> BTreeMap<u64, Custom> {
             return items.clone();
         }
     }
-    let items = read(&path).unwrap_or_else(|e| {
+    let mut items = read(&path).unwrap_or_else(|e| {
         tracing::warn!("      ⛔ custom items: {} is not used ({e:#})", path.display());
         BTreeMap::new()
     });
+    if !items.is_empty() {
+        crate::player_store::known_item_numbers().keep(&mut items);
+    }
     *kept = Some((path, stamp, items.clone()));
     items
 }
@@ -419,6 +462,24 @@ mod tests {
     }
 
     #[test]
+    fn a_number_the_game_does_not_have_leaves_the_item_out() {
+        let known = crate::player_store::known_item_numbers();
+        let model = *known.models.iter().next().expect("the committed art table");
+        let (ch, dye) = (*known.channels.iter().next().unwrap(), *known.dyes.iter().next().unwrap());
+        let (&stat, &most) = known.stats.iter().next().unwrap();
+        assert!(!known.models.contains(&0xFFFF) && !known.dyes.contains(&0xFFFF));
+        let text = format!(
+            r#"{{"on": true, "items": {{"0x1": {{"model": {model}, "dyes": [[{ch}, {dye}]], "stats": {{"{stat}": {most}}}}},
+                "0x2": {{"model": 65535}}, "0x3": {{"dyes": [[{ch}, 65535]]}}, "0x4": {{"dyes": [[254, {dye}]]}},
+                "0x5": {{"stats": {{"{stat}": {}}}}}, "0x6": {{"stats": {{"254": 1}}}}}}}}"#,
+            most + 1
+        );
+        let mut items = parse(&text).unwrap();
+        known.keep(&mut items);
+        assert_eq!(items.keys().copied().collect::<Vec<_>>(), [1]);
+    }
+
+    #[test]
     fn the_knob_names_the_file() {
         let store = || Some(PathBuf::from("store"));
         for off in [None, Some(""), Some("0"), Some(" 0 ")] {
@@ -435,10 +496,12 @@ mod tests {
         let path = std::env::temp_dir().join(crate::vendor::unique_name("d1-custom-items"));
         std::env::set_var("D1_CUSTOM_ITEMS", &path);
         assert!(current().is_empty(), "no file yet");
-        std::fs::write(&path, FILE).unwrap();
+        assert!(!in_use(), "the knob alone changes nothing");
+        std::fs::write(&path, r#"{"on": true, "items": {"0x10": {}, "0x20": {}}}"#).unwrap();
+        assert!(in_use());
         assert_eq!(current().len(), 2);
-        std::fs::write(&path, r#"{"on": true, "items": {"0x30": {"model": 9}}}"#).unwrap();
-        assert_eq!(current()[&0x30].model, Some(9));
+        std::fs::write(&path, r#"{"on": true, "items": {"0x30": {"perks": [9]}}}"#).unwrap();
+        assert_eq!(current()[&0x30].perks, [9]);
         std::fs::write(&path, "not json").unwrap();
         assert!(current().is_empty());
         std::env::remove_var("D1_CUSTOM_ITEMS");

@@ -29,6 +29,8 @@ FIRST, PAGES, NONE = 0x80800000, 0x800, 0xFFFFFFFF
 # The sorts somebody has called and seen. Anything else is offered by its number.
 NAMES = {0x821DA34C: 'Pike'}
 ALIKE = 0.8                                     # how much of a sparrow's parts a vehicle has to have
+SERVER = 'Not while you play on a server: another vehicle is for "This PC" only.'
+NO_WAY = 'This copy has no way into the running game, so other vehicles are not possible with it.'
 
 
 def way_in(app):
@@ -134,9 +136,10 @@ class Game:
 class Vehicles:
     """The choice on the page, kept in the game while `may()` says so."""
 
-    def __init__(self, may, attach, file):
-        """`file`: where it notes what it put in and what was there, for a page that was closed with a pick in."""
-        self.may, self.attach, self.file, self.lock = may, attach, file, threading.RLock()
+    def __init__(self, may, attach, file, away):
+        """`file`: where it notes what it put in and what was there, for a page that was closed with a pick in.
+        `away()`: the game plays, or may play, on a server. Asked anew before every write into it."""
+        self.may, self.attach, self.file, self.away, self.lock = may, attach, file, away, threading.RLock()
         self.game, self.wanted, self.here, self.sparrow, self.sparrow_sort, self.put, self.note = None, None, {}, None, None, None, ''
         self.looked, self.allowed, self.asked = -99.0, False, -99.0
 
@@ -148,6 +151,8 @@ class Vehicles:
 
     def choose(self, sort):
         with self.lock:
+            if sort is not None and self.away():
+                raise making.Wrong(SERVER)
             if sort is not None and sort not in self.here:
                 raise making.Wrong('that vehicle is not loaded where you are')
             self.wanted = sort
@@ -175,6 +180,8 @@ class Vehicles:
                 if now - self.looked > 5:
                     self.allowed, self.here, self.looked = self.may(), self.game.vehicles(self.sparrow) if self.sparrow_sort else {}, now
                 self.keep(own)
+            except ImportError:
+                self.lost(NO_WAY)
             except (OSError, struct.error, OverflowError) as e:
                 self.lost(str(e))
 
@@ -211,14 +218,25 @@ class Vehicles:
         elif want != calls:
             if calls == self.put and game.loaded(calls):
                 return                              # another one of the same sort is in and still there
+            if self.write(own, want, note=True):
+                self.put = want
+            else:
+                self.note = SERVER
+
+    def write(self, own, tag, note=False):
+        """The one place that changes the game. Never one that plays on a server."""
+        if self.away():
+            return False
+        if note:
             with open(self.file, 'w', encoding='utf-8') as f:
-                json.dump([game.p.pid, self.sparrow, want], f)
-            game.p.write(own + CALLS, struct.pack('<I', want))
-            self.put = want
+                json.dump([self.game.p.pid, self.sparrow, tag], f)
+        self.game.p.write(own + CALLS, struct.pack('<I', tag))
+        return True
 
     def back(self, own):
         if self.put is not None and self.sparrow is not None and self.game.p.u(own + CALLS, 'I') == self.put:
-            self.game.p.write(own + CALLS, struct.pack('<I', self.sparrow))
+            if not self.write(own, self.sparrow):
+                return                              # still ours: it comes out once that is allowed again
         self.put = None
 
     def lost(self, why):

@@ -7,6 +7,7 @@ library: the Guardian is read, an item given and the server told in the ways the
 import atexit
 import json
 import os
+import signal
 import sys
 import threading
 import time
@@ -29,7 +30,8 @@ class Maker:
         self.im, self.gear, self.perks, self.most, self.stats = im, {}, {}, {}, {}
         self.note, self.ready = 'Starting', False
         self.vehicles = vehicles.Vehicles(lambda: im.responder_running() and making.is_on(im._store_dir()), lambda: vehicles.way_in(im.REPO).attach(),
-                                          os.path.join(im.DATA, 'item-maker-vehicle.json'))
+                                          os.path.join(im.DATA, 'item-maker-vehicle.json'),
+                                          lambda: im.process_running('d1-relay') is not False)  # every hosted session has one
 
     def say(self, text):
         self.note = text
@@ -228,6 +230,27 @@ def end_with(pid, lock, before=lambda: None):
         os._exit(0)
 
 
+ON_CLOSE = []  # Windows calls into it: it has to stay
+
+
+def end_on_close(end):
+    """A closed window or a stop from outside must not leave the vehicle in the game: `end` runs then too. Ctrl+C and a normal
+    end are left to atexit."""
+    if os.name == 'nt':
+        import ctypes
+        from ctypes import wintypes
+
+        def closing(event):
+            if event:  # 0 is Ctrl+C, which Python takes itself
+                end()
+            return False  # and Windows goes on ending the program
+        ON_CLOSE.append(ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.DWORD)(closing))
+        ctypes.windll.kernel32.SetConsoleCtrlHandler(ON_CLOSE[-1], True)
+    else:
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(number, lambda *_: sys.exit(0))  # atexit runs `end`
+
+
 def main():
     im = catalogue.item_manager()
     maker = Maker(im)
@@ -241,6 +264,7 @@ def main():
     threading.Thread(target=maker.start, daemon=True).start()
     threading.Thread(target=maker.vehicles.run, daemon=True).start()
     atexit.register(maker.vehicles.end)
+    end_on_close(maker.vehicles.end)
     print(f'Item maker: http://127.0.0.1:{PORT}  (close this window to stop)', flush=True)
     if '--no-browser' not in sys.argv:
         import webbrowser

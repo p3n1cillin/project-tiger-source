@@ -39,6 +39,9 @@ ps4/fixtures/56578/worlds/*.tsv text eol=lf
 # Not in tester release zips (git archive): lab history, the lab's bots, raw logs and working notes. They stay in the repository.
 lab/history/** export-ignore
 lab/crucible-bots/** export-ignore
+# But the item maker's way into the running game is that one file (lab/item-maker/vehicles.py).
+lab/crucible-bots/bodylab/ -export-ignore
+lab/crucible-bots/bodylab/guest.py -export-ignore
 data/logs/** export-ignore
 notes/** export-ignore
 macos/*.command text eol=lf

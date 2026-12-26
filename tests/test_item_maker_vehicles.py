@@ -1,13 +1,20 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """The item maker's other vehicles (lab/item-maker/vehicles.py): only what is loaded and can be called goes into the Guardian's record, and his sparrow comes back."""
+import ctypes
+import os
+import shutil
+import signal
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'lab' / 'item-maker'))
+import item_maker  # noqa: E402
 import making  # noqa: E402
 import vehicles as v  # noqa: E402
 
@@ -111,10 +118,11 @@ class Memory:
 
 class Vehicles(unittest.TestCase):
     def setUp(self):
-        self.m, self.on = Memory(), True
+        self.m, self.on, self.server = Memory(), True, False
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.v, self.another = (v.Vehicles(lambda: self.on, lambda: (self.m, BASE), str(Path(folder.name) / 'note.json')) for _ in range(2))
+        self.v, self.another = (v.Vehicles(lambda: self.on, lambda: (self.m, BASE), str(Path(folder.name) / 'note.json'),
+                                             lambda: self.server) for _ in range(2))
 
     def again(self):
         self.v.looked = -99.0
@@ -165,6 +173,62 @@ class Vehicles(unittest.TestCase):
         self.assertEqual(self.m.calls(), PIKE)
         self.v.end()
         self.assertEqual(self.m.calls(), SPARROW)
+
+    def test_nothing_is_written_into_a_game_on_a_server(self):
+        self.v.round()
+        self.server = True
+        with self.assertRaisesRegex(making.Wrong, 'server'):
+            self.v.choose(PIKES)
+        self.v.wanted = PIKES                                       # picked before the game went to a server
+        self.again()
+        self.assertEqual((self.m.calls(), self.v.put, self.v.state()['note']), (SPARROW, None, v.SERVER))
+        self.server = False
+        self.again()
+        self.assertEqual(self.m.calls(), PIKE)
+        self.server = True                                          # asked anew: not even the way back is written
+        self.v.end()
+        self.assertEqual((self.m.calls(), self.v.put), (PIKE, PIKE))
+        self.server = False
+        self.v.end()
+        self.assertEqual(self.m.calls(), SPARROW)
+
+    def test_a_copy_without_the_way_in_says_so(self):
+        def missing():
+            raise ImportError('guest')
+        self.v.attach = missing
+        self.v.round()
+        self.assertEqual(self.v.state()['note'], v.NO_WAY)
+
+    def test_a_closed_window_takes_the_vehicle_out(self):
+        ended = []
+        if os.name == 'nt':
+            item_maker.end_on_close(lambda: ended.append(1))
+            item_maker.ON_CLOSE[-1](0)                              # Ctrl+C: left to Python
+            item_maker.ON_CLOSE[-1](2)                              # the window's close button
+            self.assertEqual(ended, [1])
+            ctypes.windll.kernel32.SetConsoleCtrlHandler(item_maker.ON_CLOSE.pop(), False)
+        else:
+            before = {s: signal.getsignal(s) for s in (signal.SIGTERM, signal.SIGHUP)}
+            self.addCleanup(lambda: [signal.signal(s, h) for s, h in before.items()])
+            item_maker.end_on_close(lambda: ended.append(1))
+            for s in before:
+                with self.assertRaises(SystemExit):
+                    signal.getsignal(s)(s, None)
+
+    def test_the_release_zip_has_the_way_in_and_nothing_else_of_the_bots(self):
+        if not (shutil.which('git') and (ROOT / '.git').exists()):
+            self.skipTest('no git checkout here')
+        with tempfile.TemporaryDirectory() as tmp:
+            zipped = Path(tmp, 'release.zip')
+            subprocess.run(['git', '-C', str(ROOT), 'archive', '--worktree-attributes', '--format=zip', '-o', str(zipped), 'HEAD',
+                            'lab/item-maker', 'lab/crucible-bots'], check=True)
+            with zipfile.ZipFile(zipped) as z:
+                self.assertEqual([n for n in z.namelist() if n.startswith('lab/crucible-bots/') and not n.endswith('/')],
+                                 ['lab/crucible-bots/bodylab/guest.py'])
+                z.extractall(tmp)
+            program = ('import sys; sys.path.insert(0, sys.argv[1]); import vehicles; '
+                       'assert vehicles.way_in(sys.argv[2]).__file__.startswith(sys.argv[2])')
+            subprocess.run([sys.executable, '-I', '-B', '-c', program, str(Path(tmp, 'lab', 'item-maker')), tmp], check=True)
 
     def test_a_page_that_was_closed_with_a_pick_in(self):
         self.v.round()
