@@ -536,6 +536,7 @@ ${MARK("sq_troopers_a")}
 ${WAKE("sq_troopers_a")}
     sleep(${OV.retaskA})  # open value: from one capture run
     sq_troopers_a.set_task(${T("troopersARetask")})
+    sq_knights_a.set_task(${T("troopersARetask")})  # with them, so none is left out of reach (ours)
     ${DEAD("sq_knights_a")}
     ${DEAD("sq_troopers_a")}
     first_wave_done = true
@@ -555,6 +556,7 @@ ${MARK("sq_troopers_b")}
 ${WAKE("sq_troopers_b")}
     sleep(${OV.retaskB})  # open value: ours (wave a's pause)
     sq_troopers_b.set_task(${T("troopersBRetask")})  # the second wave is retasked as the first is, by the clock, so it enters the room without the party walking to it
+    sq_knights_b.set_task(${T("troopersBRetask")})
     ${DEAD("sq_knights_b")}
     ${DEAD("sq_troopers_b")}
     sleep(${OV.roar})  # open value: from one capture run

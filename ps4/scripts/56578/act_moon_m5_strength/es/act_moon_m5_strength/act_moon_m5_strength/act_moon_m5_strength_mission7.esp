@@ -44,6 +44,7 @@ def user_import():
     pf_objective_kill.bind_kill("0x27C686D5", 3)
 
 script main():
+    enc_strength_m5.open_doors()  # opened in an earlier phase: again after a hard wipe
     bundle_d53aaa20.reset_waves()
     bundle_d53aaa20.begin_ritual()
     pf_objective_kill.announce()

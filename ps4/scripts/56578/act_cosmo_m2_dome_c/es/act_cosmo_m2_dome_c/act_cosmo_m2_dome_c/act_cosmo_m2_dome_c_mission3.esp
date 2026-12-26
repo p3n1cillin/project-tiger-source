@@ -22,7 +22,7 @@ script init(): pass
 script complete(): pass
 
 script main():
-    bundle_96268dc5.open_recorded_3()
+    bundle_96268dc5.restore_shore()  # nothing in a normal run: after a wipe or a start here the amplifiers and cages are put back
     obj_m2_o3.announce()
     enc_dome_c_m2.begin_pipe_room()
     sleep_until(enc_dome_c_m2.o3a_used())

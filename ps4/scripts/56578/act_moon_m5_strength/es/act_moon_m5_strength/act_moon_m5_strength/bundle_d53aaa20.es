@@ -344,6 +344,7 @@ script sc_waves():
     watch_never_sq_troopers_a.wake()
     sleep(9)  # open value: from one capture run
     sq_troopers_a.set_task("0x263BE300")
+    sq_knights_a.set_task("0x263BE300")  # with them, so none is left out of reach (ours)
     print("chamber: waiting for sq_knights_a to be reported alive and then fall (credited kills, or its count at 0 for 3 s); no cap once it is reported alive, carried on if the client has not reported it alive 180 s after its placement")
     dead_sq_knights_a = sleep_until_dead_sq_knights_a()
     if dead_sq_knights_a == 0:
@@ -381,6 +382,7 @@ script sc_waves():
     watch_never_sq_troopers_b.wake()
     sleep(9)  # open value: ours (wave a's pause)
     sq_troopers_b.set_task("0xEF8C8A0E")  # the second wave is retasked as the first is, by the clock, so it enters the room without the party walking to it
+    sq_knights_b.set_task("0xEF8C8A0E")
     print("chamber: waiting for sq_knights_b to be reported alive and then fall (credited kills, or its count at 0 for 3 s); no cap once it is reported alive, carried on if the client has not reported it alive 180 s after its placement")
     dead_sq_knights_b = sleep_until_dead_sq_knights_b()
     if dead_sq_knights_b == 0:

@@ -29,7 +29,6 @@ script init(): pass
 script complete(): pass
 
 script main():
-    bundle_96268dc5.make_recorded_2()
     obj_m2_o2a.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(obj_m2_o2a.reached() or enc_dome_c_m2.entered())
@@ -49,5 +48,4 @@ script main():
     bundle_96268dc5.disarm_arrays()
     sleep(2)  # one run of the live capture: the objective ends 2 s after the second use
     obj_m2_o2b.finish()
-    bundle_96268dc5.open_recorded_2()
     bundle_82945a01.shore_done()

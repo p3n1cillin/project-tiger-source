@@ -12,6 +12,7 @@
 # tie to this mission's phases. Authored from the row names.
 
 @activity_bundle(0x96268dc5)
+bool began = false
 object o_m02_antenna1_cage
 object o_m02_antenna2_cage
 act_cosmo_m2_dome_c_interact_pair obj_m2_o2b_placement
@@ -57,11 +58,22 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+def restore_shore():
+    if not began:
+        place_cages()
+        obj_m2_o2b_placement._objects[0].create()
+        obj_m2_o2b_placement._objects[0].set_device_position(1)
+        obj_m2_o2b_placement._objects[1].create()
+        obj_m2_o2b_placement._objects[1].set_device_position(1)
+        o_m02_antenna1_cage.set_device_position(1)
+        o_m02_antenna2_cage.set_device_position(1)
+
 def place_cages():
     o_m02_antenna1_cage.create()
     o_m02_antenna2_cage.create()
 
 def arm_arrays():
+    began = true
     obj_m2_o2b_placement.arm()
     sc_array0.wake()
     sc_array1.wake()
@@ -97,19 +109,6 @@ def disarm_arrays():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return o_m02_antenna1_cage.area_passed()
-
-# recorded opening orders: made as the phase starts, opened at the step below
-def make_recorded_2():
-    o_m02_antenna2_cage.create()
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
-def open_recorded_2():
-    o_m02_antenna2_cage.set_device_position(1)
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_3():
-    o_m02_antenna1_cage.create()
-    o_m02_antenna1_cage.set_device_position(1)
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():

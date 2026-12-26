@@ -24,6 +24,7 @@
 @activity_bundle("enc_dome_c_m2")
 bool pipe_done = false
 bool waves_done = false
+bool began = false
 object o_basement_door01
 trigger_volume tv_fallen_guards_spawn01
 player_trigger pt_fallen_guards_spawn01 bind(tv_fallen_guards_spawn01)
@@ -170,6 +171,7 @@ def wait_fall(boss):
 # tasked before it is placed or moved on (a placed squad without a task stands where it spawned). The pipe room and the guards are one script
 # and the waves another, each walking a table in the generator. The live capture places sq_t2_fallen_wave02a and b with the second-wave squads, so they are placed there. The reference notes never name them: inferred (ours), the tier-2 twin of wave02a follows wave02a's tasks. The reference gives wave02b, its twin and wave03c no task either; untasked, they stayed in their spawn rooms and the final fight never ended (seen on our servers, 21 Dec), so ours sends wave02b and its twin to wave 2's root task and wave03c to wave 3's.
 def begin_pipe_room():
+    began = true
     obj_placement_m2_o3a.arm()
     for sq in [sq_fallen_piperoom01a, sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_piperoom02b, sq_fallen_piperoom_reinf01]:
         sq.set_objective(obj_fallen_dome_c_m2_piperoom)
@@ -236,6 +238,19 @@ script sc_guards():
     pipe_done = true
 
 def begin_waves():
+    for sq in [sq_fallen_wave01a, sq_fallen_wave01b, sq_fallen_wave01c, sq_fallen_wave02a, sq_t2_fallen_wave02a, sq_fallen_wave02b, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e, sq_fallen_wave03a, sq_fallen_wave03b]:
+        sq.set_objective(obj_fallen_dome_c_m2_guards)
+    if not began:  # a hard wipe built this encounter again (or a start at this phase): put back what the pipe room's phase left
+        o_basement_door01.create()
+        o_basement_door01.set_device_position(1)
+        obj_placement_m2_o3a._object.create()
+        # each on the first task run_waves gives it, so none waits in its room
+        sq_t2_fallen_wave02a.set_task("0x043EEF53")
+        sq_t2_fallen_wave02b.set_task("0x52670312")
+        sq_fallen_wave02c.set_task("0xB4CD5448")
+        sq_fallen_wave02d.set_task("0xB4CD5448")
+        sq_fallen_wave02e.set_task("0xB4CD5448")
+        place_squads([sq_t2_fallen_wave02a, sq_t2_fallen_wave02b, sq_fallen_wave02c, sq_fallen_wave02d, sq_fallen_wave02e], [])
     run_waves.wake()
 
 script run_waves():

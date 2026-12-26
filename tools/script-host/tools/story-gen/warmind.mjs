@@ -41,7 +41,7 @@ const INTERACT_PLAIN = `${HDR.trim()}
 #
 # es\\${W}\\${W}_interact_plain.esu
 #
-${comment(`A world object the player destroys, as the bundle keeps it when it has no filter row (row <name>._object). Used by the o4b placement (the Fallen tap). The object is made as its area loads; an activity flag bound by its import identifier is raised when the objective starts (the 56578 reference notes: the flag is what lets the object be hurt). The client reports a destroyed object with the incident destructible_kill, which names no row, so the listener counts that incident from the moment it is armed. Our name for the class.`)}
+${comment(`A world object the player destroys, as the bundle keeps it when it has no filter row (row <name>._object). Used by the o4b placement (the Fallen tap). The object is made as its area loads; an activity flag bound by its import identifier is raised when the objective starts (the 56578 reference notes: the flag is what lets the object be hurt). The client reports a destroyed object with the incident destructible_kill, which names no row, so the listener counts that incident from the moment it is armed. It is not narrowed to a place: the export has no other destructible object in the dome, and no player trigger or monitor at the tap. Our name for the class.`)}
 
 object _object
 activity_flag _activity_flag
@@ -138,8 +138,9 @@ ${LINES}.shore_done()`,
       short: "the pipe room, the guards",
       comment: `the dome, the first objective, obj_m2_o3 (no trigger of its own; its phase-side object is not written). The encounter's first placement (obj_placement_m2_o3a, an object with an interactable) is armed, the pipe room and guard squads are placed in the order one run of the live capture serves them, and the objective is done once the placement has been used (ours: what completes it is not observed); the script then clears the placement's flag (disarm), so the scan ends. A darkness zone (hard wipe), as a player of the original and the 56578 reference notes have it.`,
       objectives: ["obj_m2_o3"],
-      encs: [DOME],
-      body: `obj_m2_o3.announce()
+      encs: [DOME, SEA],
+      body: `${SEA}.restore_shore()  # nothing in a normal run: after a wipe or a start here the amplifiers and cages are put back
+obj_m2_o3.announce()
 ${DOME}.begin_pipe_room()
 sleep_until(${DOME}.o3a_used())
 ${DOME}.disarm_o3a()
@@ -202,7 +203,7 @@ def disarm_grid():
       header: `The dome's Fallen: the bundle ${DOME} (slice set 72), served by one run of the live capture once slice 72 is entered. Written, in the order that run serves them: the first placement (obj_placement_m2_o3a), the pipe room squads (sq_fallen_piperoom01a and b, then the basement door o_basement_door01, shut from the start and opened (device position 1) 1.3 s after 01b is dead, 3 s before the next pair (the 56578 reference notes' value and timings); sq_fallen_piperoom02a and b, then the reinforcement sq_fallen_piperoom_reinf01), the guards (sq_fallen_guards01 with the early wave 2 squads sq_t2_fallen_wave02a, sq_t2_fallen_wave02b and sq_fallen_wave02c to e and wave 3 squad sq_fallen_wave03c, then sq_fallen_guards02a to d), the waves (sq_fallen_wave01a to c; sq_fallen_wave02a and b; sq_fallen_wave03a and b) and the second placement (obj_placement_m2_o4b). Which objective each belongs to is ours; the group order is capture. How the early wave 2 squads of the capture map to the rows is read from the row names (the tier-2 rows are only a and b). The first placement's console (obj_placement_m2_o3a) goes to device position 1 13.3 s after the last wave's squads (sq_fallen_wave03a and b) are dead (the 56578 reference notes' value and timing; the squads it tracks are ours to match). Not written: the other tier-2 squads, the stairs ambush squad, the spawn monitors and triggers (pm_*, pt_*), the wave announce sequence and action points, the squad groups, the firing areas and what places any of them (trigger firing is never on the wire).`,
       extraDecls: [`${W}_interact obj_placement_m2_o3a`, `${W}_interact_plain obj_placement_m2_o4b`],
       body(e) {
-        e.bools.push("pipe_done = false", "waves_done = false");
+        e.bools.push("pipe_done = false", "waves_done = false", "began = false");
         e.obj("o_basement_door01");
         e.trig("pt_fallen_guards_spawn01", "pt_fallen_guards_spawn02");
         e.decl("sequence", "seq_fallen_wave_announce");
@@ -215,6 +216,7 @@ def disarm_grid():
 # tasked before it is placed or moved on (a placed squad without a task stands where it spawned). The pipe room and the guards are one script
 # and the waves another, each walking a table in the generator. The live capture places sq_t2_fallen_wave02a and b with the second-wave squads, so they are placed there. The reference notes never name them: inferred (ours), the tier-2 twin of wave02a follows wave02a's tasks. The reference gives wave02b, its twin and wave03c no task either; untasked, they stayed in their spawn rooms and the final fight never ended (seen on our servers, 21 Dec), so ours sends wave02b and its twin to wave 2's root task and wave03c to wave 3's.
 def begin_pipe_room():
+    began = true
     obj_placement_m2_o3a.arm()
     for sq in [${pipe.join(", ")}]:
         sq.set_objective(obj_fallen_dome_c_m2_piperoom)
@@ -264,6 +266,15 @@ script sc_guards():
     pipe_done = true
 
 def begin_waves():
+    for sq in [${guards.filter((n) => n.includes("wave")).join(", ")}]:
+        sq.set_objective(obj_fallen_dome_c_m2_guards)
+    if not began:  # a hard wipe built this encounter again (or a start at this phase): put back what the pipe room's phase left
+        o_basement_door01.create()
+        o_basement_door01.set_device_position(1)
+        obj_placement_m2_o3a._object.create()
+        # each on the first task run_waves gives it, so none waits in its room
+        ${[["sq_t2_fallen_wave02a", "0x043EEF53"], ["sq_t2_fallen_wave02b", "0x52670312"], ...["c", "d", "e"].map((x) => [`sq_fallen_wave02${x}`, "0xB4CD5448"])].map(([sq, h]) => `${sq}.set_task("${h}")`).join("\n        ")}
+        ${e.P("sq_t2_fallen_wave02a", "sq_t2_fallen_wave02b", "sq_fallen_wave02c", "sq_fallen_wave02d", "sq_fallen_wave02e", "sq_fallen_wave03c").replaceAll("\n    ", "\n        ")}
     run_waves.wake()
 
 script run_waves():
@@ -348,11 +359,23 @@ ${play("s05")}`;
       extraDecls: [`${W}_interact_pair obj_m2_o2b_placement`],
       body(e) {
         e.obj("o_m02_antenna1_cage", "o_m02_antenna2_cage");
-        return `def place_cages():
+        e.bools.push("began = false");
+        return `def restore_shore():
+    if not began:
+        place_cages()
+        obj_m2_o2b_placement._objects[0].create()
+        obj_m2_o2b_placement._objects[0].set_device_position(1)
+        obj_m2_o2b_placement._objects[1].create()
+        obj_m2_o2b_placement._objects[1].set_device_position(1)
+        o_m02_antenna1_cage.set_device_position(1)
+        o_m02_antenna2_cage.set_device_position(1)
+
+def place_cages():
     o_m02_antenna1_cage.create()
     o_m02_antenna2_cage.create()
 
 def arm_arrays():
+    began = true
     obj_m2_o2b_placement.arm()
     sc_array0.wake()
     sc_array1.wake()

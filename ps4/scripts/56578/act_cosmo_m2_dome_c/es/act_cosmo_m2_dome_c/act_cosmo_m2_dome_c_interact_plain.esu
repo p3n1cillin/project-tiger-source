@@ -8,7 +8,9 @@
 # loads; an activity flag bound by its import identifier is raised when the objective starts (the
 # 56578 reference notes: the flag is what lets the object be hurt). The client reports a destroyed
 # object with the incident destructible_kill, which names no row, so the listener counts that
-# incident from the moment it is armed. Our name for the class.
+# incident from the moment it is armed. It is not narrowed to a place: the export has no other
+# destructible object in the dome, and no player trigger or monitor at the tap. Our name for the
+# class.
 
 object _object
 activity_flag _activity_flag
