@@ -347,7 +347,8 @@ export class ActivitySession {
       tickSeconds: 1 / this.tickHz,
       types: this.types,
     });
-    if (carriersOn()) dropsRunOn(this.runtime);
+    // Without generations (public areas) a new wave says nothing to the client by itself: the count must not run on.
+    if (carriersOn() && process.env.D1_AH_SCRIPTS_SQUAD_GENERATION === "1") dropsRunOn(this.runtime);
     // The Ghost comes back at every console (src/console_scans.mjs).
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
