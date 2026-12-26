@@ -117,7 +117,7 @@ class RollingGate(unittest.TestCase):
         self.assertIn("!(github.event_name == 'workflow_dispatch' && inputs.dry_run)", job_block(self.text, "publish"))
         build = job_block(self.text, "build")
         for needle in ("New-TesterRelease.ps1", "-Version $env:VERSION", "SHA256SUMS.txt does not match the zip",
-                       "$env:EMULATOR_TAG_PREFIX-latest moved", "PowerShell-7.7.0-win-x64.zip", "python-3.14.11-embed-amd64.zip",
+                       "emulator-latest moved", "PowerShell-7.7.0-win-x64.zip", "python-3.14.11-embed-amd64.zip",
                        "-PwshZip ci-pwsh.zip -PythonZip ci-python.zip"):
             self.assertIn(needle, build)
         self.assertIn("sha256sum -c SHA256SUMS.txt", job_block(self.text, "publish"))
@@ -190,7 +190,7 @@ class RollingGate(unittest.TestCase):
         self.assertIn("shadps4-d1-macos.zip", publish)
         self.assertIn('if [ "$mac" = start ]; then start macos-release.yml; fi', publish)
         self.assertIn("macOS: not built", publish)
-        self.assertIn('mactag="$EMULATOR_TAG_PREFIX-${EMULATOR_COMMIT:0:7}"', publish)
+        self.assertIn('mactag="emulator-${EMULATOR_COMMIT:0:7}"', publish)
 
     def test_half_published_release_is_flagged(self):
         publish = job_block(self.text, "publish")
@@ -330,7 +330,7 @@ class TesterReleaseOnly(unittest.TestCase):
         gate = job_block(text, "gate")
         self.assertIn(r"^v[0-9]+\.[0-9]+\.[0-9]+$", gate)
         self.assertIn("shadps4-d1-macos.zip", gate)
-        self.assertIn('"$EMULATOR_TAG_PREFIX-${commit:0:7}"', gate)   # <prefix>-<commit> first, -latest after, as the zip job does
+        self.assertIn('"emulator-${commit:0:7}"', gate)   # emulator-<commit> first, -latest after, as the zip job does
         self.assertIn("::notice::Skipped", gate)
         first = job_block(text, "macos-servers-build")
         self.assertIn("needs: gate", first)
@@ -358,38 +358,64 @@ class TesterReleaseOnly(unittest.TestCase):
             self.assertNotRegex(other, pattern)
 
 
-class EmulatorSwitch(unittest.TestCase):
-    """One switch, the variable EMULATOR_REPO: the old fork and d1-* tags (default), or this repository and emulator-* tags."""
-    OLD = "p3n1cillin/project-tiger-shadps4"
+class EmulatorSource(unittest.TestCase):
+    """The emulator comes from this repository's emulator-* releases, and nowhere else."""
     EMU = (WF / "emulator.yml").read_text(encoding="utf-8")
+    OTHER = "was not built from this repository's emulator/"
 
-    def test_every_workflow_reads_the_switch_and_defaults_to_the_old_fork(self):
+    def test_every_workflow_takes_this_repository_s_emulator_releases(self):
         for name, text in TEXT.items():
-            self.assertIn(f"vars.EMULATOR_REPO || '{self.OLD}'", text, name)
-            self.assertIn("== github.repository && 'emulator' || 'd1'", text, name)
-            # no tag is spelled out: every one is built from the prefix
-            code = "\n".join(line for line in text.split("\n") if not line.lstrip().startswith("#"))
-            self.assertNotRegex(code, r"\bd1-latest\b(?! \(emulator-latest\))|\"d1-\$", name)
+            self.assertNotRegex(text, r"EMULATOR_REPO|emulator_repo|EMULATOR_TAG_PREFIX|\bd1-latest\b|\"d1-\$", name)
+            self.assertIn("emulator-latest", text, name)
+
+    def test_no_workflow_script_or_tool_names_the_old_repository(self):
+        # test sources keep the old wording of published releases' notes
+        r = subprocess.run(["git", "ls-files", "-z", ".github", "linux", "macos", "native", "tools"], cwd=ROOT,
+                           capture_output=True, check=True, stdin=subprocess.DEVNULL)
+        names = [n for n in r.stdout.decode().split("\0") if n and "/tests/" not in n]
+        self.assertIn("tools/release/New-TesterRelease.ps1", names)
+        old = re.compile(rb"(project-tiger|d1reimagined)-shadps4")
+        self.assertEqual([n for n in names if (ROOT / n).is_file() and old.search((ROOT / n).read_bytes())], [])
+
+    def gate(self, label, want, commit_release):
+        script = step_script(job_block(TEXT["macos-release"], "gate"), "Only tester releases with a macOS emulator build get a macOS zip")
+        stub = ('gh() { case "$*" in\n'
+                f'  *"--json body"*) echo "Emulator commit ({label}): abc1234def" ;;\n'
+                f'  "release view {want} "*"--json assets"*) echo shadps4-d1-macos.zip ;;\n'
+                f'  "release view emulator-abc1234 "*) return {0 if commit_release else 1} ;;\n'
+                '  *) return 1 ;;\n'
+                'esac; }\n')
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, RELEASE_TAG="v0.1.40", EMULATOR_TAG="", GITHUB_REPOSITORY="o/r", GITHUB_OUTPUT="out")
+            r = subprocess.run([find_bash(), "-e", "-c", stub + script], cwd=tmp, env=env, capture_output=True, text=True,
+                               timeout=30, stdin=subprocess.DEVNULL)
+            out = Path(tmp) / "out"
+            return r, out.read_text().strip() if out.exists() else ""
 
     @unittest.skipUnless(find_bash(), "needs bash")
-    def test_the_macos_gate_asks_for_the_tags_of_either_place(self):
-        script = step_script(job_block(TEXT["macos-release"], "gate"), "Only tester releases with a macOS emulator build get a macOS zip")
-        for prefix in ("d1", "emulator"):
-            for has_commit_release in (True, False):
-                want = f"{prefix}-abc1234" if has_commit_release else f"{prefix}-latest"
-                stub = ('gh() { case "$*" in\n'
-                        '  *"--json body"*) echo "Emulator commit (x): abc1234def" ;;\n'
-                        f'  "release view {want} "*"--json assets"*) echo shadps4-d1-macos.zip ;;\n'
-                        f'  "release view {prefix}-abc1234 "*) return {0 if has_commit_release else 1} ;;\n'
-                        '  *) return 1 ;;\n'
-                        'esac; }\n')
-                with self.subTest(prefix=prefix, want=want), tempfile.TemporaryDirectory() as tmp:
-                    env = dict(os.environ, RELEASE_TAG="v0.1.40", EMULATOR_TAG="", EMULATOR_TAG_PREFIX=prefix,
-                               EMULATOR_REPO="o/r", GITHUB_REPOSITORY="o/r", GITHUB_OUTPUT="out")
-                    r = subprocess.run([find_bash(), "-e", "-c", stub + script], cwd=tmp, env=env, capture_output=True, text=True,
-                                       timeout=30, stdin=subprocess.DEVNULL)
-                    self.assertEqual(r.returncode, 0, r.stderr)
-                    self.assertEqual((Path(tmp) / "out").read_text().strip(), "run=true", r.stdout)
+    def test_the_macos_gate_asks_for_the_release_of_the_commit_or_latest(self):
+        for commit_release, want in ((True, "emulator-abc1234"), (False, "emulator-latest")):
+            with self.subTest(want=want):
+                r, out = self.gate("project-tiger-source, emulator/", want, commit_release)
+                self.assertEqual((r.returncode, out), (0, "run=true"), r.stdout + r.stderr)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_a_release_of_another_emulator_repository_is_not_rebuilt(self):
+        r, out = self.gate("another-fork, branch x", "emulator-latest", False)
+        self.assertEqual((r.returncode, out), (1, ""), r.stdout + r.stderr)
+        self.assertIn(self.OTHER, r.stdout)
+        for name, job in (("linux-release", "linux-zip"), ("macos-release", "macos-zip")):
+            script = step_script(job_block(TEXT[name], job), "Fetch the Windows base zip; read its version and emulator commit")
+            for label, code in (("another-fork, branch x", 1), ("project-tiger-source, emulator/", 0)):
+                stub = ('gh() { :; }\n'
+                        'unzip() { case "$1" in -Z1) echo RELEASE.txt ;; *) printf '
+                        f'"Project Tiger tester release 1.2.3\\nEmulator commit ({label}): abc1234def\\n" ;; esac; }}\n')
+                with self.subTest(name=name, label=label), tempfile.TemporaryDirectory() as tmp:
+                    r = subprocess.run([find_bash(), "-e", "-c", stub + script], cwd=tmp, capture_output=True, text=True,
+                                       timeout=30, stdin=subprocess.DEVNULL,
+                                       env=dict(os.environ, RELEASE_TAG="v1.2.3", GITHUB_REPOSITORY="o/r", GITHUB_OUTPUT="out"))
+                    self.assertEqual(r.returncode, code, r.stdout + r.stderr)
+                    self.assertEqual(self.OTHER in r.stdout, bool(code))
 
     def test_emulator_builds_are_never_latest_or_a_player_release(self):
         publish = job_block(self.EMU, "publish")
@@ -433,7 +459,7 @@ def github_script(path: Path) -> str:
 
 class EmulatorNeverStale(unittest.TestCase):
     """An auto-merge starts no push run: nothing may ship, or stay unbuilt, because of that."""
-    EMU = EmulatorSwitch.EMU
+    EMU = EmulatorSource.EMU
 
     def run_bash(self, script, stubs, env):
         with tempfile.TemporaryDirectory() as tmp:
@@ -446,14 +472,14 @@ class EmulatorNeverStale(unittest.TestCase):
     @unittest.skipUnless(find_bash(), "needs bash")
     def test_a_release_refuses_an_emulator_older_than_its_emulator_folder(self):
         script = step_script(job_block(TEXT["rolling-release"], "plan"), "Decide")
-        for prefix, differs, fails in (("emulator", True, True), ("emulator", False, False), ("d1", True, False)):
+        for differs in (True, False):
             stubs = (f'gh() {{ case "$*" in *targetCommitish*) echo {"a" * 40} ;; *) echo "{{}}" ;; esac; }}\n'
                      f'git() {{ return {int(differs)}; }}\n'
                      'python3() { echo build=false; }\njq() { echo x; }\n')
-            with self.subTest(prefix=prefix, differs=differs):
-                r, _ = self.run_bash(script, stubs, dict(EMULATOR_TAG_PREFIX=prefix, EMULATOR_REPO="o/r", DRY_RUN="false"))
-                self.assertEqual(r.returncode, int(fails), r.stdout + r.stderr)
-                self.assertEqual("run emulator.yml on main" in r.stdout, fails)
+            with self.subTest(differs=differs):
+                r, _ = self.run_bash(script, stubs, dict(DRY_RUN="false"))
+                self.assertEqual(r.returncode, int(differs), r.stdout + r.stderr)
+                self.assertEqual("run emulator.yml on main" in r.stdout, differs)
 
     def test_a_hand_merge_of_an_emulator_change_builds_it(self):
         push = self.EMU[self.EMU.index("  push:\n"):self.EMU.index("  pull_request:\n")]

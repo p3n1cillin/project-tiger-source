@@ -132,8 +132,8 @@ class TesterRelease(unittest.TestCase):
                "-ForkCommit", "abc1234def", "-Out", str(self.out), "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args(), *extra]
         return subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
 
-    def test_an_emulator_built_by_this_repository_is_named_as_such(self):
-        r = self.run_script("-EmulatorInRepo")
+    def test_the_emulator_is_named_as_this_repository_s(self):
+        r = self.run_script()
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
             release = z.read("RELEASE.txt").decode()
@@ -200,11 +200,10 @@ class TesterRelease(unittest.TestCase):
         for field in ["Bundled PowerShell 9.9.9 in bin/pwsh/", f"SHA-256 {self.pin}", "Licence: MIT",
                       "https://github.com/PowerShell/PowerShell/releases/tag/v9.9.9"]:
             self.assertIn(field, release)
-        for field in [f"Source commit (project-tiger-source): {self.sha}", "Emulator commit (project-tiger-shadps4, branch d1): abc1234def",
+        for field in [f"Source commit (project-tiger-source): {self.sha}", "Emulator commit (project-tiger-source, emulator/): abc1234def",
                       "Build date (UTC): 20", "GPL-2.0-or-later", "Bring your own game", "project-tiger-source", "0.1.0"]:
             self.assertIn(field, release)
         self.assertNotIn("third-party", release)
-        self.assertNotIn("refs/archive", release)   # those refs exist only from the switch on
 
     @unittest.skipUnless(os.name == "nt", "short (8.3) names are a Windows thing")
     def test_an_output_folder_given_by_its_short_windows_name(self):

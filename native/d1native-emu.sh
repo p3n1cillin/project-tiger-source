@@ -42,8 +42,7 @@ fi
 # if the emulator source is next to this project
 if [[ ! -x "$here/d1native" ]]; then
     names=""
-    for n in "${D1_NATIVE_NAMES:-}" "$HOME/Projects/project-tiger-shadps4/src/core/aerolib/aerolib.inl" \
-             "$here/../emulator/src/core/aerolib/aerolib.inl"; do
+    for n in "${D1_NATIVE_NAMES:-}" "$here/../emulator/src/core/aerolib/aerolib.inl"; do
         [[ -n "$n" && -f "$n" ]] && { names="$n"; break; }
     done
     echo "d1native-emu: d1native is not built in $here; building it now"

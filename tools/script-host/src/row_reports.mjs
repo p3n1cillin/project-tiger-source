@@ -446,6 +446,17 @@ function channel(bs, self, name, value) {
   return bs.nativeRegistry.lookup("deactivate_temperament")(self, ["0x0"]);
 }
 
+// A channel named by its number is read as one in every activity: BullShcript's own verb would hash the text.
+const numberedChannels = new WeakSet();
+export function installChannelVerbs(bs) {
+  if (numberedChannels.has(bs.nativeRegistry)) return;
+  numberedChannels.add(bs.nativeRegistry);
+  bs.nativeRegistry.rowVerb(
+    (self) => self.row !== undefined && self.row.typeId === self.types.Actor && self.squad !== undefined,
+    (self, method, args) => (method === "set_channel_scalar" && /^0x[0-9a-f]+$/i.test(String(args[0])) ? channel(bs, self, args[0], Number(args[1])) : undefined)
+  );
+}
+
 // <squad_member>.listen_for_event(name) and stop_listening(name): the row's next number for that event; a name of its own takes
 // the first of the four places that is free.
 function listen(bs, reports, self, name, on) {
