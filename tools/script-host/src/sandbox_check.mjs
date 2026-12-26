@@ -22,6 +22,8 @@ export const KINDS = Object.freeze({
   far_marker: "a marker far from what it is about",
   twin: "one named boss alive twice",
   wipe: "stuck after the party dies",
+  unfinished: "a run that reached its time limit",
+  compile: "scripts that do not compile",
 });
 // Not told offline, and said so with every list.
 export const NOT_CHECKED = Object.freeze(["a second player who stays behind: the simulated party moves as one"]);
@@ -204,10 +206,13 @@ export async function checkWorld({ world, scripts, api, open, limit = 1800, wipe
   if (!map) skipped.push("no map of this world: markers, doors and places were not checked");
   const watched = watch(client);
   let outcome;
-  let stuckStep;
   try {
     outcome = client.run(limit);
-    if (outcome === "stuck") stuckStep = client.phase;
+    for (const error of client.compileErrors ?? []) add({ kind: "compile", sure: "certain", text: String(error).slice(0, 300) });
+    if (outcome === "limit") {
+      add({ kind: "unfinished", sure: "maybe", step: client.stepName(), ...lines.find([new RegExp(`\\b${escape(client.stepName())}\\b`)], client.stepName()),
+        text: `the mission had not ended after ${limit} s of simulation (at ${client.stepName()})` });
+    }
     const keyOf = (name) => [...client.rows.values()].find((r) => r.name === name)?.key;
     const where = (key) => {
       const at = key && client.place(key);

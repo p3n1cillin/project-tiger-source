@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { hung, parseLog, stateAt } from "../src/sandbox_back.mjs";
-import { exitCode } from "../tools/sandbox-cli.mjs";
+import { exitCode, jobsOf } from "../tools/sandbox-cli.mjs";
 import { checkWorld, fromBox, scriptLines, scriptName, timerSteps, waitedNeverPlaced } from "../src/sandbox_check.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578/", import.meta.url));
@@ -41,6 +41,17 @@ test("a group that stays by its name is listed apart and does not fail the check
   assert.equal(exitCode([{ problems: [{ likely: "on_purpose" }] }]), 0);
   assert.equal(exitCode([{ problems: [{}] }]), 1);
   assert.equal(exitCode([{ problems: [], error: "x" }]), 2);
+});
+
+test("a run cut off or scripts that do not compile are problems, and nothing checked is not clean", async () => {
+  const client = fakeClient();
+  Object.assign(client, { compileErrors: ["a.es:1: what"], run: () => "limit" });
+  const found = await checkWorld({ world: "strike_vampire", scripts: join(SCRIPTS, "strike_vampire"), api: { loadScriptFolder: () => ({ files: [] }) }, open: async () => client, wipe: false });
+  const kinds = found.problems.filter((p) => !p.likely).map((p) => p.kind);
+  assert.ok(kinds.includes("compile") && kinds.includes("unfinished"), kinds.join());
+  assert.equal(exitCode(found.problems.length ? [found] : []), 1);
+  assert.equal(exitCode([]), 2);
+  assert.deepEqual([Number("abc"), 0, -3, 2.9, 4].map(jobsOf), [2, 2, 1, 2, 4]);
 });
 
 // A client that did what each entry is about, without a runtime.

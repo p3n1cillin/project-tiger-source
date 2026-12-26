@@ -29,6 +29,9 @@ export async function check({ world, maps = mapsDir(), wipe = true }) {
   return checkWorld({ world, scripts: join(SCRIPTS, world), api, open: openWorld, maps, wipe });
 }
 
+// How many worlds at once: never none, which would check nothing.
+export const jobsOf = (jobs) => Math.max(1, Math.trunc(jobs) || 2);
+
 // Every world, each in a process of its own (a world's script options are read from the environment).
 export async function checkAll({ maps = mapsDir(), wipe = true, jobs = 2, say = () => {} }) {
   const worlds = listWorlds(maps).map((w) => w.world);
@@ -47,7 +50,7 @@ export async function checkAll({ maps = mapsDir(), wipe = true, jobs = 2, say = 
       say(`${i + 1}/${worlds.length} ${worlds[i]}`);
     }
   };
-  await Promise.all(Array.from({ length: jobs }, one));
+  await Promise.all(Array.from({ length: jobsOf(jobs) }, one));
   const counts = {};
   for (const p of results.flatMap((r) => r.problems)) {
     const id = `${p.kind} ${p.sure}${p.likely ? " (probably on purpose)" : ""}`;
@@ -86,8 +89,9 @@ const option = (argv, name) => {
   return i < 0 ? undefined : argv[i + 1];
 };
 
-// 0: nothing to look at. 1: problems listed. 2: a world could not be checked. "Probably on purpose" does not count.
-export const exitCode = (worlds) => (worlds.some((w) => w.error) ? 2 : worlds.some((w) => w.problems.some((p) => !p.likely)) ? 1 : 0);
+// 0: nothing to look at. 1: problems listed. 2: a world, or every world, was not checked. "Probably on purpose" does
+// not count.
+export const exitCode = (worlds) => (worlds.length === 0 || worlds.some((w) => w.error) ? 2 : worlds.some((w) => w.problems.some((p) => !p.likely)) ? 1 : 0);
 
 const where = (p) => (p.file ? `${p.file}:${p.line}` : "(no line)");
 
@@ -114,7 +118,7 @@ async function main([command, ...argv]) {
     for (const r of list) {
       if (r.error) console.log(`${r.world}: not checked: ${r.error}`);
       for (const p of r.problems) if (!p.likely) line(r, p);
-      if (world) for (const s of r.skipped) console.log(`${r.world}: ${s}`);
+      for (const s of r.skipped) console.log(`${r.world}: ${s}`);
     }
     const onPurpose = list.flatMap((r) => r.problems.filter((p) => p.likely).map((p) => [r, p]));
     if (onPurpose.length > 0) console.log(`# probably on purpose (${onPurpose.length}):`);
