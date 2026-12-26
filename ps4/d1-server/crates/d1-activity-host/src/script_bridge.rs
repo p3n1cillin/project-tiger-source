@@ -2149,6 +2149,23 @@ impl Patrols {
     }
 }
 
+/// A command line's words: split at blanks, a part in double quotes stays whole (a program folder with a blank in its path).
+fn split_command(line: &str) -> Vec<String> {
+    let (mut words, mut word, mut quoted) = (Vec::new(), None::<String>, false);
+    for c in line.chars() {
+        match c {
+            '"' => {
+                quoted = !quoted;
+                word.get_or_insert_default();
+            }
+            c if c.is_whitespace() && !quoted => words.extend(word.take()),
+            c => word.get_or_insert_default().push(c),
+        }
+    }
+    words.extend(word);
+    words
+}
+
 impl ScriptConfig {
     /// The sidecar's command for an activity, and what its environment has beside the host's: a patrol of [`Patrols`] has its own.
     pub fn sidecar_for(&self, a: &ScriptedActivity) -> (&[String], Vec<(String, String)>) {
@@ -2187,7 +2204,7 @@ impl ScriptConfig {
             return Ok(None);
         }
         let need = |k: &str| std::env::var(k).map_err(|_| format!("D1_AH_SCRIPTS=1 needs {k}"));
-        let sidecar: Vec<String> = need("D1_AH_SCRIPTS_SIDECAR")?.split_whitespace().map(String::from).collect();
+        let sidecar: Vec<String> = split_command(&need("D1_AH_SCRIPTS_SIDECAR")?);
         let table = need("D1_AH_SCRIPTS_ACTIVITIES")?;
         let text = std::fs::read_to_string(&table).map_err(|e| format!("D1_AH_SCRIPTS_ACTIVITIES {table}: {e}"))?;
         let read = |entry: &str| {
@@ -7728,6 +7745,13 @@ pub(crate) mod tests {
         assert!(b.config.start_phase_regions(&HashMap::from([(164, 1)])).is_empty());
         assert_eq!(b.config.start_phase_regions(&HashMap::from([(165, 1)])), vec![(165, Some(26))]);
         assert_eq!(b.config.start_phase_regions(&HashMap::from([(165, 9)])), vec![(165, None)]);
+    }
+
+    #[test]
+    fn a_sidecar_command_keeps_a_quoted_path_whole() {
+        assert_eq!(split_command("node  tools/sidecar.mjs "), ["node", "tools/sidecar.mjs"]);
+        assert_eq!(split_command(r#""C:\My Games\node.exe" "C:\My Games\sidecar.mjs""#), [r"C:\My Games\node.exe", r"C:\My Games\sidecar.mjs"]);
+        assert!(split_command(" ").is_empty());
     }
 
     #[test]
