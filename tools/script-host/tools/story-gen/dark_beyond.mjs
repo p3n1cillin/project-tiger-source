@@ -382,9 +382,11 @@ script helipad():
 
 def shut_gate():
     o_gate_intro.create()
+${LOCKS.map((n) => `    ${n}.create()`).join("\n")}
 
 # Before the film, not after it: see the header.
 def unlock_gate():
+${LOCKS.map((n) => `    ${n}.delete_object()`).join("\n")}
     o_gate_intro.set_device_position(1)
 
 def begin_gate():
@@ -392,7 +394,6 @@ def begin_gate():
 ${COURT.map(([pt]) => `    at_${pt.slice(3)}.wake()`).join("\n")}
 
 script open_gate():
-${LOCKS.map((n) => `    ${n}.delete_object()`).join("\n")}
     sleep(2)
     pt_spawn_court_turret.reset()
     pt_spawn_court_interior.reset()

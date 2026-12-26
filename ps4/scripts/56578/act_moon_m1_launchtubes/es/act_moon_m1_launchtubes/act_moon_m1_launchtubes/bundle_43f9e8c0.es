@@ -281,9 +281,6 @@ def open_doors():
     o_gate_exit_ketch.create()
     o_gate_exit.create()
     o_gate_blocker.create()
-    o_gate_lock01.create()
-    o_gate_lock02.create()
-    o_gate_lock03.create()
 
 def begin_helipad():
     helipad.wake()
@@ -299,9 +296,15 @@ script helipad():
 
 def shut_gate():
     o_gate_intro.create()
+    o_gate_lock01.create()
+    o_gate_lock02.create()
+    o_gate_lock03.create()
 
 # Before the film, not after it: see the header.
 def unlock_gate():
+    o_gate_lock01.delete_object()
+    o_gate_lock02.delete_object()
+    o_gate_lock03.delete_object()
     o_gate_intro.set_device_position(1)
 
 def begin_gate():
@@ -310,9 +313,6 @@ def begin_gate():
     at_spawn_court_interior.wake()
 
 script open_gate():
-    o_gate_lock01.delete_object()
-    o_gate_lock02.delete_object()
-    o_gate_lock03.delete_object()
     sleep(2)
     pt_spawn_court_turret.reset()
     pt_spawn_court_interior.reset()
