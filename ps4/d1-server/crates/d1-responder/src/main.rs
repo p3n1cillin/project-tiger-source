@@ -2937,8 +2937,8 @@ fn le64(b: &[u8], at: usize) -> u64 {
 /// derived from the equipment block and the stat table's unused keys set to `0xFF`. None unless `peer`
 /// is the 2,632-byte peer view. A slot whose soid `sent` rejects, or that repeats an earlier slot's soid,
 /// is written empty (soid 0, empty index) in the equipment block and both lists, so the character never
-/// names an item the answer does not carry. An entry without a soid gets the empty index too: the seed
-/// cards hold content 0, a real item, there. The emblem's entry keeps its content.
+/// names an item the answer does not carry. An entry without a soid is written as nothing worn too; the
+/// emblem's keeps its content.
 fn inspect_character_image(peer: &[u8], sent: &dyn Fn(u64) -> bool) -> Option<Vec<u8>> {
     if peer.len() != INSPECT_PEER_BLOCK + INSPECT_BLOCK + INSPECT_TRAILER
         || INSPECT_CHAR_BLOCK + INSPECT_BLOCK + INSPECT_TRAILER != INSPECT_CHAR.1
@@ -2994,8 +2994,8 @@ fn inspect_empty_slot(o: &mut [u8], shift: usize, i: usize) {
 }
 
 /// Empty each peer view entry whose item the player's decoded `profile` does not wear in that slot (another
-/// soid, or the same soid with another content): the stored card can lag the profile, and an inspect shows
-/// only what is worn. A profile that names no emblem leaves the card's: a seed card names one by content
+/// soid, the same soid with another content, or an instance no inventory slot holds, which the own screen
+/// shows padlocked): the stored card can lag the profile, and an inspect shows only what is worn. A profile that names no emblem leaves the card's: a seed card names one by content
 /// alone. Returns the `(slot, card's soid)` emptied.
 fn inspect_drop_unworn(peer: &mut [u8], profile: &[u8]) -> Vec<(usize, u64)> {
     let mut dropped = Vec::new();
@@ -3012,7 +3012,7 @@ fn inspect_drop_unworn(peer: &mut [u8], profile: &[u8]) -> Vec<(usize, u64)> {
         }
         // An entry without a soid is emptied by the image itself; the emblem's is not, so it is here.
         if (soid != 0 || i == INSPECT_EMBLEM)
-            && (soid != worn || vendor::equipped_entry(profile, soid).is_some_and(|(c, _)| c != content))
+            && (soid != worn || vendor::equipped_entry(profile, soid).is_none_or(|(c, _)| c != content))
         {
             inspect_empty_slot(peer, 0, i);
             dropped.push((i, soid));
@@ -7820,6 +7820,37 @@ mod character_lifecycle_dispatch_tests {
         assert_eq!(le64(&o, INSPECT_EQUIP + 2 * 64), 0);
     }
 
+    /// Put `(content, soid)` in the profile's inventory slot `slot`.
+    fn hold(profile: &mut [u8], slot: usize, content: u16, soid: u64) {
+        let at = 0x38 + 32 * slot;
+        profile[at..at + 2].copy_from_slice(&content.to_le_bytes());
+        profile[at + 8..at + 16].copy_from_slice(&soid.to_le_bytes());
+    }
+
+    /// Every equip bucket, subclass, ship, emblem and the rest, keeps a held item; only one that no
+    /// inventory slot holds is emptied.
+    #[test]
+    fn inspect_keeps_every_held_item_and_drops_an_unheld_one() {
+        let mut peer = vec![0u8; 2632];
+        let mut profile = vec![0u8; 0x7378];
+        let mut entries = Vec::new();
+        for ordinal in 0..=u8::MAX {
+            let (Some(i), Some((first, _, _))) = (vendor::equipped_index(ordinal), vendor::bucket(ordinal)) else { continue };
+            let (soid, content) = (0xD100_0000_0000_0C00 + i as u64, 200 + i as u16);
+            let eq = 0x30 + 0x1E8 + i * 64;
+            peer[eq..eq + 8].copy_from_slice(&soid.to_le_bytes());
+            peer[eq + 8..eq + 10].copy_from_slice(&content.to_le_bytes());
+            profile[0x2B80 + 8 * i..0x2B80 + 8 * i + 8].copy_from_slice(&soid.to_le_bytes());
+            hold(&mut profile, first as usize, content, soid);
+            entries.push((i, soid, first as usize));
+        }
+        assert_eq!(entries.len(), 17, "every equip bucket");
+        assert_eq!(inspect_drop_unworn(&mut peer.clone(), &profile), []);
+        let &(artifact, soid, slot) = entries.iter().find(|e| e.0 == 16).unwrap();
+        hold(&mut profile, slot, 0xFFFF, 0);
+        assert_eq!(inspect_drop_unworn(&mut peer, &profile), [(artifact, soid)]);
+    }
+
     #[test]
     fn inspect_shows_exactly_what_the_player_wears_in_every_slot() {
         let soid = |i: usize| 0xD100_0000_0000_0B00 + i as u64;
@@ -7843,6 +7874,9 @@ mod character_lifecycle_dispatch_tests {
             let at = 0x2B80 + 8 * i;
             profile[at..at + 8].copy_from_slice(&s.to_le_bytes());
         }
+        hold(&mut profile, 43, 101, soid(1));
+        hold(&mut profile, 93, 106, soid(6));
+        hold(&mut profile, 103, 107, soid(99));
         // With an emblem named by the profile, the card's content-only one is not it.
         let mut named = profile.clone();
         named[0x2B80 + 8 * 12..0x2B80 + 8 * 13].copy_from_slice(&soid(12).to_le_bytes());
@@ -7872,11 +7906,7 @@ mod character_lifecycle_dispatch_tests {
             assert_eq!(u16::from_le_bytes([o[slot], o[slot + 1]]), if want_soid == 0 { INSPECT_EMPTY_INDEX } else { want_content }, "slot list {i}");
             assert_eq!(le64(&o, INSPECT_SOIDS + i * 8), want_soid, "soid list {i}");
             if want_content == INSPECT_EMPTY_INDEX {
-                // the image leaves a seed entry's extras as they are (all 0xFF on the seed cards)
-                if i == 7 || i == 8 {
-                    assert_eq!(o[eq + 10..eq + 0x1E], [0xFF; 20], "slot {i}: no object, arrangement or extra");
-                }
-                assert_eq!(o[eq + 10..eq + 16], [0xFF; 6], "slot {i}: no object or arrangement");
+                assert_eq!(o[eq + 10..eq + 0x1E], [0xFF; 20], "slot {i}: no object, arrangement or extra");
                 assert_eq!(o[eq + 0x28..eq + 0x2C], [0xFF, 0, 0xFF, 0xFF], "slot {i}: no dyes");
             }
         }
@@ -7909,6 +7939,7 @@ mod character_lifecycle_dispatch_tests {
             peer[0x218 + i * 64 + 8..0x218 + i * 64 + 10].copy_from_slice(&(i as u16).to_le_bytes());
         }
         profile[0x2B80 + 8..0x2B80 + 16].copy_from_slice(&worn.to_le_bytes());
+        hold(&mut profile, 43, 1, worn);
         let element = d1_rsat::encode(0x8080_1732, &[0u8; 184]).unwrap().payload;
         let mut s = player_store::Store::in_memory(id, &player_store::Sources::default());
         s.put_cards(vec![("f0t1-d1ff000000007702.bin".into(), d1_rsat::encode(0x8080_17FD, &peer).unwrap().payload)]);
