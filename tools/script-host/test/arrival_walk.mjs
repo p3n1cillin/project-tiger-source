@@ -33,7 +33,8 @@ export function phasesOf(world) {
   for (const f of readdirSync(join(dir, world)).filter((f) => f.endsWith(".es"))) {
     const text = readFileSync(join(dir, world, f), "utf8");
     const at = /^@activity_bundle\(("?)(\w+)\1\)/m.exec(text);
-    if (at) own.set(f.slice(0, -3), { group: groupOf(at[2]), text });
+    // a file written only to make an area's objects (recorded.mjs) is no encounter: nothing waits on it
+    if (at && !text.includes("written only for the objects made when its area first loads")) own.set(f.slice(0, -3), { group: groupOf(at[2]), text });
   }
   const loads = (r) => slices.find((s) => s.region_hash === r.hash)?.bundles ?? [];
   const used = new Set(); // bundles the phases so far have used
@@ -50,7 +51,7 @@ export function phasesOf(world) {
       for (const line of some) {
         // an arrival term is what this rule decides, not evidence. Nor is a recorded order (recorded.mjs): the original gives some of
         // them for a bundle the party's slice does not load (The Undying Mind's hypogeum doors, from the lower garden)
-        for (const [, word] of line.replace(/( or )?\b\w+\.(?:entered|passed)\(\)|\b\w+\.(?:make|open)_recorded(?:_\d+)?\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
+        for (const [, word] of line.replace(/( or )?\b\w+\.(?:entered|passed)\(\)|\b\w+\.(?:(?:make|open)_recorded(?:_\d+)?|make_area)\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
           if (own.has(word)) used.add(own.get(word).group);
           else if (rowBundles.get(word)?.size === 1) used.add([...rowBundles.get(word)][0]);
         }

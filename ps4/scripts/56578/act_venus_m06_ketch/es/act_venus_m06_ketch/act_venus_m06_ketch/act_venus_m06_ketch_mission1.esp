@@ -26,7 +26,7 @@ script main():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pf_goto_thieves_den.announce()
     pf_goto_thieves_den._player_objective.nav_point_activate(ap_thieves_den)  # waypoint: the live capture's
-    sleep_until(enc_thieves_den_m06.arrived())
+    sleep_until_timeout(enc_thieves_den_m06.arrived(), 180)  # ours: the waypoint is outside this volume
     pf_goto_thieves_den._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_goto_thieves_den.finish()
     pf_kill_kell.announce()

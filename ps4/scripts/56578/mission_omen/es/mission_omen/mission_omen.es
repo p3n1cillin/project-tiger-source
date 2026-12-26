@@ -53,11 +53,9 @@ mission_omen_mission6 kill_gatekeeper_phase
 
 # flags every player holds for the whole activity (recorded; no name found for them)
 activity_flag player1_activity_flag
-encounter_handle bundle_14d44d70
 
 @startup()
 script ss_mission_omen():
-    bundle_14d44d70.make_area()
     print("script startup")
     player1_activity_flag.import_only_bind("0x4DB745E9")
     player1_activity_flag.activate()

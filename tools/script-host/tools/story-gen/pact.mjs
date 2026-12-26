@@ -42,7 +42,7 @@ export const spec = {
       body: `${READY}
 obj_m7_o1a.announce()
 ${SHORE}.place_entrance()
-sleep_until(obj_m7_o1a.reached())
+sleep_until_timeout(obj_m7_o1a.reached(), 180)  # ours: the waypoint is outside this volume
 obj_m7_o1a.finish()
 obj_m7_o1b.announce()
 ${SHORE}.begin_cave()
@@ -75,7 +75,7 @@ obj_m7_o2b.finish()`,
       body: `obj_m7_o3b.announce()
 ${COMMAND}.begin_rooms()
 sleep_until(${COMMAND}.rooms_cleared())
-sleep_until(obj_m7_o3b.reached())
+sleep_until_timeout(obj_m7_o3b.reached(), 180)  # ours: the waypoint is outside this volume
 obj_m7_o3b.finish()`,
     },
     {

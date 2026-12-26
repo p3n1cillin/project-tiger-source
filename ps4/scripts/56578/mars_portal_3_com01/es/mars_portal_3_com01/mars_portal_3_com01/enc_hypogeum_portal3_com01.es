@@ -383,13 +383,17 @@ script sc_boss():
 def boss_dead():
     return boss_done
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     vex_warp_gate_portal_a_1.create()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_entry_probe.area_passed()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

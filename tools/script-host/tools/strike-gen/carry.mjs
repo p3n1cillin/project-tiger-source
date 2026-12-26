@@ -164,9 +164,9 @@ def observe(sq, label, never, why):
         if quiet >= ${OV.logEvery}:
             quiet = 0
             if sq.was_reported_alive():
-                print("${world}: " + label + " was reported alive and has not fallen yet (no cap)")
+                print("${world}: " + label + " was reported alive and has not fallen yet (no cap in the shared wait)")
             elif never:
-                print("${world}: " + label + " has not been reported alive yet (never carried on: " + why + "; the wait has no cap)")
+                print("${world}: " + label + " has not been reported alive yet (never carried on: " + why + "; the shared wait has no cap)")
     return blocked
 
 def gone(sq, label, never, why):

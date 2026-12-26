@@ -23,6 +23,7 @@ ambient_venus_group_1 vexcloud_bridge_ambient
 ambient_venus_group_1 vexcloud_bridge_guardians
 ambient_venus_group_1 vexcloud_hydra_bridge
 static_array<object, 3> patrol_beacons
+object o_vex_network_block_a
 
 @startup()
 script sc_patrol_beacons():
@@ -113,3 +114,12 @@ script sc_vexcloud_hydra_bridge():
     while true:
         sleep_until(vexcloud_hydra_bridge.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         vexcloud_hydra_bridge.start()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    o_vex_network_block_a.snap_device_position(1)
+    o_vex_network_block_a.create()
+
+@startup()
+script sc_area():
+    make_area()

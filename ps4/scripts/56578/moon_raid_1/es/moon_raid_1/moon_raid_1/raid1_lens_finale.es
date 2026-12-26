@@ -10,10 +10,11 @@
 # While he lives nobody's health comes back by itself (ho_no_regen, the Presence of
 # Crota) but at the chalice in the middle. He stands in the middle, comes to the right,
 # goes back, comes to the left, and so on. Nothing but a sword kills him, and only while
-# he is on his knees with his shield broken: that is his character's own doing, and so
-# is what makes him immune when he gets up. The swords are the Swordbearer's, who comes
-# from the middle door again and again. In both towers a Boomer; Acolytes and Knights in
-# the halls and chambers; Thrall and Cursed Thrall run for the crystal room from both
+# he is on his knees with his shield broken. The knee is in his character, but only a
+# temperament switches it on (temper_shield_stun, see the README), so he has that from the
+# start. What makes him immune when he gets up is his character's own doing. The swords
+# are the Swordbearer's, who comes from the middle door again and again. In both towers a
+# Boomer; Acolytes and Knights in the halls and chambers; Thrall and Cursed Thrall run for the crystal room from both
 # sides. After every second sword two Ogres. The rooms are all held from the start, as
 # one run of the original places them; each squad comes back on its own turn once it is
 # gone, and none waits for another's (the turns and their seconds are ours).
@@ -171,6 +172,7 @@ script sc_crota():
     put(sq_acolytes_left_hall, obj_initial_assault, 11)
     put(sq_acolytes_right_hall, obj_initial_assault, 8)
     sleep(rise_seconds)
+    sq_ultra_knight.activate_temperament("temper_shield_stun")    # without it he never kneels when his shield breaks
     put(sq_ultra_knight, obj_ultra_knight, 4)
     sleep(0.5)    # the original orders it 0.5 to 0.6 s after placing him
     sq_ultra_knight__boss.execute(cs_entrance())

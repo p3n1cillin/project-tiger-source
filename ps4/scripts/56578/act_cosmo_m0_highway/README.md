@@ -132,7 +132,7 @@ rows and their opening are recorded; the phase or step they are given in is ours
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
 (`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
-- start of `cosmo_m0_phase01b_breach`: `o_breach_control`, `o_breach_gating_lights`
+- after `obj_investigate_wall.finish()` in `cosmo_m0_phase01_breach`: `o_breach_control`, `o_breach_gating_lights`
 
 ## Volume switches taken from a recording of the original
 

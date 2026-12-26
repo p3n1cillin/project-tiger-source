@@ -49,6 +49,58 @@ def destroyed():
     return not _object.is_alive()
 `;
 
+// The dry sea's two arrays (rows obj_m2_o2b_placement._objects[0..1] and ._object_filters[0..1]): the interaction class's arming, twice.
+const INTERACT_PAIR = `${HDR.trim()}
+#
+# es\\${W}\\${W}_interact_pair.esu
+#
+${comment(`Two interactions under one placement, as the bundle keeps them (rows <name>._objects[0..1] and <name>._object_filters[0..1]), each armed like the single interaction (${W}_interact) and used once a player has used it; done when both are. What using one does in the world is not written. Our name for the class.`)}
+
+static_array<object, 2> _objects
+static_array<object_filter, 2> _object_filters
+activity_flag _flag0
+activity_flag _flag1
+interactable _use0
+interactable _use1
+
+def user_import():
+    _use0.import_only_bind(_objects[0])
+    _use1.import_only_bind(_objects[1])
+    _flag0.import_only_bind("${W}_interact")
+    _flag0.import_only_bind(_objects[0].import_identifier())
+    _flag1.import_only_bind("${W}_interact")
+    _flag1.import_only_bind(_objects[1].import_identifier())
+
+def arm():
+    _objects[0].create()
+    _objects[1].create()
+    _object_filters[0].add_players_with_activity_flag(_flag0)
+    _object_filters[1].add_players_with_activity_flag(_flag1)
+    _use0.set_enabled_player_filter(_object_filters[0])
+    _use1.set_enabled_player_filter(_object_filters[1])
+    _flag0.activate()
+    _flag1.activate()
+
+# a used array's flag goes, so its prompt ends
+def disarm_used():
+    if _use0.is_active():
+        _flag0.clear()
+    if _use1.is_active():
+        _flag1.clear()
+
+def disarm():
+    _flag0.clear()
+    _flag1.clear()
+
+def used():
+    if not _use0.is_active():
+        return false
+    return _use1.is_active()
+
+def one_used():
+    return _use0.is_active() or _use1.is_active()
+`;
+
 // Both placements carry an import identifier of their own in the export, the same as their objective's listener (checked here, and this
 // throws if not), so no listener binding is written.
 listenerBind(W, W, `${P}00_delta_n`, "obj_placement_m2_o1", "obj_m2_o1", 0xa2f66e1a);
@@ -62,6 +114,7 @@ export const spec = {
   extraClasses: [
     [`${W}_interact`, INTERACT_CLASS(W, "Used by the o1 and o3a placements.", { disarm: true })],
     [`${W}_interact_plain`, INTERACT_PLAIN],
+    [`${W}_interact_pair`, INTERACT_PAIR],
   ],
   encountersComment: `The encounters are the mission's own bundles. One has a name (the FNV-1 of the file name is the bundle's group id; the name was recovered by hashing candidates against the export's group ids, see the README); the road and dry sea bundles have none and are files named for their group id. The sequence bundle (0x82945a01) is not written.`,
   rootComment: `The Warmind (world ${W}; activity 170 and the activities that name the same world). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); every phase row carries an objective in that run's order, and the last one (${P}04_dome_c) ends the mission by our choice; the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
@@ -90,7 +143,7 @@ obj_m2_o1.finish()`,
       name: `${P}01_dry_sea`,
       region: "dry_sea",
       short: "the dry sea, the antennas",
-      comment: `the dry sea. Two objectives in the order one run of the live capture shows them: obj_m2_o2a (a volume with its own trigger, active in 48 and then 88) and obj_m2_o2b (no trigger of its own, active in 48 and then 88). The two antenna cages of the dry sea bundle (o_m02_antenna1_cage, o_m02_antenna2_cage) are created as obj_m2_o2b starts (ours); what completes it is not observed: it ends 70 s after it starts, the 56578 reference notes' timing. The phase's monitor pm_dry_sea is declared; its volume tv_obj_m2_o2b and its placement objects (obj_m2_o2b._objects) are not written.`,
+      comment: `the dry sea. Two objectives in the order one run of the live capture shows them: obj_m2_o2a (a volume with its own trigger, active in 48 and then 88) and obj_m2_o2b (no trigger of its own, active in 48 and then 88). The two antenna cages of the dry sea bundle (o_m02_antenna1_cage, o_m02_antenna2_cage) are created as obj_m2_o2b starts (ours); one run of the live capture ends it 2 s after the second of the two arrays is used (obj_m2_o2b_placement), so the script waits for both uses (with a cap of ours when none is reported). The phase's monitor pm_dry_sea is declared; its volume tv_obj_m2_o2b is not written.`,
       objectives: ["obj_m2_o2a", "obj_m2_o2b"],
       monitors: ["pm_dry_sea"],
       decls: [["location", "dry_sea"]],
@@ -100,8 +153,13 @@ sleep_until(obj_m2_o2a.reached())
 obj_m2_o2a.finish()
 obj_m2_o2b.announce()
 ${SEA}.place_cages()
-sleep(69.6)  # the 56578 reference notes' timing: the objective ends 70 s after it starts
-sleep(0.4)  # the 56578 reference notes' timing
+${SEA}.arm_arrays()
+sleep_until_timeout(${SEA}.one_array_used(), 180)  # stand-in, ours: an unreported use never stops the mission
+if ${SEA}.one_array_used():
+    ${SEA}.disarm_used_arrays()
+    sleep_until_timeout(${SEA}.arrays_used(), 180)  # stand-in, ours
+${SEA}.disarm_arrays()
+sleep(2)  # one run of the live capture: the objective ends 2 s after the second use
 obj_m2_o2b.finish()`,
     },
     {
@@ -283,12 +341,28 @@ def o4b_destroyed():
     {
       bundle: SEA,
       id: 0x96268dc5,
-      header: `The dry sea: in the bundle 0x96268dc5 (no name found for it; the capture serves it from an area host, and the bundle is in this world's export). Written: the two antenna cages (o_m02_antenna1_cage, o_m02_antenna2_cage), created as obj_m2_o2b starts (ours). Not written: the o2b placement (obj_m2_o2b_placement, its objects and filters) and the rest of the bundle, which the capture does not tie to this mission's phases. Authored from the row names.`,
+      header: `The dry sea: in the bundle 0x96268dc5 (no name found for it; the capture serves it from an area host, and the bundle is in this world's export). Written: the two antenna cages (o_m02_antenna1_cage, o_m02_antenna2_cage), created as obj_m2_o2b starts (ours), and the o2b placement's two arrays (obj_m2_o2b_placement, its objects and filters), armed with them. Not written: the rest of the bundle, which the capture does not tie to this mission's phases. Authored from the row names.`,
+      extraDecls: [`${W}_interact_pair obj_m2_o2b_placement`],
       body(e) {
         e.obj("o_m02_antenna1_cage", "o_m02_antenna2_cage");
         return `def place_cages():
     o_m02_antenna1_cage.create()
-    o_m02_antenna2_cage.create()`;
+    o_m02_antenna2_cage.create()
+
+def arm_arrays():
+    obj_m2_o2b_placement.arm()
+
+def one_array_used():
+    return obj_m2_o2b_placement.one_used()
+
+def arrays_used():
+    return obj_m2_o2b_placement.used()
+
+def disarm_used_arrays():
+    obj_m2_o2b_placement.disarm_used()
+
+def disarm_arrays():
+    obj_m2_o2b_placement.disarm()`;
       },
     },
   ],

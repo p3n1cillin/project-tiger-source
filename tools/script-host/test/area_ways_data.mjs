@@ -145,7 +145,6 @@ export const NOT_AT_START = {
   },
   "its reference notes and their test make it as the gate rises, the recording from the area load: undecided": {
     "act_mars_m07_lowergarden": "866b68df:o_gate_teleport_start 866b68df:o_gate_teleport_start2 866b68df:o_gate_teleport_start3",
-    "act_venus_m07_northern_tides": "e2e79d8e:vex_mega_warpgate.warpgate_large_animated",
   },
   "hazard": {
     "mars_portal_1_com01": "b3175896:o_mine_penthouse_gate[0] b3175896:o_mine_penthouse_gate[1] b3175896:o_mine_penthouse_gate[2] b3175896:o_mine_penthouse_gate[3] b3175896:o_mine_penthouse_gate[4]",

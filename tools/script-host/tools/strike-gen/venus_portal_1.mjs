@@ -108,11 +108,12 @@ ${EN}.begin_floor2()`,
       name: "engineering_trans_phase",
       region: "engineering",
       short: "the way on to the dig site",
-      comment: `the walk to the dig site. Done when a player has entered the phase's monitor (pm_bubble_dig_site) since the last hard wipe, even if they left it again, or after 180 s (ours): the dig site itself waits for its own volume.`,
+      comment: `the walk to the dig site. Done when a player has entered the phase's monitor (pm_bubble_dig_site) since the last hard wipe, even if they left it again, once a player is in the dig site's area (the monitor did not report a party that crossed it), or after 180 s (ours): the dig site itself waits for its own volume.`,
       objectives: ["obj_generic_engineering"],
       monitors: ["pm_bubble_dig_site"],
+      handles: [DS],
       body: `obj_generic_engineering.announce()
-sleep_until_timeout(pm_bubble_dig_site.was_entered(), 180)  # open value: ours
+sleep_until_timeout(pm_bubble_dig_site.was_entered() or ${DS}.entered(), 180)  # open value: ours
 obj_generic_engineering.finish()`,
     },
     {
@@ -181,7 +182,10 @@ script sc_dig():
     open = true
 
 def door_open():
-    return open`;
+    return open
+
+def entered():
+    return sq_strike01.area_entered()`;
       },
     },
     {

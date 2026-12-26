@@ -417,6 +417,9 @@ def overlook_cleared():
 def arm_relic():
     pf_sword_relic.arm()
 
+def relic_held():
+    return pf_sword_relic.held()
+
 def begin_chainroom():
     sc_chainroom.wake()
 

@@ -33,7 +33,7 @@ script main():
     catacombs_activity_flag.activate()
     sp_objective_pit.announce()
     enc_catacombs_m07.begin_catacombs()
-    sleep_until(sp_objective_pit.reached())
+    sleep_until_timeout(sp_objective_pit.reached(), 180)  # ours: the waypoint is outside this volume
     sp_objective_pit.finish()
     sp_objective_kill.announce()
     sp_objective_kill._player_objective.nav_point_activate(np_pit)  # waypoint: the live capture's

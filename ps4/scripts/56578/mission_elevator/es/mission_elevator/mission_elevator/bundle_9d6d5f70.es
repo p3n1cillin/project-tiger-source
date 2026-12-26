@@ -279,8 +279,12 @@ def boss_cleared():
 def entered():
     return elevator_squad.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     specops_ball_elevator_a.o_elevator.create()
     specops_ball_elevator_b.o_elevator.create()
     specops_ball_elevator_c.o_elevator.create()
+
+@startup()
+script sc_area():
+    make_area()
