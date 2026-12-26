@@ -19,7 +19,7 @@ import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
 import { recordedTempers, withRecorded } from "./recorded_temperaments.mjs";
 import { bindCues, bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
-import { NamedMembers } from "./named_members.mjs";
+import { NamedMembers, comeAndGo } from "./named_members.mjs";
 import { keepVerbs } from "./verb_names.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
@@ -257,7 +257,8 @@ export class ActivitySession {
     this.cells = splitSquads() ? this.squadCells() : undefined;
     // OPT-IN (D1_SCRIPTS_RECORDED_TEMPERS).
     this.tempers = options.recordedTempers ? recordedTempers(this.activity.name) : undefined;
-    this.gateGlow = new GateGlow(this.bundles, this.types);
+    // With the generations off no member row may go out that did not before.
+    this.gateGlow = comeAndGo() ? new GateGlow(this.bundles, this.types) : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -277,7 +278,6 @@ export class ActivitySession {
         change = this.rowReports?.outgoing(change) ?? change;
         this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
-        this.gateGlow.saw(change, this.now / this.tickHz);
         this.newBodies(change);
         this.rowReports?.changed(change);
         this.who?.changed(change);
@@ -332,7 +332,7 @@ export class ActivitySession {
           }
         }
         this.kills?.onCleared(items);
-        for (const row of items) this.gateGlow.forget(row);
+        for (const row of items) this.gateGlow?.forget(row);
         this.defaultTask?.reset();
         this.consoles?.cleared(items);
         this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" });
@@ -615,6 +615,7 @@ export class ActivitySession {
         };
       });
       this.changes = [];
+      this.gateGlow?.saw(changes, this.now / this.tickHz);
       // rows go before whatever the same step said about phases and ends
       this.out.unshift({ changes, type: "rows" });
     }
@@ -1018,7 +1019,7 @@ export class ActivitySession {
         this.who.wiped();
         for (const key of this.bodyReports) this.forgetBody(key);
         this.rowReports?.members.clear(); // a member that fell before the wipe is not down for good
-        this.gateGlow.clear();
+        this.gateGlow?.clear();
         r.resetCurrentPhase();
         this.kills?.reset();
         this.arena?.reset();
