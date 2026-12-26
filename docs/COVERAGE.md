@@ -190,7 +190,7 @@ one unnamed cinematic (233). They play a video or launch another activity.
 | Patrol beacons | partial | capture: six live beacons by region, accept and `bounty_complete` incidents (#328); row names: every public area's `patrol_beacons` posts (ambient scripts) and, on the patrol's own host, the terminal a player uses at each (`ps4/scripts/56578/patrol_*`: Cosmodrome, Moon, Venus, Mars), which gives a kill, collect, VIP, scan, race or Taken mission or a survey, one at a time, and says when it is done, and the objects the voices come from; the hidden mission, which starts by itself (kills, orbs and emotes); ours: which beacon gives what, the goals and the Glimmer | `D1_AH_PUBLIC_HOST=1`; `D1_AH_PUBLIC_AMBIENT=1` and `D1_AH_SCRIPTS_INTERACTABLE=1`, with an export of `lab/script-runner/tools/worldexport.py`; on Linux This PC `D1_PATROL_ENEMIES=1` | #316, #328 | unit; native on This PC, one player: every kind of mission, on all four planets | Two players and our servers not seen. The line that opens a race is silent. Beacon rewards past the Glimmer cap and their XP are unread. Accept incidents have no names. |
 | Public events | partial | capture: first event 485–494 s after the instance starts, tier incident sets (#328); placeholder: later spells, time limits, event activity hashes | `D1_AH_PUBLIC_HOST=1`, `D1_AH_SCRIPTS=1` | #316, #324, #328 | unit | An event starts only once a scripted run exists in the bubble, and the open world's bridge has no join, so it may never start (review 20). Event rewards would pay as activity completions (review 21). |
 | Taken spawn cycles and champions | no | capture (177-s cycles on the bubble's host, #328) | – | #328 (note only) | none | Not built. |
-| Chests and resource nodes | partial | placeholder (60 s per character) | `D1_AH_PUBLIC_HOST=1` | #316 | unit | Chest grants are refused (activity hash 0, review 21). |
+| Chests and resource nodes | partial | capture: the live public lists name each one's row; content: where it can stand; code: the row says at which place (56578 `0x124af7`); players' accounts: a chest is back elsewhere after about 90 s; ours: gone 30 s after it is opened, a node back after 180 s | `D1_AH_PUBLIC_HOST=1`, `D1_AH_PUBLIC_GROW=1`, `D1_AH_PUBLIC_AMBIENT=1` with an export of `lab/script-runner/tools/worldexport.py`; `D1_AH_GATHER_REWARDS=1` pays | #316, #1665 | unit; native on This PC, one player, all four planets: they are there, open, pay and disappear | Two players, our servers and the return at another place have not been seen yet. Without the export the client picks each one's place itself and it never comes back. |
 | Loot pickups (601) | yes | verified | lab-base | earlier | baseline native (the starter rifle) | Open-world drop tables are not modelled. |
 | Court of Oryx | no | – | – | – | none | No world, script or capture. |
 
@@ -499,17 +499,18 @@ Every index is grouped by kind and state. Per-index evidence, next step and arch
 | raid / offline only | 12 | 13-14, 16, 161, 381, 619-623, 625-626 |
 | social / partial | 3 | 0-1, 39 |
 | social / offline only | 17 | 2-7, 40, 162, 383, 397-399, 550-554 |
-| story / works in game | 35 | 166, 168-170, 172, 174, 176, 178, 180, 182-184, 187, 189, 191, 193, 198, 200, 202, 207-209, 211-212, 214, 216, 218, 220, 223, 235, 270, 275, 277, 593, 600 |
+| story / works in game | 36 | 166, 168-170, 172-174, 176, 178, 180, 182-184, 187, 189, 191, 193, 198, 200, 202, 207-209, 211-212, 214, 216, 218, 220, 223, 235, 270, 275, 277, 593, 600 |
 | story / partial | 15 | 164, 196, 204, 240-241, 254, 259, 268, 273, 387, 389, 391, 393, 395, 606 |
-| story / offline only | 103 | 171, 173, 175, 177, 179, 181, 185, 188, 190, 192, 194, 197, 199, 201, 203, 205, 210, 215, 217, 219, 221, 224, 236, 238-239, 242, 255, 260, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-599, 601-605, 607-618 |
+| story / offline only | 102 | 171, 175, 177, 179, 181, 185, 188, 190, 192, 194, 197, 199, 201, 203, 205, 210, 215, 217, 219, 221, 224, 236, 238-239, 242, 255, 260, 269, 271-272, 274, 276, 278-279, 388, 390, 392, 394, 396, 520-534, 536-538, 540, 542, 545-549, 578-592, 594-599, 601-605, 607-618 |
 | story / stub | 5 | 573-577 |
-| strike / works in game | 5 | 302, 305, 307, 309-310 |
+| strike / works in game | 6 | 302, 305-307, 309-310 |
 | strike / partial | 21 | 21, 72, 74, 78-86, 90-92, 288, 291, 294, 297, 555, 561 |
-| strike / offline only | 183 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 303-304, 306, 308, 340-341, 426-456, 462-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
+| strike / offline only | 182 | 17-20, 22-26, 41-70, 73, 75-77, 87-89, 289-290, 292-293, 295-296, 300, 303-304, 308, 340-341, 426-456, 462-482, 484-504, 506-519, 556-560, 562-569, 628-651 |
 | strike / stub | 6 | 71, 425, 461, 483, 505, 627 |
-| strike-playlist / offline only | 33 | 280-287, 298-299, 301, 311-331, 342 |
+| strike-playlist / works in game | 1 | 314 |
+| strike-playlist / offline only | 32 | 280-287, 298-299, 301, 311-313, 315-331, 342 |
 
-Activity counts: works in game 46, partial 58, offline only 411, stub 138, missing 0. Total 653.
+Activity counts: works in game 49, partial 58, offline only 408, stub 138, missing 0. Total 653.
 
 
 ## Summary counts

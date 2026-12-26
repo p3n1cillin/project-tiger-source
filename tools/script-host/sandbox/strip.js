@@ -9,18 +9,19 @@ import * as ops from "./draft_ops.js";
 const TRACKS = [["goals", "Goal"], ["squads", "Enemies"], ["triggers", "Triggers"], ["objects", "Consoles, doors"], ["lines", "Talk, music"], ["films", "Films"]];
 const TRACK_OF = { squad: "squads", objective: "goals", sequence: "lines", film: "films", object: "objects", trigger: "triggers", member: "squads" };
 
-export const editor = { mission: null, editing: false, step: null, past: [], future: [] };
+export const editor = { mission: null, editing: false, step: null, past: [], future: [], check: null, open: new Set() };
 let saving = Promise.resolve();
 
 export async function openMission(world, draft) {
   const mission = await api(`/api/mission?${draft ? `draft=${encodeURIComponent(draft)}` : `world=${encodeURIComponent(world)}`}`);
-  Object.assign(editor, { mission, editing: Boolean(draft && mission), past: [], future: [] });
+  Object.assign(editor, { mission, editing: Boolean(draft && mission), past: [], future: [], check: null });
   if (mission && !ops.allSteps(mission.draft).some((s) => s.step.id === editor.step)) editor.step = ops.allSteps(mission.draft)[0]?.step.id;
   render();
 }
 
 function save(draft) {
-  editor.mission = { ...editor.mission, draft };
+  editor.mission = { ...editor.mission, draft, stale: true }; // the server's answer brings the rest up to date
+  editor.check = null; // it was of the draft before this one
   render();
   saving = saving.then(async () => {
     const answer = await api("/api/draft", { draft });
@@ -61,6 +62,28 @@ export async function takeApart(name) {
   Object.assign(editor, { mission: answer, editing: true, past: [], future: [] });
   render();
   return true;
+}
+
+// What the draft changes, as a patch for whoever writes the mission's generator.
+export async function exportPatch() {
+  await saving;
+  const res = await fetch(`/api/patch?draft=${encodeURIComponent(editor.mission.draft.name)}`);
+  if (!res.ok) return say((await res.json()).error);
+  const link = el("a", { href: URL.createObjectURL(await res.blob()), download: `${editor.mission.draft.world}-${editor.mission.draft.name}.patch` });
+  link.click();
+  URL.revokeObjectURL(link.href);
+  return say("patch saved to your downloads");
+}
+
+export async function checkChange() {
+  await saving;
+  const draft = editor.mission.draft;
+  say("checking your change (the world's own mission is run too)...");
+  const answer = await api("/api/check", { draft: draft.name });
+  if (!answer || editor.mission.draft !== draft) return;
+  editor.check = answer;
+  say(answer.problems.length ? `${answer.problems.length} new problem(s)` : "the check found nothing new");
+  render();
 }
 
 // ---- What a row becomes when it is dropped on a step ----------------------------------------------------------------
@@ -218,10 +241,42 @@ function condition(item, c, i, phase) {
   return out;
 }
 
+// One change of an encounter block.
+// Line numbers are those of the server's last answer, so a second change waits for it.
+const editBlock = (e, lines) => (editor.mission.stale ? say("still saving the last change, one moment") : change((d) => ops.setBlock(d, e.unit, e.block, lines(e.lines))));
+
+// The encounter script an item starts: its lines in order, with what each places.
+function thread(key) {
+  const e = editor.mission.encounters[key];
+  const arrays = Object.entries(e.known).filter(([, x]) => x.array).map(([n]) => n);
+  const what = (name) => e.known[name.replace(/\[.*$/, "")];
+  // an entry like sq_x[0] is one group of a set, not the set
+  const how = (name) => ({ array: what(name).array && !name.includes("["), verb: what(name).kind === "object" ? "create" : "place" });
+  const groups = Object.keys(e.known).map((n) => [n, `${e.known[n].kind === "object" ? "object" : "group"} ${n}`]);
+  const list = el("ol", { className: "thread" }, ...e.lines.map((text, i) => {
+    const row = el("li", {}, el("code", { textContent: text.trim() }));
+    if (!editor.editing || /^\s*(#|$)/.test(text)) return row;
+    const bar = el("div", { className: "cond" });
+    for (const name of e.places[i]) {
+      const to = e.lines.map((l, j) => [String(j), `after: ${l.trim().slice(0, 60)}`]).filter(([j]) => Number(j) !== i && e.places[j].length);
+      bar.append(el("span", { textContent: name }),
+        button("x", () => editBlock(e, (lines) => ops.removePlacement(lines, i, name, e.places[i])), { ariaLabel: `Stop placing ${name}` }),
+        select([["", "move to..."], ...to], "", (j) => j && editBlock(e, (lines) => ops.movePlacement(lines, i, name, Number(j), e.places, how(name), arrays)), `Move ${name}`));
+    }
+    bar.append(select([["", "+ place here..."], ...groups], "", (name) => name && editBlock(e, (lines) =>
+      ops.addPlacement(lines, i, name, how(name), arrays, e.places[i])), `Place something at line ${i + 1}`));
+    row.append(bar);
+    return row;
+  }));
+  return el("details", { open: editor.open.has(key), ontoggle: (ev) => editor.open[ev.target.open ? "add" : "delete"](key) },
+    el("summary", { textContent: `encounter ${e.unit}: ${e.block}${e.shared > 1 ? ` (run by ${e.shared} statements)` : ""}` }), list);
+}
+
 function itemRow(item, index, step, phase) {
   const head = el("div", { className: "what" }, el("span", { textContent: ops.describe(item) }));
   const node = el("li", {}, head);
   if (item.code !== undefined) node.append(el("details", {}, el("summary", { textContent: "script" }), el("pre", { textContent: item.code })));
+  node.append(...(editor.mission.calls[item.id] ?? []).map(thread));
   if (editor.editing) {
     const set = (next) => change((d) => ops.setItem(d, item.id, next));
     if (item.do) {
@@ -237,6 +292,8 @@ function itemRow(item, index, step, phase) {
     head.append(button("up", () => change((d) => ops.moveItem(d, item.id, -1)), { ariaLabel: "Move up" }),
       button("down", () => change((d) => ops.moveItem(d, item.id, 1)), { ariaLabel: "Move down" }),
       button("x", () => change((d) => ops.removeItem(d, item.id)), { ariaLabel: "Remove" }));
+    const others = ops.allSteps(editor.mission.draft).filter((s) => s.phase === phase && s.step.id !== step.id);
+    if (others.length) head.append(select([["", "move to step..."], ...others.map((s) => [s.step.id, s.step.title])], "", (to) => to && change((d) => ops.moveItemTo(d, item.id, to)), "Move to step"));
     if (index > 0) head.append(button("split here", () => change((d) => ops.split(d, step.id, index))));
   }
   for (const w of editor.mission.warnings.filter((x) => x.item === item.id)) node.append(el("div", { className: "warn", textContent: w.text }));
@@ -279,6 +336,11 @@ export function renderInspector() {
       select([["", "+ action..."], ...Object.entries(ops.VERBS).map(([v, x]) => [v, x.label])], "", (verb) => verb && change((d) => ops.addItem(d, step.id, { do: { verb, row: "" } })), "Add action"),
       button("+ wait for", () => change((d) => ops.addItem(d, step.id, { wait: { mode: "all", conds: [{ type: "reach", row: "" }] } })))));
   }
+  if (editor.check) {
+    box.append(el("h3", { textContent: `Check of my change: ${editor.check.problems.length} new problem(s)` }),
+      ...editor.check.problems.map((p) => el("div", { className: "warn", textContent: `${p.sure}: ${p.text}${p.file ? ` (${p.file.split("/").at(-1)}:${p.line})` : ""}` })),
+      ...editor.check.skipped.map((s) => el("div", { textContent: s })));
+  }
   const general = editor.mission.warnings.filter((w) => !w.step);
   if (general.length) box.append(el("h3", { textContent: "Warnings" }), ...general.map((w) => el("div", { className: "warn", textContent: w.text })));
 }
@@ -287,7 +349,7 @@ export function render() {
   renderStrip();
   renderInspector();
   $("draftname").textContent = editor.editing ? `draft ${editor.mission.draft.name}` : editor.mission ? "the world's own mission" : "";
-  for (const id of ["undo", "redo", "playdraft", "export"]) $(id).disabled = !editor.editing;
+  for (const id of ["undo", "redo", "playdraft", "export", "checkchange", "exportpatch"]) $(id).disabled = !editor.editing;
   $("undo").disabled ||= editor.past.length === 0;
   $("redo").disabled ||= editor.future.length === 0;
   $("takeapart").disabled = !editor.mission || editor.editing;

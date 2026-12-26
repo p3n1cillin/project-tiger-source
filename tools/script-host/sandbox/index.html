@@ -13,6 +13,9 @@
 <header>
   <label>World <select id="world"></select></label>
   <button id="open">Open</button>
+  <label><input type="checkbox" id="live"> Live</label>
+  <select id="liveof" aria-label="Running mission" hidden></select>
+  <span id="livenote" role="status"></span>
   <span class="group">
     <button id="play">Play</button>
     <label>Speed <select id="speed"><option value="1">1x</option><option value="4">4x</option><option value="16">16x</option></select></label>
@@ -35,6 +38,8 @@
     <button id="redo">Redo</button>
     <button id="playdraft">Play draft</button>
     <button id="export">Export as mod</button>
+    <button id="checkchange">Check my change</button>
+    <button id="exportpatch">Export patch</button>
   </span>
   <output id="status" aria-live="polite">nothing open</output>
 </header>
@@ -77,6 +82,9 @@
     <ul id="waits"></ul>
     <h3>Findings <small>observations of this simulation, not proof</small></h3>
     <ul id="findings"></ul>
+    <h3>Problems <small>each says how sure it is; none is proof of anything in game</small></h3>
+    <p><button id="check">Check this mission</button> <button id="checkall">All missions</button> <span id="checknote" role="status"></span></p>
+    <ul id="problems"></ul>
     <h3>Timeline</h3>
     <ol id="timeline"></ol>
   </section>

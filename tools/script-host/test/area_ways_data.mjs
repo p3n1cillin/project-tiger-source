@@ -63,9 +63,6 @@ export const WAYS = {
 };
 
 export const NOT_AT_START = {
-  "made when the film ends (AFTER_FILM in strike-gen/recorded_data.mjs): the film's area change drops the rows of the area before it": {
-    "act_moon_m5_strength": "43f9e8c3:o_gate_blocker 43f9e8c3:o_gate_exit 43f9e8c3:o_gate_intro",
-  },
   "of a slice no strike phase names": {
     "mars_portal_2": "866b68df:o_gate_teleport_large_start 866b68df:o_gate_teleport_start 866b68df:o_gate_teleport_start2 866b68df:o_gate_teleport_start3",
     "mars_portal_2_com01": "866b68df:o_gate_teleport_large_start 866b68df:o_gate_teleport_start 866b68df:o_gate_teleport_start2 866b68df:o_gate_teleport_start3",

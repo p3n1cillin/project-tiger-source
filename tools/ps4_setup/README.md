@@ -277,11 +277,12 @@ Gunsmith, Cryptarch, Postmaster, Vanguard and the other characters can be placed
 copy of `world-table-tower.txt` whose Tower rows name the new list (keep both files in one folder, and serve with
 `D1_AH_SENSOR_AUTHORITY=3,1,0` in the Tower sessions). It reads the repo's fixtures and writes only where you say.
 
-This is a **diagnostic stand-in, not the original servers' values**: every new squad gets the record the Tower North
-squads have (one member wanted in the first two variants, generation 2, no encounter), and which variant of a vendor
-stands where is a guess. The real values should come from a live Tower capture (the private live captures include
-Tower sessions); replace the stand-in when they are read. Ported from xpbeats00-sudo's `New-TowerNpcList.ps1`
-(Platinum Banner), with their approval. Tests use synthetic inputs (`tests/test_tower_npcs.py`).
+Every record that `mission/tower-people.tsv` names then gets the value the live Tower's host held for it (from the
+project's own recordings, carried to 56578 by row name): the squads, the vendor or civilian each one places, the idle
+performances, objects and objectives. A squad with no row there keeps a **diagnostic stand-in, not the original
+servers' values** (one member wanted in the first two variants, generation 2, no encounter); today that is Xûr's squad
+alone. Ported from xpbeats00-sudo's `New-TowerNpcList.ps1` (Platinum Banner), with their approval. Tests are in
+`tests/test_tower_npcs.py`.
 
 ```sh
 python tools/ps4_setup/d1-tower-npcs.py --out <dir>/sensor-clients-city_tower_all-areas.txt --world-table <dir>/world-table-tower.txt

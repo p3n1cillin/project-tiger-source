@@ -28,7 +28,7 @@ const DECLARATION = /^((?:static\s+)?[\w<>, ]+?)\s+(\w+)(?:\s*=.*|\s+bind\(.*\))
 const BLOCK = /^(?:script|def)\s+(\w+)\s*\(/;
 
 // Top-level declarations of a script file: name -> type.
-function declarations(text) {
+export function declarations(text) {
   const out = new Map();
   for (const line of text.split(/\r?\n/)) {
     const m = !/^(\s|#|@|script\b|def\b)/.test(line) && DECLARATION.exec(line);
@@ -89,7 +89,7 @@ export function readWorld(worldDir, world) {
     return { phase, region, className: classes.get(phase), file, main: file && parseMain(file.text) };
   });
   // Encounters and helpers, by the name a handle gives them.
-  const units = new Map(files.filter((f) => f.name.endsWith(".es")).map((f) => [f.name.slice(0, -3), { decls: declarations(f.text), blocks: blocks(f.text) }]));
+  const units = new Map(files.filter((f) => f.name.endsWith(".es")).map((f) => [f.name.slice(0, -3), { path: f.path, text: f.text, decls: declarations(f.text), blocks: blocks(f.text) }]));
   return { world, root, phases, units, files };
 }
 
@@ -113,12 +113,13 @@ const KIND_OF_DECL = [
   [/player_objective|_goto_nav$|_objective_nav$|_objective$/, "goals"],
 ];
 
-export function usesOf(info, phase, code) {
+// The scripts and defs of other files that a statement runs, as [unit, block], go to `reached`.
+export function usesOf(info, phase, code, reached) {
   const out = Object.fromEntries(KIND_OF_DECL.map(([, k]) => [k, new Set()]));
   const own = info.phases.find((p) => p.phase === phase);
   const mine = own?.file && { decls: declarations(own.file.text), blocks: blocks(own.file.text) };
   const seen = new Set();
-  const walk = (unit, text) => {
+  const walk = (unit, text, at) => {
     const clean = text.replace(/#.*$/gm, "");
     for (const [, word, member] of clean.matchAll(/(?<![\w.])([A-Za-z_]\w*)(?:\[[^\]]*\])?(?:\.(\w+))?/g)) {
       const type = unit.decls.get(word) ?? unit.decls.get(word.replace(/_\d+$/, ""));
@@ -128,17 +129,88 @@ export function usesOf(info, phase, code) {
         // "objective" alone is an AI objective, not a goal the player sees.
         if (kind && base !== "objective") out[kind].add(word);
         if (type === "encounter_handle" && member && info.units.has(word)) follow(info.units.get(word), word, member);
-      } else if (unit.blocks.has(word)) follow(unit, unit, word);
+      } else if (unit.blocks.has(word)) follow(unit, at, word);
     }
   };
-  const follow = (unit, id, name) => {
-    const key = `${typeof id === "string" ? id : "own"} ${name}`;
+  const follow = (unit, at, name) => {
+    const key = `${at ?? ""} ${name}`;
     if (seen.has(key) || !unit.blocks.has(name)) return;
     seen.add(key);
-    walk(unit, unit.blocks.get(name));
+    if (at) reached?.push([at, name]);
+    walk(unit, unit.blocks.get(name), at);
   };
   if (mine) walk(mine, code);
   return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v]]));
+}
+
+// ---- Placements in encounter scripts -----------------------------------------------------------------------------
+
+// The body of a script or def: lines [start, end) of the file.
+export function blockRange(lines, name) {
+  const at = lines.findIndex((l) => BLOCK.exec(l)?.[1] === name);
+  if (at < 0) return undefined;
+  let end = at + 1;
+  while (end < lines.length && !/^[^\s#]/.test(lines[end])) end++;
+  while (end > at + 1 && /^(#.*|\s*)$/.test(lines[end - 1])) end--;
+  return { start: at + 1, end };
+}
+
+export const linesOfBlock = (unit, name) => {
+  const lines = unit.text.split(/\r?\n/);
+  const range = blockRange(lines, name);
+  return range && lines.slice(range.start, range.end);
+};
+
+const PLACEABLE = /^(?:static_array<\s*(squad|object)\b.*|(squad|object))$/;
+
+// The groups and objects a unit declares: name -> { kind, array }.
+export function placeable(unit) {
+  return new Map([...unit.decls].flatMap(([name, type]) => {
+    const m = PLACEABLE.exec(type);
+    return m ? [[name, { kind: m[1] ?? m[2], array: Boolean(m[1]) }]] : [];
+  }));
+}
+
+// The defs of a unit that place what they are given.
+function placers(unit) {
+  const out = new Set();
+  for (let more = true; more;) {
+    more = false;
+    for (const [name, text] of unit.blocks) {
+      const body = text.slice(text.indexOf("\n"));
+      if (!out.has(name) && /^def /.test(text) && (/\.place\(/.test(body) || [...out].some((p) => new RegExp(`\\b${p}\\(`).test(body)))) {
+        out.add(name);
+        more = true;
+      }
+    }
+  }
+  return out;
+}
+
+// What each line places, as written there.
+export function placements(unit, lines) {
+  const known = placeable(unit);
+  const calls = placers(unit);
+  const is = (word) => known.has(word.replace(/\[.*$/, ""));
+  return lines.map((line) => {
+    const code = line.replace(/#.*$/, "");
+    const own = /^\s*([\w[\]]+)\.(?:place|create)\(/.exec(code);
+    if (own) return is(own[1]) ? [own[1]] : [];
+    const call = /^\s*(\w+)\((.*)\)\s*$/.exec(code);
+    return call && calls.has(call[1]) ? (call[2].match(/\w+(?:\[\w+\])?/g) ?? []).filter(is) : [];
+  });
+}
+
+export const encounterLines = (info, draft, unit, block) => draft.encounters?.find((e) => e.unit === unit && e.block === block)?.lines ?? linesOfBlock(info.units.get(unit), block);
+
+// The blocks with placements that a statement of a phase runs: ["unit/block"].
+export function threadsOf(info, phase, code) {
+  const reached = [];
+  usesOf(info, phase, code, reached);
+  return reached.filter(([unit, block]) => {
+    const lines = linesOfBlock(info.units.get(unit), block);
+    return lines && placements(info.units.get(unit), lines).some((p) => p.length);
+  }).map(([unit, block]) => `${unit}/${block}`);
 }
 
 // ---- Rows as members ---------------------------------------------------------------------------------------------
@@ -186,6 +258,14 @@ export function checkShape(draft, info) {
         }
       }
     }
+  }
+  const blocksSeen = new Set();
+  for (const e of draft.encounters ?? []) {
+    const unit = info.units.get(e?.unit);
+    if (!unit || blocksSeen.has(`${e.unit}/${e.block}`) || !linesOfBlock(unit, e.block)) bad(`encounter ${e?.unit}`);
+    blocksSeen.add(`${e.unit}/${e.block}`);
+    // indented statements and comments only: nothing that would end the block
+    if (!Array.isArray(e.lines) || !e.lines.every((l) => typeof l === "string" && /^(\s|#|$)/.test(l) && !/[\r\n]/.test(l))) bad("encounter lines");
   }
   return draft;
 }
@@ -291,13 +371,12 @@ function rootText(info, draft) {
   }).join("\n");
 }
 
-// Writes the draft's scripts to <outDir>/es; the answer says which phases differ from the original.
-export function compile(draft, worldDir, outDir) {
+// The scripts the draft changes, [{ path, text }], and which phases differ from the original.
+export function changedFiles(draft, worldDir) {
   const info = readWorld(worldDir, draft.world);
   checkShape(draft, info);
-  rmSync(join(outDir, "es"), { recursive: true, force: true });
-  cpSync(join(worldDir, "es"), join(outDir, "es"), { recursive: true });
   const changed = [];
+  const files = [];
   for (const p of draft.phases) {
     const original = info.phases.find((x) => x.phase === p.phase);
     if (!p.steps.some((s) => !s.off)) continue;
@@ -307,12 +386,29 @@ export function compile(draft, worldDir, outDir) {
     }
     const text = phaseText(original, p.steps);
     if (text === undefined) continue;
-    writeFileSync(join(outDir, original.file.path), text);
+    files.push({ path: original.file.path, text });
     changed.push(p.phase);
   }
+  for (const [name, unit] of info.units) {
+    const mine = (draft.encounters ?? []).filter((e) => e.unit === name && e.lines.join("\n") !== linesOfBlock(unit, e.block).join("\n"));
+    if (!mine.length) continue;
+    const lines = unit.text.split(/\r?\n/);
+    // from the bottom up, so that the places above stay where they are
+    for (const e of mine.map((e) => ({ ...e, ...blockRange(lines, e.block) })).sort((a, b) => b.start - a.start)) lines.splice(e.start, e.end - e.start, ...e.lines);
+    files.push({ path: unit.path, text: lines.join("\n") });
+  }
   const root = rootText(info, draft);
-  if (root !== undefined) writeFileSync(join(outDir, info.root.path), root);
-  return { info, changed, reordered: root !== undefined };
+  if (root !== undefined) files.push({ path: info.root.path, text: root });
+  return { info, files, changed, reordered: root !== undefined };
+}
+
+// Writes the draft's scripts to <outDir>/es.
+export function compile(draft, worldDir, outDir) {
+  const result = changedFiles(draft, worldDir);
+  rmSync(join(outDir, "es"), { recursive: true, force: true });
+  cpSync(join(worldDir, "es"), join(outDir, "es"), { recursive: true });
+  for (const { path, text } of result.files) writeFileSync(join(outDir, path), text);
+  return result;
 }
 
 // ---- Warnings ----------------------------------------------------------------------------------------------------
