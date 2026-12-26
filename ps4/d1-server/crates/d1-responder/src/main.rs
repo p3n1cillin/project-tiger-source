@@ -1663,12 +1663,12 @@ impl SelectState {
 
     /// Whether this delivery is the one that withholds: knob on, still pending for this
     /// connection, family 4, not the empty-roster path (the caller has handled it), no 501 answered
-    /// in this process, and this connection is the knobs' own player (not another identity).
+    /// in this process. That latch is the knobs' own player's: in a shared set every player is another one, and
+    /// a new Guardian ends only its own connection's select ([`SelectState::on_501`]).
     fn applies(&self, family: u32) -> bool {
         self.pending
             && family == d1_bap::QUEUEZ_FAMILY_ACCOUNT
-            && (self.signed_out || !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed))
-            && !players::current_is_other()
+            && (self.signed_out || players::current_is_other() || !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed))
     }
 
     /// "Change Character" (505). The client goes back to character select when its account names no
@@ -1962,6 +1962,13 @@ fn character_lifecycle_reply(id: u16, args: &[u8], wire_body: &[u8]) -> Option<V
 
     match id {
         cl::CREATE_CHARACTER => {
+            // One Guardian per account is stored: the screen's "+" beside a saved one must not replace it. The game gets
+            // the saved one back; deleting it at the screen (502) is how a player starts anew.
+            let chr = players::current().unwrap_or_else(players::primary).character;
+            if !serves_no_characters(chr) {
+                warn!("      ⛔ CREATE CHARACTER: this account has its Guardian {chr:#018x}; it stays as it is");
+                return Some(cl::create_character_response_body(chr));
+            }
             // ⭐⭐ The client is telling us what a Guardian is. Record it BEFORE anything else can
             // fail - the transcript is the deliverable, the reply is only plumbing.
             // `D1_CREATE_IF_NEW` with a store: the SOID the store keys the character by (D1_CHARACTER_SOID),
@@ -7724,6 +7731,28 @@ mod character_lifecycle_dispatch_tests {
         sel.on_504();
         let (v, back) = sel.delta(Some(5)).unwrap();
         assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing a Guardian gives it back");
+        select_reset();
+    }
+
+    #[test]
+    fn every_player_of_a_shared_set_stops_at_character_select() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        select_reset();
+        std::env::set_var("D1_CHARACTER_SELECT", "1");
+        latch_created(Some(SEL_CHR)); // somebody's new Guardian is no reason to skip another player's screen
+        let me = players::primary();
+        let other = player_store::Identity { account: me.account + 0x9000, character: me.character + 0x9000, profile: me.profile + 0x9000 };
+        players::run_as(Some(other), || {
+            let body = |sel| build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, other.account, other.character, "", sel);
+            let mut sel = SelectState::new();
+            assert_eq!(span_profile_count(&body(Some(&mut sel))), 0, "stops at the screen");
+            sel.on_504();
+            let (v, back) = sel.delta(Some(5)).unwrap();
+            assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing the Guardian gives it back");
+            sel.finish();
+            sel.on_505(false);
+            assert!(sel.signout_delta(other.account, other.character, 7).is_some(), "Change Character");
+        });
         select_reset();
     }
 
