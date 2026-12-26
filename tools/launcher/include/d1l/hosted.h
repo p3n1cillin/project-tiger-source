@@ -173,6 +173,17 @@ struct RelayDialog {
 };
 RelayDialog relayDialog(const RelayAnswer& a);
 
+// --- "Start over" on a hosted server (POST on the relay's own address, the tester key as the Bearer token) -------------------------
+// The words are linux/d1-launcher.py's and the Servers page's.
+struct ResetResult {
+    bool done = false;
+    std::string text;  // what worked, or why not
+};
+std::string guardianResetBody(bool test);  // {"server":"test"|"ours"}
+// `status` 0 = no answer. A server that does not know the call gives "not available on this server yet" and nothing else.
+ResetResult guardianResetAnswer(bool test, int status, std::string_view body);
+std::string guardianResetAsk(bool test);  // the question before it
+
 // --- exit codes 75 and 76 of the session script ------------------------------------------------------------------------------
 constexpr unsigned long kExitServersFull = 75;  // the relay said "refused: server full" (also while Our servers are paused for an update)
 constexpr unsigned long kExitKeyNew = 76;       // the relay said "refused: unknown key": the VPS has not learned a new key yet

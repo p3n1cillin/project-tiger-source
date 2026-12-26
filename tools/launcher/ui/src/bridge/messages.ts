@@ -110,12 +110,14 @@ export interface KeysState {
   error: string;
 }
 // The Servers page. Its actions apply at once; each is answered with this. It never carries the tester key, masked or not: only whether one is saved.
+export type GuardianServer = "this-pc" | "ours" | "test";  // whose Guardian starts over
 export interface ServersState {
   servers: "hosted" | "local";  // what Setup prepares and the older screens use; each Play on the home chooses its own
   thisPcWhy: string;    // why This PC cannot be chosen; "" when it can
   keySaved: boolean;    // a tester key is saved on this computer
   guardian: string;     // the Guardian's name on our servers; "" until there is one
   renameWhy: string;    // why the name cannot be changed now; "" when it can
+  resetWhy: string;     // why a Guardian cannot be started over now; "" when it can
   notice: string;       // what just worked
   error: string;        // what just did not
 }
@@ -169,7 +171,7 @@ export type ClientAction =
   | { type: "settings/save-key"; payload: { key: string } }  // one way: the host checks and keeps it, and never sends it back
   | { type: "settings/set-servers"; payload: { servers: "hosted" | "local" } }
   | { type: "settings/rename-guardian"; payload: { name: string } }
-  | { type: "settings/start-over"; payload: { confirmed: true } }  // only after the page's own "are you sure"
+  | { type: "settings/start-over"; payload: { confirmed: true; server: GuardianServer } }  // only after the page's own "are you sure"
   | { type: "tools/teleport"; payload: { enabled: boolean } }
   | { type: "tools/open-items" }
   | { type: "tools/open-sandbox" }
@@ -247,7 +249,7 @@ export function parseHostMessage(value: unknown): HostMessage | null {
     return actions && flags && typeof payload.error === "string" ? { type: "state/keys", payload: payload as unknown as KeysState } : null;
   }
   if (message.type === "state/servers") {
-    return (payload.servers === "hosted" || payload.servers === "local") && typeof payload.keySaved === "boolean" && validStrings(payload, ["thisPcWhy", "guardian", "renameWhy", "notice", "error"])
+    return (payload.servers === "hosted" || payload.servers === "local") && typeof payload.keySaved === "boolean" && validStrings(payload, ["thisPcWhy", "guardian", "renameWhy", "resetWhy", "notice", "error"])
       ? { type: "state/servers", payload: payload as unknown as ServersState }
       : null;
   }

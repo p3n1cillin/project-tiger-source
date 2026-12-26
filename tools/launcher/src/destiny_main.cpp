@@ -112,6 +112,7 @@ constexpr UINT kMsgRelay = WM_APP + 2;    // the request for the servers' addres
 constexpr UINT kMsgFriends = WM_APP + 4;  // a friends request of the web home finished (friendsReply())
 constexpr UINT kMsgAccount = WM_APP + 3;  // the request for the account (GET, or the PUT of the Guardian dialog) finished (wParam: which, lParam: 1 for a PUT)
 constexpr UINT kMsgCleaning = WM_APP + 6;   // old session folders are being removed (wParam 1) or done (0)
+constexpr UINT kMsgReset = WM_APP + 7;      // a "start over" on a hosted server was answered (resetReply)
 constexpr UINT kMsgLanguages = WM_APP + 5;  // the scan of the game's packages finished (languagesReply)
 
 // Waiting: the servers said "full" (exit 75) or "new key" (exit 76): a countdown, then the script is started again.
@@ -199,6 +200,7 @@ struct App {
     bool keyDialog = false;        // the dialog on screen has "Enter key" as button 2
     bool pageRename = false;       // the PUT under way is the Servers page's: its answer goes there, not to the ImGui dialog
     bool startOverAsked = false;   // the "Start over on This PC?" confirm is on screen (button 3 sets the Guardian aside)
+    int resetAsked = 0;            // the confirm for a hosted server is on screen (2 Our servers, 3 the Test server; button 5 asks them)
     bool accountRetryOffered = false;  // the first-run "Can't check your Guardian name" dialog is on screen (button 4: Retry)
     bool retryPlayAsked = false;       // Retry was pressed: Play again (run after the frame)
     bool openKeyBox = false;       // that button was pressed: open Setup at the key box after the frame
@@ -1780,6 +1782,44 @@ void requestAddress();
 void postServersPage(const std::string& notice, const std::string& error);
 #endif
 
+std::mutex resetLock;
+d1l::ResetResult resetReply;  // the newest answer of the worker thread (resetLock)
+
+// The answer to a "start over" on a hosted server, on whichever screen is up.
+void showReset(const d1l::ResetResult& r) {
+#ifdef D1L_WEBVIEW_UI
+    if (app.webUi) {
+        postServersPage(r.done ? r.text : std::string(), r.done ? std::string() : r.text);
+        return;
+    }
+#endif
+    d1ui::modalShow("Start over", r.text, {{"OK", 1, true}});
+    invalidate();
+}
+
+// Ask Our servers or the Test server to start the Guardian over, on a worker thread; the answer comes back as kMsgReset.
+void resetRequest(bool test) {
+    std::string key = d1_hosted::loadKey();
+    if (app.phase != Phase::Choose || key.empty()) {
+        d1_hosted::wipe(key);
+        showReset({false, app.phase != Phase::Choose ? "Close the game first." : "Save your tester key first."});
+        return;
+    }
+    const HWND window = app.window;
+    try {
+        std::thread([window, test, key = std::move(key)]() mutable {
+            d1l::ResetResult r = d1_hosted::resetGuardian(key, test);
+            d1_hosted::wipe(key);
+            {
+                std::lock_guard<std::mutex> g(resetLock);
+                resetReply = std::move(r);
+            }
+            PostMessageW(window, kMsgReset, 0, 0);
+        }).detach();
+    } catch (...) {
+    }
+}
+
 // Before the address: who is this? On the hosted servers (Our servers and the Test server) the Play first asks for the account; a failed answer never blocks the Play.
 void requestAccount() {
     if (d1_hosted::loadKey().empty()) {  // requestAddress opens the key box
@@ -2551,6 +2591,7 @@ void postServersPage(const std::string& notice, const std::string& error) {
     s.keySaved = d1_hosted::keyState().present;
     s.guardian = d1l_settings::savedGuardianName();
     s.renameWhy = renameBlocked();
+    s.resetWhy = app.phase != Phase::Choose ? "Close the game first." : "";
     s.notice = notice;
     s.error = error;
     app.webUi->postMessageJson(d1l::encodeServersMessage(s));
@@ -2686,6 +2727,10 @@ void webUiMessage(const std::string& json) {
     }
     case d1l::ActionType::StartOver: {
         if (app.phase != Phase::Choose || !webHomeShown()) break;
+        if (action.server != "this-pc") {
+            resetRequest(action.server == "test");
+            break;
+        }
         std::string error;
         const std::string done = startOverThisPc(error);
         postServersPage(done, error);
@@ -3021,6 +3066,8 @@ void renderFrame() {
             d1ui::modalShow(error.empty() ? "Your Guardian is set aside" : "Start over on This PC", error.empty() ? done : error, {{"OK", 1, true}});
         }
         if (pressed == 3 && app.withdrawAsked) declineTerms(true);  // "Withdraw" confirmed: recording and automatic reports stop from the next Play
+        if (pressed == 5 && app.resetAsked) resetRequest(app.resetAsked == 3);  // "Start over on Our servers / the Test server?" confirmed
+        app.resetAsked = 0;
         if (pressed == 4 && app.accountRetryOffered) app.retryPlayAsked = true;
         app.accountRetryOffered = false;
         app.withdrawAsked = false;
@@ -3120,7 +3167,14 @@ void runPending() {
         if (app.accountForPlay) cancelToHome();  // no Play
         invalidate();
     }
-    if (d1l_settings::takeStartOverRequest()) {  // Options > Servers > "Start over on This PC": asks first, in plain words
+    const int startOver = d1l_settings::takeStartOverRequest();  // Options > Servers > "Start over": 1 This PC, 2 Our servers, 3 the Test server
+    if (startOver > 1) {
+        app.resetAsked = startOver;
+        d1ui::modalShow(startOver == 3 ? "Start over on the Test server?" : "Start over on Our servers?", d1l::guardianResetAsk(startOver == 3),
+                        {{"Keep my Guardian", 1, true}, {"Start over", 5, false}});
+        invalidate();
+    }
+    if (startOver == 1) {  // asks first, in plain words
         app.startOverAsked = true;
         d1ui::modalShow("Start over on This PC?",
                         "Your This PC Guardian (gear and progress) is set aside, and the next Play on This PC opens character creation. Nothing is deleted, and your Guardian on our servers stays as it is.",
@@ -3221,6 +3275,15 @@ LRESULT CALLBACK wndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         relayDone(static_cast<unsigned>(wp));
         invalidate();
         return 0;
+    case kMsgReset: {
+        d1l::ResetResult r;
+        {
+            std::lock_guard<std::mutex> g(resetLock);
+            r = std::move(resetReply);
+        }
+        if (!r.text.empty()) showReset(r);
+        return 0;
+    }
 #ifdef D1L_WEBVIEW_UI
     case kMsgFriends: {
         std::string message;
