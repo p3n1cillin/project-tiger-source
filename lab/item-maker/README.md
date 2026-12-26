@@ -9,8 +9,8 @@ with the perks you like. A shader is mixed color by color from other shaders and
 It is a **mod**: your items count in the game only after you switch **Your items in the game** on at the top of its page. Off
 (the start) the game shows the originals, and you can still build. The switch works while you play. **This PC** only.
 
-> **Early.** What it writes is tested against the server's code. **No made item has been seen in the
-> running game yet.** What is open is listed under "Not seen in the game yet".
+> **Early.** What it writes is tested against the server's code. Seen in the running game so far: a made gun with its extra perks,
+> and a Fallen Pike in place of the sparrow. What is open is listed under "Not seen in the game yet".
 
 ## Start
 
@@ -85,6 +85,5 @@ by instance id what is different, and the server writes it last, over what the d
 - Shader colors on a gun or a sparrow.
 - Another sparrow's body and driving, and whether a perk of a sparrow does anything when it is added this way.
 - A shader of your own.
-- Driving another vehicle. Seen in a Cosmodrome patrol (56578, emulator, Windows): the list, and that the game calls what is picked. That was a dropship, which
-  is no longer offered. The names in the list are guesses.
+- Any other vehicle than the Fallen Pike. The Pike was called in place of a sparrow in a Cosmodrome patrol (56578, emulator, Windows).
 - Linux, macOS and `native/`: nobody has tried them.

@@ -26,8 +26,8 @@ OWN, CALLS = 0x2708, 0x1208                     # player: his own record; in it:
 OBJECT, MARK, VEHICLE = 0x80800734, bytes.fromhex('84018080'), 12     # the class of object definitions; before the mark, 6 bytes back: what kind of object
 KIND_NAME = 0x9C                                # in a definition: what the vehicles of one sort share
 FIRST, PAGES, NONE = 0x80800000, 0x800, 0xFFFFFFFF
-# What the sorts most likely are, from where in the packages they lie. Anything else is offered by its number.
-NAMES = {0x821DA34C: 'Pike (we think)'}
+# The sorts somebody has called and seen. Anything else is offered by its number.
+NAMES = {0x821DA34C: 'Pike'}
 ALIKE = 0.8                                     # how much of a sparrow's parts a vehicle has to have
 
 
