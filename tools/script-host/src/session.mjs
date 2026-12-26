@@ -902,6 +902,7 @@ export class ActivitySession {
         // failed when Devil's Lair's captain and each of its shanks died (56578, emulator bec4647), and only then.
         if (memberStates() && typeof msg.failed === "boolean" && Number.isInteger(msg.generation) && msg.generation > 0) {
           r.reportActorBound(row, msg.failed, !msg.failed);
+          this.bodyReports.add(this.api.itemKey(row.bundle, row.typeIndex));
         }
         if (memberStates() && typeof msg.failed === "boolean" && Number.isInteger(msg.generation) && msg.generation > 0) {
           this.rowReports?.member(row, !msg.failed);

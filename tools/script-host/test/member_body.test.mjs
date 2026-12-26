@@ -73,7 +73,9 @@ describe("a named member's last report is forgotten with its body", { skip }, ()
     };
     const health = () => session.runtime.world.at(session.api.itemKey(bundle, row.typeIndex))?.actorHealth;
     const report = () => session.handle({ bundle, fraction: 0, type: "actor_health", type_index: row.typeIndex });
-    return { health, report, run, session };
+    const bound = () => session.runtime.world.at(session.api.itemKey(bundle, row.typeIndex))?.actorBound;
+    const died = () => session.handle({ bundle, failed: true, generation: 1, type: "actor_state", type_index: row.typeIndex });
+    return { bound, died, health, report, run, session };
   }
 
   it("when its squad is removed and placed again (the old body's 0 is not the new one's)", async () => {
@@ -83,6 +85,21 @@ describe("a named member's last report is forgotten with its body", { skip }, ()
     assert.equal(health(), 0);
     run(10);
     assert.equal(health(), undefined);
+  });
+
+  it("when the party wipes after its own report said it died (actor_state)", async (t) => {
+    const was = process.env.D1_AH_SCRIPTS_MEMBER_STATES;
+    process.env.D1_AH_SCRIPTS_MEMBER_STATES = "1";
+    t.after(() => {
+      if (was === undefined) delete process.env.D1_AH_SCRIPTS_MEMBER_STATES;
+      else process.env.D1_AH_SCRIPTS_MEMBER_STATES = was;
+    });
+    const { bound, died, run, session } = await start();
+    run(10);
+    died();
+    assert.deepEqual(bound(), { flag7: true, flag8: false });
+    session.handle({ type: "hard_wipe" });
+    assert.equal(bound(), undefined);
   });
 
   it("when the party wipes", async () => {
