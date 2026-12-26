@@ -978,28 +978,42 @@ static void wait_for_game_report(void) {
     for (int i = 0; i < 20; i++) sleep(1);  // the game ends the process itself when its report is done
 }
 #ifdef _WIN32
-static int stack_slot(const u64* p, u64* v) {
+int d1w_peek(u64 a, void* out, size_t n);  // win32.c: a read that cannot fault
+int d1w_own(u64 addr);                     // win32.c: in d1native.exe itself
+#define own_code(v) d1w_own(v)
+static int stack_slot(const u64* p, int i, u64* v) {
+    (void)i;
     u64 top;
     __asm__("movq %%gs:8, %0" : "=r"(top));   // NT_TIB.StackBase
-    if ((u64)(p + 1) > top) return 0;
-    *v = *p;
-    return 1;
+    return (u64)(p + 1) <= top && d1w_peek((u64)p, v, 8);
 }
 #else
+#define own_code(v) host_where(v, w, sizeof w)
 // Any thread's stack, its top unknown: the kernel copies the slot, so an unmapped one ends the walk, not the process.
-static int stack_slot(const u64* p, u64* v) {
+static int stack_slot(const u64* p, int i, u64* v) {
     struct iovec to = {v, 8}, from = {(void*)p, 8};
-    return process_vm_readv(getpid(), &to, 1, &from, 1, 0) == 8;
+    if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) == 8) return 1;
+    if ((errno != EPERM && errno != ENOSYS) || i >= 512) return 0;
+    *v = *p;  // the call is refused (a sandbox): read directly, 512 slots and no more
+    return 1;
 }
 #endif
-// A few frames, by scanning the stack for return addresses into code we can name. Returns how many it printed.
+// A few frames, by scanning the stack for return addresses into code we can name. After 40, only the game's and our own,
+// so a deep driver stack cannot hide who called it. Returns how many it printed.
 static int print_stack(const u64* sp) {
     char w[96];
     u64 v;
-    int shown = 0;
-    for (int i = 0; i < 2048 && shown < 40 && stack_slot(sp + i, &v); i++) {
+    int shown = 0, read = 0;
+    for (int i = 0; i < 2048; i++) {
+        if (!stack_slot(sp + i, i, &v)) {
+            if (read) break;
+            // rsp itself is unreadable (a guard page): go on at the next page
+            i = (int)(((((u64)(sp + i) | 0xfff) + 1) - (u64)sp + 7) / 8) - 1;
+            continue;
+        }
+        read = 1;
         Module* m = d1_module_by_addr(v);
-        if (m ? v > m->base + 0x10 : host_where(v, w, sizeof w)) {
+        if (m ? v > m->base + 0x10 : shown < 40 ? host_where(v, w, sizeof w) : own_code(v)) {
             d1_log("    stack[%d]: %s", i, where(v, w, sizeof w));
             shown++;
         }
