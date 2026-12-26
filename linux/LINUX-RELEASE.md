@@ -34,8 +34,12 @@ AppImage ever lacks it, set `D1_EMU_CONTAINED=0`; the older lab-network path the
 
 ```
 ./make-linux-release.sh --base ProjectTiger-tester-X.zip --servers <dir with the 6 linux servers> \
-    --appimage shadPS4.AppImage --emulator-commit <fork commit> --out ProjectTiger-linux-X.zip
+    --appimage shadPS4.AppImage --emulator-commit <fork commit> --ui-dist <built tools/launcher/ui/dist> \
+    --native <d1native> --native-commit <source commit> --out ProjectTiger-linux-X.zip
 ```
+`--native` is a `d1native` built from `native/` of the commit the base's `RELEASE.txt` names ("Source commit ..."), on Ubuntu 22.04
+(`make -C native d1native`, Vulkan headers on `CPATH`); the script refuses another commit and requires it when the base has `native/`.
+The GitHub workflow builds it. The GitLab job does not (nor the launcher screen), so it cannot assemble a current release by itself.
 `--emulator-commit` must be the commit the base's `RELEASE.txt` names ("Emulator commit ..."): the script refuses
 another, and writes it into the "Linux build" line. `--allow-missing` builds a layout-only skeleton (never publish it).
 CI: `.github/workflows/linux-release.yml` (manual run). It builds the servers with `RUSTFLAGS="-C link-arg=-latomic"`, reads

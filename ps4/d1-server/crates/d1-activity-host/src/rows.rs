@@ -263,6 +263,11 @@ impl RowTable {
         self.gen
     }
 
+    /// A new run starts from the first generation again, as its membership does.
+    pub fn restart_generation(&mut self, gen: u8) {
+        self.gen = gen;
+    }
+
     /// The table's current generation.
     pub fn generation(&self) -> u8 {
         self.gen
@@ -341,6 +346,11 @@ impl RowTable {
     /// Whether a full list has gone out since the world loaded.
     pub fn full_delivered(&self) -> bool {
         self.full_delivered
+    }
+
+    /// Whether `key` waits for the next delta.
+    pub fn is_dirty(&self, key: &RowKey) -> bool {
+        self.dirty.contains(key)
     }
 
     /// Rows waiting for the next delta.
