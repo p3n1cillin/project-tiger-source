@@ -13,7 +13,7 @@ import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
-import { AMBIENT_WORLDS, RETURN, WAIT, groupsOf } from "../tools/story-gen/ambient.mjs";
+import { AMBIENT_WORLDS, RETURN, WAIT, beaconsOf, groupsOf } from "../tools/story-gen/ambient.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 
@@ -59,6 +59,10 @@ for (const world of Object.keys(AMBIENT_WORLDS)) {
       assert.deepEqual(step(WAIT - 1), [], `${where}: none before the wait is over`);
       assert.deepEqual(ids(step(RETURN + 60)), want, where);
       assert.deepEqual(messages.find((m) => m.type === "ready").unresolved, [], where);
+      // The posts only: what a player uses at one is the patrol's own (patrol_*, ambient.mjs BEACONS).
+      const posts = new Set(tag.rows.filter((r) => /^patrol_beacons\[\d+\]$/.test(r.name)).map((r) => r.typeIndex));
+      const there = messages.filter((m) => m.type === "rows").flatMap((m) => m.changes).filter((c) => c.kind === "object" && c.state.present && posts.has(c.item.typeIndex));
+      assert.equal(ids(there).length, world === "ambient_cosmo_plaguelands" ? 0 : beaconsOf(tag), `${where}: its patrol beacons`);
       checked++;
     }
     assert.ok(checked > 0);

@@ -1542,6 +1542,46 @@ impl Store {
         written
     }
 
+    /// Sign-on: a subclass element with another subclass's talent grid (0.1.39 kept the copied one when
+    /// item data was missing, and the client crashes on the next node pick), or with two active nodes of
+    /// one exclusive set, gets its own grid and default nodes. `rebuild(element, peer card, grid)` returns
+    /// (element, peer card); only the equipped subclass has a card to give it, the others get an empty one.
+    /// Level, XP and the rest of the element stay; an element that cannot be rebuilt stays as it is.
+    /// Returns how many were repaired.
+    pub fn regrid_subclasses_at_signon(
+        &mut self,
+        decode: impl Fn(&[u8]) -> anyhow::Result<Vec<u8>>,
+        rebuild: impl Fn(&[u8], &[u8], u16) -> anyhow::Result<(Vec<u8>, Vec<u8>)>,
+    ) -> usize {
+        let mut repaired = Vec::new();
+        for c in self.record.characters.values_mut() {
+            let equipped = c.summary.as_ref().and_then(|m| m.equipped.get(&0).cloned());
+            for i in &mut c.items {
+                let Ok(e) = decode(&i.element) else { continue };
+                let Some((grid, want)) = subclass_to_regrid(&e) else { continue };
+                let worn = equipped.as_deref() == Some(soid_key(i.soid).as_str());
+                let card = c.roster.iter().find(|r| worn && r.name.starts_with("f0t1-")).map_or(&[][..], |r| &r.payload);
+                match rebuild(&i.element, card, want) {
+                    Ok((element, peer)) => {
+                        i.element = element;
+                        if !peer.is_empty() {
+                            for card in c.roster.iter_mut().filter(|r| r.name.starts_with("f0t1-")) {
+                                card.payload = peer.clone();
+                            }
+                        }
+                        repaired.push(format!("{:#x}: grid {grid} -> {want}", i.soid));
+                    }
+                    Err(e) => tracing::warn!("      ⛔ player store: subclass {:#x} not repaired: it keeps talent grid {grid}, not {want} ({e:#})", i.soid),
+                }
+            }
+        }
+        for r in &repaired {
+            tracing::warn!("      💾 subclass {r}, default nodes");
+            self.touch(&format!("subclass {r} repaired"));
+        }
+        repaired.len()
+    }
+
     /// Sign-on: the store holds only the served bytes (a reputation saved while no profile object
     /// was decoded, p1b/p2), so [`Store::sync_reputation`] has nothing to work on. With reputation
     /// progress or pending grants, decode the stored profile, fold the reputation in and serve the
@@ -2082,18 +2122,9 @@ impl PlayerStore for Store {
                         tracing::warn!("      💾 rewards: {soid:#x} equipped at index {index} (its bucket {bucket:#x} had none)");
                     }
                 }
-                // The first weapon for a slot opens it, as `deliver` does for a purchase or a give:
-                // a loot drop is how a player finds their first special or heavy weapon in the game.
-                if crate::vendors::purchase::slot_unlock_enabled() {
-                    if let Some((sub, name)) = crate::vendors::purchase::weapon_slot_sub(bucket) {
-                        let at = crate::progression::layout::COMPLETIONS + usize::from(sub);
-                        if usize::from(sub) < crate::progression::layout::COMPLETION_BYTES && obj.len() > at && obj[at] != 2 {
-                            obj[at] = 2;
-                            tracing::warn!("      ⭐ weapon slot: {name} opened (sub {sub}) by content {content}");
-                        }
-                    }
-                }
             }
+            // A loot drop is how a player finds their first special or heavy weapon in the game.
+            crate::vendors::purchase::open_slot_in(obj, bucket, content);
             c.profile_stale = true;
             slot
         };
@@ -2287,6 +2318,8 @@ fn global() -> Option<&'static Mutex<Store>> {
                     |o| Ok(crate::vendor::encode(&oracle, "0x80801732", o, &crate::vendor::unique_name("signon-item-out"))?.0),
                     template.as_deref(),
                 );
+                // After the item check: it may have just written an element.
+                s.regrid_subclasses_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801732", p, &crate::vendor::unique_name("signon-subclass")), regrid_subclass);
                 s.unlock_slots_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-slots")));
                 s.apply_character_user_data_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801743", p, &crate::vendor::unique_name("signon-user-data")));
                 if s.chr().profile_stale {
@@ -2446,6 +2479,11 @@ fn open_other(dir: &Path, id: &Identity) -> Option<&'static Mutex<Store>> {
             if s.record.player != player {
                 s.record.player = player.clone();
                 let _ = s.save(&format!("player {player}"));
+            }
+            if s.regrid_subclasses_at_signon(|p| crate::vendor::decode_object(&oracle, "0x80801732", p, &crate::vendor::unique_name("signon-subclass-other")), regrid_subclass) > 0 {
+                if let Err(e) = s.save("signed on") {
+                    tracing::warn!("      ⛔ player store: {e}");
+                }
             }
             tracing::warn!("      💾 player store: '{player}' ({:#x}) opened beside the responder's own player (D1_MP=1)", id.account);
             let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(s)));
@@ -4163,22 +4201,77 @@ pub fn subclass_grid(content: u16) -> Option<u16> {
     subclass_table().get(&content).map(|&(grid, _)| grid)
 }
 
+/// (the element's grid, its subclass's) when a decoded item element is a subclass that needs
+/// [`Store::regrid_subclasses_at_signon`]. An element with no grid (0xFFFF) is left alone.
+fn subclass_to_regrid(e: &[u8]) -> Option<(u16, u16)> {
+    use crate::investment::snapshot::element as el;
+    if e.len() < el::NODE_STATES + el::NODE_STATE_COUNT {
+        return None;
+    }
+    let content = el::u16_at(e, ITEM_CONTENT);
+    let want = subclass_grid(content)?;
+    let grid = el::u16_at(e, el::GRID);
+    if grid == 0xFFFF {
+        return None;
+    }
+    let active = |i: u16| usize::from(i) < el::NODE_STATE_COUNT && e[el::NODE_STATES + usize::from(i)] > 0;
+    let two_of_a_set = || crate::investment::talents::item_def(content)
+        .and_then(|d| crate::rewards::tables::tables().grids.get(&d.talent_grid))
+        .is_some_and(|g| g.nodes.iter().any(|n| active(n.index) && n.exclusive_with.iter().any(|x| active(*x))));
+    (grid != want || two_of_a_set()).then_some((grid, want))
+}
+
+/// The sign-on repair's rebuild: creation's ([`subclass_rebuild`] with the grid) and, under
+/// `D1_SUBCLASS_LEVELS`, only the base nodes, the XP kept. (element, peer card), both encoded; an empty
+/// card stays empty.
+fn regrid_subclass(element: &[u8], card: &[u8], grid: u16) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
+    regrid_subclass_with(element, card, grid, subclass_levels())
+}
+
+fn regrid_subclass_with(element: &[u8], card: &[u8], grid: u16, levels: bool) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
+    use crate::investment::snapshot::element as el;
+    let oracle = crate::vendor::oracle_path();
+    let peer = if card.is_empty() { Vec::new() } else { decoded(&oracle, PEER_TAG, card)? };
+    let (mut element, mut peer) = subclass_rebuild(element, &peer, Some(grid))?;
+    if levels {
+        let decode = |w: &[u8]| crate::vendor::decode_object(&oracle, "0x80801732", w, &crate::vendor::unique_name("regrid-item"));
+        let mut kept = decode(&element)?;
+        let base = decode(&crate::rewards::item_instance::fresh_subclass(&element)?)?;
+        let nodes = el::NODE_STATES..el::NODE_STATES + el::NODE_STATE_COUNT;
+        anyhow::ensure!(kept.len() >= nodes.end && base.len() >= nodes.end, "the decoded item is too short");
+        kept[nodes.clone()].copy_from_slice(&base[nodes]);
+        element = crate::vendor::encode(&oracle, "0x80801732", &kept, &crate::vendor::unique_name("regrid-item"))?.0;
+        if !peer.is_empty() {
+            peer = subclass_abilities_for(&element, &peer)?;
+        }
+    }
+    if peer.is_empty() {
+        return Ok((element, peer));
+    }
+    Ok((element, crate::vendor::encode(&oracle, PEER_TAG, &peer, &crate::vendor::unique_name("regrid-card"))?.0))
+}
+
 /// [`subclass_abilities_for`]'s run, also returning the element: the talent tool on `element`
 /// (encoded) and `peer_obj` (decoded), after giving the element `grid` with its default nodes when
-/// that is set. Returns (element encoded, peer view decoded).
+/// that is set. Returns (element encoded, peer view decoded); an empty `peer_obj` leaves the card out.
 fn subclass_rebuild(element: &[u8], peer_obj: &[u8], grid: Option<u16>) -> anyhow::Result<(Vec<u8>, Vec<u8>)> {
     let tool = std::env::var("D1_TALENT_NODE_TOOL").map_err(|_| anyhow::anyhow!("D1_TALENT_NODE_TOOL is unset"))?;
     let python = python_command();
     let oracle = crate::vendor::oracle_path();
-    let (peer, _) = crate::vendor::encode(&oracle, PEER_TAG, peer_obj, &crate::vendor::unique_name("sub-peer"))?;
+    let peer = match peer_obj.is_empty() {
+        true => None,
+        false => Some(crate::vendor::encode(&oracle, PEER_TAG, peer_obj, &crate::vendor::unique_name("sub-peer"))?.0),
+    };
     let dir = std::env::temp_dir().join(crate::vendor::unique_name("d1-subclass"));
     std::fs::create_dir_all(&dir)?;
     let (el_in, peer_in, el_out, peer_out) = (dir.join("el.bin"), dir.join("peer.bin"), dir.join("el2.bin"), dir.join("peer2.bin"));
     std::fs::write(&el_in, element)?;
-    std::fs::write(&peer_in, &peer)?;
     let mut command = crate::oracle_proc::Command::with_prefix(&python, ["-I", tool.as_str()]);
-    command.arg("--element").arg(&el_in).arg("--peer").arg(&peer_in).arg("--node").arg("-1")
-        .arg("--out-element").arg(&el_out).arg("--out-peer").arg(&peer_out);
+    command.arg("--element").arg(&el_in).arg("--node").arg("-1").arg("--out-element").arg(&el_out);
+    if let Some(peer) = &peer {
+        std::fs::write(&peer_in, peer)?;
+        command.arg("--peer").arg(&peer_in).arg("--out-peer").arg(&peer_out);
+    }
     if let Some(g) = grid {
         command.arg("--grid").arg(g.to_string());
     }
@@ -4187,10 +4280,14 @@ fn subclass_rebuild(element: &[u8], peer_obj: &[u8], grid: Option<u16>) -> anyho
     let result: Value = text.lines().rev().find_map(|l| serde_json::from_str(l.trim()).ok())
         .ok_or_else(|| anyhow::anyhow!("the talent tool printed nothing"))?;
     anyhow::ensure!(result["ok"].as_bool() == Some(true), "the talent tool refused: {}", result["error"]);
-    let rebuilt = std::fs::read(&peer_out)?;
+    let rebuilt = peer.map(|_| std::fs::read(&peer_out)).transpose()?;
     let element = std::fs::read(&el_out)?;
     let _ = std::fs::remove_dir_all(&dir);
-    Ok((element, decoded(&oracle, PEER_TAG, &rebuilt)?))
+    let card = match rebuilt {
+        Some(card) => decoded(&oracle, PEER_TAG, &card)?,
+        None => Vec::new(),
+    };
+    Ok((element, card))
 }
 
 /// A peer card's worn equipment as text, for the log: `entry:content/art(+extra)` of each filled entry.
@@ -4327,6 +4424,13 @@ pub fn apply_talent_node(instance: u64, node: i8) -> anyhow::Result<String> {
         let profile = s.chr().profile.clone().ok_or_else(|| anyhow::anyhow!("no stored profile payload"))?;
         (element, peer_at, card.payload.clone(), key, character, profile)
     };
+    if node >= 0 {
+        let e = crate::vendor::decode_object(&crate::vendor::oracle_path(), "0x80801732", &element, &crate::vendor::unique_name("talent-guard"))?;
+        let content = e.get(ITEM_CONTENT..ITEM_CONTENT + 2).map(|b| u16::from_le_bytes([b[0], b[1]]));
+        if let Some(why) = content.and_then(|c| crate::investment::talents::foreign_subclass_grid(c, &e)) {
+            anyhow::bail!("{why}");
+        }
+    }
     let dir = std::env::temp_dir().join(crate::vendor::unique_name("d1-talent"));
     std::fs::create_dir_all(&dir)?;
     let (el_in, peer_in, el_out, peer_out) = (dir.join("el.bin"), dir.join("peer.bin"), dir.join("el2.bin"), dir.join("peer2.bin"));
@@ -7616,8 +7720,12 @@ fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32) 
 /// A `kill` from the activity host: `D1_KILL_XP` x `count` to the character and its equipped items
 /// (the subclass included when it has a grid), then the profile and the items pushed.
 fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
+    pay_xp(m, kill_xp()?.saturating_mul(count), &format!("kill XP ({count} kill(s))"))
+}
+
+/// `total` XP to the character and its equipped items, then the profile and the items pushed.
+fn pay_xp(m: &Mutex<Store>, total: u32, why: &str) -> anyhow::Result<String> {
     use crate::investment::snapshot::element as el;
-    let total = kill_xp()?.saturating_mul(count);
     let oracle = crate::vendor::oracle_path();
     let ops = crate::vendor::between_ops();
     let (object, payload, level_before) = {
@@ -7650,7 +7758,7 @@ fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
             s.chr_mut().profile_object = Some(obj);
         }
         let g = apply_kill_xp(&mut s, &mut elements, total)?;
-        let what = format!("kill XP +{total} ({count} kill(s)): level {} -> {}, prestige {} -> {}, {} item(s)",
+        let what = format!("{why} +{total}: level {} -> {}, prestige {} -> {}, {} item(s)",
                            g.level_before, g.level_after, g.prestige_before, g.prestige_after, elements.len());
         let items = put_encoded(&mut s, &elements, &what);
         (what, items)
@@ -7774,6 +7882,7 @@ fn claim_in(s: &mut Store, claim: &d1_bap::loot::LootClaim, template: Option<&[u
         seed: None,
         source: Some("drop".into()),
         reputation: Vec::new(),
+        xp: 0,
         item: Some(remote::NamedItem::Hash(item)),
     };
     let index = remote::ResponderIndex::from_slots(&s.record.account.slots);
@@ -8028,8 +8137,15 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
         Some(source) if g.outcome == remote::GrantOutcome::Completed && !summary.retargeted && crate::investment::bounties::counts_on() => count_crucible(m, source),
         _ => String::new(),
     };
+    let paid = match g.xp {
+        0 => String::new(),
+        xp => match pay_xp(m, xp, "XP") {
+            Ok(w) => format!("; {w}"),
+            Err(e) => format!("; its {xp} XP NOT paid: {e:#}"),
+        },
+    };
     Ok(format!(
-        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}{counted}",
+        "{} for {:#018x}{}: {} currency line(s), {} item(s) ({} delivered), rules {:?}{completion}{counted}{paid}",
         summary.line,
         summary.character,
         if summary.retargeted { " (the grant named another key; D1_MP is off, one player per responder: applied to it)" } else { "" },
@@ -8271,6 +8387,21 @@ pub fn state_file_for(control: &Path) -> PathBuf {
     control.with_extension("state.json")
 }
 
+/// Each player's class (0 Titan, 1 Hunter, 2 Warlock) by his character's and his profile's SOID ([`Identity::named_by`]):
+/// `s`'s and every other player's this responder has open. A class nothing says is left out.
+fn classes(s: &Store) -> serde_json::Map<String, Value> {
+    let of = |s: &Store| {
+        let who = s.identity();
+        let c = s.chr();
+        let object = c.profile_object.clone().or_else(|| decoded(&crate::vendor::oracle_path(), "0x80801743", c.profile.as_ref()?).ok());
+        let class = guardian_class(object.as_deref())?;
+        Some([who.character, who.profile].map(|id| (format!("{id:#018x}"), Value::from(class))))
+    };
+    // `try_lock`: `s` may be one of them.
+    let others: Vec<_> = others().into_iter().filter_map(|m| m.try_lock().ok().and_then(|o| of(&o))).collect();
+    others.into_iter().chain(of(s)).flatten().collect()
+}
+
 /// What the activity host reads back: the signed-on character, its checkpoints (the `step` the
 /// host wrote, `checkpoints::parse_step`), its weekly loot lockouts and the last grants.
 pub fn state_json(s: &Store) -> Value {
@@ -8282,6 +8413,7 @@ pub fn state_json(s: &Store) -> Value {
         "account": format!("{:#018x}", s.record.account_soid),
         "character": format!("{:#018x}", s.character),
         "checkpoints": c.checkpoints.iter().map(|(a, cp)| (a.to_string(), Value::String(cp.step.clone()))).collect::<serde_json::Map<_, _>>(),
+        "classes": classes(s),
         "lockouts": c.lockouts.iter().map(|(a, l)| (a.to_string(), serde_json::json!(l))).collect::<serde_json::Map<_, _>>(),
         "grants": c.attributes.get(crate::rewards::remote::ATTR_GRANTS).cloned().unwrap_or(Value::Array(Vec::new())),
         "next_activity": c.next_activity.as_ref().map(|h| serde_json::json!({"activity": h.activity, "hash": h.hash, "from": h.from})),
@@ -8341,7 +8473,7 @@ fn take_commands(path: &Path) -> Option<String> {
 }
 
 /// Poll the control file once a second: each line is a [`Command`]; the file is renamed `.taken`.
-/// After each batch (and at the start) the store's state file is written for the activity host.
+/// After each batch, each other change of the store and at the start its state file is written for the activity host.
 fn start_control(path: PathBuf) {
     // `global()` calls this from inside its own `OnceLock` initialiser, so nothing here may touch the
     // store on this thread: `write_state` reads it through `global()`, and that re-entrant
@@ -8373,6 +8505,9 @@ fn merge_kills<'a>(commands: impl Iterator<Item = (&'a str, anyhow::Result<Comma
 }
 
 fn control_loop(path: PathBuf) {
+    // Another character, or a new one: the state file names his class before he joins an activity.
+    let now = || view(|s| (s.character, s.record.revision));
+    let mut written = now();
     loop {
         if let Some(text) = take_commands(&path) {
             let lines = text.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#'));
@@ -8383,6 +8518,10 @@ fn control_loop(path: PathBuf) {
                 }
             }
             write_state(&path);
+            written = now();
+        } else if now() != written {
+            write_state(&path);
+            written = now();
         }
         std::thread::sleep(std::time::Duration::from_secs(1));
     }
@@ -9249,6 +9388,126 @@ mod tests {
     }
 
     /// A held, bare emblem is equipped at sign-on, and the object is stale for the re-encode.
+    #[test]
+    fn a_subclass_with_the_wrong_grid_is_regridded_at_signon() {
+        use crate::investment::snapshot::element as el;
+        let element = |content: u16, grid: u16| {
+            let mut e = vec![0u8; el::BYTES];
+            e[0..8].copy_from_slice(&0x401u64.to_le_bytes());
+            e[ITEM_CONTENT..ITEM_CONTENT + 2].copy_from_slice(&content.to_le_bytes());
+            e[el::GRID..el::GRID + 2].copy_from_slice(&grid.to_le_bytes());
+            e[el::XP..el::XP + 4].copy_from_slice(&1234u32.to_le_bytes());
+            e
+        };
+        let mut s = Store::in_memory(Identity::from_env(), &Sources::default());
+        s.chr_mut().roster = vec![Card { name: "f0t1-1.bin".into(), payload: vec![1] }];
+        let fake = |e: &[u8], card: &[u8], grid: u16| {
+            let mut e = e.to_vec();
+            e[el::GRID..el::GRID + 2].copy_from_slice(&grid.to_le_bytes());
+            e[el::NODE_STATES..el::NODE_STATES + el::NODE_STATE_COUNT].fill(0);
+            Ok((e, if card.is_empty() { Vec::new() } else { vec![2] }))
+        };
+        let run = |s: &mut Store, e: Vec<u8>| {
+            s.chr_mut().items = vec![Item { soid: 0x401, element: e, attributes: BTreeMap::new() }];
+            let n = s.regrid_subclasses_at_signon(|p| Ok(p.to_vec()), fake);
+            (n, s.chr().items[0].element.clone())
+        };
+        assert_eq!(subclass_table().len(), 12);
+        for (&content, &(grid, _)) in subclass_table() {
+            let def = crate::investment::talents::item_def(content).unwrap_or_else(|| panic!("subclass {content} has no item row"));
+            let nodes = &crate::rewards::tables::tables().grids[&def.talent_grid].nodes;
+            assert_eq!(crate::content::grid_index(def.talent_grid), Some(grid), "subclass {content}: the 801 guard's grid");
+            let wrong = if grid == 132 { 133 } else { 132 };
+            assert_eq!(run(&mut s, element(content, wrong)), (1, element(content, grid)), "subclass {content}: only the grid");
+            assert_eq!(run(&mut s, element(content, grid)), (0, element(content, grid)), "subclass {content}: right grid");
+            assert_eq!(run(&mut s, element(content, 0xFFFF)), (0, element(content, 0xFFFF)), "subclass {content}: no grid");
+            // Two active nodes of one exclusive set on the right grid.
+            let pair = nodes.iter().find_map(|n| Some((n.index, *n.exclusive_with.first()?))).expect("an exclusive set");
+            let mut both = element(content, grid);
+            both[el::NODE_STATES + pair.0 as usize] = 1;
+            both[el::NODE_STATES + pair.1 as usize] = 1;
+            assert_eq!(run(&mut s, both), (1, element(content, grid)), "subclass {content}: two of a set");
+            // The base nodes alone are not a clash.
+            let mut base = element(content, grid);
+            for n in nodes.iter().filter(|n| n.auto_unlocks) {
+                base[el::NODE_STATES + n.index as usize] = 1;
+            }
+            assert_eq!(run(&mut s, base.clone()), (0, base), "subclass {content}: base nodes");
+        }
+        // A rebuild that fails leaves the element, and the sign-on goes on.
+        s.chr_mut().items = vec![Item { soid: 0x401, element: element(711, 132), attributes: BTreeMap::new() }];
+        assert_eq!(s.regrid_subclasses_at_signon(|p| Ok(p.to_vec()), |_, _, _| anyhow::bail!("no tool")), 0);
+        assert_eq!(s.chr().items[0].element, element(711, 132));
+        assert_eq!(s.chr().roster[0].payload, vec![1], "not equipped: the cards stay");
+        s.chr_mut().summary = Some(Summary { equipped: BTreeMap::from([(0, soid_key(0x401))]), ..Default::default() });
+        assert_eq!(run(&mut s, element(711, 132)).0, 1);
+        assert_eq!(s.chr().roster[0].payload, vec![2], "equipped: the cards follow");
+        // Without a card the element is repaired all the same.
+        s.chr_mut().roster.clear();
+        assert_eq!(run(&mut s, element(711, 132)), (1, element(711, 133)));
+    }
+
+    /// The real talent tool and codec on Titan Defender (711) carrying Striker's grid and defaults.
+    #[test]
+    fn the_real_talent_tool_regrids_a_subclass() {
+        use crate::investment::snapshot::element as el;
+        let missing: Vec<&str> = ["D1_TALENT_NODE_TOOL", "D1_PKGDIR", "D1_ORACLE", "D1_EBOOT"].into_iter().filter(|k| std::env::var_os(k).is_none()).collect();
+        if !missing.is_empty() {
+            eprintln!("SKIP: set {} to regrid a subclass with the talent tool", missing.join(", "));
+            return;
+        }
+        let oracle = crate::vendor::oracle_path();
+        // The first node of each exclusive set and every node outside one (`default_active`).
+        let defaults = |content: u16| {
+            let grid = &crate::rewards::tables::tables().grids[&crate::investment::talents::item_def(content).unwrap().talent_grid];
+            let mut on = vec![0u8; el::NODE_STATE_COUNT];
+            for n in &grid.nodes {
+                if !n.exclusive_with.iter().any(|&x| on[usize::from(x)] > 0) {
+                    on[usize::from(n.index)] = 1;
+                }
+            }
+            on
+        };
+        let base = |content: u16| {
+            let grid = &crate::rewards::tables::tables().grids[&crate::investment::talents::item_def(content).unwrap().talent_grid];
+            let mut on = vec![0u8; el::NODE_STATE_COUNT];
+            grid.nodes.iter().filter(|n| n.auto_unlocks).for_each(|n| on[usize::from(n.index)] = 1);
+            on
+        };
+        let nodes = el::NODE_STATES..el::NODE_STATES + el::NODE_STATE_COUNT;
+        // A copy of the fixtures' Striker, as creation copies it: content 711, the rest its own.
+        let decode = |w: &[u8]| crate::vendor::decode_object(&oracle, "0x80801732", w, "regrid-test").unwrap();
+        let mut before = Store::in_memory(Identity::from_env(), &lab_sources()).chr().items.iter()
+            .map(|i| if i.element.len() == el::BYTES { i.element.clone() } else { decode(&i.element) })
+            .find(|e| el::u16_at(e, ITEM_CONTENT) == 710)
+            .expect("the fixtures' Striker element");
+        assert_eq!(el::u16_at(&before, el::GRID), 132);
+        before[ITEM_CONTENT..ITEM_CONTENT + 2].copy_from_slice(&711u16.to_le_bytes());
+        before[el::XP..el::XP + 4].copy_from_slice(&1234u32.to_le_bytes());
+        before[nodes.clone()].copy_from_slice(&defaults(710));
+        let wire = crate::vendor::encode(&oracle, "0x80801732", &before, "regrid-test").unwrap().0;
+        let before = decode(&wire);
+        let card = std::fs::read_dir(fixtures().join("characters/rosters-f0-tutorial")).unwrap()
+            .map(|f| f.unwrap().path())
+            .find(|p| p.file_name().unwrap().to_string_lossy().starts_with("f0t1-"))
+            .map(|p| std::fs::read(p).unwrap()).expect("a fixture peer card");
+        let show = |what: &str, e: &[u8]| {
+            let on: Vec<usize> = (0..el::NODE_STATE_COUNT).filter(|i| e[el::NODE_STATES + i] > 0).collect();
+            eprintln!("{what}: grid {}, XP {}, active {on:?}", el::u16_at(e, el::GRID), el::u32_at(e, el::XP));
+        };
+        show("before", &before);
+        for (levels, card, want) in [(false, &card[..], defaults(711)), (true, &card[..], base(711)), (true, &[][..], base(711))] {
+            let (element, peer) = regrid_subclass_with(&wire, card, 133, levels).unwrap();
+            let after = crate::vendor::decode_object(&oracle, "0x80801732", &element, "regrid-test").unwrap();
+            show(&format!("after, levels {levels}, card {} B -> {} B", card.len(), peer.len()), &after);
+            let mut expected = before.clone();
+            expected[el::GRID..el::GRID + 2].copy_from_slice(&133u16.to_le_bytes());
+            expected[nodes.clone()].copy_from_slice(&want);
+            assert_eq!(after, expected, "only the grid and node states change (levels {levels})");
+            assert_eq!(peer.is_empty(), card.is_empty());
+        }
+    }
+
     #[test]
     fn a_held_emblem_is_equipped_at_signon() {
         let d = tempdir("emblem-signon");
@@ -10489,6 +10748,11 @@ mod tests {
         s.set_lockout(15, "the-abyss", 2965);
         let v = state_json(&s);
         assert_eq!(v["character"], format!("{:#018x}", s.identity().character));
+        s.chr_mut().profile_object = Some(profile_object());
+        let class = guardian_class(s.chr().profile_object.as_deref());
+        let named = state_json(&s)["classes"].clone();
+        assert_eq!(named[format!("{:#018x}", s.identity().character)].as_u64(), class.map(u64::from));
+        assert_eq!(named[format!("{:#018x}", s.identity().profile)].as_u64(), class.map(u64::from));
         assert_eq!(v["checkpoints"]["15"], "1 the-bridge week=2965");
         assert_eq!(v["lockouts"]["15"]["the-abyss"], 2965);
         assert_eq!(state_file_for(Path::new("run/store-control.txt")), Path::new("run/store-control.state.json"));
@@ -10699,6 +10963,13 @@ mod tests {
         let obj = s.chr().profile_object.as_ref().unwrap();
         assert_eq!((obj[c0 + 616], obj[c0 + 614]), (2, 2), "special and heavy slots open");
         assert_eq!(obj[c0 + 615], 0, "the primary slot is untouched");
+        // The other padlocks: primary, artifact, ship, vehicle, shader.
+        for (n, bucket) in [0x02u8, 0x24, 0x0C, 0x0D, 0x1B].into_iter().enumerate() {
+            s.deliver_instance(3598, bucket, 0xD100_0000_0000_0A10 + n as u64, b"item").unwrap();
+            let (sub, name) = crate::vendors::purchase::weapon_slot_sub(bucket).unwrap();
+            let obj = s.chr().profile_object.as_ref().unwrap();
+            assert_eq!(obj[c0 + usize::from(sub)], 2, "{name} slot opens");
+        }
     }
 
     // ── crash safety ──
@@ -11085,7 +11356,7 @@ mod tests {
     fn a_scripted_completed_grant_names_its_store_completion() {
         use crate::rewards::remote::{GrantCommand, GrantOutcome, GrantTarget};
         let g = |hash: u32, outcome, source: &str| GrantCommand {
-            target: GrantTarget::Key(1), activity_hash: hash, outcome, page: None, engrams: false, seed: None, source: Some(source.into()), reputation: Vec::new(), item: None,
+            target: GrantTarget::Key(1), activity_hash: hash, outcome, page: None, engrams: false, seed: None, source: Some(source.into()), reputation: Vec::new(), xp: 0, item: None,
         };
         assert_eq!(completion_index(&g(0x6E0D_AE89, GrantOutcome::Completed, "script")), Some(164), "A Guardian Rises");
         assert_eq!(completion_index(&g(0x6E0D_AE89, GrantOutcome::Incomplete, "script")), None);
@@ -11500,6 +11771,18 @@ mod tests {
             None => std::env::remove_var("D1_KILL_XP"),
         }
         let kill = take_loadout_push();
+        // A grant's `xp=` (a finished patrol mission) moves it as well.
+        let who = format!("{:#018x}", m.lock().unwrap().identity().character);
+        let grant = ["0x00000000", "completed", "stacks=3159615086:50", "xp=250", "source=patrol"];
+        let grant = crate::rewards::remote::parse(&[&[who.as_str()], &grant[..]].concat()).unwrap();
+        let rewards = std::env::var_os("D1_REWARDS");
+        std::env::set_var("D1_REWARDS", "1");
+        let paid = run_grant(m, &grant);
+        match rewards {
+            Some(v) => std::env::set_var("D1_REWARDS", v),
+            None => std::env::remove_var("D1_REWARDS"),
+        }
+        let mission = take_loadout_push();
         let still = card_follows_xp();
         let none = take_loadout_push();
         let up = run_command(Command::Complete(168));
@@ -11520,6 +11803,8 @@ mod tests {
         same_but_bar[PEER_LEVEL_PART_AT..PEER_LEVEL_PART_AT + 4].fill(0);
         assert_eq!(same_but_bar, first, "nothing but the bar changes");
         assert_eq!(part(&object(&kill.expect("three kills move the bar").0)), 150.0 / 900.0);
+        assert!(paid.as_ref().unwrap().contains("XP +250: level 1 -> 1"), "{paid:?}");
+        assert_eq!(part(&object(&mission.expect("so does a patrol mission").0)), 400.0 / 900.0);
         assert!(!still.unwrap() && none.is_none(), "no XP: nothing is sent");
         let peer = object(&pushed.expect("the level-up's cards").0);
         assert!(level.unwrap() > 1);

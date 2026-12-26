@@ -74,6 +74,7 @@
 #include "home_ui.h"
 #include "hosted_win.h"
 #include "items_launch.h"
+#include "sandbox_launch.h"
 #include "report_upload.h"
 #include "resource.h"
 #include "setup_wizard.h"
@@ -2716,6 +2717,15 @@ void webUiMessage(const std::string& json) {
             knobs["D1_TELEPORT"] = action.enabled ? "1" : "0";
             const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
             logEvent(ok ? L"test tools: test teleport changed" : L"test tools: could not save the test teleport setting");
+        } else if (action.target == "sandbox") {
+            std::wstring game = d1lw::envVar(L"D1_GAME");  // as D1Paths.ps1: the variable, then paths.json
+            if (game.empty()) game = d1_report::gameFolderFromPathsJson();
+            const std::wstring why = d1sandbox::open(game);
+            logEvent(why.empty() ? L"test tools: mission sandbox opened" : L"test tools: mission sandbox not started: " + why);
+            if (!why.empty()) {
+                d1ui::modalShow("The mission sandbox did not start", narrow(why), {{"OK", 1, true}});
+                invalidate();
+            }
         } else if (const d1l::ItemsButton button = d1items::button(false, true); button.enabled) {
             d1items::open();
         } else {

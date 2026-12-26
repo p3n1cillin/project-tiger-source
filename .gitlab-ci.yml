@@ -215,42 +215,26 @@ rust-workspace-windows:
 # ---------------------------------------------------------------------------------------------------------
 # ci.yml: Node
 
-# The mission-script sidecar's Node tests (tools/script-host), against BullShcript (MIT) built from Blam
-# Network's public tiger repository at a pinned commit. The sparse checkout leaves out
-# packages/fukugen-daihon: those scripts are unlicensed and stay out of CI as well as the repo, so the tests
-# that need them skip here. Not a required check. Since 22 Nov 2026 that repository is no longer public.
-# When it can't be cloned, the job warns and skips instead of failing every merge request. Run the tests
-# locally against your own copy: D1_TIGER_DIR=<your tiger checkout> node --test (in tools/script-host).
+# The mission-script sidecar's Node tests (tools/script-host), against BullShcript (MIT) built from the copy
+# in tools/script-host/third_party/tiger. The unlicensed script set (fukugen-daihon) is not part of it, so the
+# tests that need it skip here. Not a required check.
 script-host:
   extends: [.on_ci]
   stage: test
   needs: []
   image: node:22-bookworm
   timeout: 15m
-  variables:
-    TIGER_COMMIT: 82c57cb482767e0ba07030e988b7bfaa6b1a4bd9
   cache:
     key:
       files: [tools/launcher/ui/package-lock.json]
       prefix: npm
     paths: [.cache/npm/]
   script:
-    - |
-      tiger="$(mktemp -d)/tiger"
-      if ! git clone --quiet --filter=blob:none --no-checkout https://github.com/Blam-Network/tiger.git "$tiger"; then
-        echo "WARNING script-host tests skipped: Blam Network's tiger repository could not be cloned (it is no longer public). The script-host Node tests did not run; run them locally with D1_TIGER_DIR set."
-        exit 0
-      fi
-      (
-        set -e
-        cd "$tiger"
-        git sparse-checkout set --cone packages/bullshcript packages/gibbon packages/poodle packages/rsat packages/datamine packages/tiger-packets scripts
-        git checkout --quiet "$TIGER_COMMIT"
-        npm ci --ignore-scripts --no-audit --no-fund
-        npm run build -w @blamnetwork/bullshcript
-      )
-      cd tools/script-host
-      D1_TIGER_DIR="$tiger" node --test
+    - cd tools/script-host/third_party/tiger
+    - npm ci --ignore-scripts --no-audit --no-fund
+    - npm run build -w @blamnetwork/poodle -w @blamnetwork/gibbon -w @blamnetwork/bullshcript
+    - cd ../..
+    - node --test
 
 launcher-ui:
   extends: [.on_ci]
@@ -478,7 +462,11 @@ linux-release:
       test -n "$app" && cp "$app" shadPS4.AppImage && chmod +x shadPS4.AppImage
     - |
       . ./base.env
-      bash linux/make-linux-release.sh --base base.zip --servers linux-servers \
+      # This job builds neither the launcher screen (--ui-dist) nor d1native (--native), so make-linux-release.sh refuses a base
+      # that has native/. A native/d1native built from this commit is passed on when there is one.
+      native=""
+      if [ -x native/d1native ]; then native="--native native/d1native --native-commit $CI_COMMIT_SHA"; fi
+      bash linux/make-linux-release.sh --base base.zip --servers linux-servers $native \
         --appimage shadPS4.AppImage --linux-src linux --emulator-commit "$COMMIT" \
         --emulator-note "AppImage from the emulator release (EMULATOR_APPIMAGE_URL)" --out "ProjectTiger-linux-$VERSION.zip"
       sha256sum "ProjectTiger-linux-$VERSION.zip" > SHA256SUMS-linux.txt
