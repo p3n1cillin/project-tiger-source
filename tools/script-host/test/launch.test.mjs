@@ -52,6 +52,14 @@ describe("setup from the launcher", () => {
     assert.equal(packageDirs(`${game}/`).length, 2);
   });
 
+  it("reads the rows again when a release reads them in another way; maps stay", async () => {
+    mkdirSync(join(data, "maps"));
+    await start({ reader: "newer" });
+    await start({ reader: "newer" });
+    assert.equal(runs.length, 4);
+    assert.ok(existsSync(join(data, "maps")));
+  });
+
   it("a split dump reads each package's newest patch", () => {
     const sets = { base: new Map([[1, { patch: 0 }], [2, { patch: 0 }]]), update: new Map([[1, { patch: 3 }]]) };
     const g = { c_package_set: { open_directory: (dir, options) => ({ paths: new Map(sets[dir]), dir, options }) } };
