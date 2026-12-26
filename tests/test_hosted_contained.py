@@ -880,6 +880,7 @@ def make_repo(tmp, session_dir):
     shutil.copy(REPO / 'tools' / 'launcher' / 'session-base.env', root / 'tools' / 'launcher')
     shutil.copy(REPO / 'tools' / 'launcher' / 'session-tower.env', root / 'tools' / 'launcher')
     shutil.copy(SETUP / 'D1Paths.ps1', root / 'tools' / 'ps4_setup')
+    shutil.copy(SETUP / 'D1Sfo.ps1', root / 'tools' / 'ps4_setup')
     shutil.copy(SETUP / 'd1-geared-profile-flags.ps1', root / 'tools' / 'ps4_setup')
     shutil.copytree(REPO / 'ps4' / 'profiles', root / 'ps4' / 'profiles')
     return root
