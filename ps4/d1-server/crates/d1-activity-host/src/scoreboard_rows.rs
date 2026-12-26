@@ -42,7 +42,9 @@
 //! [`Columns::default`], for missions. Every Crucible mode's definition starts with the same 30
 //! stats instead ([`Columns::crucible`]): `deaths` is at 19 and `score` at 20, where the mission
 //! list has a death counter. Their team lists start with `score`; the global list is unknown and
-//! left empty. `D1_AH_CRUCIBLE_COLUMNS` replaces them.
+//! left empty. `D1_AH_CRUCIBLE_COLUMNS` replaces them. Each raid has a definition of its own, with pages
+//! per encounter that pick the columns the screen shows ([`raid_columns`], [`raid_page`]). The client reads the
+//! raid's own definition only with `D1_AH_OWN_RULES=1`; without it a raid's board goes out in the mission list.
 //!
 //! ## The lifetime's named values (`score_to_win`)
 //!
@@ -153,6 +155,43 @@ pub const OPTION_STRIDE: usize = 24;
 pub const OPTION_CAPACITY: usize = 50;
 /// `score_to_win`, the one option the client reads (`0x4001A0`).
 pub const SCORE_TO_WIN: u32 = 0xBE4D_B480;
+
+/// A raid's own board, by its world: column 0 is the orbs created, 1 the kills. The third, precision
+/// kills in three of the four, stays empty: no client report names one. Read from build 56578's scoreboard definitions. `None`: the mission list.
+pub fn raid_columns(world: &str) -> Option<Columns> {
+    let count = match world {
+        "venus_raid_1" => 34,
+        "moon_raid_1" => 15,
+        "raid_epiphany" => 54,
+        "raid_promise" => 52,
+        _ => return None,
+    };
+    let mut player = vec![None; count];
+    player[0] = Some(fnv1("orbs_created"));
+    player[1] = Some(fnv1("kills"));
+    Some(Columns { player, team: Vec::new(), global: Vec::new() })
+}
+
+/// The definition's page for a raid's script phase ([`CATEGORY`]), else [`NONE_HASH`]. Page hashes read from
+/// build 56578's scoreboard definitions; which phase each belongs to is matched by the encounter.
+pub fn raid_page(world: &str, phase: &str) -> u32 {
+    match (world, phase) {
+        ("venus_raid_1", "bridge_phase01") => 0x80FC_1B96,
+        ("venus_raid_1", "bridge_phase02") => 0x153C_89BE,
+        ("venus_raid_1", "bridge_phase03") => 0xDAA8_7108,
+        ("venus_raid_1", "pit_phase00") => 0xE12C_5D5C,
+        ("venus_raid_1", "throne_phase02") => 0xC877_9C49,
+        // Crota's End: the two pages of the recorded boards, by the time in that run.
+        ("moon_raid_1", "raid1_abyss_maze_phase") => 0xF263_0B0A,
+        ("moon_raid_1", "raid1_lens_finale_phase") => 0xF15C_33C3,
+        ("raid_epiphany", "knight_boss_phase") => 0x27CA_16E4,
+        ("raid_epiphany", "ogre_boss_phase") => 0x1413_1016,
+        ("raid_epiphany", "oryx_boss_phase") => 0xB7D2_2610,
+        // shortcut: no page for the other phases or Wrath of the Machine: which of their pages is
+        // whose is not known; a recorded board per encounter settles it.
+        _ => NONE_HASH,
+    }
+}
 
 /// The stat columns, by stat name hash, in each block's order. `None` is a slot the definition
 /// has but this table cannot name; it is sent as 0.
