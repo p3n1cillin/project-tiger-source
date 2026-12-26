@@ -31,6 +31,12 @@ back. Slurs and threats are never sent. Swearing is; "Hide bad language" in F10 
 Type `/g `, `/f ` or `/w name ` to switch to global, fireteam or a whisper; `/r ` answers the last whisper.
 `/mute name` hides someone for you, `/mute` alone lists who is hidden. `/help` lists the server's commands. While the box is open the game gets no keys.
 
+### Item maker
+
+Your own guns, armor, sparrows and shaders, put together from what the game has ([lab/item-maker](../lab/item-maker/README.md)). It is not on the
+F10 page: it is switched on its own page (**Your items in the game**, off until you switch it on), opened with **Item maker**
+in the item manager. **This PC** only.
+
 ## For mod authors
 
 A mod is a folder named after its id (`a-z`, `0-9`, `-`), with a `mod.json` ([schema](schema/mod.schema.json),

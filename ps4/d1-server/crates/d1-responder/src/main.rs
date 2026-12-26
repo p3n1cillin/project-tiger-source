@@ -59,6 +59,7 @@ mod character_user_data; // D1_CHARACTER_USER_DATA: investment 702's character d
 mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, kept and served back
 mod oracle_proc; // D1_ORACLE_SERVE: one long-running d1-oracle instead of a process per call
 mod perks; // native Rust perk, subclass ability, and derived armor stat derivation
+mod custom_items; // D1_CUSTOM_ITEMS: models, colours and perks a player gave single items
 mod player_store;
 mod progression;
 mod vendor;
@@ -1299,7 +1300,8 @@ async fn deliver_pushes(
 /// `owner`'s stored card (peer 0/1 or roster 2/1) as a delta for a game that follows it.
 fn card_delta(family: u8, account: u64, owner: player_store::Identity, version: u32) -> Option<Vec<u8>> {
     let &(_, instance) = ROSTER_INSTANCE_TYPES.iter().find(|&&(k, _)| k == (family.into(), 1))?;
-    let (key, card) = players::run_as(Some(owner), player_store::roster_cards)?.into_iter().find_map(|(name, card)| {
+    let cards = if players::is_off(account) { off_cards(owner) } else { players::run_as(Some(owner), player_store::roster_cards) };
+    let (key, card) = cards?.into_iter().find_map(|(name, card)| {
         let key = name.strip_prefix(&format!("f{family}t1-"))?.strip_suffix(".bin")?;
         Some((u64::from_str_radix(key, 16).ok()?, card))
     })?;
@@ -1662,12 +1664,12 @@ impl SelectState {
 
     /// Whether this delivery is the one that withholds: knob on, still pending for this
     /// connection, family 4, not the empty-roster path (the caller has handled it), no 501 answered
-    /// in this process, and this connection is the knobs' own player (not another identity).
+    /// in this process. That latch is the knobs' own player's: in a shared set every player is another one, and
+    /// a new Guardian ends only its own connection's select ([`SelectState::on_501`]).
     fn applies(&self, family: u32) -> bool {
         self.pending
             && family == d1_bap::QUEUEZ_FAMILY_ACCOUNT
-            && (self.signed_out || !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed))
-            && !players::current_is_other()
+            && (self.signed_out || players::current_is_other() || !CHARACTER_CREATED.load(std::sync::atomic::Ordering::Relaxed))
     }
 
     /// "Change Character" (505). The client goes back to character select when its account names no
@@ -1961,6 +1963,13 @@ fn character_lifecycle_reply(id: u16, args: &[u8], wire_body: &[u8]) -> Option<V
 
     match id {
         cl::CREATE_CHARACTER => {
+            // One Guardian per account is stored: the screen's "+" beside a saved one must not replace it. The game gets
+            // the saved one back; deleting it at the screen (502) is how a player starts anew.
+            let chr = players::current().unwrap_or_else(players::primary).character;
+            if !serves_no_characters(chr) {
+                warn!("      ⛔ CREATE CHARACTER: this account has its Guardian {chr:#018x}; it stays as it is");
+                return Some(cl::create_character_response_body(chr));
+            }
             // ⭐⭐ The client is telling us what a Guardian is. Record it BEFORE anything else can
             // fail - the transcript is the deliverable, the reply is only plumbing.
             // `D1_CREATE_IF_NEW` with a store: the SOID the store keys the character by (D1_CHARACTER_SOID),
@@ -2880,13 +2889,56 @@ fn build_roster_family_body(family: u32, root_soid: u64) -> Option<Vec<u8>> {
     Some(family_body(family, root_soid, &items))
 }
 
-/// The cards served for `root_soid`'s roster: its own while it is on, else the viewer's.
+type Cards = Vec<(String, Vec<u8>)>;
+
+/// A player's cards while they are off, leaving their record alone; without a store, the shared directory's.
+fn off_cards(who: player_store::Identity) -> Option<Cards> {
+    match player_store::Config::from_env() {
+        Some(c) => player_store::offline_roster_cards(&c.dir, &who),
+        None => players::run_as(Some(who), player_store::roster_cards),
+    }
+}
+
+/// The cards of a friend who is off: their own last ones ([`players::offline_friend`]); for a player this set
+/// holds nothing of, the viewer's without the viewer's emblem.
+fn offline_cards(account: u64) -> Option<Cards> {
+    let dir = player_store::Config::from_env().map(|c| c.dir);
+    if let Some(cards) = players::offline_friend(account, dir.as_deref()).and_then(off_cards) {
+        return Some(cards);
+    }
+    Some(player_store::roster_cards()?.into_iter().map(without_emblem).collect())
+}
+
+/// A peer view or roster card with no emblem (content index `0xFFFF`); any other card, or one the codec
+/// refuses, as it is.
+fn without_emblem((name, payload): (String, Vec<u8>)) -> (String, Vec<u8>) {
+    let (roster, tag) = match name.get(..5) {
+        Some("f2t1-") => (true, "0x80801810"),
+        Some("f0t1-") => (false, "0x808017FD"),
+        _ => return (name, payload),
+    };
+    let blank = vendor::decode_object(&vendor::oracle_path(), tag, &payload, "neutral-card").and_then(|mut o| {
+        let wrote = if roster { player_store::write_roster_emblem(&mut o, 0xFFFF) } else { player_store::write_peer_emblem(&mut o, (0, 0xFFFF)) };
+        anyhow::ensure!(wrote, "the decoded card is too short");
+        Ok(vendor::encode(&vendor::oracle_path(), tag, &o, &vendor::unique_name("neutral-card"))?.0)
+    });
+    match blank {
+        Ok(blank) => (name, blank),
+        Err(e) => {
+            warn!("      ⚠ {name}: the card of a player never stored keeps the viewer's emblem: {e:#}");
+            (name, payload)
+        }
+    }
+}
+
+/// The cards served for `root_soid`'s roster: its own, on or off ([`offline_cards`]).
 fn roster_cards_of(root_soid: u64) -> Option<Vec<(String, Vec<u8>)>> {
     match players::of_account(root_soid) {
         Some(owner) => players::run_as(Some(owner), player_store::roster_cards),
         // A bot that plays along wears what the server's own player wears, under its own keys and name.
         None => match bot_cards::bot_of(root_soid).filter(|_| std::env::var("D1_BOT_CARDS").is_ok_and(|v| v.trim() == "1")) {
             Some(n) => players::run_as(Some(players::primary()), player_store::roster_cards).and_then(|c| bot_cards::cards(n, &c)),
+            None if players::is_off(root_soid) => offline_cards(root_soid),
             None => player_store::roster_cards(),
         },
     }
@@ -3152,7 +3204,7 @@ fn details_enabled() -> bool {
     mp::enabled() && env_flag("D1_ROSTER_ACTIVITY", false)
 }
 
-/// Only for a player who is on: an offline friend's cards are the viewer's own ([`roster_cards_of`]).
+/// Only for a player who is on: one who is off is in no activity.
 fn details_family_body(root: u64) -> Option<Vec<u8>> {
     let own = root == env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
     if !own && players::of_account(root).is_none() {
@@ -3402,6 +3454,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_CONTENT_CACHE", "<unset>", "Folder of extracted content entries (`<tag>.bin`) the D1_LIVE_PERK_REBUILD derivation and the 801 node costs read and fill; unset = `content-cache` under `D1_STAGING`, else `d1-content-cache` in the system temp folder"),
     ("D1_STAGING", "<unset>", "The staging folder; without `D1_CONTENT_CACHE` the D1_LIVE_PERK_REBUILD derivation keeps its content entries in `content-cache` under it"),
     ("D1_PYTHON", "python (Windows), python3 (elsewhere)", "The Python that runs `D1_TALENT_NODE_TOOL`"),
+    ("D1_CUSTOM_ITEMS", "<unset>", "1 = `custom-items.json` in the player store's folder, anything else = that file (written by `lab/item-maker`): while the file says \"on\": true (the player's switch; missing = off), it gives single items of the store, by instance id, another model, other colours, another sparrow's object, more perks or other stat numbers in the loadout objects (`custom_items.rs`; perks need D1_LIVE_PERK_REBUILD). Without a file nothing changes. Read again when it changes; `refit INSTANCE` in D1_STORE_CONTROL makes it count for a worn item at once"),
     ("D1_ORNAMENTS", "0", "1 = an ornament node chosen in game (802) changes the worn piece's art and is remembered in the item (+0x26); an equip drops the previous piece's extra arrangements and brings back the item's ornament. Needs D1_TALENT_NODE_TOOL"),
     ("D1_ORNAMENT_MODE", "replace", "With D1_ORNAMENTS: `replace` = the ornament's art takes the equipped entry's main art (+0x0C); `extra` = it goes in the entry's first extra slot (+0x0E) beside the item's own (13 Dec in game: only a helmet's showed)"),
     ("D1_LOG_PEER_EQUIPMENT", "0", "1 = log what the served peer card (0/1) wears each time the roster is built (decodes the card: for diagnosis only)"),
@@ -7684,6 +7737,28 @@ mod character_lifecycle_dispatch_tests {
     }
 
     #[test]
+    fn every_player_of_a_shared_set_stops_at_character_select() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        select_reset();
+        std::env::set_var("D1_CHARACTER_SELECT", "1");
+        latch_created(Some(SEL_CHR)); // somebody's new Guardian is no reason to skip another player's screen
+        let me = players::primary();
+        let other = player_store::Identity { account: me.account + 0x9000, character: me.character + 0x9000, profile: me.profile + 0x9000 };
+        players::run_as(Some(other), || {
+            let body = |sel| build_family_body_sel(d1_bap::QUEUEZ_FAMILY_ACCOUNT, other.account, other.character, "", sel);
+            let mut sel = SelectState::new();
+            assert_eq!(span_profile_count(&body(Some(&mut sel))), 0, "stops at the screen");
+            sel.on_504();
+            let (v, back) = sel.delta(Some(5)).unwrap();
+            assert_eq!((v, span_profile_count(&back)), (6, 1), "choosing the Guardian gives it back");
+            sel.finish();
+            sel.on_505(false);
+            assert!(sel.signout_delta(other.account, other.character, 7).is_some(), "Change Character");
+        });
+        select_reset();
+    }
+
+    #[test]
     fn character_select_leaves_the_empty_roster_and_the_created_guardian_alone() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         select_reset();
@@ -8040,5 +8115,58 @@ mod details_page_tests {
         assert_eq!(card_key(&cards(&["f2t0-d101000000002001.bin", "f2t1-d101000000002201.bin"])), Some(0xD101_0000_0000_2201));
         assert_eq!(card_key(&cards(&["f2t0-d101000000002001.bin"])), None);
         assert_eq!(details_family_body(0xD101_0000_0006_3001), None, "nobody who is on");
+    }
+}
+
+#[cfg(test)]
+mod offline_friend_card_tests {
+    use super::*;
+
+    /// Every file of the store folder with its bytes.
+    fn folder(dir: &std::path::Path) -> std::collections::BTreeMap<std::ffi::OsString, Vec<u8>> {
+        std::fs::read_dir(dir).unwrap().map(|e| e.unwrap()).map(|e| (e.file_name(), std::fs::read(e.path()).unwrap())).collect()
+    }
+
+    /// #1890: a friend who is off has their own card, not the viewer's, and serving it leaves their record
+    /// alone. Run in a process of its own: multiplayer and the store are set once per process.
+    #[test]
+    fn a_friend_who_is_off_is_served_without_touching_their_record() {
+        let Some(root) = std::env::var_os("OFFLINE_CARD_CHILD").map(std::path::PathBuf::from) else {
+            let root = std::env::temp_dir().join(format!("d1-offline-card-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&root);
+            let out = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "offline_friend_card_tests::a_friend_who_is_off_is_served_without_touching_their_record", "--nocapture"])
+                .env("OFFLINE_CARD_CHILD", &root)
+                .env("D1_MP", "1")
+                .env("D1_STORE", "1")
+                .env("D1_STORE_DIR", root.join("store"))
+                .output()
+                .unwrap();
+            let _ = std::fs::remove_dir_all(&root);
+            let said = String::from_utf8_lossy(&out.stdout);
+            assert!(out.status.success() && said.contains("1 passed"), "{said}\n{}", String::from_utf8_lossy(&out.stderr));
+            return;
+        };
+        let (dir, cards_dir) = (root.join("store"), root.join("cards"));
+        std::fs::create_dir_all(&cards_dir).unwrap();
+        std::fs::write(cards_dir.join("f2t1-d100000000000501.bin"), b"the friend's card").unwrap();
+        mp::init("viewer", players::primary().account);
+        let account = mp::translate(&[d1_bap::platform_identifier("friend")]).unwrap()[0].1;
+        let friend = player_store::identity_for(&dir, "friend", players::primary()).unwrap();
+        assert_eq!(friend.account, account);
+        let src = player_store::Sources { roster_dir: Some(cards_dir.to_string_lossy().into_owned()), ..Default::default() };
+        player_store::Store::open(&dir, friend.account, friend.character, friend.profile, &src).unwrap();
+        let before = folder(&dir);
+        let theirs = |cards: Option<Cards>| cards.is_some_and(|c| c.iter().any(|(_, p)| p == b"the friend's card"));
+
+        // Never on in this run, but stored.
+        assert!(theirs(roster_cards_of(friend.account)));
+        assert!(!players::is_off(friend.profile), "not an account: served as before");
+        // On, then signed off: the answer and the pushed card.
+        players::register(7101, friend);
+        players::forget(7101);
+        assert!(theirs(roster_cards_of(friend.account)));
+        assert!(card_delta(2, friend.account, friend, 1).is_some());
+        assert_eq!(folder(&dir), before);
     }
 }

@@ -54,13 +54,20 @@ function actions(row, kind) {
 }
 
 
+// While a running mission is watched, its squads come first: alive, then placed and gone, then the rest.
+const rank = (s) => (s?.s === "alive" ? 0 : s && s.s !== "none" ? 1 : 2);
+export const liveFirst = (rows, states) => [...rows].sort((a, b) => rank(states[a.key]) - rank(states[b.key]));
+// Which squads stand where in that order: the list is redrawn only when this changes.
+const ranks = (rows) => rows.map((r) => rank(app.state.rows[r.key])).join("");
+let drawn = "";
+
 export function drawList() {
   const kind = $("kind").value;
   const want = $("search").value.toLowerCase();
   listed = new Map();
   if (kind === "step") {
-    $("list").replaceChildren(...app.state.phases.map((name, index) => el("li", {}, el("div", { className: "name" }, `${index}. ${name}`),
-      el("div", { className: "actions" }, button("Jump here", () => act("phase", { index }))))));
+    $("list").replaceChildren(...app.state.phases.map((name, index) => el("li", { className: app.state.step?.index === index ? "selected" : "" },
+      el("div", { className: "name" }, `${index}. ${name}`), el("div", { className: "actions" }, button("Jump here", () => act("phase", { index }))))));
     return;
   }
   const near = (r) => {
@@ -68,8 +75,10 @@ export function drawList() {
     const at = app.state.player?.p;
     return p && at && Math.hypot(p[0] - at[0], p[1] - at[1]) <= 60;
   };
-  const shown = app.rows.filter((r) => inKind(r, kind) && r.name.toLowerCase().includes(want) && (!$("near").checked || near(r)));
+  let shown = app.rows.filter((r) => inKind(r, kind) && r.name.toLowerCase().includes(want) && (!$("near").checked || near(r)));
   if (app.map) shown.sort((a, b) => (place(a.key) ? 0 : 1) - (place(b.key) ? 0 : 1));
+  if (app.live) shown = liveFirst(shown, app.state.rows);
+  drawn = app.live ? ranks(app.rows) : "";
   $("list").replaceChildren(...shown.map((row) => {
     const tick = el("input", { type: "checkbox", checked: app.ticked.has(row.key), ariaLabel: `Draw ${row.name} on the map` });
     tick.onchange = () => {
@@ -121,7 +130,7 @@ export function initList() {
 
 // The consoles list follows what is usable now.
 export function refreshList() {
-  if ($("kind").value === "console" && app.rows.filter((r) => inKind(r, "console")).length !== listed.size) drawList();
+  if (($("kind").value === "console" && app.rows.filter((r) => inKind(r, "console")).length !== listed.size) || (app.live && drawn !== ranks(app.rows))) drawList();
   for (const { status, row } of listed.values()) status.textContent = label(row);
 }
 

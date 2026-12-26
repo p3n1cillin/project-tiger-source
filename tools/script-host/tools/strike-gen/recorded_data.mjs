@@ -905,13 +905,6 @@ export const AT_AREA = [
   ["venus_portal_1", 0x5de7d8e2, "", "strike_door_device"],
 ];
 
-// Bundles of AT_AREA or AREA_OBJECTS whose rows are not made when the area loads: a film there moves the party's list to a slice
-// set without the bundle, and the client then keeps the objects it already has and ignores every later order for them (seen in
-// the lab). Made after the film instead: "world:bundle" -> [phase, the line of its main() they follow].
-export const AFTER_FILM = {
-  "act_moon_m5_strength:43f9e8c3": [5, "bundle_f385d0ca.after_cinematic()"],
-};
-
 // Door rows a script makes and never orders: a recording of the original that runs past the step has them at position 0 only.
 // On some of them 1 raises a wall across the way.
 export const AT_REST = {

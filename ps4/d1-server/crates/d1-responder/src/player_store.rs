@@ -3177,6 +3177,53 @@ pub fn keep_vehicle_without_object(entry: &mut [u8], index: usize, weapon_object
     }
 }
 
+/// Whether a sparrow of the game has this object record (the committed art table). Any other record is no vehicle, and the
+/// game crashes when it is told to summon one ([`keep_vehicle_without_object`]).
+pub fn is_vehicle_object(object: u16) -> bool {
+    static T: OnceLock<std::collections::BTreeSet<u16>> = OnceLock::new();
+    object != 0xFFFF && T.get_or_init(|| {
+        if !art_table_loaded() {
+            return Default::default();
+        }
+        // The art cache first, as `absorb_art_rows` holds it while it takes the other.
+        let (Ok(art), Ok(slots)) = (art_cache().lock(), art_slot_cache().lock()) else { return Default::default() };
+        art.iter().filter(|(k, _)| slots.get(&k.0) == Some(&(VEHICLE_ENTRY as u8))).map(|(_, a)| a.1).filter(|o| *o != 0xFFFF).collect()
+    }).contains(&object)
+}
+
+/// Every model, dye and weapon stat value the committed item tables hold; all empty without them, so that nothing passes.
+pub fn known_item_numbers() -> &'static crate::custom_items::Known {
+    static T: OnceLock<crate::custom_items::Known> = OnceLock::new();
+    T.get_or_init(|| {
+        let mut known = crate::custom_items::Known::default();
+        if !art_table_loaded() {
+            return known;
+        }
+        for (ch, dye) in item_pairs("item-default-dyes.tsv").into_values().flatten() {
+            if let (Ok(ch), Ok(dye)) = (u8::try_from(ch), u16::try_from(dye)) {
+                known.channels.insert(ch);
+                known.dyes.insert(dye);
+            }
+        }
+        let stats = item_pairs("weapon-base-stats.tsv");
+        // The art cache first, as `absorb_art_rows` holds it while it takes the other.
+        let (Ok(art), Ok(slots)) = (art_cache().lock(), art_slot_cache().lock()) else { return known };
+        known.models = art.values().map(|a| a.0).filter(|m| *m != 0xFFFF).collect();
+        for (content, pairs) in stats {
+            if !slots.get(&content).is_some_and(|s| (6..9).contains(s)) {
+                continue;
+            }
+            for (key, value) in pairs {
+                if let Ok(key) = u8::try_from(key) {
+                    let most = known.stats.entry(key).or_default();
+                    *most = value.max(*most);
+                }
+            }
+        }
+        known
+    })
+}
+
 /// Equipment entry `+0x28`: six `{u8 channel, u8 pad, u16 dye}` (`0x808046BC` = 6 x `0x80801704`).
 /// The client's slot builders (`0x9101F0`, `0x9106F0` on 56578) look one channel up in it and
 /// resolve the dye through `investment_globals+0x320`; an unlisted channel gets no dye.
@@ -3590,13 +3637,17 @@ fn shader_over(own: &[(u8, u16)], shader: &[(u8, u16)]) -> Vec<(u8, u16)> {
 
 /// Write each worn armour entry (1-5) of the two equipment lists (peer card, character object) with
 /// its own dyes under the shader in entry 13 (no shader, or one without dyes: its own). A locked dye
-/// keeps its colour.
-fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u8]) {
+/// keeps its colour. `made`: the player's own items; a shader among them has other dyes in some places.
+fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u8], made: &BTreeMap<u64, crate::custom_items::Custom>) {
     let content_of = |list: &[u8], i: usize| {
         let c = u16::from_le_bytes([list[64 * i + 8], list[64 * i + 9]]);
         (c != 0xFFFF).then_some(c)
     };
-    let shader = content_of(peer_list, SHADER_ENTRY).and_then(|c| default_dyes(oracle, c)).unwrap_or_default();
+    let mut shader = content_of(peer_list, SHADER_ENTRY).and_then(|c| default_dyes(oracle, c)).unwrap_or_default();
+    let worn = u64::from_le_bytes(peer_list[64 * SHADER_ENTRY..64 * SHADER_ENTRY + 8].try_into().unwrap());
+    if let Some(own) = made.get(&worn) {
+        shader = shader_over(&shader, &own.dyes);
+    }
     for list in [peer_list, char_list] {
         for i in 1..=5 {
             let Some(content) = content_of(list, i) else { continue };
@@ -3736,14 +3787,15 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     // The equipped shader (entry 13) colours the worn armour (entries 1-5): a new shader recolours
     // all five, new armour takes the shader's dyes.
     if ready.iter().any(|r| r.2 == SHADER_ENTRY || (1..=5).contains(&r.2)) {
-        dye_armour_with_shader(&oracle, &mut peer_obj[PEER_EQUIPMENT_AT..], &mut char_obj[CHARACTER_EQUIPMENT_AT..]);
+        dye_armour_with_shader(&oracle, &mut peer_obj[PEER_EQUIPMENT_AT..], &mut char_obj[CHARACTER_EQUIPMENT_AT..], &crate::custom_items::current());
     }
     let subclass = ready.iter().find(|r| r.2 == 0).map(|r| &r.3);
     let mut table_note = String::new();
     let mut rebuild_later = false;
+    let mut fresh_perks = false;
     // Rebuild subclass ability rows (+0x40..+0x194), all 4 sandbox perk tables (+0x798..+0x838),
     // and derived armor stats (+0x838..+0x8B8) natively in Rust when opted in via `D1_LIVE_PERK_REBUILD=1`.
-    if live_perk_rebuild_enabled() && ready.iter().any(|r| matches!(r.2, 0..=8 | 11 | 16)) {
+    if live_perk_rebuild_enabled() && ready.iter().any(|r| matches!(r.2, 0..=8 | 11 | 16) || (r.2 == VEHICLE_ENTRY && crate::custom_items::in_use())) {
         let armor_opts = std::env::var("D1_ARMOR_ABILITY_OPTIONS").as_deref() == Ok("1");
         let rebuilt = m
             .lock()
@@ -3755,7 +3807,10 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
             });
         let applied = rebuilt.and_then(|(sp, derived)| apply_derived_perks(&derived, &sp, &mut peer_obj, Some(&mut char_obj)));
         match applied {
-            Ok(n) => table_note.push_str(&format!(", {n} active perks")),
+            Ok(n) => {
+                fresh_perks = true;
+                table_note.push_str(&format!(", {n} active perks"));
+            }
             Err(e) => {
                 tracing::warn!("      ⛔ equip: native perk rebuild skipped ({e:#})");
                 rebuild_later = true;
@@ -3806,6 +3861,7 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
             Err(e) => tracing::warn!("      ⛔ equip: weapon stat table not filled ({e:#}); the old one stays"),
         }
     }
+    notes.extend(customize(&mut peer_obj, &mut char_obj, fresh_perks));
     let (peer, character) = std::thread::scope(|t| {
         let p = t.spawn(|| crate::vendor::encode(&oracle, PEER_TAG, &peer_obj, &crate::vendor::unique_name("equip")));
         let c = t.spawn(|| crate::vendor::encode(&oracle, CARD_TAG, &char_obj, &crate::vendor::unique_name("equip")));
@@ -3842,6 +3898,28 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
         request_perk_rebuild(std::time::Duration::ZERO);
     }
     Ok(Some(format!("{}{table_note}; peer card and character queued", notes.join("; "))))
+}
+
+/// What the player's own items say (`D1_CUSTOM_ITEMS`), written into both loadout objects last, over everything their
+/// definitions give. `fresh`: the perk tables were just rebuilt.
+fn customize(peer_obj: &mut [u8], char_obj: &mut [u8], fresh: bool) -> Vec<String> {
+    use crate::custom_items::{apply, current, Places};
+    let items = current();
+    let shift = CHARACTER_EQUIPMENT_AT - PEER_EQUIPMENT_AT;
+    let peer = Places { equipment: PEER_EQUIPMENT_AT, weapon_stats: PEER_WEAPON_TABLES, shift: 0 };
+    let character = Places { equipment: CHARACTER_EQUIPMENT_AT, weapon_stats: PEER_WEAPON_TABLES.map(|t| t + shift), shift };
+    apply(&items, char_obj, character, fresh);
+    apply(&items, peer_obj, peer, fresh)
+}
+
+/// `refit INSTANCE`: a worn item's part of the loadout is written again and pushed, after its entry in `D1_CUSTOM_ITEMS`
+/// changed or went away. An item that is not worn needs nothing: its next equip does the same.
+fn refit(instance: u64) -> anyhow::Result<String> {
+    let profile = view(|s| store_profile_object(s).map(|p| p.into_owned())).flatten().ok_or_else(|| anyhow::anyhow!("no stored profile"))?;
+    match crate::vendor::equipped_entry(&profile, instance) {
+        Some((content, index)) => follow_equip(instance, content, index),
+        None => Ok(format!("item {instance:#x} is not worn: nothing to do")),
+    }
 }
 
 /// Equipment entries that feed the character perks and the derived stats.
@@ -4096,6 +4174,7 @@ pub fn rebuild_equipped_perks_and_queue_push() -> anyhow::Result<String> {
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer_bytes)?;
     let mut char_obj = decoded(&oracle, CARD_TAG, &char_bytes)?;
     let count = apply_derived_perks(&derived, &specs, &mut peer_obj, Some(&mut char_obj))?;
+    let custom = customize(&mut peer_obj, &mut char_obj, true);
     let peer_enc = crate::vendor::encode(&oracle, PEER_TAG, &peer_obj, &crate::vendor::unique_name("perks"))?.0;
     let char_enc = crate::vendor::encode(&oracle, CARD_TAG, &char_obj, &crate::vendor::unique_name("perks"))?.0;
     remember_decoded(PEER_TAG, &peer_enc, &peer_obj);
@@ -4103,7 +4182,7 @@ pub fn rebuild_equipped_perks_and_queue_push() -> anyhow::Result<String> {
     if !commit_perk_rebuild(m, orig_char, orig_gen, peer_at, key, peer_enc, char_enc, stored)? {
         return Ok("discarded stale perk rebuild (newer equip or character switch)".into());
     }
-    Ok(format!("{count} active sandbox perks pushed to peer view"))
+    Ok(format!("{count} active sandbox perks pushed to peer view{}", custom.iter().map(|c| format!("; {c}")).collect::<String>()))
 }
 
 /// Stand-in delay before the activity-join rebuild: unverified, chosen so the rebuilt peer view is
@@ -6041,10 +6120,29 @@ fn payload_hash(payload: &[u8]) -> u64 {
     h.finish()
 }
 
+/// The emblem the player's own peer card wears, which is what they see on themselves: for a Guardian
+/// with none equipped (the roster card's `0xFFFF` is an empty square to friends).
+fn peer_card_emblem(soid: u64, cards: &[(String, Vec<u8>)]) -> Option<(u64, u16)> {
+    static SEEN: OnceLock<Mutex<std::collections::HashMap<u64, Option<(u64, u16)>>>> = OnceLock::new();
+    let (_, payload) = own_peer_card(soid, cards)?;
+    let mut seen = SEEN.get_or_init(Default::default).lock().ok()?;
+    let key = payload_hash(payload);
+    if let Some(hit) = seen.get(&key) {
+        return *hit;
+    }
+    let peer = crate::vendor::decode_object(&crate::vendor::oracle_path(), PEER_VIEW_TAG, payload, "emblem-peer")
+        .map_err(|e| tracing::warn!("      ⛔ player store: the peer card did not decode for the roster emblem ({e:#})"))
+        .ok()?;
+    let emblem = card_emblem(PEER_VIEW_TAG, &peer).filter(|e| e.1 != NO_EMBLEM);
+    seen.insert(key, emblem);
+    emblem
+}
+
 /// The store's roster cards with the character's equipped emblem written in and kept in the store,
 /// all under the caller's one lock. The emblem is read from the decoded profile object; with none
 /// held, the summary says whether any emblem is equipped (none: the cards stay as served), and only
-/// otherwise is the served profile decoded. A card or profile that does not decode keeps its bytes.
+/// otherwise is the served profile decoded. With none equipped the peer card's emblem is used. A card
+/// or profile that does not decode keeps its bytes.
 fn cards_following_emblem(s: &mut Store) -> Vec<(String, Vec<u8>)> {
     let mut cards: Vec<(String, Vec<u8>)> = s.chr().roster.iter().map(|c| (c.name.clone(), c.payload.clone())).collect();
     // A created Guardian's look thread has put its cards in but not yet its profile: the seed profile
@@ -6070,7 +6168,7 @@ fn cards_following_emblem(s: &mut Store) -> Vec<(String, Vec<u8>)> {
             }
         }
     };
-    let Some(emblem) = emblem else { return cards };
+    let Some(emblem) = emblem.or_else(|| peer_card_emblem(s.identity().character, &cards)) else { return cards };
     let oracle = crate::vendor::oracle_path();
     let mut changed = Vec::new();
     for (name, payload) in cards.iter_mut() {
@@ -6376,6 +6474,34 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
         return Some(cards);
     }
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
+}
+
+/// Another player's roster cards while they are off, for a viewer. Read only: nothing is opened, seeded,
+/// repaired, saved or cached, as another server process may own the record. A store already open here is
+/// read, else the file in `dir` (or its `.prev`).
+pub fn offline_roster_cards(dir: &Path, id: &Identity) -> Option<Vec<(String, Vec<u8>)>> {
+    let pairs = |cards: &[Card]| cards.iter().map(|c| (c.name.clone(), c.payload.clone())).collect::<Vec<_>>();
+    let open = other_stores().lock().ok()?.get(&id.account).copied();
+    let cards = match open {
+        Some(m) => {
+            let s = m.lock().ok()?;
+            (s.identity() == *id).then(|| pairs(&s.chr().roster))?
+        }
+        None => {
+            let path = Store::file_for(dir, id.account);
+            let record = [path.clone(), sidecar(&path, "prev")]
+                .iter()
+                .find_map(|p| migrate(serde_json::from_slice(&std::fs::read(p).ok()?).ok()?).ok())
+                .filter(|r| r.account_soid == id.account)?;
+            pairs(&record.characters.get(&soid_key(id.character))?.roster)
+        }
+    };
+    if cards.is_empty() {
+        return None;
+    }
+    // Keyed as `roster_cards` serves them, so the card pushed when they return has the same key.
+    let account = (*id != crate::players::primary()).then_some(id.account);
+    Some(if account.is_some() || roster_cards_profile_soid_enabled() { cards_keyed_to(id.profile, account, cards) } else { cards })
 }
 
 /// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact, ship, vehicle, shader.
@@ -7049,6 +7175,8 @@ pub enum Command {
     /// D1 `talent SOID NODE`: choose a talent node (a weapon's sight, scope or perk; a subclass's
     /// ability) on a held item, exactly as the game's 802 does ([`apply_talent_node`]).
     Talent(u64, u8),
+    /// `refit INSTANCE`: a worn item's look, perks and stats are written and pushed again ([`refit`]; `D1_CUSTOM_ITEMS`).
+    Refit(u64),
     /// `as CHARACTER COMMAND...`: the command runs on that character's store, as `completed` does
     /// (`target_store`); a character no player of this responder has is refused, never the host's store.
     As(crate::rewards::remote::GrantTarget, Box<Command>),
@@ -7076,6 +7204,10 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
             let node = num(2)?;
             anyhow::ensure!(node < 36, "{line:?}: NODE is 0 to 35");
             Command::Talent(soid, node as u8)
+        }
+        Some("refit") => {
+            anyhow::ensure!(f.len() == 2, "{line:?}: refit takes INSTANCE");
+            Command::Refit(u64::from_str_radix(f[1].trim_start_matches("0x"), 16).map_err(|e| anyhow::anyhow!("{line:?}: INSTANCE: {e}"))?)
         }
         Some("activity") if f.get(1..) == Some(&["-"][..]) => Command::ClearActivity,
         Some("activity") => Command::Activity(num(1)? as u16),
@@ -7375,6 +7507,7 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
         Command::Transfer { instance, content, dir, quantity } => return crate::vendor::transfer_item(*instance, *content, *dir, *quantity),
         Command::Objective(hash, slot, value) => return run_objective(m, *hash, *slot, *value),
         Command::SubclassXp(n) => return set_subclass_xp(*n),
+        Command::Refit(soid) => return refit(*soid),
         Command::Talent(soid, node) => {
             let what = apply_talent_node(*soid, *node as i8)?;
             tracing::warn!("      ⭐ talent (item manager): {what}");
@@ -8934,7 +9067,7 @@ mod tests {
         for l in [&mut peer, &mut card] {
             set(l, 1, 203);
         }
-        let run = |peer: &mut [u8], card: &mut [u8]| super::dye_armour_with_shader("none", peer, card);
+        let run = |peer: &mut [u8], card: &mut [u8]| super::dye_armour_with_shader("none", peer, card, &Default::default());
         run(&mut peer, &mut card);
         assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)], "no shader: the armour's own");
         // Equip a shader: its channels join the armour's own.
@@ -8963,6 +9096,14 @@ mod tests {
         run(&mut peer, &mut card);
         assert_eq!(dyes_of(&peer, 1), [(0, 5386), (1, 5387), (2, 5388)]);
         assert_eq!(dyes_of(&peer, 5), [(1, 3125), (0, 5386), (2, 5388)]);
+        // The same shader with a part of its own (custom_items.rs): that part everywhere but on the locked dye.
+        for l in [&mut peer, &mut card] {
+            l[64 * 13..64 * 13 + 8].copy_from_slice(&0x77u64.to_le_bytes());
+        }
+        let made = crate::custom_items::parse(r#"{"on": true, "items": {"0x77": {"dyes": [[0, 40], [1, 41]]}, "0x78": {"dyes": [[2, 42]]}}}"#).unwrap();
+        super::dye_armour_with_shader("none", &mut peer, &mut card, &made);
+        assert_eq!(dyes_of(&peer, 1), [(0, 40), (1, 41), (2, 5388)]);
+        assert_eq!(dyes_of(&card, 5), [(1, 3125), (0, 40), (2, 5388)]);
         // Remove the shader: the armour's own again.
         for l in [&mut peer, &mut card] {
             set(l, 13, 0xFFFF);
@@ -9955,6 +10096,34 @@ mod tests {
         assert!(card_with_emblem(oracle, "f0t1-d100000000000501.bin", &new0, emblem).unwrap().is_none());
     }
 
+    /// With no emblem equipped the roster card carries the peer card's (fixtures: content 1512), an
+    /// equipped one wins, and cards that already agree are left alone.
+    #[test]
+    fn the_roster_card_carries_the_emblem_the_player_sees() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("worn-emblem");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        for (equipped, want) in [(false, 1512u16), (true, 829)] {
+            m.lock().unwrap().chr_mut().profile_object = Some(emblem_profile(equipped));
+            let emblem_of = |cards: &[(String, Vec<u8>)]| {
+                let f2 = &cards.iter().find(|c| c.0.starts_with("f2t1-")).expect("a roster card").1;
+                let o = d1_rsat::decode(0x8080_1810, f2).expect("native decode").object;
+                card_emblem(ROSTER_CARD_TAG, &o).unwrap().1
+            };
+            let cards = roster_cards().expect("cards");
+            assert_eq!(emblem_of(&cards), want, "equipped: {equipped}");
+            let stored = m.lock().unwrap().chr().roster.clone();
+            assert_eq!(roster_cards().expect("cards"), cards, "equipped: {equipped}");
+            assert_eq!(m.lock().unwrap().chr().roster, stored, "nothing written the second time");
+        }
+        TEST_STORE.with(|t| t.set(None));
+    }
+
     /// The family-3 body as served for a store character: knob off is today's bytes, a store
     /// character served under another SOID is never given its card, and (with the eboot) knob on
     /// serves the card its f0t1 roster card describes.
@@ -10079,10 +10248,13 @@ mod tests {
         let mut s = open(&d.0, &lab_sources());
         let served = |s: &mut Store| cards_following_emblem(s);
         let own = |s: &Store| s.chr().roster.clone();
-        // No emblem equipped: cards exactly as stored.
+        // No emblem equipped: only the roster card changes, to the peer card's emblem.
         let stored: Vec<_> = own(&s).iter().map(|c| (c.name.clone(), c.payload.clone())).collect();
         s.chr_mut().profile_object = Some(emblem_profile(false));
-        assert_eq!(served(&mut s), stored);
+        for (name, payload) in served(&mut s) {
+            let old = &stored.iter().find(|c| c.0 == name).unwrap().1;
+            assert_eq!(payload != *old, name.starts_with("f2t1-"), "{name}");
+        }
         // Equipped: the f0t1 and f2t1 cards change and are kept in the store.
         s.chr_mut().profile_object = Some(emblem_profile(true));
         let cards = served(&mut s);
@@ -10522,6 +10694,8 @@ mod tests {
         assert_eq!(parse_command("give 482 3").unwrap(), Command::Give(482, 3));
         assert_eq!(parse_command("talent 0xd10000000001003a 7").unwrap(), Command::Talent(0xd100_0000_0001_003a, 7));
         assert!(parse_command("talent 0xd10000000001003a 36").is_err());
+        assert_eq!(parse_command("refit 0xd10000000001003a").unwrap(), Command::Refit(0xd100_0000_0001_003a));
+        assert!(parse_command("refit").is_err() && parse_command("refit 0x1 2").is_err());
         assert!(parse_command("give").is_err());
         assert_eq!(parse_command("set-xp 120000").unwrap(), Command::SetXp(120_000));
         assert_eq!(parse_command("subclass-xp 5000").unwrap(), Command::SubclassXp(5000));
@@ -11654,6 +11828,12 @@ mod tests {
         mark_created();
         assert!(!crate::serves_no_characters(CHR), "a created account is not");
         assert!(m.lock().unwrap().any_created());
+        // The select screen's "+" (501) beside a saved Guardian: that one is named, and its record is not touched.
+        let me = Identity { character: CHR, ..crate::players::primary() };
+        let (before, id) = (m.lock().unwrap().generation(), d1_bap::character_lifecycle::CREATE_CHARACTER);
+        let reply = crate::players::run_as(Some(me), || crate::character_lifecycle_reply(id, &[0u8; 64], &[0u8; 66]));
+        assert_eq!(reply, Some(d1_bap::character_lifecycle::create_character_response_body(CHR)));
+        assert_eq!(m.lock().unwrap().generation(), before, "no new Guardian was begun");
         // 502 removes only this player's own character, and creation is offered again.
         assert!(!delete_character(CHR + 1) && !crate::serves_no_characters(CHR));
         // When no copy can be kept (its folder is a file here), nothing is deleted.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="880" height="484" viewBox="0 0 880 484" role="img" aria-label="Activities by kind, split by state" font-family='system-ui, -apple-system, "Segoe UI", sans-serif'>
 <title>Activities by kind, split by state</title>
-<desc>Activities by kind, one stacked bar each: Story missions (50): works in game 29, partial 14, offline only 2, stub 5, missing 0; Strikes (22): works in game 5, partial 12, offline only 2, stub 3, missing 0; Raids (4): works in game 1, partial 3, offline only 0, stub 0, missing 0; Crucible (78): works in game 0, partial 0, offline only 35, stub 43, missing 0; Patrols (7): works in game 0, partial 6, offline only 0, stub 1, missing 0; Social spaces (4): works in game 0, partial 2, offline only 2, stub 0, missing 0; Cinematics (10): works in game 3, partial 2, offline only 2, stub 3, missing 0; Quests (26): works in game 0, partial 7, offline only 6, stub 13, missing 0; Strike playlists (17): works in game 0, partial 0, offline only 17, stub 0, missing 0; Arenas (9): works in game 1, partial 0, offline only 8, stub 0, missing 0; Credits (7): works in game 1, partial 0, offline only 0, stub 6, missing 0.</desc>
+<desc>Activities by kind, one stacked bar each: Story missions (50): works in game 29, partial 14, offline only 2, stub 5, missing 0; Strikes (22): works in game 6, partial 11, offline only 2, stub 3, missing 0; Raids (4): works in game 1, partial 3, offline only 0, stub 0, missing 0; Crucible (78): works in game 0, partial 0, offline only 35, stub 43, missing 0; Patrols (7): works in game 0, partial 6, offline only 0, stub 1, missing 0; Social spaces (4): works in game 0, partial 2, offline only 2, stub 0, missing 0; Cinematics (10): works in game 3, partial 2, offline only 2, stub 3, missing 0; Quests (26): works in game 0, partial 7, offline only 6, stub 13, missing 0; Strike playlists (17): works in game 1, partial 0, offline only 16, stub 0, missing 0; Arenas (9): works in game 1, partial 0, offline only 8, stub 0, missing 0; Credits (7): works in game 1, partial 0, offline only 0, stub 6, missing 0.</desc>
 <style>
 :root{--surface:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--muted:#898781;--base:#c3c2b7;--grid:#e1e0d9;--stroke:#c3c2b7;--s0:#104281;--t0:#ffffff;--s1:#256abf;--t1:#ffffff;--s2:#5598e7;--t2:#0b0b0b;--s3:#86b6ef;--t3:#0b0b0b;--s4:#e1e0d9;--t4:#0b0b0b}
 @media (prefers-color-scheme: dark){:root{--surface:#1a1a19;--ink:#f0efec;--ink2:#c3c2b7;--muted:#898781;--base:#383835;--grid:#2c2c2a;--stroke:#383835;--s0:#cde2fb;--t0:#0b0b0b;--s1:#86b6ef;--t1:#0b0b0b;--s2:#3987e5;--t2:#0b0b0b;--s3:#1c5cab;--t3:#ffffff;--s4:#2c2c2a;--t4:#ffffff}}
@@ -25,10 +25,10 @@
 <path class="f3" d="M796.6,66 H856 A4,4 0 0 1 860,70 V84 A4,4 0 0 1 856,88 H796.6 V66 Z"><title>stub: 5 of 50 activities (10%)</title></path>
 <text x="828.3" y="81" class="t3" font-size="12" text-anchor="middle" pointer-events="none">5</text>
 <text x="20" y="116" class="ink" font-size="13">Strikes (22)</text>
-<path class="f0" d="M224,100 H364.1 V122 H224 A4,4 0 0 1 220,118 V104 A4,4 0 0 1 224,100 Z"><title>works in game: 5 of 22 activities (22.7%)</title></path>
-<text x="292" y="115" class="t0" font-size="12" text-anchor="middle" pointer-events="none">5</text>
-<path class="f1" d="M366.1,100 H711.9 V122 H366.1 V100 Z"><title>partial: 12 of 22 activities (54.5%)</title></path>
-<text x="539" y="115" class="t1" font-size="12" text-anchor="middle" pointer-events="none">12</text>
+<path class="f0" d="M224,100 H392.9 V122 H224 A4,4 0 0 1 220,118 V104 A4,4 0 0 1 224,100 Z"><title>works in game: 6 of 22 activities (27.3%)</title></path>
+<text x="306.5" y="115" class="t0" font-size="12" text-anchor="middle" pointer-events="none">6</text>
+<path class="f1" d="M394.9,100 H711.9 V122 H394.9 V100 Z"><title>partial: 11 of 22 activities (50%)</title></path>
+<text x="553.4" y="115" class="t1" font-size="12" text-anchor="middle" pointer-events="none">11</text>
 <path class="f2" d="M713.9,100 H771.5 V122 H713.9 V100 Z"><title>offline only: 2 of 22 activities (9.1%)</title></path>
 <text x="742.7" y="115" class="t2" font-size="12" text-anchor="middle" pointer-events="none">2</text>
 <path class="f3" d="M773.5,100 H856 A4,4 0 0 1 860,104 V118 A4,4 0 0 1 856,122 H773.5 V100 Z"><title>stub: 3 of 22 activities (13.6%)</title></path>
@@ -70,8 +70,10 @@
 <path class="f3" d="M542,304 H856 A4,4 0 0 1 860,308 V322 A4,4 0 0 1 856,326 H542 V304 Z"><title>stub: 13 of 26 activities (50%)</title></path>
 <text x="701" y="319" class="t3" font-size="12" text-anchor="middle" pointer-events="none">13</text>
 <text x="20" y="354" class="ink" font-size="13">Strike playlists (17)</text>
-<path class="f2" d="M224,338 H856 A4,4 0 0 1 860,342 V356 A4,4 0 0 1 856,360 H224 A4,4 0 0 1 220,356 V342 A4,4 0 0 1 224,338 Z"><title>offline only: 17 of 17 activities (100%)</title></path>
-<text x="540" y="353" class="t2" font-size="12" text-anchor="middle" pointer-events="none">17</text>
+<path class="f0" d="M224,338 H257.5 V360 H224 A4,4 0 0 1 220,356 V342 A4,4 0 0 1 224,338 Z"><title>works in game: 1 of 17 activities (5.9%)</title></path>
+<text x="238.8" y="353" class="t0" font-size="12" text-anchor="middle" pointer-events="none">1</text>
+<path class="f2" d="M259.5,338 H856 A4,4 0 0 1 860,342 V356 A4,4 0 0 1 856,360 H259.5 V338 Z"><title>offline only: 16 of 17 activities (94.1%)</title></path>
+<text x="559.8" y="353" class="t2" font-size="12" text-anchor="middle" pointer-events="none">16</text>
 <text x="20" y="388" class="ink" font-size="13">Arenas (9)</text>
 <path class="f0" d="M224,372 H290.9 V394 H224 A4,4 0 0 1 220,390 V376 A4,4 0 0 1 224,372 Z"><title>works in game: 1 of 9 activities (11.1%)</title></path>
 <text x="255.4" y="387" class="t0" font-size="12" text-anchor="middle" pointer-events="none">1</text>

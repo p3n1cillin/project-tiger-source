@@ -3158,6 +3158,7 @@ typedef struct Tex {
     VkImageView view;
     u64 addr, size, sum, checked, used, bytes;
     u64 wr_tl;  // GPU batch (timeline value) that last wrote this memory
+    u64 changed, film;  // when the CPU last changed it, and when it last did so twice in a row (a film's pictures)
     u64 use_batch, up_batch, use_draw;  // last batch sampled/uploaded and draw counter when sampled
     int next, live;
     u8 dirty;  // written since its last upload: upload it whatever the checksum says
@@ -3333,8 +3334,8 @@ static void tex_untile_thick(u8* dst, const u8* src, u32 w, u32 h, u32 d, u32 pe
         }
 }
 
-// cheap check of whether the memory changed: 32 words spread over it, both ends included
-static u64 tex_sum(const u8* p, u64 n) {
+// cheap check of whether the memory changed: some words spread over it, both ends included
+static u64 tex_sum(const u8* p, u64 n, int words) {
     u64 h = n * 0x9E3779B97F4A7C15ull, v;
     if (n < 8) return h;
     if (n <= (512u << 10)) {  // small ones (UI, font atlases that gain glyphs as text appears): all of it
@@ -3343,8 +3344,8 @@ static u64 tex_sum(const u8* p, u64 n) {
         for (u64 i = 0; i < n / 8; i++) { a = (a ^ q[i]) * 0xff51afd7ed558ccdull; b += q[i]; }
         return a ^ (b * 0x9E3779B97F4A7C15ull);
     }
-    for (int i = 0; i < 32; i++) {
-        u64 o = (n - 8) * (u64)i / 31;
+    for (int i = 0; i < words; i++) {
+        u64 o = (n - 8) * (u64)i / (words - 1);
         memcpy(&v, p + o, 8);
         h = (h ^ v) * 0xff51afd7ed558ccdull;
         h ^= h >> 29;
@@ -3569,6 +3570,11 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
 }
 
 #define TEX_CHECK_NS 250000000ull  // how often a texture's memory is looked at again
+// Films are decoded by the CPU into the same few textures over and over: one changed at two looks in a row is looked at
+// in every frame, and more closely (little moves in a dark shot), until it has stayed the same for two seconds.
+#define TEX_FILM_NS 2000000000ull
+static int tex_film(const Tex* x) { return x->film && D.now - x->film < TEX_FILM_NS; }
+static u64 tex_look(const Tex* x, const u8* p, u64 n) { return tex_sum(p, n, x->film ? 4096 : 32); }
 // The view of a ready texture. A pad button's picture shows the key or mouse button instead while
 // those are in use; chosen at each draw, so it follows whichever was used last.
 static VkImageView tex_shown(Tex* x) {
@@ -3605,7 +3611,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     if (x) {
         if (!x->size) return VK_NULL_HANDLE;  // known unusable
         x->used = D.now;
-        if (x->img && D.now - x->checked < TEX_CHECK_NS) return tex_shown(x);
+        if (x->img && D.now - x->checked < (tex_film(x) ? 4000000ull : TEX_CHECK_NS)) return tex_shown(x);
     }
     TexLayout L;
     int lr = tex_layout(t, type, &L);
@@ -3656,11 +3662,11 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
     int had = x->img != VK_NULL_HANDLE;
     // a new texture is only hashed once it gets uploaded (one that waits for staging space
     // is asked for again by every draw until then)
-    u64 sum = had ? tex_sum(src, L.total) : 0;
+    u64 sum = had ? tex_look(x, src, L.total) : 0;
     x->checked = D.now;
     if (had && sum == x->sum && !x->dirty) return tex_shown(x);
     int ur = tex_upload(x, t, type, &L, src);
-    if (!ur && !had) sum = tex_sum(src, L.total);
+    if (!ur && !had) sum = tex_look(x, src, L.total);
     if (ur == -1 && !had) { x->size = 0; note_unsupported((t[1] >> 20) & 0x3f, (t[1] >> 26) & 0xf, 99, type); }
     if (ur) {
         if (ur == -2) {
@@ -3668,6 +3674,14 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
             x->dirty = 1;
         }
         return had ? tex_shown(x) : VK_NULL_HANDLE;
+    }
+    if (had && !x->dirty) {
+        if (D.now - x->changed < 3 * TEX_CHECK_NS) {
+            int first = !x->film;
+            x->film = D.now;
+            if (first) sum = 0;  // the closer look from here on: uploaded once more
+        }
+        x->changed = D.now;
     }
     x->sum = sum;
     x->dirty = 0;

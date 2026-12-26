@@ -16,6 +16,7 @@ import { ArenaAssist } from "./arena_assist.mjs";
 import { namedCommandAtoms } from "./command_atoms.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
+import { recordedTempers, withRecorded } from "./recorded_temperaments.mjs";
 import { bindCues, bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { NamedMembers } from "./named_members.mjs";
 import { keepVerbs } from "./verb_names.mjs";
@@ -252,6 +253,8 @@ export class ActivitySession {
     // did it send a count. Key -> {placedAt, up, counted}.
     this.sincePlaced = new Map();
     this.cells = splitSquads() ? this.squadCells() : undefined;
+    // OPT-IN (D1_SCRIPTS_RECORDED_TEMPERS).
+    this.tempers = options.recordedTempers ? recordedTempers(this.activity.name) : undefined;
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -344,7 +347,8 @@ export class ActivitySession {
       tickSeconds: 1 / this.tickHz,
       types: this.types,
     });
-    if (carriersOn()) dropsRunOn(this.runtime);
+    // Without generations (public areas) a new wave says nothing to the client by itself: the count must not run on.
+    if (carriersOn() && process.env.D1_AH_SCRIPTS_SQUAD_GENERATION === "1") dropsRunOn(this.runtime);
     // The Ghost comes back at every console (src/console_scans.mjs).
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
@@ -577,6 +581,8 @@ export class ActivitySession {
       }
       if (this.carriers) this.changes = [...this.letGo.splice(0), ...this.carriers.apply(this.changes, this.now / this.tickHz)];
       const changes = this.changes.map((change) => {
+        // Here, after named_members.mjs has said which squads are placed.
+        if (change.kind === "squad" && this.tempers) return withRecorded(change, this.tempers);
         if (change.kind === "playerObjective" && change.state.progress && progressCounters()) {
           const { progress: { min, max }, ...state } = change.state;
           if (!state.progressItem && Number.isInteger(min) && Number.isInteger(max)

@@ -232,6 +232,11 @@ impl Drop for ConnGuard {
     }
 }
 
+/// Whether `account` is one this server has given a player (a family may be rooted at other ids).
+pub fn is_account(account: u64) -> bool {
+    with(|s| s.identity.online_id_of(d1_mp::identity::AccountSoid(account)).is_some()).unwrap_or(false)
+}
+
 /// The online id a world server request 503 (the account sign-in) carries: `000a`, the sequence, `01f7`,
 /// then the client's own id, NUL-padded to 36 bytes.
 fn sign_in_id(plain: &[u8]) -> Option<OnlineId> {
@@ -504,10 +509,15 @@ const CARD_ACTIVITY: [std::ops::Range<usize>; 2] = [0x08..0x0A, 0x0A..0x0C];
 
 /// `account`'s roster card with its fireteam's state: the slots still open, and a group only its members share; and the
 /// activity it is in ([`crate::players::activity_of`]).
-/// The stored card has neither, so to every reader the fireteam is full and its own. Unchanged when MP is off.
+/// The stored card has neither, so to every reader the fireteam is full and its own. A player whose game is closed
+/// ([`crate::players::is_off`]) has a fireteam of their own with no slot open, in no activity. Unchanged when MP is off.
 pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
     let activity = crate::players::activity_of(account);
+    let off = crate::players::is_off(account);
     let Some(Some((size, owner, cap))) = with(|s| {
+        if off {
+            return Some((0, account, 0));
+        }
         let npid = s.identity.online_id_of(d1_mp::identity::AccountSoid(account))?.clone();
         let cap = s.fireteams.rules().max_cap;
         let Some((party, _)) = s.sessions.party_of(npid.as_str()) else { return Some((1, account, cap)) };
@@ -517,6 +527,9 @@ pub fn with_fireteam_state(account: u64, card: Vec<u8>) -> Vec<u8> {
     }) else { return card };
     let patched = crate::vendor::decode_object(&crate::vendor::oracle_path(), CARD_TAG, &card, "fireteam-card").and_then(|mut o| {
         set_fireteam_state(&mut o, cap.saturating_sub(size) as u8, owner as u32, activity);
+        if off {
+            clear_activity(&mut o);
+        }
         if let Some(index) = activity {
             info!("      MP: the roster card of {account:#018x} names activity {index}");
         }
@@ -537,6 +550,11 @@ fn set_fireteam_state(card: &mut [u8], open: u8, group: u32, activity: Option<u1
     if let Some(index) = activity {
         CARD_ACTIVITY.into_iter().for_each(|at| card[at].copy_from_slice(&index.to_le_bytes()));
     }
+}
+
+/// No activity: both indices are the `0xFFFF` the readers skip.
+fn clear_activity(card: &mut [u8]) {
+    CARD_ACTIVITY.into_iter().for_each(|at| card[at].fill(0xFF));
 }
 
 /// A party's id, from its session's number (`platform_session::session_id`): the same for every member.
@@ -796,6 +814,9 @@ mod tests {
         assert_eq!(card[8..12], [0; 4], "in no activity: as stored");
         set_fireteam_state(&mut card, 5, 0x1001, Some(207));
         assert_eq!(card[8..12], [207, 0, 207, 0]);
+        let mut off = card.clone();
+        clear_activity(&mut off);
+        assert_eq!(off[8..12], [0xFF; 4]);
         for ((_, tag), object) in [(PARTY_ROOT, root), (PARTY_BODY, body), ((0, CARD_TAG), card)] {
             let t = u32::from_str_radix(tag.trim_start_matches("0x"), 16).unwrap();
             let payload = d1_rsat::encode(t, &object).unwrap().payload;
