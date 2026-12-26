@@ -212,7 +212,7 @@ const MOUNTAIN = {
   phases: [
     ["1", "`phase_landing_cinematic`", "`peak` (8, the start)", "none", "none", "ready; the cinematic `bookened_cine_220_lnd`"],
     ["2", "`phase_intro_to_gondola`", "`peak`", "`obj_goto_gondola`", "none", "the shank and dreg squads, the gondola defence once the approach trigger fired (inferred); the gondola trigger (inferred)"],
-    ["3", "`phase_gondola`", "`peak`", "`obj_start_gondola`, `obj_ride_the_gondola`, `obj_escape_gondola`", "`bundle_85519f31`", "the interactable object; the tram ordered up (d_gondola to position 1, ours); the ridgeline squads; the escape trigger (inferred); 10 s waits (open values, ours)"],
+    ["3", "`phase_gondola`", "`peak`", "`obj_start_gondola`, `obj_ride_the_gondola`, `obj_escape_gondola`", "`bundle_85519f31`", "the interactable object; the tram ordered up (d_gondola to position 1, ours; seen in the game once, solo, build 56578, 26 Dec 2026); the ridgeline squads; the escape trigger (inferred); a 10 s ride wait (open value, ours)"],
     ["4", "`phase_mountain_climb`", "`peak`", "`obj_ascend_mountain`", "`bundle_85519f31`", "the campfire squads; the climb dropship once its trigger fired (inferred); the objective's trigger (inferred)"],
     ["5", "`phase_mountain_top`", "`peak`", "`obj_mountain_clear`, `obj_sepiks_investigate`, `obj_kill_worshippers`, `obj_sepiks_kill`", "`bundle_85519f31`", "the stealth, mid, reinforcement, dropship and top squads; the worshippers and Sepiks; done once dead (ours)"],
     ["6", "`phase_boss_fight`", "`peak`", "`obj_kill_sepiks`", "`bundle_85519f31`", "the boss dropships and four pairs of reinforcements, in steps (ours)"],
@@ -221,7 +221,7 @@ const MOUNTAIN = {
   regionNote: "Regions: every phase is in `peak`, the one region of the world.",
   replay: "`phase_intro_to_gondola` begins at 21 s, `phase_gondola` 64, `phase_mountain_climb` 111, `phase_mountain_top` 135, `phase_boss_fight` 271, `phase_post_mountain_clear` 394, `activity_complete` at about 394 s with 20 assist releases in that replay (the placeholder assist's own output; the first phase begins at 0 s)",
   members: 156,
-  openValues: "- 10 s (twice): what completes the start of the gondola and the ride. Open value, placeholder of ours.\n- Which phase and objective each squad belongs to and that the steps are sequential are ours.\n",
+  openValues: "- 10 s: what completes the ride. Open value, placeholder of ours.\n- 11 s after the first player stands in the gondola, then a second look, before the tram leaves. Ours; not seen in game.\n- Which phase and objective each squad belongs to and that the steps are sequential are ours.\n",
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what completes the gondola objectives; the conditions of every trigger; what the cinematics show.",
   notWritten: [
     "The dialogue and music sequences (`0x67755624` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.",
