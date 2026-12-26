@@ -249,6 +249,17 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
     assert.equal(conflux.at(-1)[1], 0, String(conflux));
     assert.ok(Math.abs(conflux.at(-1)[0] - scanned[0] - 10) < 1, `${scanned} then ${conflux.at(-1)}`);
   });
+  it("The Black Garden's Heart stands from the start and moves at the fight's steps", async () => {
+    const { events } = await replay(await loadBullshcript(), "act_mars_m07_lowergarden", 3600, 0, true);
+    const of = (n) => events.filter((e) => e.name === `sp_specops_heart.o_${n}` && e.state.present);
+    // a create without a position stands at 0: the positions ordered after it, without repeats
+    const steps = (n) => of(n).map((e) => Math.round((e.state.device?.position ?? 0) * 10) / 10).filter((p, i, all) => p !== all[i - 1]);
+    for (const [n, want] of [["heart", [0, 1]], ["spectacle", [0, 1]], ["collar_illum", [0, 1]], ["statue_a", [0, 0.3]], ["statue_b", [0, 0.3]], ["statue_c", [0, 0.3]],
+      ["dumpling_control", [0, 1, 0]], ["dumpling_control_notrans", [0, 1, 0]]]) {
+      assert.ok(of(n)[0]?.t < 1, `${n} from the start: ${of(n)[0]?.t}`);
+      assert.deepEqual(steps(n), want, n);
+    }
+  });
   it("sends every listed create with its position, with no row setting on", async () => {
     for (const key of Object.keys(process.env)) if (key.startsWith("D1_AH_SCRIPTS_")) delete process.env[key];
     const bs = await loadBullshcript();

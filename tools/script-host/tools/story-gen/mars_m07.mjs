@@ -18,7 +18,7 @@ const HEART = `${HDR.trim()}
 #
 # es\\${W}\\${W}_heart.esu
 #
-${comment(`The heart's spec-ops prefab as the bundle keeps it (rows sp_specops_heart.sq_bg_mino_a, _b and _c, in the phase bundle under phase_lowergarden_cinematic and in the lowergarden bundle): the three heart minotaur squads. The script places each squad and is done with it when it is dead; their ultra members, the heart, statues and the other objects of the prefab are not written. Our name for the class.`)}
+${comment(`The heart's spec-ops prefab as the bundle keeps it (rows sp_specops_heart.sq_bg_mino_a, _b and _c, in the phase bundle under phase_lowergarden_cinematic and in the lowergarden bundle): the three heart minotaur squads. The script places each squad and is done with it when it is dead; their ultra members and o_mino_stim are not written. The heart, the statues and their controls are made with the area (strike-gen/recorded_area.mjs); what moves them here is one recording's positions at the nearest event this script has. Our name for the class.`)}
 
 squad sq_bg_mino_a
 squad sq_bg_mino_b
@@ -46,6 +46,33 @@ def dead_b():
 
 def dead_c():
     return sq_bg_mino_c.alive_count() == 0
+
+# one recording: the dumpling control goes to 1 with the heart's door, and back to 0, its twin to 1, as the way to the heart is done
+def door_control():
+    o_dumpling_control.set_device_position(1)
+
+def door_control_done():
+    o_dumpling_control.set_device_position(0)
+    o_dumpling_control_notrans.set_device_position(1)
+
+# one recording: a statue ends at 0.3 as the minotaur of its letter falls (its smaller steps before that are not written)
+def light_statue_a():
+    o_statue_a.set_device_position(0.3)
+
+def light_statue_b():
+    o_statue_b.set_device_position(0.3)
+
+def light_statue_c():
+    o_statue_c.set_device_position(0.3)
+
+# one recording: the heart goes to 1 as the last wave of the fight falls, and about 15 s later the spectacle and the collar light
+def open_heart():
+    o_heart.set_device_position(1)
+
+def show_spectacle():
+    o_spectacle.set_device_position(1)
+    o_collar_illum.set_device_position(1)
+    o_dumpling_control_notrans.set_device_position(0)
 `;
 
 const DOOR = `${HDR.trim()}
@@ -277,6 +304,7 @@ sp_objective_kiosk.finish()
 sp_objective_heart_goto.announce()
 sleep_until(sp_objective_heart_goto.reached())
 sleep_until(${LOW}.heart_door_opened())
+${LOW}.door_control_done()
 sp_objective_heart_goto.finish()`,
     },
     {
@@ -303,6 +331,7 @@ sp_specops_heart.place_all()`,
 sleep_until(${LOW}.minions_cleared())
 ${LOW}.place_mino_a()
 sleep_until(${LOW}.mino_a_dead())
+${LOW}.light_statue_a()
 sp_objective_kill.finish()`,
     },
     {
@@ -317,6 +346,7 @@ sp_objective_kill.finish()`,
 sleep_until(pt_boss.is_triggered())
 ${LOW}.place_mino_b()
 sleep_until(${LOW}.mino_b_dead())
+${LOW}.light_statue_b()
 sp_objective_kill.finish()`,
     },
     {
@@ -329,6 +359,7 @@ sp_objective_kill.finish()`,
       body: `sp_objective_kill.announce()
 ${LOW}.place_mino_c()
 sleep_until(${LOW}.mino_c_dead())
+${LOW}.light_statue_c()
 sp_objective_kill.finish()`,
     },
     {
@@ -338,7 +369,10 @@ sp_objective_kill.finish()`,
       outro: true,
       comment: `the end of the mission. Inferred: the phase row has no objective and no other row; it is placed last. The phase waits 15 s and 4 s (the 56578 reference notes' timings; the reference then waits for a player monitor, pm_ledge, that the bundle has no row for) and completes the activity. The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified). The follow-on cinematic, A Hero's Return (activity 206), is a separate activity and is not part of this script.`,
       objectives: [],
-      body: `sleep(15)  # the 56578 reference notes' timing
+      encs: [LOW],
+      body: `${LOW}.open_heart()  # ours: the recording's last wave is placed before the minotaurs here, so the fight ends with them
+sleep(15)  # the 56578 reference notes' timing
+${LOW}.show_spectacle()
 sleep(4)  # the 56578 reference notes' timing
 set_activity_complete()`,
     },
@@ -567,6 +601,7 @@ script sc_kiosk_devices():
     sp_specops_door.place_key()
     sleep(27)
     sp_specops_door.open_door()
+    sp_specops_heart.door_control()
     heart_door_done = true
     sleep(4)
     sp_specops_door.remove_lasers()
@@ -614,6 +649,24 @@ ${waves}
 
 def minions_cleared():
     return minions_done
+
+def door_control_done():
+    sp_specops_heart.door_control_done()
+
+def light_statue_a():
+    sp_specops_heart.light_statue_a()
+
+def light_statue_b():
+    sp_specops_heart.light_statue_b()
+
+def light_statue_c():
+    sp_specops_heart.light_statue_c()
+
+def open_heart():
+    sp_specops_heart.open_heart()
+
+def show_spectacle():
+    sp_specops_heart.show_spectacle()
 
 def place_mino_a():
     sp_specops_heart.place_a()

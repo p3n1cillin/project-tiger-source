@@ -455,6 +455,7 @@ script sc_kiosk_devices():
     sp_specops_door.place_key()
     sleep(27)
     sp_specops_door.open_door()
+    sp_specops_heart.door_control()
     heart_door_done = true
     sleep(4)
     sp_specops_door.remove_lasers()
@@ -511,6 +512,24 @@ script sc_minions():
 def minions_cleared():
     return minions_done
 
+def door_control_done():
+    sp_specops_heart.door_control_done()
+
+def light_statue_a():
+    sp_specops_heart.light_statue_a()
+
+def light_statue_b():
+    sp_specops_heart.light_statue_b()
+
+def light_statue_c():
+    sp_specops_heart.light_statue_c()
+
+def open_heart():
+    sp_specops_heart.open_heart()
+
+def show_spectacle():
+    sp_specops_heart.show_spectacle()
+
 def place_mino_a():
     sp_specops_heart.place_a()
 
@@ -528,3 +547,18 @@ def mino_b_dead():
 
 def mino_c_dead():
     return sp_specops_heart.dead_c()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    sp_specops_heart.o_collar_illum.create()
+    sp_specops_heart.o_dumpling_control.create()
+    sp_specops_heart.o_dumpling_control_notrans.create()
+    sp_specops_heart.o_heart.create()
+    sp_specops_heart.o_spectacle.create()
+    sp_specops_heart.o_statue_a.create()
+    sp_specops_heart.o_statue_b.create()
+    sp_specops_heart.o_statue_c.create()
+
+@startup()
+script sc_area():
+    make_area()
