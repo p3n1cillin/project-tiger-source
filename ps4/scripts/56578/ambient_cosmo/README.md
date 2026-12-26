@@ -53,15 +53,15 @@ the written groups (dropships), and:
 | 0 | taken_invasion_party[2] | 5 | no objective of its own |
 | 48 | pf_event_countdown_dropship_only[0] | 11 | no objective of its own |
 | 48 | pf_event_countdown_dropship_only[1] | 11 | no objective of its own |
-| 48 | pf_event_dropship_multipoint_fallen[0] | 4 | no objective of its own |
-| 48 | pf_event_dropship_multipoint_fallen[1] | 4 | no objective of its own |
+| 48 | pf_event_dropship_multipoint_fallen[0] | 4 | a public event: written, in the bundle's own script (events.mjs) |
+| 48 | pf_event_dropship_multipoint_fallen[1] | 4 | a public event: written, in the bundle's own script (events.mjs) |
 | 48 | pf_event_patrol[0] | 1 | no objective of its own |
-| 56 | pf_event_dropship_multipoint_fallen[0] | 4 | no objective of its own |
-| 56 | pf_event_dropship_multipoint_fallen[1] | 4 | no objective of its own |
+| 56 | pf_event_dropship_multipoint_fallen[0] | 4 | a public event: written, in the bundle's own script (events.mjs) |
+| 56 | pf_event_dropship_multipoint_fallen[1] | 4 | a public event: written, in the bundle's own script (events.mjs) |
 | 56 | pf_event_dropship_multipoint_fallen[2] | 3 | no objective of its own |
 | 88 | pf_event_countdown_dropship[0] | 11 | no objective of its own |
-| 88 | pf_event_dropship_multipoint_fallen[0] | 4 | no objective of its own |
-| 88 | pf_event_dropship_multipoint_fallen[1] | 4 | no objective of its own |
+| 88 | pf_event_dropship_multipoint_fallen[0] | 4 | a public event: written, in the bundle's own script (events.mjs) |
+| 88 | pf_event_dropship_multipoint_fallen[1] | 4 | a public event: written, in the bundle's own script (events.mjs) |
 | 88 | pf_event_patrol[0] | 1 | no objective of its own |
 | 88 | pf_event_patrol[1] | 1 | no objective of its own |
 | 88 | pf_event_pike_gang[0] | 1 | no objective of its own |
@@ -94,7 +94,7 @@ Checked offline (`tools/script-host/test/ambient_cosmo.test.mjs`) and seen in th
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - start of the patrol: `o_breach_control`, `o_breach_gating_lights`
 - start of the patrol: `device_hive_shore_door`

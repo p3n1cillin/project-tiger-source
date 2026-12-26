@@ -86,6 +86,8 @@ use serde_json::Value;
 
 use crate::incident_catalog::{known, IncidentCatalog};
 use crate::messages::ClientMessage;
+use crate::open_world::EventTier;
+use crate::public_events::EventResult;
 use crate::rewards::{ActivityOutcome, ActivityRewards, CharacterRef, LoggedRewards};
 use crate::completion::{ActivityHashes, CompletionBody};
 use crate::row_encoders::{
@@ -2680,7 +2682,7 @@ pub struct ScriptBridge {
     /// Host udt 18 struct images to send (the completion envelope).
     incidents_out: VecDeque<Vec<u8>>,
     /// Completion chains whose body is being encoded, in submission order.
-    bodies_pending: VecDeque<&'static [u32]>,
+    bodies_pending: VecDeque<(&'static [u32], Option<[u8; 8]>)>,
     /// `D1_SANDBOX`: the member-count factor of `sandbox scale`, and (knob on) the factor each placed squad row took, by
     /// placement (`placedAt`), so a later change to a row keeps the factor it was placed with.
     sandbox_scale: f64,
@@ -2742,6 +2744,12 @@ pub struct ScriptBridge {
     /// `D1_AH_HARD_WIPE=1` (default off): the live host's timed wipe sequence ([`Wipe`]).
     hard_wipe: bool,
     wipe: Option<Wipe>,
+    /// Which try of the wipe runs, and the first one's start tick ([`WIPE_TRIES`]).
+    wipe_tries: u32,
+    wipe_first: u32,
+    /// No further try: a retry saw somebody come back, or somebody joined during the wipe.
+    wipe_back: bool,
+    wipe_joined: bool,
     /// Whose game finished the restart's area change (see [`Self::restart_arrived`]).
     restart_arrivals: std::collections::BTreeSet<Option<[u8; 8]>>,
     /// Who was in the activity when the restart began: whoever joins later loads the new world by itself.
@@ -2849,6 +2857,11 @@ struct AmbientRun {
     /// The region's bundle set: the sidecar's `active_bundles`.
     bundles: Vec<u32>,
     region: String,
+    /// The public event of its scripts (the area's one player objective): the stage its objective is at, how it ended, and the
+    /// messages about it that are ready, each with the player it is for.
+    event_stage: u64,
+    event_over: Option<Option<EventResult>>,
+    event_out: VecDeque<([u8; 8], Vec<u8>)>,
 }
 
 /// The [`public_row_links`] key a public instance's ambient rows go under: the instance's host
@@ -3112,6 +3125,7 @@ impl ScriptBridge {
         if ambient {
             encoders.set_interactable(false);
             encoders.set_carriers(crate::row_encoders::carriers_knob());
+            encoders.set_public_area(true);
         }
         let on = |knob: bool| knob && !ambient;
         Self {
@@ -3165,6 +3179,10 @@ impl ScriptBridge {
             hard_wipe: on(hard_wipe_knob()),
             wipe_by_scripts: hard_wipe_by_scripts_knob(),
             wipe: None,
+            wipe_tries: 0,
+            wipe_first: 0,
+            wipe_back: false,
+            wipe_joined: false,
             restart_arrivals: Default::default(),
             restart_party: Default::default(),
             phase_enemies: Default::default(),
@@ -3243,7 +3261,15 @@ impl ScriptBridge {
         if let Some(old) = self.ambient.take() {
             public_row_links().forget_if(old.route, old.owner);
         }
-        self.ambient = Some(AmbientRun { route, owner, bundles: bundles.to_vec(), region: region.to_string() });
+        self.ambient = Some(AmbientRun {
+            route,
+            owner,
+            bundles: bundles.to_vec(),
+            region: region.to_string(),
+            event_stage: 0,
+            event_over: None,
+            event_out: VecDeque::new(),
+        });
         self.begin_run(activity, AMBIENT_INDEX, now);
         if let Some(run) = self.run.as_mut() {
             // No client answers this list, and nothing is rewarded: the scripts start after the cushion.
@@ -3254,6 +3280,87 @@ impl ScriptBridge {
             "⭐ public instance {public_host:#018x}: ambient scripts of {world} ({region}) start: {} bundles, rows routed under {route:#018x} (D1_AH_PUBLIC_AMBIENT)",
             bundles.len()
         );
+    }
+
+    /// The tick of the ambient run's clock at `now`: the times in its rows count on it.
+    pub fn ambient_tick(&mut self, now: Instant) -> u32 {
+        self.rows.tick(now)
+    }
+
+    /// The scripts changed their event's objective: `0` nothing, `1` incoming, `2` on, `3` done, `4` failed.
+    fn note_event(&mut self, state: &serde_json::Value) {
+        let Some(a) = self.ambient.as_mut() else { return };
+        let stage = state.get("state").and_then(serde_json::Value::as_u64).unwrap_or(0);
+        let was = std::mem::replace(&mut a.event_stage, stage);
+        if stage == was || !matches!(was, 1 | 2) || matches!(stage, 1 | 2) {
+            return;
+        }
+        let tier = match state.get("tier").and_then(serde_json::Value::as_u64) {
+            Some(1) => Some(EventTier::Bronze),
+            Some(2) => Some(EventTier::Silver),
+            Some(3) => Some(EventTier::Gold),
+            _ => None,
+        };
+        let result = match stage {
+            3 => tier.map(EventResult::Completed),
+            4 => Some(EventResult::Failed),
+            _ => None,
+        };
+        tracing::info!("⭐ public event ({}): over, {}", a.region, result.map_or("nobody came".to_string(), |r| format!("{r:?}")));
+        a.event_over = Some(result);
+    }
+
+    /// The running event ended since the last call: how, or `None` in it when nobody came.
+    pub fn take_event_over(&mut self) -> Option<Option<EventResult>> {
+        self.ambient.as_mut()?.event_over.take()
+    }
+
+    /// The running event's fight is on (its objective is shown as active).
+    pub fn event_is_on(&self) -> bool {
+        self.ambient.as_ref().is_some_and(|a| a.event_stage == 2)
+    }
+
+    /// The event is announced or its fight is on: what a member does now can make him take part.
+    pub fn event_is_announced(&self) -> bool {
+        self.ambient.as_ref().is_some_and(|a| matches!(a.event_stage, 1 | 2))
+    }
+
+    /// A member's game says he went through player trigger `row`: for the area's scripts, if it is one of theirs.
+    pub fn on_event_trigger(&mut self, row: (u32, u8, u16)) -> bool {
+        let ours = self.ambient.as_ref().is_some_and(|a| row.1 == crate::row_encoders::KIND_PLAYER_TRIGGER && a.bundles.contains(&row.0));
+        let Some(bundle) = self.run.as_ref().filter(|_| ours).map(|r| r.activity.bundle_of(row.0)) else { return false };
+        self.send(HostMsg::Trigger { bundle, type_index: row.2 as i16, key: None });
+        true
+    }
+
+    /// Tell `player` of the event with `incidents`, one message with one body about him, as the live host did.
+    pub fn say_event(&mut self, player: [u8; 8], incidents: &'static [u32]) {
+        if self.ambient.is_none() || incidents.is_empty() {
+            return;
+        }
+        let word = self.incident_counter.unwrap_or((self.host_id & 0xFFFF) as u32);
+        self.incident_counter = Some(word.wrapping_add(1));
+        self.bodies_pending.push_back((incidents, Some(player)));
+        let image = crate::completion::event_body(word, self.host_id, u64::from_le_bytes(player));
+        let codec = self.codec.get_or_insert_with(|| (self.config.codec)());
+        codec.submit(CodecJob::Object { tag: crate::completion::EVENT_BODY_TAG, image });
+    }
+
+    /// The event ended at `tier` for `member`: his message and his pay.
+    pub fn event_done(&mut self, member: &CharacterRef, tier: EventTier, material: Option<u32>) {
+        if let Some(player) = player_key_bytes(member) {
+            self.say_event(player, crate::public_events::completion_incidents(EventResult::Completed(tier)));
+        }
+        if let Ok(mut rewards) = self.config.rewards.lock() {
+            if let Err(e) = rewards.public_event(member, tier, material) {
+                tracing::warn!("public event for {member:?}: {e}");
+            }
+        }
+    }
+
+    /// A message about the event that is ready, and the player it is for.
+    pub fn take_event_message(&mut self) -> Option<([u8; 8], Vec<u8>)> {
+        self.ambient.as_mut()?.event_out.pop_front()
     }
 
     /// Whether the ambient run is still worth polling: it was started, its scripts were not found
@@ -3876,6 +3983,7 @@ impl ScriptBridge {
                     let back = player_key_bytes(&c).is_some_and(|key| self.left_players.remove(&key));
                     // Whoever joins, for the first time or again, loads the new world by itself: a wipe doesn't wait for it.
                     let key = player_key_bytes(&c);
+                    self.wipe_joined |= self.wipe.is_some();
                     self.restart_party.remove(&key);
                     self.restart_arrivals.remove(&key);
                     if !self.players.contains(&c) {
@@ -5553,7 +5661,7 @@ impl ScriptBridge {
         for player in players {
             let word = self.incident_counter.unwrap_or((self.host_id & 0xFFFF) as u32);
             self.incident_counter = Some(word.wrapping_add(1));
-            self.bodies_pending.push_back(chain);
+            self.bodies_pending.push_back((chain, None));
             let image = crate::completion::event_body(word, self.host_id, player);
             let codec = self.codec.get_or_insert_with(|| (self.config.codec)());
             codec.submit(CodecJob::Object { tag: crate::completion::EVENT_BODY_TAG, image });
@@ -5597,11 +5705,18 @@ impl ScriptBridge {
         }
         if revived {
             self.wipe_light_on(None, now);
+            let tick = self.rows.tick(now);
             match self.wipe {
                 // After the lifetime 3: the client's respawn is the end of the wipe. Before it, a
                 // spawn report is not the wipe's (the scene is still the dark one).
                 Some(w) if w.step >= WIPE_STEPS.len() => self.wipe_end("the client reports its respawn"),
-                Some(_) => {}
+                // A retry is for a party of which nobody came back: it is stopped while it has taken nothing away. After
+                // that it runs as a whole wipe, and is the last.
+                Some(w) if self.wipe_tries > 1 && w.step == 0 && w.held == 0 && tick < w.start + WIPE_TAKE_AWAY => {
+                    self.wipe_row(w.start, w.start + WIPE_IDLE_ROW);
+                    self.wipe_end("the client reports its respawn before the retry");
+                }
+                Some(_) => self.wipe_back |= self.wipe_tries > 1,
                 None => {
                     self.wipe_dead = self.wipe_dead.saturating_sub(1);
                     if let Some(key) = self.reporter {
@@ -5700,6 +5815,8 @@ impl ScriptBridge {
         let start = self.rows.tick(now) + WIPE_ROW_DELAY;
         tracing::info!("⭐ script bridge: every member is dead in a darkness zone: the hard wipe counts down from tick {start} (D1_AH_HARD_WIPE)");
         self.wipe = Some(Wipe { start, step: 0, held: 0 });
+        (self.wipe_tries, self.wipe_first) = (1, start);
+        (self.wipe_back, self.wipe_joined) = (false, false);
         self.restart_party = self.present().map(player_key_bytes).collect();
     }
 
@@ -5774,6 +5891,11 @@ impl ScriptBridge {
             && !(self.restart_party.len() < 2 && !self.restart_arrivals.is_empty())
     }
 
+    /// The latest a countdown can start and its try still end inside [`WIPE_WINDOW`].
+    fn wipe_latest_start(&self) -> u32 {
+        self.wipe_first + WIPE_WINDOW - WIPE_STEPS[WIPE_STEPS.len() - 1] - WIPE_RESPAWN_DEADLINE
+    }
+
     /// Run the wipe's steps that are due at `now` (see [`WIPE_STEPS`]).
     fn wipe_due(&mut self, now: Instant) {
         let tick = self.rows.tick(now);
@@ -5794,7 +5916,7 @@ impl ScriptBridge {
             // the boss stood in the new world): the wipe waits for it to go out.
             let encoding = |k: &RowKey| self.in_flight.as_ref().is_some_and(|p| p.entries.iter().any(|(key, _)| key == k));
             let unsent = self.phase_enemies.iter().any(|k| self.rows.is_dirty(k) || encoding(k));
-            let hold = (tick - w.start - WIPE_TAKE_AWAY).min(WIPE_HOLD - w.held);
+            let hold = (tick - w.start - WIPE_TAKE_AWAY).min(WIPE_HOLD - w.held).min(self.wipe_latest_start().saturating_sub(w.start));
             if unsent && hold > 0 {
                 w.start += hold;
                 w.held += hold;
@@ -5807,7 +5929,8 @@ impl ScriptBridge {
             }
             if w.step == WIPE_REPEAT {
                 let late = tick - w.start - after;
-                if self.restart_waits(late) {
+                // Nor does it wait so long that the wipe would end outside its window.
+                if self.restart_waits(late) && tick < self.wipe_latest_start() + WIPE_STEPS[WIPE_REPEAT] {
                     break;
                 }
                 // The rest of the wipe keeps its distances to the repeat.
@@ -5874,9 +5997,22 @@ impl ScriptBridge {
             w.step += 1;
         }
         self.wipe = Some(w);
-        // LAB: no respawn 10 s after the lifetime 3 (the live one came 4.6-4.8 s after): do not hold the
-        // wipe, and with it the lifetime and later wipes, forever.
+        // LAB: no respawn 15 s after the lifetime 3 (17 good wipes on servers and lab: 5.0-6.8 s; a hung one never
+        // reports): nobody came back, or the wipe would be over. It is run again while a whole try still fits the window, so the client isn't left in its black
+        // screen until it goes to Orbit; then it is given up, so it doesn't hold the lifetime and later wipes forever.
         if w.step >= WIPE_STEPS.len() && tick >= w.start + WIPE_STEPS[WIPE_STEPS.len() - 1] + WIPE_RESPAWN_DEADLINE {
+            let start = tick + WIPE_ROW_DELAY;
+            let live = self.run.as_ref().is_some_and(|r| r.started && !r.ended && !r.complete && r.halted.is_none());
+            if self.wipe_tries < WIPE_TRIES && !self.wipe_back && !self.wipe_joined && live && start <= self.wipe_latest_start() {
+                self.wipe_tries += 1;
+                tracing::warn!("⭐ script bridge: no respawn {WIPE_RESPAWN_DEADLINE} deciseconds after the wipe's lifetime 3: the hard wipe is run again from tick {start}, try {} of {WIPE_TRIES} (D1_AH_HARD_WIPE, LAB)", self.wipe_tries);
+                self.wipe = Some(Wipe { start, step: 0, held: 0 });
+                return;
+            }
+            if self.wipe_back {
+                self.wipe_end("somebody came back during the retry");
+                return;
+            }
             tracing::warn!("script bridge: no respawn {WIPE_RESPAWN_DEADLINE} deciseconds after the wipe's lifetime 3; ending the hard wipe (D1_AH_HARD_WIPE, LAB)");
             self.wipe_end("the respawn deadline passed");
             if self.encoders.squad_generation() {
@@ -6315,7 +6451,7 @@ impl ScriptBridge {
                             run.activity.activity,
                             crate::completion::chain(run.activity.end)
                         );
-                        self.bodies_pending.push_back(crate::completion::chain(run.activity.end));
+                        self.bodies_pending.push_back((crate::completion::chain(run.activity.end), None));
                         let image = body.image();
                         let codec = self.codec.get_or_insert_with(|| (self.config.codec)());
                         codec.submit(CodecJob::Object { tag: crate::completion::BODY_TAG, image });
@@ -6627,6 +6763,9 @@ impl ScriptBridge {
             }
             self.phase_enemies.insert(key);
         }
+        if key.kind == crate::row_encoders::KIND_PLAYER_OBJECTIVE {
+            self.note_event(&c.state);
+        }
         match self.encoders.encode(key, &c.kind, &c.state, base.as_ref(), ctx, &map) {
             Encoded::Row(mut row) => {
                 // F52: a rule's prop carries the live host's device command (at rest until armed).
@@ -6842,7 +6981,7 @@ impl ScriptBridge {
                     if let Some(plan) = self.in_flight.take() {
                         self.finish(plan, Err(e.clone()), now);
                     }
-                    for chain in self.bodies_pending.drain(..) {
+                    for (chain, _) in self.bodies_pending.drain(..) {
                         tracing::warn!("incident chain {chain:?} not sent: {e}");
                     }
                     self.codec = None;
@@ -6908,16 +7047,19 @@ impl ScriptBridge {
             "⭐ script bridge: {key} created: world-loot drop {{{}, {:#x}}} at {:?} in world {} (incident 1851, F42)",
             drop.key, drop.id, drop.position, drop.world
         );
-        self.bodies_pending.push_back(WORLD_LOOT_CHAIN);
+        self.bodies_pending.push_back((WORLD_LOOT_CHAIN, None));
         let image = drop.image(self.host_id);
         let codec = self.codec.get_or_insert_with(|| (self.config.codec)());
         codec.submit(CodecJob::Object { tag: WORLD_LOOT_TAG, image });
     }
 
     fn body_done(&mut self, r: Result<(u32, Vec<u8>), String>) {
-        let Some(chain) = self.bodies_pending.pop_front() else { return };
+        let Some((chain, player)) = self.bodies_pending.pop_front() else { return };
         match r.and_then(|(bits, payload)| crate::completion::envelope(chain, &payload, bits)) {
-            Ok(image) => self.incidents_out.push_back(image),
+            Ok(image) => match (player, self.ambient.as_mut()) {
+                (Some(player), Some(a)) => a.event_out.push_back((player, image)),
+                _ => self.incidents_out.push_back(image),
+            },
             Err(e) => tracing::warn!("** NAMED GATE ** incident chain {chain:?} not sent: its body did not encode: {e}"),
         }
     }
@@ -7173,9 +7315,13 @@ impl WorldRestart {
     }
 }
 
-/// Deciseconds after the lifetime 3 by which the client's respawn must have come (10 s; the capture's
-/// was 4.6-4.8 s). LAB: ours.
-pub const WIPE_RESPAWN_DEADLINE: u32 = 100;
+/// Deciseconds after the lifetime 3 by which the client's respawn must have come (15 s; the capture's
+/// was 4.6-4.8 s, 17 good wipes on servers and lab took 5.0-6.8 s). LAB: ours.
+pub const WIPE_RESPAWN_DEADLINE: u32 = 150;
+/// How often a wipe that brought nobody back is run in all, and the deciseconds from the first countdown's start within
+/// which every try must end (ours; the 56578 client gives up after 120 s).
+const WIPE_TRIES: u32 = 3;
+const WIPE_WINDOW: u32 = 1000;
 /// With the row knobs, how long the darkness zone is off at most when that deadline passed (deciseconds; ours).
 pub const WIPE_LIGHT: u32 = 300;
 /// From this tick after the start the hard-wipe row is back at +0 = 1, +1 = 1 with an idle timer
@@ -7333,6 +7479,26 @@ pub(crate) mod ambient_test_support {
     pub struct Log {
         pub sent: Vec<HostMsg>,
         pub launches: u32,
+        /// Who was paid for a public event: (identity, tier, material).
+        pub events_paid: Vec<(Vec<u8>, EventTier, Option<u32>)>,
+    }
+
+    struct Paid(Arc<Mutex<Log>>);
+
+    impl ActivityRewards for Paid {
+        fn grant_activity_rewards(&mut self, _: &CharacterRef, _: u32, _: &ActivityOutcome) -> Result<(), String> {
+            Ok(())
+        }
+        fn public_event(&mut self, c: &CharacterRef, tier: EventTier, material: Option<u32>) -> Result<(), String> {
+            self.0.lock().unwrap().events_paid.push((c.identity.clone(), tier, material));
+            Ok(())
+        }
+    }
+
+    /// The scripts change one row.
+    pub fn say(b: &mut ScriptBridge, type_id: u8, type_index: i16, kind: &str, state: Value, now: Instant) {
+        let item = ItemRef { bundle: AMBIENT_BUNDLE, type_id, type_index };
+        b.apply(SidecarMsg::Rows { changes: vec![ItemChange { item, kind: kind.into(), state, initial: false, wire: None }] }, now);
     }
 
     struct Fake {
@@ -7388,7 +7554,7 @@ pub(crate) mod ambient_test_support {
             send_unlisted: false,
             delta_init: false,
             scoreboard_columns: Vec::new(),
-            rewards: Arc::new(Mutex::new(LoggedRewards)),
+            rewards: Arc::new(Mutex::new(Paid(log.clone()))),
             codec: Arc::new(|| {
                 CodecWorker::inline(Box::new(|job| match job {
                     CodecJob::Frame(plan) => {
@@ -13172,7 +13338,7 @@ pub(crate) mod tests {
             let gen = rig.b.rows.generation();
             rig.b.in_flight = Some(FramePlan { gen, full: false, init: false, authority: None, entries: vec![] });
             rig.step(busy, &shared);
-            assert_eq!(rig.b.wipe.is_some_and(|w| w.step == 0), waits, "busy for {busy} s");
+            assert_eq!(rig.b.wipe.is_some_and(|w| w.step == 0) && rig.b.wipe_tries == 1, waits, "busy for {busy} s");
             if !waits {
                 continue;
             }
@@ -13190,6 +13356,146 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn a_wipe_that_brings_nobody_back_is_run_again() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        let (first, gen0) = (rig.b.wipe.unwrap().start, rig.b.rows.generation());
+        let deadline = 96 + WIPE_RESPAWN_DEADLINE;
+        rig.step(0.1 * (WIPE_ROW_DELAY + deadline) as f32 + 0.3, &shared);
+        let second = rig.b.wipe.expect("run again").start;
+        assert!((first + deadline + WIPE_ROW_DELAY..=first + deadline + WIPE_ROW_DELAY + 2).contains(&second), "{second}");
+        rig.out.clear();
+        let left = second + 96 - rig.tick();
+        rig.step(0.1 * left as f32 + 0.3, &shared);
+        assert_eq!(rig.incidents().iter().map(|i| i.1).collect::<Vec<_>>(), [3026, 3732, 370]);
+        assert_eq!((rig.b.rows.generation(), rig.b.world_restart().unwrap().epoch), (gen0 + 2, gen0 + 2));
+        rig.b.on_client_message(&incident(566, None), 165, HOST, rig.t);
+        assert_eq!((rig.b.wipe, rig.b.wipe_dead), (None, 0), "over like any other");
+        rig.out.clear();
+        rig.step(40.0, &shared);
+        assert!(rig.incidents().is_empty(), "no third");
+    }
+
+    #[test]
+    fn a_wipe_is_tried_three_times_inside_its_window() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        // The arrival answered, and never answered with an area to arrive in (every repeat waits: no time for a retry).
+        for arrive in [true, false] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.arrive = arrive;
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            let first = rig.b.wipe.unwrap().start;
+            while rig.b.wipe.is_some() {
+                rig.step(0.1, &shared);
+                if let Some(r) = rig.b.restart.as_mut() {
+                    r.area = Some((120, 7));
+                }
+                assert!(rig.tick() <= first + WIPE_WINDOW + 1, "arrive {arrive}");
+            }
+            let wipes = rig.incidents().iter().filter(|i| i.1 == 3026).count();
+            assert_eq!(wipes, if arrive { WIPE_TRIES as usize } else { 1 }, "arrive {arrive}");
+        }
+    }
+
+    #[test]
+    fn a_respawn_after_a_retried_wipes_take_away_lets_it_run_complete() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        for id in [566, 3615] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            while rig.b.wipe_tries < 2 {
+                rig.step(0.1, &shared);
+            }
+            let start = rig.b.wipe.expect("the retry").start;
+            while rig.tick() < start + WIPE_TAKE_AWAY + 1 {
+                rig.step(0.1, &shared);
+            }
+            assert_eq!(rig.b.wipe.map(|w| w.step), Some(0));
+            shared.lock().unwrap().sent.clear();
+            rig.out.clear();
+            let gen = rig.b.rows.generation();
+            rig.b.on_client_message(&incident(id, None), 165, HOST, rig.t);
+            assert!(rig.b.wipe.is_some(), "{id}: it has taken away, so it goes through");
+            rig.step(3.5, &shared);
+            assert_eq!(rig.incidents().iter().map(|i| i.1).collect::<Vec<_>>(), [3026, 3732, 370], "{id}");
+            assert!(rig.frames().iter().any(|f| f.3), "{id}: the reset list");
+            assert_eq!((rig.b.rows.generation(), rig.b.world_restart().unwrap().epoch), (gen + 1, gen + 1), "{id}");
+            assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe), "{id}");
+            rig.out.clear();
+            rig.step(30.0, &shared);
+            assert_eq!((rig.b.wipe, rig.incidents().len()), (None, 0), "{id}: no third");
+        }
+    }
+
+    #[test]
+    fn a_retried_wipe_somebody_comes_back_from_after_its_incidents_is_the_last() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        for id in [566, 3615] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.b.encoders.set_squad_generation(true);
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            while rig.b.wipe_tries < 2 || rig.b.wipe.is_some_and(|w| w.step == 0) {
+                rig.step(0.1, &shared);
+            }
+            rig.out.clear();
+            rig.b.on_client_message(&incident(id, None), 165, HOST, rig.t);
+            assert!(rig.b.wipe.is_some(), "{id}: its incidents are out, it goes through");
+            rig.step(3.0, &shared);
+            assert_eq!(rig.incidents().iter().map(|i| i.1).collect::<Vec<_>>(), [370], "{id}");
+            rig.out.clear();
+            rig.step(30.0, &shared);
+            assert_eq!((rig.b.wipe, rig.incidents().len()), (None, 0), "{id}: no third");
+            assert_eq!(held_image(&rig.b, 34)[..2], [1, 1], "{id}: somebody is there, the zone stays");
+        }
+    }
+
+    #[test]
+    fn a_join_or_a_run_that_is_over_stops_further_wipe_tries() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        for case in ["join", "rejoin", "ended", "complete", "halted"] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            rig.step(1.0, &shared);
+            match case {
+                "join" => rig.b.on_client_message(&join(8), 165, HOST, rig.t),
+                "rejoin" => rig.b.on_client_message(&join(7), 165, HOST, rig.t),
+                "ended" => rig.b.run.as_mut().unwrap().ended = true,
+                "complete" => rig.b.run.as_mut().unwrap().complete = true,
+                _ => rig.b.run.as_mut().unwrap().halted = Some("test".into()),
+            }
+            rig.step(0.1 * (WIPE_ROW_DELAY + 96 + WIPE_RESPAWN_DEADLINE) as f32, &shared);
+            assert_eq!((rig.b.wipe, rig.b.wipe_tries), (None, 1), "{case}");
+        }
+    }
+
+    #[test]
+    fn a_respawn_before_a_retried_wipes_take_away_drops_it() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.encoders.set_squad_generation(true);
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        while rig.b.wipe_tries < 2 {
+            rig.step(0.1, &shared);
+        }
+        let squad = SidecarMsg::Rows { changes: vec![change("squad", 9, 1, serde_json::json!({"wave": 1, "bodies": 1, "cells": [1]}))] };
+        rig.b.apply(squad, rig.t);
+        rig.step(1.0, &shared);
+        let row = |b: &ScriptBridge| b.rows.rows().find(|(k, _)| k.kind == 1 && k.index == 9).and_then(|(_, r)| r.a.clone()).expect("the squad").1;
+        let (placed, enemies) = (row(&rig.b), rig.b.phase_enemies.clone());
+        shared.lock().unwrap().sent.clear();
+        rig.out.clear();
+        rig.b.on_client_message(&incident(566, None), 165, HOST, rig.t);
+        assert_eq!(rig.b.wipe, None);
+        rig.step(30.0, &shared);
+        assert!(rig.incidents().is_empty());
+        assert!(rig.frames().iter().all(|f| !f.3), "no second reset list");
+        assert_eq!((row(&rig.b), &rig.b.phase_enemies), (placed, &enemies), "nothing taken away or forgotten");
+        assert!(!shared.lock().unwrap().sent.contains(&HostMsg::HardWipe), "the scripts are not started again");
+        assert_eq!(held_image(&rig.b, 34)[..2], [1, 1], "armed, its countdown stopped");
+    }
+
+    #[test]
     fn a_wipe_with_no_respawn_ends_at_its_deadline_and_a_later_one_can_start() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut rig = WipeRig::new(&shared, true);
@@ -13199,7 +13505,9 @@ pub(crate) mod tests {
         assert!(rig.b.wipe.is_some(), "not yet");
         rig.step(0.5, &shared);
         assert!(rig.tick() >= s + 96 + WIPE_RESPAWN_DEADLINE);
-        assert_eq!(rig.b.wipe, None, "the deadline ended it");
+        assert_eq!(rig.b.wipe.map(|w| w.step), Some(0), "run again");
+        rig.step(0.1 * (WIPE_TRIES * (WIPE_ROW_DELAY + 96 + WIPE_RESPAWN_DEADLINE)) as f32, &shared);
+        assert_eq!(rig.b.wipe, None, "the last deadline ended it");
         assert_eq!(rig.b.wipe_dead, 0);
         rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
         assert!(rig.b.wipe.is_some(), "a later wipe is not blocked");
@@ -13218,6 +13526,7 @@ pub(crate) mod tests {
             let mut rig = WipeRig::new(&shared, true);
             rig.b.encoders.set_squad_generation(true);
             rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            rig.b.wipe_tries = WIPE_TRIES; // the last one
             rig.step(0.1 * (WIPE_ROW_DELAY + 96 + WIPE_RESPAWN_DEADLINE - 2) as f32, &shared);
             assert_eq!(held_image(&rig.b, 34)[..2], [1, 1], "the darkness holds while the wipe runs");
             rig.step(0.5, &shared);

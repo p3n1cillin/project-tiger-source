@@ -14,8 +14,6 @@
 
 export const SITES = [
   ["act_cosmo_m0_highway", 3, 0xfc0e45a3, "o_breach_control o_breach_gating_lights", "obj_investigate_wall.finish()"],
-  ["act_cosmo_m2_dome_c", 2, 0x96268dc5, "o_m02_antenna2_cage", "obj_m2_o2b.finish()"],
-  ["act_cosmo_m2_dome_c", 3, 0x96268dc5, "o_m02_antenna1_cage"],
   ["act_cosmo_m6_rasputin", 3, 0x60aa1f18, "o_core_lights", "sp_objective_kill.finish()"],
   ["act_mars_m01_valley", 6, 0x866b68df, "o_m01_monitor_cage", "sp_objective_monitor.finish()"],
   ["act_mars_m03_penthouse", 1, 0x75179c09, "o_door"],

@@ -433,6 +433,16 @@ class LauncherSettingsSave(unittest.TestCase):
         self.assertIn("d1l::LauncherSettings v = d1l::settingsFromKnobs(s.knobs);", save)      # from defaults, Save blanked D1_LAUNCHER_LANGUAGE
 
 
+class LauncherStaysOpen(unittest.TestCase):
+    """When the game ends the launcher is at Home again (checked by its text); only a command-line start ends with the game."""
+
+    def test_only_a_command_line_start_closes_the_launcher_when_the_game_ends(self):
+        main = (LAUNCHER / "src" / "destiny_main.cpp").read_text(encoding="utf-8")
+        self.assertIn("if (app.oneRun) DestroyWindow(app.window);\n    else backHome();", main)
+        self.assertEqual(main.count("app.oneRun = true;"), 1)   # where the command line's start is posted
+        self.assertIn("if (home) app.oneRun = false;", main)
+
+
 class LauncherTerms(unittest.TestCase):
     """The tester terms before Play (offline: the rules are unit-tested in tests/terms_tests.cpp; here the file and where the launcher uses them)."""
 

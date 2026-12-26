@@ -41,9 +41,9 @@ the written groups (dropships), and:
 | 8 | pf_event_countdown_dropship[0] | 11 | no objective of its own |
 | 8 | pf_event_countdown_dropship[1] | 10 | no objective of its own |
 | 8 | pf_event_countdown_dropship[2] | 11 | no objective of its own |
-| 8 | pf_event_dropship_multipoint_fallen[0] | 4 | no objective of its own |
+| 8 | pf_event_dropship_multipoint_fallen[0] | 4 | a public event: written, in the bundle's own script (events.mjs) |
 | 16 | pf_event_countdown_2factions[0] | 10 | no objective of its own |
-| 16 | pf_event_dropship_multipoint_fallen[0] | 5 | no objective of its own |
+| 16 | pf_event_dropship_multipoint_fallen[0] | 5 | a public event: written, in the bundle's own script (events.mjs) |
 | 16 | pf_event_patrol[0] | 1 | no objective of its own |
 | 16 | pf_event_patrol[1] | 1 | no objective of its own |
 | 48 | pf_event_countdown_dropship[0] | 11 | no objective of its own |
@@ -59,6 +59,6 @@ Checked offline (`tools/script-host/test/ambient_cosmo.test.mjs`) and seen in th
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - start of the patrol: `o_gate_blocker`, `o_gate_exit`, `o_gate_intro`
