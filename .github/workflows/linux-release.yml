@@ -84,6 +84,24 @@ jobs:
           for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server; do
             install -m 755 "ps4/d1-server/target/release/$b" linux-servers/
           done
+      - name: Build the native game (d1native), so that players need no compiler
+        run: |
+          # the run can be for a tag from before the ready-built d1native: its script takes no --native
+          if ! grep -q -- '--native-commit)' linux/make-linux-release.sh; then
+            echo "::notice::$RELEASE_TAG has no ready-built d1native"; exit 0
+          fi
+          # Vulkan headers only, the pin rolling-release.yml uses for Windows. The libraries (Vulkan, SDL3, OpenSSL) are loaded from the
+          # player's system at run time; the binary itself links glibc only, so this older runner's glibc is what it needs.
+          vk=b5c8f996196ba4aa6d8f97e52b5d3b6e70f7e4e2
+          curl -fsSL --retry 3 -o vulkan.tar.gz "https://github.com/KhronosGroup/Vulkan-Headers/archive/$vk.tar.gz"
+          mkdir vulkan && tar -xzf vulkan.tar.gz -C vulkan --strip-components=1
+          CPATH="$PWD/vulkan/include" make -C native -j"$(nproc)" d1native
+          top="$(objdump -T native/d1native | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1)"
+          echo "d1native needs $top"
+          test -n "$top"
+          if [ "$(printf '%s\nGLIBC_2.35\n' "$top" | sort -V | tail -n 1)" != GLIBC_2.35 ]; then
+            echo "::error::d1native needs $top, newer than the GLIBC_2.35 the release promises"; exit 1
+          fi
       - name: Fetch the Windows base zip; read its version and emulator commit
         id: base
         env:
@@ -134,8 +152,13 @@ jobs:
           COMMIT: ${{ steps.base.outputs.commit }}
           EMU_TAG: ${{ steps.emu.outputs.tag }}
         run: |
+          native=()
+          if grep -q -- '--native-commit)' linux/make-linux-release.sh; then
+            native=(--native native/d1native --native-commit "$(git rev-parse HEAD)")
+          fi
           bash linux/make-linux-release.sh --base base.zip --servers linux-servers \
             --appimage shadPS4.AppImage --linux-src linux --ui-dist tools/launcher/ui/dist --emulator-commit "$COMMIT" \
+            "${native[@]}" \
             --emulator-note "AppImage from $EMULATOR_REPO release $EMU_TAG" --out "ProjectTiger-linux-$VERSION.zip"
           sha256sum "ProjectTiger-linux-$VERSION.zip" > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
@@ -147,6 +170,11 @@ jobs:
           unzip -q "ProjectTiger-linux-$VERSION.zip" -d out && d=$(ls -d out/*/)
           bash -n "$d/linux/d1-linux.sh" && bash -n "$d/linux/d1-folders.sh" && bash -n "$d/linux/d1-bootstrap.sh" && python3 -I -m py_compile "$d/linux/d1-launcher.py" "$d/linux/d1_ui_bridge.py"
           test -f "$d/linux/ui/index.html"
+          if grep -q -- '--native-commit)' linux/make-linux-release.sh; then
+            test -x "$d/native/d1native"
+            test -s "$d/native/d1native.release"
+            if ldd "$d/native/d1native" | grep 'not found'; then exit 1; fi
+          fi
           test -x "$d/bin/linux/shadPS4.AppImage" && test -x "$d/bin/linux/servers/d1-relay"
           grep -q "^Linux build: .*emulator commit $(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]*\).*/\1/p' base-RELEASE.txt)" "$d/RELEASE.txt"
           (cd "$d" && sha256sum -c SHA256SUMS.txt --quiet)

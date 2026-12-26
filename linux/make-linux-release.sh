@@ -13,26 +13,30 @@
 #               launcher shows. Required unless --allow-missing; it goes to linux/ui/.
 #   --emulator-commit the fork commit the AppImage was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "Linux build" line
+#   --native    d1native built from native/ of the base's source commit (needs --native-commit); it goes to native/d1native, with
+#               native/d1native.release naming that commit. Required when the base has native/, unless --allow-missing.
+#   --native-commit the commit --native was built from; it must be the one the base's RELEASE.txt names ("Source commit ...: <sha>")
 #   --emulator-note   free text for a "Linux emulator" line (e.g. which release the AppImage came from)
 #   --allow-missing   build a skeleton without servers or AppImage (for layout checks only; never publish it)
 #
 # Dropped from the base: Destiny.exe, bin/pwsh, bin/shadPS4, bin/servers/*.exe.
 # Added: linux/ (d1-linux.sh, d1-folders.sh, d1-launcher.py, d1_ui_bridge.py, ui/), bin/linux/servers/, bin/linux/shadPS4.AppImage,
-#        Play-Linux.sh, LINUX-RELEASE.md. RELEASE.txt gains a "Linux build" line (line 1 stays as it was,
+#        native/d1native + native/d1native.release, Play-Linux.sh, LINUX-RELEASE.md. RELEASE.txt gains a "Linux build" line (line 1 stays as it was,
 #        because d1-linux.sh reads the release version from it). SHA256SUMS.txt is regenerated.
 # No game files, keys or credentials are ever copied: the script refuses if it finds any.
-# (help: lines 4-24)
+# (help: lines 4-27)
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
-base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; ui=""; allow=0; enote=""; ecommit=""
+base=""; servers=""; appimage=""; out=""; lsrc="$HERE"; ui=""; allow=0; enote=""; ecommit=""; native=""; ncommit=""
 while [[ $# -gt 0 ]]; do
-    case "$1" in --base|--servers|--appimage|--out|--linux-src|--emulator-note|--emulator-commit|--ui-dist)
+    case "$1" in --base|--servers|--appimage|--out|--linux-src|--emulator-note|--emulator-commit|--ui-dist|--native|--native-commit)
         [[ $# -ge 2 ]] || { echo "make-linux-release: $1 needs a value (see --help)" >&2; exit 2; } ;; esac
     case "$1" in
         --base) base="$2"; shift 2 ;; --servers) servers="$2"; shift 2 ;; --appimage) appimage="$2"; shift 2 ;;
         --out) out="$2"; shift 2 ;; --linux-src) lsrc="$2"; shift 2 ;; --allow-missing) allow=1; shift ;; --emulator-note) enote="$2"; shift 2 ;;
         --emulator-commit) ecommit="$2"; shift 2 ;; --ui-dist) ui="$2"; shift 2 ;;
-        -h|--help) sed -n '4,24p' "$0"; exit 0 ;;
+        --native) native="$2"; shift 2 ;; --native-commit) ncommit="$2"; shift 2 ;;
+        -h|--help) sed -n '4,27p' "$0"; exit 0 ;;
         *) echo "unknown option: $1" >&2; exit 2 ;;
     esac
 done
@@ -66,6 +70,14 @@ if [[ -n "$ecommit" ]]; then
 elif [[ $allow -eq 0 ]]; then
     echo "make-linux-release: note: no --emulator-commit; the AppImage is not checked against the release's emulator commit ${bcommit:-?}" >&2
 fi
+# the ready-built native game must be of the release's own source commit (d1-linux.sh compares the marker with RELEASE.txt)
+scommit="$(sed -n 's/^Source commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' "$src/RELEASE.txt" | head -n1)"
+if [[ -n "$native" ]]; then
+    [[ -f "$native" && -f "$src/native/Makefile" ]] || die "--native needs a built d1native and a base with native/"
+    [[ -n "$scommit" && -n "$ncommit" && "$ncommit" == "$scommit"* ]] || die "--native-commit ${ncommit:-(none)} is not the release's source commit ${scommit:-(none)}"
+elif [[ $allow -eq 0 && -f "$src/native/Makefile" ]]; then
+    die "--native <d1native> is required: the base has the native game"
+fi
 name="ProjectTiger-linux-${ver}"
 dst="$work/$name"
 mkdir "$dst"
@@ -79,6 +91,10 @@ find "$dst" -name '*.sh' -exec chmod 755 {} +
 # refuse to ship anything that looks like game data or a credential
 bad=$(find "$dst" \( -name 'eboot.bin' -o -name 'sku_config.txt' -o -name '*.pkg' -o -name 'tester-key*' -o -name 'install-id*' \) | head -5)
 [[ -z "$bad" ]] || die "refusing to ship: $bad"
+if [[ -n "$native" ]]; then
+    install -m 755 "$native" "$dst/native/d1native"
+    printf '%s\n' "$scommit" > "$dst/native/d1native.release"
+fi
 mkdir -p "$dst/linux" "$dst/bin/linux/servers"
 install -m 755 "$lsrc/d1-linux.sh" "$dst/linux/d1-linux.sh"
 install -m 755 "$lsrc/d1-folders.sh" "$dst/linux/d1-folders.sh"
