@@ -7,11 +7,11 @@
 #
 #   --base      the normal (Windows) release. Everything in it is kept except the Windows-only parts.
 #   --servers   Linux builds of d1-activity-host, d1-oracle, d1-pkg, d1-relay, d1-responder, shadnet-server
-#   --appimage  the shadPS4 AppImage built from project-tiger-shadps4 (branch d1)
+#   --appimage  the shadPS4 AppImage built from this repository's emulator/
 #   --linux-src folder with d1-linux.sh, d1-folders.sh, d1-launcher.py and d1_ui_bridge.py (default: the folder this script is in)
 #   --ui-dist   the built launcher screen (tools/launcher/ui: npm ci && npm run build, its dist folder): the same React UI the Windows
 #               launcher shows. Required unless --allow-missing; it goes to linux/ui/.
-#   --emulator-commit the fork commit the AppImage was built from; it must be the one the base's RELEASE.txt names
+#   --emulator-commit the commit the AppImage was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "Linux build" line
 #   --native    d1native built from native/ of the base's source commit (needs --native-commit); it goes to native/d1native, with
 #               native/d1native.release naming that commit. Required when the base has native/, unless --allow-missing.

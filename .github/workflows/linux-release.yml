@@ -4,8 +4,7 @@
 # deps-* build input, a pre-release, a weekly progress release) is skipped by the gate job with a notice, not failed.
 # To redo one by hand: Actions > linux-release > Run workflow.
 #   release_tag:   tag of the project-tiger-source release whose zip is the base, e.g. v0.1.12
-#   emulator_repo: where the shadPS4 AppImage was published (its release asset)
-#   emulator_tag:  the emulator release to take the AppImage from. Empty: <prefix>-<commit> if it exists, else <prefix>-latest (<prefix>: emulator for builds of this repository, else d1).
+#   emulator_tag:  the emulator release to take the AppImage from. Empty: emulator-<commit> if it exists, else emulator-latest (this repository's releases).
 #                  Either way the release must be of the emulator commit the base zip's RELEASE.txt names, or the run fails.
 # The result (ProjectTiger-linux-<version>.zip + SHA256SUMS-linux.txt) is uploaded as a workflow artifact and,
 # if upload=true, attached to the same release by a second job (the only one that can write).
@@ -16,8 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:   { description: "Source release tag (base zip)", required: true }
-      emulator_repo: { description: "Emulator repo (empty: the variable EMULATOR_REPO, else the old fork)", required: false, default: "" }
-      emulator_tag:  { description: "Emulator release tag with the Linux AppImage zip (empty: <prefix>-<commit>, else <prefix>-latest)", required: false, default: "" }
+      emulator_tag:  { description: "Emulator release tag with the Linux AppImage zip (empty: emulator-<commit>, else emulator-latest)", required: false, default: "" }
       upload:        { description: "Attach the Linux zip to the source release", type: boolean, default: false }
 permissions:
   contents: read
@@ -52,8 +50,6 @@ jobs:
     env:
       # inputs reach the scripts only through the environment, never pasted into them
       RELEASE_TAG: ${{ inputs.release_tag || github.event.release.tag_name }}
-      EMULATOR_REPO: ${{ inputs.emulator_repo || vars.EMULATOR_REPO || 'p3n1cillin/project-tiger-shadps4' }}
-      EMULATOR_TAG_PREFIX: ${{ (inputs.emulator_repo || vars.EMULATOR_REPO) == github.repository && 'emulator' || 'd1' }}
       EMULATOR_TAG: ${{ inputs.emulator_tag }}
     outputs:
       version: ${{ steps.base.outputs.version }}
@@ -120,6 +116,8 @@ jobs:
           commit="$(sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' base-RELEASE.txt | head -n 1)"
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no release version in RELEASE.txt line 1"; exit 1; }
           test -n "$commit" || { echo "::error::RELEASE.txt names no emulator commit"; exit 1; }
+          # only releases built from emulator/ can be rebuilt: an older release names a commit that no emulator release here has
+          grep -q '^Emulator commit (project-tiger-source, emulator/):' base-RELEASE.txt || { echo "::error::$RELEASE_TAG was not built from this repository's emulator/, so its Linux zip cannot be rebuilt: make a new release instead"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "commit=$commit" >> "$GITHUB_OUTPUT"
           echo "base: $version, emulator commit $commit"
@@ -132,17 +130,17 @@ jobs:
           short="${COMMIT:0:7}"
           tag="$EMULATOR_TAG"
           if [[ -z "$tag" ]]; then
-            if gh release view "$EMULATOR_TAG_PREFIX-$short" --repo "$EMULATOR_REPO" > /dev/null 2>&1; then tag="$EMULATOR_TAG_PREFIX-$short"; else tag="$EMULATOR_TAG_PREFIX-latest"; fi
+            if gh release view "emulator-$short" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then tag="emulator-$short"; else tag=emulator-latest; fi
           fi
           # the release must be of the base's emulator commit: its target commit, or its name (the -latest release's is "... latest (<sha7>, <date>)")
-          target="$(gh release view "$tag" --repo "$EMULATOR_REPO" --json targetCommitish --jq .targetCommitish)"
-          title="$(gh release view "$tag" --repo "$EMULATOR_REPO" --json name --jq .name)"
+          target="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish)"
+          title="$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json name --jq .name)"
           if [[ "$target" != "$COMMIT"* && "$title" != *"$short"* ]]; then
-            echo "::error::emulator release $tag is $title (target $target), not the release's emulator commit $COMMIT. Publish a $EMULATOR_TAG_PREFIX-$short release of that commit's Linux AppImage, or pass its tag."
+            echo "::error::emulator release $tag is $title (target $target), not the release's emulator commit $COMMIT. Publish an emulator-$short release of that commit's Linux AppImage, or pass its tag."
             exit 1
           fi
           # the emulator's CI publishes shadps4-d1-linux-appimage.zip (built on Ubuntu 24.04, so it runs on older systems than a rolling distro's build)
-          gh release download "$tag" --repo "$EMULATOR_REPO" --pattern 'shadps4-d1-linux-appimage.zip' --output emu.zip
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern 'shadps4-d1-linux-appimage.zip' --output emu.zip
           unzip -q -o emu.zip -d emu
           app="$(find emu -name '*.AppImage' | head -n 1)"
           test -n "$app" && cp "$app" shadPS4.AppImage && chmod +x shadPS4.AppImage
@@ -165,7 +163,7 @@ jobs:
           bash linux/make-linux-release.sh --base base.zip --servers linux-servers \
             --appimage shadPS4.AppImage --linux-src linux --ui-dist tools/launcher/ui/dist --emulator-commit "$COMMIT" \
             "${native[@]}" "${node[@]}" \
-            --emulator-note "AppImage from $EMULATOR_REPO release $EMU_TAG" --out "ProjectTiger-linux-$VERSION.zip"
+            --emulator-note "AppImage from $GITHUB_REPOSITORY release $EMU_TAG" --out "ProjectTiger-linux-$VERSION.zip"
           sha256sum "ProjectTiger-linux-$VERSION.zip" > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt
       - name: Smoke test

@@ -34,7 +34,7 @@ AppImage ever lacks it, set `D1_EMU_CONTAINED=0`; the older lab-network path the
 
 ```
 ./make-linux-release.sh --base ProjectTiger-tester-X.zip --servers <dir with the 6 linux servers> \
-    --appimage shadPS4.AppImage --emulator-commit <fork commit> --ui-dist <built tools/launcher/ui/dist> \
+    --appimage shadPS4.AppImage --emulator-commit <emulator commit> --ui-dist <built tools/launcher/ui/dist> \
     --native <d1native> --native-commit <source commit> --out ProjectTiger-linux-X.zip
 ```
 `--native` is a `d1native` built from `native/` of the commit the base's `RELEASE.txt` names ("Source commit ..."), on Ubuntu 22.04
@@ -43,8 +43,8 @@ The GitHub workflow builds it. The GitLab job does not (nor the launcher screen)
 `--emulator-commit` must be the commit the base's `RELEASE.txt` names ("Emulator commit ..."): the script refuses
 another, and writes it into the "Linux build" line. `--allow-missing` builds a layout-only skeleton (never publish it).
 CI: `.github/workflows/linux-release.yml` (manual run). It builds the servers with `RUSTFLAGS="-C link-arg=-latomic"`, reads
-the version and emulator commit from the base zip, takes the AppImage from the emulator release of that commit (`d1-<sha7>`
-if it exists, else `d1-latest` only while it is still that commit; any other fails the run), assembles
+the version and emulator commit from the base zip, takes the AppImage from the emulator release of that commit (`emulator-<sha7>`
+if it exists, else `emulator-latest` only while it is still that commit; any other fails the run), assembles
 `ProjectTiger-linux-<version>.zip` with `SHA256SUMS-linux.txt` beside it, smoke-tests, and can attach both to the release.
 Only the attach job can write to the repository.
 

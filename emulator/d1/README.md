@@ -90,21 +90,23 @@ Each change is a commit on `d1` (most arrive as a numbered pull request), with t
 
 ### Prebuilt binaries
 
-Every push to `d1` that builds and passes its tests (Windows, Linux and macOS) replaces the
-[`d1-latest` pre-release](https://github.com/p3n1cillin/project-tiger-shadps4/releases/tag/d1-latest):
+Every push to `main` of [project-tiger-source](https://github.com/p3n1cillin/project-tiger-source) that changes `emulator/`
+and builds and passes its tests (Windows, Linux and macOS) replaces the
+[`emulator-latest` pre-release](https://github.com/p3n1cillin/project-tiger-source/releases/tag/emulator-latest):
 `shadps4-d1-win64.zip` (`shadPS4.exe`), `shadps4-d1-linux-appimage.zip` (the AppImage),
 `shadps4-d1-macos.zip` and `SHA256SUMS.txt`. It is the emulator only. Project Tiger's tester releases
-(built every 6 hours when CI is green) bundle this emulator for Windows, Linux and macOS with the servers and
+(started by a maintainer) bundle this emulator for Windows, Linux and macOS with the servers and
 the launcher; they come from [project-tiger-source](https://github.com/p3n1cillin/project-tiger-source/releases).
 
 ### Windows (the reference setup)
 
 Requirements: Visual Studio 2022 Build Tools (C++ workload and Windows SDK), CMake 3.24 or newer,
-Ninja, and LLVM/clang-cl (the reference build uses LLVM 23.1.3). Clone with submodules:
+Ninja, and LLVM/clang-cl (the reference build uses LLVM 23.1.3). The emulator is the `emulator/` folder of
+project-tiger-source; clone that repository with submodules:
 
 ```
-git clone --recursive -b d1 https://github.com/p3n1cillin/project-tiger-shadps4.git
-cd project-tiger-shadps4
+git clone --recursive -c core.longpaths=true https://github.com/p3n1cillin/project-tiger-source.git
+cd project-tiger-source\emulator
 d1\Build-D1ShadPS4.cmd
 ```
 
@@ -124,7 +126,7 @@ file name, close the game window, then `llvm-profdata merge -sparse -o d1/pgo/wi
 
 ### Linux
 
-The fork's CI builds `d1` on Ubuntu 24.04 on every push and pull request, once with Clang 19
+CI (`.github/workflows/emulator.yml`) builds `emulator/` on Ubuntu 24.04 on pushes and pull requests that change it, once with Clang 19
 (`linux-sdl`, which also makes the AppImage) and once with GCC 14 (`linux-sdl-gcc`). These are the
 packages and commands those jobs use, so they are the tested set. For other distributions, see
 upstream's `documents/building-linux.md`.
@@ -145,8 +147,8 @@ For GCC instead, install `gcc-14` in place of `clang-19` and skip the apt.llvm.o
 Build with Clang:
 
 ```
-git clone --recursive -b d1 https://github.com/p3n1cillin/project-tiger-shadps4.git
-cd project-tiger-shadps4
+git clone --recursive https://github.com/p3n1cillin/project-tiger-source.git
+cd project-tiger-source/emulator
 cmake -S . -B build-d1 -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-19 -DCMAKE_CXX_COMPILER=clang++-19 \
     -DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=mold -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=mold \
     -DENABLE_DISCORD_RPC=ON -DENABLE_UPDATER=OFF
@@ -155,7 +157,7 @@ cmake --build build-d1 --parallel $(nproc)
 
 With GCC, use `-DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14`. The result is
 `build-d1/shadps4`. CI also adds `-DCMAKE_INTERPROCEDURAL_OPTIMIZATION_RELEASE=ON` and ccache, which
-are optional. A build from a fork of this repository has the updater off anyway (`CMakeLists.txt`
+are optional. A build from this repository has the updater off anyway (`CMakeLists.txt`
 turns it off for anything but upstream's `main`).
 
 The Windows-only parts of the D1 mouse and keyboard code (`src/core/d1_native_mouse.cpp`) sit behind
@@ -435,13 +437,13 @@ Everyone whose work Project Tiger uses is named in
 
 ## Contributing
 
-1. Fork, branch from `d1`, and make one fix per pull request. Mark fork-local code with a `D1` comment
+1. Fork project-tiger-source, branch from `main`, and make one fix per pull request. Mark fork-local code with a `D1` comment
    so it stays easy to find when rebasing onto a newer upstream. Put behaviour that could affect other
    games behind a `D1_*` variable, and add it to the table above.
 2. Build it (above) and check the fix in the game: say what you saw before and after, in which scene,
    on which GPU and OS. The pull request template asks for exactly that.
-3. CI builds every pull request on Windows, Linux and macOS and checks `clang-format`. A maintainer
-   reviews it; merges are squashed, so the `d1` series stays one commit per fix.
+3. CI builds every pull request that changes `emulator/` on Windows and Linux (macOS after the merge) and checks `clang-format`. A maintainer
+   reviews it; merges are squashed, so each fix stays one commit.
 
 Rendering, stability and performance problems that also happen on upstream shadPS4 belong
 [upstream](https://github.com/shadps4-emu/shadPS4), and fixes that aren't Destiny-specific are worth
