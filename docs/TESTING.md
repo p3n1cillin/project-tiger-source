@@ -457,6 +457,7 @@ The jobs and what they run:
 | `rust-workspace`, `rust-workspace-windows` | the workspace tests (not `d1-pkg`, `d1-live`) | in `ps4/d1-server`: `cargo test --locked --no-fail-fast --workspace --exclude d1-pkg --exclude d1-live`; on Windows `python tools/check.py --rust` (needs `protoc` and `LIBCLANG_PATH`) |
 | `script-host` | the mission-script sidecar's Node tests | `D1_TIGER_DIR=<your tiger checkout> node --test` in `tools/script-host` |
 | `launcher-ui` | typecheck, tests and build of the React launcher | in `tools/launcher/ui`: `npm ci`, `npm run typecheck`, `npm test`, `npm run build` |
+| `website` | the website and Discord bot: build, tests, browser and performance checks (only when `website/` changes) | in `website` (Node 24): `npm ci`, `npm run check`, `npm run test:browser` |
 | `inputs` | no game files, keys or files over 5 MB are added | review `git diff --name-only --diff-filter=A origin/main...HEAD` |
 | `conventions` | title `area: summary`, no secrets or personal paths, no broken relative links | `python3 .github/scripts/check_pr.py --title "area: summary"` |
 | `lint` (hints only) | `ruff`, `rustfmt` and `clippy` findings on the lines you add | `ruff check <files>`, `rustfmt --check --edition 2021 <files>` |

@@ -68,7 +68,7 @@ def console_used():
 def disarm_console():
     pf_placement_m1_terminal.disarm()
     if pf_placement_m1_terminal.used():
-        pf_placement_m1_terminal.scan(0.3, 10)
+        pf_placement_m1_terminal.scan_standing(0.3, 10)
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

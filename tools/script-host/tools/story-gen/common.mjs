@@ -30,19 +30,19 @@ export function listenerBind(world, phaseBundle, phase, placement, listener, pla
 // has bind_listener (and says so). The other worlds' text is unchanged.
 // A console in a bundle that is not the phase's own: the instance and what the mission calls on it (the mission does the
 // waiting: a bundle's threads stop when the party leaves its slice).
-export const consoleEncounter = (world, bundle, id, placement, header, scan) => ({
+export const consoleEncounter = (world, bundle, id, placement, header, scan, stands = false) => ({
   bundle, id, header,
   extraDecls: [`${world}_interact ${placement}`],
-  body: () => consoleDefs(placement, scan),
+  body: () => consoleDefs(placement, scan, stands),
 });
-export const consoleDefs = (placement, scan) => `def arm_console():
+export const consoleDefs = (placement, scan, stands = false) => `def arm_console():
     ${placement}.arm()
 
 def console_used():
     return ${placement}.used()
 
 def disarm_console():
-    ${placement}.disarm()${scan ? `\n    if ${placement}.used():\n        ${placement}.scan(${scan.join(", ")})` : ""}`;
+    ${placement}.disarm()${scan ? `\n    if ${placement}.used():\n        ${placement}.${stands ? "scan_standing" : "scan"}(${scan.join(", ")})` : ""}`;
 export const consoleWait = (bundle, cap = 180) => `${bundle}.arm_console()
 sleep_until_timeout(${bundle}.console_used(), ${cap})  # stand-in, ours: an unreported use never stops the mission
 ${bundle}.disarm_console()`;
@@ -56,18 +56,29 @@ ${bundle}.disarm_console()`;
 
 // The members and the methods of the Ghost's scan, for this class and for a world's own interaction class.
 export const SCAN_MEMBERS = `real scan_part = 0
-real scan_seconds = 0`;
+real scan_seconds = 0
+bool scan_stays = false`;
 export const SCAN_DEFS = `# The Ghost's scan, as recordings of the original show it: the object goes to a part position when it is used and to 1 when
-# the scan is done. It runs on its own thread: no caller waits for it.
+# the scan is done. It runs on its own thread: no caller waits for it. Our stand-in: a used object is then deleted so that the
+# Ghost comes back. The original keeps it (one recording shows 0.1, 1 about 3 s later and 0 about 29 s after that) and why its
+# Ghost returns is unknown; in a lab run ours stayed at the object until it was deleted.
 def scan(part, seconds):
     scan_part = part
     scan_seconds = seconds
     sc_scan.wake()
 
+# The same for an object that is kept, as it may be a prop the party sees (a terminal, a monitor).
+def scan_standing(part, seconds):
+    scan_stays = true
+    scan(part, seconds)
+
 script sc_scan():
     _object.set_device_position(scan_part)
     sleep(scan_seconds)
-    _object.set_device_position(1)`;
+    _object.set_device_position(1)
+    sleep(1)  # ours
+    if used() and not scan_stays:
+        _object.delete_object()`;
 
 export const INTERACT_CLASS = (world, what, opts = {}) => `${HDR.trim()}
 #

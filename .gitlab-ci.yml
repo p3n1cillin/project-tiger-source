@@ -264,6 +264,31 @@ launcher-ui:
       npm test
       npm run build
 
+# The website and the Discord bot (website/). Only when website/ or this file changes.
+website:
+  stage: test
+  needs: []
+  image: node:24-bookworm
+  timeout: 20m
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event" || $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      changes: [website/**/*, .gitlab-ci.yml]
+    - if: $CI_PIPELINE_SOURCE == "web"
+  cache:
+    key:
+      files: [website/package-lock.json]
+      prefix: npm
+    paths: [.cache/npm/]
+  script:
+    - |
+      cd website
+      npm ci --no-audit --no-fund
+      npm run check
+      npm audit || echo "WARNING: npm audit found advisories"
+      npx playwright install --with-deps chromium firefox webkit
+      QA_DEBUG=1 npm run test:browser
+      npm run performance:ci
+
 # ---------------------------------------------------------------------------------------------------------
 # ci.yml: inputs and lint
 

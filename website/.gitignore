@@ -1,0 +1,9 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env*
+deployment.local.json
+wrangler.deploy.jsonc
+exports/
+test-results/
+playwright-report/

@@ -255,6 +255,34 @@ jobs:
           npm test
           npm run build
 
+  # The website and the Discord bot (website/): page build, Worker tests, browser and performance checks. Runs only
+  # when website/ or the CI files change. Not a required check.
+  website:
+    needs: inputs
+    if: always() && !cancelled() && needs.inputs.outputs.skip_website != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: website/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run check
+      # A new advisory must not turn a pull request red.
+      - run: npm audit || echo "::warning::npm audit found advisories"
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npm run test:browser
+        env:
+          # On failure, the responsive test prints which elements overflow at 320 px.
+          QA_DEBUG: '1'
+      - run: npm run performance:ci
+
   # No game files, firmware, keys or large binaries. After reviewing an exception, a maintainer labels
   # the PR "inputs-reviewed" and re-runs this job.
   inputs:
@@ -262,6 +290,7 @@ jobs:
       skip_rust: ${{ steps.scope.outputs.skip_rust }}
       skip_scripts: ${{ steps.scope.outputs.skip_scripts }}
       skip_launcher: ${{ steps.scope.outputs.skip_launcher }}
+      skip_website: ${{ steps.scope.outputs.skip_website }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
