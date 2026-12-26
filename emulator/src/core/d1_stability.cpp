@@ -95,17 +95,16 @@
 //                            its own thread and no job is left to finish late. The record is
 //                            still marked for the drain (0x4D15C3), which reads it as before.
 //                            Set 0 to keep the background jobs.
-//   D1_DEVICE_ORDERS_ALL=0   default on for 56578: a device group's value (a door, a shutter) is
-//                            set by 0x5D7980/0x5D7A80/0x5D7B80 and handed to every member by
-//                            0x5D18A0/0x5D1900/0x5D1960, which skip a member whose bit in the
-//                            active-entity table [0x267FE58] is clear (`bt ecx,eax; jae`). A
-//                            map-placed door seen in the Exclusion Zone has that bit clear on our
-//                            hosts, so the order reached the group and never the door (what turns
-//                            it on in the original is not known). The three jumps become nops:
-//                            a group order reaches every member. Only an order is ever handed out,
-//                            so nothing moves that no script moves. Other users of the bit (orders
-//                            to a single device, the state copy, the first setup at 0x5D11D2) are
-//                            left as they are. Set 0 to keep the skip.
+//   D1_DEVICE_ORDERS_ALL=0   default on for 56578: an order to a device group, to one device or
+//                            object, a device's whole state and the check for a door that opens
+//                            for who comes near all leave out a device whose bit in the
+//                            active-entity table [0x267FE58] is clear (`bt ecx,eax; jae`). Doors
+//                            of the map have that bit clear on our hosts, from the start (the
+//                            Exclusion Zone) or after the area is loaded again (The Coming War),
+//                            and stayed shut; what turns it on in the original is not known. The
+//                            eleven jumps become nops. Nothing moves that is not ordered or
+//                            walked up to. The first setup (0x5D11D2) is left as it is. Set 0 to
+//                            keep the skips.
 // Unset D1_HITCH_HALT: no hitch detour; the game halts as on the console.
 
 #include <algorithm>
