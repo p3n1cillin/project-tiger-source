@@ -275,8 +275,8 @@ script carry_clock():
                 n = 0
                 print("cosmo_portal_1: no squad report from the game yet in this world: waits hold")
 
-# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad),
-# somebody has killed something in it, and the party has been in the area and not all down for that long
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad;
+# 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_trash01_hive01:
         return cw_0.still_for()
@@ -338,83 +338,27 @@ def squad_still(sq):
         return cw_29.still_for()
     return -1
 
-def squad_fought(sq):
-    if sq == sq_trash01_hive01:
-        return cw_0.was_fought()
-    if sq == sq_trash01_hive02:
-        return cw_1.was_fought()
-    if sq == sq_trash01_hive03:
-        return cw_2.was_fought()
-    if sq == sq_trash01_fallen01:
-        return cw_3.was_fought()
-    if sq == sq_playfight_fallen01:
-        return cw_4.was_fought()
-    if sq == sq_playfight_fallen02:
-        return cw_5.was_fought()
-    if sq == sq_playfight_hive01:
-        return cw_6.was_fought()
-    if sq == sq_playfight_hive02:
-        return cw_7.was_fought()
-    if sq == sq_objective_fallen01a:
-        return cw_8.was_fought()
-    if sq == sq_objective_fallen01b:
-        return cw_9.was_fought()
-    if sq == sq_objective_fallen01c:
-        return cw_10.was_fought()
-    if sq == sq_objective_fallen01d:
-        return cw_11.was_fought()
-    if sq == sq_objective_fallen01e:
-        return cw_12.was_fought()
-    if sq == sq_objective_suppressors01:
-        return cw_13.was_fought()
-    if sq == sq_objective_suppressors02:
-        return cw_14.was_fought()
-    if sq == sq_objective_suppressors03:
-        return cw_15.was_fought()
-    if sq == sq_objective_fallen02b:
-        return cw_17.was_fought()
-    if sq == sq_objective_fallen02c:
-        return cw_18.was_fought()
-    if sq == sq_objective_fallen02d:
-        return cw_19.was_fought()
-    if sq == sq_objective_fallen02e:
-        return cw_20.was_fought()
-    if sq == sq_objective_hive01:
-        return cw_21.was_fought()
-    if sq == sq_objective_hive02:
-        return cw_22.was_fought()
-    if sq == sq_objective_hive03:
-        return cw_23.was_fought()
-    if sq == sq_objective_hive04:
-        return cw_24.was_fought()
-    if sq == sq_objective_fallen03a:
-        return cw_25.was_fought()
-    if sq == sq_objective_fallen03b:
-        return cw_26.was_fought()
-    if sq == sq_objective_fallen03c:
-        return cw_27.was_fought()
-    if sq == sq_objective_suppressors04:
-        return cw_28.was_fought()
-    if sq == sq_objective_suppressors05:
-        return cw_29.was_fought()
-    return false
-
 def fight_idle(squads, groups):
     least = -1
-    fought = false
+    left = 0
     for sq in squads:
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
-        fought = fought or squad_fought(sq)
+        if v >= 0:
+            left = left + sq.alive_count()
     for group in groups:
         for sq in group:
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
-            fought = fought or squad_fought(sq)
-    if fought and least >= 180:
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
         print("cosmo_portal_1: nothing changed in this fight for 180 s, going on")
+        return true
+    if least >= 600:
+        print("cosmo_portal_1: nothing changed in this fight for 600 s with one body left, going on")
         return true
     return false
 

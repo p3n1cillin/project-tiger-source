@@ -168,8 +168,8 @@ script carry_clock():
                 n = 0
                 print("strike_vampire: no squad report from the game yet in this world: waits hold")
 
-# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad),
-# somebody has killed something in it, and the party has been in the area and not all down for that long
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad;
+# 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_captain:
         return cw_0.still_for()
@@ -207,59 +207,27 @@ def squad_still(sq):
         return cw_16.still_for()
     return -1
 
-def squad_fought(sq):
-    if sq == sq_captain:
-        return cw_0.was_fought()
-    if sq == sq_vandals_right:
-        return cw_1.was_fought()
-    if sq == sq_sniper_rock:
-        return cw_2.was_fought()
-    if sq == sq_sniper_back_left:
-        return cw_3.was_fought()
-    if sq == sq_sniper_back_right:
-        return cw_4.was_fought()
-    if sq == sq_sniper_teleporter_left:
-        return cw_5.was_fought()
-    if sq == sq_sniper_teleporter_right:
-        return cw_6.was_fought()
-    if sq == sq_sniper_far_right:
-        return cw_7.was_fought()
-    if sq == sq_vandal_sword_left:
-        return cw_8.was_fought()
-    if sq == sq_vandal_sword_right:
-        return cw_9.was_fought()
-    if sq == sq_dreg_major_left:
-        return cw_10.was_fought()
-    if sq == sq_dreg_major_right:
-        return cw_11.was_fought()
-    if sq == sq_ship_right_melee:
-        return cw_12.was_fought()
-    if sq == sq_ship_right_captain:
-        return cw_13.was_fought()
-    if sq == sq_ship_left_captain:
-        return cw_14.was_fought()
-    if sq == sq_ship_left_melee:
-        return cw_15.was_fought()
-    if sq == sq_ship_left_snipers:
-        return cw_16.was_fought()
-    return false
-
 def fight_idle(squads, groups):
     least = -1
-    fought = false
+    left = 0
     for sq in squads:
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
-        fought = fought or squad_fought(sq)
+        if v >= 0:
+            left = left + sq.alive_count()
     for group in groups:
         for sq in group:
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
-            fought = fought or squad_fought(sq)
-    if fought and least >= 180:
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
         print("strike_vampire: nothing changed in this fight for 180 s, going on")
+        return true
+    if least >= 600:
+        print("strike_vampire: nothing changed in this fight for 600 s with one body left, going on")
         return true
     return false
 
@@ -326,10 +294,12 @@ script sc_guard():
     pt_start.reset()
     pt_player_advanced.reset()
     sleep_until(pt_start.is_triggered())
-    fight([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], [])
+    place_squads([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], [])
+    sleep_until(squads_spent([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right], []))
     guard_done = true
     sleep_until(pt_player_advanced.is_triggered())
-    fight([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
+    place_squads([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
+    sleep_until(squads_spent([sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], []))
     ships_done = true
 
 def guard_cleared():

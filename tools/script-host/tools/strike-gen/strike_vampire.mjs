@@ -188,10 +188,12 @@ def exit_reached():
 
 script sc_guard():
     sleep_until(pt_start.is_triggered())
-    ${e.F(...crew)}
+    ${e.P(...crew)}
+    sleep_until(${spent(e.D(...crew))})
     guard_done = true
     sleep_until(pt_player_advanced.is_triggered())
-    ${e.F(...ships)}
+    ${e.P(...ships)}
+    sleep_until(${spent(e.D(...ships))})
     ships_done = true
 
 def guard_cleared():

@@ -80,8 +80,8 @@ async function start(world, phaseIndex) {
 }
 
 // One fight: placed squads alive, a kill every 100 s for ten minutes, then survivors that stay.
-async function replay(t, fight, only) {
-  const squads = only ?? t.names(fight);
+async function replay(t, fight, ends = 1) {
+  const squads = t.names(fight);
   for (const n of squads) t.watch.add(n);
   for (let i = 0; i < 1500 && !squads.every((n) => t.counts.has(n)); i++) t.advance(1);
   assert.deepEqual(squads.filter((n) => !t.counts.has(n)), [], "never placed");
@@ -96,11 +96,11 @@ async function replay(t, fight, only) {
   }
   // the last change: one stuck survivor (a wait on a number of bodies keeps them all, so the number is never met)
   if (fight.alive) t.report(squads[0], t.counts.get(squads[0]) - 1);
-  else for (const [i, n] of squads.entries()) t.report(n, i === 0 ? 1 : 0);
+  else for (const [i, n] of squads.entries()) t.report(n, i === 0 ? 2 : 0); // two bodies: one alone gets longer
   t.advance(170);
   assert.equal(t.released(), before, `${squads[0]}: ended before 180 s without a change`);
   t.advance(35); // the count is in script seconds: the host stretches a sleep by up to a tick
-  assert.equal(t.released(), before + 1, `${squads[0]}: not ended 180 s after the last change`);
+  assert.equal(t.released(), before + ends, `${squads[0]}: not ended 180 s after the last change`);
 }
 
 const fightWith = (world, squad) => {
@@ -112,7 +112,7 @@ const fightWith = (world, squad) => {
 describe("a fight that had a clock ends only when it falls or goes idle", { skip }, () => {
   it("counts the fights: a new one needs a replay here", () => {
     assert.deepEqual(Object.fromEntries(WORLDS.map((w) => [w, idleFights(w).length])),
-      { cosmo_portal_1: 10, mars_portal_3: 2, strike_vampire: 3, act_cosmo_m6_rasputin: 2, act_cosmo_m1_dome_a: 1 });
+      { cosmo_portal_1: 10, mars_portal_3: 2, strike_vampire: 5, act_cosmo_m6_rasputin: 2, act_cosmo_m1_dome_a: 1 });
   });
 
   it("The Devils' Lair: the fight before the console", async () => {
@@ -178,9 +178,32 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     return { t, squads };
   }
 
-  it("a fight nobody has killed anything in never goes idle", async () => {
+  it("goes on 180 s after the start when everybody is stuck alive and a player is there", async () => {
     const { t } = await wave();
-    t.advance(1200);
+    t.advance(130);
+    assert.equal(t.released(), 0);
+    t.advance(75);
+    assert.equal(t.released(), 1);
+  });
+
+  it("holds 600 s for a single body", async () => {
+    const { t, squads } = await wave();
+    t.watch.add("sq_objective_fallen01c"); // the wave's third squad, placed once the first two are thinned
+    t.report(squads[0], 1);
+    t.report(squads[1], 0);
+    t.advance(15);
+    t.report("sq_objective_fallen01c", 0);
+    t.advance(575);
+    assert.equal(t.released(), 0);
+    t.advance(70);
+    assert.equal(t.released(), 1);
+  });
+
+  it("does not count while a player is down, though another one lives", async () => {
+    const { t } = await wave();
+    t.send({ type: "players", players: [{ key: "0" }, { key: "1" }] });
+    t.send({ type: "player_died", key: "0" });
+    t.advance(900);
     assert.equal(t.released(), 0);
   });
 
@@ -231,16 +254,14 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     t.advance(30);
     t.trigger("pt_to_moonthrone");
     const crews = fightWith("strike_vampire", "sq_captain");
-    const guards = t.names(crews).filter((n) => !n.startsWith("sq_ship"));
-    for (const n of guards) t.watch.add(n);
+    for (const n of t.names(crews)) t.watch.add(n);
     t.advance(30);
     t.trigger("pt_start", MOON_THRONE);
     t.advance(30);
-    assert.deepEqual(guards.filter((n) => !t.counts.has(n)), [], "guards placed");
-    for (const n of guards) t.report(n, 0);
-    t.advance(30);
+    // idle crews end two waits at once: the guard's own and the ketch step's ketch_idle()
+    await replay(t, crews, 2);
     t.trigger("pt_player_advanced", MOON_THRONE);
-    await replay(t, crews, t.names(crews).filter((n) => n.startsWith("sq_ship")));
+    await replay(t, fightWith("strike_vampire", "sq_ship_right_melee"));
   });
 
   it("The Shadow Thief: the boss's escorts", async () => {

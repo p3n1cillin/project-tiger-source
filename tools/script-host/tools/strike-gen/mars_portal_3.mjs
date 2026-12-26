@@ -38,7 +38,12 @@ const WAVE_DEF = `def wave(squads):
     sleep(8)
     sleep_until_timeout(group_dead(squads), 90)  # pacing, ours: it only brings the next wave`;
 
-const finish = (groups) => `sleep_until(squads_spent([${groups.flat().map((n) => `${n}._squad[0]`).join(", ")}], []))`;
+const refs = (names) => names.map((n) => `${n}._squad[0]`).join(", ");
+const finish = (groups) => {
+  const names = groups.flat(), boss = names.filter((n) => n === "wave_boss");
+  const rest = `sleep_until(squads_spent([${refs(names.filter((n) => !boss.includes(n)))}], []))`;
+  return boss.length ? `${rest}\n    # the boss: no time limit\n    sleep_until(squads_dead([${refs(boss)}], []))` : rest;
+};
 const waves = (...names) => `${names.map((n) => `${n}.arm()\n    `).join("")}wave([${names.map((n) => `${n}._squad[0]`).join(", ")}])`;
 const classes = (...names) => names.map((n) => `${WAVE} ${n}`);
 const nn = (stem, ...n) => n.map((x) => `${stem}${x}`);

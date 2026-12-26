@@ -265,8 +265,8 @@ script carry_clock():
                 n = 0
                 print("mars_portal_3: no squad report from the game yet in this world: waits hold")
 
-# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad),
-# somebody has killed something in it, and the party has been in the area and not all down for that long
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad;
+# 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_hypo:
         return cw_0.still_for()
@@ -328,83 +328,27 @@ def squad_still(sq):
         return cw_28.still_for()
     return -1
 
-def squad_fought(sq):
-    if sq == sq_hypo:
-        return cw_0.was_fought()
-    if sq == sq_ledge:
-        return cw_1.was_fought()
-    if sq == sq_pit:
-        return cw_2.was_fought()
-    if sq == sq_annex:
-        return cw_3.was_fought()
-    if sq == sq_stair_a:
-        return cw_4.was_fought()
-    if sq == sq_stair_b:
-        return cw_5.was_fought()
-    if sq == sq_stair_c:
-        return cw_6.was_fought()
-    if sq == sq_stair_d:
-        return cw_7.was_fought()
-    if sq == sq_bottom:
-        return cw_8.was_fought()
-    if sq == sq_bottom_1:
-        return cw_9.was_fought()
-    if sq == sq_harpy1:
-        return cw_10.was_fought()
-    if sq == sq_stair_upper:
-        return cw_11.was_fought()
-    if sq == vexcloud_upper_a1._squad[0]:
-        return cw_12.was_fought()
-    if sq == vexcloud_upper_a2._squad[0]:
-        return cw_13.was_fought()
-    if sq == vexcloud_upper_a3._squad[0]:
-        return cw_14.was_fought()
-    if sq == vexcloud_upper_b1._squad[0]:
-        return cw_15.was_fought()
-    if sq == vexcloud_upper_b2._squad[0]:
-        return cw_16.was_fought()
-    if sq == vexcloud_upper_b3._squad[0]:
-        return cw_17.was_fought()
-    if sq == vexcloud_upper_c1._squad[0]:
-        return cw_18.was_fought()
-    if sq == vexcloud_upper_c2._squad[0]:
-        return cw_19.was_fought()
-    if sq == vexcloud_upper_d1._squad[0]:
-        return cw_20.was_fought()
-    if sq == vexcloud_upper_d2._squad[0]:
-        return cw_21.was_fought()
-    if sq == vexcloud_upper_e1._squad[0]:
-        return cw_22.was_fought()
-    if sq == vexcloud_upper_e2._squad[0]:
-        return cw_23.was_fought()
-    if sq == vexcloud_upper_e3._squad[0]:
-        return cw_24.was_fought()
-    if sq == vexcloud_upper_f1._squad[0]:
-        return cw_25.was_fought()
-    if sq == vexcloud_upper_f2._squad[0]:
-        return cw_26.was_fought()
-    if sq == vexcloud_upper_f3._squad[0]:
-        return cw_27.was_fought()
-    if sq == sq_turret_minions:
-        return cw_28.was_fought()
-    return false
-
 def fight_idle(squads, groups):
     least = -1
-    fought = false
+    left = 0
     for sq in squads:
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
-        fought = fought or squad_fought(sq)
+        if v >= 0:
+            left = left + sq.alive_count()
     for group in groups:
         for sq in group:
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
-            fought = fought or squad_fought(sq)
-    if fought and least >= 180:
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
         print("mars_portal_3: nothing changed in this fight for 180 s, going on")
+        return true
+    if least >= 600:
+        print("mars_portal_3: nothing changed in this fight for 600 s with one body left, going on")
         return true
     return false
 

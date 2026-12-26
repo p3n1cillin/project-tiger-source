@@ -112,8 +112,8 @@ script carry_clock():
                 n = 0
                 print("cosmo_portal_1: no squad report from the game yet in this world: waits hold")
 
-# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad),
-# somebody has killed something in it, and the party has been in the area and not all down for that long
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad;
+# 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_bossbattle_fallen01:
         return cw_0.still_for()
@@ -135,43 +135,27 @@ def squad_still(sq):
         return cw_8.still_for()
     return -1
 
-def squad_fought(sq):
-    if sq == sq_bossbattle_fallen01:
-        return cw_0.was_fought()
-    if sq == sq_bossbattle_fallen02:
-        return cw_1.was_fought()
-    if sq == sq_bossbattle_fallen03:
-        return cw_2.was_fought()
-    if sq == sq_bossbattle_fallen04:
-        return cw_3.was_fought()
-    if sq == sq_bossbattle_boss01:
-        return cw_4.was_fought()
-    if sq == sq_bossbattle_reinf01:
-        return cw_5.was_fought()
-    if sq == sq_bossbattle_shanks01:
-        return cw_6.was_fought()
-    if sq == sq_bossbattle_reinf02:
-        return cw_7.was_fought()
-    if sq == sq_bossbattle_shanks02:
-        return cw_8.was_fought()
-    return false
-
 def fight_idle(squads, groups):
     least = -1
-    fought = false
+    left = 0
     for sq in squads:
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
-        fought = fought or squad_fought(sq)
+        if v >= 0:
+            left = left + sq.alive_count()
     for group in groups:
         for sq in group:
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
-            fought = fought or squad_fought(sq)
-    if fought and least >= 180:
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
         print("cosmo_portal_1: nothing changed in this fight for 180 s, going on")
+        return true
+    if least >= 600:
+        print("cosmo_portal_1: nothing changed in this fight for 600 s with one body left, going on")
         return true
     return false
 

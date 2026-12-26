@@ -492,8 +492,8 @@ script carry_clock():
                 n = 0
                 print("strike_vampire: no squad report from the game yet in this world: waits hold")
 
-# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad),
-# somebody has killed something in it, and the party has been in the area and not all down for that long
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad;
+# 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_eye_capt_bouncer:
         return cw_0.still_for()
@@ -625,153 +625,27 @@ def squad_still(sq):
         return cw_63.still_for()
     return -1
 
-def squad_fought(sq):
-    if sq == sq_eye_capt_bouncer:
-        return cw_0.was_fought()
-    if sq == sq_eye_snipers:
-        return cw_1.was_fought()
-    if sq == sq_eye_shock_vandals:
-        return cw_2.was_fought()
-    if sq == sq_eye_shanks:
-        return cw_3.was_fought()
-    if sq == sq_eye_dagger_dregs:
-        return cw_4.was_fought()
-    if sq == sq_eye_shank_bait:
-        return cw_5.was_fought()
-    if sq == sq_eye_sword_vandal[0]:
-        return cw_6.was_fought()
-    if sq == sq_eye_sword_vandal[1]:
-        return cw_7.was_fought()
-    if sq == sq_eye_exit_dregs[0]:
-        return cw_8.was_fought()
-    if sq == sq_eye_exit_dregs[1]:
-        return cw_9.was_fought()
-    if sq == sq_eye_exit_dregs[2]:
-        return cw_10.was_fought()
-    if sq == sq_front_left_dreg:
-        return cw_11.was_fought()
-    if sq == sq_captain_left_flank:
-        return cw_12.was_fought()
-    if sq == sq_mid_left_dreg:
-        return cw_13.was_fought()
-    if sq == sq_far_left_vandals:
-        return cw_14.was_fought()
-    if sq == sq_maj_captain_left_flank:
-        return cw_15.was_fought()
-    if sq == sq_left_flank_vandals:
-        return cw_16.was_fought()
-    if sq == sq_front_left_captain:
-        return cw_17.was_fought()
-    if sq == sq_front_left_vandals:
-        return cw_18.was_fought()
-    if sq == sq_far_balcony_sniper_left:
-        return cw_19.was_fought()
-    if sq == sq_far_balcony_sniper_center:
-        return cw_20.was_fought()
-    if sq == sq_far_balcony_sniper_right:
-        return cw_21.was_fought()
-    if sq == sq_near_balcony_snipers:
-        return cw_22.was_fought()
-    if sq == sq_front_right_vandals:
-        return cw_23.was_fought()
-    if sq == sq_far_right_dregs:
-        return cw_24.was_fought()
-    if sq == sq_mid_right_vandals:
-        return cw_25.was_fought()
-    if sq == sq_front_right_captain:
-        return cw_26.was_fought()
-    if sq == sq_mid_right_captain:
-        return cw_27.was_fought()
-    if sq == sq_far_suicide_shanks:
-        return cw_28.was_fought()
-    if sq == sq_near_suicide_shanks:
-        return cw_29.was_fought()
-    if sq == sq_panic_vandal_front:
-        return cw_30.was_fought()
-    if sq == sq_panic_vandal_back:
-        return cw_31.was_fought()
-    if sq == sq_exit_dregs:
-        return cw_32.was_fought()
-    if sq == sq_exit_shanks:
-        return cw_33.was_fought()
-    if sq == sq_chase_shanks:
-        return cw_34.was_fought()
-    if sq == sq_chase_dregs:
-        return cw_35.was_fought()
-    if sq == sq_chase_vandals:
-        return cw_36.was_fought()
-    if sq == sq_boss_left_capt:
-        return cw_37.was_fought()
-    if sq == sq_boss_right_vandal[0]:
-        return cw_38.was_fought()
-    if sq == sq_boss_right_vandal[1]:
-        return cw_39.was_fought()
-    if sq == sq_boss_right_shank[0]:
-        return cw_40.was_fought()
-    if sq == sq_boss_right_shank[1]:
-        return cw_41.was_fought()
-    if sq == sq_boss_right_shank[2]:
-        return cw_42.was_fought()
-    if sq == sq_boss_right_shank[3]:
-        return cw_43.was_fought()
-    if sq == sq_boss_right_shank[4]:
-        return cw_44.was_fought()
-    if sq == sq_boss_right_capt[0]:
-        return cw_45.was_fought()
-    if sq == sq_boss_right_capt[1]:
-        return cw_46.was_fought()
-    if sq == sq_boss_left_dreg[0]:
-        return cw_47.was_fought()
-    if sq == sq_boss_left_dreg[1]:
-        return cw_48.was_fought()
-    if sq == sq_boss_left_dreg[2]:
-        return cw_49.was_fought()
-    if sq == sq_boss_left_dreg[3]:
-        return cw_50.was_fought()
-    if sq == sq_boss_left_sniper[0]:
-        return cw_51.was_fought()
-    if sq == sq_boss_left_sniper[1]:
-        return cw_52.was_fought()
-    if sq == sq_boss_left_sniper[2]:
-        return cw_53.was_fought()
-    if sq == sq_boss_left_sniper[3]:
-        return cw_54.was_fought()
-    if sq == sq_boss_left_sniper[4]:
-        return cw_55.was_fought()
-    if sq == sq_boss_left_sniper[5]:
-        return cw_56.was_fought()
-    if sq == sq_boss_left_sniper[6]:
-        return cw_57.was_fought()
-    if sq == sq_boss_left_maj_shank[0]:
-        return cw_58.was_fought()
-    if sq == sq_boss_left_maj_shank[1]:
-        return cw_59.was_fought()
-    if sq == sq_end_dregs[0]:
-        return cw_60.was_fought()
-    if sq == sq_end_dregs[1]:
-        return cw_61.was_fought()
-    if sq == sq_end_dregs[2]:
-        return cw_62.was_fought()
-    if sq == sq_end_dregs[3]:
-        return cw_63.was_fought()
-    return false
-
 def fight_idle(squads, groups):
     least = -1
-    fought = false
+    left = 0
     for sq in squads:
         v = squad_still(sq)
         if v >= 0 and (least < 0 or v < least):
             least = v
-        fought = fought or squad_fought(sq)
+        if v >= 0:
+            left = left + sq.alive_count()
     for group in groups:
         for sq in group:
             v = squad_still(sq)
             if v >= 0 and (least < 0 or v < least):
                 least = v
-            fought = fought or squad_fought(sq)
-    if fought and least >= 180:
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
         print("strike_vampire: nothing changed in this fight for 180 s, going on")
+        return true
+    if least >= 600:
+        print("strike_vampire: nothing changed in this fight for 600 s with one body left, going on")
         return true
     return false
 

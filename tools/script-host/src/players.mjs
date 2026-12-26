@@ -186,8 +186,8 @@ export function installPlayerVerbs(bs) {
   });
   verb("tripped_by", (players, self) => (self.row?.typeId === self.types.PlayerTrigger ? players.tripped.get(players.itemKey(self.row.bundle, self.row.typeIndex)) : undefined) ?? "");
   verb("is_down", (players, self, args) => players.fallen.has(String(args[0] ?? "")));
-  // some player of the party is not down (ours: the generated idle release counts only then)
-  verb("anyone_standing", (players) => players.keys().length === 0 || players.keys().some((key) => !players.fallen.has(key)));
+  // no player of the party is down (ours: the generated idle release counts only then)
+  verb("everyone_standing", (players) => players.keys().every((key) => !players.fallen.has(key)));
   verb("standing_player", (players, self, args) => {
     const standing = players.keys().filter((key) => !players.fallen.has(key));
     const player = standing[Math.abs(Math.trunc(Number(args[0] ?? 0))) % (standing.length || 1)] ?? "";

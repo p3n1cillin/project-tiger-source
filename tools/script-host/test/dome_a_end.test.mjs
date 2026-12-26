@@ -61,7 +61,7 @@ const skip = bundlesPathFor(world, process.env) ? false : "no content export (se
 if (skip) console.log(`# skipped: ${skip}`);
 
 describe("The Dark Within's upper floor on the content export", { skip }, () => {
-  it("places the first wave before the wizard and goes on to it 180 s after the last change if one of it never dies", async () => {
+  it("places the first wave before the wizard and goes on to it 600 s after the last change if the last body of it never dies", async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(bundlesPathFor(world, process.env));
     const synth = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, resolve(dir, "../../..")), bundles);
@@ -93,7 +93,7 @@ describe("The Dark Within's upper floor on the content export", { skip }, () => 
       }
     };
     take([...session.handle({ type: "start" }), ...session.handle({ key: "0", type: "player_spawned" })]);
-    for (let tick = 1; tick <= 600 * session.tickHz && complete === undefined; tick++) {
+    for (let tick = 1; tick <= 900 * session.tickHz && complete === undefined; tick++) {
       take(session.handle({ now: tick, type: "tick" }));
       while (dies.length && dies[0][0] <= session.runtime.now) {
         const [, typeIndex] = dies.shift();
@@ -104,8 +104,8 @@ describe("The Dark Within's upper floor on the content export", { skip }, () => 
     }
     const at = (n) => placed.get(`sq_hive_upper_${n}`);
     for (const n of ["front02", "front03", "back01"]) assert.equal(at(n), at("front01"), `${n} comes with front01`);
-    // the others fall 10 s in; 180 one-second looks of the script, each up to a tick longer
-    assert.ok(at("wizard01") - at("front01") >= 190 && at("wizard01") - at("front01") <= 215, `the wizard after the idle time (${at("wizard01") - at("front01")} s)`);
+    // the others fall 10 s in; 600 one-second looks of the script (one body left), each up to a tick longer
+    assert.ok(at("wizard01") - at("front01") >= 610 && at("wizard01") - at("front01") <= 690, `the wizard after the idle time (${at("wizard01") - at("front01")} s)`);
     for (const n of ["rush02", "back02"]) assert.equal(at(n), at("wizard01"), `${n} comes with the wizard`);
     assert.ok(complete > at("wizard01") + 10 && complete < at("wizard01") + 10 + 12, `complete shortly after the wizard dies (${complete - at("wizard01")} s after it came)`);
   });
