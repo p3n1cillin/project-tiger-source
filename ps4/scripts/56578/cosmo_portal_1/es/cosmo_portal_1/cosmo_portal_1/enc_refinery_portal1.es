@@ -11,12 +11,11 @@
 # fallen03 with suppressors04 and 05 (their captain is in fallen03c). One web falls after each
 # wave. The order of the console, the first wave and the webs is the original's. STAND-INS (ours):
 # which squads make waves two and three; the web falls on the death of its whole wave, except that
-# the two flying Shank squads are waited on for 90 s at most after their placement, so one that
-# cannot be reached or is miscounted never blocks the strike; a wait on squads ends after 240 s
-# with the survivors left; a console not used within 180 s of the fight before it ending (itself
-# capped) starts the scan by itself, so the step is never a dead end. Also ours: which squad takes
-# which task of the bundle's AI objectives (tools/strike-gen/lair_orders.mjs). Not written: the
-# laser web's pusher, the squad groups and the firing areas.
+# no clock ends a wave (a squad the client never reports is carried on by the shared wait); a
+# console not used within 180 s of the fight before it ending starts the scan by itself, so an
+# unreported use is never a dead end. Also ours: which squad takes which task of the bundle's AI
+# objectives (tools/strike-gen/lair_orders.mjs). Not written: the laser web's pusher, the squad
+# groups and the firing areas.
 
 @activity_bundle("enc_refinery_portal1")
 bool scanning = false
@@ -397,7 +396,7 @@ def begin_waves():
 script sc_waves():
     sp_placement_array.arm()
     # stand-in, ours: never a dead end, and the countdown starts only once the fight before the console is over
-    sleep_until_timeout(sp_placement_array.used() or squads_dead([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01, sq_playfight_fallen01, sq_playfight_fallen02, sq_playfight_hive01, sq_playfight_hive02], []), 240)
+    sleep_until(sp_placement_array.used() or squads_dead([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01, sq_playfight_fallen01, sq_playfight_fallen02, sq_playfight_hive01, sq_playfight_hive02], []))
     sleep_until_timeout(sp_placement_array.used(), 180)
     sp_placement_array.disarm()
     sp_placement_array._object.set_device_position(0.1)
@@ -428,12 +427,12 @@ script sc_waves():
     sq_objective_fallen01b.place()
     # stand-in, ours: a 0 reported before a squad has spawned is not a loss
     sleep_until_timeout(sq_objective_fallen01a.was_reported_alive() and sq_objective_fallen01b.was_reported_alive(), 15)
-    sleep_until_timeout(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or squads_dead([sq_objective_fallen01a, sq_objective_fallen01b], []), 240)
+    sleep_until(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or squads_dead([sq_objective_fallen01a, sq_objective_fallen01b], []))
     sq_objective_fallen01c.set_objective(obj_refinery_objective)
     sq_objective_fallen01c.set_task("0x10F523D8")
     carry_mark(sq_objective_fallen01c)
     sq_objective_fallen01c.place()
-    sleep_until_timeout(squads_dead([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c], []), 240)  # stand-in, ours: capped
+    sleep_until(squads_dead([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c], []))
     sq_objective_fallen01d.set_objective(obj_refinery_objective)
     sq_objective_fallen01d.set_task("wave01d")
     carry_mark(sq_objective_fallen01d)
@@ -442,8 +441,8 @@ script sc_waves():
     sq_objective_fallen01e.set_task("wave01e")
     carry_mark(sq_objective_fallen01e)
     sq_objective_fallen01e.place()
-    sleep_until_timeout(squads_dead([sq_objective_fallen01d, sq_objective_fallen01e], []), 90)  # stand-in, ours: flying squads, capped
-    sleep_until_timeout(squads_dead([sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03], []), 240)  # stand-in, ours: capped
+    sleep_until(squads_dead([sq_objective_fallen01d, sq_objective_fallen01e], []))
+    sleep_until(squads_dead([sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03], []))
     sleep(3)
     o_laserweb01.delete_object()
     o_laserweb_nutblock0101.delete_object()
@@ -467,7 +466,7 @@ script sc_waves():
     sq_objective_fallen02e.set_task("0xE85AA53A")
     carry_mark(sq_objective_fallen02e)
     sq_objective_fallen02e.place()
-    sleep_until_timeout(squads_dead([sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], []), 240)  # stand-in, ours: capped
+    sleep_until(squads_dead([sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], []))
     sleep(3)
     o_laserweb02.delete_object()
     o_laserweb_nutblock0201.delete_object()
@@ -493,7 +492,7 @@ script sc_waves():
     sq_objective_hive04.set_task("0x8BF42CC1")
     carry_mark(sq_objective_hive04)
     sq_objective_hive04.place()
-    sleep_until_timeout(squads_dead([sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04], []), 240)  # stand-in, ours: capped
+    sleep_until(squads_dead([sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04], []))
     sq_objective_fallen03a.set_objective(obj_refinery_objective)
     sq_objective_fallen03a.set_task("0xC50F8E40")
     carry_mark(sq_objective_fallen03a)
@@ -514,7 +513,7 @@ script sc_waves():
     sq_objective_suppressors05.set_task("0xCFA272AC")
     carry_mark(sq_objective_suppressors05)
     sq_objective_suppressors05.place()
-    sleep_until_timeout(squads_dead([sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_suppressors04, sq_objective_suppressors05], []), 240)  # stand-in, ours: capped
+    sleep_until(squads_dead([sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_suppressors04, sq_objective_suppressors05], []))
     sleep(2)
     o_ghost_scan_cage_orb.delete_object()
     o_ghost_scan_cage_cyln.delete_object()

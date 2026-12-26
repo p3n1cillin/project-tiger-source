@@ -185,7 +185,7 @@ script sc_guards():
     sq_bossbattle_fallen04.set_task("0xEB1A8062")
     carry_mark(sq_bossbattle_fallen04)
     sq_bossbattle_fallen04.place()
-    sleep_until_timeout(squads_dead([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04], []), 240)  # stand-in, ours: capped
+    sleep_until(squads_dead([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04], []))
     guards_done = true
 
 def guards_cleared():
@@ -214,7 +214,7 @@ script sc_adds():
     sq_bossbattle_shanks01.set_task("0x05CFCE11")
     carry_mark(sq_bossbattle_shanks01)
     sq_bossbattle_shanks01.place()
-    sleep_until_timeout(boss_done or squads_dead([sq_bossbattle_reinf01, sq_bossbattle_shanks01], []), 240)  # stand-in, ours: capped
+    sleep_until(boss_done or squads_dead([sq_bossbattle_reinf01, sq_bossbattle_shanks01], []))
     if not boss_done:
         sq_bossbattle_reinf02.set_objective(obj_bossbattle_fallen)
         sq_bossbattle_reinf02.set_task("0x0898CE73")
@@ -224,7 +224,7 @@ script sc_adds():
         sq_bossbattle_shanks02.set_task("0x05CFCE12")
         carry_mark(sq_bossbattle_shanks02)
         sq_bossbattle_shanks02.place()
-        sleep_until_timeout(boss_done or squads_dead([sq_bossbattle_reinf02, sq_bossbattle_shanks02], []), 240)  # stand-in, ours: capped
+        sleep_until(boss_done or squads_dead([sq_bossbattle_reinf02, sq_bossbattle_shanks02], []))
     if not boss_done:
         sq_bossbattle_dropsquad01.set_objective(obj_bossbattle_fallen)
         sq_bossbattle_dropsquad01.set_task("dropsquad01")

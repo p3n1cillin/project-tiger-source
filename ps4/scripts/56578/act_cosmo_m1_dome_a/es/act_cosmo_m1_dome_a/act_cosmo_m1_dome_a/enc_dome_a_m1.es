@@ -262,7 +262,7 @@ script run_upper():
     sq_hive_upper_back01.set_task("0x8E05866A")
     place_squads([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01], [])
     lane_upper_rush.wake()
-    sleep_until_timeout(squads_dead([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []), 90)  # ours: one stuck enemy must not stop the mission
+    sleep_until_timeout(squads_dead([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []), 90)  # pacing, ours: it only brings the next wave (a stuck enemy does not stop it)
     sq_hive_upper_wizard01.set_task("0x8F0587D6")
     sq_hive_upper_rush02.set_task("0x8F0587DA")
     sq_hive_upper_back02.set_task("0x537FECCB")

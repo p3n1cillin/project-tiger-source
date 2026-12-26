@@ -81,6 +81,22 @@ mars_portal_3_squadwait cw_9
 mars_portal_3_squadwait cw_10
 mars_portal_3_squadwait cw_11
 mars_portal_3_squadwait cw_12
+mars_portal_3_squadwait cw_13
+mars_portal_3_squadwait cw_14
+mars_portal_3_squadwait cw_15
+mars_portal_3_squadwait cw_16
+mars_portal_3_squadwait cw_17
+mars_portal_3_squadwait cw_18
+mars_portal_3_squadwait cw_19
+mars_portal_3_squadwait cw_20
+mars_portal_3_squadwait cw_21
+mars_portal_3_squadwait cw_22
+mars_portal_3_squadwait cw_23
+mars_portal_3_squadwait cw_24
+mars_portal_3_squadwait cw_25
+mars_portal_3_squadwait cw_26
+mars_portal_3_squadwait cw_27
+mars_portal_3_squadwait cw_28
 
 def arm_squad(sq):
     sq.set_objective(obj_uppergarden_portal3)
@@ -111,8 +127,40 @@ def carry_mark(sq):
         cw_10.mark()
     if sq == sq_stair_upper:
         cw_11.mark()
-    if sq == sq_turret_minions:
+    if sq == vexcloud_upper_a1._squad[0]:
         cw_12.mark()
+    if sq == vexcloud_upper_a2._squad[0]:
+        cw_13.mark()
+    if sq == vexcloud_upper_a3._squad[0]:
+        cw_14.mark()
+    if sq == vexcloud_upper_b1._squad[0]:
+        cw_15.mark()
+    if sq == vexcloud_upper_b2._squad[0]:
+        cw_16.mark()
+    if sq == vexcloud_upper_b3._squad[0]:
+        cw_17.mark()
+    if sq == vexcloud_upper_c1._squad[0]:
+        cw_18.mark()
+    if sq == vexcloud_upper_c2._squad[0]:
+        cw_19.mark()
+    if sq == vexcloud_upper_d1._squad[0]:
+        cw_20.mark()
+    if sq == vexcloud_upper_d2._squad[0]:
+        cw_21.mark()
+    if sq == vexcloud_upper_e1._squad[0]:
+        cw_22.mark()
+    if sq == vexcloud_upper_e2._squad[0]:
+        cw_23.mark()
+    if sq == vexcloud_upper_e3._squad[0]:
+        cw_24.mark()
+    if sq == vexcloud_upper_f1._squad[0]:
+        cw_25.mark()
+    if sq == vexcloud_upper_f2._squad[0]:
+        cw_26.mark()
+    if sq == vexcloud_upper_f3._squad[0]:
+        cw_27.mark()
+    if sq == sq_turret_minions:
+        cw_28.mark()
     pass
 
 def squad_gone(sq):
@@ -140,8 +188,40 @@ def squad_gone(sq):
         return cw_10.gone(sq_harpy1, "sq_harpy1", false, "")
     if sq == sq_stair_upper:
         return cw_11.gone(sq_stair_upper, "sq_stair_upper", false, "")
+    if sq == vexcloud_upper_a1._squad[0]:
+        return cw_12.gone(vexcloud_upper_a1._squad[0], "vexcloud_upper_a1._squad[0]", false, "")
+    if sq == vexcloud_upper_a2._squad[0]:
+        return cw_13.gone(vexcloud_upper_a2._squad[0], "vexcloud_upper_a2._squad[0]", false, "")
+    if sq == vexcloud_upper_a3._squad[0]:
+        return cw_14.gone(vexcloud_upper_a3._squad[0], "vexcloud_upper_a3._squad[0]", false, "")
+    if sq == vexcloud_upper_b1._squad[0]:
+        return cw_15.gone(vexcloud_upper_b1._squad[0], "vexcloud_upper_b1._squad[0]", false, "")
+    if sq == vexcloud_upper_b2._squad[0]:
+        return cw_16.gone(vexcloud_upper_b2._squad[0], "vexcloud_upper_b2._squad[0]", false, "")
+    if sq == vexcloud_upper_b3._squad[0]:
+        return cw_17.gone(vexcloud_upper_b3._squad[0], "vexcloud_upper_b3._squad[0]", false, "")
+    if sq == vexcloud_upper_c1._squad[0]:
+        return cw_18.gone(vexcloud_upper_c1._squad[0], "vexcloud_upper_c1._squad[0]", false, "")
+    if sq == vexcloud_upper_c2._squad[0]:
+        return cw_19.gone(vexcloud_upper_c2._squad[0], "vexcloud_upper_c2._squad[0]", false, "")
+    if sq == vexcloud_upper_d1._squad[0]:
+        return cw_20.gone(vexcloud_upper_d1._squad[0], "vexcloud_upper_d1._squad[0]", false, "")
+    if sq == vexcloud_upper_d2._squad[0]:
+        return cw_21.gone(vexcloud_upper_d2._squad[0], "vexcloud_upper_d2._squad[0]", false, "")
+    if sq == vexcloud_upper_e1._squad[0]:
+        return cw_22.gone(vexcloud_upper_e1._squad[0], "vexcloud_upper_e1._squad[0]", false, "")
+    if sq == vexcloud_upper_e2._squad[0]:
+        return cw_23.gone(vexcloud_upper_e2._squad[0], "vexcloud_upper_e2._squad[0]", false, "")
+    if sq == vexcloud_upper_e3._squad[0]:
+        return cw_24.gone(vexcloud_upper_e3._squad[0], "vexcloud_upper_e3._squad[0]", false, "")
+    if sq == vexcloud_upper_f1._squad[0]:
+        return cw_25.gone(vexcloud_upper_f1._squad[0], "vexcloud_upper_f1._squad[0]", false, "")
+    if sq == vexcloud_upper_f2._squad[0]:
+        return cw_26.gone(vexcloud_upper_f2._squad[0], "vexcloud_upper_f2._squad[0]", false, "")
+    if sq == vexcloud_upper_f3._squad[0]:
+        return cw_27.gone(vexcloud_upper_f3._squad[0], "vexcloud_upper_f3._squad[0]", false, "")
     if sq == sq_turret_minions:
-        return cw_12.gone(sq_turret_minions, "sq_turret_minions", false, "")
+        return cw_28.gone(sq_turret_minions, "sq_turret_minions", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -162,7 +242,23 @@ script carry_clock():
         held = cw_9.observe(sq_bottom_1, "sq_bottom_1", false, "") or held
         held = cw_10.observe(sq_harpy1, "sq_harpy1", false, "") or held
         held = cw_11.observe(sq_stair_upper, "sq_stair_upper", false, "") or held
-        held = cw_12.observe(sq_turret_minions, "sq_turret_minions", false, "") or held
+        held = cw_12.observe(vexcloud_upper_a1._squad[0], "vexcloud_upper_a1._squad[0]", false, "") or held
+        held = cw_13.observe(vexcloud_upper_a2._squad[0], "vexcloud_upper_a2._squad[0]", false, "") or held
+        held = cw_14.observe(vexcloud_upper_a3._squad[0], "vexcloud_upper_a3._squad[0]", false, "") or held
+        held = cw_15.observe(vexcloud_upper_b1._squad[0], "vexcloud_upper_b1._squad[0]", false, "") or held
+        held = cw_16.observe(vexcloud_upper_b2._squad[0], "vexcloud_upper_b2._squad[0]", false, "") or held
+        held = cw_17.observe(vexcloud_upper_b3._squad[0], "vexcloud_upper_b3._squad[0]", false, "") or held
+        held = cw_18.observe(vexcloud_upper_c1._squad[0], "vexcloud_upper_c1._squad[0]", false, "") or held
+        held = cw_19.observe(vexcloud_upper_c2._squad[0], "vexcloud_upper_c2._squad[0]", false, "") or held
+        held = cw_20.observe(vexcloud_upper_d1._squad[0], "vexcloud_upper_d1._squad[0]", false, "") or held
+        held = cw_21.observe(vexcloud_upper_d2._squad[0], "vexcloud_upper_d2._squad[0]", false, "") or held
+        held = cw_22.observe(vexcloud_upper_e1._squad[0], "vexcloud_upper_e1._squad[0]", false, "") or held
+        held = cw_23.observe(vexcloud_upper_e2._squad[0], "vexcloud_upper_e2._squad[0]", false, "") or held
+        held = cw_24.observe(vexcloud_upper_e3._squad[0], "vexcloud_upper_e3._squad[0]", false, "") or held
+        held = cw_25.observe(vexcloud_upper_f1._squad[0], "vexcloud_upper_f1._squad[0]", false, "") or held
+        held = cw_26.observe(vexcloud_upper_f2._squad[0], "vexcloud_upper_f2._squad[0]", false, "") or held
+        held = cw_27.observe(vexcloud_upper_f3._squad[0], "vexcloud_upper_f3._squad[0]", false, "") or held
+        held = cw_28.observe(sq_turret_minions, "sq_turret_minions", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -231,7 +327,7 @@ def wave(squads):
         carry_mark(sq)
         sq.place()
     sleep(8)
-    sleep_until_timeout(group_dead(squads), 90)  # open value: ours
+    sleep_until_timeout(group_dead(squads), 90)  # pacing, ours: it only brings the next wave
 
 def begin_climb():
     sc_climb.wake()
@@ -310,6 +406,7 @@ script sc_waves():
     vexcloud_upper_f2.arm()
     vexcloud_upper_f3.arm()
     wave([vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]])
+    sleep_until(group_dead([vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]]))
     waves_done = true
 
 def waves_cleared():

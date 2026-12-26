@@ -150,7 +150,7 @@ script sc_tank():
     sq_fallen_shanks02.set_objective(obj_ground)
     sq_fallen_shanks02.set_task("shanks02")
     sq_fallen_shanks02.place()
-    sleep_until_timeout(squads_dead([sq_tank], []), 240)  # stand-in, ours: capped
+    sleep_until(squads_dead([sq_tank], []))
     tank_done = true
 
 def tank_cleared():

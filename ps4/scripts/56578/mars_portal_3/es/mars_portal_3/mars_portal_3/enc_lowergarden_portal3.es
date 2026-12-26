@@ -48,6 +48,33 @@ mars_portal_3_squadwait cw_0
 mars_portal_3_squadwait cw_1
 mars_portal_3_squadwait cw_2
 mars_portal_3_squadwait cw_3
+mars_portal_3_squadwait cw_4
+mars_portal_3_squadwait cw_5
+mars_portal_3_squadwait cw_6
+mars_portal_3_squadwait cw_7
+mars_portal_3_squadwait cw_8
+mars_portal_3_squadwait cw_9
+mars_portal_3_squadwait cw_10
+mars_portal_3_squadwait cw_11
+mars_portal_3_squadwait cw_12
+mars_portal_3_squadwait cw_13
+mars_portal_3_squadwait cw_14
+mars_portal_3_squadwait cw_15
+mars_portal_3_squadwait cw_16
+mars_portal_3_squadwait cw_17
+mars_portal_3_squadwait cw_18
+mars_portal_3_squadwait cw_19
+mars_portal_3_squadwait cw_20
+mars_portal_3_squadwait cw_21
+mars_portal_3_squadwait cw_22
+mars_portal_3_squadwait cw_23
+mars_portal_3_squadwait cw_24
+mars_portal_3_squadwait cw_25
+mars_portal_3_squadwait cw_26
+mars_portal_3_squadwait cw_27
+mars_portal_3_squadwait cw_28
+mars_portal_3_squadwait cw_29
+mars_portal_3_squadwait cw_30
 
 def arm_squad(sq):
     sq.set_objective(obj_lowergarden_portal3)
@@ -62,6 +89,60 @@ def carry_mark(sq):
         cw_2.mark()
     if sq == sq_sniper_left:
         cw_3.mark()
+    if sq == smp_lower1._squad[0]:
+        cw_4.mark()
+    if sq == smp_lower2._squad[0]:
+        cw_5.mark()
+    if sq == smp_lower3._squad[0]:
+        cw_6.mark()
+    if sq == smp_lower4._squad[0]:
+        cw_7.mark()
+    if sq == smp_lower5._squad[0]:
+        cw_8.mark()
+    if sq == cloud_sniper1._squad[0]:
+        cw_9.mark()
+    if sq == cloud_sniper2._squad[0]:
+        cw_10.mark()
+    if sq == cloud_sniper3._squad[0]:
+        cw_11.mark()
+    if sq == cloud_sniper4._squad[0]:
+        cw_12.mark()
+    if sq == cloud_sniper5._squad[0]:
+        cw_13.mark()
+    if sq == vexcloud_lowgarden._squad[0]:
+        cw_14.mark()
+    if sq == wave_1_back._squad[0]:
+        cw_15.mark()
+    if sq == wave_1_front._squad[0]:
+        cw_16.mark()
+    if sq == wave_1_front_1._squad[0]:
+        cw_17.mark()
+    if sq == wave_2_front._squad[0]:
+        cw_18.mark()
+    if sq == wave_2_top._squad[0]:
+        cw_19.mark()
+    if sq == wave_2_top_1._squad[0]:
+        cw_20.mark()
+    if sq == wave_2_harpy1._squad[0]:
+        cw_21.mark()
+    if sq == wave_2_harpy2._squad[0]:
+        cw_22.mark()
+    if sq == wave_3_back._squad[0]:
+        cw_23.mark()
+    if sq == wave_3_harpy1._squad[0]:
+        cw_24.mark()
+    if sq == wave_3_harpy2._squad[0]:
+        cw_25.mark()
+    if sq == cloud_hydra_top._squad[0]:
+        cw_26.mark()
+    if sq == cloud_hydra_left._squad[0]:
+        cw_27.mark()
+    if sq == cloud_hydra_right._squad[0]:
+        cw_28.mark()
+    if sq == cloud_hydra_front._squad[0]:
+        cw_29.mark()
+    if sq == wave_boss._squad[0]:
+        cw_30.mark()
     pass
 
 def squad_gone(sq):
@@ -73,6 +154,60 @@ def squad_gone(sq):
         return cw_2.gone(sq_sniper_right, "sq_sniper_right", false, "")
     if sq == sq_sniper_left:
         return cw_3.gone(sq_sniper_left, "sq_sniper_left", false, "")
+    if sq == smp_lower1._squad[0]:
+        return cw_4.gone(smp_lower1._squad[0], "smp_lower1._squad[0]", false, "")
+    if sq == smp_lower2._squad[0]:
+        return cw_5.gone(smp_lower2._squad[0], "smp_lower2._squad[0]", false, "")
+    if sq == smp_lower3._squad[0]:
+        return cw_6.gone(smp_lower3._squad[0], "smp_lower3._squad[0]", false, "")
+    if sq == smp_lower4._squad[0]:
+        return cw_7.gone(smp_lower4._squad[0], "smp_lower4._squad[0]", false, "")
+    if sq == smp_lower5._squad[0]:
+        return cw_8.gone(smp_lower5._squad[0], "smp_lower5._squad[0]", false, "")
+    if sq == cloud_sniper1._squad[0]:
+        return cw_9.gone(cloud_sniper1._squad[0], "cloud_sniper1._squad[0]", false, "")
+    if sq == cloud_sniper2._squad[0]:
+        return cw_10.gone(cloud_sniper2._squad[0], "cloud_sniper2._squad[0]", false, "")
+    if sq == cloud_sniper3._squad[0]:
+        return cw_11.gone(cloud_sniper3._squad[0], "cloud_sniper3._squad[0]", false, "")
+    if sq == cloud_sniper4._squad[0]:
+        return cw_12.gone(cloud_sniper4._squad[0], "cloud_sniper4._squad[0]", false, "")
+    if sq == cloud_sniper5._squad[0]:
+        return cw_13.gone(cloud_sniper5._squad[0], "cloud_sniper5._squad[0]", false, "")
+    if sq == vexcloud_lowgarden._squad[0]:
+        return cw_14.gone(vexcloud_lowgarden._squad[0], "vexcloud_lowgarden._squad[0]", false, "")
+    if sq == wave_1_back._squad[0]:
+        return cw_15.gone(wave_1_back._squad[0], "wave_1_back._squad[0]", false, "")
+    if sq == wave_1_front._squad[0]:
+        return cw_16.gone(wave_1_front._squad[0], "wave_1_front._squad[0]", false, "")
+    if sq == wave_1_front_1._squad[0]:
+        return cw_17.gone(wave_1_front_1._squad[0], "wave_1_front_1._squad[0]", false, "")
+    if sq == wave_2_front._squad[0]:
+        return cw_18.gone(wave_2_front._squad[0], "wave_2_front._squad[0]", false, "")
+    if sq == wave_2_top._squad[0]:
+        return cw_19.gone(wave_2_top._squad[0], "wave_2_top._squad[0]", false, "")
+    if sq == wave_2_top_1._squad[0]:
+        return cw_20.gone(wave_2_top_1._squad[0], "wave_2_top_1._squad[0]", false, "")
+    if sq == wave_2_harpy1._squad[0]:
+        return cw_21.gone(wave_2_harpy1._squad[0], "wave_2_harpy1._squad[0]", false, "")
+    if sq == wave_2_harpy2._squad[0]:
+        return cw_22.gone(wave_2_harpy2._squad[0], "wave_2_harpy2._squad[0]", false, "")
+    if sq == wave_3_back._squad[0]:
+        return cw_23.gone(wave_3_back._squad[0], "wave_3_back._squad[0]", false, "")
+    if sq == wave_3_harpy1._squad[0]:
+        return cw_24.gone(wave_3_harpy1._squad[0], "wave_3_harpy1._squad[0]", false, "")
+    if sq == wave_3_harpy2._squad[0]:
+        return cw_25.gone(wave_3_harpy2._squad[0], "wave_3_harpy2._squad[0]", false, "")
+    if sq == cloud_hydra_top._squad[0]:
+        return cw_26.gone(cloud_hydra_top._squad[0], "cloud_hydra_top._squad[0]", false, "")
+    if sq == cloud_hydra_left._squad[0]:
+        return cw_27.gone(cloud_hydra_left._squad[0], "cloud_hydra_left._squad[0]", false, "")
+    if sq == cloud_hydra_right._squad[0]:
+        return cw_28.gone(cloud_hydra_right._squad[0], "cloud_hydra_right._squad[0]", false, "")
+    if sq == cloud_hydra_front._squad[0]:
+        return cw_29.gone(cloud_hydra_front._squad[0], "cloud_hydra_front._squad[0]", false, "")
+    if sq == wave_boss._squad[0]:
+        return cw_30.gone(wave_boss._squad[0], "wave_boss._squad[0]", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -85,6 +220,33 @@ script carry_clock():
         held = cw_1.observe(sq_harpy_left, "sq_harpy_left", false, "") or held
         held = cw_2.observe(sq_sniper_right, "sq_sniper_right", false, "") or held
         held = cw_3.observe(sq_sniper_left, "sq_sniper_left", false, "") or held
+        held = cw_4.observe(smp_lower1._squad[0], "smp_lower1._squad[0]", false, "") or held
+        held = cw_5.observe(smp_lower2._squad[0], "smp_lower2._squad[0]", false, "") or held
+        held = cw_6.observe(smp_lower3._squad[0], "smp_lower3._squad[0]", false, "") or held
+        held = cw_7.observe(smp_lower4._squad[0], "smp_lower4._squad[0]", false, "") or held
+        held = cw_8.observe(smp_lower5._squad[0], "smp_lower5._squad[0]", false, "") or held
+        held = cw_9.observe(cloud_sniper1._squad[0], "cloud_sniper1._squad[0]", false, "") or held
+        held = cw_10.observe(cloud_sniper2._squad[0], "cloud_sniper2._squad[0]", false, "") or held
+        held = cw_11.observe(cloud_sniper3._squad[0], "cloud_sniper3._squad[0]", false, "") or held
+        held = cw_12.observe(cloud_sniper4._squad[0], "cloud_sniper4._squad[0]", false, "") or held
+        held = cw_13.observe(cloud_sniper5._squad[0], "cloud_sniper5._squad[0]", false, "") or held
+        held = cw_14.observe(vexcloud_lowgarden._squad[0], "vexcloud_lowgarden._squad[0]", false, "") or held
+        held = cw_15.observe(wave_1_back._squad[0], "wave_1_back._squad[0]", false, "") or held
+        held = cw_16.observe(wave_1_front._squad[0], "wave_1_front._squad[0]", false, "") or held
+        held = cw_17.observe(wave_1_front_1._squad[0], "wave_1_front_1._squad[0]", false, "") or held
+        held = cw_18.observe(wave_2_front._squad[0], "wave_2_front._squad[0]", false, "") or held
+        held = cw_19.observe(wave_2_top._squad[0], "wave_2_top._squad[0]", false, "") or held
+        held = cw_20.observe(wave_2_top_1._squad[0], "wave_2_top_1._squad[0]", false, "") or held
+        held = cw_21.observe(wave_2_harpy1._squad[0], "wave_2_harpy1._squad[0]", false, "") or held
+        held = cw_22.observe(wave_2_harpy2._squad[0], "wave_2_harpy2._squad[0]", false, "") or held
+        held = cw_23.observe(wave_3_back._squad[0], "wave_3_back._squad[0]", false, "") or held
+        held = cw_24.observe(wave_3_harpy1._squad[0], "wave_3_harpy1._squad[0]", false, "") or held
+        held = cw_25.observe(wave_3_harpy2._squad[0], "wave_3_harpy2._squad[0]", false, "") or held
+        held = cw_26.observe(cloud_hydra_top._squad[0], "cloud_hydra_top._squad[0]", false, "") or held
+        held = cw_27.observe(cloud_hydra_left._squad[0], "cloud_hydra_left._squad[0]", false, "") or held
+        held = cw_28.observe(cloud_hydra_right._squad[0], "cloud_hydra_right._squad[0]", false, "") or held
+        held = cw_29.observe(cloud_hydra_front._squad[0], "cloud_hydra_front._squad[0]", false, "") or held
+        held = cw_30.observe(wave_boss._squad[0], "wave_boss._squad[0]", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -151,7 +313,7 @@ def wave(squads):
         carry_mark(sq)
         sq.place()
     sleep(8)
-    sleep_until_timeout(group_dead(squads), 90)  # open value: ours
+    sleep_until_timeout(group_dead(squads), 90)  # pacing, ours: it only brings the next wave
 
 def begin_lower():
     sc_lower.wake()
@@ -192,6 +354,7 @@ script sc_lower():
     wave([cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0]])
     wave_boss.arm()
     wave([wave_boss._squad[0]])
+    sleep_until(group_dead([smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0], wave_boss._squad[0]]))
     lower_done = true
 
 def lower_cleared():

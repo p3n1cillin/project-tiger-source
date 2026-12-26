@@ -30,13 +30,15 @@ def arm():
     _squad[0].set_objective(_objective)
 `;
 
-// a wave: placed, then waited on for at most 90 s (ours); the client may never report a squad of this kind
+// A wave: placed, then the next comes when it is down or after 90 s (pacing, ours). A sequence ends on finish(), the shared wait on every
+// squad of it (carry.mjs): no clock ends the fight.
 const WAVE_DEF = `def wave(squads):
     for sq in squads:
         sq.place()
     sleep(8)
-    sleep_until_timeout(group_dead(squads), 90)  # open value: ours`;
+    sleep_until_timeout(group_dead(squads), 90)  # pacing, ours: it only brings the next wave`;
 
+const finish = (groups) => `sleep_until(group_dead([${groups.flat().map((n) => `${n}._squad[0]`).join(", ")}]))`;
 const waves = (...names) => `${names.map((n) => `${n}.arm()\n    `).join("")}wave([${names.map((n) => `${n}._squad[0]`).join(", ")}])`;
 const classes = (...names) => names.map((n) => `${WAVE} ${n}`);
 const nn = (stem, ...n) => n.map((x) => `${stem}${x}`);
@@ -169,6 +171,7 @@ def begin_lower():
 script sc_lower():
     ${e.F("sq_harpy_right", "sq_harpy_left", "sq_sniper_right", "sq_sniper_left")}
     ${LOWER_WAVES.map((g) => waves(...g)).join("\n    ")}
+    ${finish(LOWER_WAVES)}
     lower_done = true
 
 def lower_cleared():
@@ -207,6 +210,7 @@ def begin_waves():
 
 script sc_waves():
     ${upper.join("\n    ")}
+    ${finish(UPPER_WAVES)}
     waves_done = true
 
 def waves_cleared():

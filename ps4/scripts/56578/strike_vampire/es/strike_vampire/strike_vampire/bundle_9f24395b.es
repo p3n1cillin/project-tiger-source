@@ -6,7 +6,7 @@
 # The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The
 # eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door)
 # is made with the eye and, as in the recording of the original, never ordered. The boss starts at
-# its volume or after 120 s (ours), and the boss room's teleport of players
+# its volume or after 180 s (ours), and the boss room's teleport of players
 # (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it
 # is not known. The order and which squad belongs to which phase are ours. Not written: the bubble
 # shield, the anti-cheese objects and the tank's teleport.
@@ -361,59 +361,59 @@ def squad_gone(sq):
     if sq == sq_chase_vandals:
         return cw_36.gone(sq_chase_vandals, "sq_chase_vandals", false, "")
     if sq == sq_boss_left_capt:
-        return cw_37.gone(sq_boss_left_capt, "sq_boss_left_capt", true, "in the last fight of this world, before its end")
+        return cw_37.gone(sq_boss_left_capt, "sq_boss_left_capt", false, "")
     if sq == sq_boss_right_vandal[0]:
-        return cw_38.gone(sq_boss_right_vandal[0], "sq_boss_right_vandal[0]", true, "in the last fight of this world, before its end")
+        return cw_38.gone(sq_boss_right_vandal[0], "sq_boss_right_vandal[0]", false, "")
     if sq == sq_boss_right_vandal[1]:
-        return cw_39.gone(sq_boss_right_vandal[1], "sq_boss_right_vandal[1]", true, "in the last fight of this world, before its end")
+        return cw_39.gone(sq_boss_right_vandal[1], "sq_boss_right_vandal[1]", false, "")
     if sq == sq_boss_right_shank[0]:
-        return cw_40.gone(sq_boss_right_shank[0], "sq_boss_right_shank[0]", true, "in the last fight of this world, before its end")
+        return cw_40.gone(sq_boss_right_shank[0], "sq_boss_right_shank[0]", false, "")
     if sq == sq_boss_right_shank[1]:
-        return cw_41.gone(sq_boss_right_shank[1], "sq_boss_right_shank[1]", true, "in the last fight of this world, before its end")
+        return cw_41.gone(sq_boss_right_shank[1], "sq_boss_right_shank[1]", false, "")
     if sq == sq_boss_right_shank[2]:
-        return cw_42.gone(sq_boss_right_shank[2], "sq_boss_right_shank[2]", true, "in the last fight of this world, before its end")
+        return cw_42.gone(sq_boss_right_shank[2], "sq_boss_right_shank[2]", false, "")
     if sq == sq_boss_right_shank[3]:
-        return cw_43.gone(sq_boss_right_shank[3], "sq_boss_right_shank[3]", true, "in the last fight of this world, before its end")
+        return cw_43.gone(sq_boss_right_shank[3], "sq_boss_right_shank[3]", false, "")
     if sq == sq_boss_right_shank[4]:
-        return cw_44.gone(sq_boss_right_shank[4], "sq_boss_right_shank[4]", true, "in the last fight of this world, before its end")
+        return cw_44.gone(sq_boss_right_shank[4], "sq_boss_right_shank[4]", false, "")
     if sq == sq_boss_right_capt[0]:
-        return cw_45.gone(sq_boss_right_capt[0], "sq_boss_right_capt[0]", true, "in the last fight of this world, before its end")
+        return cw_45.gone(sq_boss_right_capt[0], "sq_boss_right_capt[0]", false, "")
     if sq == sq_boss_right_capt[1]:
-        return cw_46.gone(sq_boss_right_capt[1], "sq_boss_right_capt[1]", true, "in the last fight of this world, before its end")
+        return cw_46.gone(sq_boss_right_capt[1], "sq_boss_right_capt[1]", false, "")
     if sq == sq_boss_left_dreg[0]:
-        return cw_47.gone(sq_boss_left_dreg[0], "sq_boss_left_dreg[0]", true, "in the last fight of this world, before its end")
+        return cw_47.gone(sq_boss_left_dreg[0], "sq_boss_left_dreg[0]", false, "")
     if sq == sq_boss_left_dreg[1]:
-        return cw_48.gone(sq_boss_left_dreg[1], "sq_boss_left_dreg[1]", true, "in the last fight of this world, before its end")
+        return cw_48.gone(sq_boss_left_dreg[1], "sq_boss_left_dreg[1]", false, "")
     if sq == sq_boss_left_dreg[2]:
-        return cw_49.gone(sq_boss_left_dreg[2], "sq_boss_left_dreg[2]", true, "in the last fight of this world, before its end")
+        return cw_49.gone(sq_boss_left_dreg[2], "sq_boss_left_dreg[2]", false, "")
     if sq == sq_boss_left_dreg[3]:
-        return cw_50.gone(sq_boss_left_dreg[3], "sq_boss_left_dreg[3]", true, "in the last fight of this world, before its end")
+        return cw_50.gone(sq_boss_left_dreg[3], "sq_boss_left_dreg[3]", false, "")
     if sq == sq_boss_left_sniper[0]:
-        return cw_51.gone(sq_boss_left_sniper[0], "sq_boss_left_sniper[0]", true, "in the last fight of this world, before its end")
+        return cw_51.gone(sq_boss_left_sniper[0], "sq_boss_left_sniper[0]", false, "")
     if sq == sq_boss_left_sniper[1]:
-        return cw_52.gone(sq_boss_left_sniper[1], "sq_boss_left_sniper[1]", true, "in the last fight of this world, before its end")
+        return cw_52.gone(sq_boss_left_sniper[1], "sq_boss_left_sniper[1]", false, "")
     if sq == sq_boss_left_sniper[2]:
-        return cw_53.gone(sq_boss_left_sniper[2], "sq_boss_left_sniper[2]", true, "in the last fight of this world, before its end")
+        return cw_53.gone(sq_boss_left_sniper[2], "sq_boss_left_sniper[2]", false, "")
     if sq == sq_boss_left_sniper[3]:
-        return cw_54.gone(sq_boss_left_sniper[3], "sq_boss_left_sniper[3]", true, "in the last fight of this world, before its end")
+        return cw_54.gone(sq_boss_left_sniper[3], "sq_boss_left_sniper[3]", false, "")
     if sq == sq_boss_left_sniper[4]:
-        return cw_55.gone(sq_boss_left_sniper[4], "sq_boss_left_sniper[4]", true, "in the last fight of this world, before its end")
+        return cw_55.gone(sq_boss_left_sniper[4], "sq_boss_left_sniper[4]", false, "")
     if sq == sq_boss_left_sniper[5]:
-        return cw_56.gone(sq_boss_left_sniper[5], "sq_boss_left_sniper[5]", true, "in the last fight of this world, before its end")
+        return cw_56.gone(sq_boss_left_sniper[5], "sq_boss_left_sniper[5]", false, "")
     if sq == sq_boss_left_sniper[6]:
-        return cw_57.gone(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", true, "in the last fight of this world, before its end")
+        return cw_57.gone(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", false, "")
     if sq == sq_boss_left_maj_shank[0]:
-        return cw_58.gone(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", true, "in the last fight of this world, before its end")
+        return cw_58.gone(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", false, "")
     if sq == sq_boss_left_maj_shank[1]:
-        return cw_59.gone(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", true, "in the last fight of this world, before its end")
+        return cw_59.gone(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", false, "")
     if sq == sq_end_dregs[0]:
-        return cw_60.gone(sq_end_dregs[0], "sq_end_dregs[0]", false, "")
+        return cw_60.gone(sq_end_dregs[0], "sq_end_dregs[0]", true, "in the last fight of this world, before its end")
     if sq == sq_end_dregs[1]:
-        return cw_61.gone(sq_end_dregs[1], "sq_end_dregs[1]", false, "")
+        return cw_61.gone(sq_end_dregs[1], "sq_end_dregs[1]", true, "in the last fight of this world, before its end")
     if sq == sq_end_dregs[2]:
-        return cw_62.gone(sq_end_dregs[2], "sq_end_dregs[2]", false, "")
+        return cw_62.gone(sq_end_dregs[2], "sq_end_dregs[2]", true, "in the last fight of this world, before its end")
     if sq == sq_end_dregs[3]:
-        return cw_63.gone(sq_end_dregs[3], "sq_end_dregs[3]", false, "")
+        return cw_63.gone(sq_end_dregs[3], "sq_end_dregs[3]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -459,33 +459,33 @@ script carry_clock():
         held = cw_34.observe(sq_chase_shanks, "sq_chase_shanks", false, "") or held
         held = cw_35.observe(sq_chase_dregs, "sq_chase_dregs", false, "") or held
         held = cw_36.observe(sq_chase_vandals, "sq_chase_vandals", false, "") or held
-        held = cw_37.observe(sq_boss_left_capt, "sq_boss_left_capt", true, "in the last fight of this world, before its end") or held
-        held = cw_38.observe(sq_boss_right_vandal[0], "sq_boss_right_vandal[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_39.observe(sq_boss_right_vandal[1], "sq_boss_right_vandal[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_40.observe(sq_boss_right_shank[0], "sq_boss_right_shank[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_41.observe(sq_boss_right_shank[1], "sq_boss_right_shank[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_42.observe(sq_boss_right_shank[2], "sq_boss_right_shank[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_43.observe(sq_boss_right_shank[3], "sq_boss_right_shank[3]", true, "in the last fight of this world, before its end") or held
-        held = cw_44.observe(sq_boss_right_shank[4], "sq_boss_right_shank[4]", true, "in the last fight of this world, before its end") or held
-        held = cw_45.observe(sq_boss_right_capt[0], "sq_boss_right_capt[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_46.observe(sq_boss_right_capt[1], "sq_boss_right_capt[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_47.observe(sq_boss_left_dreg[0], "sq_boss_left_dreg[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_48.observe(sq_boss_left_dreg[1], "sq_boss_left_dreg[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_49.observe(sq_boss_left_dreg[2], "sq_boss_left_dreg[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_50.observe(sq_boss_left_dreg[3], "sq_boss_left_dreg[3]", true, "in the last fight of this world, before its end") or held
-        held = cw_51.observe(sq_boss_left_sniper[0], "sq_boss_left_sniper[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_52.observe(sq_boss_left_sniper[1], "sq_boss_left_sniper[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_53.observe(sq_boss_left_sniper[2], "sq_boss_left_sniper[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_54.observe(sq_boss_left_sniper[3], "sq_boss_left_sniper[3]", true, "in the last fight of this world, before its end") or held
-        held = cw_55.observe(sq_boss_left_sniper[4], "sq_boss_left_sniper[4]", true, "in the last fight of this world, before its end") or held
-        held = cw_56.observe(sq_boss_left_sniper[5], "sq_boss_left_sniper[5]", true, "in the last fight of this world, before its end") or held
-        held = cw_57.observe(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", true, "in the last fight of this world, before its end") or held
-        held = cw_58.observe(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_59.observe(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_60.observe(sq_end_dregs[0], "sq_end_dregs[0]", false, "") or held
-        held = cw_61.observe(sq_end_dregs[1], "sq_end_dregs[1]", false, "") or held
-        held = cw_62.observe(sq_end_dregs[2], "sq_end_dregs[2]", false, "") or held
-        held = cw_63.observe(sq_end_dregs[3], "sq_end_dregs[3]", false, "") or held
+        held = cw_37.observe(sq_boss_left_capt, "sq_boss_left_capt", false, "") or held
+        held = cw_38.observe(sq_boss_right_vandal[0], "sq_boss_right_vandal[0]", false, "") or held
+        held = cw_39.observe(sq_boss_right_vandal[1], "sq_boss_right_vandal[1]", false, "") or held
+        held = cw_40.observe(sq_boss_right_shank[0], "sq_boss_right_shank[0]", false, "") or held
+        held = cw_41.observe(sq_boss_right_shank[1], "sq_boss_right_shank[1]", false, "") or held
+        held = cw_42.observe(sq_boss_right_shank[2], "sq_boss_right_shank[2]", false, "") or held
+        held = cw_43.observe(sq_boss_right_shank[3], "sq_boss_right_shank[3]", false, "") or held
+        held = cw_44.observe(sq_boss_right_shank[4], "sq_boss_right_shank[4]", false, "") or held
+        held = cw_45.observe(sq_boss_right_capt[0], "sq_boss_right_capt[0]", false, "") or held
+        held = cw_46.observe(sq_boss_right_capt[1], "sq_boss_right_capt[1]", false, "") or held
+        held = cw_47.observe(sq_boss_left_dreg[0], "sq_boss_left_dreg[0]", false, "") or held
+        held = cw_48.observe(sq_boss_left_dreg[1], "sq_boss_left_dreg[1]", false, "") or held
+        held = cw_49.observe(sq_boss_left_dreg[2], "sq_boss_left_dreg[2]", false, "") or held
+        held = cw_50.observe(sq_boss_left_dreg[3], "sq_boss_left_dreg[3]", false, "") or held
+        held = cw_51.observe(sq_boss_left_sniper[0], "sq_boss_left_sniper[0]", false, "") or held
+        held = cw_52.observe(sq_boss_left_sniper[1], "sq_boss_left_sniper[1]", false, "") or held
+        held = cw_53.observe(sq_boss_left_sniper[2], "sq_boss_left_sniper[2]", false, "") or held
+        held = cw_54.observe(sq_boss_left_sniper[3], "sq_boss_left_sniper[3]", false, "") or held
+        held = cw_55.observe(sq_boss_left_sniper[4], "sq_boss_left_sniper[4]", false, "") or held
+        held = cw_56.observe(sq_boss_left_sniper[5], "sq_boss_left_sniper[5]", false, "") or held
+        held = cw_57.observe(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", false, "") or held
+        held = cw_58.observe(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", false, "") or held
+        held = cw_59.observe(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", false, "") or held
+        held = cw_60.observe(sq_end_dregs[0], "sq_end_dregs[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_61.observe(sq_end_dregs[1], "sq_end_dregs[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_62.observe(sq_end_dregs[2], "sq_end_dregs[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_63.observe(sq_end_dregs[3], "sq_end_dregs[3]", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
@@ -603,10 +603,10 @@ def chase_cleared():
 def begin_boss():
     sc_boss.wake()
 
-# the escorts and the boss's tank, then the final boss; the escorts left are given 60 s (ours)
+# the escorts and the boss's tank, then the final boss; then the escorts left
 script sc_boss():
     pt_boss_trigger.reset()
-    sleep_until_timeout(pt_boss_trigger.is_triggered(), 120)  # open value: ours
+    sleep_until_timeout(pt_boss_trigger.is_triggered(), 180)  # ours: the arrival safety net
     for teleport in teleport_players_boss:
         teleport.create()
     ho_teleport_boss.set_filter(of_teleport_boss)
@@ -614,7 +614,7 @@ script sc_boss():
     wait_fall(sq_boss_tank__boss)
     place_squads([sq_boss_final], [])
     wait_fall(sq_boss_final__boss)
-    sleep_until_timeout(squads_dead([sq_boss_left_capt], [sq_boss_right_vandal, sq_boss_right_shank, sq_boss_right_capt, sq_boss_left_dreg, sq_boss_left_sniper, sq_boss_left_maj_shank]), 60)  # open value: ours
+    sleep_until(squads_dead([sq_boss_left_capt], [sq_boss_right_vandal, sq_boss_right_shank, sq_boss_right_capt, sq_boss_left_dreg, sq_boss_left_sniper, sq_boss_left_maj_shank]))
     boss_done = true
 
 def boss_cleared():

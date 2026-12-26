@@ -177,7 +177,7 @@ script run_upper():
       ["tasks", ["sq_hive_upper_front02", "0xA422EB12"], ["sq_hive_upper_front03", "0x355B0386"], ["sq_hive_upper_back01", "0x8E05866A"]],
       ["place", "sq_hive_upper_front01", "sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01"],
       ["raw", "lane_upper_rush.wake()"],
-      ["raw", `sleep_until_timeout(${e.D(/^sq_hive_upper_front0[1-3]$/)}, 90)  # ours: one stuck enemy must not stop the mission`],
+      ["raw", `sleep_until_timeout(${e.D(/^sq_hive_upper_front0[1-3]$/)}, 90)  # pacing, ours: it only brings the next wave (a stuck enemy does not stop it)`],
       ["bring", ["sq_hive_upper_wizard01", "0x8F0587D6"], ["sq_hive_upper_rush02", "0x8F0587DA"], ["sq_hive_upper_back02", "0x537FECCB"]],
       1.2, ["tasks", ["sq_hive_upper_wizard01", "0x8F0587D9"]],
     ])}
