@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
-"""What an item can be made of: the game's own guns and armour with their models and colours, and every perk of the game.
+"""What an item can be made of: the game's own guns, armour, sparrows and shaders with their models and colours, and every perk of the game.
 
 The perks come out of the player's own copy of the game: each named step of each talent grid, with the perk numbers and
 ability options that stand in it (read by tools/item_manager/rebuild_perks.py, the reader the servers' own code is checked
@@ -17,15 +17,19 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEAPON_SLOTS = {6: 'Primary', 7: 'Special', 8: 'Heavy'}
 ARMOUR_SLOTS = {1: 'Helmet', 2: 'Arms', 3: 'Chest', 4: 'Legs', 5: 'Class item'}
+SPARROW_SLOT = 10
 SHADER_SLOT = 13
-OWN_PERKS = {0, 11, 16} | set(ARMOUR_SLOTS)  # worn things whose perks count for the Guardian: with subclass, Ghost, artifact
+MADE_SLOTS = {*WEAPON_SLOTS, *ARMOUR_SLOTS, SPARROW_SLOT, SHADER_SLOT}
+# Worn things whose perks count for the Guardian: with subclass, sparrow, Ghost, artifact.
+OWN_PERKS = {0, SPARROW_SLOT, 11, 16} | set(ARMOUR_SLOTS)
 CLASSES = ('Titan', 'Hunter', 'Warlock')
-NO_MODEL = 0xFFFF
+NO_MODEL = NO_OBJECT = 0xFFFF
 # A shader names colours for the channels of armour; a gun has two channels of its own. Ours: its first two go there.
 SHADER_TO_GUN = {0: 5, 1: 6}
+SHADER_TO_SPARROW = {0: 14}  # and a sparrow has one
 # The two stats that follow from the item's level.
 LEVEL_STATS = {0, 11}
-KEPT = 2  # raise it when the shape of the kept list changes
+KEPT = 3  # raise it when the shape of the kept list changes
 
 
 def app_root():
@@ -70,18 +74,19 @@ def stat_names(im):
 
 
 def gear(im, items):
-    """{content: {...}}: every gun, armour piece and shader with a name, its slot, models, colours and stats."""
+    """{content: {...}}: every gun, armour piece, sparrow and shader with a name, its slot, models, colours and stats.
+    A sparrow's "object" is its body and the way it drives in one."""
     folder = os.path.join(im.REPO, 'ps4', 'fixtures', '56578', 'items')
     out = {}
     for r in rows(folder, 'item-art-arrangement.tsv'):
         content, cls, model, slot = int(r[0]), int(r[3]), int(r[4]), int(r[5])
         item = items.get(content)
-        if not item or not item.get('name') or not (slot in WEAPON_SLOTS or slot in ARMOUR_SLOTS or slot == SHADER_SLOT):
+        if not item or not item.get('name') or slot not in MADE_SLOTS:
             continue
         g = out.setdefault(content, {
             'content': content, 'hash': item['hash'], 'name': item['name'], 'type': item.get('type') or '', 'rarity': item.get('rarity') or '',
             'cls': item.get('cls') or 'Any', 'icon': item.get('icon_file') or '', 'slot': slot, 'models': [NO_MODEL] * 3,
-            'givable': bool(item.get('givable')), 'dyes': [], 'locked': [], 'stats': []})
+            'object': int(r[8]) if slot == SPARROW_SLOT else NO_OBJECT, 'givable': bool(item.get('givable')), 'dyes': [], 'locked': [], 'stats': []})
         if cls < 3:
             g['models'][cls] = model
     for name, key in (('item-default-dyes.tsv', 'dyes'), ('item-locked-dyes.tsv', 'locked'), ('weapon-base-stats.tsv', 'stats')):
@@ -167,7 +172,7 @@ def cache_grids(im, tags, say):
 
 
 def build_perks(im, items, say):
-    """Every perk of guns, armour and subclasses: [{id, where, name, about, icon, perks, options, types, items, exotic, classes}]."""
+    """Every perk of guns, armour, sparrows and subclasses: [{id, where, name, about, icon, perks, options, types, items, exotic, classes}]."""
     os.environ.update(D1_ORACLE=im._oracle_path(), D1_EBOOT=im._plain_eboot(), D1_PKGDIR=im.PKGDIR, D1_STAGING=im.STAGING)
     import rebuild_perks as rp
     tg = rp.load_talent_grid()

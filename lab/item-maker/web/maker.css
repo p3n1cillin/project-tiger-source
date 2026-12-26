@@ -39,6 +39,7 @@ small { color: var(--soft); }
 .stat { display: grid; grid-template-columns: 150px 1fr 70px; gap: 12px; align-items: center; margin-bottom: 5px; }
 .stat input { padding: 3px 6px; accent-color: var(--main); }
 .stat.changed span { color: var(--main); }
+#vehicle { width: 100%; }
 dialog { background: var(--back); color: var(--text); border: 1px solid var(--line); border-radius: 8px; width: min(760px, 94vw); height: min(720px, 90vh); }
 dialog[open] { display: flex; flex-direction: column; }
 dialog::backdrop { background: #0009; }

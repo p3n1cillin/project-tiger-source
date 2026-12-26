@@ -33,7 +33,7 @@ Type `/g `, `/f ` or `/w name ` to switch to global, fireteam or a whisper; `/r 
 
 ### Item maker
 
-Your own guns and armor, put together from what the game has ([lab/item-maker](../lab/item-maker/README.md)). It is not on the
+Your own guns, armor, sparrows and shaders, put together from what the game has ([lab/item-maker](../lab/item-maker/README.md)). It is not on the
 F10 page: it is switched on its own page (**Your items in the game**, off until you switch it on), opened with **Item maker**
 in the item manager. **This PC** only.
 

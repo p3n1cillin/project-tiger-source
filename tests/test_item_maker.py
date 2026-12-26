@@ -26,9 +26,9 @@ import making  # noqa: E402
 NONE = catalogue.NO_MODEL
 
 
-def piece(content, name, slot, kind, models, dyes=(), locked=(), stats=()):
+def piece(content, name, slot, kind, models, dyes=(), locked=(), stats=(), ride=NONE):
     return {'content': content, 'hash': f'0x{content:08x}', 'name': name, 'type': kind, 'rarity': 'Legendary', 'cls': 'Any', 'icon': '', 'slot': slot,
-            'models': list(models), 'givable': True, 'dyes': list(dyes), 'locked': list(locked), 'stats': list(stats)}
+            'models': list(models), 'object': ride, 'givable': True, 'dyes': list(dyes), 'locked': list(locked), 'stats': list(stats)}
 
 
 GEAR = {g['content']: g for g in (
@@ -38,7 +38,11 @@ GEAR = {g['content']: g for g in (
     piece(4, 'Hunter Helm', 1, 'Helmet', [NONE, 13, NONE], [(0, 1), (1, 2), (2, 3)], locked=[(2, 3)]),
     piece(5, 'Titan Helm', 1, 'Helmet', [14, NONE, NONE], [(0, 4), (1, 5), (2, 6)]),
     piece(6, 'Another Hunter Helm', 1, 'Helmet', [NONE, 15, NONE], [(0, 7), (1, 8), (2, 9)]),
-    piece(7, 'A Shader', 13, 'Armor Shader', [NONE] * 3, [(0, 70), (1, 71), (2, 72)]))}
+    piece(7, 'A Shader', 13, 'Armor Shader', [NONE] * 3, [(0, 70), (1, 71), (2, 72)]),
+    piece(8, 'Another Shader', 13, 'Armor Shader', [NONE] * 3, [(0, 80), (2, 82), (1, 81)]),
+    piece(20, 'Slow Sparrow', 10, 'Vehicle', [NONE] * 3, [(14, 200)], stats=[(9, 132)], ride=41),
+    piece(21, 'Fast Sparrow', 10, 'Vehicle', [NONE] * 3, [(14, 210)], stats=[(9, 160)], ride=207),
+    piece(22, 'No Sparrow', 10, 'Vehicle', [NONE] * 3, [(14, 220)]))}
 PERKS = {p['id']: p for p in (
     {'id': 'wolf', 'where': 'gun', 'name': 'Wolfpack', 'perks': [436], 'options': []},
     {'id': 'jump', 'where': 'worn', 'name': 'Jump', 'perks': [104], 'options': [[11, 255]]},
@@ -67,8 +71,26 @@ class Making(unittest.TestCase):
         self.assertEqual(made(base=4, colours=7)['dyes'], [[0, 70], [1, 71]])
         self.assertEqual(made(base=1, colours=7)['dyes'], [[5, 70], [6, 71]])
 
+    def test_a_sparrow_becomes_another_one(self):
+        got = made(base=20, look=21, perks=['jump'])
+        self.assertEqual({k: v for k, v in got.items() if k != 'maker'}, {'object': 207, 'dyes': [[14, 210]], 'character_perks': [104], 'options': [[11, 255]]})
+        self.assertEqual(made(base=20, look=21, colours=20)['dyes'], [[14, 200]])
+        self.assertEqual(made(base=20, colours=7)['dyes'], [[14, 70]])
+        self.assertNotIn('object', made(base=20, colours=21))
+
+    def test_a_shader_is_mixed_color_by_color(self):
+        got = made(base=7, parts={'2': [8, 0], '0': [4, 1], '1': [7, 1]}, name='Mine')
+        self.assertEqual(got, {'dyes': [[0, 2], [2, 80]], 'maker': {'base': 7, 'parts': {'2': [8, 0], '0': [4, 1], '1': [7, 1]}, 'name': 'Mine'}}, 'its own colour needs no entry')
+        self.assertNotIn('dyes', made(base=7))
+        text = json.dumps(making.share(GEAR, PERKS, got))
+        self.assertEqual(making.compile_item(GEAR, PERKS, MOST, making.unshare(GEAR, text), HUNTER), got)
+
     def test_what_does_not_fit_is_refused(self):
-        for pick, says in (({'base': 1, 'look': 3}, 'look'), ({'base': 4, 'look': 5}, 'look'), ({'base': 1, 'colours': 4}, 'colours'), ({'base': 7}, 'cannot'),
+        for pick, says in (({'base': 1, 'look': 3}, 'look'), ({'base': 4, 'look': 5}, 'look'), ({'base': 1, 'colours': 4}, 'colours'), ({'base': 7, 'look': 8}, 'shader'), ({'base': 20, 'look': 1}, 'look'),
+                           ({'base': 20, 'look': 22}, 'look'), ({'base': 20, 'colours': 1}, 'colours'), ({'base': 20, 'colours': 4}, 'colours'),
+                           ({'base': 1, 'colours': 20}, 'colours'), ({'base': 20, 'perks': ['wolf']}, 'sparrow'), ({'base': 20, 'stats': {'9': 160}}, 'stat'),
+                           ({'base': 7, 'perks': ['jump']}, 'shader'), ({'base': 1, 'parts': {'0': [7, 0]}}, 'only a shader'),
+                           ({'base': 7, 'parts': {'5': [8, 0]}}, 'color'), ({'base': 7, 'parts': {'0': [8, 5]}}, 'color'), ({'base': 7, 'parts': {'0': [1, 5]}}, 'color'),
                            ({'base': 99}, 'cannot'), ({'base': 4, 'perks': ['wolf']}, 'armour'), ({'base': 1, 'perks': ['none']}, 'not in your game'),
                            ({'base': 1, 'perks': ['big', 'big']}, 'too many'), ({'base': 1, 'stats': {'14': 91}}, '0 to 90'), ({'base': 1, 'stats': {'11': 5}}, 'stat'),
                            ({'base': 4, 'stats': {'14': 1}}, 'stat')):
@@ -115,6 +137,10 @@ class Catalogue(unittest.TestCase):
         self.assertGreater(len(guns), 500)
         self.assertTrue(all([ch for ch, _ in g['dyes']] == list(catalogue.SHADER_TO_GUN.values()) for g in guns), 'every gun has the two channels a shader goes to')
         self.assertTrue(any(g['slot'] == catalogue.SHADER_SLOT for g in gear.values()))
+        sparrows = [g for g in gear.values() if g['slot'] == catalogue.SPARROW_SLOT]
+        self.assertTrue(sparrows and all([ch for ch, _ in g['dyes']] == list(catalogue.SHADER_TO_SPARROW.values()) for g in sparrows))
+        self.assertTrue(all(0 < g['object'] < catalogue.NO_OBJECT for g in sparrows), 'every sparrow has an object; 0 would be a Ghost')
+        self.assertTrue(all(g['object'] == catalogue.NO_OBJECT for g in gear.values() if g['slot'] != catalogue.SPARROW_SLOT))
         most = catalogue.limits(gear.values())
         self.assertFalse(catalogue.LEVEL_STATS & set(most))
         self.assertTrue(all(0 < v <= 255 for v in most.values()), most)

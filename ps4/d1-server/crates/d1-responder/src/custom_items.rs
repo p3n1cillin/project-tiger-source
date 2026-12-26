@@ -6,13 +6,15 @@
 //!
 //! The file says, for single items by their instance id, what the two loadout objects (the peer view `0x808017FD` and the
 //! character object) say differently from what the item's own definition gives: the model, the colours, more perks, other
-//! numbers in the weapon's stat table, more options for an ability. All of it lies in fields the server fills for every item
-//! anyway, so the client is told nothing it does not know: a perk is one of the game's own perk numbers, a model one of its
-//! art arrangements. The item itself (its element, its talent grid, what its page shows) stays as it is.
+//! numbers in the weapon's stat table, more options for an ability, and which of the game's sparrows a sparrow is. A shader's
+//! colours go on through the armour it is worn over (`player_store::dye_armour_with_shader`). All of it lies in fields the
+//! server fills for every item anyway, so the client is told nothing it does not know: a perk is one of the game's own perk
+//! numbers, a model one of its art arrangements. The item itself (its element, its talent grid, what its page shows) stays as it is.
 //!
 //! ```json
 //! {"on": true, "items": {"0xd10000000001003a": {"model": 1229, "dyes": [[5, 310], [6, 311]], "perks": [436, 436], "stats": {"4": 100},
-//!            "character_perks": [104], "options": [[1234567, 3]]}}}
+//!            "character_perks": [104], "options": [[1234567, 3]]},
+//!                        "0xd10000000001003b": {"object": 207, "dyes": [[14, 3956]]}}}
 //! ```
 //!
 //! The file is read again when it changes. One that does not read is reported and nothing in it counts.
@@ -47,6 +49,8 @@ const ENTRY_BYTES: usize = 64;
 pub struct Custom {
     /// The art arrangement (the 3D model), entry `+0x0C`.
     pub model: Option<u16>,
+    /// A sparrow's object record, entry `+0x0A`: its body and the way it drives.
+    pub object: Option<u16>,
     /// `(channel, dye)`: replaces the item's own dye of that channel, or is added.
     pub dyes: Vec<(u8, u16)>,
     /// Perks that count while this weapon is the one in hand. The same one twice stands there twice.
@@ -97,11 +101,10 @@ fn parse_item(v: &Value) -> anyhow::Result<Custom> {
         }
     }
     let perk = |x: &Value| number::<u16>(x).filter(|p| *p != NO_PERK);
+    let one = |key: &str| v.get(key).filter(|m| !m.is_null()).map(|m| number(m).ok_or_else(|| anyhow::anyhow!("{key}: {m} is not one"))).transpose();
     Ok(Custom {
-        model: match v.get("model").filter(|m| !m.is_null()) {
-            Some(m) => Some(number(m).ok_or_else(|| anyhow::anyhow!("model: {m} is not one"))?),
-            None => None,
-        },
+        model: one("model")?,
+        object: one("object")?,
         dyes: list(v, "dyes", 6, pair)?,
         perks: list(v, "perks", WEAPON_PERKS, perk)?,
         character_perks: list(v, "character_perks", CHARACTER_PERKS, perk)?,
@@ -140,6 +143,11 @@ fn file(knob: Option<&str>, store: impl Fn() -> Option<PathBuf>) -> Option<PathB
         Some("1") => store().map(|d| d.join("custom-items.json")),
         Some(path) => Some(PathBuf::from(path)),
     }
+}
+
+/// Whether `D1_CUSTOM_ITEMS` names a file at all.
+pub fn in_use() -> bool {
+    file(std::env::var("D1_CUSTOM_ITEMS").ok().as_deref(), || Some(PathBuf::new())).is_some()
 }
 
 /// The items of `D1_CUSTOM_ITEMS` as the file has them now; none when it is not set.
@@ -217,6 +225,10 @@ pub fn apply(items: &BTreeMap<u64, Custom>, obj: &mut [u8], places: Places, fres
         let entry = &mut obj[at..at + ENTRY_BYTES];
         if let Some(m) = c.model {
             entry[0x0C..0x0E].copy_from_slice(&m.to_le_bytes());
+        }
+        // Only on the sparrow's own place, and only an object some sparrow of the game has.
+        if let Some(o) = c.object.filter(|o| index == crate::player_store::VEHICLE_ENTRY && crate::player_store::is_vehicle_object(*o)) {
+            entry[0x0A..0x0C].copy_from_slice(&o.to_le_bytes());
         }
         if !c.dyes.is_empty() {
             write_dyes(entry, &c.dyes);
@@ -318,6 +330,37 @@ mod tests {
     }
 
     #[test]
+    fn a_sparrow_rides_like_another_and_nothing_else_does() {
+        let sparrow = crate::player_store::VEHICLE_ENTRY;
+        for p in [PEER, CHARACTER] {
+            let at = p.equipment + 64 * sparrow;
+            let ride = |object: u16, instance: &str| {
+                let mut o = object_with_sparrow(p);
+                let text = format!(r#"{{"on": true, "items": {{"{instance}": {{"object": {object}, "dyes": [[14, 9]], "character_perks": [55]}}}}}}"#);
+                apply(&parse(&text).unwrap(), &mut o, p, true);
+                o
+            };
+            let o = ride(53, "0x30");
+            assert_eq!((u16_at(&o, at + 8), u16_at(&o, at + 10), u16_at(&o, at + 12)), (2011, 53, 0xFFFF));
+            assert_eq!((o[at + 0x28], u16_at(&o, at + 0x2A), o[at + 0x2C]), (14, 9, 0xFF));
+            assert_eq!(perks(&o, CHARACTER_PERKS_AT + p.shift, 32), [7, 55]);
+            for no_vehicle in [0, 1, 0xFFFF] {
+                assert_eq!(u16_at(&ride(no_vehicle, "0x30"), at + 10), 52, "{no_vehicle}: its own stays");
+            }
+            let gun = ride(53, "0x10");
+            assert_eq!(u16_at(&gun, p.equipment + 64 * 7 + 10), 2, "a gun keeps its object");
+        }
+    }
+
+    fn object_with_sparrow(p: Places) -> Vec<u8> {
+        let mut o = object(p);
+        let at = p.equipment + 64 * crate::player_store::VEHICLE_ENTRY;
+        crate::player_store::write_equipment_entry(&mut o[at..at + 64], 0x30, 2011, 52, 0xFFFF);
+        crate::player_store::write_entry_dyes(&mut o[at..at + 64], &[(14, 3956)]);
+        o
+    }
+
+    #[test]
     fn perks_are_added_to_new_tables_only() {
         let items = parse(FILE).unwrap();
         let mut o = object(PEER);
@@ -357,6 +400,7 @@ mod tests {
             (r#"{"items": {"0x1": {"perks": [70000]}}}"#, "perks"),
             (r#"{"items": {"0x1": {"perks": [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1]}}}"#, "16 is the most"),
             (r#"{"items": {"0x1": {"dyes": [[5]]}}}"#, "dyes"),
+            (r#"{"items": {"0x1": {"object": 70000}}}"#, "object"),
             (r#"{"items": {"0x1": {"stats": {"255": 1}}}}"#, "stats"),
         ] {
             let e = format!("{:#}", parse(text).unwrap_err());

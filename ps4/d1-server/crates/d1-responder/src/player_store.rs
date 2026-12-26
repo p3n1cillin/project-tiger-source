@@ -3177,6 +3177,19 @@ pub fn keep_vehicle_without_object(entry: &mut [u8], index: usize, weapon_object
     }
 }
 
+/// Whether a sparrow of the game has this object record (the committed art table). Any other record is no vehicle, and the
+/// game crashes when it is told to summon one ([`keep_vehicle_without_object`]).
+pub fn is_vehicle_object(object: u16) -> bool {
+    static T: OnceLock<std::collections::BTreeSet<u16>> = OnceLock::new();
+    object != 0xFFFF && T.get_or_init(|| {
+        if !art_table_loaded() {
+            return Default::default();
+        }
+        let (Ok(slots), Ok(art)) = (art_slot_cache().lock(), art_cache().lock()) else { return Default::default() };
+        art.iter().filter(|(k, _)| slots.get(&k.0) == Some(&(VEHICLE_ENTRY as u8))).map(|(_, a)| a.1).filter(|o| *o != 0xFFFF).collect()
+    }).contains(&object)
+}
+
 /// Equipment entry `+0x28`: six `{u8 channel, u8 pad, u16 dye}` (`0x808046BC` = 6 x `0x80801704`).
 /// The client's slot builders (`0x9101F0`, `0x9106F0` on 56578) look one channel up in it and
 /// resolve the dye through `investment_globals+0x320`; an unlisted channel gets no dye.
@@ -3590,13 +3603,17 @@ fn shader_over(own: &[(u8, u16)], shader: &[(u8, u16)]) -> Vec<(u8, u16)> {
 
 /// Write each worn armour entry (1-5) of the two equipment lists (peer card, character object) with
 /// its own dyes under the shader in entry 13 (no shader, or one without dyes: its own). A locked dye
-/// keeps its colour.
-fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u8]) {
+/// keeps its colour. `made`: the player's own items; a shader among them has other dyes in some places.
+fn dye_armour_with_shader(oracle: &str, peer_list: &mut [u8], char_list: &mut [u8], made: &BTreeMap<u64, crate::custom_items::Custom>) {
     let content_of = |list: &[u8], i: usize| {
         let c = u16::from_le_bytes([list[64 * i + 8], list[64 * i + 9]]);
         (c != 0xFFFF).then_some(c)
     };
-    let shader = content_of(peer_list, SHADER_ENTRY).and_then(|c| default_dyes(oracle, c)).unwrap_or_default();
+    let mut shader = content_of(peer_list, SHADER_ENTRY).and_then(|c| default_dyes(oracle, c)).unwrap_or_default();
+    let worn = u64::from_le_bytes(peer_list[64 * SHADER_ENTRY..64 * SHADER_ENTRY + 8].try_into().unwrap());
+    if let Some(own) = made.get(&worn) {
+        shader = shader_over(&shader, &own.dyes);
+    }
     for list in [peer_list, char_list] {
         for i in 1..=5 {
             let Some(content) = content_of(list, i) else { continue };
@@ -3736,7 +3753,7 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     // The equipped shader (entry 13) colours the worn armour (entries 1-5): a new shader recolours
     // all five, new armour takes the shader's dyes.
     if ready.iter().any(|r| r.2 == SHADER_ENTRY || (1..=5).contains(&r.2)) {
-        dye_armour_with_shader(&oracle, &mut peer_obj[PEER_EQUIPMENT_AT..], &mut char_obj[CHARACTER_EQUIPMENT_AT..]);
+        dye_armour_with_shader(&oracle, &mut peer_obj[PEER_EQUIPMENT_AT..], &mut char_obj[CHARACTER_EQUIPMENT_AT..], &crate::custom_items::current());
     }
     let subclass = ready.iter().find(|r| r.2 == 0).map(|r| &r.3);
     let mut table_note = String::new();
@@ -3744,7 +3761,7 @@ fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     let mut fresh_perks = false;
     // Rebuild subclass ability rows (+0x40..+0x194), all 4 sandbox perk tables (+0x798..+0x838),
     // and derived armor stats (+0x838..+0x8B8) natively in Rust when opted in via `D1_LIVE_PERK_REBUILD=1`.
-    if live_perk_rebuild_enabled() && ready.iter().any(|r| matches!(r.2, 0..=8 | 11 | 16)) {
+    if live_perk_rebuild_enabled() && ready.iter().any(|r| matches!(r.2, 0..=8 | 11 | 16) || (r.2 == VEHICLE_ENTRY && crate::custom_items::in_use())) {
         let armor_opts = std::env::var("D1_ARMOR_ABILITY_OPTIONS").as_deref() == Ok("1");
         let rebuilt = m
             .lock()
@@ -8969,7 +8986,7 @@ mod tests {
         for l in [&mut peer, &mut card] {
             set(l, 1, 203);
         }
-        let run = |peer: &mut [u8], card: &mut [u8]| super::dye_armour_with_shader("none", peer, card);
+        let run = |peer: &mut [u8], card: &mut [u8]| super::dye_armour_with_shader("none", peer, card, &Default::default());
         run(&mut peer, &mut card);
         assert_eq!(dyes_of(&peer, 1), [(0, 549), (1, 550), (2, 551)], "no shader: the armour's own");
         // Equip a shader: its channels join the armour's own.
@@ -8998,6 +9015,14 @@ mod tests {
         run(&mut peer, &mut card);
         assert_eq!(dyes_of(&peer, 1), [(0, 5386), (1, 5387), (2, 5388)]);
         assert_eq!(dyes_of(&peer, 5), [(1, 3125), (0, 5386), (2, 5388)]);
+        // The same shader with a part of its own (custom_items.rs): that part everywhere but on the locked dye.
+        for l in [&mut peer, &mut card] {
+            l[64 * 13..64 * 13 + 8].copy_from_slice(&0x77u64.to_le_bytes());
+        }
+        let made = crate::custom_items::parse(r#"{"on": true, "items": {"0x77": {"dyes": [[0, 40], [1, 41]]}, "0x78": {"dyes": [[2, 42]]}}}"#).unwrap();
+        super::dye_armour_with_shader("none", &mut peer, &mut card, &made);
+        assert_eq!(dyes_of(&peer, 1), [(0, 40), (1, 41), (2, 5388)]);
+        assert_eq!(dyes_of(&card, 5), [(1, 3125), (0, 40), (2, 5388)]);
         // Remove the shader: the armour's own again.
         for l in [&mut peer, &mut card] {
             set(l, 13, 0xFFFF);

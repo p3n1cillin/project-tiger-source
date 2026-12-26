@@ -2,11 +2,12 @@
 // The item maker's page. Everything it shows comes from item_maker.py; every pick is checked there again.
 'use strict';
 const $ = id => document.getElementById(id);
-const GUNS = [6, 7, 8], SHADER = 13, NONE = 0xFFFF, SHOWN = 150;
+const GUNS = [6, 7, 8], SPARROW = 10, SHADER = 13, NONE = 0xFFFF, SHOWN = 150;
 const BLANK = 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
 let gear = new Map(), perks = new Map(), stats = {}, most = {}, state = {}, bench = null, busy = false, said = 0;
 
 const isGun = g => GUNS.includes(g.slot);
+const kind = g => isGun(g) ? 'gun' : g.slot === SPARROW ? 'sparrow' : g.slot === SHADER ? 'shader' : 'armour';
 
 function make(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -69,6 +70,25 @@ $('switch').onclick = async () => {
   busy = false;
 };
 
+// ── another vehicle in place of the sparrow: only what the game has loaded where you are ──
+async function drawVehicles() {
+  const v = await ask('/api/vehicles'), s = $('vehicle');
+  if (document.activeElement === s && s.dataset.busy) return;
+  const list = [{ id: '', name: 'Your own sparrow' }, ...v.here];
+  if (v.chosen !== null && !v.here.some(x => x.id === v.chosen)) list.push({ id: v.chosen, name: 'Your pick (not loaded here)' });
+  s.replaceChildren(...list.map(x => make('option', { value: String(x.id), textContent: x.name })));
+  s.value = v.chosen === null ? '' : String(v.chosen);
+  s.disabled = list.length < 2;
+  $('vehicle-note').textContent = !state.on ? 'Switch your items on first.' : v.note || (v.chosen === null ? 'These are loaded where you are. Pick one, then call your sparrow.' : v.in ? 'Call your sparrow to get it.' : '');
+}
+$('vehicle').onfocus = () => { $('vehicle').dataset.busy = '1'; };
+$('vehicle').onblur = () => { delete $('vehicle').dataset.busy; };
+$('vehicle').onchange = async () => {
+  try { say((await ask('/api/vehicle', { id: $('vehicle').value === '' ? null : Number($('vehicle').value) })).message); } catch (e) { say(e.message, true); }
+  $('vehicle').blur();
+  drawVehicles().catch(() => {});
+};
+
 // ── what the Guardian has ──
 async function refresh() {
   try {
@@ -90,6 +110,7 @@ async function refresh() {
     else say(state.running ? (state.on ? 'The game is on. Changes to what you wear show at once.' : 'The game is on.') : 'The game is off. You can change what you have; new items need the game.');
   }
   drawHeld();
+  drawVehicles().catch(() => {});
 }
 
 function drawHeld() {
@@ -107,7 +128,7 @@ function drawHeld() {
 
 // ── the item being made ──
 function open(base, instance, made) {
-  bench = { instance, pick: Object.assign({ base, look: null, colours: null, swap: false, perks: [], stats: {}, name: gear.get(base).name }, structuredClone(made || {}), { base }) };
+  bench = { instance, pick: Object.assign({ base, look: null, colours: null, swap: false, parts: {}, perks: [], stats: {}, name: gear.get(base).name }, structuredClone(made || {}), { base }) };
   draw();
 }
 
@@ -124,6 +145,16 @@ function draw() {
     $(id).querySelector('b').textContent = g === base ? 'Its own' : g.name;
     $(id).querySelector('img').src = g.icon ? '/icon/' + encodeURIComponent(g.icon) : BLANK;
   }
+  const shader = kind(base) === 'shader';
+  $('pick-look').parentElement.hidden = $('perk-box').hidden = shader;
+  $('parts').hidden = !shader;
+  $('parts').replaceChildren(...(shader ? base.dyes.map(([ch]) => ch).sort((a, b) => a - b) : []).map((ch, i) => {
+    const part = p.parts[ch], from = part && gear.get(part[0]);
+    const img = make('img', { alt: '', src: (from || base).icon ? '/icon/' + encodeURIComponent((from || base).icon) : BLANK });
+    img.onerror = () => { img.src = BLANK; };
+    return make('button', { className: 'card', onclick: () => pickPart(base, ch, i) }, make('small', { textContent: `Color ${i + 1}` }), img,
+      make('b', { textContent: from ? partName(from, part[1]) : 'Its own' }));
+  }));
   $('swap-line').hidden = !isGun(base) || (p.look === null && p.colours === null);
   $('swap').checked = p.swap;
   $('perks').replaceChildren(...p.perks.map((id, i) => {
@@ -187,30 +218,50 @@ const gearWords = g => `${g.name} ${g.type} ${g.rarity}`.toLowerCase();
 const mine = g => g.cls === 'Any' || g.cls === ['Titan', 'Hunter', 'Warlock'][state.cls];
 const kinds = list => Object.fromEntries([['All', () => true], ...[...new Set(list.map(g => g.type))].filter(Boolean).sort().map(t => [t, g => g.type === t])]);
 
-function pickNew(guns) {
-  const all = [...gear.values()].filter(g => g.slot !== SHADER && isGun(g) === guns && g.givable && mine(g)).sort(byName);
-  choose({ hint: guns ? 'What it starts as. This decides how it shoots, reloads and is held.' : 'What it starts as. You can change its look afterwards.', all, filters: kinds(all), row: gearRow, search: gearWords, take: g => open(g.content, null, null) });
+// ── a shader's colors, one by one ──
+const channels = g => g.dyes.map(d => d[0]).sort((a, b) => a - b);
+const partName = (g, ch) => `${g.name}, color ${channels(g).indexOf(ch) + 1}`;
+function pickPart(base, ch, at) {
+  const p = bench.pick;
+  const all = [...gear.values()].filter(g => ['shader', 'armour'].includes(kind(g)) && g.dyes.length).sort((a, b) => a.name.localeCompare(b.name))
+    .flatMap(g => channels(g).map(c => ({ g, c })));
+  all.unshift({ g: base, c: ch, own: true });
+  choose({ hint: `Color ${at + 1} of this shader is taken from the one you pick. The pictures are of the whole shader or armor piece.`, all,
+    filters: { Shaders: x => x.own || kind(x.g) === 'shader', 'Colors of armor': x => x.own || kind(x.g) === 'armour' },
+    row: x => line(x.g.icon, x.own ? 'Its own' : partName(x.g, x.c), [x.g.rarity, x.g.type].filter(Boolean).join(' ')),
+    search: x => `${gearWords(x.g)} color ${channels(x.g).indexOf(x.c) + 1}`,
+    take: x => { if (x.own) delete p.parts[ch]; else p.parts[ch] = [x.g.content, x.c]; draw(); } });
 }
 
-$('new-gun').onclick = () => gear.size && pickNew(true);
-$('new-armour').onclick = () => gear.size && pickNew(false);
+const START = {
+  gun: 'What it starts as. This decides how it shoots, reloads and is held.',
+  armour: 'What it starts as. You can change its look afterwards.',
+  sparrow: 'What it starts as. You can change what it rides like afterwards.',
+  shader: 'What it starts as. You can change each of its colors afterwards.' };
+
+function pickNew(what) {
+  const all = [...gear.values()].filter(g => kind(g) === what && g.givable && mine(g)).sort(byName);
+  choose({ hint: START[what], all, filters: kinds(all), row: gearRow, search: gearWords, take: g => open(g.content, null, null) });
+}
+
+for (const what of ['gun', 'armour', 'sparrow', 'shader']) $('new-' + what).onclick = () => gear.size && pickNew(what);
 $('pick-look').onclick = () => {
   const p = bench.pick, base = gear.get(p.base);
-  const fits = g => g.slot === base.slot && (!isGun(base) || g.type === base.type) && g.models[state.cls] !== NONE;
+  const fits = kind(base) === 'sparrow' ? g => g.slot === SPARROW && g.object !== NONE : g => g.slot === base.slot && (!isGun(base) || g.type === base.type) && g.models[state.cls] !== NONE;
   const all = [base, ...[...gear.values()].filter(g => g !== base && fits(g)).sort(byName)];
-  choose({ hint: isGun(base) ? 'Guns of the same type, so your hands still fit.' : 'Armor for the same place that fits your class.', all, filters: { All: () => true }, row: gearRow, search: gearWords,
+  choose({ hint: kind(base) === 'sparrow' ? 'Your sparrow becomes this one: its body and the way it drives.' : isGun(base) ? 'Guns of the same type, so your hands still fit.' : 'Armor for the same place that fits your class.', all, filters: { All: () => true }, row: gearRow, search: gearWords,
     take: g => { p.look = g === base ? null : g.content; draw(); } });
 };
 $('pick-colours').onclick = () => {
   const p = bench.pick, base = gear.get(p.base);
-  const all = [...gear.values()].filter(g => g.dyes.length && (g.slot === SHADER || isGun(g) === isGun(base))).sort((a, b) => a.name.localeCompare(b.name));
-  const filters = isGun(base) ? { 'Colors of guns': isGun, 'Shaders (an experiment on guns)': g => g.slot === SHADER } : { Shaders: g => g.slot === SHADER, 'Colors of armor': g => g.slot !== SHADER };
+  const all = [...gear.values()].filter(g => g.dyes.length && (g.slot === SHADER || kind(g) === kind(base))).sort((a, b) => a.name.localeCompare(b.name));
+  const filters = kind(base) === 'sparrow' ? { 'Colors of sparrows': g => g.slot === SPARROW, 'Shaders (an experiment on sparrows)': g => g.slot === SHADER } : isGun(base) ? { 'Colors of guns': isGun, 'Shaders (an experiment on guns)': g => g.slot === SHADER } : { Shaders: g => g.slot === SHADER, 'Colors of armor': g => g.slot !== SHADER };
   choose({ hint: 'Takes the colors of this one. Without a pick, the colors go with the look.', all, filters, row: gearRow, search: gearWords, take: g => { p.colours = g.content; draw(); } });
 };
 $('add-perk').onclick = () => {
   const p = bench.pick, gun = isGun(gear.get(p.base));
   const all = [...perks.values()].filter(k => gun || k.where === 'worn');
-  const filters = { 'Exotic perks': k => k.exotic, ...(gun ? { 'Perks of guns': k => k.where === 'gun' } : {}), 'Perks of armor and classes': k => k.where === 'worn', All: () => true };
+  const filters = { 'Exotic perks': k => k.exotic, ...(gun ? { 'Perks of guns': k => k.where === 'gun' } : {}), 'Perks of armor, sparrows and classes': k => k.where === 'worn', All: () => true };
   choose({ hint: gun ? 'Gun perks count while you hold it, armor perks while it is in its slot.' : 'These count while you wear it.', all, filters,
     row: k => {
       const from = [k.items.slice(0, 3).join(', '), k.classes.length === 1 && k.classes[0]].filter(Boolean).join(' · ');
