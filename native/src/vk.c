@@ -430,7 +430,8 @@ enum { GS_FREE, GS_QUEUED, GS_COPYING, GS_RESIDENT };
 enum { GD_CPU, GD_GPU, GD_UNMAP, GD_EVICT, GD_WHY };
 #define GEO_PAGE D1_GPU_PAGE
 #define GEO_COPY_PER_FRAME ((32u << 20) >> D1_GPU_PAGE_SHIFT)
-#define GEO_BACKOFF 120u   // frames before a written page is a candidate again; doubles each time
+#define GEO_BACKOFF 120u   // frames before a written page is a candidate again; doubles each time it is written soon after
+#define GEO_QUIET (8 * GEO_BACKOFF)  // frames without a write that make the next one a first one again: another area was loaded there
 #define GEO_GAP 32         // untracked pages a write-watch query runs over rather than making two
 static struct {
     int on;
@@ -442,12 +443,12 @@ static struct {
     struct GSlot { u32 page, used, state; u64 tl; } * slot;  // tl: copy done at / free for reuse at
     u32* ring;                    // free slots, oldest first
     u32 *of, *seen, *until;       // per guest page: slot + 1, first frame seen + 1, back-off end
-    u8* level;                    // per guest page: times written
+    u8* level;                    // per guest page: times written in a row
     u64 tracked[D1_GPU_PAGES / 64];  // pages copying or resident: what the write watch is asked about
     u64 done, cur_tl, epoch, frame;
     u64 gen;  // bumped when a page's table entry changes
     u32 frame_copies;
-    u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns;
+    u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns, waiting, scattered;
 } geo = {.m = PTHREAD_MUTEX_INITIALIZER};
 static u64* g_table_last;  // what the page table holds for each page without this cache
 #ifdef _WIN32
@@ -478,7 +479,8 @@ static void geo_drop_page(u32 p, int why) {
     __atomic_add_fetch(&geo.gen, 1, __ATOMIC_RELEASE);
     geo.drops[why]++;
     if (why == GD_CPU || why == GD_GPU) {
-        if (geo.level[p] < 10) geo.level[p]++;
+        if ((u32)geo.frame > geo.until[p] + GEO_QUIET) geo.level[p] = 0;
+        if (geo.level[p] < 5) geo.level[p]++;  // at most 1,920 frames: what is there next may be a mesh
         geo.until[p] = (u32)geo.frame + (GEO_BACKOFF << (geo.level[p] - 1));
     }
     geo.seen[p] = 0;
@@ -722,7 +724,7 @@ void d1vk_geo_use(u64 addr, u64 len) {
             continue;
         }
         geo.misses++;
-        if (geo.until[p] > frame) continue;
+        if (geo.until[p] > frame) { geo.waiting++; continue; }
         if (!geo.seen[p]) geo.seen[p] = frame;
         if (geo.seen[p] == frame || geo.frame_copies >= GEO_COPY_PER_FRAME) continue;
         if (!geo.nfree || geo.slot[geo.ring[geo.head]].tl > geo.done) continue;
@@ -774,9 +776,12 @@ void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
         geo.epoch = epoch;
     }
     u32 s = geo.of[first];
-    int ok = s != 0;
-    for (u64 p = first; ok && p <= last; p++)
-        ok = geo.of[p] == s + (u32)(p - first) && geo.slot[geo.of[p] - 1].state == GS_RESIDENT;
+    int ok = 1, in = 1;
+    for (u64 p = first; in && p <= last; p++) {
+        in = geo.of[p] && geo.slot[geo.of[p] - 1].state == GS_RESIDENT;
+        ok &= in && geo.of[p] == s + (u32)(p - first);
+    }
+    geo.scattered += in && !ok;
     if (ok) {
         *buf = geo.buf;
         *off = (u64)(s - 1) * GEO_PAGE + (addr & (GEO_PAGE - 1));
@@ -894,13 +899,14 @@ void d1vk_geo_stats(double secs) {
     if (!geo.on || secs <= 0) return;
     pthread_mutex_lock(&geo.m);
     u64 seen = geo.hits + geo.misses;
-    d1_log("[geo] %.0f index buffers per s bound from the copy", geo.index_hits / secs);
+    d1_log("[geo] %.0f index buffers per s bound from the copy, %.0f not because their pages lie apart; %.0f%% of page lookups wait after a write",
+           geo.index_hits / secs, geo.scattered / secs, seen ? 100.0 * geo.waiting / seen : 0.0);
     d1_log("[geo] %llu of %llu MB resident, %.1f MB/s copied, %.0f%% of page lookups hit; dropped per s: %.0f written by the CPU, "
            "%.0f by the GPU or command processor, %.0f unmapped, %.0f evicted; write watch asked %.0f times per s, %.2f ms each",
            (unsigned long long)(geo.nres * GEO_PAGE >> 20), (unsigned long long)(geo.n * GEO_PAGE >> 20), geo.copied / secs / 1048576.0,
            seen ? 100.0 * geo.hits / seen : 0.0, geo.drops[GD_CPU] / secs, geo.drops[GD_GPU] / secs, geo.drops[GD_UNMAP] / secs,
            geo.drops[GD_EVICT] / secs, geo.polls / secs, geo.polls ? geo.poll_ns / 1e6 / geo.polls : 0.0);
-    geo.copied = geo.hits = geo.misses = geo.index_hits = geo.polls = geo.poll_ns = 0;
+    geo.copied = geo.hits = geo.misses = geo.index_hits = geo.polls = geo.poll_ns = geo.waiting = geo.scattered = 0;
     memset(geo.drops, 0, sizeof geo.drops);
     pthread_mutex_unlock(&geo.m);
 }
