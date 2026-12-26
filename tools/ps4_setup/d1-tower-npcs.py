@@ -11,8 +11,8 @@ vendors and civilians, each in their own place), idle performances, objects and 
 
 A squad with no row there keeps the DIAGNOSTIC STAND-IN, not the original servers' values: one member wanted
 in the first two variants, generation 2, no encounter. Today that is Xûr's squad alone, which counts on his
-weekends. The squads in EMPTY get none. A fixtures folder without the file (an older release) gets the
-stand-in everywhere.
+weekends. A fixtures folder without the file (an older release) gets the stand-in
+on every squad but those in EMPTY.
 
 --world-table OUT also writes a copy of `mission/world-table-tower.txt` whose Tower rows name the new
 list (the list's file name, so keep both files in one folder) and start on the plaza, the start slice

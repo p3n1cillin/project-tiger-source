@@ -141,6 +141,10 @@ class TowerNpcs(unittest.TestCase):
             want = WT.replace('sensor-clients-city_tower_default1-squads.txt  0', 'all.txt  77')
             self.assertEqual(wt.read_text(), want)
             self.assertEqual(orbit.read_text(), want + '# the orbit one\n')
+            # with the recorded people beside the hand list, the written list carries them
+            (fx / M.PEOPLE).write_text('0x8d3f1166\t0x1\t0\tsq\t0x8080071E\tabcd\t1\t1\n', newline='')
+            self.assertEqual(M.main(['--fixtures', str(fx), '--out', str(out)]), 0)
+            self.assertIn('0x8d3f1166 0x1 0 1 1 0x8080071E abcd\n', out.read_text())
 
     def test_a_changed_table_or_no_single_start_is_an_error(self):
         with self.assertRaises(ValueError):

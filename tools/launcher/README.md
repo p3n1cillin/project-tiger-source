@@ -306,7 +306,7 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   phase-log regions for A Guardian Rises' phases 5 and 6, as in `docs/STATUS.md`) added to its row 164, written to the
   staging folder; if that row is not found the start stops and says so. Cutscenes are skippable as usual; hold CONTINUE
   (triangle, about 3 s) on the rewards screen. **Tower characters (on by default)** in Settings also places the characters of all
-  three Tower areas, in this session and in an **orbit** session on This PC servers (whose Tower otherwise has Tower North's characters only): `tools/ps4_setup/d1-tower-npcs.py` (PR #438) writes the list into a staged copy of the mission folder whose
+  three Tower areas, in this session and in an **orbit** or **Mission 1** session on This PC servers (whose Tower otherwise has Tower North's characters only): `tools/ps4_setup/d1-tower-npcs.py` (PR #438) writes the list into a staged copy of the mission folder whose
   `world-table-cine-live.txt` Tower rows name it, and the session adds `D1_AH_WORLD_TABLE` (the staged table) and
   `D1_AH_SENSOR_AUTHORITY=3,1,0`. A checkout without that script says so and does not start.
 
