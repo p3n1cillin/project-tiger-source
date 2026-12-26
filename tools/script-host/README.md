@@ -110,6 +110,13 @@ The client reports a trigger volume on entry, armed or not, and BullShcript forg
 trigger: a player who ran ahead had to walk back. With the knob, a trigger's first arm keeps an earlier report of any age; later arms, and
 triggers crossed before a hard wipe, ask for a new entry. Offline only so far.
 
+## Recorded temperaments (`D1_SCRIPTS_RECORDED_TEMPERS=1`; off when unset, in no profile)
+
+Some behaviour of an enemy is read only while one of its squad's temperaments is on. `src/recorded_temperaments.tsv` lists, per world
+and squad, those the original switched on as it placed the squad and no script of ours does; with the knob they go out with the squad.
+A temperament is in it only when more than half of the squads that have it in the recordings get it on the placing row and keep
+it. Most rows rest on one recording (`m` = 1), and most temperaments have no known name or effect. Offline only so far.
+
 ## Kills derived from enemy status (`D1_SCRIPTS_KILLS_FROM_ALIVE=1`; on in ps4/profiles/full-game.env, off when unset)
 
 The activity host never sends `squad_kill` or `kill` (PROTOCOL.md lists them; the client's own kill report is not wired), so a kill

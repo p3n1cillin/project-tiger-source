@@ -22,6 +22,7 @@ import { defaultObjectiveEnv } from "./default_objective.mjs";
 import { defaultTaskEnv, knownOrdersEnv, nearestOrdersEnv, readOrders } from "./default_task.mjs";
 import { killsFromAliveEnv, killsGateEnv } from "./kills_from_alive.mjs";
 import { earlyTriggersEnv } from "./early_triggers.mjs";
+import { recordedTempersEnv } from "./recorded_temperaments.mjs";
 import { guessAreaBundles, modScripts, ScriptSet, scriptsDirFromEnv, synthesiseLifetimeBinders } from "./scripts.mjs";
 import {
   ActivitySession,
@@ -177,6 +178,7 @@ export class Sidecar {
       incidents,
       knownOrders,
       earlyTriggers: earlyTriggersEnv(env),
+      recordedTempers: recordedTempersEnv(env),
       killsFromAlive: killsFromAliveEnv(env),
       killsGate: killsGateEnv(env),
       phaseIndex: msg.phase_index,
