@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { hung, parseLog, stateAt } from "../src/sandbox_back.mjs";
+import { exitCode } from "../tools/sandbox-cli.mjs";
 import { checkWorld, fromBox, scriptLines, scriptName, timerSteps, waitedNeverPlaced } from "../src/sandbox_check.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../ps4/scripts/56578/", import.meta.url));
@@ -25,6 +26,21 @@ test("a group only waited for is told from one somebody places", () => {
   const box = { c: [0, 0, 0], h: [10, 2, 2], yaw: 90 };
   assert.equal(Math.round(fromBox(box, [0, 10, 0])), 0);
   assert.equal(Math.round(fromBox(box, [10, 0, 0])), 8);
+});
+
+test("a group that stays by its name is listed apart and does not fail the check", async () => {
+  const out = [];
+  for (const squad of ["one.sq_a", "one.sq_left_snipers", "one_boss.sq_a"]) {
+    const client = fakeClient();
+    client.rows.get("0x00000001/1/0").name = squad;
+    const found = await checkWorld({ world: "strike_vampire", scripts: join(SCRIPTS, "strike_vampire"), api: { loadScriptFolder: () => ({ files: [] }) }, open: async () => client, wipe: false });
+    out.push(found.problems.find((p) => p.kind === "no_orders").likely);
+  }
+  // the phase's own name does not count
+  assert.deepEqual(out, [undefined, "on_purpose", undefined]);
+  assert.equal(exitCode([{ problems: [{ likely: "on_purpose" }] }]), 0);
+  assert.equal(exitCode([{ problems: [{}] }]), 1);
+  assert.equal(exitCode([{ problems: [], error: "x" }]), 2);
 });
 
 // A client that did what each entry is about, without a runtime.

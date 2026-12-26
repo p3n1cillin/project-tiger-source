@@ -49,7 +49,10 @@ export async function checkAll({ maps = mapsDir(), wipe = true, jobs = 2, say = 
   };
   await Promise.all(Array.from({ length: jobs }, one));
   const counts = {};
-  for (const p of results.flatMap((r) => r.problems)) counts[`${p.kind} ${p.sure}`] = (counts[`${p.kind} ${p.sure}`] ?? 0) + 1;
+  for (const p of results.flatMap((r) => r.problems)) {
+    const id = `${p.kind} ${p.sure}${p.likely ? " (probably on purpose)" : ""}`;
+    counts[id] = (counts[id] ?? 0) + 1;
+  }
   return { worlds: results, counts, notChecked: NOT_CHECKED };
 }
 
@@ -83,6 +86,9 @@ const option = (argv, name) => {
   return i < 0 ? undefined : argv[i + 1];
 };
 
+// 0: nothing to look at. 1: problems listed. 2: a world could not be checked. "Probably on purpose" does not count.
+export const exitCode = (worlds) => (worlds.some((w) => w.error) ? 2 : worlds.some((w) => w.problems.some((p) => !p.likely)) ? 1 : 0);
+
 const where = (p) => (p.file ? `${p.file}:${p.line}` : "(no line)");
 
 async function main([command, ...argv]) {
@@ -101,13 +107,18 @@ async function main([command, ...argv]) {
       mkdirSync(dirname(out), { recursive: true });
       writeFileSync(out, JSON.stringify(result));
     }
-    if (json) return print(result);
     const list = result.worlds ?? [result];
+    process.exitCode = exitCode(list);
+    if (json) return print(result);
+    const line = (r, p) => console.log(`${r.world}  ${p.sure}  ${p.kind}  ${where(p)}  ${p.text}`);
     for (const r of list) {
       if (r.error) console.log(`${r.world}: not checked: ${r.error}`);
-      for (const p of r.problems) console.log(`${r.world}  ${p.sure}  ${p.kind}  ${where(p)}  ${p.text}`);
+      for (const p of r.problems) if (!p.likely) line(r, p);
       if (world) for (const s of r.skipped) console.log(`${r.world}: ${s}`);
     }
+    const onPurpose = list.flatMap((r) => r.problems.filter((p) => p.likely).map((p) => [r, p]));
+    if (onPurpose.length > 0) console.log(`# probably on purpose (${onPurpose.length}):`);
+    for (const [r, p] of onPurpose) line(r, p);
     for (const [kind, n] of Object.entries(result.counts ?? {}).sort()) console.log(`${n}\t${kind}`);
     for (const [kind, what] of world ? [] : Object.entries(KINDS)) console.log(`# ${kind}: ${what}`);
     for (const n of NOT_CHECKED) console.log(`# not checked: ${n}`);
@@ -145,6 +156,6 @@ async function main([command, ...argv]) {
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   await main(process.argv.slice(2)).catch((error) => {
     console.error(`sandbox: ${error.message}`);
-    process.exitCode = 1;
+    process.exitCode = 2;
   });
 }

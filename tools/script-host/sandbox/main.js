@@ -237,11 +237,17 @@ async function problems(world) {
   const worlds = found.worlds ?? [found];
   const list = worlds.flatMap((w) => w.problems);
   $("checknote").textContent = [`${list.length} listed`, ...(world ? found.skipped : []), ...found.notChecked ?? []].join("; ");
-  $("problems").replaceChildren(...list.slice(0, 500).map((p) => {
+  const item = (p) => {
     const button = el("button", { textContent: "Show", disabled: !p.key && !p.at });
     button.onclick = () => showProblem(p);
     return el("li", {}, button, ` ${p.sure}: ${p.text}`, el("small", { textContent: `${p.world} | ${p.file ? `${p.file}:${p.line}` : "no line"}` }));
-  }));
+  };
+  const onPurpose = list.filter((p) => p.likely);
+  $("problems").replaceChildren(...list.filter((p) => !p.likely).slice(0, 500).map(item));
+  if (onPurpose.length > 0) {
+    $("problems").append(el("li", {}, el("details", {}, el("summary", { textContent: `probably on purpose (${onPurpose.length})` }),
+      el("ul", {}, ...onPurpose.slice(0, 500).map(item)))));
+  }
 }
 $("check").onclick = () => app.state.world && problems(app.state.world);
 $("checkall").onclick = () => problems();

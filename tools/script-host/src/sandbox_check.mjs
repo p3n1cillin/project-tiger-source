@@ -27,6 +27,8 @@ export const KINDS = Object.freeze({
 export const NOT_CHECKED = Object.freeze(["a second player who stays behind: the simulated party moves as one"]);
 
 const DOOR = /door|gate|blocker|barrier/i;
+// Groups that are usually left without orders on purpose, by their names.
+const STAYS = /sniper|turret|anchor|stealth|boss/i;
 const DOOR_NEAR = 1.5; // m
 const FAR = 40; // m, from the volume's edge
 const WIPE_AFTER = 5; // s into each step
@@ -244,7 +246,7 @@ export async function checkWorld({ world, scripts, api, open, limit = 1800, wipe
       const name = row?.name ?? stat.name;
       // A dropship flies its own script and takes no task.
       if (row && client.isTransport(row.row)) continue;
-      add({ kind: "no_orders", sure: stat.how === "no-objective" ? "seen" : "maybe", ...placing(name), ...where(row?.key),
+      add({ kind: "no_orders", sure: stat.how === "no-objective" ? "seen" : "maybe", ...(STAYS.test(scriptName(name)) ? { likely: "on_purpose" } : {}), ...placing(name), ...where(row?.key),
         text: stat.how === "no-objective" ? `${name} is placed with no objective, so it stands where it spawns` : `${name} has an objective but no task of it` });
     }
     for (const key of watched.neverMade()) {

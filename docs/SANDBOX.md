@@ -86,7 +86,9 @@ trigger the step waits on, a named boss alive twice, a mission that hangs after 
 file and line, **Show** goes to the spot, and each says how sure it is: `certain` (read from the script text), `seen`
 (happened in the simulation) or `maybe` (a limit of the simulation can cause it too). None is proof of anything in
 game, and several are things a mission does on purpose (a sniper who stays where it spawns). A second player who stays
-behind is not checked. **All missions** shows the list made by `check --all`.
+behind is not checked. **All missions** shows the list made by `check --all`. Squads without orders whose name says
+sniper, turret, anchor, stealth or boss are kept apart under "probably on purpose". `check` ends with 0 when there is
+nothing else to look at, 1 when there is, and 2 when it could not run.
 
 The same without the page, `--json` for other tools:
 
