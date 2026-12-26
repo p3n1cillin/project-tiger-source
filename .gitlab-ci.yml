@@ -478,7 +478,11 @@ linux-release:
       test -n "$app" && cp "$app" shadPS4.AppImage && chmod +x shadPS4.AppImage
     - |
       . ./base.env
-      bash linux/make-linux-release.sh --base base.zip --servers linux-servers \
+      # This job builds neither the launcher screen (--ui-dist) nor d1native (--native), so make-linux-release.sh refuses a base
+      # that has native/. A native/d1native built from this commit is passed on when there is one.
+      native=""
+      if [ -x native/d1native ]; then native="--native native/d1native --native-commit $CI_COMMIT_SHA"; fi
+      bash linux/make-linux-release.sh --base base.zip --servers linux-servers $native \
         --appimage shadPS4.AppImage --linux-src linux --emulator-commit "$COMMIT" \
         --emulator-note "AppImage from the emulator release (EMULATOR_APPIMAGE_URL)" --out "ProjectTiger-linux-$VERSION.zip"
       sha256sum "ProjectTiger-linux-$VERSION.zip" > SHA256SUMS-linux.txt

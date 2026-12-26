@@ -18,6 +18,7 @@
 act_mars_m07_lowergarden_goto_nav sp_objective_pit
 act_mars_m07_lowergarden_objective sp_objective_kill
 nav_point np_pit
+activity_flag catacombs_activity_flag
 encounter_handle enc_catacombs_m07
 encounter_handle enc_uppergarden_m07
 encounter_handle bundle_e44359c7  # recorded sequences
@@ -27,6 +28,9 @@ script init(): pass
 script complete(): pass
 
 script main():
+    # recorded from the arrival here on: what the valley's second transporter asks a player for (no name found for it)
+    catacombs_activity_flag.import_only_bind("0xE80A9810")
+    catacombs_activity_flag.activate()
     sp_objective_pit.announce()
     enc_catacombs_m07.begin_catacombs()
     sleep_until(sp_objective_pit.reached())
