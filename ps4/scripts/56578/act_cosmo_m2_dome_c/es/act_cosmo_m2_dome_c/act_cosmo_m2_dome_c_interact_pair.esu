@@ -5,8 +5,9 @@
 #
 # Two interactions under one placement, as the bundle keeps them (rows <name>._objects[0..1] and
 # <name>._object_filters[0..1]), each armed like the single interaction
-# (act_cosmo_m2_dome_c_interact) and used once a player has used it; done when both are. What
-# using one does in the world is not written. Our name for the class.
+# (act_cosmo_m2_dome_c_interact), usable in either order, and used once a player has used it; done
+# when both are. Used by the dry sea's two amplifiers (obj_m2_o2b_placement). Our name for the
+# class.
 
 static_array<object, 2> _objects
 static_array<object_filter, 2> _object_filters
@@ -33,7 +34,7 @@ def arm():
     _flag0.activate()
     _flag1.activate()
 
-# a used array's flag goes, so its prompt ends
+# a used interaction's flag goes, so its prompt ends
 def disarm_used():
     if _use0.is_active():
         _flag0.clear()
@@ -43,6 +44,12 @@ def disarm_used():
 def disarm():
     _flag0.clear()
     _flag1.clear()
+
+def used_first():
+    return _use0.is_active()
+
+def used_second():
+    return _use1.is_active()
 
 def used():
     if not _use0.is_active():

@@ -287,12 +287,23 @@ def waves_cleared():
 def arm_o4b():
     obj_placement_m2_o4b.arm()
 
+def disarm_o4b():
+    obj_placement_m2_o4b.disarm()
+
 def o4b_destroyed():
     return obj_placement_m2_o4b.destroyed()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_fallen_piperoom01a.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    obj_placement_m2_o4b._object.create()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

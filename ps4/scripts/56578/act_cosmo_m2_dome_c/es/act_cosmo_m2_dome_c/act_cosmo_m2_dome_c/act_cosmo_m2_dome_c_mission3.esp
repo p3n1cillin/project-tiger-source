@@ -8,8 +8,10 @@
 # (obj_placement_m2_o3a, an object with an interactable) is armed, the pipe room and guard squads
 # are placed in the order one run of the live capture serves them, and the objective is done once
 # the placement has been used (ours: what completes it is not observed); the script then clears
-# the placement's flag (disarm), so the scan ends.
+# the placement's flag (disarm), so the scan ends. A darkness zone (hard wipe), as a player of the
+# original and the 56578 reference notes have it.
 
+@hard_wipe()
 act_cosmo_m2_dome_c_objective_nav obj_m2_o3
 encounter_handle enc_dome_c_m2
 encounter_handle bundle_96268dc5

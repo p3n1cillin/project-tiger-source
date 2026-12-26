@@ -62,10 +62,10 @@ Order is `capture`. The objectives of a phase are listed in the order one run of
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `cosmo_m2_phase00_delta_n` | `delta_s` (56, the start) | o1 | `bundle_a2f66e1a`, road bundles | ready, the vehicle grid armed (inferred: the original mission script declares the placement but does not arm it), the road squads, done once a player has used the grid or is in `pm_delta_n`, whichever comes first (the area fallback is ours, kept so the mission cannot stall while the grid prompt is unverified in game) |
-| 2 | `cosmo_m2_phase01_dry_sea` | `dry_sea` (88) | o2a (goto), o2b | `bundle_96268dc5` | o2a at its trigger; the antenna cages created, then a wait (open value: ours) for o2b |
+| 2 | `cosmo_m2_phase01_dry_sea` | `dry_sea` (88) | o2a (goto), o2b | `bundle_96268dc5` | o2a at its trigger; the antenna cages and the two amplifiers, then both scanned in either order (a net of ours of 180 s each) |
 | 3 | `cosmo_m2_phase02_dome_c` | `dome_c` (72) | o3 | `enc_dome_c_m2` | the placement armed and the pipe room and guards placed; done once the placement is used (ours) |
 | 4 | `cosmo_m2_phase03_dome_c` | `dome_c` (72) | o4a | `enc_dome_c_m2` | the three waves, done once they are dead (ours) |
-| 5 | `cosmo_m2_phase04_dome_c` | `dome_c` (72) | o4b | `enc_dome_c_m2` | the second placement, then a 3 s wait (open value: ours), `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 5 | `cosmo_m2_phase04_dome_c` | `dome_c` (72) | o4b | `enc_dome_c_m2` | the Fallen tap destroyed (the client's `destructible_kill`; a net of ours of 180 s), `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: the first phase plays in the start slice (56), the dry sea phase in `dry_sea` (88) and the later three in `dome_c` (72), the slices their names carry; slice 48 is passed through and has no phase of its own.
 
@@ -78,8 +78,8 @@ The test also checks that every declared member (64 of them) is a row of its bun
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s: how long `obj_m2_o2b` waits (`cosmo_m2_phase01_dry_sea`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.
-- 3 s: the wait before the activity completes (`cosmo_m2_phase04_dome_c`). Open value, ours.
+- 180 s: the net on each amplifier's scan and on the Fallen tap's destruction, for a report that never comes. Ours.
+- 9 s: an amplifier's scan, from its use to its end (one run of the live capture). The objective has one nav point, at the first amplifier: the host sends one per objective.
 - Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).
 
 ## Not observable (open)
