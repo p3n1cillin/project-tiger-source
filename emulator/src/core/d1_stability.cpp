@@ -225,9 +225,26 @@ constexpr std::array<u8, 6> CastOutNext = {0x74, 0x05,        // je +5 (skips th
                                            0x8B, 0x4D, 0xDC,  // mov ecx,[rbp-0x24]
                                            0x89};             // mov [rax],ecx
 constexpr u64 CastOutOffset = 0x16C;
-// jae after `bt ecx,eax` in the three device-group applies
-constexpr std::array<u64, 3> DeviceSkipSites = {0x5D18C4, 0x5D1924, 0x5D1984};
-constexpr std::array<u8, 5> DeviceSkipCode = {0x0F, 0xA3, 0xC1, 0x73, 0x26};
+// `bt ecx,eax; jae` = "this device is not active: leave the order out"
+struct DeviceSkip {
+    u64 site;
+    u8 size;
+    std::array<u8, 6> jump;
+};
+constexpr std::array<u8, 3> DeviceSkipTest = {0x0F, 0xA3, 0xC1};
+constexpr std::array<DeviceSkip, 11> DeviceSkips = {{
+    {0x5D18C4, 2, {0x73, 0x26}}, // device groups: position, power, lock
+    {0x5D1924, 2, {0x73, 0x26}},
+    {0x5D1984, 2, {0x73, 0x26}},
+    {0x5D2CA6, 6, {0x0F, 0x83, 0x0C, 0x01, 0x00, 0x00}}, // doors that open for who comes near
+    {0x5D2E48, 2, {0x73, 0x4B}},
+    {0x5D2F4B, 6, {0x0F, 0x83, 0x21, 0x01, 0x00, 0x00}},
+    {0x5D3DBA, 2, {0x73, 0x39}}, // one device: position, power, lock
+    {0x5D3E4A, 2, {0x73, 0x39}},
+    {0x5D3EDA, 2, {0x73, 0x39}},
+    {0x404178, 6, {0x0F, 0x83, 0x8B, 0x00, 0x00, 0x00}}, // an object's own order
+    {0x5D33CE, 6, {0x0F, 0x83, 0x6C, 0x01, 0x00, 0x00}}, // a device's whole state
+}};
 
 constexpr u64 GroundCastSite = 0x4D14FD;
 constexpr std::array<u8, 7> GroundCastSpan = {0x80, 0xBD, 0x87, 0xF9, 0xFF, 0xFF, 0x00};
@@ -755,18 +772,19 @@ void Install() {
     }
     const char* dv = std::getenv("D1_DEVICE_ORDERS_ALL");
     if (dv == nullptr || std::strcmp(dv, "0") != 0) {
-        const auto found = [](u64 site) {
-            return std::memcmp(
-                       reinterpret_cast<const u8*>(MemoryPatcher::g_eboot_address + site - 3),
-                       DeviceSkipCode.data(), DeviceSkipCode.size()) == 0;
+        const auto found = [](const DeviceSkip& s) {
+            const auto* code = reinterpret_cast<const u8*>(MemoryPatcher::g_eboot_address + s.site);
+            return std::memcmp(code - DeviceSkipTest.size(), DeviceSkipTest.data(),
+                               DeviceSkipTest.size()) == 0 &&
+                   std::memcmp(code, s.jump.data(), s.size) == 0;
         };
-        if (!std::all_of(DeviceSkipSites.begin(), DeviceSkipSites.end(), found)) {
-            LOG_ERROR(Core, "D1 device orders: 56578 sites eboot+0x5d18c4/0x5d1924/0x5d1984 were "
-                            "not found; left alone");
+        if (!std::all_of(DeviceSkips.begin(), DeviceSkips.end(), found)) {
+            LOG_ERROR(Core, "D1 device orders: a 56578 site (eboot+0x5d18c4 and ten more) was not "
+                            "found; left alone");
         } else {
-            for (const u64 site : DeviceSkipSites) {
-                std::memset(reinterpret_cast<void*>(MemoryPatcher::g_eboot_address + site), 0x90,
-                            2);
+            for (const DeviceSkip& s : DeviceSkips) {
+                std::memset(reinterpret_cast<void*>(MemoryPatcher::g_eboot_address + s.site), 0x90,
+                            s.size);
             }
             LOG_INFO(Core, "D1 device orders: a door that is not active gets its order too");
         }
