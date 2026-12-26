@@ -122,7 +122,7 @@ describe("the console rule", () => {
 
 // Interactables a script declares on a standalone object, which the rule cannot see.
 const STANDALONE_CONSOLES = { scan_use: "o_scanogre", _use_forge: "o_ghost_forge_interactable" }; // ordered by their own script
-const NOT_CONSOLES = /^(chest_use|_use_horn|_use_bomb[12]|_use[01]|_pod_use|_control[1-6])$/; // a chest, pick-ups, levers, a door
+const NOT_CONSOLES = /^(chest_use|_open|_use_horn|_use_bomb[12]|_use[01]|_pod_use|_control[1-6])$/; // chests, pick-ups, levers, a door
 
 const filesOf = (dir) =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) =>

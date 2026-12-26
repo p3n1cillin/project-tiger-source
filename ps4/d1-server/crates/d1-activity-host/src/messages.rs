@@ -401,7 +401,7 @@ impl GlobalActivityState {
     /// (the entry of that activity's list). 56578 eboot address, unverified: the client's copy of
     /// this state keeps them at `+0x191A` / `+0x191C`, read at `0x817841` and passed to `0x7DD170`
     /// (the mode, and with it the scoreboard definition). Only `state.rs`'s `name_playlist` calls
-    /// it, and only for an activity `D1_AH_PLAYLIST_ACTIVITIES` lists.
+    /// it, for an activity `D1_AH_PLAYLIST_ACTIVITIES` lists and, with `D1_AH_OWN_RULES=1`, with `0xFFFF` (none) for the others.
     pub fn set_playlist(&mut self, index: u16, entry: i32) {
         let at = Self::ACTIVITY_INDEX + 2;
         self.blob[at..at + 2].copy_from_slice(&index.to_le_bytes());

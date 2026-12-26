@@ -1471,10 +1471,10 @@ pub fn signon_loadout_repair_enabled() -> bool {
 /// entry 6). Special, heavy and armour are never touched.
 const REPAIR_BUCKETS: [u8; 2] = [0x0C, 0x02];
 
-/// The buckets whose worn item the Guardian others see must match at sign-on: the subclass, the two above and the
-/// five armour pieces (0x07..=0x0B, entries 1-5). Records saved before a created Guardian's own card
-/// was used hold the stand-in's armour there (#1391).
-const FOLLOW_BUCKETS: [u8; 8] = [0x06, 0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B];
+/// The buckets whose worn item the Guardian others see (and Inspect) must match at sign-on: every one with an
+/// equipped entry but the emblem, which the cards follow on their own. A stored card holds a stand-in's gear
+/// in any entry nothing has written since (#1391).
+const FOLLOW_BUCKETS: [u8; 16] = [0x06, 0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x03, 0x04, 0x0D, 0x0E, 0x1B, 0x1C, 0x1E, 0x24];
 
 /// The first instance a character bucket holds (content set, instance non-zero), as `(instance, content)`.
 fn first_held(profile: &[u8], ordinal: u8) -> Option<(u64, u16)> {
@@ -2551,6 +2551,14 @@ mod tests {
     /// The in-world loadout follows when the profile names an instance or content the peer card does
     /// not (empty, unreadable or another one), for the ship, primary and armour; equal entries ask for nothing.
     #[test]
+    fn every_equipment_entry_but_the_emblem_is_followed() {
+        for ordinal in 0..=u8::MAX {
+            let followed = equipped_index(ordinal).is_some() && ordinal != 0x19;
+            assert_eq!(FOLLOW_BUCKETS.contains(&ordinal), followed, "bucket {ordinal:#x}");
+        }
+    }
+
+    #[test]
     fn the_loadout_follows_when_the_peer_card_lags_the_profile() {
         let mut p = st(0).profile;
         put_item(&mut p, 123, 111, 0xD100_0000_0000_0E01);
@@ -2559,18 +2567,18 @@ mod tests {
         for (i, inst) in [(9, 0xD100_0000_0000_0E01u64), (6, 0xD100_0000_0000_0E02), (7, 0xD100_0000_0000_0E03)] {
             p[EQUIPPED + 8 * i..EQUIPPED + 8 * i + 8].copy_from_slice(&inst.to_le_bytes());
         }
-        let both = vec![(0xD100_0000_0000_0E02, 3598, 6), (0xD100_0000_0000_0E01, 111, 9)];
+        let all = vec![(0xD100_0000_0000_0E02, 3598, 6), (0xD100_0000_0000_0E03, 3598, 7), (0xD100_0000_0000_0E01, 111, 9)];
         let mut got = loadout_to_follow(&p, false, |_| Some((0, 0)));
         got.sort_by_key(|g| g.2);
-        assert_eq!(got, both, "empty peer entries (special at 7 is never followed)");
-        assert_eq!(loadout_to_follow(&p, false, |_| None).len(), 2, "an unreadable card asks for a follow");
-        let only_ship = loadout_to_follow(&p, false, |i| Some(if i == 6 { (0xD100_0000_0000_0E02, 3598) } else { (0xD100_0000_0000_0999, 111) }));
+        assert_eq!(got, all, "empty peer entries: every worn one, the special at 7 too");
+        assert_eq!(loadout_to_follow(&p, false, |_| None).len(), 3, "an unreadable card asks for a follow");
+        let only_ship = loadout_to_follow(&p, false, |i| Some(if i == 6 || i == 7 { (entry(&p, i), 3598) } else { (0xD100_0000_0000_0999, 111) }));
         assert_eq!(only_ship, vec![(0xD100_0000_0000_0E01, 111, 9)], "a different instance follows, an equal one does not");
-        let same = |i| Some((entry(&p, i), if i == 6 { 3598 } else { 111 }));
+        let same = |i| Some((entry(&p, i), if i == 6 || i == 7 { 3598 } else { 111 }));
         assert!(loadout_to_follow(&p, false, same).is_empty(), "equal entries: nothing");
         let kit = loadout_to_follow(&p, false, |i| same(i).map(|(s, c)| (s, if i == 6 { 1 } else { c })));
         assert_eq!(kit, vec![(0xD100_0000_0000_0E02, 3598, 6)], "the same instance with another content follows");
-        assert_eq!(loadout_to_follow(&p, true, same).len(), 2, "a reclassed card takes every worn entry");
+        assert_eq!(loadout_to_follow(&p, true, same).len(), 3, "a reclassed card takes every worn entry");
         // The stand-in's subclass (a created Titan's card, or an earlier follow that failed) follows by content.
         let mut q = p.clone();
         let at = equipped_index(0x06).unwrap();
@@ -2584,7 +2592,7 @@ mod tests {
             put_item(&mut p, bucket(ordinal).unwrap().0 as usize, 3598, instance);
             p[EQUIPPED + 8 * index..EQUIPPED + 8 * index + 8].copy_from_slice(&instance.to_le_bytes());
         }
-        let mut armour: Vec<usize> = loadout_to_follow(&p, false, |i| Some(if (1..=5).contains(&i) { (1, 1) } else { (entry(&p, i), if i == 6 { 3598 } else { 111 }) })).iter().map(|g| g.2).collect();
+        let mut armour: Vec<usize> = loadout_to_follow(&p, false, |i| Some(if (1..=5).contains(&i) { (1, 1) } else { (entry(&p, i), if i == 6 || i == 7 { 3598 } else { 111 }) })).iter().map(|g| g.2).collect();
         armour.sort();
         assert_eq!(armour, [1, 2, 3, 4, 5]);
         assert!(loadout_to_follow(&st(0).profile, false, |_| Some((0, 0))).is_empty(), "nothing equipped, nothing to follow");
