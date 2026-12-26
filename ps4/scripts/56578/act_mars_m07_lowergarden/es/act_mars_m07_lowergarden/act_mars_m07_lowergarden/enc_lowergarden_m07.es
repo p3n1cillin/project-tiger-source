@@ -338,6 +338,140 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_cloud_minions, sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f, sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b, sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a], []) > 0:
+            cw_12.give_up("sq_minions_init_goblin_a")
+            cw_13.give_up("sq_minions_init_goblin_b")
+            cw_14.give_up("sq_minions_init_goblin_c")
+            cw_15.give_up("sq_minions_init_goblin_d")
+            cw_16.give_up("sq_minions_init_goblin_e")
+            cw_17.give_up("sq_minions_init_goblin_f")
+            cw_18.give_up("sq_minions_init_goblin_g")
+            cw_19.give_up("sq_minions_init_goblin_h")
+            cw_20.give_up("sq_minions_init_goblin_i")
+            cw_21.give_up("sq_minions_init_hobgoblin_a")
+            cw_22.give_up("sq_minions_init_hobgoblin_b")
+            cw_23.give_up("sq_minions_init_hobgoblin_c")
+            cw_24.give_up("sq_cloud_minions")
+            cw_25.give_up("sq_minions_a_harpy_a")
+            cw_26.give_up("sq_minions_a_harpy_b")
+            cw_27.give_up("sq_minions_a_harpy_c")
+            cw_28.give_up("sq_minions_a_harpy_d")
+            cw_29.give_up("sq_minions_a_harpy_e")
+            cw_30.give_up("sq_minions_a_harpy_f")
+            cw_31.give_up("sq_minions_b_hobgoblin_a")
+            cw_32.give_up("sq_minions_b_hobgoblin_b")
+            cw_33.give_up("sq_minions_b_goblin_a")
+            cw_34.give_up("sq_minions_b_goblin_b")
+            cw_35.give_up("sq_minions_c_minotaur_a")
+            cw_36.give_up("sq_minions_c_minotaur_b")
+            cw_37.give_up("sq_minions_c_goblin_b")
+            cw_38.give_up("sq_minions_c_goblin_a")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_center_hydra:
+        return cw_0.still_for()
+    if sq == sq_glyph_a_hobgoblin:
+        return cw_1.still_for()
+    if sq == sq_glyph_a_goblin_a:
+        return cw_2.still_for()
+    if sq == sq_glyph_a_goblin_b:
+        return cw_3.still_for()
+    if sq == sq_glyph_b_harpy_a:
+        return cw_4.still_for()
+    if sq == sq_glyph_b_harpy_b:
+        return cw_5.still_for()
+    if sq == sq_glyph_b_harpy_c:
+        return cw_6.still_for()
+    if sq == sq_glyph_b_harpy_d:
+        return cw_7.still_for()
+    if sq == sq_glyph_a_anchor:
+        return cw_8.still_for()
+    if sq == sq_glyph_b_anchor:
+        return cw_9.still_for()
+    if sq == sq_nexus_a:
+        return cw_10.still_for()
+    if sq == sq_nexus_b:
+        return cw_11.still_for()
+    if sq == sq_minions_init_goblin_a:
+        return cw_12.still_for()
+    if sq == sq_minions_init_goblin_b:
+        return cw_13.still_for()
+    if sq == sq_minions_init_goblin_c:
+        return cw_14.still_for()
+    if sq == sq_minions_init_goblin_d:
+        return cw_15.still_for()
+    if sq == sq_minions_init_goblin_e:
+        return cw_16.still_for()
+    if sq == sq_minions_init_goblin_f:
+        return cw_17.still_for()
+    if sq == sq_minions_init_goblin_g:
+        return cw_18.still_for()
+    if sq == sq_minions_init_goblin_h:
+        return cw_19.still_for()
+    if sq == sq_minions_init_goblin_i:
+        return cw_20.still_for()
+    if sq == sq_minions_init_hobgoblin_a:
+        return cw_21.still_for()
+    if sq == sq_minions_init_hobgoblin_b:
+        return cw_22.still_for()
+    if sq == sq_minions_init_hobgoblin_c:
+        return cw_23.still_for()
+    if sq == sq_cloud_minions:
+        return cw_24.still_for()
+    if sq == sq_minions_a_harpy_a:
+        return cw_25.still_for()
+    if sq == sq_minions_a_harpy_b:
+        return cw_26.still_for()
+    if sq == sq_minions_a_harpy_c:
+        return cw_27.still_for()
+    if sq == sq_minions_a_harpy_d:
+        return cw_28.still_for()
+    if sq == sq_minions_a_harpy_e:
+        return cw_29.still_for()
+    if sq == sq_minions_a_harpy_f:
+        return cw_30.still_for()
+    if sq == sq_minions_b_hobgoblin_a:
+        return cw_31.still_for()
+    if sq == sq_minions_b_hobgoblin_b:
+        return cw_32.still_for()
+    if sq == sq_minions_b_goblin_a:
+        return cw_33.still_for()
+    if sq == sq_minions_b_goblin_b:
+        return cw_34.still_for()
+    if sq == sq_minions_c_minotaur_a:
+        return cw_35.still_for()
+    if sq == sq_minions_c_minotaur_b:
+        return cw_36.still_for()
+    if sq == sq_minions_c_goblin_b:
+        return cw_37.still_for()
+    if sq == sq_minions_c_goblin_a:
+        return cw_38.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

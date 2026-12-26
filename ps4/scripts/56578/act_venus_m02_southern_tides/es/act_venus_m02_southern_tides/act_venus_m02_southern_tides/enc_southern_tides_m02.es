@@ -243,6 +243,98 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_venus_m02_southern_tides: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_fallen01, sq_fallen02, sq_fallen03, sq_fallen04, sq_fallen05, sq_fallen06, sq_fallen07, sq_fallen08, sq_fallen09, sq_wave1_v1, sq_wave1_v3, sq_wave1_v4, sq_wave2_v1, sq_wave2_v3, sq_wave2_v4, sq_wave2_v6, sq_wave2_v7, sq_wave3_v1, sq_wave3_v2, sq_wave3_v3, sq_wave3_v4, sq_wave3_v5, sq_wave4_v2, sq_wave4_v5], []) > 0:
+            cw_11.give_up("sq_wave1_v1")
+            cw_13.give_up("sq_wave1_v3")
+            cw_14.give_up("sq_wave1_v4")
+            cw_16.give_up("sq_wave2_v1")
+            cw_18.give_up("sq_wave2_v3")
+            cw_19.give_up("sq_wave2_v4")
+            cw_21.give_up("sq_wave2_v6")
+            cw_22.give_up("sq_wave2_v7")
+            cw_24.give_up("sq_wave3_v1")
+            cw_25.give_up("sq_wave3_v2")
+            cw_26.give_up("sq_wave3_v3")
+            cw_27.give_up("sq_wave3_v4")
+            cw_28.give_up("sq_wave3_v5")
+            cw_33.give_up("sq_wave4_v2")
+            cw_36.give_up("sq_wave4_v5")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_fallen01:
+        return cw_0.still_for()
+    if sq == sq_fallen02:
+        return cw_1.still_for()
+    if sq == sq_fallen03:
+        return cw_2.still_for()
+    if sq == sq_fallen04:
+        return cw_3.still_for()
+    if sq == sq_fallen05:
+        return cw_5.still_for()
+    if sq == sq_fallen06:
+        return cw_6.still_for()
+    if sq == sq_fallen07:
+        return cw_7.still_for()
+    if sq == sq_fallen08:
+        return cw_8.still_for()
+    if sq == sq_fallen09:
+        return cw_9.still_for()
+    if sq == sq_wave1_v1:
+        return cw_11.still_for()
+    if sq == sq_wave1_v3:
+        return cw_13.still_for()
+    if sq == sq_wave1_v4:
+        return cw_14.still_for()
+    if sq == sq_wave2_v1:
+        return cw_16.still_for()
+    if sq == sq_wave2_v3:
+        return cw_18.still_for()
+    if sq == sq_wave2_v4:
+        return cw_19.still_for()
+    if sq == sq_wave2_v6:
+        return cw_21.still_for()
+    if sq == sq_wave2_v7:
+        return cw_22.still_for()
+    if sq == sq_wave3_v1:
+        return cw_24.still_for()
+    if sq == sq_wave3_v2:
+        return cw_25.still_for()
+    if sq == sq_wave3_v3:
+        return cw_26.still_for()
+    if sq == sq_wave3_v4:
+        return cw_27.still_for()
+    if sq == sq_wave3_v5:
+        return cw_28.still_for()
+    if sq == sq_wave4_v2:
+        return cw_33.still_for()
+    if sq == sq_wave4_v5:
+        return cw_36.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

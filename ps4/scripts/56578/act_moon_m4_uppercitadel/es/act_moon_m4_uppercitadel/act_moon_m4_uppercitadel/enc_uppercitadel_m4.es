@@ -297,6 +297,127 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_moon_m4_uppercitadel: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_overlook_support1, sq_overlook_support3, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4, sq_overlook_anchor1, sq_chainroom_anchor1, sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee3, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4, sq_chainroom_wave1_major1, sq_chainroom_wave1_melee1, sq_chainroom_wave1_melee2, sq_chainroom_wave1_melee3, sq_chainroom_wave2_major1, sq_chainroom_wave2_support1, sq_chainroom_wave2_support2, sq_chainroom_wave2_support3, sq_chainroom_wave3_major1, sq_chainroom_wave3_melee1, sq_chainroom_wave3_melee2, sq_chainroom_wave3_melee3, sq_chainroom_wave3_support1, sq_chainroom_wave3_support2, sq_chainroom_wave3_support3], []) > 0:
+            cw_10.give_up("sq_chainroom_wave0_melee1")
+            cw_11.give_up("sq_chainroom_wave0_melee2")
+            cw_12.give_up("sq_chainroom_wave0_melee3")
+            cw_13.give_up("sq_chainroom_wave0_melee4")
+            cw_14.give_up("sq_chainroom_wave0_melee5")
+            cw_15.give_up("sq_chainroom_wave0_support1")
+            cw_16.give_up("sq_chainroom_wave0_support2")
+            cw_17.give_up("sq_chainroom_wave0_support3")
+            cw_18.give_up("sq_chainroom_wave0_support4")
+            cw_19.give_up("sq_chainroom_wave1_major1")
+            cw_20.give_up("sq_chainroom_wave1_melee1")
+            cw_21.give_up("sq_chainroom_wave1_melee2")
+            cw_22.give_up("sq_chainroom_wave1_melee3")
+            cw_23.give_up("sq_chainroom_wave2_major1")
+            cw_24.give_up("sq_chainroom_wave2_support1")
+            cw_25.give_up("sq_chainroom_wave2_support2")
+            cw_26.give_up("sq_chainroom_wave2_support3")
+            cw_27.give_up("sq_chainroom_wave3_major1")
+            cw_28.give_up("sq_chainroom_wave3_melee1")
+            cw_29.give_up("sq_chainroom_wave3_melee2")
+            cw_30.give_up("sq_chainroom_wave3_melee3")
+            cw_31.give_up("sq_chainroom_wave3_support1")
+            cw_32.give_up("sq_chainroom_wave3_support2")
+            cw_33.give_up("sq_chainroom_wave3_support3")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_overlook_support1:
+        return cw_0.still_for()
+    if sq == sq_overlook_support3:
+        return cw_1.still_for()
+    if sq == sq_chainroom_melee1:
+        return cw_2.still_for()
+    if sq == sq_chainroom_melee2:
+        return cw_3.still_for()
+    if sq == sq_chainroom_support1:
+        return cw_4.still_for()
+    if sq == sq_chainroom_support2:
+        return cw_5.still_for()
+    if sq == sq_chainroom_support3:
+        return cw_6.still_for()
+    if sq == sq_chainroom_support4:
+        return cw_7.still_for()
+    if sq == sq_overlook_anchor1:
+        return cw_8.still_for()
+    if sq == sq_chainroom_anchor1:
+        return cw_9.still_for()
+    if sq == sq_chainroom_wave0_melee1:
+        return cw_10.still_for()
+    if sq == sq_chainroom_wave0_melee2:
+        return cw_11.still_for()
+    if sq == sq_chainroom_wave0_melee3:
+        return cw_12.still_for()
+    if sq == sq_chainroom_wave0_melee4:
+        return cw_13.still_for()
+    if sq == sq_chainroom_wave0_melee5:
+        return cw_14.still_for()
+    if sq == sq_chainroom_wave0_support1:
+        return cw_15.still_for()
+    if sq == sq_chainroom_wave0_support2:
+        return cw_16.still_for()
+    if sq == sq_chainroom_wave0_support3:
+        return cw_17.still_for()
+    if sq == sq_chainroom_wave0_support4:
+        return cw_18.still_for()
+    if sq == sq_chainroom_wave1_major1:
+        return cw_19.still_for()
+    if sq == sq_chainroom_wave1_melee1:
+        return cw_20.still_for()
+    if sq == sq_chainroom_wave1_melee2:
+        return cw_21.still_for()
+    if sq == sq_chainroom_wave1_melee3:
+        return cw_22.still_for()
+    if sq == sq_chainroom_wave2_major1:
+        return cw_23.still_for()
+    if sq == sq_chainroom_wave2_support1:
+        return cw_24.still_for()
+    if sq == sq_chainroom_wave2_support2:
+        return cw_25.still_for()
+    if sq == sq_chainroom_wave2_support3:
+        return cw_26.still_for()
+    if sq == sq_chainroom_wave3_major1:
+        return cw_27.still_for()
+    if sq == sq_chainroom_wave3_melee1:
+        return cw_28.still_for()
+    if sq == sq_chainroom_wave3_melee2:
+        return cw_29.still_for()
+    if sq == sq_chainroom_wave3_melee3:
+        return cw_30.still_for()
+    if sq == sq_chainroom_wave3_support1:
+        return cw_31.still_for()
+    if sq == sq_chainroom_wave3_support2:
+        return cw_32.still_for()
+    if sq == sq_chainroom_wave3_support3:
+        return cw_33.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

@@ -290,3 +290,29 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     await replay(t, fightWith("act_cosmo_m1_dome_a", "sq_hive_upper_front01"));
   });
 });
+
+// The Black Garden's softlock (26 December): the hobgoblins of the second wave never reported a live count, and as squads of the
+// world's last kill wait they were never carried on, so no later wave came.
+describe("an ordinary wave of the last fight goes on once idle, a boss never", { skip }, () => {
+  it("The Black Garden: a wave that never reports alive, then the later waves", async () => {
+    const t = await start("act_mars_m07_lowergarden", 5);
+    const wave = (stem, ...ends) => ends.map((e) => `sq_minions_${stem}_${e}`);
+    const fall = (squads) => {
+      for (let i = 0; i < 400 && !squads.every((n) => t.isPlaced(n)); i++) t.advance(1);
+      assert.deepEqual(squads.filter((n) => !t.isPlaced(n)), [], "never placed");
+      for (const n of squads) t.report(n, 3);
+      t.advance(5);
+      for (const n of squads) t.report(n, 0);
+      t.advance(10);
+    };
+    fall(wave("init_goblin", ..."abcdefghi"));
+    const hobgoblins = wave("init_hobgoblin", ..."abc"), harpies = wave("a_harpy", ..."abcdef");
+    assert.deepEqual(hobgoblins.filter((n) => !t.isPlaced(n)), [], "the second wave is out");
+    t.advance(150);
+    assert.ok(!harpies.some((n) => t.isPlaced(n)), "held while the fight is fresh");
+    t.advance(60);
+    fall(harpies);
+    fall([...wave("b_hobgoblin", "a", "b"), ...wave("b_goblin", "a", "b")]);
+    fall([...wave("c_minotaur", "a", "b"), ...wave("c_goblin", "a", "b")]);
+  });
+});

@@ -245,6 +245,111 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_starfish: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04, sq_bossbattle_sweeper01, sq_bossbattle_anticheese01, sq_bossbattle_anticheese02, sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_arc_cannon, sq_solar_cannon, sq_void_cannon, sq_arc_cannon_1, sq_solar_cannon_1, sq_void_cannon_1, sq_bossbattle_cannon_support_a1, sq_bossbattle_cannon_support_a2, sq_bossbattle_cannon_support_s1, sq_bossbattle_cannon_support_s2, sq_bossbattle_cannon_support_v1, sq_bossbattle_cannon_support_v2, sq_bossbattle_boss01, sq_bossbattle_shanks01, sq_bossbattle_shanks02, sq_bossbattle_shanks03, sq_bossbattle_shanks04, sq_bossbattle_reinf01, sq_bossbattle_reinf02], []) > 0:
+            cw_8.give_up("sq_bossbattle_dropsquad01")
+            cw_9.give_up("sq_bossbattle_dropsquad02")
+            cw_10.give_up("sq_arc_cannon")
+            cw_11.give_up("sq_solar_cannon")
+            cw_12.give_up("sq_void_cannon")
+            cw_13.give_up("sq_arc_cannon_1")
+            cw_14.give_up("sq_solar_cannon_1")
+            cw_15.give_up("sq_void_cannon_1")
+            cw_16.give_up("sq_bossbattle_cannon_support_a1")
+            cw_17.give_up("sq_bossbattle_cannon_support_a2")
+            cw_18.give_up("sq_bossbattle_cannon_support_s1")
+            cw_19.give_up("sq_bossbattle_cannon_support_s2")
+            cw_20.give_up("sq_bossbattle_cannon_support_v1")
+            cw_21.give_up("sq_bossbattle_cannon_support_v2")
+            cw_23.give_up("sq_bossbattle_shanks01")
+            cw_24.give_up("sq_bossbattle_shanks02")
+            cw_25.give_up("sq_bossbattle_shanks03")
+            cw_26.give_up("sq_bossbattle_shanks04")
+            cw_27.give_up("sq_bossbattle_reinf01")
+            cw_28.give_up("sq_bossbattle_reinf02")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_bossbattle_fallen01:
+        return cw_0.still_for()
+    if sq == sq_bossbattle_fallen02:
+        return cw_1.still_for()
+    if sq == sq_bossbattle_fallen03:
+        return cw_2.still_for()
+    if sq == sq_bossbattle_fallen04:
+        return cw_3.still_for()
+    if sq == sq_bossbattle_sweeper01:
+        return cw_4.still_for()
+    if sq == sq_bossbattle_anticheese01:
+        return cw_5.still_for()
+    if sq == sq_bossbattle_anticheese02:
+        return cw_6.still_for()
+    if sq == sq_bossbattle_dropsquad01:
+        return cw_8.still_for()
+    if sq == sq_bossbattle_dropsquad02:
+        return cw_9.still_for()
+    if sq == sq_arc_cannon:
+        return cw_10.still_for()
+    if sq == sq_solar_cannon:
+        return cw_11.still_for()
+    if sq == sq_void_cannon:
+        return cw_12.still_for()
+    if sq == sq_arc_cannon_1:
+        return cw_13.still_for()
+    if sq == sq_solar_cannon_1:
+        return cw_14.still_for()
+    if sq == sq_void_cannon_1:
+        return cw_15.still_for()
+    if sq == sq_bossbattle_cannon_support_a1:
+        return cw_16.still_for()
+    if sq == sq_bossbattle_cannon_support_a2:
+        return cw_17.still_for()
+    if sq == sq_bossbattle_cannon_support_s1:
+        return cw_18.still_for()
+    if sq == sq_bossbattle_cannon_support_s2:
+        return cw_19.still_for()
+    if sq == sq_bossbattle_cannon_support_v1:
+        return cw_20.still_for()
+    if sq == sq_bossbattle_cannon_support_v2:
+        return cw_21.still_for()
+    if sq == sq_bossbattle_boss01:
+        return cw_22.still_for()
+    if sq == sq_bossbattle_shanks01:
+        return cw_23.still_for()
+    if sq == sq_bossbattle_shanks02:
+        return cw_24.still_for()
+    if sq == sq_bossbattle_shanks03:
+        return cw_25.still_for()
+    if sq == sq_bossbattle_shanks04:
+        return cw_26.still_for()
+    if sq == sq_bossbattle_reinf01:
+        return cw_27.still_for()
+    if sq == sq_bossbattle_reinf02:
+        return cw_28.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

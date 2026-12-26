@@ -190,6 +190,83 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_screw_dlc01: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_final_thrall_a, sq_final_alcolyte_a, sq_final_knights_a, sq_final_wizards_a, sq_final_thrall_b, sq_final_alcolyte_b, sq_final_knights_b, sq_final_wizards_b, sq_final_thrall_c, sq_final_alcolyte_c, sq_final_knights_c, sq_final_wizards_c, sq_final_thrall_d, sq_final_alcolyte_d, sq_final_knights_d, sq_final_wizards_d, sq_final_thrall_e, sq_final_alcolyte_e, sq_final_knights_e, sq_final_wizards_e, sq_final_ogre_a, sq_final_ogre_b], []) > 0:
+            cw_16.give_up("sq_final_thrall_e")
+            cw_17.give_up("sq_final_alcolyte_e")
+            cw_18.give_up("sq_final_knights_e")
+            cw_19.give_up("sq_final_wizards_e")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_final_thrall_a:
+        return cw_0.still_for()
+    if sq == sq_final_alcolyte_a:
+        return cw_1.still_for()
+    if sq == sq_final_knights_a:
+        return cw_2.still_for()
+    if sq == sq_final_wizards_a:
+        return cw_3.still_for()
+    if sq == sq_final_thrall_b:
+        return cw_4.still_for()
+    if sq == sq_final_alcolyte_b:
+        return cw_5.still_for()
+    if sq == sq_final_knights_b:
+        return cw_6.still_for()
+    if sq == sq_final_wizards_b:
+        return cw_7.still_for()
+    if sq == sq_final_thrall_c:
+        return cw_8.still_for()
+    if sq == sq_final_alcolyte_c:
+        return cw_9.still_for()
+    if sq == sq_final_knights_c:
+        return cw_10.still_for()
+    if sq == sq_final_wizards_c:
+        return cw_11.still_for()
+    if sq == sq_final_thrall_d:
+        return cw_12.still_for()
+    if sq == sq_final_alcolyte_d:
+        return cw_13.still_for()
+    if sq == sq_final_knights_d:
+        return cw_14.still_for()
+    if sq == sq_final_wizards_d:
+        return cw_15.still_for()
+    if sq == sq_final_thrall_e:
+        return cw_16.still_for()
+    if sq == sq_final_alcolyte_e:
+        return cw_17.still_for()
+    if sq == sq_final_knights_e:
+        return cw_18.still_for()
+    if sq == sq_final_wizards_e:
+        return cw_19.still_for()
+    if sq == sq_final_ogre_a:
+        return cw_20.still_for()
+    if sq == sq_final_ogre_b:
+        return cw_21.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

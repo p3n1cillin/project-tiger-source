@@ -109,6 +109,56 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_rock: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_hallways01, sq_staircase01, sq_downstairs01, sq_balcony01, sq_pit01, sq_pit_hydra, sq_pit_ambush01a, sq_pit_ambush01b, sq_pit_ambush02], []) > 0:
+            cw_6.give_up("sq_pit_ambush01a")
+            cw_7.give_up("sq_pit_ambush01b")
+            cw_8.give_up("sq_pit_ambush02")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_hallways01:
+        return cw_0.still_for()
+    if sq == sq_staircase01:
+        return cw_1.still_for()
+    if sq == sq_downstairs01:
+        return cw_2.still_for()
+    if sq == sq_balcony01:
+        return cw_3.still_for()
+    if sq == sq_pit01:
+        return cw_4.still_for()
+    if sq == sq_pit_hydra:
+        return cw_5.still_for()
+    if sq == sq_pit_ambush01a:
+        return cw_6.still_for()
+    if sq == sq_pit_ambush01b:
+        return cw_7.still_for()
+    if sq == sq_pit_ambush02:
+        return cw_8.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

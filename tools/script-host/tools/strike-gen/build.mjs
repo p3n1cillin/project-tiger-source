@@ -72,7 +72,7 @@ export function build(spec) {
       body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
       // A squad that is only placed through one named member (`<squad>__<member>.place()`) is marked there.
       body = body.replace(/^(\s*)(\w+?)__\w+\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) && !built0.includes(`${ref}.place()`) ? `${ind}carry_mark(${ref})\n${m}` : m));
-      classes.set(className(spec.world), waitClass(spec.world, worldIdle));
+      classes.set(className(spec.world), waitClass(spec.world));
       registerWorld(spec.world);
     }
     const obj = enc.objective();
@@ -183,7 +183,7 @@ export function build(spec) {
   for (const [cls, text] of spec.extraClasses ?? []) write(path.join(root, `${cls}.esu`), text);
   // a class of the spec that holds wait instances (a prefab class, story-gen/batch9_common.mjs) needs the world's wait class and README note
   if ((spec.extraClasses ?? []).some(([, text]) => text.includes(`${className(spec.world)} cw_`))) {
-    write(path.join(root, `${className(spec.world)}.esu`), waitClass(spec.world, worldIdle));
+    write(path.join(root, `${className(spec.world)}.esu`), waitClass(spec.world));
     registerWorld(spec.world);
   }
   if (spec.carry) write(path.join(root, `${spec.world}_carry.esu`), CARRY_CLASS(spec.world, spec.carry));

@@ -236,6 +236,96 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_microwave: no squad report from the game yet in this world: waits hold")
+        if idle_after([encounter_c_shadow_squad, encounter_c_centurion_squad, encounter_c_wizard_squads[0], encounter_c_wizard_squads[1], encounter_c_psion_squads[0], encounter_c_psion_squads[1], encounter_d_primary_squads[0], encounter_d_primary_squads[1], encounter_d_primary_squads[2], encounter_d_primary_squads[3], encounter_d_secondary_squads[0], encounter_d_secondary_squads[1], encounter_d_secondary_squads[2], encounter_d_anchor_squads[0], encounter_d_anchor_squads[1], boss_wave_1_squads[0], boss_wave_1_squads[1], boss_wave_2_squads[0], boss_wave_2_squads[1], boss_wave_2_squads[2], boss_quest_squad, boss_wave_3_squads[0], boss_wave_3_squads[1], boss_squad, boss_shadow_squad, boss_minion_squads[0], boss_minion_squads[1], boss_minion_squads[2]], []) > 0:
+            cw_21.give_up("boss_wave_3_squads[0]")
+            cw_22.give_up("boss_wave_3_squads[1]")
+            cw_25.give_up("boss_minion_squads[0]")
+            cw_26.give_up("boss_minion_squads[1]")
+            cw_27.give_up("boss_minion_squads[2]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == encounter_c_shadow_squad:
+        return cw_0.still_for()
+    if sq == encounter_c_centurion_squad:
+        return cw_1.still_for()
+    if sq == encounter_c_wizard_squads[0]:
+        return cw_2.still_for()
+    if sq == encounter_c_wizard_squads[1]:
+        return cw_3.still_for()
+    if sq == encounter_c_psion_squads[0]:
+        return cw_4.still_for()
+    if sq == encounter_c_psion_squads[1]:
+        return cw_5.still_for()
+    if sq == encounter_d_primary_squads[0]:
+        return cw_6.still_for()
+    if sq == encounter_d_primary_squads[1]:
+        return cw_7.still_for()
+    if sq == encounter_d_primary_squads[2]:
+        return cw_8.still_for()
+    if sq == encounter_d_primary_squads[3]:
+        return cw_9.still_for()
+    if sq == encounter_d_secondary_squads[0]:
+        return cw_10.still_for()
+    if sq == encounter_d_secondary_squads[1]:
+        return cw_11.still_for()
+    if sq == encounter_d_secondary_squads[2]:
+        return cw_12.still_for()
+    if sq == encounter_d_anchor_squads[0]:
+        return cw_13.still_for()
+    if sq == encounter_d_anchor_squads[1]:
+        return cw_14.still_for()
+    if sq == boss_wave_1_squads[0]:
+        return cw_15.still_for()
+    if sq == boss_wave_1_squads[1]:
+        return cw_16.still_for()
+    if sq == boss_wave_2_squads[0]:
+        return cw_17.still_for()
+    if sq == boss_wave_2_squads[1]:
+        return cw_18.still_for()
+    if sq == boss_wave_2_squads[2]:
+        return cw_19.still_for()
+    if sq == boss_quest_squad:
+        return cw_20.still_for()
+    if sq == boss_wave_3_squads[0]:
+        return cw_21.still_for()
+    if sq == boss_wave_3_squads[1]:
+        return cw_22.still_for()
+    if sq == boss_squad:
+        return cw_23.still_for()
+    if sq == boss_shadow_squad:
+        return cw_24.still_for()
+    if sq == boss_minion_squads[0]:
+        return cw_25.still_for()
+    if sq == boss_minion_squads[1]:
+        return cw_26.still_for()
+    if sq == boss_minion_squads[2]:
+        return cw_27.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

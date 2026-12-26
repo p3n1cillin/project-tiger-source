@@ -367,6 +367,115 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_research: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back, sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder, sq_left_bomb_guards, sq_left_upper, sq_left_rooftop, sq_left_back_rooftop_1, sq_left_back_rooftop_2, sq_left_back_hallway, sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder, sq_right_bomb_guards, sq_right_upper, sq_right_rooftop, sq_right_back_rooftop_1, sq_right_back_rooftop_2, sq_right_back_hallway, sq_boss, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], []) > 0:
+            cw_43.give_up("sq_boss_fodder1")
+            cw_44.give_up("sq_boss_fodder2")
+            cw_45.give_up("sq_boss_fodder3")
+            cw_46.give_up("sq_boss_fodder4")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_wave1_frontleft:
+        return cw_1.still_for()
+    if sq == sq_wave1_frontright:
+        return cw_2.still_for()
+    if sq == sq_wave1_back:
+        return cw_3.still_for()
+    if sq == sq_wave2_back:
+        return cw_5.still_for()
+    if sq == sq_wave2_frontright:
+        return cw_6.still_for()
+    if sq == sq_wave2_frontleft:
+        return cw_7.still_for()
+    if sq == sq_wave3_frontright:
+        return cw_10.still_for()
+    if sq == sq_wave3_frontleft:
+        return cw_11.still_for()
+    if sq == sq_wave3_back:
+        return cw_12.still_for()
+    if sq == sq_left_arch:
+        return cw_15.still_for()
+    if sq == sq_left_ledge:
+        return cw_16.still_for()
+    if sq == sq_left_courtyard:
+        return cw_17.still_for()
+    if sq == sq_left_catwalk:
+        return cw_18.still_for()
+    if sq == sq_left_hallway:
+        return cw_19.still_for()
+    if sq == sq_left_fodder:
+        return cw_20.still_for()
+    if sq == sq_left_bomb_guards:
+        return cw_21.still_for()
+    if sq == sq_left_upper:
+        return cw_22.still_for()
+    if sq == sq_left_rooftop:
+        return cw_23.still_for()
+    if sq == sq_left_back_rooftop_1:
+        return cw_24.still_for()
+    if sq == sq_left_back_rooftop_2:
+        return cw_25.still_for()
+    if sq == sq_left_back_hallway:
+        return cw_26.still_for()
+    if sq == sq_right_arch:
+        return cw_29.still_for()
+    if sq == sq_right_ledge:
+        return cw_30.still_for()
+    if sq == sq_right_courtyard:
+        return cw_31.still_for()
+    if sq == sq_right_catwalk:
+        return cw_32.still_for()
+    if sq == sq_right_hallway:
+        return cw_33.still_for()
+    if sq == sq_right_fodder:
+        return cw_34.still_for()
+    if sq == sq_right_bomb_guards:
+        return cw_35.still_for()
+    if sq == sq_right_upper:
+        return cw_36.still_for()
+    if sq == sq_right_rooftop:
+        return cw_37.still_for()
+    if sq == sq_right_back_rooftop_1:
+        return cw_38.still_for()
+    if sq == sq_right_back_rooftop_2:
+        return cw_39.still_for()
+    if sq == sq_right_back_hallway:
+        return cw_40.still_for()
+    if sq == sq_boss:
+        return cw_42.still_for()
+    if sq == sq_boss_fodder1:
+        return cw_43.still_for()
+    if sq == sq_boss_fodder2:
+        return cw_44.still_for()
+    if sq == sq_boss_fodder3:
+        return cw_45.still_for()
+    if sq == sq_boss_fodder4:
+        return cw_46.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

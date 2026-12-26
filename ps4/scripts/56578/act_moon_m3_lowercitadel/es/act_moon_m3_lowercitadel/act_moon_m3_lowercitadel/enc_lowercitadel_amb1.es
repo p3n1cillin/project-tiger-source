@@ -120,6 +120,50 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_moon_m3_lowercitadel: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_strength_wave1, sq_wisdom_wave1, sq_drop_wisdom, sq_arena_minions, sq_arena, sq_arena_minions_2], []) > 0:
+            cw_3.give_up("sq_arena_minions")
+            cw_4.give_up("sq_arena")
+            cw_5.give_up("sq_arena_minions_2")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_strength_wave1:
+        return cw_0.still_for()
+    if sq == sq_wisdom_wave1:
+        return cw_1.still_for()
+    if sq == sq_drop_wisdom:
+        return cw_2.still_for()
+    if sq == sq_arena_minions:
+        return cw_3.still_for()
+    if sq == sq_arena:
+        return cw_4.still_for()
+    if sq == sq_arena_minions_2:
+        return cw_5.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

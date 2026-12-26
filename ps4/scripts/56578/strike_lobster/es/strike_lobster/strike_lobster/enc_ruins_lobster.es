@@ -210,6 +210,87 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_lobster: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_ruins_ledge01, sq_ruins_ledge02, sq_ruins_ledge03, sq_ruins_ledge04, warpstorm01, warpstorm02, warpstorm03, sq_strike01_4, sq_strike01_6, sq_strike01_8, sq_strike02_4, sq_strike02_6, sq_strike02_8, sq_strike03_4, sq_strike03_6, sq_strike03_8, sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06], []) > 0:
+            cw_17.give_up("sq_boss_guard01")
+            cw_18.give_up("sq_boss_guard02")
+            cw_19.give_up("sq_boss_guard03")
+            cw_20.give_up("sq_boss_guard04")
+            cw_21.give_up("sq_boss_guard05")
+            cw_22.give_up("sq_boss_guard06")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_ruins_ledge01:
+        return cw_0.still_for()
+    if sq == sq_ruins_ledge02:
+        return cw_1.still_for()
+    if sq == sq_ruins_ledge03:
+        return cw_2.still_for()
+    if sq == sq_ruins_ledge04:
+        return cw_3.still_for()
+    if sq == warpstorm01:
+        return cw_4.still_for()
+    if sq == warpstorm02:
+        return cw_5.still_for()
+    if sq == warpstorm03:
+        return cw_6.still_for()
+    if sq == sq_strike01_4:
+        return cw_7.still_for()
+    if sq == sq_strike01_6:
+        return cw_8.still_for()
+    if sq == sq_strike01_8:
+        return cw_9.still_for()
+    if sq == sq_strike02_4:
+        return cw_10.still_for()
+    if sq == sq_strike02_6:
+        return cw_11.still_for()
+    if sq == sq_strike02_8:
+        return cw_12.still_for()
+    if sq == sq_strike03_4:
+        return cw_13.still_for()
+    if sq == sq_strike03_6:
+        return cw_14.still_for()
+    if sq == sq_strike03_8:
+        return cw_15.still_for()
+    if sq == sq_boss:
+        return cw_16.still_for()
+    if sq == sq_boss_guard01:
+        return cw_17.still_for()
+    if sq == sq_boss_guard02:
+        return cw_18.still_for()
+    if sq == sq_boss_guard03:
+        return cw_19.still_for()
+    if sq == sq_boss_guard04:
+        return cw_20.still_for()
+    if sq == sq_boss_guard05:
+        return cw_21.still_for()
+    if sq == sq_boss_guard06:
+        return cw_22.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

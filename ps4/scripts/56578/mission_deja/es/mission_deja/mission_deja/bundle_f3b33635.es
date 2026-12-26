@@ -260,6 +260,105 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_deja: no squad report from the game yet in this world: waits hold")
+        if idle_after([ambush_d_wave_1_anchor_squads[0], ambush_d_wave_1_anchor_squads[2], ambush_d_wave_1_anchor_squads[1], ambush_d_wave_2_anchor_squads[0], ambush_d_wave_2_anchor_squads[1], ambush_d_wave_2_skirmisher_squads[0], ambush_d_wave_2_skirmisher_squads[1], ambush_d_wave_2_skirmisher_squads[2], ambush_d_wave_2_skirmisher_squads[3], ambush_d_wave_3_hive_anchor_squads[0], ambush_d_wave_3_hive_anchor_squads[1], ambush_d_wave_3_hive_assault_squads[0], ambush_d_wave_3_hive_assault_squads[1], ambush_d_wave_1_sniper_squads[0], ambush_d_wave_1_sniper_squads[1], ambush_d_wave_1_sniper_squads[2], ambush_d_wave_1_sniper_squads[3], ambush_d_wave_3_fallen_anchor_squads[0], ambush_d_wave_3_fallen_sniper_squads[0], ambush_d_wave_3_fallen_sniper_squads[1], ambush_d_wave_3_fallen_sniper_squads[2], ambush_d_wave_3_fallen_sniper_squads[3], ambush_d_wave_3_fallen_sniper_squads[4], ambush_d_wave_3_fallen_sniper_squads[5], ambush_d_wave_3_hive_assault_squads[2], ambush_e_sniper_squads[0], ambush_e_sniper_squads[1], ambush_e_sniper_squads[2], ambush_e_skirmisher_squads[0], ambush_e_skirmisher_squads[1], ambush_e_skirmisher_squads[2], ambush_e_turret_squad, ambush_f_wizard_squads[0], ambush_f_hunter_squads[0]], []) > 0:
+            cw_32.give_up("ambush_f_wizard_squads[0]")
+            cw_33.give_up("ambush_f_hunter_squads[0]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == ambush_d_wave_1_anchor_squads[0]:
+        return cw_0.still_for()
+    if sq == ambush_d_wave_1_anchor_squads[2]:
+        return cw_1.still_for()
+    if sq == ambush_d_wave_1_anchor_squads[1]:
+        return cw_2.still_for()
+    if sq == ambush_d_wave_2_anchor_squads[0]:
+        return cw_3.still_for()
+    if sq == ambush_d_wave_2_anchor_squads[1]:
+        return cw_4.still_for()
+    if sq == ambush_d_wave_2_skirmisher_squads[0]:
+        return cw_5.still_for()
+    if sq == ambush_d_wave_2_skirmisher_squads[1]:
+        return cw_6.still_for()
+    if sq == ambush_d_wave_2_skirmisher_squads[2]:
+        return cw_7.still_for()
+    if sq == ambush_d_wave_2_skirmisher_squads[3]:
+        return cw_8.still_for()
+    if sq == ambush_d_wave_3_hive_anchor_squads[0]:
+        return cw_9.still_for()
+    if sq == ambush_d_wave_3_hive_anchor_squads[1]:
+        return cw_10.still_for()
+    if sq == ambush_d_wave_3_hive_assault_squads[0]:
+        return cw_11.still_for()
+    if sq == ambush_d_wave_3_hive_assault_squads[1]:
+        return cw_12.still_for()
+    if sq == ambush_d_wave_1_sniper_squads[0]:
+        return cw_13.still_for()
+    if sq == ambush_d_wave_1_sniper_squads[1]:
+        return cw_14.still_for()
+    if sq == ambush_d_wave_1_sniper_squads[2]:
+        return cw_15.still_for()
+    if sq == ambush_d_wave_1_sniper_squads[3]:
+        return cw_16.still_for()
+    if sq == ambush_d_wave_3_fallen_anchor_squads[0]:
+        return cw_17.still_for()
+    if sq == ambush_d_wave_3_fallen_sniper_squads[0]:
+        return cw_18.still_for()
+    if sq == ambush_d_wave_3_fallen_sniper_squads[1]:
+        return cw_19.still_for()
+    if sq == ambush_d_wave_3_fallen_sniper_squads[2]:
+        return cw_20.still_for()
+    if sq == ambush_d_wave_3_fallen_sniper_squads[3]:
+        return cw_21.still_for()
+    if sq == ambush_d_wave_3_fallen_sniper_squads[4]:
+        return cw_22.still_for()
+    if sq == ambush_d_wave_3_fallen_sniper_squads[5]:
+        return cw_23.still_for()
+    if sq == ambush_d_wave_3_hive_assault_squads[2]:
+        return cw_24.still_for()
+    if sq == ambush_e_sniper_squads[0]:
+        return cw_25.still_for()
+    if sq == ambush_e_sniper_squads[1]:
+        return cw_26.still_for()
+    if sq == ambush_e_sniper_squads[2]:
+        return cw_27.still_for()
+    if sq == ambush_e_skirmisher_squads[0]:
+        return cw_28.still_for()
+    if sq == ambush_e_skirmisher_squads[1]:
+        return cw_29.still_for()
+    if sq == ambush_e_skirmisher_squads[2]:
+        return cw_30.still_for()
+    if sq == ambush_e_turret_squad:
+        return cw_31.still_for()
+    if sq == ambush_f_wizard_squads[0]:
+        return cw_32.still_for()
+    if sq == ambush_f_hunter_squads[0]:
+        return cw_33.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

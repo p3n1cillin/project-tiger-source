@@ -216,8 +216,8 @@ script carry_clock():
                 n = 0
                 print("act_cosmo_m6_rasputin: no squad report from the game yet in this world: waits hold")
 
-# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad;
-# 600 s with one body left) while the party was in the area with nobody down
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_minions_wizard3:
         return cw_0.still_for()
@@ -265,7 +265,8 @@ def squad_still(sq):
         return cw_21.still_for()
     return -1
 
-def fight_idle(squads, groups):
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
     least = -1
     left = 0
     for sq in squads:
@@ -282,12 +283,18 @@ def fight_idle(squads, groups):
             if v >= 0:
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
-        print("act_cosmo_m6_rasputin: nothing changed in this fight for 180 s, going on")
-        return true
+        return 180
     if least >= 600:
+        return 600
+    return 0
+
+def fight_idle(squads, groups):
+    after = idle_after(squads, groups)
+    if after == 180:
+        print("act_cosmo_m6_rasputin: nothing changed in this fight for 180 s, going on")
+    if after == 600:
         print("act_cosmo_m6_rasputin: nothing changed in this fight for 600 s with one body left, going on")
-        return true
-    return false
+    return after > 0
 
 def squads_spent(squads, groups):
     if squads_dead(squads, groups):

@@ -525,6 +525,197 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_nitrogen: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_praetorians[0], sq_praetorians[1], sq_praetorians[2], sq_praetorians[3], sq_praetorians[4], sq_vip[0], sq_vip[1], sq_vip[2], sq_vip[3], sq_vip[4], sq_goblin0, sq_goblin1, sq_goblin2, sq_goblin3, sq_goblin4, sq_praetorians[5], sq_praetorians[6], sq_praetorians[7], sq_praetorians[8], sq_praetorians[9], sq_vip[5], sq_vip[6], sq_vip[7], sq_vip[8], sq_vip[9], sq_goblin5, sq_goblin6, sq_goblin7, sq_goblin8, sq_goblin9, sq_praetorians[10], sq_praetorians[11], sq_praetorians[12], sq_praetorians[13], sq_praetorians[14], sq_vip[10], sq_vip[11], sq_vip[12], sq_vip[13], sq_vip[14], sq_goblin10, sq_goblin11, sq_goblin12, sq_goblin13, sq_goblin14, sq_praetorians[15], sq_praetorians[16], sq_praetorians[17], sq_praetorians[18], sq_praetorians[19], sq_vip[15], sq_vip[16], sq_vip[17], sq_vip[18], sq_vip[19], sq_goblin15, sq_goblin16, sq_goblin17, sq_goblin18, sq_goblin19, sq_praetorians[20], sq_praetorians[21], sq_praetorians[22], sq_praetorians[23], sq_praetorians[24], sq_vip[20], sq_vip[21], sq_vip[22], sq_vip[23], sq_vip[24], sq_goblin20, sq_goblin21, sq_goblin22, sq_goblin23, sq_goblin24, sq_final_boss], []) > 0:
+            cw_60.give_up("sq_praetorians[20]")
+            cw_61.give_up("sq_praetorians[21]")
+            cw_62.give_up("sq_praetorians[22]")
+            cw_63.give_up("sq_praetorians[23]")
+            cw_64.give_up("sq_praetorians[24]")
+            cw_70.give_up("sq_goblin20")
+            cw_71.give_up("sq_goblin21")
+            cw_72.give_up("sq_goblin22")
+            cw_73.give_up("sq_goblin23")
+            cw_74.give_up("sq_goblin24")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_praetorians[0]:
+        return cw_0.still_for()
+    if sq == sq_praetorians[1]:
+        return cw_1.still_for()
+    if sq == sq_praetorians[2]:
+        return cw_2.still_for()
+    if sq == sq_praetorians[3]:
+        return cw_3.still_for()
+    if sq == sq_praetorians[4]:
+        return cw_4.still_for()
+    if sq == sq_vip[0]:
+        return cw_5.still_for()
+    if sq == sq_vip[1]:
+        return cw_6.still_for()
+    if sq == sq_vip[2]:
+        return cw_7.still_for()
+    if sq == sq_vip[3]:
+        return cw_8.still_for()
+    if sq == sq_vip[4]:
+        return cw_9.still_for()
+    if sq == sq_goblin0:
+        return cw_10.still_for()
+    if sq == sq_goblin1:
+        return cw_11.still_for()
+    if sq == sq_goblin2:
+        return cw_12.still_for()
+    if sq == sq_goblin3:
+        return cw_13.still_for()
+    if sq == sq_goblin4:
+        return cw_14.still_for()
+    if sq == sq_praetorians[5]:
+        return cw_15.still_for()
+    if sq == sq_praetorians[6]:
+        return cw_16.still_for()
+    if sq == sq_praetorians[7]:
+        return cw_17.still_for()
+    if sq == sq_praetorians[8]:
+        return cw_18.still_for()
+    if sq == sq_praetorians[9]:
+        return cw_19.still_for()
+    if sq == sq_vip[5]:
+        return cw_20.still_for()
+    if sq == sq_vip[6]:
+        return cw_21.still_for()
+    if sq == sq_vip[7]:
+        return cw_22.still_for()
+    if sq == sq_vip[8]:
+        return cw_23.still_for()
+    if sq == sq_vip[9]:
+        return cw_24.still_for()
+    if sq == sq_goblin5:
+        return cw_25.still_for()
+    if sq == sq_goblin6:
+        return cw_26.still_for()
+    if sq == sq_goblin7:
+        return cw_27.still_for()
+    if sq == sq_goblin8:
+        return cw_28.still_for()
+    if sq == sq_goblin9:
+        return cw_29.still_for()
+    if sq == sq_praetorians[10]:
+        return cw_30.still_for()
+    if sq == sq_praetorians[11]:
+        return cw_31.still_for()
+    if sq == sq_praetorians[12]:
+        return cw_32.still_for()
+    if sq == sq_praetorians[13]:
+        return cw_33.still_for()
+    if sq == sq_praetorians[14]:
+        return cw_34.still_for()
+    if sq == sq_vip[10]:
+        return cw_35.still_for()
+    if sq == sq_vip[11]:
+        return cw_36.still_for()
+    if sq == sq_vip[12]:
+        return cw_37.still_for()
+    if sq == sq_vip[13]:
+        return cw_38.still_for()
+    if sq == sq_vip[14]:
+        return cw_39.still_for()
+    if sq == sq_goblin10:
+        return cw_40.still_for()
+    if sq == sq_goblin11:
+        return cw_41.still_for()
+    if sq == sq_goblin12:
+        return cw_42.still_for()
+    if sq == sq_goblin13:
+        return cw_43.still_for()
+    if sq == sq_goblin14:
+        return cw_44.still_for()
+    if sq == sq_praetorians[15]:
+        return cw_45.still_for()
+    if sq == sq_praetorians[16]:
+        return cw_46.still_for()
+    if sq == sq_praetorians[17]:
+        return cw_47.still_for()
+    if sq == sq_praetorians[18]:
+        return cw_48.still_for()
+    if sq == sq_praetorians[19]:
+        return cw_49.still_for()
+    if sq == sq_vip[15]:
+        return cw_50.still_for()
+    if sq == sq_vip[16]:
+        return cw_51.still_for()
+    if sq == sq_vip[17]:
+        return cw_52.still_for()
+    if sq == sq_vip[18]:
+        return cw_53.still_for()
+    if sq == sq_vip[19]:
+        return cw_54.still_for()
+    if sq == sq_goblin15:
+        return cw_55.still_for()
+    if sq == sq_goblin16:
+        return cw_56.still_for()
+    if sq == sq_goblin17:
+        return cw_57.still_for()
+    if sq == sq_goblin18:
+        return cw_58.still_for()
+    if sq == sq_goblin19:
+        return cw_59.still_for()
+    if sq == sq_praetorians[20]:
+        return cw_60.still_for()
+    if sq == sq_praetorians[21]:
+        return cw_61.still_for()
+    if sq == sq_praetorians[22]:
+        return cw_62.still_for()
+    if sq == sq_praetorians[23]:
+        return cw_63.still_for()
+    if sq == sq_praetorians[24]:
+        return cw_64.still_for()
+    if sq == sq_vip[20]:
+        return cw_65.still_for()
+    if sq == sq_vip[21]:
+        return cw_66.still_for()
+    if sq == sq_vip[22]:
+        return cw_67.still_for()
+    if sq == sq_vip[23]:
+        return cw_68.still_for()
+    if sq == sq_vip[24]:
+        return cw_69.still_for()
+    if sq == sq_goblin20:
+        return cw_70.still_for()
+    if sq == sq_goblin21:
+        return cw_71.still_for()
+    if sq == sq_goblin22:
+        return cw_72.still_for()
+    if sq == sq_goblin23:
+        return cw_73.still_for()
+    if sq == sq_goblin24:
+        return cw_74.still_for()
+    if sq == sq_final_boss:
+        return cw_75.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

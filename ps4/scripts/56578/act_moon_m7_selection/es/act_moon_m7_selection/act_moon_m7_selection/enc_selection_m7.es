@@ -172,6 +172,89 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("act_moon_m7_selection: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_arena_a_wizard_a, sq_arena_a_wizard_b, sq_arena_a_wizard_c, sq_arena_a_wizard_d, sq_arena_a_knight_a, sq_arena_a_knight_b, sq_arena_a_knight_c, sq_arena_a_knight_d, sq_arena_a_thrall_a, sq_arena_a_thrall_b, sq_arena_a_thrall_c, sq_arena_a_thrall_d, sq_arena_a_trooper_a, sq_arena_a_trooper_b, sq_arena_a_trooper_c, sq_arena_a_trooper_d, sq_arena_minion_trooper_a, sq_arena_minion_trooper_b], []) > 0:
+            cw_0.give_up("sq_arena_a_wizard_a")
+            cw_1.give_up("sq_arena_a_wizard_b")
+            cw_2.give_up("sq_arena_a_wizard_c")
+            cw_3.give_up("sq_arena_a_wizard_d")
+            cw_4.give_up("sq_arena_a_knight_a")
+            cw_5.give_up("sq_arena_a_knight_b")
+            cw_6.give_up("sq_arena_a_knight_c")
+            cw_7.give_up("sq_arena_a_knight_d")
+            cw_8.give_up("sq_arena_a_thrall_a")
+            cw_9.give_up("sq_arena_a_thrall_b")
+            cw_10.give_up("sq_arena_a_thrall_c")
+            cw_11.give_up("sq_arena_a_thrall_d")
+            cw_12.give_up("sq_arena_a_trooper_a")
+            cw_13.give_up("sq_arena_a_trooper_b")
+            cw_14.give_up("sq_arena_a_trooper_c")
+            cw_15.give_up("sq_arena_a_trooper_d")
+            cw_16.give_up("sq_arena_minion_trooper_a")
+            cw_17.give_up("sq_arena_minion_trooper_b")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_arena_a_wizard_a:
+        return cw_0.still_for()
+    if sq == sq_arena_a_wizard_b:
+        return cw_1.still_for()
+    if sq == sq_arena_a_wizard_c:
+        return cw_2.still_for()
+    if sq == sq_arena_a_wizard_d:
+        return cw_3.still_for()
+    if sq == sq_arena_a_knight_a:
+        return cw_4.still_for()
+    if sq == sq_arena_a_knight_b:
+        return cw_5.still_for()
+    if sq == sq_arena_a_knight_c:
+        return cw_6.still_for()
+    if sq == sq_arena_a_knight_d:
+        return cw_7.still_for()
+    if sq == sq_arena_a_thrall_a:
+        return cw_8.still_for()
+    if sq == sq_arena_a_thrall_b:
+        return cw_9.still_for()
+    if sq == sq_arena_a_thrall_c:
+        return cw_10.still_for()
+    if sq == sq_arena_a_thrall_d:
+        return cw_11.still_for()
+    if sq == sq_arena_a_trooper_a:
+        return cw_12.still_for()
+    if sq == sq_arena_a_trooper_b:
+        return cw_13.still_for()
+    if sq == sq_arena_a_trooper_c:
+        return cw_14.still_for()
+    if sq == sq_arena_a_trooper_d:
+        return cw_15.still_for()
+    if sq == sq_arena_minion_trooper_a:
+        return cw_16.still_for()
+    if sq == sq_arena_minion_trooper_b:
+        return cw_17.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

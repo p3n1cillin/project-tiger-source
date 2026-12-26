@@ -220,6 +220,96 @@ def squad_gone(sq):
         return cw_31.gone(sq_gate04_flayer2_minions_2, "sq_gate04_flayer2_minions_2", false, "")
     return sq.alive_count() == 0
 
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_gate04_flayer3_minions:
+        return cw_0.still_for()
+    if sq == sq_gate04_flayer3_minions_1:
+        return cw_1.still_for()
+    if sq == sq_gate04_flayer3_minions_2:
+        return cw_2.still_for()
+    if sq == sq_gate04_flayer3:
+        return cw_3.still_for()
+    if sq == sq_courtyard_faction_fight_taken:
+        return cw_4.still_for()
+    if sq == sq_courtyard_faction_fight_cabal:
+        return cw_5.still_for()
+    if sq == sq_courtyard_faction_fight_psions:
+        return cw_6.still_for()
+    if sq == sq_courtyard_cabal01a:
+        return cw_7.still_for()
+    if sq == sq_courtyard_cabal01b:
+        return cw_8.still_for()
+    if sq == sq_courtyard_cabal02:
+        return cw_9.still_for()
+    if sq == sq_courtyard_taken_blockers:
+        return cw_10.still_for()
+    if sq == sq_gate04_cabal01:
+        return cw_11.still_for()
+    if sq == sq_gate04_cabal02:
+        return cw_12.still_for()
+    if sq == sq_gate04_psion03:
+        return cw_13.still_for()
+    if sq == sq_gate04_psion04:
+        return cw_14.still_for()
+    if sq == sq_gate04_ammo_psions:
+        return cw_15.still_for()
+    if sq == sq_reinf_cabal01:
+        return cw_16.still_for()
+    if sq == sq_reinf_cabal02:
+        return cw_17.still_for()
+    if sq == sq_reinf_cabal03:
+        return cw_18.still_for()
+    if sq == sq_reinf_cabal04:
+        return cw_19.still_for()
+    if sq == sq_gate04_boss01:
+        return cw_20.still_for()
+    if sq == sq_gate04_boss02:
+        return cw_21.still_for()
+    if sq == sq_gate04_boss03:
+        return cw_22.still_for()
+    if sq == sq_gate04_boss04:
+        return cw_23.still_for()
+    if sq == sq_gate04_flayer1:
+        return cw_24.still_for()
+    if sq == sq_gate04_flayer1_minions:
+        return cw_25.still_for()
+    if sq == sq_gate04_flayer1_minions_1:
+        return cw_26.still_for()
+    if sq == sq_gate04_flayer1_minions_2:
+        return cw_27.still_for()
+    if sq == sq_gate04_flayer2:
+        return cw_28.still_for()
+    if sq == sq_gate04_flayer2_minions:
+        return cw_29.still_for()
+    if sq == sq_gate04_flayer2_minions_2:
+        return cw_31.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
+
 @startup()
 script carry_clock():
     n = 0
@@ -262,6 +352,11 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mars_portal_1_com01: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_faction_fight_taken, sq_courtyard_faction_fight_cabal, sq_courtyard_faction_fight_psions, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_courtyard_taken_blockers, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss01, sq_gate04_boss02, sq_gate04_boss03, sq_gate04_boss04, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_2], []) > 0:
+            cw_0.give_up("sq_gate04_flayer3_minions")
+            cw_1.give_up("sq_gate04_flayer3_minions_1")
+            cw_2.give_up("sq_gate04_flayer3_minions_2")
+            cw_3.give_up("sq_gate04_flayer3")
 
 def place_group(squads):
     for sq in squads:

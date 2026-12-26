@@ -348,6 +348,151 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_turtle_dlc03: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_fallen_start, sq_fallen_reinf01_d, sq_fallen_reinf01_1_d, sq_fallen_reinf01_2, sq_fallen_reinf01_3, sq_fallen_reinf02_d, sq_fallen_reinf02_1_d, sq_fallen_reinf02_2, sq_fallen_reinf02_3, sq_bossbattle_shrieker, sq_bossbattle_shrieker_1, sq_bossbattle_shrieker_2, sq_bossbattle_shrieker_3, sq_bossbattle_snipers_reinf01, sq_bossbattle_snipers_reinf01_1, sq_bossbattle_snipers_reinf02, sq_bossbattle_snipers_reinf02_1, sq_bossbattle_reinf01_3rd, sq_bossbattle_reinf01_4th, sq_bossbattle_reinf01_2nd, sq_bossbattle_reinf02_1st, sq_bossbattle_reinf02_3rd, sq_bossbattle_reinf02_4th, sq_bossbattle_reinf03_bounty, sq_bossbattle_reinf03_4th, sq_bossbattle_reinf03_1st, sq_bossbattle_reinf03_3rd, sq_bossbattle_boss01, sq_bossbattle_hive01, sq_bossbattle_hive02, sq_bossbattle_hive03, sq_bossbattle_hive04, sq_bossbattle_snipers01, sq_bossbattle_snipers01_1, sq_bossbattle_snipers02, sq_bossbattle_snipers03, sq_bossbattle_ground01, sq_bossbattle_ground01_1, sq_bossbattle_ground02, sq_bossbattle_ground02_1, sq_bossbattle_sword_knight, sq_bossbattle_sword_knight_1], []) > 0:
+            cw_10.give_up("sq_bossbattle_shrieker")
+            cw_11.give_up("sq_bossbattle_shrieker_1")
+            cw_12.give_up("sq_bossbattle_shrieker_2")
+            cw_13.give_up("sq_bossbattle_shrieker_3")
+            cw_14.give_up("sq_bossbattle_snipers_reinf01")
+            cw_15.give_up("sq_bossbattle_snipers_reinf01_1")
+            cw_16.give_up("sq_bossbattle_snipers_reinf02")
+            cw_17.give_up("sq_bossbattle_snipers_reinf02_1")
+            cw_18.give_up("sq_bossbattle_reinf01_3rd")
+            cw_19.give_up("sq_bossbattle_reinf01_4th")
+            cw_20.give_up("sq_bossbattle_reinf01_2nd")
+            cw_21.give_up("sq_bossbattle_reinf02_1st")
+            cw_22.give_up("sq_bossbattle_reinf02_3rd")
+            cw_23.give_up("sq_bossbattle_reinf02_4th")
+            cw_24.give_up("sq_bossbattle_reinf03_bounty")
+            cw_25.give_up("sq_bossbattle_reinf03_4th")
+            cw_26.give_up("sq_bossbattle_reinf03_1st")
+            cw_27.give_up("sq_bossbattle_reinf03_3rd")
+            cw_29.give_up("sq_bossbattle_hive01")
+            cw_30.give_up("sq_bossbattle_hive02")
+            cw_31.give_up("sq_bossbattle_hive03")
+            cw_32.give_up("sq_bossbattle_hive04")
+            cw_33.give_up("sq_bossbattle_snipers01")
+            cw_34.give_up("sq_bossbattle_snipers01_1")
+            cw_35.give_up("sq_bossbattle_snipers02")
+            cw_36.give_up("sq_bossbattle_snipers03")
+            cw_37.give_up("sq_bossbattle_ground01")
+            cw_38.give_up("sq_bossbattle_ground01_1")
+            cw_39.give_up("sq_bossbattle_ground02")
+            cw_40.give_up("sq_bossbattle_ground02_1")
+            cw_41.give_up("sq_bossbattle_sword_knight")
+            cw_42.give_up("sq_bossbattle_sword_knight_1")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_fallen_start:
+        return cw_0.still_for()
+    if sq == sq_fallen_reinf01_d:
+        return cw_2.still_for()
+    if sq == sq_fallen_reinf01_1_d:
+        return cw_3.still_for()
+    if sq == sq_fallen_reinf01_2:
+        return cw_4.still_for()
+    if sq == sq_fallen_reinf01_3:
+        return cw_5.still_for()
+    if sq == sq_fallen_reinf02_d:
+        return cw_6.still_for()
+    if sq == sq_fallen_reinf02_1_d:
+        return cw_7.still_for()
+    if sq == sq_fallen_reinf02_2:
+        return cw_8.still_for()
+    if sq == sq_fallen_reinf02_3:
+        return cw_9.still_for()
+    if sq == sq_bossbattle_shrieker:
+        return cw_10.still_for()
+    if sq == sq_bossbattle_shrieker_1:
+        return cw_11.still_for()
+    if sq == sq_bossbattle_shrieker_2:
+        return cw_12.still_for()
+    if sq == sq_bossbattle_shrieker_3:
+        return cw_13.still_for()
+    if sq == sq_bossbattle_snipers_reinf01:
+        return cw_14.still_for()
+    if sq == sq_bossbattle_snipers_reinf01_1:
+        return cw_15.still_for()
+    if sq == sq_bossbattle_snipers_reinf02:
+        return cw_16.still_for()
+    if sq == sq_bossbattle_snipers_reinf02_1:
+        return cw_17.still_for()
+    if sq == sq_bossbattle_reinf01_3rd:
+        return cw_18.still_for()
+    if sq == sq_bossbattle_reinf01_4th:
+        return cw_19.still_for()
+    if sq == sq_bossbattle_reinf01_2nd:
+        return cw_20.still_for()
+    if sq == sq_bossbattle_reinf02_1st:
+        return cw_21.still_for()
+    if sq == sq_bossbattle_reinf02_3rd:
+        return cw_22.still_for()
+    if sq == sq_bossbattle_reinf02_4th:
+        return cw_23.still_for()
+    if sq == sq_bossbattle_reinf03_bounty:
+        return cw_24.still_for()
+    if sq == sq_bossbattle_reinf03_4th:
+        return cw_25.still_for()
+    if sq == sq_bossbattle_reinf03_1st:
+        return cw_26.still_for()
+    if sq == sq_bossbattle_reinf03_3rd:
+        return cw_27.still_for()
+    if sq == sq_bossbattle_boss01:
+        return cw_28.still_for()
+    if sq == sq_bossbattle_hive01:
+        return cw_29.still_for()
+    if sq == sq_bossbattle_hive02:
+        return cw_30.still_for()
+    if sq == sq_bossbattle_hive03:
+        return cw_31.still_for()
+    if sq == sq_bossbattle_hive04:
+        return cw_32.still_for()
+    if sq == sq_bossbattle_snipers01:
+        return cw_33.still_for()
+    if sq == sq_bossbattle_snipers01_1:
+        return cw_34.still_for()
+    if sq == sq_bossbattle_snipers02:
+        return cw_35.still_for()
+    if sq == sq_bossbattle_snipers03:
+        return cw_36.still_for()
+    if sq == sq_bossbattle_ground01:
+        return cw_37.still_for()
+    if sq == sq_bossbattle_ground01_1:
+        return cw_38.still_for()
+    if sq == sq_bossbattle_ground02:
+        return cw_39.still_for()
+    if sq == sq_bossbattle_ground02_1:
+        return cw_40.still_for()
+    if sq == sq_bossbattle_sword_knight:
+        return cw_41.still_for()
+    if sq == sq_bossbattle_sword_knight_1:
+        return cw_42.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

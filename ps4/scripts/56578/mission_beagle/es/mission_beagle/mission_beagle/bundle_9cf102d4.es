@@ -164,6 +164,84 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_beagle: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_initial_hive[0], sq_initial_hive[1], sq_hive[0], sq_hive[1], sq_fallen_vandals_1, sq_fallen[0], sq_fallen[1], sq_fallen[2], sq_fallen_vandals_reinforce_1, sq_fallen_reinforce[0], sq_fallen_reinforce[1], sq_fallen_reinforce[2], sq_fallen_reinforce[3], sq_fallen_reinforce[4], sq_fallen_ambush_vandal_1, sq_fallen_ambush_vandal_2, sq_fallen_ambush_vandal_3, sq_fallen_ambush_vandal_4, sq_fallen_ambush_vandal_5], []) > 0:
+            cw_8.give_up("sq_fallen_vandals_reinforce_1")
+            cw_9.give_up("sq_fallen_reinforce[0]")
+            cw_10.give_up("sq_fallen_reinforce[1]")
+            cw_11.give_up("sq_fallen_reinforce[2]")
+            cw_12.give_up("sq_fallen_reinforce[3]")
+            cw_13.give_up("sq_fallen_reinforce[4]")
+            cw_14.give_up("sq_fallen_ambush_vandal_1")
+            cw_15.give_up("sq_fallen_ambush_vandal_2")
+            cw_16.give_up("sq_fallen_ambush_vandal_3")
+            cw_17.give_up("sq_fallen_ambush_vandal_4")
+            cw_18.give_up("sq_fallen_ambush_vandal_5")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_initial_hive[0]:
+        return cw_0.still_for()
+    if sq == sq_initial_hive[1]:
+        return cw_1.still_for()
+    if sq == sq_hive[0]:
+        return cw_2.still_for()
+    if sq == sq_hive[1]:
+        return cw_3.still_for()
+    if sq == sq_fallen_vandals_1:
+        return cw_4.still_for()
+    if sq == sq_fallen[0]:
+        return cw_5.still_for()
+    if sq == sq_fallen[1]:
+        return cw_6.still_for()
+    if sq == sq_fallen[2]:
+        return cw_7.still_for()
+    if sq == sq_fallen_vandals_reinforce_1:
+        return cw_8.still_for()
+    if sq == sq_fallen_reinforce[0]:
+        return cw_9.still_for()
+    if sq == sq_fallen_reinforce[1]:
+        return cw_10.still_for()
+    if sq == sq_fallen_reinforce[2]:
+        return cw_11.still_for()
+    if sq == sq_fallen_reinforce[3]:
+        return cw_12.still_for()
+    if sq == sq_fallen_reinforce[4]:
+        return cw_13.still_for()
+    if sq == sq_fallen_ambush_vandal_1:
+        return cw_14.still_for()
+    if sq == sq_fallen_ambush_vandal_2:
+        return cw_15.still_for()
+    if sq == sq_fallen_ambush_vandal_3:
+        return cw_16.still_for()
+    if sq == sq_fallen_ambush_vandal_4:
+        return cw_17.still_for()
+    if sq == sq_fallen_ambush_vandal_5:
+        return cw_18.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

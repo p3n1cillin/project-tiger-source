@@ -164,6 +164,86 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_pursuit: no squad report from the game yet in this world: waits hold")
+        if idle_after([mesa_captain_spear_squad, pit_captain_blade_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_shank_sniper_squads[0], pit_shank_sniper_squads[1], pit_vandal_squads[0], pit_vandal_squads[1], pit_servitor_major_squads[0], pit_shank_exploder_squads[0], pit_shank_exploder_squads[1], pit_vandal_stealth_squads[0], pit_captain_spear_squads[0], pit_shank_turret_squads[0], pit_shank_turret_squads[1], pit_vandal_major_squads[0], pit_vandal_major_squads[1]], []) > 0:
+            cw_2.give_up("pit_captain_major_squads[0]")
+            cw_3.give_up("pit_captain_major_squads[1]")
+            cw_4.give_up("pit_dreg_squads[0]")
+            cw_5.give_up("pit_dreg_squads[1]")
+            cw_10.give_up("pit_servitor_major_squads[0]")
+            cw_11.give_up("pit_shank_exploder_squads[0]")
+            cw_12.give_up("pit_shank_exploder_squads[1]")
+            cw_13.give_up("pit_vandal_stealth_squads[0]")
+            cw_14.give_up("pit_captain_spear_squads[0]")
+            cw_15.give_up("pit_shank_turret_squads[0]")
+            cw_16.give_up("pit_shank_turret_squads[1]")
+            cw_17.give_up("pit_vandal_major_squads[0]")
+            cw_18.give_up("pit_vandal_major_squads[1]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == mesa_captain_spear_squad:
+        return cw_0.still_for()
+    if sq == pit_captain_blade_squads[0]:
+        return cw_1.still_for()
+    if sq == pit_captain_major_squads[0]:
+        return cw_2.still_for()
+    if sq == pit_captain_major_squads[1]:
+        return cw_3.still_for()
+    if sq == pit_dreg_squads[0]:
+        return cw_4.still_for()
+    if sq == pit_dreg_squads[1]:
+        return cw_5.still_for()
+    if sq == pit_shank_sniper_squads[0]:
+        return cw_6.still_for()
+    if sq == pit_shank_sniper_squads[1]:
+        return cw_7.still_for()
+    if sq == pit_vandal_squads[0]:
+        return cw_8.still_for()
+    if sq == pit_vandal_squads[1]:
+        return cw_9.still_for()
+    if sq == pit_servitor_major_squads[0]:
+        return cw_10.still_for()
+    if sq == pit_shank_exploder_squads[0]:
+        return cw_11.still_for()
+    if sq == pit_shank_exploder_squads[1]:
+        return cw_12.still_for()
+    if sq == pit_vandal_stealth_squads[0]:
+        return cw_13.still_for()
+    if sq == pit_captain_spear_squads[0]:
+        return cw_14.still_for()
+    if sq == pit_shank_turret_squads[0]:
+        return cw_15.still_for()
+    if sq == pit_shank_turret_squads[1]:
+        return cw_16.still_for()
+    if sq == pit_vandal_major_squads[0]:
+        return cw_17.still_for()
+    if sq == pit_vandal_major_squads[1]:
+        return cw_18.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

@@ -315,6 +315,118 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_tracker: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_initial_pickup_adds, sq_sniper0, sq_initial_harpies[0], sq_initial_harpies[1], sq_pickup_adds[0], sq_pickup_adds[1], sq_pickup_adds[2], sq_pickup_adds[3], sq_pickup_adds[4], sq_pickup_adds[5], sq_pickup_adds[6], sq_pickup_adds[7], sq_pickup_adds[8], sq_pickup_adds[9], sq_pickup_adds[10], sq_pickup_adds[11], sq_deliver_adds[0], sq_deliver_adds[1], sq_deliver_adds[2], sq_deliver_adds[3], sq_deliver_adds[4], sq_deliver_adds[5], sq_deliver_adds[6], sq_deliver_adds[7], sq_deliver_adds[8], sq_deliver_adds[9], sq_deliver_adds[10], sq_deliver_adds[11], sq_third_stage_adds[0], sq_third_stage_adds[1], sq_third_stage_adds[2], sq_third_stage_adds[3], sq_third_stage_adds[4]], []) > 0:
+            cw_18.give_up("sq_deliver_adds[0]")
+            cw_19.give_up("sq_deliver_adds[1]")
+            cw_20.give_up("sq_deliver_adds[2]")
+            cw_21.give_up("sq_deliver_adds[3]")
+            cw_22.give_up("sq_deliver_adds[4]")
+            cw_23.give_up("sq_deliver_adds[5]")
+            cw_24.give_up("sq_deliver_adds[6]")
+            cw_25.give_up("sq_deliver_adds[7]")
+            cw_26.give_up("sq_deliver_adds[8]")
+            cw_27.give_up("sq_deliver_adds[9]")
+            cw_28.give_up("sq_deliver_adds[10]")
+            cw_29.give_up("sq_deliver_adds[11]")
+            cw_30.give_up("sq_third_stage_adds[0]")
+            cw_31.give_up("sq_third_stage_adds[1]")
+            cw_32.give_up("sq_third_stage_adds[2]")
+            cw_33.give_up("sq_third_stage_adds[3]")
+            cw_34.give_up("sq_third_stage_adds[4]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_initial_pickup_adds:
+        return cw_0.still_for()
+    if sq == sq_sniper0:
+        return cw_1.still_for()
+    if sq == sq_initial_harpies[0]:
+        return cw_4.still_for()
+    if sq == sq_initial_harpies[1]:
+        return cw_5.still_for()
+    if sq == sq_pickup_adds[0]:
+        return cw_6.still_for()
+    if sq == sq_pickup_adds[1]:
+        return cw_7.still_for()
+    if sq == sq_pickup_adds[2]:
+        return cw_8.still_for()
+    if sq == sq_pickup_adds[3]:
+        return cw_9.still_for()
+    if sq == sq_pickup_adds[4]:
+        return cw_10.still_for()
+    if sq == sq_pickup_adds[5]:
+        return cw_11.still_for()
+    if sq == sq_pickup_adds[6]:
+        return cw_12.still_for()
+    if sq == sq_pickup_adds[7]:
+        return cw_13.still_for()
+    if sq == sq_pickup_adds[8]:
+        return cw_14.still_for()
+    if sq == sq_pickup_adds[9]:
+        return cw_15.still_for()
+    if sq == sq_pickup_adds[10]:
+        return cw_16.still_for()
+    if sq == sq_pickup_adds[11]:
+        return cw_17.still_for()
+    if sq == sq_deliver_adds[0]:
+        return cw_18.still_for()
+    if sq == sq_deliver_adds[1]:
+        return cw_19.still_for()
+    if sq == sq_deliver_adds[2]:
+        return cw_20.still_for()
+    if sq == sq_deliver_adds[3]:
+        return cw_21.still_for()
+    if sq == sq_deliver_adds[4]:
+        return cw_22.still_for()
+    if sq == sq_deliver_adds[5]:
+        return cw_23.still_for()
+    if sq == sq_deliver_adds[6]:
+        return cw_24.still_for()
+    if sq == sq_deliver_adds[7]:
+        return cw_25.still_for()
+    if sq == sq_deliver_adds[8]:
+        return cw_26.still_for()
+    if sq == sq_deliver_adds[9]:
+        return cw_27.still_for()
+    if sq == sq_deliver_adds[10]:
+        return cw_28.still_for()
+    if sq == sq_deliver_adds[11]:
+        return cw_29.still_for()
+    if sq == sq_third_stage_adds[0]:
+        return cw_30.still_for()
+    if sq == sq_third_stage_adds[1]:
+        return cw_31.still_for()
+    if sq == sq_third_stage_adds[2]:
+        return cw_32.still_for()
+    if sq == sq_third_stage_adds[3]:
+        return cw_33.still_for()
+    if sq == sq_third_stage_adds[4]:
+        return cw_34.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

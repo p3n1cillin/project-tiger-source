@@ -253,6 +253,99 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("arena_champion_l34: no squad report from the game yet in this world: waits hold")
+        if idle_after([dreg_squads[0], dreg_squads[1], dreg_squads[2], dreg_squads[3], vandal_squads[0], vandal_squads[1], vandal_squads[2], servitor_major_squads[0], captain_squads[0], vandal_stealth_squads[0], servitor_major_squads[1], captain_blade_squads[0], captain_major_squads[0], captain_major_squads[1], shank_exploder_squads[0], vandal_blade_squads[0], vandal_sniper_squads[0], vandal_major_squads[0], captain_major_squads[2], servitor_squads[0], servitor_squads[1], sq_boss_valik, dreg_boss_squads[0], dreg_boss_squads[1], dreg_boss_squads[2], shank_squads[0], shank_squads[1], captain_squads[1], vip_fallen_major], []) > 0:
+            cw_4.give_up("vandal_squads[0]")
+            cw_8.give_up("captain_squads[0]")
+            cw_9.give_up("vandal_stealth_squads[0]")
+            cw_25.give_up("shank_squads[0]")
+            cw_26.give_up("shank_squads[1]")
+            cw_27.give_up("captain_squads[1]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == dreg_squads[0]:
+        return cw_0.still_for()
+    if sq == dreg_squads[1]:
+        return cw_1.still_for()
+    if sq == dreg_squads[2]:
+        return cw_2.still_for()
+    if sq == dreg_squads[3]:
+        return cw_3.still_for()
+    if sq == vandal_squads[0]:
+        return cw_4.still_for()
+    if sq == vandal_squads[1]:
+        return cw_5.still_for()
+    if sq == vandal_squads[2]:
+        return cw_6.still_for()
+    if sq == servitor_major_squads[0]:
+        return cw_7.still_for()
+    if sq == captain_squads[0]:
+        return cw_8.still_for()
+    if sq == vandal_stealth_squads[0]:
+        return cw_9.still_for()
+    if sq == servitor_major_squads[1]:
+        return cw_10.still_for()
+    if sq == captain_blade_squads[0]:
+        return cw_11.still_for()
+    if sq == captain_major_squads[0]:
+        return cw_12.still_for()
+    if sq == captain_major_squads[1]:
+        return cw_13.still_for()
+    if sq == shank_exploder_squads[0]:
+        return cw_14.still_for()
+    if sq == vandal_blade_squads[0]:
+        return cw_15.still_for()
+    if sq == vandal_sniper_squads[0]:
+        return cw_16.still_for()
+    if sq == vandal_major_squads[0]:
+        return cw_17.still_for()
+    if sq == captain_major_squads[2]:
+        return cw_18.still_for()
+    if sq == servitor_squads[0]:
+        return cw_19.still_for()
+    if sq == servitor_squads[1]:
+        return cw_20.still_for()
+    if sq == sq_boss_valik:
+        return cw_21.still_for()
+    if sq == dreg_boss_squads[0]:
+        return cw_22.still_for()
+    if sq == dreg_boss_squads[1]:
+        return cw_23.still_for()
+    if sq == dreg_boss_squads[2]:
+        return cw_24.still_for()
+    if sq == shank_squads[0]:
+        return cw_25.still_for()
+    if sq == shank_squads[1]:
+        return cw_26.still_for()
+    if sq == captain_squads[1]:
+        return cw_27.still_for()
+    if sq == vip_fallen_major:
+        return cw_28.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

@@ -619,6 +619,207 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_oyster: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_eye_capt_bouncer, sq_eye_snipers, sq_eye_shock_vandals, sq_eye_shanks, sq_eye_dagger_dregs, sq_eye_shank_bait, sq_eye_sword_vandal[0], sq_eye_sword_vandal[1], sq_eye_exit_dregs[0], sq_eye_exit_dregs[1], sq_eye_exit_dregs[2], sq_eye_boss, sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals, sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right, sq_near_balcony_snipers, sq_front_right_vandals, sq_far_right_dregs, sq_mid_right_vandals, sq_front_right_captain, sq_mid_right_captain, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks, sq_tank, sq_tank_drop, sq_chase_shanks, sq_chase_dregs, sq_chase_vandals, sq_boss_left_capt, sq_shrieker_left, sq_shrieker_center, sq_shrieker_right, sq_boss_tank, sq_boss_final, sq_boss_right_vandal[0], sq_boss_right_vandal[1], sq_boss_right_shank[0], sq_boss_right_shank[1], sq_boss_right_shank[2], sq_boss_right_shank[3], sq_boss_right_shank[4], sq_boss_right_capt[0], sq_boss_right_capt[1], sq_boss_left_dreg[0], sq_boss_left_dreg[1], sq_boss_left_dreg[2], sq_boss_left_dreg[3], sq_boss_left_sniper[0], sq_boss_left_sniper[1], sq_boss_left_sniper[2], sq_boss_left_sniper[3], sq_boss_left_sniper[4], sq_boss_left_sniper[5], sq_boss_left_sniper[6], sq_boss_left_maj_shank[0], sq_boss_left_maj_shank[1], sq_boss_third_exp_shanks[0], sq_boss_third_exp_shanks[1], sq_boss_third_exp_shanks[2], sq_boss_third_exp_shanks[3], sq_boss_third_dreggs[0], sq_boss_third_dreggs[1], sq_boss_third_dreggs[2], sq_boss_third_dreggs[3], sq_boss_shanks_rain[0], sq_boss_shanks_rain[1], sq_boss_shanks_rain[2], sq_boss_shanks_rain[3], sq_end_dregs[0], sq_end_dregs[1], sq_end_dregs[2], sq_end_dregs[3]], []) > 0:
+            cw_80.give_up("sq_end_dregs[0]")
+            cw_81.give_up("sq_end_dregs[1]")
+            cw_82.give_up("sq_end_dregs[2]")
+            cw_83.give_up("sq_end_dregs[3]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_eye_capt_bouncer:
+        return cw_0.still_for()
+    if sq == sq_eye_snipers:
+        return cw_1.still_for()
+    if sq == sq_eye_shock_vandals:
+        return cw_2.still_for()
+    if sq == sq_eye_shanks:
+        return cw_3.still_for()
+    if sq == sq_eye_dagger_dregs:
+        return cw_4.still_for()
+    if sq == sq_eye_shank_bait:
+        return cw_5.still_for()
+    if sq == sq_eye_sword_vandal[0]:
+        return cw_6.still_for()
+    if sq == sq_eye_sword_vandal[1]:
+        return cw_7.still_for()
+    if sq == sq_eye_exit_dregs[0]:
+        return cw_8.still_for()
+    if sq == sq_eye_exit_dregs[1]:
+        return cw_9.still_for()
+    if sq == sq_eye_exit_dregs[2]:
+        return cw_10.still_for()
+    if sq == sq_eye_boss:
+        return cw_11.still_for()
+    if sq == sq_front_left_dreg:
+        return cw_12.still_for()
+    if sq == sq_captain_left_flank:
+        return cw_13.still_for()
+    if sq == sq_mid_left_dreg:
+        return cw_14.still_for()
+    if sq == sq_far_left_vandals:
+        return cw_15.still_for()
+    if sq == sq_maj_captain_left_flank:
+        return cw_16.still_for()
+    if sq == sq_left_flank_vandals:
+        return cw_17.still_for()
+    if sq == sq_front_left_captain:
+        return cw_18.still_for()
+    if sq == sq_front_left_vandals:
+        return cw_19.still_for()
+    if sq == sq_far_balcony_sniper_left:
+        return cw_20.still_for()
+    if sq == sq_far_balcony_sniper_center:
+        return cw_21.still_for()
+    if sq == sq_far_balcony_sniper_right:
+        return cw_22.still_for()
+    if sq == sq_near_balcony_snipers:
+        return cw_23.still_for()
+    if sq == sq_front_right_vandals:
+        return cw_24.still_for()
+    if sq == sq_far_right_dregs:
+        return cw_25.still_for()
+    if sq == sq_mid_right_vandals:
+        return cw_26.still_for()
+    if sq == sq_front_right_captain:
+        return cw_27.still_for()
+    if sq == sq_mid_right_captain:
+        return cw_28.still_for()
+    if sq == sq_far_suicide_shanks:
+        return cw_29.still_for()
+    if sq == sq_near_suicide_shanks:
+        return cw_30.still_for()
+    if sq == sq_panic_vandal_front:
+        return cw_31.still_for()
+    if sq == sq_panic_vandal_back:
+        return cw_32.still_for()
+    if sq == sq_exit_dregs:
+        return cw_33.still_for()
+    if sq == sq_exit_shanks:
+        return cw_34.still_for()
+    if sq == sq_tank:
+        return cw_35.still_for()
+    if sq == sq_tank_drop:
+        return cw_36.still_for()
+    if sq == sq_chase_shanks:
+        return cw_37.still_for()
+    if sq == sq_chase_dregs:
+        return cw_38.still_for()
+    if sq == sq_chase_vandals:
+        return cw_39.still_for()
+    if sq == sq_boss_left_capt:
+        return cw_40.still_for()
+    if sq == sq_shrieker_left:
+        return cw_41.still_for()
+    if sq == sq_shrieker_center:
+        return cw_42.still_for()
+    if sq == sq_shrieker_right:
+        return cw_43.still_for()
+    if sq == sq_boss_tank:
+        return cw_44.still_for()
+    if sq == sq_boss_final:
+        return cw_45.still_for()
+    if sq == sq_boss_right_vandal[0]:
+        return cw_46.still_for()
+    if sq == sq_boss_right_vandal[1]:
+        return cw_47.still_for()
+    if sq == sq_boss_right_shank[0]:
+        return cw_48.still_for()
+    if sq == sq_boss_right_shank[1]:
+        return cw_49.still_for()
+    if sq == sq_boss_right_shank[2]:
+        return cw_50.still_for()
+    if sq == sq_boss_right_shank[3]:
+        return cw_51.still_for()
+    if sq == sq_boss_right_shank[4]:
+        return cw_52.still_for()
+    if sq == sq_boss_right_capt[0]:
+        return cw_53.still_for()
+    if sq == sq_boss_right_capt[1]:
+        return cw_54.still_for()
+    if sq == sq_boss_left_dreg[0]:
+        return cw_55.still_for()
+    if sq == sq_boss_left_dreg[1]:
+        return cw_56.still_for()
+    if sq == sq_boss_left_dreg[2]:
+        return cw_57.still_for()
+    if sq == sq_boss_left_dreg[3]:
+        return cw_58.still_for()
+    if sq == sq_boss_left_sniper[0]:
+        return cw_59.still_for()
+    if sq == sq_boss_left_sniper[1]:
+        return cw_60.still_for()
+    if sq == sq_boss_left_sniper[2]:
+        return cw_61.still_for()
+    if sq == sq_boss_left_sniper[3]:
+        return cw_62.still_for()
+    if sq == sq_boss_left_sniper[4]:
+        return cw_63.still_for()
+    if sq == sq_boss_left_sniper[5]:
+        return cw_64.still_for()
+    if sq == sq_boss_left_sniper[6]:
+        return cw_65.still_for()
+    if sq == sq_boss_left_maj_shank[0]:
+        return cw_66.still_for()
+    if sq == sq_boss_left_maj_shank[1]:
+        return cw_67.still_for()
+    if sq == sq_boss_third_exp_shanks[0]:
+        return cw_68.still_for()
+    if sq == sq_boss_third_exp_shanks[1]:
+        return cw_69.still_for()
+    if sq == sq_boss_third_exp_shanks[2]:
+        return cw_70.still_for()
+    if sq == sq_boss_third_exp_shanks[3]:
+        return cw_71.still_for()
+    if sq == sq_boss_third_dreggs[0]:
+        return cw_72.still_for()
+    if sq == sq_boss_third_dreggs[1]:
+        return cw_73.still_for()
+    if sq == sq_boss_third_dreggs[2]:
+        return cw_74.still_for()
+    if sq == sq_boss_third_dreggs[3]:
+        return cw_75.still_for()
+    if sq == sq_boss_shanks_rain[0]:
+        return cw_76.still_for()
+    if sq == sq_boss_shanks_rain[1]:
+        return cw_77.still_for()
+    if sq == sq_boss_shanks_rain[2]:
+        return cw_78.still_for()
+    if sq == sq_boss_shanks_rain[3]:
+        return cw_79.still_for()
+    if sq == sq_end_dregs[0]:
+        return cw_80.still_for()
+    if sq == sq_end_dregs[1]:
+        return cw_81.still_for()
+    if sq == sq_end_dregs[2]:
+        return cw_82.still_for()
+    if sq == sq_end_dregs[3]:
+        return cw_83.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

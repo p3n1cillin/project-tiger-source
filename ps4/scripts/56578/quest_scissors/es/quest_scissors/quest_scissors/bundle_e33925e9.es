@@ -148,6 +148,56 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_scissors: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_steps_alt01, sq_steps_alt02, sq_steps_fork01, sq_steps_choke01, sq_ambush01, sq_ambush02, sq_ambush03, sq_ambush04, sq_ambush05, sq_ambush06], []) > 0:
+            cw_14.give_up("sq_ambush06")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_steps_alt01:
+        return cw_0.still_for()
+    if sq == sq_steps_alt02:
+        return cw_1.still_for()
+    if sq == sq_steps_fork01:
+        return cw_2.still_for()
+    if sq == sq_steps_choke01:
+        return cw_3.still_for()
+    if sq == sq_ambush01:
+        return cw_4.still_for()
+    if sq == sq_ambush02:
+        return cw_5.still_for()
+    if sq == sq_ambush03:
+        return cw_6.still_for()
+    if sq == sq_ambush04:
+        return cw_7.still_for()
+    if sq == sq_ambush05:
+        return cw_12.still_for()
+    if sq == sq_ambush06:
+        return cw_14.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

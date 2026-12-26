@@ -393,6 +393,157 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_oath: no squad report from the game yet in this world: waits hold")
+        if idle_after([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4, sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1, sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6, sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2, sq_oath_adds[0], sq_oath_adds[1], sq_oath_adds[2], sq_oath_adds[3], sq_oath_adds[4], sq_oath_addshank[0], sq_oath_addshank[1], sq_oath_addshank[2], sq_oath_addshank[3], sq_oath_addshank[4], sq_oath_addshank[5], sq_oath_addshank[6], sq_oath_addshank[7], sq_oath_addshank[8], sq_oath_addshank[9], sq_oath_addshank[10], sq_oath_addshank[11], sq_oath_addshank[12], sq_oath_addshank[13], sq_oath_addshank[14]], []) > 0:
+            cw_31.give_up("sq_oath_adds[0]")
+            cw_32.give_up("sq_oath_adds[1]")
+            cw_33.give_up("sq_oath_adds[2]")
+            cw_34.give_up("sq_oath_adds[3]")
+            cw_35.give_up("sq_oath_adds[4]")
+            cw_36.give_up("sq_oath_addshank[0]")
+            cw_37.give_up("sq_oath_addshank[1]")
+            cw_38.give_up("sq_oath_addshank[2]")
+            cw_39.give_up("sq_oath_addshank[3]")
+            cw_40.give_up("sq_oath_addshank[4]")
+            cw_41.give_up("sq_oath_addshank[5]")
+            cw_42.give_up("sq_oath_addshank[6]")
+            cw_43.give_up("sq_oath_addshank[7]")
+            cw_44.give_up("sq_oath_addshank[8]")
+            cw_45.give_up("sq_oath_addshank[9]")
+            cw_46.give_up("sq_oath_addshank[10]")
+            cw_47.give_up("sq_oath_addshank[11]")
+            cw_48.give_up("sq_oath_addshank[12]")
+            cw_49.give_up("sq_oath_addshank[13]")
+            cw_50.give_up("sq_oath_addshank[14]")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == sq_oath_silo1:
+        return cw_0.still_for()
+    if sq == sq_oath_silo1_1:
+        return cw_1.still_for()
+    if sq == sq_oath_silo1_2:
+        return cw_2.still_for()
+    if sq == sq_oath_room1:
+        return cw_3.still_for()
+    if sq == sq_oath_room1_1:
+        return cw_4.still_for()
+    if sq == sq_oath_room1_2:
+        return cw_5.still_for()
+    if sq == sq_oath_room1_3:
+        return cw_6.still_for()
+    if sq == sq_oath_room1_4:
+        return cw_7.still_for()
+    if sq == sq_oath_silo2:
+        return cw_8.still_for()
+    if sq == sq_oath_silo2_1:
+        return cw_9.still_for()
+    if sq == sq_oath_silo2_2:
+        return cw_10.still_for()
+    if sq == sq_oath_silo2_3:
+        return cw_11.still_for()
+    if sq == sq_oath_room2:
+        return cw_12.still_for()
+    if sq == sq_oath_room2_1:
+        return cw_13.still_for()
+    if sq == sq_oath_silo3:
+        return cw_14.still_for()
+    if sq == sq_oath_silo3_1:
+        return cw_15.still_for()
+    if sq == sq_oath_silo3_2:
+        return cw_16.still_for()
+    if sq == sq_oath_room3:
+        return cw_17.still_for()
+    if sq == sq_oath_room3_1:
+        return cw_18.still_for()
+    if sq == sq_oath_room3_2:
+        return cw_19.still_for()
+    if sq == sq_oath_room3_3:
+        return cw_20.still_for()
+    if sq == sq_oath_room3_4:
+        return cw_21.still_for()
+    if sq == sq_oath_room3_5:
+        return cw_22.still_for()
+    if sq == sq_oath_room3_6:
+        return cw_23.still_for()
+    if sq == sq_oath_silo4:
+        return cw_24.still_for()
+    if sq == sq_oath_silo4_1:
+        return cw_25.still_for()
+    if sq == sq_oath_room4:
+        return cw_26.still_for()
+    if sq == sq_oath_room4_1:
+        return cw_27.still_for()
+    if sq == sq_oath_room5:
+        return cw_28.still_for()
+    if sq == sq_oath_room5_1:
+        return cw_29.still_for()
+    if sq == sq_oath_room5_2:
+        return cw_30.still_for()
+    if sq == sq_oath_adds[0]:
+        return cw_31.still_for()
+    if sq == sq_oath_adds[1]:
+        return cw_32.still_for()
+    if sq == sq_oath_adds[2]:
+        return cw_33.still_for()
+    if sq == sq_oath_adds[3]:
+        return cw_34.still_for()
+    if sq == sq_oath_adds[4]:
+        return cw_35.still_for()
+    if sq == sq_oath_addshank[0]:
+        return cw_36.still_for()
+    if sq == sq_oath_addshank[1]:
+        return cw_37.still_for()
+    if sq == sq_oath_addshank[2]:
+        return cw_38.still_for()
+    if sq == sq_oath_addshank[3]:
+        return cw_39.still_for()
+    if sq == sq_oath_addshank[4]:
+        return cw_40.still_for()
+    if sq == sq_oath_addshank[5]:
+        return cw_41.still_for()
+    if sq == sq_oath_addshank[6]:
+        return cw_42.still_for()
+    if sq == sq_oath_addshank[7]:
+        return cw_43.still_for()
+    if sq == sq_oath_addshank[8]:
+        return cw_44.still_for()
+    if sq == sq_oath_addshank[9]:
+        return cw_45.still_for()
+    if sq == sq_oath_addshank[10]:
+        return cw_46.still_for()
+    if sq == sq_oath_addshank[11]:
+        return cw_47.still_for()
+    if sq == sq_oath_addshank[12]:
+        return cw_48.still_for()
+    if sq == sq_oath_addshank[13]:
+        return cw_49.still_for()
+    if sq == sq_oath_addshank[14]:
+        return cw_50.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:

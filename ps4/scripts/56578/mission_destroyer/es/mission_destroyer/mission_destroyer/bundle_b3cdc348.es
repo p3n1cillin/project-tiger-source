@@ -380,6 +380,129 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mission_destroyer: no squad report from the game yet in this world: waits hold")
+        if idle_after([summoner1_squad, summoner2_squad, summoner3_squad, mezzanine1_squad, mezzanine2_squad, shadow1_squad, shadow2_squad, shadow3_squad, sentry1_squad, sentry2_squad, hound3_squad, hound4_squad, hound5_squad, hound6_squad, sentry3_squad, sentry5_squad, sentry6_squad, swarm_s01_squad, swarm_s02_squad, swarm_s03_squad, swarm_s04_squad, swarm_s05_squad, swarm_s06_squad, swarm_s07_squad, swarm_s08_squad, swarm_s09_squad, swarm_s10_squad, swarm_s11_squad, swarm_s12_squad, swarm_s13_squad, swarm_s14_squad, swarm_s15_squad, swarm_s16_squad, swarm_s17_squad, swarm_s18_squad, swarm_s19_squad, swarm_s20_squad, kraken_add1_squad, kraken_add2_squad, kraken_add3_squad, kraken_add4_squad, kraken_add5_squad, kraken_add6_squad, kraken_add7_squad, kraken_add8_squad, kraken_squad], []) > 0:
+            cw_43.give_up("kraken_add7_squad")
+            cw_44.give_up("kraken_add8_squad")
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+def squad_still(sq):
+    if sq == summoner1_squad:
+        return cw_0.still_for()
+    if sq == summoner2_squad:
+        return cw_1.still_for()
+    if sq == summoner3_squad:
+        return cw_2.still_for()
+    if sq == mezzanine1_squad:
+        return cw_3.still_for()
+    if sq == mezzanine2_squad:
+        return cw_4.still_for()
+    if sq == shadow1_squad:
+        return cw_5.still_for()
+    if sq == shadow2_squad:
+        return cw_6.still_for()
+    if sq == shadow3_squad:
+        return cw_7.still_for()
+    if sq == sentry1_squad:
+        return cw_8.still_for()
+    if sq == sentry2_squad:
+        return cw_9.still_for()
+    if sq == hound3_squad:
+        return cw_10.still_for()
+    if sq == hound4_squad:
+        return cw_11.still_for()
+    if sq == hound5_squad:
+        return cw_12.still_for()
+    if sq == hound6_squad:
+        return cw_13.still_for()
+    if sq == sentry3_squad:
+        return cw_14.still_for()
+    if sq == sentry5_squad:
+        return cw_15.still_for()
+    if sq == sentry6_squad:
+        return cw_16.still_for()
+    if sq == swarm_s01_squad:
+        return cw_17.still_for()
+    if sq == swarm_s02_squad:
+        return cw_18.still_for()
+    if sq == swarm_s03_squad:
+        return cw_19.still_for()
+    if sq == swarm_s04_squad:
+        return cw_20.still_for()
+    if sq == swarm_s05_squad:
+        return cw_21.still_for()
+    if sq == swarm_s06_squad:
+        return cw_22.still_for()
+    if sq == swarm_s07_squad:
+        return cw_23.still_for()
+    if sq == swarm_s08_squad:
+        return cw_24.still_for()
+    if sq == swarm_s09_squad:
+        return cw_25.still_for()
+    if sq == swarm_s10_squad:
+        return cw_26.still_for()
+    if sq == swarm_s11_squad:
+        return cw_27.still_for()
+    if sq == swarm_s12_squad:
+        return cw_28.still_for()
+    if sq == swarm_s13_squad:
+        return cw_29.still_for()
+    if sq == swarm_s14_squad:
+        return cw_30.still_for()
+    if sq == swarm_s15_squad:
+        return cw_31.still_for()
+    if sq == swarm_s16_squad:
+        return cw_32.still_for()
+    if sq == swarm_s17_squad:
+        return cw_33.still_for()
+    if sq == swarm_s18_squad:
+        return cw_34.still_for()
+    if sq == swarm_s19_squad:
+        return cw_35.still_for()
+    if sq == swarm_s20_squad:
+        return cw_36.still_for()
+    if sq == kraken_add1_squad:
+        return cw_37.still_for()
+    if sq == kraken_add2_squad:
+        return cw_38.still_for()
+    if sq == kraken_add3_squad:
+        return cw_39.still_for()
+    if sq == kraken_add4_squad:
+        return cw_40.still_for()
+    if sq == kraken_add5_squad:
+        return cw_41.still_for()
+    if sq == kraken_add6_squad:
+        return cw_42.still_for()
+    if sq == kraken_add7_squad:
+        return cw_43.still_for()
+    if sq == kraken_add8_squad:
+        return cw_44.still_for()
+    if sq == kraken_squad:
+        return cw_45.still_for()
+    return -1
+
+# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
+def idle_after(squads, groups):
+    least = -1
+    left = 0
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+        if v >= 0:
+            left = left + sq.alive_count()
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+            if v >= 0:
+                left = left + sq.alive_count()
+    if left != 1 and least >= 180:
+        return 180
+    if least >= 600:
+        return 600
+    return 0
 
 def place_group(squads):
     for sq in squads:
