@@ -10,7 +10,7 @@
 // That comparison was made by hand from the volume and waypoint positions; 160 bare spot waits had no volume it could resolve.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
@@ -41,7 +41,7 @@ const LEFT = [
     act_venus_m06_ketch: "2 pt_goto_dock",
     arena_champion: "2 airlock_player_monitor",
     cosmo_portal_1: "6 obj_s1_phase05_m1",
-    cosmo_portal_2: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 5 pt_dialog_30, 6 enc_dome_hive_portal2.arrived(), 6 obj_r1_s2_strike2_phase05_m1, 7 pt_awaken_boss01",
+    cosmo_portal_2: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 6 enc_dome_hive_portal2.arrived(), 6 obj_r1_s2_strike2_phase05_m1, 7 pt_awaken_boss01",
     mars_portal_1: "4 pt_mars_portal1_dialogue07, 7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",
     mars_portal_1_com01: "4 pt_mars_portal1_dialogue07, 7 pt_courtyard_entrance01, 7 pt_courtyard_objectives",
     mars_portal_2: "3 pt_phalanx_objective, 6 enc_tank_portal2.in_repair()",
@@ -193,6 +193,32 @@ const HELD = [
   }],
 ];
 const HELD_OUT = new Set(HELD.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
+
+// Seen in no recording and in none of our server logs, though the export gives them a volume.
+const NEVER_FIRED = new Set(["cosmo_portal_2 pt_dialog_30", "cosmo_portal_2 pt_strike2_phase04"]);
+
+describe("no phase waits only on a trigger nothing shows firing", { skip }, () => {
+  it("a bare wait is on a player trigger with a volume or a location of its own, or a marker in a recording", () => {
+    const sequences = join(SCRIPTS, "../../fixtures/56578/activities/sequences");
+    const marked = new Set(readdirSync(sequences).filter((f) => f.endsWith(".json")).flatMap((f) => (JSON.parse(readFileSync(join(sequences, f), "utf8")).markers ?? []).map((m) => m.trigger)));
+    const bad = [];
+    for (const world of worlds.filter((w) => bundlesPathFor(w))) {
+      const { bundles } = readBundlesFile(bundlesPathFor(world));
+      const rows = bundles.flatMap((b) => b.rows.map((r) => ({ ...r, group: `0x${(Number(b.bundle) >>> 0).toString(16).padStart(8, "0")}` })));
+      for (const { mission, phase } of phasesOf(world)) {
+        for (const [, name] of mission.matchAll(/^\s*sleep_until\((\w+)\.is_triggered\(\)\)/gm)) {
+          const declared = new RegExp(`^player_trigger ${name}(?: bind\\((\\w+)\\))?`, "m").exec(mission);
+          if (!declared) continue;
+          const named = (row, what) => row.name === what || row.name.endsWith(`.${what}`);
+          const volume = declared[1] && rows.some((r) => r.typeId === 58 && named(r, declared[1]));
+          const seen = rows.some((r) => r.typeId === 29 && named(r, name) && marked.has(`${r.group}/29/${r.typeIndex}`));
+          if (NEVER_FIRED.has(`${world} ${name}`) || (!volume && !seen && !mission.includes(`${name}.import_only_bind(`))) bad.push(`${world} ${phase} ${name}`);
+        }
+      }
+    }
+    assert.deepEqual(bad, []);
+  });
+});
 
 describe("a party that left a fight behind is not held by it", { skip }, () => {
   it("every wait on a fight, console or flag of an area also ends once all have passed to a later area, or is listed with why not", () => {
