@@ -10,6 +10,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
 import { Assist } from "./assist.mjs";
+import { GateGlow } from "./gate_glow.mjs";
 import { DefaultTask } from "./default_task.mjs";
 import { KILLS_GATE, KillsFromAlive, creditRowKill, keyOf } from "./kills_from_alive.mjs";
 import { ArenaAssist } from "./arena_assist.mjs";
@@ -23,7 +24,7 @@ import { keepVerbs } from "./verb_names.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
 import { Players, installPlayerVerbs } from "./players.mjs";
-import { RowReports, installLeaveVerbs, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
+import { RowReports, installChannelVerbs, installLeaveVerbs, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
   lifetimeWirePhase,
@@ -107,6 +108,7 @@ export class ActivitySession {
     this.stubs = installNatives56578(bs, (line) => this.log(line));
     installZoneVerbs(bs);
     installLeaveVerbs(bs);
+    installChannelVerbs(bs);
     if (rowsOn()) installRowReportVerbs(bs);
     installPlayerVerbs(bs);
     this.activity =
@@ -255,6 +257,7 @@ export class ActivitySession {
     this.cells = splitSquads() ? this.squadCells() : undefined;
     // OPT-IN (D1_SCRIPTS_RECORDED_TEMPERS).
     this.tempers = options.recordedTempers ? recordedTempers(this.activity.name) : undefined;
+    this.gateGlow = new GateGlow(this.bundles, this.types);
     this.runtime = new Runtime({
       bundles: this.bundles,
       clock: { activityTicks: () => this.now },
@@ -274,6 +277,7 @@ export class ActivitySession {
         change = this.rowReports?.outgoing(change) ?? change;
         this.changes.push(this.defaultTask ? this.defaultTask.apply(change) : change);
         this.kills?.onChange(change, this.types.Squad);
+        this.gateGlow.saw(change, this.now / this.tickHz);
         this.newBodies(change);
         this.rowReports?.changed(change);
         this.who?.changed(change);
@@ -328,6 +332,7 @@ export class ActivitySession {
           }
         }
         this.kills?.onCleared(items);
+        for (const row of items) this.gateGlow.forget(row);
         this.defaultTask?.reset();
         this.consoles?.cleared(items);
         this.out.push({ items: items.map((i) => ({ ...i })), type: "rows_cleared" });
@@ -613,6 +618,8 @@ export class ActivitySession {
       // rows go before whatever the same step said about phases and ends
       this.out.unshift({ changes, type: "rows" });
     }
+    const glow = this.gateGlow?.due(this.now / this.tickHz) ?? [];
+    if (glow.length > 0) this.out.push({ changes: glow, type: "rows" }); // after the squads it follows
     const armed = this.runtime.hardWipeArmed === true;
     if (armed !== this.hardWipeArmed) {
       this.hardWipeArmed = armed;
@@ -1011,6 +1018,7 @@ export class ActivitySession {
         this.who.wiped();
         for (const key of this.bodyReports) this.forgetBody(key);
         this.rowReports?.members.clear(); // a member that fell before the wipe is not down for good
+        this.gateGlow.clear();
         r.resetCurrentPhase();
         this.kills?.reset();
         this.arena?.reset();
