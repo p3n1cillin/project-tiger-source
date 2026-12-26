@@ -4,7 +4,7 @@ import { $, act, api, app, el, place, say } from "./common.js";
 import { plain } from "./draft_ops.js";
 import { initList, refreshList, drawList, showRow } from "./list.js";
 import * as map2d from "./map2d.js";
-import { checkChange, exportPatch, dropRow, editor, markRunning, openMission, render, renderInspector, takeApart, undo } from "./strip.js";
+import { checkChange, exportPatch, dropRow, editor, follow, markRunning, openMission, render, renderInspector, takeApart, undo } from "./strip.js";
 import { createView3d } from "./view3d.js";
 
 const view3d = createView3d($("view3d"), { drop: (key) => dropRow(key) });
@@ -223,6 +223,7 @@ function liveState(live) {
 
 let opening = null;
 let looked = null; // the world whose first living group the view has gone to
+let followed = null; // "world/phase" the strip has been moved to: once a change, so the user can look elsewhere
 // There is no player to centre on: the first group standing, in the current step's order.
 function lookAtLive() {
   const at = app.live?.state?.squads.map((q) => q.alive > 0 && place(q.key)).find(Boolean);
@@ -262,6 +263,11 @@ async function poll() {
         app.state = liveState(answer);
         refresh();
         await loading;
+        const at = `${s.world}/${s.phase.name}`;
+        if (followed !== at && editor.mission?.draft.world === s.world && follow(s.phase.name)) {
+          followed = at;
+          if ($("kind").value === "step") drawList();
+        }
         if (looked !== s.world && lookAtLive()) looked = s.world;
       }
     }
@@ -269,7 +275,7 @@ async function poll() {
   setTimeout(poll, 500);
 }
 $("live").onchange = () => {
-  opening = looked = null;
+  opening = looked = followed = null;
   $("liveof").replaceChildren();
   $("liveof").dataset.ids = "";
   $("liveof").hidden = true;
