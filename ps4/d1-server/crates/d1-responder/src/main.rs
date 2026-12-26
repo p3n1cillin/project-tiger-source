@@ -60,6 +60,7 @@ mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, k
 mod oracle_proc; // D1_ORACLE_SERVE: one long-running d1-oracle instead of a process per call
 mod perks; // native Rust perk, subclass ability, and derived armor stat derivation
 mod custom_items; // D1_CUSTOM_ITEMS: models, colours and perks a player gave single items
+mod player_reset; // "Reset my Guardian": sets a record aside before it is served or saved
 mod player_store;
 mod progression;
 mod vendor;

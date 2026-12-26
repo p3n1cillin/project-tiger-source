@@ -291,6 +291,32 @@ sets (`D1_CHAT_VOUCHED=1`): names could be faked and mutes walked around.
   shows what a closed fireteam does. Admins' `/pull` and `/goto` work either way, and they do **not** check whether the
   player moved is loading or in a raid fight: the server does not know either. Use them only when you know they are not.
 
+### Reset my Guardian
+
+The launcher's "Start over" on Our servers or the Test server is `POST /relay/v1` on the relay's own address
+(`Authorization: Bearer <tester key>`, body `{"server":"ours"|"test"}`; the front must pass `POST` to the relay).
+`ok` means the request is recorded: the Guardian is set aside when a server next loads or saves that player. If that
+rename fails the old Guardian stays and the responder's log says `was NOT applied`; the player is not told.
+
+The launchers' Play on Our servers is always the shared `together` set, so "ours" resets only that set's Guardian; the
+pick gate is not run for it. A key is answered `not_available` where another player's name (a second PC's `name-2`, or a
+tester id) is the same as its own, and `session_open` while any key of its account is in a game.
+
+Character creation at the next sign-in needs the flags that already give a new player one: `together-new.on` for Our
+servers; `store-lab.on` (and, for orbit sets, `new-guardian-orbit.on` with `pick-orbit.on`) for the Test server.
+
+It is refused while that key has a session open, and once per account and server in 24 hours. The relay writes the
+request to `<D1H_STORE_ROOT>/.reset/<store folder>/<player>` (the limit: `.reset-limit/`), so the store root must be
+writable by the relay's account and readable by the sets'. Where it is not owned by that account, make both once:
+`install -d -o d1relay -g d1srv -m 0755 <D1H_STORE_ROOT>/.reset <D1H_STORE_ROOT>/.reset-limit`.
+Release the responder and `d1-pick-gate` first and restart every running set, then the relay: a set still running the
+old responder would save the old Guardian back.
+
+The responder that next serves or saves the player renames `account-<id>.json` and its `.prev` to
+`*.pre-reset-<unix time>` and notes it in `.reset-applied-<player>`; until then the file is where it was. To undo,
+wait until no set using that store folder runs, move the new `account-<id>.json` and `.prev` away and rename the
+`pre-reset` files back. `identities.json`, friends, chat and roster records are not touched.
+
 ### Playing together
 
 The relay's `together` session is one shared set for everybody who picks it (`sessions/together.env` makes it offered). `d1-set-run`

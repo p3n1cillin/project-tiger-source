@@ -3335,3 +3335,162 @@ async fn a_shared_seat_is_vouched_on_shadnets_seat_port_only() {
     sink.send(open(3, 31313)).await.unwrap();
     tokio::time::timeout(Duration::from_secs(20), plain.accept()).await.unwrap().unwrap();
 }
+
+// ---- "reset my Guardian" ----
+
+/// `POST /relay/v1` with a bearer key: (status, body).
+async fn post_reset(url: &str, key: &str, body: &str) -> (u16, serde_json::Value) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let addr = url.strip_prefix("ws://").unwrap().split('/').next().unwrap();
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    let auth = if key.is_empty() { String::new() } else { format!("Authorization: Bearer {key}\r\n") };
+    let req = format!("POST /relay/v1 HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\n{auth}Content-Length: {}\r\n\r\n{body}", body.len());
+    s.write_all(req.as_bytes()).await.unwrap();
+    let mut text = String::new();
+    s.read_to_string(&mut text).await.unwrap();
+    let status = text.split_whitespace().nth(1).unwrap().parse().unwrap();
+    let json = text.split_once("\r\n\r\n").map_or("", |x| x.1);
+    (status, serde_json::from_str(json).unwrap_or_default())
+}
+
+/// A relay over managed sets whose launch command does nothing, with `root` as the store root.
+async fn reset_relay(keys: &std::path::Path, root: &std::path::Path, ready_port: u16) -> String {
+    let mgr = Manager::new(SetConfig {
+        max_sets: 2,
+        launch_cmd: Some("exit 0".into()),
+        stop_cmd: Some("exit 0".into()),
+        store_root: root.to_path_buf(),
+        seat_dir: std::env::temp_dir(),
+        log_root: root.join("logs"),
+        ready_timeout: Duration::from_secs(10),
+        idle_stop: Duration::from_secs(60),
+        lab_template: TARGET_LAB.into(),
+        loop_template: TARGET_LOOP.into(),
+        ready_port,
+        target_port_offset: 0,
+        busy_wait: Duration::from_millis(300),
+        exposure: None,
+        host_port: 4110,
+        check_interval: Duration::from_secs(3600),
+        check_gap: Duration::from_secs(3),
+        check_failures: 3,
+        check_fail_delay: Duration::ZERO,
+    })
+    .unwrap();
+    let state = Arc::new(ServerState::new(
+        KeyStore::open(keys.to_path_buf()).unwrap(),
+        Arc::new(Allowlist::standard()),
+        Sets::Managed(mgr),
+        ServerLimits::default(),
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = server::serve(listener, state, std::future::pending::<()>()).await;
+    });
+    url
+}
+
+#[tokio::test]
+async fn reset_names_only_the_keys_own_guardians_and_is_limited() {
+    let (ready_l, ready_port) = tcp_listener(TARGET_LAB).await;
+    tokio::spawn(async move {
+        loop {
+            let _ = ready_l.accept().await;
+        }
+    });
+    let keys = write_keys(&[("key-a", "alice"), ("key-b", "bob")]);
+    let mut list: serde_json::Value = serde_json::from_slice(&std::fs::read(&keys).unwrap()).unwrap();
+    let a = &mut list["keys"][0];
+    (a["account"], a["name"], a["start"]) = ("a0123456789ab".into(), "Alice_A".into(), "fresh".into());
+    list["keys"][1]["tier"] = "public".into();
+    std::fs::write(&keys, list.to_string()).unwrap();
+    let root = keys.parent().unwrap().join("store");
+    let url = reset_relay(&keys, &root, ready_port).await;
+    let at = |folder: &str, name: &str| std::fs::read_to_string(root.join(".reset").join(folder).join(name)).ok();
+    let test = r#"{"server":"test"}"#;
+
+    // no key, a wrong key, a request that says nothing, a public key asking for the Test server
+    for (key, body, status, result) in [
+        ("", test, 401, "key_refused"),
+        ("key-x", test, 401, "key_refused"),
+        ("key-a", r#"{"server":"elsewhere","account":"bob"}"#, 400, "bad_request"),
+        ("key-b", test, 403, "not_available"),
+    ] {
+        let (s, v) = post_reset(&url, key, body).await;
+        assert_eq!((s, v["result"].as_str()), (status, Some(result)), "{key} {body}");
+    }
+    assert!(!root.join(".reset").exists());
+
+    // an open session refuses it, and nothing is written
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    assert_eq!(raw_hello(&mut sink, &mut stream, "key-a").await["ok"], true);
+    let (s, v) = post_reset(&url, "key-a", test).await;
+    assert_eq!((s, v["result"].as_str()), (409, Some("session_open")));
+    assert!(!root.join(".reset").exists());
+    drop((sink, stream));
+
+    // after it ends: the Test server's two Guardians of this key, and nobody else's. A name in the body is ignored.
+    let mut got = (409, serde_json::Value::Null);
+    for _ in 0..50 {
+        got = post_reset(&url, "key-a", r#"{"server":"test","tester":"bob"}"#).await;
+        if got.0 != 409 {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    assert_eq!((got.0, got.1["result"].as_str()), (200, Some("ok")));
+    let asked = at("a0123456789ab", "a0123456789ab").unwrap();
+    assert_eq!(at("test-together", "Alice_A"), Some(asked.clone()));
+    assert_eq!(at("together", "Alice_A"), None);
+    assert_eq!(std::fs::read_dir(root.join(".reset")).unwrap().count(), 2);
+
+    // once a day, also after the relay restarts; the other server has its own limit
+    let url = reset_relay(&keys, &root, ready_port).await;
+    let (s, v) = post_reset(&url, "key-a", test).await;
+    assert_eq!((s, v["result"].as_str()), (429, Some("already_reset")));
+    assert!(v["retry"].as_u64().is_some_and(|r| r > 86_000 && r <= 86_400), "{v}");
+    assert_eq!(at("a0123456789ab", "a0123456789ab"), Some(asked));
+    assert_eq!(post_reset(&url, "key-a", r#"{"server":"ours"}"#).await.0, 200);
+    assert!(at("together", "Alice_A").is_some());
+    // a public key may reset on Our servers, under its tester id
+    assert_eq!(post_reset(&url, "key-b", r#"{"server":"ours"}"#).await.0, 200);
+    assert!(at("together", "bob").is_some());
+
+    // another key of the same account in a game holds it too; a name another player could be filed under is left alone
+    let mut list: serde_json::Value = serde_json::from_slice(&std::fs::read(&keys).unwrap()).unwrap();
+    let entry = |key: &str, tester: &str, account: &str, name: &str| {
+        serde_json::json!({"key_sha256": sha256_hex(key), "tester": tester, "account": account, "name": name, "start": "fresh"})
+    };
+    let more = list["keys"].as_array_mut().unwrap();
+    more.push(entry("key-a2", "alice2", "a0123456789ab", "Alice_A"));
+    more.push(entry("key-c", "carol", "a00000000000c", "Zed"));
+    more.push(entry("key-d", "dan", "a00000000000d", "Zed-2"));
+    std::fs::write(&keys, list.to_string()).unwrap();
+    let url = reset_relay(&keys, &root, ready_port).await;
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    assert_eq!(raw_hello(&mut sink, &mut stream, "key-a2").await["ok"], true);
+    let ours = r#"{"server":"ours"}"#;
+    std::fs::remove_file(root.join(".reset-limit/ours-a0123456789ab")).unwrap();
+    assert_eq!(post_reset(&url, "key-a", ours).await.0, 409);
+    drop((sink, stream));
+    let (s, v) = post_reset(&url, "key-d", ours).await;
+    assert_eq!((s, v["result"].as_str()), (403, Some("not_available")));
+
+    // a garbled limit or request is written over
+    std::fs::write(root.join(".reset-limit/ours-a00000000000c"), "").unwrap();
+    std::fs::write(root.join(".reset/together/Zed"), "junk").unwrap();
+    assert_eq!(post_reset(&url, "key-c", ours).await.0, 200);
+    assert!(at("together", "Zed").is_some_and(|t| t.trim().parse::<u64>().is_ok()));
+
+    // a marker that cannot be written: the answer says so and the other one is taken back
+    let limit = root.join(".reset-limit/test-a0123456789ab");
+    std::fs::write(&limit, "1\n").unwrap();
+    let shared = root.join(".reset/test-together/Alice_A");
+    std::fs::remove_file(&shared).unwrap();
+    std::fs::create_dir(root.join(".reset/test-together/.Alice_A.tmp")).unwrap();
+    let before = at("a0123456789ab", "a0123456789ab");
+    let (s, v) = post_reset(&url, "key-a", test).await;
+    assert_eq!((s, v["result"].as_str()), (500, Some("failed")));
+    assert_eq!(at("a0123456789ab", "a0123456789ab"), before);
+}

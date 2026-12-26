@@ -216,6 +216,24 @@ impl Sets {
         }
     }
 
+    /// Where the sets' player stores are; None for fixed targets.
+    pub fn store_root(&self) -> Option<&std::path::Path> {
+        match self {
+            Sets::Static { .. } => None,
+            Sets::Managed(m) => Some(&m.cfg.store_root),
+        }
+    }
+
+    /// Stop `tester`'s own set if it runs with no session on it.
+    pub async fn stop_idle(&self, tester: &str) {
+        let Sets::Managed(m) = self else { return };
+        let Some(ts) = m.inner.lock().unwrap().by_tester.get(tester).cloned() else { return };
+        let mut st = ts.state.lock().await;
+        if !st.dead && !st.dying && st.running && st.refs == 0 {
+            m.stop_locked(&ts, &mut st).await;
+        }
+    }
+
     /// From now on `acquire` refuses with "server stopping".
     pub fn begin_shutdown(&self) {
         if let Sets::Managed(m) = self {

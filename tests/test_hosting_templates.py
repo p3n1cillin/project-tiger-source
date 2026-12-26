@@ -396,6 +396,20 @@ class PickGate(unittest.TestCase):
             r = self.gate(store)
             self.assertEqual((r.returncode, r.stdout.startswith('applied')), (0, True))
 
+    def test_a_reset_asked_for_and_not_applied_holds(self):
+        with tempfile.TemporaryDirectory() as t:
+            store = Path(t) / 'talice'
+            store.mkdir()
+            done = {'characters': {'0xd100000000000101': {'completions': {'164': 1}}}}
+            (store / 'account-a1.json').write_text(json.dumps(done), encoding='utf-8')
+            asked = Path(t) / '.reset' / 'talice' / 'talice'
+            asked.parent.mkdir(parents=True)
+            asked.write_text('100\n', encoding='utf-8')
+            r = self.gate(store)
+            self.assertEqual((r.returncode, r.stdout.strip()), (1, 'held: Guardian reset asked for'))
+            (store / '.reset-applied-talice').write_text('100\n', encoding='utf-8')
+            self.assertEqual(self.gate(store).returncode, 0, 'applied')
+
 
 if __name__ == '__main__':
     unittest.main()

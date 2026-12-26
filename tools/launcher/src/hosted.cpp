@@ -701,6 +701,38 @@ std::string linkStopText(const LinkPoll& p) {
     }
 }
 
+std::string guardianResetBody(bool test) { return test ? "{\"server\":\"test\"}" : "{\"server\":\"ours\"}"; }
+
+std::string guardianResetAsk(bool test) {
+    const std::string where = test ? "the Test server" : "Our servers";
+    return "Your Guardian's level, gear and progress on " + where +
+           " start again, and the next Play there opens character creation. Your name and friends stay. An operator can undo this.";
+}
+
+ResetResult guardianResetAnswer(bool test, int status, std::string_view body) {
+    const std::string where = test ? "the Test server" : "Our servers";
+    Json json;
+    std::string err, result;
+    long long retry = -1;
+    if (body.size() <= kRelayBodyMax && Json::parse(body, json, err) && json.isObject()) {
+        if (const Json* r = json.find("result"); r && r->isString()) result = r->asString();
+        if (const Json* r = json.find("retry"); r) retry = r->asInt(-1);
+    }
+    if (status == 200 && result == "ok") {
+        return {true, "Done. At your next sign-in on " + where + " the game opens character creation, and your old Guardian is set aside then. An operator can undo this."};
+    }
+    if (status == 0) return {false, "Can't reach " + where + ". Check your internet connection and try again."};
+    if (status == 401) return {false, relayDialog({RelayResult::KeyRefused, status}).text};
+    if (status == 409 && result == "session_open") return {false, "A game of yours is still connected to " + where + ". Close it, wait a minute and try again."};
+    if (status == 429 && result == "already_reset") {
+        const long long hours = retry >= 0 ? std::max(1LL, (retry + 3599) / 3600) : 24;
+        return {false, "You have already started over on " + where + " in the last 24 hours. Try again in " + std::to_string(hours) + (hours == 1 ? " hour." : " hours.")};
+    }
+    if (result == "failed") return {false, "The server could not start over. Your Guardian is unchanged. Try again later."};
+    if (status == 200 || status == 403 || status == 404 || status == 405 || status == 426) return {false, "Starting over is not available on this server yet."};
+    return {false, "The servers gave an answer Destiny does not understand (status " + std::to_string(status) + "). Try again in a little while."};
+}
+
 RelayDialog relayDialog(const RelayAnswer& a) {
     RelayDialog d;
     switch (a.result) {

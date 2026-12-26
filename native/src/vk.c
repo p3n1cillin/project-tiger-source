@@ -28,6 +28,7 @@
 #include "d1mods.h"
 #include "d1pacer.h"
 #include "fsr.h"
+#include "geo_slots.h"
 #include "settings.h"
 #include "ui.h"
 
@@ -427,27 +428,30 @@ static int import_one(struct Import* m) {
 // command-processor writes and unmapping say so themselves (d1_geo_drop, d1_geo_unmap).
 // A page dropped goes back to system memory, which is always current.
 enum { GS_FREE, GS_QUEUED, GS_COPYING, GS_RESIDENT };
-enum { GD_CPU, GD_GPU, GD_UNMAP, GD_EVICT, GD_WHY };
+enum { GD_CPU, GD_GPU, GD_UNMAP, GD_EVICT, GD_MOVE, GD_WHY };
 #define GEO_PAGE D1_GPU_PAGE
 #define GEO_COPY_PER_FRAME ((32u << 20) >> D1_GPU_PAGE_SHIFT)
 #define GEO_BACKOFF 120u   // frames before a written page is a candidate again; doubles each time it is written soon after
 #define GEO_QUIET (8 * GEO_BACKOFF)  // frames without a write that make the next one a first one again: another area was loaded there
 #define GEO_GAP 32         // untracked pages a write-watch query runs over rather than making two
+#define GEO_MOVE_RANGES 16  // per frame: index ranges copied again so that their slots are neighbours
 static struct {
     int on;
     pthread_mutex_t m;  // a leaf lock: nothing else is taken while it is held
     VkBuffer buf;
     VkDeviceMemory mem;
     u64 dev;
-    u32 n, nfree, head, nqueued, ncopying, nres, hand;
+    u32 n, nqueued, ncopying, nres, hand;
     struct GSlot { u32 page, used, state; u64 tl; } * slot;  // tl: copy done at / free for reuse at
-    u32* ring;                    // free slots, oldest first
+    GeoSlots free;                // the slots without a page
+    u64 *queued, *copying;        // one bit per slot in that state: found without reading them all
     u32 *of, *seen, *until;       // per guest page: slot + 1, first frame seen + 1, back-off end
     u8* level;                    // per guest page: times written in a row
+    u8* moved;                    // per guest page: times copied again to lie next to its neighbours
     u64 tracked[D1_GPU_PAGES / 64];  // pages copying or resident: what the write watch is asked about
     u64 done, cur_tl, epoch, frame;
     u64 gen;  // bumped when a page's table entry changes
-    u32 frame_copies;
+    u32 frame_copies, frame_moves;
     u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns, waiting, scattered;
 } geo = {.m = PTHREAD_MUTEX_INITIALIZER};
 static u64* g_table_last;  // what the page table holds for each page without this cache
@@ -462,8 +466,19 @@ static u64 geo_ns(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t);
 
 static void geo_free_slot(u32 s, u64 tl) {
     geo.slot[s].state = GS_FREE;
-    geo.slot[s].tl = tl;
-    geo.ring[(geo.head + geo.nfree++) % geo.n] = s;
+    geo_slots_free(&geo.free, s, tl);
+}
+static void geo_bit(u64* bits, u32 s, int on) {
+    if (on) bits[s >> 6] |= 1ull << (s & 63);
+    else bits[s >> 6] &= ~(1ull << (s & 63));
+}
+// geo.m held: the page's slot s, claimed, is to be filled at the end of the batch
+static void geo_queue(u32 p, u32 s, u32 frame) {
+    geo.slot[s] = (struct GSlot){p, frame, GS_QUEUED, 0};
+    geo.of[p] = s + 1;
+    geo_bit(geo.queued, s, 1);
+    geo.nqueued++;
+    geo.frame_copies++;
 }
 // geo.m held, the page has a slot
 static void geo_drop_page(u32 p, int why) {
@@ -472,12 +487,18 @@ static void geo_drop_page(u32 p, int why) {
     if (g->state == GS_RESIDENT) {
         __atomic_store_n(&vk.table[p], g_table_last[p], __ATOMIC_RELAXED);
         geo.nres--;
-    } else if (g->state == GS_QUEUED) geo.nqueued--;
-    else geo.ncopying--;
+    } else if (g->state == GS_QUEUED) {
+        geo_bit(geo.queued, s, 0);
+        geo.nqueued--;
+    } else {
+        geo_bit(geo.copying, s, 0);
+        geo.ncopying--;
+    }
     geo.tracked[p >> 6] &= ~(1ull << (p & 63));
     geo.of[p] = 0;
     __atomic_add_fetch(&geo.gen, 1, __ATOMIC_RELEASE);
     geo.drops[why]++;
+    if (why != GD_MOVE) geo.moved[p] = 0;  // what is there next may be moved again
     if (why == GD_CPU || why == GD_GPU) {
         if ((u32)geo.frame > geo.until[p] + GEO_QUIET) geo.level[p] = 0;
         if (geo.level[p] < 5) geo.level[p]++;  // at most 1,920 frames: what is there next may be a mesh
@@ -715,8 +736,8 @@ void d1vk_geo_use(u64 addr, u64 len) {
     if (!geo.on || !len || len > (64u << 20) || !addr || addr >= D1_GPU_VA_LIMIT - len) return;
     u32 frame = (u32)d1_flip_count() + 1;
     pthread_mutex_lock(&geo.m);
-    if (frame != geo.frame) { geo.frame = frame; geo.frame_copies = 0; }
-    for (u64 p = addr >> D1_GPU_PAGE_SHIFT; p <= (addr + len - 1) >> D1_GPU_PAGE_SHIFT; p++) {
+    if (frame != geo.frame) { geo.frame = frame; geo.frame_copies = geo.frame_moves = 0; }
+    for (u64 first = addr >> D1_GPU_PAGE_SHIFT, last = (addr + len - 1) >> D1_GPU_PAGE_SHIFT, p = first; p <= last; p++) {
         if (geo.of[p]) {
             struct GSlot* g = &geo.slot[geo.of[p] - 1];
             g->used = frame;
@@ -727,17 +748,14 @@ void d1vk_geo_use(u64 addr, u64 len) {
         if (geo.until[p] > frame) { geo.waiting++; continue; }
         if (!geo.seen[p]) geo.seen[p] = frame;
         if (geo.seen[p] == frame || geo.frame_copies >= GEO_COPY_PER_FRAME) continue;
-        if (!geo.nfree || geo.slot[geo.ring[geo.head]].tl > geo.done) continue;
+        geo_slots_release(&geo.free, geo.done);
+        if (!geo.free.nready) continue;
         VkBuffer b;
         u64 off;
         if (d1_vk_guest_buffer(p << D1_GPU_PAGE_SHIFT, GEO_PAGE, &b, &off)) { geo.until[p] = frame + GEO_BACKOFF; continue; }
-        u32 s = geo.ring[geo.head];
-        geo.head = (geo.head + 1) % geo.n;
-        geo.nfree--;
-        geo.slot[s] = (struct GSlot){(u32)p, frame, GS_QUEUED, 0};
-        geo.of[p] = s + 1;
-        geo.nqueued++;
-        geo.frame_copies++;
+        // of[] is the slot + 1: the one after the previous page's
+        u32 next = p > first && geo.of[p - 1] ? geo.of[p - 1] : ~0u;
+        geo_queue((u32)p, (u32)geo_slots_take(&geo.free, next, (u32)(last - p + 1)), frame);
     }
     pthread_mutex_unlock(&geo.m);
 }
@@ -761,7 +779,8 @@ int d1vk_geo_index_again(u64 addr, u64 len, VkBuffer* buf, u64* off) {
 
 // Index data is bound as a buffer while recording, not found through the page table when the batch runs, so the CPU
 // writes behind a new submission are looked for here first. Sets buf and off to the GPU memory copy when every page
-// is resident, in neighbouring slots; otherwise leaves them. D1_GEO_INDEX=0: indices stay in system memory.
+// is resident, in neighbouring slots; otherwise leaves them, and copies resident pages that lie apart again into a run.
+// D1_GEO_INDEX=0: indices stay in system memory.
 void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
     static int on = -1;
     if (on < 0) { const char* e = getenv("D1_GEO_INDEX"); on = !e || strcmp(e, "0"); }
@@ -782,6 +801,18 @@ void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
         ok &= in && geo.of[p] == s + (u32)(p - first);
     }
     geo.scattered += in && !ok;
+    u32 pages = (u32)(last - first + 1);
+    if (in && !ok && geo.frame_moves < GEO_MOVE_RANGES && pages <= GEO_COPY_PER_FRAME - geo.frame_copies) {
+        geo_slots_release(&geo.free, geo.done);
+        int64_t to = geo_slots_move(&geo.free, geo.moved + first, pages);  // claimed first: without a run all stays
+        if (to >= 0) {
+            geo.frame_moves++;
+            for (u32 i = 0; i < pages; i++) {
+                geo_drop_page((u32)first + i, GD_MOVE);
+                geo_queue((u32)first + i, (u32)to + i, geo.frame);
+            }
+        }
+    }
     if (ok) {
         *buf = geo.buf;
         *off = (u64)(s - 1) * GEO_PAGE + (addr & (GEO_PAGE - 1));
@@ -801,9 +832,9 @@ u32 d1vk_geo_record(VkCommandBuffer cb, u64 tl) {
     u32 n = 0;
     VkBuffer from = VK_NULL_HANDLE;
     VkBufferCopy c = {0, 0, 0};
-    for (u32 s = 0; s < geo.n && geo.nqueued; s++) {
+    for (u32 w = 0; w < GEO_WORDS(geo.n) && geo.nqueued; w++) for (u64 bits = geo.queued[w]; bits; bits &= bits - 1) {
+        u32 s = w * 64 + __builtin_ctzll(bits);
         struct GSlot* g = &geo.slot[s];
-        if (g->state != GS_QUEUED) continue;
         u64 a = (u64)g->page << D1_GPU_PAGE_SHIFT;
         VkBuffer b;
         u64 off;
@@ -816,6 +847,8 @@ u32 d1vk_geo_record(VkCommandBuffer cb, u64 tl) {
         g->state = GS_COPYING;
         g->tl = tl;
         geo.tracked[g->page >> 6] |= 1ull << (g->page & 63);
+        geo_bit(geo.queued, s, 0);
+        geo_bit(geo.copying, s, 1);
         geo.nqueued--;
         geo.ncopying++;
         geo.copied += GEO_PAGE;
@@ -872,16 +905,18 @@ void d1vk_geo_submit(u64 done, u64 tl) {
     geo.cur_tl = tl;  // a slot dropped now may be read by this batch
     if (epoch != geo.epoch && geo.nres + geo.ncopying + mir.nvalid) geo_query();
     geo.epoch = epoch;
-    for (u32 s = 0; s < geo.n && geo.ncopying; s++) {
+    for (u32 w = 0; w < GEO_WORDS(geo.n) && geo.ncopying; w++) for (u64 bits = geo.copying[w]; bits; bits &= bits - 1) {
+        u32 s = w * 64 + __builtin_ctzll(bits);
         struct GSlot* g = &geo.slot[s];
-        if (g->state != GS_COPYING || g->tl > done) continue;
+        if (g->tl > done) continue;
         g->state = GS_RESIDENT;
+        geo_bit(geo.copying, s, 0);
         geo.ncopying--;
         geo.nres++;
         __atomic_store_n(&vk.table[g->page], geo.dev + s * GEO_PAGE - ((u64)g->page << D1_GPU_PAGE_SHIFT), __ATOMIC_RELAXED);
     }
     // nearly full: a clock hand frees pages no draw has named for a while
-    for (u32 i = 0; i < 4096 && geo.nfree < geo.n / 16; i++) {
+    for (u32 i = 0; i < 4096 && geo.free.nfree < geo.n / 16; i++) {
         struct GSlot* g = &geo.slot[geo.hand];
         geo.hand = (geo.hand + 1) % geo.n;
         if (g->state == GS_RESIDENT && (u32)geo.frame - g->used > 60) geo_drop_page(g->page, GD_EVICT);
@@ -899,8 +934,9 @@ void d1vk_geo_stats(double secs) {
     if (!geo.on || secs <= 0) return;
     pthread_mutex_lock(&geo.m);
     u64 seen = geo.hits + geo.misses;
-    d1_log("[geo] %.0f index buffers per s bound from the copy, %.0f not because their pages lie apart; %.0f%% of page lookups wait after a write",
-           geo.index_hits / secs, geo.scattered / secs, seen ? 100.0 * geo.waiting / seen : 0.0);
+    d1_log("[geo] %.0f index buffers per s bound from the copy, %.0f not because their pages lie apart (%.0f pages per s copied again for that); "
+           "%.0f%% of page lookups wait after a write",
+           geo.index_hits / secs, geo.scattered / secs, geo.drops[GD_MOVE] / secs, seen ? 100.0 * geo.waiting / seen : 0.0);
     d1_log("[geo] %llu of %llu MB resident, %.1f MB/s copied, %.0f%% of page lookups hit; dropped per s: %.0f written by the CPU, "
            "%.0f by the GPU or command processor, %.0f unmapped, %.0f evicted; write watch asked %.0f times per s, %.2f ms each",
            (unsigned long long)(geo.nres * GEO_PAGE >> 20), (unsigned long long)(geo.n * GEO_PAGE >> 20), geo.copied / secs / 1048576.0,
@@ -936,19 +972,20 @@ void d1vk_geo_init(int timeline) {
     VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, &af, mr.size, find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
     geo.n = (u32)((mb << 20) / GEO_PAGE);
     geo.slot = calloc(geo.n, sizeof *geo.slot);
-    geo.ring = calloc(geo.n, sizeof *geo.ring);
+    geo.queued = calloc(GEO_WORDS(geo.n), sizeof *geo.queued);
+    geo.copying = calloc(GEO_WORDS(geo.n), sizeof *geo.copying);
     geo.of = calloc(D1_GPU_PAGES, sizeof *geo.of);
     geo.seen = calloc(D1_GPU_PAGES, sizeof *geo.seen);
     geo.until = calloc(D1_GPU_PAGES, sizeof *geo.until);
     geo.level = calloc(D1_GPU_PAGES, 1);
-    if (!geo.slot || !geo.ring || !geo.of || !geo.seen || !geo.until || !geo.level || ai.memoryTypeIndex == ~0u ||
+    geo.moved = calloc(D1_GPU_PAGES, 1);
+    if (geo_slots_init(&geo.free, geo.n) || !geo.slot || !geo.queued || !geo.copying || !geo.of || !geo.seen || !geo.until || !geo.level || !geo.moved || ai.memoryTypeIndex == ~0u ||
         vkAllocateMemory(vk.dev, &ai, NULL, &geo.mem) || vkBindBufferMemory(vk.dev, geo.buf, geo.mem, 0)) {
         d1_log("[geo] geometry cache: off (no %llu MB of GPU memory)", (unsigned long long)mb);
         return;
     }
     VkBufferDeviceAddressInfo da = {VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO, NULL, geo.buf};
     geo.dev = vkGetBufferDeviceAddress(vk.dev, &da);
-    for (u32 s = 0; s < geo.n; s++) geo_free_slot(s, 0);
     geo.cur_tl = 1;
     geo.on = 1;
     d1_log("[geo] geometry cache: %llu MB of GPU memory (D1_GEO_CACHE=0: off)", (unsigned long long)mb);

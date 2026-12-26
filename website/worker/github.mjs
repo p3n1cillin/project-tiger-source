@@ -17,8 +17,7 @@ const userAgent='ProjectTigerSite (https://d1reimagined.com, 1.0)';
 // The token goes only to the API and raw hosts, never to github.com pages such as the commits Atom feed.
 const tokenHosts=new Set(['api.github.com','raw.githubusercontent.com']);
 // GitHub repository name (old or new) -> GitLab project path.
-const GITLAB_PROJECT={'d1reimagined-source':'project-tiger/project-tiger-source','project-tiger-source':'project-tiger/project-tiger-source',
- 'd1reimagined-shadps4':'project-tiger/project-tiger-shadps4','project-tiger-shadps4':'project-tiger/project-tiger-shadps4'};
+const GITLAB_PROJECT={'d1reimagined-source':'project-tiger/project-tiger-source','project-tiger-source':'project-tiger/project-tiger-source'};
 
 export const forge=env=>String(env?.FORGE||'github').toLowerCase()==='gitlab'?'gitlab':'github';
 const ttl=url=>/\/repos\/[^/]+\/[^/?]+$|\/search\//.test(url)?3600:900;
