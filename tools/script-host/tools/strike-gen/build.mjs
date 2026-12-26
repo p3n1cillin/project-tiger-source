@@ -36,6 +36,7 @@ export function build(spec) {
   const listed = new Set(spec.phases.flatMap((p) => p.encs ?? []));
   const doorsOf = new Set(); // bundles whose script has open_doors()
   const opened = new Set();
+  const deletes = new Set(); // of those, the encounters that also delete a door
   const lateOf = new Set(); // of those, the encounters whose spec says lateDoors: the phase script opens them itself
 
   // encounters first (their decls are registered while their text is built): every text is built before any is written, because the
@@ -78,6 +79,7 @@ export function build(spec) {
       const doors = enc.doors(e.doors).filter((n) => !new RegExp(`\\b${n}(\\[[^\\]]*\\])?\\.(create|set_device_position)\\(`).test(body));
       if (doors.length) {
         doorsOf.add(e.bundle);
+        if (/o_gate\w*\.delete_object\(|o_\w*door\w*\.delete_object\(/.test(body)) deletes.add(e.bundle);
         const lines = doors.map((n) => (enc.rows.arrays.has(n)
           ? `    for door in ${n}:\n        door.create()\n        door.set_device_position(1)`
           : [`    ${n}.create()`, ...(AT_REST[`${spec.world}/${e.bundle}`]?.split(" ").includes(n) ? [] : [`    ${n}.set_device_position(1)`])].join("\n")));
@@ -152,7 +154,13 @@ export function build(spec) {
     // the first phase that lists an encounter with doors opens them, right after the phase's first announce()
     let pbody = p.body.trim();
     for (const en of p.encs ?? []) {
-      if (!doorsOf.has(en) || opened.has(en)) continue;
+      if (!doorsOf.has(en)) continue;
+      if (opened.has(en)) {
+        // a hard wipe builds the encounter again and drops the doors an earlier phase opened: a zone phase opens them again
+        // not where the encounter takes a door away again: opening them once more would put it back
+        if (p.hardWipe && !lateOf.has(en) && !deletes.has(en)) pbody = `${en}.open_doors()  # opened in an earlier phase: again after a hard wipe\n${pbody}`;
+        continue;
+      }
       opened.add(en);
       const ls = pbody.split("\n");
       let at = ls.findIndex((l) => /\.announce\(\)/.test(l));

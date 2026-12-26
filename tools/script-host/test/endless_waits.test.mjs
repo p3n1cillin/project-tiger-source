@@ -25,7 +25,6 @@ const OWN_WAITS = {
   "bundle_b41e2f1d:squad_fell": "its own never-reported clock; the Ultra is a boss and has none",
   "bundle_d53aaa20:wave_fell": "its own never-reported clock",
   "bundle_d53aaa20:sleep_until_boss_dead": "a boss: the ogre",
-  "bundle_d53aaa20:sc_ritual": "raid-style mechanic: the ritual counts its wizards, and the phase also takes its kill objective",
   "enc_gatehouse_outer_portal2:boss_gone": "a boss: the goliath",
   "enc_tank_portal2:boss_gone": "a boss: the ultra gladiator",
   "arena_champion_defend:_disarm": "an object (a mine), not a squad; the twist has a limit of its own",

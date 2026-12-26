@@ -9,6 +9,7 @@
 # the objective is done once they are dead (ours: nothing observed says what completes it). The
 # phase's location row (dome_c) is declared.
 
+@hard_wipe()
 act_cosmo_m2_dome_c_objective obj_m2_o4a
 nav_point ap_m2_o4a
 location dome_c

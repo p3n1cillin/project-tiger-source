@@ -66,7 +66,8 @@ describe("script text", () => {
       const c = t.indexOf(`o_gate_${g}.create()`);
       assert.ok(c > at || g === "rush", `o_gate_${g} created`);
       assert.match(t, new RegExp(`o_gate_${g}\\.set_device_position\\(1\\)`));
-      assert.ok(t.indexOf(`o_gate_${g}.set_device_position(1)`) > c, `${g}: created, then moved`);
+      // the rush gate's move is a def of its own (open_rush_gate), written above the script that creates it
+      assert.ok(g === "rush" || t.indexOf(`o_gate_${g}.set_device_position(1)`) > c, `${g}: created, then moved`);
     }
     assert.ok(!t.includes("def open_doors"), "the chamber's gates are not opened a second time by the generic stand-in");
     const s = read(CN, `${CN}_mission7.esp`);

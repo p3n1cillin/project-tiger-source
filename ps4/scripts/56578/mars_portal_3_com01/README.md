@@ -111,7 +111,7 @@ Ours: in phases 1, 2, 3 a wait on a fight, console or flag of an area also ends 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - start of the activity: `lower_garden_door`
 - after `pf_objective_lower_taken_kill.announce()` in `phase_lowergarden`: `d_original_door`, `d_taken_door`, `o_lowergarden_door`
