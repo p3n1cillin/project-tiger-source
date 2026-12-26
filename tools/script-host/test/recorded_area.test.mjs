@@ -75,6 +75,9 @@ function ordersOf(files) {
   }));
 }
 
+// a round that starts over: the script has made the row before, so this pose is the next round's
+const again = (text, ref, index) => { const i = text.indexOf(`${ref}.create()`); return i >= 0 && i < index; };
+
 it("a listed row the recording moves on from its first pose is ordered later by its script", () => {
   const stays = [];
   for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es")))) {
@@ -89,7 +92,7 @@ it("a listed row the recording moves on from its first pose is ordered later by 
           Object.entries(sets).filter(([, names]) => names.split(" ").includes(ref)).flatMap(([set]) => set.split(",").map(Number)))
           .filter((p) => p !== Number(value));
         // later: after the create in its own file, or in another file of the world
-        const given = orders.filter((o) => o.row === `${bundle}:${ref}` && (o.file !== file || o.index > snap.index));
+        const given = orders.filter((o) => o.row === `${bundle}:${ref}` && (o.file !== file || o.index > snap.index || again(text, ref, snap.index)));
         if (others.length && !given.some((o) => others.includes(o.position))) stays.push(`${world} ${bundle?.toString(16)}:${ref} ${value} -> ${[...new Set(others)]}`);
       }
     }
