@@ -5608,18 +5608,11 @@ impl ScriptBridge {
                 // After the lifetime 3: the client's respawn is the end of the wipe. Before it, a
                 // spawn report is not the wipe's (the scene is still the dark one).
                 Some(w) if w.step >= WIPE_STEPS.len() => self.wipe_end("the client reports its respawn"),
-                // A retry is for a party of which nobody came back. Before its incidents it is stopped; after them it
-                // runs to its lifetime 3, and is the last.
-                Some(w) if self.wipe_tries > 1 && w.step == 0 => {
+                // A retry is for a party of which nobody came back: it is stopped while it has taken nothing away. After
+                // that it runs as a whole wipe, and is the last.
+                Some(w) if self.wipe_tries > 1 && w.step == 0 && w.held == 0 && tick < w.start + WIPE_TAKE_AWAY => {
                     self.wipe_row(w.start, w.start + WIPE_IDLE_ROW);
                     self.wipe_end("the client reports its respawn before the retry");
-                    // Already taken away, and no reset list will come: the scripts place the phase's enemies again.
-                    if (w.held > 0 || tick >= w.start + WIPE_TAKE_AWAY) && !self.phase_enemies.is_empty() {
-                        for k in std::mem::take(&mut self.phase_enemies) {
-                            self.encoders.forget(&k);
-                        }
-                        self.send(HostMsg::HardWipe);
-                    }
                 }
                 Some(_) => self.wipe_back |= self.wipe_tries > 1,
                 None => {
@@ -13278,17 +13271,14 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_respawn_after_a_retrys_take_away_stops_it_and_the_enemies_are_placed_again() {
+    fn a_respawn_after_a_retried_wipes_take_away_lets_it_run_complete() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         for id in [566, 3615] {
             let mut rig = WipeRig::new(&shared, true);
-            rig.b.encoders.set_squad_generation(true);
-            let squad = || SidecarMsg::Rows { changes: vec![change("squad", 9, 1, serde_json::json!({"wave": 1, "bodies": 1, "cells": [1]}))] };
             rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
             while rig.b.wipe_tries < 2 {
                 rig.step(0.1, &shared);
             }
-            rig.b.apply(squad(), rig.t);
             let start = rig.b.wipe.expect("the retry").start;
             while rig.tick() < start + WIPE_TAKE_AWAY + 1 {
                 rig.step(0.1, &shared);
@@ -13296,19 +13286,22 @@ pub(crate) mod tests {
             assert_eq!(rig.b.wipe.map(|w| w.step), Some(0));
             shared.lock().unwrap().sent.clear();
             rig.out.clear();
+            let gen = rig.b.rows.generation();
             rig.b.on_client_message(&incident(id, None), 165, HOST, rig.t);
-            assert_eq!(rig.b.wipe, None, "{id}");
-            assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe), "{id}: the phase starts again");
-            rig.b.apply(squad(), rig.t);
+            assert!(rig.b.wipe.is_some(), "{id}: it has taken away, so it goes through");
+            rig.step(3.5, &shared);
+            assert_eq!(rig.incidents().iter().map(|i| i.1).collect::<Vec<_>>(), [3026, 3732, 370], "{id}");
+            assert!(rig.frames().iter().any(|f| f.3), "{id}: the reset list");
+            assert_eq!((rig.b.rows.generation(), rig.b.world_restart().unwrap().epoch), (gen + 1, gen + 1), "{id}");
+            assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe), "{id}");
+            rig.out.clear();
             rig.step(30.0, &shared);
-            let row = rig.b.rows.rows().find(|(k, _)| k.kind == 1 && k.index == 9).and_then(|(_, r)| r.a.clone()).expect("the squad").1;
-            assert_eq!(row[0x30], 1, "{id}: placed again");
-            assert!(rig.incidents().is_empty() && rig.frames().iter().all(|f| !f.3), "{id}: no wipe");
+            assert_eq!((rig.b.wipe, rig.incidents().len()), (None, 0), "{id}: no third");
         }
     }
 
     #[test]
-    fn a_retry_somebody_comes_back_from_after_its_incidents_is_the_last() {
+    fn a_retried_wipe_somebody_comes_back_from_after_its_incidents_is_the_last() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         for id in [566, 3615] {
             let mut rig = WipeRig::new(&shared, true);
@@ -13330,7 +13323,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_join_or_a_run_that_is_over_stops_further_tries() {
+    fn a_join_or_a_run_that_is_over_stops_further_wipe_tries() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         for case in ["join", "rejoin", "ended", "complete", "halted"] {
             let mut rig = WipeRig::new(&shared, true);
@@ -13349,20 +13342,28 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_respawn_before_the_retry_drops_it() {
+    fn a_respawn_before_a_retried_wipes_take_away_drops_it() {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let mut rig = WipeRig::new(&shared, true);
+        rig.b.encoders.set_squad_generation(true);
         rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
         while rig.b.wipe_tries < 2 {
             rig.step(0.1, &shared);
         }
+        let squad = SidecarMsg::Rows { changes: vec![change("squad", 9, 1, serde_json::json!({"wave": 1, "bodies": 1, "cells": [1]}))] };
+        rig.b.apply(squad, rig.t);
         rig.step(1.0, &shared);
+        let row = |b: &ScriptBridge| b.rows.rows().find(|(k, _)| k.kind == 1 && k.index == 9).and_then(|(_, r)| r.a.clone()).expect("the squad").1;
+        let (placed, enemies) = (row(&rig.b), rig.b.phase_enemies.clone());
+        shared.lock().unwrap().sent.clear();
         rig.out.clear();
         rig.b.on_client_message(&incident(566, None), 165, HOST, rig.t);
         assert_eq!(rig.b.wipe, None);
         rig.step(30.0, &shared);
         assert!(rig.incidents().is_empty());
         assert!(rig.frames().iter().all(|f| !f.3), "no second reset list");
+        assert_eq!((row(&rig.b), &rig.b.phase_enemies), (placed, &enemies), "nothing taken away or forgotten");
+        assert!(!shared.lock().unwrap().sent.contains(&HostMsg::HardWipe), "the scripts are not started again");
         assert_eq!(held_image(&rig.b, 34)[..2], [1, 1], "armed, its countdown stopped");
     }
 
