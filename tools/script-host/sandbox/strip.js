@@ -345,6 +345,17 @@ export function renderInspector() {
   if (general.length) box.append(el("h3", { textContent: "Warnings" }), ...general.map((w) => el("div", { className: "warn", textContent: w.text })));
 }
 
+// The running mission moved to `phase`: its step is picked and brought into view. False until the strip has it.
+export function follow(phase) {
+  const step = editor.mission?.draft.phases.find((p) => p.phase === phase)?.steps[0];
+  if (!step) return false;
+  editor.step = step.id;
+  app.selected = null;
+  render();
+  document.querySelector(`#strip li[data-step="${step.id}"]`)?.scrollIntoView({ block: "nearest", inline: "center" });
+  return true;
+}
+
 export function render() {
   renderStrip();
   renderInspector();

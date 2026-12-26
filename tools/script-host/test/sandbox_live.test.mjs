@@ -13,6 +13,7 @@ import { findBullshcript } from "../src/bullshcript.mjs";
 import { LiveState } from "../src/live_state.mjs";
 import { controlLine, readLive } from "../src/sandbox_live.mjs";
 import { SimClient } from "../src/sandbox_client.mjs";
+import { liveFirst } from "../sandbox/list.js";
 import { Sidecar } from "../src/sidecar.mjs";
 import { createSandboxServer } from "../tools/sandbox.mjs";
 import { writeSyntheticDir } from "./synthetic.mjs";
@@ -246,6 +247,12 @@ describe("the live routes", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("puts the running mission's squads first in the list", () => {
+    const rows = ["gone", "none", "alive", "unknown"].map((key) => ({ key }));
+    const states = { gone: { s: "placed" }, none: { s: "none" }, alive: { s: "alive" } };
+    assert.deepEqual(liveFirst(rows, states).map((r) => r.key), ["alive", "gone", "none", "unknown"]);
   });
 
   it("makes the host's control lines", () => {
