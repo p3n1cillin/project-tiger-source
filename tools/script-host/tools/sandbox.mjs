@@ -390,7 +390,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         if (pathname === "/api/drafts") return json(200, listDrafts(data));
         if (pathname === "/api/live") {
           if (!stateDir) return reply(204, "");
-          return json(200, { ...readLive(stateDir), stale: STALE, control: Boolean(control), token });
+          return json(200, { ...readLive(stateDir, searchParams.get("id")), stale: STALE, control: Boolean(control), token });
         }
         if (pathname === "/api/problems") {
           const name = searchParams.get("world");
@@ -430,7 +430,8 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
         if (pathname === "/api/live/do") {
           if (req.headers["x-d1-token"] !== token) return json(403, { error: "refused" });
           if (!control) return json(409, { error: "start the sandbox with --control FILE to act in the game" });
-          const live = readLive(stateDir);
+          // the mission the page shows
+          const live = readLive(stateDir, typeof body.instance === "string" ? body.instance : undefined);
           if (!live || live.age > STALE) return json(409, { error: "no running mission is being read" });
           const rows = client?.world === live.state.world ? listRows(client.session) : [];
           const said = [...live.state.squads ?? [], ...live.state.triggers ?? []];

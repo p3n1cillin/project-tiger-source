@@ -208,7 +208,11 @@ function liveState(live) {
   for (const o of s.objects) rows[o.key] = { present: o.present, usable: o.usable, position: o.position ?? undefined };
   for (const t of s.triggers) rows[t.key] = { armed: t.armed, fired: t.fired };
   for (const m of s.monitors) rows[m.key] = { ...rows[m.key], inside: m.count > 0 };
-  for (const o of s.objectives) rows[o.key] = { s: o.state, marked: false, marker: o.marker };
+  // The marker stands where the map has its row.
+  for (const o of s.objectives) {
+    const marker = o.markerKey ? (place(o.markerKey) ?? null) : null;
+    rows[o.key] = { s: o.state, marked: Boolean(o.markerKey), marker };
+  }
   const now = Math.round(s.t / 1000);
   return {
     world: s.world, rows, phases: app.state.phases, findings: [], timeline: [], player: null, t: 0, playing: false,
@@ -227,13 +231,23 @@ function lookAtLive() {
 }
 async function poll() {
   if (!$("live").checked) return;
-  const answer = await api("/api/live");
+  const picked = $("liveof").value;
+  const answer = (await api(`/api/live${picked ? `?id=${encodeURIComponent(picked)}` : ""}`));
   if (!$("live").checked) return;
   const note = $("livenote");
   if (!answer) {
     note.textContent = "start the sandbox with --state FOLDER to see a running game";
   } else {
     app.live = answer;
+    const running = answer.instances ?? [];
+    // A mission that is gone is let go of: the newest is shown again.
+    const ids = running.map((i) => i.id).join(" ");
+    if ($("liveof").dataset.ids !== ids) {
+      $("liveof").dataset.ids = ids;
+      $("liveof").replaceChildren(...running.map((i) => el("option", { value: i.id, textContent: `${i.world} (${i.id.split(".").at(-2)})` })));
+    }
+    $("liveof").value = answer.id ?? "";
+    $("liveof").hidden = running.length < 2;
     const s = answer.state;
     if (!s) note.textContent = "no running mission has written its state yet";
     else {
@@ -256,6 +270,9 @@ async function poll() {
 }
 $("live").onchange = () => {
   opening = looked = null;
+  $("liveof").replaceChildren();
+  $("liveof").dataset.ids = "";
+  $("liveof").hidden = true;
   say($("live").checked ? "live" : "");
   $("livenote").textContent = "";
   for (const id of ["play", "speed", "restart", "auto", "fight", "party", "wipe"]) $(id).disabled = $("live").checked;
@@ -271,6 +288,7 @@ $("live").onchange = () => {
   }
 };
 
+$("liveof").onchange = () => { looked = null; };
 $("open").onclick = () => api("/api/open", { world: $("world").value });
 $("play").onclick = () => act(app.state.playing ? "pause" : "play");
 $("speed").onchange = () => act("speed", { x: Number($("speed").value) });

@@ -50,7 +50,7 @@ export async function act(verb, more = {}) {
   const word = { remove: "clear", fire: "trigger" }[verb] ?? verb;
   if (!app.live.control) return say("live: start the sandbox with --control FILE to act in the game");
   try {
-    const res = await fetch("/api/live/do", { method: "POST", headers: { "Content-Type": "application/json", "X-D1-Token": app.live.token }, body: JSON.stringify({ do: word, ...more }) });
+    const res = await fetch("/api/live/do", { method: "POST", headers: { "Content-Type": "application/json", "X-D1-Token": app.live.token }, body: JSON.stringify({ do: word, ...more, instance: app.live.id }) });
     const answer = await res.json();
     say(res.ok ? `live: sent "${answer.line}" (the host needs D1_SANDBOX=1)` : answer.error);
   } catch {

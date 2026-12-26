@@ -11,25 +11,31 @@ import { MAX_COUNT } from "./sandbox.mjs";
 export const STALE = 5000; // ms
 const WORD = /^[\w.[\]]+$/;
 
-// The newest state file in the folder, with its age in ms; undefined when there is none that reads.
-export function readLive(dir, now = Date.now()) {
+const LISTED = 60_000; // ms: a file not touched for longer is of a mission that stopped
+
+// The state file asked for (`id`, its name; else the newest), with its age in ms and the missions running beside it;
+// undefined when there is none that reads.
+export function readLive(dir, id, now = Date.now()) {
   let files = [];
   try {
     files = readdirSync(dir).filter((f) => f.endsWith(".json"))
-      .map((f) => ({ path: join(dir, f), at: statSync(join(dir, f)).mtimeMs }))
+      .map((f) => ({ id: f, path: join(dir, f), at: statSync(join(dir, f)).mtimeMs }))
       .sort((a, b) => b.at - a.at);
   } catch {
     return undefined;
   }
-  for (const { path, at } of files) {
+  const found = [];
+  for (const file of files) {
     try {
-      const state = JSON.parse(readFileSync(path, "utf8"));
-      if (state.v === 1 && typeof state.world === "string") return { age: Math.max(0, Math.round(now - at)), state };
+      const state = JSON.parse(readFileSync(file.path, "utf8"));
+      if (state.v === 1 && typeof state.world === "string") found.push({ id: file.id, age: Math.max(0, Math.round(now - file.at)), state });
     } catch {
-      // not ours, or half gone: the next one
+      // not ours, or half gone
     }
   }
-  return undefined;
+  const chosen = id ? found.find((f) => f.id === id) : found[0];
+  if (!chosen) return undefined;
+  return { ...chosen, instances: found.filter((f) => f === chosen || f.age <= LISTED).map((f) => ({ id: f.id, world: f.state.world, age: f.age })) };
 }
 
 // One button as a control line. `nameOf(key)` is the row's script name. Throws rather than write anything odd.

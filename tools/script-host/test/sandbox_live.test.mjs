@@ -4,14 +4,15 @@
 // The live view: the sidecar's state file (D1_SCRIPTS_STATE) and the page's routes, on made-up scripts.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import { findBullshcript } from "../src/bullshcript.mjs";
 import { LiveState } from "../src/live_state.mjs";
-import { controlLine } from "../src/sandbox_live.mjs";
+import { controlLine, readLive } from "../src/sandbox_live.mjs";
+import { SimClient } from "../src/sandbox_client.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { createSandboxServer } from "../tools/sandbox.mjs";
 import { writeSyntheticDir } from "./synthetic.mjs";
@@ -52,8 +53,8 @@ describe("the state file", { skip }, () => {
       await send({ type: "squad_alive", bundle: item.bundle, type_index: item.typeIndex, count: 2 });
       car.live.wrote = -Infinity;
       await send({ type: "tick", now: 1 });
-      assert.deepEqual(readdirSync(dir), ["test_cine.json"], "renamed into place: no .tmp left");
-      const text = readFileSync(join(dir, "test_cine.json"), "utf8");
+      assert.deepEqual(readdirSync(dir), [`test_cine.${process.pid}.json`], "renamed into place: no .tmp left");
+      const text = readFileSync(join(dir, `test_cine.${process.pid}.json`), "utf8");
       const state = JSON.parse(text);
       assert.deepEqual(Object.keys(state), ["v", "t", "activity", "world", "phase", "waits", "squads", "objects", "triggers", "monitors", "objectives", "players"]);
       assert.deepEqual([state.v, state.activity, state.world, state.phase.index, state.phase.name], [1, null, "test_cine", 1, "test_phase_b"]);
@@ -76,7 +77,7 @@ describe("the state file", { skip }, () => {
       const { car } = await sidecar({});
       let now = 1_000_000;
       const live = new LiveState(dir, car.session, "test_cine", assert.fail, () => now);
-      const path = join(dir, "test_cine.json");
+      const path = join(dir, `test_cine.${process.pid}.json`);
       const read = () => JSON.parse(readFileSync(path, "utf8"));
       live.flush();
       assert.equal(read().t, 1_000_000);
@@ -91,6 +92,50 @@ describe("the state file", { skip }, () => {
       live.flush();
       assert.equal(read().t, 1_000_500, "nothing changed: not written again");
       assert.ok(Math.abs(statSync(path).mtimeMs - now) < 2000, "but its time moved");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("tries again when somebody is reading the file, without a word or a .tmp", async () => {
+    const dir = temp();
+    try {
+      const { car } = await sidecar({});
+      let busy = true;
+      let now = 1_000_000;
+      const live = new LiveState(dir, car.session, "test_cine", assert.fail, () => now, (from, to) => {
+        if (busy) throw Object.assign(new Error("open"), { code: "EPERM" });
+        renameSync(from, to);
+      });
+      live.flush();
+      assert.deepEqual(readdirSync(dir), []);
+      busy = false;
+      now += 100;
+      live.flush();
+      assert.equal(readdirSync(dir).length, 1);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("takes a trigger without armedAt, and names the row a marker stands on", async () => {
+    const dir = temp();
+    try {
+      const { car } = await sidecar({});
+      const live = new LiveState(dir, car.session, "test_cine", assert.fail);
+      const item = (typeId) => ({ bundle: 1, typeId, typeIndex: 0 });
+      live.output({ type: "rows", changes: [
+        { item: item(29), kind: "playerTrigger", state: { enabled: true } },
+        { item: item(32), kind: "playerObjective", state: { state: 2, navPoints: [{ ref: { bundle: 1, typeId: 4, typeIndex: 7 } }] } },
+      ] });
+      live.output({ type: "rows", changes: [{ item: { bundle: 2, typeId: 32, typeIndex: 0 }, kind: "playerObjective", state: { state: 2, navPoints: [] } }] });
+      const state = live.snapshot();
+      assert.deepEqual([state.triggers[0].armed, state.triggers[0].fired], [true, false]);
+      assert.deepEqual(state.objectives.map((o) => o.markerKey), ["0x00000001/4/7", null]);
+      const client = new SimClient(car.session);
+      client.changed({ item: item(29), kind: "playerTrigger", state: { enabled: true } });
+      assert.equal(client.state.get("0x00000001/29/0").armed, true);
+      client.close();
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -172,6 +217,22 @@ describe("the live routes", () => {
       page.close();
       looking.close();
       off.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("lists the instances of one activity and shows the one asked for", () => {
+    const dir = temp();
+    try {
+      for (const [file, index] of [["w.11.json", 1], ["w.22.json", 2], ["w.33.json", 3]]) writeFileSync(join(dir, file), JSON.stringify({ ...state, phase: { index, name: null } }));
+      const old = new Date(Date.now() - 120_000);
+      utimesSync(join(dir, "w.33.json"), old, old);
+      utimesSync(join(dir, "w.11.json"), new Date(Date.now() - 2000), new Date(Date.now() - 2000));
+      assert.equal(readLive(dir).id, "w.22.json");
+      assert.deepEqual(readLive(dir).instances.map((i) => i.id), ["w.22.json", "w.11.json"]);
+      assert.equal(readLive(dir, "w.11.json").state.phase.index, 1);
+      assert.equal(readLive(dir, "../w.json"), undefined);
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });

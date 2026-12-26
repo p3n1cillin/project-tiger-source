@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // D1_SCRIPTS_STATE=<dir> (off when unset; the sidecar then never loads this file): where a running mission is, as
-// <dir>/<activity>.json, for the mission sandbox's live view. It only listens to what goes into and out of the
+// <dir>/<activity>.<process id>.json (two instances each have their own), for the mission sandbox's live view. It only listens to what goes into and out of the
 // session. Written to a .tmp and renamed, at most twice a second and only when something changed; in between, the
 // file's time is touched once a second so a reader can tell a quiet mission from a stopped one. Script names, row keys
 // and counts only: nothing about who plays.
 
-import { mkdirSync, readFileSync, renameSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { listRows, OBJECTIVE_STATES, rowKey } from "./sandbox_client.mjs";
 
 const EVERY = 500; // ms
+// Windows refuses these while somebody has the file open: the next round does it.
+const BUSY = new Set(["EPERM", "EBUSY", "EACCES"]);
 const ACTIVITIES = new URL("../../../ps4/fixtures/56578/scripts/activities.txt", import.meta.url);
 
 // The activity's index, where the server's table has exactly one for this name (the host does not say which it runs).
@@ -26,13 +28,14 @@ function indexOf(name) {
 }
 
 export class LiveState {
-  constructor(dir, session, name, say, now = Date.now) {
+  constructor(dir, session, name, say, now = Date.now, rename = renameSync) {
+    this.rename = rename;
     this.session = session;
     this.say = say;
     this.now = now;
     this.world = name;
     this.dir = dir;
-    this.path = join(dir, `${name.replace(/\W/g, "_")}.json`);
+    this.path = join(dir, `${name.replace(/\W/g, "_")}.${process.pid}.json`);
     this.activity = indexOf(name);
     this.rows = new Map(listRows(session).map((r) => [r.key, r]));
     this.squads = new Map();
@@ -102,11 +105,12 @@ export class LiveState {
       });
     } else if (kind === "playerTrigger") {
       const had = this.triggers.get(key);
-      const again = had?.at !== state.armedAt;
+      const again = !had || had.at !== state.armedAt;
       this.triggers.set(key, { armed: state.enabled === true, at: state.armedAt, fired: again ? false : had.fired });
     } else if (kind === "playerObjective") {
-      // The sidecar has no positions, so no marker: the content export carries none.
-      this.objectives.set(key, { state: OBJECTIVE_STATES[state.state] ?? "hidden", marker: null });
+      // The sidecar has no positions (the content export carries none), so no marker: only the row it stands on.
+      const ref = state.navPoints?.[0]?.ref;
+      this.objectives.set(key, { state: OBJECTIVE_STATES[state.state] ?? "hidden", marker: null, markerKey: ref ? rowKey(ref.bundle, ref.typeId, ref.typeIndex) : null });
     }
     return undefined;
   }
@@ -147,9 +151,14 @@ export class LiveState {
       const text = JSON.stringify(state);
       if (text !== this.written) {
         mkdirSync(this.dir, { recursive: true });
-        const tmp = `${this.path}.${process.pid}.tmp`;
+        const tmp = `${this.path}.tmp`;
         writeFileSync(tmp, JSON.stringify({ v: 1, t: at, ...state }));
-        renameSync(tmp, this.path);
+        try {
+          this.rename(tmp, this.path);
+        } catch (error) {
+          rmSync(tmp, { force: true });
+          throw error;
+        }
         this.written = text;
         this.wrote = this.touched = at;
       } else if (at - this.touched >= 2 * EVERY) {
@@ -164,6 +173,7 @@ export class LiveState {
     try {
       run();
     } catch (error) {
+      if (BUSY.has(error.code)) return;
       if (!this.failed) this.say(`D1_SCRIPTS_STATE: the state file could not be written (${error.code ?? error.message}); this is said once`);
       this.failed = true;
     }

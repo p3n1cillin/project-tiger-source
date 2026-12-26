@@ -29,7 +29,7 @@ skip there.
 
 ## The live view's state file (`D1_SCRIPTS_STATE=<folder>`; off when unset, and unset in every profile)
 
-The sidecar writes `<folder>/<activity>.json` (step, waits, placed and alive groups, objects, triggers, monitors,
+The sidecar writes `<folder>/<activity>.<process id>.json` (step, waits, placed and alive groups, objects, triggers, monitors,
 objectives; no names, ids or keys of players) at most twice a second and only when it changed, for the
 [mission sandbox](../../docs/SANDBOX.md)'s **Live** view.
 

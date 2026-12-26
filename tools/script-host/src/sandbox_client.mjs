@@ -368,7 +368,7 @@ export class SimClient {
     else if (kind === "playerTrigger") {
       const had = this.state.get(key);
       // Armed anew: an entry counts again, also for a player who stands in it.
-      const again = had?.at !== s.armedAt;
+      const again = !had || had.at !== s.armedAt;
       this.show(key, { armed: s.enabled === true, at: s.armedAt, fired: again ? false : had.fired, inside: again ? false : had.inside });
     } else if (kind === "sequence") {
       const playing = Boolean(s.playing);
