@@ -53,12 +53,12 @@ function limitsOf(text) {
 }
 
 for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
-  it(`${world}: only an unused console and phase 0's two arrival volumes have a limit`, () => {
+  it(`${world}: only an unused console, phase 0's two arrival volumes and the spot beside the second console have a limit`, () => {
     const dir = join(SCRIPTS, world, "es", world, world);
     const limits = readdirSync(dir).filter((f) => /^enc_|_mission\d+\.esp$/.test(f)).sort()
       .flatMap((f) => limitsOf(readFileSync(join(dir, f), "utf8").replace(/\r\n/g, "\n")))
-      .map((l) => l.replace(/^sleep_until_timeout\(\w+\.(\w+)\(\), (\d+)\).*/s, "$1 $2"));
-    assert.deepEqual(limits, ["is_triggered 30", "is_triggered 30", "door1_used 180", "door2_used 180", "door3_used 180", "door4_used 180"]);
+      .map((l) => l.replace(/^sleep_until_timeout\(\w+\.(\w+)\(\)(?: or \w+\.entered\(\))?, (\d+)\).*/s, "$1 $2"));
+    assert.deepEqual(limits, ["is_triggered 30", "is_triggered 30", "door1_used 180", "is_triggered 2", "door2_used 180", "door3_used 180", "door4_used 180"]);
   });
 
   const file = bundlesPathFor(world);
@@ -108,6 +108,20 @@ for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
         assert.ok(t.phases().some((n) => n.startsWith(next)), `${next} starts`);
       });
     }
+
+    it("does not wait in phase 2 for the spot beside the second console", async () => {
+      const t = await start(world, 2);
+      t.advance(5);
+      assert.ok(t.phases().some((n) => n.startsWith("phase03")), "phase 3 begins");
+    });
+
+    it("moves both shutters as recorded: shut, open after the first fight, the second back to 0 after its fight", () => {
+      const enc = readdirSync(join(SCRIPTS, world, "es", world, world)).find((f) => f.startsWith("enc_atrium_portal1"));
+      const text = readFileSync(join(SCRIPTS, world, "es", world, world, enc), "utf8");
+      const orders = (door) => [...text.matchAll(new RegExp(`^ +${door}\\.set_device_position\\((\\d)\\)`, "gm"))].map((m) => m[1]).sort().join("");
+      assert.equal(orders("o_dummy_door1"), "01");
+      assert.equal(orders("o_dummy_door2"), "001");
+    });
 
     it("goes on 180 s after a console nobody uses", async () => {
       const t = await start(world, 1);
