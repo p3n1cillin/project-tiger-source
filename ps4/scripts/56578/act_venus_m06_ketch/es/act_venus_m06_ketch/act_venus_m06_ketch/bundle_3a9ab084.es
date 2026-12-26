@@ -210,8 +210,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_bay01:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_bay02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_bay_captain:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_bay_vandals:

@@ -232,7 +232,7 @@ def squad_gone(sq):
     if sq == sq_mind_a_fodder_1b:
         return cw_4.gone(sq_mind_a_fodder_1b, "sq_mind_a_fodder_1b", false, "")
     if sq == sq_mind_a_fodder_1_named:
-        return cw_5.gone(sq_mind_a_fodder_1_named, "sq_mind_a_fodder_1_named", false, "")
+        return cw_5.gone(sq_mind_a_fodder_1_named, "sq_mind_a_fodder_1_named", true, "a named boss with a kill step of its own")
     if sq == sq_mind_a_fodder_anchor_1:
         return cw_6.gone(sq_mind_a_fodder_anchor_1, "sq_mind_a_fodder_anchor_1", false, "")
     if sq == sq_mind_a_fodder_2:
@@ -314,7 +314,7 @@ script carry_clock():
         held = cw_2.observe(sq_mind_a_fodder_1, "sq_mind_a_fodder_1", false, "") or held
         held = cw_3.observe(sq_mind_a_fodder_1a, "sq_mind_a_fodder_1a", false, "") or held
         held = cw_4.observe(sq_mind_a_fodder_1b, "sq_mind_a_fodder_1b", false, "") or held
-        held = cw_5.observe(sq_mind_a_fodder_1_named, "sq_mind_a_fodder_1_named", false, "") or held
+        held = cw_5.observe(sq_mind_a_fodder_1_named, "sq_mind_a_fodder_1_named", true, "a named boss with a kill step of its own") or held
         held = cw_6.observe(sq_mind_a_fodder_anchor_1, "sq_mind_a_fodder_anchor_1", false, "") or held
         held = cw_7.observe(sq_mind_a_fodder_2, "sq_mind_a_fodder_2", false, "") or held
         held = cw_8.observe(sq_mind_a_fodder_2a, "sq_mind_a_fodder_2a", false, "") or held
@@ -354,14 +354,13 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending():
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending():
             if idle_after([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1, sq_mind_a_blight, sq_mind_a_blight_1, sq_mind_a_blight_2, sq_mind_a_blight_2a, sq_mind_a_blight_anchor, sq_mind_a_blight_1_anchor, sq_mind_a_blight_2_anchor, sq_mind_a_blight_2_anchor_named, sq_mind_a_blight_2_anchor_thrall, sq_mind_a_blight_2_anchor_named_thrall, sq_mind_a_blight_turrets, sq_mind_a_arc_hall, sq_mind_a_arc_hall_1, sq_mind_a_arc_hall_2, sq_mind_a_arc_hall_4, sq_mind_a_arc_hall_5, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c], []) > 0:
                 cw_0.give_up("sq_mind_a_fodder", sq_mind_a_fodder, true)
                 cw_1.give_up("sq_mind_a_fodder_anchor", sq_mind_a_fodder_anchor, true)
                 cw_2.give_up("sq_mind_a_fodder_1", sq_mind_a_fodder_1, true)
                 cw_3.give_up("sq_mind_a_fodder_1a", sq_mind_a_fodder_1a, true)
                 cw_4.give_up("sq_mind_a_fodder_1b", sq_mind_a_fodder_1b, true)
-                cw_5.give_up("sq_mind_a_fodder_1_named", sq_mind_a_fodder_1_named, false)
                 cw_6.give_up("sq_mind_a_fodder_anchor_1", sq_mind_a_fodder_anchor_1, true)
                 cw_7.give_up("sq_mind_a_fodder_2", sq_mind_a_fodder_2, true)
                 cw_8.give_up("sq_mind_a_fodder_2a", sq_mind_a_fodder_2a, true)
@@ -417,14 +416,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_fodder_anchor_2:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_anchor_3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_fodder_anchor_4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_hallway_shanks:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_vents:
@@ -458,8 +449,6 @@ def lone(sq):
     if sq == sq_mind_a_arc_hall_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_arc_hall_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_mind_a_arc_hall_3:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_mind_a_arc_hall_4:
         return sq.was_reported_alive() and sq.alive_count() > 0

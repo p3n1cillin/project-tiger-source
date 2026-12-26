@@ -282,29 +282,19 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave1_v1:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave1_v2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave1_v3:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave1_v4:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave1_v5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave2_v1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave2_v2:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave2_v3:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave2_v4:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave2_v5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave2_v6:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave2_v7:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave2_v8:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave3_v1:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -316,23 +306,9 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave3_v5:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_v6:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_v7:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_v8:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave4_v1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave4_v2:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave4_v3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave4_v4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave4_v5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave4_v6:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

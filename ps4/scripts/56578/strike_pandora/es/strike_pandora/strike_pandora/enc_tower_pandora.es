@@ -416,8 +416,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_thrall1:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_thrall2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_left_surge_wizard01:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_left_surge_wizard02:

@@ -213,33 +213,13 @@ script carry_clock():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == sq_wave0_f1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave0_f2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave1_f1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave1_f2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave1_f3:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave1_f4:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave2_f2:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_f1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_f2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_f3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_f4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave3_f5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave4_f3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wave4_f5:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_wave4_f6:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -249,31 +229,17 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_int1_f3:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_int1_f4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_int1_f5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_int2_f1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_int2_f2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_int2_f3:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_int2_f4:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_int2_f6:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_follow_f1:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_follow_f2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_follow_f3:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_follow_f4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_follow_f5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_follow_f6:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 

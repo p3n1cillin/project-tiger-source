@@ -36,6 +36,7 @@ export function dropNeverPlaced(file, text) {
     t = t
       // its wait instance: the mark, the check, the clock's look at it and the declaration
       .replace(new RegExp(`^ +if sq == ${name}:\\n +(return )?cw_\\d+\\.(mark|gone|still_for)\\(.*\\n`, "gm"), "")
+      .replace(new RegExp(`^ +if sq == ${name}:\\n +return sq\\.was_reported_alive\\(\\).*\\n`, "gm"), "")
       .replace(new RegExp(`^ +held = cw_\\d+\\.observe\\(${name}, .*\\n`, "gm"), "")
       .replace(new RegExp(`^ +cw_\\d+\\.give_up\\("${name}", .*\\n`, "gm"), "")
       // its placement and orders

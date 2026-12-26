@@ -269,10 +269,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stage1_minigunners_5:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_stage1_minigunners_6:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_stage1_minigunners_7:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stage2_exploders:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stage2_exploders_1:
@@ -284,10 +280,6 @@ def lone(sq):
     if sq == sq_stage2_exploders_4:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stage2_exploders_5:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_stage2_exploders_6:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_stage2_exploders_7:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_stage3_snipers:
         return sq.was_reported_alive() and sq.alive_count() > 0

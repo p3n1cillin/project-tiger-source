@@ -320,8 +320,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_objective_suppressors03:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_objective_fallen02a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_objective_hive01:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_objective_hive03:

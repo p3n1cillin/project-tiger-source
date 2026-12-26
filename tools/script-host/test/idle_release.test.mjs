@@ -139,17 +139,19 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
   });
 
   it("The Devils' Lair: every wave of the refinery", async () => {
-    const waves = idleFights("cosmo_portal_1").filter((f) => f.singles[0]?.startsWith("sq_objective_"));
+    const all = idleFights("cosmo_portal_1").filter((f) => f.singles[0]?.startsWith("sq_objective_"));
     // (a wait that only paces the next squad of a longer wait is not one of them)
-    for (const fight of waves.filter((f) => !waves.some((o) => o !== f && o.singles.length > f.singles.length && f.singles.every((n) => o.singles.includes(n))))) {
-      // a session per wave, the other waves killed as they come: a wait left behind would go idle while this one is fought
+    const waves = all.filter((f) => !all.some((o) => o.singles.length > f.singles.length && f.singles.every((n) => o.singles.includes(n))));
+    for (const fight of waves) {
+      // a session per wave, every other wave killed as it comes: one left standing would rightly go idle meanwhile
       const t = await start("cosmo_portal_1", 2);
       t.advance(30);
       t.use("sp_placement_array._object");
       const mine = t.names(fight);
       for (const n of waves.flatMap((f) => t.names(f))) if (!mine.includes(n)) t.killed.add(n);
-      // a squad of a longer wait comes only once the first ones are thinned
-      for (let i = 0; i < 150 && !mine.every((n) => t.counts.has(n)); i++) {
+      for (const n of mine) t.watch.add(n);
+      // the last squad of a wave comes only once the first ones are thinned
+      for (let k = 0; k < 150 && !mine.every((n) => t.counts.has(n)); k++) {
         t.advance(1);
         for (const n of mine) if (t.counts.get(n) > 1) t.report(n, 1);
       }

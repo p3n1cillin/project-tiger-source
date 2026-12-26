@@ -184,8 +184,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_taken00:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_taken01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_taken01a:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_taken_thrall01:
@@ -199,8 +197,6 @@ def lone(sq):
     if sq == sq_taken_wizard01:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_hive_wizard01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_taken_thrall03:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_taken_thrall04:
         return sq.was_reported_alive() and sq.alive_count() > 0

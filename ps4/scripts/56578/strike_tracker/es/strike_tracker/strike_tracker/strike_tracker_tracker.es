@@ -357,10 +357,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_sniper0:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_sniper1:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_sniper2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_pickup_adds[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_pickup_adds[1]:

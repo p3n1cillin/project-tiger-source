@@ -195,8 +195,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_tube_obj_hive03:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tube_obj_fallen01:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):

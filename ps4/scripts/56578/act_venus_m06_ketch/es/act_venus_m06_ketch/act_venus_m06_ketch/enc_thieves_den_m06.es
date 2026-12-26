@@ -153,8 +153,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_ledge_sniper01:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_ledge_sniper02:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_vandal_shank_support:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_major_vandals_rifle:

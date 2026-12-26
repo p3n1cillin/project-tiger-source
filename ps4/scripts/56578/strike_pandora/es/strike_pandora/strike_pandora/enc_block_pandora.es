@@ -202,10 +202,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_troopers1:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_troopers2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_wizard2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_reinf_left:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_reinf_right:
