@@ -130,7 +130,7 @@ pf_ia_vault_terminal.arm()
 pf_ia_vault_terminal._object.set_device_position(0.5)  # it stands at 0.5 until it is used
 sleep_until(pf_ia_vault_terminal.used())
 pf_ia_vault_terminal.disarm()
-pf_ia_vault_terminal.scan(0.5, 3)
+pf_ia_vault_terminal.scan_standing(0.5, 3)
 pf_po_vault_terminal.finish()`,
     },
     {

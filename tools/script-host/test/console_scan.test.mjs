@@ -33,8 +33,8 @@ describe("A Stranger's Call's sensors", () => {
     assert.match(read(`${W}_interact.esu`), /set_device_position\(scan_part\)\n    sleep\(scan_seconds\)\n    _object\.set_device_position\(1\)/);
     const b = read(`${W}/bundle_22859cf8.es`);
     assert.match(b, /def arm_sensor01\(\):\n    o_m1_sensor_cage_a\.create\(\).*\n    o_m1_sensor_cage_b\.create\(\)/);
-    assert.match(b, /pf_sensor01\.scan\(0\.3, 18\)/);
-    assert.match(b, /pf_sensor02\.scan\(0\.3, 11\)/);
+    assert.match(b, /pf_sensor01\.scan_standing\(0\.3, 18\)/);
+    assert.match(b, /pf_sensor02\.scan_standing\(0\.3, 11\)/);
   });
 });
 
