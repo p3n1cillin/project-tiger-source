@@ -244,7 +244,7 @@ set_activity_complete()`,
     },
   ],
   encounters: [
-    consoleEncounter(W, TERM, 0xc4e501ec, "pf_placement_m1_terminal", `The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 600 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`, [0.3, 10]),
+    consoleEncounter(W, TERM, 0xc4e501ec, "pf_placement_m1_terminal", `The moonbase: the bundle 0xc4e501ec (slice set 48). Written: the console's placement only, an object with its filter. The script offers it and waits for its use, 600 s at most (ours), so an unreported use never stops the mission. That the console is this objective's is read from the identifier its object shares with the objective's own object (rows).`, [0.3, 10], true),
     {
       bundle: ACC,
       id: 0x2495f541,

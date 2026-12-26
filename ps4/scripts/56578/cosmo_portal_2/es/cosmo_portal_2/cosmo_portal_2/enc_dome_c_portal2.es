@@ -463,8 +463,11 @@ script sc_end():
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
-    pt_hivetrash01.reset()
-    pt_hivetrash02.reset()
+    # reset() forgets an earlier fire and the party that has passed is not reported again: arm only what has not fired.
+    if not pt_hivetrash01.is_triggered():
+        pt_hivetrash01.reset()
+    if not pt_hivetrash02.is_triggered():
+        pt_hivetrash02.reset()
     place_group([sq_objective_endsquad])
     # The way on opens when the last squad is down, before the fights that wait on a
     # volume (a volume behind a shut door could never be entered). Stand-in: when the

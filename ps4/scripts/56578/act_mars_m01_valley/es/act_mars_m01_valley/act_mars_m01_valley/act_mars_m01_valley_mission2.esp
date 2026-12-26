@@ -8,14 +8,13 @@
 # own; each has a placement, sp_placement_vent and sp_placement_control, an object with its filter
 # in the plains bundle). The phase's triggers (pt_dunes, pt_control, pt_control_near, each with
 # its volume) are read from the names (ours): the party reaching the dunes is what starts the
-# plains' squads, and the party near the control, or 5 s (ours), places the control's object: its
-# volume tv_control_near does not hold the objective's own marker
-# (sp_objective_control._nav_point), so a party that follows the marker may never enter it. A
-# recording of the original has the vent used and, about 25 s later, the control's object and the
-# holo control move (the cage, the door and the lights follow 3 s after), which with our 6 + 14 s
-# puts the start about 5 s after the vent; pt_control is declared and not waited on. Each
-# placement is placed as its objective starts and the objective is done once a player has used it
-# (ours). What using them does in the world is not written.
+# plains' squads. The vent objective is done and the control's announced when the vent's scan ends
+# (3 s after the use), and the control's object is placed 1.8 s later (ours); pt_control_near is
+# declared and not waited on. A recording of the original has the vent used and, about 25 s later,
+# the control's object and the holo control move (the cage, the door and the lights follow 3 s
+# after), which with our 6 + 14 s puts the start about 5 s after the vent; pt_control is declared
+# and not waited on. Each placement is placed as its objective starts and the objective is done
+# once a player has used it (ours). What using them does in the world is not written.
 
 act_mars_m01_valley_objective_nav sp_objective_vent
 act_mars_m01_valley_objective_nav sp_objective_control
@@ -41,10 +40,10 @@ script main():
     enc_plains_m01.arm_vent()
     sleep_until(enc_plains_m01.vent_used())
     enc_plains_m01.vent_disarm()
+    sleep(3)  # the Ghost's scan of the vent, as vent_disarm starts it
     sp_objective_vent.finish()
     sp_objective_control.announce()
-    pt_control_near.reset()
-    sleep_until_timeout(pt_control_near.is_triggered(), 5)  # ours: the objective's marker is outside that volume
+    sleep(1.8)  # ours; the vent's object is deleted within this wait
     enc_plains_m01.arm_control()
     enc_plains_m01.begin_garage_control()
     sleep_until(enc_plains_m01.garage_opened())

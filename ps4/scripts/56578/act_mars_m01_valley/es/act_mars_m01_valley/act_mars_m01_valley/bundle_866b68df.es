@@ -76,7 +76,7 @@ def console_used():
 def disarm_console():
     scp_placement_monitor.disarm()
     if scp_placement_monitor.used():
-        scp_placement_monitor.scan(0.1, 14.5)
+        scp_placement_monitor.scan_standing(0.1, 14.5)
 
 # recorded opening orders: made as the phase starts, opened at the step below
 def make_recorded_6():

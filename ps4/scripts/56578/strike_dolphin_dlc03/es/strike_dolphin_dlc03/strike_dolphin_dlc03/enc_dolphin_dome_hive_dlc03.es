@@ -1077,6 +1077,10 @@ script sc_ground():
     fight([sq_ground_hive02, sq_ground_hive03], [])
     fight([sq_ground_reinforce], [])
 
+# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
+def entered():
+    return sq_ground_hive01.area_entered()
+
 def begin_hillside():
     sc_hillside.wake()
 
@@ -1084,15 +1088,22 @@ def begin_hillside():
 # of their names (ours).
 script sc_hillside():
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
-    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
-    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
-    pt_fallen_hill_spawn.reset()
-    pt_fallen_hill_start_skirmish.reset()
-    pt_fallen_hill_skiff_drop.reset()
-    pt_spawn_boss_attack01.reset()
-    pt_hill01.reset()
-    pt_spawn_boss_attack02.reset()
-    pt_final_hillside.reset()
+    # earlier fight stays fired, so a group that waits on it is placed. reset() forgets an earlier fire and
+    # the party that has passed is not reported again: arm only what has not fired.
+    if not pt_fallen_hill_spawn.is_triggered():
+        pt_fallen_hill_spawn.reset()
+    if not pt_fallen_hill_start_skirmish.is_triggered():
+        pt_fallen_hill_start_skirmish.reset()
+    if not pt_fallen_hill_skiff_drop.is_triggered():
+        pt_fallen_hill_skiff_drop.reset()
+    if not pt_spawn_boss_attack01.is_triggered():
+        pt_spawn_boss_attack01.reset()
+    if not pt_hill01.is_triggered():
+        pt_hill01.reset()
+    if not pt_spawn_boss_attack02.is_triggered():
+        pt_spawn_boss_attack02.reset()
+    if not pt_final_hillside.is_triggered():
+        pt_final_hillside.reset()
     sleep_until(pt_fallen_hill_spawn.is_triggered())
     fight([sq_hill_fallen_ledge], [sq_hill_fallen_initial, sq_hill_fallen_hall_ambush])
     sleep_until(pt_fallen_hill_start_skirmish.is_triggered())

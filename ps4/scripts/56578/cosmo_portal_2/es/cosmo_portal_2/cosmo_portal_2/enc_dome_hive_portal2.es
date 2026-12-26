@@ -485,8 +485,10 @@ def wait_fall(boss):
 
 def arm_arrival():
     # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
-    pt_spawn_boss_init.reset()
-    pt_boss_fight.reset()
+    if not pt_spawn_boss_init.is_triggered():
+        pt_spawn_boss_init.reset()
+    if not pt_boss_fight.is_triggered():
+        pt_boss_fight.reset()
 
 def arrived():
     return pt_spawn_boss_init.is_triggered()
@@ -515,10 +517,15 @@ script sc_hillside():
     # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
     # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from the tester's run
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
-    pt_spawn_boss_attack01.reset()
-    pt_hill01.reset()
-    pt_spawn_boss_attack02.reset()
-    pt_final_hillside.reset()
+    # reset() forgets an earlier fire and the party that has passed is not reported again: arm only what has not fired.
+    if not pt_spawn_boss_attack01.is_triggered():
+        pt_spawn_boss_attack01.reset()
+    if not pt_hill01.is_triggered():
+        pt_hill01.reset()
+    if not pt_spawn_boss_attack02.is_triggered():
+        pt_spawn_boss_attack02.reset()
+    if not pt_final_hillside.is_triggered():
+        pt_final_hillside.reset()
     sleep_until(pt_spawn_boss_attack01.is_triggered())
     place_group([sq_hillside_hive01, sq_hillside_hive02])
     sleep_until(group_dead([sq_hillside_hive01, sq_hillside_hive02]))

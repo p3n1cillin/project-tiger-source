@@ -3,7 +3,7 @@
 //
 // Every Ghost console's scan ends. The player's Ghost comes back when the used object's device position reaches 1; many
 // scripts never order one. A console is placement-shaped (rows <name>._object and <name>._object_filter in one bundle).
-// A console whose scripts order it anywhere (X.scan(), X._object.set_device_position()) is theirs, however late their 1
+// A console whose scripts order it anywhere (X.scan(), X.scan_standing(), X._object.set_device_position()) is theirs, however late their 1
 // comes. For any other, if it still has no non-zero position 6 s after an accepted use, position 1 is ordered here, as a
 // script's set_device_position would.
 
@@ -11,7 +11,7 @@
 export const SCAN_SECONDS = 6;
 
 // The script members whose console the scripts order themselves.
-const ORDERS = /\b(\w+)(?:\.scan\(|\._object\.(?:set|snap)_device_position\()/g;
+const ORDERS = /\b(\w+)(?:\.scan(?:_standing)?\(|\._object\.(?:set|snap)_device_position\()/g;
 
 export class ConsoleScans {
   constructor(bs, runtime, bundles, types, scripts, log) {
