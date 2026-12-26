@@ -4819,10 +4819,11 @@ fn with_subclass_flag(mut flags: Vec<u16>, level: u32) -> Vec<u16> {
 pub fn unlock_flag_spec() -> Option<String> {
     let served = |s: &Store| {
         let list = s.record.account.unlock_flags.clone()?;
-        Some(match store_level(s).filter(|_| subclass_levels()) {
+        let list = match store_level(s).filter(|_| subclass_levels()) {
             Some(level) => with_subclass_flag(list, level),
             None => list,
-        })
+        };
+        Some(crate::frontier::serve_flags(s, list))
     };
     match view(served) {
         Some(list) => list.map(|l| l.iter().map(u16::to_string).collect::<Vec<_>>().join(",")).filter(|s| !s.is_empty()),

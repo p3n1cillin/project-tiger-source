@@ -71,6 +71,7 @@ mod bounties;
 mod character_create;
 #[allow(dead_code)]
 mod director;
+mod frontier; // D1_STORY_FRONTIER: the next mission opens from the completions
 mod content;
 #[allow(dead_code)]
 mod inventory_ops;
@@ -3392,6 +3393,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_PUSH_ON_IDLE", "1", "Deliver profile/account/loadout pushes as soon as the connection is idle (0 = wait for the 5 s echo)"),
     ("D1_QUEST_STARTER", "<unset>", "1 = a new Guardian holds their class's starter quest at step 0 (Escape the Cosmodrome) from the first sign-on (our stand-in for the original's grant), and A Guardian Rises' completion swaps it for step 1; needs D1_STORE=1"),
     ("D1_QUEST_VALUES", "<unset>", "1 = 503 and 205 carry the step of every quest the played character holds, so a vendor offers that step's turn-in, and that 904 swaps in the next step; needs D1_STORE=1 and D1_SOCIAL=1"),
+    ("D1_STORY_FRONTIER", "<unset>", "1 = the Director opens the next story mission once the one before it is finished (ps4/fixtures/56578/progression/story-frontier.tsv): its unlock flags and quest values are worked out from the Guardian's completions at each 503/205, never past the 50-flag list; needs D1_STORE=1"),
     ("D1_ITEM_LOCK", "1", "Keep an item lock (406) in the store; 0 = accept it without keeping it (the lock is lost)"),
     ("D1_ORACLE_SERVE", "1", "Run one d1-oracle process for every codec call instead of one per call (0 = one per call)"),
     ("D1_ORACLE_WORKDIR", "<unset>", "Working folder for the d1-oracle calls a live equip makes (art arrangement, default dyes, weapon stats)"),
@@ -3648,17 +3650,19 @@ fn served_503_body() -> Vec<u8> {
     with_quest_values(b503, d1_bap::with_unlock_values_503)
 }
 
-/// `D1_QUEST_VALUES`: the playing character's quest progress, last (the splice follows the flags).
+/// `D1_QUEST_VALUES` and `D1_STORY_FRONTIER`: the playing character's unlock values, last (the
+/// splice follows the flags).
 fn with_quest_values(body: Vec<u8>, splice: fn(&[u8], &[(u16, u32)]) -> Option<Vec<u8>>) -> Vec<u8> {
-    let values = investment::starter_quest::unlock_values();
+    let mut values = investment::starter_quest::unlock_values();
+    frontier::add_values(&mut values);
     if values.is_empty() {
         return body;
     }
     let Some(out) = splice(&body, &values) else {
-        warn!("      ⛔ D1_QUEST_VALUES: {values:?} could not be added - served without");
+        warn!("      ⛔ unlock values {values:?} could not be added - served without");
         return body;
     };
-    warn!("      ⭐ D1_QUEST_VALUES: serving unlock values {values:?}");
+    warn!("      ⭐ serving unlock values {values:?}");
     out
 }
 
