@@ -6,15 +6,18 @@
 # The other squads: the bundle 0x85519f31 (served in every slice set of the world; no name found
 # for it). Written: the 27 squads of it (the dropships, the Sepiks and worshipper squads, the boss
 # dropships and reinforcement squads and the two gondola squads) and the climb and the Sepiks
-# intro triggers (pt_climb_dropship, pt_sepiks_intro_front and pt_sepiks_intro_side), declared.
-# Which phase each belongs to is inferred from the names (ours). Not written: the siva clouds, the
-# gondola and boss door objects, the stim and signal objects, the iron tower gate and the two
-# objectives: nothing says what places them.
+# intro triggers (pt_climb_dropship, pt_sepiks_intro_front and pt_sepiks_intro_side), declared,
+# the tram (o_gondola) and its device row (d_gondola). Which phase each belongs to is inferred
+# from the names (ours). Not written: the siva clouds, the gondola shoot and boss door objects,
+# the stim and signal objects, the iron tower gate and the two objectives: nothing says what
+# places them.
 
 @activity_bundle(0x85519f31)
 bool worshippers_done = false
 bool sepiks_done = false
 bool boss_done = false
+object o_gondola
+device d_gondola
 trigger_volume tv_climb_dropship
 player_trigger pt_climb_dropship bind(tv_climb_dropship)
 trigger_volume tv_sepiks_intro_front
@@ -71,9 +74,6 @@ mission_pug_squadwait cw_19
 mission_pug_squadwait cw_20
 mission_pug_squadwait cw_21
 mission_pug_squadwait cw_22
-
-def arm_squad(sq):
-    pass
 
 # The wait on a squad (ours, see mission_pug_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -202,14 +202,12 @@ script carry_clock():
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             carry_mark(sq)
             sq.place()
 
@@ -247,6 +245,12 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+def place_gondola():
+    o_gondola.create()
+
+def start_gondola():
+    d_gondola.set_device_position(1)  # ours: no recording covers this world; 1 is the device's far end
 
 def begin_gondola():
     sc_gondola.wake()

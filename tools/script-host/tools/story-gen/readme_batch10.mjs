@@ -205,14 +205,14 @@ const MOUNTAIN = {
   names: "The phase bundle is the world's own name; no name was found for the other bundle of squads, so it is a file named for its group id. The dialogue and music bundle (`0x67755624`) is not written.",
   bundles: [
     ["`mission_pug`", "`0x898e3eb8`", "the phase rows (type 60), their objectives, triggers, squads and objects (289 rows)"],
-    ["`bundle_85519f31`", "`0x85519f31`", "27 squads (dropships, Sepiks, worshippers, boss reinforcements, gondola), objects, three triggers (178 rows)"],
+    ["`bundle_85519f31`", "`0x85519f31`", "27 squads (dropships, Sepiks, worshippers, boss reinforcements, gondola), objects (the tram and its device row), three triggers (178 rows)"],
   ],
   regionCheck: "The region `peak` equals the region hash of slice sets 8, 9 and 10 (which share one hash).",
   orderLabel: "inferred (above): the phase names",
   phases: [
     ["1", "`phase_landing_cinematic`", "`peak` (8, the start)", "none", "none", "ready; the cinematic `bookened_cine_220_lnd`"],
     ["2", "`phase_intro_to_gondola`", "`peak`", "`obj_goto_gondola`", "none", "the shank and dreg squads, the gondola defence once the approach trigger fired (inferred); the gondola trigger (inferred)"],
-    ["3", "`phase_gondola`", "`peak`", "`obj_start_gondola`, `obj_ride_the_gondola`, `obj_escape_gondola`", "`bundle_85519f31`", "the interactable object; the ridgeline squads; the escape trigger (inferred); 10 s waits (open values, ours)"],
+    ["3", "`phase_gondola`", "`peak`", "`obj_start_gondola`, `obj_ride_the_gondola`, `obj_escape_gondola`", "`bundle_85519f31`", "the interactable object; the tram ordered up (d_gondola to position 1, ours); the ridgeline squads; the escape trigger (inferred); 10 s waits (open values, ours)"],
     ["4", "`phase_mountain_climb`", "`peak`", "`obj_ascend_mountain`", "`bundle_85519f31`", "the campfire squads; the climb dropship once its trigger fired (inferred); the objective's trigger (inferred)"],
     ["5", "`phase_mountain_top`", "`peak`", "`obj_mountain_clear`, `obj_sepiks_investigate`, `obj_kill_worshippers`, `obj_sepiks_kill`", "`bundle_85519f31`", "the stealth, mid, reinforcement, dropship and top squads; the worshippers and Sepiks; done once dead (ours)"],
     ["6", "`phase_boss_fight`", "`peak`", "`obj_kill_sepiks`", "`bundle_85519f31`", "the boss dropships and four pairs of reinforcements, in steps (ours)"],
@@ -225,7 +225,7 @@ const MOUNTAIN = {
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what completes the gondola objectives; the conditions of every trigger; what the cinematics show.",
   notWritten: [
     "The dialogue and music sequences (`0x67755624` and the phase bundle's own), the objectives' own incoming and completion lines beyond waiting on them.",
-    "The gondola object, its shoot objects, power box and AI objective, the three AI objectives of the mountain top, the swords and vandal-drop sequences, the siva clouds, the boss door and tower gate objects, the stim and signal objects.",
+    "The gondola's shoot objects, power box and AI objective, the three AI objectives of the mountain top, the swords and vandal-drop sequences, the siva clouds, the boss door and tower gate objects, the stim and signal objects.",
     "The boss-fight volumes and monitor.",
     "The squad groups (the rows list no children).",
     COMMON_NOT_WRITTEN,

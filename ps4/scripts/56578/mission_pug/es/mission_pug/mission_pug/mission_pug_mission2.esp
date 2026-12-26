@@ -11,7 +11,9 @@
 # phase's shank squad and four study dreg squads are placed as the objective starts and its
 # gondola defence squad once the approach trigger has fired (ours: inferred from the names). The
 # phase's other triggers (intro, fallback and the two dialogue triggers) are declared and not
-# waited on. The gondola's AI objective and the gondola power box are not written.
+# waited on. The tram (the object o_gondola of the other bundle) is created as the walk starts, so
+# it stands there when the players arrive (ours). The gondola's AI objective and the gondola power
+# box are not written.
 
 mission_pug_objective obj_goto_gondola
 nav_point nav_gondola
@@ -22,6 +24,7 @@ squad sq_study_dreg03
 squad sq_study_dreg04
 squad sq_gondola_defense
 mission_pug_squadwait cw_0
+encounter_handle bundle_85519f31
 trigger_volume tv_gondola
 player_trigger pt_gondola bind(tv_gondola)
 trigger_volume tv_intro
@@ -114,6 +117,7 @@ def wait_fall(boss):
 script main():
     obj_goto_gondola.announce()
     obj_goto_gondola._player_objective.nav_point_activate(nav_gondola)  # waypoint: by analogy (ours)
+    bundle_85519f31.place_gondola()
     place_group([sq_intro_shanks, sq_study_dreg01, sq_study_dreg02, sq_study_dreg03, sq_study_dreg04])
     pt_gondola_approach.reset()
     sleep_until(pt_gondola_approach.is_triggered())

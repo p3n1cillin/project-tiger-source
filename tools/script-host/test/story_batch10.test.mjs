@@ -119,6 +119,7 @@ const STRIKES = [
       "phase_boss_fight.obj_kill_sepiks",
     ],
     encounters: { bundle_85519f31: 0x85519f31 },
+    devices: 1,  // the tram's device row is ordered once (#1291)
     regions: { peak: [8,9,10] },
     minMembers: 10,
   },
@@ -428,6 +429,7 @@ for (const strike of STRIKES) {
       assert.equal(loaded.stand_in, false, "on the content's own rows");
       assert.deepEqual(loaded.compile_errors, []);
 
+      if (strike.devices) process.env.D1_AH_SCRIPTS_DEVICE_ROWS = "1";  // read when the script orders the row
       const messages = [];
       const take = (out) => messages.push(...out);
       take(session.handle({ type: "start" }));
@@ -458,6 +460,12 @@ for (const strike of STRIKES) {
       console.log(`# ${world}: phases began at (script s) ${phaseAt.join(", ")}; activity_complete at ${Math.round(completeAt)} s, ${session.assistList().length} assists`);
 
       const logs = messages.filter((m) => m.type === "log").map((m) => m.text);
+      if (strike.devices) {
+        delete process.env.D1_AH_SCRIPTS_DEVICE_ROWS;
+        const orders = logs.filter((l) => l.includes("device position"));
+        console.log(`# ${world}: ${orders.join("; ")}`);
+        assert.equal(orders.filter((l) => l.includes("device position 1 ")).length, strike.devices, "the tram is ordered");
+      }
       assert.deepEqual(logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), [], "no script thread failed and no member is an inert handle");
 
       // every squad and object a phase file declares (a squad or object row of the phase bundle) is placed: its rows change in the replay
