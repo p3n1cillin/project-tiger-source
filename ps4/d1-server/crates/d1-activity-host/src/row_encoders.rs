@@ -1234,8 +1234,8 @@ pub struct RowEncoders {
     /// `D1_AH_SCRIPTS_SQUAD_GENERATION=1`: a squad's kill, removal and new placement reach the client as a new generation, see
     /// [`SquadWire`], and the client's own counts go to the scripts. Off, the generation is the script's wave number plus one.
     squad_generation: bool,
-    /// `D1_AH_SCRIPTS_CARRIERS=1` in a public area's run: its ships and clouds bring their squads (what a member carries, and
-    /// that a squad is carried), without the rest of the generations.
+    /// `D1_AH_SCRIPTS_CARRIERS=1`, in every activity: ships and clouds bring their squads (what a member carries, and that a
+    /// squad is carried), with or without the rest of the generations.
     carriers: bool,
     /// A public area's run: its objectives are public events' ([`RowEncoders::set_public_area`]).
     public_area: bool,
@@ -1285,12 +1285,11 @@ fn activity_list(v: Option<&str>) -> Vec<u32> {
 }
 
 /// The settings `D1_AH_SCRIPTS_ROWS_ACTIVITIES` keeps to its activities and the script sidecar reads as well.
-const ROW_SETTINGS: [&str; 5] = [
+/// (`D1_AH_SCRIPTS_CARRIERS` and the ships' `D1_AH_SCRIPTS_ABILITIES` are not of them: missions drop squads as raids do.)
+const ROW_SETTINGS: [&str; 3] = [
     "D1_AH_SCRIPTS_SQUAD_GENERATION",
     "D1_AH_SCRIPTS_HOP_ONS",
     "D1_AH_SCRIPTS_OBJECT_STATES",
-    "D1_AH_SCRIPTS_ABILITIES",
-    "D1_AH_SCRIPTS_CARRIERS",
 ];
 
 /// What the sidecar of a run of `activity` starts with beside our own environment, `activities` being the value of
@@ -1303,15 +1302,9 @@ pub fn rows_sidecar_env(activities: Option<&str>, activity: u32) -> Vec<(String,
     ROW_SETTINGS.iter().map(|k| ((*k).to_owned(), String::new())).collect()
 }
 
-/// `D1_AH_SCRIPTS_CARRIERS` (only `1` is on), for the public areas' runs: `D1_AH_SCRIPTS_ROWS_ACTIVITIES` names activities only.
+/// `D1_AH_SCRIPTS_CARRIERS` (only `1` is on), for every run.
 pub fn carriers_knob() -> bool {
     knob("D1_AH_SCRIPTS_CARRIERS")
-}
-
-/// [`rows_sidecar_env`] of a public area's run: what its ships need stays as it is set.
-pub fn ambient_sidecar_env(activities: Option<&str>, activity: u32) -> Vec<(String, String)> {
-    let ships = ["D1_AH_SCRIPTS_ABILITIES", "D1_AH_SCRIPTS_CARRIERS"];
-    rows_sidecar_env(activities, activity).into_iter().filter(|(k, _)| !ships.contains(&k.as_str())).collect()
 }
 
 impl Default for RowEncoders {
@@ -1381,7 +1374,7 @@ impl RowEncoders {
         self.squad_generation
     }
 
-    /// This is a public area's run ([`carriers_knob`]).
+    /// [`carriers_knob`]: the bridge sets it for every run.
     pub fn set_carriers(&mut self, on: bool) {
         self.carriers = on;
     }
@@ -3439,6 +3432,16 @@ mod hop_on_tests {
     }
 
     #[test]
+    fn what_is_carried_holds_in_an_activity_the_list_does_not_name() {
+        let mut e = RowEncoders::new();
+        e.set_squad_generation(true);
+        e.set_carriers(true);
+        e.set_rows_activities(vec![12, 13]);
+        e.for_activity(204);
+        assert!(e.carries() && !e.squad_generation() && !e.rows());
+    }
+
+    #[test]
     fn a_bound_zone_goes_out_with_its_volume_in_every_activity() {
         let mut e = RowEncoders::new();
         e.set_hop_ons(true);
@@ -3496,9 +3499,8 @@ mod tests {
         assert!(rows_sidecar_env(None, 302).is_empty() && rows_sidecar_env(Some(""), 302).is_empty(), "every activity");
         assert!(rows_sidecar_env(Some("12,13"), 13).is_empty());
         let left = |e: Vec<(String, String)>| e.into_iter().map(|(k, _)| k).collect::<Vec<_>>();
-        assert_eq!(left(ambient_sidecar_env(Some("12,13"), 302)), ["D1_AH_SCRIPTS_SQUAD_GENERATION", "D1_AH_SCRIPTS_HOP_ONS", "D1_AH_SCRIPTS_OBJECT_STATES"], "a public area keeps its ships");
         let env = rows_sidecar_env(Some("12,13"), 302);
-        assert_eq!(env.len(), ROW_SETTINGS.len());
+        assert_eq!(left(env.clone()), ROW_SETTINGS, "carriers and abilities stay as they are set");
         assert!(env.iter().all(|(k, v)| k.starts_with("D1_AH_SCRIPTS_") && v.is_empty()), "{env:?}");
     }
 

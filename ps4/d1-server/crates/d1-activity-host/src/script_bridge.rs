@@ -3094,8 +3094,7 @@ impl ScriptBridge {
             // LAB ONLY: the assist knob, only when it is set.
             env.extend(assist_env.clone().unwrap_or_default());
             let rows = std::env::var("D1_AH_SCRIPTS_ROWS_ACTIVITIES").ok();
-            let settings = if a.index == AMBIENT_INDEX { crate::row_encoders::ambient_sidecar_env } else { crate::row_encoders::rows_sidecar_env };
-            env.extend(settings(rows.as_deref(), u32::from(a.index)));
+            env.extend(crate::row_encoders::rows_sidecar_env(rows.as_deref(), u32::from(a.index)));
             // Internal: kill() and remove() count in every activity (named_members.mjs), where the knob itself is blanked too.
             if std::env::var("D1_AH_SCRIPTS_SQUAD_GENERATION").is_ok_and(|v| v.trim() == "1") {
                 env.push(("D1_AH_SCRIPTS_SQUAD_LEAVES".to_string(), "1".to_string()));
@@ -3122,9 +3121,9 @@ impl ScriptBridge {
         rows.set_delta_init(config.delta_init);
         let mut encoders = RowEncoders::new();
         encoders.set_scoreboard_columns(config.scoreboard_columns.clone());
+        encoders.set_carriers(crate::row_encoders::carriers_knob());
         if ambient {
             encoders.set_interactable(false);
-            encoders.set_carriers(crate::row_encoders::carriers_knob());
             encoders.set_public_area(true);
         }
         let on = |knob: bool| knob && !ambient;

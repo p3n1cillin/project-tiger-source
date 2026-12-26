@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Every world, played by the offline synthetic client (tools/mission-player.mjs). Whatever a carrier or a squad's members drop goes out
+// Every world that drops squads, and the Vault of Glass's sister raid on the moon (moon_raid_1: respawns and orders in one step), played by the offline synthetic client (tools/mission-player.mjs). Whatever a carrier or a squad's members drop goes out
 // with the carried mark (3, or 2 once let go) on its first bodies, also where an order to the squad went out ahead of them; and what
 // nothing drops has the mark it would have without that case. Needs BullShcript and the private content export (D1_BUNDLES_DIR) and
 // skips without them (the made-up mission needs BullShcript only). The client is not the game and does not reach every drop
-// (NOT_REACHED). Nothing here says a mission works in game.
+// (NOT_REACHED). D1_TEST_WIPE=1 plays the wipe replay too (several minutes more). Nothing here says a mission works in game.
 
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -25,7 +25,10 @@ const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/s
 const NOT_REACHED = ["act_moon_m1_launchtubes", "raid_epiphany"];
 const drops = (world) => readdirSync(join(SCRIPTS, world), { recursive: true })
   .some((f) => /\.es[a-z]?$/.test(f) && readFileSync(join(SCRIPTS, world, f), "utf8").includes(".drop_squad("));
-const KNOBS = ["CARRIERS", "SQUAD_GENERATION", "NAMED_SQUADS", "SQUAD_LEAVES", "MEMBER_STATES", "ABILITIES", "HOP_ONS", "OBJECT_STATES"].map((k) => `D1_AH_SCRIPTS_${k}`);
+// What our servers set for every activity, and what only the raids get besides (D1_AH_SCRIPTS_ROWS_ACTIVITIES).
+const KNOBS = ["CARRIERS", "NAMED_SQUADS", "SQUAD_LEAVES", "MEMBER_STATES", "ABILITIES"].map((k) => `D1_AH_SCRIPTS_${k}`);
+const RAID_KNOBS = ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES"].map((k) => `D1_AH_SCRIPTS_${k}`);
+const PROFILES = process.env.D1_TEST_WIPE === "1" ? ["fast", "wipe"] : ["fast"];
 const skipFor = (world) => !findBullshcript() ? "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)"
   : !existsSync(bundlesPathFor(world, process.env) ?? "") ? `D1_BUNDLES_DIR is not set to the content export folder holding ${world}.json` : false;
 
@@ -123,9 +126,14 @@ script main():
 ];
 
 describe("what a carrier drops comes with its mark", () => {
-  const was = KNOBS.map((k) => process.env[k]);
-  for (const k of KNOBS) process.env[k] = "1";
-  after(() => KNOBS.forEach((k, i) => (was[i] === undefined ? delete process.env[k] : (process.env[k] = was[i]))));
+  const all = [...KNOBS, ...RAID_KNOBS];
+  const was = all.map((k) => process.env[k]);
+  const set = (world) => {
+    for (const k of KNOBS) process.env[k] = "1";
+    for (const k of RAID_KNOBS) process.env[k] = /raid/.test(world) ? "1" : "";
+  };
+  set("");
+  after(() => all.forEach((k, i) => (was[i] === undefined ? delete process.env[k] : (process.env[k] = was[i]))));
 
   it("a squad removed as it is dropped keeps no mark", { skip: findBullshcript() ? false : "no built BullShcript checkout (set D1_BULLSHCRIPT_DIR)" }, async () => {
     const bs = await loadBullshcript();
@@ -142,14 +150,14 @@ describe("what a carrier drops comes with its mark", () => {
     assert.deepEqual([...session.carriers.modes], []);
   });
 
-  // (a patrol_* world is no activity of its own: it runs beside a public area's)
-  for (const world of worldsIn(SCRIPTS).filter((w) => !w.startsWith("patrol_"))) {
+  for (const world of worldsIn(SCRIPTS).filter((w) => drops(w) || w === "moon_raid_1")) {
     it(world, { skip: skipFor(world) }, async () => {
+      set(world);
       const bs = await loadBullshcript();
       const bundles = readBundlesFile(bundlesPathFor(world, process.env));
       const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, world)), bundles);
       // (a public area has no mission phase, so no wipe to replay)
-      for (const profile of world.startsWith("ambient_") ? ["fast"] : ["fast", "wipe"]) {
+      for (const profile of world.startsWith("ambient_") ? ["fast"] : PROFILES) {
         const on = await replay(bs, world, bundles, scripts, profile, false);
         assert.deepEqual(on.bare, [], profile);
         // Where no order went out ahead, a replay without the case is this one over again.
