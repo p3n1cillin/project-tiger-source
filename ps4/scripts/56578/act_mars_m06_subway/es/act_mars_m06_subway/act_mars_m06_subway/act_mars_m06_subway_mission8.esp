@@ -22,6 +22,11 @@ script complete():
 def user_import():
     pf_placement_subway_interact.bind_listener("0xB0327A81")
 
+# one recording: the conflux (made with the area, position 1) goes to 0 about 10 s after the scan's end
+script sc_vexblock_gone():
+    sleep(10)
+    act_mars_m06_subway.o_m06_subway_vexblock_a.set_device_position(0)
+
 script main():
     sleep(5)  # the 56578 reference notes' wait before the Ghost's pulse
     m06_subway_ghost_pulse.create()
@@ -33,6 +38,7 @@ script main():
     pf_placement_subway_interact._object.set_device_position(0.1)
     sleep(3)
     pf_placement_subway_interact._object.set_device_position(1)
+    sc_vexblock_gone.wake()
     pf_objective_subway_interact.finish()
     set_activity_complete()
 

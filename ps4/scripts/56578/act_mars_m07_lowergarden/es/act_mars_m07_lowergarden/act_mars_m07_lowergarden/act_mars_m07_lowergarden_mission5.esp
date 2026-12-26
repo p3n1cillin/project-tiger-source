@@ -40,6 +40,7 @@ script main():
     sp_objective_heart_goto.announce()
     sleep_until(sp_objective_heart_goto.reached())
     sleep_until(enc_lowergarden_m07.heart_door_opened())
+    enc_lowergarden_m07.door_control_done()
     sp_objective_heart_goto.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

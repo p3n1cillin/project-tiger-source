@@ -4,9 +4,10 @@ SPDX-License-Identifier: GPL-2.0-or-later
 -->
 
 > **Project Tiger's emulator.** This is the shadPS4 fork the [Project Tiger](https://github.com/p3n1cillin/project-tiger-source)
-> project uses to run Destiny (PS4) against its own servers: upstream shadPS4 v0.19.0, the commits on the `d1`
-> branch, and a few later upstream fixes picked onto it. Every green push to `d1` publishes the
-> [`d1-latest` pre-release](https://github.com/p3n1cillin/project-tiger-shadps4/releases/tag/d1-latest) (Windows, Linux AppImage and macOS).
+> project uses to run Destiny (PS4) against its own servers: upstream shadPS4 v0.19.0, the project's own changes,
+> and a few later upstream fixes picked onto it. It lives in the `emulator/` folder of that repository. Every green build of
+> `main` that changes it publishes the
+> [`emulator-latest` pre-release](https://github.com/p3n1cillin/project-tiger-source/releases/tag/emulator-latest) (Windows, Linux AppImage and macOS).
 > Project Tiger's tester releases, which bundle this emulator with the servers and launcher, are on the
 > [project-tiger-source releases](https://github.com/p3n1cillin/project-tiger-source/releases) page. Build, settings and
 > environment variables: [`d1/README.md`](d1/README.md). Upstream: [shadps4-emu/shadPS4](https://github.com/shadps4-emu/shadPS4).

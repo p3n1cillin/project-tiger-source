@@ -175,7 +175,7 @@ Ours: in phases 2, 3, 4 a wait on a fight, console or flag of an area also ends 
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
 
 - after `obj_r1_s2_strike2_phase04_m2.announce()` in `phase04`: `o_device_control_invisible`
 
@@ -186,3 +186,11 @@ volume. The switch is recorded; the moment of ours that stands for it is ours. T
 once its row settings are wanted (`D1_AH_SCRIPTS_HOP_ONS`).
 
 - after `enc_dome_hive_portal2.begin_boss()` in phase 7: on `tg_strike_boss`
+
+## The way out of Dome C (phase04)
+
+No recording and no server log of ours shows `pt_dialog_30` or `pt_strike2_phase04` firing, so neither is waited on alone: the first objective
+starts when the party is in the Hive dome or after 10 s (ours), and the way on to the dome also ends there. The 56578 recording of the strike
+never shows the first objective: it offers the way to the dome as the array is left, the party uses the console, then phase05 starts and the
+arena doors and the gate move. `pt_hivetrash01`/`02` and the dome's volumes are armed only if they have not fired, as `reset()` forgets a
+fire and a party that has passed is not reported again. Offline results only.

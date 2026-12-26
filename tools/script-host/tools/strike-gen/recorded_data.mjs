@@ -74,6 +74,11 @@ export const SITES = [
 export const VALUES = {
   "act_mars_m05_warbase:specops_warbase_key.o_minotaur_eye": 0.9,
   "quest_radium:o_core_lights": 0.5,
+  // Dust Palace's first two shutters (#1939): held at 0 until the first console's fight is done, which open_door1() does by hand
+  "mars_portal_1:o_dummy_door1": 0,
+  "mars_portal_1:o_dummy_door2": 0,
+  "mars_portal_1_com01:o_dummy_door1": 0,
+  "mars_portal_1_com01:o_dummy_door2": 0,
 };
 
 // The recorded rows a recording has at position 0 before their order, read from the raw captures (the command list leaves
@@ -936,7 +941,6 @@ export const LEFT_OUT = {
   // single rows
   rows: {
     "on only during one step; whether it then blocks the way is not known": "act_mars_m05_warbase:specops_warbase_key.o_laser",
-    "switched off again; whether on blocks or clears the way is not known": "act_mars_m06_subway:o_m06_subway_vexblock_a",
     "its name says it blocks": "strike_reliquary:device_mind_a_strikeroom_grenade_blocker",
     "a wall raised for one fight and lowered again": "mission_paradox:alt_wall_object mission_paradox:wall_object",
     "boss arena mechanism that the original cycles with the fight": "strike_reliquary:o_capacitor_1 strike_reliquary:o_capacitor_2 strike_reliquary:o_capacitor_3 strike_reliquary:o_cover_blind strike_reliquary:o_cover_sliding strike_reliquary:o_cover_stage1 strike_reliquary:o_cover_stage2 strike_reliquary:o_cover_stage3 strike_reliquary:o_shankdoor_boss strike_reliquary:o_shankdoor_coverside strike_reliquary:o_shankdoor_coversniper strike_reliquary:o_shankdoor_floor strike_reliquary:o_shankdoor_trapside strike_reliquary:o_shankdoor_trapsniper",

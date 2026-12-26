@@ -1,0 +1,21 @@
+CREATE TABLE IF NOT EXISTS records (
+ kind TEXT NOT NULL, id TEXT NOT NULL, slug TEXT NOT NULL,
+ payload TEXT NOT NULL, updated_at TEXT NOT NULL,
+ PRIMARY KEY(kind,id), UNIQUE(kind,slug)
+);
+CREATE INDEX IF NOT EXISTS records_kind_updated ON records(kind,updated_at DESC);
+CREATE TABLE IF NOT EXISTS media (
+ hash TEXT PRIMARY KEY, bytes BLOB NOT NULL, width INTEGER NOT NULL,
+ height INTEGER NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS deliveries (
+ key TEXT PRIMARY KEY, payload_hash TEXT NOT NULL,
+ kind TEXT NOT NULL, record_id TEXT NOT NULL, created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rate_limits (
+ bucket TEXT PRIMARY KEY, count INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS audit (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, event TEXT NOT NULL,
+ kind TEXT NOT NULL, created_at TEXT NOT NULL
+);

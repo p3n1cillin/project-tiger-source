@@ -149,8 +149,8 @@ describe("every console of every script", { skip }, () => {
       const covered = [...scans.names.values()];
       for (const n of instances) {
         counts.consoles++;
-        const own = new RegExp(`\\b${n}(\\.scan\\(|\\._object\\.set_device_position\\()`).test(all);
-        const ends = new RegExp(`\\b${n}(\\.scan\\(|\\._object\\.set_device_position\\(1\\))`).test(all);
+        const own = new RegExp(`\\b${n}(\\.scan(?:_standing)?\\(|\\._object\\.set_device_position\\()`).test(all);
+        const ends = new RegExp(`\\b${n}(\\.scan(?:_standing)?\\(|\\._object\\.set_device_position\\(1\\))`).test(all);
         if (own && !ends) unexplained.push(`${world}: ${n} is ordered and never to 1`); // the rule leaves it to its script
         else if (own) counts.ownOrder++;
         else if (covered.some((row) => row === `${n}._object` || row.endsWith(`.${n}._object`))) counts.rule++;

@@ -1,0 +1,92 @@
+{
+  "name": "d1reimagined",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-10-05",
+  "workers_dev": false,
+  "preview_urls": true,
+  "routes": [
+    {
+      "pattern": "d1reimagined.com",
+      "custom_domain": true
+    }
+  ],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "run_worker_first": true
+  },
+  // Discord role pinged by milestone announcements (Update Pings). Webhook URLs are secrets, never vars.
+  "vars": {
+    // Which forge the Worker reads: "github" (primary) or "gitlab" (hot standby, git.d1reimagined.com).
+    "FORGE": "github",
+    "DISCORD_UPDATE_ROLE_ID": "1559656506012467221",
+    // Public key of the Project Tiger Discord app (1564403399628423330); verifies slash-command requests. Not a secret.
+    "DISCORD_PUBLIC_KEY": "9301a819674068102828770e62891cc8cd8b4810eeabfc78be88018bf3325a11",
+    // IndexNow key, served at /KEY.txt; new Dev Blogs are pinged to Bing and the other IndexNow engines. Not a secret.
+    "INDEXNOW_KEY": "a10e422ad5c8d218e9bbab80e3f69cd0",
+    // The project channel; /media lists its Shorts from the public feed.
+    "YOUTUBE_CHANNEL_ID": "UCSuHHWNMChwSPCUmfiLrNSA",
+    // Discord server the automations act in. The bot token is the Worker secret DISCORD_BOT_TOKEN (never a var, never a file).
+    "DISCORD_GUILD_ID": "1558817182551646220",
+    // "1" = the scheduled Discord helpers only log what they would do. Set "0" to let them act.
+    "DISCORD_AUTOMATION_DRY_RUN": "1",
+    // Tester reports (worker/reports.mjs) go to the report ingest on the VPS. Its address (REPORTS_INGEST_URL) and the
+    // signing key (REPORTS_HMAC_SECRET) are Worker secrets, never vars. REPORTS_ENABLED "1" since 7 December 2026 (the privacy
+    // text is live); set "0", or remove a secret, to close /api/reports (503: the launcher keeps reports and retries later).
+    "REPORTS_ENABLED": "1",
+    // Members with this role (Scout) can get a hosted test server key with /tester-key.
+    "DISCORD_SCOUT_ROLE_ID": "1559642597973299200",
+    // Hosted play (GET /api/tester/relay): "1" answers with the relay address, the Worker secret RELAY_URL. "0", or no
+    // secret, answers 503 paused.
+    "TESTER_HOSTED_ENABLED": "1",
+    // Same for the update jobs in worker/discord-updates.mjs (dev digest, progress, releases, polls), switched separately. Live since 5 Dec 2026.
+    "DISCORD_UPDATES_DRY_RUN": "0",
+    // 22 Dec (owner): no release is announced by itself. "." skips every tag (remembered as seen, silent).
+    "DISCORD_RELEASE_SKIP_TAGS": ".",
+    "DISCORD_TRIAGE_DRY_RUN": "0",
+    // Bug-report hygiene (needs-info asks, Fixed threads closed after 3 quiet days) and known-issue replies in #tester-chat/#general: own switches, LIVE since 10 Dec 2026 (penicillin).
+    "DISCORD_HYGIENE_DRY_RUN": "0",
+    "DISCORD_CHAT_TRIAGE_DRY_RUN": "0",
+    // Mission notes (.txt mission status files in #tester-chat, /mission-status): own switch, LIVE from 11 Dec 2026 (penicillin).
+    "DISCORD_MISSION_NOTES_DRY_RUN": "0"
+  },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 0.1
+  },
+  "triggers": {
+    "crons": [
+      "17 3 * * *",
+      // Sunday digest in #announcements (18:00 UTC); see weeklyCron in worker/index.mjs.
+      "0 18 * * SUN",
+      // New Shorts to #dev-updates, and the hourly growth numbers; see shortsCron in worker/index.mjs.
+      "*/30 * * * *",
+      // Discord channel helper and bug-report hygiene (every 5 minutes), then the daily mod summary (08:00 UTC); see worker/discord-automation.mjs.
+      "*/5 * * * *",
+      "0 8 * * *"
+    ]
+  },
+  // Tester releases (worker/releases.mjs). Private bucket: no public access, no r2.dev URL; reads and writes go through the
+  // Worker, which caps them inside the R2 free tier.
+  "r2_buckets": [{"binding": "RELEASES", "bucket_name": "project-tiger-releases"}],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "d1reimagined-content",
+      // Placeholder: scripts/deploy-config.mjs writes the real id into wrangler.deploy.jsonc at deploy time.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "no_bundle": true,
+  "find_additional_modules": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": [
+        "**/*.mjs"
+      ]
+    }
+  ]
+}

@@ -33,14 +33,14 @@ describe("script text", () => {
       for (const [file, text] of files) {
         const lines = text.split("\n").map((l) => l.trim());
         lines.forEach((line, n) => {
-          const at = /(?:^|\.)(o_vex_(?:network_block|block_network)_a)\.create\(\)$/.exec(line);
+          const at = /(?:^|\.)(o_vex_(?:network_block|block_network)_a|\w+_vexblock_a)\.create\(\)$/.exec(line);
           if (!at) return;
           assert.equal(lines[n - 1], `${line.slice(0, -".create()".length)}.snap_device_position(1)`, file);
           conflux++;
         });
       }
     }
-    assert.ok(conflux >= 38, `${conflux} confluxes`);
+    assert.ok(conflux >= 39, `${conflux} confluxes`);
   });
   it("every listed world has scripts that make its area objects, and none of them is explosive", () => {
     for (const [world, , names] of AREA_OBJECTS) {
@@ -103,7 +103,7 @@ it("a listed row the recording moves on from its first pose is ordered later by 
 });
 
 // the object rows a world's replay makes and orders, up to `seconds` of script time
-async function replay(bs, world, seconds, phaseIndex = 0) {
+async function replay(bs, world, seconds, phaseIndex = 0, pastEnd = false) {
   const top = join(SCRIPTS, world);
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const session = await ActivitySession.create({ activity: world, assist: { seconds: 20, kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]) },
@@ -122,7 +122,7 @@ async function replay(bs, world, seconds, phaseIndex = 0) {
   };
   take(session.handle({ type: "start" }), 0);
   take(session.handle({ key: "0", type: "player_spawned" }), 0);
-  for (let i = 1; i <= seconds * session.tickHz && !done; i++) take(session.handle({ now: i, type: "tick" }), i / session.tickHz);
+  for (let i = 1; i <= seconds * session.tickHz && (pastEnd || !done); i++) take(session.handle({ now: i, type: "tick" }), i / session.tickHz);
   return { events, bundles, done };
 }
 
@@ -148,7 +148,7 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
     const bs = await loadBullshcript();
     const missing = [];
     for (const world of readdirSync(SCRIPTS).filter((w) => !w.startsWith("patrol_") && existsSync(join(SCRIPTS, w, "es", w, `${w}.es`)) && existsSync(bundlesPathFor(w, process.env) ?? ""))) {
-      const rows = readBundlesFile(bundlesPathFor(world, process.env)).bundles.flatMap((b) => b.rows.filter((r) => /^o_vex_(network_block|block_network)_a$/.test(r.name)).map((r) => `${b.bundle >>> 0}:${r.name}`));
+      const rows = readBundlesFile(bundlesPathFor(world, process.env)).bundles.flatMap((b) => b.rows.filter((r) => /^(o_vex_(network_block|block_network)_a|\w+_vexblock_a)$/.test(r.name)).map((r) => `${b.bundle >>> 0}:${r.name}`));
       if (!rows.length) continue;
       const { events } = await replay(bs, world, 5);
       const made = new Set(events.filter((e) => e.state.present).map((e) => `${e.bundle}:${e.name}`));
@@ -218,6 +218,47 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
       }
     }
     assert.deepEqual(late.sort(), known);
+  });
+  // The conflux rows of every world's export, by the bare names they have. Left out: a patrol's host shares the public area,
+  // whose script (ambient_mars, ambient_venus) makes it; the others have no console beside them in any script and no recording shows them as
+  // one: the Undying Mind's arena blocks move through partial positions with the fight, the two others are never recorded.
+  it("every world's conflux rows are made by its scripts", () => {
+    const leftOut = ["patrol_plains_com01:o_vex_block_network_a", "patrol_shat_com01:o_vex_network_block_a", "quest_rock:o_vex_block",
+      ...["mars_portal_3", "mars_portal_3_com01"].flatMap((w) => ["o_vex_block", "o_vex_block_1"].map((n) => `${w}:${n}`)),
+      ...[1, 2, 3, 4].map((n) => `strike_lobster:o_vex_block_${n}`)];
+    const missing = [];
+    let rows = 0;
+    for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es")) && existsSync(bundlesPathFor(w, process.env) ?? ""))) {
+      const text = worldScripts(world).map((file) => readFileSync(file, "utf8")).join("\n");
+      for (const { name, typeId } of readBundlesFile(bundlesPathFor(world, process.env)).bundles.flatMap((b) => b.rows)) {
+        if (typeId !== 4 || !/^o_(vex_(network_block|block_network)_a|\w*vexblock_a|vex_block(_\d)?|block)$/.test(name)) continue;
+        rows++;
+        if (!new RegExp(`(^|[\\s.])${name}\\.create\\(`, "m").test(text)) missing.push(`${world}:${name}`);
+      }
+    }
+    assert.ok(rows >= 40, `${rows} conflux rows`);
+    assert.deepEqual(missing.sort(), leftOut.sort());
+  });
+  it("A Rising Tide's last conflux stands from the start and goes about 10 s after the closing scan", async () => {
+    // the party stays for the end-of-game countdown, so the replay runs past the completion
+    const { events } = await replay(await loadBullshcript(), "act_mars_m06_subway", 900, 0, true);
+    const of = (name) => events.filter((e) => e.name === name && e.state.device).map((e) => [e.t, Math.round(e.state.device.position * 10) / 10]);
+    const conflux = of("o_m06_subway_vexblock_a");
+    const scanned = of("phase_m06_subway_close.pf_placement_subway_interact._object").find(([, p]) => p === 1);
+    assert.equal(conflux[0]?.[1], 1, String(conflux));
+    assert.equal(conflux.at(-1)[1], 0, String(conflux));
+    assert.ok(Math.abs(conflux.at(-1)[0] - scanned[0] - 10) < 1, `${scanned} then ${conflux.at(-1)}`);
+  });
+  it("The Black Garden's Heart stands from the start and moves at the fight's steps", async () => {
+    const { events } = await replay(await loadBullshcript(), "act_mars_m07_lowergarden", 3600, 0, true);
+    const of = (n) => events.filter((e) => e.name === `sp_specops_heart.o_${n}` && e.state.present);
+    // a create without a position stands at 0: the positions ordered after it, without repeats
+    const steps = (n) => of(n).map((e) => Math.round((e.state.device?.position ?? 0) * 10) / 10).filter((p, i, all) => p !== all[i - 1]);
+    for (const [n, want] of [["heart", [0, 1]], ["spectacle", [0, 1]], ["collar_illum", [0, 1]], ["statue_a", [0, 0.3]], ["statue_b", [0, 0.3]], ["statue_c", [0, 0.3]],
+      ["dumpling_control", [0, 1, 0]], ["dumpling_control_notrans", [0, 1, 0]]]) {
+      assert.ok(of(n)[0]?.t < 1, `${n} from the start: ${of(n)[0]?.t}`);
+      assert.deepEqual(steps(n), want, n);
+    }
   });
   it("sends every listed create with its position, with no row setting on", async () => {
     for (const key of Object.keys(process.env)) if (key.startsWith("D1_AH_SCRIPTS_")) delete process.env[key];

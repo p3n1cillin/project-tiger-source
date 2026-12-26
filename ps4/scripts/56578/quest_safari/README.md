@@ -92,7 +92,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them, the headlands and warp ruins volumes.
-- The bridge bundle's dreg squads and captain squad, the finale objective, the six vex security prefabs (destruct objects, sounds, hop-ons and filters), the damage hop-on, the two filters, the main trigger and volume and the kill volumes.
+- The bridge bundle's dreg squads and captain squad, the finale objective, the hop-ons and filters of the six vex security prefabs (the Oracles; their objects and sounds are written, one at a time in one recording's order and nothing waits on them), the damage hop-on, the two filters, the main trigger and volume and the kill volumes.
 - The Oracle navigation points and the fallback monitor and volume of the bridge phase.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
@@ -116,7 +116,7 @@ Ours: phase 2 ended on a spot on the way out. That wait now also ends when the c
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
 
 - start of `phase_baby_ruins`: `vex_infinity_portal_gate`
 

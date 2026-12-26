@@ -35,7 +35,9 @@ export const AREA_OBJECTS = [
   ["act_mars_m05_warbase", 0x61f2c2cd, "o_vex_block_network_a can_dynamics[]"],
   ["act_mars_m05_warbase", 0x77e0c26a, "dynamics[]"],
   ["act_mars_m05_warbase", 0xdb9e22b4, "dynamics[]"],
+  ["act_mars_m06_subway", 0x0c4fdbf5, "o_m06_subway_vexblock_a"], // the conflux at the mission's end: the closing scan takes it down
   ["act_mars_m06_subway", 0x61f2c2cd, "o_vex_block_network_a can_dynamics[]"],
+  ["act_mars_m07_lowergarden", 0x369a44dd, ["collar_illum", "dumpling_control", "dumpling_control_notrans", "heart", "spectacle", "statue_a", "statue_b", "statue_c"].map((n) => `sp_specops_heart.o_${n}`).join(" ")], // the Heart, made at 0
   ["act_mars_m07_lowergarden", 0x61f2c2cd, "o_vex_block_network_a can_dynamics[]"],
   ["act_mars_m07_lowergarden", 0xdfdd0e7e, "can_objects_dynamic[]"],
   ["act_moon_m1_launchtubes", 0xc4e501ec, "dynamics[]"],

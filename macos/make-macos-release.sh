@@ -16,7 +16,7 @@
 #               launcher shows. Required unless --allow-missing; it goes to macos/ui/.
 #   --launcher-src folder with d1-launcher.py and d1_ui_bridge.py, the one launcher Linux and macOS share (default: ../linux of this script).
 #               They go to macos/.
-#   --emulator-commit the fork commit the emulator was built from; it must be the one the base's RELEASE.txt names
+#   --emulator-commit the commit the emulator was built from; it must be the one the base's RELEASE.txt names
 #                     ("Emulator commit ...: <sha>"), and it goes into the "macOS build" line
 #   --emulator-note   free text for a "macOS emulator" line (e.g. which release the emulator came from)
 #   --allow-missing   build a skeleton without servers or emulator (for layout checks only; never publish it)
