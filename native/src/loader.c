@@ -16,6 +16,9 @@
 #include <strings.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#ifndef _WIN32
+#include <sys/uio.h>
+#endif
 #include <time.h>
 #include <ucontext.h>
 #include <unistd.h>
@@ -126,14 +129,25 @@ Module* d1_module_by_addr(u64 addr) {
     return NULL;
 }
 
+// Code of ours that is no game module: a Windows module, or our own program on Linux (the linker's bounds, so no
+// dladdr and its lock in the crash handler).
+#ifdef _WIN32
+#define host_where d1w_where
+#else
+// shortcut: frames in Linux shared libraries (the driver's) stay unnamed; naming them needs the maps read at start
+extern const char __executable_start[], etext[];
+static int host_where(u64 addr, char* buf, size_t n) {
+    if (addr < (u64)__executable_start || addr >= (u64)etext) return 0;
+    snprintf(buf, n, "d1native+0x%lx", (unsigned long)(addr - (u64)__executable_start));
+    return 1;
+}
+#endif
+
 static const char* where(u64 addr, char* buf, size_t n) {
     Module* m = d1_module_by_addr(addr);
     if (m)
         snprintf(buf, n, "%s+0x%lx", m->name, (unsigned long)(addr - m->base));
-#ifdef _WIN32
-    else if (d1w_where(addr, buf, n)) return buf;
-#endif
-    else
+    else if (!host_where(addr, buf, n))
         snprintf(buf, n, "0x%llx", (unsigned long long)addr);  // long is 32 bits on Windows
     return buf;
 }
@@ -964,6 +978,50 @@ static void wait_for_game_report(void) {
     for (int i = 0; i < 20; i++) sleep(1);  // the game ends the process itself when its report is done
 }
 #ifdef _WIN32
+int d1w_peek(u64 a, void* out, size_t n);  // win32.c: a read that cannot fault
+int d1w_own(u64 addr);                     // win32.c: in d1native.exe itself
+#define own_code(v) d1w_own(v)
+static int stack_slot(const u64* p, int i, u64* v) {
+    (void)i;
+    u64 top;
+    __asm__("movq %%gs:8, %0" : "=r"(top));   // NT_TIB.StackBase
+    return (u64)(p + 1) <= top && d1w_peek((u64)p, v, 8);
+}
+#else
+#define own_code(v) host_where(v, w, sizeof w)
+// Any thread's stack, its top unknown: the kernel copies the slot, so an unmapped one ends the walk, not the process.
+static int stack_slot(const u64* p, int i, u64* v) {
+    struct iovec to = {v, 8}, from = {(void*)p, 8};
+    if (process_vm_readv(getpid(), &to, 1, &from, 1, 0) == 8) return 1;
+    if ((errno != EPERM && errno != ENOSYS) || i >= 512) return 0;
+    *v = *p;  // the call is refused (a sandbox): read directly, 512 slots and no more
+    return 1;
+}
+#endif
+// A few frames, by scanning the stack for return addresses into code we can name. After 40, only the game's and our own,
+// so a deep driver stack cannot hide who called it. Returns how many it printed.
+static int print_stack(const u64* sp) {
+    char w[96];
+    u64 v;
+    int shown = 0, read = 0;
+    for (int i = 0; i < 2048; i++) {
+        if (!stack_slot(sp + i, i, &v)) {
+            if (read) break;
+            // rsp itself is unreadable (a guard page): go on at the next page
+            i = (int)(((((u64)(sp + i) | 0xfff) + 1) - (u64)sp + 7) / 8) - 1;
+            continue;
+        }
+        read = 1;
+        Module* m = d1_module_by_addr(v);
+        if (m ? v > m->base + 0x10 : shown < 40 ? host_where(v, w, sizeof w) : own_code(v)) {
+            d1_log("    stack[%d]: %s", i, where(v, w, sizeof w));
+            shown++;
+        }
+    }
+    return shown;
+}
+#ifdef _WIN32
+int d1w_thread_desc(char* buf, int n);  // win32.c
 void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64 rdi, u64 rsi, int code) {
     char w[96], w2[96];
     const char* note = "";
@@ -979,18 +1037,10 @@ void d1_crash_report(const char* what, u64 rip, u64 fault, u64 rsp, u64 rax, u64
            where(rip, w, sizeof w), where(fault, w2, sizeof w2), note);
     d1_log("    rsp=0x%llx rax=0x%llx rdi=0x%llx rsi=0x%llx", (unsigned long long)rsp, (unsigned long long)rax,
            (unsigned long long)rdi, (unsigned long long)rsi);
-    u64* sp = (u64*)rsp;
-    u64 stack_top;
-    __asm__("movq %%gs:8, %0" : "=r"(stack_top));   // NT_TIB.StackBase
-    int shown = 0;
-    for (int i = 0; i < 512 && shown < 12 && (u64)(sp + i + 1) <= stack_top; i++) {
-        u64 v = sp[i];
-        Module* m = d1_module_by_addr(v);
-        if (m ? v > m->base + 0x10 : d1w_where(v, w, sizeof w)) {
-            d1_log("    stack[%d]: %s", i, where(v, w, sizeof w));
-            shown++;
-        }
-    }
+    print_stack((const u64*)rsp);
+    // last: Windows allocates the string, which a broken heap may not survive, and the stack is already out by then
+    char desc[64];
+    if (d1w_thread_desc(desc, sizeof desc)) d1_log("    thread name: \"%s\"", desc);
     d1_exit_summary(128 + code);
 }
 void d1_install_altstack(void) {}
@@ -1014,17 +1064,7 @@ static void crash_handler(int sig, siginfo_t* si, void* uctx) {
            where(rip, w, sizeof w), where((u64)si->si_addr, w2, sizeof w2), what);
     d1_log("    rsp=0x%llx rax=0x%llx rdi=0x%llx rsi=0x%llx", uc->uc_mcontext.gregs[REG_RSP],
            uc->uc_mcontext.gregs[REG_RAX], uc->uc_mcontext.gregs[REG_RDI], uc->uc_mcontext.gregs[REG_RSI]);
-    // walk a few frames by scanning the stack for return addresses into game modules
-    u64* sp = (u64*)uc->uc_mcontext.gregs[REG_RSP];
-    int shown = 0;
-    for (int i = 0; i < 512 && shown < 12; i++) {
-        u64 v = sp[i];
-        Module* m = d1_module_by_addr(v);
-        if (m && v > m->base + 0x10) {
-            d1_log("    stack[%d]: %s", i, where(v, w, sizeof w));
-            shown++;
-        }
-    }
+    print_stack((const u64*)uc->uc_mcontext.gregs[REG_RSP]);
     d1_exit_summary(128 + sig);
 }
 

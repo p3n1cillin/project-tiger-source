@@ -2782,6 +2782,7 @@ static pthread_cond_t g_pj_done = PTHREAD_COND_INITIALIZER;
 static int g_pj_queued;
 static void* pipe_worker(void* arg) {
     (void)arg;
+    pthread_setname_np(pthread_self(), "d1 pipelines");
     for (;;) {
         pthread_mutex_lock(&g_pj_m);
         while (!g_pj_head) pthread_cond_wait(&g_pj_c, &g_pj_m);
@@ -2812,7 +2813,6 @@ static int pipe_async(void) {
     for (int i = 0; i < n; i++) {
         pthread_t th;
         if (pthread_create(&th, NULL, pipe_worker, NULL) == 0) {
-            pthread_setname_np(th, "d1 pipelines");
             pthread_detach(th);
             started++;
         }

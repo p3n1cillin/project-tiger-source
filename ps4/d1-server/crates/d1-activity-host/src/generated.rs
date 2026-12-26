@@ -164,6 +164,13 @@ pub fn read_public_checksums(dir: &Path) -> Result<HashMap<String, u32>> {
     Ok(out)
 }
 
+/// `worlds.tsv`'s `destination` column (the content's destination folder), by world.
+pub fn read_destinations(dir: &Path) -> Result<HashMap<String, String>> {
+    let text = std::fs::read_to_string(dir.join("worlds.tsv")).with_context(|| format!("{}", dir.join("worlds.tsv").display()))?;
+    let rows = rows(&text, &["world", "destination"]).context("worlds.tsv")?;
+    Ok(rows.iter().map(|r| (r["world"].to_string(), r["destination"].to_string())).collect())
+}
+
 /// `D1_AH_WORLDS_ACTIVITIES`: the activity indexes to serve. `all` (or `*`) serves every activity
 /// with a world, as an unset knob does; otherwise a comma list (`166,167,0`), unparsable items
 /// dropped.

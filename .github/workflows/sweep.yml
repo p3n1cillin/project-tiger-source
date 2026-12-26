@@ -135,7 +135,7 @@ jobs:
               if (last.commit_id !== pr.head.sha) { await setState(pr, 'needs review'); continue; }
               const files = await github.paginate(github.rest.pulls.listFiles, { owner, repo, pull_number: pr.number, per_page: 100 });
               if (labels.has('do not merge')) { await setState(pr, 'approved'); continue; }
-              if (files.some((f) => /^(\.github\/|emulator\/|\.gitmodules$|website\/)/.test(f.filename))) { await setState(pr, 'approved', ['maintainer merge']); continue; }
+              if (files.flatMap((f) => [f.filename, f.previous_filename || '']).some((n) => /^(\.github\/|emulator\/|\.gitmodules$|website\/)/.test(n))) { await setState(pr, 'approved', ['maintainer merge']); continue; }
               await setState(pr, 'approved');
               if (pr.auto_merge) continue;
               // GitHub only accepts auto-merge while a PR is still waiting on checks; one that is already green
@@ -291,7 +291,7 @@ jobs:
     steps:
       - run: |
           # The last weekly post, by tag: tester builds are full releases too, and must not start the notes.
-          last=$(gh release list --limit 50 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | startswith("weekly-"))][0].tagName // empty')
+          last=$(gh release list --limit 200 --exclude-drafts --json tagName --jq '[.[] | select(.tagName | startswith("weekly-"))][0].tagName // empty')
           if [ -n "$last" ]; then
             since=$(gh release view "$last" --json createdAt --jq .createdAt)
           else

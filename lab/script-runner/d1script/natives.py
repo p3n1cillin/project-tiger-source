@@ -157,6 +157,7 @@ class Squad(Row):
 
     m_erase = m_clear
     m_delete = m_clear
+    m_remove = m_clear      # what takes a squad away on tools/script-host, where clear() leaves it
 
     def sense(self, count):
         """The host's live count (udt 6)."""
@@ -281,8 +282,14 @@ class Squad(Row):
     def m_set_task(self, task=None, influencer=None, *_):
         # the client moves a squad to its firing areas only with the objective AND a top-level task index with
         # that task's influencer (tools/script-host/src/default_task.mjs). An int here is the task index; its influencer is
-        # the task record's +0x0C (objective definition, class-0x8080050B list). A hash string (the restored scripts'
-        # set_task("0x...")) is not mapped to an index yet and is ignored.
+        # the task record's +0x0C (objective definition, class-0x8080050B list). A name (or its hash, "0x...") is looked up
+        # among the objective's tasks on an ambient world; a mission's (a script's set_task("0x...")) is not
+        # mapped to an index yet and is ignored.
+        if isinstance(task, str) and self.rt.ambient:
+            name = int(task, 16) if task.startswith('0x') else fnv1(task)
+            tasks = next((o.get('tasks') or [] for o in self.rt.orders.get(str(self.bundle)) or []
+                          if self.objective and o['typeIndex'] == self.objective['typeIndex']), [])
+            task, influencer = next(((k, t['influencer']) for k, t in enumerate(tasks) if t.get('name') == name), (None, None))
         if isinstance(task, (int, float)) and not isinstance(task, bool):
             self.task = int(task)
             self.task_influencer = int(influencer) if isinstance(influencer, (int, float)) else -1
@@ -363,8 +370,9 @@ class Actor(Row):
         done = not self.script or (st is not None and st[1] == self.cookie and (st[2] >= n or st[3]))
         return 'done' if done or not self.enabled else 'executing'
 
-    def m_drop_squad(self, squad=None, *_):
-        """Put `squad` down where the unit is. Several in one tick are one drop: the client takes a drop by its number."""
+    def m_drop_squad(self, squad=None, bodies=0, *_):
+        """Put `squad` down where the unit is, as many as place(bodies) would. Several in one tick are one drop: the client takes
+        a drop by its number."""
         if not isinstance(squad, Squad) or squad.row is None:
             self.rt.log(f'{self.name}: drop_squad({squad!r}): not a squad with a row')
             return
@@ -373,7 +381,7 @@ class Actor(Row):
             self.drop = {'id': (self.drop or {'id': 0})['id'] + 1, 'squads': []}
         self.drop['squads'].append(squad)
         self.drop_tick, self.dropping = self.rt.tick, True
-        squad.bodies, squad.spawn_mode = 0, CARRIED
+        squad.bodies, squad.spawn_mode = int(bodies), CARRIED
         squad._place()
         self.rt.log(f'{self.name}: drop {self.drop["id"]}: {squad.name}')
         # only the whole list goes out
@@ -611,6 +619,7 @@ class PlayerObjective(Row):
     def __init__(self, *a):
         super().__init__(*a)
         self.stage, self.nav, self.progress, self.banner = 0, [], None, False
+        self.tier, self.countdown = None, None      # a public event's; {'at', 'duration', 'remaining', 'running'}, seconds from tick `at`
 
     def _send(self):
         st = {'state': self.stage, 'navPoints': self.nav}
@@ -618,7 +627,7 @@ class PlayerObjective(Row):
             st['banner'] = True
         # the objective's progress counter (current of total). Sent only with D1S_OBJECTIVE_PROGRESS=1 (this
         # sidecar.mjs beside this package; the host needs #1151).
-        if self.progress is not None and knob('D1S_OBJECTIVE_PROGRESS', '0') == '1':
+        if self.progress is not None and (self.rt.ambient or knob('D1S_OBJECTIVE_PROGRESS', '0') == '1'):
             st['progress'] = {'current': self.progress[0], 'total': self.progress[1]}
             #  (still no counter on screen; the sidecar log cuts row lines at 400 chars, so whether the
             # counter went out could not be read): one short line per counter sent
@@ -627,7 +636,50 @@ class PlayerObjective(Row):
             st['patrol'] = self.patrol
         if getattr(self, 'directive', None) is not None:
             st['directive'] = self.directive
+        if self.tier is not None:
+            st['tier'] = self.tier
+        if self.countdown is not None:
+            st['countdown'] = dict(self.countdown)
         self.emit(st)
+
+    # A public event's own (PROTOCOL.md): the host sends them in a public area's run only.
+    def m_set_public_event_tier(self, tier=0, *_):
+        """0 none, 1 bronze, 2 silver, 3 gold: what it paid, in the notice of its end."""
+        self.tier = int(tier)
+        self._send()
+
+    def left(self):
+        """Seconds left on its countdown (None: it has none)."""
+        c = self.countdown
+        if c is None:
+            return None
+        return max(0.0, c['remaining'] - ((self.rt.now - c['at']) / self.rt.tick_hz if c['running'] else 0))
+
+    def _clock(self, seconds, running):
+        if self.countdown is not None:
+            self.countdown.update(at=self.rt.now, remaining=seconds, running=running)
+            self._send()
+
+    def m_timer_activate(self, seconds=0, *_):
+        """A countdown, standing until timer_start()."""
+        self.countdown = {'at': self.rt.now, 'duration': float(seconds), 'remaining': float(seconds), 'running': False}
+        self._send()
+
+    def m_timer_start(self, *_):
+        self._clock(self.left(), True)
+
+    def m_timer_pause(self, *_):
+        self._clock(self.left(), False)
+
+    def m_timer_clear(self, *_):
+        self.countdown = None
+        self._send()
+
+    def m_timer_get_current(self, *_):
+        return self.left() or 0
+
+    def m_timer_is_complete(self, *_):
+        return self.left() == 0
 
     def m_set_patrol(self, kind=0, *_):
         """The kind of patrol mission it is, for its picture (a number of the game's; row_encoders.rs TAG_MARKER_COMMAND). It goes
@@ -672,7 +724,9 @@ class PlayerObjective(Row):
         self._set(4)
 
     def m_clear(self):
-        self.nav = []
+        self.nav, self.tier, self.countdown = [], None, None
+        if self.rt.ambient:
+            self.progress = None
         self._set(0)
 
     def m_nav_point_activate(self, np=None, *_):
@@ -800,7 +854,10 @@ class Sequence(Row):
     def m_skip(self):
         self.done_at = self.rt.tick
 
-    m_stop = m_skip
+    def m_stop(self, *_):
+        self.m_skip()
+        if self.rt.ambient and self.id:     # a public area's only: a mission's runs as before
+            self.emit({})
 
 
 class Cinematic(Row):
@@ -869,7 +926,7 @@ class Object(Row):
         # The original host is read to destroy an object as a NEW incarnation with present 0 (1 -> 2). With the same incarnation the client
         # kept the object (Devil's Lair webs). D1S_DELETE_NEW_INCARNATION=1 (set by this mod's sidecar.mjs;
         # off by default so VOG's runner is unchanged) does it the live way.
-        if self.present and knob('D1S_DELETE_NEW_INCARNATION', '0') == '1':
+        if self.present and (self.rt.ambient or knob('D1S_DELETE_NEW_INCARNATION', '0') == '1'):
             self.incarnation += 1
             self.destroyed = True
         self.present = False

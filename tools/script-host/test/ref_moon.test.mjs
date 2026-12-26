@@ -142,9 +142,11 @@ describe("The Dark Beyond's script text", () => {
     for (const sq of ["north_dome", "north_ridge", "east_left", "east_right", "pike", "pike_a", "pike_b"]) assert.match(a, new RegExp(`sq_${sq}\\.set_task\\("0x[0-9A-F]{8}"\\)\\s+sq_${sq}\\.place\\(\\)`), `sq_${sq} is placed on its task`);
     inOrder(a, ['"0xA66A1E64"', "sleep(9)", '"0xAA129FDF"', '"0xF27BDC30"', '"0x095E0E9E"', '"0x407B9797"', '"0xCFC8F72A"', 'sq_pike_a.set_task("0x02BB4AA3")'], a.indexOf("script patrol_handover"));
   });
-  it("the gate's locks are deleted before its squads go in, and the court's groups come in on their tasks", () => {
+  it("the gate's locks are deleted before the film, and the gate's and court's groups come in on their tasks", () => {
     const l = text(M1, LT);
-    inOrder(l, ["o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()", "sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script open_gate"));
+    inOrder(l, ["def unlock_gate", "o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()"]);
+    inOrder(l, ["sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script open_gate"));
+    assert.ok(!/o_gate_lock0\d\.delete_object/.test(l.slice(l.indexOf("def begin_gate"))), "the locks are gone before the gate's step");
     assert.ok(!/o_gate_lock0\d\.create\(\)/.test(l.slice(l.indexOf("def begin_gate"))), "no lock is created by the gate");
     for (const [sq, task] of [["sq_court_low_a", "0x229BBEA8"], ["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"], ["sq_court_high_b", "0x5DC1A5B7"]]) assert.ok(l.includes(`${sq}.set_task("${task}")`), `${sq} on ${task}`);
     for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(new RegExp(`^\\s+${sq}\\.place\\(\\)\\s*$`, "m").test(l) && l.includes(`${sq}.set_task("0x`), `${sq} is placed on a task`);
@@ -161,7 +163,7 @@ describe("The Dark Beyond's script text", () => {
 });
 
 describe("The Dark Beyond on the content export", { skip }, () => {
-  it("the gate opens after the cinematic and the door phase's waits follow the reference", async () => {
+  it("the locks go and the gate opens before the cinematic, and the door phase's waits follow the reference", async () => {
     const logs = await replay(M1, 2500);
     const at = (re) => {
       const l = logs.find((x) => re.test(x.text));
@@ -172,8 +174,10 @@ describe("The Dark Beyond on the content export", { skip }, () => {
     const m7 = at(/mission act_moon_m1_launchtubes_mission7 starting/);
     assert.ok(m7 >= m6, "the door phase follows the cinematic phase");
     const locks = at(/^lua o_gate_lock01 t4#\d+ object absent .*delete_object/);
-    assert.ok(locks >= m7 && locks < m7 + 1, "the locks go as the door phase starts");
-    near(at(/^lua sq_gate_knights:set_task\(0x08537110\)/), locks + 2, "the Knights go in 2 s after the locks");
+    assert.ok(locks < at(/mission act_moon_m1_launchtubes_mission6 starting/), "the locks go before the cinematic phase");
+    const gate = at(/o_gate_intro.*device position 1/);
+    assert.ok(Math.abs(gate - locks) < 0.5, "the gate opens with the locks");
+    near(at(/^lua sq_gate_knights:set_task\(0x08537110\)/), m7 + 2, "the Knights go in 2 s into the door phase");
     near(at(/door_so t30#\d+ trigger group activate/), m7 + 4, "the trigger group comes on 4 s in");
     near(at(/^lua sq_drop_initial:set_task\(0x81B1F773\)/) - at(/^lua sq_interior_front:set_task\(0x437C398D\)/), 2, "the first drop is 2 s after the front Fallen");
   });

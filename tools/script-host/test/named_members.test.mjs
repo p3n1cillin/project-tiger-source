@@ -348,7 +348,8 @@ function leavingSquads(world) {
     for (const line of readFileSync(join(SCRIPTS, world, String(f)), "utf8").split(/\r?\n/)) {
       list = /^\s*for sq in \[(.*)\]:/.exec(line)?.[1].split(",").map((s) => s.trim()) ?? list;
       const call = /\b(\w*(?:sq|squad)\w*(?:\[\d+\])?)\.(kill|remove)\(\)/.exec(line);
-      if (!call) continue;
+      // (a `__` name is a squad's named member, not a squad)
+      if (!call || call[1].includes("__")) continue;
       for (const name of call[1] === "sq" ? list : [call[1]]) out.set(name, call[2]);
     }
   }

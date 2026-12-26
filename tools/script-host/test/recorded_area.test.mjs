@@ -88,6 +88,8 @@ it("a listed row the recording moves on from its first pose is ordered later by 
       for (const snap of text.matchAll(/([\w.[\]]+)\.snap_device_position\(([\d.]+)\)/g)) {
         const [, ref, value] = snap;
         if (/(^|\.)o_vex_(network_block|block_network)_a$/.test(ref)) continue;  // a scan takes a conflux down
+        // The Dark Beyond's gate: this snap repeats its open order after the film, it is not the pose the gate is made with
+        if (bundle === 0x43f9e8c0 && ref === "o_gate_intro") continue;
         const others = Object.entries(POSITIONS).filter(([b]) => Number(b) === bundle).flatMap(([, sets]) =>
           Object.entries(sets).filter(([, names]) => names.split(" ").includes(ref)).flatMap(([set]) => set.split(",").map(Number)))
           .filter((p) => p !== Number(value));
@@ -158,10 +160,9 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
   // the client, which then ignores what is ordered for it (seen in the lab). Read from the scripts' text: a phase is a film's
   // when its mission file holds one, and what a phase calls is followed by name.
   it("no row made before a film that drops its bundle is deleted or moved after it", () => {
-    // On main before this test: The Dark Beyond's locks. Chamber of Night's gates are made open and only ordered open again, so
-    // it does not matter that the film leaves them deaf (seen open after it in the lab, 26 December).
-    const known = [...[1, 2, 3].map((n) => `act_moon_m1_launchtubes 43f9e8c0:o_gate_lock0${n}`),
-      ...["blocker", "exit", "intro"].map((n) => `act_moon_m5_strength 43f9e8c3:o_gate_${n}`)];
+    // Chamber of Night's gates are made open and only ordered open again, so it does not matter that the film leaves them deaf
+    // (seen open after it in the lab, 26 December).
+    const known = ["blocker", "exit", "intro"].map((n) => `act_moon_m5_strength 43f9e8c3:o_gate_${n}`);
     const late = [];
     for (const world of readdirSync(SCRIPTS)) {
       const exported = bundlesPathFor(world, process.env);

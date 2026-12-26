@@ -21,7 +21,25 @@ __asm__(
     "mov %r14d,%eax; add $136,%rsp;"
     "pop %r15; pop %r14; pop %r13; pop %r12; pop %rbx; pop %rbp; ret\n");
 
+// The crash block's stack walk: it starts past a guard page, keeps the game's frames past 40, and ends at memory
+// that is not there.
+static void test_print_stack(void) {
+    u8* map = mmap(NULL, 3 * 4096, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    assert(map != MAP_FAILED && !mprotect(map, 4096, PROT_NONE) && !munmap(map + 2 * 4096, 4096));
+    u64* page = (u64*)(map + 4096);
+    g_modules[0] = (Module){.name = "fake", .base = 0x1000, .size = 0x1000};
+    g_num_modules = 1;
+    for (int i = 0; i < 45; i++) page[i] = 0x1800;
+    for (int i = 509; i < 512; i++) page[i] = 0x1800;
+    assert(print_stack(page) == 48);
+    assert(print_stack(page + 509) == 3);
+    assert(print_stack(page - 12) == 48);
+    g_num_modules = 0;
+    munmap(map, 2 * 4096);
+}
+
 int main(void) {
+    test_print_stack();
     const char* path = getenv("D1_EBOOT");
     if (!path || !*path || (access(path, F_OK) && errno == ENOENT)) {
         puts("SKIP render guard: set D1_EBOOT to the build 56578 executable");

@@ -23,8 +23,8 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 
 - **[shadPS4](https://github.com/shadps4-emu/shadPS4)**, by the shadPS4 Emulator Project and its
   contributors (GPL-2.0). It is the emulator Destiny runs on.
-  - The project's build, [project-tiger-shadps4](https://github.com/p3n1cillin/project-tiger-shadps4),
-    is upstream shadPS4 plus the `d1` branch.
+  - The project's build, in [emulator/](emulator/),
+    is upstream shadPS4 plus the project's changes.
   - shadPS4's in-tree shadNet client is the authority the services are written against; see
     [`ps4/d1-server/ATTRIBUTION.md`](ps4/d1-server/ATTRIBUTION.md).
 - **shadNet and the rpcsn Project**: the PSN-replacement protocol. Its schema is vendored verbatim in
