@@ -3167,6 +3167,8 @@ typedef struct Tex {
 static Tex g_tex[MAX_TEX];
 static int g_tex_head[TEX_HASH], g_tex_free = -1, g_ntex, g_tex_inited;
 static u8 g_morton[64];
+// g_tex[i]'s memory [g_ta[i], g_te[i]) again, packed: every write to game memory looks through all textures
+static u64 g_ta[MAX_TEX], g_te[MAX_TEX];
 
 static void tex_init(void) {
     if (g_tex_inited) return;
@@ -3366,6 +3368,7 @@ static void tex_remove(int i) {
     while (*pp != i) pp = &g_tex[*pp].next;
     *pp = x->next;
     x->live = 0;
+    g_ta[i] = g_te[i] = 0;
     x->next = g_tex_free;
     g_tex_free = i;
 }
@@ -3414,9 +3417,10 @@ static void tex_evict(u64 need) {
 // so the old images are stale. Dropped unless still in use.
 static void tex_drop_overlapping(const Tex* x) {
     for (int i = 0; i < g_ntex; i++) {
+        if (g_ta[i] >= x->addr + x->size || x->addr >= g_te[i]) continue;
         Tex* o = &g_tex[i];
         if (o == x || !o->live || !o->img) continue;
-        if (o->addr < x->addr + x->size && x->addr < o->addr + o->size && D.now - o->used > 1000000000ull) {
+        if (D.now - o->used > 1000000000ull) {
             tex_remove(i);
             D.tex_stale++;
         }
@@ -3636,6 +3640,8 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
             return VK_NULL_HANDLE;  // size stays 0: not tried again
         }
         x->size = L.total;
+        g_ta[i] = addr;
+        g_te[i] = addr + L.total;
     }
     if (lr) return VK_NULL_HANDLE;
     const u8* src = (const u8*)(uintptr_t)addr;
@@ -3697,7 +3703,7 @@ static VkImageView texture_upload_view(const u32 t[8], u32 type) {
 static void tex_note_write(u64 a, u64 len) {
     if (len < 4096) return;
     for (int i = 0; i < g_ntex; i++)
-        if (g_tex[i].live && g_tex[i].img && g_tex[i].addr < a + len && a < g_tex[i].addr + g_tex[i].size) {
+        if (g_ta[i] < a + len && a < g_te[i] && g_tex[i].live && g_tex[i].img) {
             g_tex[i].checked = 0; g_tex[i].wr_tl = D.tl_val + 1; g_tex[i].dirty = 1;
         }
 }
@@ -3730,7 +3736,7 @@ static void cpuw_drain(void) {
     }
     for (int k = 0; k < n; k++)
         for (int i = 0; i < g_ntex; i++)
-            if (g_tex[i].live && g_tex[i].img && g_tex[i].addr < w[k].a + w[k].len && w[k].a < g_tex[i].addr + g_tex[i].size) {
+            if (g_ta[i] < w[k].a + w[k].len && w[k].a < g_te[i] && g_tex[i].live && g_tex[i].img) {
                 g_tex[i].checked = 0; g_tex[i].dirty = 1;
             }
 }
@@ -5354,8 +5360,8 @@ void d1_draw_stats(void) {
         d1_log("[draw] flattened draws: %lu with loads left reading tables from memory; %lu buffers read from table-dump memory copied at draws, %lu dumps copied for user-data pointers",
                g_unflat_draws, P.dump_snaps, P.dump_copies);
     if (D.tex_on)
-        d1_log("[tex] %d textures, %lu MB on the GPU (GPU memory free: %ld MB); %lu uploads, %lu re-uploads (memory changed), %lu put off to a later batch, %lu evicted, %lu stale dropped; %lu MB untiled (%lu MB spilled, %lu MB spill pool, %lu spill allocs / %lu reuses); not handled (dfmt/nfmt/tile/type, then why: f format, l tiling, s slices, z size, m memory): %s",
-               g_ntex, D.tex_bytes >> 20, D.mem_budget_ok > 0 ? (long)(vram_room() >> 20) : -1L, D.tex_uploads, D.tex_reuploads, D.tex_deferred, D.tex_evicted, D.tex_stale, D.tex_upload_bytes >> 20,
+        d1_log("[tex] %d texture slots, %d samplers, %lu MB on the GPU (GPU memory free: %ld MB); %lu uploads, %lu re-uploads (memory changed), %lu put off to a later batch, %lu evicted, %lu stale dropped; %lu MB untiled (%lu MB spilled, %lu MB spill pool, %lu spill allocs / %lu reuses); not handled (dfmt/nfmt/tile/type, then why: f format, l tiling, s slices, z size, m memory): %s",
+               g_ntex, D.nsmp, D.tex_bytes >> 20, D.mem_budget_ok > 0 ? (long)(vram_room() >> 20) : -1L, D.tex_uploads, D.tex_reuploads, D.tex_deferred, D.tex_evicted, D.tex_stale, D.tex_upload_bytes >> 20,
                D.ts.spill_bytes >> 20, (D.ts.spill_capacity + D.ts.spill_pool_bytes) >> 20, D.ts.spill_allocs, D.ts.spill_reuses,
                D.tex_unsupported[0] ? D.tex_unsupported : "-");
     u64 t = now_ns(), span = t - D.t_last;
