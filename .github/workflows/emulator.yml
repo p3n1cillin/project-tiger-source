@@ -4,7 +4,8 @@
 # The emulator (emulator/, the project's shadPS4): build and test on Windows, Linux and macOS, and on main publish the
 # pre-releases emulator-latest and emulator-<sha7> (never "Latest": the player releases are the vX.Y.Z ones).
 # The only workflow that fetches submodules. macOS builds only on pushes to main and manual runs: arm64 runners are often
-# not acquired at all. A push made by another workflow (an auto-merge) starts nothing: run this one by hand on main then.
+# not acquired at all. A push made by another workflow (an auto-merge) starts nothing: the hourly run catches up, building
+# only when emulator/ differs from what emulator-latest was built from.
 name: emulator
 
 on:
@@ -14,12 +15,15 @@ on:
   pull_request:
     paths: ['emulator/**', '.gitmodules', '.github/workflows/emulator.yml']
   workflow_dispatch:
+  schedule:
+    - cron: '25 * * * *'
 
 permissions:
   contents: read
 
 concurrency:
-  group: emulator-${{ github.event_name }}-${{ github.ref }}
+  # one group per ref, so a push, the hourly run and a manual run of main never build side by side
+  group: emulator-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -27,6 +31,8 @@ env:
 
 jobs:
   reuse:
+    needs: get-info
+    if: needs.get-info.outputs.build == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -59,6 +65,7 @@ jobs:
   get-info:
     runs-on: ubuntu-latest
     outputs:
+      build: ${{ steps.new.outputs.build }}
       date: ${{ steps.vars.outputs.date }}
       shorthash: ${{ steps.vars.outputs.shorthash }}
     steps:
@@ -68,10 +75,25 @@ jobs:
       run: |
         echo "date=$(date +'%Y-%m-%d')" >> $GITHUB_OUTPUT
         echo "shorthash=${GITHUB_SHA:0:7}" >> $GITHUB_OUTPUT
+    - name: Is there anything to build
+      id: new
+      env:
+        GH_TOKEN: ${{ github.token }}
+        EVENT: ${{ github.event_name }}
+      run: |
+        build=true
+        # the hourly run only: a missing emulator-latest counts as a difference
+        if [ "$EVENT" = schedule ]; then
+          built="$(gh release view emulator-latest --repo "$GITHUB_REPOSITORY" --json targetCommitish --jq .targetCommitish 2>/dev/null || true)"
+          if [ -n "$built" ] && git fetch -q --depth=1 origin "$built" && git diff --quiet "$built" HEAD -- emulator .gitmodules; then build=false; fi
+        fi
+        echo "build=$build" >> "$GITHUB_OUTPUT"
 
   test:
     name: Run C++ Tests on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
+    needs: get-info
+    if: needs.get-info.outputs.build == 'true'
     defaults:
       run:
         working-directory: emulator
@@ -158,6 +180,7 @@ jobs:
   windows-sdl:
     runs-on: windows-2025-vs2026
     needs: get-info
+    if: needs.get-info.outputs.build == 'true'
     defaults:
       run:
         working-directory: emulator
@@ -208,7 +231,9 @@ jobs:
         path: ${{github.workspace}}/emulator/build/shadPS4.exe
 
   macos-sdl:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    if: >-
+      needs.get-info.outputs.build == 'true' && (github.event_name == 'workflow_dispatch' ||
+      (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: macos-15
     needs: get-info
     defaults:
@@ -264,6 +289,7 @@ jobs:
   linux-sdl:
     runs-on: ubuntu-24.04
     needs: get-info
+    if: needs.get-info.outputs.build == 'true'
     defaults:
       run:
         working-directory: emulator
@@ -317,6 +343,7 @@ jobs:
   linux-sdl-gcc:
     runs-on: ubuntu-24.04
     needs: get-info
+    if: needs.get-info.outputs.build == 'true'
     defaults:
       run:
         working-directory: emulator
@@ -347,7 +374,7 @@ jobs:
 
   publish:
     # emulator-latest is replaced by every green build of main, so a stable link always has the newest one.
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: [get-info, test, windows-sdl, macos-sdl, linux-sdl, linux-sdl-gcc]
     runs-on: ubuntu-latest
     concurrency:

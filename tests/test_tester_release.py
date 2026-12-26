@@ -138,7 +138,7 @@ class TesterRelease(unittest.TestCase):
         with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
             release = z.read("RELEASE.txt").decode()
         self.assertIn("Emulator commit (project-tiger-source, emulator/): abc1234def", release)
-        self.assertIn("emulator/ folder of that repository at commit abc1234def", release)
+        self.assertIn("project-tiger-source/tree/abc1234def/emulator", release)
         self.assertNotIn("project-tiger-shadps4", release)
 
     def test_the_mission_sandbox_is_packed_when_its_inputs_are_given(self):

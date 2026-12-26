@@ -419,6 +419,88 @@ class EmulatorSwitch(unittest.TestCase):
             self.assertEqual((Path(tmp) / "deleted").read_text().split(), ["emulator-0000003", "emulator-0000001"])
 
 
+def github_script(path: Path) -> str:
+    """The first actions/github-script body of a workflow, dedented."""
+    text = path.read_text(encoding="utf-8")
+    lines = []
+    for line in text[text.index("          script: |\n"):].split("\n")[1:]:
+        if line.strip() and not line.startswith(" " * 12):
+            break
+        lines.append(line[12:])
+    return "\n".join(lines)
+
+
+class EmulatorNeverStale(unittest.TestCase):
+    """An auto-merge starts no push run: nothing may ship, or stay unbuilt, because of that."""
+    EMU = EmulatorSwitch.EMU
+
+    def run_bash(self, script, stubs, env):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = subprocess.run([find_bash(), "-e", "-c", stubs + script], cwd=tmp, capture_output=True, text=True, timeout=30,
+                               stdin=subprocess.DEVNULL, env=dict(os.environ, GITHUB_OUTPUT="out", GITHUB_STEP_SUMMARY="sum",
+                                                                  GITHUB_REPOSITORY="o/r", **env))
+            out = Path(tmp) / "out"
+            return r, out.read_text() if out.exists() else ""
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_a_release_refuses_an_emulator_older_than_its_emulator_folder(self):
+        script = step_script(job_block(TEXT["rolling-release"], "plan"), "Decide")
+        for prefix, differs, fails in (("emulator", True, True), ("emulator", False, False), ("d1", True, False)):
+            stubs = (f'gh() {{ case "$*" in *targetCommitish*) echo {"a" * 40} ;; *) echo "{{}}" ;; esac; }}\n'
+                     f'git() {{ return {int(differs)}; }}\n'
+                     'python3() { echo build=false; }\njq() { echo x; }\n')
+            with self.subTest(prefix=prefix, differs=differs):
+                r, _ = self.run_bash(script, stubs, dict(EMULATOR_TAG_PREFIX=prefix, EMULATOR_REPO="o/r", DRY_RUN="false"))
+                self.assertEqual(r.returncode, int(fails), r.stdout + r.stderr)
+                self.assertEqual("run emulator.yml on main" in r.stdout, fails)
+
+    @unittest.skipUnless(find_bash(), "needs bash")
+    def test_the_hourly_run_builds_only_a_difference(self):
+        script = step_script(job_block(self.EMU, "get-info"), "Is there anything to build", indent=8)
+        for event, released, differs, build in (("schedule", True, False, "false"), ("schedule", True, True, "true"),
+                                                ("schedule", False, False, "true"), ("push", True, False, "true")):
+            stubs = (f'gh() {{ {"echo abc" if released else "return 1"}; }}\n'
+                     f'git() {{ [ "$1" = diff ] && return {int(differs)}; return 0; }}\n')
+            with self.subTest(event=event, released=released, differs=differs):
+                r, out = self.run_bash(script, stubs, dict(EVENT=event))
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(out.strip(), f"build={build}")
+
+    def test_every_build_waits_for_that_answer_and_main_builds_one_at_a_time(self):
+        self.assertRegex(self.EMU, r"(?m)^  schedule:\n    - cron: '\d+ \* \* \* \*'$")
+        self.assertIn("  group: emulator-${{ github.ref }}\n", self.EMU)
+        for job in ("reuse", "test", "windows-sdl", "macos-sdl", "linux-sdl", "linux-sdl-gcc"):
+            block = job_block(self.EMU, job)
+            self.assertIn("needs: get-info", block, job)
+            self.assertIn("needs.get-info.outputs.build == 'true'", block, job)
+
+    @unittest.skipUnless(shutil.which("node"), "needs node")
+    def test_auto_merge_is_never_on_for_an_emulator_change(self):
+        script = github_script(WF / "triage.yml")
+        harness = """
+          const [files, auto] = JSON.parse(process.argv[1]);
+          const calls = [];
+          const pr = { number: 1, node_id: 'n', state: 'open', draft: false, base: { ref: 'main' }, additions: 1, deletions: 0,
+            labels: [{ name: 'size/XS' }], auto_merge: auto ? {} : null, user: { login: 'o' } };
+          const github = { rest: { pulls: { get: async () => ({ data: pr }), listFiles: 'files' }, issues: {} },
+            paginate: async () => files.map((filename) => ({ filename })),
+            graphql: async (q) => calls.push(q.includes('disable') ? 'off' : 'on') };
+          const context = { repo: { owner: 'o', repo: 'r' }, payload: { action: 'synchronize', pull_request: pr } };
+          (async () => {
+          SCRIPT
+          })().then(() => console.log(JSON.stringify(calls)));
+        """.replace("SCRIPT", script)
+        for files, auto, calls in ((["docs/a.md"], False, '["on"]'), (["emulator/src/a.cpp"], False, "[]"),
+                                   ([".gitmodules"], False, "[]"), ([".github/workflows/emulator.yml"], False, "[]"),
+                                   (["docs/a.md", "emulator/x"], True, '["off"]')):
+            with self.subTest(files=files, auto=auto):
+                r = subprocess.run(["node", "-e", harness, "--", f"[{files!r}, {str(auto).lower()}]".replace("'", '"')],
+                                   capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(r.stdout.strip(), calls)
+        self.assertIn(r"emulator\/|\.gitmodules$", github_script(WF / "sweep.yml"))
+
+
 class Locked(unittest.TestCase):
     def test_cargo_is_locked(self):
         for name, text in TEXT.items():

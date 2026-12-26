@@ -57,6 +57,11 @@ jobs:
           # The emulator build to ship is the one published as d1-latest (emulator-latest); it must name its commit.
           emu="$(gh release view "$EMULATOR_TAG_PREFIX-latest" --repo "$EMULATOR_REPO" --json targetCommitish --jq .targetCommitish)"
           [[ "$emu" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::$EMULATOR_TAG_PREFIX-latest names no emulator commit"; exit 1; }
+          # built here: never ship an emulator older than the emulator/ of this commit
+          if [ "$EMULATOR_TAG_PREFIX" = emulator ] && ! git diff --quiet "$emu" HEAD -- emulator .gitmodules; then
+            echo "::error::emulator-latest ($emu) is older than emulator/ on this commit: run emulator.yml on main, then start the release again"
+            exit 1
+          fi
           # The release everything is compared with is the highest vX.Y.Z tag, the one the next version counts from.
           tag="$(python3 -I tools/release/rolling_plan.py max-tag)"
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json publishedAt,body > last.json
