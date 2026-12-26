@@ -27,6 +27,12 @@ CI's `script-host` job builds BullShcript from the public tiger repository at a 
 runs `node --test`. It does not check out Fukugen Daihon, so the tests that need the 56578 scripts
 skip there.
 
+## The live view's state file (`D1_SCRIPTS_STATE=<folder>`; off when unset, and unset in every profile)
+
+The sidecar writes `<folder>/<activity>.<process id>.json` (step, waits, placed and alive groups, objects, triggers, monitors,
+objectives; no names, ids or keys of players) at most twice a second and only when it changed, for the
+[mission sandbox](../../docs/SANDBOX.md)'s **Live** view.
+
 ## Default task for placed squads (`D1_SCRIPTS_DEFAULT_TASK=1`; off when unset, and off in both profiles until a lab run shows squads moving)
 
 The 56578 client moves a squad to firing areas only when its squad row carries the objective reference and a top-level task index with that

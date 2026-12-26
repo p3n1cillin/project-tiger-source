@@ -191,6 +191,16 @@ export class Sidecar {
     loaded.extra_bundles = extraBundles;
     loaded.incidents = incidents.source;
     this.send(loaded);
+    // OPT-IN (D1_SCRIPTS_STATE=<dir>): where the mission is, for the sandbox's live view. Off: not even loaded.
+    this.live = undefined;
+    if (env.D1_SCRIPTS_STATE) {
+      try {
+        const { LiveState } = await import("./live_state.mjs");
+        this.live = new LiveState(env.D1_SCRIPTS_STATE, this.session, msg.activity, (note) => this.write({ text: note, type: "log" }));
+      } catch (error) {
+        this.write({ text: `D1_SCRIPTS_STATE not used: ${error.message}`, type: "log" });
+      }
+    }
   }
 
   // One input line. Returns false once the stream should end.
@@ -218,9 +228,12 @@ export class Sidecar {
         this.error(`${msg.type} before hello`);
         return true;
       }
+      this.live?.input(msg);
       for (const out of this.session.handle(msg)) {
+        this.live?.output(out);
         this.send(out);
       }
+      this.live?.flush();
     } catch (error) {
       // A hello that throws (BullShcript missing, an unreadable bundles file, a script that does
       // not load) means the session did not start: fatal, as PROTOCOL.md says, so the host
