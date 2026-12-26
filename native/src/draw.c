@@ -253,6 +253,7 @@ static struct {
     int mem_budget_ok;
     u64 tex_stale;
     u64 img_made[6];  // images created, per place: IMG_*
+    u64 spare_max;    // bytes of target copies kept for reuse (see Spare)
     u64 tex_uploads, tex_reuploads, tex_deferred, tex_evicted, tex_bytes, tex_budget, tex_upload_bytes;
     char tex_unsupported[256];
 } D = {.m = PTHREAD_MUTEX_INITIALIZER};
@@ -2055,6 +2056,79 @@ static void retire_swz(Target* t) {
     for (int i = 0; i < 4; i++) { retire_view(t->swz_view[i]); t->swz_view[i] = t->swz_base[i] = VK_NULL_HANDLE; }
 }
 
+// A target read as two sizes in turn (the Director's planet maps) needs two copies, and making one for each read costs
+// time on every GPU: the copy not in use (corner, row or volume) waits here. Its owner's gen says whether its contents
+// are still current. Least recently used out past the byte or entry limit, or when nothing asked for it for a while.
+typedef struct {
+    Target* tg;  // NULL: free
+    int kind, arr, fresh;
+    u32 w, h, d;
+    VkFormat fmt;
+    VkImage img;
+    VkDeviceMemory mem;
+    VkImageView view;
+    u64 gen, bytes, used;
+} Spare;
+#define NSPARE 128
+#define SPARE_IDLE_NS 2000000000ull
+static Spare g_spare[NSPARE];
+static u64 g_spare_bytes, g_spare_checked;
+
+static void spare_drop(Spare* s) {
+    for (int i = 0; i < 4; i++)  // channel-select views of it go first
+        if (s->tg->swz_view[i] && s->tg->swz_base[i] == s->view) {
+            retire_view(s->tg->swz_view[i]);
+            s->tg->swz_view[i] = s->tg->swz_base[i] = VK_NULL_HANDLE;
+        }
+    retire_image(s->img, s->mem, s->view);  // earlier batches may still be reading it
+    g_spare_bytes -= s->bytes;
+    s->tg = NULL;
+}
+static void spare_put(const Spare* c) {
+    if (!c->img) return;
+    VkMemoryRequirements mr;
+    vkGetImageMemoryRequirements(D.dev, c->img, &mr);
+    while (mr.size <= D.spare_max) {
+        Spare *slot = NULL, *old = NULL;
+        for (int i = 0; i < NSPARE; i++)
+            if (!g_spare[i].tg) slot = &g_spare[i];
+            else if (!old || g_spare[i].used < old->used) old = &g_spare[i];
+        if (slot && g_spare_bytes + mr.size <= D.spare_max) {
+            *slot = *c;
+            slot->bytes = mr.size;
+            slot->used = D.now;
+            g_spare_bytes += mr.size;
+            return;
+        }
+        spare_drop(old);
+    }
+    Spare over = *c;  // larger than the whole limit
+    over.bytes = 0;
+    spare_drop(&over);
+}
+// fills in the image of a waiting copy with the same owner and shape
+static int spare_take(Spare* c) {
+    for (int i = 0; i < NSPARE; i++) {
+        Spare* s = &g_spare[i];
+        if (s->tg != c->tg || s->kind != c->kind || s->arr != c->arr || s->w != c->w || s->h != c->h || s->d != c->d || s->fmt != c->fmt) continue;
+        *c = *s;
+        g_spare_bytes -= s->bytes;
+        s->tg = NULL;
+        return 1;
+    }
+    return 0;
+}
+static void spare_forget(const Target* tg) {
+    for (int i = 0; i < NSPARE; i++)
+        if (g_spare[i].tg == tg) spare_drop(&g_spare[i]);
+}
+static void spare_expire(void) {
+    if (D.now - g_spare_checked < SPARE_IDLE_NS / 2) return;
+    g_spare_checked = D.now;
+    for (int i = 0; i < NSPARE; i++)
+        if (g_spare[i].tg && D.now - g_spare[i].used > SPARE_IDLE_NS) spare_drop(&g_spare[i]);
+}
+
 // The game reuses the same memory for differently shaped targets within a frame (transient
 // buffers). Each shape keeps its own image, so they aren't reallocated every frame.
 static void begin_batch(void);
@@ -2177,6 +2251,8 @@ static void grow_extent(Target* t, u32 ew, u32 eh) {
     retire_view(old.sview);
     for (u32 l = 0; l < old.layers && l < 64; l++) retire_view(old.lview[l]);
     retire_swz(t);
+    retire_image(t->vol_img, t->vol_mem, t->vol_view);
+    t->vol_img = VK_NULL_HANDLE; t->vol_mem = VK_NULL_HANDLE; t->vol_view = VK_NULL_HANDLE;
     t->sub_gen = ~0ull;
     t->vol_gen = ~0ull;
     t->gen++;
@@ -2214,6 +2290,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
         t->row_img = VK_NULL_HANDLE;
         retire_image(t->s8_img, t->s8_mem, t->s8_view);
         for (u32 l = 0; l < t->layers && l < 64; l++) retire_view(t->lview[l]);
+        spare_forget(t);
         retire_swz(t);
     }
     memset(t, 0, sizeof *t);
@@ -2261,26 +2338,33 @@ static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
     if (tw > tg->w) tw = tg->w;
     if (th > tg->h) th = tg->h;
     if (!tg->sub_img || tg->sub_w != tw || tg->sub_h != th) {
-        retire_swz(tg);  // some may be views of the old copy
-        retire_image(tg->sub_img, tg->sub_mem, tg->sub_view);
-        tg->sub_img = VK_NULL_HANDLE;
-        VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, tg->fmt, {tw, th, 1}, 1, 1,
-                                VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
-                                VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SHARING_MODE_EXCLUSIVE};
-        if (vkCreateImage(D.dev, &ii, NULL, &tg->sub_img)) { tg->sub_img = VK_NULL_HANDLE; return tg->view; }
-        D.img_made[IMG_SUB]++;
-        VkMemoryRequirements mr;
-        vkGetImageMemoryRequirements(D.dev, tg->sub_img, &mr);
-        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-        if (vkAllocateMemory(D.dev, &ai, NULL, &tg->sub_mem)) { vkDestroyImage(D.dev, tg->sub_img, NULL); tg->sub_img = VK_NULL_HANDLE; return tg->view; }
-        vkBindImageMemory(D.dev, tg->sub_img, tg->sub_mem, 0);
-        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, tg->sub_img, VK_IMAGE_VIEW_TYPE_2D, tg->fmt, {0},
-                                    {tg->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-        vkCreateImageView(D.dev, &vi, NULL, &tg->sub_view);
+        Spare old = {.tg = tg, .kind = IMG_SUB, .w = tg->sub_w, .h = tg->sub_h, .d = 1, .fmt = tg->fmt, .fresh = tg->sub_fresh,
+                     .img = tg->sub_img, .mem = tg->sub_mem, .view = tg->sub_view, .gen = tg->sub_gen};
+        spare_put(&old);
+        tg->sub_img = VK_NULL_HANDLE; tg->sub_mem = VK_NULL_HANDLE; tg->sub_view = VK_NULL_HANDLE;
+        Spare c = {.tg = tg, .kind = IMG_SUB, .w = tw, .h = th, .d = 1, .fmt = tg->fmt};
+        if (spare_take(&c)) {
+            tg->sub_img = c.img; tg->sub_mem = c.mem; tg->sub_view = c.view;
+            tg->sub_fresh = c.fresh; tg->sub_gen = c.gen;
+        } else {
+            VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, tg->fmt, {tw, th, 1}, 1, 1,
+                                    VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
+                                    VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SHARING_MODE_EXCLUSIVE};
+            if (vkCreateImage(D.dev, &ii, NULL, &tg->sub_img)) { tg->sub_img = VK_NULL_HANDLE; return tg->view; }
+            D.img_made[IMG_SUB]++;
+            VkMemoryRequirements mr;
+            vkGetImageMemoryRequirements(D.dev, tg->sub_img, &mr);
+            VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
+            if (vkAllocateMemory(D.dev, &ai, NULL, &tg->sub_mem)) { vkDestroyImage(D.dev, tg->sub_img, NULL); tg->sub_img = VK_NULL_HANDLE; return tg->view; }
+            vkBindImageMemory(D.dev, tg->sub_img, tg->sub_mem, 0);
+            VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, tg->sub_img, VK_IMAGE_VIEW_TYPE_2D, tg->fmt, {0},
+                                        {tg->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+            vkCreateImageView(D.dev, &vi, NULL, &tg->sub_view);
+            tg->sub_fresh = 1;
+            tg->sub_gen = ~0ull;
+        }
         tg->sub_w = tw;
         tg->sub_h = th;
-        tg->sub_fresh = 1;
-        tg->sub_gen = ~0ull;
     }
     if (tg->sub_gen != tg->gen) {
         if (!try_hoist_before_pass(tg, 0)) end_rendering();  // copies can't happen inside a render pass; the draw starts a new one
@@ -2800,8 +2884,15 @@ static VkSampler get_sampler(const u32 s[4]) {
 static VkImageView target_volume_view(Target* tg, u32 depth) {
     if (depth > tg->layers) depth = tg->layers;
     if (tg->vol_img && tg->vol_depth != depth) {
-        retire_image(tg->vol_img, tg->vol_mem, tg->vol_view);
+        Spare old = {.tg = tg, .kind = IMG_VOL, .w = tg->w, .h = tg->h, .d = tg->vol_depth, .fmt = tg->fmt, .fresh = tg->vol_fresh,
+                     .img = tg->vol_img, .mem = tg->vol_mem, .view = tg->vol_view, .gen = tg->vol_gen};
+        spare_put(&old);
         tg->vol_img = VK_NULL_HANDLE;
+        Spare c = {.tg = tg, .kind = IMG_VOL, .w = tg->w, .h = tg->h, .d = depth, .fmt = tg->fmt};
+        if (spare_take(&c)) {
+            tg->vol_img = c.img; tg->vol_mem = c.mem; tg->vol_view = c.view;
+            tg->vol_fresh = c.fresh; tg->vol_gen = c.gen; tg->vol_depth = depth;
+        }
     }
     if (!tg->vol_img) {
         VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_3D, tg->fmt, {tg->w, tg->h, depth}, 1, 1,
@@ -2847,8 +2938,15 @@ static VkImageView target_row_view(Target* tg, const u32 t[8], int arr) {
     u32 w = (t[2] & 0x3fff) + 1;
     if (w > tg->w) w = tg->w;
     if (tg->row_img && (tg->row_w != w || tg->row_fmt != f || tg->row_arr != arr)) {
-        retire_image(tg->row_img, tg->row_mem, tg->row_view);
+        Spare old = {.tg = tg, .kind = IMG_ROW, .arr = tg->row_arr, .w = tg->row_w, .h = 1, .d = 1, .fmt = tg->row_fmt, .fresh = tg->row_fresh,
+                     .img = tg->row_img, .mem = tg->row_mem, .view = tg->row_view, .gen = tg->row_gen};
+        spare_put(&old);
         tg->row_img = VK_NULL_HANDLE;
+        Spare c = {.tg = tg, .kind = IMG_ROW, .arr = arr, .w = w, .h = 1, .d = 1, .fmt = f};
+        if (spare_take(&c)) {
+            tg->row_img = c.img; tg->row_mem = c.mem; tg->row_view = c.view;
+            tg->row_fresh = c.fresh; tg->row_gen = c.gen; tg->row_w = w; tg->row_fmt = f; tg->row_arr = arr;
+        }
     }
     if (!tg->row_img) {
         VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_1D, f, {w, 1, 1}, 1, 1,
@@ -4353,6 +4451,7 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     cpuw_drain();
     D.draws++;
     D.now = now_ns();
+    spare_expire();
     begin_batch();
     if (!m && D.recording && (u64)P.off + ((vs ? vs->flat_dwords : 0) + (ps ? ps->flat_dwords : 0)) * 4ull + (4u << 20) > P.end) {
         // this batch's copy space is nearly used up: run it and go on in a fresh one
@@ -5155,6 +5254,7 @@ int d1_draw_init(void) {
         if (auto_b < (1ull << 30)) auto_b = 1ull << 30;
         if (auto_b > (6ull << 30)) auto_b = 6ull << 30;
         D.tex_budget = bud ? (u64)atoi(bud) << 20 : auto_b;
+        D.spare_max = vram / 16 < (256ull << 20) ? vram / 16 : 256ull << 20;
         d1_log("[draw] textures: up to %lu MB of GPU memory (%lu MB on this GPU, %s)", D.tex_budget >> 20, vram >> 20,
                D.mem_budget_ok > 0 ? "less when the GPU runs short" : "the driver doesn't report free memory");
         if (!D.tex_on) d1_log("[draw] no staging memory for textures: they show as grey");
@@ -5198,9 +5298,9 @@ int d1_draw_init(void) {
 void d1_draw_stats(void) {
     if (!D.ok && !D.draws) return;
     d1_log("[draw] %lu draws, %lu skipped (%s), %d targets, %d pipelines, %lu GPU batches, %lu writes and %lu fence labels kept in order on the GPU; "
-           "images made: %lu target, %lu corner copy, %lu row, %lu volume, %lu stencil, %lu texture",
+           "images made: %lu target, %lu corner copy, %lu row, %lu volume, %lu stencil, %lu texture; %lu MB of target copies kept for reuse",
            D.draws, D.skipped, D.skip_reason[0] ? D.skip_reason : "-", D.ntg, D.npipes, D.flushes, D.deferred, D.labels,
-           D.img_made[IMG_TARGET], D.img_made[IMG_SUB], D.img_made[IMG_ROW], D.img_made[IMG_VOL], D.img_made[IMG_S8], D.img_made[IMG_TEX]);
+           D.img_made[IMG_TARGET], D.img_made[IMG_SUB], D.img_made[IMG_ROW], D.img_made[IMG_VOL], D.img_made[IMG_S8], D.img_made[IMG_TEX], g_spare_bytes >> 20);
     d1_log("[draw] descriptor tables: %lu pointers redirected to copies, %lu constant buffers copied out of command streams; %lu texture-region copies, %lu reinterpreted targets, %lu compute image copies, %lu stencil copies, %lu targets copied back to game memory (%lu times early: a draw read one); %lu full barriers left out", P.redirected, P.cb_snaps, D.region_copies, D.alias_copies, D.cs_copies, D.stencil_copies, D.writebacks, D.wb_early, D.sync_skips);
     d1_log("[draw] batches run because of: interrupt %lu, end of submission %lu, DMA copy %lu, other %lu, write clash %lu, unqueueable write %lu; "
            "pipeline barriers: %lu memory, %lu image; %lu target views with a texture's channel selects",
