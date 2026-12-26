@@ -240,6 +240,7 @@ Files in `D1H_FLAGS_DIR` (the scripts' own folder on the hosted server; `<home>/
 | `new-guardian-orbit.on` | an orbit set of a saved Guardian can also make a new one, who plays A Guardian Rises first; a mission1 set without a pick starts there too. `new-guardian-orbit-lab.on`: dev keys only |
 | `store-pick.on` | the store stays on in sets that play a picked activity (otherwise they run on the shared fixture Guardian, armed from sign-in) |
 | `pick-arm.off` | revert a store-off pick to the plain tutorial profile |
+| `mission-gear.off` | a store-off pick's shared Guardian wears the tutorial gear only, not a full set (#966) |
 | `items.on` | every set with a store also runs one hosted item manager (below); the relay is given `--items-port` (`up` passes it when the flag exists, `install-systemd` renders it into the relay unit when the flag exists at render time). Absent: nothing changes anywhere |
 | `chat.on` | the chat mod's server side in `together` and `test-together` (below). Absent: nothing changes |
 
@@ -414,7 +415,7 @@ no `d1set@` unit is an error, never a quiet fall back to plain processes.
 
 The hosted server's lab experiments are in `d1-set-run` behind flag files (all off without them, and dev keys only):
 `orbit-agr-steps.lab`, `store-pick-lab.on`, `store-activity-clear.on`, `lab-direct-pick.on`, `ah-frames-lab.on`,
-`pick-arm-extra.env` with `pick-arm-extra.testers`, the `*-lab.on` variants of `pick-orbit`, `mission-gear` and
+`pick-arm-extra.env` with `pick-arm-extra.testers`, the `*-lab.on` variants of `pick-orbit` and
 `new-guardian-orbit`, the `.recomplete-pending` and `.restore-activity164` marker files of a store, and the candidate
 `d1-activity-env.next` overlay. Two helper scripts they call are not in this folder yet, so those two experiments do
 nothing without them: `d1-store-new` (agr-steps) and `d1-recomplete-watch` (the pick-uncomplete experiment).
