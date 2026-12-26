@@ -160,8 +160,14 @@ describe("The Warmind's doors on the content export", { skip }, () => {
       assert.ok(Math.abs(done.t - used - 9) < 0.5, `1 when the scan is over, 9 s later (${done.t - used})`);
       assert.equal(cages.find((w) => w.key === (amp === amp1 ? cage1 : cage2)).t, done.t, "its cage opens with it");
     }
-    // The dome: the basement door and the console, and nothing else.
-    const writes = all.filter((w) => !w.key.startsWith(`${dry.bundle}:`));
+    // The Fallen tap goes to 1 as its objective goes up.
+    const dome = readBundlesFile(bundlesPathFor(WM, process.env)).bundles.find((b) => b.rows.some((r) => r.name === "o_basement_door01"));
+    const tap = `${dome.bundle}:${dome.rows.find((r) => r.name === "obj_placement_m2_o4b._object").typeIndex}`;
+    const taps = all.filter((w) => w.key === tap);
+    assert.deepEqual(taps.map((w) => w.position), [1]);
+    assert.ok(Math.abs(taps[0].t - when(logs, /obj_m2_o4b\._player_objective .*player objective incoming/)) < 2, "with its objective");
+    // The rest of the dome: the basement door and the console, and nothing else.
+    const writes = all.filter((w) => w.key !== tap && !w.key.startsWith(`${dry.bundle}:`));
     const door = logged(messages, /o_basement_door01 .*device position/);
     const console_ = logged(messages, /obj_placement_m2_o3a\._object .*device position/);
     assert.equal(door.length, 1, "the basement door is written once");
