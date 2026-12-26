@@ -224,11 +224,12 @@ export const setBlock = (draft, unit, block, lines) => change(draft, (d) => {
 });
 
 const indentOf = (line) => /^\s*/.exec(line)[0];
-const LIST = /\[((?:[^[\]]|\[[^[\]]*\])*)\]/g; // a list, whose entries may be indexed
+const LIST = /(?<![\w\])])\[((?:[^[\]]|\[[^[\]]*\])*)\]/g; // a list (not an index), whose entries may be indexed
 const entries = (inner) => inner.split(",").map((x) => x.trim()).filter(Boolean);
 
-// `name` no longer placed by line `i`: taken out of its list, or the line goes.
-export function removePlacement(lines, i, name) {
+// `placed` is what line `i` places (sandbox_mission's placements). `name` no longer placed by that line: taken out of its
+// list, or the line goes.
+export function removePlacement(lines, i, name, placed = []) {
   const out = [...lines];
   let listed = false;
   const without = out[i].replace(LIST, (whole, inner) => {
@@ -241,6 +242,8 @@ export function removePlacement(lines, i, name) {
   });
   if (listed) out[i] = without;
   else {
+    const others = placed.filter((x) => x !== name);
+    if (others.length) throw new Error(`this line also places ${others.join(", ")}, so ${name} cannot be taken out on its own`);
     // a block must keep a statement
     const prev = out.slice(0, i).findLast((l) => l.trim() && !l.trim().startsWith("#"));
     const next = out.slice(i + 1).find((l) => l.trim() && !l.trim().startsWith("#"));
@@ -251,11 +254,11 @@ export function removePlacement(lines, i, name) {
   return out;
 }
 
-// `name` placed where line `i` is: into that line's list of the same sort (single groups, or arrays of them), else as a
-// line of its own after it.
-export function addPlacement(lines, i, name, { array = false, verb = "place" } = {}, arrays = []) {
+// `name` placed where line `i` is: into the list of the same sort (single groups, or arrays of them) when that line places
+// from a list, else as a line of its own after it.
+export function addPlacement(lines, i, name, { array = false, verb = "place" } = {}, arrays = [], placed = []) {
   const out = [...lines];
-  const lists = verb === "place" ? [...out[i].matchAll(LIST)] : [];
+  const lists = verb === "place" && placed.length ? [...out[i].matchAll(LIST)] : [];
   const sort = (x) => arrays.includes(x);
   const target = lists.find((m) => entries(m[1]).length && sort(entries(m[1])[0]) === array) ?? (lists[array ? 1 : 0] && !entries(lists[array ? 1 : 0][1]).length ? lists[array ? 1 : 0] : undefined);
   if (target) {
@@ -264,8 +267,25 @@ export function addPlacement(lines, i, name, { array = false, verb = "place" } =
     return out;
   }
   if (array) throw new Error("a set of groups is added to a call that already places sets");
-  out.splice(i + 1, 0, `${indentOf(out[i])}${out[i].trimEnd().endsWith(":") ? "    " : ""}${name}.${verb}()`);
+  // after the whole statement line `i` is part of: brackets may hold it open over several lines
+  let depth = 0;
+  let start = 0;
+  let end = 0;
+  for (; end < out.length; end++) {
+    if (depth <= 0 && end <= i) start = end;
+    const code = out[end].replace(/"[^"]*"|'[^']*'/g, "").replace(/#.*$/, "");
+    depth += (code.match(/[([{]/g)?.length ?? 0) - (code.match(/[)\]}]/g)?.length ?? 0);
+    if (end >= i && depth <= 0) break;
+  }
+  out.splice(end + 1, 0, `${indentOf(out[start])}${/:\s*(#.*)?$/.test(out[end]) ? "    " : ""}${name}.${verb}()`);
   return out;
+}
+
+// From line `i` to line `j`; `places` is what each line places.
+export function movePlacement(lines, i, name, j, places, how, arrays) {
+  const without = removePlacement(lines, i, name, places[i]);
+  // taking a whole line out moves the ones below it up
+  return addPlacement(without, j - (j > i ? lines.length - without.length : 0), name, how, arrays, places[j]);
 }
 
 export const rename = (draft, id, title) => change(draft, (d) => {

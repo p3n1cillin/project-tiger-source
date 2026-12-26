@@ -95,6 +95,14 @@ test("what a run shows is listed with how sure it is and where it is", async () 
   assert.match(by.wipe.text, /dying once/);
 });
 
+test("scripts that do not compile are listed even when nothing can be simulated", async () => {
+  const api = { loadScriptFolder: () => ({ files: [] }) };
+  const open = async () => ({ standIn: true, compileErrors: ["a.es:1: expression expected"], close() {} });
+  const out = await checkWorld({ world: "strike_vampire", scripts: join(SCRIPTS, "strike_vampire"), api, open });
+  assert.ok(out.problems.some((p) => p.kind === "compile"));
+  assert.match(out.skipped[0], /no content export/);
+});
+
 const LOG = (seconds, text) => `2026-01-01T00:${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}.000000Z  INFO x: ${text}`;
 
 test("a log is read back into steps, groups and the longest quiet", () => {

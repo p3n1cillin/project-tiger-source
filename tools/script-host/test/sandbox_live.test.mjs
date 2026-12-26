@@ -113,6 +113,17 @@ describe("the state file", { skip }, () => {
       now += 100;
       live.flush();
       assert.equal(readdirSync(dir).length, 1);
+      // refused for good: said, once
+      const said = [];
+      live.say = (line) => said.push(line);
+      busy = true;
+      for (let i = 0; i < 40; i++) {
+        now += 600;
+        live.squads.set(`x${i}`, { key: `x${i}`, name: "x", alive: 1 });
+        live.flush();
+      }
+      assert.equal(said.length, 1);
+      assert.match(said[0], /EPERM/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

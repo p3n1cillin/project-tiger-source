@@ -14,6 +14,7 @@ import { listRows, OBJECTIVE_STATES, rowKey } from "./sandbox_client.mjs";
 const EVERY = 500; // ms
 // Windows refuses these while somebody has the file open: the next round does it.
 const BUSY = new Set(["EPERM", "EBUSY", "EACCES"]);
+const TRIES = 20; // failures in a row before it is said
 const ACTIVITIES = new URL("../../../ps4/fixtures/56578/scripts/activities.txt", import.meta.url);
 
 // The activity's index, where the server's table has exactly one for this name (the host does not say which it runs).
@@ -30,6 +31,7 @@ function indexOf(name) {
 export class LiveState {
   constructor(dir, session, name, say, now = Date.now, rename = renameSync) {
     this.rename = rename;
+    this.busy = 0;
     this.session = session;
     this.say = say;
     this.now = now;
@@ -155,6 +157,7 @@ export class LiveState {
         writeFileSync(tmp, JSON.stringify({ v: 1, t: at, ...state }));
         try {
           this.rename(tmp, this.path);
+          this.busy = 0;
         } catch (error) {
           rmSync(tmp, { force: true });
           throw error;
@@ -173,7 +176,8 @@ export class LiveState {
     try {
       run();
     } catch (error) {
-      if (BUSY.has(error.code)) return;
+      // a reader has it open for a moment; a folder that stays refused is said
+      if (BUSY.has(error.code) && ++this.busy < TRIES) return;
       if (!this.failed) this.say(`D1_SCRIPTS_STATE: the state file could not be written (${error.code ?? error.message}); this is said once`);
       this.failed = true;
     }

@@ -250,6 +250,8 @@ function thread(key) {
   const e = editor.mission.encounters[key];
   const arrays = Object.entries(e.known).filter(([, x]) => x.array).map(([n]) => n);
   const what = (name) => e.known[name.replace(/\[.*$/, "")];
+  // an entry like sq_x[0] is one group of a set, not the set
+  const how = (name) => ({ array: what(name).array && !name.includes("["), verb: what(name).kind === "object" ? "create" : "place" });
   const groups = Object.keys(e.known).map((n) => [n, `${e.known[n].kind === "object" ? "object" : "group"} ${n}`]);
   const list = el("ol", { className: "thread" }, ...e.lines.map((text, i) => {
     const row = el("li", {}, el("code", { textContent: text.trim() }));
@@ -258,16 +260,11 @@ function thread(key) {
     for (const name of e.places[i]) {
       const to = e.lines.map((l, j) => [String(j), `after: ${l.trim().slice(0, 60)}`]).filter(([j]) => Number(j) !== i && e.places[j].length);
       bar.append(el("span", { textContent: name }),
-        button("x", () => editBlock(e, (lines) => ops.removePlacement(lines, i, name)), { ariaLabel: `Stop placing ${name}` }),
-        select([["", "move to..."], ...to], "", (j) => j && editBlock(e, (lines) => {
-          // taking a whole line out moves the ones below it up
-          const without = ops.removePlacement(lines, i, name);
-          const at = Number(j) - (Number(j) > i ? lines.length - without.length : 0);
-          return ops.addPlacement(without, at, name, { array: what(name).array && name === name.replace(/\[.*$/, ""), verb: what(name).kind === "object" ? "create" : "place" }, arrays);
-        }), `Move ${name}`));
+        button("x", () => editBlock(e, (lines) => ops.removePlacement(lines, i, name, e.places[i])), { ariaLabel: `Stop placing ${name}` }),
+        select([["", "move to..."], ...to], "", (j) => j && editBlock(e, (lines) => ops.movePlacement(lines, i, name, Number(j), e.places, how(name), arrays)), `Move ${name}`));
     }
     bar.append(select([["", "+ place here..."], ...groups], "", (name) => name && editBlock(e, (lines) =>
-      ops.addPlacement(lines, i, name, { array: what(name).array, verb: what(name).kind === "object" ? "create" : "place" }, arrays)), `Place something at line ${i + 1}`));
+      ops.addPlacement(lines, i, name, how(name), arrays, e.places[i])), `Place something at line ${i + 1}`));
     row.append(bar);
     return row;
   }));

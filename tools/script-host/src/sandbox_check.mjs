@@ -198,6 +198,8 @@ export async function checkWorld({ world, scripts, api, open, limit = 1800, wipe
 
   const skipped = [];
   const client = await open({ world, scripts, maps, auto: true });
+  // before anything can return: scripts that do not compile are a problem with or without content
+  for (const error of client.compileErrors ?? []) add({ kind: "compile", sure: "certain", text: String(error).slice(0, 300) });
   if (client.standIn) {
     client.close();
     return { world, map: false, problems, skipped: ["no content export (D1_BUNDLES_DIR): only the script text was checked"] };
@@ -208,7 +210,6 @@ export async function checkWorld({ world, scripts, api, open, limit = 1800, wipe
   let outcome;
   try {
     outcome = client.run(limit);
-    for (const error of client.compileErrors ?? []) add({ kind: "compile", sure: "certain", text: String(error).slice(0, 300) });
     if (outcome === "limit") {
       add({ kind: "unfinished", sure: "maybe", step: client.stepName(), ...lines.find([new RegExp(`\\b${escape(client.stepName())}\\b`)], client.stepName()),
         text: `the mission had not ended after ${limit} s of simulation (at ${client.stepName()})` });

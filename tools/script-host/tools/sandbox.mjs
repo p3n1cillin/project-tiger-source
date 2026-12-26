@@ -356,7 +356,8 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
   // The command line's check, in processes of their own so the page stays answering: only what the draft brought.
   async function checkDraft(name) {
     const draft = loadDraft(data, name);
-    const build = join(draftDir(data, draft.name), "build");
+    // its own folder: "build" is what the page is playing
+    const build = join(draftDir(data, draft.name), "check");
     compile(draft, worldDir(draft.world), build);
     const run = (more) => new Promise((done, fail) => {
       execFile(process.execPath, [CLI, "check", "--world", draft.world, "--maps", maps, "--json", ...more], { maxBuffer: 1 << 26, timeout: 10 * 60 * 1000 }, (error, out, err) => {
