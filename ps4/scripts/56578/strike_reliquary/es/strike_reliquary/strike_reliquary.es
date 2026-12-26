@@ -50,10 +50,8 @@ strike_reliquary_mission4 access_minda_phase
 strike_reliquary_mission5 fodder_crypt_phase
 strike_reliquary_mission6 kill_crypt_phase
 strike_reliquary_mission7 cleanup_crypt_phase
-encounter_handle enc_crypt_reliquary
 
 @startup()
 script ss_strike_reliquary():
-    enc_crypt_reliquary.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

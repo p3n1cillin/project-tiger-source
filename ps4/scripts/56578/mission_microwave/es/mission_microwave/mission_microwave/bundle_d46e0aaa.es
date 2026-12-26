@@ -154,6 +154,7 @@ def begin_a():
     sc_a.wake()
 
 script sc_a():
+    taken_fx_object.snap_device_position(0.9)
     taken_fx_object.create()
     encounter_a_trigger.reset()
     sleep_until(encounter_a_trigger.is_triggered())

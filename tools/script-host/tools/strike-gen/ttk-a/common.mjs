@@ -1,5 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { flagDecls, flagStartup } from "../player_flags.mjs";
 import { bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "../carry.mjs";
 import { fnv1 } from "../h.mjs";
 import { clearMarkers, mark } from "../markers.mjs";
@@ -163,10 +164,10 @@ ${phases.map(([row, region]) => `@phase("${row}", ${rg(region)})`).join("\n")}
 
 ${phases.map(([row], i) => `${W}_mission${i + 1} ${row}`).join("\n")}
 
-@startup()
+${flagDecls(W)}@startup()
 script ss_${W}():
     print("script startup")
-    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+${flagStartup(W)}    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 `;
   write(`${dir}/${W}.es`, body);
 }

@@ -24,12 +24,13 @@ script complete():
     c_lifetime_script_utilities.get_lifetime_sensor().end_game(30)  # the #506 scripts' usage (e.g. cosmo_portal_2), unverified
 
 script main():
-    bundle_866b68df.open_recorded_6()
+    bundle_866b68df.make_recorded_6()
     sp_objective_monitor.announce()
     bundle_866b68df.arm_console()
     sleep_until_timeout(bundle_866b68df.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
     bundle_866b68df.disarm_console()
     sp_objective_monitor.finish()
+    bundle_866b68df.open_recorded_6()
     sleep(15)  # the reference's 4 s, 1 s and 10 s waits after it
     set_activity_complete()
 

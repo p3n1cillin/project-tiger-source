@@ -81,6 +81,8 @@ async function orders(world) {
   });
   const recorded = recordedRows(world, bundles);
   let phase;
+  // a Vex conflux is no door: it is made at its recorded position (recorded_area.mjs CREATE_POSITIONS)
+  for (const b of bundles.bundles) for (const r of b.rows) if (/^o_vex_(network_block|block_network)_a$/.test(r.name)) recorded.add(`${b.bundle >>> 0}:${r.typeIndex}`);
   const seen = [];
   const take = (out) => {
     for (const m of out) {

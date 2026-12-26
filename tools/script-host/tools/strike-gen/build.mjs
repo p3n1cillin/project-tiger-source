@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
 import { clearMarkers, mark } from "./markers.mjs";
+import { flagDecls, flagStartup } from "./player_flags.mjs";
 import { AT_REST } from "./recorded_data.mjs";
 import { CARRY_CLASS, Enc, HDR, HELPERS, armedHelpers, withKit, OUT, Phase, Rows, World, classKey, classSuffix, comment, objectiveClass, write } from "./lib.mjs";
 
@@ -35,6 +36,7 @@ export function build(spec) {
   const listed = new Set(spec.phases.flatMap((p) => p.encs ?? []));
   const doorsOf = new Set(); // bundles whose script has open_doors()
   const opened = new Set();
+  const deletes = new Set(); // of those, the encounters that also delete a door
   const lateOf = new Set(); // of those, the encounters whose spec says lateDoors: the phase script opens them itself
 
   // encounters first (their decls are registered while their text is built): every text is built before any is written, because the
@@ -77,6 +79,7 @@ export function build(spec) {
       const doors = enc.doors(e.doors).filter((n) => !new RegExp(`\\b${n}(\\[[^\\]]*\\])?\\.(create|set_device_position)\\(`).test(body));
       if (doors.length) {
         doorsOf.add(e.bundle);
+        if (/o_gate\w*\.delete_object\(|o_\w*door\w*\.delete_object\(/.test(body)) deletes.add(e.bundle);
         const lines = doors.map((n) => (enc.rows.arrays.has(n)
           ? `    for door in ${n}:\n        door.create()\n        door.set_device_position(1)`
           : [`    ${n}.create()`, ...(AT_REST[`${spec.world}/${e.bundle}`]?.split(" ").includes(n) ? [] : [`    ${n}.set_device_position(1)`])].join("\n")));
@@ -151,7 +154,13 @@ export function build(spec) {
     // the first phase that lists an encounter with doors opens them, right after the phase's first announce()
     let pbody = p.body.trim();
     for (const en of p.encs ?? []) {
-      if (!doorsOf.has(en) || opened.has(en)) continue;
+      if (!doorsOf.has(en)) continue;
+      if (opened.has(en)) {
+        // a hard wipe builds the encounter again and drops the doors an earlier phase opened: a zone phase opens them again
+        // not where the encounter takes a door away again: opening them once more would put it back
+        if (p.hardWipe && !lateOf.has(en) && !deletes.has(en)) pbody = `${en}.open_doors()  # opened in an earlier phase: again after a hard wipe\n${pbody}`;
+        continue;
+      }
       opened.add(en);
       const ls = pbody.split("\n");
       let at = ls.findIndex((l) => /\.announce\(\)/.test(l));
@@ -195,10 +204,10 @@ ${spec.phases.map((p) => `@phase("${p.name}", ${rg(p.region)})`).join("\n")}
 
 ${spec.phases.map((p, i) => `${spec.world}_mission${i + 1} ${p.name}`).join("\n")}
 
-${spec.rootDoors ? `# doors of the activity's own bundle that no phase holds (stand-in: opened at the start, never shut)\n${spec.rootDoors.map((d) => `object ${d}`).join("\n")}\n\n` : ""}@startup()
+${spec.rootDoors ? `# doors of the activity's own bundle that no phase holds (stand-in: opened at the start, never shut)\n${spec.rootDoors.map((d) => `object ${d}`).join("\n")}\n\n` : ""}${flagDecls(spec.world)}@startup()
 script ss_${spec.world}():
     print("script startup")
-${(spec.rootDoors ?? []).map((d) => `    ${d}.create()\n    ${d}.set_device_position(1)\n`).join("")}    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+${flagStartup(spec.world)}${(spec.rootDoors ?? []).map((d) => `    ${d}.create()\n    ${d}.set_device_position(1)\n`).join("")}    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 `;
   write(path.join(root, `${spec.world}.es`), rootText);
   return stats;

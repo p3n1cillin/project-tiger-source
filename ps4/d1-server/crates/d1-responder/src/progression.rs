@@ -50,6 +50,8 @@ pub mod layout {
 /// not a reward rule.
 pub const COMPLETION_PROGRESSIONS: [u16; 5] = [117, 118, 124, 249, 250];
 pub const CHARACTER_LEVEL: &str = "character_level";
+/// Its runtime index, the key of its entry in a profile.
+pub const CHARACTER_LEVEL_INDEX: u16 = 117;
 pub const CHARACTER_PRESTIGE: &str = "character_prestige";
 
 const BUILTIN_CURVES: &str = include_str!("../../../../fixtures/56578/progression/progression-curves.tsv");
@@ -507,6 +509,13 @@ pub fn start_activity(obj: &mut [u8], activity: u16) -> anyhow::Result<String> {
     obj[layout::ACTIVITY_COMPLETED] = 0;
     ensure_progressions(obj, &COMPLETION_PROGRESSIONS)?;
     Ok(format!("activity {activity} started"))
+}
+
+/// The level a profile object says. None with no level entry: that is not a level.
+pub fn character_level(obj: &[u8]) -> Option<u32> {
+    check(obj).ok()?;
+    let xp = progressions(obj).get(&CHARACTER_LEVEL_INDEX)?.0;
+    Some(Curves::load().by_name(CHARACTER_LEVEL)?.level(xp.into()))
 }
 
 /// XP into the profile through the curves (character_level, then character_prestige).

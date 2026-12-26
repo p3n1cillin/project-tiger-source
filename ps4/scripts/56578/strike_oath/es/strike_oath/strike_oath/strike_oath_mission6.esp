@@ -27,6 +27,6 @@ script main():
     show(pobj_gotoboss)
     pobj_gotoboss.nav_point_activate(nav_bossroom)  # waypoint: by analogy (ours)
     pt_bossdoor.reset()
-    sleep_until(pt_bossdoor.is_triggered())
+    sleep_until_timeout(pt_bossdoor.is_triggered(), 180)  # ours: the waypoint is outside this volume
     pobj_gotoboss.nav_point_clear()  # waypoint: by analogy (ours)
     done(pobj_gotoboss)

@@ -42,6 +42,7 @@ def user_import():
     pf_obj_strength_interact_place.bind_listener("0x9D0AD7E7")
 
 script main():
+    enc_strength_m3.open_doors()  # opened in an earlier phase: again after a hard wipe
     pf_obj_strength_interact.announce()
     pf_obj_strength_interact_place.arm()
     enc_strength_m3.begin_interact()

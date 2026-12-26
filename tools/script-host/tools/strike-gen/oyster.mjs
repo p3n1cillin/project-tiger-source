@@ -61,7 +61,7 @@ ${MT}.begin_guard()
 sleep_until(${MT}.throne_cleared())
 ${MT}.open_teleporter()
 sleep_until(${MT}.guard_cleared())
-sleep_until(ketch_trigger_volume_objective.reached())
+sleep_until_timeout(ketch_trigger_volume_objective.reached(), 180)  # ours: the waypoint is outside this volume
 ketch_trigger_volume_objective.finish()
 ${MT}.begin_boss()
 sleep_until(${MT}.boss_cleared())`,

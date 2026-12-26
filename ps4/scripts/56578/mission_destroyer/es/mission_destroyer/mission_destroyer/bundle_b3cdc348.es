@@ -474,39 +474,54 @@ script sc_kraken():
     bubbling_tar.create()
     place_squads([kraken_squad], [])
     place_squads([swarm_s01_squad], [])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([swarm_s02_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s03_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s04_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s05_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s06_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s07_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s08_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s09_squad])
+    place_group([swarm_s10_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s11_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s12_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s13_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s14_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s15_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s16_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([swarm_s17_squad])
+    place_group([swarm_s18_squad])
     sleep_until(squads_dead([swarm_s01_squad], []))
     sleep_until(squads_dead([swarm_s02_squad], []))
-    place_squads([swarm_s03_squad], [])
-    place_group([swarm_s04_squad])
     sleep_until(squads_dead([swarm_s03_squad], []))
     sleep_until(squads_dead([swarm_s04_squad], []))
-    place_squads([swarm_s05_squad], [])
-    place_group([swarm_s06_squad])
     sleep_until(squads_dead([swarm_s05_squad], []))
     sleep_until(squads_dead([swarm_s06_squad], []))
-    place_squads([swarm_s07_squad], [])
-    place_group([swarm_s08_squad])
     sleep_until(squads_dead([swarm_s07_squad], []))
     sleep_until(squads_dead([swarm_s08_squad], []))
-    place_squads([swarm_s09_squad], [])
-    place_group([swarm_s10_squad])
     sleep_until(squads_dead([swarm_s09_squad], []))
     sleep_until(squads_dead([swarm_s10_squad], []))
-    place_squads([swarm_s11_squad], [])
-    place_group([swarm_s12_squad])
     sleep_until(squads_dead([swarm_s11_squad], []))
     sleep_until(squads_dead([swarm_s12_squad], []))
-    place_squads([swarm_s13_squad], [])
-    place_group([swarm_s14_squad])
     sleep_until(squads_dead([swarm_s13_squad], []))
     sleep_until(squads_dead([swarm_s14_squad], []))
-    place_squads([swarm_s15_squad], [])
-    place_group([swarm_s16_squad])
     sleep_until(squads_dead([swarm_s15_squad], []))
     sleep_until(squads_dead([swarm_s16_squad], []))
-    place_squads([swarm_s17_squad], [])
-    place_group([swarm_s18_squad])
     sleep_until(squads_dead([swarm_s17_squad], []))
     sleep_until(squads_dead([swarm_s18_squad], []))
     place_squads([swarm_s19_squad], [])

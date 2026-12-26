@@ -28,7 +28,7 @@ FAKE_MAKE = r"""make() {
     printf '#!/bin/sh\n' > "$2/d1native"; chmod +x "$2/d1native"
 }
 """
-HELPERS = "".join(_func(SH, n) + "\n}\n" for n in ("native_build", "native_build_stop", "native_prepare")) + "\n".join(
+HELPERS = "".join(_func(SH, n) + "\n}\n" for n in ("can_load", "native_libs", "native_ready", "native_build", "native_build_stop", "native_prepare")) + "\n".join(
     line for line in SH.splitlines() if re.match(r"(is_native_emu|native_files|native_wanted)\(\)", line)) + "\n"
 SAY = 'say() { printf "%s\\n" "$*"; }\ndie() { printf "d1-linux: %s\\n" "$*" >&2; exit 1; }\n'
 
@@ -38,7 +38,7 @@ def script(path, text="#!/bin/sh\n"):
     path.chmod(0o755)
 
 
-def prepare(built=False, folder=True, missing="", fail=False, emu_bin="", switch="1"):
+def prepare(built=False, folder=True, missing="", fail=False, emu_bin="", switch="1", marker="", lost="", absent=""):
     """(exit code, stdout, stderr, D1_EMU_BIN, D1_FPS60, the make lines) of cmd_hosted's native step for a source folder like these."""
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
@@ -51,11 +51,17 @@ def prepare(built=False, folder=True, missing="", fail=False, emu_bin="", switch
             script(nd / "d1native-emu.sh")
         if built:
             script(nd / "d1native")
+        if marker:          # a release: RELEASE.txt and the ready-built d1native's marker
+            (t / "src" / "RELEASE.txt").write_text(f"Project Tiger tester release 0.0.0\n\nSource commit (project-tiger-source): {'a' * 40}\n",
+                                                   newline="\n")
+            (nd / "d1native.release").write_text(marker + "\n", newline="\n")
         if os.name == "nt":
             missing += " flock"          # Git Bash has none; the start goes on without the lock
         code = (f'set -euo pipefail\nT="{root}"\nFAIL="{"1" if fail else ""}"\n{SAY}has_cmd() {{ [[ " {missing} " != *" $1 "* ]]; }}\n'
                 f'D1_SRC="$T/src"\nD1_DATA="$T/data"\nD1_EMU_BIN="{emu_bin}"\nD1_FPS60=""\nD1_LAUNCHER_NATIVE="{switch}"\n'
-                + FAKE_MAKE + HELPERS + "! native_wanted || native_prepare\nprintf '%s|%s\\n' \"$D1_EMU_BIN\" \"$D1_FPS60\" > \"$T/result.txt\"\n")
+                + f'ldd() {{ printf "%s\\n" "libc.so.6 => /lib/libc.so.6" "{lost}"; }}\n'
+                + FAKE_MAKE + HELPERS
+                + f'can_load() {{ [[ " {absent} " != *" $1 "* ]]; }}\n' + "! native_wanted || native_prepare\nprintf '%s|%s\\n' \"$D1_EMU_BIN\" \"$D1_FPS60\" > \"$T/result.txt\"\n")
         r = subprocess.run([BASH, "-c", code], capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
         out, log = t / "result.txt", t / "make.log"
         res = out.read_text().strip().split("|") if out.exists() else ["", ""]
@@ -83,7 +89,46 @@ class NativePrepare(unittest.TestCase):
         self.assertIn("vulkan/vulkan.h", err)
         self.assertIn("building d1native failed", err)
         self.assertIn("vulkan-loader-devel", err)
+        self.assertIn("ctype.h", err)
+        self.assertIn("turn off Run without the emulator in Settings", err)
         self.assertEqual((emu, fps), ("", ""))
+
+    def test_a_release_starts_its_ready_built_d1native_without_make(self):
+        for missing in ("", "gcc make python3"):
+            rc, out, err, emu, fps, makes = prepare(built=True, marker="a" * 40, missing=missing)
+            self.assertEqual((rc, emu, fps, makes), (0, "<T>/src/native/d1native-emu.sh", "1", []), err)
+            self.assertIn("ready-built", out)
+
+    def test_a_ready_built_d1native_that_cannot_start_names_what_is_missing(self):
+        rc, _out, err, emu, _fps, makes = prepare(built=True, marker="a" * 40, lost="libfoo.so.1 => not found")
+        self.assertEqual((rc, emu, makes), (1, "", []))
+        self.assertIn("ready-built d1native cannot start", err)
+        self.assertIn("libfoo.so.1 => not found", err)
+        self.assertNotIn("libc.so.6", err)
+
+    def test_a_missing_dlopened_library_stops_the_start_and_is_named(self):
+        for ready in ("a" * 40, ""):
+            rc, _out, err, emu, _fps, makes = prepare(built=True, marker=ready, absent="libSDL3.so.0 libssl.so.3")
+            self.assertEqual((rc, emu, makes), (1, "", []))
+            self.assertIn("libSDL3.so.0: SDL3", err)
+            self.assertIn("libssl.so.3: OpenSSL 3", err)
+            self.assertNotIn("libvulkan", err)
+
+    @unittest.skipIf(os.name == "nt", "the Linux loader")
+    def test_the_loader_is_asked_for_a_library(self):
+        code = _func(SH, "can_load") + "\n}\ncan_load libd1nothere.so.9 libc.so.6 && ! can_load libd1nothere.so.9 && echo ok\n"
+        r = subprocess.run([BASH, "-c", code], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.stdout, "ok\n", r.stderr)
+
+    def test_the_names_checked_are_the_ones_d1native_opens(self):
+        src = "".join((ROOT / "native" / "src" / f).read_text(encoding="utf-8") for f in ("input.c", "vk.c", "hle_net.c"))
+        for name in re.findall(r"can_load (lib\S+) (lib\S+) \|\|", SH):
+            for so in name:
+                self.assertIn(f'"{so}"', src)
+
+    def test_a_ready_built_d1native_of_another_commit_is_built_from_the_source(self):
+        rc, _out, err, _emu, _fps, makes = prepare(built=True, marker="b" * 40)
+        self.assertEqual((rc, len(makes)), (0, 1), err)
 
     def test_no_native_files_plays_with_the_emulator_and_says_so(self):
         # a release zip on the linux.env of a source checkout: Settings does not show the switch there

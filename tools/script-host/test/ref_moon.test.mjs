@@ -136,15 +136,17 @@ describe("The Dark Beyond's script text", () => {
     inOrder(a, ['field(sq_interior_back, "0x437C398D")', 'field(sq_interior_melee, "0x89055BCC")', 'ship_in(sq_dropship_west__pilot, cps_dropship_west_enter, "enter_45", 1, true)', "pt_drop_exit.reset()", 'field(sq_interior_front, "0x437C398D")', "sleep(2)", 'sq_drop_initial.set_task("0x81B1F773")', "drop_from(sq_dropship_west__pilot, sq_drop_initial)", "sleep(5)", 'ship_out(sq_dropship_west__pilot, cps_dropship_west_exit, "0x63C56F3B", true)'], a.indexOf("script false_start"));
     inOrder(a, [
       "sleep(1)", "seq_accel_audio_true_start.start()", "sleep(5)", 'ship_in(sq_dropship_east__pilot, cps_dropship_east_1_enter, "enter_25", 2, true)', "sleep(8)", 'sq_drop_a.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_a)", "drop_from(sq_dropship_east__pilot, sq_drop_c)", "sleep(5)", 'ship_out(sq_dropship_east__pilot, cps_dropship_east_1_exit, "exit_90", true)',
-      "sleep(15)", 'ship_in(sq_dropship_east__pilot, cps_dropship_east_2_enter, "enter_45_stop", 0, true)', "sleep_until(pt_accel_exit.is_triggered())", 'sq_drop_d.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_d)", "sleep(5)", 'ship_out(sq_dropship_east__pilot, cps_dropship_east_2_exit, "0x63C56F3B", true)',
+      "sleep(15)", 'ship_in(sq_dropship_east__pilot, cps_dropship_east_2_enter, "enter_45_stop", 0, true)', "walked_or_cleared(pt_accel_exit, [", 'sq_drop_d.set_task("0x6D32C3A5")', "drop_from(sq_dropship_east__pilot, sq_drop_d)", "sleep(5)", 'ship_out(sq_dropship_east__pilot, cps_dropship_east_2_exit, "0x63C56F3B", true)',
     ], a.indexOf("script true_start"));
     assert.ok(!/sleep_until_timeout\(.*(?:alive_count|is_triggered)/.test(a.slice(a.indexOf("script false_start"))), "no wait of the reference's is capped");
     for (const sq of ["north_dome", "north_ridge", "east_left", "east_right", "pike", "pike_a", "pike_b"]) assert.match(a, new RegExp(`sq_${sq}\\.set_task\\("0x[0-9A-F]{8}"\\)\\s+sq_${sq}\\.place\\(\\)`), `sq_${sq} is placed on its task`);
     inOrder(a, ['"0xA66A1E64"', "sleep(9)", '"0xAA129FDF"', '"0xF27BDC30"', '"0x095E0E9E"', '"0x407B9797"', '"0xCFC8F72A"', 'sq_pike_a.set_task("0x02BB4AA3")'], a.indexOf("script patrol_handover"));
   });
-  it("the gate's locks are deleted before its squads go in, and the court's groups come in on their tasks", () => {
+  it("the gate's locks are deleted before the film, and the gate's and court's groups come in on their tasks", () => {
     const l = text(M1, LT);
-    inOrder(l, ["o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()", "sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script open_gate"));
+    inOrder(l, ["def unlock_gate", "o_gate_lock01.delete_object()", "o_gate_lock02.delete_object()", "o_gate_lock03.delete_object()"]);
+    inOrder(l, ["sleep(2)", 'sq_gate_knights.set_task("0x08537110")', 'sq_gate_thrall_intro.set_task("0xEC99A71D")', "sleep(2)", 'sq_gate_thrall_intro.set_task("0xA422EB12")'], l.indexOf("script open_gate"));
+    assert.ok(!/o_gate_lock0\d\.delete_object/.test(l.slice(l.indexOf("def begin_gate"))), "the locks are gone before the gate's step");
     assert.ok(!/o_gate_lock0\d\.create\(\)/.test(l.slice(l.indexOf("def begin_gate"))), "no lock is created by the gate");
     for (const [sq, task] of [["sq_court_low_a", "0x229BBEA8"], ["sq_court_high_a", "0x9F6DB313"], ["sq_court_high_a_b", "0x9F6DB313"], ["sq_court_high_b", "0x5DC1A5B7"]]) assert.ok(l.includes(`${sq}.set_task("${task}")`), `${sq} on ${task}`);
     for (const sq of ["sq_court_low_a", "sq_court_high_a", "sq_court_high_a_b", "sq_gate_thrall_a", "sq_gate_thrall_c", "sq_gate_thrall_d"]) assert.ok(new RegExp(`^\\s+${sq}\\.place\\(\\)\\s*$`, "m").test(l) && l.includes(`${sq}.set_task("0x`), `${sq} is placed on a task`);
@@ -161,7 +163,7 @@ describe("The Dark Beyond's script text", () => {
 });
 
 describe("The Dark Beyond on the content export", { skip }, () => {
-  it("the gate opens after the cinematic and the door phase's waits follow the reference", async () => {
+  it("the locks go and the gate opens before the cinematic, and the door phase's waits follow the reference", async () => {
     const logs = await replay(M1, 2500);
     const at = (re) => {
       const l = logs.find((x) => re.test(x.text));
@@ -172,10 +174,71 @@ describe("The Dark Beyond on the content export", { skip }, () => {
     const m7 = at(/mission act_moon_m1_launchtubes_mission7 starting/);
     assert.ok(m7 >= m6, "the door phase follows the cinematic phase");
     const locks = at(/^lua o_gate_lock01 t4#\d+ object absent .*delete_object/);
-    assert.ok(locks >= m7 && locks < m7 + 1, "the locks go as the door phase starts");
-    near(at(/^lua sq_gate_knights:set_task\(0x08537110\)/), locks + 2, "the Knights go in 2 s after the locks");
+    assert.ok(locks < at(/mission act_moon_m1_launchtubes_mission6 starting/), "the locks go before the cinematic phase");
+    const gate = at(/o_gate_intro.*device position 1/);
+    assert.ok(Math.abs(gate - locks) < 0.5, "the gate opens with the locks");
+    near(at(/^lua sq_gate_knights:set_task\(0x08537110\)/), m7 + 2, "the Knights go in 2 s into the door phase");
     near(at(/door_so t30#\d+ trigger group activate/), m7 + 4, "the trigger group comes on 4 s in");
     near(at(/^lua sq_drop_initial:set_task\(0x81B1F773\)/) - at(/^lua sq_interior_front:set_task\(0x437C398D\)/), 2, "the first drop is 2 s after the front Fallen");
+  });
+});
+
+// #1826: a player who stays with the Ghost never crosses the hall's exit volumes.
+describe("The Dark Beyond's defence of the Ghost", { skip }, () => {
+  async function defence() {
+    const bs = await loadBullshcript();
+    const bundles = readBundlesFile(bundlesPathFor(M1, process.env));
+    const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, join(SCRIPTS, M1)), bundles);
+    const row = (name) => bundles.bundles.flatMap((b) => b.rows.map((x) => ({ ...x, bundle: b.bundle }))).find((x) => x.name === name);
+    const session = await ActivitySession.create({
+      activity: M1, assist: { kinds: new Set(["interactable", "cinematic", "ready"]), seconds: 5 }, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 1, scripts,
+    });
+    const logs = [];
+    const phases = [];
+    const send = (msg) => {
+      for (const m of session.handle(msg)) {
+        if (m.type === "log") logs.push(m.text);
+        if (m.type === "phase") phases.push(m.name);
+      }
+    };
+    const item = (name) => ({ bundle: row(name).bundle, type_index: row(name).typeIndex });
+    const run = (seconds) => { for (let i = 0; i < seconds * session.tickHz; i++) send({ type: "tick", now: session.ticks + 1 }); };
+    const kill = (...names) => {
+      for (const n of names) send({ type: "squad_alive", ...item(n), count: 2 });
+      run(2);
+      for (const n of names) send({ type: "squad_alive", ...item(n), count: 0 });
+    };
+    const dropped = (sq) => logs.some((l) => l.startsWith(`lua ${sq}:set_task(`));
+    send({ type: "start" });
+    send({ type: "player_spawned", key: "0" });
+    run(5);
+    for (const t of ["pt_accel_obj", "pt_accel_enter"]) { send({ type: "trigger", ...item(t) }); run(5); }
+    run(40);
+    return { send, item, run, kill, dropped, phases };
+  }
+
+  it("sends every group to a player who never leaves the hall, and ends when they are dead", async () => {
+    const { run, kill, dropped, phases } = await defence();
+    run(60);
+    assert.ok(!dropped("sq_drop_initial"), "nothing hurries a player who is still fighting");
+    kill("sq_interior_back", "sq_interior_melee");
+    run(25);
+    assert.ok(dropped("sq_drop_initial"), "the first drop");
+    kill("sq_interior_front", "sq_drop_initial");
+    run(25);
+    kill("sq_drop_a", "sq_drop_c");
+    run(60);
+    assert.ok(dropped("sq_drop_d"), "the last drop");
+    kill("sq_drop_c", "sq_drop_d");
+    run(30);
+    assert.ok(phases.includes("phase_moonbase"), `${phases}`);
+  });
+
+  it("still sends them at once to a player who walks out", async () => {
+    const { send, item, run, dropped } = await defence();
+    send({ type: "trigger", ...item("pt_drop_exit") });
+    run(4);
+    assert.ok(dropped("sq_drop_initial"));
   });
 });
 

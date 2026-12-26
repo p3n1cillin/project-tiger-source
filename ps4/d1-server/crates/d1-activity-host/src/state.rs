@@ -704,8 +704,11 @@ pub struct ActivityInstance {
     /// prerequisites are unmet - the `activity_failed_to_load_missing_dlc` of runs
     /// `20260809-054417` and `20260809-075545`, in one field.
     activity_index: u16,
-    /// The Discord status generation this instance announced (`discord_status::announce_activity`).
-    presence_gen: Option<u64>,
+    /// The activity this connection shows in Discord (`discord_status::announce`); dropped when it
+    /// leaves or closes.
+    presence: Option<crate::discord_status::Announced>,
+    /// The connection's far end (`note_presence`), kept for the next join's status.
+    presence_peer: String,
     /// ⭐⭐ The activity checksum published at `global_activity_state+0x5C`. `0` reproduces every
     /// run to date and is rejected by `FUN_00299100` with `Activity checksum mismatch!`.
     activity_checksum: u32,
@@ -882,6 +885,12 @@ pub struct ActivityInstance {
     held_step: Option<usize>,
     /// Re-publish `replicate_membership` on the next poll (a teleport state changed).
     membership_dirty: bool,
+    /// The wipe's world restart the last membership carried.
+    restart_sent: Option<crate::script_bridge::WorldRestart>,
+    /// The client's last [`ReplicateMembership::CLIENT_TELEPORT_STATE`].
+    teleport_state: u8,
+    /// The client's answer to the last slice-set request ([`ReplicateMembership::MEMBER_REQUEST_TOKEN`]).
+    request_token: u8,
     /// ⭐ The membership update number at image `+0x00` (the client's `MEM-%d`). The client's
     /// slice-set transition manager (56578 `0x778D60`) re-reads the PAH-tabulated region record
     /// only when this differs from the last one it processed (`sstm+0x3B0`), so every changed
@@ -948,7 +957,7 @@ pub struct ActivityInstance {
     in_world: bool,
     /// the list ([`Self::frames_installed`]) sent since it did, and how often,
     list_sends: (u64, u32),
-    /// and the list it answered after that one's repeat.
+    /// and the list it answered since its first send there.
     list_answered: Option<u64>,
     /// ── stream O2 hook ── the activity framework's run of the activity this instance serves
     /// ([`crate::activity_driver`]), when `D1_AH_ACTIVITY_FRAMEWORK` installed the framework and
@@ -1004,6 +1013,11 @@ impl SensorStamp {
     pub fn tick(&mut self, now: Instant) -> u32 {
         let t0 = *self.t0.get_or_insert(now);
         (now.saturating_duration_since(t0).as_millis() / 100) as u32
+    }
+
+    /// [`Self::tick`] without starting the clock: 0 until the first call of that.
+    fn at(&self, now: Instant) -> u32 {
+        self.t0.map_or(0, |t0| (now.saturating_duration_since(t0).as_millis() / 100) as u32)
     }
 
     /// Whether a failed stamp is still backing sends off.
@@ -1146,7 +1160,8 @@ impl ActivityInstance {
             // independent fields of this blob and no mapping between them exists in this tree.
             // 0 is what every run so far sent, and naming what 0 means is the point.
             activity_index: 0,
-            presence_gen: None,
+            presence: None,
+            presence_peer: String::new(),
             activity_checksum: 0,
             bubble_count: 0,
             bubble_chosen: Vec::new(),
@@ -1218,6 +1233,9 @@ impl ActivityInstance {
             slice_load: None,
             held_step: None,
             membership_dirty: false,
+            restart_sent: None,
+            teleport_state: 0,
+            request_token: 0,
             membership_update: 1,
             group: None, // MP(H)
             sensor_sent: false,
@@ -1258,6 +1276,20 @@ impl ActivityInstance {
     /// ── stream R ── this connection's Crucible part, for the run log and tests.
     pub fn crucible(&self) -> Option<&crate::pvp_wire::CrucibleConn> {
         self.crucible.as_ref()
+    }
+
+    /// Tell the Discord status which relay connection this is and how big the fireteam is now.
+    pub fn note_presence(&mut self, peer: &str) {
+        if self.presence_peer != peer {
+            self.presence_peer = peer.to_string();
+        }
+        if let Some(p) = &self.presence {
+            p.seen(peer, self.fireteam_size());
+        }
+    }
+
+    fn fireteam_size(&self) -> usize {
+        self.group.as_ref().map_or(1, |g| g.fireteam_size())
     }
 
     /// MP(H): share instances with the other connections in `link` (see [`crate::group`]).
@@ -1366,10 +1398,11 @@ impl ActivityInstance {
     }
 
     /// The players' kills are counted here: on a step-driven activity and on patrol, whose enemies no mission counts.
-    /// A scripted run has its own accounting.
+    /// A scripted mission has its own accounting; a scripted patrol has none ([`crate::script_bridge`]'s `enemy_kills`), its
+    /// enemies are the public areas' and are reported to them.
     fn counts_kills(&self) -> bool {
-        (self.mission_steps.contains_key(&self.activity_index) || self.activity_name.contains("patrol"))
-            && !self.script_bridge.as_ref().is_some_and(|b| b.scripted())
+        self.activity_name.contains("patrol")
+            || (self.mission_steps.contains_key(&self.activity_index) && !self.script_bridge.as_ref().is_some_and(|b| b.scripted()))
     }
 
     /// One chain supplies the score, any kill XP and the loot cache's grant, where [`Self::counts_kills`].
@@ -1395,6 +1428,8 @@ impl ActivityInstance {
             },
         };
         let crate::scoreboard_rows::MissionScore { kills, deaths, orbs_created } = crate::script_bridge::pve_counts(catalog, image, n);
+        // A fireteam bot's death is nobody's.
+        let deaths = if incident_victim(image).is_some_and(d1_mp::identity::is_bot_key) { 0 } else { deaths };
         let Some(id) = self.joined_identity() else { return };
         let Some(player) = crate::scoreboard_rows::native_identity(id) else { return };
         // The physics host can report kills made by another player. Deaths
@@ -1461,10 +1496,21 @@ impl ActivityInstance {
         }
     }
 
-    /// `D1_AH_GATHER_REWARDS`: a chest or a material node the joined player opened, paid once for each place and join.
-    // shortcut: a place pays once per join: coming back pays it again, staying until it is back pays nothing. Its own
-    // respawn time, once known, replaces both.
-    fn pay_gathered(&mut self, image: &[u8], types: &[u32]) {
+    /// `D1_AH_GATHER_REWARDS`: a chest or a material node the joined player opened. One the host put there itself
+    /// (`crate::world_loot`) pays each player once, every time it is back; any other once for each place and join.
+    fn pay_gathered(&mut self, image: &[u8], types: &[u32], now: Instant) {
+        if let Some(says) = self.opened_world_loot(image, types, now) {
+            return match says {
+                crate::world_loot::Report::First(o) => {
+                    // Once it is put away, a repeated report must not be paid as a place the host doesn't know.
+                    if let Some((_, place)) = crate::gather::report(image) {
+                        self.gathered.insert(place);
+                    }
+                    self.pay_opened(o, image)
+                }
+                crate::world_loot::Report::Again(o) => tracing::info!("gathered: {o:?}: this player opened it before; nothing is paid"),
+            };
+        }
         let opened = match crate::gather::opened(types) {
             None => return,
             Some(Err(types)) => return tracing::warn!("gathered: incidents {types:?} name nothing we know; nothing is paid"),
@@ -1485,6 +1531,28 @@ impl ActivityInstance {
         if self.gathered.len() >= crate::gather::PLACES_MAX || !self.gathered.insert(place) {
             return tracing::info!("gathered: {opened:?} at {at:?}: paid before (or {} places paid already)", crate::gather::PLACES_MAX);
         }
+        self.pay_opened(opened, image);
+    }
+
+    /// Which of the public instance's own chests and nodes the joined player reports to have opened, if any. Its place says so,
+    /// whatever incident goes with it.
+    fn opened_world_loot(&self, image: &[u8], types: &[u32], now: Instant) -> Option<crate::world_loot::Report> {
+        if !crate::gather::gathers(types) {
+            return None;
+        }
+        let (opener, place) = crate::gather::report(image)?;
+        let own = crate::row_encoders::player_key_of_identity(self.joined_identity()?)?;
+        if own != opener {
+            return None;
+        }
+        let says = self.public.as_ref()?.opened_loot(place.map(f32::from_bits), opener, now)?;
+        tracing::info!("⭐ gathered: incidents {types:?} are {says:?} of this area's own");
+        Some(says)
+    }
+
+    fn pay_opened(&self, opened: crate::gather::Opened, image: &[u8]) {
+        let (Some(id), Some((_, place))) = (self.joined_identity().map(<[u8]>::to_vec), crate::gather::report(image)) else { return };
+        let at = place.map(f32::from_bits);
         let roll = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), place);
         let stacks = crate::gather::pays(opened, crate::open_world::Destination::from_world_name(&self.activity_name), roll);
         tracing::info!("⭐ gathered: {opened:?} at {at:?} on {:?}: {stacks:?}", self.activity_name);
@@ -1624,9 +1692,29 @@ impl ActivityInstance {
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
             self.track_current_slice(struct_image);
             self.follow_slice_target(struct_image, now);
+            let busy = struct_image.get(ReplicateMembership::CLIENT_TELEPORT_STATE).copied().unwrap_or(0);
+            if busy != self.teleport_state {
+                tracing::info!("the client's teleport state: {} -> {busy}", self.teleport_state);
+                self.teleport_state = busy;
+                if let Some(r) = self.restart_sent.filter(|r| busy == 0 && r.request != 0) {
+                    if let Some(b) = self.script_bridge.as_mut() {
+                        b.restart_arrived(r.epoch);
+                    }
+                }
+            }
+            let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
+            if token != self.request_token && self.restart_sent.is_some() {
+                tracing::info!("the client took up slice-set request {token}; its place in the membership says so");
+                self.request_token = token;
+                self.membership_dirty = true;
+                if let Some(link) = &self.group {
+                    link.answered_request(token);
+                }
+            }
             self.track_target_search(struct_image, now);
             self.track_public_session(struct_image);
             // ── stream G hook ── a public instance learns its region from this report.
+            self.follow_clock(now);
             let world = self.activity_name.clone();
             match self.public.as_mut().and_then(|p| p.on_slice_report(&world, struct_image, self.ah_id, Some(self.bubble_count as usize).filter(|&n| n > 0), now)) {
                 Some(Ok((key, frame))) => {
@@ -1686,7 +1774,12 @@ impl ActivityInstance {
                     self.forward_incidents(struct_image, &types);
                 }
                 if self.gather_rewards {
-                    self.pay_gathered(struct_image, &types);
+                    self.pay_gathered(struct_image, &types, now);
+                }
+                if let Some(p) = self.public.as_ref().filter(|p| p.is_public_instance() && p.runs_ambient()) {
+                    let own = p.player_key().is_some_and(|k| kill_credit(struct_image) == Some(k));
+                    let killed = own && self.script_config.as_ref().is_some_and(|c| crate::script_bridge::pve_counts(&c.incidents, struct_image, n).kills > 0);
+                    p.event_report(types.contains(&3403).then(|| trigger_report(struct_image)).flatten(), killed);
                 }
                 self.step_reports(struct_image, n);
             }
@@ -2002,6 +2095,7 @@ impl ActivityInstance {
         }
         // A repeat of a public instance's own list carries the mission's rows and the player
         // row's flags as they stand, so the client's copy is not reset between full lists.
+        self.follow_clock(now);
         let rows_kept = self.sensor_sent && phase.is_none() && {
             let rebuilt = self.public.as_mut().filter(|p| p.is_public_instance()).and_then(|p| p.repeat_frame(&payload));
             rebuilt.map(|f| payload = f).is_some()
@@ -2025,6 +2119,9 @@ impl ActivityInstance {
         if self.in_world {
             let before = if self.list_sends.0 == self.frames_installed { self.list_sends.1 } else { 0 };
             self.list_sends = (self.frames_installed, before.saturating_add(1));
+            if before == 1 && self.own_list_held() {
+                self.log_list_held();
+            }
         }
         if let Some(mut r) = self.pending_results.take() {
             if r.board.is_some() {
@@ -2137,10 +2234,18 @@ impl ActivityInstance {
         }
     }
 
+    /// The public host is told where this connection's clock is: at 0 until its first frame is out.
+    fn follow_clock(&mut self, now: Instant) {
+        if let (Some(p), Some(s)) = (self.public.as_mut(), self.sensor_stamp.as_ref()) {
+            p.follow_clock(s.at(now), now);
+        }
+    }
+
     /// `D1_AH_SCRIPTS_INTERACTABLE`: the rows the mission bridge routed to this public instance
     /// (and its player row's flags) as one udt 5 delta, `init = 0`, after its full list went out.
     /// Stamped like every frame (stamp mode, `D1_AH_SENSOR_STAMP`); without it nothing is sent.
     fn public_rows_due(&mut self, now: Instant) -> Option<AhPush> {
+        self.follow_clock(now);
         let runs_the_world = self.group.as_ref().is_some_and(|g| g.is_physics_host());
         let public = self.public.as_mut().filter(|p| p.is_public_instance())?;
         if let Some(grant) = runs_the_world.then(|| public.take_over()).flatten() {
@@ -2248,7 +2353,7 @@ impl ActivityInstance {
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
         // a Private Match game type is also the playlist the client takes the mode from
-        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref());
+        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient(), own_rules());
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -2343,6 +2448,9 @@ impl ActivityInstance {
             );
         }
 
+        m.image[ReplicateMembership::MEMBERS + ReplicateMembership::MEMBER_PROPERTIES + ReplicateMembership::MEMBER_REQUEST_TOKEN] =
+            self.request_token;
+
         // MP(H): in a shared instance, every member's identity and properties, the occupancy masks
         // and the elected physics host replace the solo echo (crate::group).
         if let Some(link) = &self.group {
@@ -2364,6 +2472,11 @@ impl ActivityInstance {
         if let Some((state, index, _)) = self.slice_request {
             if let Err(e) = m.set_slice_request(state, index, self.area_spawn(index)) {
                 tracing::warn!("⚠ teleport request not written: {e}");
+            }
+        }
+        if let Some(r) = self.restart_sent {
+            if let Err(e) = m.set_world_restart(&r, self.slice_request.is_none()) {
+                tracing::warn!("⚠ world restart not written: {e}");
             }
         }
         match self.pah_region {
@@ -2477,13 +2590,13 @@ impl ActivityInstance {
                     .unwrap_or(self.activity_index);
                 let map = self.group.as_ref().and_then(|g| g.launched_map(host, mode)).filter(|m| *m != mode);
                 self.launched_mode = map
-                    .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref()))
+                    .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient()))
                     .map(|_| mode);
                 if let (Some(_), Some(map)) = (self.launched_mode, map) {
                     tracing::info!("⭐ private match: game type {mode} on map {map}");
                     self.activity_index = map;
                 }
-                self.presence_gen = crate::discord_status::announce_activity(self.activity_index);
+                self.presence = crate::discord_status::announce(self.activity_index, &self.presence_peer, self.fireteam_size());
                 self.cast = None;
                 let mut cast = None;
                 if let Some(w) = self.world_table.get(&self.activity_index).cloned() {
@@ -2680,6 +2793,10 @@ impl ActivityInstance {
                     // ⭐⭐ Built by [`Self::build_membership`], which is ALSO what the `udt 17`
                     // refresh arm below calls. Do not apply a membership field here - the refresh
                     // rebuilds this object 0.37 s later and would zero it. See that function.
+                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart());
+                    if self.restart_sent.is_none() {
+                        self.request_token = 0; // a new run counts its epochs from the first again
+                    }
                     if let Some(m) = self.build_membership(struct_image) {
                         self.published_membership = true;
                         out.push(AhPush::new(recipient, AhMessage::ReplicateMembership(m)));
@@ -2783,11 +2900,7 @@ impl ActivityInstance {
             }
 
             ClientMessage::ConnectivityFailure { .. } => {
-                if !matches!(self.state, InstanceState::Evicted { .. }) {
-                    if let Some(g) = self.presence_gen.take() {
-                        crate::discord_status::announce_orbit(g);
-                    }
-                }
+                self.presence = None;
                 if let Some(p) = self.public.as_mut() { p.on_leave(now); } // ── stream G hook ──
                 self.state =
                     InstanceState::Evicted { reason: EvictionReason::ConnectivityFailure };
@@ -2800,11 +2913,7 @@ impl ActivityInstance {
             // instance to `error_host_crashed` - so it is downstream of the failure by a third of a
             // second. Recording it is worth doing; "handling" it would be treating the symptom.
             ClientMessage::PeerLeaveRequest { .. } => {
-                if !matches!(self.state, InstanceState::Evicted { .. }) {
-                    if let Some(g) = self.presence_gen.take() {
-                        crate::discord_status::announce_orbit(g);
-                    }
-                }
+                self.presence = None;
                 if let Some(p) = self.public.as_mut() { p.on_leave(now); } // ── stream G hook ──
                 self.state = InstanceState::Evicted { reason: EvictionReason::ClientLeft };
                 Vec::new()
@@ -3124,6 +3233,11 @@ impl ActivityInstance {
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
             self.membership_dirty = true;
         }
+        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state));
+        if restart != self.restart_sent {
+            self.restart_sent = restart;
+            self.membership_dirty = true;
+        }
         if !self.membership_dirty || !matches!(self.state, InstanceState::Live) {
             return None;
         }
@@ -3231,6 +3345,12 @@ impl ActivityInstance {
                 return Some(AhPush::new(self.ah_id, AhMessage::Opaque { user_defined_type: 18, bytes: image }));
             }
         }
+        // The area's public event (D1_AH_PUBLIC_AMBIENT): what this player is told of it.
+        if let (InstanceState::Live, Some(p)) = (&self.state, self.public.as_ref()) {
+            if let Some(image) = p.take_event_message() {
+                return Some(AhPush::new(self.ah_id, AhMessage::Opaque { user_defined_type: 18, bytes: image }));
+            }
+        }
         // Stream O3 (PR #328): a public event that ended in this instance: its completion incident
         // set (the tier) for this client. ⚠ The live host sent the set in one udt 18; these go one
         // incident a message, in the live order.
@@ -3314,6 +3434,11 @@ impl ActivityInstance {
         if only_clients_for_others(path, self.conn_id) {
             return;
         }
+        // `fireteam-bots` names no connection, and whoever takes it says whose console plays the bots: one that has not joined
+        // an instance leaves it.
+        if self.group.as_ref().and_then(|g| g.host()).is_none() && holds_fresh_bots_line(path) {
+            return;
+        }
         if let Err(e) = std::fs::rename(path, &taken) {
             tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
             return;
@@ -3392,6 +3517,15 @@ impl ActivityInstance {
                     }
                     continue;
                 }
+                // `fireteam-bots N`: N seats in all in the fireteam of the console that holds this instance's simulation; bots, which
+                // that console plays, fill what its people leave (`lab/crucible-bots/bodylab/together.py` writes it; 0 takes them out).
+                ["fireteam-bots", n] => {
+                    match (n.parse::<usize>().ok().filter(|n| *n < crate::group::MEMBER_CAPACITY), self.group.as_ref()) {
+                        (Some(n), Some(g)) => tracing::info!("⭐ control: bots fill the fireteam to {n}{}", if g.set_bots(n) { "" } else { " (no change)" }),
+                        _ => tracing::warn!("control: ignored line {line:?} (a number below 20, and D1_AH_SHARED_INSTANCES=1)"),
+                    }
+                    continue;
+                }
                 ["crucible-bot-join", id, ft] => {
                     // In a scripted mission: a player bundle of its own, so that the scripts can mark it like any player. Asked
                     // first, because a connection has its Crucible part whatever is being played.
@@ -3445,17 +3579,22 @@ impl ActivityInstance {
                 a.list_taken();
             }
         }
-        // An answer to the first send inside the world can be a late one, to an older list or from the load: only after
-        // a repeat is this list surely there.
-        if self.list_sends.0 == self.frames_installed && self.list_sends.1 >= 2 && self.list_answered != Some(self.frames_installed) {
+        // An answer to the first send inside the world can be a late one, to an older list or from the load: the list is
+        // surely there only after a repeat as well (`own_list_held`). The repeat itself changes nothing the client would
+        // answer, so in a quiet patrol no second answer comes.
+        if self.list_sends.0 == self.frames_installed && self.list_sends.1 >= 1 && self.list_answered != Some(self.frames_installed) {
             self.list_answered = Some(self.frames_installed);
             if self.own_list_held() {
-                tracing::info!("⭐ {}: the client holds the activity's own list; it is not repeated (D1_AH_PUBLIC_AMBIENT)", self.activity_name);
+                self.log_list_held();
             }
         }
         if let Some(b) = self.script_bridge.as_mut() {
             b.client_sensed(now);
         }
+    }
+
+    fn log_list_held(&self) {
+        tracing::info!("⭐ {}: the client holds the activity's own list; it is not repeated (D1_AH_PUBLIC_AMBIENT)", self.activity_name);
     }
 
     /// `D1_AH_PUBLIC_AMBIENT`: the own list (the mission host's) of a patrol, or of a mission that starts in a public
@@ -3465,6 +3604,8 @@ impl ActivityInstance {
     // shortcut: a step-driven activity still repeats its list (none starts in such an area); when one does
     fn own_list_held(&self) -> bool {
         self.list_answered == Some(self.frames_installed)
+            && self.list_sends.0 == self.frames_installed
+            && self.list_sends.1 >= 2
             && (self.activity_name.contains("patrol") || self.start_region.is_some_and(|(r, _)| self.region_is_public(r)))
             && !self.mission_steps.contains_key(&self.activity_index)
             && self.public.as_ref().is_some_and(|p| !p.is_public_instance() && p.selected().is_none() && p.runs_ambient())
@@ -3539,6 +3680,7 @@ impl ActivityInstance {
             if let Some(p) = self.public.as_mut() {
                 p.player_rows_sensed(&update.player_rows, self.player_mirror);
                 p.ambient_sense(&update.counts, &update.squads);
+                p.ambient_row_states(&update.rows);
             }
             if let Some(c) = self.crucible.as_ref() {
                 c.player_rows_sensed(&update.player_rows);
@@ -4181,15 +4323,39 @@ impl ActivityInstance {
 /// it the scoreboard definition. With them 0 the client took activity 0's (the Tower's) mode, whose
 /// team list has no score (native run, 14 Dec). Which entry the live service named is open; 0 is
 /// the first. Unset, or the index not listed: the state is not touched.
-fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>) {
-    if playlist_named(index, knob) {
+///
+/// A patrol ([`PATROL_PLAYLISTS`]) counts as listed with `D1_AH_PUBLIC_AMBIENT=1`, for the same reason: the mode also carries
+/// the activity's options and the extras the client adds to a player by them (`0x7DDC60`), and those of activity 0 are the
+/// Tower's.
+///
+/// `own_rules` (`D1_AH_OWN_RULES=1`): any other activity names no playlist (`0xFFFF`, the client's own word for none, written at
+/// `0x78E09B`), so the client takes the activity's own mode (`0x3DD21A` reads the launched record's `+0xA4`): a raid's
+/// respawn rules and scoreboard instead of the Tower's.
+fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>, ambient: bool, own_rules: bool) {
+    if playlist_named(index, knob, ambient) {
         s.set_playlist(index, 0);
+    } else if own_rules {
+        s.set_playlist(u16::MAX, 0);
     }
 }
 
-/// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`.
-fn playlist_named(index: u16, knob: Option<&str>) -> bool {
-    knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+/// `D1_AH_OWN_RULES=1`, see [`name_playlist`].
+pub fn own_rules() -> bool {
+    std::env::var("D1_AH_OWN_RULES").as_deref() == Ok("1")
+}
+
+/// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`, or `ambient` is on and it is a patrol.
+fn playlist_named(index: u16, knob: Option<&str>, ambient: bool) -> bool {
+    ambient && PATROL_PLAYLISTS.contains(&index)
+        || knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+}
+
+/// The patrol activities.
+pub const PATROL_PLAYLISTS: [u16; 9] = [9, 10, 11, 93, 94, 95, 96, 97, 424];
+
+/// `D1_AH_PUBLIC_AMBIENT=1`.
+pub fn public_ambient() -> bool {
+    std::env::var("D1_AH_PUBLIC_AMBIENT").is_ok_and(|v| v.trim() == "1")
 }
 
 /// How long a `sandbox` line waits for the instance that runs the mission.
@@ -4218,6 +4384,16 @@ fn only_clients_for_others(path: &std::path::Path, me: Option<u64>) -> bool {
         .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
     let other = |l: &str| split_clients(l.trim()).and_then(|(s, _)| s).is_some_and(|s| me.is_none() || s.parse::<u64>().ok() != me);
     fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || other(l)))
+}
+
+/// `path` holds a `fireteam-bots` line written in the last [`CLIENTS_LINE_WAIT`] (an older one is taken, so that a host
+/// without shared instances cannot have its file blocked).
+fn holds_fresh_bots_line(path: &std::path::Path) -> bool {
+    let fresh = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
+    let bots = |l: &str| l.split_whitespace().next() == Some("fireteam-bots");
+    fresh && std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(bots))
 }
 
 /// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
@@ -4525,6 +4701,52 @@ mod tests {
     }
 
     #[test]
+    fn one_the_host_put_there_pays_each_time_it_is_back_whatever_incident_says_so() {
+        use crate::public_host::test_support::public_instance_with_a_node;
+        const OWN: u64 = 0x0807_0605_0403_0201;
+        let (mut i, now) = instance();
+        let mut image = vec![0; 0x100];
+        image[0x28..0x30].copy_from_slice(&[1, 2, 3, 4, 5, 6, 7, 8]);
+        i.on_client_message(&ClientMessage::JoinRequest { struct_image: image }, now);
+        i.gather_rewards = true;
+        i.activity_name = "patrol_deltas_com01".into();
+        i.public = Some(public_instance_with_a_node([50.0, 60.0, 7.0], now));
+        let path = std::env::temp_dir().join(format!("d1-world-loot-{}-{}", std::process::id(), now.elapsed().as_nanos()));
+        i.set_step_forwarder(crate::reward_forward::GrantForwarder::new(&path));
+        let report = |types: &[u32], opener: u64, x: f32| {
+            let mut body = [0u8; 74];
+            for (at, bits, v) in [(225, 64, opener), (460, 32, x.to_bits().into()), (492, 32, 60f32.to_bits().into()), (524, 32, 7f32.to_bits().into())] {
+                for k in 0..bits {
+                    body[(at + k) / 8] |= (((v >> (bits - 1 - k)) & 1) as u8) << (7 - (at + k) % 8);
+                }
+            }
+            crate::completion::envelope(types, &body, 8 * 74).unwrap()
+        };
+        i.pay_gathered(&report(&[1851, 9], OWN.swap_bytes(), 50.0), &[1851, 9], now); // another player's
+        i.pay_gathered(&report(&[1851, 9], OWN, 80.0), &[1851, 9], now); // not at its place, and unknown
+        i.pay_gathered(&report(&[1851, 9], OWN, 50.0), &[1851, 9], now);
+        i.pay_gathered(&report(&[1851, 9], OWN, 50.0), &[1851, 9], now); // again
+        for after in [crate::world_loot::STAYS, crate::world_loot::NODE_BACK] {
+            i.public.as_mut().unwrap().tick(now + after);
+            if after == crate::world_loot::STAYS { // put away: the same report again, now by an incident we know
+                i.pay_gathered(&report(&[1851, 433], OWN, 50.0), &[1851, 433], now + after);
+            }
+        }
+        let back = now + crate::world_loot::NODE_BACK;
+        i.pay_gathered(&report(&[1851, 9], OWN, 50.0), &[1851, 9], back);
+        let until = Instant::now() + Duration::from_secs(5);
+        let text = loop {
+            let text = std::fs::read_to_string(&path).unwrap_or_default();
+            if text.matches('\n').count() >= 2 { break text; }
+            assert!(Instant::now() < until, "{text:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        };
+        std::fs::remove_file(path).unwrap();
+        assert_eq!(text.lines().filter(|l| l.ends_with(" stacks=2882093969:1 source=gathered")).count(), 2, "{text}");
+        assert_eq!(text.lines().count(), 2, "{text}");
+    }
+
+    #[test]
     fn postgame_waits_for_the_boards_resend_on_the_joined_connection() {
         let (mut i, now) = instance();
         i.on_client_message(&join_request([0; 4]), now);
@@ -4623,15 +4845,23 @@ mod tests {
         };
         for knob in [None, Some(""), Some("400,402"), Some("junk")] {
             let mut s = base();
-            name_playlist(&mut s, 401, knob);
+            name_playlist(&mut s, 401, knob, true, false);
             assert_eq!(s.blob, base().blob, "knob {knob:?}: byte-identical");
         }
         let mut s = base();
-        name_playlist(&mut s, 401, Some("400, 401"));
+        name_playlist(&mut s, 401, Some("400, 401"), false, true);
         let at = GlobalActivityState::ACTIVITY_INDEX + 2;
         let diff: Vec<usize> = s.blob.iter().zip(&base().blob).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect();
         assert!(diff.iter().all(|i| (at..at + 6).contains(i)), "only +0x682..+0x688 change: {diff:?}");
         assert_eq!(u16::from_le_bytes([s.blob[at], s.blob[at + 1]]), 401);
+        // With its own rules an activity that is on no list names no playlist.
+        let mut s = base();
+        name_playlist(&mut s, 15, Some("400, 401"), false, true);
+        assert_eq!(s.blob[at..at + 6], [0xFF, 0xFF, 0, 0, 0, 0]);
+        // the patrols are listed only with D1_AH_PUBLIC_AMBIENT on
+        for index in PATROL_PLAYLISTS {
+            assert!(playlist_named(index, None, true) && !playlist_named(index, Some("400,401"), false), "{index}");
+        }
     }
 
     /// Tests that set the public-threshold knobs own the process environment one at a time.
@@ -5515,12 +5745,27 @@ mod tests {
         img[0x158..0x15C].copy_from_slice(&24u32.to_le_bytes());
         img[0x15C..0x160].copy_from_slice(&0x4415_15C2u32.to_le_bytes());
         img[0x1F8] = 3;
-        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img }, now);
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
         let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
             panic!("expected a membership")
         };
         assert_eq!(number(&m), 2, "the next update number");
         assert_eq!(m.pah_region_id(), 24);
+        // The client took up a request with a token of its own: before a wipe nothing answers it.
+        assert!(i.membership_due(now).is_none());
+        img[ReplicateMembership::MEMBER_REQUEST_TOKEN] = 1;
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        assert!(i.membership_due(now).is_none());
+        // From a wipe on its list entry answers with it, once.
+        i.restart_sent = Some(crate::script_bridge::WorldRestart { epoch: 1, step: 0, tick: 0, area: None, request: 2 });
+        for _ in 0..2 {
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        }
+        let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
+            panic!("expected a membership")
+        };
+        assert_eq!((number(&m), m.image[0x229]), (3, 1), "56578 0x7825EF reads the first member's token there (its record at +8 of the group it walks)");
+        assert!(i.membership_due(now).is_none());
     }
 
     /// ⭐ A host incident goes out as udt 18 with its type and body in place.
@@ -6232,6 +6477,29 @@ mod tests {
         assert!(CLIENT_DROUGHT_WARN_MS < HOST_SILENCE_LIMIT_MS);
     }
 
+    #[test]
+    fn a_fireteam_bots_line_waits_for_a_joined_connection() {
+        let now = Instant::now();
+        let (groups, host) = (crate::group::InstanceGroups::shared(), 0xD1A0_0000_0000_0B07u64);
+        let dir = std::env::temp_dir().join(format!("d1ah-bots-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        std::fs::write(&control, "fireteam-bots 3\n").unwrap();
+        let mut i = ActivityInstance::new(host, "d1ah-pvp", now);
+        i.set_control_file(control.clone());
+        i.set_group(crate::group::GroupLink::new(groups.clone(), 0));
+        i.poll_control();
+        assert!(control.exists(), "not joined: left for one that is");
+        let mut link = crate::group::GroupLink::new(groups, 1);
+        let mut join = vec![0u8; 0x100];
+        join[8..16].copy_from_slice(&host.to_le_bytes());
+        link.join(host, &join).unwrap();
+        i.set_group(link);
+        i.poll_control();
+        assert!(!control.exists(), "a joined connection takes it");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// A `clients` control line is built off the tick (run sense98: a 30-state list built on it
     /// held the host for 32 s and the client dropped it). The tick that reads the line returns at
     /// once; a later tick serves the frame when the build is done.
@@ -6892,8 +7160,10 @@ mod tests {
         i.in_world = true;
         assert_eq!(lists_sent(&mut i, now, 30..40), 1);
         assert!(!i.own_list_held(), "one send inside the world, though answered");
-        assert_eq!(lists_sent(&mut i, now, 40..100), 1);
-        assert!(i.own_list_held());
+        // The client answered the first send only: nothing of a repeat is new to it (two players in the Steppes, 25 December 2026).
+        assert!(i.sensor_due(now + Duration::from_secs(40)).is_some());
+        assert!(i.own_list_held(), "held without another answer");
+        assert_eq!(lists_sent(&mut i, now, 41..100), 0);
 
         // A new list: a late answer to the old one, before and after its first send, holds nothing.
         (i.sensor_sent, i.frames_installed) = (false, i.frames_installed + 1);
@@ -6912,8 +7182,8 @@ mod tests {
         assert_eq!(lists_sent(&mut i, now, 200..260), 2);
     }
 
-    /// The own list of a patrol, or of a mission that starts in a public area, stops repeating once the client answered
-    /// its repeat from inside the world, and only with the ambient runs on: it names the start area's enemies as not placed.
+    /// The own list of a patrol, or of a mission that starts in a public area, stops repeating once it was sent twice
+    /// inside the world and answered, and only with the ambient runs on: it names the start area's enemies as not placed.
     #[test]
     fn an_activitys_own_list_is_not_repeated_once_the_client_holds_it() {
         let lists = |ambient: bool, name: &str, inside: bool, public_start: bool, steps: bool| {

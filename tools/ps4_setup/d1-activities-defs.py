@@ -284,8 +284,10 @@ RAID_PHASE_FOR = {
 
 # ⚠ LAB STAND-IN (ours): an encounter that is over before the next one opens, and the phase that says
 # so: the Templar is dead when the walk down begins, and the Labyrinth opens at the end of that walk;
-# the Bridge is over when the hall behind it begins, and Ir Yut's part opens at the end of the hall.
-RAID_ENDS_FOR = {'Vault of Glass': {'templar': 'pit_phase01'}, "Crota's End": {'the-bridge': 'raid1_lens_hall_phase'}}
+# the Bridge is over when the hall behind it begins, and Ir Yut's part opens at the end of the hall;
+# the Warpriest is dead when the way down to the maze begins, Golgoroth when the Transept does.
+RAID_ENDS_FOR = {'Vault of Glass': {'templar': 'pit_phase01'}, "Crota's End": {'the-bridge': 'raid1_lens_hall_phase'},
+                 "King's Fall": {'warpriest': 'chamber_phase', 'golgoroth': 'traps_phase'}}
 
 
 def read_raid_script(folder):

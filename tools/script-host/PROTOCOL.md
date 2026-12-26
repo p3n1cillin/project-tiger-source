@@ -89,7 +89,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `actor_health` | `…, fraction` | udt 6 kind 2, B image `+0x3C`, on a change (the row settings) | `<squad_member>.get_health_fraction()` |
 | `actor_shield` | `…, fraction` | udt 6 kind 2, B image `+0x40`, on a change (the row settings) | `<squad_member>.get_shield_fraction()`: what is left, 0 to 1, of its second health: a shield's, or that of a boss' part which can be hurt by itself. 1 until something is reported |
 | `actor_events` | `…, counts[4], fired` | udt 6 kind 2, B image `+0x1C` and `+0x2C`, on a change (the row settings) | `<squad_member>.event_has_come(name)`: how often the unit has taken up each of the four events its row asks for, and a bit for each that has come since |
-| `actor_drop_ack` | `…, drop_id, in_progress` | udt 6 kind 2, B image `+0x30` and `+0x34` (`D1_AH_SCRIPTS_SQUAD_GENERATION`) | the drop a carrier took last, counted from 1 each time it is placed, and whether it is still at it: `is_dropping()`; with `D1_AH_SCRIPTS_CARRIERS` the end of a drop lets its squads go (`spawnMode` 3, then 2) |
+| `actor_drop_ack` | `…, drop_id, in_progress` | udt 6 kind 2, B image `+0x30` and `+0x34` (`D1_AH_SCRIPTS_SQUAD_GENERATION`, in a public area's run `D1_AH_SCRIPTS_CARRIERS`) | the drop a carrier took last, counted from 1 each time it is placed, and whether it is still at it: `is_dropping()`; with `D1_AH_SCRIPTS_CARRIERS` the end of a drop lets its squads go (`spawnMode` 3, then 2) |
 | `actor_standing` | `…, epoch, standing` | udt 6 (later) | |
 | `actor_command_script` | `…, cookie_running?, heartbeat?, pc_reached?` | udt 6 (later) | |
 | `actor_state` | `bundle, type_index, generation, cookie, pc, failed` | named member report, when enabled by the host | updates command progress only when generation and cookie match a command issued to the current actor, creation succeeded and the program counter is in range |
@@ -99,7 +99,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `capturable` | `…, sense` (`{locked, lockStamp, owner, progressTenths?, resetStamp}`) | udt 6 (later) | |
 | `faction` | `…, faction` | udt 6 (later) | |
 | `safe_zone` | `…, inside` | udt 6 (later) | |
-| `interaction` | `names[]` (hashes), `key?`, `at?` | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`) |
+| `interaction` | `names[]` (hashes), `key?`, `at?`, `class?` (the user's: 0 Titan, 1 Hunter, 2 Warlock) | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`) |
 | `loot` | `materials[]` (hashes) | gather incidents | |
 | `hard_wipe` | none | the membership hard-wipe handshake completed | the running phase resets (`resetCurrentPhase`) |
 | `sandbox` | `args[]` (the words after `sandbox` in a control line) | `D1_SANDBOX=1` (#1150): `phase N`, `place SQUAD [COUNT]`, `clear SQUAD\|all`, `trigger NAME`, `list` | the named step, through BullShcript's own phase jump and row actions; a bad word logs one `sandbox:` line and changes nothing (`scale` stays in the host) |
@@ -194,13 +194,14 @@ message; this protocol adds it as the reply to `hello`.
 Each is sent only where the scripts used the verb, or with the setting named, so a change without them reads as before. A squad's
 `roster[]` goes out in every activity. The host writes the others only in the activities of `D1_AH_SCRIPTS_ROWS_ACTIVITIES`, the ones its row settings (`D1_AH_SCRIPTS_SQUAD_GENERATION`,
 `_HOP_ONS`, `_OBJECT_STATES`, `_ABILITIES`, `_CARRIERS`) are for, and starts the sidecar of any other one with those
-settings empty: there no verb of `row_reports.mjs` is installed but a bound trigger group's (`{ state, volume }`, in every activity), a player who spawns again does not change `all_dead`, and
+settings empty: there no verb of `row_reports.mjs` is installed but a bound trigger group's (`{ state, volume }`) and those of a hop-on and the filter it reads (all three in every activity), a player who spawns again does not change `all_dead`, and
 BullShcript's scheduler is left as it is.
 
 | `kind` | Field | From | Meaning |
 |---|---|---|---|
 | `squad` | `roster[]` | `D1_AH_SCRIPTS_SQUAD_CELLS` | the squad's bodies per cell, split as the content has them. BullShcript gives the split only for a squad whose script names its counts, and the sum alone (`bodies`) for every other one |
 | `squad`, `actor` | `spawnMode` | `D1_AH_SCRIPTS_CARRIERS` | how the squad, and a named member of it, comes: 3 while a carrier has it (`drop_squad()`), 2 once it let go and after a `respawn()`; absent: placed. The host writes it with `D1_AH_SCRIPTS_SQUAD_GENERATION` |
+| `playerObjective` | `countdown`, `tier` | a public area's run (`D1_AH_PUBLIC_AMBIENT`) | a public event's: `{at, duration, remaining, running}`, seconds with `at` a tick (`timer_activate()`, `timer_start()`, `timer_pause()`, `timer_clear()`), which the host turns to each member's own clock; `0` to `3`, none to gold (`set_public_event_tier()`). An objective that goes from incoming or active to complete with a tier ends the area's event: the host tells and pays who took part |
 | `squad` | `drop` | `<squad>.drop_squad(squad[, n])` | `{id, squads[]}`: the squad its members are to put down, and which drop that is, counted from 1 |
 | `actor` | `events[]` | `listen_for_event(name)`, `stop_listening(name)` | up to four `{name, count}`: the events of its own behaviour its unit is to report; the count goes up each time one is asked for anew |
 | `actor` | `behaviour.awarenessFlags`, `awarenessMask` | `set_control_flag(8 or 16, on)` | the two flags go with BullShcript's own four, in the same words |

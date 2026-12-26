@@ -18,6 +18,8 @@ const ENDS = [
   ["mars_portal_2_com01", 1, "pf_obj_mesa_garage", "enc_gatehouse_portal2_com01.begin_cave()", 3.2, "enc_gatehouse_portal2_com01.cave_cleared() or enc_gatehouse_outer_portal2_com01.passed()"],
   ["strike_tracker", 2, "pf_bring_charge", "strike_tracker_southerntides.open_last_gate()", 0],
   ["act_cosmo_m1_dome_a", 1, "obj_m1_o1b", "sleep_until(enc_dome_a_m1.placement_used())", 7],
+  ["act_cosmo_m2_dome_c", 2, "obj_m2_o2b", "bundle_96268dc5.disarm_arrays()", 2],
+  ["act_moon_m4_uppercitadel", 4, "pf_objective_uppercitadel_relic", "if enc_uppercitadel_m4.relic_held():", 1],
 ];
 
 // the statements of main(), comments and waypoint lines left out

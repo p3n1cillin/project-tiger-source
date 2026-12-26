@@ -72,7 +72,8 @@ fn side_key() -> u64 {
 }
 
 /// The served character: `D1_CHARACTER_SOID`, class `D1_CHARACTER_CLASS` (default 0, the served
-/// Titan; [`wire_store`] takes the profile's own class) and level `D1_CHARACTER_LEVEL` (default 40, the geared Guardian's).
+/// Titan) and level `D1_CHARACTER_LEVEL` (default 40, the geared Guardian's). [`wire_store`] takes the
+/// profile's own class and, with the player store, its own level.
 pub fn served_character() -> Character {
     Character {
         id: crate::env_soid("D1_CHARACTER_SOID", 0xD100_0000_0000_0101),
@@ -88,6 +89,13 @@ pub fn wire_store(account: BTreeMap<u16, (u16, u32)>, account_instances: BTreeMa
     // The class is the Guardian's own (its equipped subclass): the default made every Guardian a Titan.
     let mut character = served_character();
     character.class = crate::player_store::guardian_class(Some(&profile)).unwrap_or(character.class);
+    // The level too: the knob's 40 let every Guardian buy what it was too low for (#1229).
+    // A profile with no level entry says nothing about the level (it would read as 1).
+    let level = crate::player_store::current_store().and_then(|m| {
+        let s = m.lock().ok()?;
+        s.chr().summary.as_ref().filter(|m| m.progressions.contains_key(&crate::progression::CHARACTER_LEVEL_INDEX)).map(|m| m.level)
+    });
+    character.level = level.unwrap_or(character.level);
     WireStore { character, account, account_instances, profile, next_soid, side }
 }
 
@@ -330,6 +338,35 @@ mod tests {
         assert!(yields_of(*test_weapon.0).is_empty());
         let paid: Vec<_> = items.iter().filter(|(ci, r)| r.action == crate::tables::ItemAction::Decrypt && !yields_of(**ci).is_empty()).collect();
         assert!(paid.is_empty(), "engrams are decrypted, not dismantled: {paid:?}");
+    }
+
+    /// The served store's level is the player store's: a low Guardian is refused, a level 40 gets as
+    /// far as the price.
+    #[test]
+    fn a_sale_is_refused_by_the_guardians_own_level() {
+        use crate::player_store::{Identity, Store, Summary, TEST_STORE};
+        use crate::vendors::Status;
+        let sales = crate::vendors::testing::market().sales.clone();
+        let m = market(&sales);
+        let t = crate::tables::tables();
+        let &(vendor, sale) = t.rules.iter()
+            .find(|(k, r)| k.0 == 16 && r.required_level > 5 && r.required_level <= 40 && sales.contains_key(k)).unwrap().0;
+        let id = Identity { account: 0xD100_0000_0000_0001, character: 0xD100_0000_0000_0101, profile: 0xD100_0000_0000_0201 };
+        let store: &'static _ = Box::leak(Box::new(Mutex::new(Store::in_memory(id, &Default::default()))));
+        TEST_STORE.with(|s| s.set(Some(store)));
+        let entry = BTreeMap::from([(crate::progression::CHARACTER_LEVEL_INDEX, 0)]);
+        // With no level entry the summary's 1 is not the Guardian's level.
+        let none = (1, BTreeMap::new(), 40, Status::NoFunds);
+        for (stored, progressions, level, status) in [(5, entry.clone(), 5, Status::NoProgression), (40, entry, 40, Status::NoFunds), none] {
+            store.lock().unwrap().chr_mut().summary = Some(Summary { level: stored, progressions, ..Default::default() });
+            let mut w = wire_store(Default::default(), Default::default(), vec![0; 0x10000], 1);
+            assert_eq!(w.character.level, level);
+            let chr = w.character.id;
+            let opts = BuyOptions { check_stock: false, refund_window: None };
+            let e = crate::vendors::purchase::buy(&mut w, &m, chr, vendor, sale, clock(1), opts).unwrap_err();
+            assert_eq!(e.status, status, "{}", e.why);
+        }
+        TEST_STORE.with(|s| s.set(None));
     }
 
     /// A Year 1 rare weapon and Legendary helmet name sets with no row of their own: Weapon Parts for the

@@ -8,6 +8,7 @@
 #include <time.h>
 
 #include "d1.h"
+#include "d1mods.h"
 #include "d1rules.h"
 #include "guest_time.h"
 #ifdef _WIN32
@@ -58,10 +59,21 @@ int li_vsnprintf(char* b, size_t n, const char* f, GuestVaList ap) {
 }
 HLE(libSceLibcInternal, vprintf)
 int li_vprintf(const char* f, GuestVaList ap) {
+#ifndef _WIN32
+    if (d1_mods_on()) { // the game's state names go to the mods too
+        char seen[1024];
+        va_list copy;
+        va_copy(copy, ap);
+        int n = vsnprintf(seen, sizeof seen, f, copy);
+        va_end(copy);
+        if (n > 0) d1_mods_game_log(seen, n < (int)sizeof seen ? (size_t)n : sizeof seen - 1);
+    }
+#endif
 #ifdef _WIN32
     char line[4096];  // shortcut: a longer message is cut here, when one matters size it from the return value
     int r = d1_guest_vsnprintf(line, sizeof line, f, ap);
     fputs(line, stderr);
+    d1_mods_game_log(line, strlen(line));
     return r;
 #else
     return vfprintf(stderr, f, ap);
@@ -123,12 +135,6 @@ s32 sceUserServiceGetUserName(s32 id, char* buf, size_t size) {
 
 // ==========================================================================================
 // system service
-HLE(libSceSystemService)
-s32 sceSystemServiceGetStatus(u8* st) {
-    memset(st, 0, 12);
-    st[6] = 1; // is_cpu_mode7_cpu_normal
-    return 0;
-}
 // System service events (SceSystemServiceEvent: s32 type, then 8192 bytes of parameters): the fireteam
 // invitation the player accepted (SESSION_INVITATION, from hle_net.c) is the only one we raise.
 typedef struct SysEvent { struct SysEvent* next; u32 type; u32 n; u8 param[256]; } SysEvent;
@@ -143,6 +149,18 @@ void d1_sysevent_push(u32 type, const void* param, size_t n) {
     if (sysev_tail) sysev_tail->next = e; else sysev_head = e;
     sysev_tail = e;
     pthread_mutex_unlock(&sysev_lock);
+}
+HLE(libSceSystemService)
+s32 sceSystemServiceGetStatus(u8* st) {
+    memset(st, 0, 12);
+    // s32 event_num: the game asks for events only while this says that some wait
+    s32 n = 0;
+    pthread_mutex_lock(&sysev_lock);
+    for (SysEvent* e = sysev_head; e; e = e->next) n++;
+    pthread_mutex_unlock(&sysev_lock);
+    memcpy(st, &n, 4);
+    st[6] = 1; // is_cpu_mode7_cpu_normal
+    return 0;
 }
 HLE(libSceSystemService)
 s32 sceSystemServiceReceiveEvent(u8* ev) {

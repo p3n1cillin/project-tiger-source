@@ -211,9 +211,13 @@ def place_boss():
 def echo_dead():
     return squads_dead([_sq_echo], [])
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     pf_gateway.gateway_object.create()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

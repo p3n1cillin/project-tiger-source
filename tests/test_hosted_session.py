@@ -474,12 +474,12 @@ class SessionDryRun(unittest.TestCase):
         self.tmp = Path(self._tmp.name)
         self.addCleanup(self._tmp.cleanup)
         self.appdata = self.tmp / 'localappdata'
-        (self.appdata / 'd1reimagined').mkdir(parents=True)
+        (self.appdata / 'ProjectTiger').mkdir(parents=True)
         self.lab = self.tmp / 'lab'
         self.lab.mkdir()
 
     def key(self, text=SECRET + '\n'):
-        (self.appdata / 'd1reimagined' / 'tester-key.txt').write_text(text)
+        (self.appdata / 'ProjectTiger' / 'tester-key.txt').write_text(text)
 
     def dry(self, session, settings, env=None):
         # Tester mode comes from either D1_GAME or the user's saved paths. Only the
@@ -559,7 +559,7 @@ class SessionDryRun(unittest.TestCase):
         self.assertEqual(r.returncode, 0, out)
         # the relay's address is never shown: (hidden), and not in the boot line, the -Set list or anywhere else
         self.assertIn('hosted servers: d1-relay.exe client --url (hidden) --key-file '
-                      + str(self.appdata / 'd1reimagined' / 'tester-key.txt') + ' --install-id ', out)
+                      + str(self.appdata / 'ProjectTiger' / 'tester-key.txt') + ' --install-id ', out)
         self.assertNotIn('relay.example', out)
         boot_line = next(l for l in out.splitlines() if 'Start-D1ContainedBoot.ps1' in l and l.strip().startswith('pwsh'))
         self.assertIn('--session orbit', out)
@@ -572,7 +572,7 @@ class SessionDryRun(unittest.TestCase):
             self.assertNotIn(knob, out)
         self.assertIn('D1_FPS', out)   # the other settings still go to the emulator
         # a dry run makes no install id
-        self.assertFalse((self.appdata / 'd1reimagined' / 'install-id.txt').exists())
+        self.assertFalse((self.appdata / 'ProjectTiger' / 'install-id.txt').exists())
 
     def test_the_tower_on_hosted_servers_takes_missions_path_with_relay_session_tower(self):
         self.key()
@@ -626,7 +626,7 @@ class SessionDryRun(unittest.TestCase):
         self.assertIn('--session mission1', out)
         self.assertNotIn(SECRET, out)
         self.assertNotIn('D1_RELAY_URL', out.split('emulator environment')[1].split('would remove')[0])   # not an emulator knob
-        self.assertFalse((self.appdata / 'd1reimagined' / 'install-id.txt').exists())
+        self.assertFalse((self.appdata / 'ProjectTiger' / 'install-id.txt').exists())
 
     def test_an_ambient_server_mode_does_not_change_a_local_session(self):
         # A machine-level D1_SERVERS=hosted (or relay variables) with launcher.env saying local: the session stays local, and the

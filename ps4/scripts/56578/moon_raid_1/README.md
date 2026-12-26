@@ -58,7 +58,8 @@ content) and that the bridge is over when the hall begins stand in `activities/d
 | How many of a squad come | ours where a row has one cell and no count; `@member_counts` names the ones we set |
 | The seconds between the pieces of the Hellmouth's and the Abyss' bridge, the Abyss knights' 22 s and 52 s, the two Wizards, Crota's rise, the shut room and his time at a place | one run of the live capture |
 | Every other number of seconds, every "no more than so many" | ours: open values, named constants at the top of each file. One is read from the notes' times: that the hall takes seconds, not minutes |
-| What the sword is, who leaves it, that only it hurts a Gatekeeper, and Crota on his knee | row: it is in those characters and in the sword itself; no script does it |
+| What the sword is, who leaves it, and that only it hurts a Gatekeeper | row: it is in those characters and in the sword itself; no script does it |
+| Crota on his knee: `temper_shield_stun` (`0x1702F77D`) | row: his behaviour goes down (`ultra_knight_sword_stun`, `0x684F1494`) while his shield is at zero, and gets up once it is back, but that part of it is only read while this temperament is on. Both names were found by their hash. Of the raid's characters and squads only his behaviour has it. When the original switches it on is not known: ours does as he is placed |
 | The Hellmouth and the Abyss | what the headers of their files say |
 | The flow of the bridge, of Ir Yut's guards, of Crota's fight | community |
 | Ir Yut is `sq_boss`, Crota is `sq_ultra_knight` | row: what they are made from |
@@ -67,8 +68,8 @@ content) and that the bridge is over when the hall begins stand in `activities/d
 ## Open values worth a recording
 
 In the order they would change the scripts most: what the Abyss' darkness snare does to a player, whether its lamps protect from it and what takes it off (not set
-until that is seen); whether the far plate of the lens bridge answers to fewer than three; the length of Ir Yut's song and what starts it; what brings Crota to his
-knee once his shield breaks; the time between Swordbearers and what makes him enrage; how many of each squad come and when the next do.
+until that is seen); whether the far plate of the lens bridge answers to fewer than three; the length of Ir Yut's song and what starts it; whether the
+original switches Crota's knee (`temper_shield_stun`) on from the start, and what the second temperament with the same knee (`0x32CD8801`, no name found) is for; the time between Swordbearers and what makes him enrage; how many of each squad come and when the next do.
 
 ## Not written
 

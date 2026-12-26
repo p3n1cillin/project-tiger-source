@@ -90,7 +90,8 @@ re-deriving and review before anything here is trusted or wired into the launche
    there yet, so Rumble plays as two teams and the bots walk without routes. A later pull request brings them.
 
 `py -3 lab/crucible-bots/bodylab/matchbots.py` keeps watching; `matchbots.py once` handles one match.
-`D1_RUN_STAGING` (run folders) and `D1_SHAD_LOG` (the emulator log) override the default locations.
+`D1_RUN_STAGING` (run folders) and `D1_SHAD_LOG` (the game's log) override the default locations. On Linux and macOS the run folder
+is found through the file the running game writes to, else in `D1_DATA`.
 
 The match HUD, clock and scores in a native Private Match come from the activity host (#1009), not from here,
 and the `crucible-bot-join` / `crucible-bot-report` control lines only do something on a host with #1009.
@@ -98,10 +99,54 @@ and the `crucible-bot-join` / `crucible-bot-report` control lines only do someth
 This is a lab tool: every bot lives inside your one client, so a match simulates a 6v6 rather than exercising
 Crucible matchmaking. Bots that join through `d1-mp`/shadnet matchmaking would test that, later.
 
+## Bots every player sees (`together.py`)
+
+The bots above live inside one client: nobody else sees them. With `"pve_bots": true` and `"shared_bots": true` in `mod.json`, `matchbots.py` fills strikes, raids,
+missions and patrols with players of the fireteam's own session instead, as many as the fireteam is short of. The servers need two
+settings: `D1_AH_SHARED_INSTANCES=1` for the activity host and `D1_BOT_CARDS=1` for the responder (both off by default).
+
+1. The activity host lists them as members of the activity, with the machine id of the console that holds the session: that console plays
+   them. `fireteam-bots N` in its control file says how many seats the fireteam has in all (0: no bots); the host lists N less the
+   fireteam's players, at most 11, so a player who joins takes a bot's place in that list. They go when that console leaves, and an
+   instance somebody else holds (a public area) lists none. The line does not say which console ordered: the first connection in an
+   instance to read the control file takes it, and the holder of that instance's simulation is taken to play the bots. With more
+   than one person or instance on the server that can be the wrong console, so order with only your own fireteam on it.
+2. That console puts them on the session's player list with the game's "find or add player" (`together.c`). The game sends the list to the
+   others, and to whoever joins later, and every game makes the players itself.
+3. The console that holds the session builds their bodies and runs the brains.
+4. The responder answers for their accounts with the cards of the server's own player, under the bots' keys and the names "Bot 1", "Bot 2"
+   (`bot_cards.rs`), so that the others can show a Guardian with gear.
+
+A game takes one player of a console and no more, and each game sees to that itself. So **every** game of the fireteam needs the change
+(`together.py join`; `matchbots.py` makes it), not only the one that plays the bots. Only for one's own server.
+
+By hand, in an activity, on the PC of whoever holds the session (the first one in): `together.py 3` (three bots), then `brainsrun.py` as above.
+`together.py 0` takes them out, `together.py look` says who is on the list.
+
+**Seen in the game:** with one person in Crota's End (56578, tester release 0.1.38, emulator 0f031901), `matchbots.py` filled the raid with five bots;
+all five had bodies, moved with their brains and were still there minutes later, and in an earlier run `together.py 0` took the bots' bodies away. **Not tried yet:** a second person in the fireteam, so how the others see the bots move is open, and whether a
+friend can get into a session whose player list the bots have filled (their place is freed in the server's list, not yet in the game's);
+joining in orbit (they join when the activity has loaded); the Crucible, which still has the bots of one client.
+`tests/test_crucible_bots_together.py` runs the game's own session code on made-up sessions: every console has the same list.
+
 ## Running it
 
-You need Windows, Python 3, the project's emulator build and the local servers, set up as in
-`tools/ps4_setup/README.md`. The scripts read game memory through `tools/ps4_setup/d1-winguest.py`.
+You need Python 3 with numpy, a client of the project and the local servers, set up as in `tools/ps4_setup/README.md`
+(Linux: `linux/d1-linux.sh`). `bodylab/guest.py` is the only file that knows which system and which client it is; everything
+else asks it. The addresses are the same in both clients.
+
+| | With the emulator | Without it (`native/`) |
+|---|---|---|
+| Windows | played, before `guest.py`; with it only tried against a stand-in for the game | the same code; not tried with a match yet |
+| Linux | written; not tried in the game | every hook goes into the real program and it runs on, tried without a level; no match yet |
+| macOS | written; never run. Needs `sudo`, and an emulator that lets itself be opened | (there is no such client) |
+
+- **Linux** lets a program look into another one only when it started it. The bots say so and name the command that allows it
+  until the next restart: `sudo sysctl kernel.yama.ptrace_scope=0`. They stop the game for about a millisecond at a time to
+  put their code in: every thread stands still, and one that is in the middle of the bytes to change is let out first.
+- Pictures of the window (`shot.py`) are made on Windows only.
+- Type `python3` where `py -3` is written, on Linux and macOS.
+
 
 1. Start a session on local servers and load into a Crucible map. The lab used Rusted Lands (135).
 2. Add the bots, then run a match:

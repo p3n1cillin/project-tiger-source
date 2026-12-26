@@ -293,6 +293,7 @@ def begin_c():
     sc_c.wake()
 
 script sc_c():
+    taken_fx_object.snap_device_position(0.9)
     taken_fx_object.create()
     encounter_c_trigger.reset()
     sleep_until(encounter_c_trigger.is_triggered())
@@ -346,6 +347,10 @@ script sc_boss():
     sleep_until(squads_dead([boss_quest_squad], [boss_wave_3_squads]))
     sleep_until(squads_dead([boss_squad, boss_shadow_squad], [boss_minion_squads]))
     boss_done = true
+    end_fx()  # one recording: as the boss objective ends
 
 def boss_cleared():
     return boss_done
+
+def end_fx():
+    taken_fx_object.set_device_position(0)  # one recording

@@ -39,13 +39,9 @@ mars_portal_3_mission6 phase_end
 
 # doors of the activity's own bundle that no phase holds (stand-in: opened at the start, never shut)
 object o_lowergarden_door
-encounter_handle enc_uppergarden_portal3
-encounter_handle enc_hypogeum_portal3
 
 @startup()
 script ss_mars_portal_3():
-    enc_hypogeum_portal3.make_area()
-    enc_uppergarden_portal3.make_area()
     print("script startup")
     o_lowergarden_door.create()
     o_lowergarden_door.set_device_position(1)

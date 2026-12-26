@@ -4,6 +4,7 @@
 #include "d1.h"
 typedef struct { int x, y, w, h; u64 off; } UiRect;
 int d1_ui_open(void);
+int d1_ui_capturing_hotkey(void);          // the panel waits for a shortcut's new key: it gets the next press
 void d1_ui_toggle(void);
 void d1_ui_mouse_move(float x, float y);  // window pixels
 void d1_ui_mouse_button(int b, int down); // 0 left, 1 right, 2 middle, 3 mouse 4, 4 mouse 5
@@ -15,6 +16,17 @@ void d1_ui_note_fullscreen(int on);
 void d1_ui_frame_presented(void);
 int d1_ui_showing(void);
 int d1_ui_draw(u8* buf, u64 cap, int win_w, int win_h, int bgra, UiRect* out, int max);
+void d1_ui_text(const char* utf8);         // typed text while the panel is open
+int d1_ui_typing(void);                    // one of the panel's text boxes has the keyboard
+// What the mods draw (d1mods.c). The drawing thread fills the list between mod_begin and
+// mod_bounds, then paints the pixels it covers as premultiplied RGBA bytes.
+void d1_ui_mod_begin(void);
+void d1_ui_mod_rect(float x, float y, float w, float h, u32 rgba, float radius);
+void d1_ui_mod_text(float x, float y, float size, u32 rgba, const char* utf8); // size: line height
+void d1_ui_mod_clip(float x, float y, float w, float h);                       // w <= 0: none
+float d1_ui_mod_text_width(float size, const char* utf8);                      // any thread
+int d1_ui_mod_bounds(int win_w, int win_h, UiRect* box);                       // 0: nothing to draw
+void d1_ui_mod_paint(u32* px, const UiRect* box);
 // d1mouse.c
 typedef enum {
     D1_UI_MODE_NONE   = 0,  // gameplay / no blocking UI

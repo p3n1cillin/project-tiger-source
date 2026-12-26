@@ -68,11 +68,13 @@
 #include "bug_report.h"
 #include "event_log.h"
 #include "d1l/hosted.h"
+#include "d1l/bindings.h"
 #include "destiny_settings.h"
 #include "diag_win.h"
 #include "home_ui.h"
 #include "hosted_win.h"
 #include "items_launch.h"
+#include "sandbox_launch.h"
 #include "report_upload.h"
 #include "resource.h"
 #include "setup_wizard.h"
@@ -90,6 +92,7 @@
 #include "webview_host.h"
 #endif
 #include "win_util.h"
+#include "d1l/folders.h"
 
 #ifndef D1L_VERSION
 #define D1L_VERSION "unknown"
@@ -100,7 +103,7 @@ static const char kVersionMarker[] = "D1L-VERSION=" D1L_VERSION;
 
 namespace {
 
-constexpr wchar_t kClass[] = L"D1ReimaginedDestinyLauncher";
+constexpr wchar_t kClass[] = L"ProjectTigerLauncher";
 constexpr wchar_t kTitle[] = L"Destiny";
 constexpr int kIdOrbit = 101, kIdMission = 102, kIdTower = 105;  // WM_COMMAND ids of the --orbit / --mission1 / --tower starts
 constexpr UINT_PTR kTimer = 1;
@@ -203,6 +206,7 @@ struct App {
     int retriesFull = 0, retriesKey = 0, waitSeconds = 0;
     ULONGLONG waitStart = 0;
     int deferredAutostart = 0;
+    bool oneRun = false;  // started by --orbit, --mission1, --tower or --activity: the launcher ends with the game
     // Missions & strikes (activities.tsv): the list, the activity of this start (0: none; Mission 1 on our servers only), the last one picked,
     // and the list screen.
     std::vector<d1l::Activity> activities;
@@ -275,13 +279,13 @@ std::wstring findRoot() {
 
 std::wstring settingsFile() {
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    return appdata.empty() ? std::wstring() : appdata + L"\\d1reimagined\\launcher.env";
+    return appdata.empty() ? std::wstring() : d1l::userFolder(appdata) + L"\\launcher.env";
 }
 
-// %APPDATA%\d1reimagined\launcher-state.txt: the session started last ("last_session=orbit"), to pick its tile next time.
+// %APPDATA%\ProjectTiger\launcher-state.txt: the session started last ("last_session=orbit"), to pick its tile next time.
 std::wstring stateFile() {
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    return appdata.empty() ? std::wstring() : appdata + L"\\d1reimagined\\launcher-state.txt";
+    return appdata.empty() ? std::wstring() : d1l::userFolder(appdata) + L"\\launcher-state.txt";
 }
 
 int cliActivity = 0;  // --activity <index> on the command line
@@ -420,8 +424,9 @@ void selectLastSessionTile() {
 std::wstring logFile() {
     std::wstring base = d1lw::envVar(L"LOCALAPPDATA");
     if (base.empty()) base = d1lw::envVar(L"TEMP");
-    d1lw::makeDirs(base + L"\\d1reimagined");
-    return base + L"\\d1reimagined\\destiny-launcher.log";
+    const std::wstring dir = d1l::userFolder(base);
+    d1lw::makeDirs(dir);
+    return dir + L"\\destiny-launcher.log";
 }
 
 std::string nowName() {
@@ -503,7 +508,8 @@ void setStatus(const std::wstring& line, const std::wstring& detail = L"") {
     app.detailLine = detail;
     invalidate();
 }
-void showChoice(bool) {
+void showChoice(bool home) {
+    if (home) app.oneRun = false;  // the player is at Home now: a Play from here stays open
     // Back at the home screen: no session, so no item manager address and the Items button is idle again.
     app.itemsPort = 0;
     d1items::hostedEnd();
@@ -521,7 +527,7 @@ void fail(const std::wstring& text, bool offerReport = false, const char* id = "
     invalidate();
 }
 
-// A line in %LOCALAPPDATA%\d1reimagined\destiny-launcher-events.log: the launcher's timeline, kept across sessions (unlike the start log),
+// A line in %LOCALAPPDATA%\ProjectTiger\destiny-launcher-events.log: the launcher's timeline, kept across sessions (unlike the start log),
 // one line per event with UTC milliseconds, rotated at 1 MB (event_log.h). The tester key and the server address are hidden in it.
 void logEvent(const std::wstring& line) { d1_events::write(line); }
 
@@ -863,10 +869,10 @@ void maybeAutoReport(const char* kind, const char* reason, bool blocking = false
     d1l_wizard::autoSubmitReport(app.root, kind, desc, blocking);
 }
 
-// %APPDATA%\d1reimagined\d1video.json: the F10 panel's field of view, sensitivities, invert Y and stats mode, kept between sessions.
+// %APPDATA%\ProjectTiger\d1video.json: the F10 panel's field of view, sensitivities, invert Y and stats mode, kept between sessions.
 std::filesystem::path panelFile() {
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    return appdata.empty() ? std::filesystem::path() : std::filesystem::path(appdata) / L"d1reimagined" / L"d1video.json";
+    return appdata.empty() ? std::filesystem::path() : std::filesystem::path(d1l::userFolder(appdata)) / L"d1video.json";
 }
 
 // Before the config.json guard restores: what the F10 panel saved during the session is carried to the next start (size and rate to
@@ -1162,7 +1168,7 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     }
     std::string out;
     DWORD code = 0;
-    // The lab's own resolver: D1_ROOT (or %APPDATA%\\d1reimagined\\paths.json) names the lab folder.
+    // The lab's own resolver: D1_ROOT (or %APPDATA%\\ProjectTiger\\paths.json) names the lab folder.
     const std::wstring paths = L"\"" + pwsh + L"\" -NoProfile -ExecutionPolicy Bypass -File \"" + root + L"\\tools\\ps4_setup\\D1Paths.ps1\" ShadPS4";
     bool pathsOk;
     {
@@ -1172,7 +1178,7 @@ std::wstring localChecks(std::wstring root, std::wstring pwsh) {
     if (!pathsOk || code != 0) {
         const std::string tail = d1l::lastLines(out, 6);
         return needsSetup(L"The D1 folders are not set up.\n\nSet the environment variable D1_ROOT to your lab folder, or create "
-               L"%APPDATA%\\d1reimagined\\paths.json (see \"Local paths\" in ps4\\README.md and tools\\ps4_setup\\README.md).\n\n" +
+               L"%APPDATA%\\ProjectTiger\\paths.json (see \"Local paths\" in ps4\\README.md and tools\\ps4_setup\\README.md).\n\n" +
                widen(shown(tail)));
     }
     std::wstring emulatorDir = widen(d1l::lastLines(out, 1));
@@ -1330,7 +1336,7 @@ bool applySessionFiles(std::wstring& problem) {
     if (d1l::rotateEmulatorCrash(std::filesystem::path(app.emulatorDir))) logEvent(L"set aside the earlier run's d1_crash.txt as d1_crash.previous.txt");
     const std::filesystem::path user = std::filesystem::path(app.emulatorDir) / L"user";
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    const std::filesystem::path owned = std::filesystem::path(appdata) / L"d1reimagined" / L"input";
+    const std::filesystem::path owned = std::filesystem::path(d1l::userFolder(appdata)) / L"input";
 
     std::vector<std::string> warnings;
     const d1l::LauncherSettings v = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile()), &warnings));
@@ -1400,7 +1406,7 @@ bool applySessionFiles(std::wstring& problem) {
 }
 
 // At each start, before the script runs: the knobs the project's server serves (d1l/remote_knobs.h) are put after launcher.env's own lines in
-// %APPDATA%\d1reimagined\launcher.session.env, which the session script then reads as its settings. launcher.env itself is never written.
+// %APPDATA%\ProjectTiger\launcher.session.env, which the session script then reads as its settings. launcher.env itself is never written.
 // A failure of any kind leaves the start as it was.
 void prepareClientKnobs() {
     app.remoteSettings.clear();
@@ -1936,6 +1942,15 @@ void clearRelay() {
     app.relayStage = false;
 }
 
+// The run is over: the launcher comes forward on the Home screen, so the player can play again or report a problem.
+void backHome() {
+    d1ui::gfxShowWindow(app.window);
+    app.gameSeen = false;
+    app.phase = Phase::Choose;
+    showChoice(true);
+    setStatus(kChoosePrompt);
+}
+
 // Back to the home screen, whatever was going on (a request, a countdown); an answer still on its way counts for nothing.
 // A story mission, strike or raid picked in Missions & strikes (activity 0 is the first story's own route, which ends in the Tower).
 bool missionRoute() { return app.session == d1l::Session::Mission1 && app.activity != 0; }
@@ -2104,15 +2119,16 @@ std::string startOverThisPc(std::string& error) {
         error = "Could not find where This PC keeps the Guardian.";
         return {};
     }
+    const std::filesystem::path folder = d1l::userFolder(local);
     std::filesystem::path aside;
-    switch (d1l::setFolderAside(std::filesystem::path(local) / L"d1reimagined" / L"player-store", nowName().substr(5), aside)) {  // "play-<date>-<time>"
+    switch (d1l::setFolderAside(folder / L"player-store", nowName().substr(5), aside)) {  // "play-<date>-<time>"
     case d1l::SetAside::Nothing: error = "No Guardian has been saved on This PC yet, so there is nothing to set aside."; return {};
     case d1l::SetAside::Failed: error = "The Guardian's folder could not be moved, so nothing was changed. Close every program that uses it and try again."; return {};
     case d1l::SetAside::Done: break;
     }
     const std::string name = narrow(aside.filename().wstring());
     logEvent(L"This PC Guardian set aside: " + aside.filename().wstring());
-    return "Done. Your Guardian is kept in %LOCALAPPDATA%\\d1reimagined\\" + name + ". The next Play on This PC opens character creation.";
+    return "Done. Your Guardian is kept in %LOCALAPPDATA%\\" + narrow(folder.filename().wstring()) + "\\" + name + ". The next Play on This PC opens character creation.";
 }
 
 void tick() {
@@ -2281,12 +2297,8 @@ void tick() {
         const std::string emulatorLog = d1_report::emulatorLogForFailure(runFolder, app.root, (GetTickCount64() - app.startedAt) / 1000 + 5);
         const std::string text = d1l::windowFailureText(refused, bootErr, tail, narrow(app.logPath), tester, app.hosted, d1_hosted::secretsForRedaction(), emulatorLog);
         if (!d1l::fatalExplanation(emulatorLog).empty()) logEvent(L"the emulator's log has a known fatal line: its explanation is shown");
-        d1ui::gfxShowWindow(app.window);
         app.exitCode = 1;
-        app.gameSeen = false;
-        app.phase = Phase::Choose;  // let the player fix the cause and try again
-        showChoice(true);
-        setStatus(L"Choose where to start");
+        backHome();  // let the player fix the cause and try again
         fail(widen(text), true);
         if (d1l::setupOpensAfterFailure(tester, refused, bootErr)) d1l_wizard::open(app.window, app.root, app.pwsh, true);
         return;
@@ -2307,11 +2319,7 @@ void tick() {
             setOutcome(L"the game closed after the servers ended the session: " + widen(d1l::sessionEndWord(ended)));
             maybeAutoReport("log", "session ended by servers", false);
             clearRelay();  // the next Play asks for a fresh address
-            app.gameSeen = false;
-            app.phase = Phase::Choose;  // as after a failed start: Play works at once; the exit code stays 0
-            d1ui::gfxShowWindow(app.window);
-            showChoice(true);
-            setStatus(kChoosePrompt);
+            backHome();  // as after a failed start: Play works at once; the exit code stays 0
             showKeyOrInfoDialog("Your session ended", d1l::sessionEndedText(ended), false);
             return;
         }
@@ -2334,11 +2342,7 @@ void tick() {
             if (d1l::endedAtTimeLimit(exitLog)) {
                 logEvent(L"the session reached its time limit and the script stopped the game");
                 setOutcome(L"the session reached its time limit");
-                app.gameSeen = false;
-                app.phase = Phase::Choose;
-                d1ui::gfxShowWindow(app.window);
-                showChoice(true);
-                setStatus(kChoosePrompt);
+                backHome();
                 showKeyOrInfoDialog("Your session ended", "The session reached its time limit, so the game was closed.", false);
                 return;
             }
@@ -2350,11 +2354,7 @@ void tick() {
                 setOutcome(L"the game closed unexpectedly; the emulator ended with " + widen(d1l::exitCodeText(facts.emulatorExitCode)));
                 maybeAutoReport("crash", "game closed unexpectedly", false);
                 app.exitCode = 1;
-                app.gameSeen = false;
-                app.phase = Phase::Choose;
-                d1ui::gfxShowWindow(app.window);
-                showChoice(true);
-                setStatus(kChoosePrompt);
+                backHome();
                 fail(widen(unexpected), true, "game-closed-unexpectedly", "The game closed unexpectedly");
                 return;
             }
@@ -2364,17 +2364,14 @@ void tick() {
             setOutcome(L"the game closed itself with a known fatal line");
             maybeAutoReport("crash", "game closed with fatal error", false);
             app.exitCode = 1;
-            app.gameSeen = false;
-            app.phase = Phase::Choose;
-            d1ui::gfxShowWindow(app.window);
-            showChoice(true);
-            setStatus(kChoosePrompt);
+            backHome();
             fail(widen(why), true, "game-closed-itself", "The game closed");
             return;
         }
     }
-    maybeAutoReport("log", "run ended", true);
-    DestroyWindow(app.window);
+    maybeAutoReport("log", "run ended", app.oneRun);  // waited for only when the launcher ends here
+    if (app.oneRun) DestroyWindow(app.window);
+    else backHome();
 }
 
 // --- the window and its frame ---------------------------------------------------------------------------
@@ -2474,6 +2471,7 @@ d1l::InfoSnapshot webInfo() {
     }
     const d1l::LauncherSettings saved = d1l::settingsFromKnobs(d1l::parseKnobs(readFile(settingsFile())));
     info.teleport = saved.teleport;
+    info.teleportKey = d1l::keyLabel(d1l_settings::loadKeys().at("teleport"));
     info.language = saved.language >= 0 ? saved.language : 1;
     info.activitiesWhy = webActivitiesWhy();
     info.languages = gameLanguages();
@@ -2705,12 +2703,21 @@ void webUiMessage(const std::string& json) {
     }
     case d1l::ActionType::TestTool:
         if (app.phase != Phase::Choose || !webHomeShown()) break;
-        if (action.target == "teleport") {  // the same knob as Settings' "F10 test teleport"
+        if (action.target == "teleport") {  // the same knob as Settings' "Test teleport"
             const std::wstring file = settingsFile();
             auto knobs = d1l::parseKnobs(readFile(file));
             knobs["D1_TELEPORT"] = action.enabled ? "1" : "0";
             const bool ok = !file.empty() && d1l::writeDurable(std::filesystem::path(file), d1l::writeKnobs(knobs));
-            logEvent(ok ? L"test tools: F10 test teleport changed" : L"test tools: could not save the F10 test teleport setting");
+            logEvent(ok ? L"test tools: test teleport changed" : L"test tools: could not save the test teleport setting");
+        } else if (action.target == "sandbox") {
+            std::wstring game = d1lw::envVar(L"D1_GAME");  // as D1Paths.ps1: the variable, then paths.json
+            if (game.empty()) game = d1_report::gameFolderFromPathsJson();
+            const std::wstring why = d1sandbox::open(game);
+            logEvent(why.empty() ? L"test tools: mission sandbox opened" : L"test tools: mission sandbox not started: " + why);
+            if (!why.empty()) {
+                d1ui::modalShow("The mission sandbox did not start", narrow(why), {{"OK", 1, true}});
+                invalidate();
+            }
         } else if (const d1l::ItemsButton button = d1items::button(false, true); button.enabled) {
             d1items::open();
         } else {
@@ -2839,6 +2846,7 @@ void enterNormalStart() {
     if (app.deferredAutostart) {
         const int id = app.deferredAutostart;
         app.deferredAutostart = 0;
+        app.oneRun = true;
         PostMessageW(app.window, WM_COMMAND, id, 0);
     } else if (d1l_wizard::testerMode()) {
         d1l_wizard::startBackgroundCheck(app.window, app.root, app.pwsh);
@@ -3418,8 +3426,8 @@ int dryRun(const std::vector<d1l::Session>& sessions) {
                "original bytes (length and hash recorded) beside it; the original is put back (verified) when the game closes, on cancel or error, or at "
                "the next start if the launcher was killed\n";
         const std::wstring appdata = d1lw::envVar(L"APPDATA");
-        const bool ownBindings = v.pcLayout && !appdata.empty() && exists(appdata + L"\\d1reimagined\\input\\d1-pc.ini");
-        out += ownBindings ? "emulator input:    would copy your key bindings (%APPDATA%\\d1reimagined\\input) into <emulator>\\user\\input_config for the "
+        const bool ownBindings = v.pcLayout && !appdata.empty() && exists(d1l::userFolder(appdata) + L"\\input\\d1-pc.ini");
+        out += ownBindings ? "emulator input:    would copy your key bindings (%APPDATA%\\ProjectTiger\\input) into <emulator>\\user\\input_config for the "
                              "session only, and put the originals back at its end\n"
                            : "emulator input:    user\\input_config is not touched (no key bindings of your own)\n";
     }
@@ -3541,17 +3549,27 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     // One launcher at a time.
-    HANDLE once = CreateMutexW(nullptr, TRUE, L"Local\\D1ReimaginedDestinyLauncher");
-    bool alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
-    if (alreadyRunning && hadUpdatedFrom && once) {
-        const DWORD waited = WaitForSingleObject(once, 8000);
-        if (waited == WAIT_OBJECT_0 || waited == WAIT_ABANDONED) alreadyRunning = false;
+    // The second name is the one launchers up to 0.1.39 take: an old copy and this one must not run together either.
+    HANDLE locks[2] = {};
+    const wchar_t* const lockNames[2] = {L"Local\\ProjectTigerLauncher", L"Local\\D1ReimaginedDestinyLauncher"};
+    bool alreadyRunning = false;
+    for (int i = 0; i < 2 && !alreadyRunning; ++i) {
+        locks[i] = CreateMutexW(nullptr, TRUE, lockNames[i]);
+        alreadyRunning = GetLastError() == ERROR_ALREADY_EXISTS;
+        if (alreadyRunning && hadUpdatedFrom && locks[i]) {
+            const DWORD waited = WaitForSingleObject(locks[i], 8000);
+            if (waited == WAIT_OBJECT_0 || waited == WAIT_ABANDONED) alreadyRunning = false;
+        }
     }
     if (alreadyRunning) {
-        if (once) CloseHandle(once);
+        for (HANDLE lock : locks) if (lock) CloseHandle(lock);
         MessageBoxW(nullptr, L"Destiny is already starting or running.", kTitle, MB_OK | MB_ICONINFORMATION);
         return 1;
     }
+    // The data folders' old names (d1l/folders.h): moved here, before anything is opened in them. Logged once both are done.
+    const wchar_t* const movedVars[2] = {L"APPDATA", L"LOCALAPPDATA"};
+    d1l::FolderMove moved[2] = {};
+    for (int i = 0; i < 2; ++i) moved[i] = d1l::moveOldFolder(d1lw::envVar(movedVars[i]));
     const std::wstring installRoot = d1lw::ownExeDir();
     if (!hadUpdatedFrom && !installRoot.empty()) {
         d1_update::recoverInterruptedSwap(installRoot, logEvent);
@@ -3566,6 +3584,19 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
     app.logPath = logFile();
     logEvent(L"launcher start: version " + widen(kVersionMarker + 12) + L", repository " + app.root + L", arguments: " + widen(d1l::safeLaunchArgs(rawArgs)));
+    for (int i = 0; i < 2; ++i) {
+        const wchar_t* what = nullptr;
+        switch (moved[i]) {
+        case d1l::FolderMove::Nothing: continue;
+        case d1l::FolderMove::Linked: what = L"left a link at d1reimagined to ProjectTiger"; break;
+        case d1l::FolderMove::NewUnusable: what = L"ProjectTiger is not a folder that can be opened, so d1reimagined stays in use"; break;
+        case d1l::FolderMove::Moved: what = L"moved d1reimagined to ProjectTiger and left a link at the old name"; break;
+        case d1l::FolderMove::KeptOld: what = L"d1reimagined could not be moved, so it stays in use (tried again at the next start)"; break;
+        case d1l::FolderMove::MovedNoLink: what = L"moved d1reimagined to ProjectTiger; no link could be left at the old name"; break;
+        case d1l::FolderMove::BothExist: what = L"both d1reimagined and ProjectTiger exist: ProjectTiger is used, the other is left as it is"; break;
+        }
+        logEvent(L"data folder in %" + std::wstring(movedVars[i]) + L"%: " + what);
+    }
     if (d1lw::bundledPwshPathFailed()) logEvent(L"the bundled PowerShell folder could not be put first on PATH; children may not find pwsh by name");
 
     WNDCLASSW wc{};
@@ -3709,7 +3740,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     app.webUi.reset();
 #endif
     d1ui::gfxShutdown();
-    if (once) CloseHandle(once);
+    for (HANDLE lock : locks) if (lock) CloseHandle(lock);
     // A detached report worker would otherwise run on while static objects it uses are destroyed after return.
     if (inGameStillSending) TerminateProcess(GetCurrentProcess(), static_cast<UINT>(app.exitCode));
     return app.exitCode;

@@ -5,7 +5,7 @@
 // raises the engine's time control to 60, and with D1_FPS=N this file sets any rate from 30 to
 // 240 at boot instead. With D1_NATIVE_INTERP=1 (off by default) the simulation stays at 30 Hz and
 // D1_FPS only caps the display, with d1interp.c drawing the frames in between.
-// Facts about the executable come from the D1 Reimagined research notes
+// Facts about the executable come from the Project Tiger research notes
 // (the project's 56578 frame-rate notes) and the Project Tiger shadPS4 fork's findings
 // (d1_frame_rate.cpp, d1_recoil.cpp); the code here is our own.
 //
@@ -30,6 +30,8 @@
 //     0x5916B0  game_time_seconds() -> piecewise-linear elapsed seconds
 //     0x2A2F6F  activity world elapsed periods -> (sec(cur) - sec(anchor)) * 1000 / period_ms
 //     the sites in d1clock.h: the seconds the last n ticks lasted, not n x the current tick length
+//     and its phases (sky and light clock, frame record, an effect's saw, periodic triggers, a looping
+//     animation clip, which the game also cuts short at rates other than 30)
 //
 // Rules the game counts in 30 Hz ticks or per rendered frame, scaled to real time:
 //   recoil         0x900BA2: the kick scales by dt / tick with strengths per 30 Hz tick, so at
@@ -340,6 +342,7 @@ static pthread_mutex_t g_clk_m = PTHREAD_MUTEX_INITIALIZER;  // serializes g_clo
 static D1Clock g_clock;
 static atomic_uint g_pending_rate;
 static atomic_uint g_clock_updates;
+static atomic_uint g_frames_by_ticks[3];  // clock updates that gave 0, 1, 2+ ticks, since the last log line
 static int g_clock_hooks_ok;
 #define OVERRIDE_BYTE 0x18DCAA4
 #define WORLD_PTR 0x273DCD0
@@ -493,7 +496,7 @@ static void follow_frame(float dt) {
 }
 
 // One tick a frame: what the frame record and the clock take from the accumulator (count, step) is that tick too.
-static void on_clock_outputs(u64* r, float* x) {
+static void follow_outputs(u64* r, float* x) {
     if (!atomic_load_explicit(&g_follow_on, memory_order_relaxed)) return;
     // The one tick path passes over the tick cap (r13d: 0xB9F400, 0x93E0A0). It is only known here, inside the call, so
     // where no tick is allowed the outputs are corrected: no ticks and no time, as the accumulator gives.
@@ -503,6 +506,11 @@ static void on_clock_outputs(u64* r, float* x) {
     }
     r[2] = (u32)r[12];                        // r14d = ebx, the ticks
     x[2 * 8] = *(const float*)(r[11] - 0x38); // xmm2 = the step it returns, [rbp-0x38]
+}
+static void on_clock_outputs(u64* r, float* x) {
+    follow_outputs(r, x);
+    s32 ticks = (s32)r[2];
+    atomic_fetch_add_explicit(&g_frames_by_ticks[ticks <= 0 ? 0 : ticks == 1 ? 1 : 2], 1, memory_order_relaxed);
 }
 
 static void on_clock_update(u64* r, float* x) {
@@ -538,6 +546,62 @@ static void on_inline_since(u64* r, float* x) {
     (void)r;
     const volatile u8* c = engine_clock();
     if (c) x[0] = d1clock_ticks(&g_clock, c, x[0]);
+}
+
+static PS4_SYSV_ABI float day_phase(float ticks) {
+    const volatile u8* c = engine_clock();
+    return c ? d1clock_phase(&g_clock, c, D1_CLOCK_DAY, ticks * d1clock_period(c)) : 0.0f;
+}
+static void on_frame_phases(u64* r, float* x) {
+    const volatile u8* c = engine_clock();
+    float* record = (float*)(uintptr_t)r[12];
+    if (!c) return;
+    record[3] = d1clock_phase(&g_clock, c, D1_CLOCK_DAY, record[3]);
+    record[4] = d1clock_phase(&g_clock, c, 420.0, record[4]);
+    x[0] = d1clock_phase(&g_clock, c, 1.0, x[0]);
+}
+static void on_saw(u64* r, float* x) {
+    (void)x;
+    const volatile u8* c = engine_clock();
+    if (c) r[15] = (u32)d1clock_saw(&g_clock, c, (s32)r[15], *(float*)(uintptr_t)(r[12] + 0x48));
+}
+static void on_trigger(u64* r, float* x) {
+    (void)x;
+    const volatile u8* c = engine_clock();
+    if (!c) return;
+    s32 t = d1clock_tick(c), since = (s32)r[12];
+    r[12] = (u32)d1clock_trigger(&g_clock, since, t - since, t, *(float*)(uintptr_t)(r[2] + 0x48), 0);
+}
+// the dividend (rax) is the tick
+static void trigger_at_tick(u64* r, const volatile u8* c, double period) {
+    s32 t = (s32)r[15];
+    r[15] = (u32)d1clock_trigger(&g_clock, t, 0, t, period, 0);
+}
+static void on_emit(u64* r, float* x) {
+    const volatile u8* c = engine_clock();
+    if (c) trigger_at_tick(r, c, (double)x[0] * d1clock_period(c));
+}
+static void on_emit_local(u64* r, float* x) {
+    (void)x;
+    const volatile u8* c = engine_clock();
+    if (c) trigger_at_tick(r, c, *(float*)(uintptr_t)(r[4] + r[3] + 0x60));
+}
+static void on_clip(u64* r, float* x) {
+    const volatile u8* c = engine_clock();
+    if (c) x[1 * 8] = d1clock_clip(&g_clock, c, *(s32*)(uintptr_t)(r[11] - 0x3C), x[0]);
+}
+static void on_every(u64* r, float* x) {
+    (void)x;
+    const volatile u8* c = engine_clock();
+    if (c) trigger_at_tick(r, c, *(float*)(uintptr_t)(r[4] + 0x3B0));
+}
+static void on_stagger(u64* r, float* x) {
+    (void)x;
+    const volatile u8* c = engine_clock();
+    if (!c) return;
+    s32 t = d1clock_tick(c), own = (s32)r[15];
+    r[15] = (u32)d1clock_trigger(&g_clock, own, 0, t, D1_CLOCK_STAGGER_PERIOD,
+                                 (double)(own - t) * d1clock_period(c));
 }
 
 static void on_world_elapsed(u64* r, float* x) {
@@ -587,7 +651,18 @@ static void install_clock_continuity(void) {
     int ok = code_is(0x591632, s_reset, 5) && code_is(0x591707, s_set, 6) &&
              code_is(0x591710, s_upd, 6) && code_is(0x5916B0, s_sec0, 10) &&
              code_is(0x5916C8, s_sec1, 11) && code_is(0x2A2F6F, s_world, 6) &&
-             branch_target(D1_CLOCK_MUL_THUNK) == D1_CLOCK_MUL && branch_target(D1_CLOCK_ROUND_SITE) == D1_CLOCK_ROUND;
+             branch_target(D1_CLOCK_MUL_THUNK) == D1_CLOCK_MUL && branch_target(D1_CLOCK_ROUND_SITE) == D1_CLOCK_ROUND &&
+             branch_target(D1_CLOCK_DAY_JMP) == D1_CLOCK_MUL_THUNK &&
+             code_is(D1_CLOCK_FRAME_SITE, k_d1clock_frame_code, sizeof k_d1clock_frame_code) &&
+             code_is(D1_CLOCK_SAW_SITE, k_d1clock_saw_code, sizeof k_d1clock_saw_code) &&
+             code_is(D1_CLOCK_TRIGGER_SITE, k_d1clock_trigger_code, sizeof k_d1clock_trigger_code) &&
+             code_is(D1_CLOCK_EMIT_LOCAL, k_d1clock_emit_local_code, sizeof k_d1clock_emit_local_code) &&
+             code_is(D1_CLOCK_EVERY_SITE, k_d1clock_every_code, sizeof k_d1clock_every_code) &&
+             code_is(D1_CLOCK_STAGGER_SITE, k_d1clock_emit_code, sizeof k_d1clock_emit_code) &&
+             code_is(D1_CLOCK_CLIP_SITE, k_d1clock_clip_code, sizeof k_d1clock_clip_code);
+    const unsigned nemit = sizeof k_d1clock_emit / sizeof *k_d1clock_emit;
+    for (unsigned i = 0; ok && i < nemit; i++)
+        ok = code_is(k_d1clock_emit[i], k_d1clock_emit_code, sizeof k_d1clock_emit_code);
     for (unsigned i = 0; ok && i < nsince; i++) {
         u64 to = branch_target(k_d1clock_since[i]);
         ok = to == D1_CLOCK_MUL || to == D1_CLOCK_MUL_THUNK;
@@ -601,14 +676,24 @@ static void install_clock_continuity(void) {
     u8* sec = host_stub(EB + 0x5916B0, (u64)(uintptr_t)game_time_seconds);
     u8* since = host_stub(EB + D1_CLOCK_MUL, (u64)(uintptr_t)ticks_since);
     u8* round = host_stub(EB + D1_CLOCK_ROUND, (u64)(uintptr_t)ticks_since_round);
-    if (!sec || !since || !round) {
+    u8* day = host_stub(EB + D1_CLOCK_MUL, (u64)(uintptr_t)day_phase);
+    if (!sec || !since || !round || !day) {
         d1_log("[rate] engine clock continuity not installed: near alloc failed");
         return;
     }
     ok = d1_detour(0x591632, s_reset, 5, on_clock_reset) &&
          d1_detour(0x591707, s_set, 6, on_clock_set_tick) &&
          d1_detour(0x591710, s_upd, 6, on_clock_update) &&
-         d1_detour(0x2A2F6F, s_world, 6, on_world_elapsed);
+         d1_detour(0x2A2F6F, s_world, 6, on_world_elapsed) &&
+         d1_detour(D1_CLOCK_FRAME_SITE, k_d1clock_frame_code, sizeof k_d1clock_frame_code, on_frame_phases) &&
+         d1_detour(D1_CLOCK_SAW_SITE, k_d1clock_saw_code, sizeof k_d1clock_saw_code, on_saw) &&
+         d1_detour(D1_CLOCK_TRIGGER_SITE, k_d1clock_trigger_code, sizeof k_d1clock_trigger_code, on_trigger) &&
+         d1_detour(D1_CLOCK_EMIT_LOCAL, k_d1clock_emit_local_code, sizeof k_d1clock_emit_local_code, on_emit_local) &&
+         d1_detour(D1_CLOCK_EVERY_SITE, k_d1clock_every_code, sizeof k_d1clock_every_code, on_every) &&
+         d1_detour(D1_CLOCK_STAGGER_SITE, k_d1clock_emit_code, sizeof k_d1clock_emit_code, on_stagger) &&
+         d1_detour(D1_CLOCK_CLIP_SITE, k_d1clock_clip_code, sizeof k_d1clock_clip_code, on_clip);
+    for (unsigned i = 0; ok && i < nemit; i++)
+        ok = d1_detour(k_d1clock_emit[i], k_d1clock_emit_code, sizeof k_d1clock_emit_code, on_emit);
     for (unsigned i = 0; ok && i < ninline; i++)
         ok = d1_detour(k_d1clock_inline[i].va, k_d1clock_inline[i].code, k_d1clock_inline[i].len, on_inline_since);
     if (!ok) {
@@ -617,6 +702,7 @@ static void install_clock_continuity(void) {
     }
     for (unsigned i = 0; i < nsince; i++) retarget(k_d1clock_since[i], since);
     retarget(D1_CLOCK_ROUND_SITE, round);
+    retarget(D1_CLOCK_DAY_JMP, day);
     u8 j[5] = {0xE9, 0, 0, 0, 0};
     u64 site = EB + 0x5916B0;
     s32 d = (s32)((s64)(u64)sec - (s64)(site + 5));
@@ -624,12 +710,17 @@ static void install_clock_continuity(void) {
     memcpy((void*)site, j, 5);
     d1_detour_track_code(site, 5);
     g_clock_hooks_ok = 1;
-    static const u8 s_out[9] = {0x48, 0x8B, 0x45, 0xA8, 0xC5, 0xFA, 0x10, 0x45, 0xC8};  // mov rax, [rbp-0x58]; vmovss xmm0, [rbp-0x38]
-    g_follow_ok = d1_detour(0x591ADA, s_out, 9, on_clock_outputs);
-    if (!g_follow_ok) d1_log("[rate] FPS guard rule 2 unavailable: unexpected code at eboot+0x591ada");
     d1_tele_note_tick_hook();
     d1_log("[rate] engine clock keeps elapsed time continuous across rate changes (%u timer sites; "
-           "D1_CLOCK_CONTINUITY=0 to leave it)", nsince + ninline + 1);
+           "D1_CLOCK_CONTINUITY=0 to leave it)", nsince + ninline + nemit + 9);
+}
+
+// The frame update's outputs: the tick count for the log, and guard rule 2, which needs continuity.
+static void install_clock_outputs(void) {
+    static const u8 s_out[9] = {0x48, 0x8B, 0x45, 0xA8, 0xC5, 0xFA, 0x10, 0x45, 0xC8};  // mov rax, [rbp-0x58]; vmovss xmm0, [rbp-0x38]
+    int ok = d1_detour(0x591ADA, s_out, 9, on_clock_outputs);
+    g_follow_ok = ok && g_clock_hooks_ok;
+    if (!ok) d1_log("[rate] no tick counts and no FPS guard rule 2: unexpected code at eboot+0x591ada");
 }
 
 // ------------------------------------------------------------------------------------------
@@ -1069,6 +1160,9 @@ static void* rate_thread(void* a) {
             if (sum_t > 0 && sum_ticks > 0)
                 d1_log("[rate] last %.0f s: %.1f frames/s, the engine at %u ticks/s took %.1f a second, game time %.2fx real (%.0f s slower than real)",
                        sum_t, sum_flips / sum_t, n, sum_ticks / sum_t, sum_game / sum_t, slow_t);
+            unsigned by[3];
+            for (int i = 0; i < 3; i++) by[i] = atomic_exchange_explicit(&g_frames_by_ticks[i], 0, memory_order_relaxed);
+            if (by[0] | by[1] | by[2]) d1_log("[rate] frames with 0/1/2+ ticks: %u/%u/%u", by[0], by[1], by[2]);
             unsigned pwaits = atomic_exchange_explicit(&g_pacer_waits, 0, memory_order_relaxed);
             u64 pus = atomic_exchange_explicit(&g_pacer_us, 0, memory_order_relaxed);
             unsigned plate = atomic_exchange_explicit(&g_pacer_late, 0, memory_order_relaxed);
@@ -1100,6 +1194,7 @@ void d1_rate_boot(void) {
     }
     const char* cc = getenv("D1_CLOCK_CONTINUITY");
     if (!g_decoupled && !(cc && *cc == '0')) install_clock_continuity();
+    if (!g_decoupled) install_clock_outputs();
     if (!g_decoupled) d1_cloth_tick_boot();
     install_rules();
     write_immediates((u32)g_target, 0);

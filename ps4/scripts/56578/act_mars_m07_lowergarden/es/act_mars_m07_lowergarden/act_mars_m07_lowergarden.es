@@ -65,11 +65,16 @@ act_mars_m07_lowergarden_mission7 phase_lowergarden_hopdown
 act_mars_m07_lowergarden_mission8 phase_lowergarden_darkness
 act_mars_m07_lowergarden_mission9 phase_lowergarden_climax
 act_mars_m07_lowergarden_mission10 phase_lowergarden_final
+
+# flags every player holds for the whole activity (recorded; no name found for them)
+activity_flag player1_activity_flag
 encounter_handle bundle_e44359c7  # recorded sequences
 
 @startup()
 script ss_act_mars_m07_lowergarden():
     print("script startup")
+    player1_activity_flag.import_only_bind("0x530DB6CC")
+    player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

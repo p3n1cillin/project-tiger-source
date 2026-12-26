@@ -25,6 +25,7 @@
 #include "gcn_translate.h"
 
 #include "vk_int.h"
+#include "d1mods.h"
 #include "d1pacer.h"
 #include "fsr.h"
 #include "settings.h"
@@ -429,7 +430,8 @@ enum { GS_FREE, GS_QUEUED, GS_COPYING, GS_RESIDENT };
 enum { GD_CPU, GD_GPU, GD_UNMAP, GD_EVICT, GD_WHY };
 #define GEO_PAGE D1_GPU_PAGE
 #define GEO_COPY_PER_FRAME ((32u << 20) >> D1_GPU_PAGE_SHIFT)
-#define GEO_BACKOFF 120u   // frames before a written page is a candidate again; doubles each time
+#define GEO_BACKOFF 120u   // frames before a written page is a candidate again; doubles each time it is written soon after
+#define GEO_QUIET (8 * GEO_BACKOFF)  // frames without a write that make the next one a first one again: another area was loaded there
 #define GEO_GAP 32         // untracked pages a write-watch query runs over rather than making two
 static struct {
     int on;
@@ -441,12 +443,12 @@ static struct {
     struct GSlot { u32 page, used, state; u64 tl; } * slot;  // tl: copy done at / free for reuse at
     u32* ring;                    // free slots, oldest first
     u32 *of, *seen, *until;       // per guest page: slot + 1, first frame seen + 1, back-off end
-    u8* level;                    // per guest page: times written
+    u8* level;                    // per guest page: times written in a row
     u64 tracked[D1_GPU_PAGES / 64];  // pages copying or resident: what the write watch is asked about
     u64 done, cur_tl, epoch, frame;
     u64 gen;  // bumped when a page's table entry changes
     u32 frame_copies;
-    u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns;
+    u64 copied, hits, misses, index_hits, drops[GD_WHY], polls, poll_ns, waiting, scattered;
 } geo = {.m = PTHREAD_MUTEX_INITIALIZER};
 static u64* g_table_last;  // what the page table holds for each page without this cache
 #ifdef _WIN32
@@ -477,7 +479,8 @@ static void geo_drop_page(u32 p, int why) {
     __atomic_add_fetch(&geo.gen, 1, __ATOMIC_RELEASE);
     geo.drops[why]++;
     if (why == GD_CPU || why == GD_GPU) {
-        if (geo.level[p] < 10) geo.level[p]++;
+        if ((u32)geo.frame > geo.until[p] + GEO_QUIET) geo.level[p] = 0;
+        if (geo.level[p] < 5) geo.level[p]++;  // at most 1,920 frames: what is there next may be a mesh
         geo.until[p] = (u32)geo.frame + (GEO_BACKOFF << (geo.level[p] - 1));
     }
     geo.seen[p] = 0;
@@ -721,7 +724,7 @@ void d1vk_geo_use(u64 addr, u64 len) {
             continue;
         }
         geo.misses++;
-        if (geo.until[p] > frame) continue;
+        if (geo.until[p] > frame) { geo.waiting++; continue; }
         if (!geo.seen[p]) geo.seen[p] = frame;
         if (geo.seen[p] == frame || geo.frame_copies >= GEO_COPY_PER_FRAME) continue;
         if (!geo.nfree || geo.slot[geo.ring[geo.head]].tl > geo.done) continue;
@@ -773,9 +776,12 @@ void d1vk_geo_index(u64 addr, u64 len, VkBuffer* buf, u64* off) {
         geo.epoch = epoch;
     }
     u32 s = geo.of[first];
-    int ok = s != 0;
-    for (u64 p = first; ok && p <= last; p++)
-        ok = geo.of[p] == s + (u32)(p - first) && geo.slot[geo.of[p] - 1].state == GS_RESIDENT;
+    int ok = 1, in = 1;
+    for (u64 p = first; in && p <= last; p++) {
+        in = geo.of[p] && geo.slot[geo.of[p] - 1].state == GS_RESIDENT;
+        ok &= in && geo.of[p] == s + (u32)(p - first);
+    }
+    geo.scattered += in && !ok;
     if (ok) {
         *buf = geo.buf;
         *off = (u64)(s - 1) * GEO_PAGE + (addr & (GEO_PAGE - 1));
@@ -893,13 +899,14 @@ void d1vk_geo_stats(double secs) {
     if (!geo.on || secs <= 0) return;
     pthread_mutex_lock(&geo.m);
     u64 seen = geo.hits + geo.misses;
-    d1_log("[geo] %.0f index buffers per s bound from the copy", geo.index_hits / secs);
+    d1_log("[geo] %.0f index buffers per s bound from the copy, %.0f not because their pages lie apart; %.0f%% of page lookups wait after a write",
+           geo.index_hits / secs, geo.scattered / secs, seen ? 100.0 * geo.waiting / seen : 0.0);
     d1_log("[geo] %llu of %llu MB resident, %.1f MB/s copied, %.0f%% of page lookups hit; dropped per s: %.0f written by the CPU, "
            "%.0f by the GPU or command processor, %.0f unmapped, %.0f evicted; write watch asked %.0f times per s, %.2f ms each",
            (unsigned long long)(geo.nres * GEO_PAGE >> 20), (unsigned long long)(geo.n * GEO_PAGE >> 20), geo.copied / secs / 1048576.0,
            seen ? 100.0 * geo.hits / seen : 0.0, geo.drops[GD_CPU] / secs, geo.drops[GD_GPU] / secs, geo.drops[GD_UNMAP] / secs,
            geo.drops[GD_EVICT] / secs, geo.polls / secs, geo.polls ? geo.poll_ns / 1e6 / geo.polls : 0.0);
-    geo.copied = geo.hits = geo.misses = geo.index_hits = geo.polls = geo.poll_ns = 0;
+    geo.copied = geo.hits = geo.misses = geo.index_hits = geo.polls = geo.poll_ns = geo.waiting = geo.scattered = 0;
     memset(geo.drops, 0, sizeof geo.drops);
     pthread_mutex_unlock(&geo.m);
 }
@@ -1612,28 +1619,11 @@ static struct {
     VkPipeline pipe;
 } g_ui_rect;
 
-static int ui_rect_init(void) {
-    if (g_ui_rect.state < 0) return 0;
-    if (g_ui_rect.state == 1 && g_ui_rect.fmt == vk.sc_format) return 1;
-    if (!vkCreateGraphicsPipelines || !vkCmdBeginRendering || !vkCmdEndRendering || !vkCreateImageView) {
-        g_ui_rect.state = -1;
-        return 0;
-    }
-    if (g_ui_rect.pipe) {
-        vkDestroyPipeline(vk.dev, g_ui_rect.pipe, NULL);
-        g_ui_rect.pipe = VK_NULL_HANDLE;
-    }
-    if (!g_ui_rect.pl) {
-        VkPushConstantRange pcr = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 32};
-        VkPipelineLayoutCreateInfo pli = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 1, &pcr};
-        if (vkCreatePipelineLayout(vk.dev, &pli, NULL, &g_ui_rect.pl) != VK_SUCCESS) {
-            g_ui_rect.state = -1;
-            return 0;
-        }
-    }
+// an alpha-blended rect pipeline (dynamic rendering into the swapchain) with that fragment shader
+static int ui_pipeline(uint32_t* (*fs)(size_t*), VkPipelineLayout pl, VkBlendFactor src, VkPipeline* pipe) {
     size_t vnw = 0, fnw = 0;
     uint32_t* vcode = ui_rect_vs_spirv(&vnw);
-    uint32_t* fcode = ui_rect_fs_spirv(&fnw);
+    uint32_t* fcode = fs(&fnw);
     VkShaderModule vsm = VK_NULL_HANDLE, fsm = VK_NULL_HANDLE;
     VkResult vr = VK_ERROR_OUT_OF_HOST_MEMORY, fr = VK_ERROR_OUT_OF_HOST_MEMORY;
     if (vcode && vnw) {
@@ -1649,7 +1639,6 @@ static int ui_rect_init(void) {
     if (vr != VK_SUCCESS || fr != VK_SUCCESS) {
         if (vsm) vkDestroyShaderModule(vk.dev, vsm, NULL);
         if (fsm) vkDestroyShaderModule(vk.dev, fsm, NULL);
-        g_ui_rect.state = -1;
         return 0;
     }
     VkPipelineShaderStageCreateInfo stages[2] = {
@@ -1669,7 +1658,7 @@ static int ui_rect_init(void) {
                                                .rasterizationSamples = VK_SAMPLE_COUNT_1_BIT};
     VkPipelineColorBlendAttachmentState ba = {
         .blendEnable = VK_TRUE,
-        .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
+        .srcColorBlendFactor = src,
         .dstColorBlendFactor = VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA,
         .colorBlendOp = VK_BLEND_OP_ADD,
         .srcAlphaBlendFactor = VK_BLEND_FACTOR_ONE,
@@ -1687,12 +1676,34 @@ static int ui_rect_init(void) {
         .sType = VK_STRUCTURE_TYPE_GRAPHICS_PIPELINE_CREATE_INFO, .pNext = &rend,
         .stageCount = 2, .pStages = stages, .pVertexInputState = &vi, .pInputAssemblyState = &ia,
         .pViewportState = &vp, .pRasterizationState = &rs, .pMultisampleState = &ms,
-        .pColorBlendState = &cb, .pDynamicState = &ds, .layout = g_ui_rect.pl,
+        .pColorBlendState = &cb, .pDynamicState = &ds, .layout = pl,
     };
-    VkResult pr = vkCreateGraphicsPipelines(vk.dev, VK_NULL_HANDLE, 1, &gpi, NULL, &g_ui_rect.pipe);
+    VkResult pr = vkCreateGraphicsPipelines(vk.dev, VK_NULL_HANDLE, 1, &gpi, NULL, pipe);
     vkDestroyShaderModule(vk.dev, vsm, NULL);
     vkDestroyShaderModule(vk.dev, fsm, NULL);
-    if (pr != VK_SUCCESS) {
+    return pr == VK_SUCCESS;
+}
+
+static int ui_rect_init(void) {
+    if (g_ui_rect.state < 0) return 0;
+    if (g_ui_rect.state == 1 && g_ui_rect.fmt == vk.sc_format) return 1;
+    if (!vkCreateGraphicsPipelines || !vkCmdBeginRendering || !vkCmdEndRendering || !vkCreateImageView) {
+        g_ui_rect.state = -1;
+        return 0;
+    }
+    if (g_ui_rect.pipe) {
+        vkDestroyPipeline(vk.dev, g_ui_rect.pipe, NULL);
+        g_ui_rect.pipe = VK_NULL_HANDLE;
+    }
+    if (!g_ui_rect.pl) {
+        VkPushConstantRange pcr = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 32};
+        VkPipelineLayoutCreateInfo pli = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 0, NULL, 1, &pcr};
+        if (vkCreatePipelineLayout(vk.dev, &pli, NULL, &g_ui_rect.pl) != VK_SUCCESS) {
+            g_ui_rect.state = -1;
+            return 0;
+        }
+    }
+    if (!ui_pipeline(ui_rect_fs_spirv, g_ui_rect.pl, VK_BLEND_FACTOR_SRC_ALPHA, &g_ui_rect.pipe)) {
         g_ui_rect.state = -1;
         return 0;
     }
@@ -1774,6 +1785,148 @@ static int modal_border_record(VkCommandBuffer cb, u32 idx, VkImage sc) {
     ui_rect_emit(cb, fW, fH, bx1 - t, by0 + t, bx1, by1 - t, 0.94f, 0.96f, 0.98f, alpha);
     vkCmdEndRendering(cb);
     return 1;
+}
+
+// What the mods draw (ui.c paints it): premultiplied pixels in a buffer per frame slot, blended
+// over the picture before the panel. Nothing drawn: nothing recorded.
+static struct {
+    int state; // 0 uninit, 1 ready, -1 unavailable
+    VkFormat fmt;
+    VkDescriptorSetLayout dsl;
+    VkPipelineLayout pl;
+    VkPipeline pipe;
+    VkDescriptorPool dp;
+    VkDescriptorSet ds[2];
+    VkBuffer buf[2];
+    VkDeviceMemory mem[2];
+    u32* map[2];
+    u64 size[2];
+    UiRect box[2];
+    u32* pixels; // painted here first: mapped memory is slow to read back
+    u64 pixels_size;
+} g_mod_px;
+
+static int mod_px_init(void) {
+    if (g_mod_px.state < 0) return 0;
+    if (g_mod_px.state == 1 && g_mod_px.fmt == vk.sc_format) return 1;
+    int ok = vkCreateGraphicsPipelines && vkCmdBeginRendering && vkCmdEndRendering && vkCreateImageView;
+    if (ok && !g_mod_px.dsl) {
+        VkDescriptorSetLayoutBinding lb = {0, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL};
+        VkDescriptorSetLayoutCreateInfo dl = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO, NULL, 0, 1, &lb};
+        ok = !vkCreateDescriptorSetLayout(vk.dev, &dl, NULL, &g_mod_px.dsl);
+        VkPushConstantRange pcr = {VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 32};
+        VkPipelineLayoutCreateInfo pli = {VK_STRUCTURE_TYPE_PIPELINE_LAYOUT_CREATE_INFO, NULL, 0, 1, &g_mod_px.dsl, 1, &pcr};
+        ok = ok && !vkCreatePipelineLayout(vk.dev, &pli, NULL, &g_mod_px.pl);
+        VkDescriptorPoolSize ps = {VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 2};
+        VkDescriptorPoolCreateInfo pi = {VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO, NULL, 0, 2, 1, &ps};
+        ok = ok && !vkCreateDescriptorPool(vk.dev, &pi, NULL, &g_mod_px.dp);
+        VkDescriptorSetLayout two[2] = {g_mod_px.dsl, g_mod_px.dsl};
+        VkDescriptorSetAllocateInfo ai = {VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO, NULL, g_mod_px.dp, 2, two};
+        ok = ok && !vkAllocateDescriptorSets(vk.dev, &ai, g_mod_px.ds);
+    }
+    if (ok && g_mod_px.pipe) {
+        vkDestroyPipeline(vk.dev, g_mod_px.pipe, NULL);
+        g_mod_px.pipe = VK_NULL_HANDLE;
+    }
+    ok = ok && ui_pipeline(ui_image_fs_spirv, g_mod_px.pl, VK_BLEND_FACTOR_ONE, &g_mod_px.pipe);
+    g_mod_px.fmt = vk.sc_format;
+    g_mod_px.state = ok ? 1 : -1;
+    if (!ok) d1_log("[vk] mods can't be drawn on this graphics driver");
+    return ok;
+}
+
+// Runs the mods' frame and puts their picture into slot f's buffer, whose fence has been waited
+// for. Before the draw lock: a mod's time is not the GPU thread's.
+static int mod_prepare(int f) {
+    u32 W = vk.sc_extent.width, H = vk.sc_extent.height;
+    if (!d1_mods_on() || !W || !H) return 0;
+    d1_ui_mod_begin();
+    d1_mods_frame((int)W, (int)H);
+    UiRect* box = &g_mod_px.box[f];
+    if (!d1_ui_mod_bounds((int)W, (int)H, box) || !mod_px_init()) return 0;
+    u64 need = (u64)box->w * box->h * 4;
+    if (g_mod_px.pixels_size < need) {
+        free(g_mod_px.pixels);
+        g_mod_px.pixels = malloc(need);
+        g_mod_px.pixels_size = g_mod_px.pixels ? need : 0;
+        if (!g_mod_px.pixels) return 0;
+    }
+    if (g_mod_px.size[f] < need) {
+        if (g_mod_px.buf[f]) { vkDestroyBuffer(vk.dev, g_mod_px.buf[f], NULL); vkFreeMemory(vk.dev, g_mod_px.mem[f], NULL); }
+        g_mod_px.buf[f] = VK_NULL_HANDLE;
+        g_mod_px.mem[f] = VK_NULL_HANDLE;
+        g_mod_px.size[f] = 0;
+        u64 room = need + need / 2; // the box grows a line at a time
+        VkBufferCreateInfo bi = {VK_STRUCTURE_TYPE_BUFFER_CREATE_INFO, NULL, 0, room, VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, VK_SHARING_MODE_EXCLUSIVE};
+        if (vkCreateBuffer(vk.dev, &bi, NULL, &g_mod_px.buf[f])) return 0;
+        VkMemoryRequirements mr;
+        vkGetBufferMemoryRequirements(vk.dev, g_mod_px.buf[f], &mr);
+        u32 t = find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT | VK_MEMORY_PROPERTY_HOST_COHERENT_BIT);
+        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, t};
+        void* m = NULL;
+        if (t == ~0u || vkAllocateMemory(vk.dev, &ai, NULL, &g_mod_px.mem[f]) ||
+            vkBindBufferMemory(vk.dev, g_mod_px.buf[f], g_mod_px.mem[f], 0) ||
+            vkMapMemory(vk.dev, g_mod_px.mem[f], 0, room, 0, &m)) {
+            vkDestroyBuffer(vk.dev, g_mod_px.buf[f], NULL);
+            vkFreeMemory(vk.dev, g_mod_px.mem[f], NULL);
+            g_mod_px.buf[f] = VK_NULL_HANDLE;
+            g_mod_px.mem[f] = VK_NULL_HANDLE;
+            return 0;
+        }
+        g_mod_px.map[f] = m;
+        g_mod_px.size[f] = room;
+        VkDescriptorBufferInfo dbi = {g_mod_px.buf[f], 0, VK_WHOLE_SIZE};
+        VkWriteDescriptorSet w = {VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET, NULL, g_mod_px.ds[f], 0, 0, 1,
+                                  VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, NULL, &dbi, NULL};
+        vkUpdateDescriptorSets(vk.dev, 1, &w, 0, NULL);
+    }
+    d1_ui_mod_paint(g_mod_px.pixels, box);
+    memcpy(g_mod_px.map[f], g_mod_px.pixels, need);
+    return 1;
+}
+
+static void mod_record(VkCommandBuffer cb, int f, u32 idx, VkImage sc) {
+    if (!vk.sc_view[idx]) {
+        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, sc, VK_IMAGE_VIEW_TYPE_2D,
+                                    vk.sc_format, {0}, {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
+        if (vkCreateImageView(vk.dev, &vi, NULL, &vk.sc_view[idx]) != VK_SUCCESS) return;
+    }
+    u32 W = vk.sc_extent.width, H = vk.sc_extent.height;
+    const UiRect* box = &g_mod_px.box[f];
+    if ((u32)(box->x + box->w) > W || (u32)(box->y + box->h) > H) return; // the window just changed size
+    barrier(cb, sc, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+            VK_ACCESS_TRANSFER_WRITE_BIT, VK_ACCESS_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT);
+    VkRenderingAttachmentInfo ca = {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = vk.sc_view[idx],
+        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+    };
+    VkRenderingInfo ri = {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_INFO,
+        .renderArea = {{0, 0}, {W, H}},
+        .layerCount = 1,
+        .colorAttachmentCount = 1,
+        .pColorAttachments = &ca,
+    };
+    vkCmdBeginRendering(cb, &ri);
+    VkViewport vp = {0.0f, 0.0f, (float)W, (float)H, 0.0f, 1.0f};
+    VkRect2D scis = {{0, 0}, {W, H}};
+    vkCmdSetViewport(cb, 0, 1, &vp);
+    vkCmdSetScissor(cb, 0, 1, &scis);
+    vkCmdBindPipeline(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_mod_px.pipe);
+    vkCmdBindDescriptorSets(cb, VK_PIPELINE_BIND_POINT_GRAPHICS, g_mod_px.pl, 0, 1, &g_mod_px.ds[f], 0, NULL);
+    float pc[8] = {
+        (float)box->x / W * 2.0f - 1.0f, (float)box->y / H * 2.0f - 1.0f,
+        (float)(box->x + box->w) / W * 2.0f - 1.0f, (float)(box->y + box->h) / H * 2.0f - 1.0f,
+        (float)box->x, (float)box->y, (float)box->w, vk.srgb ? 1.0f : 0.0f,
+    };
+    vkCmdPushConstants(cb, g_mod_px.pl, VK_SHADER_STAGE_VERTEX_BIT | VK_SHADER_STAGE_FRAGMENT_BIT, 0, 32, pc);
+    vkCmdDraw(cb, 4, 1, 0, 0);
+    vkCmdEndRendering(cb);
+    barrier(cb, sc, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,
+            VK_ACCESS_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_TRANSFER_READ_BIT | VK_ACCESS_TRANSFER_WRITE_BIT);
 }
 
 // Show guest display buffer `addr` (BGRA8, `pitch` pixels per row; 0 = black) in the window.
@@ -1990,6 +2143,7 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
         d1_present_pacer_reset(&pace);
     u32 idx;
     VkResult r = acquire_frame(f, &idx);
+    int mods_drawn = r == VK_SUCCESS || r == VK_SUBOPTIMAL_KHR ? mod_prepare(f) : 0;
     u64 q2 = pns();
     d1_draw_lock();  // lock order: draw lock, then queue lock
     pthread_mutex_lock(&vk.lock);
@@ -2078,6 +2232,7 @@ static int present_frame(u64 addr, u32 w, u32 h, u32 pitch, const D1PresentTimin
             if (!warned++) d1_log("[vk] display buffer 0x%lx is outside imported guest memory", addr);
         }
     }
+    if (mods_drawn) mod_record(cb, f, idx, sc);
     overlay(cb, f, sc);
     if (modal_border_record(cb, idx, sc)) {
         barrier(cb, sc, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL,

@@ -4,14 +4,13 @@
 # es\mission_topknot\mission_topknot\bundle_71a2d9c5.es
 #
 # The wall: the bundle 0x71a2d9c5 (slice set 152; no name found for it). Written: the squads one
-# run of the live capture shows change after the party enters slice 152, in eight steps in that
-# order (the Cabal minion, the two Hive minions and anchor together; then one Hive minion at a
-# time; then the Taken minion and anchor, the first turret and summoner, the second minion and the
-# second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major,
-# the second anchor and summoner, the blight spawners, the gateway prefab's device row and push
-# objects, the approach triggers and the assault objective: one run of the live capture does not
-# show them change and what places them is not in the rows. The gateway prefab is written although
-# that run does not show it change (ours).
+# run of the live capture shows change after the party enters slice 152, in that order (the Cabal
+# minion, the Hive minions and anchor; then the Taken minion and anchor, the first turret and
+# summoner, the second minion and the second turret). Not written: the second Cabal anchor, the
+# fifth Hive minion, the Taken major, the second anchor and summoner, the blight spawners, the
+# gateway prefab's device row and push objects, the approach triggers and the assault objective:
+# one run of the live capture does not show them change and what places them is not in the rows.
+# The gateway prefab is written although that run does not show it change (ours).
 
 @activity_bundle(0x71a2d9c5)
 bool assault_done = false
@@ -179,29 +178,37 @@ def begin_assault():
 def activate_gateway():
     wall_gateway.activate()
 
-# The squads in the eight steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
+# The squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
 script sc_assault():
     place_squads([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], [])
+    place_group([hive_minion1_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([hive_minion3_squad])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([hive_minion4_squad])
     sleep_until(squads_dead([cabal_minion1_squad, hive_minion2_squad, hive_anchor1_squad], []))
-    place_squads([hive_minion1_squad], [])
     sleep_until(squads_dead([hive_minion1_squad], []))
-    place_squads([hive_minion3_squad], [])
     sleep_until(squads_dead([hive_minion3_squad], []))
-    place_squads([hive_minion4_squad], [])
     sleep_until(squads_dead([hive_minion4_squad], []))
     place_squads([taken_minion1_squad, taken_anchor1_squad], [])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([taken_turret1_squad, taken_summon1_squad])
     sleep_until(squads_dead([taken_minion1_squad, taken_anchor1_squad], []))
-    place_squads([taken_turret1_squad, taken_summon1_squad], [])
     sleep_until(squads_dead([taken_turret1_squad, taken_summon1_squad], []))
     place_squads([taken_minion2_squad], [])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([taken_turret2_squad])
     sleep_until(squads_dead([taken_minion2_squad], []))
-    place_squads([taken_turret2_squad], [])
     sleep_until(squads_dead([taken_turret2_squad], []))
     assault_done = true
 
 def assault_cleared():
     return assault_done
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     wall_gateway.gateway_object.create()
+
+@startup()
+script sc_area():
+    make_area()

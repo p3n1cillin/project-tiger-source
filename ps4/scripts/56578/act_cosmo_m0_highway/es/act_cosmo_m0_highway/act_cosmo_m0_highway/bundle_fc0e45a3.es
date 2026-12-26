@@ -117,11 +117,14 @@ def breach_cleared():
 def entered():
     return sq_fallen_first_vandal.area_entered()
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_4():
+# recorded opening orders: made as the phase starts, opened at the step below
+def make_recorded_3():
     o_breach_control.create()
-    o_breach_control.set_device_position(1)
     o_breach_gating_lights.create()
+
+# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+def open_recorded_3():
+    o_breach_control.set_device_position(1)
     o_breach_gating_lights.set_device_position(1)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

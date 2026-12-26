@@ -45,6 +45,12 @@ EXPECTED_DEFAULT_KEYS = {
 }
 
 
+def bash_path(p: Path) -> str:
+    """An absolute path as bash writes it: the scripts ignore an XDG folder that does not start with "/" (Git Bash: C:/x is /c/x)."""
+    s = p.as_posix()
+    return f"/{s[0].lower()}{s[2:]}" if s[1:2] == ":" else s
+
+
 def make_env(tmp: Path) -> dict:
     shim = tmp / "shim"
     shim.mkdir(exist_ok=True)
@@ -57,8 +63,8 @@ def make_env(tmp: Path) -> dict:
     env.update(
         PATH=f"{shim.as_posix()}{os.pathsep}{os.environ['PATH']}",
         HOME=(tmp / "home").as_posix(),
-        XDG_CONFIG_HOME=(tmp / "cfg").as_posix(),
-        XDG_DATA_HOME=(tmp / "xdg_data").as_posix(),
+        XDG_CONFIG_HOME=bash_path(tmp / "cfg"),
+        XDG_DATA_HOME=bash_path(tmp / "xdg_data"),
         D1_SRC=REPO.as_posix(),
         D1_DATA=(tmp / "data").as_posix(),
     )
@@ -405,7 +411,7 @@ class OldRunTests(unittest.TestCase):
         self.assertTrue((outside / "keep.txt").is_file())
 
     def test_a_lab_or_developer_workspace_is_left_alone(self):
-        config = self.tmp / "home" / ".config" / "d1reimagined"
+        config = self.tmp / "home" / ".config" / "ProjectTiger"
         config.mkdir(parents=True)
         before = self.left()
         for env in ({**self.env, "D1_ROOT": "x"}, {**self.env, "D1_STAGING": "x"}, {**self.env, "D1_WORKSPACE": "x"}):

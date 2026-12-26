@@ -339,7 +339,9 @@ script sc_entry():
     fight([sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1])
     fight([sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5])
     place_group([sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate])
-    place_group([sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left])
+    place_group([sq_hypo_taken_mid])
+    sleep_until_timeout(group_dead([sq_hypo_vex_intro, sq_hypo_vex_gate]), 5)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_hypo_taken_right, sq_hypo_taken_left])
     sleep_until(group_dead([sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate]))
     place_group([sq_hypo_taken_sniper])
     sleep_until(group_dead([sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left, sq_hypo_taken_sniper]))
@@ -381,13 +383,17 @@ script sc_boss():
 def boss_dead():
     return boss_done
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     vex_warp_gate_portal_a_1.create()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_entry_probe.area_passed()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

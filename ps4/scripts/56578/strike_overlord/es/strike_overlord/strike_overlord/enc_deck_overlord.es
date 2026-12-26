@@ -40,9 +40,10 @@ strike_overlord_squadwait cw_8
 strike_overlord_squadwait cw_9
 strike_overlord_squadwait cw_10
 strike_overlord_squadwait cw_11
-encounter_handle bundle_d1edbe7a  # recorded sequences
 
 # The wait on a squad (ours, see strike_overlord_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+static_array<object, 20> cs_dynamic_objects
+encounter_handle bundle_d1edbe7a  # recorded sequences
 def carry_mark(sq):
     if sq == sq_performance01:
         cw_0.mark()
@@ -147,6 +148,7 @@ script sc_deck():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_lockdown.reset()
     place_group([sq_performance01, sq_performance02, sq_performance03])
+    sleep_until_timeout(group_dead([sq_performance01, sq_performance02, sq_performance03]), 4)  # read from recordings of the original: the spacing of one recording
     place_group([sq_anchor, sq_guard01, sq_guard02])
     sleep_until(group_dead([sq_performance01, sq_performance02, sq_performance03]))
     place_group([sq_named_centurion])
@@ -166,6 +168,33 @@ def entered():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_performance01.area_passed()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    cs_dynamic_objects[0].create()
+    cs_dynamic_objects[10].create()
+    cs_dynamic_objects[11].create()
+    cs_dynamic_objects[12].create()
+    cs_dynamic_objects[13].create()
+    cs_dynamic_objects[14].create()
+    cs_dynamic_objects[15].create()
+    cs_dynamic_objects[16].create()
+    cs_dynamic_objects[17].create()
+    cs_dynamic_objects[18].create()
+    cs_dynamic_objects[19].create()
+    cs_dynamic_objects[1].create()
+    cs_dynamic_objects[2].create()
+    cs_dynamic_objects[3].create()
+    cs_dynamic_objects[4].create()
+    cs_dynamic_objects[5].create()
+    cs_dynamic_objects[6].create()
+    cs_dynamic_objects[7].create()
+    cs_dynamic_objects[8].create()
+    cs_dynamic_objects[9].create()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

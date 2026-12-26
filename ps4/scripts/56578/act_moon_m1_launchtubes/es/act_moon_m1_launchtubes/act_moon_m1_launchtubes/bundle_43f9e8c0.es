@@ -5,22 +5,25 @@
 #
 # The launch tubes: in the bundle 0x43f9e8c0 (no name found for it), woken on entering slice 25 in
 # the capture. The gate and the court take their tasks, delays and order from the 56578 reference
-# notes of it, written here from tables. begin_gate() is the player back at the gate after the
-# Hive cinematic: the three gate locks are deleted (the doors stand-in has made them with the
-# other gate objects), two seconds on the gate's Knights and first thrall go in on their tasks,
-# two on the thrall is retasked to the loiter task and the other three thralls come in on the
-# objective a second apart (the reference only sets the objective; placing them there, on the
-# first thrall's task, is ours: the original's gate fight has more thralls). The court: the turret
-# group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each on its
-# task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its task when
-# the party reaches the Ghost, its spawn performance started (place_knight(); the reference only
-# sets the court groups' tasks; the original's Acolytes stand in the hall on arrival, so this
-# places them at the same volumes). Written, ours: the helipad, tube and end squads, placed in the
-# capture's order; the reference does not script them. The waits for a volume have no cap, as the
-# reference has none. Not written: the gate's music, the Ghost's line and the tubes' ramps.
+# notes of it, written here from tables. shut_gate() makes the great gate (created without a
+# position, so shut) and its three rune locks; unlock_gate() deletes the locks (the reference
+# deletes them, never creates them) and orders the gate open. begin_gate() is the player back at
+# the gate after the Hive cinematic: two seconds on the gate's Knights and first thrall go in on
+# their tasks, two on the thrall is retasked to the loiter task and the other three thralls come
+# in on the objective a second apart (the reference only sets the objective; placing them there,
+# on the first thrall's task, is ours: the original's gate fight has more thralls). The court: the
+# turret group at pt_spawn_court_turret and the interior groups at pt_spawn_court_interior, each
+# on its task, the volumes reset as the gate opens; the Knight (sq_court_high_b) goes in on its
+# task when the party reaches the Ghost, its spawn performance started (place_knight(); the
+# reference only sets the court groups' tasks; the original's Acolytes stand in the hall on
+# arrival, so this places them at the same volumes). Written, ours: the helipad, tube and end
+# squads, placed in the capture's order; the reference does not script them. The waits for a
+# volume have no cap, as the reference has none. Not written: the gate's music, the Ghost's line
+# and the tubes' ramps.
 
 @activity_bundle(0x43f9e8c0)
 bool helipad_done = false
+object o_gate_intro
 object o_gate_lock01
 object o_gate_lock02
 object o_gate_lock03
@@ -63,7 +66,6 @@ squad sq_end_exit_b
 squad sq_end_exit_thrall
 object o_gate_exit_ketch
 object o_gate_exit
-object o_gate_intro
 object o_gate_blocker
 act_moon_m1_launchtubes_squadwait cw_0
 act_moon_m1_launchtubes_squadwait cw_1
@@ -278,12 +280,7 @@ def wait_fall(boss):
 def open_doors():
     o_gate_exit_ketch.create()
     o_gate_exit.create()
-    o_gate_intro.create()
-    o_gate_intro.set_device_position(1)
     o_gate_blocker.create()
-    o_gate_lock01.create()
-    o_gate_lock02.create()
-    o_gate_lock03.create()
 
 def begin_helipad():
     helipad.wake()
@@ -297,15 +294,28 @@ script helipad():
     sleep_until(squads_dead([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower], []))
     helipad_done = true
 
+def shut_gate():
+    o_gate_intro.create()
+    o_gate_lock01.create()
+    o_gate_lock02.create()
+    o_gate_lock03.create()
+
+# Before the film, not after it: see the header.
+def unlock_gate():
+    o_gate_lock01.delete_object()
+    o_gate_lock02.delete_object()
+    o_gate_lock03.delete_object()
+    o_gate_intro.set_device_position(1)
+
 def begin_gate():
+    # ours: once more for a slow client, as the recording repeats it (608.4 s). The film dropped the bundle, so it may be
+    # ignored; on a gate that is not there (after a hard wipe) it makes nothing.
+    o_gate_intro.snap_device_position(1)
     open_gate.wake()
     at_spawn_court_turret.wake()
     at_spawn_court_interior.wake()
 
 script open_gate():
-    o_gate_lock01.delete_object()
-    o_gate_lock02.delete_object()
-    o_gate_lock03.delete_object()
     sleep(2)
     pt_spawn_court_turret.reset()
     pt_spawn_court_interior.reset()

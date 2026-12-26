@@ -7,7 +7,7 @@
 // builder (tools/strike-gen/build.mjs); and of the ambient worlds (ambient.mjs).
 //   D1_BUNDLES_DIR=<export> node tools/story-gen/gen.mjs     (or the export folder as the first argument)
 import { applyArrival } from "../strike-gen/arrival.mjs";
-import { applyRecorded } from "../strike-gen/recorded.mjs";
+import { applyPositions, applyRecorded } from "../strike-gen/recorded.mjs";
 import { applyObjects } from "../strike-gen/objects.mjs";
 import { applyWaves } from "../strike-gen/waves.mjs";
 import { applySequences } from "../strike-gen/sequences.mjs";
@@ -46,4 +46,5 @@ applyRecorded();
 applyObjects();
 applyWaves();
 applySequences();
+applyPositions();
 console.log(JSON.stringify(stats));

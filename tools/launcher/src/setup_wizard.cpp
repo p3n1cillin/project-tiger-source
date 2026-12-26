@@ -1,9 +1,9 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Destiny.exe - the first-run Setup screen (see setup_wizard.h and d1l/setup.h for the logic).
 //
-// Saving writes %APPDATA%\d1reimagined\paths.json (the other keys already there are kept), then runs
+// Saving writes %APPDATA%\ProjectTiger\paths.json (the other keys already there are kept), then runs
 //   pwsh -NoProfile -File <release>\tools\ps4_setup\d1-tester-setup.ps1 -Json
 // on a worker thread and shows one row per check. The one-time steps run on worker threads too: the
 // game-data manifest (the same script with -MakeManifest) and the lab network (d1-lab-net.cmd, started with
@@ -11,6 +11,7 @@
 // rights itself. The screen is drawn with Dear ImGui inside the main window (ui_draw.h); the workers and
 // every check of the former Win32 window are unchanged.
 #include "setup_wizard.h"
+#include "d1l/folders.h"
 
 #include <shellapi.h>
 #include <shlobj.h>
@@ -172,12 +173,12 @@ std::wstring exeDir() {
 }
 
 // The same file tools/ps4_setup/D1Paths.ps1 reads: D1_PATHS_CONFIG when set (a developer who also tests keeps
-// their lab's own paths.json apart), else %APPDATA%\d1reimagined\paths.json.
+// their lab's own paths.json apart), else %APPDATA%\ProjectTiger\paths.json.
 std::wstring pathsJsonFile() {
     const std::wstring custom = d1lw::envVar(L"D1_PATHS_CONFIG");
     if (!custom.empty()) return custom;
     const std::wstring appdata = d1lw::envVar(L"APPDATA");
-    return appdata.empty() ? std::wstring() : appdata + L"\\d1reimagined\\paths.json";
+    return appdata.empty() ? std::wstring() : d1l::userFolder(appdata) + L"\\paths.json";
 }
 
 std::wstring boxText(const char* box) { return widen(box); }

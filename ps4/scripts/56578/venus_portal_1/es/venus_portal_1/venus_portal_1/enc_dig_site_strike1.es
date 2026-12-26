@@ -39,6 +39,7 @@ venus_portal_1_squadwait cw_8
 venus_portal_1_squadwait cw_9
 venus_portal_1_squadwait cw_10
 venus_portal_1_squadwait cw_11
+static_array<object, 15> candy_dynamic_objects
 
 def arm_squad(sq):
     sq.set_objective(obj_dig_site)
@@ -188,7 +189,29 @@ script sc_dig():
 def door_open():
     return open
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+def entered():
+    return sq_strike01.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
+    candy_dynamic_objects[0].create()
+    candy_dynamic_objects[10].create()
+    candy_dynamic_objects[11].create()
+    candy_dynamic_objects[12].create()
+    candy_dynamic_objects[13].create()
+    candy_dynamic_objects[14].create()
+    candy_dynamic_objects[1].create()
+    candy_dynamic_objects[2].create()
+    candy_dynamic_objects[3].create()
+    candy_dynamic_objects[4].create()
+    candy_dynamic_objects[5].create()
+    candy_dynamic_objects[6].create()
+    candy_dynamic_objects[7].create()
+    candy_dynamic_objects[8].create()
+    candy_dynamic_objects[9].create()
     strike_door_device.create()
     strike_door_device.set_device_position(1)
+
+@startup()
+script sc_area():
+    make_area()

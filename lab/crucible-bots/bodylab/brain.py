@@ -5942,13 +5942,8 @@ def game_closed(game):
     """Has the emulator's process ended? (Closed in the middle of the raid, its last state stays "in the world" for good, and the brains
     went on for an hour: no bots in the next game.)"""
     try:
-        import ctypes
-        from ctypes import wintypes as wt
-        k32 = ctypes.WinDLL('kernel32', use_last_error=True)
-        k32.GetExitCodeProcess.argtypes = [wt.HANDLE, ctypes.POINTER(wt.DWORD)]
-        code = wt.DWORD()
-        return bool(k32.GetExitCodeProcess(game.p.h, ctypes.byref(code))) and code.value != 259
-    except (ImportError, AttributeError, OSError, TypeError, ValueError):
+        return not game.p.alive()
+    except (AttributeError, OSError):
         return False
 
 

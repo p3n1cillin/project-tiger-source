@@ -396,6 +396,7 @@ script sc_ground():
     place_group([sq_fallen_initial02_major, sq_fallen_sniper03, sq_fallen_sniper04])
     sleep_until(group_dead([sq_fallen_initial02, sq_fallen_initial02_major, sq_fallen_captain02]))
     place_group([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major, sq_fallen_sniper05, sq_fallen_sniper06])
+    sleep(2)  # read from recordings of the original: the spacing of one recording
     place_group([sq_fallen_captain05])
     sleep_until(group_dead([sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major]))
     place_group([sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1])
@@ -442,9 +443,11 @@ script sc_array():
     place_group([sq_objective_dropsquad03])
     sleep_until(group_dead([sq_objective_dropsquad01, sq_objective_dropsquad02]))
     place_group([sq_objective_dropsquad04])
+    sleep_until_timeout(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]), 4)  # read from recordings of the original: the spacing of one recording
     place_group([sq_objective_dropsquad05])
-    sleep_until(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]))
+    sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_objective_dropsquad06])
+    sleep_until(group_dead([sq_objective_dropsquad03, sq_objective_dropsquad04]))
     sleep_until(group_dead([sq_objective_dropsquad05, sq_objective_dropsquad06]))
     array_done = true
 
@@ -485,10 +488,14 @@ def end_cleared():
 def entered():
     return sq_fallen_initial01.area_entered()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     o_basement_door01.create()
     o_basement_door01.set_device_position(1)
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

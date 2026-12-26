@@ -132,6 +132,33 @@ class TesterRelease(unittest.TestCase):
                "-ForkCommit", "abc1234def", "-Out", str(self.out), "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args(), *extra]
         return subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
 
+    def test_an_emulator_built_by_this_repository_is_named_as_such(self):
+        r = self.run_script("-EmulatorInRepo")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            release = z.read("RELEASE.txt").decode()
+        self.assertIn("Emulator commit (project-tiger-source, emulator/): abc1234def", release)
+        self.assertIn("project-tiger-source/tree/abc1234def/emulator", release)
+        self.assertNotIn("project-tiger-shadps4", release)
+        self.assertIn("refs/archive/emulator/", release)
+
+    def test_the_mission_sandbox_is_packed_when_its_inputs_are_given(self):
+        node_zip, tiger = os.environ.get("D1_NODE_ZIP"), os.environ.get("D1_TIGER_DIR")
+        half = self.run_script("-NodeZip", str(self.launcher))
+        self.assertNotEqual(half.returncode, 0)
+        self.assertIn("both -NodeZip and -TigerDir", said(half))
+        if not node_zip or not tiger:
+            self.skipTest("needs the official Node zip (D1_NODE_ZIP) and a built tiger checkout (D1_TIGER_DIR)")
+        (self.srv / "d1-world-geometry.exe").write_bytes(b"MZ geometry")
+        r = self.run_script("-NodeZip", node_zip, "-TigerDir", tiger)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            names, sums = set(z.namelist()), z.read("SHA256SUMS.txt").decode()
+        for want in ("bin/node/node.exe", "bin/node/LICENSE", "bin/servers/d1-world-geometry.exe",
+                     "third-party/Blam-Network_tiger/packages/bullshcript/package.json"):
+            self.assertIn(want, names)
+            self.assertIn(want, sums)
+
     def test_dry_run_lists_and_writes_nothing(self):
         r = self.run_script("-DryRun")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
@@ -177,6 +204,7 @@ class TesterRelease(unittest.TestCase):
                       "Build date (UTC): 20", "GPL-2.0-or-later", "Bring your own game", "project-tiger-source", "0.1.0"]:
             self.assertIn(field, release)
         self.assertNotIn("third-party", release)
+        self.assertNotIn("refs/archive", release)   # those refs exist only from the switch on
 
     @unittest.skipUnless(os.name == "nt", "short (8.3) names are a Windows thing")
     def test_an_output_folder_given_by_its_short_windows_name(self):
@@ -216,7 +244,6 @@ class TesterRelease(unittest.TestCase):
         zpath = self.out / "ProjectTiger-tester-0.1.0.zip"
         self.assertTrue(zpath.is_file())
         zip_digest = hashlib.sha256(zpath.read_bytes()).hexdigest()
-        self.assertFalse((self.out / "D1Reimagined-tester-0.1.0.zip").exists(), "the legacy-named copy is retired (0.1.16)")
         sums = (self.out / "SHA256SUMS.txt").read_text().splitlines()
         self.assertEqual(sums, [f"{zip_digest}  {zpath.name}"])
         with zipfile.ZipFile(zpath) as z:
@@ -244,6 +271,55 @@ class TesterRelease(unittest.TestCase):
             self.assertIn("bin/python/LICENSE.txt", names)
             self.assertIn("bin/python/pythonw.exe", z.read("SHA256SUMS.txt").decode())
             self.assertIn("Bundled Python", z.read("RELEASE.txt").decode())
+
+    def test_the_native_bundle_has_the_mods_beside_the_game(self):
+        for name, text in (("mods/chat/mod.json", "{}"), ("mods/chat/main.js", "chat\n"),
+                           ("mods/runtime/d1mod.h", "h\n"), ("native/Makefile", "all:\n")):
+            path = self.repo / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, newline="\n")
+        git(self.repo, "add", "-A")
+        git(self.repo, "commit", "-q", "-m", "mods")
+        self.python_files.update({"libssl-3.dll": b"ssl", "libcrypto-3.dll": b"crypto"})
+        self.make_python_zip(self.python_files)
+        exe, sdl = self.tmp / "d1native.exe", self.tmp / "sdl.zip"
+        exe.write_bytes(b"native")
+        with zipfile.ZipFile(sdl, "w") as z:
+            z.writestr("SDL3.dll", b"sdl")
+            z.writestr("LICENSE.txt", b"zlib")
+        r = self.run_script("-NativeExe", str(exe), "-SdlZip", str(sdl),
+                            "-TestSdlSha256", hashlib.sha256(sdl.read_bytes()).hexdigest())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            names = set(z.namelist())
+            sums = z.read("SHA256SUMS.txt").decode()
+            # beside the game (bin/native/shadPS4.exe), and in the source for the Linux build (native/../mods)
+            for name in ("bin/native/shadPS4.exe", "bin/native/mods/chat/mod.json", "bin/native/mods/chat/main.js",
+                         "mods/chat/mod.json", "mods/chat/main.js", "native/Makefile"):
+                self.assertIn(name, names)
+            self.assertEqual(z.read("bin/native/mods/chat/main.js"), z.read("mods/chat/main.js"))
+            self.assertIn("  bin/native/mods/chat/main.js", sums)
+            self.assertNotIn("bin/native/mods/runtime/d1mod.h", names)
+
+    def test_tim_is_bundled_with_its_licences_and_under_the_same_rules(self):
+        tim = self.out.parent / "tim"
+        (tim / "static").mkdir(parents=True)
+        for name in ("index.html", "LICENSE.txt", "static/main.js"):
+            (tim / name).write_text(name, encoding="utf-8")
+        r = self.run_script("-TimPage", str(tim))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("THIRD-PARTY-LICENSES.txt", said(r))
+        (tim / "THIRD-PARTY-LICENSES.txt").write_text("x", encoding="utf-8")
+        r = self.run_script("-TimPage", str(tim))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            self.assertEqual(z.read("tools/item_manager/tim/static/main.js"), b"static/main.js")
+            self.assertIn("tools/item_manager/tim/static/main.js", z.read("SHA256SUMS.txt").decode())
+            self.assertIn("Tiger Item Manager", z.read("RELEASE.txt").decode())
+        (tim / "static" / "config.json").write_text("{}", encoding="utf-8")
+        r = self.run_script("-TimPage", str(tim))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("config.json", said(r))
 
     def test_refuses_a_python_zip_with_a_different_hash_or_layout(self):
         self.python_files["pythonw.exe"] = b"tampered"

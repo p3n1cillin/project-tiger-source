@@ -266,9 +266,13 @@ def boss_dead():
 def passed():
     return sq_entry_probe.area_passed()
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     vex_warp_gate_portal_a_1.create()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

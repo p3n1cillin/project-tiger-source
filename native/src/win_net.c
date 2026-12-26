@@ -105,7 +105,8 @@ int d1n_close(int fd) {
 
 int d1n_socket(int af, int type, int proto) {
     d1n_init();
-    SOCKET s = WSASocketW(af, type & ~SOCK_NONBLOCK, proto, NULL, 0, 0);
+    // Overlapped, as socket() makes them: on any other kind a send waits until the recv of another thread has ended.
+    SOCKET s = WSASocketW(af, type & ~SOCK_NONBLOCK, proto, NULL, 0, WSA_FLAG_OVERLAPPED);
     if (s == INVALID_SOCKET) return fail();
     if ((type & ~SOCK_NONBLOCK) == SOCK_DGRAM) {
         // Otherwise a datagram to a port that isn't open yet makes a later recvfrom fail with ECONNRESET, which

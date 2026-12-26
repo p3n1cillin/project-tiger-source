@@ -262,7 +262,7 @@ script main():
     enc_mind_a_reliquary.open_carry()
     enc_mind_a_reliquary.begin_fallen()
     sleep_until(enc_mind_a_reliquary.fallen_cleared())
-    sleep_until(goto_carry_mind_a.reached())
+    sleep_until_timeout(goto_carry_mind_a.reached(), 180)  # ours: the waypoint is outside this volume
     goto_carry_mind_a.finish()
     sleep_until(pt_dialog_roomentry.is_triggered())
     generic_objective_contain1.announce()

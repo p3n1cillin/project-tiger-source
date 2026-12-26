@@ -45,11 +45,11 @@ async function start(world, phaseIndex = 0, assist) {
   return { advance, changes, offered, phases, placed, use };
 }
 
-// a script's time limits, without the next wave's (tools/strike-gen/waves.mjs) where a full wait on the same squads still follows in the block
+// a script's time limits, without the next wave's (tools/strike-gen/waves.mjs: a limit with a full wait on the same squads after it, or a spacing)
 function limitsOf(text) {
   const next = new Set(parse(text).blocks.flatMap((b) => (b.items ?? []).flatMap((it, i) =>
     (it.how === "time" && b.items.slice(i + 1).some((w) => w.kind === "wait" && it.squads.every((s) => w.squads.includes(s))) ? it.lines.map((l) => l.trim()) : []))));
-  return (text.match(/sleep_until_timeout\(.*$/gm) ?? []).filter((l) => !next.has(l));
+  return (text.match(/sleep_until_timeout\(.*$/gm) ?? []).filter((l) => !next.has(l) && !l.includes("the spacing of one recording"));
 }
 
 for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {

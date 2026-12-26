@@ -919,6 +919,9 @@
        "script_phase": "knight_boss_phase"
       }
      ],
+     "ends_on": {
+      "script_phase": "chamber_phase"
+     },
      "checkpoint": true,
      "darkness": true,
      "boss": "The Warpriest",
@@ -961,6 +964,9 @@
        "script_phase": "ogre_boss_phase"
       }
      ],
+     "ends_on": {
+      "script_phase": "traps_phase"
+     },
      "checkpoint": true,
      "darkness": true,
      "boss": "Golgoroth",

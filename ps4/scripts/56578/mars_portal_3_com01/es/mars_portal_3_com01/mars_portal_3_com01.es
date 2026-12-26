@@ -45,7 +45,6 @@ encounter_handle enc_hypogeum_portal3_com01
 
 @startup()
 script ss_mars_portal_3_com01():
-    enc_hypogeum_portal3_com01.make_area()
     open_recorded()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { findBullshcript, loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { flagDecls, flagStartup, PLAYER_FLAGS } from "../tools/strike-gen/player_flags.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
@@ -46,11 +47,13 @@ describe("The Black Garden, the valley (replay, assist off)", { skip }, () => {
     for (const b of bundles.bundles) for (const r of b.rows) names.set(`${b.bundle >>> 0}:${r.typeIndex}`, r.name);
     const phases = [];
     const logs = [];
+    const flags = [];
     const fired = new Set();
     const placed = new Map(); // name -> second placed
     const seen = { gateAt: undefined, killAt: undefined };
     const take = (out) => {
       for (const m of out) {
+        if (m.type === "activity_flag") flags.push([m.hash, m.active]);
         if (m.type === "phase") phases.push(m.name);
         if (m.type === "log") logs.push(m.text);
         if (m.type !== "rows") continue;
@@ -77,7 +80,7 @@ describe("The Black Garden, the valley (replay, assist off)", { skip }, () => {
       if (seen.killAt === undefined && logs.some((t) => /sp_objective_kill.*player objective (incoming|active)/.test(t))) seen.killAt = session.runtime.now;
       if (seen.gateAt === undefined && logs.some((t) => /sp_objective_gate.*player objective incoming/.test(t))) seen.gateAt = session.runtime.now;
     };
-    return { logs, names, phases, placed, seen, session, take, tickOnce };
+    return { flags, logs, names, phases, placed, seen, session, take, tickOnce };
   }
 
   const GATE = /^scp_vexcloud_gate\._squad\[\d\]$/;
@@ -111,6 +114,8 @@ describe("The Black Garden, the valley (replay, assist off)", { skip }, () => {
     const lastPlaced = Math.max(...sixGate(rr.placed).map((n) => rr.placed.get(n)));
     assert.ok(rr.seen.gateAt > lastPlaced + 20, `the gate objective began after the defenders were dead (placed ${lastPlaced}, gate ${rr.seen.gateAt})`);
     assert.ok(rr.seen.gateAt < lastPlaced + 80, "and not on the 90 s limit");
+    // the gate lets only players through who hold this flag
+    assert.deepEqual(rr.flags, [[0x530db6cc, true]], "every player holds the gate's flag from the start, and keeps it");
     assert.ok(rr.phases.includes("phase_catacombs"));
     assert.deepEqual(rr.logs.filter((t) => /thread \S+ failed|is not a row/.test(t)), []);
   });
@@ -147,9 +152,18 @@ describe("The Black Garden, the valley (replay, assist off)", { skip }, () => {
   });
 });
 
+describe("Flags every player holds for the whole activity (script text)", () => {
+  for (const world of Object.keys(PLAYER_FLAGS)) {
+    it(world, () => {
+      const text = readFileSync(join(SCRIPTS, world, "es", world, `${world}.es`), "utf8").replaceAll("\r\n", "\n");
+      assert.ok(text.includes(flagDecls(world).trimEnd()) && text.includes(`print("script startup")\n${flagStartup(world)}`));
+    });
+  }
+});
+
 describe("The Black Garden, the catacombs (script text)", () => {
   it("the objective and the squads do not wait on a trigger of the next bubble", () => {
     const phase4 = readFileSync(join(SCRIPTS, W, "es", W, W, `${W}_mission4.esp`), "utf8");
-    assert.match(phase4, /script main\(\):\n {4}sp_objective_pit\.announce\(\)\n {4}enc_catacombs_m07\.begin_catacombs\(\)/);
+    assert.match(phase4, /script main\(\):\n {4}#[^\n]*\n {4}catacombs_activity_flag\.import_only_bind\("0xE80A9810"\)\n {4}catacombs_activity_flag\.activate\(\)\n {4}sp_objective_pit\.announce\(\)\n {4}enc_catacombs_m07\.begin_catacombs\(\)/);
   });
 });

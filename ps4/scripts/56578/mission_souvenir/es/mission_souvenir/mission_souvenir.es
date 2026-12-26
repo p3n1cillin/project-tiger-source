@@ -52,7 +52,12 @@ mission_souvenir_mission4 lens_funeral_phase
 mission_souvenir_mission5 lens_bomb_phase
 mission_souvenir_mission6 lens_outro_phase
 
+# flags every player holds for the whole activity (recorded; no name found for them)
+activity_flag player1_activity_flag
+
 @startup()
 script ss_mission_souvenir():
     print("script startup")
+    player1_activity_flag.import_only_bind("0xF7FE486F")
+    player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

@@ -17,7 +17,7 @@ inbound Allow rule covering 10.77.0.2 (made by d1-lab-net.ps1) and no enabled in
 One check per line; -Json prints each as {"check","ok","detail","fix"}, after one first line {"servers":"hosted"|"local"}. Exit 0 when
 all checks pass, else 1.
 Where the servers run (rule A, the same as the launcher's): launcher.env's D1_SERVERS (-Settings; default
-%APPDATA%\d1reimagined\launcher.env) if it says local or hosted, otherwise hosted in tester mode and local in the lab.
+%APPDATA%\ProjectTiger\launcher.env) if it says local or hosted, otherwise hosted in tester mode and local in the lab.
 With an emulator that carries its own contained network (the exe holds the string D1_NET_CONTAINED) neither mode needs a network setup;
 with an older one both do. Under Wine or Proton This PC cannot run at all (the boot refuses it), so there the local network check fails.
 Local: the checks pwsh, game, eboot_pin, param_sfo, packages, modules, manifest, eboot_elf, emulator, emulator_config, servers; with an older
@@ -71,13 +71,14 @@ param(
     # The d1-pkg to run for -MakeManifest (default: ServerBin\d1-pkg.exe).
     [string]$PkgExe = '',
     # launcher.env, the launcher's settings file: its D1_SERVERS (local or hosted) decides which checks are made.
-    [string]$Settings = $(if ($env:APPDATA) { Join-Path $env:APPDATA 'd1reimagined\launcher.env' } else { '' }),
+    [string]$Settings = '',   # default: launcher.env in the per-user folder
     # The hosts file read (never written) for the lab network's redirects and for the old network setup's block. Tests point it at a stand-in.
     [string]$SystemHosts = "$env:SystemRoot\System32\drivers\etc\hosts"
 )
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)   # piped -Json output is UTF-8
 if ($FindGame) { & (Join-Path $PSScriptRoot 'd1-find-game.ps1') -Json:$Json; exit $LASTEXITCODE }
+$settingsGiven = $PSBoundParameters.ContainsKey('Settings')
 . (Join-Path $PSScriptRoot 'D1Paths.ps1')
 . (Join-Path $PSScriptRoot 'd1-lab-net.ps1')   # dot-sourced: only the server firewall functions (rule specs, rule check); nothing runs
 . (Join-Path $PSScriptRoot 'D1Sfo.ps1')
@@ -85,6 +86,7 @@ $IsWin = ($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows
 $Exe = if ($IsWin) { '.exe' } else { '' }
 $ServerNames = @('d1-responder', 'd1-activity-host', 'shadnet-server', 'd1-oracle', 'd1-pkg')
 $LabIp = '10.77.0.2'
+if (-not $settingsGiven -and $env:APPDATA) { $Settings = Join-Path (Get-D1UserFolder $env:APPDATA) 'launcher.env' }
 # Where the servers run (rule A). A launcher.env that says something else is read as the launcher's own default for it.
 $serversMode = try { Resolve-D1ServersMode (Read-D1LauncherServers $Settings) } catch { Resolve-D1ServersMode '' }
 $Hosted = $serversMode -eq 'hosted'

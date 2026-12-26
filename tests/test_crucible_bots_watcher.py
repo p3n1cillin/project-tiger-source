@@ -30,7 +30,7 @@ class Watcher(unittest.TestCase):
         self.folder = Path(folder.name)
 
     def test_no_helper_opens_a_window(self):
-        calls = [n for n in ast.walk(ast.parse((LAB / 'matchbots.py').read_text(encoding='utf-8')))
+        calls = [n for n in (q for f in ('matchbots.py', 'guest.py') for q in ast.walk(ast.parse((LAB / f).read_text(encoding='utf-8'))))
                  if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and getattr(n.func.value, 'id', '') == 'subprocess' and n.func.attr in ('run', 'Popen')]
         self.assertGreater(len(calls), 3)
         for c in calls:
@@ -61,7 +61,6 @@ class Watcher(unittest.TestCase):
             self.assertIsNone(matchbots.keep_going())
             self.assertEqual(main.call_count, 1)
 
-    @unittest.skipUnless(os.name == 'nt', 'the process list is Windows only')
     def test_only_this_folders_own_brain_runs_count_as_leftovers(self):
         other = Path(tempfile.mkdtemp(dir=self.folder))
         runs = []
@@ -70,7 +69,7 @@ class Watcher(unittest.TestCase):
             runs.append(subprocess.Popen([sys.executable, str(folder / 'brainsrun.py')], **matchbots.NO_WINDOW))
             self.addCleanup(runs[-1].wait)
             self.addCleanup(runs[-1].kill)
-        got = matchbots.older_runs(game='no-such-game')
+        got = matchbots.older_runs()
         self.assertIn(runs[0].pid, got)
         self.assertNotIn(runs[1].pid, got)
 
@@ -89,7 +88,7 @@ class Watcher(unittest.TestCase):
         """end_leftovers() with what the process list says each time it is asked -> the programs that were ended by force."""
         ended = []
         with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(matchbots, 'older_runs', side_effect=list(found)), \
-                mock.patch.object(matchbots.time, 'sleep'), mock.patch.object(matchbots.subprocess, 'run', side_effect=lambda a, **k: ended.append(a)):
+                mock.patch.object(matchbots.time, 'sleep'), mock.patch.object(matchbots.guest, 'end', side_effect=ended.append):
             matchbots.end_leftovers(wait_s=0.0)
         return ended
 
@@ -98,7 +97,7 @@ class Watcher(unittest.TestCase):
         self.assertFalse((self.folder / 'brain-control.txt').exists(), 'nothing is left: nobody is told anything')
         self.assertEqual(self.leftovers([42], []), [], 'it ended by itself')
         self.assertEqual((self.folder / 'brain-control.txt').read_text(encoding='utf-8'), 'stop')
-        self.assertEqual(self.leftovers([42], [42]), [['taskkill', '/PID', '42', '/T', '/F']], 'it did not')
+        self.assertEqual(self.leftovers([42], [42]), [42], 'it did not')
 
 
 if __name__ == '__main__':

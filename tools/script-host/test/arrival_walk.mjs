@@ -33,7 +33,8 @@ export function phasesOf(world) {
   for (const f of readdirSync(join(dir, world)).filter((f) => f.endsWith(".es"))) {
     const text = readFileSync(join(dir, world, f), "utf8");
     const at = /^@activity_bundle\(("?)(\w+)\1\)/m.exec(text);
-    if (at) own.set(f.slice(0, -3), { group: groupOf(at[2]), text });
+    // a file written only to make an area's objects (recorded.mjs) is no encounter: nothing waits on it
+    if (at && !text.includes("written only for the objects made when its area first loads")) own.set(f.slice(0, -3), { group: groupOf(at[2]), text });
   }
   const loads = (r) => slices.find((s) => s.region_hash === r.hash)?.bundles ?? [];
   const used = new Set(); // bundles the phases so far have used
@@ -45,12 +46,12 @@ export function phasesOf(world) {
     const [min, spotSlice] = SPOT_IN[`${world} ${i + 1}`] ?? [i + 2, undefined];
     const waits = placeWaits(mission, own);
     const lines = mainLines(mission);
-    const last = waits.length ? lines.findLastIndex((l) => l === `sleep_until(${waits.at(-1).cond})`) : lines.length;
+    const last = waits.length ? lines.lastIndexOf(waits.at(-1).line) : lines.length;
     const uses = (some) => {
       for (const line of some) {
         // an arrival term is what this rule decides, not evidence. Nor is a recorded order (recorded.mjs): the original gives some of
         // them for a bundle the party's slice does not load (The Undying Mind's hypogeum doors, from the lower garden)
-        for (const [, word] of line.replace(/( or )?\b\w+\.(?:entered|passed)\(\)|\b\w+\.(?:make|open)_recorded(?:_\d+)?\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
+        for (const [, word] of line.replace(/( or )?\b\w+\.(?:entered|passed)\(\)|\b\w+\.(?:(?:make|open)_recorded(?:_\d+)?|make_area)\(\)/g, "").matchAll(/(?<![\w.])([A-Za-z_]\w*)/g)) {
           if (own.has(word)) used.add(own.get(word).group);
           else if (rowBundles.get(word)?.size === 1) used.add([...rowBundles.get(word)][0]);
         }
@@ -110,10 +111,10 @@ export function placeWaits(mission, own) {
   };
   // every way out of the wait asks for a spot, alone or with something else (`spot.reached() and x.ready()`)
   const place = (line) => {
-    const cond = /^sleep_until\((.*)\)$/.exec(line)?.[1];
+    const cond = /^sleep_until\((.*?)(?:, [\d.]+)?\)$/.exec(line)?.[1]; // with or without how often it is asked
     const ways = cond?.split(" or ").filter((c) => !/\.(entered|passed)\(\)$/.test(c));
     const spots = ways?.map((c) => c.split(" and ").find(spot));
-    return spots?.length && spots.every(Boolean) ? { cond, key: spots.map((c) => c.replace(SPOT, (all) => all.slice(0, all.lastIndexOf(".")))).join("+") } : undefined;
+    return spots?.length && spots.every(Boolean) ? { cond, line, key: spots.map((c) => c.replace(SPOT, (all) => all.slice(0, all.lastIndexOf(".")))).join("+") } : undefined;
   };
   const waits = lines.filter((l) => /^(sleep_until|fight|while)\b/.test(l));
   return waits.flatMap((line, k) => {

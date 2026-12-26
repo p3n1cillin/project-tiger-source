@@ -1510,14 +1510,9 @@ def set_damage_team(game, idx, team, say, call=None, entity=None, what='its dama
             + b'\x88\x96' + struct.pack('<I', DAMAGE_TEAM)                      # mov [rsi+a9], dl
             + b'\xb8\x01\x00\x00\x00\xc3' + b'\x90'                           # mov eax, 1; ret
             + b'\x31\xc0\xc3')                                                # no: xor eax, eax; ret
-    import ctypes
-    from ctypes import wintypes as wt
-    k32 = ctypes.WinDLL('kernel32', use_last_error=True)
-    k32.VirtualAllocEx.restype = ctypes.c_void_p
-    k32.VirtualAllocEx.argtypes = [wt.HANDLE, ctypes.c_void_p, ctypes.c_size_t, wt.DWORD, wt.DWORD]
-    fn = DAMAGE_PAGE.get(game.p.h) or k32.VirtualAllocEx(game.p.h, None, 0x1000, 0x3000, 0x40)
+    fn = DAMAGE_PAGE.get(game.p.h) or game.p.alloc(0x1000, code=True)
     if not fn:
-        raise OSError('VirtualAllocEx failed')
+        raise OSError('no memory in the game')
     DAMAGE_PAGE[game.p.h] = fn
     game.p.write(fn, code)
     got = call(fn, c, team & 0xFF) if call is not None else phantom.call_live(game, fn, 0, say, rsi=c, edx=team & 0xFF, absolute=True)

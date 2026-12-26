@@ -673,6 +673,23 @@ class SetRunDryRun(unittest.TestCase):
         env, _, _ = self.run_set('together', flags=['together-fresh.on'])
         self.assertEqual(env['D1_STORE_IMPORT'], '')   # Our servers' own Guardians: no copy of the Test server's
 
+    def test_chat_is_in_the_shared_sets_only_behind_its_flag(self):
+        for session in ('together', 'test-together'):
+            env, _, out = self.run_set(session, tester=session, tier='tester')
+            self.assertNotIn('D1_CHAT', env)
+            self.assertNotIn('--seat-bind', out)
+            env, _, out = self.run_set(session, tester=session, tier='tester', flags=['chat.on'])
+            self.assertEqual((env['D1_CHAT'], env['D1_CHAT_BIND']), ('1', '127.77.1.1:31318'))
+            self.assertIn('--seat-bind 127.77.1.1:31317 --mod-forward 127.77.1.1:31318 --seat-secret-file ', out)
+            self.assertEqual(env['D1_CHAT_SEAT_BIND'], '127.77.1.1:31319')
+            self.assertTrue(env['D1_CHAT_SECRET_FILE'].endswith('1.seat'), env['D1_CHAT_SECRET_FILE'])
+        for session, on in (('test-together', True), ('together', False)):
+            env, _, out = self.run_set(session, tester=session, tier='tester', flags=['chat-test.on'])
+            self.assertEqual(('D1_CHAT' in env, '--seat-bind' in out), (on, on), session)
+        env, _, out = self.run_set('orbit', flags=['chat.on'])
+        self.assertNotIn('D1_CHAT', env)
+        self.assertNotIn('--seat-bind', out)
+
     def test_test_together_is_the_shared_set_with_testers_own_guardians_and_no_item_manager(self):
         ours, _, _ = self.run_set('together')
         flags = ['together-fresh.on', 'items.on', 'store-lab.on']

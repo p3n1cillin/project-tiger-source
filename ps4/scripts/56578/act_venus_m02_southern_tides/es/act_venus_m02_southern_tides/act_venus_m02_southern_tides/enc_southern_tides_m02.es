@@ -91,6 +91,7 @@ act_venus_m02_southern_tides_squadwait cw_27
 act_venus_m02_southern_tides_squadwait cw_28
 act_venus_m02_southern_tides_squadwait cw_33
 act_venus_m02_southern_tides_squadwait cw_36
+static_array<object, 12> candy_dynamic_objects
 encounter_handle bundle_7e8804eb  # recorded sequences
 
 def arm_squad(sq):
@@ -330,6 +331,25 @@ def defended():
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
     return sq_vexcloud_gate1.area_entered()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    candy_dynamic_objects[0].create()
+    candy_dynamic_objects[10].create()
+    candy_dynamic_objects[11].create()
+    candy_dynamic_objects[1].create()
+    candy_dynamic_objects[2].create()
+    candy_dynamic_objects[3].create()
+    candy_dynamic_objects[4].create()
+    candy_dynamic_objects[5].create()
+    candy_dynamic_objects[6].create()
+    candy_dynamic_objects[7].create()
+    candy_dynamic_objects[8].create()
+    candy_dynamic_objects[9].create()
+
+@startup()
+script sc_area():
+    make_area()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

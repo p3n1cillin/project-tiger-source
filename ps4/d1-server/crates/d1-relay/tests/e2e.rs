@@ -236,6 +236,7 @@ fn client_cfg(r: &Rig, key: &str) -> ClientConfig {
         activity: None,
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
+        status_file: None,
     }
 }
 
@@ -589,6 +590,7 @@ async fn sets_reuse_full_and_idle_stop() {
         launch_cmd: Some("exit 0".into()),
         stop_cmd: Some("exit 0".into()),
         store_root: std::env::temp_dir().join("d1relay-store-test"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-test"),
         ready_timeout: Duration::from_secs(10),
         idle_stop: Duration::from_secs(1),
@@ -939,6 +941,10 @@ async fn a_pause_file_holds_off_our_servers_only() {
     };
     assert_eq!(start("public-key", "orbit").await["error"], "server full");
     assert_eq!(start(KEY, "together").await["error"], "server full");
+    // a game that only starts is told, and its launcher waits
+    let cfg = ClientConfig { key: "public-key".into(), ..plain_client_cfg(&url, free_port()) };
+    let e = tokio::time::timeout(Duration::from_secs(20), client::run(cfg, mpsc::unbounded_channel().0)).await.unwrap();
+    assert_eq!((e.exit_code(), e.to_string()), (3, "d1-relay: refused: server full".to_string()));
     assert_eq!(start(KEY, "orbit").await["ok"], true, "a tester's own set still starts");
     std::fs::write(&p, "carol\nalice\n").unwrap();
     assert_eq!(start(KEY, "together").await["ok"], true, "a tester named in the file gets in");
@@ -1029,6 +1035,7 @@ async fn session_switch_restarts_the_set_in_the_same_slot() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-test2"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-test2"),
         ready_timeout: Duration::from_secs(10),
         idle_stop: Duration::from_secs(600),
@@ -1185,6 +1192,7 @@ async fn managed_core(
         launch_cmd: Some(launch),
         stop_cmd: Some(stop_cmd),
         store_root: std::env::temp_dir().join(format!("d1relay-store-{tag}")),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join(format!("d1relay-log-{tag}")),
         ready_timeout: Duration::from_secs(20),
         idle_stop: Duration::from_secs(600),
@@ -1310,6 +1318,7 @@ async fn other_install_gets_session_busy_after_the_wait_and_the_client_gives_up(
         activity: None,
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
+        status_file: None,
     };
     let (tx, mut rx) = mpsc::unbounded_channel();
     let err = tokio::time::timeout(Duration::from_secs(30), client::run(cfg, tx)).await.unwrap();
@@ -1680,7 +1689,7 @@ async fn a_non_loopback_admin_address_is_refused() {
 
 // A scripted relay server: accepts WebSockets, acks the handshake, then closes with `code`.
 #[allow(clippy::result_large_err)] // the handshake callback type is fixed by tungstenite
-async fn fake_server(code: Option<u16>, refuse_later: bool) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
+async fn fake_server(code: Option<u16>, refusals: &'static [&'static str]) -> (String, Arc<std::sync::atomic::AtomicUsize>) {
     use tokio_tungstenite::tungstenite::handshake::server::{Request, Response};
     use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
     use tokio_tungstenite::tungstenite::protocol::CloseFrame;
@@ -1700,8 +1709,8 @@ async fn fake_server(code: Option<u16>, refuse_later: bool) -> (String, Arc<std:
                 let Ok(mut ws) = tokio_tungstenite::accept_hdr_async(sock, cb).await else { return };
                 let _ = ws.next().await; // the hello
                 let n = c3.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                if refuse_later && n > 0 {
-                    let _ = ws.send(Message::Text(r#"{"ok":false,"error":"unknown key"}"#.into())).await;
+                if let Some(error) = n.checked_sub(1).and_then(|i| refusals.get(i)) {
+                    let _ = ws.send(Message::Text(format!(r#"{{"ok":false,"error":"{error}"}}"#).into())).await;
                     return;
                 }
                 let _ = ws.send(Message::Text(r#"{"ok":true,"session":"s","slot":1}"#.into())).await;
@@ -1739,6 +1748,7 @@ fn plain_client_cfg(url: &str, port: u16) -> ClientConfig {
         activity: None,
         items_port: None,
         peer_net: client::DEFAULT_PEER_NET,
+        status_file: None,
     }
 }
 
@@ -1748,7 +1758,7 @@ async fn client_stops_on_4001_and_4003_with_exit_4() {
         (4001, "a newer session from this PC replaced this one"),
         (4003, "staff ended this session"),
     ] {
-        let (url, count) = fake_server(Some(code), false).await;
+        let (url, count) = fake_server(Some(code), &[]).await;
         let (tx, _rx) = mpsc::unbounded_channel();
         let e = tokio::time::timeout(Duration::from_secs(10), client::run(plain_client_cfg(&url, free_port()), tx))
             .await
@@ -1762,7 +1772,7 @@ async fn client_stops_on_4001_and_4003_with_exit_4() {
 #[tokio::test(flavor = "multi_thread")]
 async fn client_reconnects_on_4002_other_codes_and_a_drop() {
     for code in [Some(4002), Some(4004), Some(1008), Some(1011), Some(1000), None] {
-        let (url, count) = fake_server(code, false).await;
+        let (url, count) = fake_server(code, &[]).await;
         let (tx, _rx) = mpsc::unbounded_channel();
         let h = tokio::spawn(client::run(plain_client_cfg(&url, free_port()), tx));
         let mut n = 0;
@@ -1781,7 +1791,7 @@ async fn client_reconnects_on_4002_other_codes_and_a_drop() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn binary_prints_ended_to_stdout_and_exits_4() {
-    let (url, _count) = fake_server(Some(4003), false).await;
+    let (url, _count) = fake_server(Some(4003), &[]).await;
     let key_file = write_keys(&[("k", "t")]).with_file_name("keyfile-ended");
     std::fs::write(&key_file, "k").unwrap();
     let port = free_port();
@@ -1830,7 +1840,7 @@ async fn wait_until(secs: u64, mut f: impl FnMut() -> bool) -> bool {
 #[tokio::test(flavor = "multi_thread")]
 async fn client_revoked_key_reconnects_then_is_refused_with_exit_3() {
     // the old close code 1008, then "unknown key" in the next handshake
-    let (url, count) = fake_server(Some(1008), true).await;
+    let (url, count) = fake_server(Some(1008), &["unknown key"]).await;
     let (tx, _rx) = mpsc::unbounded_channel();
     let e = tokio::time::timeout(Duration::from_secs(30), client::run(plain_client_cfg(&url, free_port()), tx))
         .await
@@ -1838,6 +1848,17 @@ async fn client_revoked_key_reconnects_then_is_refused_with_exit_3() {
     assert_eq!(e.exit_code(), 3);
     assert_eq!(e.to_string(), "d1-relay: refused: unknown key");
     assert_eq!(count.load(std::sync::atomic::Ordering::SeqCst), 2);
+}
+
+/// An update of the servers with a game running: they end the session and answer "server full" until they open again.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_running_client_waits_out_server_full() {
+    let (url, count) = fake_server(Some(4002), &["server full", "server full"]).await;
+    let (tx, _rx) = mpsc::unbounded_channel();
+    let h = tokio::spawn(client::run(plain_client_cfg(&url, free_port()), tx));
+    assert!(wait_until(20, || count.load(std::sync::atomic::Ordering::SeqCst) >= 4).await, "it gave up");
+    assert!(!h.is_finished());
+    h.abort();
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -1886,6 +1907,7 @@ async fn a_session_arriving_while_a_set_is_dying_gets_a_fresh_set() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-dying"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-dying"),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -2123,6 +2145,7 @@ async fn a_set_marked_no_reuse_restarts_for_the_next_session() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-noreuse"),
+        seat_dir: std::env::temp_dir(),
         log_root: log_root.clone(),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -2283,7 +2306,7 @@ fn loop_ports_cfg(url: &str, a: u16, b: u16, only: Option<Vec<u16>>) -> ClientCo
 
 #[tokio::test(flavor = "multi_thread")]
 async fn loop_ports_binds_only_the_named_tcp_ports_and_no_udp() {
-    let (url, _count) = fake_server(None, false).await;
+    let (url, _count) = fake_server(None, &[]).await;
     let occupied = std::net::TcpListener::bind((ip(CLIENT_LOOP), 0)).unwrap();
     let b = occupied.local_addr().unwrap().port();
     let a = free_port();
@@ -2298,7 +2321,7 @@ async fn loop_ports_binds_only_the_named_tcp_ports_and_no_udp() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn loop_ports_absent_binds_everything() {
-    let (url, _count) = fake_server(None, false).await;
+    let (url, _count) = fake_server(None, &[]).await;
     let (a, b) = (free_port(), free_port());
     let cfg = loop_ports_cfg(&url, a, b, None);
     let udp = cfg.ports.role1.udp[0];
@@ -2311,7 +2334,7 @@ async fn loop_ports_absent_binds_everything() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn loop_ports_outside_the_allowlist_is_an_error_before_any_bind() {
-    let (url, _count) = fake_server(None, false).await;
+    let (url, _count) = fake_server(None, &[]).await;
     let (a, b) = (free_port(), free_port());
     let cfg = loop_ports_cfg(&url, a, b, Some(vec![a, 9]));
     let (tx, _rx) = mpsc::unbounded_channel();
@@ -2346,6 +2369,7 @@ async fn a_changed_account_restarts_the_set_once_it_is_free() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-acct"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-acct"),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -2531,7 +2555,7 @@ async fn low_port_offset_is_added_to_the_test_port_offset_and_never_moves_role_1
 
 #[tokio::test(flavor = "multi_thread")]
 async fn low_port_offset_that_overflows_is_a_config_error_before_any_bind() {
-    let (url, _count) = fake_server(None, false).await;
+    let (url, _count) = fake_server(None, &[]).await;
     let mut cfg = plain_client_cfg(&url, 80);
     cfg.low_port_offset = 64_513; // 1023 + 64513 = 65536
     let (tx, _rx) = mpsc::unbounded_channel();
@@ -2698,6 +2722,7 @@ async fn a_changed_activity_restarts_the_set_once_it_is_free() {
         launch_cmd: Some(launch),
         stop_cmd: Some(stop),
         store_root: std::env::temp_dir().join("d1relay-store-act"),
+        seat_dir: std::env::temp_dir(),
         log_root: std::env::temp_dir().join("d1relay-log-act"),
         ready_timeout: Duration::from_secs(30),
         idle_stop: Duration::from_secs(600),
@@ -3116,6 +3141,7 @@ fn peer_cfg(url: &str, install: &str, net: [u8; 2]) -> ClientConfig {
         activity: None,
         items_port: None,
         peer_net: net,
+        status_file: None,
     }
 }
 
@@ -3261,4 +3287,52 @@ async fn a_tester_named_like_a_shared_set_is_refused() {
             assert_eq!(raw_hello_as(&mut s, &mut st, key, session).await["error"], "unknown key", "{key} {session}");
         }
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shared_seat_is_vouched_on_shadnets_seat_port_only() {
+    // ShadNet (31313) and its seat listener (31317), moved up by one offset.
+    let (seats, plain, offset) = loop {
+        let base = free_port();
+        let Some(offset) = base.checked_sub(31313).filter(|_| base < u16::MAX - 4) else { continue };
+        let Ok(plain) = TcpListener::bind((ip(TARGET_LOOP), base)).await else { continue };
+        let Ok(seats) = TcpListener::bind((ip(TARGET_LOOP), base + 4)).await else { continue };
+        break (seats, plain, offset);
+    };
+    let keys_path = write_keys(&[(KEY, "alice")]);
+    let state = Arc::new(ServerState::new(
+        KeyStore::open(keys_path).unwrap(),
+        Arc::new(Allowlist { role0: RolePorts::default(), role1: RolePorts { tcp: vec![31313, 31317], udp: vec![] } }),
+        Sets::Static { slot: 1, targets: Targets { lab: ip(TARGET_LAB), loopback: ip(TARGET_LOOP), port_offset: offset } },
+        ServerLimits::default(),
+    ));
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/relay/v1", listener.local_addr().unwrap());
+    tokio::spawn(async move {
+        let _ = server::serve(listener, state, std::future::pending::<()>()).await;
+    });
+
+    let (mut sink, mut stream) = raw_connect(&url).await;
+    let ack = raw_hello_as(&mut sink, &mut stream, KEY, "together").await;
+    assert_eq!(ack["ok"], true, "{ack}");
+    let open = |id, port| Message::Binary(Frame::OpenTcp { id, role: 1, port }.encode().into());
+
+    // The client may not reach the seat port itself, even if a port list names it.
+    sink.send(open(1, 31317)).await.unwrap();
+    assert!(matches!(raw_frame(&mut stream).await, Frame::OpenResult { id: 1, status: 2 }));
+
+    sink.send(open(2, 31313)).await.unwrap();
+    let (mut s, _) = tokio::time::timeout(Duration::from_secs(10), seats.accept()).await.unwrap().unwrap();
+    let mut line = Vec::new();
+    while line.last() != Some(&b'\n') {
+        line.push(s.read_u8().await.unwrap());
+    }
+    let line: serde_json::Value = serde_json::from_slice(&line).unwrap();
+    assert_eq!((&line["name"], &line["tester"]), (&ack["player"], &serde_json::json!("alice")));
+
+    // A set without the listener is reached as before, with nothing in front.
+    drop(seats);
+    assert!(matches!(raw_frame(&mut stream).await, Frame::OpenResult { id: 2, status: 0 }));
+    sink.send(open(3, 31313)).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(20), plain.accept()).await.unwrap().unwrap();
 }

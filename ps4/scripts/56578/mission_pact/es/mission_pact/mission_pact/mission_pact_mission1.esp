@@ -32,7 +32,7 @@ script main():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     obj_m7_o1a.announce()
     bundle_99f4fbfa.place_entrance()
-    sleep_until(obj_m7_o1a.reached())
+    sleep_until_timeout(obj_m7_o1a.reached(), 180)  # ours: the waypoint is outside this volume
     obj_m7_o1a.finish()
     obj_m7_o1b.announce()
     obj_m7_o1b._player_objective.nav_point_activate(ap_m7_o1b)  # waypoint: by analogy (ours)

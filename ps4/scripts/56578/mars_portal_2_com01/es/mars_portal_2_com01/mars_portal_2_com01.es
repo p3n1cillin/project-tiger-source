@@ -46,6 +46,7 @@ mars_portal_2_com01_mission4 phase03_gatehouse_outer_tank_com01
 mars_portal_2_com01_mission5 phase04_tank_goto_com01
 mars_portal_2_com01_mission6 phase05_tank_commander_com01
 mars_portal_2_com01_mission7 phase06_postgame_wrapup_com01
+encounter_handle bundle_77e0c26a
 
 @startup()
 script ss_mars_portal_2_com01():

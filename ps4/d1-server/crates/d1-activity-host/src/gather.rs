@@ -1,8 +1,8 @@
-// SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+// SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
 //! What a chest or a material node in the open world pays (`D1_AH_GATHER_REWARDS`, #1321).
 //!
-//! The client places and opens them by itself and reports each one opened as an incident chain (udt 18):
+//! The client opens them by itself and reports each one opened as an incident chain (udt 18):
 //! `gather_material` and one incident that says what was opened. The live host answered with stacks pushed into the
 //! inventory 0.2 to 0.5 s later (live captures of the older build, 122 reports; incidents by name hash).
 
@@ -18,7 +18,7 @@ const TUTORIAL_CACHE: u32 = 1131;
 /// Paid material and no Glimmer in the captures (Venus, Moon, Mars, Cosmodrome).
 const NODES: [u32; 4] = [433, 1432, 2280, 3418];
 
-const GLIMMER: u32 = 3_159_615_086;
+pub const GLIMMER: u32 = 3_159_615_086;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Opened {
@@ -30,10 +30,15 @@ pub fn knob() -> bool {
     std::env::var("D1_AH_GATHER_REWARDS").is_ok_and(|v| v.trim() == "1")
 }
 
+/// Whether the chain says that something was opened, and not the tutorial's cache.
+pub fn gathers(types: &[u32]) -> bool {
+    types.contains(&GATHER_MATERIAL) && !types.contains(&TUTORIAL_CACHE)
+}
+
 /// What the chain says was opened; `Err` with the incidents for a `gather_material` whose second incident is not known.
 pub fn opened(types: &[u32]) -> Option<Result<Opened, &[u32]>> {
     let has = |set: &[u32]| types.iter().any(|t| set.contains(t));
-    if !has(&[GATHER_MATERIAL]) || has(&[TUTORIAL_CACHE]) {
+    if !gathers(types) {
         return None;
     }
     Some(match (has(&CHESTS), has(&NODES)) {
@@ -65,14 +70,7 @@ pub fn report(image: &[u8]) -> Option<([u8; 8], [u32; 3])> {
 /// destination's material, two in a quarter of them; a node: one. Which material belongs to which destination is the items'
 /// own naming, seen in the captures for Venus only.
 pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<(u32, u32)> {
-    let material = match destination {
-        Some(Destination::Earth) => Some(2_882_093_969), // Spinmetal
-        Some(Destination::Moon) => Some(1_797_491_610),  // Helium Filaments
-        Some(Destination::Venus) => Some(2_254_123_540), // Spirit Bloom
-        Some(Destination::Mars) => Some(3_242_866_270),  // Relic Iron
-        Some(Destination::Dreadnaught) => Some(3_164_836_592), // Wormspore
-        _ => None,
-    };
+    let material = material_of(destination);
     let mut out = Vec::new();
     let mut count = 1;
     if opened == Opened::Chest {
@@ -81,6 +79,18 @@ pub fn pays(opened: Opened, destination: Option<Destination>, roll: u64) -> Vec<
     }
     out.extend(material.map(|m| (m, count)));
     out
+}
+
+/// The planetary material of `destination`.
+pub fn material_of(destination: Option<Destination>) -> Option<u32> {
+    match destination {
+        Some(Destination::Earth) => Some(2_882_093_969), // Spinmetal
+        Some(Destination::Moon) => Some(1_797_491_610),  // Helium Filaments
+        Some(Destination::Venus) => Some(2_254_123_540), // Spirit Bloom
+        Some(Destination::Mars) => Some(3_242_866_270),  // Relic Iron
+        Some(Destination::Dreadnaught) => Some(3_164_836_592), // Wormspore
+        _ => None,
+    }
 }
 
 #[cfg(test)]

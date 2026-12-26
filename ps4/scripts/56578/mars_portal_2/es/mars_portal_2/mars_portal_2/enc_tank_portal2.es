@@ -220,7 +220,10 @@ def begin_staging():
 
 script sc_staging():
     place_group([sq_staging_anchor1, sq_staging_support1])
-    place_group([sq_staging_support2, sq_staging_support3])
+    sleep(2)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_staging_support2])
+    sleep(1)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_staging_support3])
     sleep_until(group_dead([sq_staging_anchor1, sq_staging_support1]))
     sleep_until(group_dead([sq_staging_support2, sq_staging_support3]))
     staging_done = true

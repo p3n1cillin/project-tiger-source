@@ -31,9 +31,7 @@ script sc_analyzed():
     pf_ia_analyze._object.set_device_position(1)
 
 script main():
-    # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
     o_m02_terminal_cage.create()
-    o_m02_terminal_cage.set_device_position(1)
     pf_po_analyze.announce()
     pt_dome.reset()
     sleep_until(pt_dome.is_triggered())
@@ -48,6 +46,8 @@ script main():
     sleep_until(enc_southern_tides_m02.defended())
     pf_po_defend._player_objective.nav_point_clear()  # waypoint: the live capture's
     pf_po_defend.finish()
+    # recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
+    o_m02_terminal_cage.set_device_position(1)
     pf_po_return.announce()
     sc_analyzed.wake()
     sleep_until(pf_po_return.reached())

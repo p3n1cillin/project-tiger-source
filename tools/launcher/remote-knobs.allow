@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: Copyright 2026 D1 Reimagined contributors
+# SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 # SPDX-License-Identifier: GPL-2.0-or-later
 #
 # The only knobs the project's server may switch on a tester's PC (GET /api/client-knobs, src/remote_knobs.h). One name per line, then

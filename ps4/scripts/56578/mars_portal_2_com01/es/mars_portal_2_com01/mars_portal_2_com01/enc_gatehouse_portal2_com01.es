@@ -342,7 +342,9 @@ script sc_cave():
     place_group([sq_taken_cave_platform_anchor])
     sleep_until(group_dead([sq_taken_cave_pit_defend, sq_taken_cave_pit_attack, sq_taken_cave_pit_skirmish, sq_taken_cave_bridge_left]))
     place_group([sq_taken_cave_platform_support])
-    place_group([sq_taken_cave_back_mid, sq_taken_cave_back_huts, sq_taken_cave_back_taken_left])
+    place_group([sq_taken_cave_back_mid, sq_taken_cave_back_taken_left])
+    sleep(3)  # read from recordings of the original: the spacing of one recording
+    place_group([sq_taken_cave_back_huts])
     sleep_until(group_dead([sq_taken_cave_platform, sq_taken_cave_platform_support, sq_taken_cave_platform_anchor]))
     place_group([sq_taken_cave_back_taken_right, sq_taken_cave_back_beast])
     sleep_until_timeout(group_dead([sq_taken_cave_back_mid, sq_taken_cave_back_huts, sq_taken_cave_back_taken_left, sq_taken_cave_back_taken_right, sq_taken_cave_back_beast]), 45)  # read from recordings of the original, one observation

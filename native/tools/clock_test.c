@@ -57,6 +57,98 @@ static void eboot_sites(const char* path) {
     }
     for (unsigned i = 0; i < sizeof k_d1clock_inline / sizeof *k_d1clock_inline; i++)
         assert(!memcmp(image + k_d1clock_inline[i].va, k_d1clock_inline[i].code, k_d1clock_inline[i].len));
+    int32_t d;
+    memcpy(&d, image + D1_CLOCK_DAY_JMP + 1, 4);
+    assert(image[D1_CLOCK_DAY_JMP] == 0xE9 && D1_CLOCK_DAY_JMP + 5 + (uint32_t)d == D1_CLOCK_MUL_THUNK);
+    assert(!memcmp(image + D1_CLOCK_FRAME_SITE, k_d1clock_frame_code, sizeof k_d1clock_frame_code));
+    assert(!memcmp(image + D1_CLOCK_SAW_SITE, k_d1clock_saw_code, sizeof k_d1clock_saw_code));
+    assert(!memcmp(image + D1_CLOCK_TRIGGER_SITE, k_d1clock_trigger_code, sizeof k_d1clock_trigger_code));
+    for (unsigned i = 0; i < sizeof k_d1clock_emit / sizeof *k_d1clock_emit; i++)
+        assert(!memcmp(image + k_d1clock_emit[i], k_d1clock_emit_code, sizeof k_d1clock_emit_code));
+    assert(!memcmp(image + D1_CLOCK_EMIT_LOCAL, k_d1clock_emit_local_code, sizeof k_d1clock_emit_local_code));
+    assert(!memcmp(image + D1_CLOCK_EVERY_SITE, k_d1clock_every_code, sizeof k_d1clock_every_code));
+    assert(!memcmp(image + D1_CLOCK_STAGGER_SITE, k_d1clock_emit_code, sizeof k_d1clock_emit_code));
+    assert(!memcmp(image + D1_CLOCK_CLIP_SITE, k_d1clock_clip_code, sizeof k_d1clock_clip_code));
+}
+
+// the game's own phase: (tick % lroundf(period x rate)) x tick length
+static float game_phase(float period) {
+    return (float)(clk.tick % (int32_t)lroundf(period * (float)clk.rate)) * clk.period;
+}
+static float phase(float period) { return d1clock_phase(&c, &clk, period, game_phase(period)); }
+// distance on the circle
+static double apart(double a, double b, double period) { return fabs(remainder(a - b, period)); }
+
+static void phases(void) {
+    static const float periods[] = {28800, 420, 1};
+    static const uint32_t rates[] = {49, 60, 30, 144};
+    start(60, 1727993);  // 0.1 s short of 8 h
+    for (int i = 0; i < 3; i++) assert(same(phase(periods[i]), game_phase(periods[i])));  // the game's bits
+    double day = clk.tick / 60.0;
+    for (int r = 0; r < 4; r++) {
+        float before[3];
+        for (int i = 0; i < 3; i++) before[i] = phase(periods[i]);
+        set_rate(rates[r]);
+        for (int i = 0; i < 3; i++) assert(apart(phase(periods[i]), before[i], periods[i]) < 0.005);
+        run(10);
+        day += (double)(int32_t)lround(10.0 * clk.rate) / clk.rate;
+        for (int i = 0; i < 3; i++) {
+            const float v = phase(periods[i]);
+            assert(v >= 0 && v <= periods[i] && apart(v, day, periods[i]) < 0.005);
+        }
+        assert(phase(28800) < 100);  // wrapped
+    }
+
+    // a saw and a trigger started now, period 0.5 s: in step with real time over the changes, the
+    // trigger once a period
+    start(60, 1000);
+    const int32_t from = clk.tick;
+    assert(d1clock_saw(&c, &clk, 77, 0.5f) == 77 && d1clock_trigger(&c, 77, from - 77, from, 0.5f, 0) == 77);
+    double sec = 0;
+    int fired = 0;
+    for (int i = 0; i < 40; i++) {
+        set_rate(rates[i % 4]);
+        for (int k = 0; k < 13; k++) {
+            clk.tick++;
+            sec += 1.0 / clk.rate;
+            const int32_t since = clk.tick - from, n = (int32_t)lroundf(0.5f * (float)clk.rate);
+            const int32_t saw = d1clock_saw(&c, &clk, since, 0.5f);
+            if (c.n && from < c.seg[c.n - 1].tick) {
+                assert(apart(saw % n * clk.period, sec, 0.5) < 1.5 * clk.period);
+                fired += d1clock_trigger(&c, since, from, clk.tick, 0.5f, 0) % n == 0;
+            } else {
+                assert(saw == since);
+                fired += since % n == 0;
+            }
+        }
+    }
+    assert(abs(fired - (int)(sec / 0.5)) <= 1);
+}
+
+// The rate changes on the tick a trigger has just fired on: the next firing is one period later, not
+// the next tick, and not later.
+static void change_on_firing_tick(void) {
+    static const float periods[] = {0.1f, 0.5f, 1, 5, 7};
+    static const uint32_t from_rates[] = {30, 60, 120}, to_rates[] = {30, 49, 60, 120, 144, 240};
+    for (int p = 0; p < 5; p++)
+        for (int i = 0; i < 3; i++)
+            for (int j = 0; j < 6; j++) {
+                if (to_rates[j] == from_rates[i]) continue;  // no change, the game's own rule
+                const int32_t n = (int32_t)lroundf(periods[p] * (float)from_rates[i]);
+                for (int32_t k = 1; k <= 400; k++) {
+                    const int32_t from = k % 7;
+                    start(from_rates[i], from + k * n);
+                    set_rate(to_rates[j]);
+                    int32_t first = 0;
+                    const int32_t period = (int32_t)ceil((double)periods[p] * to_rates[j] - 1e-3);
+                    for (int32_t s = 1; s <= period && !first; s++) {
+                        clk.tick++;
+                        const int32_t since = clk.tick - from;
+                        if (!d1clock_trigger(&c, since, from, clk.tick, periods[p], 0)) first = s;
+                    }
+                    assert(first == period);
+                }
+            }
 }
 
 int main(void) {
@@ -69,6 +161,15 @@ int main(void) {
     assert(!d1clock_span(&c, 0, clk.tick, &sec));
     set_rate(60);  // not a change
     assert(!c.n);
+    // a looping clip at 30 is the game's own remainder; at 60 it plays its whole length
+    for (int32_t frames = 1; frames <= 45; frames += 11) {
+        for (int32_t t = 0; t < 20000; t++) {
+            start(30, t);
+            assert(d1clock_clip(&c, &clk, frames, 30) == (float)(t % frames));
+            start(60, 2 * t);
+            assert(near_(d1clock_clip(&c, &clk, frames, 60) / 60, (t % frames) / 30.0));
+        }
+    }
 
     // 60 -> 30 -> 144 -> 60: the time of day and a timer's progress don't move
     start(60, 0);
@@ -145,6 +246,9 @@ int main(void) {
     clk.tick = 10;
     set_rate(60);
     assert(near_(d1clock_now(&c, &clk), 10.0 / 30));
+
+    phases();
+    change_on_firing_tick();
 
     const char* eboot = getenv("D1_EBOOT");
     if (eboot && *eboot) eboot_sites(eboot);

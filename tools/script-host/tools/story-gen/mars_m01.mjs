@@ -69,12 +69,12 @@ sleep_until(sp_cinematic_bookend.done())`,
       name: "phase_plains_intro",
       region: "plains",
       short: "the vent, the control",
-      comment: `the plains. Two objectives in the order one run of the live capture shows them, both served in slice 144: the vent and the control (neither has a trigger of its own; each has a placement, sp_placement_vent and sp_placement_control, an object with its filter in the plains bundle). The phase's triggers (pt_dunes, pt_control, pt_control_near, each with its volume) are read from the names (ours): the party reaching the dunes is what starts the plains' squads, and the party near the control is what places the control's object; pt_control is declared and not waited on. Each placement is placed as its objective starts and the objective is done once a player has used it (ours). What using them does in the world is not written.`,
+      comment: `the plains. Two objectives in the order one run of the live capture shows them, both served in slice 144: the vent and the control (neither has a trigger of its own; each has a placement, sp_placement_vent and sp_placement_control, an object with its filter in the plains bundle). The phase's triggers (pt_dunes, pt_control, pt_control_near, each with its volume) are read from the names (ours): the party reaching the dunes is what starts the plains' squads, and the party near the control, or 5 s (ours), places the control's object: its volume tv_control_near does not hold the objective's own marker (sp_objective_control._nav_point), so a party that follows the marker may never enter it. A recording of the original has the vent used and, about 25 s later, the control's object and the holo control move (the cage, the door and the lights follow 3 s after), which with our 6 + 14 s puts the start about 5 s after the vent; pt_control is declared and not waited on. Each placement is placed as its objective starts and the objective is done once a player has used it (ours). What using them does in the world is not written.`,
       objectives: ["sp_objective_vent", "sp_objective_control"],
       trigs: ["pt_dunes", "pt_control", "pt_control_near"],
       encs: [PL],
       body: `sp_objective_vent.announce()
-sleep_until(pt_dunes.is_triggered())
+sleep_until_timeout(pt_dunes.is_triggered(), 180)  # ours: the waypoint is outside this volume
 ${PL}.begin_plains()
 ${PL}.place_garage()
 ${PL}.arm_vent()
@@ -82,7 +82,7 @@ sleep_until(${PL}.vent_used())
 ${PL}.vent_disarm()
 sp_objective_vent.finish()
 sp_objective_control.announce()
-sleep_until(pt_control_near.is_triggered())
+sleep_until_timeout(pt_control_near.is_triggered(), 5)  # ours: the objective's marker is outside that volume
 ${PL}.arm_control()
 ${PL}.begin_garage_control()
 sleep_until(${PL}.garage_opened())

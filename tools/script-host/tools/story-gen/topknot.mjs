@@ -156,7 +156,7 @@ goto_volume_tower.finish()`,
       name: "phase_topknot_assault_tower",
       region: "tower",
       short: "assault the tower",
-      comment: `the tower. One objective, kill_ai (no trigger of its own), active in slice 136. The tower's bundle (${TOWER}, served on the entry to slice 136) places its door squads in the four steps that run shows them change, each once the one before is dead (ours), and the objective is done once the last is dead (ours: what counts is not observed). The phase's tower trigger and door point are not written.`,
+      comment: `the tower. One objective, kill_ai (no trigger of its own), active in slice 136. The tower's bundle (${TOWER}, served on the entry to slice 136) places its door squads in the order that run shows them change, and the objective is done once the last is dead (ours: what counts is not observed). The phase's tower trigger and door point are not written.`,
       objectives: ["kill_ai"],
       encs: [TOWER],
       handles: [ARENA],
@@ -179,7 +179,7 @@ kill_ai.finish()`,
 ${ARENA}.open_arena_door()  # again, for a start at this phase (one run of the live capture shows it as this objective starts)
 ${ARENA}.rest_gateway()
 ${TOWER}.place_visage()
-sleep_until(${ORYX}.oryx_line_crossed())
+sleep_until_timeout(${ORYX}.oryx_line_crossed(), 180)  # ours: the waypoint is outside this volume
 # One run of the live capture shuts the arena door again after the visage appears; not written, so that nobody is shut out.
 pursue_oryx_tower.finish()
 kill_henchmen.announce()
@@ -293,7 +293,7 @@ def place_patrols():
     {
       bundle: WALL,
       id: 0x71a2d9c5,
-      header: `The wall: the bundle 0x71a2d9c5 (slice set 152; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 152, in eight steps in that order (the Cabal minion, the two Hive minions and anchor together; then one Hive minion at a time; then the Taken minion and anchor, the first turret and summoner, the second minion and the second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major, the second anchor and summoner, the blight spawners, the gateway prefab's device row and push objects, the approach triggers and the assault objective: one run of the live capture does not show them change and what places them is not in the rows. The gateway prefab is written although that run does not show it change (ours).`,
+      header: `The wall: the bundle 0x71a2d9c5 (slice set 152; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 152, in that order (the Cabal minion, the Hive minions and anchor; then the Taken minion and anchor, the first turret and summoner, the second minion and the second turret). Not written: the second Cabal anchor, the fifth Hive minion, the Taken major, the second anchor and summoner, the blight spawners, the gateway prefab's device row and push objects, the approach triggers and the assault objective: one run of the live capture does not show them change and what places them is not in the rows. The gateway prefab is written although that run does not show it change (ours).`,
       extraDecls: [`${W}_gateway wall_gateway`],
       body(e) {
         e.bools.push("assault_done = false");
@@ -304,7 +304,7 @@ def place_patrols():
 def activate_gateway():
     wall_gateway.activate()
 
-# The squads in the eight steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
+# The squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
 script sc_assault():
 ${steps(e, WALL_STEPS)}
     assault_done = true
@@ -343,7 +343,7 @@ def open_encounter_lure():
 def begin_door():
     sc_door.wake()
 
-# The door squads in the four steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
+# The door squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
 script sc_door():
 ${steps(e, DOOR_STEPS)}
     door_done = true

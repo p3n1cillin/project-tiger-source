@@ -175,7 +175,7 @@ Ours: phases 1, 3, 5 ended on a spot on the way out. That wait now also ends whe
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
+(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
 
 - start of `phase00`: `o_dummy_dn_ele_door_nw`, `o_dummy_dn_ele_door_se`, `o_dummy_door_atrium_to_dt_portal`, `o_dummy_up_ele_door_sw`
 - start of `phase01`: `o_dummy_door1`, `o_dummy_door2`

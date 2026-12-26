@@ -3,11 +3,15 @@
 #
 # es\mission_deja\mission_deja\bundle_c1381be8.es
 #
-# The bundle 0xc1381be8, written only for the objects made as the mission starts.
+# The bundle 0xc1381be8, written only for the objects made when its area first loads.
 
 @activity_bundle(0xc1381be8)
 object teleporter_object
 
-# objects a recording of the original has from the moment the area loads: made as the mission starts
+# objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():
     teleporter_object.create()
+
+@startup()
+script sc_area():
+    make_area()

@@ -33,7 +33,7 @@ script main():
     bundle_cc212d95.open_teleporter()
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(bundle_cc212d95.guard_cleared() or bundle_f35bc347.passed())
-    sleep_until(ketch_trigger_volume_objective.reached())
+    sleep_until_timeout(ketch_trigger_volume_objective.reached(), 180)  # ours: the waypoint is outside this volume
     ketch_trigger_volume_objective.finish()
     bundle_cc212d95.begin_boss()
     sleep_until(bundle_cc212d95.boss_cleared())

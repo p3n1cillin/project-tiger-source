@@ -30,10 +30,8 @@ quest_hydrogen_mission1 hydrogen_gatehouse_goto_phase
 quest_hydrogen_mission2 hydrogen_gatehouse_main_phase
 quest_hydrogen_mission3 hydrogen_warbase_main_phase
 quest_hydrogen_mission4 hydrogen_warbase_boss_phase
-encounter_handle bundle_c16fc9ec
 
 @startup()
 script ss_quest_hydrogen():
-    bundle_c16fc9ec.make_area()
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)

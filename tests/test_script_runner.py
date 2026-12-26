@@ -2,21 +2,51 @@
 """lab/script-runner (d1script, the script sidecar without BullShcript): it reads every script in the repository, a
 world folder overlays only its own files, and, with a content export (D1_BUNDLES_DIR, game data) and a port of
 strike_starfish (D1_DEVILS_LAIR_SCRIPTS), Devil's Lair plays to its end against a simulated game. Nothing here says anything works in game."""
+import json
 import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 RUNNER = REPO / 'lab' / 'script-runner'
 sys.path.insert(0, str(RUNNER))
 from d1script import lang as L  # noqa: E402
-from d1script.interp import Env  # noqa: E402
+from d1script.interp import Env, fnv1  # noqa: E402
+from d1script.natives import Actor, PlayerObjective, Squad  # noqa: E402
 from d1script.runtime import SCRIPT_EXT, Runtime  # noqa: E402
 
 
 class ScriptRunnerTests(unittest.TestCase):
+    def test_a_table_of_nav_points_gives_their_places(self):
+        sys.path.insert(0, str(RUNNER / 'tools'))
+        from navpoints import places
+        import struct
+        points = [(0x1111, 44, 7, (1.5, -2.25, 3.0)), (0x1111, 44, 9, (10.5, -20.25, 30.75))]
+        d = bytearray(0x220) + struct.pack('<QQQQQ', 0, 2, 0x20, 2, 0x60)
+        d = d.ljust(0x260, b'\0') + b''.join(struct.pack('<QIHhiI', 0, bundle, kind, index, 21, 0) for bundle, kind, index, _ in points)
+        d = d.ljust(0x2B0, b'\0') + b''.join(struct.pack('<II8x4f4f', 0xAB, index, 0, 0, 0, 1, *at, 1) for _, _, index, at in points)
+        self.assertEqual(places(bytes(d)), {(0x1111, 7): [1.5, -2.25, 3.0], (0x1111, 9): [10.5, -20.25, 30.75]})
+        self.assertEqual(places(bytes(d[:-1])), {}, 'cut short')
+        self.assertEqual(places(b''), {})
+
+    def test_a_chests_definition_gives_the_places_it_can_stand_at(self):
+        sys.path.insert(0, str(RUNNER / 'tools'))
+        from lootplaces import kind_of, places
+        import struct
+        d = bytearray(0x4A0)
+        struct.pack_into('<IBxh', d, 0x458, 0x1111, 4, 3)
+        struct.pack_into('<QQ', d, 0x480, 2, 0x10)  # the list starts 0x10 further on than it says it is
+        d = d.ljust(0x4A8, b'\0') + b''.join(struct.pack('<I28x4f3f4x', 0xAB, 0, 0, 0, 1, *at).ljust(0x90, b'\0') for at in ((1.5, -2.25, 3.0), (10.5, -20.25, 30.75)))
+        self.assertEqual(places(bytes(d)), (0x1111, 3, [[1.5, -2.25, 3.0], [10.5, -20.25, 30.75]]))
+        self.assertIsNone(places(bytes(d[:-1])), 'cut short')
+        self.assertIsNone(places(b''))
+        d[0x45C] = 1
+        self.assertIsNone(places(bytes(d)), 'not an object')
+        self.assertEqual([kind_of(n) for n in ('chest_mc_2', 'thorium_a', 'door_1', '', None)], ['chest', 'node', None, None, None])
+
     def test_every_script_in_the_repository_parses(self):
         files = [p for p in sorted((REPO / 'ps4' / 'scripts' / '56578').rglob('*')) if p.suffix in SCRIPT_EXT and p.is_file()]
         self.assertGreater(len(files), 1000, 'the project scripts')
@@ -36,6 +66,7 @@ command_script cs_go(times):
         sleep(1 + i)
     scripted_sequence("wave")
     ability("teleport", "command_script")
+    an_order_of_no_kind(1)
 def go():
     return cs_go(2)
 ''', 'made up')
@@ -46,8 +77,211 @@ def go():
         counts = rt.run_sync(rt.interp.ev(mod.decorators[0][1][0], env))
         self.assertEqual(counts, [{0x19C57E66: 2, 0x19C57E65: 1}, {}])
         orders = rt.run_sync(rt.interp.ev(L.Call(1, L.Name(1, 'go')), env))
-        self.assertEqual([(a['atom'], a.get('seconds')) for a in orders.atoms], [('sleep', 1.0), ('sleep', 2.0), ('scripted_sequence', None)])
-        self.assertEqual([m['missing'] for m in said if 'missing' in m], ['command_script.ability'], 'an order the runner has no atom for is said, not lost')
+        self.assertEqual([(a['atom'], a.get('seconds')) for a in orders.atoms], [('sleep', 1.0), ('sleep', 2.0), ('scripted_sequence', None), ('ability', None)])
+        self.assertEqual((orders.atoms[-1]['name'], orders.atoms[-1]['argument']), (fnv1('teleport'), fnv1('command_script')))
+        self.assertEqual([m['missing'] for m in said if 'missing' in m], ['command_script.an_order_of_no_kind'], 'an order the runner has no atom for is said, not lost')
+
+    def test_a_ship_lets_its_squad_out_and_leaves_and_comes_again(self):
+        """ambient_cosmo's own class of a Skiff's group, on made-up rows."""
+        bundle, group, world = 0x1234, 'made_up_group', 'made_up'
+        names = [('_squad[0]', 1), ('_dropship_squad', 1), ('_dropship_squad__pilot', 2), ('_objective', 3), ('_player_monitor', 28),
+                 ('_dropship_entry_path', 56), ('_dropship_exit_path', 56), ('_trigger_volume', 58)]
+        rows = [{'name': f'{group}.{n}', 'typeId': t, 'typeIndex': i} for i, (n, t) in enumerate(names)]
+        tasks = [{'name': 1, 'influencer': 6}, {'name': 2, 'influencer': 2}]
+        said, clock = [], [0]
+        rt = Runtime(said.append, lambda line: None)
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            es = t / world / 'es' / world
+            (es / world).mkdir(parents=True)
+            skiff = 'ambient_cosmo_group_1_skiff_1_1'
+            (es / f'{skiff}.esu').write_bytes((REPO / 'ps4/scripts/56578/ambient_cosmo/es/ambient_cosmo' / f'{skiff}.esu').read_bytes())
+            (es / f'{world}.es').write_text(f'@activity("{world}")\n', encoding='utf-8')
+            (es / world / 'area.es').write_text(f'''@activity_bundle({bundle:#x})
+{skiff} {group}
+
+@startup()
+script sc_area():
+    {group}.arm()
+    {group}.start()
+    {group}.start()
+''', encoding='utf-8')
+            (t / f'{world}.json').write_text(json.dumps({'world': world, 'bundles': [{'bundle': bundle, 'rows': rows}]}), encoding='utf-8')
+            (t / f'{world}.orders.json').write_text(json.dumps(
+                {str(bundle): [{'typeIndex': 3, 'name': f'{group}._objective', 'tasks': tasks}]}), encoding='utf-8')
+            for m in ({'type': 'hello', 'activity': world, 'tick_hz': 10, 'bundles_path': str(t / f'{world}.json')},
+                      {'type': 'active_bundles', 'bundles': [bundle]}, {'type': 'start'}):
+                rt.handle(m, [t / world])
+
+        def after(seconds, *messages):
+            """What went out for the ship (2) and its squad (0) on `messages` and in the `seconds` after them."""
+            for m in messages:
+                rt.handle({'bundle': bundle, 'type_index': 2, **m}, [])
+            for _ in range(int(seconds * 10)):
+                clock[0] += 1
+                rt.handle({'type': 'tick', 'now': clock[0]}, [])
+            self.assertEqual([m for m in said if m['type'] == 'error' or 'missing' in m], [])
+            out = [(c['item']['typeIndex'], c['state']) for m in said if m['type'] == 'rows' for c in m['changes'] if c['item']['typeIndex'] in (0, 2)]
+            said.clear()
+            return out
+
+        out = after(0.2)
+        for trip in (1, 2):
+            state = out[-1][1]
+            self.assertEqual((state['placed'], state['incarnation'], 'drop' in state), (True, trip, False))
+            script = state['commandScript']
+            self.assertEqual([a['atom'] for a in script['atoms']], ['snap_to', 'ability', 'move_to', 'set_channel'])
+            self.assertEqual(after(5), [], 'it flies')
+            here = {'type': 'actor_state', 'generation': trip, 'pc': 4, 'failed': False}
+            out = after(0.2, {**here, 'cookie': script['cookie']})
+            self.assertEqual([(s['spawnMode'], s['task'], s['taskInfluencer'], s['wave']) for i, s in out if i == 0], [(3, 0, 6, trip - 1)])
+            self.assertEqual(out[-1][1]['drop'], {'id': 1, 'squads': [{'bundle': bundle, 'typeId': 1, 'typeIndex': 0}]})
+            drop = {'type': 'actor_drop_ack', 'drop_id': 1}
+            self.assertEqual(after(0, {**drop, 'in_progress': True}), [])
+            # the second time the game never says that it is done
+            out = after(5, {**drop, 'in_progress': False}) if trip == 1 else after(17)
+            self.assertEqual([s['spawnMode'] for i, s in out if i == 0], [2])
+            script = out[-1][1]['commandScript']
+            self.assertEqual([a['atom'] for a in script['atoms']], ['set_channel', 'move_to', 'move_to', 'ability'])
+            # the game takes the ship away as it warps out, before the last order is over
+            out = after(2.5, {**here, 'cookie': script['cookie'], 'pc': 3, 'failed': True})
+            self.assertIn((2, {'placed': False, 'incarnation': trip}), out)
+
+    def event(self, crews, player=True, wait='5'):
+        """ambient_cosmo's own extraction crews on made-up rows: what the event's objective was told, the lines that were said and the
+        objects that went, when a player beats `crews` of them. The game answers the ship's orders and drops at once."""
+        world, bundle, prefab = 'ambient_made_up', 0x1234, 'pf_event_dropship_multipoint_fallen'
+        preset = ['announce', 'engage', 'update_wave_generic', 'ending_time_generic', 'complete_gold', 'complete_silver', 'complete_bronze',
+                  'complete_failure', 'music1']
+        site = [('sq_event_dropship_troops', 1), ('obj_event_dropship_pt', 3), ('o_event_dropship_beacon_pt', 4), ('o_event_fiction_device_temp', 4),
+                ('cv_event_dropship_pt', 58), ('pt_event_dropship', 29), ('cps_dropship_point_enter', 56), ('cps_dropship_point_exit', 56),
+                *((f'o_dropship_cov[{i}]', 4) for i in range(7))]
+        names = [('pf_preset.po_event_dropship_multipoint', 32), *((f'pf_preset.seq_glimmer_{n}', 5) for n in preset), ('sq_event_dropship_pilot__pilot', 2),
+                 ('o_ketch_intro', 4), ('seq_intro', 5), *((f'pf_skiffs[{i}].seq_dropship_skiff', 5) for i in range(7)),
+                 *((f'pf_point[{p}].{n}', t) for p in range(3) for n, t in site)]
+        rows = [{'name': f'{prefab}[0].{n}', 'typeId': t, 'typeIndex': i} for i, (n, t) in enumerate(names)]
+        named = {i: n.split('.', 1)[-1] for i, (n, _) in enumerate(names)}
+        said, now, due, beaten = [], 0, [], 0
+        rt = Runtime(said.append, lambda line: None)
+        with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, D1_SCRIPTHOST_EVENT_WAIT=wait):
+            t = Path(t)
+            es = t / world / 'es' / world
+            (es / world).mkdir(parents=True)
+            own = REPO / 'ps4/scripts/56578/ambient_cosmo/es/ambient_cosmo'
+            for f in own.glob('*_event_crews_*.esu'):
+                (es / f.name).write_bytes(f.read_bytes())
+            text = (own / 'ambient_cosmo' / 'bundle_ed3c5b0a.es').read_text(encoding='utf-8')
+            (es / world / 'area.es').write_text(text.replace('0xed3c5b0a', f'{bundle:#x}').replace('crews_3, 2>', 'crews_3, 1>'), encoding='utf-8')
+            (es / f'{world}.es').write_text(f'@activity("{world}")\n', encoding='utf-8')
+            (t / f'{world}.json').write_text(json.dumps({'world': world, 'bundles': [{'bundle': bundle, 'rows': rows}]}), encoding='utf-8')
+            tasks = [{'name': fnv1(n), 'influencer': i} for i, n in ((1, 'exit'), (2, 'task'))]
+            (t / f'{world}.orders.json').write_text(json.dumps(
+                {str(bundle): [{'name': r['name'], 'typeIndex': r['typeIndex'], 'tasks': tasks} for r in rows if r['typeId'] == 3]}), encoding='utf-8')
+            for m in ({'type': 'hello', 'activity': world, 'tick_hz': 10, 'bundles_path': str(t / f'{world}.json')},
+                      {'type': 'active_bundles', 'bundles': [bundle]}, {'type': 'start'}):
+                rt.handle(m, [t / world])
+        objective, lines, gone, self.orders, self.moves = [], [], [], [], {}
+        end = 4000
+        while now < end:
+            now += 1
+            if objective and objective[-1]['state'] == 0:
+                end = min(end, now + 50)    # the last drill is still on its way out
+            for m in [m for at, m in due if at == now]:
+                rt.handle({'bundle': bundle, **m}, [])
+            rt.handle({'type': 'tick', 'now': now}, [])
+            for c in [c for m in said if m['type'] == 'rows' for c in m['changes']]:
+                kind, index, state = c['kind'], c['item']['typeIndex'], c['state']
+                if kind == 'playerObjective':
+                    objective.append({'now': now, **state})
+                elif kind == 'sequence' and state.get('playing') and 'glimmer' in named[index]:
+                    lines.append(named[index].replace('seq_glimmer_', ''))
+                elif kind == 'object':
+                    if not state['present'] and state['device']['position']:
+                        gone.append((named[index], state['incarnation']))
+                    if 'device' in state:
+                        moves = self.moves.setdefault(names[index][0], [])
+                        moves += [state['device']['position']] * (moves[-1:] != [state['device']['position']])
+                elif kind == 'playerTrigger' and state['enabled'] and player:
+                    due.append((now + 200, {'type': 'trigger', 'type_index': index}))
+                elif kind == 'actor' and state['placed']:
+                    if 'commandScript' in state:
+                        script = state['commandScript']
+                        due.append((now + 30, {'type': 'actor_state', 'type_index': index, 'generation': state['incarnation'], 'cookie': script['cookie'],
+                                               'pc': len(script['atoms']), 'failed': False}))
+                    if 'drop' in state:
+                        due.append((now + 20, {'type': 'actor_drop_ack', 'type_index': index, 'drop_id': state['drop']['id'], 'in_progress': False}))
+                if kind == 'squad' and state.get('bodies') and (state['task'], state['taskInfluencer']) != (self.orders or [None])[-1]:
+                    self.orders.append((state['task'], state['taskInfluencer']))
+                if kind == 'squad' and state.get('spawnMode') == 3:
+                    self.assertEqual((state['bodies'], state['task']), (7, 1), 'a crew comes with the order to stay at its drill')
+                    beaten += 1
+                    alive = [(now + 25, 3)] + [(now + 400, 0)] * (beaten <= crews)
+                    due += [(at, {'type': 'squad_alive', 'type_index': index, 'count': n}) for at, n in alive]
+            self.assertEqual([m for m in said if m['type'] == 'error' or 'missing' in m], [])
+            said.clear()
+        return objective, lines, gone
+
+    def test_the_extraction_crews_are_beaten_one_after_the_other_against_a_clock(self):
+        objective, lines, gone = self.event(3)
+        self.assertEqual([o['state'] for o in objective if o['state'] != 2][-2:], [3, 0], 'done, then off the screen')
+        self.assertEqual((objective[0]['now'], objective[0]['state']), (50, 1), 'announced after the wait')
+        done = objective[-2]
+        self.assertEqual((done['tier'], done['progress']), (3, {'current': 3, 'total': 3}))
+        clocks = [o['countdown']['duration'] for o in objective if o.get('countdown', {}).get('running')]
+        self.assertEqual(clocks, [60.0, 90.0, 60.0, 60.0], 'a minute to get there, then each crew its own')
+        self.assertEqual(lines, ['announce', 'engage', 'music1', 'update_wave_generic', 'update_wave_generic', 'complete_gold'])
+        self.assertEqual([g for g in gone if g[0].endswith('device_temp')], [('o_event_fiction_device_temp', 2)] * 3, 'a drill goes with its crew')
+        site = ['o_event_dropship_beacon_pt', 'o_event_fiction_device_temp', *(f'o_dropship_cov[{i}]' for i in range(7))]
+        self.assertEqual([n for n, _ in gone if n in site], site * 3, 'and so does the cover around it')
+        for point, way in enumerate((0.4, 0.4, 0.3)):
+            told = [self.moves[f'pf_point[{point}].{n}'] for n in ('o_event_fiction_device_temp', 'o_dropship_cov[6]', 'o_event_dropship_beacon_pt')]
+            self.assertEqual(told, [[0.2, way, 0], [way, 0], [1, 0]], 'as recorded, and back to rest for the next event')
+        self.assertEqual(self.moves['o_ketch_intro'], [0.1, 0])
+        self.assertEqual(self.orders, [(1, 2)], 'no crew was sent away')
+
+    def test_an_extraction_crew_left_standing_ends_the_event_with_what_was_done(self):
+        for crews, tier, line in ((2, 2, 'complete_silver'), (1, 1, 'complete_bronze'), (0, 0, 'complete_failure')):
+            objective, lines, _ = self.event(crews)
+            self.assertEqual((objective[-2]['state'], objective[-2]['tier']), (3 if tier else 4, tier))
+            self.assertEqual(lines[-2:], ['ending_time_generic', line])
+            self.assertEqual(self.orders, [(1, 2), (0, 1)], 'the crew that was left goes away')
+
+    def test_an_event_nobody_comes_to_ends_without_a_result(self):
+        objective, lines, _ = self.event(0, player=False)
+        self.assertEqual(({o['state'] for o in objective}, lines), ({0, 1, 2}, ['announce']))
+        self.assertFalse([o for o in objective if 'tier' in o])
+
+    def test_an_objectives_countdown_stands_until_it_is_started_and_can_be_paused(self):
+        rt = Runtime(lambda m: None, lambda line: None)
+        po = PlayerObjective(rt, 7, 'po', (32, 0))
+        self.assertEqual((po.m_timer_get_current(), po.m_timer_is_complete()), (0, False), 'none yet')
+        at = lambda now: (setattr(rt, 'now', now), po.m_timer_get_current())[1]
+        po.m_timer_activate(10)
+        self.assertEqual(at(50), 10)
+        po.m_timer_start()
+        self.assertEqual((at(80), po.m_timer_is_complete()), (7, False))
+        po.m_timer_pause()
+        self.assertEqual(at(900), 7)
+        self.assertEqual(rt.changes[-1]['state']['countdown'], {'at': 80, 'duration': 10.0, 'remaining': 7.0, 'running': False})
+        po.m_timer_start()
+        self.assertEqual((at(1000), po.m_timer_is_complete()), (0, True))
+        po.m_timer_clear()
+        self.assertNotIn('countdown', rt.changes[-1]['state'])
+
+    def test_two_squads_let_out_at_once_are_one_drop(self):
+        rt = Runtime(lambda m: None, lambda line: None)
+        ship = Actor(rt, 7, 'sq_ship__pilot', (2, 3))
+        a, b = (Squad(rt, 7, n, (1, i)) for i, n in enumerate(('sq_a', 'sq_b')))
+        drops = lambda: [(c['state']['drop']['id'], len(c['state']['drop']['squads'])) for c in rt.changes if 'drop' in c['state']]
+        ship.m_place()
+        ship.m_drop_squad(a)
+        ship.m_drop_squad(b)
+        self.assertEqual(drops(), [(1, 2)], 'the client takes a drop by its number: never half of one')
+        rt.changes = []
+        rt.tick += 1
+        ship.m_drop_squad(a)
+        self.assertEqual(drops(), [(2, 1)])
+        self.assertEqual([s.spawn_mode for s in (a, b)], [3, 2], 'the one before is over')
 
     def test_a_world_folder_overlays_only_its_own_files(self):
         with tempfile.TemporaryDirectory() as t:
@@ -60,6 +294,18 @@ def go():
             rt.load([str(over), str(base)], 'w', None)
             loaded = sorted(Path(m.path).relative_to(t).as_posix() for m in rt.all_mods)
         self.assertEqual(loaded, ['base/w/es/w/a.es', 'over/w/es/w/b.es'])
+
+    def test_only_a_patrols_scripts_have_their_user_import_run(self):
+        for activity, bound in (('patrol_x', True), ('mission_x', False)):
+            with tempfile.TemporaryDirectory() as t:
+                (Path(t) / activity / 'es' / activity).mkdir(parents=True)
+                (Path(t) / activity / 'es' / activity / f'{activity}.es').write_text(
+                    f'@activity("{activity}")\n\n'
+                    'bool bound = false\ndef user_import():\n    bound = true\n', encoding='utf-8')
+                rt = Runtime(lambda m: None, lambda line: None)
+                rt.handle({'type': 'hello', 'proto': 1, 'build': '56578', 'activity': activity, 'tick_hz': 10}, [str(Path(t) / activity)])
+                rt.handle({'type': 'start'}, [])
+                self.assertEqual(rt.root.fields['bound'], bound, activity)
 
     def test_devils_lair_plays_to_its_end_against_a_simulated_game(self):
         bundles = os.environ.get('D1_BUNDLES_DIR')

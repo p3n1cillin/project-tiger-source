@@ -62,8 +62,13 @@ pub fn primary() -> Identity {
 
 /// `conn` signed on as `identity` (`mp::note_request`).
 pub fn register(conn: u64, identity: Identity) {
+    let back = of_account(identity.account).is_none();
     if let Ok(mut r) = registry().lock() {
         r.insert(conn, identity);
+    }
+    // On (again): the games that follow its card get one that can be joined.
+    if back {
+        run_as(Some(identity), || card_changed(2));
     }
 }
 
@@ -81,7 +86,10 @@ pub fn forget(conn: u64) {
         if let Ok(mut s) = signed_off_players().lock() {
             s.insert(i.account, i);
         }
-        run_as(Some(i), || note_activity(None));
+        run_as(Some(i), || {
+            note_activity(None);
+            card_changed(2); // also from Orbit: the card stops being joinable
+        });
     }
 }
 
@@ -93,6 +101,25 @@ fn signed_off_players() -> &'static Mutex<HashMap<u64, Identity>> {
 /// The identity a player who has since signed off had.
 pub fn signed_off(account: u64) -> Option<Identity> {
     signed_off_players().lock().ok()?.get(&account).copied()
+}
+
+/// Whether `account` is another player whose game is closed. Only an account this server gave a player
+/// counts (never a bot, nor any other id a family may be rooted at).
+pub fn is_off(account: u64) -> bool {
+    of_account(account).is_none()
+        && account != current().unwrap_or_else(primary).account
+        && crate::bot_cards::bot_of(account).is_none()
+        && (signed_off(account).is_some() || crate::mp::is_account(account))
+}
+
+/// Who a friend who is off is, when there are cards of theirs to serve: with a store, one whose record is in
+/// `dir` (as they signed off in this run, else by the store's identity scheme); without, one who signed off.
+pub fn offline_friend(account: u64, dir: Option<&std::path::Path>) -> Option<Identity> {
+    let was = signed_off(account);
+    match dir {
+        Some(dir) => crate::player_store::Store::file_for(dir, account).exists().then(|| was.unwrap_or_else(|| derived(account))),
+        None => was,
+    }
 }
 
 /// The cards each connection's game follows for other players (family 0 the peer card, 2 the roster
@@ -107,7 +134,12 @@ fn followed() -> &'static Mutex<BTreeMap<(u64, u8, u64), (u32, bool)>> {
 /// count from here. The player's own card is pushed with its loadout, not here.
 pub fn follow_card(family: u8, account: u64) {
     let Ok(conn) = CONNECTION.try_with(|c| *c) else { return };
-    if of_account(account).is_some() && of_connection(conn).is_some_and(|i| i.account != account) {
+    // A friend who is off is followed too, when their own card was served: a neutral one has other keys.
+    let off = || {
+        let dir = crate::player_store::Config::from_env().map(|c| c.dir);
+        is_off(account) && offline_friend(account, dir.as_deref()).is_some()
+    };
+    if of_connection(conn).is_some_and(|i| i.account != account) && (of_account(account).is_some() || off()) {
         if let Ok(mut f) = followed().lock() {
             f.insert((conn, family, account), (0, false));
         }
@@ -341,6 +373,42 @@ mod tests {
         let object: Vec<u8> = (1..=16).collect();
         let (payload, _) = crate::vendor::encode("unused: the native codec takes it", crate::DETAILS_ROOT.0, &object, "details-test").unwrap();
         assert_eq!(d1_rsat::decode(0x8080_18DC, &payload).unwrap().object, object);
+    }
+
+    /// Needs the owned eboot (`D1_EBOOT`) for the native codec's schemas.
+    #[test]
+    fn the_card_of_a_player_never_stored_has_no_emblem() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| std::path::Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let mut card = vec![0u8; 0x30];
+        assert!(crate::player_store::write_roster_emblem(&mut card, 1512));
+        let payload = d1_rsat::encode(0x8080_1810, &card).unwrap().payload;
+        let (_, blank) = crate::without_emblem(("f2t1-0000000000000001.bin".into(), payload));
+        let back = crate::vendor::decode_object("", "0x80801810", &blank, "neutral").unwrap();
+        assert_eq!(back[0x20..0x22], [0xFF, 0xFF]);
+    }
+
+    /// #1890: a game that follows a friend who is off gets their card again when they return.
+    #[test]
+    fn a_friend_who_returns_is_pushed_their_card() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (viewer, friend) = (Identity::allocated(81), Identity::allocated(82));
+        register(8101, viewer);
+        register(8102, friend);
+        forget(8102);
+        let rt = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let seen = || rt.block_on(CONNECTION.scope(8101, async { take_due_card() }));
+        rt.block_on(CONNECTION.scope(8101, async { follow_card(2, friend.account) }));
+        assert_eq!(seen(), None);
+        register(8103, friend);
+        assert_eq!(seen(), Some((2, friend.account, 1)));
+        register(8104, friend); // another connection of a player who is on
+        assert_eq!(seen(), None);
+        for c in [8101, 8103, 8104] {
+            forget(c);
+        }
     }
 
     /// Two players in a fireteam: a gear change of one is due to the other, once, in version order.

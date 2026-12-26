@@ -126,6 +126,7 @@ def begin_second():
 
 script sc_second():
     place_squads([taken_left_squad01, taken_right_squad01], [])
+    sleep(2)  # read from recordings of the original: the spacing of one recording
     place_group([center_anchor_squad])
     sleep_until(squads_dead([taken_left_squad01, taken_right_squad01], []))
     sleep_until(squads_dead([center_anchor_squad], []))

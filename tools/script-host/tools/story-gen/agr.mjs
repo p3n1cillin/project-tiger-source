@@ -114,7 +114,7 @@ obj_m0_m04.finish()`,
       encs: [HANGAR],
       body: `obj_m0_m04a.announce()
 ${HANGAR}.begin_gating()
-sleep_until(obj_m0_m04a.reached())
+sleep_until_timeout(obj_m0_m04a.reached(), 180)  # ours: the waypoint is outside this volume
 obj_m0_m04a.finish()
 obj_m0_m04b.announce()
 ${HANGAR}.begin_fallen()

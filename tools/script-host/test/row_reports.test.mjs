@@ -134,8 +134,9 @@ it("adds a squad's fifth and sixth temperament itself", () => {
   assert.deepEqual(sent, [[1, 2, 3, 4, 0xe41ee95c], [1, 2, 3, 4, 0xe41ee95c, 77]]);
 });
 
-it("aims a hop-on at every player and adds every player to a filter", () => {
-  const { commands } = setup();
+it("aims a hop-on at every player and adds every player to a filter, without any row setting", () => {
+  const commands = {};
+  installZoneVerbs({ boundObjectOf: (v) => v, nativeRegistry: { rowVerb: () => {}, verb: (name, handler) => (commands[name] = handler) } });
   const sent = [];
   const self = (typeId) => ({ row: rowOf(typeId), types: { ...types, ObjectFilter: 33 }, path: "row", writer: { set: (row, change) => sent.push(change) }, objectRow: { filterPredicates: [] } });
   assert.equal(commands.set_all_players(self(24)), true);
@@ -219,6 +220,7 @@ it("puts a device at its position at once when a script says so, and moves it ag
   const moved = [];
   const registry = { verb: (name, handler) => { commands[name] = handler; }, rowVerb: () => {}, lookup: () => (self, args) => moved.push(args[0]) };
   const bs = { api: { fnv1: () => 7 }, boundObjectOf: (value) => value, nativeRegistry: registry };
+  installZoneVerbs(bs);
   installRowReportVerbs(bs);
   const writer = {};
   const own = new RowReports({ writer, world: { at: () => undefined } }, types, itemKey);
@@ -303,4 +305,17 @@ it("says with the lifetime where the party comes back", () => {
   assert.deepEqual(out.at(-1), { state: 5, respawnPoint: null });
   commands.set_respawn_point({ row: rowOf(4), types, writer }, [128, "a_name"]);
   assert.equal(out.length, 3, "a row that is no lifetime");
+});
+
+it("does not send a hop-on whose filter the host cannot encode, and leaves the others to the verbs", () => {
+  const verbs = [];
+  const bs = { boundObjectOf: (value) => value, nativeRegistry: { rowVerb: (applies, handler) => verbs.push({ applies, handler }), verb: () => undefined } };
+  installZoneVerbs(bs);
+  const notes = [];
+  const self = { row: rowOf(24), types, writer: { note: (n) => notes.push(n) } };
+  const answer = (kind, method) => verbs.filter((v) => v.applies(self)).map((v) => v.handler(self, method, [{ objectRow: { filterPredicates: [{ kind }] } }])).find((a) => a !== undefined);
+  assert.equal(answer("combatantType", "set_filter"), true);
+  assert.equal(answer("playersOnTeam", "set_filter_once"), true);
+  assert.equal(notes.length, 2);
+  assert.equal(answer("allPlayers", "set_filter"), undefined);
 });

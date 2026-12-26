@@ -191,8 +191,8 @@ class MacOsHostedScriptTests(unittest.TestCase):
     def test_relay_url_sources_match_linux(self):
         for name in ("D1_LAUNCHER_RELAY_URL", "D1_RELAY_URL", "tester-key", "launcher.env"):
             self.assertIn(name, _func(self.sh, "read_relay_url") + _func(self.sh, "cmd_hosted"))
-        # key at ~/.config/d1reimagined/tester-key, mode 600 checked with BSD stat
-        self.assertIn('CONF_DIR="$HOME/.config/d1reimagined"', self.sh)
+        # key at ~/.config/ProjectTiger/tester-key, mode 600 checked with BSD stat
+        self.assertIn('CONF_DIR="$(d1_folder "$HOME/.config/ProjectTiger" "$HOME/.config/d1reimagined")"', self.sh)
         self.assertIn('stat -f %Lp "$keyfile"', self.sh)
         # the same relay lookup as Linux: the same API default and acceptance rule
         for needle in ('"${D1_RELAY_API:-https://d1reimagined.com/api/tester/relay}"',
@@ -292,7 +292,7 @@ class MacOsHostedScriptTests(unittest.TestCase):
         secret = "wss://sentinel-relay-host.invalid/x"
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            conf = home / ".config" / "d1reimagined"
+            conf = home / ".config" / "ProjectTiger"
             conf.mkdir(parents=True)
             (conf / "launcher.env").write_text(f"D1_RELAY_URL={secret}\n", encoding="utf-8")
             (conf / "tester-key").write_text("sentinel-key\n", encoding="utf-8")

@@ -205,6 +205,12 @@ fn hand_row(
 
 fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
+    // Every world's destination from the world table: most story and quest names carry no planet.
+    if let Some(dir) = std::env::var("D1_AH_WORLDS").ok().filter(|d| !d.is_empty()) {
+        let table = d1_activity_host::generated::read_destinations(std::path::Path::new(&dir))
+            .map_err(|e| anyhow::anyhow!("D1_AH_WORLDS {dir}: {e:#}"))?;
+        d1_activity_host::open_world::set_world_destinations(table);
+    }
     match cli.command {
         Command::Controls => std::process::exit(d1_activity_host::controls::main()),
         Command::CheckScripts { activity, jobs, budget, worlds, strict } => {
@@ -1279,6 +1285,10 @@ fn main() -> anyhow::Result<()> {
                 Default::default()
             };
 
+            if d1_activity_host::state::public_ambient() {
+                tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - the patrols {:?} count as listed playlists", d1_activity_host::state::PATROL_PLAYLISTS);
+            }
+
             // ── stream G ── D1_AH_PUBLIC_HOST=1: serve a connection whose join names a mission host
             // as that public region's own host (d1_activity_host::public_host), with the region
             // lists in D1_AH_PUBLIC_TABLE (default ps4/fixtures/56578/public/public-table.txt).
@@ -1379,7 +1389,25 @@ fn main() -> anyhow::Result<()> {
                     // D1_AH_PUBLIC_GROW: with the knob off the grown lists are empty and nothing changes.
                     .with_grown(&lists);
                     match ambient_factory {
-                        Some(f) => host.with_ambient_scripts(f),
+                        Some(f) => {
+                            // Their chests and material nodes, from the same export as the patrols' (script_bridge.rs, `Patrols`).
+                            use d1_activity_host::{open_world::Destination, public_host::ambient_world_of, world_loot};
+                            let set = |k: &str| std::env::var(k).ok().filter(|d| !d.trim().is_empty());
+                            let dir = set("D1_AH_PUBLIC_PATROL_CONTENT").or_else(|| set("D1_BUNDLES_DIR")).unwrap_or_default();
+                            let worlds: Vec<_> = Destination::ALL.into_iter().filter_map(ambient_world_of).collect();
+                            let sites = world_loot::load(std::path::Path::new(&dir), &worlds).unwrap_or_else(|e| {
+                                tracing::warn!("⚠ no chests or material nodes in the public areas: {e}");
+                                Default::default()
+                            });
+                            match sites.values().map(|s| s.len()).sum::<usize>() {
+                                0 => tracing::warn!(
+                                    "⚠ no chests or material nodes in the public areas: {dir:?} has no <world>.places.json \
+                                     (lab/script-runner/tools/worldexport.py)"
+                                ),
+                                n => tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - {n} chests and material nodes in the public areas of {} worlds", sites.len()),
+                            }
+                            host.with_ambient_scripts(f).with_world_loot(sites)
+                        }
                         None => host,
                     }
                 })

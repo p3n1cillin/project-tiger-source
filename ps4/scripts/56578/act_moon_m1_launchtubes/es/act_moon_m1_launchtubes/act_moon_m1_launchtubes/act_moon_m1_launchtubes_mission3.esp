@@ -24,10 +24,10 @@ script main():
     bundle_c4e501ec.arm_console()
     sleep_until_timeout(bundle_c4e501ec.console_used(), 600)  # stand-in, ours: an unreported use never stops the mission
     bundle_c4e501ec.disarm_console()
-    bundle_c4e501ec.open_recorded_3()
     sleep(1)
     sleep(2)
     pf_obj_moonbase_m1_terminal.finish()
+    bundle_c4e501ec.open_recorded_3()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
