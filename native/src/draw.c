@@ -2007,6 +2007,7 @@ static void retire_image(VkImage img, VkDeviceMemory mem, VkImageView view) {
 
 // Where images are created, for the count in the stats: one made every frame costs time on every GPU.
 enum { IMG_TARGET, IMG_SUB, IMG_ROW, IMG_VOL, IMG_S8, IMG_TEX };
+static VkResult image_memory(VkImage img, VkDeviceMemory* mem, VkDeviceSize* size);
 static int make_image(Target* t) {
     VkImageUsageFlags use = VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
                             (t->depth ? VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT : VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT);
@@ -2019,13 +2020,9 @@ static int make_image(Target* t) {
                             VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL, use, VK_SHARING_MODE_EXCLUSIVE};
     CK(vkCreateImage(D.dev, &ii, NULL, &t->img));
     D.img_made[IMG_TARGET]++;
-    VkMemoryRequirements mr;
-    vkGetImageMemoryRequirements(D.dev, t->img, &mr);
-    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-    VkResult alloc = vkAllocateMemory(D.dev, &ai, NULL, &t->mem);
+    VkResult alloc = image_memory(t->img, &t->mem, NULL);
     if (alloc) { vkDestroyImage(D.dev, t->img, NULL); t->img = VK_NULL_HANDLE; }  // tried again at every draw
     CK(alloc);
-    CK(vkBindImageMemory(D.dev, t->img, t->mem, 0));
     VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, t->img, VK_IMAGE_VIEW_TYPE_2D, t->fmt, {0},
                                 {t->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
     CK(vkCreateImageView(D.dev, &vi, NULL, &t->view));
@@ -2068,43 +2065,52 @@ typedef struct {
     VkDeviceMemory mem;
     VkImageView view;
     u64 gen, bytes, used;
+    u64 batch;  // the batch being recorded when it was parked: the last one that can have used it
 } Spare;
 #define NSPARE 128
 #define SPARE_IDLE_NS 2000000000ull
 static Spare g_spare[NSPARE];
 static u64 g_spare_bytes, g_spare_checked;
 
-static void spare_drop(Spare* s) {
+static void spare_drop(Spare* s, int now) {  // now: the GPU is known to be done with it
     for (int i = 0; i < 4; i++)  // channel-select views of it go first
         if (s->tg->swz_view[i] && s->tg->swz_base[i] == s->view) {
-            retire_view(s->tg->swz_view[i]);
+            if (now) vkDestroyImageView(D.dev, s->tg->swz_view[i], NULL);
+            else retire_view(s->tg->swz_view[i]);
             s->tg->swz_view[i] = s->tg->swz_base[i] = VK_NULL_HANDLE;
         }
-    retire_image(s->img, s->mem, s->view);  // earlier batches may still be reading it
+    if (now) {
+        vkDestroyImageView(D.dev, s->view, NULL);
+        vkDestroyImage(D.dev, s->img, NULL);
+        vkFreeMemory(D.dev, s->mem, NULL);
+    } else retire_image(s->img, s->mem, s->view);  // earlier batches may still be reading it
     g_spare_bytes -= s->bytes;
     s->tg = NULL;
 }
-static void spare_put(const Spare* c) {
-    if (!c->img) return;
+// Parks the copy in a target's fields (c: its owner and shape) and clears all three, so nothing else can retire it.
+static void spare_put(Spare c, VkImage* img, VkDeviceMemory* mem, VkImageView* view) {
+    c.img = *img; c.mem = *mem; c.view = *view;
+    *img = VK_NULL_HANDLE; *mem = VK_NULL_HANDLE; *view = VK_NULL_HANDLE;
+    if (!c.img) return;
     VkMemoryRequirements mr;
-    vkGetImageMemoryRequirements(D.dev, c->img, &mr);
+    vkGetImageMemoryRequirements(D.dev, c.img, &mr);
     while (mr.size <= D.spare_max) {
         Spare *slot = NULL, *old = NULL;
         for (int i = 0; i < NSPARE; i++)
             if (!g_spare[i].tg) slot = &g_spare[i];
             else if (!old || g_spare[i].used < old->used) old = &g_spare[i];
         if (slot && g_spare_bytes + mr.size <= D.spare_max) {
-            *slot = *c;
+            *slot = c;
             slot->bytes = mr.size;
             slot->used = D.now;
+            slot->batch = D.flushes + 1;
             g_spare_bytes += mr.size;
             return;
         }
-        spare_drop(old);
+        spare_drop(old, 0);
     }
-    Spare over = *c;  // larger than the whole limit
-    over.bytes = 0;
-    spare_drop(&over);
+    c.bytes = 0;  // larger than the whole limit
+    spare_drop(&c, 0);
 }
 // fills in the image of a waiting copy with the same owner and shape
 static int spare_take(Spare* c) {
@@ -2120,13 +2126,49 @@ static int spare_take(Spare* c) {
 }
 static void spare_forget(const Target* tg) {
     for (int i = 0; i < NSPARE; i++)
-        if (g_spare[i].tg == tg) spare_drop(&g_spare[i]);
+        if (g_spare[i].tg == tg) spare_drop(&g_spare[i], 0);
 }
 static void spare_expire(void) {
     if (D.now - g_spare_checked < SPARE_IDLE_NS / 2) return;
     g_spare_checked = D.now;
     for (int i = 0; i < NSPARE; i++)
-        if (g_spare[i].tg && D.now - g_spare[i].used > SPARE_IDLE_NS) spare_drop(&g_spare[i]);
+        if (g_spare[i].tg && D.now - g_spare[i].used > SPARE_IDLE_NS) spare_drop(&g_spare[i], 0);
+}
+// Out of GPU memory: free the waiting copies the GPU is done with. Slots are used in turn, so a batch NSLOT behind the
+// last submitted one has finished.
+static int spare_reclaim(void) {
+    int n = 0;
+    for (int i = 0; i < NSPARE; i++)
+        if (g_spare[i].tg && g_spare[i].batch + NSLOT <= D.flushes) { spare_drop(&g_spare[i], 1); n++; }
+    return n;
+}
+// Device-local memory for an image, bound to it; *mem is null when that fails.
+static VkResult image_memory(VkImage img, VkDeviceMemory* mem, VkDeviceSize* size) {
+    VkMemoryRequirements mr;
+    vkGetImageMemoryRequirements(D.dev, img, &mr);
+    VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
+    VkResult r = vkAllocateMemory(D.dev, &ai, NULL, mem);
+    if (r && spare_reclaim()) r = vkAllocateMemory(D.dev, &ai, NULL, mem);
+    if (!r && (r = vkBindImageMemory(D.dev, img, *mem, 0))) vkFreeMemory(D.dev, *mem, NULL);
+    if (r) *mem = VK_NULL_HANDLE;
+    else if (size) *size = mr.size;
+    return r;
+}
+// An image with its memory and one view: all three, or none.
+static int image_make(int site, const VkImageCreateInfo* ii, VkImageViewCreateInfo vi, VkImage* img, VkDeviceMemory* mem, VkImageView* view) {
+    *mem = VK_NULL_HANDLE; *view = VK_NULL_HANDLE;
+    if (vkCreateImage(D.dev, ii, NULL, img)) { *img = VK_NULL_HANDLE; return -1; }
+    D.img_made[site]++;
+    if (!image_memory(*img, mem, NULL)) {
+        vi.image = *img;
+        if (!vkCreateImageView(D.dev, &vi, NULL, view)) return 0;
+        *view = VK_NULL_HANDLE;
+        vkFreeMemory(D.dev, *mem, NULL);
+        *mem = VK_NULL_HANDLE;
+    }
+    vkDestroyImage(D.dev, *img, NULL);
+    *img = VK_NULL_HANDLE;
+    return -1;
 }
 
 // The game reuses the same memory for differently shaped targets within a frame (transient
@@ -2338,10 +2380,8 @@ static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
     if (tw > tg->w) tw = tg->w;
     if (th > tg->h) th = tg->h;
     if (!tg->sub_img || tg->sub_w != tw || tg->sub_h != th) {
-        Spare old = {.tg = tg, .kind = IMG_SUB, .w = tg->sub_w, .h = tg->sub_h, .d = 1, .fmt = tg->fmt, .fresh = tg->sub_fresh,
-                     .img = tg->sub_img, .mem = tg->sub_mem, .view = tg->sub_view, .gen = tg->sub_gen};
-        spare_put(&old);
-        tg->sub_img = VK_NULL_HANDLE; tg->sub_mem = VK_NULL_HANDLE; tg->sub_view = VK_NULL_HANDLE;
+        spare_put((Spare){.tg = tg, .kind = IMG_SUB, .w = tg->sub_w, .h = tg->sub_h, .d = 1, .fmt = tg->fmt, .fresh = tg->sub_fresh,
+                          .gen = tg->sub_gen}, &tg->sub_img, &tg->sub_mem, &tg->sub_view);
         Spare c = {.tg = tg, .kind = IMG_SUB, .w = tw, .h = th, .d = 1, .fmt = tg->fmt};
         if (spare_take(&c)) {
             tg->sub_img = c.img; tg->sub_mem = c.mem; tg->sub_view = c.view;
@@ -2350,16 +2390,9 @@ static VkImageView target_region_view(Target* tg, u32 tw, u32 th) {
             VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, tg->fmt, {tw, th, 1}, 1, 1,
                                     VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
                                     VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT, VK_SHARING_MODE_EXCLUSIVE};
-            if (vkCreateImage(D.dev, &ii, NULL, &tg->sub_img)) { tg->sub_img = VK_NULL_HANDLE; return tg->view; }
-            D.img_made[IMG_SUB]++;
-            VkMemoryRequirements mr;
-            vkGetImageMemoryRequirements(D.dev, tg->sub_img, &mr);
-            VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-            if (vkAllocateMemory(D.dev, &ai, NULL, &tg->sub_mem)) { vkDestroyImage(D.dev, tg->sub_img, NULL); tg->sub_img = VK_NULL_HANDLE; return tg->view; }
-            vkBindImageMemory(D.dev, tg->sub_img, tg->sub_mem, 0);
-            VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, tg->sub_img, VK_IMAGE_VIEW_TYPE_2D, tg->fmt, {0},
+            VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, VK_NULL_HANDLE, VK_IMAGE_VIEW_TYPE_2D, tg->fmt, {0},
                                         {tg->depth ? VK_IMAGE_ASPECT_DEPTH_BIT : VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-            vkCreateImageView(D.dev, &vi, NULL, &tg->sub_view);
+            if (image_make(IMG_SUB, &ii, vi, &tg->sub_img, &tg->sub_mem, &tg->sub_view)) return tg->view;
             tg->sub_fresh = 1;
             tg->sub_gen = ~0ull;
         }
@@ -2884,10 +2917,8 @@ static VkSampler get_sampler(const u32 s[4]) {
 static VkImageView target_volume_view(Target* tg, u32 depth) {
     if (depth > tg->layers) depth = tg->layers;
     if (tg->vol_img && tg->vol_depth != depth) {
-        Spare old = {.tg = tg, .kind = IMG_VOL, .w = tg->w, .h = tg->h, .d = tg->vol_depth, .fmt = tg->fmt, .fresh = tg->vol_fresh,
-                     .img = tg->vol_img, .mem = tg->vol_mem, .view = tg->vol_view, .gen = tg->vol_gen};
-        spare_put(&old);
-        tg->vol_img = VK_NULL_HANDLE;
+        spare_put((Spare){.tg = tg, .kind = IMG_VOL, .w = tg->w, .h = tg->h, .d = tg->vol_depth, .fmt = tg->fmt, .fresh = tg->vol_fresh,
+                          .gen = tg->vol_gen}, &tg->vol_img, &tg->vol_mem, &tg->vol_view);
         Spare c = {.tg = tg, .kind = IMG_VOL, .w = tg->w, .h = tg->h, .d = depth, .fmt = tg->fmt};
         if (spare_take(&c)) {
             tg->vol_img = c.img; tg->vol_mem = c.mem; tg->vol_view = c.view;
@@ -2898,16 +2929,9 @@ static VkImageView target_volume_view(Target* tg, u32 depth) {
         VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_3D, tg->fmt, {tg->w, tg->h, depth}, 1, 1,
                                 VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
                                 VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
-        if (vkCreateImage(D.dev, &ii, NULL, &tg->vol_img)) { tg->vol_img = VK_NULL_HANDLE; return VK_NULL_HANDLE; }
-        D.img_made[IMG_VOL]++;
-        VkMemoryRequirements mr;
-        vkGetImageMemoryRequirements(D.dev, tg->vol_img, &mr);
-        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-        if (vkAllocateMemory(D.dev, &ai, NULL, &tg->vol_mem)) { vkDestroyImage(D.dev, tg->vol_img, NULL); tg->vol_img = VK_NULL_HANDLE; return VK_NULL_HANDLE; }
-        vkBindImageMemory(D.dev, tg->vol_img, tg->vol_mem, 0);
-        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, tg->vol_img, VK_IMAGE_VIEW_TYPE_3D, tg->fmt, {0},
+        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, VK_NULL_HANDLE, VK_IMAGE_VIEW_TYPE_3D, tg->fmt, {0},
                                     {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-        vkCreateImageView(D.dev, &vi, NULL, &tg->vol_view);
+        if (image_make(IMG_VOL, &ii, vi, &tg->vol_img, &tg->vol_mem, &tg->vol_view)) return VK_NULL_HANDLE;
         tg->vol_fresh = 1;
         tg->vol_gen = ~0ull;
         tg->vol_depth = depth;
@@ -2938,10 +2962,8 @@ static VkImageView target_row_view(Target* tg, const u32 t[8], int arr) {
     u32 w = (t[2] & 0x3fff) + 1;
     if (w > tg->w) w = tg->w;
     if (tg->row_img && (tg->row_w != w || tg->row_fmt != f || tg->row_arr != arr)) {
-        Spare old = {.tg = tg, .kind = IMG_ROW, .arr = tg->row_arr, .w = tg->row_w, .h = 1, .d = 1, .fmt = tg->row_fmt, .fresh = tg->row_fresh,
-                     .img = tg->row_img, .mem = tg->row_mem, .view = tg->row_view, .gen = tg->row_gen};
-        spare_put(&old);
-        tg->row_img = VK_NULL_HANDLE;
+        spare_put((Spare){.tg = tg, .kind = IMG_ROW, .arr = tg->row_arr, .w = tg->row_w, .h = 1, .d = 1, .fmt = tg->row_fmt, .fresh = tg->row_fresh,
+                          .gen = tg->row_gen}, &tg->row_img, &tg->row_mem, &tg->row_view);
         Spare c = {.tg = tg, .kind = IMG_ROW, .arr = arr, .w = w, .h = 1, .d = 1, .fmt = f};
         if (spare_take(&c)) {
             tg->row_img = c.img; tg->row_mem = c.mem; tg->row_view = c.view;
@@ -2952,18 +2974,9 @@ static VkImageView target_row_view(Target* tg, const u32 t[8], int arr) {
         VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_1D, f, {w, 1, 1}, 1, 1,
                                 VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL,
                                 VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
-        if (vkCreateImage(D.dev, &ii, NULL, &tg->row_img)) { tg->row_img = VK_NULL_HANDLE; return VK_NULL_HANDLE; }
-        D.img_made[IMG_ROW]++;
-        VkMemoryRequirements mr;
-        vkGetImageMemoryRequirements(D.dev, tg->row_img, &mr);
-        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-        if (vkAllocateMemory(D.dev, &ai, NULL, &tg->row_mem)) { vkDestroyImage(D.dev, tg->row_img, NULL); tg->row_img = VK_NULL_HANDLE; return VK_NULL_HANDLE; }
-        vkBindImageMemory(D.dev, tg->row_img, tg->row_mem, 0);
-        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, tg->row_img, arr ? VK_IMAGE_VIEW_TYPE_1D_ARRAY : VK_IMAGE_VIEW_TYPE_1D, f, {0},
+        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, VK_NULL_HANDLE, arr ? VK_IMAGE_VIEW_TYPE_1D_ARRAY : VK_IMAGE_VIEW_TYPE_1D, f, {0},
                                     {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-        if (vkCreateImageView(D.dev, &vi, NULL, &tg->row_view)) {
-            vkDestroyImage(D.dev, tg->row_img, NULL); vkFreeMemory(D.dev, tg->row_mem, NULL); tg->row_img = VK_NULL_HANDLE; return VK_NULL_HANDLE;
-        }
+        if (image_make(IMG_ROW, &ii, vi, &tg->row_img, &tg->row_mem, &tg->row_view)) return VK_NULL_HANDLE;
         tg->row_fresh = 1;
         tg->row_gen = ~0ull;
         tg->row_w = w; tg->row_fmt = f; tg->row_arr = arr;
@@ -3463,11 +3476,8 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
                                 VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
         if (vkCreateImage(D.dev, &ii, NULL, &x->img)) { x->img = VK_NULL_HANDLE; return -1; }
         D.img_made[IMG_TEX]++;
-        VkMemoryRequirements mr;
-        vkGetImageMemoryRequirements(D.dev, x->img, &mr);
-        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-        if (vkAllocateMemory(D.dev, &ai, NULL, &x->mem)) { vkDestroyImage(D.dev, x->img, NULL); x->img = VK_NULL_HANDLE; return -1; }
-        vkBindImageMemory(D.dev, x->img, x->mem, 0);
+        VkDeviceSize size = 0;
+        if (image_memory(x->img, &x->mem, &size)) { vkDestroyImage(D.dev, x->img, NULL); x->img = VK_NULL_HANDLE; return -1; }
         u32 base = (t[3] >> 12) & 0xf;
         if (base >= L->levels) base = 0;
         u32 ba = (type == 13 || type == 12) ? t[5] & 0x1fff : 0;
@@ -3478,8 +3488,8 @@ static int tex_upload_(Tex* x, const u32 t[8], u32 type, const TexLayout* L, con
                                     {tex_sel(t[3]), tex_sel(t[3] >> 3), tex_sel(t[3] >> 6), tex_sel(t[3] >> 9)},
                                     {VK_IMAGE_ASPECT_COLOR_BIT, base, L->levels - base, type == 11 ? 0 : ba, type == 11 ? 6 : L->slices - ba}};
         if (vkCreateImageView(D.dev, &vi, NULL, &x->view)) { x->view = VK_NULL_HANDLE; tex_free(x); return -1; }
-        x->bytes = mr.size;
-        D.tex_bytes += mr.size;
+        x->bytes = size;
+        D.tex_bytes += size;
         x->live = 1;
     }
     VkBufferImageCopy rg[16];
@@ -3716,16 +3726,9 @@ static VkImageView stencil_copy_view(Target* tg) {
     if (!tg->s8_img) {
         VkImageCreateInfo ii = {VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO, NULL, 0, VK_IMAGE_TYPE_2D, VK_FORMAT_R8_UINT, {tg->w, tg->h, 1}, 1, 1,
                                 VK_SAMPLE_COUNT_1_BIT, VK_IMAGE_TILING_OPTIMAL, VK_IMAGE_USAGE_SAMPLED_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT, VK_SHARING_MODE_EXCLUSIVE};
-        if (vkCreateImage(D.dev, &ii, NULL, &tg->s8_img)) { tg->s8_img = VK_NULL_HANDLE; return VK_NULL_HANDLE; }
-        D.img_made[IMG_S8]++;
-        VkMemoryRequirements mr;
-        vkGetImageMemoryRequirements(D.dev, tg->s8_img, &mr);
-        VkMemoryAllocateInfo ai = {VK_STRUCTURE_TYPE_MEMORY_ALLOCATE_INFO, NULL, mr.size, d1vk_find_mem(mr.memoryTypeBits, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT)};
-        if (vkAllocateMemory(D.dev, &ai, NULL, &tg->s8_mem)) { vkDestroyImage(D.dev, tg->s8_img, NULL); tg->s8_img = VK_NULL_HANDLE; return VK_NULL_HANDLE; }
-        vkBindImageMemory(D.dev, tg->s8_img, tg->s8_mem, 0);
-        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, tg->s8_img, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8_UINT, {0},
+        VkImageViewCreateInfo vi = {VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO, NULL, 0, VK_NULL_HANDLE, VK_IMAGE_VIEW_TYPE_2D, VK_FORMAT_R8_UINT, {0},
                                     {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1}};
-        vkCreateImageView(D.dev, &vi, NULL, &tg->s8_view);
+        if (image_make(IMG_S8, &ii, vi, &tg->s8_img, &tg->s8_mem, &tg->s8_view)) return VK_NULL_HANDLE;
         tg->s8_w = tg->w; tg->s8_h = tg->h; tg->s8_fresh = 1; tg->s8_gen = ~0ull;
     }
     // Stencil written since the copy, but not flushed by the game: the shader can't be after the new bits.
