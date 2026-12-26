@@ -154,6 +154,68 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
     }
     assert.deepEqual(missing, []);
   });
+  // A film moves the party's list to another slice set of the phase's region; a row of a bundle that set does not list stays on
+  // the client, which then ignores what is ordered for it (seen in the lab). Read from the scripts' text: a phase is a film's
+  // when its mission file holds one, and what a phase calls is followed by name.
+  it("no row made before a film that drops its bundle is deleted or moved after it", () => {
+    // on main before this test: The Dark Beyond's locks
+    const known = [1, 2, 3].map((n) => `act_moon_m1_launchtubes 43f9e8c0:o_gate_lock0${n}`);
+    const late = [];
+    for (const world of readdirSync(SCRIPTS)) {
+      const exported = bundlesPathFor(world, process.env);
+      if (!existsSync(join(SCRIPTS, world, "es", world, `${world}.es`)) || !existsSync(exported ?? "")) continue;
+      const root = read(world, `${world}.es`);
+      const phases = [...root.matchAll(/^(\w+_mission\d+) (\w+)$/gm)];
+      if (!phases.length) continue;
+      const region = new Map([...root.matchAll(/^@phase\("([^"]+)",\s*"([^"]+)"/gm)].map((m) => [m[1], fnv1(m[2])]));
+      const { slices } = JSON.parse(readFileSync(exported, "utf8"));
+      const units = new Map(worldScripts(world).map((file) => {
+        const text = readFileSync(file, "utf8").replace(/\r/g, "").replace(/#.*$/gm, "");
+        const found = [...text.matchAll(/^((?:@\w+\(\)\n)?)(?:def|script) (\w+)\(.*\n((?:(?:[ \t].*)?\n)*)/gm)];
+        return [basename(file).replace(/\.\w+$/, ""), { text, bundle: bundleOf(text), blocks: new Map(found.map((m) => [m[2], m[3]])),
+          startup: found.filter((m) => m[1].startsWith("@startup")).map((m) => m[2]) }];
+      }));
+      // the creates, deletes and position orders reached from these blocks
+      const reach = (entries) => {
+        const seen = new Set();
+        const ops = [];
+        const visit = (stem, block) => {
+          const unit = units.get(stem);
+          const body = unit?.blocks.get(block);
+          if (body === undefined || seen.has(`${stem}:${block}`)) return;
+          seen.add(`${stem}:${block}`);
+          for (const [, ref, op] of body.matchAll(/([\w.[\]]+)\.(create|delete_object|set_device_position)\(/g)) {
+            const [first, ...rest] = ref.split(".");
+            const other = units.get(first)?.bundle;
+            const [bundle, name] = other !== undefined ? [other, rest.join(".")] : [unit.bundle, ref];
+            if (bundle !== undefined) ops.push({ row: `${bundle.toString(16)}:${name}`, bundle, op });
+          }
+          for (const [, owner, called] of body.matchAll(/(?<![\w.])(?:(\w+)\.)?(\w+)(?:\.wake)?\(/g)) visit(units.has(owner) ? owner : stem, units.has(owner) || !owner ? called : owner);
+        };
+        for (const [stem, block] of entries) visit(stem, block);
+        return ops;
+      };
+      const load = reach([...units].flatMap(([stem, u]) => u.startup.map((block) => [stem, block])));
+      const inPhase = phases.map(([, cls]) => reach([...units.get(cls).blocks.keys()].map((block) => [cls, block])));
+      const sets = phases.map(([, , phase]) => slices.filter((s) => s.region_hash === region.get(phase)));
+      const film = phases.map(([, cls]) => /(?:_cutscene|_cinematic) \w+|cine\w*\.play\(/.test(units.get(cls).text));
+      for (const [row, { bundle }] of new Map([...load, ...inPhase.flat()].map((o) => [o.row, o]))) {
+        const creates = (ops) => ops.some((o) => o.row === row && o.op === "create");
+        const made = creates(load) ? sets.findIndex((ss) => ss.some((s) => s.bundles.includes(bundle))) : inPhase.findIndex(creates);
+        if (made < 0) continue;
+        let dropped = false;
+        for (let k = made; k < phases.length; k++) {
+          const again = k > made && creates(inPhase[k]);
+          dropped = !again && (dropped || (film[k] && sets[k].some((s) => !s.bundles.includes(bundle))));
+          if (dropped && inPhase[k].some((o) => o.row === row && o.op !== "create")) {
+            late.push(`${world} ${row}`);
+            break;
+          }
+        }
+      }
+    }
+    assert.deepEqual(late.sort(), known);
+  });
   it("sends every listed create with its position, with no row setting on", async () => {
     for (const key of Object.keys(process.env)) if (key.startsWith("D1_AH_SCRIPTS_")) delete process.env[key];
     const bs = await loadBullshcript();
