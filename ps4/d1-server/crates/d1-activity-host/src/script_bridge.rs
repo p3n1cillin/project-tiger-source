@@ -2745,6 +2745,9 @@ pub struct ScriptBridge {
     /// Which try of the wipe runs, and the first one's start tick ([`WIPE_TRIES`]).
     wipe_tries: u32,
     wipe_first: u32,
+    /// No further try: a retry saw somebody come back, or somebody joined during the wipe.
+    wipe_back: bool,
+    wipe_joined: bool,
     /// Whose game finished the restart's area change (see [`Self::restart_arrived`]).
     restart_arrivals: std::collections::BTreeSet<Option<[u8; 8]>>,
     /// Who was in the activity when the restart began: whoever joins later loads the new world by itself.
@@ -3165,6 +3168,8 @@ impl ScriptBridge {
             wipe: None,
             wipe_tries: 0,
             wipe_first: 0,
+            wipe_back: false,
+            wipe_joined: false,
             restart_arrivals: Default::default(),
             restart_party: Default::default(),
             phase_enemies: Default::default(),
@@ -3876,6 +3881,7 @@ impl ScriptBridge {
                     let back = player_key_bytes(&c).is_some_and(|key| self.left_players.remove(&key));
                     // Whoever joins, for the first time or again, loads the new world by itself: a wipe doesn't wait for it.
                     let key = player_key_bytes(&c);
+                    self.wipe_joined |= self.wipe.is_some();
                     self.restart_party.remove(&key);
                     self.restart_arrivals.remove(&key);
                     if !self.players.contains(&c) {
@@ -5602,12 +5608,20 @@ impl ScriptBridge {
                 // After the lifetime 3: the client's respawn is the end of the wipe. Before it, a
                 // spawn report is not the wipe's (the scene is still the dark one).
                 Some(w) if w.step >= WIPE_STEPS.len() => self.wipe_end("the client reports its respawn"),
-                // A retry that hasn't taken anything away yet isn't needed any more: its countdown is stopped.
-                Some(w) if self.wipe_tries > 1 && w.step == 0 && w.held == 0 && tick < w.start + WIPE_TAKE_AWAY => {
+                // A retry is for a party of which nobody came back. Before its incidents it is stopped; after them it
+                // runs to its lifetime 3, and is the last.
+                Some(w) if self.wipe_tries > 1 && w.step == 0 => {
                     self.wipe_row(w.start, w.start + WIPE_IDLE_ROW);
                     self.wipe_end("the client reports its respawn before the retry");
+                    // Already taken away, and no reset list will come: the scripts place the phase's enemies again.
+                    if (w.held > 0 || tick >= w.start + WIPE_TAKE_AWAY) && !self.phase_enemies.is_empty() {
+                        for k in std::mem::take(&mut self.phase_enemies) {
+                            self.encoders.forget(&k);
+                        }
+                        self.send(HostMsg::HardWipe);
+                    }
                 }
-                Some(_) => {}
+                Some(_) => self.wipe_back |= self.wipe_tries > 1,
                 None => {
                     self.wipe_dead = self.wipe_dead.saturating_sub(1);
                     if let Some(key) = self.reporter {
@@ -5707,6 +5721,7 @@ impl ScriptBridge {
         tracing::info!("⭐ script bridge: every member is dead in a darkness zone: the hard wipe counts down from tick {start} (D1_AH_HARD_WIPE)");
         self.wipe = Some(Wipe { start, step: 0, held: 0 });
         (self.wipe_tries, self.wipe_first) = (1, start);
+        (self.wipe_back, self.wipe_joined) = (false, false);
         self.restart_party = self.present().map(player_key_bytes).collect();
     }
 
@@ -5887,15 +5902,20 @@ impl ScriptBridge {
             w.step += 1;
         }
         self.wipe = Some(w);
-        // LAB: no respawn 10 s after the lifetime 3 (the live one came 4.6-4.8 s after): nobody came back, or the wipe
-        // would be over. It is run again while a whole try still fits the window, so the client isn't left in its black
+        // LAB: no respawn 15 s after the lifetime 3 (17 good wipes on servers and lab: 5.0-6.8 s; a hung one never
+        // reports): nobody came back, or the wipe would be over. It is run again while a whole try still fits the window, so the client isn't left in its black
         // screen until it goes to Orbit; then it is given up, so it doesn't hold the lifetime and later wipes forever.
         if w.step >= WIPE_STEPS.len() && tick >= w.start + WIPE_STEPS[WIPE_STEPS.len() - 1] + WIPE_RESPAWN_DEADLINE {
             let start = tick + WIPE_ROW_DELAY;
-            if self.wipe_tries < WIPE_TRIES && start <= self.wipe_latest_start() {
+            let live = self.run.as_ref().is_some_and(|r| r.started && !r.ended && !r.complete && r.halted.is_none());
+            if self.wipe_tries < WIPE_TRIES && !self.wipe_back && !self.wipe_joined && live && start <= self.wipe_latest_start() {
                 self.wipe_tries += 1;
                 tracing::warn!("⭐ script bridge: no respawn {WIPE_RESPAWN_DEADLINE} deciseconds after the wipe's lifetime 3: the hard wipe is run again from tick {start}, try {} of {WIPE_TRIES} (D1_AH_HARD_WIPE, LAB)", self.wipe_tries);
                 self.wipe = Some(Wipe { start, step: 0, held: 0 });
+                return;
+            }
+            if self.wipe_back {
+                self.wipe_end("somebody came back during the retry");
                 return;
             }
             tracing::warn!("script bridge: no respawn {WIPE_RESPAWN_DEADLINE} deciseconds after the wipe's lifetime 3; ending the hard wipe (D1_AH_HARD_WIPE, LAB)");
@@ -7194,9 +7214,9 @@ impl WorldRestart {
     }
 }
 
-/// Deciseconds after the lifetime 3 by which the client's respawn must have come (10 s; the capture's
-/// was 4.6-4.8 s). LAB: ours.
-pub const WIPE_RESPAWN_DEADLINE: u32 = 100;
+/// Deciseconds after the lifetime 3 by which the client's respawn must have come (15 s; the capture's
+/// was 4.6-4.8 s, 17 good wipes on servers and lab took 5.0-6.8 s). LAB: ours.
+pub const WIPE_RESPAWN_DEADLINE: u32 = 150;
 /// How often a wipe that brought nobody back is run in all, and the deciseconds from the first countdown's start within
 /// which every try must end (ours; the 56578 client gives up after 120 s).
 const WIPE_TRIES: u32 = 3;
@@ -13239,7 +13259,7 @@ pub(crate) mod tests {
     #[test]
     fn a_wipe_is_tried_three_times_inside_its_window() {
         let shared = Arc::new(Mutex::new(Shared::default()));
-        // The arrival answered, and never answered with an area to arrive in (every repeat waits).
+        // The arrival answered, and never answered with an area to arrive in (every repeat waits: no time for a retry).
         for arrive in [true, false] {
             let mut rig = WipeRig::new(&shared, true);
             rig.arrive = arrive;
@@ -13253,7 +13273,78 @@ pub(crate) mod tests {
                 assert!(rig.tick() <= first + WIPE_WINDOW + 1, "arrive {arrive}");
             }
             let wipes = rig.incidents().iter().filter(|i| i.1 == 3026).count();
-            assert_eq!(wipes, if arrive { WIPE_TRIES as usize } else { 2 }, "arrive {arrive}");
+            assert_eq!(wipes, if arrive { WIPE_TRIES as usize } else { 1 }, "arrive {arrive}");
+        }
+    }
+
+    #[test]
+    fn a_respawn_after_a_retrys_take_away_stops_it_and_the_enemies_are_placed_again() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        for id in [566, 3615] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.b.encoders.set_squad_generation(true);
+            let squad = || SidecarMsg::Rows { changes: vec![change("squad", 9, 1, serde_json::json!({"wave": 1, "bodies": 1, "cells": [1]}))] };
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            while rig.b.wipe_tries < 2 {
+                rig.step(0.1, &shared);
+            }
+            rig.b.apply(squad(), rig.t);
+            let start = rig.b.wipe.expect("the retry").start;
+            while rig.tick() < start + WIPE_TAKE_AWAY + 1 {
+                rig.step(0.1, &shared);
+            }
+            assert_eq!(rig.b.wipe.map(|w| w.step), Some(0));
+            shared.lock().unwrap().sent.clear();
+            rig.out.clear();
+            rig.b.on_client_message(&incident(id, None), 165, HOST, rig.t);
+            assert_eq!(rig.b.wipe, None, "{id}");
+            assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe), "{id}: the phase starts again");
+            rig.b.apply(squad(), rig.t);
+            rig.step(30.0, &shared);
+            let row = rig.b.rows.rows().find(|(k, _)| k.kind == 1 && k.index == 9).and_then(|(_, r)| r.a.clone()).expect("the squad").1;
+            assert_eq!(row[0x30], 1, "{id}: placed again");
+            assert!(rig.incidents().is_empty() && rig.frames().iter().all(|f| !f.3), "{id}: no wipe");
+        }
+    }
+
+    #[test]
+    fn a_retry_somebody_comes_back_from_after_its_incidents_is_the_last() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        for id in [566, 3615] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.b.encoders.set_squad_generation(true);
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            while rig.b.wipe_tries < 2 || rig.b.wipe.is_some_and(|w| w.step == 0) {
+                rig.step(0.1, &shared);
+            }
+            rig.out.clear();
+            rig.b.on_client_message(&incident(id, None), 165, HOST, rig.t);
+            assert!(rig.b.wipe.is_some(), "{id}: its incidents are out, it goes through");
+            rig.step(3.0, &shared);
+            assert_eq!(rig.incidents().iter().map(|i| i.1).collect::<Vec<_>>(), [370], "{id}");
+            rig.out.clear();
+            rig.step(30.0, &shared);
+            assert_eq!((rig.b.wipe, rig.incidents().len()), (None, 0), "{id}: no third");
+            assert_eq!(held_image(&rig.b, 34)[..2], [1, 1], "{id}: somebody is there, the zone stays");
+        }
+    }
+
+    #[test]
+    fn a_join_or_a_run_that_is_over_stops_further_tries() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        for case in ["join", "rejoin", "ended", "complete", "halted"] {
+            let mut rig = WipeRig::new(&shared, true);
+            rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+            rig.step(1.0, &shared);
+            match case {
+                "join" => rig.b.on_client_message(&join(8), 165, HOST, rig.t),
+                "rejoin" => rig.b.on_client_message(&join(7), 165, HOST, rig.t),
+                "ended" => rig.b.run.as_mut().unwrap().ended = true,
+                "complete" => rig.b.run.as_mut().unwrap().complete = true,
+                _ => rig.b.run.as_mut().unwrap().halted = Some("test".into()),
+            }
+            rig.step(0.1 * (WIPE_ROW_DELAY + 96 + WIPE_RESPAWN_DEADLINE) as f32, &shared);
+            assert_eq!((rig.b.wipe, rig.b.wipe_tries), (None, 1), "{case}");
         }
     }
 
