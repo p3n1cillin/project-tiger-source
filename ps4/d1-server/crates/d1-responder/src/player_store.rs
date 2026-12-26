@@ -6041,10 +6041,29 @@ fn payload_hash(payload: &[u8]) -> u64 {
     h.finish()
 }
 
+/// The emblem the player's own peer card wears, which is what they see on themselves: for a Guardian
+/// with none equipped (the roster card's `0xFFFF` is an empty square to friends).
+fn peer_card_emblem(soid: u64, cards: &[(String, Vec<u8>)]) -> Option<(u64, u16)> {
+    static SEEN: OnceLock<Mutex<std::collections::HashMap<u64, Option<(u64, u16)>>>> = OnceLock::new();
+    let (_, payload) = own_peer_card(soid, cards)?;
+    let mut seen = SEEN.get_or_init(Default::default).lock().ok()?;
+    let key = payload_hash(payload);
+    if let Some(hit) = seen.get(&key) {
+        return *hit;
+    }
+    let peer = crate::vendor::decode_object(&crate::vendor::oracle_path(), PEER_VIEW_TAG, payload, "emblem-peer")
+        .map_err(|e| tracing::warn!("      ⛔ player store: the peer card did not decode for the roster emblem ({e:#})"))
+        .ok()?;
+    let emblem = card_emblem(PEER_VIEW_TAG, &peer).filter(|e| e.1 != NO_EMBLEM);
+    seen.insert(key, emblem);
+    emblem
+}
+
 /// The store's roster cards with the character's equipped emblem written in and kept in the store,
 /// all under the caller's one lock. The emblem is read from the decoded profile object; with none
 /// held, the summary says whether any emblem is equipped (none: the cards stay as served), and only
-/// otherwise is the served profile decoded. A card or profile that does not decode keeps its bytes.
+/// otherwise is the served profile decoded. With none equipped the peer card's emblem is used. A card
+/// or profile that does not decode keeps its bytes.
 fn cards_following_emblem(s: &mut Store) -> Vec<(String, Vec<u8>)> {
     let mut cards: Vec<(String, Vec<u8>)> = s.chr().roster.iter().map(|c| (c.name.clone(), c.payload.clone())).collect();
     // A created Guardian's look thread has put its cards in but not yet its profile: the seed profile
@@ -6070,7 +6089,7 @@ fn cards_following_emblem(s: &mut Store) -> Vec<(String, Vec<u8>)> {
             }
         }
     };
-    let Some(emblem) = emblem else { return cards };
+    let Some(emblem) = emblem.or_else(|| peer_card_emblem(s.identity().character, &cards)) else { return cards };
     let oracle = crate::vendor::oracle_path();
     let mut changed = Vec::new();
     for (name, payload) in cards.iter_mut() {
@@ -6376,6 +6395,34 @@ fn roster_cards_as_stored() -> Option<Vec<(String, Vec<u8>)>> {
         return Some(cards);
     }
     read_roster_dir(&std::env::var("D1_ROSTER_DIR").ok().filter(|d| !d.is_empty())?)
+}
+
+/// Another player's roster cards while they are off, for a viewer. Read only: nothing is opened, seeded,
+/// repaired, saved or cached, as another server process may own the record. A store already open here is
+/// read, else the file in `dir` (or its `.prev`).
+pub fn offline_roster_cards(dir: &Path, id: &Identity) -> Option<Vec<(String, Vec<u8>)>> {
+    let pairs = |cards: &[Card]| cards.iter().map(|c| (c.name.clone(), c.payload.clone())).collect::<Vec<_>>();
+    let open = other_stores().lock().ok()?.get(&id.account).copied();
+    let cards = match open {
+        Some(m) => {
+            let s = m.lock().ok()?;
+            (s.identity() == *id).then(|| pairs(&s.chr().roster))?
+        }
+        None => {
+            let path = Store::file_for(dir, id.account);
+            let record = [path.clone(), sidecar(&path, "prev")]
+                .iter()
+                .find_map(|p| migrate(serde_json::from_slice(&std::fs::read(p).ok()?).ok()?).ok())
+                .filter(|r| r.account_soid == id.account)?;
+            pairs(&record.characters.get(&soid_key(id.character))?.roster)
+        }
+    };
+    if cards.is_empty() {
+        return None;
+    }
+    // Keyed as `roster_cards` serves them, so the card pushed when they return has the same key.
+    let account = (*id != crate::players::primary()).then_some(id.account);
+    Some(if account.is_some() || roster_cards_profile_soid_enabled() { cards_keyed_to(id.profile, account, cards) } else { cards })
 }
 
 /// The buckets whose first item opens a padlocked slot: primary, special, heavy, artifact, ship, vehicle, shader.
@@ -9955,6 +10002,34 @@ mod tests {
         assert!(card_with_emblem(oracle, "f0t1-d100000000000501.bin", &new0, emblem).unwrap().is_none());
     }
 
+    /// With no emblem equipped the roster card carries the peer card's (fixtures: content 1512), an
+    /// equipped one wins, and cards that already agree are left alone.
+    #[test]
+    fn the_roster_card_carries_the_emblem_the_player_sees() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("worn-emblem");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        for (equipped, want) in [(false, 1512u16), (true, 829)] {
+            m.lock().unwrap().chr_mut().profile_object = Some(emblem_profile(equipped));
+            let emblem_of = |cards: &[(String, Vec<u8>)]| {
+                let f2 = &cards.iter().find(|c| c.0.starts_with("f2t1-")).expect("a roster card").1;
+                let o = d1_rsat::decode(0x8080_1810, f2).expect("native decode").object;
+                card_emblem(ROSTER_CARD_TAG, &o).unwrap().1
+            };
+            let cards = roster_cards().expect("cards");
+            assert_eq!(emblem_of(&cards), want, "equipped: {equipped}");
+            let stored = m.lock().unwrap().chr().roster.clone();
+            assert_eq!(roster_cards().expect("cards"), cards, "equipped: {equipped}");
+            assert_eq!(m.lock().unwrap().chr().roster, stored, "nothing written the second time");
+        }
+        TEST_STORE.with(|t| t.set(None));
+    }
+
     /// The family-3 body as served for a store character: knob off is today's bytes, a store
     /// character served under another SOID is never given its card, and (with the eboot) knob on
     /// serves the card its f0t1 roster card describes.
@@ -10079,10 +10154,13 @@ mod tests {
         let mut s = open(&d.0, &lab_sources());
         let served = |s: &mut Store| cards_following_emblem(s);
         let own = |s: &Store| s.chr().roster.clone();
-        // No emblem equipped: cards exactly as stored.
+        // No emblem equipped: only the roster card changes, to the peer card's emblem.
         let stored: Vec<_> = own(&s).iter().map(|c| (c.name.clone(), c.payload.clone())).collect();
         s.chr_mut().profile_object = Some(emblem_profile(false));
-        assert_eq!(served(&mut s), stored);
+        for (name, payload) in served(&mut s) {
+            let old = &stored.iter().find(|c| c.0 == name).unwrap().1;
+            assert_eq!(payload != *old, name.starts_with("f2t1-"), "{name}");
+        }
         // Equipped: the f0t1 and f2t1 cards change and are kept in the store.
         s.chr_mut().profile_object = Some(emblem_profile(true));
         let cards = served(&mut s);
