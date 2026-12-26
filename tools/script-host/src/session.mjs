@@ -374,7 +374,7 @@ export class ActivitySession {
     }
     // OPT-IN (D1_AH_SCRIPTS_CARRIERS): what a carrier drops is carried until the client says that the drop is done.
     this.carriers = carriersOn() && this.namedMembers
-      ? new Carriers(this.types, this.namedMembers, { reset: (row) => this.runtime.reportActorDropAck(row, 0, false) })
+      ? new Carriers(this.types, this.namedMembers, { reset: (row) => this.runtime.reportActorDropAck(row, 0, false), publicArea: this.activity.name.startsWith("ambient_") })
       : undefined;
     if (this.carriers) {
       this.rowReports.onPlacing = (row, verb) => this.carriers.placed(row, verb);
