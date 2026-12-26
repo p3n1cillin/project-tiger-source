@@ -17,6 +17,14 @@ name	nodes	done	after	class	needs	open	open_values	done_values	flags_until	value
 The Taken King	-	-	156|L25|3823|3824|3828|3850|3838|3826|3820|3851|3847|3849	-	-	435,2544	-	-	-	-	access: the content sets no level or quest on the nodes; The Black Garden done, level 25 (The Coming War's activity level) or any of its story done
 The Coming War	13bc934c	3823|3824	156|L25|3823|3824|3828|3850|3838|3826|3820|3851|3847|3849	-	435	-	-	-	-	-	v982 The Taken King step 0; its node opens on access alone
 Cayde's Stash	5bf0aa06	3828	3823|3824|L25	-	435	3541	-	-	-	-	v982 The Taken King step 2, after step 0
+A Ranger Lost	f43fb33c	3845	3823|3824|L25	1	435	3576,2487	-	-	-	-	v1047 The Nightstalker's Trail step 0; node needs class flag 2487; class by the line, campaign point inferred
+A Ranger Found	5cb33728	3832	3845	1	435	3546,2487	-	-	-	-	v1047 step 1
+A Spark in Shadow	ba5d7519	3840	3823|3824|L25	2	435	3569,2516	-	-	-	-	v954 The Stormcaller's Path step 0; node needs class flag 2516; campaign point inferred
+Bottle the Arc	66820e05	3834	3840	2	435	3548,2516	-	-	-	-	v954 step 1
+A March of Fire	7fd0653a	3844	3823|3824|L25	0	435	3574,2509	-	-	-	-	v978 The Sunbreakers' Challenge step 0; node needs class flag 2509; campaign point inferred
+Bound by Fire	54c3fe49	3833	3844	0	435	3547,2509	-	-	-	-	v978 step 1
+The Archon-Slayer	ed15ff26	299	3823|3824|L25	-	435	3564	-	-	-	-	no quest line: its node needs The Taken King, opens with the first mission
+The Prime's Path	75a2a34d	3830	3823|3824|L25	-	435	3543	-	-	-	-	no quest line: opens with the first mission
 Hangar Stakes	ff2d2d5e	3819	3828	-	435	-	-	-	-	-	the cinematic the Tower node gives way to once Cayde's Stash is done; opens by its node
 The Dreadnaught	6ebc22ca	3850	3828|L26	-	435	3583	-	-	-	-	v982 The Taken King step 3
 Enemy of My Enemy	bb662928	3838	3850|L28	-	435	3566	-	-	-	-	v982 The Taken King step 6
@@ -32,14 +40,6 @@ The Walls Come Down	e2277a66	5709	5707|5744	-	-	5701	-	-	L40	-	v1473 step 1
 The Plaguelands	cb140fae	5713	5709	-	-	5703	-	-	L40	-	v1473 step 6
 Download Complete	44cc1e60	5711	5713	-	-	5702	-	-	L40	-	v1473 step 8
 The Iron Tomb	de5cc722	5715	5711	-	-	5704	-	1473=-1	L40	L40	v1473 step 10; the finished line opens the Plaguelands patrol node
-A Ranger Lost	f43fb33c	3845	3823|3824|L25	1	435	3576,2487	-	-	-	-	v1047 The Nightstalker's Trail step 0; node needs class flag 2487; class by the line, campaign point inferred
-A Ranger Found	5cb33728	3832	3845	1	435	3546,2487	-	-	-	-	v1047 step 1
-A Spark in Shadow	ba5d7519	3840	3823|3824|L25	2	435	3569,2516	-	-	-	-	v954 The Stormcaller's Path step 0; node needs class flag 2516; campaign point inferred
-Bottle the Arc	66820e05	3834	3840	2	435	3548,2516	-	-	-	-	v954 step 1
-A March of Fire	7fd0653a	3844	3823|3824|L25	0	435	3574,2509	-	-	-	-	v978 The Sunbreakers' Challenge step 0; node needs class flag 2509; campaign point inferred
-Bound by Fire	54c3fe49	3833	3844	0	435	3547,2509	-	-	-	-	v978 step 1
-The Archon-Slayer	ed15ff26	299	3823|3824|L25	-	435	3564	-	-	-	-	no quest line: its node needs The Taken King, opens with the first mission
-The Prime's Path	75a2a34d	3830	3823|3824|L25	-	435	3543	-	-	-	-	no quest line: opens with the first mission
 Summoner's Circle	51033a2c	3827	3849|L34	-	435	3540	-	-	-	-	v1085 The Road to King's Fall step 0; after Regicide by activity level 41
 Shield Brothers	db5602f1	3858	3849|L34	-	435	3598	-	-	-	-	v1149 The Legion's Beachhead step 0 (a strike; Outbound Signal follows it); after Regicide by level 42
 Outbound Signal	52c096cb	3848	3858|L40	-	435	3580	-	-	-	-	v1149 step 3

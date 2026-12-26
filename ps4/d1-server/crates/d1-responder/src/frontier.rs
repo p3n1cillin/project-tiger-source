@@ -386,6 +386,30 @@ mod tests {
     }
 
     #[test]
+    fn a_stalled_campaign_does_not_hide_the_class_and_first_side_missions() {
+        let mut b = base();
+        b.extend([6001, 6002]);
+        assert_eq!(b.len(), 40);
+        let early = |r: &Row| r.class.is_some() || matches!(r.name, "The Archon-Slayer" | "The Prime's Path");
+        for (level, class) in (1..=40).flat_map(|l| (0..3).map(move |c| (l, c))) {
+            // Nothing of the campaign past The Coming War (or not even that) is ever finished.
+            for coming_war in [None, Some(3823)] {
+                let mut p = Progress { done: [131, BLACK_GARDEN].into(), level: Some(level), class: Some(class) };
+                p.done.extend(coming_war);
+                loop {
+                    let served = open_flags(b.clone(), &p).0;
+                    let shown: Vec<&Row> = rows().iter().filter(|r| early(r) && r.class_of(&p) && r.unlocked(&p)).collect();
+                    for r in shown.iter().filter(|r| !r.is_done(&p)) {
+                        assert!(r.open.iter().all(|f| served.contains(f)), "{} hidden at level {level}", r.name);
+                    }
+                    let Some(next) = shown.iter().find(|r| !r.is_done(&p)) else { break };
+                    p.done.insert(next.done[0]);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn a_level_passes_a_mission_that_cannot_be_finished() {
         // Nothing past The Black Garden done: at level 40 the whole chain is unlocked.
         let p = Progress { done: [BLACK_GARDEN].into(), level: Some(40), class: Some(0) };
@@ -413,7 +437,8 @@ mod tests {
         let w = World::of(&p);
         assert!(w.selectable(&nodes, &[0x13bc_934c]), "The Coming War");
         assert!(w.selectable(&nodes, &[0xbb66_2928]), "Enemy of My Enemy");
-        assert!(w.selectable(&nodes, &[0x92cd_1476]), "Dread Patrol");
+        // Dread Patrol is unlocked too, and waits for a place in the full list.
+        assert!(open_flags(base(), &p).1.contains(&"Dread Patrol"));
         assert!(!w.selectable(&nodes, &[0x5bf0_aa06]), "Cayde's Stash waits for The Coming War");
         nothing_closes(&base(), &p, &nodes, &rules);
     }
