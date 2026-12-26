@@ -24,10 +24,11 @@
               the committed ps4/fixtures/56578/scripts/activities.txt with the `regions=5:104,6:105` entry
               of AGR's phases 5 and 6 (the bridge's own phase log lines; docs/STATUS.md,
               notes/ps4-56578-story-missions-2026-11-05.md) added to its row 164, staged beside the run.
-              "Tower characters" (on unless D1_LAUNCHER_TOWER_NPCS=0; its placements are a stand-in) also places the
+              "Tower characters" (on unless D1_LAUNCHER_TOWER_NPCS=0) also places the
               characters of all three Tower areas, in this session and in orbit (This PC servers):
               tools/ps4_setup/d1-tower-npcs.py into a staged copy of the mission folder whose
-              world-table-cine-live.txt Tower rows name the new list, with D1_AH_SENSOR_AUTHORITY=3,1,0.
+              world-table-cine-live.txt Tower rows name the new list, with D1_AH_SENSOR_AUTHORITY=3,1,0. The
+              mission1 session on This PC (a tester release's Tower too) does the same with world-table-tower.txt.
 
   Settings: -Settings is a file of D1_KEY=VALUE lines (the launcher's launcher.env). Each emulator knob is
   passed as an optional (`?`) line of a generated profile that includes the session's own, so an emulator
@@ -441,6 +442,46 @@ function Exit-Session([int]$Code, [int]$WaitSeconds = 0) {
     exit $Code
 }
 
+# Settings "Tower characters" (on unless set to 0, #1091): the characters of all three Tower areas. The hand world
+# tables name the Tower North list only, so without this the plaza's and the hangar's vendors (the Cryptarch, the
+# Postmaster, the Gunsmith...) are not there. A copy of the fixtures' mission folder gets the all-areas list and a
+# table naming it ($Option: --orbit-table or --world-table, which table $Table is). Returns that table's path, or
+# nothing when the setting is off or anything is missing or fails. Hosted sessions serve their own Tower.
+function New-D1TowerTable([string]$Option, [string]$Table) {
+    if ($Hosted -or $own['D1_LAUNCHER_TOWER_NPCS'] -eq '0') { return }
+    $stage = Join-Path (Get-Loc Staging) 'launcher'
+    $stageMission = Join-Path $stage 'mission'
+    $npcTool = Join-Path $Setup 'd1-tower-npcs.py'
+    # The release brings its own Python; a checkout uses the one on PATH. Without one the session still starts.
+    $python = Join-Path $Repo 'bin\python\python.exe'
+    if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python -ErrorAction SilentlyContinue).Source }
+    if (-not $python) {
+        $m = 'Tower characters: no Python found, so the Tower keeps only its first area''s characters'
+        if ($DryRun) { $script:planned += $m } else { Write-Warning $m }
+        return
+    }
+    $Fix = Get-Loc Fixtures
+    if (-not (Test-Path -LiteralPath $npcTool)) {
+        $m = "MISSING tools/ps4_setup/d1-tower-npcs.py (PR #438: not in this checkout; update the checkout or turn Tower characters off)"
+        if ($DryRun) { $script:planned += $m } else { Write-Warning $m.Substring(8); return }
+    }
+    $list = 'sensor-clients-city_tower_all-areas.txt'
+    $tablePath = Join-Path $stageMission $Table
+    $script:planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) $Option $tablePath --fixtures $Fix"
+    # On by default, so a failure here costs the extra characters, never the session.
+    if (-not $DryRun) { try {
+        if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
+        New-Item -ItemType Directory -Force $stage | Out-Null
+        Copy-Item -LiteralPath (Join-Path $Fix 'mission') -Destination $stageMission -Recurse
+        & $python -I $npcTool --out (Join-Path $stageMission $list) $Option $tablePath --fixtures $Fix | Out-Host
+        if ($LASTEXITCODE -ne 0) { throw "d1-tower-npcs.py failed (exit $LASTEXITCODE)" }
+    } catch {
+        Write-Warning "Tower characters: $($_.Exception.Message) The Tower keeps only its first area's characters."
+        return
+    } }
+    $tablePath
+}
+
 # -- orbit and tower (not the Tower on hosted servers, which is mission1 below): the lab's own launcher, d1-full-game.ps1 ------------------------------------------------
 if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
     $stage = Join-Path (Get-Loc Staging) 'launcher'
@@ -537,46 +578,8 @@ if (($Session -in 'orbit', 'tower' -or $shared) -and -not $missionTower) {
         }
     }
 
-    # Settings "Tower characters" (on unless set to 0, #1091): the characters of all three Tower areas, in the
-    # orbit session as in the tower session. The orbit session's world table names the Tower North hand list
-    # only (15 squads), so without it the plaza's and the hangar's vendors (the Cryptarch, the Postmaster, the
-    # Gunsmith...) are not there when an orbit session goes to the Tower. Hosted sessions serve their own Tower.
-    $towerNpcs = -not $Hosted -and $own['D1_LAUNCHER_TOWER_NPCS'] -ne '0'
-    $stageMission = Join-Path $stage 'mission'
-    $npcTool = Join-Path $Setup 'd1-tower-npcs.py'
-    # The release brings its own Python; a checkout uses the one on PATH. Without one the session still starts.
-    $python = Join-Path $Repo 'bin\python\python.exe'
-    if (-not (Test-Path -LiteralPath $python)) { $python = (Get-Command python -ErrorAction SilentlyContinue).Source }
-    if ($towerNpcs -and -not $python) {
-        $towerNpcs = $false
-        $m = 'Tower characters: no Python found, so the Tower keeps only its first area''s characters'
-        if ($DryRun) { $planned += $m } else { Write-Warning $m }
-    }
-    if ($towerNpcs) {
-        $Fix = Get-Loc Fixtures
-        if (-not (Test-Path -LiteralPath $npcTool)) {
-            $m = "MISSING tools/ps4_setup/d1-tower-npcs.py (PR #438: not in this checkout; update the checkout or turn Tower characters off)"
-            if ($DryRun) { $planned += $m } else { Write-Warning $m.Substring(8); $towerNpcs = $false }
-        }
-    }
-    if ($towerNpcs) {
-        $list = 'sensor-clients-city_tower_all-areas.txt'
-        $tablePath = Join-Path $stageMission 'world-table-cine-live.txt'
-        $planned += "would copy $(Join-Path $Fix 'mission') to $stageMission, run: python -I $npcTool --out $(Join-Path $stageMission $list) --orbit-table $tablePath --fixtures $Fix"
-        # On by default, so a failure here costs the extra characters, never the session.
-        if (-not $DryRun) { try {
-            if (Test-Path -LiteralPath $stageMission) { Remove-Item -LiteralPath $stageMission -Recurse -Force }
-            New-Item -ItemType Directory -Force $stage | Out-Null
-            Copy-Item -LiteralPath (Join-Path $Fix 'mission') -Destination $stageMission -Recurse
-            & $python -I $npcTool --out (Join-Path $stageMission $list) --orbit-table $tablePath --fixtures $Fix
-            if ($LASTEXITCODE -ne 0) { throw "d1-tower-npcs.py failed (exit $LASTEXITCODE)" }
-        } catch {
-            Write-Warning "Tower characters: $($_.Exception.Message) The Tower keeps only its first area's characters."
-            $towerNpcs = $false
-        } }
-        if ($towerNpcs) {
-            $set += @('server:D1_AH_WORLD_TABLE=${STAGING}/launcher/mission/world-table-cine-live.txt', 'server:D1_AH_SENSOR_AUTHORITY=3,1,0')
-        }
+    if (New-D1TowerTable '--orbit-table' 'world-table-cine-live.txt') {
+        $set += @('server:D1_AH_WORLD_TABLE=${STAGING}/launcher/mission/world-table-cine-live.txt', 'server:D1_AH_SENSOR_AUTHORITY=3,1,0')
     }
 
     # The settings' emulator knobs, every one optional (`?`): an emulator build without it drops it and says so.
@@ -664,8 +667,13 @@ $serverBin = Get-D1ServerBin
 $exeSuffix = if (($PSVersionTable.PSEdition -eq 'Desktop') -or $IsWindows) { '.exe' } else { '' }
 $oracle = if ($serverBin) { Join-Path $serverBin "d1-oracle$exeSuffix" } else { Get-Loc Workspace 'd1-server\target\release\d1-oracle.exe' }
 $V = Join-Path $Fix 'vendor'
+# The Tower after A Guardian Rises (activity 165, and 0): the same all-areas list as in an orbit session. Every other row of the
+# table is the fixtures' own. d1-agr-run.ps1 already serves D1_AH_SENSOR_AUTHORITY=3,1,0.
+$planned = @()
+$towerTable = New-D1TowerTable '--world-table' 'world-table-tower.txt'
+$worldTable = if ($towerTable) { Get-ShortPath $towerTable } else { Join-Path $mission 'world-table-tower.txt' }
 $extra = @(
-    "D1_AH_WORLD_TABLE=$(Join-Path $mission 'world-table-tower.txt')",
+    "D1_AH_WORLD_TABLE=$worldTable",
     'D1_AH_WORLD_PERIOD_MS=33.333333',
     'D1_AH_SENSE_SCHEMAS=1:0x80800357,2:0x808005D9,3:0x80800830,4:0x80800387,8:0x80802068,0xC:0x80802C30,0xE:0x80802884,0x13:0x80800F32,0x16:0x80803167,0x18:0x8080048A,0x19:0x808010CB,0x1A:0x808029A9,0x1B:0x8080077E,0x1C:0x808005C3,0x25:0x8080228D,0x27:0x80802B18,0x3F:0x8080315E',
     "D1_PROFILE_PUSH_FILE=$S\profile-push.bin",
@@ -735,6 +743,7 @@ if ($DryRun) {
     "would remove before the start: $S\profile-push.bin, .item, .soid, $S\ah-control.txt, $S\account-push.bin"
     if ($Hosted) { 'post-game screens: not started (the hosted servers run their own copy)' } else { Show-Command 'background, hidden: the post-game screens' $watch }
     Show-Command 'waits for "in gameplay (112)"' $agr
+    $planned
     'inputs:'
     $inputs = @(@('schedule', $steps), @('world table', (Join-Path $mission 'world-table-tower.txt')), @('d1-agr-run.ps1', $agr[3]), @('post-game watch', $watch[3]))
     foreach ($i in $inputs) { '  {0,-8} {1}: {2}' -f $(if (Test-Path -LiteralPath $i[1]) { 'ok' } else { 'MISSING' }), $i[0], $i[1] }

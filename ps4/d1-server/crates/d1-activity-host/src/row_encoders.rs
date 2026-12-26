@@ -1616,7 +1616,10 @@ impl RowEncoders {
                 // squad's respawn bumps the wave. Taking wave 0 for "never placed" sent every
                 // placed squad as the client's default: the hangar's never got a member (the Wall's
                 // and the Divide's spawn from the client's own defaults).
-                let placed = wave > 0
+                // A hard wipe puts a squad back as nothing but its next wave number: not placed either. Sent as placed it had
+                // no count, and the client made the content's own bodies, without orders, ahead of the script's.
+                let counted = ["bodies", "roster", "placedAt"].iter().any(|k| state.get(k).is_some_and(|v| !v.is_null()));
+                let placed = (wave > 0 && counted)
                     || state.get("bodies").and_then(Value::as_i64).is_some_and(|n| n > 0)
                     || roster.as_ref().is_some_and(|r| r.iter().any(|n| *n > 0))
                     || state.get("placedAt").is_some_and(|p| !p.is_null());
@@ -2711,6 +2714,15 @@ fn put_behaviour(image: &mut [u8], b: &Value) {
     }
 }
 
+/// An object row that stands at its `place`-th place in content (56578 0x124af7), or is gone.
+pub fn object_at(incarnation: u32, place: u32, present: bool) -> Vec<u8> {
+    let mut b = object_default();
+    put_u32(&mut b, 0, incarnation);
+    put_u32(&mut b, 4, place);
+    b[8] = u8::from(present);
+    b
+}
+
 /// "Created, no reference": `01000000 00000000 01000000 c59d1c81 ff00ffff`.
 fn object_default() -> Vec<u8> {
     let mut b = vec![0u8; 240];
@@ -2947,6 +2959,22 @@ mod squad_generation_tests {
         let Encoded::Row(Row { a: Some((_, image)), .. }) = e.encode(KEY, "squad", &state, None, CTX, &map) else { panic!("no squad value") };
         let cells = (0..u32_at(&image, 0x2C).unwrap() as usize).map(|i| i16::from_le_bytes([image[0x30 + 2 * i], image[0x31 + 2 * i]])).collect();
         (u32_at(&image, 0x44).unwrap(), image[0x74] as i8, u32_at(&image, 0x60).unwrap(), cells)
+    }
+
+    /// What a hard wipe leaves of a squad's row is its next wave number alone: the client's default, as before the first
+    /// placement; the placement after it carries its bodies.
+    #[test]
+    fn a_squad_a_wipe_put_back_is_not_placed() {
+        for generations in [true, false] {
+            let mut e = RowEncoders::new();
+            e.set_squad_generation(generations);
+            assert_eq!(sent(&mut e, json!({"wave": 0, "bodies": 1, "roster": [1], "placedAt": 10})).3, vec![1]);
+            e.forget(&KEY);
+            let back = e.encode(KEY, "squad", &json!({"carried": false, "wave": 1}), None, CTX, &map);
+            assert!(matches!(back, Encoded::Row(Row { a: None, .. })), "no value of its own");
+            assert_eq!(sent(&mut e, json!({"wave": 1, "bodies": 1, "roster": [1], "placedAt": 90})).3, vec![1]);
+            assert_eq!(sent(&mut e, json!({"wave": 1, "bodies": 0, "placedAt": 90})).3, vec![0], "taken away: still a row of its own");
+        }
     }
 
     #[test]
