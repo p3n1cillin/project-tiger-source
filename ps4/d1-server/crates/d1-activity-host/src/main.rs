@@ -1279,6 +1279,10 @@ fn main() -> anyhow::Result<()> {
                 Default::default()
             };
 
+            if d1_activity_host::state::public_ambient() {
+                tracing::info!("⭐ D1_AH_PUBLIC_AMBIENT=1 - the patrols {:?} count as listed playlists", d1_activity_host::state::PATROL_PLAYLISTS);
+            }
+
             // ── stream G ── D1_AH_PUBLIC_HOST=1: serve a connection whose join names a mission host
             // as that public region's own host (d1_activity_host::public_host), with the region
             // lists in D1_AH_PUBLIC_TABLE (default ps4/fixtures/56578/public/public-table.txt).

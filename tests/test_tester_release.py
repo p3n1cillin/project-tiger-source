@@ -132,6 +132,23 @@ class TesterRelease(unittest.TestCase):
                "-ForkCommit", "abc1234def", "-Out", str(self.out), "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args(), *extra]
         return subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
 
+    def test_the_mission_sandbox_is_packed_when_its_inputs_are_given(self):
+        node_zip, tiger = os.environ.get("D1_NODE_ZIP"), os.environ.get("D1_TIGER_DIR")
+        half = self.run_script("-NodeZip", str(self.launcher))
+        self.assertNotEqual(half.returncode, 0)
+        self.assertIn("both -NodeZip and -TigerDir", said(half))
+        if not node_zip or not tiger:
+            self.skipTest("needs the official Node zip (D1_NODE_ZIP) and a built tiger checkout (D1_TIGER_DIR)")
+        (self.srv / "d1-world-geometry.exe").write_bytes(b"MZ geometry")
+        r = self.run_script("-NodeZip", node_zip, "-TigerDir", tiger)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            names, sums = set(z.namelist()), z.read("SHA256SUMS.txt").decode()
+        for want in ("bin/node/node.exe", "bin/node/LICENSE", "bin/servers/d1-world-geometry.exe",
+                     "third-party/Blam-Network_tiger/packages/bullshcript/package.json"):
+            self.assertIn(want, names)
+            self.assertIn(want, sums)
+
     def test_dry_run_lists_and_writes_nothing(self):
         r = self.run_script("-DryRun")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)

@@ -49,11 +49,16 @@ act_moon_m4_uppercitadel_mission3 phase_m4_uppercitadel_goto
 act_moon_m4_uppercitadel_mission4 phase_m4_uppercitadel
 act_moon_m4_uppercitadel_mission5 phase_m4_uppercitadel_darkness
 act_moon_m4_uppercitadel_mission6 phase_m4_uppercitadel_close
+
+# flags every player holds for the whole activity (recorded; no name found for them)
+activity_flag player1_activity_flag
 encounter_handle bundle_861cc3e2  # recorded sequences
 
 @startup()
 script ss_act_moon_m4_uppercitadel():
     print("script startup")
+    player1_activity_flag.import_only_bind("0x1C26B3D9")
+    player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
