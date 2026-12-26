@@ -35,7 +35,7 @@ export function dropNeverPlaced(file, text) {
     const waits = [...t.matchAll(new RegExp(`\\b(cw_\\d+)\\.observe\\(${name}, `, "g"))].map((m) => m[1]);
     t = t
       // its wait instance: the mark, the check, the clock's look at it and the declaration
-      .replace(new RegExp(`^ +if sq == ${name}:\\n +(return )?cw_\\d+\\.(mark|gone)\\(.*\\n`, "gm"), "")
+      .replace(new RegExp(`^ +if sq == ${name}:\\n +(return )?cw_\\d+\\.(mark|gone|still_for|was_fought)\\(.*\\n`, "gm"), "")
       .replace(new RegExp(`^ +held = cw_\\d+\\.observe\\(${name}, .*\\n`, "gm"), "")
       // its placement and orders
       .replace(new RegExp(`^[ \\t]*(carry_mark|arm_squad)\\(${name}\\)[ \\t]*(#.*)?\\n`, "gm"), "")

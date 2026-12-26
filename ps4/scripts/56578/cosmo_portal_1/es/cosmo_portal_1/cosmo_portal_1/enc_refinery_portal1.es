@@ -310,8 +310,6 @@ def squad_still(sq):
         return cw_14.still_for()
     if sq == sq_objective_suppressors03:
         return cw_15.still_for()
-    if sq == sq_objective_fallen02a:
-        return cw_16.still_for()
     if sq == sq_objective_fallen02b:
         return cw_17.still_for()
     if sq == sq_objective_fallen02c:
@@ -373,8 +371,6 @@ def squad_fought(sq):
         return cw_14.was_fought()
     if sq == sq_objective_suppressors03:
         return cw_15.was_fought()
-    if sq == sq_objective_fallen02a:
-        return cw_16.was_fought()
     if sq == sq_objective_fallen02b:
         return cw_17.was_fought()
     if sq == sq_objective_fallen02c:

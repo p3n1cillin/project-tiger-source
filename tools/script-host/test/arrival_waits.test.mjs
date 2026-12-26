@@ -138,9 +138,6 @@ const LEFT = [
   ["a node capture that opens the way onward: a step to do, not a spot passed by", {
     mission_touchdown: "3 view_trigger+fallback_trigger, 3 passage_node_capture_trigger, 3 wall_node_capture_trigger, 3 breech_node_capture_trigger",
   }],
-  ["a ships' fight as much as a spot: passed() (every player) releases it, one player ahead must not end the fight (FIGHTS, arrival.mjs)", {
-    strike_vampire: "2 ketch_trigger_volume_objective+bundle_b4046ff3.ketch_reached()",
-  }],
 ];
 const LEFT_OUT = new Set(LEFT.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 
