@@ -168,6 +168,36 @@ def squad_gone(sq):
         return cw_25.gone(sq_gate02_miniboss_helper02, "sq_gate02_miniboss_helper02", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_gate01_cabal01b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate01_miniboss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate01_miniboss_helper01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate01_miniboss_helper02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_atriumlower_cabal02b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate02_miniboss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate02_miniboss_helper01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate02_miniboss_helper02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -283,13 +313,13 @@ script carry_clock():
                 cw_1.give_up("sq_office_cabal02", sq_office_cabal02, false)
                 cw_2.give_up("sq_office_cabal03", sq_office_cabal03, false)
                 cw_3.give_up("sq_office_cabal04", sq_office_cabal04, false)
-                cw_5.give_up("sq_gate01_cabal01b", sq_gate01_cabal01b, false)
+                cw_5.give_up("sq_gate01_cabal01b", sq_gate01_cabal01b, true)
                 cw_6.give_up("sq_gate01_cabal02", sq_gate01_cabal02, false)
                 cw_7.give_up("sq_gate01_cabal03a", sq_gate01_cabal03a, false)
-                cw_10.give_up("sq_gate01_miniboss_helper01", sq_gate01_miniboss_helper01, false)
-                cw_11.give_up("sq_gate01_miniboss_helper02", sq_gate01_miniboss_helper02, false)
+                cw_10.give_up("sq_gate01_miniboss_helper01", sq_gate01_miniboss_helper01, true)
+                cw_11.give_up("sq_gate01_miniboss_helper02", sq_gate01_miniboss_helper02, true)
                 cw_14.give_up("sq_atriumlower_cabal02a", sq_atriumlower_cabal02a, false)
-                cw_15.give_up("sq_atriumlower_cabal02b", sq_atriumlower_cabal02b, false)
+                cw_15.give_up("sq_atriumlower_cabal02b", sq_atriumlower_cabal02b, true)
                 cw_16.give_up("sq_atriumupper_cabal01", sq_atriumupper_cabal01, false)
                 cw_17.give_up("sq_atriumupper_cabal02", sq_atriumupper_cabal02, false)
                 cw_18.give_up("sq_gate02_cabal01", sq_gate02_cabal01, false)
@@ -297,8 +327,8 @@ script carry_clock():
                 cw_20.give_up("sq_gate02_cabal02b", sq_gate02_cabal02b, false)
                 cw_21.give_up("sq_gate02_cabal03", sq_gate02_cabal03, false)
                 cw_22.give_up("sq_gate02_cabal04", sq_gate02_cabal04, false)
-                cw_24.give_up("sq_gate02_miniboss_helper01", sq_gate02_miniboss_helper01, false)
-                cw_25.give_up("sq_gate02_miniboss_helper02", sq_gate02_miniboss_helper02, false)
+                cw_24.give_up("sq_gate02_miniboss_helper01", sq_gate02_miniboss_helper01, true)
+                cw_25.give_up("sq_gate02_miniboss_helper02", sq_gate02_miniboss_helper02, true)
 
 def place_group(squads):
     for sq in squads:

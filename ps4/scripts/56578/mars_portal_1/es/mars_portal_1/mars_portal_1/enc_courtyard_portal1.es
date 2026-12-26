@@ -201,6 +201,28 @@ def squad_gone(sq):
         return cw_27.gone(sq_gate04_flayer2_minions_2, "sq_gate04_flayer2_minions_2", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_gate04_flayer3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate04_ammo_psions:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate04_flayer1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate04_flayer2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -340,16 +362,16 @@ script carry_clock():
                 cw_8.give_up("sq_gate04_cabal02", sq_gate04_cabal02, false)
                 cw_9.give_up("sq_gate04_psion03", sq_gate04_psion03, false)
                 cw_10.give_up("sq_gate04_psion04", sq_gate04_psion04, false)
-                cw_11.give_up("sq_gate04_ammo_psions", sq_gate04_ammo_psions, false)
+                cw_11.give_up("sq_gate04_ammo_psions", sq_gate04_ammo_psions, true)
                 cw_12.give_up("sq_reinf_cabal01", sq_reinf_cabal01, false)
                 cw_13.give_up("sq_reinf_cabal02", sq_reinf_cabal02, false)
                 cw_14.give_up("sq_reinf_cabal03", sq_reinf_cabal03, false)
                 cw_15.give_up("sq_reinf_cabal04", sq_reinf_cabal04, false)
-                cw_20.give_up("sq_gate04_flayer1", sq_gate04_flayer1, false)
+                cw_20.give_up("sq_gate04_flayer1", sq_gate04_flayer1, true)
                 cw_21.give_up("sq_gate04_flayer1_minions", sq_gate04_flayer1_minions, false)
                 cw_22.give_up("sq_gate04_flayer1_minions_1", sq_gate04_flayer1_minions_1, false)
                 cw_23.give_up("sq_gate04_flayer1_minions_2", sq_gate04_flayer1_minions_2, false)
-                cw_24.give_up("sq_gate04_flayer2", sq_gate04_flayer2, false)
+                cw_24.give_up("sq_gate04_flayer2", sq_gate04_flayer2, true)
                 cw_25.give_up("sq_gate04_flayer2_minions", sq_gate04_flayer2_minions, false)
                 cw_26.give_up("sq_gate04_flayer2_minions_1", sq_gate04_flayer2_minions_1, false)
                 cw_27.give_up("sq_gate04_flayer2_minions_2", sq_gate04_flayer2_minions_2, false)

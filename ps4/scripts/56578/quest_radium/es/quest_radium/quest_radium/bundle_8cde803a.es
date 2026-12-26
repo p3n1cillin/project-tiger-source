@@ -77,12 +77,38 @@ script carry_clock():
                 print("quest_radium: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
             if idle_after([sq_gantry_support1, sq_gantry_support2, sq_staging_support1, sq_ball_anchor1, sq_ball_support1, sq_ball_support2], []) > 0:
-                cw_0.give_up("sq_gantry_support1", sq_gantry_support1, false)
-                cw_1.give_up("sq_gantry_support2", sq_gantry_support2, false)
-                cw_2.give_up("sq_staging_support1", sq_staging_support1, false)
-                cw_3.give_up("sq_ball_anchor1", sq_ball_anchor1, false)
-                cw_4.give_up("sq_ball_support1", sq_ball_support1, false)
-                cw_5.give_up("sq_ball_support2", sq_ball_support2, false)
+                cw_0.give_up("sq_gantry_support1", sq_gantry_support1, true)
+                cw_1.give_up("sq_gantry_support2", sq_gantry_support2, true)
+                cw_2.give_up("sq_staging_support1", sq_staging_support1, true)
+                cw_3.give_up("sq_ball_anchor1", sq_ball_anchor1, true)
+                cw_4.give_up("sq_ball_support1", sq_ball_support1, true)
+                cw_5.give_up("sq_ball_support2", sq_ball_support2, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_gantry_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gantry_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_staging_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ball_anchor1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ball_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ball_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

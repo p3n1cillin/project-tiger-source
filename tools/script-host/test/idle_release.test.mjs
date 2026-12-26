@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { loadBullshcript } from "../src/bullshcript.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
+import { loneSquad } from "../tools/strike-gen/carry.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
@@ -50,13 +51,14 @@ async function start(world, phaseIndex) {
   const send = (msg) => take(s.handle(msg));
   send({ type: "start" });
   send({ key: "0", type: "player_spawned" });
-  const counts = new Map(), watch = new Set(); // a watched squad reports ten bodies as soon as it is placed
+  const counts = new Map(), watch = new Set(), killed = new Set(); // a killed squad falls as soon as it is placed; // a watched squad reports ten bodies as soon as it is placed
   const report = (name, count) => { const r = squadRow(name); counts.set(name, count); send({ bundle: r.bundle, count, type: "squad_alive", type_index: r.typeIndex }); };
   const isPlaced = (name) => { const r = squadRow(name); return placed.has(`${r.bundle}:${r.typeIndex}`); };
   const advance = (seconds) => {
     for (let i = 0; i < seconds * s.tickHz; i++) {
       send({ now: s.ticks + 1, type: "tick" });
       for (const n of watch) if (!counts.has(n) && isPlaced(n)) report(n, 10);
+      for (const n of killed) if (!counts.has(n) && isPlaced(n)) { report(n, 1); report(n, 0); }
     }
   };
   advance(1);
@@ -71,12 +73,21 @@ async function start(world, phaseIndex) {
     send({ bundle: o.row.bundle, flag7: true, flag8: false, type: "actor_bound", type_index: o.row.typeIndex });
     advance(8);
   };
-  const released = () => logs.filter((l) => l.includes("nothing changed in this fight")).length;
+  const releases = () => logs.filter((l) => l.includes("nothing changed in this fight"));
+  const released = () => releases().length;
+  // the releases since `from`: some, and none of a squad outside `mine`
+  const only = (mine, from = 0, what = mine[0]) => {
+    const lines = releases().slice(from);
+    assert.ok(lines.length > 0, `${what}: nothing was let go`);
+    assert.deepEqual(lines.filter((l) => l.includes("going on without ") && !mine.some((n) => l.endsWith(`without ${n}`))), [], `${what}: let go outside the fight`);
+  };
+  // a squad of one member that was reported alive is never let go by idle time
+  const lone = (n) => loneSquad(world, n);
   // an array of a fight: the rows <name>[i]
   const names = (fight) => [...fight.singles, ...fight.arrays.flatMap((a) => rows.filter((r) => r.typeId === s.types.Squad && new RegExp(`(^|\\.)${a}\\[\\d+\\]$`).test(r.name)).map((r) => r.name))];
   // every player in one slice set (168 is the Lair), as the host says it
   const at = (set) => send({ type: "active_bundles", bundles: bundles.slices.find((x) => x.slice_set === set).bundles });
-  return { advance, report, isPlaced, trigger, use, fall, released, names, logs, counts, watch, at, send };
+  return { advance, report, isPlaced, trigger, use, fall, released, only, lone, names, logs, counts, watch, killed, at, send };
 }
 
 // One fight: placed squads alive, a kill every 100 s for ten minutes, then survivors that stay.
@@ -95,12 +106,14 @@ async function replay(t, fight, ends = 1) {
     assert.equal(t.released(), before, `${squads[0]}: ended while being fought (${(kill + 1) * 100} s)`);
   }
   // the last change: one stuck survivor (a wait on a number of bodies keeps them all, so the number is never met)
-  if (fight.alive) t.report(squads[0], t.counts.get(squads[0]) - 1);
-  else for (const [i, n] of squads.entries()) t.report(n, i === 0 ? 2 : 0); // two bodies: one alone gets longer
+  const stuck = squads.find((n) => !t.lone(n));
+  if (fight.alive) t.report(stuck ?? squads[0], t.counts.get(stuck ?? squads[0]) - 1);
+  else for (const n of squads) t.report(n, n === (stuck ?? squads[0]) ? 2 : 0); // two bodies: one alone gets longer
   t.advance(170);
   assert.equal(t.released(), before, `${squads[0]}: ended before 180 s without a change`);
   t.advance(35); // the count is in script seconds: the host stretches a sleep by up to a tick
-  assert.ok(t.released() > before, `${squads[0]}: not ended 180 s after the last change`);
+if (stuck) t.only(squads, before);
+  else assert.equal(t.released(), before, `${squads[0]}: a one-member squad seen alive was let go`);
 }
 
 const fightWith = (world, squad) => {
@@ -126,16 +139,21 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
   });
 
   it("The Devils' Lair: every wave of the refinery", async () => {
-    const t = await start("cosmo_portal_1", 2);
-    t.advance(30);
-    t.use("sp_placement_array._object");
-    for (const fight of idleFights("cosmo_portal_1")) if (fight.singles[0]?.startsWith("sq_objective_")) for (const n of t.names(fight)) t.watch.add(n);
-    for (const fight of idleFights("cosmo_portal_1").filter((f) => f.singles[0]?.startsWith("sq_objective_"))) {
-      // the script has gone on past a wave let go while nobody fought it: nothing left to replay there
-      if (t.logs.some((l) => l.endsWith(`going on without ${fight.singles[0]}`))) continue;
+    const waves = idleFights("cosmo_portal_1").filter((f) => f.singles[0]?.startsWith("sq_objective_"));
+    // (a wait that only paces the next squad of a longer wait is not one of them)
+    for (const fight of waves.filter((f) => !waves.some((o) => o !== f && o.singles.length > f.singles.length && f.singles.every((n) => o.singles.includes(n))))) {
+      // a session per wave, the other waves killed as they come: a wait left behind would go idle while this one is fought
+      const t = await start("cosmo_portal_1", 2);
+      t.advance(30);
+      t.use("sp_placement_array._object");
+      const mine = t.names(fight);
+      for (const n of waves.flatMap((f) => t.names(f))) if (!mine.includes(n)) t.killed.add(n);
+      // a squad of a longer wait comes only once the first ones are thinned
+      for (let i = 0; i < 150 && !mine.every((n) => t.counts.has(n)); i++) {
+        t.advance(1);
+        for (const n of mine) if (t.counts.get(n) > 1) t.report(n, 1);
+      }
       await replay(t, fight);
-      for (const n of t.names(fight)) t.report(n, 0);
-      t.advance(10);
     }
   });
 
@@ -185,11 +203,11 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
   }
 
   it("goes on 180 s after the start when everybody is stuck alive and a player is there", async () => {
-    const { t } = await wave();
+    const { t, squads } = await wave();
     t.advance(130);
     assert.equal(t.released(), 0);
     t.advance(75);
-    assert.ok(t.released() > 0);
+    t.only(squads);
   });
 
   it("holds 600 s for a single body", async () => {
@@ -202,7 +220,7 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     t.advance(575);
     assert.equal(t.released(), 0);
     t.advance(70);
-    assert.ok(t.released() > 0);
+    t.only(squads);
   });
 
   it("does not count while a player is down, though another one lives", async () => {
@@ -229,7 +247,7 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
       t.advance(170);
       assert.equal(t.released(), 0, "the 150 s from before are gone");
       t.advance(35);
-      assert.ok(t.released() > 0);
+      t.only(squads);
     });
   }
 

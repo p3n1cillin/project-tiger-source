@@ -114,12 +114,30 @@ script carry_clock():
                 cw_0.give_up("sq_hallways01", sq_hallways01, false)
                 cw_1.give_up("sq_staircase01", sq_staircase01, false)
                 cw_2.give_up("sq_downstairs01", sq_downstairs01, false)
-                cw_3.give_up("sq_balcony01", sq_balcony01, false)
+                cw_3.give_up("sq_balcony01", sq_balcony01, true)
                 cw_4.give_up("sq_pit01", sq_pit01, false)
-                cw_5.give_up("sq_pit_hydra", sq_pit_hydra, false)
+                cw_5.give_up("sq_pit_hydra", sq_pit_hydra, true)
                 cw_6.give_up("sq_pit_ambush01a", sq_pit_ambush01a, false)
                 cw_7.give_up("sq_pit_ambush01b", sq_pit_ambush01b, false)
                 cw_8.give_up("sq_pit_ambush02", sq_pit_ambush02, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_balcony01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pit_hydra:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

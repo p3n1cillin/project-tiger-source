@@ -551,66 +551,66 @@ script carry_clock():
                 print("mission_fireworks: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_50.pending() or cw_51.pending() or cw_52.pending() or cw_53.pending() or cw_54.pending() or cw_55.pending() or cw_56.pending() or cw_57.pending() or cw_58.pending() or cw_59.pending() or cw_60.pending() or cw_61.pending() or cw_62.pending() or cw_63.pending() or cw_64.pending() or cw_65.pending() or cw_66.pending() or cw_67.pending() or cw_68.pending() or cw_69.pending() or cw_70.pending() or cw_71.pending() or cw_72.pending():
             if idle_after([sq_scouts_1, sq_scouts_2, sq_scouts_3, sq_airplane_scouts_1, sq_airplane_scouts_2, sq_airplane_scouts_3, sq_depot_scouts_1, sq_depot_scouts_2, sq_depot_scouts_3, sq_highway_snipers, sq_pikes_right, sq_pikes_left, sq_bridge_guards, sq_base_guards_1, sq_base_guards_2, sq_tower_ledge, sq_tower_snipers, sq_tower_front, sq_right_drop_1, sq_right_drop_2, sq_right_drop_3, sq_right_drop_4, sq_right_drop_5, sq_right_drop_6, sq_right_depot_1, sq_right_depot_2, sq_right_depot_3, sq_right_depot_4, sq_right_depot_5, sq_right_depot_6, sq_center_drop_1, sq_center_drop_2, sq_center_drop_3, sq_center_drop_4, sq_center_drop_5, sq_center_drop_6, sq_center_tower_1, sq_center_tower_2, sq_center_tower_3, sq_center_tower_4, sq_center_tower_5, sq_center_tower_6, sq_tower_melee, sq_clearing_melee, sq_left_drop_1, sq_left_drop_2, sq_left_drop_3, sq_left_drop_4, sq_left_drop_5, sq_left_drop_6, sq_left_tower_1, sq_left_tower_2, sq_left_tower_3, sq_left_tower_4, sq_left_tower_5, sq_left_tower_6, sq_spidertank_1, sq_spidertank_2, sq_spidertank_shanks_1, sq_spidertank_shanks_2, sq_pike_1, sq_pike_2, sq_pike_3, sq_pike_4, sq_skiff_tank_dropper_1, sq_skiff_tank_dropper_2, sq_tower_exploders_1, sq_tower_exploders_2, sq_tower_fodder_1, sq_tower_fodder_2], []) > 0:
-                cw_0.give_up("sq_scouts_1", sq_scouts_1, false)
-                cw_1.give_up("sq_scouts_2", sq_scouts_2, false)
-                cw_2.give_up("sq_scouts_3", sq_scouts_3, false)
-                cw_3.give_up("sq_airplane_scouts_1", sq_airplane_scouts_1, false)
+                cw_0.give_up("sq_scouts_1", sq_scouts_1, true)
+                cw_1.give_up("sq_scouts_2", sq_scouts_2, true)
+                cw_2.give_up("sq_scouts_3", sq_scouts_3, true)
+                cw_3.give_up("sq_airplane_scouts_1", sq_airplane_scouts_1, true)
                 cw_4.give_up("sq_airplane_scouts_2", sq_airplane_scouts_2, false)
-                cw_5.give_up("sq_airplane_scouts_3", sq_airplane_scouts_3, false)
+                cw_5.give_up("sq_airplane_scouts_3", sq_airplane_scouts_3, true)
                 cw_6.give_up("sq_depot_scouts_1", sq_depot_scouts_1, false)
-                cw_7.give_up("sq_depot_scouts_2", sq_depot_scouts_2, false)
+                cw_7.give_up("sq_depot_scouts_2", sq_depot_scouts_2, true)
                 cw_8.give_up("sq_depot_scouts_3", sq_depot_scouts_3, false)
-                cw_9.give_up("sq_highway_snipers", sq_highway_snipers, false)
-                cw_10.give_up("sq_pikes_right", sq_pikes_right, false)
-                cw_11.give_up("sq_pikes_left", sq_pikes_left, false)
-                cw_12.give_up("sq_bridge_guards", sq_bridge_guards, false)
-                cw_13.give_up("sq_base_guards_1", sq_base_guards_1, false)
-                cw_14.give_up("sq_base_guards_2", sq_base_guards_2, false)
-                cw_15.give_up("sq_tower_ledge", sq_tower_ledge, false)
-                cw_16.give_up("sq_tower_snipers", sq_tower_snipers, false)
-                cw_17.give_up("sq_tower_front", sq_tower_front, false)
-                cw_19.give_up("sq_right_drop_1", sq_right_drop_1, false)
+                cw_9.give_up("sq_highway_snipers", sq_highway_snipers, true)
+                cw_10.give_up("sq_pikes_right", sq_pikes_right, true)
+                cw_11.give_up("sq_pikes_left", sq_pikes_left, true)
+                cw_12.give_up("sq_bridge_guards", sq_bridge_guards, true)
+                cw_13.give_up("sq_base_guards_1", sq_base_guards_1, true)
+                cw_14.give_up("sq_base_guards_2", sq_base_guards_2, true)
+                cw_15.give_up("sq_tower_ledge", sq_tower_ledge, true)
+                cw_16.give_up("sq_tower_snipers", sq_tower_snipers, true)
+                cw_17.give_up("sq_tower_front", sq_tower_front, true)
+                cw_19.give_up("sq_right_drop_1", sq_right_drop_1, true)
                 cw_20.give_up("sq_right_drop_2", sq_right_drop_2, false)
                 cw_21.give_up("sq_right_drop_3", sq_right_drop_3, false)
                 cw_22.give_up("sq_right_drop_4", sq_right_drop_4, false)
-                cw_23.give_up("sq_right_drop_5", sq_right_drop_5, false)
-                cw_24.give_up("sq_right_drop_6", sq_right_drop_6, false)
-                cw_25.give_up("sq_right_depot_1", sq_right_depot_1, false)
-                cw_26.give_up("sq_right_depot_2", sq_right_depot_2, false)
+                cw_23.give_up("sq_right_drop_5", sq_right_drop_5, true)
+                cw_24.give_up("sq_right_drop_6", sq_right_drop_6, true)
+                cw_25.give_up("sq_right_depot_1", sq_right_depot_1, true)
+                cw_26.give_up("sq_right_depot_2", sq_right_depot_2, true)
                 cw_27.give_up("sq_right_depot_3", sq_right_depot_3, false)
-                cw_28.give_up("sq_right_depot_4", sq_right_depot_4, false)
-                cw_29.give_up("sq_right_depot_5", sq_right_depot_5, false)
-                cw_30.give_up("sq_right_depot_6", sq_right_depot_6, false)
-                cw_32.give_up("sq_center_drop_1", sq_center_drop_1, false)
-                cw_33.give_up("sq_center_drop_2", sq_center_drop_2, false)
+                cw_28.give_up("sq_right_depot_4", sq_right_depot_4, true)
+                cw_29.give_up("sq_right_depot_5", sq_right_depot_5, true)
+                cw_30.give_up("sq_right_depot_6", sq_right_depot_6, true)
+                cw_32.give_up("sq_center_drop_1", sq_center_drop_1, true)
+                cw_33.give_up("sq_center_drop_2", sq_center_drop_2, true)
                 cw_34.give_up("sq_center_drop_3", sq_center_drop_3, false)
                 cw_35.give_up("sq_center_drop_4", sq_center_drop_4, false)
-                cw_36.give_up("sq_center_drop_5", sq_center_drop_5, false)
-                cw_37.give_up("sq_center_drop_6", sq_center_drop_6, false)
-                cw_38.give_up("sq_center_tower_1", sq_center_tower_1, false)
-                cw_39.give_up("sq_center_tower_2", sq_center_tower_2, false)
+                cw_36.give_up("sq_center_drop_5", sq_center_drop_5, true)
+                cw_37.give_up("sq_center_drop_6", sq_center_drop_6, true)
+                cw_38.give_up("sq_center_tower_1", sq_center_tower_1, true)
+                cw_39.give_up("sq_center_tower_2", sq_center_tower_2, true)
                 cw_40.give_up("sq_center_tower_3", sq_center_tower_3, false)
-                cw_41.give_up("sq_center_tower_4", sq_center_tower_4, false)
+                cw_41.give_up("sq_center_tower_4", sq_center_tower_4, true)
                 cw_42.give_up("sq_center_tower_5", sq_center_tower_5, false)
-                cw_43.give_up("sq_center_tower_6", sq_center_tower_6, false)
+                cw_43.give_up("sq_center_tower_6", sq_center_tower_6, true)
                 cw_44.give_up("sq_tower_melee", sq_tower_melee, false)
                 cw_45.give_up("sq_clearing_melee", sq_clearing_melee, false)
-                cw_47.give_up("sq_left_drop_1", sq_left_drop_1, false)
+                cw_47.give_up("sq_left_drop_1", sq_left_drop_1, true)
                 cw_48.give_up("sq_left_drop_2", sq_left_drop_2, false)
-                cw_49.give_up("sq_left_drop_3", sq_left_drop_3, false)
-                cw_50.give_up("sq_left_drop_4", sq_left_drop_4, false)
-                cw_51.give_up("sq_left_drop_5", sq_left_drop_5, false)
-                cw_52.give_up("sq_left_drop_6", sq_left_drop_6, false)
+                cw_49.give_up("sq_left_drop_3", sq_left_drop_3, true)
+                cw_50.give_up("sq_left_drop_4", sq_left_drop_4, true)
+                cw_51.give_up("sq_left_drop_5", sq_left_drop_5, true)
+                cw_52.give_up("sq_left_drop_6", sq_left_drop_6, true)
                 cw_53.give_up("sq_left_tower_1", sq_left_tower_1, false)
-                cw_54.give_up("sq_left_tower_2", sq_left_tower_2, false)
-                cw_55.give_up("sq_left_tower_3", sq_left_tower_3, false)
-                cw_56.give_up("sq_left_tower_4", sq_left_tower_4, false)
+                cw_54.give_up("sq_left_tower_2", sq_left_tower_2, true)
+                cw_55.give_up("sq_left_tower_3", sq_left_tower_3, true)
+                cw_56.give_up("sq_left_tower_4", sq_left_tower_4, true)
                 cw_57.give_up("sq_left_tower_5", sq_left_tower_5, false)
                 cw_58.give_up("sq_left_tower_6", sq_left_tower_6, false)
-                cw_59.give_up("sq_spidertank_1", sq_spidertank_1, false)
-                cw_60.give_up("sq_spidertank_2", sq_spidertank_2, false)
-                cw_61.give_up("sq_spidertank_shanks_1", sq_spidertank_shanks_1, false)
-                cw_62.give_up("sq_spidertank_shanks_2", sq_spidertank_shanks_2, false)
+                cw_59.give_up("sq_spidertank_1", sq_spidertank_1, true)
+                cw_60.give_up("sq_spidertank_2", sq_spidertank_2, true)
+                cw_61.give_up("sq_spidertank_shanks_1", sq_spidertank_shanks_1, true)
+                cw_62.give_up("sq_spidertank_shanks_2", sq_spidertank_shanks_2, true)
                 cw_63.give_up("sq_pike_1", sq_pike_1, true)
                 cw_64.give_up("sq_pike_2", sq_pike_2, true)
                 cw_65.give_up("sq_pike_3", sq_pike_3, true)
@@ -621,6 +621,126 @@ script carry_clock():
                 cw_70.give_up("sq_tower_exploders_2", sq_tower_exploders_2, true)
                 cw_71.give_up("sq_tower_fodder_1", sq_tower_fodder_1, true)
                 cw_72.give_up("sq_tower_fodder_2", sq_tower_fodder_2, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_scouts_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_scouts_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_scouts_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_airplane_scouts_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_airplane_scouts_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_depot_scouts_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_highway_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pikes_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pikes_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bridge_guards:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_base_guards_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_base_guards_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tower_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tower_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tower_front:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_drop_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_drop_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_drop_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_depot_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_depot_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_depot_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_depot_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_depot_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_drop_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_drop_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_drop_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_drop_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_tower_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_tower_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_tower_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_center_tower_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_drop_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_drop_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_drop_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_drop_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_drop_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_tower_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_tower_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_tower_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_spidertank_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_spidertank_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_spidertank_shanks_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_spidertank_shanks_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pike_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pike_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pike_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pike_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_skiff_tank_dropper_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_skiff_tank_dropper_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tower_exploders_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tower_exploders_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tower_fodder_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tower_fodder_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

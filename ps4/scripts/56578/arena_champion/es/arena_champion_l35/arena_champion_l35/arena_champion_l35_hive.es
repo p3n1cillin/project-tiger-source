@@ -132,18 +132,56 @@ script carry_clock():
                 print("arena_champion_l35: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
             if idle_after([thrall_squads[0], thrall_squads[1], thrall_squads[2], acolyte_squads[0], acolyte_squads[1], acolyte_squads[2], ogre_squad_c, ogre_squad_d, wizard_squads[0], knight_squads[0], wizard_major_squads[0], knight_squads[1]], []) > 0:
-                cw_0.give_up("thrall_squads[0]", thrall_squads[0], false)
-                cw_1.give_up("thrall_squads[1]", thrall_squads[1], false)
-                cw_2.give_up("thrall_squads[2]", thrall_squads[2], false)
-                cw_3.give_up("acolyte_squads[0]", acolyte_squads[0], false)
-                cw_4.give_up("acolyte_squads[1]", acolyte_squads[1], false)
-                cw_5.give_up("acolyte_squads[2]", acolyte_squads[2], false)
-                cw_6.give_up("ogre_squad_c", ogre_squad_c, false)
-                cw_7.give_up("ogre_squad_d", ogre_squad_d, false)
-                cw_8.give_up("wizard_squads[0]", wizard_squads[0], false)
-                cw_9.give_up("knight_squads[0]", knight_squads[0], false)
-                cw_10.give_up("wizard_major_squads[0]", wizard_major_squads[0], false)
-                cw_11.give_up("knight_squads[1]", knight_squads[1], false)
+                cw_0.give_up("thrall_squads[0]", thrall_squads[0], true)
+                cw_1.give_up("thrall_squads[1]", thrall_squads[1], true)
+                cw_2.give_up("thrall_squads[2]", thrall_squads[2], true)
+                cw_3.give_up("acolyte_squads[0]", acolyte_squads[0], true)
+                cw_4.give_up("acolyte_squads[1]", acolyte_squads[1], true)
+                cw_5.give_up("acolyte_squads[2]", acolyte_squads[2], true)
+                cw_6.give_up("ogre_squad_c", ogre_squad_c, true)
+                cw_7.give_up("ogre_squad_d", ogre_squad_d, true)
+                cw_8.give_up("wizard_squads[0]", wizard_squads[0], true)
+                cw_9.give_up("knight_squads[0]", knight_squads[0], true)
+                cw_10.give_up("wizard_major_squads[0]", wizard_major_squads[0], true)
+                cw_11.give_up("knight_squads[1]", knight_squads[1], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == thrall_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == thrall_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == thrall_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == acolyte_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == acolyte_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == acolyte_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == ogre_squad_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == ogre_squad_d:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wizard_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == knight_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wizard_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == knight_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

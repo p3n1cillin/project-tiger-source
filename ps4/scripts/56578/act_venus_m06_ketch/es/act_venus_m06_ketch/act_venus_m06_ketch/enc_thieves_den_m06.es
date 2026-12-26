@@ -130,16 +130,48 @@ script carry_clock():
             if idle_after([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03, sq_den_ledge01, sq_den_ledge02, sq_den_ledge03, sq_ledge_sniper01, sq_vandal_shank_support, sq_major_vandals_rifle, sq_major_vandals_blade, sq_den_top01], []) > 0:
                 cw_0.give_up("sq_caldera_ent01", sq_caldera_ent01, false)
                 cw_1.give_up("sq_den_bottom01", sq_den_bottom01, false)
-                cw_2.give_up("sq_den_bottom02", sq_den_bottom02, false)
+                cw_2.give_up("sq_den_bottom02", sq_den_bottom02, true)
                 cw_3.give_up("sq_den_bottom03", sq_den_bottom03, false)
-                cw_4.give_up("sq_den_ledge01", sq_den_ledge01, false)
-                cw_5.give_up("sq_den_ledge02", sq_den_ledge02, false)
-                cw_6.give_up("sq_den_ledge03", sq_den_ledge03, false)
-                cw_7.give_up("sq_ledge_sniper01", sq_ledge_sniper01, false)
-                cw_9.give_up("sq_vandal_shank_support", sq_vandal_shank_support, false)
-                cw_10.give_up("sq_major_vandals_rifle", sq_major_vandals_rifle, false)
+                cw_4.give_up("sq_den_ledge01", sq_den_ledge01, true)
+                cw_5.give_up("sq_den_ledge02", sq_den_ledge02, true)
+                cw_6.give_up("sq_den_ledge03", sq_den_ledge03, true)
+                cw_7.give_up("sq_ledge_sniper01", sq_ledge_sniper01, true)
+                cw_9.give_up("sq_vandal_shank_support", sq_vandal_shank_support, true)
+                cw_10.give_up("sq_major_vandals_rifle", sq_major_vandals_rifle, true)
                 cw_11.give_up("sq_major_vandals_blade", sq_major_vandals_blade, false)
-                cw_12.give_up("sq_den_top01", sq_den_top01, false)
+                cw_12.give_up("sq_den_top01", sq_den_top01, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_den_bottom02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_den_ledge01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_den_ledge02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_den_ledge03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ledge_sniper01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ledge_sniper02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_vandal_shank_support:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_major_vandals_rifle:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_den_top01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

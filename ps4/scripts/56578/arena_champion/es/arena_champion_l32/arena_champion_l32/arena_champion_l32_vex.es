@@ -255,20 +255,84 @@ script carry_clock():
                 cw_7.give_up("hobgoblin_major_squads[1]", hobgoblin_major_squads[1], true)
                 cw_8.give_up("hobgoblin_major_squads[2]", hobgoblin_major_squads[2], true)
                 cw_9.give_up("harpy_squads[0]", harpy_squads[0], true)
-                cw_10.give_up("goblin_squads[3]", goblin_squads[3], false)
-                cw_11.give_up("goblin_major_squads[0]", goblin_major_squads[0], false)
-                cw_12.give_up("harpy_squads[1]", harpy_squads[1], false)
-                cw_14.give_up("harpy_major_squads[0]", harpy_major_squads[0], false)
-                cw_15.give_up("harpy_major_squads[1]", harpy_major_squads[1], false)
-                cw_16.give_up("harpy_major_squads[2]", harpy_major_squads[2], false)
-                cw_17.give_up("hobgoblin_sniper_squads[2]", hobgoblin_sniper_squads[2], false)
-                cw_18.give_up("minotaur_squads[0]", minotaur_squads[0], false)
-                cw_19.give_up("minotaur_squads[1]", minotaur_squads[1], false)
-                cw_20.give_up("minotaur_squads[2]", minotaur_squads[2], false)
-                cw_21.give_up("minotaur_major_squads[0]", minotaur_major_squads[0], false)
-                cw_22.give_up("minotaur_major_squads[1]", minotaur_major_squads[1], false)
-                cw_23.give_up("vip_vex_major", vip_vex_major, false)
+                cw_10.give_up("goblin_squads[3]", goblin_squads[3], true)
+                cw_11.give_up("goblin_major_squads[0]", goblin_major_squads[0], true)
+                cw_12.give_up("harpy_squads[1]", harpy_squads[1], true)
+                cw_14.give_up("harpy_major_squads[0]", harpy_major_squads[0], true)
+                cw_15.give_up("harpy_major_squads[1]", harpy_major_squads[1], true)
+                cw_16.give_up("harpy_major_squads[2]", harpy_major_squads[2], true)
+                cw_17.give_up("hobgoblin_sniper_squads[2]", hobgoblin_sniper_squads[2], true)
+                cw_18.give_up("minotaur_squads[0]", minotaur_squads[0], true)
+                cw_19.give_up("minotaur_squads[1]", minotaur_squads[1], true)
+                cw_20.give_up("minotaur_squads[2]", minotaur_squads[2], true)
+                cw_21.give_up("minotaur_major_squads[0]", minotaur_major_squads[0], true)
+                cw_22.give_up("minotaur_major_squads[1]", minotaur_major_squads[1], true)
+                cw_23.give_up("vip_vex_major", vip_vex_major, true)
                 cw_26.give_up("add_boss_squads[0]", add_boss_squads[0], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_boss_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == goblin_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == goblin_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == goblin_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hobgoblin_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hobgoblin_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hobgoblin_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hobgoblin_major_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hobgoblin_major_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == harpy_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == goblin_squads[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == goblin_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == harpy_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == harpy_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == harpy_major_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == harpy_major_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hobgoblin_sniper_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == minotaur_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == minotaur_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == minotaur_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == minotaur_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == minotaur_major_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vip_vex_major:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_qodron:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == add_boss_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

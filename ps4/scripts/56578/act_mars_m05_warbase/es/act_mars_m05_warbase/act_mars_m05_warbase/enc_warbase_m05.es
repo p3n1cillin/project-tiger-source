@@ -146,12 +146,34 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
             if idle_after([sq_bridge_a_a, sq_bridge_b_a, sq_lastline, sq_lastline_top_a, sq_bridge_a_b, sq_bridge_b_b, sq_bridge_b_c, sq_boss], []) > 0:
                 cw_0.give_up("sq_bridge_a_a", sq_bridge_a_a, false)
-                cw_1.give_up("sq_bridge_b_a", sq_bridge_b_a, false)
+                cw_1.give_up("sq_bridge_b_a", sq_bridge_b_a, true)
                 cw_2.give_up("sq_lastline", sq_lastline, false)
-                cw_4.give_up("sq_lastline_top_a", sq_lastline_top_a, false)
+                cw_4.give_up("sq_lastline_top_a", sq_lastline_top_a, true)
                 cw_5.give_up("sq_bridge_a_b", sq_bridge_a_b, false)
-                cw_6.give_up("sq_bridge_b_b", sq_bridge_b_b, false)
+                cw_6.give_up("sq_bridge_b_b", sq_bridge_b_b, true)
                 cw_7.give_up("sq_bridge_b_c", sq_bridge_b_c, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_bridge_b_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_lastline_top_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bridge_b_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

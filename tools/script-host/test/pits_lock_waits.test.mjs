@@ -38,11 +38,11 @@ async function scan(phaseIndex = 1) {
 test("Summoning Pits: a reported defender holds each lock; missing companions can carry", {skip}, async()=>{
   const {tick,until,report,placed,phases}=await scan();
   for(const [held,next] of [["sq_wave_left01","sq_wave_right01"],["sq_wave_right01","sq_wave_rear01"],["sq_wave_rear01","sq_wave_boss"]]){
-    until(held); report(held,1); tick(150); // inside the idle time: a standing defender holds
+    until(held); report(held,1); tick(320);
     assert.ok(!placed.has(next),held+" still standing: "+next+" must wait");
     report(held,0); until(next);
   }
-  report("sq_wave_boss",1); tick(150);
+  report("sq_wave_boss",1); tick(240);
   assert.equal(phases.at(-1),"phase01","third lock still held");
   report("sq_wave_boss",0); tick(60);
   assert.equal(phases.at(-1),"phase02");

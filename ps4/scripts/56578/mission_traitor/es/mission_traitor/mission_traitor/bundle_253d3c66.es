@@ -86,11 +86,35 @@ script carry_clock():
                 print("mission_traitor: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([sq_fallen_reinf_left, sq_fallen_reinf_right, sq_fallen_sniper, sq_major_captain, sq_major_vandal_blade], []) > 0:
-                cw_0.give_up("sq_fallen_reinf_left", sq_fallen_reinf_left, false)
-                cw_1.give_up("sq_fallen_reinf_right", sq_fallen_reinf_right, false)
-                cw_2.give_up("sq_fallen_sniper", sq_fallen_sniper, false)
-                cw_3.give_up("sq_major_captain", sq_major_captain, false)
-                cw_4.give_up("sq_major_vandal_blade", sq_major_vandal_blade, false)
+                cw_0.give_up("sq_fallen_reinf_left", sq_fallen_reinf_left, true)
+                cw_1.give_up("sq_fallen_reinf_right", sq_fallen_reinf_right, true)
+                cw_2.give_up("sq_fallen_sniper", sq_fallen_sniper, true)
+                cw_3.give_up("sq_major_captain", sq_major_captain, true)
+                cw_4.give_up("sq_major_vandal_blade", sq_major_vandal_blade, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_fallen_reinf_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_reinf_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_sniper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_major_captain:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_major_vandal_blade:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

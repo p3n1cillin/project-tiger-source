@@ -266,35 +266,85 @@ script carry_clock():
                 print("mars_portal_3: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending():
             if idle_after([sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0], sq_turret_minions], []) > 0:
-                cw_0.give_up("sq_hypo", sq_hypo, false)
-                cw_1.give_up("sq_ledge", sq_ledge, false)
-                cw_2.give_up("sq_pit", sq_pit, false)
-                cw_3.give_up("sq_annex", sq_annex, false)
-                cw_4.give_up("sq_stair_a", sq_stair_a, false)
-                cw_5.give_up("sq_stair_b", sq_stair_b, false)
-                cw_6.give_up("sq_stair_c", sq_stair_c, false)
-                cw_7.give_up("sq_stair_d", sq_stair_d, false)
+                cw_0.give_up("sq_hypo", sq_hypo, true)
+                cw_1.give_up("sq_ledge", sq_ledge, true)
+                cw_2.give_up("sq_pit", sq_pit, true)
+                cw_3.give_up("sq_annex", sq_annex, true)
+                cw_4.give_up("sq_stair_a", sq_stair_a, true)
+                cw_5.give_up("sq_stair_b", sq_stair_b, true)
+                cw_6.give_up("sq_stair_c", sq_stair_c, true)
+                cw_7.give_up("sq_stair_d", sq_stair_d, true)
                 cw_8.give_up("sq_bottom", sq_bottom, false)
-                cw_9.give_up("sq_bottom_1", sq_bottom_1, false)
-                cw_10.give_up("sq_harpy1", sq_harpy1, false)
-                cw_11.give_up("sq_stair_upper", sq_stair_upper, false)
+                cw_9.give_up("sq_bottom_1", sq_bottom_1, true)
+                cw_10.give_up("sq_harpy1", sq_harpy1, true)
+                cw_11.give_up("sq_stair_upper", sq_stair_upper, true)
                 cw_12.give_up("vexcloud_upper_a1._squad[0]", vexcloud_upper_a1._squad[0], false)
                 cw_13.give_up("vexcloud_upper_a2._squad[0]", vexcloud_upper_a2._squad[0], false)
                 cw_14.give_up("vexcloud_upper_a3._squad[0]", vexcloud_upper_a3._squad[0], false)
                 cw_15.give_up("vexcloud_upper_b1._squad[0]", vexcloud_upper_b1._squad[0], false)
                 cw_16.give_up("vexcloud_upper_b2._squad[0]", vexcloud_upper_b2._squad[0], false)
-                cw_17.give_up("vexcloud_upper_b3._squad[0]", vexcloud_upper_b3._squad[0], false)
-                cw_18.give_up("vexcloud_upper_c1._squad[0]", vexcloud_upper_c1._squad[0], false)
+                cw_17.give_up("vexcloud_upper_b3._squad[0]", vexcloud_upper_b3._squad[0], true)
+                cw_18.give_up("vexcloud_upper_c1._squad[0]", vexcloud_upper_c1._squad[0], true)
                 cw_19.give_up("vexcloud_upper_c2._squad[0]", vexcloud_upper_c2._squad[0], false)
-                cw_20.give_up("vexcloud_upper_d1._squad[0]", vexcloud_upper_d1._squad[0], false)
-                cw_21.give_up("vexcloud_upper_d2._squad[0]", vexcloud_upper_d2._squad[0], false)
+                cw_20.give_up("vexcloud_upper_d1._squad[0]", vexcloud_upper_d1._squad[0], true)
+                cw_21.give_up("vexcloud_upper_d2._squad[0]", vexcloud_upper_d2._squad[0], true)
                 cw_22.give_up("vexcloud_upper_e1._squad[0]", vexcloud_upper_e1._squad[0], false)
                 cw_23.give_up("vexcloud_upper_e2._squad[0]", vexcloud_upper_e2._squad[0], false)
-                cw_24.give_up("vexcloud_upper_e3._squad[0]", vexcloud_upper_e3._squad[0], false)
+                cw_24.give_up("vexcloud_upper_e3._squad[0]", vexcloud_upper_e3._squad[0], true)
                 cw_25.give_up("vexcloud_upper_f1._squad[0]", vexcloud_upper_f1._squad[0], false)
-                cw_26.give_up("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0], false)
+                cw_26.give_up("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0], true)
                 cw_27.give_up("vexcloud_upper_f3._squad[0]", vexcloud_upper_f3._squad[0], false)
-                cw_28.give_up("sq_turret_minions", sq_turret_minions, false)
+                cw_28.give_up("sq_turret_minions", sq_turret_minions, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_hypo:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pit:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_annex:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_d:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bottom_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_harpy1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_upper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_b3._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_c1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_d1._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_d2._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_e3._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == vexcloud_upper_f2._squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_turret_minions:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -387,6 +437,8 @@ def idle_after(squads, groups):
     return 0
 
 def fight_idle(squads, groups):
+    if lone_up(squads, groups):
+        return false
     after = idle_after(squads, groups)
     if after == 180:
         print("mars_portal_3: nothing changed in this fight for 180 s, going on")

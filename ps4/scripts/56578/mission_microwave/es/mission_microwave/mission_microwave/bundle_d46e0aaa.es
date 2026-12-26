@@ -104,14 +104,42 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending():
             if idle_after([encounter_a_primary_squads[0], encounter_a_secondary_squads[0], encounter_a_secondary_squads[1], encounter_a_anchor_squads[0], encounter_a_anchor_squads[1], encounter_b_centurion_squad, encounter_b_knight_squads[0], encounter_b_knight_squads[1], encounter_b_phalanx_squad], []) > 0:
                 cw_0.give_up("encounter_a_primary_squads[0]", encounter_a_primary_squads[0], false)
-                cw_1.give_up("encounter_a_secondary_squads[0]", encounter_a_secondary_squads[0], false)
-                cw_2.give_up("encounter_a_secondary_squads[1]", encounter_a_secondary_squads[1], false)
-                cw_3.give_up("encounter_a_anchor_squads[0]", encounter_a_anchor_squads[0], false)
-                cw_4.give_up("encounter_a_anchor_squads[1]", encounter_a_anchor_squads[1], false)
-                cw_5.give_up("encounter_b_centurion_squad", encounter_b_centurion_squad, false)
-                cw_6.give_up("encounter_b_knight_squads[0]", encounter_b_knight_squads[0], false)
-                cw_7.give_up("encounter_b_knight_squads[1]", encounter_b_knight_squads[1], false)
+                cw_1.give_up("encounter_a_secondary_squads[0]", encounter_a_secondary_squads[0], true)
+                cw_2.give_up("encounter_a_secondary_squads[1]", encounter_a_secondary_squads[1], true)
+                cw_3.give_up("encounter_a_anchor_squads[0]", encounter_a_anchor_squads[0], true)
+                cw_4.give_up("encounter_a_anchor_squads[1]", encounter_a_anchor_squads[1], true)
+                cw_5.give_up("encounter_b_centurion_squad", encounter_b_centurion_squad, true)
+                cw_6.give_up("encounter_b_knight_squads[0]", encounter_b_knight_squads[0], true)
+                cw_7.give_up("encounter_b_knight_squads[1]", encounter_b_knight_squads[1], true)
                 cw_8.give_up("encounter_b_phalanx_squad", encounter_b_phalanx_squad, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == encounter_a_secondary_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == encounter_a_secondary_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == encounter_a_anchor_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == encounter_a_anchor_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == encounter_b_centurion_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == encounter_b_knight_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == encounter_b_knight_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

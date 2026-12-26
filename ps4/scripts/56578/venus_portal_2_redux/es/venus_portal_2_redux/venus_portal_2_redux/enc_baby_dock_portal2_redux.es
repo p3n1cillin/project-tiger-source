@@ -144,6 +144,50 @@ def squad_gone(sq):
         return cw_19.gone(sq_mid_taken_anchor, "sq_mid_taken_anchor", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_back_anchor_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_taken_anchor_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_fallen_anchor_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_anchor_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_taken_anchor_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_taken_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_fallen_anchor_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_fallen_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid_taken_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid_taken02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid_taken_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -249,26 +293,26 @@ script carry_clock():
                 print("venus_portal_2_redux: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending():
             if idle_after([sq_back_anchor_ledge, sq_back_ledge, sq_back_taken_anchor_ledge, sq_back_taken_ledge, sq_back_fallen_anchor_ledge, sq_back_fallen_ledge, sq_back_anchor_bottom, sq_back_bottom, sq_back_taken_anchor_bottom, sq_back_taken_bottom, sq_back_fallen_anchor_bottom, sq_back_fallen_bottom, sq_mid_snipers, sq_mid_taken_snipers, sq_mid01, sq_mid02, sq_mid_anchor, sq_mid_taken01, sq_mid_taken02, sq_mid_taken_anchor], []) > 0:
-                cw_0.give_up("sq_back_anchor_ledge", sq_back_anchor_ledge, false)
+                cw_0.give_up("sq_back_anchor_ledge", sq_back_anchor_ledge, true)
                 cw_1.give_up("sq_back_ledge", sq_back_ledge, false)
-                cw_2.give_up("sq_back_taken_anchor_ledge", sq_back_taken_anchor_ledge, false)
+                cw_2.give_up("sq_back_taken_anchor_ledge", sq_back_taken_anchor_ledge, true)
                 cw_3.give_up("sq_back_taken_ledge", sq_back_taken_ledge, false)
-                cw_4.give_up("sq_back_fallen_anchor_ledge", sq_back_fallen_anchor_ledge, false)
+                cw_4.give_up("sq_back_fallen_anchor_ledge", sq_back_fallen_anchor_ledge, true)
                 cw_5.give_up("sq_back_fallen_ledge", sq_back_fallen_ledge, false)
-                cw_6.give_up("sq_back_anchor_bottom", sq_back_anchor_bottom, false)
-                cw_7.give_up("sq_back_bottom", sq_back_bottom, false)
-                cw_8.give_up("sq_back_taken_anchor_bottom", sq_back_taken_anchor_bottom, false)
-                cw_9.give_up("sq_back_taken_bottom", sq_back_taken_bottom, false)
-                cw_10.give_up("sq_back_fallen_anchor_bottom", sq_back_fallen_anchor_bottom, false)
-                cw_11.give_up("sq_back_fallen_bottom", sq_back_fallen_bottom, false)
-                cw_12.give_up("sq_mid_snipers", sq_mid_snipers, false)
-                cw_13.give_up("sq_mid_taken_snipers", sq_mid_taken_snipers, false)
+                cw_6.give_up("sq_back_anchor_bottom", sq_back_anchor_bottom, true)
+                cw_7.give_up("sq_back_bottom", sq_back_bottom, true)
+                cw_8.give_up("sq_back_taken_anchor_bottom", sq_back_taken_anchor_bottom, true)
+                cw_9.give_up("sq_back_taken_bottom", sq_back_taken_bottom, true)
+                cw_10.give_up("sq_back_fallen_anchor_bottom", sq_back_fallen_anchor_bottom, true)
+                cw_11.give_up("sq_back_fallen_bottom", sq_back_fallen_bottom, true)
+                cw_12.give_up("sq_mid_snipers", sq_mid_snipers, true)
+                cw_13.give_up("sq_mid_taken_snipers", sq_mid_taken_snipers, true)
                 cw_14.give_up("sq_mid01", sq_mid01, false)
-                cw_15.give_up("sq_mid02", sq_mid02, false)
-                cw_16.give_up("sq_mid_anchor", sq_mid_anchor, false)
+                cw_15.give_up("sq_mid02", sq_mid02, true)
+                cw_16.give_up("sq_mid_anchor", sq_mid_anchor, true)
                 cw_17.give_up("sq_mid_taken01", sq_mid_taken01, false)
-                cw_18.give_up("sq_mid_taken02", sq_mid_taken02, false)
-                cw_19.give_up("sq_mid_taken_anchor", sq_mid_taken_anchor, false)
+                cw_18.give_up("sq_mid_taken02", sq_mid_taken02, true)
+                cw_19.give_up("sq_mid_taken_anchor", sq_mid_taken_anchor, true)
 
 def place_group(squads):
     for sq in squads:

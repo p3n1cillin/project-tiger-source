@@ -217,19 +217,59 @@ script carry_clock():
                 cw_8.give_up("sq_floor1_fallen07", sq_floor1_fallen07, false)
                 cw_9.give_up("sq_floor1_fallen08", sq_floor1_fallen08, false)
                 cw_10.give_up("sq_floor1_fallen08a", sq_floor1_fallen08a, false)
-                cw_11.give_up("sq_floor2_fallen01", sq_floor2_fallen01, false)
-                cw_12.give_up("sq_floor2_fallen02", sq_floor2_fallen02, false)
-                cw_13.give_up("sq_floor2_fallen03", sq_floor2_fallen03, false)
-                cw_14.give_up("sq_floor2_fallen04", sq_floor2_fallen04, false)
-                cw_15.give_up("sq_floor2_fallen05", sq_floor2_fallen05, false)
-                cw_16.give_up("sq_objective01", sq_objective01, false)
-                cw_17.give_up("sq_objective02", sq_objective02, false)
-                cw_18.give_up("sq_objective03", sq_objective03, false)
-                cw_19.give_up("sq_objective04", sq_objective04, false)
-                cw_20.give_up("sq_objective05", sq_objective05, false)
-                cw_21.give_up("sq_objective06", sq_objective06, false)
-                cw_22.give_up("sq_objective07", sq_objective07, false)
-                cw_23.give_up("sq_objective08", sq_objective08, false)
+                cw_11.give_up("sq_floor2_fallen01", sq_floor2_fallen01, true)
+                cw_12.give_up("sq_floor2_fallen02", sq_floor2_fallen02, true)
+                cw_13.give_up("sq_floor2_fallen03", sq_floor2_fallen03, true)
+                cw_14.give_up("sq_floor2_fallen04", sq_floor2_fallen04, true)
+                cw_15.give_up("sq_floor2_fallen05", sq_floor2_fallen05, true)
+                cw_16.give_up("sq_objective01", sq_objective01, true)
+                cw_17.give_up("sq_objective02", sq_objective02, true)
+                cw_18.give_up("sq_objective03", sq_objective03, true)
+                cw_19.give_up("sq_objective04", sq_objective04, true)
+                cw_20.give_up("sq_objective05", sq_objective05, true)
+                cw_21.give_up("sq_objective06", sq_objective06, true)
+                cw_22.give_up("sq_objective07", sq_objective07, true)
+                cw_23.give_up("sq_objective08", sq_objective08, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_floor2_fallen01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_floor2_fallen02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_floor2_fallen03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_floor2_fallen04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_floor2_fallen05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective06:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective07:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_objective08:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

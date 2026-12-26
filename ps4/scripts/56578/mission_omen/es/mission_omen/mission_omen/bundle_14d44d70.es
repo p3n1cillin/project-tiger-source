@@ -106,10 +106,34 @@ script carry_clock():
                 print("mission_omen: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
             if idle_after([_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top, _sq_hive_range_vs_rocksteady_c, _sq_echo], []) > 0:
-                cw_0.give_up("_sq_hive_portal_thrall_bot", _sq_hive_portal_thrall_bot, false)
-                cw_1.give_up("_sq_hive_portal_thrall_mid", _sq_hive_portal_thrall_mid, false)
-                cw_2.give_up("_sq_hive_portal_thrall_top", _sq_hive_portal_thrall_top, false)
-                cw_3.give_up("_sq_hive_range_vs_rocksteady_c", _sq_hive_range_vs_rocksteady_c, false)
+                cw_0.give_up("_sq_hive_portal_thrall_bot", _sq_hive_portal_thrall_bot, true)
+                cw_1.give_up("_sq_hive_portal_thrall_mid", _sq_hive_portal_thrall_mid, true)
+                cw_2.give_up("_sq_hive_portal_thrall_top", _sq_hive_portal_thrall_top, true)
+                cw_3.give_up("_sq_hive_range_vs_rocksteady_c", _sq_hive_range_vs_rocksteady_c, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == _sq_hive_portal_thrall_bot:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_hive_portal_thrall_mid:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_hive_portal_thrall_top:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_hive_range_vs_rocksteady_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_echo:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

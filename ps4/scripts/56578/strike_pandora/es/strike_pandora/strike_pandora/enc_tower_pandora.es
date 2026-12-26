@@ -359,46 +359,126 @@ script carry_clock():
                 print("strike_pandora: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending():
             if idle_after([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2, sq_balcony1, sq_balcony2, sq_thrall1, sq_left, sq_right, sq_left_wizard, sq_right_wizard, sq_left_surge_wizard01, sq_left_surge_wizard02, sq_right_surge_wizard01, sq_right_surge_wizard02, sq_blight_left, sq_blight_right, sq_blight_left2, sq_blight_right2, sq_terrace_left, sq_terrace_right, sq_terrace_anchor, sq_lurkturret_left, sq_suppressturret_left, sq_lurkturret_right, sq_surpressturret_right, sq_suppress_left, sq_suppress_right, sq_door_guardian, sq_door_enforcer, sq_door_bouncer, sq_door_shadow, sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret, sq_sweeper1], []) > 0:
-                cw_0.give_up("sq_right_shrieker", sq_right_shrieker, false)
-                cw_1.give_up("sq_left_shrieker", sq_left_shrieker, false)
-                cw_2.give_up("sq_initial_fodder", sq_initial_fodder, false)
-                cw_3.give_up("sq_sentinel1", sq_sentinel1, false)
+                cw_0.give_up("sq_right_shrieker", sq_right_shrieker, true)
+                cw_1.give_up("sq_left_shrieker", sq_left_shrieker, true)
+                cw_2.give_up("sq_initial_fodder", sq_initial_fodder, true)
+                cw_3.give_up("sq_sentinel1", sq_sentinel1, true)
                 cw_4.give_up("sq_sentinel2", sq_sentinel2, false)
-                cw_5.give_up("sq_balcony1", sq_balcony1, false)
-                cw_6.give_up("sq_balcony2", sq_balcony2, false)
-                cw_7.give_up("sq_thrall1", sq_thrall1, false)
+                cw_5.give_up("sq_balcony1", sq_balcony1, true)
+                cw_6.give_up("sq_balcony2", sq_balcony2, true)
+                cw_7.give_up("sq_thrall1", sq_thrall1, true)
                 cw_13.give_up("sq_left", sq_left, false)
                 cw_14.give_up("sq_right", sq_right, false)
                 cw_15.give_up("sq_left_wizard", sq_left_wizard, false)
                 cw_16.give_up("sq_right_wizard", sq_right_wizard, false)
-                cw_17.give_up("sq_left_surge_wizard01", sq_left_surge_wizard01, false)
-                cw_18.give_up("sq_left_surge_wizard02", sq_left_surge_wizard02, false)
-                cw_19.give_up("sq_right_surge_wizard01", sq_right_surge_wizard01, false)
-                cw_20.give_up("sq_right_surge_wizard02", sq_right_surge_wizard02, false)
-                cw_21.give_up("sq_blight_left", sq_blight_left, false)
-                cw_22.give_up("sq_blight_right", sq_blight_right, false)
-                cw_23.give_up("sq_blight_left2", sq_blight_left2, false)
-                cw_24.give_up("sq_blight_right2", sq_blight_right2, false)
-                cw_25.give_up("sq_terrace_left", sq_terrace_left, false)
-                cw_26.give_up("sq_terrace_right", sq_terrace_right, false)
-                cw_27.give_up("sq_terrace_anchor", sq_terrace_anchor, false)
-                cw_28.give_up("sq_lurkturret_left", sq_lurkturret_left, false)
-                cw_29.give_up("sq_suppressturret_left", sq_suppressturret_left, false)
-                cw_30.give_up("sq_lurkturret_right", sq_lurkturret_right, false)
-                cw_31.give_up("sq_surpressturret_right", sq_surpressturret_right, false)
+                cw_17.give_up("sq_left_surge_wizard01", sq_left_surge_wizard01, true)
+                cw_18.give_up("sq_left_surge_wizard02", sq_left_surge_wizard02, true)
+                cw_19.give_up("sq_right_surge_wizard01", sq_right_surge_wizard01, true)
+                cw_20.give_up("sq_right_surge_wizard02", sq_right_surge_wizard02, true)
+                cw_21.give_up("sq_blight_left", sq_blight_left, true)
+                cw_22.give_up("sq_blight_right", sq_blight_right, true)
+                cw_23.give_up("sq_blight_left2", sq_blight_left2, true)
+                cw_24.give_up("sq_blight_right2", sq_blight_right2, true)
+                cw_25.give_up("sq_terrace_left", sq_terrace_left, true)
+                cw_26.give_up("sq_terrace_right", sq_terrace_right, true)
+                cw_27.give_up("sq_terrace_anchor", sq_terrace_anchor, true)
+                cw_28.give_up("sq_lurkturret_left", sq_lurkturret_left, true)
+                cw_29.give_up("sq_suppressturret_left", sq_suppressturret_left, true)
+                cw_30.give_up("sq_lurkturret_right", sq_lurkturret_right, true)
+                cw_31.give_up("sq_surpressturret_right", sq_surpressturret_right, true)
                 cw_32.give_up("sq_suppress_left", sq_suppress_left, false)
                 cw_33.give_up("sq_suppress_right", sq_suppress_right, false)
-                cw_34.give_up("sq_door_guardian", sq_door_guardian, false)
-                cw_35.give_up("sq_door_enforcer", sq_door_enforcer, false)
-                cw_36.give_up("sq_door_bouncer", sq_door_bouncer, false)
-                cw_37.give_up("sq_door_shadow", sq_door_shadow, false)
-                cw_38.give_up("sq_stormers_weak", sq_stormers_weak, false)
-                cw_39.give_up("sq_stormers_strong", sq_stormers_strong, false)
-                cw_40.give_up("sq_after_door_fodder", sq_after_door_fodder, false)
+                cw_34.give_up("sq_door_guardian", sq_door_guardian, true)
+                cw_35.give_up("sq_door_enforcer", sq_door_enforcer, true)
+                cw_36.give_up("sq_door_bouncer", sq_door_bouncer, true)
+                cw_37.give_up("sq_door_shadow", sq_door_shadow, true)
+                cw_38.give_up("sq_stormers_weak", sq_stormers_weak, true)
+                cw_39.give_up("sq_stormers_strong", sq_stormers_strong, true)
+                cw_40.give_up("sq_after_door_fodder", sq_after_door_fodder, true)
                 cw_41.give_up("sq_after_door_enforcer", sq_after_door_enforcer, false)
-                cw_42.give_up("sq_after_door_anchor", sq_after_door_anchor, false)
-                cw_43.give_up("sq_after_door_turret", sq_after_door_turret, false)
-                cw_44.give_up("sq_sweeper1", sq_sweeper1, false)
+                cw_42.give_up("sq_after_door_anchor", sq_after_door_anchor, true)
+                cw_43.give_up("sq_after_door_turret", sq_after_door_turret, true)
+                cw_44.give_up("sq_sweeper1", sq_sweeper1, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_right_shrieker:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_shrieker:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_fodder:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sentinel1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_balcony1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_balcony2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_thrall1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_thrall2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_surge_wizard01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_left_surge_wizard02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_surge_wizard01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_right_surge_wizard02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_blight_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_blight_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_blight_left2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_blight_right2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_terrace_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_terrace_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_terrace_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_lurkturret_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_suppressturret_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_lurkturret_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_surpressturret_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_door_guardian:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_door_enforcer:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_door_bouncer:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_door_shadow:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stormers_weak:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stormers_strong:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_after_door_fodder:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_after_door_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_after_door_turret:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sweeper1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

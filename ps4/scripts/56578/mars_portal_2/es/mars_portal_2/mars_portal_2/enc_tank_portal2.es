@@ -132,6 +132,26 @@ def squad_gone(sq):
         return cw_17.gone(sq_staging_support3, "sq_staging_support3", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_repair_ultra_reinf_support3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_repair_ultra_reinf_support3a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_staging_anchor1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -238,10 +258,10 @@ script carry_clock():
                 cw_8.give_up("sq_repair_ultra_reinf_support1a", sq_repair_ultra_reinf_support1a, false)
                 cw_9.give_up("sq_repair_ultra_reinf_support2", sq_repair_ultra_reinf_support2, false)
                 cw_10.give_up("sq_repair_ultra_reinf_support2a", sq_repair_ultra_reinf_support2a, false)
-                cw_11.give_up("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3, false)
-                cw_12.give_up("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a, false)
+                cw_11.give_up("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3, true)
+                cw_12.give_up("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a, true)
                 cw_13.give_up("sq_repair_ultra_reinf_ammo", sq_repair_ultra_reinf_ammo, false)
-                cw_14.give_up("sq_staging_anchor1", sq_staging_anchor1, false)
+                cw_14.give_up("sq_staging_anchor1", sq_staging_anchor1, true)
                 cw_15.give_up("sq_staging_support1", sq_staging_support1, false)
                 cw_16.give_up("sq_staging_support2", sq_staging_support2, false)
                 cw_17.give_up("sq_staging_support3", sq_staging_support3, false)

@@ -89,6 +89,26 @@ def squad_gone(sq):
         return cw_10.gone(sq_gate03_miniboss_helpers, "sq_gate03_miniboss_helpers", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_foyer_cabal05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate03_miniboss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate03_miniboss_helpers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -171,12 +191,12 @@ script carry_clock():
                 cw_1.give_up("sq_foyer_psion02", sq_foyer_psion02, false)
                 cw_2.give_up("sq_foyer_cabal03", sq_foyer_cabal03, false)
                 cw_3.give_up("sq_foyer_cabal04", sq_foyer_cabal04, false)
-                cw_4.give_up("sq_foyer_cabal05", sq_foyer_cabal05, false)
+                cw_4.give_up("sq_foyer_cabal05", sq_foyer_cabal05, true)
                 cw_5.give_up("sq_gate03_cabal01", sq_gate03_cabal01, false)
                 cw_6.give_up("sq_gate03_cabal02", sq_gate03_cabal02, false)
                 cw_7.give_up("sq_gate03_psion03", sq_gate03_psion03, false)
                 cw_8.give_up("sq_gate03_psion04", sq_gate03_psion04, false)
-                cw_10.give_up("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers, false)
+                cw_10.give_up("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers, true)
 
 def place_group(squads):
     for sq in squads:

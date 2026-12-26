@@ -145,11 +145,35 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
             if idle_after([taken_mid_squad01, taken_mid_squad02, sniper_mid_lower_squad, sniper_mid_upper_squad, anchor_mid_squad, fallen_mid_squad, boss_squad], []) > 0:
                 cw_0.give_up("taken_mid_squad01", taken_mid_squad01, false)
-                cw_1.give_up("taken_mid_squad02", taken_mid_squad02, false)
-                cw_2.give_up("sniper_mid_lower_squad", sniper_mid_lower_squad, false)
-                cw_3.give_up("sniper_mid_upper_squad", sniper_mid_upper_squad, false)
+                cw_1.give_up("taken_mid_squad02", taken_mid_squad02, true)
+                cw_2.give_up("sniper_mid_lower_squad", sniper_mid_lower_squad, true)
+                cw_3.give_up("sniper_mid_upper_squad", sniper_mid_upper_squad, true)
                 cw_4.give_up("anchor_mid_squad", anchor_mid_squad, false)
-                cw_5.give_up("fallen_mid_squad", fallen_mid_squad, false)
+                cw_5.give_up("fallen_mid_squad", fallen_mid_squad, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == taken_mid_squad02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sniper_mid_lower_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sniper_mid_upper_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == fallen_mid_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == boss_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

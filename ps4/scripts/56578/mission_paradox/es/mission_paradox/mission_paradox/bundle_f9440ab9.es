@@ -164,22 +164,62 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending():
             if idle_after([sniper_squad, wave_1_forward_squads[0], wave_1_forward_squads[1], wave_1_rear_squads[0], wave_1_rear_squads[1], wave_2_forward_assault_squad, wave_2_forward_sniper_squad, wave_2_rear_squads[0], wave_2_rear_squads[1], wave_3_forward_squads[0], wave_3_forward_squads[1], wave_3_rear_squads[0], wave_3_rear_squads[1], wave_4_hobgoblin_squads[0], wave_4_hobgoblin_squads[1], wave_4_minotaur_squads[0], wave_4_minotaur_squads[1], boss_squad], []) > 0:
                 cw_0.give_up("sniper_squad", sniper_squad, false)
-                cw_1.give_up("wave_1_forward_squads[0]", wave_1_forward_squads[0], false)
-                cw_2.give_up("wave_1_forward_squads[1]", wave_1_forward_squads[1], false)
-                cw_3.give_up("wave_1_rear_squads[0]", wave_1_rear_squads[0], false)
-                cw_4.give_up("wave_1_rear_squads[1]", wave_1_rear_squads[1], false)
+                cw_1.give_up("wave_1_forward_squads[0]", wave_1_forward_squads[0], true)
+                cw_2.give_up("wave_1_forward_squads[1]", wave_1_forward_squads[1], true)
+                cw_3.give_up("wave_1_rear_squads[0]", wave_1_rear_squads[0], true)
+                cw_4.give_up("wave_1_rear_squads[1]", wave_1_rear_squads[1], true)
                 cw_5.give_up("wave_2_forward_assault_squad", wave_2_forward_assault_squad, false)
-                cw_6.give_up("wave_2_forward_sniper_squad", wave_2_forward_sniper_squad, false)
-                cw_7.give_up("wave_2_rear_squads[0]", wave_2_rear_squads[0], false)
-                cw_8.give_up("wave_2_rear_squads[1]", wave_2_rear_squads[1], false)
+                cw_6.give_up("wave_2_forward_sniper_squad", wave_2_forward_sniper_squad, true)
+                cw_7.give_up("wave_2_rear_squads[0]", wave_2_rear_squads[0], true)
+                cw_8.give_up("wave_2_rear_squads[1]", wave_2_rear_squads[1], true)
                 cw_9.give_up("wave_3_forward_squads[0]", wave_3_forward_squads[0], false)
-                cw_10.give_up("wave_3_forward_squads[1]", wave_3_forward_squads[1], false)
-                cw_11.give_up("wave_3_rear_squads[0]", wave_3_rear_squads[0], false)
-                cw_12.give_up("wave_3_rear_squads[1]", wave_3_rear_squads[1], false)
-                cw_13.give_up("wave_4_hobgoblin_squads[0]", wave_4_hobgoblin_squads[0], false)
-                cw_14.give_up("wave_4_hobgoblin_squads[1]", wave_4_hobgoblin_squads[1], false)
+                cw_10.give_up("wave_3_forward_squads[1]", wave_3_forward_squads[1], true)
+                cw_11.give_up("wave_3_rear_squads[0]", wave_3_rear_squads[0], true)
+                cw_12.give_up("wave_3_rear_squads[1]", wave_3_rear_squads[1], true)
+                cw_13.give_up("wave_4_hobgoblin_squads[0]", wave_4_hobgoblin_squads[0], true)
+                cw_14.give_up("wave_4_hobgoblin_squads[1]", wave_4_hobgoblin_squads[1], true)
                 cw_15.give_up("wave_4_minotaur_squads[0]", wave_4_minotaur_squads[0], false)
                 cw_16.give_up("wave_4_minotaur_squads[1]", wave_4_minotaur_squads[1], false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == wave_1_forward_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_1_forward_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_1_rear_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_1_rear_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_2_forward_sniper_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_2_rear_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_2_rear_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_3_forward_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_3_rear_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_3_rear_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_4_hobgoblin_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == wave_4_hobgoblin_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == boss_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

@@ -205,28 +205,68 @@ script carry_clock():
                 print("strike_oath: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending():
             if idle_after([sq_oath_outside, sq_oath_outside_1, sq_oath_outside_2, sq_oath_outside_3, sq_oath_outside_4, sq_oath_outside_5, sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2, sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee, sq_oath_inright, sq_oath_inright_1, sq_oath_inright_2, sq_oath_inright_sniper, sq_oath_inright_sniper_1, sq_oath_midadds, sq_oath_midadds_1, sq_oath_midadds_2], []) > 0:
-                cw_0.give_up("sq_oath_outside", sq_oath_outside, false)
+                cw_0.give_up("sq_oath_outside", sq_oath_outside, true)
                 cw_1.give_up("sq_oath_outside_1", sq_oath_outside_1, false)
-                cw_2.give_up("sq_oath_outside_2", sq_oath_outside_2, false)
+                cw_2.give_up("sq_oath_outside_2", sq_oath_outside_2, true)
                 cw_3.give_up("sq_oath_outside_3", sq_oath_outside_3, false)
-                cw_4.give_up("sq_oath_outside_4", sq_oath_outside_4, false)
-                cw_5.give_up("sq_oath_outside_5", sq_oath_outside_5, false)
-                cw_6.give_up("sq_oath_inside", sq_oath_inside, false)
-                cw_7.give_up("sq_oath_inside_1", sq_oath_inside_1, false)
-                cw_8.give_up("sq_oath_inside_2", sq_oath_inside_2, false)
+                cw_4.give_up("sq_oath_outside_4", sq_oath_outside_4, true)
+                cw_5.give_up("sq_oath_outside_5", sq_oath_outside_5, true)
+                cw_6.give_up("sq_oath_inside", sq_oath_inside, true)
+                cw_7.give_up("sq_oath_inside_1", sq_oath_inside_1, true)
+                cw_8.give_up("sq_oath_inside_2", sq_oath_inside_2, true)
                 cw_9.give_up("sq_oath_inleft", sq_oath_inleft, false)
-                cw_10.give_up("sq_oath_inleft_1", sq_oath_inleft_1, false)
+                cw_10.give_up("sq_oath_inleft_1", sq_oath_inleft_1, true)
                 cw_11.give_up("sq_oath_inleft_2", sq_oath_inleft_2, false)
-                cw_12.give_up("sq_oath_inleft_3", sq_oath_inleft_3, false)
-                cw_13.give_up("sq_oath_inleft_melee", sq_oath_inleft_melee, false)
+                cw_12.give_up("sq_oath_inleft_3", sq_oath_inleft_3, true)
+                cw_13.give_up("sq_oath_inleft_melee", sq_oath_inleft_melee, true)
                 cw_14.give_up("sq_oath_inright", sq_oath_inright, false)
                 cw_15.give_up("sq_oath_inright_1", sq_oath_inright_1, false)
                 cw_16.give_up("sq_oath_inright_2", sq_oath_inright_2, false)
-                cw_17.give_up("sq_oath_inright_sniper", sq_oath_inright_sniper, false)
-                cw_18.give_up("sq_oath_inright_sniper_1", sq_oath_inright_sniper_1, false)
-                cw_19.give_up("sq_oath_midadds", sq_oath_midadds, false)
+                cw_17.give_up("sq_oath_inright_sniper", sq_oath_inright_sniper, true)
+                cw_18.give_up("sq_oath_inright_sniper_1", sq_oath_inright_sniper_1, true)
+                cw_19.give_up("sq_oath_midadds", sq_oath_midadds, true)
                 cw_20.give_up("sq_oath_midadds_1", sq_oath_midadds_1, false)
                 cw_21.give_up("sq_oath_midadds_2", sq_oath_midadds_2, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_oath_outside:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_outside_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_outside_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_outside_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inside:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inside_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inside_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inleft_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inleft_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inleft_melee:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inright_sniper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_inright_sniper_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_midadds:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

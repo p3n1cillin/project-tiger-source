@@ -136,12 +136,30 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending():
             if idle_after([sq_interior_back, sq_interior_melee, sq_interior_front, sq_drop_initial, sq_drop_a, sq_drop_c, sq_drop_d], []) > 0:
                 cw_0.give_up("sq_interior_back", sq_interior_back, false)
-                cw_1.give_up("sq_interior_melee", sq_interior_melee, false)
+                cw_1.give_up("sq_interior_melee", sq_interior_melee, true)
                 cw_2.give_up("sq_interior_front", sq_interior_front, false)
                 cw_3.give_up("sq_drop_initial", sq_drop_initial, false)
                 cw_4.give_up("sq_drop_a", sq_drop_a, false)
-                cw_5.give_up("sq_drop_c", sq_drop_c, false)
+                cw_5.give_up("sq_drop_c", sq_drop_c, true)
                 cw_6.give_up("sq_drop_d", sq_drop_d, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_interior_melee:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_drop_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

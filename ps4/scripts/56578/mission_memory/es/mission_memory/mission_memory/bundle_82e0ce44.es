@@ -70,11 +70,35 @@ script carry_clock():
                 print("mission_memory: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([sq_locker_room, sq_overwatch, sq_computer_room, sq_transition, sq_scan], []) > 0:
-                cw_0.give_up("sq_locker_room", sq_locker_room, false)
-                cw_1.give_up("sq_overwatch", sq_overwatch, false)
-                cw_2.give_up("sq_computer_room", sq_computer_room, false)
-                cw_3.give_up("sq_transition", sq_transition, false)
-                cw_4.give_up("sq_scan", sq_scan, false)
+                cw_0.give_up("sq_locker_room", sq_locker_room, true)
+                cw_1.give_up("sq_overwatch", sq_overwatch, true)
+                cw_2.give_up("sq_computer_room", sq_computer_room, true)
+                cw_3.give_up("sq_transition", sq_transition, true)
+                cw_4.give_up("sq_scan", sq_scan, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_locker_room:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_overwatch:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_computer_room:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_transition:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_scan:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

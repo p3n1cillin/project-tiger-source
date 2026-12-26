@@ -207,6 +207,40 @@ def squad_gone(sq):
         return cw_29.gone(sq_tank_cabal_bossroom_defenders, "sq_tank_cabal_bossroom_defenders", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_staging_anchor1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_taken_upper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_taken_middle_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_repair_ultra_reinf_support3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_repair_ultra_reinf_support3a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_taken_middle_center_hold:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_taken_middle_center_hold_named:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_taken_bossroom_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_taken_bossroom_fodder:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_cabal_bossroom_defenders:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -345,12 +379,12 @@ script carry_clock():
                 cw_0.give_up("sq_repair_ultra_support1", sq_repair_ultra_support1, false)
                 cw_1.give_up("sq_repair_ultra_support1a", sq_repair_ultra_support1a, false)
                 cw_2.give_up("sq_repair_reinforce_support1", sq_repair_reinforce_support1, false)
-                cw_3.give_up("sq_staging_anchor1", sq_staging_anchor1, false)
+                cw_3.give_up("sq_staging_anchor1", sq_staging_anchor1, true)
                 cw_4.give_up("sq_staging_support1", sq_staging_support1, false)
                 cw_5.give_up("sq_staging_support2", sq_staging_support2, false)
                 cw_6.give_up("sq_staging_support3", sq_staging_support3, false)
-                cw_7.give_up("sq_tank_taken_upper", sq_tank_taken_upper, false)
-                cw_8.give_up("sq_tank_taken_middle_right", sq_tank_taken_middle_right, false)
+                cw_7.give_up("sq_tank_taken_upper", sq_tank_taken_upper, true)
+                cw_8.give_up("sq_tank_taken_middle_right", sq_tank_taken_middle_right, true)
                 cw_9.give_up("sq_tank_taken_middle_center", sq_tank_taken_middle_center, false)
                 cw_10.give_up("sq_tank_taken_middle_left", sq_tank_taken_middle_left, false)
                 cw_11.give_up("sq_tank_taken_middle_back", sq_tank_taken_middle_back, false)
@@ -363,8 +397,8 @@ script carry_clock():
                 cw_18.give_up("sq_repair_ultra_reinf_support1a", sq_repair_ultra_reinf_support1a, false)
                 cw_19.give_up("sq_repair_ultra_reinf_support2", sq_repair_ultra_reinf_support2, false)
                 cw_20.give_up("sq_repair_ultra_reinf_support2a", sq_repair_ultra_reinf_support2a, false)
-                cw_21.give_up("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3, false)
-                cw_22.give_up("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a, false)
+                cw_21.give_up("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3, true)
+                cw_22.give_up("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a, true)
                 cw_23.give_up("sq_repair_ultra_reinf_ammo", sq_repair_ultra_reinf_ammo, false)
                 cw_24.give_up("sq_tank_taken_middle_center_hold", sq_tank_taken_middle_center_hold, true)
                 cw_26.give_up("sq_tank_taken_exit", sq_tank_taken_exit, false)

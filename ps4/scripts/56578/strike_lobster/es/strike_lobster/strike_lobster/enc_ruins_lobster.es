@@ -212,13 +212,13 @@ script carry_clock():
                 print("strike_lobster: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending():
             if idle_after([sq_ruins_ledge01, sq_ruins_ledge02, sq_ruins_ledge03, sq_ruins_ledge04, warpstorm01, warpstorm02, warpstorm03, sq_strike01_4, sq_strike01_6, sq_strike01_8, sq_strike02_4, sq_strike02_6, sq_strike02_8, sq_strike03_4, sq_strike03_6, sq_strike03_8, sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06], []) > 0:
-                cw_0.give_up("sq_ruins_ledge01", sq_ruins_ledge01, false)
-                cw_1.give_up("sq_ruins_ledge02", sq_ruins_ledge02, false)
-                cw_2.give_up("sq_ruins_ledge03", sq_ruins_ledge03, false)
-                cw_3.give_up("sq_ruins_ledge04", sq_ruins_ledge04, false)
-                cw_4.give_up("warpstorm01", warpstorm01, false)
-                cw_5.give_up("warpstorm02", warpstorm02, false)
-                cw_6.give_up("warpstorm03", warpstorm03, false)
+                cw_0.give_up("sq_ruins_ledge01", sq_ruins_ledge01, true)
+                cw_1.give_up("sq_ruins_ledge02", sq_ruins_ledge02, true)
+                cw_2.give_up("sq_ruins_ledge03", sq_ruins_ledge03, true)
+                cw_3.give_up("sq_ruins_ledge04", sq_ruins_ledge04, true)
+                cw_4.give_up("warpstorm01", warpstorm01, true)
+                cw_5.give_up("warpstorm02", warpstorm02, true)
+                cw_6.give_up("warpstorm03", warpstorm03, true)
                 cw_7.give_up("sq_strike01_4", sq_strike01_4, false)
                 cw_8.give_up("sq_strike01_6", sq_strike01_6, false)
                 cw_9.give_up("sq_strike01_8", sq_strike01_8, false)
@@ -234,6 +234,48 @@ script carry_clock():
                 cw_20.give_up("sq_boss_guard04", sq_boss_guard04, true)
                 cw_21.give_up("sq_boss_guard05", sq_boss_guard05, true)
                 cw_22.give_up("sq_boss_guard06", sq_boss_guard06, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_ruins_ledge01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ruins_ledge02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ruins_ledge03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ruins_ledge04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == warpstorm01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == warpstorm02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == warpstorm03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard06:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

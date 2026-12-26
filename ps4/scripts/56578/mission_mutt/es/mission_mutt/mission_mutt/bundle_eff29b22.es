@@ -287,30 +287,30 @@ script carry_clock():
             if idle_after([hvac_dropdown_inf01_squad, hvac_midlevel_inf01_squad, hvac_midlevel_inf02_squad, hvac_defence_front01_squad, hvac_defence_front02_squad, hvac_defence_anchor01_squad, chamber_interior_mid01_squad, chamber_interior_upper01_squad, chamber_bridge_front01_squad, chamber_bridge_back01_squad, chamber_door_inf01_squad, chamber_door_anchor01_squad, tomb_iron_lord1_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad, tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad, tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad, tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad, escape_initial01_squad, escape_initial02_squad, escape_inf_squad[0], escape_inf_squad[1], escape_inf_squad[2], escape_inf_squad[3], escape_inf_squad[4]], []) > 0:
                 cw_0.give_up("hvac_dropdown_inf01_squad", hvac_dropdown_inf01_squad, false)
                 cw_1.give_up("hvac_midlevel_inf01_squad", hvac_midlevel_inf01_squad, false)
-                cw_2.give_up("hvac_midlevel_inf02_squad", hvac_midlevel_inf02_squad, false)
-                cw_3.give_up("hvac_defence_front01_squad", hvac_defence_front01_squad, false)
-                cw_4.give_up("hvac_defence_front02_squad", hvac_defence_front02_squad, false)
-                cw_5.give_up("hvac_defence_anchor01_squad", hvac_defence_anchor01_squad, false)
+                cw_2.give_up("hvac_midlevel_inf02_squad", hvac_midlevel_inf02_squad, true)
+                cw_3.give_up("hvac_defence_front01_squad", hvac_defence_front01_squad, true)
+                cw_4.give_up("hvac_defence_front02_squad", hvac_defence_front02_squad, true)
+                cw_5.give_up("hvac_defence_anchor01_squad", hvac_defence_anchor01_squad, true)
                 cw_6.give_up("chamber_interior_mid01_squad", chamber_interior_mid01_squad, false)
-                cw_7.give_up("chamber_interior_upper01_squad", chamber_interior_upper01_squad, false)
-                cw_8.give_up("chamber_bridge_front01_squad", chamber_bridge_front01_squad, false)
-                cw_9.give_up("chamber_bridge_back01_squad", chamber_bridge_back01_squad, false)
-                cw_10.give_up("chamber_door_inf01_squad", chamber_door_inf01_squad, false)
-                cw_11.give_up("chamber_door_anchor01_squad", chamber_door_anchor01_squad, false)
-                cw_12.give_up("tomb_iron_lord1_squad", tomb_iron_lord1_squad, false)
-                cw_13.give_up("tomb_iron_lord2_squad", tomb_iron_lord2_squad, false)
-                cw_14.give_up("tomb_iron_lord3_squad", tomb_iron_lord3_squad, false)
-                cw_15.give_up("tomb_wave1_infantry1_squad", tomb_wave1_infantry1_squad, false)
-                cw_16.give_up("tomb_wave1_infantry2_squad", tomb_wave1_infantry2_squad, false)
+                cw_7.give_up("chamber_interior_upper01_squad", chamber_interior_upper01_squad, true)
+                cw_8.give_up("chamber_bridge_front01_squad", chamber_bridge_front01_squad, true)
+                cw_9.give_up("chamber_bridge_back01_squad", chamber_bridge_back01_squad, true)
+                cw_10.give_up("chamber_door_inf01_squad", chamber_door_inf01_squad, true)
+                cw_11.give_up("chamber_door_anchor01_squad", chamber_door_anchor01_squad, true)
+                cw_12.give_up("tomb_iron_lord1_squad", tomb_iron_lord1_squad, true)
+                cw_13.give_up("tomb_iron_lord2_squad", tomb_iron_lord2_squad, true)
+                cw_14.give_up("tomb_iron_lord3_squad", tomb_iron_lord3_squad, true)
+                cw_15.give_up("tomb_wave1_infantry1_squad", tomb_wave1_infantry1_squad, true)
+                cw_16.give_up("tomb_wave1_infantry2_squad", tomb_wave1_infantry2_squad, true)
                 cw_17.give_up("tomb_wave1_infantry3_squad", tomb_wave1_infantry3_squad, false)
-                cw_18.give_up("tomb_wave2_infantry1_squad", tomb_wave2_infantry1_squad, false)
-                cw_19.give_up("tomb_wave2_infantry2_squad", tomb_wave2_infantry2_squad, false)
-                cw_20.give_up("tomb_wave2_infantry3_squad", tomb_wave2_infantry3_squad, false)
-                cw_21.give_up("tomb_wave3_infantry1_squad", tomb_wave3_infantry1_squad, false)
-                cw_22.give_up("tomb_wave3_infantry2_squad", tomb_wave3_infantry2_squad, false)
-                cw_23.give_up("tomb_wave3_infantry3_squad", tomb_wave3_infantry3_squad, false)
-                cw_24.give_up("tomb_wave3_infantry4_squad", tomb_wave3_infantry4_squad, false)
-                cw_25.give_up("tomb_wave3_infantry5_squad", tomb_wave3_infantry5_squad, false)
+                cw_18.give_up("tomb_wave2_infantry1_squad", tomb_wave2_infantry1_squad, true)
+                cw_19.give_up("tomb_wave2_infantry2_squad", tomb_wave2_infantry2_squad, true)
+                cw_20.give_up("tomb_wave2_infantry3_squad", tomb_wave2_infantry3_squad, true)
+                cw_21.give_up("tomb_wave3_infantry1_squad", tomb_wave3_infantry1_squad, true)
+                cw_22.give_up("tomb_wave3_infantry2_squad", tomb_wave3_infantry2_squad, true)
+                cw_23.give_up("tomb_wave3_infantry3_squad", tomb_wave3_infantry3_squad, true)
+                cw_24.give_up("tomb_wave3_infantry4_squad", tomb_wave3_infantry4_squad, true)
+                cw_25.give_up("tomb_wave3_infantry5_squad", tomb_wave3_infantry5_squad, true)
                 cw_26.give_up("escape_initial01_squad", escape_initial01_squad, false)
                 cw_27.give_up("escape_initial02_squad", escape_initial02_squad, true)
                 cw_28.give_up("escape_inf_squad[0]", escape_inf_squad[0], false)
@@ -318,6 +318,72 @@ script carry_clock():
                 cw_30.give_up("escape_inf_squad[2]", escape_inf_squad[2], false)
                 cw_31.give_up("escape_inf_squad[3]", escape_inf_squad[3], true)
                 cw_32.give_up("escape_inf_squad[4]", escape_inf_squad[4], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == hvac_midlevel_inf02_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hvac_defence_front01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hvac_defence_front02_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hvac_defence_anchor01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chamber_interior_upper01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chamber_bridge_front01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chamber_bridge_back01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chamber_door_inf01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chamber_door_anchor01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_iron_lord1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_iron_lord2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_iron_lord3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave1_infantry1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave1_infantry2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave2_infantry1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave2_infantry2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave2_infantry3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave3_infantry1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave3_infantry2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave3_infantry3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave3_infantry4_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == tomb_wave3_infantry5_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == escape_initial02_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == escape_inf_squad[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == escape_inf_squad[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == escape_inf_squad[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

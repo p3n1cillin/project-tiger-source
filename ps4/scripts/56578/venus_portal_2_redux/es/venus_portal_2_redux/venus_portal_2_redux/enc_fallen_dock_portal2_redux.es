@@ -307,6 +307,98 @@ def squad_gone(sq):
         return cw_47.gone(sq_tier2_hydra, "sq_tier2_hydra", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_vex_top:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_vex_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_taken_top:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_taken_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_minotaur:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_goblins01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_goblins02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_taken_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_taken_fodder01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_taken_fodder02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_taken_tier2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_fallen_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_fallen_fodder01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_fallen_fodder02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_fallen_tier2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_goblins01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_goblins02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_hobgoblins:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_taken_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_taken_fodder01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_taken_fodder02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_taken_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_fallen_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_hydra:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_harpies01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_harpies02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_taken_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_taken_fodder01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_taken_fodder02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_taken_tier2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_taken_turret01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_taken_turret02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_fallen_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_fallen_fodder01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_fallen_fodder02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_fallen_tier2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tier2_hobgoblins:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tier2_hydra:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -491,47 +583,47 @@ script carry_clock():
                 cw_1.give_up("sq_fallen02", sq_fallen02, false)
                 cw_2.give_up("sq_vex01", sq_vex01, false)
                 cw_3.give_up("sq_vex02", sq_vex02, false)
-                cw_4.give_up("sq_vex_top", sq_vex_top, false)
-                cw_5.give_up("sq_vex_snipers", sq_vex_snipers, false)
+                cw_4.give_up("sq_vex_top", sq_vex_top, true)
+                cw_5.give_up("sq_vex_snipers", sq_vex_snipers, true)
                 cw_6.give_up("sq_taken01", sq_taken01, false)
                 cw_7.give_up("sq_taken02", sq_taken02, false)
-                cw_8.give_up("sq_taken_top", sq_taken_top, false)
-                cw_9.give_up("sq_taken_snipers", sq_taken_snipers, false)
-                cw_10.give_up("sq_wave01_minotaur", sq_wave01_minotaur, false)
-                cw_11.give_up("sq_wave01_goblins01", sq_wave01_goblins01, false)
-                cw_12.give_up("sq_wave01_goblins02", sq_wave01_goblins02, false)
-                cw_13.give_up("sq_wave01_taken_anchor", sq_wave01_taken_anchor, false)
-                cw_14.give_up("sq_wave01_taken_fodder01", sq_wave01_taken_fodder01, false)
-                cw_15.give_up("sq_wave01_taken_fodder02", sq_wave01_taken_fodder02, false)
-                cw_16.give_up("sq_wave01_taken_tier2", sq_wave01_taken_tier2, false)
-                cw_17.give_up("sq_wave01_fallen_anchor", sq_wave01_fallen_anchor, false)
-                cw_18.give_up("sq_wave01_fallen_fodder01", sq_wave01_fallen_fodder01, false)
-                cw_19.give_up("sq_wave01_fallen_fodder02", sq_wave01_fallen_fodder02, false)
-                cw_20.give_up("sq_wave01_fallen_tier2", sq_wave01_fallen_tier2, false)
-                cw_21.give_up("sq_wave02_goblins01", sq_wave02_goblins01, false)
-                cw_22.give_up("sq_wave02_goblins02", sq_wave02_goblins02, false)
-                cw_23.give_up("sq_wave02_hobgoblins", sq_wave02_hobgoblins, false)
-                cw_24.give_up("sq_wave02_snipers", sq_wave02_snipers, false)
-                cw_25.give_up("sq_wave02_taken_anchor", sq_wave02_taken_anchor, false)
-                cw_26.give_up("sq_wave02_taken_fodder01", sq_wave02_taken_fodder01, false)
-                cw_27.give_up("sq_wave02_taken_fodder02", sq_wave02_taken_fodder02, false)
-                cw_28.give_up("sq_wave02_taken_snipers", sq_wave02_taken_snipers, false)
-                cw_32.give_up("sq_wave02_fallen_snipers", sq_wave02_fallen_snipers, false)
-                cw_33.give_up("sq_wave03_hydra", sq_wave03_hydra, false)
-                cw_34.give_up("sq_wave03_harpies01", sq_wave03_harpies01, false)
-                cw_35.give_up("sq_wave03_harpies02", sq_wave03_harpies02, false)
-                cw_36.give_up("sq_wave03_taken_anchor", sq_wave03_taken_anchor, false)
-                cw_37.give_up("sq_wave03_taken_fodder01", sq_wave03_taken_fodder01, false)
-                cw_38.give_up("sq_wave03_taken_fodder02", sq_wave03_taken_fodder02, false)
-                cw_39.give_up("sq_wave03_taken_tier2", sq_wave03_taken_tier2, false)
-                cw_40.give_up("sq_wave03_taken_turret01", sq_wave03_taken_turret01, false)
-                cw_41.give_up("sq_wave03_taken_turret02", sq_wave03_taken_turret02, false)
-                cw_42.give_up("sq_wave03_fallen_anchor", sq_wave03_fallen_anchor, false)
-                cw_43.give_up("sq_wave03_fallen_fodder01", sq_wave03_fallen_fodder01, false)
-                cw_44.give_up("sq_wave03_fallen_fodder02", sq_wave03_fallen_fodder02, false)
-                cw_45.give_up("sq_wave03_fallen_tier2", sq_wave03_fallen_tier2, false)
-                cw_46.give_up("sq_tier2_hobgoblins", sq_tier2_hobgoblins, false)
-                cw_47.give_up("sq_tier2_hydra", sq_tier2_hydra, false)
+                cw_8.give_up("sq_taken_top", sq_taken_top, true)
+                cw_9.give_up("sq_taken_snipers", sq_taken_snipers, true)
+                cw_10.give_up("sq_wave01_minotaur", sq_wave01_minotaur, true)
+                cw_11.give_up("sq_wave01_goblins01", sq_wave01_goblins01, true)
+                cw_12.give_up("sq_wave01_goblins02", sq_wave01_goblins02, true)
+                cw_13.give_up("sq_wave01_taken_anchor", sq_wave01_taken_anchor, true)
+                cw_14.give_up("sq_wave01_taken_fodder01", sq_wave01_taken_fodder01, true)
+                cw_15.give_up("sq_wave01_taken_fodder02", sq_wave01_taken_fodder02, true)
+                cw_16.give_up("sq_wave01_taken_tier2", sq_wave01_taken_tier2, true)
+                cw_17.give_up("sq_wave01_fallen_anchor", sq_wave01_fallen_anchor, true)
+                cw_18.give_up("sq_wave01_fallen_fodder01", sq_wave01_fallen_fodder01, true)
+                cw_19.give_up("sq_wave01_fallen_fodder02", sq_wave01_fallen_fodder02, true)
+                cw_20.give_up("sq_wave01_fallen_tier2", sq_wave01_fallen_tier2, true)
+                cw_21.give_up("sq_wave02_goblins01", sq_wave02_goblins01, true)
+                cw_22.give_up("sq_wave02_goblins02", sq_wave02_goblins02, true)
+                cw_23.give_up("sq_wave02_hobgoblins", sq_wave02_hobgoblins, true)
+                cw_24.give_up("sq_wave02_snipers", sq_wave02_snipers, true)
+                cw_25.give_up("sq_wave02_taken_anchor", sq_wave02_taken_anchor, true)
+                cw_26.give_up("sq_wave02_taken_fodder01", sq_wave02_taken_fodder01, true)
+                cw_27.give_up("sq_wave02_taken_fodder02", sq_wave02_taken_fodder02, true)
+                cw_28.give_up("sq_wave02_taken_snipers", sq_wave02_taken_snipers, true)
+                cw_32.give_up("sq_wave02_fallen_snipers", sq_wave02_fallen_snipers, true)
+                cw_33.give_up("sq_wave03_hydra", sq_wave03_hydra, true)
+                cw_34.give_up("sq_wave03_harpies01", sq_wave03_harpies01, true)
+                cw_35.give_up("sq_wave03_harpies02", sq_wave03_harpies02, true)
+                cw_36.give_up("sq_wave03_taken_anchor", sq_wave03_taken_anchor, true)
+                cw_37.give_up("sq_wave03_taken_fodder01", sq_wave03_taken_fodder01, true)
+                cw_38.give_up("sq_wave03_taken_fodder02", sq_wave03_taken_fodder02, true)
+                cw_39.give_up("sq_wave03_taken_tier2", sq_wave03_taken_tier2, true)
+                cw_40.give_up("sq_wave03_taken_turret01", sq_wave03_taken_turret01, true)
+                cw_41.give_up("sq_wave03_taken_turret02", sq_wave03_taken_turret02, true)
+                cw_42.give_up("sq_wave03_fallen_anchor", sq_wave03_fallen_anchor, true)
+                cw_43.give_up("sq_wave03_fallen_fodder01", sq_wave03_fallen_fodder01, true)
+                cw_44.give_up("sq_wave03_fallen_fodder02", sq_wave03_fallen_fodder02, true)
+                cw_45.give_up("sq_wave03_fallen_tier2", sq_wave03_fallen_tier2, true)
+                cw_46.give_up("sq_tier2_hobgoblins", sq_tier2_hobgoblins, true)
+                cw_47.give_up("sq_tier2_hydra", sq_tier2_hydra, true)
 
 def place_group(squads):
     for sq in squads:

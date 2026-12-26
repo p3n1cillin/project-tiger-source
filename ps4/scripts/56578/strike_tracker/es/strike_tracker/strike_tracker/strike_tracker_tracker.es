@@ -317,22 +317,22 @@ script carry_clock():
                 print("strike_tracker: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending():
             if idle_after([sq_initial_pickup_adds, sq_sniper0, sq_initial_harpies[0], sq_initial_harpies[1], sq_pickup_adds[0], sq_pickup_adds[1], sq_pickup_adds[2], sq_pickup_adds[3], sq_pickup_adds[4], sq_pickup_adds[5], sq_pickup_adds[6], sq_pickup_adds[7], sq_pickup_adds[8], sq_pickup_adds[9], sq_pickup_adds[10], sq_pickup_adds[11], sq_deliver_adds[0], sq_deliver_adds[1], sq_deliver_adds[2], sq_deliver_adds[3], sq_deliver_adds[4], sq_deliver_adds[5], sq_deliver_adds[6], sq_deliver_adds[7], sq_deliver_adds[8], sq_deliver_adds[9], sq_deliver_adds[10], sq_deliver_adds[11], sq_third_stage_adds[0], sq_third_stage_adds[1], sq_third_stage_adds[2], sq_third_stage_adds[3], sq_third_stage_adds[4]], []) > 0:
-                cw_0.give_up("sq_initial_pickup_adds", sq_initial_pickup_adds, false)
-                cw_1.give_up("sq_sniper0", sq_sniper0, false)
+                cw_0.give_up("sq_initial_pickup_adds", sq_initial_pickup_adds, true)
+                cw_1.give_up("sq_sniper0", sq_sniper0, true)
                 cw_4.give_up("sq_initial_harpies[0]", sq_initial_harpies[0], false)
                 cw_5.give_up("sq_initial_harpies[1]", sq_initial_harpies[1], false)
-                cw_6.give_up("sq_pickup_adds[0]", sq_pickup_adds[0], false)
-                cw_7.give_up("sq_pickup_adds[1]", sq_pickup_adds[1], false)
-                cw_8.give_up("sq_pickup_adds[2]", sq_pickup_adds[2], false)
-                cw_9.give_up("sq_pickup_adds[3]", sq_pickup_adds[3], false)
-                cw_10.give_up("sq_pickup_adds[4]", sq_pickup_adds[4], false)
-                cw_11.give_up("sq_pickup_adds[5]", sq_pickup_adds[5], false)
-                cw_12.give_up("sq_pickup_adds[6]", sq_pickup_adds[6], false)
-                cw_13.give_up("sq_pickup_adds[7]", sq_pickup_adds[7], false)
-                cw_14.give_up("sq_pickup_adds[8]", sq_pickup_adds[8], false)
-                cw_15.give_up("sq_pickup_adds[9]", sq_pickup_adds[9], false)
-                cw_16.give_up("sq_pickup_adds[10]", sq_pickup_adds[10], false)
-                cw_17.give_up("sq_pickup_adds[11]", sq_pickup_adds[11], false)
+                cw_6.give_up("sq_pickup_adds[0]", sq_pickup_adds[0], true)
+                cw_7.give_up("sq_pickup_adds[1]", sq_pickup_adds[1], true)
+                cw_8.give_up("sq_pickup_adds[2]", sq_pickup_adds[2], true)
+                cw_9.give_up("sq_pickup_adds[3]", sq_pickup_adds[3], true)
+                cw_10.give_up("sq_pickup_adds[4]", sq_pickup_adds[4], true)
+                cw_11.give_up("sq_pickup_adds[5]", sq_pickup_adds[5], true)
+                cw_12.give_up("sq_pickup_adds[6]", sq_pickup_adds[6], true)
+                cw_13.give_up("sq_pickup_adds[7]", sq_pickup_adds[7], true)
+                cw_14.give_up("sq_pickup_adds[8]", sq_pickup_adds[8], true)
+                cw_15.give_up("sq_pickup_adds[9]", sq_pickup_adds[9], true)
+                cw_16.give_up("sq_pickup_adds[10]", sq_pickup_adds[10], true)
+                cw_17.give_up("sq_pickup_adds[11]", sq_pickup_adds[11], true)
                 cw_18.give_up("sq_deliver_adds[0]", sq_deliver_adds[0], true)
                 cw_19.give_up("sq_deliver_adds[1]", sq_deliver_adds[1], true)
                 cw_20.give_up("sq_deliver_adds[2]", sq_deliver_adds[2], true)
@@ -350,6 +350,62 @@ script carry_clock():
                 cw_32.give_up("sq_third_stage_adds[2]", sq_third_stage_adds[2], false)
                 cw_33.give_up("sq_third_stage_adds[3]", sq_third_stage_adds[3], false)
                 cw_34.give_up("sq_third_stage_adds[4]", sq_third_stage_adds[4], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_initial_pickup_adds:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sniper0:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sniper1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sniper2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[5]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[6]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[7]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[8]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[9]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[10]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pickup_adds[11]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_deliver_adds[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_deliver_adds[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_deliver_adds[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_deliver_adds[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_third_stage_adds[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

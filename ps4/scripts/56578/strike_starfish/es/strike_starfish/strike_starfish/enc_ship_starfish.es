@@ -275,6 +275,54 @@ script carry_clock():
                 cw_27.give_up("sq_bossbattle_reinf01", sq_bossbattle_reinf01, false)
                 cw_28.give_up("sq_bossbattle_reinf02", sq_bossbattle_reinf02, false)
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_arc_cannon:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_solar_cannon:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_void_cannon:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_arc_cannon_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_solar_cannon_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_void_cannon_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_cannon_support_a1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_cannon_support_a2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_cannon_support_s1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_cannon_support_s2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_cannon_support_v1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_cannon_support_v2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boss01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_shanks01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_shanks02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_shanks03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_shanks04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):

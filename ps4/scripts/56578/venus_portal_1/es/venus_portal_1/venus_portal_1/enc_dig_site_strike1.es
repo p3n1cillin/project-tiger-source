@@ -124,18 +124,52 @@ script carry_clock():
                 print("venus_portal_1: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
             if idle_after([sq_strike01, sq_strike02, sq_strike03, sq_strike04, sq_strike05a, sq_strike05b, sq_strike05c, sq_strike06, sq_strike07, sq_strike08, sq_strike09, sq_strike10], []) > 0:
-                cw_0.give_up("sq_strike01", sq_strike01, false)
-                cw_1.give_up("sq_strike02", sq_strike02, false)
-                cw_2.give_up("sq_strike03", sq_strike03, false)
-                cw_3.give_up("sq_strike04", sq_strike04, false)
-                cw_4.give_up("sq_strike05a", sq_strike05a, false)
-                cw_5.give_up("sq_strike05b", sq_strike05b, false)
-                cw_6.give_up("sq_strike05c", sq_strike05c, false)
-                cw_7.give_up("sq_strike06", sq_strike06, false)
-                cw_8.give_up("sq_strike07", sq_strike07, false)
-                cw_9.give_up("sq_strike08", sq_strike08, false)
+                cw_0.give_up("sq_strike01", sq_strike01, true)
+                cw_1.give_up("sq_strike02", sq_strike02, true)
+                cw_2.give_up("sq_strike03", sq_strike03, true)
+                cw_3.give_up("sq_strike04", sq_strike04, true)
+                cw_4.give_up("sq_strike05a", sq_strike05a, true)
+                cw_5.give_up("sq_strike05b", sq_strike05b, true)
+                cw_6.give_up("sq_strike05c", sq_strike05c, true)
+                cw_7.give_up("sq_strike06", sq_strike06, true)
+                cw_8.give_up("sq_strike07", sq_strike07, true)
+                cw_9.give_up("sq_strike08", sq_strike08, true)
                 cw_10.give_up("sq_strike09", sq_strike09, false)
                 cw_11.give_up("sq_strike10", sq_strike10, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_strike01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike05a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike05b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike05c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike06:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike07:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_strike08:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

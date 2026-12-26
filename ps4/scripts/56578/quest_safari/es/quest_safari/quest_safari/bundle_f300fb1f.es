@@ -164,19 +164,51 @@ script carry_clock():
                 print("quest_safari: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending():
             if idle_after([sq_or_1_guard_a, sq_or_1_guard_b, sq_or_2_guard_a, sq_or_2_guard_b, sq_or_3_guard_a, sq_or_3_guard_b, sq_or_4_guard_a, sq_spear_cap, sq_cap_left, sq_cap_right, sq_intro_cap, sq_cap_add_1_a, sq_cap_add_1_b, sq_cap_add_2_a, sq_cap_add_2_b], []) > 0:
-                cw_0.give_up("sq_or_1_guard_a", sq_or_1_guard_a, false)
-                cw_1.give_up("sq_or_1_guard_b", sq_or_1_guard_b, false)
+                cw_0.give_up("sq_or_1_guard_a", sq_or_1_guard_a, true)
+                cw_1.give_up("sq_or_1_guard_b", sq_or_1_guard_b, true)
                 cw_2.give_up("sq_or_2_guard_a", sq_or_2_guard_a, false)
-                cw_3.give_up("sq_or_2_guard_b", sq_or_2_guard_b, false)
-                cw_4.give_up("sq_or_3_guard_a", sq_or_3_guard_a, false)
-                cw_5.give_up("sq_or_3_guard_b", sq_or_3_guard_b, false)
+                cw_3.give_up("sq_or_2_guard_b", sq_or_2_guard_b, true)
+                cw_4.give_up("sq_or_3_guard_a", sq_or_3_guard_a, true)
+                cw_5.give_up("sq_or_3_guard_b", sq_or_3_guard_b, true)
                 cw_6.give_up("sq_or_4_guard_a", sq_or_4_guard_a, false)
-                cw_7.give_up("sq_spear_cap", sq_spear_cap, false)
-                cw_8.give_up("sq_cap_left", sq_cap_left, false)
+                cw_7.give_up("sq_spear_cap", sq_spear_cap, true)
+                cw_8.give_up("sq_cap_left", sq_cap_left, true)
                 cw_11.give_up("sq_cap_add_1_a", sq_cap_add_1_a, false)
                 cw_12.give_up("sq_cap_add_1_b", sq_cap_add_1_b, false)
                 cw_13.give_up("sq_cap_add_2_a", sq_cap_add_2_a, false)
                 cw_14.give_up("sq_cap_add_2_b", sq_cap_add_2_b, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_or_1_guard_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_or_1_guard_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_or_2_guard_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_or_3_guard_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_or_3_guard_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_spear_cap:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cap_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cap_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_intro_cap:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

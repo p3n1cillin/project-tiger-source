@@ -126,14 +126,42 @@ script carry_clock():
                 print("mission_marathon_warlock: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
             if idle_after([_sq_encounter_0_fodder_a, _sq_encounter_0_fodder_b, _sq_encounter_1_fodder_a, _sq_encounter_1_fodder_b, _sq_encounter_1_fodder_c, _sq_encounter_2_fodder_a, _sq_encounter_2_fodder_b, _sq_encounter_2_fodder_c], []) > 0:
-                cw_0.give_up("_sq_encounter_0_fodder_a", _sq_encounter_0_fodder_a, false)
-                cw_1.give_up("_sq_encounter_0_fodder_b", _sq_encounter_0_fodder_b, false)
-                cw_2.give_up("_sq_encounter_1_fodder_a", _sq_encounter_1_fodder_a, false)
-                cw_3.give_up("_sq_encounter_1_fodder_b", _sq_encounter_1_fodder_b, false)
+                cw_0.give_up("_sq_encounter_0_fodder_a", _sq_encounter_0_fodder_a, true)
+                cw_1.give_up("_sq_encounter_0_fodder_b", _sq_encounter_0_fodder_b, true)
+                cw_2.give_up("_sq_encounter_1_fodder_a", _sq_encounter_1_fodder_a, true)
+                cw_3.give_up("_sq_encounter_1_fodder_b", _sq_encounter_1_fodder_b, true)
                 cw_4.give_up("_sq_encounter_1_fodder_c", _sq_encounter_1_fodder_c, false)
                 cw_5.give_up("_sq_encounter_2_fodder_a", _sq_encounter_2_fodder_a, true)
                 cw_6.give_up("_sq_encounter_2_fodder_b", _sq_encounter_2_fodder_b, true)
                 cw_7.give_up("_sq_encounter_2_fodder_c", _sq_encounter_2_fodder_c, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == _sq_encounter_0_fodder_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_encounter_0_fodder_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_encounter_1_fodder_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_encounter_1_fodder_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_encounter_2_fodder_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_encounter_2_fodder_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_encounter_2_fodder_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

@@ -180,20 +180,68 @@ script carry_clock():
             if idle_after([legionary_squads[0], legionary_squads[1], legionary_squads[2], legionary_squads[3], psion_squads[0], psion_squads[1], phalanx_squads[0], phalanx_major_squads[0], centurion_squads[0], phalanx_squads[1], psion_major_squads[0], phalanx_major_squads[1], centurion_squads[1], centurion_major_squads[0], sq_boss, centurion_squads[2], centurion_major_squads[1]], []) > 0:
                 cw_0.give_up("legionary_squads[0]", legionary_squads[0], true)
                 cw_1.give_up("legionary_squads[1]", legionary_squads[1], true)
-                cw_2.give_up("legionary_squads[2]", legionary_squads[2], false)
-                cw_3.give_up("legionary_squads[3]", legionary_squads[3], false)
+                cw_2.give_up("legionary_squads[2]", legionary_squads[2], true)
+                cw_3.give_up("legionary_squads[3]", legionary_squads[3], true)
                 cw_4.give_up("psion_squads[0]", psion_squads[0], true)
                 cw_5.give_up("psion_squads[1]", psion_squads[1], true)
                 cw_6.give_up("phalanx_squads[0]", phalanx_squads[0], true)
-                cw_7.give_up("phalanx_major_squads[0]", phalanx_major_squads[0], false)
+                cw_7.give_up("phalanx_major_squads[0]", phalanx_major_squads[0], true)
                 cw_8.give_up("centurion_squads[0]", centurion_squads[0], true)
                 cw_9.give_up("phalanx_squads[1]", phalanx_squads[1], true)
-                cw_10.give_up("psion_major_squads[0]", psion_major_squads[0], false)
-                cw_11.give_up("phalanx_major_squads[1]", phalanx_major_squads[1], false)
+                cw_10.give_up("psion_major_squads[0]", psion_major_squads[0], true)
+                cw_11.give_up("phalanx_major_squads[1]", phalanx_major_squads[1], true)
                 cw_12.give_up("centurion_squads[1]", centurion_squads[1], true)
                 cw_13.give_up("centurion_major_squads[0]", centurion_major_squads[0], true)
                 cw_15.give_up("centurion_squads[2]", centurion_squads[2], true)
                 cw_16.give_up("centurion_major_squads[1]", centurion_major_squads[1], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == legionary_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == legionary_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == legionary_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == legionary_squads[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == psion_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == psion_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == phalanx_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == phalanx_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == centurion_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == phalanx_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == psion_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == phalanx_major_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == centurion_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == centurion_major_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == centurion_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == centurion_major_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

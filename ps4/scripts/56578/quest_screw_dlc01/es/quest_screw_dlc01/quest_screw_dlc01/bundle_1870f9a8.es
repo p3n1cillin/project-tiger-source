@@ -195,23 +195,51 @@ script carry_clock():
                 cw_0.give_up("sq_final_thrall_a", sq_final_thrall_a, false)
                 cw_1.give_up("sq_final_alcolyte_a", sq_final_alcolyte_a, false)
                 cw_2.give_up("sq_final_knights_a", sq_final_knights_a, false)
-                cw_3.give_up("sq_final_wizards_a", sq_final_wizards_a, false)
+                cw_3.give_up("sq_final_wizards_a", sq_final_wizards_a, true)
                 cw_4.give_up("sq_final_thrall_b", sq_final_thrall_b, false)
                 cw_5.give_up("sq_final_alcolyte_b", sq_final_alcolyte_b, false)
                 cw_6.give_up("sq_final_knights_b", sq_final_knights_b, false)
-                cw_7.give_up("sq_final_wizards_b", sq_final_wizards_b, false)
+                cw_7.give_up("sq_final_wizards_b", sq_final_wizards_b, true)
                 cw_8.give_up("sq_final_thrall_c", sq_final_thrall_c, false)
                 cw_9.give_up("sq_final_alcolyte_c", sq_final_alcolyte_c, false)
                 cw_10.give_up("sq_final_knights_c", sq_final_knights_c, false)
-                cw_11.give_up("sq_final_wizards_c", sq_final_wizards_c, false)
+                cw_11.give_up("sq_final_wizards_c", sq_final_wizards_c, true)
                 cw_12.give_up("sq_final_thrall_d", sq_final_thrall_d, false)
                 cw_13.give_up("sq_final_alcolyte_d", sq_final_alcolyte_d, false)
                 cw_14.give_up("sq_final_knights_d", sq_final_knights_d, false)
-                cw_15.give_up("sq_final_wizards_d", sq_final_wizards_d, false)
+                cw_15.give_up("sq_final_wizards_d", sq_final_wizards_d, true)
                 cw_16.give_up("sq_final_thrall_e", sq_final_thrall_e, false)
                 cw_17.give_up("sq_final_alcolyte_e", sq_final_alcolyte_e, false)
                 cw_18.give_up("sq_final_knights_e", sq_final_knights_e, false)
                 cw_19.give_up("sq_final_wizards_e", sq_final_wizards_e, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_final_wizards_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_wizards_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_wizards_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_wizards_d:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_wizards_e:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_ogre_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_ogre_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

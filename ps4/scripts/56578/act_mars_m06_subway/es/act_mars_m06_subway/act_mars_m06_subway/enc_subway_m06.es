@@ -239,27 +239,83 @@ script carry_clock():
                 print("act_mars_m06_subway: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending():
             if idle_after([sq_plat_wide_support4, sq_plat_wide_support1, sq_plat_wide_support2, sq_plat_wide_support3, sq_plat_thin_support1, sq_plat_thin_support2, sq_warpgate1_support1, sq_warpgate1_support3, sq_warpgate1_support4, sq_warpgate2_support1, sq_warpgate2_support4, sq_warpgate2_support2, sq_warpgate2_support3, sq_warpgate3_support1, sq_warpgate4_major_anchor1, sq_warpgate4_support1, sq_warpgate5_support1, sq_warpgate3_support2, sq_warpgate5_support2, sq_warpgate4_support2, sq_warpgate5_support_infinite], []) > 0:
-                cw_0.give_up("sq_plat_wide_support4", sq_plat_wide_support4, false)
-                cw_1.give_up("sq_plat_wide_support1", sq_plat_wide_support1, false)
-                cw_2.give_up("sq_plat_wide_support2", sq_plat_wide_support2, false)
-                cw_3.give_up("sq_plat_wide_support3", sq_plat_wide_support3, false)
-                cw_5.give_up("sq_plat_thin_support1", sq_plat_thin_support1, false)
-                cw_6.give_up("sq_plat_thin_support2", sq_plat_thin_support2, false)
-                cw_7.give_up("sq_warpgate1_support1", sq_warpgate1_support1, false)
-                cw_8.give_up("sq_warpgate1_support3", sq_warpgate1_support3, false)
-                cw_9.give_up("sq_warpgate1_support4", sq_warpgate1_support4, false)
-                cw_10.give_up("sq_warpgate2_support1", sq_warpgate2_support1, false)
-                cw_11.give_up("sq_warpgate2_support4", sq_warpgate2_support4, false)
-                cw_12.give_up("sq_warpgate2_support2", sq_warpgate2_support2, false)
-                cw_13.give_up("sq_warpgate2_support3", sq_warpgate2_support3, false)
-                cw_14.give_up("sq_warpgate3_support1", sq_warpgate3_support1, false)
-                cw_15.give_up("sq_warpgate4_major_anchor1", sq_warpgate4_major_anchor1, false)
-                cw_16.give_up("sq_warpgate4_support1", sq_warpgate4_support1, false)
-                cw_17.give_up("sq_warpgate5_support1", sq_warpgate5_support1, false)
-                cw_18.give_up("sq_warpgate3_support2", sq_warpgate3_support2, false)
-                cw_19.give_up("sq_warpgate5_support2", sq_warpgate5_support2, false)
-                cw_20.give_up("sq_warpgate4_support2", sq_warpgate4_support2, false)
-                cw_21.give_up("sq_warpgate5_support_infinite", sq_warpgate5_support_infinite, false)
+                cw_0.give_up("sq_plat_wide_support4", sq_plat_wide_support4, true)
+                cw_1.give_up("sq_plat_wide_support1", sq_plat_wide_support1, true)
+                cw_2.give_up("sq_plat_wide_support2", sq_plat_wide_support2, true)
+                cw_3.give_up("sq_plat_wide_support3", sq_plat_wide_support3, true)
+                cw_5.give_up("sq_plat_thin_support1", sq_plat_thin_support1, true)
+                cw_6.give_up("sq_plat_thin_support2", sq_plat_thin_support2, true)
+                cw_7.give_up("sq_warpgate1_support1", sq_warpgate1_support1, true)
+                cw_8.give_up("sq_warpgate1_support3", sq_warpgate1_support3, true)
+                cw_9.give_up("sq_warpgate1_support4", sq_warpgate1_support4, true)
+                cw_10.give_up("sq_warpgate2_support1", sq_warpgate2_support1, true)
+                cw_11.give_up("sq_warpgate2_support4", sq_warpgate2_support4, true)
+                cw_12.give_up("sq_warpgate2_support2", sq_warpgate2_support2, true)
+                cw_13.give_up("sq_warpgate2_support3", sq_warpgate2_support3, true)
+                cw_14.give_up("sq_warpgate3_support1", sq_warpgate3_support1, true)
+                cw_15.give_up("sq_warpgate4_major_anchor1", sq_warpgate4_major_anchor1, true)
+                cw_16.give_up("sq_warpgate4_support1", sq_warpgate4_support1, true)
+                cw_17.give_up("sq_warpgate5_support1", sq_warpgate5_support1, true)
+                cw_18.give_up("sq_warpgate3_support2", sq_warpgate3_support2, true)
+                cw_19.give_up("sq_warpgate5_support2", sq_warpgate5_support2, true)
+                cw_20.give_up("sq_warpgate4_support2", sq_warpgate4_support2, true)
+                cw_21.give_up("sq_warpgate5_support_infinite", sq_warpgate5_support_infinite, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_plat_wide_support4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_plat_wide_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_plat_wide_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_plat_wide_support3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_plat_thin_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_plat_thin_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate1_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate1_support3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate1_support4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate2_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate2_support4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate2_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate2_support3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate3_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate4_major_anchor1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate4_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate5_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate3_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate5_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate4_support2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_warpgate5_support_infinite:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

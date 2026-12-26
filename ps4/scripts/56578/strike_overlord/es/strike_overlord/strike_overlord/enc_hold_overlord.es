@@ -218,30 +218,82 @@ script carry_clock():
                 print("strike_overlord: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending():
             if idle_after([engine_bay_squad1, engine_bay_squad2, engine_bay_squad3, hall_high_squad1, hall_low_squad1, hall_low_squad2, sq_firing_line1, sq_firing_line2, sq_firing_line3, sq_firing_line4, sq_tank_sentries, sq_tank_frontguard, sq_tank_backguard, sq_named_gladiator, sq_named_centurion, sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c, sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c, sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c], []) > 0:
-                cw_0.give_up("engine_bay_squad1", engine_bay_squad1, false)
-                cw_1.give_up("engine_bay_squad2", engine_bay_squad2, false)
-                cw_2.give_up("engine_bay_squad3", engine_bay_squad3, false)
-                cw_3.give_up("hall_high_squad1", hall_high_squad1, false)
-                cw_4.give_up("hall_low_squad1", hall_low_squad1, false)
+                cw_0.give_up("engine_bay_squad1", engine_bay_squad1, true)
+                cw_1.give_up("engine_bay_squad2", engine_bay_squad2, true)
+                cw_2.give_up("engine_bay_squad3", engine_bay_squad3, true)
+                cw_3.give_up("hall_high_squad1", hall_high_squad1, true)
+                cw_4.give_up("hall_low_squad1", hall_low_squad1, true)
                 cw_5.give_up("hall_low_squad2", hall_low_squad2, false)
-                cw_6.give_up("sq_firing_line1", sq_firing_line1, false)
-                cw_7.give_up("sq_firing_line2", sq_firing_line2, false)
-                cw_8.give_up("sq_firing_line3", sq_firing_line3, false)
-                cw_9.give_up("sq_firing_line4", sq_firing_line4, false)
-                cw_10.give_up("sq_tank_sentries", sq_tank_sentries, false)
-                cw_11.give_up("sq_tank_frontguard", sq_tank_frontguard, false)
-                cw_12.give_up("sq_tank_backguard", sq_tank_backguard, false)
-                cw_13.give_up("sq_named_gladiator", sq_named_gladiator, false)
-                cw_14.give_up("sq_named_centurion", sq_named_centurion, false)
-                cw_15.give_up("sq_tank_adds1a", sq_tank_adds1a, false)
+                cw_6.give_up("sq_firing_line1", sq_firing_line1, true)
+                cw_7.give_up("sq_firing_line2", sq_firing_line2, true)
+                cw_8.give_up("sq_firing_line3", sq_firing_line3, true)
+                cw_9.give_up("sq_firing_line4", sq_firing_line4, true)
+                cw_10.give_up("sq_tank_sentries", sq_tank_sentries, true)
+                cw_11.give_up("sq_tank_frontguard", sq_tank_frontguard, true)
+                cw_12.give_up("sq_tank_backguard", sq_tank_backguard, true)
+                cw_13.give_up("sq_named_gladiator", sq_named_gladiator, true)
+                cw_14.give_up("sq_named_centurion", sq_named_centurion, true)
+                cw_15.give_up("sq_tank_adds1a", sq_tank_adds1a, true)
                 cw_16.give_up("sq_tank_adds1b", sq_tank_adds1b, false)
                 cw_17.give_up("sq_tank_adds1c", sq_tank_adds1c, false)
-                cw_18.give_up("sq_tank_adds2a", sq_tank_adds2a, false)
-                cw_19.give_up("sq_tank_adds2b", sq_tank_adds2b, false)
-                cw_20.give_up("sq_tank_adds2c", sq_tank_adds2c, false)
-                cw_21.give_up("sq_tank_adds3a", sq_tank_adds3a, false)
+                cw_18.give_up("sq_tank_adds2a", sq_tank_adds2a, true)
+                cw_19.give_up("sq_tank_adds2b", sq_tank_adds2b, true)
+                cw_20.give_up("sq_tank_adds2c", sq_tank_adds2c, true)
+                cw_21.give_up("sq_tank_adds3a", sq_tank_adds3a, true)
                 cw_22.give_up("sq_tank_adds3b", sq_tank_adds3b, false)
                 cw_23.give_up("sq_tank_adds3c", sq_tank_adds3c, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == engine_bay_squad1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engine_bay_squad2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engine_bay_squad3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hall_high_squad1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hall_low_squad1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_firing_line1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_firing_line2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_firing_line3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_firing_line4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_sentries:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_frontguard:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_backguard:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_gladiator:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_centurion:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_adds1a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_adds2a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_adds2b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_adds2c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank_adds3a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

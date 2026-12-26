@@ -187,8 +187,38 @@ script carry_clock():
                 cw_13.give_up("sq_vex_warped_4", sq_vex_warped_4, false)
                 cw_14.give_up("sq_vex_warped_5", sq_vex_warped_5, false)
                 cw_15.give_up("sq_back_bouncer", sq_back_bouncer, true)
-                cw_16.give_up("sq_boss_intro01", sq_boss_intro01, false)
-                cw_17.give_up("sq_boss_intro02", sq_boss_intro02, false)
+                cw_16.give_up("sq_boss_intro01", sq_boss_intro01, true)
+                cw_17.give_up("sq_boss_intro02", sq_boss_intro02, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_entry_upper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bouncer360:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_sac:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ammo:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ammo_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_bouncer:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_intro01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_intro02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

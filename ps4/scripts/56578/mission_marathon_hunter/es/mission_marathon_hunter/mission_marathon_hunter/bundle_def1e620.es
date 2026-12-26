@@ -194,22 +194,56 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_6.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending():
             if idle_after([sq_push_gate_a01, sq_push_ledge01, sq_push_ledge02, sq_push_ledge03, sq_push_snipers01, sq_push_mid01, sq_push_ledge04, sq_push_ledge05, sq_push_gate_b_front01, sq_push_gate_b_back01, sq_push_back01, sq_push_back02, sq_push_back03, sq_push_back04, sq_push_back05, sq_push_tevis01, sq_push_tevis02], []) > 0:
                 cw_0.give_up("sq_push_gate_a01", sq_push_gate_a01, false)
-                cw_1.give_up("sq_push_ledge01", sq_push_ledge01, false)
-                cw_2.give_up("sq_push_ledge02", sq_push_ledge02, false)
+                cw_1.give_up("sq_push_ledge01", sq_push_ledge01, true)
+                cw_2.give_up("sq_push_ledge02", sq_push_ledge02, true)
                 cw_3.give_up("sq_push_ledge03", sq_push_ledge03, false)
                 cw_4.give_up("sq_push_snipers01", sq_push_snipers01, false)
                 cw_6.give_up("sq_push_mid01", sq_push_mid01, false)
                 cw_8.give_up("sq_push_ledge04", sq_push_ledge04, false)
                 cw_9.give_up("sq_push_ledge05", sq_push_ledge05, false)
-                cw_10.give_up("sq_push_gate_b_front01", sq_push_gate_b_front01, false)
-                cw_11.give_up("sq_push_gate_b_back01", sq_push_gate_b_back01, false)
-                cw_12.give_up("sq_push_back01", sq_push_back01, false)
-                cw_13.give_up("sq_push_back02", sq_push_back02, false)
-                cw_14.give_up("sq_push_back03", sq_push_back03, false)
-                cw_15.give_up("sq_push_back04", sq_push_back04, false)
-                cw_16.give_up("sq_push_back05", sq_push_back05, false)
-                cw_17.give_up("sq_push_tevis01", sq_push_tevis01, false)
+                cw_10.give_up("sq_push_gate_b_front01", sq_push_gate_b_front01, true)
+                cw_11.give_up("sq_push_gate_b_back01", sq_push_gate_b_back01, true)
+                cw_12.give_up("sq_push_back01", sq_push_back01, true)
+                cw_13.give_up("sq_push_back02", sq_push_back02, true)
+                cw_14.give_up("sq_push_back03", sq_push_back03, true)
+                cw_15.give_up("sq_push_back04", sq_push_back04, true)
+                cw_16.give_up("sq_push_back05", sq_push_back05, true)
+                cw_17.give_up("sq_push_tevis01", sq_push_tevis01, true)
                 cw_18.give_up("sq_push_tevis02", sq_push_tevis02, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_push_ledge01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_ledge02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_gate_b_front01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_gate_b_back01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_back01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_back02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_back03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_back04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_back05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_push_tevis01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

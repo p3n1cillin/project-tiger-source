@@ -386,39 +386,97 @@ script carry_clock():
                 cw_11.give_up("sq_floor_thrall[5]", sq_floor_thrall[5], false)
                 cw_12.give_up("sq_floor_thrall[6]", sq_floor_thrall[6], false)
                 cw_13.give_up("sq_floor_thrall[7]", sq_floor_thrall[7], false)
-                cw_14.give_up("sq_ceiling_thrall[0]", sq_ceiling_thrall[0], false)
-                cw_15.give_up("sq_ceiling_thrall[1]", sq_ceiling_thrall[1], false)
-                cw_16.give_up("sq_ceiling_thrall[2]", sq_ceiling_thrall[2], false)
-                cw_17.give_up("sq_ceiling_thrall[3]", sq_ceiling_thrall[3], false)
-                cw_18.give_up("sq_ceiling_thrall[4]", sq_ceiling_thrall[4], false)
-                cw_19.give_up("sq_ceiling_thrall[5]", sq_ceiling_thrall[5], false)
-                cw_20.give_up("sq_ceiling_thrall[6]", sq_ceiling_thrall[6], false)
-                cw_21.give_up("sq_ceiling_thrall[7]", sq_ceiling_thrall[7], false)
-                cw_22.give_up("sq_exploders[0]", sq_exploders[0], false)
-                cw_23.give_up("sq_exploders[1]", sq_exploders[1], false)
-                cw_24.give_up("sq_door_ogre", sq_door_ogre, false)
+                cw_14.give_up("sq_ceiling_thrall[0]", sq_ceiling_thrall[0], true)
+                cw_15.give_up("sq_ceiling_thrall[1]", sq_ceiling_thrall[1], true)
+                cw_16.give_up("sq_ceiling_thrall[2]", sq_ceiling_thrall[2], true)
+                cw_17.give_up("sq_ceiling_thrall[3]", sq_ceiling_thrall[3], true)
+                cw_18.give_up("sq_ceiling_thrall[4]", sq_ceiling_thrall[4], true)
+                cw_19.give_up("sq_ceiling_thrall[5]", sq_ceiling_thrall[5], true)
+                cw_20.give_up("sq_ceiling_thrall[6]", sq_ceiling_thrall[6], true)
+                cw_21.give_up("sq_ceiling_thrall[7]", sq_ceiling_thrall[7], true)
+                cw_22.give_up("sq_exploders[0]", sq_exploders[0], true)
+                cw_23.give_up("sq_exploders[1]", sq_exploders[1], true)
+                cw_24.give_up("sq_door_ogre", sq_door_ogre, true)
                 cw_25.give_up("sq_upper_anchor[0]", sq_upper_anchor[0], false)
                 cw_26.give_up("sq_upper_anchor[1]", sq_upper_anchor[1], false)
                 cw_27.give_up("sq_upper_anchor[2]", sq_upper_anchor[2], false)
                 cw_28.give_up("sq_upper_anchor[3]", sq_upper_anchor[3], false)
                 cw_29.give_up("sq_upper_anchor[4]", sq_upper_anchor[4], false)
                 cw_30.give_up("sq_upper_anchor[5]", sq_upper_anchor[5], false)
-                cw_31.give_up("sq_shrieker0", sq_shrieker0, false)
-                cw_32.give_up("sq_shrieker1", sq_shrieker1, false)
-                cw_33.give_up("sq_shrieker2", sq_shrieker2, false)
-                cw_34.give_up("sq_shrieker3", sq_shrieker3, false)
+                cw_31.give_up("sq_shrieker0", sq_shrieker0, true)
+                cw_32.give_up("sq_shrieker1", sq_shrieker1, true)
+                cw_33.give_up("sq_shrieker2", sq_shrieker2, true)
+                cw_34.give_up("sq_shrieker3", sq_shrieker3, true)
                 cw_35.give_up("sq_cabal_init_drop", sq_cabal_init_drop, false)
-                cw_36.give_up("sq_cabal_phalanx_drop", sq_cabal_phalanx_drop, false)
-                cw_37.give_up("sq_cabal_phalanx", sq_cabal_phalanx, false)
-                cw_38.give_up("sq_cabal_gladiators", sq_cabal_gladiators, false)
+                cw_36.give_up("sq_cabal_phalanx_drop", sq_cabal_phalanx_drop, true)
+                cw_37.give_up("sq_cabal_phalanx", sq_cabal_phalanx, true)
+                cw_38.give_up("sq_cabal_gladiators", sq_cabal_gladiators, true)
                 cw_39.give_up("sq_cabal_upper[0]", sq_cabal_upper[0], false)
                 cw_40.give_up("sq_cabal_upper[1]", sq_cabal_upper[1], false)
-                cw_41.give_up("sq_cabal_upper[2]", sq_cabal_upper[2], false)
-                cw_42.give_up("sq_cabal_upper[3]", sq_cabal_upper[3], false)
+                cw_41.give_up("sq_cabal_upper[2]", sq_cabal_upper[2], true)
+                cw_42.give_up("sq_cabal_upper[3]", sq_cabal_upper[3], true)
                 cw_43.give_up("sq_cabal_floor[0]", sq_cabal_floor[0], false)
                 cw_44.give_up("sq_cabal_floor[1]", sq_cabal_floor[1], false)
-                cw_45.give_up("sq_cabal_psions[0]", sq_cabal_psions[0], false)
-                cw_46.give_up("sq_cabal_psions[1]", sq_cabal_psions[1], false)
+                cw_45.give_up("sq_cabal_psions[0]", sq_cabal_psions[0], true)
+                cw_46.give_up("sq_cabal_psions[1]", sq_cabal_psions[1], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_ceiling_thrall[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ceiling_thrall[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ceiling_thrall[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ceiling_thrall[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ceiling_thrall[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ceiling_thrall[5]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ceiling_thrall[6]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ceiling_thrall[7]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_exploders[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_exploders[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_door_ogre:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker0:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cabal_phalanx_drop:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cabal_phalanx:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cabal_gladiators:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cabal_upper[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cabal_upper[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cabal_psions[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cabal_psions[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

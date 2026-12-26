@@ -39,6 +39,9 @@ export const OV = {
 // act_venus_m01_engineering keeps its own implementation of the wait (PR #1055: it waits on what the original waits on and says so); the
 // shared rule does not touch it.
 export const EXEMPT_WORLDS = new Set(["act_venus_m01_engineering"]);
+// The raids have no idle release at all: their waits stay as they are without it (ours). Not EXEMPT_WORLDS, which drops the whole
+// shared wait and would change them.
+export const NO_IDLE_WORLDS = new Set(["venus_raid_1", "moon_raid_1", "raid_epiphany", "raid_promise"]);
 
 export const className = (world) => `${world}_squadwait`;
 
@@ -117,21 +120,20 @@ export function bossName(ref) {
 // appear with nobody there (a player report and the lab's run of 26 December).
 export const PURE_WAITS = { cosmo_portal_1: [1, 2, 3, 4].map((i) => `sq_bossbattle_fallen0${i}`) };
 
-// A squad the content declares with one member (every squad row of that name). The script's rows do not carry the count.
-const squadSizes = new Map(); // world -> name -> largest declared size
+// A squad the content declares with one member (cells; the script's rows do not carry the count). By name, for the hand-kept scripts:
+// any row of that name with one member counts.
+export const isLone = (row) => row?.cells?.reduce((a, b) => a + Number(b), 0) === 1;
+const loneNames = new Map(); // world -> names
 export function loneSquad(world, label) {
-  if (!squadSizes.has(world)) {
-    const sizes = new Map();
+  if (!loneNames.has(world)) {
     // (the arena levels have no export of their own: their generator reads the rows of the slot instead)
     const file = path.join(process.env.D1_BUNDLES_DIR ?? "", `${world}.json`);
-    for (const row of fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).bundles.flatMap((b) => b.rows) : []) {
-      if (!row.cells) continue;
-      const name = row.name.split(".").pop();
-      sizes.set(name, Math.max(sizes.get(name) ?? 0, row.cells.reduce((a, b) => a + Number(b), 0)));
-    }
-    squadSizes.set(world, sizes);
+    const rows = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).bundles.flatMap((x) => x.rows) : [];
+    loneNames.set(world, rows.filter(isLone).map((row) => row.name));
   }
-  return squadSizes.get(world).get(label.split(".").pop()) === 1;
+  // the whole name, or its tail after a "."; a script's label may name its bundle first (a prefab's "x._squad[0]" is never cut short)
+  const name = label.replace(/^(?:enc|bundle)_\w+\./, "");
+  return loneNames.get(world).some((n) => n === name || n.endsWith(`.${name}`));
 }
 
 export function slotMode(slot, finals, named, isBoss = bossTest(), isTransport = transportTest()) {
@@ -171,9 +173,9 @@ def still_for():
 def pending():
     return placed and waited and not done and not fell
 
-# a one-member squad of the last fight that the game has reported alive may be the boss under another name: held (ours)
-def give_up(label, sq, lone_last):
-    if pending() and not (lone_last and sq.was_reported_alive()):
+# a squad of one member that the game has reported alive may be a boss or a tank under any name: held, in every wait (ours)
+def give_up(label, sq, lone):
+    if pending() and not (lone and sq.was_reported_alive()):
         done = true
         print("@WORLD@: nothing changed in this fight, going on without " + label)
 
@@ -405,7 +407,7 @@ export function finalSquads(phases, encounters) {
 // clock does not start, until it is true (squads placed long before anybody is meant to reach them). gone() reads the client's reports
 // itself, so a squad reported alive and fallen before then still counts.
 export function bundleKit(world, slots, after, idle = false) {
-  const late = slots.filter((s) => s.late && !PURE_WAITS[world]?.includes(s.ref));
+  const late = NO_IDLE_WORLDS.has(world) ? [] : slots.filter((s) => s.late && !PURE_WAITS[world]?.includes(s.ref));
   if (late.length) registerIdle(world);
   const spentWaits = idle; // only those scripts have squads_dead() for squads_spent() to call
   idle ||= late.length > 0;
@@ -439,13 +441,15 @@ ${clock.map((s) => {
             n = n + 1
             if n >= ${OV.logEvery}:
                 n = 0
-                print("${world}: no squad report from the game yet in this world: waits hold")${late.length ? `\n${giveUp(clock.map((s) => s.ref), late.map((s) => ({ k: slots.indexOf(s), label: s.ref, ref: s.ref, last: s.why.startsWith("in the last fight") && s.row?.cells?.reduce((a, b) => a + Number(b), 0) === 1 })))}` : ""}`;
+                print("${world}: no squad report from the game yet in this world: waits hold")${late.length ? `\n${giveUp(clock.map((s) => s.ref), late.map((s) => ({ k: slots.indexOf(s), label: s.ref, ref: s.ref, lone: s.row?.cells ? isLone(s.row) : loneSquad(world, s.ref) })))}` : ""}`;
   const idleDefs = `
 
-${idleCore(clock.map((s) => ({ ref: s.ref, k: slots.indexOf(s) })))}`;
+${idleCore(clock.map((s) => ({ ref: s.ref, k: slots.indexOf(s), lone: s.row?.cells ? isLone(s.row) : loneSquad(world, s.ref) })))}`;
   const spentDefs = `
 
 def fight_idle(squads, groups):
+    if lone_up(squads, groups):
+        return false
     after = idle_after(squads, groups)
     if after == ${OV.idle}:
         print("${world}: nothing changed in this fight for ${OV.idle} s, going on")
@@ -463,7 +467,21 @@ def squads_spent(squads, groups):
 // What says whether a fight is idle: in the generated kit, and in the hand-kept scripts applyIdle() brings up.
 function idleCore(clock) {
   const each = (pad) => [`${pad}v = squad_still(sq)`, `${pad}if v >= 0 and (least < 0 or v < least):`, `${pad}    least = v`, `${pad}if v >= 0 and v < ${OV.idle}:`, `${pad}    return 0`, `${pad}if v >= 0 and sq.was_reported_alive():`, `${pad}    left = left + sq.alive_count()`].join("\n");
-  return `# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
+  return `# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+${clock.filter((s) => s.lone).map((s) => `    if sq == ${s.ref}:\n        return sq.was_reported_alive() and sq.alive_count() > 0\n`).join("")}    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
+# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # ${OV.idle} s (no loss, no new body, no new squad; ${OV.idleLast} s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
 ${clock.map((s) => `    if sq == ${s.ref}:\n        return cw_${s.k}.still_for()`).join("\n")}
@@ -488,7 +506,7 @@ ${each("            ")}
 // (idle_after() is only asked while some wait still hangs on an ordinary squad)
 const giveUp = (refs, late) => `        if ${late.map((s) => `cw_${s.k}.pending()`).join(" or ")}:
             if idle_after([${refs.join(", ")}], []) > 0:
-${late.map((s) => `                cw_${s.k}.give_up(${JSON.stringify(s.label)}, ${s.ref}, ${s.last})`).join("\n")}`;
+${late.map((s) => `                cw_${s.k}.give_up(${JSON.stringify(s.label)}, ${s.ref}, ${s.lone})`).join("\n")}`;
 
 // Scripts no generator writes hold the same wait (the kit's observe() lines): their last-fight squads that are no boss get the same
 // idle release, and their world's wait class and README note with it. A prefab class knows its last fight only at run time (last_fight).
@@ -496,17 +514,17 @@ export function applyIdle(root = OUT) {
   const OBSERVE = /^ +(?:held = )?cw_(\d+)\.observe\(([\w.]+(?:\[\d+\])?), "([^"]+)", (true|false|last_fight), "([^"]*)"\)/gm;
   for (const world of fs.readdirSync(root)) {
     const dir = path.join(root, world, "es", world);
-    if (!fs.existsSync(dir)) continue;
+    if (NO_IDLE_WORLDS.has(world) || !fs.existsSync(dir)) continue;
     let touched = false;
     for (const name of fs.readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.(es|esp|esu)$/.test(f))) {
       const file = path.join(dir, name);
       const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
       if (text.includes("def idle_after(")) continue;
-      const slots = [...text.matchAll(OBSERVE)].map((m) => ({ k: m[1], ref: m[2], label: m[3], why: m[5], last: !loneSquad(world, m[3]) ? false : m[4] === "last_fight" ? "last_fight" : m[5].startsWith("in the last fight") }));
+      const slots = [...text.matchAll(OBSERVE)].map((m) => ({ k: m[1], ref: m[2], label: m[3], why: m[5], lone: loneSquad(world, m[3]) }));
       const late = slots.filter((s) => !/^a (named )?boss/.test(s.why) && !bossName(s.label.replace(/^\w+\./, "")) && !NAMED_TARGETS[world]?.includes(s.ref));
       if (!late.length) continue;
       // every squad the clock looks at is part of the fight
-      const all = [...text.matchAll(/^ +(?:held = )?cw_(\d+)\.observe\(([\w.]+(?:\[\d+\])?), /gm)].map((m) => ({ k: m[1], ref: m[2] }));
+      const all = [...text.matchAll(/^ +(?:held = )?cw_(\d+)\.observe\(([\w.]+(?:\[\d+\])?), "([^"]+)"/gm)].map((m) => ({ k: m[1], ref: m[2], lone: loneSquad(world, m[3]) }));
       const block = giveUp(all.map((s) => s.ref), late);
       const out = text.replace(/@startup\(\)\nscript carry_clock\(\):\n(?:(?: .*)?\n)+?(?=\n*(?:\S|$(?![\s\S])))/, (clock) => `${idleCore(all)}\n\n${clock}${block}\n`);
       if (out === text) throw new Error(`applyIdle: no carry_clock in ${file}`);

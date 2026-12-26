@@ -69,11 +69,35 @@ script carry_clock():
                 print("mission_hound: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([hound_bluff_ext_vandal_2_squad, hound_bluff_ext_shank_1_squad, hound_bluff_ext_shank_3_squad, hound_bluff_ext_shank_3_squad_2, hound_bluff_ext_vandal_3_squad], []) > 0:
-                cw_0.give_up("hound_bluff_ext_vandal_2_squad", hound_bluff_ext_vandal_2_squad, false)
-                cw_1.give_up("hound_bluff_ext_shank_1_squad", hound_bluff_ext_shank_1_squad, false)
-                cw_2.give_up("hound_bluff_ext_shank_3_squad", hound_bluff_ext_shank_3_squad, false)
-                cw_3.give_up("hound_bluff_ext_shank_3_squad_2", hound_bluff_ext_shank_3_squad_2, false)
-                cw_4.give_up("hound_bluff_ext_vandal_3_squad", hound_bluff_ext_vandal_3_squad, false)
+                cw_0.give_up("hound_bluff_ext_vandal_2_squad", hound_bluff_ext_vandal_2_squad, true)
+                cw_1.give_up("hound_bluff_ext_shank_1_squad", hound_bluff_ext_shank_1_squad, true)
+                cw_2.give_up("hound_bluff_ext_shank_3_squad", hound_bluff_ext_shank_3_squad, true)
+                cw_3.give_up("hound_bluff_ext_shank_3_squad_2", hound_bluff_ext_shank_3_squad_2, true)
+                cw_4.give_up("hound_bluff_ext_vandal_3_squad", hound_bluff_ext_vandal_3_squad, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == hound_bluff_ext_vandal_2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bluff_ext_shank_1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bluff_ext_shank_3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bluff_ext_shank_3_squad_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bluff_ext_vandal_3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

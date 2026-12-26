@@ -139,19 +139,61 @@ script carry_clock():
                 print("mission_topknot: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending():
             if idle_after([stage1_minion1_squad, stage1_minion2_squad, stage1_minion1_turret_squad, stage1_minion2_turret_squad, stage1_anchor1_squad, stage2_minion1_squad, stage2_anchor1_squad, stage3_minion1_squad, stage3_minion2_squad, stage3_anchor1_squad, stage4_minion1_node5_squad, stage4_minion1_node3_squad, stage4_minion1_node2_squad, deadking_squad], []) > 0:
-                cw_0.give_up("stage1_minion1_squad", stage1_minion1_squad, false)
-                cw_1.give_up("stage1_minion2_squad", stage1_minion2_squad, false)
-                cw_2.give_up("stage1_minion1_turret_squad", stage1_minion1_turret_squad, false)
-                cw_3.give_up("stage1_minion2_turret_squad", stage1_minion2_turret_squad, false)
-                cw_4.give_up("stage1_anchor1_squad", stage1_anchor1_squad, false)
-                cw_5.give_up("stage2_minion1_squad", stage2_minion1_squad, false)
-                cw_6.give_up("stage2_anchor1_squad", stage2_anchor1_squad, false)
-                cw_7.give_up("stage3_minion1_squad", stage3_minion1_squad, false)
-                cw_8.give_up("stage3_minion2_squad", stage3_minion2_squad, false)
-                cw_9.give_up("stage3_anchor1_squad", stage3_anchor1_squad, false)
-                cw_10.give_up("stage4_minion1_node5_squad", stage4_minion1_node5_squad, false)
-                cw_11.give_up("stage4_minion1_node3_squad", stage4_minion1_node3_squad, false)
+                cw_0.give_up("stage1_minion1_squad", stage1_minion1_squad, true)
+                cw_1.give_up("stage1_minion2_squad", stage1_minion2_squad, true)
+                cw_2.give_up("stage1_minion1_turret_squad", stage1_minion1_turret_squad, true)
+                cw_3.give_up("stage1_minion2_turret_squad", stage1_minion2_turret_squad, true)
+                cw_4.give_up("stage1_anchor1_squad", stage1_anchor1_squad, true)
+                cw_5.give_up("stage2_minion1_squad", stage2_minion1_squad, true)
+                cw_6.give_up("stage2_anchor1_squad", stage2_anchor1_squad, true)
+                cw_7.give_up("stage3_minion1_squad", stage3_minion1_squad, true)
+                cw_8.give_up("stage3_minion2_squad", stage3_minion2_squad, true)
+                cw_9.give_up("stage3_anchor1_squad", stage3_anchor1_squad, true)
+                cw_10.give_up("stage4_minion1_node5_squad", stage4_minion1_node5_squad, true)
+                cw_11.give_up("stage4_minion1_node3_squad", stage4_minion1_node3_squad, true)
                 cw_12.give_up("stage4_minion1_node2_squad", stage4_minion1_node2_squad, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == stage1_minion1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage1_minion2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage1_minion1_turret_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage1_minion2_turret_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage1_anchor1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage2_minion1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage2_anchor1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage3_minion1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage3_minion2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage3_anchor1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage4_minion1_node5_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage4_minion1_node3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == stage4_minion1_node2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == deadking_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

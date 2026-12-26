@@ -135,6 +135,40 @@ script carry_clock():
                 cw_10.give_up("_sq_enc_2_goblin_fodder[1]", _sq_enc_2_goblin_fodder[1], true)
                 cw_11.give_up("_sq_enc_2_goblin_fodder[2]", _sq_enc_2_goblin_fodder[2], true)
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == _sq_enc_1_goblins_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_1_goblins_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_1_hobgoblins_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_1_goblins_rear:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_2_hobgoblins_front_train:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_2_goblins_front:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_2_goblins_mid:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_2_goblin_fodder[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_2_goblin_fodder[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_enc_2_goblin_fodder[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):

@@ -167,23 +167,61 @@ script carry_clock():
                 print("mission_hound: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending():
             if idle_after([hound_bunker_int_dreg_2_squad, hound_bunker_int_vandal_1_dreg_2_squad, hound_bunker_int_capt_1_squad, hound_bunker_int_vandal_1_squad, hound_bunker_int_shank_1_dreg_1_squad, hound_bunker_int_vandal_2_squad_2, hound_bunker_int_vandal_2_squad, hound_bunker_int_shank_5_squad, hound_bunker_int_shank_3_squad, hound_bunker_int_dreg_2_shank_1_squad, hound_bunker_int_dreg_3_squad, hound_bunker_int_vandal_1_squad_2, hound_bunker_int_dreg_2_squad_2, hound_bunker_top_serv_1_squad, hound_bunker_top_shank_3_squad, hound_bunker_top_vandal_2_squad, hound_bunker_top_vandal_3_squad], []) > 0:
-                cw_0.give_up("hound_bunker_int_dreg_2_squad", hound_bunker_int_dreg_2_squad, false)
+                cw_0.give_up("hound_bunker_int_dreg_2_squad", hound_bunker_int_dreg_2_squad, true)
                 cw_1.give_up("hound_bunker_int_vandal_1_dreg_2_squad", hound_bunker_int_vandal_1_dreg_2_squad, false)
-                cw_2.give_up("hound_bunker_int_capt_1_squad", hound_bunker_int_capt_1_squad, false)
-                cw_3.give_up("hound_bunker_int_vandal_1_squad", hound_bunker_int_vandal_1_squad, false)
+                cw_2.give_up("hound_bunker_int_capt_1_squad", hound_bunker_int_capt_1_squad, true)
+                cw_3.give_up("hound_bunker_int_vandal_1_squad", hound_bunker_int_vandal_1_squad, true)
                 cw_4.give_up("hound_bunker_int_shank_1_dreg_1_squad", hound_bunker_int_shank_1_dreg_1_squad, false)
-                cw_5.give_up("hound_bunker_int_vandal_2_squad_2", hound_bunker_int_vandal_2_squad_2, false)
-                cw_6.give_up("hound_bunker_int_vandal_2_squad", hound_bunker_int_vandal_2_squad, false)
+                cw_5.give_up("hound_bunker_int_vandal_2_squad_2", hound_bunker_int_vandal_2_squad_2, true)
+                cw_6.give_up("hound_bunker_int_vandal_2_squad", hound_bunker_int_vandal_2_squad, true)
                 cw_7.give_up("hound_bunker_int_shank_5_squad", hound_bunker_int_shank_5_squad, false)
-                cw_8.give_up("hound_bunker_int_shank_3_squad", hound_bunker_int_shank_3_squad, false)
+                cw_8.give_up("hound_bunker_int_shank_3_squad", hound_bunker_int_shank_3_squad, true)
                 cw_9.give_up("hound_bunker_int_dreg_2_shank_1_squad", hound_bunker_int_dreg_2_shank_1_squad, false)
-                cw_10.give_up("hound_bunker_int_dreg_3_squad", hound_bunker_int_dreg_3_squad, false)
-                cw_11.give_up("hound_bunker_int_vandal_1_squad_2", hound_bunker_int_vandal_1_squad_2, false)
-                cw_12.give_up("hound_bunker_int_dreg_2_squad_2", hound_bunker_int_dreg_2_squad_2, false)
-                cw_13.give_up("hound_bunker_top_serv_1_squad", hound_bunker_top_serv_1_squad, false)
+                cw_10.give_up("hound_bunker_int_dreg_3_squad", hound_bunker_int_dreg_3_squad, true)
+                cw_11.give_up("hound_bunker_int_vandal_1_squad_2", hound_bunker_int_vandal_1_squad_2, true)
+                cw_12.give_up("hound_bunker_int_dreg_2_squad_2", hound_bunker_int_dreg_2_squad_2, true)
+                cw_13.give_up("hound_bunker_top_serv_1_squad", hound_bunker_top_serv_1_squad, true)
                 cw_14.give_up("hound_bunker_top_shank_3_squad", hound_bunker_top_shank_3_squad, false)
-                cw_15.give_up("hound_bunker_top_vandal_2_squad", hound_bunker_top_vandal_2_squad, false)
-                cw_16.give_up("hound_bunker_top_vandal_3_squad", hound_bunker_top_vandal_3_squad, false)
+                cw_15.give_up("hound_bunker_top_vandal_2_squad", hound_bunker_top_vandal_2_squad, true)
+                cw_16.give_up("hound_bunker_top_vandal_3_squad", hound_bunker_top_vandal_3_squad, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == hound_bunker_int_dreg_2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_capt_1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_vandal_1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_vandal_2_squad_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_vandal_2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_shank_3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_dreg_3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_vandal_1_squad_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_int_dreg_2_squad_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_top_serv_1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_top_vandal_2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == hound_bunker_top_vandal_3_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

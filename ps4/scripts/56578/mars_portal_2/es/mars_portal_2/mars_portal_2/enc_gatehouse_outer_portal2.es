@@ -71,6 +71,26 @@ def squad_gone(sq):
         return cw_2.gone(sq_outpost_push_anchor2, "sq_outpost_push_anchor2", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_outpost_platform_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_outpost_drop_anchor1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_outpost_push_anchor2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -125,9 +145,9 @@ script carry_clock():
                 print("mars_portal_2: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending():
             if idle_after([sq_outpost_platform_anchor, sq_outpost_drop_anchor1, sq_outpost_push_anchor2], []) > 0:
-                cw_0.give_up("sq_outpost_platform_anchor", sq_outpost_platform_anchor, false)
-                cw_1.give_up("sq_outpost_drop_anchor1", sq_outpost_drop_anchor1, false)
-                cw_2.give_up("sq_outpost_push_anchor2", sq_outpost_push_anchor2, false)
+                cw_0.give_up("sq_outpost_platform_anchor", sq_outpost_platform_anchor, true)
+                cw_1.give_up("sq_outpost_drop_anchor1", sq_outpost_drop_anchor1, true)
+                cw_2.give_up("sq_outpost_push_anchor2", sq_outpost_push_anchor2, true)
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):

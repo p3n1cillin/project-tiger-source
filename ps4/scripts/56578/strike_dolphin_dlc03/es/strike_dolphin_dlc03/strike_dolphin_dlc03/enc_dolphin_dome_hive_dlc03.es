@@ -1017,95 +1017,95 @@ script carry_clock():
                 cw_1.give_up("sq_ground_hive02", sq_ground_hive02, false)
                 cw_2.give_up("sq_ground_hive03", sq_ground_hive03, false)
                 cw_3.give_up("sq_ground_reinforce", sq_ground_reinforce, false)
-                cw_4.give_up("sq_hill_fallen_ledge", sq_hill_fallen_ledge, false)
+                cw_4.give_up("sq_hill_fallen_ledge", sq_hill_fallen_ledge, true)
                 cw_5.give_up("sq_hill_fallen_initial[0]", sq_hill_fallen_initial[0], false)
                 cw_6.give_up("sq_hill_fallen_initial[1]", sq_hill_fallen_initial[1], false)
                 cw_7.give_up("sq_hill_fallen_initial[2]", sq_hill_fallen_initial[2], false)
-                cw_8.give_up("sq_hill_fallen_initial[3]", sq_hill_fallen_initial[3], false)
-                cw_9.give_up("sq_hill_fallen_hall_ambush[0]", sq_hill_fallen_hall_ambush[0], false)
-                cw_10.give_up("sq_hill_fallen_hall_ambush[1]", sq_hill_fallen_hall_ambush[1], false)
-                cw_11.give_up("sq_hill_fallen_hall_ambush[2]", sq_hill_fallen_hall_ambush[2], false)
-                cw_12.give_up("sq_hill_fallen_hall_ambush[3]", sq_hill_fallen_hall_ambush[3], false)
-                cw_13.give_up("sq_hill_fallen_ogre", sq_hill_fallen_ogre, false)
-                cw_14.give_up("sq_hill_fallen_ogre_1", sq_hill_fallen_ogre_1, false)
+                cw_8.give_up("sq_hill_fallen_initial[3]", sq_hill_fallen_initial[3], true)
+                cw_9.give_up("sq_hill_fallen_hall_ambush[0]", sq_hill_fallen_hall_ambush[0], true)
+                cw_10.give_up("sq_hill_fallen_hall_ambush[1]", sq_hill_fallen_hall_ambush[1], true)
+                cw_11.give_up("sq_hill_fallen_hall_ambush[2]", sq_hill_fallen_hall_ambush[2], true)
+                cw_12.give_up("sq_hill_fallen_hall_ambush[3]", sq_hill_fallen_hall_ambush[3], true)
+                cw_13.give_up("sq_hill_fallen_ogre", sq_hill_fallen_ogre, true)
+                cw_14.give_up("sq_hill_fallen_ogre_1", sq_hill_fallen_ogre_1, true)
                 cw_15.give_up("sq_hill_fallen_skirmish[0]", sq_hill_fallen_skirmish[0], false)
-                cw_16.give_up("sq_hill_fallen_skirmish[1]", sq_hill_fallen_skirmish[1], false)
+                cw_16.give_up("sq_hill_fallen_skirmish[1]", sq_hill_fallen_skirmish[1], true)
                 cw_17.give_up("sq_hill_fallen_skirmish[2]", sq_hill_fallen_skirmish[2], false)
-                cw_18.give_up("sq_hill_fallen_skirmish[3]", sq_hill_fallen_skirmish[3], false)
-                cw_19.give_up("sq_hill_fallen_hive[0]", sq_hill_fallen_hive[0], false)
-                cw_20.give_up("sq_hill_fallen_hive[1]", sq_hill_fallen_hive[1], false)
-                cw_22.give_up("sq_hillside_hive01", sq_hillside_hive01, false)
+                cw_18.give_up("sq_hill_fallen_skirmish[3]", sq_hill_fallen_skirmish[3], true)
+                cw_19.give_up("sq_hill_fallen_hive[0]", sq_hill_fallen_hive[0], true)
+                cw_20.give_up("sq_hill_fallen_hive[1]", sq_hill_fallen_hive[1], true)
+                cw_22.give_up("sq_hillside_hive01", sq_hillside_hive01, true)
                 cw_23.give_up("sq_hillside_hive02", sq_hillside_hive02, false)
                 cw_24.give_up("sq_hillside_hive03", sq_hillside_hive03, false)
                 cw_25.give_up("sq_hillside_hive04", sq_hillside_hive04, false)
-                cw_26.give_up("sq_hillside_thrall01", sq_hillside_thrall01, false)
-                cw_27.give_up("sq_hillside_thrall02", sq_hillside_thrall02, false)
-                cw_28.give_up("sq_hillside_thrall03", sq_hillside_thrall03, false)
+                cw_26.give_up("sq_hillside_thrall01", sq_hillside_thrall01, true)
+                cw_27.give_up("sq_hillside_thrall02", sq_hillside_thrall02, true)
+                cw_28.give_up("sq_hillside_thrall03", sq_hillside_thrall03, true)
                 cw_29.give_up("sq_hillside_cleavers", sq_hillside_cleavers, false)
                 cw_30.give_up("sq_hillside_wizards", sq_hillside_wizards, false)
-                cw_31.give_up("sq_hillside_thrall04", sq_hillside_thrall04, false)
-                cw_32.give_up("sq_hillside_thrall05", sq_hillside_thrall05, false)
-                cw_33.give_up("sq_hillside_thrall06", sq_hillside_thrall06, false)
-                cw_34.give_up("sq_hillside_boomer01", sq_hillside_boomer01, false)
-                cw_35.give_up("sq_hillside_reinforce", sq_hillside_reinforce, false)
-                cw_36.give_up("sq_bossbattle_knight01", sq_bossbattle_knight01, false)
+                cw_31.give_up("sq_hillside_thrall04", sq_hillside_thrall04, true)
+                cw_32.give_up("sq_hillside_thrall05", sq_hillside_thrall05, true)
+                cw_33.give_up("sq_hillside_thrall06", sq_hillside_thrall06, true)
+                cw_34.give_up("sq_hillside_boomer01", sq_hillside_boomer01, true)
+                cw_35.give_up("sq_hillside_reinforce", sq_hillside_reinforce, true)
+                cw_36.give_up("sq_bossbattle_knight01", sq_bossbattle_knight01, true)
                 cw_37.give_up("sq_bossbattle_knight01x2", sq_bossbattle_knight01x2, false)
-                cw_38.give_up("sq_bossbattle_hive01", sq_bossbattle_hive01, false)
+                cw_38.give_up("sq_bossbattle_hive01", sq_bossbattle_hive01, true)
                 cw_39.give_up("sq_bossbattle_exploder1", sq_bossbattle_exploder1, false)
                 cw_40.give_up("sq_bossbattle_melee1", sq_bossbattle_melee1, false)
-                cw_41.give_up("sq_bossbattle_boomer1", sq_bossbattle_boomer1, false)
-                cw_42.give_up("sq_bossbattle_boomer1_major", sq_bossbattle_boomer1_major, false)
-                cw_43.give_up("sq_bossbattle_wizard1", sq_bossbattle_wizard1, false)
-                cw_44.give_up("sq_boss_add_wave1", sq_boss_add_wave1, false)
-                cw_45.give_up("sq_boss_add_wave1_1", sq_boss_add_wave1_1, false)
-                cw_46.give_up("sq_boss_add_wave1_2", sq_boss_add_wave1_2, false)
-                cw_47.give_up("sq_boss_add_wave1_3", sq_boss_add_wave1_3, false)
-                cw_48.give_up("sq_boss_add_wave1_4", sq_boss_add_wave1_4, false)
-                cw_49.give_up("sq_boss_add_wave1_5", sq_boss_add_wave1_5, false)
-                cw_50.give_up("sq_boss_add_wave1_6", sq_boss_add_wave1_6, false)
-                cw_51.give_up("sq_boss_add_wave1_7", sq_boss_add_wave1_7, false)
-                cw_52.give_up("sq_boss_add_wave1_8", sq_boss_add_wave1_8, false)
-                cw_53.give_up("sq_boss_add_wave1_9", sq_boss_add_wave1_9, false)
-                cw_54.give_up("sq_boss_anchor_wave1", sq_boss_anchor_wave1, false)
-                cw_55.give_up("sq_boss_anchor_wave1_1", sq_boss_anchor_wave1_1, false)
-                cw_56.give_up("sq_boss_anchor_wave1_2", sq_boss_anchor_wave1_2, false)
-                cw_57.give_up("sq_boss_anchor_wave1_3", sq_boss_anchor_wave1_3, false)
-                cw_58.give_up("sq_boss_anchor_wave1_4", sq_boss_anchor_wave1_4, false)
-                cw_59.give_up("sq_bossbattle_knight02", sq_bossbattle_knight02, false)
+                cw_41.give_up("sq_bossbattle_boomer1", sq_bossbattle_boomer1, true)
+                cw_42.give_up("sq_bossbattle_boomer1_major", sq_bossbattle_boomer1_major, true)
+                cw_43.give_up("sq_bossbattle_wizard1", sq_bossbattle_wizard1, true)
+                cw_44.give_up("sq_boss_add_wave1", sq_boss_add_wave1, true)
+                cw_45.give_up("sq_boss_add_wave1_1", sq_boss_add_wave1_1, true)
+                cw_46.give_up("sq_boss_add_wave1_2", sq_boss_add_wave1_2, true)
+                cw_47.give_up("sq_boss_add_wave1_3", sq_boss_add_wave1_3, true)
+                cw_48.give_up("sq_boss_add_wave1_4", sq_boss_add_wave1_4, true)
+                cw_49.give_up("sq_boss_add_wave1_5", sq_boss_add_wave1_5, true)
+                cw_50.give_up("sq_boss_add_wave1_6", sq_boss_add_wave1_6, true)
+                cw_51.give_up("sq_boss_add_wave1_7", sq_boss_add_wave1_7, true)
+                cw_52.give_up("sq_boss_add_wave1_8", sq_boss_add_wave1_8, true)
+                cw_53.give_up("sq_boss_add_wave1_9", sq_boss_add_wave1_9, true)
+                cw_54.give_up("sq_boss_anchor_wave1", sq_boss_anchor_wave1, true)
+                cw_55.give_up("sq_boss_anchor_wave1_1", sq_boss_anchor_wave1_1, true)
+                cw_56.give_up("sq_boss_anchor_wave1_2", sq_boss_anchor_wave1_2, true)
+                cw_57.give_up("sq_boss_anchor_wave1_3", sq_boss_anchor_wave1_3, true)
+                cw_58.give_up("sq_boss_anchor_wave1_4", sq_boss_anchor_wave1_4, true)
+                cw_59.give_up("sq_bossbattle_knight02", sq_bossbattle_knight02, true)
                 cw_60.give_up("sq_bossbattle_knight02x2", sq_bossbattle_knight02x2, false)
-                cw_61.give_up("sq_bossbattle_hive02", sq_bossbattle_hive02, false)
+                cw_61.give_up("sq_bossbattle_hive02", sq_bossbattle_hive02, true)
                 cw_62.give_up("sq_bossbattle_exploder2", sq_bossbattle_exploder2, false)
                 cw_63.give_up("sq_bossbattle_melee2", sq_bossbattle_melee2, false)
-                cw_64.give_up("sq_bossbattle_boomer2", sq_bossbattle_boomer2, false)
-                cw_65.give_up("sq_acolytes1", sq_acolytes1, false)
-                cw_66.give_up("sq_bossbattle_knight03", sq_bossbattle_knight03, false)
+                cw_64.give_up("sq_bossbattle_boomer2", sq_bossbattle_boomer2, true)
+                cw_65.give_up("sq_acolytes1", sq_acolytes1, true)
+                cw_66.give_up("sq_bossbattle_knight03", sq_bossbattle_knight03, true)
                 cw_67.give_up("sq_bossbattle_knight03x2", sq_bossbattle_knight03x2, false)
-                cw_68.give_up("sq_bossbattle_hive03", sq_bossbattle_hive03, false)
+                cw_68.give_up("sq_bossbattle_hive03", sq_bossbattle_hive03, true)
                 cw_69.give_up("sq_bossbattle_exploder3", sq_bossbattle_exploder3, false)
                 cw_70.give_up("sq_bossbattle_melee3", sq_bossbattle_melee3, false)
-                cw_71.give_up("sq_bossbattle_boomer3", sq_bossbattle_boomer3, false)
-                cw_72.give_up("sq_bossbattle_boomer4", sq_bossbattle_boomer4, false)
-                cw_73.give_up("sq_bossbattle_boomer4_major", sq_bossbattle_boomer4_major, false)
-                cw_74.give_up("sq_bossbattle_wizard1_major", sq_bossbattle_wizard1_major, false)
-                cw_75.give_up("sq_acolytes2", sq_acolytes2, false)
-                cw_76.give_up("sq_boss_add_wave2", sq_boss_add_wave2, false)
-                cw_77.give_up("sq_boss_add_wave2_1", sq_boss_add_wave2_1, false)
-                cw_78.give_up("sq_boss_add_wave2_2", sq_boss_add_wave2_2, false)
-                cw_79.give_up("sq_boss_add_wave2_3", sq_boss_add_wave2_3, false)
-                cw_80.give_up("sq_boss_add_wave2_4", sq_boss_add_wave2_4, false)
-                cw_81.give_up("sq_boss_add_wave2_5", sq_boss_add_wave2_5, false)
-                cw_82.give_up("sq_boss_add_wave2_6", sq_boss_add_wave2_6, false)
-                cw_83.give_up("sq_boss_add_wave2_7", sq_boss_add_wave2_7, false)
-                cw_84.give_up("sq_boss_add_wave2_8", sq_boss_add_wave2_8, false)
-                cw_85.give_up("sq_boss_add_wave2_9", sq_boss_add_wave2_9, false)
-                cw_86.give_up("sq_boss_add_wave2_10", sq_boss_add_wave2_10, false)
-                cw_87.give_up("sq_boss_add_wave2_11", sq_boss_add_wave2_11, false)
-                cw_88.give_up("sq_boss_add_wave2_12", sq_boss_add_wave2_12, false)
-                cw_89.give_up("sq_boss_add_wave2_13", sq_boss_add_wave2_13, false)
-                cw_90.give_up("sq_boss_add_wave2_14", sq_boss_add_wave2_14, false)
-                cw_91.give_up("sq_boss_anchor_wave2", sq_boss_anchor_wave2, false)
-                cw_92.give_up("sq_boss_anchor_wave2_1", sq_boss_anchor_wave2_1, false)
-                cw_93.give_up("sq_boss_anchor_wave2_2", sq_boss_anchor_wave2_2, false)
+                cw_71.give_up("sq_bossbattle_boomer3", sq_bossbattle_boomer3, true)
+                cw_72.give_up("sq_bossbattle_boomer4", sq_bossbattle_boomer4, true)
+                cw_73.give_up("sq_bossbattle_boomer4_major", sq_bossbattle_boomer4_major, true)
+                cw_74.give_up("sq_bossbattle_wizard1_major", sq_bossbattle_wizard1_major, true)
+                cw_75.give_up("sq_acolytes2", sq_acolytes2, true)
+                cw_76.give_up("sq_boss_add_wave2", sq_boss_add_wave2, true)
+                cw_77.give_up("sq_boss_add_wave2_1", sq_boss_add_wave2_1, true)
+                cw_78.give_up("sq_boss_add_wave2_2", sq_boss_add_wave2_2, true)
+                cw_79.give_up("sq_boss_add_wave2_3", sq_boss_add_wave2_3, true)
+                cw_80.give_up("sq_boss_add_wave2_4", sq_boss_add_wave2_4, true)
+                cw_81.give_up("sq_boss_add_wave2_5", sq_boss_add_wave2_5, true)
+                cw_82.give_up("sq_boss_add_wave2_6", sq_boss_add_wave2_6, true)
+                cw_83.give_up("sq_boss_add_wave2_7", sq_boss_add_wave2_7, true)
+                cw_84.give_up("sq_boss_add_wave2_8", sq_boss_add_wave2_8, true)
+                cw_85.give_up("sq_boss_add_wave2_9", sq_boss_add_wave2_9, true)
+                cw_86.give_up("sq_boss_add_wave2_10", sq_boss_add_wave2_10, true)
+                cw_87.give_up("sq_boss_add_wave2_11", sq_boss_add_wave2_11, true)
+                cw_88.give_up("sq_boss_add_wave2_12", sq_boss_add_wave2_12, true)
+                cw_89.give_up("sq_boss_add_wave2_13", sq_boss_add_wave2_13, true)
+                cw_90.give_up("sq_boss_add_wave2_14", sq_boss_add_wave2_14, true)
+                cw_91.give_up("sq_boss_anchor_wave2", sq_boss_anchor_wave2, true)
+                cw_92.give_up("sq_boss_anchor_wave2_1", sq_boss_anchor_wave2_1, true)
+                cw_93.give_up("sq_boss_anchor_wave2_2", sq_boss_anchor_wave2_2, true)
                 cw_94.give_up("sq_bossbattle_knight04", sq_bossbattle_knight04, true)
                 cw_95.give_up("sq_bossbattle_knight04x2", sq_bossbattle_knight04x2, false)
                 cw_96.give_up("sq_bossbattle_hive04", sq_bossbattle_hive04, true)
@@ -1148,6 +1148,240 @@ script carry_clock():
                 cw_133.give_up("sq_boss_anchor_wave3[0]", sq_boss_anchor_wave3[0], true)
                 cw_134.give_up("sq_boss_anchor_wave3[1]", sq_boss_anchor_wave3[1], true)
                 cw_135.give_up("sq_boss_anchor_wave3[2]", sq_boss_anchor_wave3[2], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_hill_fallen_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_initial[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_hall_ambush[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_hall_ambush[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_hall_ambush[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_hall_ambush[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_ogre:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_ogre_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_skirmish[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_skirmish[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_hive[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hill_fallen_hive[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_hive01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_thrall01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_thrall02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_thrall03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_thrall04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_thrall05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_thrall06:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_boomer01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hillside_reinforce:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_knight01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_hive01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer1_major:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_wizard1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_7:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_8:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave1_9:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave1_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave1_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave1_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave1_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_knight02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_hive02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_acolytes1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_knight03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_hive03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer4_major:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_wizard1_major:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_acolytes2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_7:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_8:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_9:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_10:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_11:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_12:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_13:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave2_14:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave2_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave2_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_knight04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_hive04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer5_major:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_wizard2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_acolytes3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_7:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_8:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_9:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_thrall_10:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_7:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_8:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_9:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_expl_thrall_10:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_boomer7:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bossbattle_wizard2_major:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave3[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave3[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave3[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave3[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave3[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_add_wave3[5]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave3[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave3[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_anchor_wave3[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

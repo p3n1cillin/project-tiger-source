@@ -139,6 +139,48 @@ def squad_gone(sq):
         return cw_17.gone(sq_tier2_hydra, "sq_tier2_hydra", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_vex_top:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_vex_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_minotaur:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_goblins01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave01_goblins02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_goblins01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_goblins02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_hobgoblins:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave02_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_hydra:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_harpies01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave03_harpies02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tier2_hobgoblins:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tier2_hydra:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -242,20 +284,20 @@ script carry_clock():
                 cw_1.give_up("sq_fallen02", sq_fallen02, false)
                 cw_2.give_up("sq_vex01", sq_vex01, false)
                 cw_3.give_up("sq_vex02", sq_vex02, false)
-                cw_4.give_up("sq_vex_top", sq_vex_top, false)
-                cw_5.give_up("sq_vex_snipers", sq_vex_snipers, false)
-                cw_6.give_up("sq_wave01_minotaur", sq_wave01_minotaur, false)
-                cw_7.give_up("sq_wave01_goblins01", sq_wave01_goblins01, false)
-                cw_8.give_up("sq_wave01_goblins02", sq_wave01_goblins02, false)
-                cw_9.give_up("sq_wave02_goblins01", sq_wave02_goblins01, false)
-                cw_10.give_up("sq_wave02_goblins02", sq_wave02_goblins02, false)
-                cw_11.give_up("sq_wave02_hobgoblins", sq_wave02_hobgoblins, false)
-                cw_12.give_up("sq_wave02_snipers", sq_wave02_snipers, false)
-                cw_13.give_up("sq_wave03_hydra", sq_wave03_hydra, false)
-                cw_14.give_up("sq_wave03_harpies01", sq_wave03_harpies01, false)
-                cw_15.give_up("sq_wave03_harpies02", sq_wave03_harpies02, false)
-                cw_16.give_up("sq_tier2_hobgoblins", sq_tier2_hobgoblins, false)
-                cw_17.give_up("sq_tier2_hydra", sq_tier2_hydra, false)
+                cw_4.give_up("sq_vex_top", sq_vex_top, true)
+                cw_5.give_up("sq_vex_snipers", sq_vex_snipers, true)
+                cw_6.give_up("sq_wave01_minotaur", sq_wave01_minotaur, true)
+                cw_7.give_up("sq_wave01_goblins01", sq_wave01_goblins01, true)
+                cw_8.give_up("sq_wave01_goblins02", sq_wave01_goblins02, true)
+                cw_9.give_up("sq_wave02_goblins01", sq_wave02_goblins01, true)
+                cw_10.give_up("sq_wave02_goblins02", sq_wave02_goblins02, true)
+                cw_11.give_up("sq_wave02_hobgoblins", sq_wave02_hobgoblins, true)
+                cw_12.give_up("sq_wave02_snipers", sq_wave02_snipers, true)
+                cw_13.give_up("sq_wave03_hydra", sq_wave03_hydra, true)
+                cw_14.give_up("sq_wave03_harpies01", sq_wave03_harpies01, true)
+                cw_15.give_up("sq_wave03_harpies02", sq_wave03_harpies02, true)
+                cw_16.give_up("sq_tier2_hobgoblins", sq_tier2_hobgoblins, true)
+                cw_17.give_up("sq_tier2_hydra", sq_tier2_hydra, true)
 
 def place_group(squads):
     for sq in squads:

@@ -339,18 +339,18 @@ script carry_clock():
                 print("act_mars_m07_lowergarden: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending():
             if idle_after([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_cloud_minions, sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f, sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b, sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a], []) > 0:
-                cw_0.give_up("sq_center_hydra", sq_center_hydra, false)
-                cw_1.give_up("sq_glyph_a_hobgoblin", sq_glyph_a_hobgoblin, false)
-                cw_2.give_up("sq_glyph_a_goblin_a", sq_glyph_a_goblin_a, false)
-                cw_3.give_up("sq_glyph_a_goblin_b", sq_glyph_a_goblin_b, false)
-                cw_4.give_up("sq_glyph_b_harpy_a", sq_glyph_b_harpy_a, false)
-                cw_5.give_up("sq_glyph_b_harpy_b", sq_glyph_b_harpy_b, false)
-                cw_6.give_up("sq_glyph_b_harpy_c", sq_glyph_b_harpy_c, false)
-                cw_7.give_up("sq_glyph_b_harpy_d", sq_glyph_b_harpy_d, false)
+                cw_0.give_up("sq_center_hydra", sq_center_hydra, true)
+                cw_1.give_up("sq_glyph_a_hobgoblin", sq_glyph_a_hobgoblin, true)
+                cw_2.give_up("sq_glyph_a_goblin_a", sq_glyph_a_goblin_a, true)
+                cw_3.give_up("sq_glyph_a_goblin_b", sq_glyph_a_goblin_b, true)
+                cw_4.give_up("sq_glyph_b_harpy_a", sq_glyph_b_harpy_a, true)
+                cw_5.give_up("sq_glyph_b_harpy_b", sq_glyph_b_harpy_b, true)
+                cw_6.give_up("sq_glyph_b_harpy_c", sq_glyph_b_harpy_c, true)
+                cw_7.give_up("sq_glyph_b_harpy_d", sq_glyph_b_harpy_d, true)
                 cw_8.give_up("sq_glyph_a_anchor", sq_glyph_a_anchor, false)
                 cw_9.give_up("sq_glyph_b_anchor", sq_glyph_b_anchor, false)
-                cw_10.give_up("sq_nexus_a", sq_nexus_a, false)
-                cw_11.give_up("sq_nexus_b", sq_nexus_b, false)
+                cw_10.give_up("sq_nexus_a", sq_nexus_a, true)
+                cw_11.give_up("sq_nexus_b", sq_nexus_b, true)
                 cw_12.give_up("sq_minions_init_goblin_a", sq_minions_init_goblin_a, true)
                 cw_13.give_up("sq_minions_init_goblin_b", sq_minions_init_goblin_b, true)
                 cw_14.give_up("sq_minions_init_goblin_c", sq_minions_init_goblin_c, true)
@@ -378,6 +378,94 @@ script carry_clock():
                 cw_36.give_up("sq_minions_c_minotaur_b", sq_minions_c_minotaur_b, true)
                 cw_37.give_up("sq_minions_c_goblin_b", sq_minions_c_goblin_b, true)
                 cw_38.give_up("sq_minions_c_goblin_a", sq_minions_c_goblin_a, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_center_hydra:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_glyph_a_hobgoblin:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_glyph_a_goblin_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_glyph_a_goblin_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_glyph_b_harpy_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_glyph_b_harpy_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_glyph_b_harpy_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_glyph_b_harpy_d:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_nexus_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_nexus_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_d:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_e:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_f:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_g:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_h:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_goblin_i:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_hobgoblin_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_hobgoblin_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_init_hobgoblin_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_cloud_minions:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_a_harpy_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_a_harpy_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_a_harpy_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_a_harpy_d:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_a_harpy_e:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_a_harpy_f:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_b_hobgoblin_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_b_hobgoblin_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_b_goblin_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_b_goblin_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_c_minotaur_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_c_minotaur_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_c_goblin_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_minions_c_goblin_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

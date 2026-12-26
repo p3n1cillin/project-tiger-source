@@ -142,14 +142,44 @@ script carry_clock():
                 cw_1.give_up("sq_fallen_defense[1]", sq_fallen_defense[1], false)
                 cw_2.give_up("sq_fallen_defense[2]", sq_fallen_defense[2], false)
                 cw_3.give_up("sq_fallen_defense[3]", sq_fallen_defense[3], false)
-                cw_4.give_up("sq_fallen_sniper[0]", sq_fallen_sniper[0], false)
-                cw_5.give_up("sq_fallen_sniper[1]", sq_fallen_sniper[1], false)
-                cw_6.give_up("sq_fallen_sniper[2]", sq_fallen_sniper[2], false)
-                cw_7.give_up("sq_fallen_exploder[0]", sq_fallen_exploder[0], false)
-                cw_8.give_up("sq_fallen_exploder[1]", sq_fallen_exploder[1], false)
-                cw_9.give_up("sq_fallen_exploder[2]", sq_fallen_exploder[2], false)
-                cw_10.give_up("sq_miniboss_posse", sq_miniboss_posse, false)
+                cw_4.give_up("sq_fallen_sniper[0]", sq_fallen_sniper[0], true)
+                cw_5.give_up("sq_fallen_sniper[1]", sq_fallen_sniper[1], true)
+                cw_6.give_up("sq_fallen_sniper[2]", sq_fallen_sniper[2], true)
+                cw_7.give_up("sq_fallen_exploder[0]", sq_fallen_exploder[0], true)
+                cw_8.give_up("sq_fallen_exploder[1]", sq_fallen_exploder[1], true)
+                cw_9.give_up("sq_fallen_exploder[2]", sq_fallen_exploder[2], true)
+                cw_10.give_up("sq_miniboss_posse", sq_miniboss_posse, true)
                 cw_13.give_up("sq_hive_surprise", sq_hive_surprise, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_fallen_sniper[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_sniper[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_sniper[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_exploder[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_exploder[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_exploder[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_miniboss_posse:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_miniboss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

@@ -192,6 +192,52 @@ def squad_gone(sq):
         return cw_25.gone(sq_boss_tier2_captains02, "sq_boss_tier2_captains02", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_vex_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ledge_sniper01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ledge_sniper02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shock_daggers01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shock_daggers02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shock_shanks01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shock_shanks02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_servitor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_shanks_top01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_shanks_top02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_tier2_servitor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_shanks_btm01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_shanks_btm02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_invis_vandals_top:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_invis_vandals_btm01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_invis_vandals_btm02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -317,28 +363,28 @@ script carry_clock():
             if idle_after([sq_fallen_init, sq_vex, sq_vex_snipers, sq_ledge01, sq_ledge02, sq_ledge_sniper01, sq_ledge03, sq_lower01, sq_ledge_sniper02, sq_shock_daggers01, sq_shock_daggers02, sq_shock_shanks01, sq_shock_shanks02, sq_drop01, sq_drop02, sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02, sq_boss_tier2_servitor, sq_boss_shanks_btm01, sq_boss_shanks_btm02, sq_boss_invis_vandals_top, sq_boss_invis_vandals_btm01, sq_boss_invis_vandals_btm02, sq_boss_tier2_captains01, sq_boss_tier2_captains02], []) > 0:
                 cw_0.give_up("sq_fallen_init", sq_fallen_init, false)
                 cw_1.give_up("sq_vex", sq_vex, false)
-                cw_2.give_up("sq_vex_snipers", sq_vex_snipers, false)
+                cw_2.give_up("sq_vex_snipers", sq_vex_snipers, true)
                 cw_3.give_up("sq_ledge01", sq_ledge01, false)
                 cw_4.give_up("sq_ledge02", sq_ledge02, false)
-                cw_5.give_up("sq_ledge_sniper01", sq_ledge_sniper01, false)
+                cw_5.give_up("sq_ledge_sniper01", sq_ledge_sniper01, true)
                 cw_6.give_up("sq_ledge03", sq_ledge03, false)
                 cw_7.give_up("sq_lower01", sq_lower01, false)
-                cw_8.give_up("sq_ledge_sniper02", sq_ledge_sniper02, false)
-                cw_9.give_up("sq_shock_daggers01", sq_shock_daggers01, false)
-                cw_10.give_up("sq_shock_daggers02", sq_shock_daggers02, false)
-                cw_11.give_up("sq_shock_shanks01", sq_shock_shanks01, false)
-                cw_12.give_up("sq_shock_shanks02", sq_shock_shanks02, false)
+                cw_8.give_up("sq_ledge_sniper02", sq_ledge_sniper02, true)
+                cw_9.give_up("sq_shock_daggers01", sq_shock_daggers01, true)
+                cw_10.give_up("sq_shock_daggers02", sq_shock_daggers02, true)
+                cw_11.give_up("sq_shock_shanks01", sq_shock_shanks01, true)
+                cw_12.give_up("sq_shock_shanks02", sq_shock_shanks02, true)
                 cw_13.give_up("sq_drop01", sq_drop01, false)
                 cw_14.give_up("sq_drop02", sq_drop02, false)
-                cw_15.give_up("sq_boss_servitor", sq_boss_servitor, false)
-                cw_16.give_up("sq_boss_shanks_top01", sq_boss_shanks_top01, false)
-                cw_17.give_up("sq_boss_shanks_top02", sq_boss_shanks_top02, false)
-                cw_18.give_up("sq_boss_tier2_servitor", sq_boss_tier2_servitor, false)
-                cw_19.give_up("sq_boss_shanks_btm01", sq_boss_shanks_btm01, false)
-                cw_20.give_up("sq_boss_shanks_btm02", sq_boss_shanks_btm02, false)
-                cw_21.give_up("sq_boss_invis_vandals_top", sq_boss_invis_vandals_top, false)
-                cw_22.give_up("sq_boss_invis_vandals_btm01", sq_boss_invis_vandals_btm01, false)
-                cw_23.give_up("sq_boss_invis_vandals_btm02", sq_boss_invis_vandals_btm02, false)
+                cw_15.give_up("sq_boss_servitor", sq_boss_servitor, true)
+                cw_16.give_up("sq_boss_shanks_top01", sq_boss_shanks_top01, true)
+                cw_17.give_up("sq_boss_shanks_top02", sq_boss_shanks_top02, true)
+                cw_18.give_up("sq_boss_tier2_servitor", sq_boss_tier2_servitor, true)
+                cw_19.give_up("sq_boss_shanks_btm01", sq_boss_shanks_btm01, true)
+                cw_20.give_up("sq_boss_shanks_btm02", sq_boss_shanks_btm02, true)
+                cw_21.give_up("sq_boss_invis_vandals_top", sq_boss_invis_vandals_top, true)
+                cw_22.give_up("sq_boss_invis_vandals_btm01", sq_boss_invis_vandals_btm01, true)
+                cw_23.give_up("sq_boss_invis_vandals_btm02", sq_boss_invis_vandals_btm02, true)
                 cw_24.give_up("sq_boss_tier2_captains01", sq_boss_tier2_captains01, false)
                 cw_25.give_up("sq_boss_tier2_captains02", sq_boss_tier2_captains02, false)
 

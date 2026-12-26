@@ -262,6 +262,68 @@ def squad_gone(sq):
         return cw_41.gone(sq_reactor_vex_boss_support[1], "sq_reactor_vex_boss_support[1]", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_foyer_cabal05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate03_miniboss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate03_miniboss_helpers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_taken_snipers_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_taken_snipers_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_taken_snipers_exit:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_taken_replicant_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_taken_door_blockers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_taken_door_major_blocker:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_taken_door_major_blocker_support:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_turrets[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_turrets[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_turrets[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_miniboss_support_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_miniboss_support_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_miniboss_support_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_named_major:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_gate_taken_named_major_support:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_vex_anchor_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_vex_anchor_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_vex_anchor_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_foyer_vex_support:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_reactor_vex_boss_support[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_reactor_vex_boss_support[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -431,40 +493,40 @@ script carry_clock():
                 cw_1.give_up("sq_foyer_psion02", sq_foyer_psion02, false)
                 cw_2.give_up("sq_foyer_cabal03", sq_foyer_cabal03, false)
                 cw_3.give_up("sq_foyer_cabal04", sq_foyer_cabal04, false)
-                cw_4.give_up("sq_foyer_cabal05", sq_foyer_cabal05, false)
+                cw_4.give_up("sq_foyer_cabal05", sq_foyer_cabal05, true)
                 cw_5.give_up("sq_gate03_cabal01", sq_gate03_cabal01, false)
                 cw_7.give_up("sq_gate03_psion03", sq_gate03_psion03, false)
-                cw_10.give_up("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers, false)
+                cw_10.give_up("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers, true)
                 cw_11.give_up("sq_foyer_cabal_intro", sq_foyer_cabal_intro, false)
-                cw_12.give_up("sq_foyer_taken_snipers_right", sq_foyer_taken_snipers_right, false)
-                cw_13.give_up("sq_foyer_taken_snipers_left", sq_foyer_taken_snipers_left, false)
-                cw_14.give_up("sq_foyer_taken_snipers_exit", sq_foyer_taken_snipers_exit, false)
-                cw_15.give_up("sq_foyer_taken_replicant_1", sq_foyer_taken_replicant_1, false)
-                cw_16.give_up("sq_foyer_taken_door_blockers", sq_foyer_taken_door_blockers, false)
-                cw_17.give_up("sq_foyer_taken_door_major_blocker", sq_foyer_taken_door_major_blocker, false)
-                cw_18.give_up("sq_foyer_taken_door_major_blocker_support", sq_foyer_taken_door_major_blocker_support, false)
-                cw_19.give_up("sq_gate_taken_turrets[0]", sq_gate_taken_turrets[0], false)
-                cw_20.give_up("sq_gate_taken_turrets[1]", sq_gate_taken_turrets[1], false)
-                cw_21.give_up("sq_gate_taken_turrets[2]", sq_gate_taken_turrets[2], false)
+                cw_12.give_up("sq_foyer_taken_snipers_right", sq_foyer_taken_snipers_right, true)
+                cw_13.give_up("sq_foyer_taken_snipers_left", sq_foyer_taken_snipers_left, true)
+                cw_14.give_up("sq_foyer_taken_snipers_exit", sq_foyer_taken_snipers_exit, true)
+                cw_15.give_up("sq_foyer_taken_replicant_1", sq_foyer_taken_replicant_1, true)
+                cw_16.give_up("sq_foyer_taken_door_blockers", sq_foyer_taken_door_blockers, true)
+                cw_17.give_up("sq_foyer_taken_door_major_blocker", sq_foyer_taken_door_major_blocker, true)
+                cw_18.give_up("sq_foyer_taken_door_major_blocker_support", sq_foyer_taken_door_major_blocker_support, true)
+                cw_19.give_up("sq_gate_taken_turrets[0]", sq_gate_taken_turrets[0], true)
+                cw_20.give_up("sq_gate_taken_turrets[1]", sq_gate_taken_turrets[1], true)
+                cw_21.give_up("sq_gate_taken_turrets[2]", sq_gate_taken_turrets[2], true)
                 cw_22.give_up("sq_gate_taken_miniboss_1", sq_gate_taken_miniboss_1, false)
-                cw_23.give_up("sq_gate_taken_miniboss_support_1", sq_gate_taken_miniboss_support_1, false)
-                cw_24.give_up("sq_gate_taken_miniboss_support_2", sq_gate_taken_miniboss_support_2, false)
+                cw_23.give_up("sq_gate_taken_miniboss_support_1", sq_gate_taken_miniboss_support_1, true)
+                cw_24.give_up("sq_gate_taken_miniboss_support_2", sq_gate_taken_miniboss_support_2, true)
                 cw_25.give_up("sq_gate_taken_miniboss_2", sq_gate_taken_miniboss_2, false)
-                cw_26.give_up("sq_gate_taken_miniboss_support_3", sq_gate_taken_miniboss_support_3, false)
-                cw_27.give_up("sq_gate_taken_named_major", sq_gate_taken_named_major, false)
-                cw_28.give_up("sq_gate_taken_named_major_support", sq_gate_taken_named_major_support, false)
+                cw_26.give_up("sq_gate_taken_miniboss_support_3", sq_gate_taken_miniboss_support_3, true)
+                cw_27.give_up("sq_gate_taken_named_major", sq_gate_taken_named_major, true)
+                cw_28.give_up("sq_gate_taken_named_major_support", sq_gate_taken_named_major_support, true)
                 cw_29.give_up("sq_foyer_vex_faction_fight", sq_foyer_vex_faction_fight, false)
                 cw_30.give_up("sq_foyer_cabal_faction_fight", sq_foyer_cabal_faction_fight, false)
-                cw_31.give_up("sq_foyer_vex_anchor_1", sq_foyer_vex_anchor_1, false)
-                cw_32.give_up("sq_foyer_vex_anchor_2", sq_foyer_vex_anchor_2, false)
-                cw_33.give_up("sq_foyer_vex_anchor_3", sq_foyer_vex_anchor_3, false)
-                cw_34.give_up("sq_foyer_vex_support", sq_foyer_vex_support, false)
+                cw_31.give_up("sq_foyer_vex_anchor_1", sq_foyer_vex_anchor_1, true)
+                cw_32.give_up("sq_foyer_vex_anchor_2", sq_foyer_vex_anchor_2, true)
+                cw_33.give_up("sq_foyer_vex_anchor_3", sq_foyer_vex_anchor_3, true)
+                cw_34.give_up("sq_foyer_vex_support", sq_foyer_vex_support, true)
                 cw_35.give_up("sq_reactor_vex_intro", sq_reactor_vex_intro, false)
                 cw_36.give_up("sq_reactor_vex_reinforcements[0]", sq_reactor_vex_reinforcements[0], false)
                 cw_37.give_up("sq_reactor_vex_reinforcements[1]", sq_reactor_vex_reinforcements[1], false)
                 cw_38.give_up("sq_reactor_vex_reinforcements[2]", sq_reactor_vex_reinforcements[2], false)
-                cw_40.give_up("sq_reactor_vex_boss_support[0]", sq_reactor_vex_boss_support[0], false)
-                cw_41.give_up("sq_reactor_vex_boss_support[1]", sq_reactor_vex_boss_support[1], false)
+                cw_40.give_up("sq_reactor_vex_boss_support[0]", sq_reactor_vex_boss_support[0], true)
+                cw_41.give_up("sq_reactor_vex_boss_support[1]", sq_reactor_vex_boss_support[1], true)
 
 def place_group(squads):
     for sq in squads:

@@ -169,13 +169,37 @@ script carry_clock():
                 cw_5.give_up("sq_fallen_mid02", sq_fallen_mid02, false)
                 cw_6.give_up("sq_fallen_mid03", sq_fallen_mid03, false)
                 cw_7.give_up("sq_fallen_mid04", sq_fallen_mid04, false)
-                cw_8.give_up("sq_fallen_mid05", sq_fallen_mid05, false)
+                cw_8.give_up("sq_fallen_mid05", sq_fallen_mid05, true)
                 cw_9.give_up("sq_fallen_rear01", sq_fallen_rear01, false)
                 cw_10.give_up("sq_fallen_door01", sq_fallen_door01, false)
-                cw_11.give_up("sq_fallen_shanks01", sq_fallen_shanks01, false)
-                cw_12.give_up("sq_fallen_shanks02", sq_fallen_shanks02, false)
+                cw_11.give_up("sq_fallen_shanks01", sq_fallen_shanks01, true)
+                cw_12.give_up("sq_fallen_shanks02", sq_fallen_shanks02, true)
                 cw_13.give_up("sq_fallen_anticheese01", sq_fallen_anticheese01, false)
-                cw_15.give_up("sq_dropship_tank", sq_dropship_tank, false)
+                cw_15.give_up("sq_dropship_tank", sq_dropship_tank, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_fallen_mid05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_shanks01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_shanks02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_dropship_tank:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_tank:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

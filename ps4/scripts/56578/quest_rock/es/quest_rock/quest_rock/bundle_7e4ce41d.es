@@ -105,14 +105,38 @@ script carry_clock():
                 print("quest_rock: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
             if idle_after([sq_eng_antenna_anchor01, sq_eng_antenna_back01, sq_eng_antenna_left01, sq_eng_upstairs_main, sq_eng_upstairs_balcony, sq_eng_upstairs_flank, sq_eng_leaving01, sq_eng_leaving02], []) > 0:
-                cw_0.give_up("sq_eng_antenna_anchor01", sq_eng_antenna_anchor01, false)
-                cw_1.give_up("sq_eng_antenna_back01", sq_eng_antenna_back01, false)
-                cw_2.give_up("sq_eng_antenna_left01", sq_eng_antenna_left01, false)
-                cw_3.give_up("sq_eng_upstairs_main", sq_eng_upstairs_main, false)
+                cw_0.give_up("sq_eng_antenna_anchor01", sq_eng_antenna_anchor01, true)
+                cw_1.give_up("sq_eng_antenna_back01", sq_eng_antenna_back01, true)
+                cw_2.give_up("sq_eng_antenna_left01", sq_eng_antenna_left01, true)
+                cw_3.give_up("sq_eng_upstairs_main", sq_eng_upstairs_main, true)
                 cw_4.give_up("sq_eng_upstairs_balcony", sq_eng_upstairs_balcony, false)
                 cw_5.give_up("sq_eng_upstairs_flank", sq_eng_upstairs_flank, false)
                 cw_6.give_up("sq_eng_leaving01", sq_eng_leaving01, false)
-                cw_7.give_up("sq_eng_leaving02", sq_eng_leaving02, false)
+                cw_7.give_up("sq_eng_leaving02", sq_eng_leaving02, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_eng_antenna_anchor01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_eng_antenna_back01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_eng_antenna_left01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_eng_upstairs_main:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_eng_leaving02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

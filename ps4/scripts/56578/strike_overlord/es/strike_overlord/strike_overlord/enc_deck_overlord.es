@@ -126,15 +126,47 @@ script carry_clock():
                 cw_0.give_up("sq_performance01", sq_performance01, false)
                 cw_1.give_up("sq_performance02", sq_performance02, false)
                 cw_2.give_up("sq_performance03", sq_performance03, false)
-                cw_3.give_up("sq_anchor", sq_anchor, false)
-                cw_4.give_up("sq_named_centurion", sq_named_centurion, false)
-                cw_5.give_up("sq_guard01", sq_guard01, false)
-                cw_6.give_up("sq_guard02", sq_guard02, false)
-                cw_7.give_up("sq_fodder01", sq_fodder01, false)
-                cw_8.give_up("sq_fodder02", sq_fodder02, false)
-                cw_9.give_up("sq_rabbit", sq_rabbit, false)
-                cw_10.give_up("sq_named_wizard", sq_named_wizard, false)
-                cw_11.give_up("sq_rush", sq_rush, false)
+                cw_3.give_up("sq_anchor", sq_anchor, true)
+                cw_4.give_up("sq_named_centurion", sq_named_centurion, true)
+                cw_5.give_up("sq_guard01", sq_guard01, true)
+                cw_6.give_up("sq_guard02", sq_guard02, true)
+                cw_7.give_up("sq_fodder01", sq_fodder01, true)
+                cw_8.give_up("sq_fodder02", sq_fodder02, true)
+                cw_9.give_up("sq_rabbit", sq_rabbit, true)
+                cw_10.give_up("sq_named_wizard", sq_named_wizard, true)
+                cw_11.give_up("sq_rush", sq_rush, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_centurion:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_guard01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_guard02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fodder01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fodder02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_rabbit:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_wizard:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_rush:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

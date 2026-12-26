@@ -261,6 +261,68 @@ def squad_gone(sq):
         return cw_40.gone(sq_polyp_hypo_taken_e, "sq_polyp_hypo_taken_e", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_entry_upper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bouncer360:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_sac:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ammo:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ammo_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_bouncer:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hypo_vex_gate:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hypo_taken_mid:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hypo_taken_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hypo_taken_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hypo_taken_sniper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_intro01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_intro02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_knight:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_vex_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_taken_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_vex_b_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_taken_b_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_vex_c_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_taken_c_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_vex_d_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_taken_d_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_vex_e:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_polyp_hypo_taken_e:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -413,39 +475,39 @@ script carry_clock():
             if idle_after([sq_entry_probe, sq_entry_anchor, sq_entry_upper, sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1, sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5, sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate, sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left, sq_hypo_taken_sniper, sq_boss_intro01, sq_boss_intro02, sq_named_knight, sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a, sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2, sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2, sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2, sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e], []) > 0:
                 cw_0.give_up("sq_entry_probe", sq_entry_probe, false)
                 cw_1.give_up("sq_entry_anchor", sq_entry_anchor, false)
-                cw_2.give_up("sq_entry_upper", sq_entry_upper, false)
-                cw_3.give_up("sq_bouncer360", sq_bouncer360, false)
-                cw_4.give_up("sq_initial_sac", sq_initial_sac, false)
+                cw_2.give_up("sq_entry_upper", sq_entry_upper, true)
+                cw_3.give_up("sq_bouncer360", sq_bouncer360, true)
+                cw_4.give_up("sq_initial_sac", sq_initial_sac, true)
                 cw_5.give_up("sq_sac_1", sq_sac_1, false)
                 cw_6.give_up("sq_sac_2", sq_sac_2, false)
-                cw_7.give_up("sq_ammo", sq_ammo, false)
-                cw_8.give_up("sq_ammo_1", sq_ammo_1, false)
+                cw_7.give_up("sq_ammo", sq_ammo, true)
+                cw_8.give_up("sq_ammo_1", sq_ammo_1, true)
                 cw_9.give_up("sq_vex_warped", sq_vex_warped, false)
                 cw_10.give_up("sq_vex_warped_1", sq_vex_warped_1, false)
                 cw_11.give_up("sq_vex_warped_2", sq_vex_warped_2, false)
                 cw_12.give_up("sq_vex_warped_3", sq_vex_warped_3, false)
                 cw_13.give_up("sq_vex_warped_4", sq_vex_warped_4, false)
                 cw_14.give_up("sq_vex_warped_5", sq_vex_warped_5, false)
-                cw_15.give_up("sq_back_bouncer", sq_back_bouncer, false)
+                cw_15.give_up("sq_back_bouncer", sq_back_bouncer, true)
                 cw_16.give_up("sq_hypo_vex_intro", sq_hypo_vex_intro, false)
-                cw_17.give_up("sq_hypo_vex_gate", sq_hypo_vex_gate, false)
-                cw_18.give_up("sq_hypo_taken_mid", sq_hypo_taken_mid, false)
-                cw_19.give_up("sq_hypo_taken_right", sq_hypo_taken_right, false)
-                cw_20.give_up("sq_hypo_taken_left", sq_hypo_taken_left, false)
-                cw_21.give_up("sq_hypo_taken_sniper", sq_hypo_taken_sniper, false)
-                cw_22.give_up("sq_boss_intro01", sq_boss_intro01, false)
-                cw_23.give_up("sq_boss_intro02", sq_boss_intro02, false)
-                cw_24.give_up("sq_named_knight", sq_named_knight, false)
-                cw_25.give_up("sq_polyp_hypo_vex_a", sq_polyp_hypo_vex_a, false)
-                cw_26.give_up("sq_polyp_hypo_taken_a", sq_polyp_hypo_taken_a, false)
-                cw_29.give_up("sq_polyp_hypo_vex_b_2", sq_polyp_hypo_vex_b_2, false)
-                cw_30.give_up("sq_polyp_hypo_taken_b_2", sq_polyp_hypo_taken_b_2, false)
-                cw_33.give_up("sq_polyp_hypo_vex_c_2", sq_polyp_hypo_vex_c_2, false)
-                cw_34.give_up("sq_polyp_hypo_taken_c_2", sq_polyp_hypo_taken_c_2, false)
-                cw_37.give_up("sq_polyp_hypo_vex_d_2", sq_polyp_hypo_vex_d_2, false)
-                cw_38.give_up("sq_polyp_hypo_taken_d_2", sq_polyp_hypo_taken_d_2, false)
-                cw_39.give_up("sq_polyp_hypo_vex_e", sq_polyp_hypo_vex_e, false)
-                cw_40.give_up("sq_polyp_hypo_taken_e", sq_polyp_hypo_taken_e, false)
+                cw_17.give_up("sq_hypo_vex_gate", sq_hypo_vex_gate, true)
+                cw_18.give_up("sq_hypo_taken_mid", sq_hypo_taken_mid, true)
+                cw_19.give_up("sq_hypo_taken_right", sq_hypo_taken_right, true)
+                cw_20.give_up("sq_hypo_taken_left", sq_hypo_taken_left, true)
+                cw_21.give_up("sq_hypo_taken_sniper", sq_hypo_taken_sniper, true)
+                cw_22.give_up("sq_boss_intro01", sq_boss_intro01, true)
+                cw_23.give_up("sq_boss_intro02", sq_boss_intro02, true)
+                cw_24.give_up("sq_named_knight", sq_named_knight, true)
+                cw_25.give_up("sq_polyp_hypo_vex_a", sq_polyp_hypo_vex_a, true)
+                cw_26.give_up("sq_polyp_hypo_taken_a", sq_polyp_hypo_taken_a, true)
+                cw_29.give_up("sq_polyp_hypo_vex_b_2", sq_polyp_hypo_vex_b_2, true)
+                cw_30.give_up("sq_polyp_hypo_taken_b_2", sq_polyp_hypo_taken_b_2, true)
+                cw_33.give_up("sq_polyp_hypo_vex_c_2", sq_polyp_hypo_vex_c_2, true)
+                cw_34.give_up("sq_polyp_hypo_taken_c_2", sq_polyp_hypo_taken_c_2, true)
+                cw_37.give_up("sq_polyp_hypo_vex_d_2", sq_polyp_hypo_vex_d_2, true)
+                cw_38.give_up("sq_polyp_hypo_taken_d_2", sq_polyp_hypo_taken_d_2, true)
+                cw_39.give_up("sq_polyp_hypo_vex_e", sq_polyp_hypo_vex_e, true)
+                cw_40.give_up("sq_polyp_hypo_taken_e", sq_polyp_hypo_taken_e, true)
 
 def place_group(squads):
     for sq in squads:

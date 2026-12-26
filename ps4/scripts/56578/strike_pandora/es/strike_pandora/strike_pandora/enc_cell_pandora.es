@@ -335,45 +335,119 @@ script carry_clock():
                 print("strike_pandora: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_35.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
             if idle_after([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_adds1, sq_inconcievable, sq_adds2, sq_boss, sq_adds3, sq_adds4, sq_adds5, sq_adds6], []) > 0:
-                cw_0.give_up("sq_fodder_left1", sq_fodder_left1, false)
-                cw_1.give_up("sq_fodder_left2", sq_fodder_left2, false)
+                cw_0.give_up("sq_fodder_left1", sq_fodder_left1, true)
+                cw_1.give_up("sq_fodder_left2", sq_fodder_left2, true)
                 cw_2.give_up("sq_fodder_left3", sq_fodder_left3, false)
-                cw_3.give_up("sq_fodder_right1", sq_fodder_right1, false)
-                cw_4.give_up("sq_fodder_right2", sq_fodder_right2, false)
+                cw_3.give_up("sq_fodder_right1", sq_fodder_right1, true)
+                cw_4.give_up("sq_fodder_right2", sq_fodder_right2, true)
                 cw_5.give_up("sq_fodder_right3", sq_fodder_right3, false)
                 cw_6.give_up("sq_enforcers", sq_enforcers, false)
-                cw_7.give_up("sq_shrieker_always1", sq_shrieker_always1, false)
-                cw_8.give_up("sq_shrieker_always2", sq_shrieker_always2, false)
-                cw_9.give_up("sq_shrieker_always3", sq_shrieker_always3, false)
+                cw_7.give_up("sq_shrieker_always1", sq_shrieker_always1, true)
+                cw_8.give_up("sq_shrieker_always2", sq_shrieker_always2, true)
+                cw_9.give_up("sq_shrieker_always3", sq_shrieker_always3, true)
                 cw_10.give_up("sq_anchor_left", sq_anchor_left, false)
                 cw_11.give_up("sq_anchor_right", sq_anchor_right, false)
                 cw_12.give_up("sq_goalie_left", sq_goalie_left, false)
                 cw_13.give_up("sq_goalie_right", sq_goalie_right, false)
-                cw_14.give_up("sq_turret_left", sq_turret_left, false)
-                cw_15.give_up("sq_turret_right", sq_turret_right, false)
-                cw_16.give_up("sq_shrieker_left1", sq_shrieker_left1, false)
-                cw_17.give_up("sq_shrieker_left2", sq_shrieker_left2, false)
-                cw_18.give_up("sq_shrieker_left3", sq_shrieker_left3, false)
-                cw_19.give_up("sq_shrieker_left4", sq_shrieker_left4, false)
-                cw_20.give_up("sq_shrieker_right1", sq_shrieker_right1, false)
-                cw_21.give_up("sq_shrieker_right2", sq_shrieker_right2, false)
-                cw_22.give_up("sq_shrieker_right3", sq_shrieker_right3, false)
-                cw_23.give_up("sq_shrieker_right4", sq_shrieker_right4, false)
-                cw_24.give_up("sq_named_knight", sq_named_knight, false)
-                cw_25.give_up("sq_named_wizard", sq_named_wizard, false)
-                cw_26.give_up("sq_bridge01", sq_bridge01, false)
-                cw_27.give_up("sq_bridge03", sq_bridge03, false)
-                cw_28.give_up("sq_bridge02", sq_bridge02, false)
-                cw_29.give_up("sq_bridge04", sq_bridge04, false)
-                cw_30.give_up("sq_blademaster0", sq_blademaster0, false)
-                cw_31.give_up("sq_blademaster1", sq_blademaster1, false)
-                cw_32.give_up("sq_blademaster2", sq_blademaster2, false)
+                cw_14.give_up("sq_turret_left", sq_turret_left, true)
+                cw_15.give_up("sq_turret_right", sq_turret_right, true)
+                cw_16.give_up("sq_shrieker_left1", sq_shrieker_left1, true)
+                cw_17.give_up("sq_shrieker_left2", sq_shrieker_left2, true)
+                cw_18.give_up("sq_shrieker_left3", sq_shrieker_left3, true)
+                cw_19.give_up("sq_shrieker_left4", sq_shrieker_left4, true)
+                cw_20.give_up("sq_shrieker_right1", sq_shrieker_right1, true)
+                cw_21.give_up("sq_shrieker_right2", sq_shrieker_right2, true)
+                cw_22.give_up("sq_shrieker_right3", sq_shrieker_right3, true)
+                cw_23.give_up("sq_shrieker_right4", sq_shrieker_right4, true)
+                cw_24.give_up("sq_named_knight", sq_named_knight, true)
+                cw_25.give_up("sq_named_wizard", sq_named_wizard, true)
+                cw_26.give_up("sq_bridge01", sq_bridge01, true)
+                cw_27.give_up("sq_bridge03", sq_bridge03, true)
+                cw_28.give_up("sq_bridge02", sq_bridge02, true)
+                cw_29.give_up("sq_bridge04", sq_bridge04, true)
+                cw_30.give_up("sq_blademaster0", sq_blademaster0, true)
+                cw_31.give_up("sq_blademaster1", sq_blademaster1, true)
+                cw_32.give_up("sq_blademaster2", sq_blademaster2, true)
                 cw_33.give_up("sq_adds1", sq_adds1, false)
                 cw_35.give_up("sq_adds2", sq_adds2, true)
                 cw_37.give_up("sq_adds3", sq_adds3, true)
                 cw_38.give_up("sq_adds4", sq_adds4, false)
                 cw_39.give_up("sq_adds5", sq_adds5, false)
                 cw_40.give_up("sq_adds6", sq_adds6, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_fodder_left1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fodder_left2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fodder_right1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fodder_right2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_always1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_always2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_always3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_turret_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_turret_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_left1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_left2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_left3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_left4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_right1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_right2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_right3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shrieker_right4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_knight:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_wizard:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bridge01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bridge03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bridge02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bridge04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_blademaster0:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_blademaster1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_blademaster2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_inconcievable:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_adds2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_adds3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

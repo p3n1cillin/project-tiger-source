@@ -122,10 +122,32 @@ script carry_clock():
                 print("act_mars_m03_penthouse: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
             if idle_after([sq_office_cabal_support3, sq_atrium_dn_cabal_support3, sq_atrium_dn_vex_support1, sq_atrium_up_cabal_anchor1], []) > 0:
-                cw_0.give_up("sq_office_cabal_support3", sq_office_cabal_support3, false)
-                cw_1.give_up("sq_atrium_dn_cabal_support3", sq_atrium_dn_cabal_support3, false)
-                cw_2.give_up("sq_atrium_dn_vex_support1", sq_atrium_dn_vex_support1, false)
-                cw_3.give_up("sq_atrium_up_cabal_anchor1", sq_atrium_up_cabal_anchor1, false)
+                cw_0.give_up("sq_office_cabal_support3", sq_office_cabal_support3, true)
+                cw_1.give_up("sq_atrium_dn_cabal_support3", sq_atrium_dn_cabal_support3, true)
+                cw_2.give_up("sq_atrium_dn_vex_support1", sq_atrium_dn_vex_support1, true)
+                cw_3.give_up("sq_atrium_up_cabal_anchor1", sq_atrium_up_cabal_anchor1, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_office_cabal_support3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_atrium_dn_cabal_support3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_atrium_dn_vex_support1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_atrium_up_cabal_anchor1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

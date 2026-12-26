@@ -74,6 +74,32 @@ def squad_gone(sq):
         return cw_8.gone(sq_mid_anchor, "sq_mid_anchor", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_back_anchor_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_anchor_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_back_bottom:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -146,15 +172,15 @@ script carry_clock():
                 print("venus_portal_2: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending():
             if idle_after([sq_back_anchor_ledge, sq_back_ledge, sq_back_anchor_bottom, sq_back_bottom, sq_center, sq_mid_snipers, sq_mid01, sq_mid02, sq_mid_anchor], []) > 0:
-                cw_0.give_up("sq_back_anchor_ledge", sq_back_anchor_ledge, false)
+                cw_0.give_up("sq_back_anchor_ledge", sq_back_anchor_ledge, true)
                 cw_1.give_up("sq_back_ledge", sq_back_ledge, false)
-                cw_2.give_up("sq_back_anchor_bottom", sq_back_anchor_bottom, false)
-                cw_3.give_up("sq_back_bottom", sq_back_bottom, false)
+                cw_2.give_up("sq_back_anchor_bottom", sq_back_anchor_bottom, true)
+                cw_3.give_up("sq_back_bottom", sq_back_bottom, true)
                 cw_4.give_up("sq_center", sq_center, false)
-                cw_5.give_up("sq_mid_snipers", sq_mid_snipers, false)
+                cw_5.give_up("sq_mid_snipers", sq_mid_snipers, true)
                 cw_6.give_up("sq_mid01", sq_mid01, false)
-                cw_7.give_up("sq_mid02", sq_mid02, false)
-                cw_8.give_up("sq_mid_anchor", sq_mid_anchor, false)
+                cw_7.give_up("sq_mid02", sq_mid02, true)
+                cw_8.give_up("sq_mid_anchor", sq_mid_anchor, true)
 
 def place_group(squads):
     for sq in squads:

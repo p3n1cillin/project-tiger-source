@@ -94,14 +94,42 @@ script carry_clock():
                 print("mission_omen: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending():
             if idle_after([_sq_front_room_floor_fodder, _sq_front_room_phalanx, _sq_mid_room_catwalk_legionary, _sq_mid_room_under_catwalk_fodder, _sq_final_room_lure_psions, _sq_final_room_terminal_phalanx, _sq_final_room_terminal_core, _sq_final_room_terminal_psions], []) > 0:
-                cw_0.give_up("_sq_front_room_floor_fodder", _sq_front_room_floor_fodder, false)
-                cw_1.give_up("_sq_front_room_phalanx", _sq_front_room_phalanx, false)
-                cw_2.give_up("_sq_mid_room_catwalk_legionary", _sq_mid_room_catwalk_legionary, false)
-                cw_3.give_up("_sq_mid_room_under_catwalk_fodder", _sq_mid_room_under_catwalk_fodder, false)
-                cw_4.give_up("_sq_final_room_lure_psions", _sq_final_room_lure_psions, false)
-                cw_5.give_up("_sq_final_room_terminal_phalanx", _sq_final_room_terminal_phalanx, false)
+                cw_0.give_up("_sq_front_room_floor_fodder", _sq_front_room_floor_fodder, true)
+                cw_1.give_up("_sq_front_room_phalanx", _sq_front_room_phalanx, true)
+                cw_2.give_up("_sq_mid_room_catwalk_legionary", _sq_mid_room_catwalk_legionary, true)
+                cw_3.give_up("_sq_mid_room_under_catwalk_fodder", _sq_mid_room_under_catwalk_fodder, true)
+                cw_4.give_up("_sq_final_room_lure_psions", _sq_final_room_lure_psions, true)
+                cw_5.give_up("_sq_final_room_terminal_phalanx", _sq_final_room_terminal_phalanx, true)
                 cw_6.give_up("_sq_final_room_terminal_core", _sq_final_room_terminal_core, false)
-                cw_7.give_up("_sq_final_room_terminal_psions", _sq_final_room_terminal_psions, false)
+                cw_7.give_up("_sq_final_room_terminal_psions", _sq_final_room_terminal_psions, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == _sq_front_room_floor_fodder:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_front_room_phalanx:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_mid_room_catwalk_legionary:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_mid_room_under_catwalk_fodder:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_final_room_lure_psions:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_final_room_terminal_phalanx:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _sq_final_room_terminal_psions:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

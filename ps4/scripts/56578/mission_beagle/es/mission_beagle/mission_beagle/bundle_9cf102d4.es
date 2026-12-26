@@ -166,14 +166,14 @@ script carry_clock():
                 print("mission_beagle: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending():
             if idle_after([sq_initial_hive[0], sq_initial_hive[1], sq_hive[0], sq_hive[1], sq_fallen_vandals_1, sq_fallen[0], sq_fallen[1], sq_fallen[2], sq_fallen_vandals_reinforce_1, sq_fallen_reinforce[0], sq_fallen_reinforce[1], sq_fallen_reinforce[2], sq_fallen_reinforce[3], sq_fallen_reinforce[4], sq_fallen_ambush_vandal_1, sq_fallen_ambush_vandal_2, sq_fallen_ambush_vandal_3, sq_fallen_ambush_vandal_4, sq_fallen_ambush_vandal_5], []) > 0:
-                cw_0.give_up("sq_initial_hive[0]", sq_initial_hive[0], false)
+                cw_0.give_up("sq_initial_hive[0]", sq_initial_hive[0], true)
                 cw_1.give_up("sq_initial_hive[1]", sq_initial_hive[1], false)
                 cw_2.give_up("sq_hive[0]", sq_hive[0], false)
                 cw_3.give_up("sq_hive[1]", sq_hive[1], false)
-                cw_4.give_up("sq_fallen_vandals_1", sq_fallen_vandals_1, false)
-                cw_5.give_up("sq_fallen[0]", sq_fallen[0], false)
-                cw_6.give_up("sq_fallen[1]", sq_fallen[1], false)
-                cw_7.give_up("sq_fallen[2]", sq_fallen[2], false)
+                cw_4.give_up("sq_fallen_vandals_1", sq_fallen_vandals_1, true)
+                cw_5.give_up("sq_fallen[0]", sq_fallen[0], true)
+                cw_6.give_up("sq_fallen[1]", sq_fallen[1], true)
+                cw_7.give_up("sq_fallen[2]", sq_fallen[2], true)
                 cw_8.give_up("sq_fallen_vandals_reinforce_1", sq_fallen_vandals_reinforce_1, true)
                 cw_9.give_up("sq_fallen_reinforce[0]", sq_fallen_reinforce[0], true)
                 cw_10.give_up("sq_fallen_reinforce[1]", sq_fallen_reinforce[1], true)
@@ -185,6 +185,52 @@ script carry_clock():
                 cw_16.give_up("sq_fallen_ambush_vandal_3", sq_fallen_ambush_vandal_3, true)
                 cw_17.give_up("sq_fallen_ambush_vandal_4", sq_fallen_ambush_vandal_4, true)
                 cw_18.give_up("sq_fallen_ambush_vandal_5", sq_fallen_ambush_vandal_5, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_initial_hive[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_vandals_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_vandals_reinforce_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_reinforce[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_reinforce[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_reinforce[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_reinforce[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_reinforce[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_ambush_vandal_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_ambush_vandal_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_ambush_vandal_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_ambush_vandal_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_ambush_vandal_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

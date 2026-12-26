@@ -164,23 +164,73 @@ script carry_clock():
                 print("strike_pandora: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_10.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending():
             if idle_after([sq_initial_lower, sq_initial_thrall01, sq_initial_thrall02, sq_rabbit, sq_main_trooper, sq_thrall_from_soup, sq_shadow_thrall1, sq_shadow_thrall2, sq_troopers1, sq_wizard1, sq_reinf_left, sq_reinf_right, sq_anchor_wizard, sq_named_wizard, sq_named_knight, sq_lurkturret_left, sq_lurkturret_right], []) > 0:
-                cw_0.give_up("sq_initial_lower", sq_initial_lower, false)
-                cw_1.give_up("sq_initial_thrall01", sq_initial_thrall01, false)
-                cw_2.give_up("sq_initial_thrall02", sq_initial_thrall02, false)
-                cw_3.give_up("sq_rabbit", sq_rabbit, false)
-                cw_4.give_up("sq_main_trooper", sq_main_trooper, false)
-                cw_5.give_up("sq_thrall_from_soup", sq_thrall_from_soup, false)
-                cw_6.give_up("sq_shadow_thrall1", sq_shadow_thrall1, false)
-                cw_7.give_up("sq_shadow_thrall2", sq_shadow_thrall2, false)
-                cw_8.give_up("sq_troopers1", sq_troopers1, false)
+                cw_0.give_up("sq_initial_lower", sq_initial_lower, true)
+                cw_1.give_up("sq_initial_thrall01", sq_initial_thrall01, true)
+                cw_2.give_up("sq_initial_thrall02", sq_initial_thrall02, true)
+                cw_3.give_up("sq_rabbit", sq_rabbit, true)
+                cw_4.give_up("sq_main_trooper", sq_main_trooper, true)
+                cw_5.give_up("sq_thrall_from_soup", sq_thrall_from_soup, true)
+                cw_6.give_up("sq_shadow_thrall1", sq_shadow_thrall1, true)
+                cw_7.give_up("sq_shadow_thrall2", sq_shadow_thrall2, true)
+                cw_8.give_up("sq_troopers1", sq_troopers1, true)
                 cw_10.give_up("sq_wizard1", sq_wizard1, false)
-                cw_12.give_up("sq_reinf_left", sq_reinf_left, false)
-                cw_13.give_up("sq_reinf_right", sq_reinf_right, false)
-                cw_14.give_up("sq_anchor_wizard", sq_anchor_wizard, false)
-                cw_15.give_up("sq_named_wizard", sq_named_wizard, false)
-                cw_16.give_up("sq_named_knight", sq_named_knight, false)
-                cw_17.give_up("sq_lurkturret_left", sq_lurkturret_left, false)
-                cw_18.give_up("sq_lurkturret_right", sq_lurkturret_right, false)
+                cw_12.give_up("sq_reinf_left", sq_reinf_left, true)
+                cw_13.give_up("sq_reinf_right", sq_reinf_right, true)
+                cw_14.give_up("sq_anchor_wizard", sq_anchor_wizard, true)
+                cw_15.give_up("sq_named_wizard", sq_named_wizard, true)
+                cw_16.give_up("sq_named_knight", sq_named_knight, true)
+                cw_17.give_up("sq_lurkturret_left", sq_lurkturret_left, true)
+                cw_18.give_up("sq_lurkturret_right", sq_lurkturret_right, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_initial_lower:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_thrall01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_thrall02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_rabbit:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_main_trooper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_thrall_from_soup:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shadow_thrall1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_shadow_thrall2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_troopers1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_troopers2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wizard2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_reinf_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_reinf_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_anchor_wizard:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_wizard:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_named_knight:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_lurkturret_left:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_lurkturret_right:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

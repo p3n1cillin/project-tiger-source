@@ -151,20 +151,56 @@ script carry_clock():
             if idle_after([exterior_ground_inf01_squad, exterior_ground_inf02_squad, exterior_ship_sniper01_squad, exterior_ship_inf01_squad, exterior_ship_anchor01_squad, halls_fallen_inf01_squad, halls_fallen_inf02_squad, engines_fallen_front01_squad, engines_fallen_mid01_squad, engines_fallen_mid02_squad, engines_fallen_anchor01_squad, engines_fallen_anchor02_squad, engines_fallen_shanks_left_squad, engines_fallen_crawler1_squad, engines_fallen_crawler2_squad, engines_fallen_swinger1_squad], []) > 0:
                 cw_0.give_up("exterior_ground_inf01_squad", exterior_ground_inf01_squad, false)
                 cw_1.give_up("exterior_ground_inf02_squad", exterior_ground_inf02_squad, false)
-                cw_2.give_up("exterior_ship_sniper01_squad", exterior_ship_sniper01_squad, false)
-                cw_3.give_up("exterior_ship_inf01_squad", exterior_ship_inf01_squad, false)
-                cw_4.give_up("exterior_ship_anchor01_squad", exterior_ship_anchor01_squad, false)
+                cw_2.give_up("exterior_ship_sniper01_squad", exterior_ship_sniper01_squad, true)
+                cw_3.give_up("exterior_ship_inf01_squad", exterior_ship_inf01_squad, true)
+                cw_4.give_up("exterior_ship_anchor01_squad", exterior_ship_anchor01_squad, true)
                 cw_5.give_up("halls_fallen_inf01_squad", halls_fallen_inf01_squad, false)
-                cw_6.give_up("halls_fallen_inf02_squad", halls_fallen_inf02_squad, false)
-                cw_7.give_up("engines_fallen_front01_squad", engines_fallen_front01_squad, false)
+                cw_6.give_up("halls_fallen_inf02_squad", halls_fallen_inf02_squad, true)
+                cw_7.give_up("engines_fallen_front01_squad", engines_fallen_front01_squad, true)
                 cw_8.give_up("engines_fallen_mid01_squad", engines_fallen_mid01_squad, false)
                 cw_9.give_up("engines_fallen_mid02_squad", engines_fallen_mid02_squad, false)
-                cw_10.give_up("engines_fallen_anchor01_squad", engines_fallen_anchor01_squad, false)
-                cw_11.give_up("engines_fallen_anchor02_squad", engines_fallen_anchor02_squad, false)
-                cw_12.give_up("engines_fallen_shanks_left_squad", engines_fallen_shanks_left_squad, false)
-                cw_13.give_up("engines_fallen_crawler1_squad", engines_fallen_crawler1_squad, false)
-                cw_14.give_up("engines_fallen_crawler2_squad", engines_fallen_crawler2_squad, false)
-                cw_15.give_up("engines_fallen_swinger1_squad", engines_fallen_swinger1_squad, false)
+                cw_10.give_up("engines_fallen_anchor01_squad", engines_fallen_anchor01_squad, true)
+                cw_11.give_up("engines_fallen_anchor02_squad", engines_fallen_anchor02_squad, true)
+                cw_12.give_up("engines_fallen_shanks_left_squad", engines_fallen_shanks_left_squad, true)
+                cw_13.give_up("engines_fallen_crawler1_squad", engines_fallen_crawler1_squad, true)
+                cw_14.give_up("engines_fallen_crawler2_squad", engines_fallen_crawler2_squad, true)
+                cw_15.give_up("engines_fallen_swinger1_squad", engines_fallen_swinger1_squad, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == exterior_ship_sniper01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == exterior_ship_inf01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == exterior_ship_anchor01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == halls_fallen_inf02_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engines_fallen_front01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engines_fallen_anchor01_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engines_fallen_anchor02_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engines_fallen_shanks_left_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engines_fallen_crawler1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engines_fallen_crawler2_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == engines_fallen_swinger1_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

@@ -114,9 +114,9 @@ def still_for():
 def pending():
     return placed and waited and not done and not fell
 
-# a one-member squad of the last fight that the game has reported alive may be the boss under another name: held (ours)
-def give_up(label, sq, lone_last):
-    if pending() and not (lone_last and sq.was_reported_alive()):
+# a squad of one member that the game has reported alive may be a boss or a tank under any name: held, in every wait (ours)
+def give_up(label, sq, lone):
+    if pending() and not (lone and sq.was_reported_alive()):
         done = true
         print("act_cosmo_m6_rasputin: nothing changed in this fight, going on without " + label)
 

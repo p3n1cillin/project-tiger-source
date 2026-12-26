@@ -156,17 +156,47 @@ script carry_clock():
             if idle_after([sq_left, sq_right, dreg_squads[0], dreg_squads[1], sq_hi_left, sq_hi_right, sq_hi_mid, sq_mid, sq_chamber_int_a, sq_cap_a, sq_cap_b, sq_cap_c, sq_ultra, sq_ultra_add, captain_squad], []) > 0:
                 cw_0.give_up("sq_left", sq_left, false)
                 cw_1.give_up("sq_right", sq_right, false)
-                cw_2.give_up("dreg_squads[0]", dreg_squads[0], false)
-                cw_3.give_up("dreg_squads[1]", dreg_squads[1], false)
+                cw_2.give_up("dreg_squads[0]", dreg_squads[0], true)
+                cw_3.give_up("dreg_squads[1]", dreg_squads[1], true)
                 cw_4.give_up("sq_hi_left", sq_hi_left, false)
                 cw_5.give_up("sq_hi_right", sq_hi_right, false)
-                cw_6.give_up("sq_hi_mid", sq_hi_mid, false)
-                cw_7.give_up("sq_mid", sq_mid, false)
-                cw_9.give_up("sq_chamber_int_a", sq_chamber_int_a, false)
+                cw_6.give_up("sq_hi_mid", sq_hi_mid, true)
+                cw_7.give_up("sq_mid", sq_mid, true)
+                cw_9.give_up("sq_chamber_int_a", sq_chamber_int_a, true)
                 cw_10.give_up("sq_cap_a", sq_cap_a, false)
                 cw_11.give_up("sq_cap_b", sq_cap_b, false)
                 cw_12.give_up("sq_cap_c", sq_cap_c, false)
                 cw_14.give_up("sq_ultra_add", sq_ultra_add, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == dreg_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == dreg_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hi_mid:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_mid:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_chamber_int_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ultra:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ultra_add:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == captain_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

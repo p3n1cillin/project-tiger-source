@@ -148,16 +148,50 @@ script carry_clock():
                 print("act_mars_m01_valley: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending():
             if idle_after([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c], []) > 0:
-                cw_0.give_up("sq_base_legionary_a", sq_base_legionary_a, false)
-                cw_1.give_up("sq_base_legionary_b", sq_base_legionary_b, false)
-                cw_2.give_up("sq_base_legionary_c", sq_base_legionary_c, false)
-                cw_3.give_up("sq_base_phalanx", sq_base_phalanx, false)
-                cw_4.give_up("sq_backup_legionary_a", sq_backup_legionary_a, false)
-                cw_5.give_up("sq_backup_legionary_b", sq_backup_legionary_b, false)
-                cw_7.give_up("sq_anchor_centurion", sq_anchor_centurion, false)
-                cw_8.give_up("sq_sand_legionary_a", sq_sand_legionary_a, false)
-                cw_9.give_up("sq_sand_legionary_b", sq_sand_legionary_b, false)
-                cw_10.give_up("sq_sand_legionary_c", sq_sand_legionary_c, false)
+                cw_0.give_up("sq_base_legionary_a", sq_base_legionary_a, true)
+                cw_1.give_up("sq_base_legionary_b", sq_base_legionary_b, true)
+                cw_2.give_up("sq_base_legionary_c", sq_base_legionary_c, true)
+                cw_3.give_up("sq_base_phalanx", sq_base_phalanx, true)
+                cw_4.give_up("sq_backup_legionary_a", sq_backup_legionary_a, true)
+                cw_5.give_up("sq_backup_legionary_b", sq_backup_legionary_b, true)
+                cw_7.give_up("sq_anchor_centurion", sq_anchor_centurion, true)
+                cw_8.give_up("sq_sand_legionary_a", sq_sand_legionary_a, true)
+                cw_9.give_up("sq_sand_legionary_b", sq_sand_legionary_b, true)
+                cw_10.give_up("sq_sand_legionary_c", sq_sand_legionary_c, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_base_legionary_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_base_legionary_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_base_legionary_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_base_phalanx:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_backup_legionary_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_backup_legionary_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_anchor_centurion:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sand_legionary_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sand_legionary_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_sand_legionary_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

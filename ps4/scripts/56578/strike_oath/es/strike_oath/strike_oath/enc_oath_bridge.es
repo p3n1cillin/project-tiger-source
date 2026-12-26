@@ -109,15 +109,47 @@ script carry_clock():
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending():
             if idle_after([sq_oath_bridge_land, sq_oath_bridgedef[0], sq_oath_bridgedef[1], sq_oath_bridgedef[2], sq_oath_bridgedef[3], sq_oath_bridgeatk[0], sq_oath_bridgeatk[1], sq_oath_bridgereinf[0], sq_oath_bridgereinf[1], sq_oath_bridgereinf[2]], []) > 0:
                 cw_0.give_up("sq_oath_bridge_land", sq_oath_bridge_land, false)
-                cw_1.give_up("sq_oath_bridgedef[0]", sq_oath_bridgedef[0], false)
-                cw_2.give_up("sq_oath_bridgedef[1]", sq_oath_bridgedef[1], false)
-                cw_3.give_up("sq_oath_bridgedef[2]", sq_oath_bridgedef[2], false)
-                cw_4.give_up("sq_oath_bridgedef[3]", sq_oath_bridgedef[3], false)
-                cw_5.give_up("sq_oath_bridgeatk[0]", sq_oath_bridgeatk[0], false)
-                cw_6.give_up("sq_oath_bridgeatk[1]", sq_oath_bridgeatk[1], false)
-                cw_8.give_up("sq_oath_bridgereinf[0]", sq_oath_bridgereinf[0], false)
-                cw_9.give_up("sq_oath_bridgereinf[1]", sq_oath_bridgereinf[1], false)
-                cw_10.give_up("sq_oath_bridgereinf[2]", sq_oath_bridgereinf[2], false)
+                cw_1.give_up("sq_oath_bridgedef[0]", sq_oath_bridgedef[0], true)
+                cw_2.give_up("sq_oath_bridgedef[1]", sq_oath_bridgedef[1], true)
+                cw_3.give_up("sq_oath_bridgedef[2]", sq_oath_bridgedef[2], true)
+                cw_4.give_up("sq_oath_bridgedef[3]", sq_oath_bridgedef[3], true)
+                cw_5.give_up("sq_oath_bridgeatk[0]", sq_oath_bridgeatk[0], true)
+                cw_6.give_up("sq_oath_bridgeatk[1]", sq_oath_bridgeatk[1], true)
+                cw_8.give_up("sq_oath_bridgereinf[0]", sq_oath_bridgereinf[0], true)
+                cw_9.give_up("sq_oath_bridgereinf[1]", sq_oath_bridgereinf[1], true)
+                cw_10.give_up("sq_oath_bridgereinf[2]", sq_oath_bridgereinf[2], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_oath_bridgedef[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgedef[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgedef[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgedef[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgeatk[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgeatk[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgereinf[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgereinf[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_oath_bridgereinf[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

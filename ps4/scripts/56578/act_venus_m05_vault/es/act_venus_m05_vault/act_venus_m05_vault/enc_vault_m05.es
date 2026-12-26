@@ -192,24 +192,100 @@ script carry_clock():
                 print("act_venus_m05_vault: no squad report from the game yet in this world: waits hold")
         if cw_2.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_9.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_26.pending() or cw_27.pending() or cw_31.pending() or cw_32.pending() or cw_34.pending() or cw_36.pending():
             if idle_after([sq_wave1_f1, sq_wave1_f4, sq_wave2_f1, sq_wave2_f2, sq_wave2_f4, sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6, sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int2_f1, sq_int2_f2, sq_int2_f6, sq_follow_f1, sq_follow_f3, sq_follow_f5], []) > 0:
-                cw_2.give_up("sq_wave1_f1", sq_wave1_f1, false)
-                cw_5.give_up("sq_wave1_f4", sq_wave1_f4, false)
+                cw_2.give_up("sq_wave1_f1", sq_wave1_f1, true)
+                cw_5.give_up("sq_wave1_f4", sq_wave1_f4, true)
                 cw_6.give_up("sq_wave2_f1", sq_wave2_f1, false)
-                cw_7.give_up("sq_wave2_f2", sq_wave2_f2, false)
+                cw_7.give_up("sq_wave2_f2", sq_wave2_f2, true)
                 cw_9.give_up("sq_wave2_f4", sq_wave2_f4, false)
                 cw_15.give_up("sq_wave4_f1", sq_wave4_f1, false)
                 cw_16.give_up("sq_wave4_f2", sq_wave4_f2, false)
-                cw_17.give_up("sq_wave4_f3", sq_wave4_f3, false)
-                cw_20.give_up("sq_wave4_f6", sq_wave4_f6, false)
-                cw_21.give_up("sq_int1_f1", sq_int1_f1, false)
-                cw_22.give_up("sq_int1_f2", sq_int1_f2, false)
-                cw_23.give_up("sq_int1_f3", sq_int1_f3, false)
-                cw_26.give_up("sq_int2_f1", sq_int2_f1, false)
-                cw_27.give_up("sq_int2_f2", sq_int2_f2, false)
-                cw_31.give_up("sq_int2_f6", sq_int2_f6, false)
+                cw_17.give_up("sq_wave4_f3", sq_wave4_f3, true)
+                cw_20.give_up("sq_wave4_f6", sq_wave4_f6, true)
+                cw_21.give_up("sq_int1_f1", sq_int1_f1, true)
+                cw_22.give_up("sq_int1_f2", sq_int1_f2, true)
+                cw_23.give_up("sq_int1_f3", sq_int1_f3, true)
+                cw_26.give_up("sq_int2_f1", sq_int2_f1, true)
+                cw_27.give_up("sq_int2_f2", sq_int2_f2, true)
+                cw_31.give_up("sq_int2_f6", sq_int2_f6, true)
                 cw_32.give_up("sq_follow_f1", sq_follow_f1, true)
                 cw_34.give_up("sq_follow_f3", sq_follow_f3, true)
                 cw_36.give_up("sq_follow_f5", sq_follow_f5, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_wave0_f1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave0_f2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave1_f1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave1_f2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave1_f3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave1_f4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave2_f2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave3_f1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave3_f2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave3_f3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave3_f4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave3_f5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave4_f3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave4_f5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_wave4_f6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int1_f1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int1_f2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int1_f3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int1_f4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int1_f5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int2_f1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int2_f2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int2_f3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int2_f4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int2_f6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_follow_f1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_follow_f2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_follow_f3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_follow_f4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_follow_f5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_follow_f6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

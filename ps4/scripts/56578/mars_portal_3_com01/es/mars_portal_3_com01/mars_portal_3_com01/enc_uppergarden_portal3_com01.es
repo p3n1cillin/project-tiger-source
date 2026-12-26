@@ -340,6 +340,102 @@ def squad_gone(sq):
         return cw_43.gone(sq_int_exit_blight, "sq_int_exit_blight", false, "")
     return sq.alive_count() == 0
 
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_initial_taken_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_taken_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_vex_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_initial_vex_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hypo:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ledge:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_pit:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_annex:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_b:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_c:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_d:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_bottom_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_harpy1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stair_upper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_sniper_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_support_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_turret_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_sniper_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_support_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_turret_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_polyp_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_beast_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_polyp_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_beast_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_polyp_add:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_blight_sniper:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_named_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_ext_named_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_turret_minions:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_shadow_summon:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_shadow_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_shadow_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_shadow_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_sniper_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_sniper_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_sniper_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_exit_taken_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_exit_taken_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_exit_vex:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_int_exit_blight:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
+
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
@@ -517,50 +613,50 @@ script carry_clock():
                 print("mars_portal_3_com01: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending():
             if idle_after([sq_initial_taken_1, sq_initial_taken_2, sq_initial_vex_1, sq_initial_vex_2, sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, sq_ext_sniper_1, sq_ext_support_1, sq_ext_turret_1, sq_ext_sniper_2, sq_ext_support_2, sq_ext_turret_2, sq_ext_polyp_1, sq_ext_beast_1, sq_ext_polyp_2, sq_ext_beast_2, sq_ext_polyp_add, sq_ext_beast_add, sq_ext_blight_beast, sq_ext_blight_sniper, sq_ext_named_1, sq_ext_named_2, sq_turret_minions, sq_int_shadow_summon, sq_int_shadow_1, sq_int_shadow_2, sq_int_shadow_3, sq_int_sniper_1, sq_int_sniper_2, sq_int_sniper_3, sq_int_exit_taken_1, sq_int_exit_taken_2, sq_int_exit_vex, sq_int_exit_blight], []) > 0:
-                cw_0.give_up("sq_initial_taken_1", sq_initial_taken_1, false)
-                cw_1.give_up("sq_initial_taken_2", sq_initial_taken_2, false)
-                cw_2.give_up("sq_initial_vex_1", sq_initial_vex_1, false)
-                cw_3.give_up("sq_initial_vex_2", sq_initial_vex_2, false)
-                cw_4.give_up("sq_hypo", sq_hypo, false)
-                cw_5.give_up("sq_ledge", sq_ledge, false)
-                cw_6.give_up("sq_pit", sq_pit, false)
-                cw_7.give_up("sq_annex", sq_annex, false)
-                cw_8.give_up("sq_stair_a", sq_stair_a, false)
-                cw_9.give_up("sq_stair_b", sq_stair_b, false)
-                cw_10.give_up("sq_stair_c", sq_stair_c, false)
-                cw_11.give_up("sq_stair_d", sq_stair_d, false)
+                cw_0.give_up("sq_initial_taken_1", sq_initial_taken_1, true)
+                cw_1.give_up("sq_initial_taken_2", sq_initial_taken_2, true)
+                cw_2.give_up("sq_initial_vex_1", sq_initial_vex_1, true)
+                cw_3.give_up("sq_initial_vex_2", sq_initial_vex_2, true)
+                cw_4.give_up("sq_hypo", sq_hypo, true)
+                cw_5.give_up("sq_ledge", sq_ledge, true)
+                cw_6.give_up("sq_pit", sq_pit, true)
+                cw_7.give_up("sq_annex", sq_annex, true)
+                cw_8.give_up("sq_stair_a", sq_stair_a, true)
+                cw_9.give_up("sq_stair_b", sq_stair_b, true)
+                cw_10.give_up("sq_stair_c", sq_stair_c, true)
+                cw_11.give_up("sq_stair_d", sq_stair_d, true)
                 cw_12.give_up("sq_bottom", sq_bottom, false)
-                cw_13.give_up("sq_bottom_1", sq_bottom_1, false)
-                cw_14.give_up("sq_harpy1", sq_harpy1, false)
-                cw_15.give_up("sq_stair_upper", sq_stair_upper, false)
-                cw_16.give_up("sq_ext_sniper_1", sq_ext_sniper_1, false)
-                cw_17.give_up("sq_ext_support_1", sq_ext_support_1, false)
-                cw_18.give_up("sq_ext_turret_1", sq_ext_turret_1, false)
-                cw_19.give_up("sq_ext_sniper_2", sq_ext_sniper_2, false)
-                cw_20.give_up("sq_ext_support_2", sq_ext_support_2, false)
-                cw_21.give_up("sq_ext_turret_2", sq_ext_turret_2, false)
-                cw_22.give_up("sq_ext_polyp_1", sq_ext_polyp_1, false)
-                cw_23.give_up("sq_ext_beast_1", sq_ext_beast_1, false)
-                cw_24.give_up("sq_ext_polyp_2", sq_ext_polyp_2, false)
-                cw_25.give_up("sq_ext_beast_2", sq_ext_beast_2, false)
-                cw_26.give_up("sq_ext_polyp_add", sq_ext_polyp_add, false)
+                cw_13.give_up("sq_bottom_1", sq_bottom_1, true)
+                cw_14.give_up("sq_harpy1", sq_harpy1, true)
+                cw_15.give_up("sq_stair_upper", sq_stair_upper, true)
+                cw_16.give_up("sq_ext_sniper_1", sq_ext_sniper_1, true)
+                cw_17.give_up("sq_ext_support_1", sq_ext_support_1, true)
+                cw_18.give_up("sq_ext_turret_1", sq_ext_turret_1, true)
+                cw_19.give_up("sq_ext_sniper_2", sq_ext_sniper_2, true)
+                cw_20.give_up("sq_ext_support_2", sq_ext_support_2, true)
+                cw_21.give_up("sq_ext_turret_2", sq_ext_turret_2, true)
+                cw_22.give_up("sq_ext_polyp_1", sq_ext_polyp_1, true)
+                cw_23.give_up("sq_ext_beast_1", sq_ext_beast_1, true)
+                cw_24.give_up("sq_ext_polyp_2", sq_ext_polyp_2, true)
+                cw_25.give_up("sq_ext_beast_2", sq_ext_beast_2, true)
+                cw_26.give_up("sq_ext_polyp_add", sq_ext_polyp_add, true)
                 cw_27.give_up("sq_ext_beast_add", sq_ext_beast_add, false)
                 cw_28.give_up("sq_ext_blight_beast", sq_ext_blight_beast, false)
-                cw_29.give_up("sq_ext_blight_sniper", sq_ext_blight_sniper, false)
-                cw_30.give_up("sq_ext_named_1", sq_ext_named_1, false)
-                cw_31.give_up("sq_ext_named_2", sq_ext_named_2, false)
-                cw_32.give_up("sq_turret_minions", sq_turret_minions, false)
-                cw_33.give_up("sq_int_shadow_summon", sq_int_shadow_summon, false)
-                cw_34.give_up("sq_int_shadow_1", sq_int_shadow_1, false)
-                cw_35.give_up("sq_int_shadow_2", sq_int_shadow_2, false)
-                cw_36.give_up("sq_int_shadow_3", sq_int_shadow_3, false)
-                cw_37.give_up("sq_int_sniper_1", sq_int_sniper_1, false)
-                cw_38.give_up("sq_int_sniper_2", sq_int_sniper_2, false)
-                cw_39.give_up("sq_int_sniper_3", sq_int_sniper_3, false)
-                cw_40.give_up("sq_int_exit_taken_1", sq_int_exit_taken_1, false)
-                cw_41.give_up("sq_int_exit_taken_2", sq_int_exit_taken_2, false)
-                cw_42.give_up("sq_int_exit_vex", sq_int_exit_vex, false)
-                cw_43.give_up("sq_int_exit_blight", sq_int_exit_blight, false)
+                cw_29.give_up("sq_ext_blight_sniper", sq_ext_blight_sniper, true)
+                cw_30.give_up("sq_ext_named_1", sq_ext_named_1, true)
+                cw_31.give_up("sq_ext_named_2", sq_ext_named_2, true)
+                cw_32.give_up("sq_turret_minions", sq_turret_minions, true)
+                cw_33.give_up("sq_int_shadow_summon", sq_int_shadow_summon, true)
+                cw_34.give_up("sq_int_shadow_1", sq_int_shadow_1, true)
+                cw_35.give_up("sq_int_shadow_2", sq_int_shadow_2, true)
+                cw_36.give_up("sq_int_shadow_3", sq_int_shadow_3, true)
+                cw_37.give_up("sq_int_sniper_1", sq_int_sniper_1, true)
+                cw_38.give_up("sq_int_sniper_2", sq_int_sniper_2, true)
+                cw_39.give_up("sq_int_sniper_3", sq_int_sniper_3, true)
+                cw_40.give_up("sq_int_exit_taken_1", sq_int_exit_taken_1, true)
+                cw_41.give_up("sq_int_exit_taken_2", sq_int_exit_taken_2, true)
+                cw_42.give_up("sq_int_exit_vex", sq_int_exit_vex, true)
+                cw_43.give_up("sq_int_exit_blight", sq_int_exit_blight, true)
 
 def place_group(squads):
     for sq in squads:

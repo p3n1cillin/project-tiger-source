@@ -230,30 +230,98 @@ script carry_clock():
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending():
             if idle_after([sq_stage1_minigunners, sq_stage1_minigunners_1, sq_stage1_minigunners_2, sq_stage1_minigunners_3, sq_stage1_minigunners_4, sq_stage1_minigunners_5, sq_stage2_exploders, sq_stage2_exploders_1, sq_stage2_exploders_2, sq_stage2_exploders_3, sq_stage2_exploders_4, sq_stage2_exploders_5, sq_stage3_snipers, sq_stage3_snipers_1, sq_stage3_snipers_2, sq_stage3_snipers_3, sq_stage3_snipers_4, sq_stage3_snipers_5, sq_intro_servitor_1, sq_intro_servitor_2, sq_fallen_variable, sq_fallen_variable_1, sq_fallen_variable_2, sq_fallen_variable_2a], []) > 0:
-                cw_0.give_up("sq_stage1_minigunners", sq_stage1_minigunners, false)
-                cw_1.give_up("sq_stage1_minigunners_1", sq_stage1_minigunners_1, false)
-                cw_2.give_up("sq_stage1_minigunners_2", sq_stage1_minigunners_2, false)
-                cw_3.give_up("sq_stage1_minigunners_3", sq_stage1_minigunners_3, false)
-                cw_4.give_up("sq_stage1_minigunners_4", sq_stage1_minigunners_4, false)
-                cw_5.give_up("sq_stage1_minigunners_5", sq_stage1_minigunners_5, false)
-                cw_8.give_up("sq_stage2_exploders", sq_stage2_exploders, false)
-                cw_9.give_up("sq_stage2_exploders_1", sq_stage2_exploders_1, false)
-                cw_10.give_up("sq_stage2_exploders_2", sq_stage2_exploders_2, false)
-                cw_11.give_up("sq_stage2_exploders_3", sq_stage2_exploders_3, false)
-                cw_12.give_up("sq_stage2_exploders_4", sq_stage2_exploders_4, false)
-                cw_13.give_up("sq_stage2_exploders_5", sq_stage2_exploders_5, false)
-                cw_16.give_up("sq_stage3_snipers", sq_stage3_snipers, false)
-                cw_17.give_up("sq_stage3_snipers_1", sq_stage3_snipers_1, false)
-                cw_18.give_up("sq_stage3_snipers_2", sq_stage3_snipers_2, false)
-                cw_19.give_up("sq_stage3_snipers_3", sq_stage3_snipers_3, false)
-                cw_20.give_up("sq_stage3_snipers_4", sq_stage3_snipers_4, false)
-                cw_21.give_up("sq_stage3_snipers_5", sq_stage3_snipers_5, false)
-                cw_22.give_up("sq_intro_servitor_1", sq_intro_servitor_1, false)
-                cw_23.give_up("sq_intro_servitor_2", sq_intro_servitor_2, false)
+                cw_0.give_up("sq_stage1_minigunners", sq_stage1_minigunners, true)
+                cw_1.give_up("sq_stage1_minigunners_1", sq_stage1_minigunners_1, true)
+                cw_2.give_up("sq_stage1_minigunners_2", sq_stage1_minigunners_2, true)
+                cw_3.give_up("sq_stage1_minigunners_3", sq_stage1_minigunners_3, true)
+                cw_4.give_up("sq_stage1_minigunners_4", sq_stage1_minigunners_4, true)
+                cw_5.give_up("sq_stage1_minigunners_5", sq_stage1_minigunners_5, true)
+                cw_8.give_up("sq_stage2_exploders", sq_stage2_exploders, true)
+                cw_9.give_up("sq_stage2_exploders_1", sq_stage2_exploders_1, true)
+                cw_10.give_up("sq_stage2_exploders_2", sq_stage2_exploders_2, true)
+                cw_11.give_up("sq_stage2_exploders_3", sq_stage2_exploders_3, true)
+                cw_12.give_up("sq_stage2_exploders_4", sq_stage2_exploders_4, true)
+                cw_13.give_up("sq_stage2_exploders_5", sq_stage2_exploders_5, true)
+                cw_16.give_up("sq_stage3_snipers", sq_stage3_snipers, true)
+                cw_17.give_up("sq_stage3_snipers_1", sq_stage3_snipers_1, true)
+                cw_18.give_up("sq_stage3_snipers_2", sq_stage3_snipers_2, true)
+                cw_19.give_up("sq_stage3_snipers_3", sq_stage3_snipers_3, true)
+                cw_20.give_up("sq_stage3_snipers_4", sq_stage3_snipers_4, true)
+                cw_21.give_up("sq_stage3_snipers_5", sq_stage3_snipers_5, true)
+                cw_22.give_up("sq_intro_servitor_1", sq_intro_servitor_1, true)
+                cw_23.give_up("sq_intro_servitor_2", sq_intro_servitor_2, true)
                 cw_24.give_up("sq_fallen_variable", sq_fallen_variable, true)
                 cw_25.give_up("sq_fallen_variable_1", sq_fallen_variable_1, true)
                 cw_26.give_up("sq_fallen_variable_2", sq_fallen_variable_2, true)
                 cw_27.give_up("sq_fallen_variable_2a", sq_fallen_variable_2a, false)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_stage1_minigunners:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage1_minigunners_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage1_minigunners_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage1_minigunners_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage1_minigunners_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage1_minigunners_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage1_minigunners_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage1_minigunners_7:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders_6:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage2_exploders_7:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage3_snipers:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage3_snipers_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage3_snipers_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage3_snipers_3:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage3_snipers_4:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_stage3_snipers_5:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_intro_servitor_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_intro_servitor_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_variable:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_variable_1:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_fallen_variable_2:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

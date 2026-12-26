@@ -121,14 +121,40 @@ script carry_clock():
                 cw_1.give_up("chase_b_squad", chase_b_squad, false)
                 cw_2.give_up("chase_c_phalanx_squad", chase_c_phalanx_squad, false)
                 cw_3.give_up("chase_c_sniper_squad", chase_c_sniper_squad, false)
-                cw_4.give_up("chase_c_minotaur_squads[0]", chase_c_minotaur_squads[0], false)
-                cw_5.give_up("chase_c_minotaur_squads[1]", chase_c_minotaur_squads[1], false)
-                cw_6.give_up("chase_d_wizard_squad", chase_d_wizard_squad, false)
-                cw_7.give_up("chase_d_shadow_squad", chase_d_shadow_squad, false)
+                cw_4.give_up("chase_c_minotaur_squads[0]", chase_c_minotaur_squads[0], true)
+                cw_5.give_up("chase_c_minotaur_squads[1]", chase_c_minotaur_squads[1], true)
+                cw_6.give_up("chase_d_wizard_squad", chase_d_wizard_squad, true)
+                cw_7.give_up("chase_d_shadow_squad", chase_d_shadow_squad, true)
                 cw_8.give_up("chase_e_psion_squads[0]", chase_e_psion_squads[0], false)
                 cw_9.give_up("chase_e_psion_squads[1]", chase_e_psion_squads[1], false)
-                cw_10.give_up("chase_e_knight_squads[0]", chase_e_knight_squads[0], false)
-                cw_11.give_up("chase_e_knight_squads[1]", chase_e_knight_squads[1], false)
+                cw_10.give_up("chase_e_knight_squads[0]", chase_e_knight_squads[0], true)
+                cw_11.give_up("chase_e_knight_squads[1]", chase_e_knight_squads[1], true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == chase_c_minotaur_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chase_c_minotaur_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chase_d_wizard_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chase_d_shadow_squad:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chase_e_knight_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == chase_e_knight_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

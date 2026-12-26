@@ -163,14 +163,34 @@ script carry_clock():
                 cw_1.give_up("sq_final_tevis_ambush01b", sq_final_tevis_ambush01b, false)
                 cw_4.give_up("sq_final_anchors01", sq_final_anchors01, false)
                 cw_5.give_up("sq_final_anchors02", sq_final_anchors02, false)
-                cw_6.give_up("sq_final_anchor_cloud01", sq_final_anchor_cloud01, false)
-                cw_7.give_up("sq_final_tevis_ambush02a", sq_final_tevis_ambush02a, false)
+                cw_6.give_up("sq_final_anchor_cloud01", sq_final_anchor_cloud01, true)
+                cw_7.give_up("sq_final_tevis_ambush02a", sq_final_tevis_ambush02a, true)
                 cw_8.give_up("sq_final_tevis_ambush02b", sq_final_tevis_ambush02b, false)
                 cw_11.give_up("sq_final_tevis_ambush03", sq_final_tevis_ambush03, false)
                 cw_12.give_up("sq_final_anchors03_right", sq_final_anchors03_right, false)
                 cw_13.give_up("sq_final_anchors03_mid", sq_final_anchors03_mid, false)
                 cw_14.give_up("sq_final_anchors03_left", sq_final_anchors03_left, false)
                 cw_15.give_up("sq_final_anchors04", sq_final_anchors04, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_final_anchor_cloud01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_tevis_ambush02a:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_final_anchors04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down

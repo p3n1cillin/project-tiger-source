@@ -277,8 +277,8 @@ describe("squad waits on the content export, no counts from the client (offline,
     for (const b of bosses) assert.equal(r.carried(b).length, 0, `${b} is never carried on`);
     assert.ok(!r.phaseNames.includes("phase_command_end"));
     // a squad reported alive and standing holds the cave
-    const stand = await replay("mission_pact", 150, { flowAny: [], kinds: ["interactable", "cinematic", "ready"], fire: [[5, o1a]], report: { sq_fallen_cave02: [2] } });
-    assert.ok(!stand.phaseNames.includes("phase_refinery"), "a squad reported alive and standing holds the cave while the fight is fresh");
+    const stand = await replay("mission_pact", 500, { flowAny: [], kinds: ["interactable", "cinematic", "ready"], fire: [[5, o1a]], report: { sq_fallen_cave02: [2] } });
+    assert.ok(!stand.phaseNames.includes("phase_refinery"), "a squad reported alive and standing holds the cave");
   });
 
   it("The Silent Fang (quest_infidel): the first drop's squads fall as the client reports and the dropship is not waited on", async () => {

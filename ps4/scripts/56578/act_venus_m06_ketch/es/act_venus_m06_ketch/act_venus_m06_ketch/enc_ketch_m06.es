@@ -190,23 +190,67 @@ script carry_clock():
             if idle_after([sq_equipment01, sq_equipment02, sq_equipment03, sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor, sq_control_right_mc, sq_control_left_mc, sq_throne_front, sq_throne_back, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], []) > 0:
                 cw_0.give_up("sq_equipment01", sq_equipment01, false)
                 cw_1.give_up("sq_equipment02", sq_equipment02, false)
-                cw_2.give_up("sq_equipment03", sq_equipment03, false)
-                cw_3.give_up("sq_hall_dregs", sq_hall_dregs, false)
-                cw_4.give_up("sq_hall_vandals", sq_hall_vandals, false)
-                cw_5.give_up("sq_control_anchor", sq_control_anchor, false)
-                cw_6.give_up("sq_control01", sq_control01, false)
-                cw_7.give_up("sq_control02", sq_control02, false)
-                cw_8.give_up("sq_control03", sq_control03, false)
-                cw_9.give_up("sq_control_servitor", sq_control_servitor, false)
+                cw_2.give_up("sq_equipment03", sq_equipment03, true)
+                cw_3.give_up("sq_hall_dregs", sq_hall_dregs, true)
+                cw_4.give_up("sq_hall_vandals", sq_hall_vandals, true)
+                cw_5.give_up("sq_control_anchor", sq_control_anchor, true)
+                cw_6.give_up("sq_control01", sq_control01, true)
+                cw_7.give_up("sq_control02", sq_control02, true)
+                cw_8.give_up("sq_control03", sq_control03, true)
+                cw_9.give_up("sq_control_servitor", sq_control_servitor, true)
                 cw_10.give_up("sq_control_right_mc", sq_control_right_mc, false)
                 cw_11.give_up("sq_control_left_mc", sq_control_left_mc, false)
-                cw_12.give_up("sq_throne_front", sq_throne_front, false)
-                cw_13.give_up("sq_throne_back", sq_throne_back, false)
+                cw_12.give_up("sq_throne_front", sq_throne_front, true)
+                cw_13.give_up("sq_throne_back", sq_throne_back, true)
                 cw_14.give_up("sq_captain_dreg01", sq_captain_dreg01, true)
                 cw_15.give_up("sq_captain_dreg02", sq_captain_dreg02, true)
                 cw_16.give_up("sq_captain_shanks01", sq_captain_shanks01, true)
                 cw_17.give_up("sq_captain_shanks02", sq_captain_shanks02, true)
                 cw_18.give_up("sq_captain_vandals", sq_captain_vandals, true)
+
+# Ours: a squad of one member, reported alive and still up, is never released by idle time
+def lone(sq):
+    if sq == sq_equipment03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hall_dregs:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_hall_vandals:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_control_anchor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_control01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_control02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_control03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_control_servitor:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_throne_front:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_throne_back:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_captain_dreg01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_captain_dreg02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_captain_shanks01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_captain_shanks02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_captain_vandals:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    return false
+
+def lone_up(squads, groups):
+    for sq in squads:
+        if lone(sq):
+            return true
+    for group in groups:
+        for sq in group:
+            if lone(sq):
+                return true
+    return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
