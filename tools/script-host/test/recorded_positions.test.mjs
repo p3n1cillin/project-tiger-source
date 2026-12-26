@@ -25,6 +25,14 @@ const LEFT_OUT = {
   "the recorded run never refilled this well; the same class's row in the other room is recorded at 0.1": [
     "venus_raid_1:venus_raid_pit_p1.o_well 0.1",
   ],
+  "the recorded party never opened the maze's hidden room": [
+    "raid_epiphany:chamber_phase.no_secret_door 1", "raid_epiphany:chamber_phase.no_chest_door_a 1",
+  ],
+  "the recorded party lit only the first rune, and that one is recorded at 1": [1, 2, 3, 4, 5].map((n) => `raid_epiphany:ogre_boss_phase.dark_artifact.o_rune[${n}] 1`),
+  "how the pool looks while it stands is ours; the recording gives only the order that ends it": ["raid_epiphany:boss_pool.o_ultra_ogre_poison 1"],
+  "both Relics of the first statue went in at the same moment; 0.5 with one of them in it is recorded at the others": [
+    "raid_epiphany:epiphany_statue_lock[0].o_receptacle_end 0.5",
+  ],
 };
 
 const hex = (bundle) => `0x${(bundle >>> 0).toString(16).padStart(8, "0")}`;

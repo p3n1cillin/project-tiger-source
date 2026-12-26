@@ -2300,7 +2300,7 @@ impl ActivityInstance {
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
         // a Private Match game type is also the playlist the client takes the mode from
-        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient());
+        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient(), own_rules());
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -4267,10 +4267,21 @@ impl ActivityInstance {
 /// A patrol ([`PATROL_PLAYLISTS`]) counts as listed with `D1_AH_PUBLIC_AMBIENT=1`, for the same reason: the mode also carries
 /// the activity's options and the extras the client adds to a player by them (`0x7DDC60`), and those of activity 0 are the
 /// Tower's.
-fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>, ambient: bool) {
+///
+/// `own_rules` (`D1_AH_OWN_RULES=1`): any other activity names no playlist (`0xFFFF`, the client's own word for none, written at
+/// `0x78E09B`), so the client takes the activity's own mode (`0x3DD21A` reads the launched record's `+0xA4`): a raid's
+/// respawn rules and scoreboard instead of the Tower's.
+fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>, ambient: bool, own_rules: bool) {
     if playlist_named(index, knob, ambient) {
         s.set_playlist(index, 0);
+    } else if own_rules {
+        s.set_playlist(u16::MAX, 0);
     }
+}
+
+/// `D1_AH_OWN_RULES=1`, see [`name_playlist`].
+pub fn own_rules() -> bool {
+    std::env::var("D1_AH_OWN_RULES").as_deref() == Ok("1")
 }
 
 /// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`, or `ambient` is on and it is a patrol.
@@ -4728,15 +4739,19 @@ mod tests {
         };
         for knob in [None, Some(""), Some("400,402"), Some("junk")] {
             let mut s = base();
-            name_playlist(&mut s, 401, knob, true);
+            name_playlist(&mut s, 401, knob, true, false);
             assert_eq!(s.blob, base().blob, "knob {knob:?}: byte-identical");
         }
         let mut s = base();
-        name_playlist(&mut s, 401, Some("400, 401"), false);
+        name_playlist(&mut s, 401, Some("400, 401"), false, true);
         let at = GlobalActivityState::ACTIVITY_INDEX + 2;
         let diff: Vec<usize> = s.blob.iter().zip(&base().blob).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect();
         assert!(diff.iter().all(|i| (at..at + 6).contains(i)), "only +0x682..+0x688 change: {diff:?}");
         assert_eq!(u16::from_le_bytes([s.blob[at], s.blob[at + 1]]), 401);
+        // With its own rules an activity that is on no list names no playlist.
+        let mut s = base();
+        name_playlist(&mut s, 15, Some("400, 401"), false, true);
+        assert_eq!(s.blob[at..at + 6], [0xFF, 0xFF, 0, 0, 0, 0]);
         // the patrols are listed only with D1_AH_PUBLIC_AMBIENT on
         for index in PATROL_PLAYLISTS {
             assert!(playlist_named(index, None, true) && !playlist_named(index, Some("400,401"), false), "{index}");

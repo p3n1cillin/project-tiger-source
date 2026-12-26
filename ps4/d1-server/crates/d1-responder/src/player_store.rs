@@ -3595,6 +3595,37 @@ pub fn follow_equip(instance: u64, content: u16, index: usize) -> anyhow::Result
 /// `look` (from [`peer_card_look_fix`]) is written into both first, and its class picks the art. An
 /// item that cannot be followed is logged and left; an error when nothing at all can be written.
 pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::character_lifecycle::LOOK_BYTES]>) -> anyhow::Result<String> {
+    let mut items = items.to_vec();
+    let _turn = follow_turn().lock().unwrap_or_else(|e| e.into_inner());
+    // A write is dropped when the loadout changed while it was built; it is built again from what is worn
+    // then, until no change interrupts it.
+    loop {
+        {
+            let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
+            let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+            if let Some(profile) = store_profile_object(&s) {
+                let asked = items.len();
+                items.retain(|g| equipped_at(&profile, g.2) == g.0);
+                if asked > 0 && items.is_empty() && look.is_none() {
+                    return Ok("nothing to follow: none of these is equipped any more".into());
+                }
+            }
+        }
+        if let Some(done) = try_follow_equips(&items, look)? {
+            return Ok(done);
+        }
+    }
+}
+
+/// One follow at a time for each player, so two cannot keep overtaking each other.
+fn follow_turn() -> &'static Mutex<()> {
+    static T: OnceLock<Mutex<std::collections::HashMap<u64, &'static Mutex<()>>>> = OnceLock::new();
+    let mut turns = T.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    turns.entry(player_push_key()).or_insert_with(|| Box::leak(Box::default()))
+}
+
+/// One attempt of [`follow_equips`]; None when the loadout changed under it and nothing was written.
+fn try_follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::character_lifecycle::LOOK_BYTES]>) -> anyhow::Result<Option<String>> {
     let m = current_store().ok_or_else(|| anyhow::anyhow!("the store is off (D1_STORE)"))?;
     let oracle = crate::vendor::oracle_path();
     let env_class = std::env::var("D1_CHARACTER_CLASS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0u8);
@@ -3635,7 +3666,7 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     if ready.is_empty() && look.is_none() {
         return Err(failed.unwrap_or_else(|| anyhow::anyhow!("nothing to follow")));
     }
-    let (peer_at, peer, key, (character, stored)) = {
+    let (peer_at, peer, key, (character, stored), generation) = {
         let s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
         let peer_at = s.chr().roster.iter().position(|c| c.name.starts_with("f0t1-")).ok_or_else(no_card)?;
         let card = &s.chr().roster[peer_at];
@@ -3643,7 +3674,7 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
             .and_then(|k| u64::from_str_radix(k, 16).ok())
             .ok_or_else(|| anyhow::anyhow!("peer card name {:?} has no key", card.name))?;
         let character = character_or_derived(&s, &oracle)?;
-        (peer_at, card.payload.clone(), key, character)
+        (peer_at, card.payload.clone(), key, character, current_loadout_generation())
     };
     let mut peer_obj = decoded(&oracle, PEER_TAG, &peer)?;
     let (level, light, part) = m.lock().ok().map(|s| (store_level(&s), store_gear_light(&s), store_level_part(&s))).unwrap_or((None, None, None));
@@ -3764,6 +3795,12 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     remember_decoded(CARD_TAG, &character, &char_obj);
     {
         let mut s = m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        // Checked under the write's lock: a gear change since the objects were read is not overwritten.
+        if current_loadout_generation() != generation
+            || store_profile_object(&s).is_some_and(|p| ready.iter().any(|r| equipped_at(&p, r.2) != r.0))
+        {
+            return Ok(None);
+        }
         s.chr_mut().roster[peer_at].payload = peer.clone();
         if stored {
             s.chr_mut().character = Some(character.clone());
@@ -3782,7 +3819,7 @@ pub fn follow_equips(items: &[(u64, u16, usize)], look: Option<[u8; d1_bap::char
     if rebuild_later {
         request_perk_rebuild(std::time::Duration::ZERO);
     }
-    Ok(format!("{}{table_note}; peer card and character queued", notes.join("; ")))
+    Ok(Some(format!("{}{table_note}; peer card and character queued", notes.join("; "))))
 }
 
 /// What the player's own items say (`D1_CUSTOM_ITEMS`), written into both loadout objects last, over everything their
@@ -12863,6 +12900,47 @@ content_index	stats
             Some(v) => std::env::set_var("D1_LIGHT_FROM_GEAR", v),
             None => std::env::remove_var("D1_LIGHT_FROM_GEAR"),
         }
+    }
+
+    /// A gear change while a follow builds its objects: the write is dropped. The follow is held at its
+    /// first decode, after it has read the card, by the decode cache's lock. Needs `D1_EBOOT`.
+    #[test]
+    fn a_follow_overtaken_by_a_gear_change_writes_the_old_item_nowhere() {
+        if !std::env::var_os("D1_EBOOT").is_some_and(|p| Path::new(&p).exists()) {
+            eprintln!("SKIP: set D1_EBOOT to the owned build 56578 executable (the codec's schemas)");
+            return;
+        }
+        use d1_bap::character_lifecycle::{LOOK_AT, LOOK_BYTES};
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("overtaken-follow");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        let look: [u8; LOOK_BYTES] = stored_peer_object().expect("the fixture card decodes")[LOOK_AT..LOOK_AT + LOOK_BYTES].try_into().unwrap();
+        let (instance, was) = peer_equipped_entry(1).unwrap();
+        assert!(instance != 0 && was != 1065, "the helmet entry holds another content");
+        let at = crate::progression::layout::EQUIPPED + 8;
+        {
+            let mut s = m.lock().unwrap();
+            let (character, _) = character_or_derived(&s, &crate::vendor::oracle_path()).unwrap();
+            s.chr_mut().character = Some(character);
+            s.put_item(instance, &[0]); // the art comes from the committed table
+            let mut profile = vec![0u8; crate::progression::layout::OBJECT_BYTES];
+            profile[at..at + 8].copy_from_slice(&instance.to_le_bytes());
+            s.chr_mut().profile_object = Some(profile);
+        }
+        let held = decoded_cache().lock().unwrap_or_else(|e| e.into_inner());
+        let follow = std::thread::spawn(move || {
+            TEST_STORE.with(|t| t.set(Some(m)));
+            follow_equips(&[(instance, 1065, 1)], Some(look))
+        });
+        // Long enough to reach the held decode; a slower thread passes by dropping the item up front.
+        std::thread::sleep(std::time::Duration::from_secs(1));
+        m.lock().unwrap().chr_mut().profile_object.as_mut().unwrap()[at..at + 8].copy_from_slice(&(instance + 0x100).to_le_bytes());
+        drop(held);
+        follow.join().unwrap().expect("the look is still written");
+        assert_eq!(peer_equipped_entry(1), Some((instance, was)), "the unequipped helmet was not written");
+        take_loadout_push();
+        TEST_STORE.with(|t| t.set(None));
     }
 
     /// #1391: a saved Hunter whose stored card is still the stand-in Titan's gets the Hunter's look,
