@@ -628,6 +628,11 @@ pub(crate) fn spawn_as_player(f: impl FnOnce() + Send + 'static) {
 /// then write the change through to the player store (when on): `what` is the change, `removed` a
 /// destroyed instance.
 fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Option<u64>) -> anyhow::Result<()> {
+    publish_marking(st, sidecar, what, removed, Vec::new())
+}
+
+/// [`publish`], marking `mission_items` given in the same save.
+fn publish_marking(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Option<u64>, mission_items: Vec<u32>) -> anyhow::Result<()> {
     let account = account_payload(&st.oracle, &st.account, &st.account_instances, &st.refunds)?;
     // D1_LIGHT_FROM_GEAR: the pushed profile carries no stat override (Light follows the gear).
     let mut object = st.profile.clone();
@@ -651,6 +656,7 @@ fn publish(st: &State, sidecar: Option<(u64, Vec<u8>)>, what: &str, removed: Opt
         refunds: st.refunds.clone(),
         added: sidecar,
         removed,
+        mission_items,
         what: what.to_string(),
     });
     Ok(())
@@ -1772,6 +1778,10 @@ fn opened_engrams(profile: &[u8]) -> Vec<(usize, u64, u16)> {
 /// never given, delivered as `give` does. Run at sign-on (missions finished earlier), after a completion, and after a
 /// sale (a full bucket has room again). Nothing with `D1_REWARDS` off.
 pub fn hand_out_mission_items(who: Option<crate::player_store::Identity>) {
+    #[cfg(test)]
+    if crate::player_store::TEST_STORE.with(|t| t.get()).is_some() {
+        HAND_OUTS.with(|h| h.borrow_mut().push(mission_items_due()));
+    }
     if !crate::rewards::enabled() {
         return;
     }
@@ -1795,6 +1805,12 @@ pub fn hand_out_mission_items(who: Option<crate::player_store::Identity>) {
     });
 }
 
+// Tests: what was due at each `hand_out_mission_items` on this thread's test store.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static HAND_OUTS: std::cell::RefCell<Vec<Vec<u32>>> = Default::default();
+}
+
 /// The mission items the current player's record still owes.
 fn mission_items_due() -> Vec<u32> {
     use crate::rewards::mission_items::{due, given, ATTR_GIVEN};
@@ -1803,8 +1819,7 @@ fn mission_items_due() -> Vec<u32> {
 
 /// One attempt of [`hand_out_mission_items`]; `false` when it is too early.
 fn mission_items_step() -> anyhow::Result<bool> {
-    use crate::player_store::PlayerStore as _;
-    use crate::rewards::mission_items::{given, hand_out, ATTR_GIVEN};
+    use crate::rewards::mission_items::hand_out;
     if mission_items_due().is_empty() {
         return Ok(true);
     }
@@ -1836,27 +1851,18 @@ fn mission_items_step() -> anyhow::Result<bool> {
     if marked.is_empty() {
         return Ok(true);
     }
-    let store = crate::player_store::current_store().ok_or_else(|| anyhow::anyhow!("the player store went away"))?;
-    // Marked before the publish, so the item and the mark are saved together.
-    let was = {
-        let mut s = store.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
-        let was = given(s.character_attribute(ATTR_GIVEN));
-        let all: Vec<u32> = was.iter().chain(&marked).copied().collect();
-        s.set_character_attribute(ATTR_GIVEN, serde_json::json!(all));
-        if new == 0 {
-            s.save("mission items already held")?;
-        }
-        was
-    };
     if new > 0 {
-        if let Err(e) = publish(st, None, &format!("mission items {marked:?}"), None) {
+        // The mark goes inside the commit: the item and the mark reach the disk together, or neither does.
+        if let Err(e) = publish_marking(st, None, &format!("mission items {marked:?}"), None, marked.clone()) {
             before.restore(st);
-            if let Ok(mut s) = store.lock() {
-                s.set_character_attribute(ATTR_GIVEN, serde_json::json!(was));
-            }
             return Err(e);
         }
         tracing::warn!("      ⭐⭐ mission items given: {new} ({marked:?})");
+    } else {
+        let store = crate::player_store::current_store().ok_or_else(|| anyhow::anyhow!("the player store went away"))?;
+        let mut s = store.lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
+        s.mark_mission_items(&marked);
+        s.save("mission items already held")?;
     }
     Ok(true)
 }
