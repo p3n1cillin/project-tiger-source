@@ -2237,8 +2237,6 @@ static void carry_alias(Target* from, Target* to) {
     D.alias_copies++;
 }
 
-// A target first drawn as one layer and later as slice N of a layered target: give it enough
-// layers (32 or 64) and keep what layer 0 already holds.
 // make_image failed: back to the old images. The channel-select views stay as they are now: running out of memory on
 // the way can have destroyed some (spare_reclaim).
 static void keep_old(Target* t, Target* old) {
@@ -2246,6 +2244,8 @@ static void keep_old(Target* t, Target* old) {
     memcpy(old->swz_base, t->swz_base, sizeof t->swz_base);
     *t = *old;
 }
+// A target first drawn as one layer and later as slice N of a layered target: give it enough
+// layers (32 or 64) and keep what layer 0 already holds.
 static void promote_layers(Target* t, u32 need) {
     u32 nl = need <= 32 ? 32 : 64;
     Target old = *t;
