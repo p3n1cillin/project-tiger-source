@@ -156,6 +156,10 @@ pf_objective_generic_clear.finish()`,
       instances: [[`${W}_interact`, "pf_placement_subway_interact"]],
       userImport: [listenerBind(W, W, "phase_m06_subway_close", "pf_placement_subway_interact", "pf_objective_subway_interact")].map((b) => b.line),
       decls: [["object", "m06_subway_ghost_pulse"]],
+      defs: `# one recording: the conflux (made with the area, position 1) goes to 0 about 10 s after the scan's end
+script sc_vexblock_gone():
+    sleep(10)
+    ${W}.o_m06_subway_vexblock_a.set_device_position(0)`,
       body: `sleep(5)  # the 56578 reference notes' wait before the Ghost's pulse
 m06_subway_ghost_pulse.create()
 pf_objective_subway_interact.announce()
@@ -166,6 +170,7 @@ pf_placement_subway_interact.disarm()
 pf_placement_subway_interact._object.set_device_position(0.1)
 sleep(3)
 pf_placement_subway_interact._object.set_device_position(1)
+sc_vexblock_gone.wake()
 pf_objective_subway_interact.finish()
 set_activity_complete()`,
     },
