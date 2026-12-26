@@ -833,6 +833,8 @@ pub struct Store {
     generation: u64,
     /// The activity whose completion last paid Glimmer, and when (`adopt_edit`).
     glimmer_paid: Option<(u16, std::time::Instant)>,
+    /// Items made or changed since they last went to the client ([`Store::unsent_items`]). Never written to the file.
+    unsent: std::collections::BTreeSet<u64>,
 }
 
 /// What a vendor change (901, 403, 402) leaves: vendor.rs's state after it, encoded.
@@ -859,7 +861,7 @@ impl Store {
     #[allow(dead_code)] // an entry point for streams I, M, J and H; not called by the responder yet
     pub fn in_memory(id: Identity, src: &Sources) -> Store {
         Store { path: None, record: seed(src, id.account, id.character, id.profile), character: id.character,
-                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None }
+                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default() }
     }
 
     /// [`Store::open`] for a player named in `identities.json` (allocated on first sight).
@@ -907,7 +909,7 @@ impl Store {
                 .unwrap_or_else(|| seed(src, account, character, profile_soid))
         };
         let mut s = Store { path: Some(path), record, character, curves: Curves::load(), rewards: Rewards::load(),
-                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None };
+                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default() };
         if !s.record.characters.contains_key(&soid_key(character)) {
             let mut extra = BTreeMap::new();
             let chr = seed_character(src, Identity { account, character, profile: profile_soid }, &mut extra);
@@ -1127,6 +1129,23 @@ impl Store {
             Some(i) => i.element = element.to_vec(),
             None => items.push(Item { soid, element: element.to_vec(), attributes: BTreeMap::new() }),
         }
+        self.unsent.insert(soid);
+    }
+
+    /// The held items the client has not been sent as they are now: no profile may leave before them, as one that
+    /// equips an item the game lacks crashes it (#670). A raw element is never sent ([`is_raw_element`]).
+    pub fn unsent_items(&self) -> Vec<(u64, Vec<u8>)> {
+        let unsent = self.chr().items.iter().filter(|i| self.unsent.contains(&i.soid) && !is_raw_element(i.soid, &i.element));
+        unsent.map(|i| (i.soid, i.element.clone())).collect()
+    }
+
+    /// The client has these. One changed since it was written stays unsent.
+    pub fn mark_sent<'a>(&mut self, items: impl IntoIterator<Item = (u64, &'a [u8])>) {
+        for (soid, element) in items {
+            if self.chr().items.iter().any(|i| i.soid == soid && i.element == element) {
+                self.unsent.remove(&soid);
+            }
+        }
     }
 
     /// Encode every held item that is still the raw struct ([`is_raw_element`]), of every character: the client drops
@@ -1148,6 +1167,7 @@ impl Store {
     }
 
     pub fn remove_item(&mut self, soid: u64) {
+        self.unsent.remove(&soid);
         self.chr_mut().items.retain(|i| i.soid != soid);
     }
 
@@ -6680,6 +6700,18 @@ fn decode_later(payload: Vec<u8>, follow_equips: bool) {
     }));
 }
 
+/// [`Store::unsent_items`] of the current player; none without the store.
+pub fn unsent_items() -> Vec<(u64, Vec<u8>)> {
+    view(Store::unsent_items).unwrap_or_default()
+}
+
+/// [`Store::mark_sent`] for the current player, after the write that carried them.
+pub fn items_sent<'a>(items: impl IntoIterator<Item = (u64, &'a [u8])>) {
+    if let Some(Ok(mut s)) = current_store().map(Mutex::lock) {
+        s.mark_sent(items);
+    }
+}
+
 /// A profile push the client received (`D1_PROFILE_PUSH_FILE`, with its optional item).
 pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
@@ -6692,6 +6724,7 @@ pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
             // The responder's own item came from the store, which may have changed it since: only a missing one is added.
             if !(own && s.chr().items.iter().any(|i| i.soid == soid)) {
                 s.put_item(soid, element); // ignores an empty element
+                s.unsent.remove(&soid); // it came from the client's own push
             }
         }
         if decode || item.is_some() {
@@ -6758,6 +6791,7 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
     let mut decode = None;
     with("loot grant", |s| {
         s.put_item(soid, element);
+        s.unsent.remove(&soid); // noted once delivered
         if let Some(p) = profile {
             if s.set_profile(p, "loot") {
                 decode = Some(p.to_vec());
