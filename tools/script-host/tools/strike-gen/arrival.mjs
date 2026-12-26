@@ -52,7 +52,6 @@ export const SPOT_IN = {
 export const SITES = [
   // the dig site's door is open from the start, as recorded: a party in the ruins is not held by the dig site's fight
   ["venus_portal_1", 3, "enc_ruins_strike1", "sq_ruins_ledge01", "trigger_volume_dig_site.reached", "enc_dig_site_strike1.door_open"],
-  // the basement door likewise, and its end fight
   ["cosmo_portal_1", 1, "enc_refinery_portal1", "sq_trash01_hive01", "obj_s1_phase00_m1.reached"],
   ["cosmo_portal_1", 2, "enc_blast_portal1", "sq_tank", "pt_wake_trash01.is_triggered() or obj_s1_phase01_m1.reached()", "pt_wake_playfight01.is_triggered() or obj_s1_phase01_m1.reached()", "obj_s1_phase01_m1.reached()", "pt_refinery_central01.is_triggered()"],
   ["cosmo_portal_1", 4, "enc_blast_portal1", "sq_tank", "obj_s1_phase03_m1.reached"],

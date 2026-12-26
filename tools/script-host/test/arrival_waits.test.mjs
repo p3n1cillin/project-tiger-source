@@ -69,7 +69,7 @@ const LEFT = [
     quest_rock: "4 pm_apex",
     quest_safari: "3 vault_trigger_volume_objective+trough_trigger_volume_objective",
     raid_epiphany: "3 pm_door_to_control+pm_quarantine_control, 3 pm_quarantine_control, 8 pt_quarantine_traps",
-    strike_dolphin_dlc03: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 6 pt_dialog_30, 7 obj_r1_s2_strike2_phase05_m1, 8 pt_awaken_boss01",
+    strike_dolphin_dlc03: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 7 obj_r1_s2_strike2_phase05_m1, 8 pt_awaken_boss01",
     strike_kingpin: "3 pf_obj_goto_lowercitadel, 4 pf_obj_goto_wisdom",
     strike_lobster: "1 pt_engineering_entrance01, 4 trigger_volume_ruins",
     strike_overlord: "3 pt_tank, 6 pt_open_arena",
@@ -182,7 +182,6 @@ const HELD = [
     mission_topknot: "2 assault_cleared",
     mission_traitor: "2 is_vanguard_cleared, 2 elevator_used, 2 is_lift_up",
     moon_portal_2: "1 door_used",
-    strike_dolphin_dlc03: "6 end_cleared",
     strike_kingpin: "2 used, 2 floor_cleared, 2 scan_cleared",
     strike_oyster: "2 throne_cleared",
     strike_pandora: "3 one_used, 3 used, 3 door_cleared",
@@ -195,7 +194,8 @@ const HELD = [
 const HELD_OUT = new Set(HELD.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 
 // Seen in no recording and in none of our server logs, though the export gives them a volume.
-const NEVER_FIRED = new Set(["cosmo_portal_2 pt_dialog_30", "cosmo_portal_2 pt_strike2_phase04"]);
+const NEVER_FIRED = new Set(["cosmo_portal_2 pt_dialog_30", "cosmo_portal_2 pt_strike2_phase04",
+  "strike_dolphin_dlc03 pt_dialog_30", "strike_dolphin_dlc03 pt_strike2_phase04"]);
 
 describe("no phase waits only on a trigger nothing shows firing", { skip }, () => {
   it("a bare wait is on a player trigger with a volume or a location of its own, or a marker in a recording", () => {
@@ -217,6 +217,15 @@ describe("no phase waits only on a trigger nothing shows firing", { skip }, () =
       }
     }
     assert.deepEqual(bad, []);
+  });
+
+  it("The Will of Crota's last dome C phase also goes on once the party is in the Hive dome", () => {
+    for (const [world, phase] of [["cosmo_portal_2", 5], ["strike_dolphin_dlc03", 6]]) {
+      const { mission } = phasesOf(world).find((p) => p.phase === phase);
+      const waits = mission.split(/\r?\n/).filter((l) => /^\s*sleep_until.*(pt_dialog_30|pt_strike2_phase04|end_cleared)/.test(l));
+      assert.equal(waits.length, 3, world);
+      for (const l of waits) assert.match(l, /dome_hive\w*\.entered\(\)/, `${world}: ${l.trim()}`);
+    }
   });
 });
 
