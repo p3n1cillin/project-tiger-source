@@ -41,6 +41,7 @@ ALLOWED = {
     'tests/test_explorer.py': ["'d1reimagined'"],                              # the folder an earlier release left
     'tests/test_forge.py': ["'d1reimagined'"],                              # the folder an earlier release left
     'tests/test_macos_tools.py': CONF,
+    'website/tests/old-repositories.test.mjs': ['(project-tiger|d1reimagined)-(shadps4|website)'],
     'tests/test_release_workflows.py': ['(project-tiger|d1reimagined)-shadps4'],
     'tests/test_hosting_scripts.py': [r'd1reimagined\.com'],
     # The website: the Cloudflare Worker, database and preview host names that are live, the old file name of the mark,
