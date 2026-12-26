@@ -21,7 +21,21 @@ __asm__(
     "mov %r14d,%eax; add $136,%rsp;"
     "pop %r15; pop %r14; pop %r13; pop %r12; pop %rbx; pop %rbp; ret\n");
 
+// The crash block's stack walk: at most 40 frames, and it ends at memory that is not there.
+static void test_print_stack(void) {
+    u64* page = mmap(NULL, 8192, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    assert(page != MAP_FAILED && !munmap(page + 512, 4096));
+    g_modules[0] = (Module){.name = "fake", .base = 0x1000, .size = 0x1000};
+    g_num_modules = 1;
+    for (int i = 0; i < 512; i++) page[i] = 0x1800;
+    assert(print_stack(page) == 40);
+    assert(print_stack(page + 509) == 3);
+    g_num_modules = 0;
+    munmap(page, 4096);
+}
+
 int main(void) {
+    test_print_stack();
     const char* path = getenv("D1_EBOOT");
     if (!path || !*path || (access(path, F_OK) && errno == ENOENT)) {
         puts("SKIP render guard: set D1_EBOOT to the build 56578 executable");

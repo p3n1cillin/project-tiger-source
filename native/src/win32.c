@@ -315,10 +315,9 @@ int d1w_cond_wake(d1w_cond_t* c, int all) {
 // CPU time per thread of this process (the [cpu] line): tid, user+kernel in 100 ns units, thread name. Returns the count.
 #include <tlhelp32.h>
 #include <psapi.h>
+typedef HRESULT(WINAPI * GetDesc)(HANDLE, PWSTR*);
+static GetDesc get_desc;  // looked up when the crash handler is installed: the handler asks the loader nothing
 int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, char* name) {
-    typedef HRESULT(WINAPI * GetDesc)(HANDLE, PWSTR*);
-    static GetDesc gd;
-    if (!gd) gd = (GetDesc)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadDescription");
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
     if (snap == INVALID_HANDLE_VALUE) return 0;
     THREADENTRY32 te = {.dwSize = sizeof te};
@@ -336,7 +335,7 @@ int d1w_thread_times(int max, int* tid, size_t stride, unsigned long* ticks, cha
             char* nm = (char*)name + (size_t)n * stride;
             PWSTR w = NULL;
             snprintf(nm, 20, "tid%lu", (unsigned long)te.th32ThreadID);
-            if (gd && gd(h, &w) >= 0 && w) { if (*w) WideCharToMultiByte(CP_UTF8, 0, w, -1, nm, 20, NULL, NULL); LocalFree(w); }
+            if (get_desc && get_desc(h, &w) >= 0 && w) { if (*w) WideCharToMultiByte(CP_UTF8, 0, w, -1, nm, 20, NULL, NULL); LocalFree(w); }
             n++;
         }
         CloseHandle(h);
@@ -611,7 +610,7 @@ int d1w_clock_nanosleep(int clk, int flags, const struct timespec* rq, struct ti
 // threads
 int d1w_gettid(void) { return (int)GetCurrentThreadId(); }
 int d1w_thread_setname(pthread_t t, const char* name) {
-    // SetThreadDescription only for the calling thread (the only one the sources name by handle)
+    // SetThreadDescription only for the calling thread: a new thread names itself
     if (!pthread_equal(t, pthread_self())) return 0;
     WCHAR w[64];
     if (!MultiByteToWideChar(CP_UTF8, 0, name, -1, w, 64)) return 0;
@@ -749,7 +748,20 @@ static LONG CALLBACK crash_veh(EXCEPTION_POINTERS* ep) {
 }
 void d1w_end_process(int code) { TerminateProcess(GetCurrentProcess(), (UINT)code); }
 
-void d1w_install_crash_handler(void) { AddVectoredExceptionHandler(1, crash_veh); }
+// The calling thread's name, for the crash block. Windows allocates the string; it is left: the process is ending.
+int d1w_thread_desc(char* buf, int n) {
+    PWSTR w = NULL;
+    if (!get_desc || get_desc(GetCurrentThread(), &w) < 0 || !w) return 0;
+    int i = 0;
+    for (; i < n - 1 && w[i]; i++) buf[i] = w[i] < 128 ? (char)w[i] : '?';
+    buf[i] = 0;
+    return i > 0;
+}
+
+void d1w_install_crash_handler(void) {
+    get_desc = (GetDesc)(void*)GetProcAddress(GetModuleHandleA("kernel32.dll"), "GetThreadDescription");
+    AddVectoredExceptionHandler(1, crash_veh);
+}
 
 #endif
 
