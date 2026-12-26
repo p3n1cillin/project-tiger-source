@@ -270,38 +270,38 @@ script carry_clock():
                 print("strike_tracker: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending():
             if idle_after([sq_vex_mid, sq_vex_sniper, sq_vex_near[0], sq_vex_near[1], sq_vex_far[0], sq_vex_far[1], sq_vex_far[2], sq_vex_hill[0], sq_vex_hill[1], sq_cyclops_crush, sq_cyclops[0], sq_cyclops[1], sq_skiff_tank, sq_taken[0], sq_taken[1], sq_taken[2], sq_taken[3], sq_taken[4], sq_taken[5], sq_taken[6], sq_taken[7], sq_taken[8], sq_taken[9], sq_steps_drop[0], sq_steps_drop[1], sq_steps_drop[2], sq_steps_drop[3], sq_spider, sq_cave_captain, sq_cave_dreg0, sq_cave_dreg1, sq_cave_dreg2], []) > 0:
-                cw_0.give_up("sq_vex_mid")
-                cw_1.give_up("sq_vex_sniper")
-                cw_2.give_up("sq_vex_near[0]")
-                cw_3.give_up("sq_vex_near[1]")
-                cw_4.give_up("sq_vex_far[0]")
-                cw_5.give_up("sq_vex_far[1]")
-                cw_6.give_up("sq_vex_far[2]")
-                cw_7.give_up("sq_vex_hill[0]")
-                cw_8.give_up("sq_vex_hill[1]")
-                cw_9.give_up("sq_cyclops_crush")
-                cw_10.give_up("sq_cyclops[0]")
-                cw_11.give_up("sq_cyclops[1]")
-                cw_14.give_up("sq_skiff_tank")
-                cw_15.give_up("sq_taken[0]")
-                cw_16.give_up("sq_taken[1]")
-                cw_17.give_up("sq_taken[2]")
-                cw_18.give_up("sq_taken[3]")
-                cw_19.give_up("sq_taken[4]")
-                cw_20.give_up("sq_taken[5]")
-                cw_21.give_up("sq_taken[6]")
-                cw_22.give_up("sq_taken[7]")
-                cw_23.give_up("sq_taken[8]")
-                cw_24.give_up("sq_taken[9]")
-                cw_25.give_up("sq_steps_drop[0]")
-                cw_26.give_up("sq_steps_drop[1]")
-                cw_27.give_up("sq_steps_drop[2]")
-                cw_28.give_up("sq_steps_drop[3]")
-                cw_29.give_up("sq_spider")
-                cw_30.give_up("sq_cave_captain")
-                cw_31.give_up("sq_cave_dreg0")
-                cw_32.give_up("sq_cave_dreg1")
-                cw_33.give_up("sq_cave_dreg2")
+                cw_0.give_up("sq_vex_mid", sq_vex_mid, false)
+                cw_1.give_up("sq_vex_sniper", sq_vex_sniper, false)
+                cw_2.give_up("sq_vex_near[0]", sq_vex_near[0], false)
+                cw_3.give_up("sq_vex_near[1]", sq_vex_near[1], false)
+                cw_4.give_up("sq_vex_far[0]", sq_vex_far[0], false)
+                cw_5.give_up("sq_vex_far[1]", sq_vex_far[1], false)
+                cw_6.give_up("sq_vex_far[2]", sq_vex_far[2], false)
+                cw_7.give_up("sq_vex_hill[0]", sq_vex_hill[0], false)
+                cw_8.give_up("sq_vex_hill[1]", sq_vex_hill[1], false)
+                cw_9.give_up("sq_cyclops_crush", sq_cyclops_crush, false)
+                cw_10.give_up("sq_cyclops[0]", sq_cyclops[0], false)
+                cw_11.give_up("sq_cyclops[1]", sq_cyclops[1], false)
+                cw_14.give_up("sq_skiff_tank", sq_skiff_tank, false)
+                cw_15.give_up("sq_taken[0]", sq_taken[0], false)
+                cw_16.give_up("sq_taken[1]", sq_taken[1], false)
+                cw_17.give_up("sq_taken[2]", sq_taken[2], false)
+                cw_18.give_up("sq_taken[3]", sq_taken[3], false)
+                cw_19.give_up("sq_taken[4]", sq_taken[4], false)
+                cw_20.give_up("sq_taken[5]", sq_taken[5], false)
+                cw_21.give_up("sq_taken[6]", sq_taken[6], false)
+                cw_22.give_up("sq_taken[7]", sq_taken[7], false)
+                cw_23.give_up("sq_taken[8]", sq_taken[8], false)
+                cw_24.give_up("sq_taken[9]", sq_taken[9], false)
+                cw_25.give_up("sq_steps_drop[0]", sq_steps_drop[0], false)
+                cw_26.give_up("sq_steps_drop[1]", sq_steps_drop[1], false)
+                cw_27.give_up("sq_steps_drop[2]", sq_steps_drop[2], false)
+                cw_28.give_up("sq_steps_drop[3]", sq_steps_drop[3], false)
+                cw_29.give_up("sq_spider", sq_spider, false)
+                cw_30.give_up("sq_cave_captain", sq_cave_captain, false)
+                cw_31.give_up("sq_cave_dreg0", sq_cave_dreg0, false)
+                cw_32.give_up("sq_cave_dreg1", sq_cave_dreg1, false)
+                cw_33.give_up("sq_cave_dreg2", sq_cave_dreg2, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -382,7 +382,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -391,7 +391,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

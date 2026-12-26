@@ -43,7 +43,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -52,7 +52,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -67,7 +67,7 @@ script carry_clock():
         cw_0.observe(_squad[0], "quest_nightcrawler_prefab1_ship._squad[0]", last_fight, "in the last fight of this world, before its end")
         if cw_0.pending():
             if idle_after([_squad[0]], []) > 0:
-                cw_0.give_up("quest_nightcrawler_prefab1_ship._squad[0]")
+                cw_0.give_up("quest_nightcrawler_prefab1_ship._squad[0]", _squad[0], false)
 
 def dead():
     ok = true

@@ -70,11 +70,11 @@ script carry_clock():
                 print("mission_memory: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([sq_locker_room, sq_overwatch, sq_computer_room, sq_transition, sq_scan], []) > 0:
-                cw_0.give_up("sq_locker_room")
-                cw_1.give_up("sq_overwatch")
-                cw_2.give_up("sq_computer_room")
-                cw_3.give_up("sq_transition")
-                cw_4.give_up("sq_scan")
+                cw_0.give_up("sq_locker_room", sq_locker_room, false)
+                cw_1.give_up("sq_overwatch", sq_overwatch, false)
+                cw_2.give_up("sq_computer_room", sq_computer_room, false)
+                cw_3.give_up("sq_transition", sq_transition, false)
+                cw_4.give_up("sq_scan", sq_scan, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -101,7 +101,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -110,7 +110,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

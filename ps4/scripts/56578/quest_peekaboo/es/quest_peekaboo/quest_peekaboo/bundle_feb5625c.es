@@ -150,23 +150,23 @@ script carry_clock():
                 print("quest_peekaboo: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending():
             if idle_after([polyp_a_anchor_squad, polyp_a_reinforcement_squad, polyp_a_turret_squad, polyp_b_anchor_squad, polyp_b_reinforcement_squad, polyp_b_turret_squad, polyp_c_anchor_squad, polyp_c_reinforcement_squad, polyp_c_turret_squad, polyp_d_anchor_squad, polyp_d_reinforcement_squad, polyp_d_turret_squad, polyp_d_shadow_squad, sniper_squads[0], sniper_squads[1], sniper_squads[2], sniper_squads[3]], []) > 0:
-                cw_0.give_up("polyp_a_anchor_squad")
-                cw_1.give_up("polyp_a_reinforcement_squad")
-                cw_2.give_up("polyp_a_turret_squad")
-                cw_3.give_up("polyp_b_anchor_squad")
-                cw_4.give_up("polyp_b_reinforcement_squad")
-                cw_5.give_up("polyp_b_turret_squad")
-                cw_6.give_up("polyp_c_anchor_squad")
-                cw_7.give_up("polyp_c_reinforcement_squad")
-                cw_8.give_up("polyp_c_turret_squad")
-                cw_9.give_up("polyp_d_anchor_squad")
-                cw_10.give_up("polyp_d_reinforcement_squad")
-                cw_11.give_up("polyp_d_turret_squad")
-                cw_12.give_up("polyp_d_shadow_squad")
-                cw_13.give_up("sniper_squads[0]")
-                cw_14.give_up("sniper_squads[1]")
-                cw_15.give_up("sniper_squads[2]")
-                cw_16.give_up("sniper_squads[3]")
+                cw_0.give_up("polyp_a_anchor_squad", polyp_a_anchor_squad, false)
+                cw_1.give_up("polyp_a_reinforcement_squad", polyp_a_reinforcement_squad, false)
+                cw_2.give_up("polyp_a_turret_squad", polyp_a_turret_squad, false)
+                cw_3.give_up("polyp_b_anchor_squad", polyp_b_anchor_squad, false)
+                cw_4.give_up("polyp_b_reinforcement_squad", polyp_b_reinforcement_squad, false)
+                cw_5.give_up("polyp_b_turret_squad", polyp_b_turret_squad, false)
+                cw_6.give_up("polyp_c_anchor_squad", polyp_c_anchor_squad, false)
+                cw_7.give_up("polyp_c_reinforcement_squad", polyp_c_reinforcement_squad, false)
+                cw_8.give_up("polyp_c_turret_squad", polyp_c_turret_squad, false)
+                cw_9.give_up("polyp_d_anchor_squad", polyp_d_anchor_squad, false)
+                cw_10.give_up("polyp_d_reinforcement_squad", polyp_d_reinforcement_squad, false)
+                cw_11.give_up("polyp_d_turret_squad", polyp_d_turret_squad, false)
+                cw_12.give_up("polyp_d_shadow_squad", polyp_d_shadow_squad, false)
+                cw_13.give_up("sniper_squads[0]", sniper_squads[0], false)
+                cw_14.give_up("sniper_squads[1]", sniper_squads[1], false)
+                cw_15.give_up("sniper_squads[2]", sniper_squads[2], false)
+                cw_16.give_up("sniper_squads[3]", sniper_squads[3], false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -217,7 +217,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -226,7 +226,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

@@ -355,7 +355,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -364,7 +364,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -421,42 +421,42 @@ script carry_clock():
                 print("mars_portal_3_com01: no squad report from the game yet in this world: waits hold")
         if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_26.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
             if idle_after([sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper, sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center, sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right, sq_taken_polyp_a_1, sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3, sq_taken_stealth_b_1, sq_taken_stealth_b_3, sq_taken_sniper_b_3, sq_taken_blight_boss_1, sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3, sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2, sq_taken_blight_named_1, sq_taken_blight_named_2], []) > 0:
-                cw_1.give_up("sq_initial_vex_left_2")
-                cw_2.give_up("sq_initial_vex_right_1")
-                cw_3.give_up("sq_initial_vex_right_2")
-                cw_4.give_up("sq_initial_vex_sniper")
-                cw_5.give_up("sq_harpy_right")
-                cw_6.give_up("sq_harpy_left")
-                cw_7.give_up("sq_sniper_right")
-                cw_8.give_up("sq_sniper_left")
-                cw_9.give_up("sq_initial_taken_base")
-                cw_10.give_up("sq_initial_taken_sniper")
-                cw_11.give_up("sq_initial_taken_center")
-                cw_12.give_up("sq_taken_turret_center")
-                cw_13.give_up("sq_initial_taken_left")
-                cw_14.give_up("sq_taken_turret_left")
-                cw_15.give_up("sq_initial_taken_right")
-                cw_16.give_up("sq_taken_turret_right")
-                cw_17.give_up("sq_taken_polyp_a_1")
-                cw_18.give_up("sq_taken_polyp_b_1")
-                cw_19.give_up("sq_taken_turret_b_1")
-                cw_20.give_up("sq_taken_polyp_b_2")
-                cw_21.give_up("sq_taken_turret_b_2")
-                cw_22.give_up("sq_taken_polyp_b_3")
-                cw_23.give_up("sq_taken_turret_b_3")
-                cw_24.give_up("sq_taken_stealth_b_1")
-                cw_26.give_up("sq_taken_stealth_b_3")
-                cw_29.give_up("sq_taken_sniper_b_3")
-                cw_30.give_up("sq_taken_blight_boss_1")
-                cw_32.give_up("sq_taken_exit_c_1")
-                cw_33.give_up("sq_taken_exit_c_2")
-                cw_34.give_up("sq_taken_exit_c_3")
-                cw_35.give_up("sq_taken_exit_d_1")
-                cw_36.give_up("sq_taken_exit_d_2")
-                cw_37.give_up("sq_taken_exit_e_1")
-                cw_38.give_up("sq_taken_exit_e_2")
-                cw_39.give_up("sq_taken_blight_named_1")
-                cw_40.give_up("sq_taken_blight_named_2")
+                cw_1.give_up("sq_initial_vex_left_2", sq_initial_vex_left_2, false)
+                cw_2.give_up("sq_initial_vex_right_1", sq_initial_vex_right_1, false)
+                cw_3.give_up("sq_initial_vex_right_2", sq_initial_vex_right_2, false)
+                cw_4.give_up("sq_initial_vex_sniper", sq_initial_vex_sniper, false)
+                cw_5.give_up("sq_harpy_right", sq_harpy_right, false)
+                cw_6.give_up("sq_harpy_left", sq_harpy_left, false)
+                cw_7.give_up("sq_sniper_right", sq_sniper_right, false)
+                cw_8.give_up("sq_sniper_left", sq_sniper_left, false)
+                cw_9.give_up("sq_initial_taken_base", sq_initial_taken_base, false)
+                cw_10.give_up("sq_initial_taken_sniper", sq_initial_taken_sniper, false)
+                cw_11.give_up("sq_initial_taken_center", sq_initial_taken_center, false)
+                cw_12.give_up("sq_taken_turret_center", sq_taken_turret_center, false)
+                cw_13.give_up("sq_initial_taken_left", sq_initial_taken_left, false)
+                cw_14.give_up("sq_taken_turret_left", sq_taken_turret_left, false)
+                cw_15.give_up("sq_initial_taken_right", sq_initial_taken_right, false)
+                cw_16.give_up("sq_taken_turret_right", sq_taken_turret_right, false)
+                cw_17.give_up("sq_taken_polyp_a_1", sq_taken_polyp_a_1, false)
+                cw_18.give_up("sq_taken_polyp_b_1", sq_taken_polyp_b_1, false)
+                cw_19.give_up("sq_taken_turret_b_1", sq_taken_turret_b_1, false)
+                cw_20.give_up("sq_taken_polyp_b_2", sq_taken_polyp_b_2, false)
+                cw_21.give_up("sq_taken_turret_b_2", sq_taken_turret_b_2, false)
+                cw_22.give_up("sq_taken_polyp_b_3", sq_taken_polyp_b_3, false)
+                cw_23.give_up("sq_taken_turret_b_3", sq_taken_turret_b_3, false)
+                cw_24.give_up("sq_taken_stealth_b_1", sq_taken_stealth_b_1, false)
+                cw_26.give_up("sq_taken_stealth_b_3", sq_taken_stealth_b_3, false)
+                cw_29.give_up("sq_taken_sniper_b_3", sq_taken_sniper_b_3, false)
+                cw_30.give_up("sq_taken_blight_boss_1", sq_taken_blight_boss_1, false)
+                cw_32.give_up("sq_taken_exit_c_1", sq_taken_exit_c_1, false)
+                cw_33.give_up("sq_taken_exit_c_2", sq_taken_exit_c_2, false)
+                cw_34.give_up("sq_taken_exit_c_3", sq_taken_exit_c_3, false)
+                cw_35.give_up("sq_taken_exit_d_1", sq_taken_exit_d_1, false)
+                cw_36.give_up("sq_taken_exit_d_2", sq_taken_exit_d_2, false)
+                cw_37.give_up("sq_taken_exit_e_1", sq_taken_exit_e_1, false)
+                cw_38.give_up("sq_taken_exit_e_2", sq_taken_exit_e_2, false)
+                cw_39.give_up("sq_taken_blight_named_1", sq_taken_blight_named_1, false)
+                cw_40.give_up("sq_taken_blight_named_2", sq_taken_blight_named_2, false)
 
 def place_group(squads):
     for sq in squads:

@@ -177,26 +177,26 @@ script carry_clock():
                 print("strike_kingpin: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending():
             if idle_after([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1], sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1], sq_reactor_revenant, sq_reactor_ripper, sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]], []) > 0:
-                cw_0.give_up("sq_entrance_anchor")
-                cw_1.give_up("sq_entrance_shadow_thrall")
-                cw_2.give_up("sq_entrance_side[0]")
-                cw_3.give_up("sq_entrance_side[1]")
-                cw_4.give_up("sq_entrance_forward[0]")
-                cw_5.give_up("sq_entrance_forward[1]")
-                cw_6.give_up("sq_accelerator[0]")
-                cw_7.give_up("sq_accelerator[1]")
-                cw_8.give_up("sq_sneaky_sniper[0]")
-                cw_9.give_up("sq_sneaky_sniper[1]")
-                cw_10.give_up("sq_center")
-                cw_11.give_up("sq_center_door")
-                cw_12.give_up("sq_ramp[0]")
-                cw_13.give_up("sq_ramp[1]")
-                cw_14.give_up("sq_reactor_revenant")
-                cw_15.give_up("sq_reactor_ripper")
-                cw_16.give_up("sq_reactor_necromancer[0]")
-                cw_17.give_up("sq_reactor_necromancer[1]")
-                cw_18.give_up("sq_reactor_shadow_thrall[0]")
-                cw_19.give_up("sq_reactor_shadow_thrall[1]")
+                cw_0.give_up("sq_entrance_anchor", sq_entrance_anchor, false)
+                cw_1.give_up("sq_entrance_shadow_thrall", sq_entrance_shadow_thrall, false)
+                cw_2.give_up("sq_entrance_side[0]", sq_entrance_side[0], false)
+                cw_3.give_up("sq_entrance_side[1]", sq_entrance_side[1], false)
+                cw_4.give_up("sq_entrance_forward[0]", sq_entrance_forward[0], false)
+                cw_5.give_up("sq_entrance_forward[1]", sq_entrance_forward[1], false)
+                cw_6.give_up("sq_accelerator[0]", sq_accelerator[0], false)
+                cw_7.give_up("sq_accelerator[1]", sq_accelerator[1], false)
+                cw_8.give_up("sq_sneaky_sniper[0]", sq_sneaky_sniper[0], false)
+                cw_9.give_up("sq_sneaky_sniper[1]", sq_sneaky_sniper[1], false)
+                cw_10.give_up("sq_center", sq_center, false)
+                cw_11.give_up("sq_center_door", sq_center_door, false)
+                cw_12.give_up("sq_ramp[0]", sq_ramp[0], false)
+                cw_13.give_up("sq_ramp[1]", sq_ramp[1], false)
+                cw_14.give_up("sq_reactor_revenant", sq_reactor_revenant, false)
+                cw_15.give_up("sq_reactor_ripper", sq_reactor_ripper, false)
+                cw_16.give_up("sq_reactor_necromancer[0]", sq_reactor_necromancer[0], false)
+                cw_17.give_up("sq_reactor_necromancer[1]", sq_reactor_necromancer[1], false)
+                cw_18.give_up("sq_reactor_shadow_thrall[0]", sq_reactor_shadow_thrall[0], false)
+                cw_19.give_up("sq_reactor_shadow_thrall[1]", sq_reactor_shadow_thrall[1], false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -253,7 +253,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -262,7 +262,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

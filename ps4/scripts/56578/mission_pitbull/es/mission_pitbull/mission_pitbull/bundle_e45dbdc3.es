@@ -121,17 +121,17 @@ script carry_clock():
                 print("mission_pitbull: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending():
             if idle_after([engineering_front_ffc1_squad, engineering_front_heavy1_squad, engineering_lower_inf1_squad, engineering_lower_inf2_squad, engineering_anchor_squad, engineering_wave1_inf1_squad, engineering_wave1_inf2_squad, engineering_wave1_inf3_squad, engineering_wave2_inf1_squad, engineering_wave3_inf1_squad, engineering_wave3_inf2_squad], []) > 0:
-                cw_0.give_up("engineering_front_ffc1_squad")
-                cw_1.give_up("engineering_front_heavy1_squad")
-                cw_2.give_up("engineering_lower_inf1_squad")
-                cw_3.give_up("engineering_lower_inf2_squad")
-                cw_4.give_up("engineering_anchor_squad")
-                cw_5.give_up("engineering_wave1_inf1_squad")
-                cw_6.give_up("engineering_wave1_inf2_squad")
-                cw_7.give_up("engineering_wave1_inf3_squad")
-                cw_8.give_up("engineering_wave2_inf1_squad")
-                cw_9.give_up("engineering_wave3_inf1_squad")
-                cw_10.give_up("engineering_wave3_inf2_squad")
+                cw_0.give_up("engineering_front_ffc1_squad", engineering_front_ffc1_squad, false)
+                cw_1.give_up("engineering_front_heavy1_squad", engineering_front_heavy1_squad, false)
+                cw_2.give_up("engineering_lower_inf1_squad", engineering_lower_inf1_squad, false)
+                cw_3.give_up("engineering_lower_inf2_squad", engineering_lower_inf2_squad, false)
+                cw_4.give_up("engineering_anchor_squad", engineering_anchor_squad, false)
+                cw_5.give_up("engineering_wave1_inf1_squad", engineering_wave1_inf1_squad, false)
+                cw_6.give_up("engineering_wave1_inf2_squad", engineering_wave1_inf2_squad, false)
+                cw_7.give_up("engineering_wave1_inf3_squad", engineering_wave1_inf3_squad, false)
+                cw_8.give_up("engineering_wave2_inf1_squad", engineering_wave2_inf1_squad, true)
+                cw_9.give_up("engineering_wave3_inf1_squad", engineering_wave3_inf1_squad, true)
+                cw_10.give_up("engineering_wave3_inf2_squad", engineering_wave3_inf2_squad, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -170,7 +170,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -179,7 +179,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

@@ -128,18 +128,18 @@ script carry_clock():
                 print("act_venus_m06_ketch: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending():
             if idle_after([sq_caldera_ent01, sq_den_bottom01, sq_den_bottom02, sq_den_bottom03, sq_den_ledge01, sq_den_ledge02, sq_den_ledge03, sq_ledge_sniper01, sq_vandal_shank_support, sq_major_vandals_rifle, sq_major_vandals_blade, sq_den_top01], []) > 0:
-                cw_0.give_up("sq_caldera_ent01")
-                cw_1.give_up("sq_den_bottom01")
-                cw_2.give_up("sq_den_bottom02")
-                cw_3.give_up("sq_den_bottom03")
-                cw_4.give_up("sq_den_ledge01")
-                cw_5.give_up("sq_den_ledge02")
-                cw_6.give_up("sq_den_ledge03")
-                cw_7.give_up("sq_ledge_sniper01")
-                cw_9.give_up("sq_vandal_shank_support")
-                cw_10.give_up("sq_major_vandals_rifle")
-                cw_11.give_up("sq_major_vandals_blade")
-                cw_12.give_up("sq_den_top01")
+                cw_0.give_up("sq_caldera_ent01", sq_caldera_ent01, false)
+                cw_1.give_up("sq_den_bottom01", sq_den_bottom01, false)
+                cw_2.give_up("sq_den_bottom02", sq_den_bottom02, false)
+                cw_3.give_up("sq_den_bottom03", sq_den_bottom03, false)
+                cw_4.give_up("sq_den_ledge01", sq_den_ledge01, false)
+                cw_5.give_up("sq_den_ledge02", sq_den_ledge02, false)
+                cw_6.give_up("sq_den_ledge03", sq_den_ledge03, false)
+                cw_7.give_up("sq_ledge_sniper01", sq_ledge_sniper01, false)
+                cw_9.give_up("sq_vandal_shank_support", sq_vandal_shank_support, false)
+                cw_10.give_up("sq_major_vandals_rifle", sq_major_vandals_rifle, false)
+                cw_11.give_up("sq_major_vandals_blade", sq_major_vandals_blade, false)
+                cw_12.give_up("sq_den_top01", sq_den_top01, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -180,7 +180,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -189,7 +189,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

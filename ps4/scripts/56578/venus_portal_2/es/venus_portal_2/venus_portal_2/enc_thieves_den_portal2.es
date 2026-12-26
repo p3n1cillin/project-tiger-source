@@ -137,7 +137,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -146,7 +146,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -179,18 +179,18 @@ script carry_clock():
                 print("venus_portal_2: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
             if idle_after([sq_entrance_fallen, sq_entrance_vex, sq_bottom_fallen, sq_bottom01, sq_bottom02, sq_snipers, sq_bottom_hydra, sq_bottom_anchor02, sq_ledge_fallen, sq_ledge_vex, sq_ledge_snipers, sq_ledge_hydra], []) > 0:
-                cw_0.give_up("sq_entrance_fallen")
-                cw_1.give_up("sq_entrance_vex")
-                cw_2.give_up("sq_bottom_fallen")
-                cw_3.give_up("sq_bottom01")
-                cw_4.give_up("sq_bottom02")
-                cw_5.give_up("sq_snipers")
-                cw_6.give_up("sq_bottom_hydra")
-                cw_7.give_up("sq_bottom_anchor02")
-                cw_8.give_up("sq_ledge_fallen")
-                cw_9.give_up("sq_ledge_vex")
-                cw_10.give_up("sq_ledge_snipers")
-                cw_11.give_up("sq_ledge_hydra")
+                cw_0.give_up("sq_entrance_fallen", sq_entrance_fallen, false)
+                cw_1.give_up("sq_entrance_vex", sq_entrance_vex, false)
+                cw_2.give_up("sq_bottom_fallen", sq_bottom_fallen, false)
+                cw_3.give_up("sq_bottom01", sq_bottom01, false)
+                cw_4.give_up("sq_bottom02", sq_bottom02, false)
+                cw_5.give_up("sq_snipers", sq_snipers, false)
+                cw_6.give_up("sq_bottom_hydra", sq_bottom_hydra, false)
+                cw_7.give_up("sq_bottom_anchor02", sq_bottom_anchor02, false)
+                cw_8.give_up("sq_ledge_fallen", sq_ledge_fallen, false)
+                cw_9.give_up("sq_ledge_vex", sq_ledge_vex, false)
+                cw_10.give_up("sq_ledge_snipers", sq_ledge_snipers, false)
+                cw_11.give_up("sq_ledge_hydra", sq_ledge_hydra, false)
 
 def place_group(squads):
     for sq in squads:

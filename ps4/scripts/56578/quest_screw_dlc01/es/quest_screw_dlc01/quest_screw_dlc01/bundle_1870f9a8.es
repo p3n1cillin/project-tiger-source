@@ -192,26 +192,26 @@ script carry_clock():
                 print("quest_screw_dlc01: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending():
             if idle_after([sq_final_thrall_a, sq_final_alcolyte_a, sq_final_knights_a, sq_final_wizards_a, sq_final_thrall_b, sq_final_alcolyte_b, sq_final_knights_b, sq_final_wizards_b, sq_final_thrall_c, sq_final_alcolyte_c, sq_final_knights_c, sq_final_wizards_c, sq_final_thrall_d, sq_final_alcolyte_d, sq_final_knights_d, sq_final_wizards_d, sq_final_thrall_e, sq_final_alcolyte_e, sq_final_knights_e, sq_final_wizards_e, sq_final_ogre_a, sq_final_ogre_b], []) > 0:
-                cw_0.give_up("sq_final_thrall_a")
-                cw_1.give_up("sq_final_alcolyte_a")
-                cw_2.give_up("sq_final_knights_a")
-                cw_3.give_up("sq_final_wizards_a")
-                cw_4.give_up("sq_final_thrall_b")
-                cw_5.give_up("sq_final_alcolyte_b")
-                cw_6.give_up("sq_final_knights_b")
-                cw_7.give_up("sq_final_wizards_b")
-                cw_8.give_up("sq_final_thrall_c")
-                cw_9.give_up("sq_final_alcolyte_c")
-                cw_10.give_up("sq_final_knights_c")
-                cw_11.give_up("sq_final_wizards_c")
-                cw_12.give_up("sq_final_thrall_d")
-                cw_13.give_up("sq_final_alcolyte_d")
-                cw_14.give_up("sq_final_knights_d")
-                cw_15.give_up("sq_final_wizards_d")
-                cw_16.give_up("sq_final_thrall_e")
-                cw_17.give_up("sq_final_alcolyte_e")
-                cw_18.give_up("sq_final_knights_e")
-                cw_19.give_up("sq_final_wizards_e")
+                cw_0.give_up("sq_final_thrall_a", sq_final_thrall_a, false)
+                cw_1.give_up("sq_final_alcolyte_a", sq_final_alcolyte_a, false)
+                cw_2.give_up("sq_final_knights_a", sq_final_knights_a, false)
+                cw_3.give_up("sq_final_wizards_a", sq_final_wizards_a, false)
+                cw_4.give_up("sq_final_thrall_b", sq_final_thrall_b, false)
+                cw_5.give_up("sq_final_alcolyte_b", sq_final_alcolyte_b, false)
+                cw_6.give_up("sq_final_knights_b", sq_final_knights_b, false)
+                cw_7.give_up("sq_final_wizards_b", sq_final_wizards_b, false)
+                cw_8.give_up("sq_final_thrall_c", sq_final_thrall_c, false)
+                cw_9.give_up("sq_final_alcolyte_c", sq_final_alcolyte_c, false)
+                cw_10.give_up("sq_final_knights_c", sq_final_knights_c, false)
+                cw_11.give_up("sq_final_wizards_c", sq_final_wizards_c, false)
+                cw_12.give_up("sq_final_thrall_d", sq_final_thrall_d, false)
+                cw_13.give_up("sq_final_alcolyte_d", sq_final_alcolyte_d, false)
+                cw_14.give_up("sq_final_knights_d", sq_final_knights_d, false)
+                cw_15.give_up("sq_final_wizards_d", sq_final_wizards_d, false)
+                cw_16.give_up("sq_final_thrall_e", sq_final_thrall_e, false)
+                cw_17.give_up("sq_final_alcolyte_e", sq_final_alcolyte_e, false)
+                cw_18.give_up("sq_final_knights_e", sq_final_knights_e, false)
+                cw_19.give_up("sq_final_wizards_e", sq_final_wizards_e, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -272,7 +272,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -281,7 +281,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

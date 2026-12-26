@@ -222,31 +222,31 @@ script carry_clock():
                 print("mission_toaster: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending():
             if idle_after([guard1_squad, intruder1_squad, guard2_squad, guard7_squad, intruder2_squad, guard3_squad, guard4_squad, guard5_squad, guard6_squad, taken_ultra_squad, wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad, wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad, wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad, wave2_cabal2_squad, wave2_cabal5_squad, wave2_cabal6_squad, wave3_hive1_squad, wave3_hive1_summon_squad, wave3_hive2_squad, wave3_hive3_squad], []) > 0:
-                cw_0.give_up("guard1_squad")
-                cw_1.give_up("intruder1_squad")
-                cw_2.give_up("guard2_squad")
-                cw_3.give_up("guard7_squad")
-                cw_4.give_up("intruder2_squad")
-                cw_5.give_up("guard3_squad")
-                cw_6.give_up("guard4_squad")
-                cw_7.give_up("guard5_squad")
-                cw_8.give_up("guard6_squad")
-                cw_10.give_up("wave1_fallen1_squad")
-                cw_11.give_up("wave1_fallen2_squad")
-                cw_12.give_up("wave1_fallen3_squad")
-                cw_13.give_up("wave1_fallen4_squad")
-                cw_14.give_up("wave1_fallen5_squad")
-                cw_15.give_up("wave1_fallen6_squad")
-                cw_16.give_up("wave2_cabal1_squad")
-                cw_17.give_up("wave2_cabal3_squad")
-                cw_18.give_up("wave2_cabal4_squad")
-                cw_19.give_up("wave2_cabal2_squad")
-                cw_20.give_up("wave2_cabal5_squad")
-                cw_21.give_up("wave2_cabal6_squad")
-                cw_22.give_up("wave3_hive1_squad")
-                cw_23.give_up("wave3_hive1_summon_squad")
-                cw_24.give_up("wave3_hive2_squad")
-                cw_25.give_up("wave3_hive3_squad")
+                cw_0.give_up("guard1_squad", guard1_squad, false)
+                cw_1.give_up("intruder1_squad", intruder1_squad, false)
+                cw_2.give_up("guard2_squad", guard2_squad, false)
+                cw_3.give_up("guard7_squad", guard7_squad, false)
+                cw_4.give_up("intruder2_squad", intruder2_squad, false)
+                cw_5.give_up("guard3_squad", guard3_squad, false)
+                cw_6.give_up("guard4_squad", guard4_squad, false)
+                cw_7.give_up("guard5_squad", guard5_squad, false)
+                cw_8.give_up("guard6_squad", guard6_squad, false)
+                cw_10.give_up("wave1_fallen1_squad", wave1_fallen1_squad, false)
+                cw_11.give_up("wave1_fallen2_squad", wave1_fallen2_squad, false)
+                cw_12.give_up("wave1_fallen3_squad", wave1_fallen3_squad, false)
+                cw_13.give_up("wave1_fallen4_squad", wave1_fallen4_squad, false)
+                cw_14.give_up("wave1_fallen5_squad", wave1_fallen5_squad, false)
+                cw_15.give_up("wave1_fallen6_squad", wave1_fallen6_squad, false)
+                cw_16.give_up("wave2_cabal1_squad", wave2_cabal1_squad, false)
+                cw_17.give_up("wave2_cabal3_squad", wave2_cabal3_squad, false)
+                cw_18.give_up("wave2_cabal4_squad", wave2_cabal4_squad, false)
+                cw_19.give_up("wave2_cabal2_squad", wave2_cabal2_squad, false)
+                cw_20.give_up("wave2_cabal5_squad", wave2_cabal5_squad, false)
+                cw_21.give_up("wave2_cabal6_squad", wave2_cabal6_squad, false)
+                cw_22.give_up("wave3_hive1_squad", wave3_hive1_squad, false)
+                cw_23.give_up("wave3_hive1_summon_squad", wave3_hive1_summon_squad, false)
+                cw_24.give_up("wave3_hive2_squad", wave3_hive2_squad, true)
+                cw_25.give_up("wave3_hive3_squad", wave3_hive3_squad, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -315,7 +315,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -324,7 +324,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

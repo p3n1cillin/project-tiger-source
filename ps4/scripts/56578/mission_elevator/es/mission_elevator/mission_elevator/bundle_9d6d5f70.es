@@ -144,12 +144,12 @@ script carry_clock():
                 print("mission_elevator: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
             if idle_after([taken_mid_squad01, taken_mid_squad02, sniper_mid_lower_squad, sniper_mid_upper_squad, anchor_mid_squad, fallen_mid_squad, boss_squad], []) > 0:
-                cw_0.give_up("taken_mid_squad01")
-                cw_1.give_up("taken_mid_squad02")
-                cw_2.give_up("sniper_mid_lower_squad")
-                cw_3.give_up("sniper_mid_upper_squad")
-                cw_4.give_up("anchor_mid_squad")
-                cw_5.give_up("fallen_mid_squad")
+                cw_0.give_up("taken_mid_squad01", taken_mid_squad01, false)
+                cw_1.give_up("taken_mid_squad02", taken_mid_squad02, false)
+                cw_2.give_up("sniper_mid_lower_squad", sniper_mid_lower_squad, false)
+                cw_3.give_up("sniper_mid_upper_squad", sniper_mid_upper_squad, false)
+                cw_4.give_up("anchor_mid_squad", anchor_mid_squad, false)
+                cw_5.give_up("fallen_mid_squad", fallen_mid_squad, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -180,7 +180,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -189,7 +189,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

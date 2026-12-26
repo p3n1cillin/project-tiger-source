@@ -86,12 +86,12 @@ script carry_clock():
                 print("act_venus_m05_vault: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
             if idle_after([sq_downstairs_shanks, sq_downstairs01, sq_downstairs02, sq_anchor_vault01, sq_anchor_vault02, sq_back_mc], []) > 0:
-                cw_0.give_up("sq_downstairs_shanks")
-                cw_1.give_up("sq_downstairs01")
-                cw_2.give_up("sq_downstairs02")
-                cw_3.give_up("sq_anchor_vault01")
-                cw_4.give_up("sq_anchor_vault02")
-                cw_5.give_up("sq_back_mc")
+                cw_0.give_up("sq_downstairs_shanks", sq_downstairs_shanks, false)
+                cw_1.give_up("sq_downstairs01", sq_downstairs01, false)
+                cw_2.give_up("sq_downstairs02", sq_downstairs02, false)
+                cw_3.give_up("sq_anchor_vault01", sq_anchor_vault01, false)
+                cw_4.give_up("sq_anchor_vault02", sq_anchor_vault02, false)
+                cw_5.give_up("sq_back_mc", sq_back_mc, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -120,7 +120,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -129,7 +129,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

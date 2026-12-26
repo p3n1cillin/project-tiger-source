@@ -123,18 +123,18 @@ script carry_clock():
                 print("strike_overlord: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
             if idle_after([sq_performance01, sq_performance02, sq_performance03, sq_anchor, sq_named_centurion, sq_guard01, sq_guard02, sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard, sq_rush], []) > 0:
-                cw_0.give_up("sq_performance01")
-                cw_1.give_up("sq_performance02")
-                cw_2.give_up("sq_performance03")
-                cw_3.give_up("sq_anchor")
-                cw_4.give_up("sq_named_centurion")
-                cw_5.give_up("sq_guard01")
-                cw_6.give_up("sq_guard02")
-                cw_7.give_up("sq_fodder01")
-                cw_8.give_up("sq_fodder02")
-                cw_9.give_up("sq_rabbit")
-                cw_10.give_up("sq_named_wizard")
-                cw_11.give_up("sq_rush")
+                cw_0.give_up("sq_performance01", sq_performance01, false)
+                cw_1.give_up("sq_performance02", sq_performance02, false)
+                cw_2.give_up("sq_performance03", sq_performance03, false)
+                cw_3.give_up("sq_anchor", sq_anchor, false)
+                cw_4.give_up("sq_named_centurion", sq_named_centurion, false)
+                cw_5.give_up("sq_guard01", sq_guard01, false)
+                cw_6.give_up("sq_guard02", sq_guard02, false)
+                cw_7.give_up("sq_fodder01", sq_fodder01, false)
+                cw_8.give_up("sq_fodder02", sq_fodder02, false)
+                cw_9.give_up("sq_rabbit", sq_rabbit, false)
+                cw_10.give_up("sq_named_wizard", sq_named_wizard, false)
+                cw_11.give_up("sq_rush", sq_rush, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -175,7 +175,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -184,7 +184,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

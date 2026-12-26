@@ -113,10 +113,10 @@ script carry_clock():
                 print("cosmo_portal_1: no squad report from the game yet in this world: waits hold")
         if cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending():
             if idle_after([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04, sq_bossbattle_boss01, sq_bossbattle_reinf01, sq_bossbattle_shanks01, sq_bossbattle_reinf02, sq_bossbattle_shanks02], []) > 0:
-                cw_5.give_up("sq_bossbattle_reinf01")
-                cw_6.give_up("sq_bossbattle_shanks01")
-                cw_7.give_up("sq_bossbattle_reinf02")
-                cw_8.give_up("sq_bossbattle_shanks02")
+                cw_5.give_up("sq_bossbattle_reinf01", sq_bossbattle_reinf01, false)
+                cw_6.give_up("sq_bossbattle_shanks01", sq_bossbattle_shanks01, false)
+                cw_7.give_up("sq_bossbattle_reinf02", sq_bossbattle_reinf02, false)
+                cw_8.give_up("sq_bossbattle_shanks02", sq_bossbattle_shanks02, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -151,7 +151,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -160,7 +160,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

@@ -266,35 +266,35 @@ script carry_clock():
                 print("mars_portal_3: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending():
             if idle_after([sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0], sq_turret_minions], []) > 0:
-                cw_0.give_up("sq_hypo")
-                cw_1.give_up("sq_ledge")
-                cw_2.give_up("sq_pit")
-                cw_3.give_up("sq_annex")
-                cw_4.give_up("sq_stair_a")
-                cw_5.give_up("sq_stair_b")
-                cw_6.give_up("sq_stair_c")
-                cw_7.give_up("sq_stair_d")
-                cw_8.give_up("sq_bottom")
-                cw_9.give_up("sq_bottom_1")
-                cw_10.give_up("sq_harpy1")
-                cw_11.give_up("sq_stair_upper")
-                cw_12.give_up("vexcloud_upper_a1._squad[0]")
-                cw_13.give_up("vexcloud_upper_a2._squad[0]")
-                cw_14.give_up("vexcloud_upper_a3._squad[0]")
-                cw_15.give_up("vexcloud_upper_b1._squad[0]")
-                cw_16.give_up("vexcloud_upper_b2._squad[0]")
-                cw_17.give_up("vexcloud_upper_b3._squad[0]")
-                cw_18.give_up("vexcloud_upper_c1._squad[0]")
-                cw_19.give_up("vexcloud_upper_c2._squad[0]")
-                cw_20.give_up("vexcloud_upper_d1._squad[0]")
-                cw_21.give_up("vexcloud_upper_d2._squad[0]")
-                cw_22.give_up("vexcloud_upper_e1._squad[0]")
-                cw_23.give_up("vexcloud_upper_e2._squad[0]")
-                cw_24.give_up("vexcloud_upper_e3._squad[0]")
-                cw_25.give_up("vexcloud_upper_f1._squad[0]")
-                cw_26.give_up("vexcloud_upper_f2._squad[0]")
-                cw_27.give_up("vexcloud_upper_f3._squad[0]")
-                cw_28.give_up("sq_turret_minions")
+                cw_0.give_up("sq_hypo", sq_hypo, false)
+                cw_1.give_up("sq_ledge", sq_ledge, false)
+                cw_2.give_up("sq_pit", sq_pit, false)
+                cw_3.give_up("sq_annex", sq_annex, false)
+                cw_4.give_up("sq_stair_a", sq_stair_a, false)
+                cw_5.give_up("sq_stair_b", sq_stair_b, false)
+                cw_6.give_up("sq_stair_c", sq_stair_c, false)
+                cw_7.give_up("sq_stair_d", sq_stair_d, false)
+                cw_8.give_up("sq_bottom", sq_bottom, false)
+                cw_9.give_up("sq_bottom_1", sq_bottom_1, false)
+                cw_10.give_up("sq_harpy1", sq_harpy1, false)
+                cw_11.give_up("sq_stair_upper", sq_stair_upper, false)
+                cw_12.give_up("vexcloud_upper_a1._squad[0]", vexcloud_upper_a1._squad[0], false)
+                cw_13.give_up("vexcloud_upper_a2._squad[0]", vexcloud_upper_a2._squad[0], false)
+                cw_14.give_up("vexcloud_upper_a3._squad[0]", vexcloud_upper_a3._squad[0], false)
+                cw_15.give_up("vexcloud_upper_b1._squad[0]", vexcloud_upper_b1._squad[0], false)
+                cw_16.give_up("vexcloud_upper_b2._squad[0]", vexcloud_upper_b2._squad[0], false)
+                cw_17.give_up("vexcloud_upper_b3._squad[0]", vexcloud_upper_b3._squad[0], false)
+                cw_18.give_up("vexcloud_upper_c1._squad[0]", vexcloud_upper_c1._squad[0], false)
+                cw_19.give_up("vexcloud_upper_c2._squad[0]", vexcloud_upper_c2._squad[0], false)
+                cw_20.give_up("vexcloud_upper_d1._squad[0]", vexcloud_upper_d1._squad[0], false)
+                cw_21.give_up("vexcloud_upper_d2._squad[0]", vexcloud_upper_d2._squad[0], false)
+                cw_22.give_up("vexcloud_upper_e1._squad[0]", vexcloud_upper_e1._squad[0], false)
+                cw_23.give_up("vexcloud_upper_e2._squad[0]", vexcloud_upper_e2._squad[0], false)
+                cw_24.give_up("vexcloud_upper_e3._squad[0]", vexcloud_upper_e3._squad[0], false)
+                cw_25.give_up("vexcloud_upper_f1._squad[0]", vexcloud_upper_f1._squad[0], false)
+                cw_26.give_up("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0], false)
+                cw_27.give_up("vexcloud_upper_f3._squad[0]", vexcloud_upper_f3._squad[0], false)
+                cw_28.give_up("sq_turret_minions", sq_turret_minions, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -369,7 +369,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -378,7 +378,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

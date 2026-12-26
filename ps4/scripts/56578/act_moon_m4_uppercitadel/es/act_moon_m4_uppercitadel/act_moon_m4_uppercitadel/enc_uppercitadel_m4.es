@@ -299,40 +299,40 @@ script carry_clock():
                 print("act_moon_m4_uppercitadel: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending():
             if idle_after([sq_overlook_support1, sq_overlook_support3, sq_chainroom_melee1, sq_chainroom_melee2, sq_chainroom_support1, sq_chainroom_support2, sq_chainroom_support3, sq_chainroom_support4, sq_overlook_anchor1, sq_chainroom_anchor1, sq_chainroom_wave0_melee1, sq_chainroom_wave0_melee2, sq_chainroom_wave0_melee3, sq_chainroom_wave0_melee4, sq_chainroom_wave0_melee5, sq_chainroom_wave0_support1, sq_chainroom_wave0_support2, sq_chainroom_wave0_support3, sq_chainroom_wave0_support4, sq_chainroom_wave1_major1, sq_chainroom_wave1_melee1, sq_chainroom_wave1_melee2, sq_chainroom_wave1_melee3, sq_chainroom_wave2_major1, sq_chainroom_wave2_support1, sq_chainroom_wave2_support2, sq_chainroom_wave2_support3, sq_chainroom_wave3_major1, sq_chainroom_wave3_melee1, sq_chainroom_wave3_melee2, sq_chainroom_wave3_melee3, sq_chainroom_wave3_support1, sq_chainroom_wave3_support2, sq_chainroom_wave3_support3], []) > 0:
-                cw_0.give_up("sq_overlook_support1")
-                cw_1.give_up("sq_overlook_support3")
-                cw_2.give_up("sq_chainroom_melee1")
-                cw_3.give_up("sq_chainroom_melee2")
-                cw_4.give_up("sq_chainroom_support1")
-                cw_5.give_up("sq_chainroom_support2")
-                cw_6.give_up("sq_chainroom_support3")
-                cw_7.give_up("sq_chainroom_support4")
-                cw_8.give_up("sq_overlook_anchor1")
-                cw_9.give_up("sq_chainroom_anchor1")
-                cw_10.give_up("sq_chainroom_wave0_melee1")
-                cw_11.give_up("sq_chainroom_wave0_melee2")
-                cw_12.give_up("sq_chainroom_wave0_melee3")
-                cw_13.give_up("sq_chainroom_wave0_melee4")
-                cw_14.give_up("sq_chainroom_wave0_melee5")
-                cw_15.give_up("sq_chainroom_wave0_support1")
-                cw_16.give_up("sq_chainroom_wave0_support2")
-                cw_17.give_up("sq_chainroom_wave0_support3")
-                cw_18.give_up("sq_chainroom_wave0_support4")
-                cw_19.give_up("sq_chainroom_wave1_major1")
-                cw_20.give_up("sq_chainroom_wave1_melee1")
-                cw_21.give_up("sq_chainroom_wave1_melee2")
-                cw_22.give_up("sq_chainroom_wave1_melee3")
-                cw_23.give_up("sq_chainroom_wave2_major1")
-                cw_24.give_up("sq_chainroom_wave2_support1")
-                cw_25.give_up("sq_chainroom_wave2_support2")
-                cw_26.give_up("sq_chainroom_wave2_support3")
-                cw_27.give_up("sq_chainroom_wave3_major1")
-                cw_28.give_up("sq_chainroom_wave3_melee1")
-                cw_29.give_up("sq_chainroom_wave3_melee2")
-                cw_30.give_up("sq_chainroom_wave3_melee3")
-                cw_31.give_up("sq_chainroom_wave3_support1")
-                cw_32.give_up("sq_chainroom_wave3_support2")
-                cw_33.give_up("sq_chainroom_wave3_support3")
+                cw_0.give_up("sq_overlook_support1", sq_overlook_support1, false)
+                cw_1.give_up("sq_overlook_support3", sq_overlook_support3, false)
+                cw_2.give_up("sq_chainroom_melee1", sq_chainroom_melee1, false)
+                cw_3.give_up("sq_chainroom_melee2", sq_chainroom_melee2, false)
+                cw_4.give_up("sq_chainroom_support1", sq_chainroom_support1, false)
+                cw_5.give_up("sq_chainroom_support2", sq_chainroom_support2, false)
+                cw_6.give_up("sq_chainroom_support3", sq_chainroom_support3, false)
+                cw_7.give_up("sq_chainroom_support4", sq_chainroom_support4, false)
+                cw_8.give_up("sq_overlook_anchor1", sq_overlook_anchor1, false)
+                cw_9.give_up("sq_chainroom_anchor1", sq_chainroom_anchor1, false)
+                cw_10.give_up("sq_chainroom_wave0_melee1", sq_chainroom_wave0_melee1, true)
+                cw_11.give_up("sq_chainroom_wave0_melee2", sq_chainroom_wave0_melee2, true)
+                cw_12.give_up("sq_chainroom_wave0_melee3", sq_chainroom_wave0_melee3, false)
+                cw_13.give_up("sq_chainroom_wave0_melee4", sq_chainroom_wave0_melee4, true)
+                cw_14.give_up("sq_chainroom_wave0_melee5", sq_chainroom_wave0_melee5, true)
+                cw_15.give_up("sq_chainroom_wave0_support1", sq_chainroom_wave0_support1, true)
+                cw_16.give_up("sq_chainroom_wave0_support2", sq_chainroom_wave0_support2, false)
+                cw_17.give_up("sq_chainroom_wave0_support3", sq_chainroom_wave0_support3, true)
+                cw_18.give_up("sq_chainroom_wave0_support4", sq_chainroom_wave0_support4, true)
+                cw_19.give_up("sq_chainroom_wave1_major1", sq_chainroom_wave1_major1, true)
+                cw_20.give_up("sq_chainroom_wave1_melee1", sq_chainroom_wave1_melee1, false)
+                cw_21.give_up("sq_chainroom_wave1_melee2", sq_chainroom_wave1_melee2, true)
+                cw_22.give_up("sq_chainroom_wave1_melee3", sq_chainroom_wave1_melee3, true)
+                cw_23.give_up("sq_chainroom_wave2_major1", sq_chainroom_wave2_major1, true)
+                cw_24.give_up("sq_chainroom_wave2_support1", sq_chainroom_wave2_support1, true)
+                cw_25.give_up("sq_chainroom_wave2_support2", sq_chainroom_wave2_support2, true)
+                cw_26.give_up("sq_chainroom_wave2_support3", sq_chainroom_wave2_support3, false)
+                cw_27.give_up("sq_chainroom_wave3_major1", sq_chainroom_wave3_major1, true)
+                cw_28.give_up("sq_chainroom_wave3_melee1", sq_chainroom_wave3_melee1, true)
+                cw_29.give_up("sq_chainroom_wave3_melee2", sq_chainroom_wave3_melee2, true)
+                cw_30.give_up("sq_chainroom_wave3_melee3", sq_chainroom_wave3_melee3, false)
+                cw_31.give_up("sq_chainroom_wave3_support1", sq_chainroom_wave3_support1, true)
+                cw_32.give_up("sq_chainroom_wave3_support2", sq_chainroom_wave3_support2, true)
+                cw_33.give_up("sq_chainroom_wave3_support3", sq_chainroom_wave3_support3, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -417,7 +417,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -426,7 +426,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

@@ -91,7 +91,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -100,7 +100,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -124,9 +124,9 @@ script carry_clock():
                 print("venus_portal_1: no squad report from the game yet in this world: waits hold")
         if cw_3.pending() or cw_4.pending() or cw_5.pending():
             if idle_after([sq_objective04, sq_objective05, sq_objective06], []) > 0:
-                cw_3.give_up("sq_objective04")
-                cw_4.give_up("sq_objective05")
-                cw_5.give_up("sq_objective06")
+                cw_3.give_up("sq_objective04", sq_objective04, false)
+                cw_4.give_up("sq_objective05", sq_objective05, false)
+                cw_5.give_up("sq_objective06", sq_objective06, false)
 
 def place_all(squads):
     for sq in squads:

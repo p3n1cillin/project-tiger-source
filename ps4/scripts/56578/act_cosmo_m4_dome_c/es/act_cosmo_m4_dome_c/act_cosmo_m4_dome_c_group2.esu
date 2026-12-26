@@ -39,7 +39,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -48,7 +48,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -64,8 +64,8 @@ script carry_clock():
         cw_1.observe(_squad[1], "act_cosmo_m4_dome_c_group2._squad[1]", false, "")
         if cw_0.pending() or cw_1.pending():
             if idle_after([_squad[0], _squad[1]], []) > 0:
-                cw_0.give_up("act_cosmo_m4_dome_c_group2._squad[0]")
-                cw_1.give_up("act_cosmo_m4_dome_c_group2._squad[1]")
+                cw_0.give_up("act_cosmo_m4_dome_c_group2._squad[0]", _squad[0], false)
+                cw_1.give_up("act_cosmo_m4_dome_c_group2._squad[1]", _squad[1], false)
 
 # how many of the group's squads have fallen; a squad the wait has carried on is not one, also if it shows up later
 def fallen():

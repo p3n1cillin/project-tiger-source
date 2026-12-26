@@ -130,7 +130,13 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     t.advance(30);
     t.use("sp_placement_array._object");
     for (const fight of idleFights("cosmo_portal_1")) if (fight.singles[0]?.startsWith("sq_objective_")) for (const n of t.names(fight)) t.watch.add(n);
-    for (const fight of idleFights("cosmo_portal_1").filter((f) => f.singles[0]?.startsWith("sq_objective_"))) await replay(t, fight);
+    for (const fight of idleFights("cosmo_portal_1").filter((f) => f.singles[0]?.startsWith("sq_objective_"))) {
+      // the script has gone on past a wave let go while nobody fought it: nothing left to replay there
+      if (t.logs.some((l) => l.endsWith(`going on without ${fight.singles[0]}`))) continue;
+      await replay(t, fight);
+      for (const n of t.names(fight)) t.report(n, 0);
+      t.advance(10);
+    }
   });
 
   // phase05 with the guards out: they report as they are placed
@@ -315,4 +321,24 @@ describe("an ordinary wave of the last fight goes on once idle, a boss never", {
     fall([...wave("b_hobgoblin", "a", "b"), ...wave("b_goblin", "a", "b")]);
     fall([...wave("c_minotaur", "a", "b"), ...wave("c_goblin", "a", "b")]);
   });
+});
+
+// mars_portal_1's last boss is one body under a squad name that says nothing: it was released after 610 s (review of 26 December).
+describe("the last boss of mars_portal_1 is never released", { skip }, () => {
+  for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
+    it(`${world}: the flayer reported alive and left alone holds the strike`, async () => {
+      const t = await start(world, 8);
+      const before = ["boss01", "boss02", "boss03", "boss04", ...[1, 2].flatMap((i) => [`flayer${i}`, `flayer${i}_minions`, `flayer${i}_minions_1`, `flayer${i}_minions_2`])];
+      const minions = ["flayer3_minions", "flayer3_minions_1", "flayer3_minions_2"];
+      for (const n of [...before, ...minions, "flayer3"]) t.watch.add(`sq_gate04_${n}`);
+      for (let i = 0; i < 600 && !t.counts.has("sq_gate04_flayer3"); i++) {
+        t.advance(1);
+        for (const n of [...before, ...minions]) if (t.counts.get(`sq_gate04_${n}`) > 0) t.report(`sq_gate04_${n}`, 0);
+      }
+      assert.ok(t.counts.has("sq_gate04_flayer3"), "the flayer is placed");
+      t.report("sq_gate04_flayer3", 1);
+      t.advance(1500);
+      assert.deepEqual(t.logs.filter((l) => l.endsWith("going on without sq_gate04_flayer3")), []);
+    });
+  }
 });

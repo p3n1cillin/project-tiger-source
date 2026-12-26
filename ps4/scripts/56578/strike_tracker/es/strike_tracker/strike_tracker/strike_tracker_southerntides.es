@@ -307,44 +307,44 @@ script carry_clock():
                 print("strike_tracker: no squad report from the game yet in this world: waits hold")
         if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending():
             if idle_after([sq_campus[0], sq_campus[1], sq_campus[2], sq_campus[3], sq_campus[4], sq_campus_drop[0], sq_campus_drop[1], sq_campus_drop[2], sq_campus_drop[3], sq_campus_drop[4], sq_campus_sniper[0], sq_campus_sniper[1], sq_campus_sniper[2], sq_campus_sniper[3], sq_charge_guard[0], sq_charge_guard[1], sq_charge_guard[2], sq_charge_guard[3], sq_charge_guard[4], sq_charge_zone_fallen[0], sq_charge_zone_fallen[1], sq_charge_zone_fallen[2], sq_charge_zone_fallen[3], sq_charge_zone_fallen[4], sq_charge_zone_fallen[5], sq_charge_zone_fallen[6], sq_charge_zone_fallen[7], sq_charge_zone_fallen[8], sq_charge_zone_fallen[9], sq_charge_zone_fallen[10], sq_charge_zone_fallen[11], sq_extras_fallen[0], sq_extras_fallen[1], sq_extras_fallen[2], sq_wanderer, sq_timotaur[0], sq_timotaur[1], sq_timotaur[2]], []) > 0:
-                cw_1.give_up("sq_campus[0]")
-                cw_2.give_up("sq_campus[1]")
-                cw_3.give_up("sq_campus[2]")
-                cw_4.give_up("sq_campus[3]")
-                cw_5.give_up("sq_campus[4]")
-                cw_6.give_up("sq_campus_drop[0]")
-                cw_7.give_up("sq_campus_drop[1]")
-                cw_8.give_up("sq_campus_drop[2]")
-                cw_9.give_up("sq_campus_drop[3]")
-                cw_10.give_up("sq_campus_drop[4]")
-                cw_11.give_up("sq_campus_sniper[0]")
-                cw_12.give_up("sq_campus_sniper[1]")
-                cw_13.give_up("sq_campus_sniper[2]")
-                cw_14.give_up("sq_campus_sniper[3]")
-                cw_15.give_up("sq_charge_guard[0]")
-                cw_16.give_up("sq_charge_guard[1]")
-                cw_17.give_up("sq_charge_guard[2]")
-                cw_18.give_up("sq_charge_guard[3]")
-                cw_19.give_up("sq_charge_guard[4]")
-                cw_20.give_up("sq_charge_zone_fallen[0]")
-                cw_21.give_up("sq_charge_zone_fallen[1]")
-                cw_22.give_up("sq_charge_zone_fallen[2]")
-                cw_23.give_up("sq_charge_zone_fallen[3]")
-                cw_24.give_up("sq_charge_zone_fallen[4]")
-                cw_25.give_up("sq_charge_zone_fallen[5]")
-                cw_26.give_up("sq_charge_zone_fallen[6]")
-                cw_27.give_up("sq_charge_zone_fallen[7]")
-                cw_28.give_up("sq_charge_zone_fallen[8]")
-                cw_29.give_up("sq_charge_zone_fallen[9]")
-                cw_30.give_up("sq_charge_zone_fallen[10]")
-                cw_31.give_up("sq_charge_zone_fallen[11]")
-                cw_35.give_up("sq_extras_fallen[0]")
-                cw_36.give_up("sq_extras_fallen[1]")
-                cw_37.give_up("sq_extras_fallen[2]")
-                cw_38.give_up("sq_wanderer")
-                cw_39.give_up("sq_timotaur[0]")
-                cw_40.give_up("sq_timotaur[1]")
-                cw_41.give_up("sq_timotaur[2]")
+                cw_1.give_up("sq_campus[0]", sq_campus[0], false)
+                cw_2.give_up("sq_campus[1]", sq_campus[1], false)
+                cw_3.give_up("sq_campus[2]", sq_campus[2], false)
+                cw_4.give_up("sq_campus[3]", sq_campus[3], false)
+                cw_5.give_up("sq_campus[4]", sq_campus[4], false)
+                cw_6.give_up("sq_campus_drop[0]", sq_campus_drop[0], false)
+                cw_7.give_up("sq_campus_drop[1]", sq_campus_drop[1], false)
+                cw_8.give_up("sq_campus_drop[2]", sq_campus_drop[2], false)
+                cw_9.give_up("sq_campus_drop[3]", sq_campus_drop[3], false)
+                cw_10.give_up("sq_campus_drop[4]", sq_campus_drop[4], false)
+                cw_11.give_up("sq_campus_sniper[0]", sq_campus_sniper[0], false)
+                cw_12.give_up("sq_campus_sniper[1]", sq_campus_sniper[1], false)
+                cw_13.give_up("sq_campus_sniper[2]", sq_campus_sniper[2], false)
+                cw_14.give_up("sq_campus_sniper[3]", sq_campus_sniper[3], false)
+                cw_15.give_up("sq_charge_guard[0]", sq_charge_guard[0], false)
+                cw_16.give_up("sq_charge_guard[1]", sq_charge_guard[1], false)
+                cw_17.give_up("sq_charge_guard[2]", sq_charge_guard[2], false)
+                cw_18.give_up("sq_charge_guard[3]", sq_charge_guard[3], false)
+                cw_19.give_up("sq_charge_guard[4]", sq_charge_guard[4], false)
+                cw_20.give_up("sq_charge_zone_fallen[0]", sq_charge_zone_fallen[0], false)
+                cw_21.give_up("sq_charge_zone_fallen[1]", sq_charge_zone_fallen[1], false)
+                cw_22.give_up("sq_charge_zone_fallen[2]", sq_charge_zone_fallen[2], false)
+                cw_23.give_up("sq_charge_zone_fallen[3]", sq_charge_zone_fallen[3], false)
+                cw_24.give_up("sq_charge_zone_fallen[4]", sq_charge_zone_fallen[4], false)
+                cw_25.give_up("sq_charge_zone_fallen[5]", sq_charge_zone_fallen[5], false)
+                cw_26.give_up("sq_charge_zone_fallen[6]", sq_charge_zone_fallen[6], false)
+                cw_27.give_up("sq_charge_zone_fallen[7]", sq_charge_zone_fallen[7], false)
+                cw_28.give_up("sq_charge_zone_fallen[8]", sq_charge_zone_fallen[8], false)
+                cw_29.give_up("sq_charge_zone_fallen[9]", sq_charge_zone_fallen[9], false)
+                cw_30.give_up("sq_charge_zone_fallen[10]", sq_charge_zone_fallen[10], false)
+                cw_31.give_up("sq_charge_zone_fallen[11]", sq_charge_zone_fallen[11], false)
+                cw_35.give_up("sq_extras_fallen[0]", sq_extras_fallen[0], false)
+                cw_36.give_up("sq_extras_fallen[1]", sq_extras_fallen[1], false)
+                cw_37.give_up("sq_extras_fallen[2]", sq_extras_fallen[2], false)
+                cw_38.give_up("sq_wanderer", sq_wanderer, false)
+                cw_39.give_up("sq_timotaur[0]", sq_timotaur[0], false)
+                cw_40.give_up("sq_timotaur[1]", sq_timotaur[1], false)
+                cw_41.give_up("sq_timotaur[2]", sq_timotaur[2], false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -437,7 +437,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -446,7 +446,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

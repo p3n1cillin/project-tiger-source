@@ -159,18 +159,18 @@ script carry_clock():
                 print("mission_marathon_hunter: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending():
             if idle_after([sq_final_tevis_ambush01a, sq_final_tevis_ambush01b, sq_final_anchors01, sq_final_anchors02, sq_final_anchor_cloud01, sq_final_tevis_ambush02a, sq_final_tevis_ambush02b, sq_final_tevis_ambush03, sq_final_anchors03_right, sq_final_anchors03_mid, sq_final_anchors03_left, sq_final_anchors04], []) > 0:
-                cw_0.give_up("sq_final_tevis_ambush01a")
-                cw_1.give_up("sq_final_tevis_ambush01b")
-                cw_4.give_up("sq_final_anchors01")
-                cw_5.give_up("sq_final_anchors02")
-                cw_6.give_up("sq_final_anchor_cloud01")
-                cw_7.give_up("sq_final_tevis_ambush02a")
-                cw_8.give_up("sq_final_tevis_ambush02b")
-                cw_11.give_up("sq_final_tevis_ambush03")
-                cw_12.give_up("sq_final_anchors03_right")
-                cw_13.give_up("sq_final_anchors03_mid")
-                cw_14.give_up("sq_final_anchors03_left")
-                cw_15.give_up("sq_final_anchors04")
+                cw_0.give_up("sq_final_tevis_ambush01a", sq_final_tevis_ambush01a, false)
+                cw_1.give_up("sq_final_tevis_ambush01b", sq_final_tevis_ambush01b, false)
+                cw_4.give_up("sq_final_anchors01", sq_final_anchors01, false)
+                cw_5.give_up("sq_final_anchors02", sq_final_anchors02, false)
+                cw_6.give_up("sq_final_anchor_cloud01", sq_final_anchor_cloud01, false)
+                cw_7.give_up("sq_final_tevis_ambush02a", sq_final_tevis_ambush02a, false)
+                cw_8.give_up("sq_final_tevis_ambush02b", sq_final_tevis_ambush02b, false)
+                cw_11.give_up("sq_final_tevis_ambush03", sq_final_tevis_ambush03, false)
+                cw_12.give_up("sq_final_anchors03_right", sq_final_anchors03_right, false)
+                cw_13.give_up("sq_final_anchors03_mid", sq_final_anchors03_mid, false)
+                cw_14.give_up("sq_final_anchors03_left", sq_final_anchors03_left, false)
+                cw_15.give_up("sq_final_anchors04", sq_final_anchors04, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -211,7 +211,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -220,7 +220,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

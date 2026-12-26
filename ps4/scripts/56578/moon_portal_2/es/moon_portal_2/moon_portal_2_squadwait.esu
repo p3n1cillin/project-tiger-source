@@ -114,8 +114,9 @@ def still_for():
 def pending():
     return placed and waited and not done and not fell
 
-def give_up(label):
-    if pending():
+# a one-member squad of the last fight that the game has reported alive may be the boss under another name: held (ours)
+def give_up(label, sq, lone_last):
+    if pending() and not (lone_last and sq.was_reported_alive()):
         done = true
         print("moon_portal_2: nothing changed in this fight, going on without " + label)
 

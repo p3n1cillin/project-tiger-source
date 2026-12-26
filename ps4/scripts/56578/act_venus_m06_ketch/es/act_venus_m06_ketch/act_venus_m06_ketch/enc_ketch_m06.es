@@ -188,25 +188,25 @@ script carry_clock():
                 print("act_venus_m06_ketch: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending():
             if idle_after([sq_equipment01, sq_equipment02, sq_equipment03, sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor, sq_control_right_mc, sq_control_left_mc, sq_throne_front, sq_throne_back, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals], []) > 0:
-                cw_0.give_up("sq_equipment01")
-                cw_1.give_up("sq_equipment02")
-                cw_2.give_up("sq_equipment03")
-                cw_3.give_up("sq_hall_dregs")
-                cw_4.give_up("sq_hall_vandals")
-                cw_5.give_up("sq_control_anchor")
-                cw_6.give_up("sq_control01")
-                cw_7.give_up("sq_control02")
-                cw_8.give_up("sq_control03")
-                cw_9.give_up("sq_control_servitor")
-                cw_10.give_up("sq_control_right_mc")
-                cw_11.give_up("sq_control_left_mc")
-                cw_12.give_up("sq_throne_front")
-                cw_13.give_up("sq_throne_back")
-                cw_14.give_up("sq_captain_dreg01")
-                cw_15.give_up("sq_captain_dreg02")
-                cw_16.give_up("sq_captain_shanks01")
-                cw_17.give_up("sq_captain_shanks02")
-                cw_18.give_up("sq_captain_vandals")
+                cw_0.give_up("sq_equipment01", sq_equipment01, false)
+                cw_1.give_up("sq_equipment02", sq_equipment02, false)
+                cw_2.give_up("sq_equipment03", sq_equipment03, false)
+                cw_3.give_up("sq_hall_dregs", sq_hall_dregs, false)
+                cw_4.give_up("sq_hall_vandals", sq_hall_vandals, false)
+                cw_5.give_up("sq_control_anchor", sq_control_anchor, false)
+                cw_6.give_up("sq_control01", sq_control01, false)
+                cw_7.give_up("sq_control02", sq_control02, false)
+                cw_8.give_up("sq_control03", sq_control03, false)
+                cw_9.give_up("sq_control_servitor", sq_control_servitor, false)
+                cw_10.give_up("sq_control_right_mc", sq_control_right_mc, false)
+                cw_11.give_up("sq_control_left_mc", sq_control_left_mc, false)
+                cw_12.give_up("sq_throne_front", sq_throne_front, false)
+                cw_13.give_up("sq_throne_back", sq_throne_back, false)
+                cw_14.give_up("sq_captain_dreg01", sq_captain_dreg01, true)
+                cw_15.give_up("sq_captain_dreg02", sq_captain_dreg02, true)
+                cw_16.give_up("sq_captain_shanks01", sq_captain_shanks01, true)
+                cw_17.give_up("sq_captain_shanks02", sq_captain_shanks02, true)
+                cw_18.give_up("sq_captain_vandals", sq_captain_vandals, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -261,7 +261,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -270,7 +270,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

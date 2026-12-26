@@ -92,7 +92,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -101,7 +101,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -125,9 +125,9 @@ script carry_clock():
                 print("mars_portal_2: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending():
             if idle_after([sq_outpost_platform_anchor, sq_outpost_drop_anchor1, sq_outpost_push_anchor2], []) > 0:
-                cw_0.give_up("sq_outpost_platform_anchor")
-                cw_1.give_up("sq_outpost_drop_anchor1")
-                cw_2.give_up("sq_outpost_push_anchor2")
+                cw_0.give_up("sq_outpost_platform_anchor", sq_outpost_platform_anchor, false)
+                cw_1.give_up("sq_outpost_drop_anchor1", sq_outpost_drop_anchor1, false)
+                cw_2.give_up("sq_outpost_push_anchor2", sq_outpost_push_anchor2, false)
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):

@@ -242,7 +242,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -251,7 +251,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -298,32 +298,32 @@ script carry_clock():
                 print("raid_promise: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending():
             if idle_after([sq_add_anchors[0], sq_center_adds[0], sq_right_adds[0], sq_left_adds[0], sq_rush_adds[0], sq_add_anchors[1], sq_center_adds[1], sq_right_adds[1], sq_left_adds[1], sq_rush_adds[1], sq_add_anchors[2], sq_center_adds[2], sq_rush_adds[2], sq_center_adds[3], sq_rush_adds[3], sq_add_anchors_p2[0], sq_add_anchors_p2[1], sq_add_anchors_p2[2], sq_center_adds_p2[0], sq_center_adds_p2[1], sq_center_adds_p2[2], sq_center_adds_p2[3], sq_right_adds_p2[0], sq_right_adds_p2[1], sq_left_adds_p2[0], sq_left_adds_p2[1]], []) > 0:
-                cw_0.give_up("sq_add_anchors[0]")
-                cw_1.give_up("sq_center_adds[0]")
-                cw_2.give_up("sq_right_adds[0]")
-                cw_3.give_up("sq_left_adds[0]")
-                cw_4.give_up("sq_rush_adds[0]")
-                cw_5.give_up("sq_add_anchors[1]")
-                cw_6.give_up("sq_center_adds[1]")
-                cw_7.give_up("sq_right_adds[1]")
-                cw_8.give_up("sq_left_adds[1]")
-                cw_9.give_up("sq_rush_adds[1]")
-                cw_10.give_up("sq_add_anchors[2]")
-                cw_11.give_up("sq_center_adds[2]")
-                cw_12.give_up("sq_rush_adds[2]")
-                cw_13.give_up("sq_center_adds[3]")
-                cw_14.give_up("sq_rush_adds[3]")
-                cw_15.give_up("sq_add_anchors_p2[0]")
-                cw_16.give_up("sq_add_anchors_p2[1]")
-                cw_17.give_up("sq_add_anchors_p2[2]")
-                cw_18.give_up("sq_center_adds_p2[0]")
-                cw_19.give_up("sq_center_adds_p2[1]")
-                cw_20.give_up("sq_center_adds_p2[2]")
-                cw_21.give_up("sq_center_adds_p2[3]")
-                cw_22.give_up("sq_right_adds_p2[0]")
-                cw_23.give_up("sq_right_adds_p2[1]")
-                cw_24.give_up("sq_left_adds_p2[0]")
-                cw_25.give_up("sq_left_adds_p2[1]")
+                cw_0.give_up("sq_add_anchors[0]", sq_add_anchors[0], false)
+                cw_1.give_up("sq_center_adds[0]", sq_center_adds[0], false)
+                cw_2.give_up("sq_right_adds[0]", sq_right_adds[0], false)
+                cw_3.give_up("sq_left_adds[0]", sq_left_adds[0], false)
+                cw_4.give_up("sq_rush_adds[0]", sq_rush_adds[0], false)
+                cw_5.give_up("sq_add_anchors[1]", sq_add_anchors[1], false)
+                cw_6.give_up("sq_center_adds[1]", sq_center_adds[1], false)
+                cw_7.give_up("sq_right_adds[1]", sq_right_adds[1], false)
+                cw_8.give_up("sq_left_adds[1]", sq_left_adds[1], false)
+                cw_9.give_up("sq_rush_adds[1]", sq_rush_adds[1], false)
+                cw_10.give_up("sq_add_anchors[2]", sq_add_anchors[2], false)
+                cw_11.give_up("sq_center_adds[2]", sq_center_adds[2], false)
+                cw_12.give_up("sq_rush_adds[2]", sq_rush_adds[2], false)
+                cw_13.give_up("sq_center_adds[3]", sq_center_adds[3], false)
+                cw_14.give_up("sq_rush_adds[3]", sq_rush_adds[3], false)
+                cw_15.give_up("sq_add_anchors_p2[0]", sq_add_anchors_p2[0], false)
+                cw_16.give_up("sq_add_anchors_p2[1]", sq_add_anchors_p2[1], false)
+                cw_17.give_up("sq_add_anchors_p2[2]", sq_add_anchors_p2[2], false)
+                cw_18.give_up("sq_center_adds_p2[0]", sq_center_adds_p2[0], false)
+                cw_19.give_up("sq_center_adds_p2[1]", sq_center_adds_p2[1], false)
+                cw_20.give_up("sq_center_adds_p2[2]", sq_center_adds_p2[2], false)
+                cw_21.give_up("sq_center_adds_p2[3]", sq_center_adds_p2[3], false)
+                cw_22.give_up("sq_right_adds_p2[0]", sq_right_adds_p2[0], false)
+                cw_23.give_up("sq_right_adds_p2[1]", sq_right_adds_p2[1], false)
+                cw_24.give_up("sq_left_adds_p2[0]", sq_left_adds_p2[0], false)
+                cw_25.give_up("sq_left_adds_p2[1]", sq_left_adds_p2[1], false)
 
 def begin():
     sc_nest_boss.wake()

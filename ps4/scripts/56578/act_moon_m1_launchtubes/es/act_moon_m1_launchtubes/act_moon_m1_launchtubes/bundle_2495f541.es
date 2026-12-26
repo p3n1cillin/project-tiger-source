@@ -135,13 +135,13 @@ script carry_clock():
                 print("act_moon_m1_launchtubes: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending():
             if idle_after([sq_interior_back, sq_interior_melee, sq_interior_front, sq_drop_initial, sq_drop_a, sq_drop_c, sq_drop_d], []) > 0:
-                cw_0.give_up("sq_interior_back")
-                cw_1.give_up("sq_interior_melee")
-                cw_2.give_up("sq_interior_front")
-                cw_3.give_up("sq_drop_initial")
-                cw_4.give_up("sq_drop_a")
-                cw_5.give_up("sq_drop_c")
-                cw_6.give_up("sq_drop_d")
+                cw_0.give_up("sq_interior_back", sq_interior_back, false)
+                cw_1.give_up("sq_interior_melee", sq_interior_melee, false)
+                cw_2.give_up("sq_interior_front", sq_interior_front, false)
+                cw_3.give_up("sq_drop_initial", sq_drop_initial, false)
+                cw_4.give_up("sq_drop_a", sq_drop_a, false)
+                cw_5.give_up("sq_drop_c", sq_drop_c, false)
+                cw_6.give_up("sq_drop_d", sq_drop_d, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -172,7 +172,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -181,7 +181,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

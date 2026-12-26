@@ -171,24 +171,24 @@ script carry_clock():
                 print("mars_portal_3: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending():
             if idle_after([sq_entry_probe, sq_entry_anchor, sq_entry_upper, sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1, sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5, sq_back_bouncer, sq_boss_intro01, sq_boss_intro02], []) > 0:
-                cw_0.give_up("sq_entry_probe")
-                cw_1.give_up("sq_entry_anchor")
-                cw_2.give_up("sq_entry_upper")
-                cw_3.give_up("sq_bouncer360")
-                cw_4.give_up("sq_initial_sac")
-                cw_5.give_up("sq_sac_1")
-                cw_6.give_up("sq_sac_2")
-                cw_7.give_up("sq_ammo")
-                cw_8.give_up("sq_ammo_1")
-                cw_9.give_up("sq_vex_warped")
-                cw_10.give_up("sq_vex_warped_1")
-                cw_11.give_up("sq_vex_warped_2")
-                cw_12.give_up("sq_vex_warped_3")
-                cw_13.give_up("sq_vex_warped_4")
-                cw_14.give_up("sq_vex_warped_5")
-                cw_15.give_up("sq_back_bouncer")
-                cw_16.give_up("sq_boss_intro01")
-                cw_17.give_up("sq_boss_intro02")
+                cw_0.give_up("sq_entry_probe", sq_entry_probe, false)
+                cw_1.give_up("sq_entry_anchor", sq_entry_anchor, false)
+                cw_2.give_up("sq_entry_upper", sq_entry_upper, true)
+                cw_3.give_up("sq_bouncer360", sq_bouncer360, true)
+                cw_4.give_up("sq_initial_sac", sq_initial_sac, true)
+                cw_5.give_up("sq_sac_1", sq_sac_1, false)
+                cw_6.give_up("sq_sac_2", sq_sac_2, false)
+                cw_7.give_up("sq_ammo", sq_ammo, true)
+                cw_8.give_up("sq_ammo_1", sq_ammo_1, true)
+                cw_9.give_up("sq_vex_warped", sq_vex_warped, false)
+                cw_10.give_up("sq_vex_warped_1", sq_vex_warped_1, false)
+                cw_11.give_up("sq_vex_warped_2", sq_vex_warped_2, false)
+                cw_12.give_up("sq_vex_warped_3", sq_vex_warped_3, false)
+                cw_13.give_up("sq_vex_warped_4", sq_vex_warped_4, false)
+                cw_14.give_up("sq_vex_warped_5", sq_vex_warped_5, false)
+                cw_15.give_up("sq_back_bouncer", sq_back_bouncer, true)
+                cw_16.give_up("sq_boss_intro01", sq_boss_intro01, false)
+                cw_17.give_up("sq_boss_intro02", sq_boss_intro02, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -241,7 +241,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -250,7 +250,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

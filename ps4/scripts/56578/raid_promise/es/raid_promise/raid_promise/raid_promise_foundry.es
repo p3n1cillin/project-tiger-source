@@ -164,7 +164,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -173,7 +173,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -209,21 +209,21 @@ script carry_clock():
                 print("raid_promise: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending():
             if idle_after([sq_grunts_center[0], sq_grunts_center[1], sq_grunts_center[2], sq_grunts_center[3], sq_grunts_right[0], sq_grunts_right[1], sq_grunts_right[2], sq_grunts_right[3], sq_grunts_left[0], sq_grunts_left[1], sq_grunts_left[2], sq_grunts_left[3], sq_shank_center, sq_shank_right, sq_shank_left], []) > 0:
-                cw_0.give_up("sq_grunts_center[0]")
-                cw_1.give_up("sq_grunts_center[1]")
-                cw_2.give_up("sq_grunts_center[2]")
-                cw_3.give_up("sq_grunts_center[3]")
-                cw_4.give_up("sq_grunts_right[0]")
-                cw_5.give_up("sq_grunts_right[1]")
-                cw_6.give_up("sq_grunts_right[2]")
-                cw_7.give_up("sq_grunts_right[3]")
-                cw_8.give_up("sq_grunts_left[0]")
-                cw_9.give_up("sq_grunts_left[1]")
-                cw_10.give_up("sq_grunts_left[2]")
-                cw_11.give_up("sq_grunts_left[3]")
-                cw_12.give_up("sq_shank_center")
-                cw_13.give_up("sq_shank_right")
-                cw_14.give_up("sq_shank_left")
+                cw_0.give_up("sq_grunts_center[0]", sq_grunts_center[0], false)
+                cw_1.give_up("sq_grunts_center[1]", sq_grunts_center[1], false)
+                cw_2.give_up("sq_grunts_center[2]", sq_grunts_center[2], false)
+                cw_3.give_up("sq_grunts_center[3]", sq_grunts_center[3], false)
+                cw_4.give_up("sq_grunts_right[0]", sq_grunts_right[0], false)
+                cw_5.give_up("sq_grunts_right[1]", sq_grunts_right[1], false)
+                cw_6.give_up("sq_grunts_right[2]", sq_grunts_right[2], false)
+                cw_7.give_up("sq_grunts_right[3]", sq_grunts_right[3], false)
+                cw_8.give_up("sq_grunts_left[0]", sq_grunts_left[0], false)
+                cw_9.give_up("sq_grunts_left[1]", sq_grunts_left[1], false)
+                cw_10.give_up("sq_grunts_left[2]", sq_grunts_left[2], false)
+                cw_11.give_up("sq_grunts_left[3]", sq_grunts_left[3], false)
+                cw_12.give_up("sq_shank_center", sq_shank_center, false)
+                cw_13.give_up("sq_shank_right", sq_shank_right, false)
+                cw_14.give_up("sq_shank_left", sq_shank_left, false)
 
 def begin():
     sc_foundry.wake()

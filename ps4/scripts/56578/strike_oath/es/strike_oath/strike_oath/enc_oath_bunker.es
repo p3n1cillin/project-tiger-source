@@ -205,28 +205,28 @@ script carry_clock():
                 print("strike_oath: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending():
             if idle_after([sq_oath_outside, sq_oath_outside_1, sq_oath_outside_2, sq_oath_outside_3, sq_oath_outside_4, sq_oath_outside_5, sq_oath_inside, sq_oath_inside_1, sq_oath_inside_2, sq_oath_inleft, sq_oath_inleft_1, sq_oath_inleft_2, sq_oath_inleft_3, sq_oath_inleft_melee, sq_oath_inright, sq_oath_inright_1, sq_oath_inright_2, sq_oath_inright_sniper, sq_oath_inright_sniper_1, sq_oath_midadds, sq_oath_midadds_1, sq_oath_midadds_2], []) > 0:
-                cw_0.give_up("sq_oath_outside")
-                cw_1.give_up("sq_oath_outside_1")
-                cw_2.give_up("sq_oath_outside_2")
-                cw_3.give_up("sq_oath_outside_3")
-                cw_4.give_up("sq_oath_outside_4")
-                cw_5.give_up("sq_oath_outside_5")
-                cw_6.give_up("sq_oath_inside")
-                cw_7.give_up("sq_oath_inside_1")
-                cw_8.give_up("sq_oath_inside_2")
-                cw_9.give_up("sq_oath_inleft")
-                cw_10.give_up("sq_oath_inleft_1")
-                cw_11.give_up("sq_oath_inleft_2")
-                cw_12.give_up("sq_oath_inleft_3")
-                cw_13.give_up("sq_oath_inleft_melee")
-                cw_14.give_up("sq_oath_inright")
-                cw_15.give_up("sq_oath_inright_1")
-                cw_16.give_up("sq_oath_inright_2")
-                cw_17.give_up("sq_oath_inright_sniper")
-                cw_18.give_up("sq_oath_inright_sniper_1")
-                cw_19.give_up("sq_oath_midadds")
-                cw_20.give_up("sq_oath_midadds_1")
-                cw_21.give_up("sq_oath_midadds_2")
+                cw_0.give_up("sq_oath_outside", sq_oath_outside, false)
+                cw_1.give_up("sq_oath_outside_1", sq_oath_outside_1, false)
+                cw_2.give_up("sq_oath_outside_2", sq_oath_outside_2, false)
+                cw_3.give_up("sq_oath_outside_3", sq_oath_outside_3, false)
+                cw_4.give_up("sq_oath_outside_4", sq_oath_outside_4, false)
+                cw_5.give_up("sq_oath_outside_5", sq_oath_outside_5, false)
+                cw_6.give_up("sq_oath_inside", sq_oath_inside, false)
+                cw_7.give_up("sq_oath_inside_1", sq_oath_inside_1, false)
+                cw_8.give_up("sq_oath_inside_2", sq_oath_inside_2, false)
+                cw_9.give_up("sq_oath_inleft", sq_oath_inleft, false)
+                cw_10.give_up("sq_oath_inleft_1", sq_oath_inleft_1, false)
+                cw_11.give_up("sq_oath_inleft_2", sq_oath_inleft_2, false)
+                cw_12.give_up("sq_oath_inleft_3", sq_oath_inleft_3, false)
+                cw_13.give_up("sq_oath_inleft_melee", sq_oath_inleft_melee, false)
+                cw_14.give_up("sq_oath_inright", sq_oath_inright, false)
+                cw_15.give_up("sq_oath_inright_1", sq_oath_inright_1, false)
+                cw_16.give_up("sq_oath_inright_2", sq_oath_inright_2, false)
+                cw_17.give_up("sq_oath_inright_sniper", sq_oath_inright_sniper, false)
+                cw_18.give_up("sq_oath_inright_sniper_1", sq_oath_inright_sniper_1, false)
+                cw_19.give_up("sq_oath_midadds", sq_oath_midadds, false)
+                cw_20.give_up("sq_oath_midadds_1", sq_oath_midadds_1, false)
+                cw_21.give_up("sq_oath_midadds_2", sq_oath_midadds_2, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -287,7 +287,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -296,7 +296,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

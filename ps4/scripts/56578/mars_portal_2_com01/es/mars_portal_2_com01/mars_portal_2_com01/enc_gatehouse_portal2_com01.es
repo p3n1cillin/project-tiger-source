@@ -341,7 +341,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -350,7 +350,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -409,44 +409,44 @@ script carry_clock():
                 print("mars_portal_2_com01: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending():
             if idle_after([sq_cave_entry_left_anchor, sq_cave_entry_left_support1, sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2, sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2, sq_cave_platform_left_anchor, sq_cave_platform_left_support1, sq_cave_exit_center_anchor, sq_cave_exit_support1, sq_cave_exit_support2, sq_cave_exit_back_anchor, sq_cave_exit_back_support1, sq_taken_cave_entrance_front, sq_taken_cave_entrance_back, sq_taken_cave_sniper1, sq_taken_cave_sniper2, sq_taken_cave_sniper3, sq_taken_cave_sniper4, sq_taken_cave_pit_defend, sq_taken_cave_pit_attack, sq_taken_cave_pit_skirmish, sq_taken_cave_bridge_left, sq_taken_cave_platform, sq_taken_cave_platform_support, sq_taken_cave_platform_anchor, sq_taken_cave_back_mid, sq_taken_cave_back_huts, sq_taken_cave_back_taken_left, sq_taken_cave_back_taken_right, sq_taken_cave_back_beast, sq_taken_cave_back_taken_left_reinf, sq_taken_cave_back_taken_right_reinf, sq_taken_cave_exit, sq_taken_cave_exit_vex, sq_taken_cave_exit_vex_named], []) > 0:
-                cw_0.give_up("sq_cave_entry_left_anchor")
-                cw_1.give_up("sq_cave_entry_left_support1")
-                cw_2.give_up("sq_cave_entry_center_anchor")
-                cw_3.give_up("sq_cave_entry_center_support1")
-                cw_4.give_up("sq_cave_entry_center_support2")
-                cw_5.give_up("sq_cave_platform_center_anchor")
-                cw_6.give_up("sq_cave_platform_center_support1")
-                cw_7.give_up("sq_cave_platform_center_support2")
-                cw_8.give_up("sq_cave_platform_left_anchor")
-                cw_9.give_up("sq_cave_platform_left_support1")
-                cw_10.give_up("sq_cave_exit_center_anchor")
-                cw_11.give_up("sq_cave_exit_support1")
-                cw_12.give_up("sq_cave_exit_support2")
-                cw_13.give_up("sq_cave_exit_back_anchor")
-                cw_14.give_up("sq_cave_exit_back_support1")
-                cw_15.give_up("sq_taken_cave_entrance_front")
-                cw_16.give_up("sq_taken_cave_entrance_back")
-                cw_17.give_up("sq_taken_cave_sniper1")
-                cw_18.give_up("sq_taken_cave_sniper2")
-                cw_19.give_up("sq_taken_cave_sniper3")
-                cw_20.give_up("sq_taken_cave_sniper4")
-                cw_21.give_up("sq_taken_cave_pit_defend")
-                cw_22.give_up("sq_taken_cave_pit_attack")
-                cw_23.give_up("sq_taken_cave_pit_skirmish")
-                cw_24.give_up("sq_taken_cave_bridge_left")
-                cw_25.give_up("sq_taken_cave_platform")
-                cw_26.give_up("sq_taken_cave_platform_support")
-                cw_27.give_up("sq_taken_cave_platform_anchor")
-                cw_28.give_up("sq_taken_cave_back_mid")
-                cw_29.give_up("sq_taken_cave_back_huts")
-                cw_30.give_up("sq_taken_cave_back_taken_left")
-                cw_31.give_up("sq_taken_cave_back_taken_right")
-                cw_32.give_up("sq_taken_cave_back_beast")
-                cw_33.give_up("sq_taken_cave_back_taken_left_reinf")
-                cw_34.give_up("sq_taken_cave_back_taken_right_reinf")
-                cw_35.give_up("sq_taken_cave_exit")
-                cw_36.give_up("sq_taken_cave_exit_vex")
-                cw_37.give_up("sq_taken_cave_exit_vex_named")
+                cw_0.give_up("sq_cave_entry_left_anchor", sq_cave_entry_left_anchor, false)
+                cw_1.give_up("sq_cave_entry_left_support1", sq_cave_entry_left_support1, false)
+                cw_2.give_up("sq_cave_entry_center_anchor", sq_cave_entry_center_anchor, false)
+                cw_3.give_up("sq_cave_entry_center_support1", sq_cave_entry_center_support1, false)
+                cw_4.give_up("sq_cave_entry_center_support2", sq_cave_entry_center_support2, false)
+                cw_5.give_up("sq_cave_platform_center_anchor", sq_cave_platform_center_anchor, false)
+                cw_6.give_up("sq_cave_platform_center_support1", sq_cave_platform_center_support1, false)
+                cw_7.give_up("sq_cave_platform_center_support2", sq_cave_platform_center_support2, false)
+                cw_8.give_up("sq_cave_platform_left_anchor", sq_cave_platform_left_anchor, false)
+                cw_9.give_up("sq_cave_platform_left_support1", sq_cave_platform_left_support1, false)
+                cw_10.give_up("sq_cave_exit_center_anchor", sq_cave_exit_center_anchor, false)
+                cw_11.give_up("sq_cave_exit_support1", sq_cave_exit_support1, false)
+                cw_12.give_up("sq_cave_exit_support2", sq_cave_exit_support2, false)
+                cw_13.give_up("sq_cave_exit_back_anchor", sq_cave_exit_back_anchor, false)
+                cw_14.give_up("sq_cave_exit_back_support1", sq_cave_exit_back_support1, false)
+                cw_15.give_up("sq_taken_cave_entrance_front", sq_taken_cave_entrance_front, false)
+                cw_16.give_up("sq_taken_cave_entrance_back", sq_taken_cave_entrance_back, false)
+                cw_17.give_up("sq_taken_cave_sniper1", sq_taken_cave_sniper1, false)
+                cw_18.give_up("sq_taken_cave_sniper2", sq_taken_cave_sniper2, false)
+                cw_19.give_up("sq_taken_cave_sniper3", sq_taken_cave_sniper3, false)
+                cw_20.give_up("sq_taken_cave_sniper4", sq_taken_cave_sniper4, false)
+                cw_21.give_up("sq_taken_cave_pit_defend", sq_taken_cave_pit_defend, false)
+                cw_22.give_up("sq_taken_cave_pit_attack", sq_taken_cave_pit_attack, false)
+                cw_23.give_up("sq_taken_cave_pit_skirmish", sq_taken_cave_pit_skirmish, false)
+                cw_24.give_up("sq_taken_cave_bridge_left", sq_taken_cave_bridge_left, false)
+                cw_25.give_up("sq_taken_cave_platform", sq_taken_cave_platform, false)
+                cw_26.give_up("sq_taken_cave_platform_support", sq_taken_cave_platform_support, false)
+                cw_27.give_up("sq_taken_cave_platform_anchor", sq_taken_cave_platform_anchor, false)
+                cw_28.give_up("sq_taken_cave_back_mid", sq_taken_cave_back_mid, false)
+                cw_29.give_up("sq_taken_cave_back_huts", sq_taken_cave_back_huts, false)
+                cw_30.give_up("sq_taken_cave_back_taken_left", sq_taken_cave_back_taken_left, false)
+                cw_31.give_up("sq_taken_cave_back_taken_right", sq_taken_cave_back_taken_right, false)
+                cw_32.give_up("sq_taken_cave_back_beast", sq_taken_cave_back_beast, false)
+                cw_33.give_up("sq_taken_cave_back_taken_left_reinf", sq_taken_cave_back_taken_left_reinf, false)
+                cw_34.give_up("sq_taken_cave_back_taken_right_reinf", sq_taken_cave_back_taken_right_reinf, false)
+                cw_35.give_up("sq_taken_cave_exit", sq_taken_cave_exit, false)
+                cw_36.give_up("sq_taken_cave_exit_vex", sq_taken_cave_exit_vex, false)
+                cw_37.give_up("sq_taken_cave_exit_vex_named", sq_taken_cave_exit_vex_named, false)
 
 def place_group(squads):
     for sq in squads:

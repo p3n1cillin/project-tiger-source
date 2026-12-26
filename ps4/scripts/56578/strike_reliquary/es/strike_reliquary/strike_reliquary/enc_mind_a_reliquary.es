@@ -356,46 +356,46 @@ script carry_clock():
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending():
             if idle_after([sq_mind_a_fodder, sq_mind_a_fodder_anchor, sq_mind_a_fodder_1, sq_mind_a_fodder_1a, sq_mind_a_fodder_1b, sq_mind_a_fodder_1_named, sq_mind_a_fodder_anchor_1, sq_mind_a_fodder_2, sq_mind_a_fodder_2a, sq_mind_a_fodder_anchor_2, sq_mind_a_hallway_shanks, sq_mind_a_vents, sq_mind_a_vents_1, sq_mind_a_blight, sq_mind_a_blight_1, sq_mind_a_blight_2, sq_mind_a_blight_2a, sq_mind_a_blight_anchor, sq_mind_a_blight_1_anchor, sq_mind_a_blight_2_anchor, sq_mind_a_blight_2_anchor_named, sq_mind_a_blight_2_anchor_thrall, sq_mind_a_blight_2_anchor_named_thrall, sq_mind_a_blight_turrets, sq_mind_a_arc_hall, sq_mind_a_arc_hall_1, sq_mind_a_arc_hall_2, sq_mind_a_arc_hall_4, sq_mind_a_arc_hall_5, sq_mind_a_fallen, sq_mind_a_fallen_anchor, sq_mind_a_fallen_anchor_named, sq_mind_a_fallen_1, sq_mind_a_fallen_anchor_1, sq_mind_a_fallen_2, sq_mind_a_fallen_2a, sq_mind_a_fallen_3, sq_mind_a_fallen_3a, sq_mind_a_fallen_3b, sq_mind_a_fallen_3c], []) > 0:
-                cw_0.give_up("sq_mind_a_fodder")
-                cw_1.give_up("sq_mind_a_fodder_anchor")
-                cw_2.give_up("sq_mind_a_fodder_1")
-                cw_3.give_up("sq_mind_a_fodder_1a")
-                cw_4.give_up("sq_mind_a_fodder_1b")
-                cw_5.give_up("sq_mind_a_fodder_1_named")
-                cw_6.give_up("sq_mind_a_fodder_anchor_1")
-                cw_7.give_up("sq_mind_a_fodder_2")
-                cw_8.give_up("sq_mind_a_fodder_2a")
-                cw_9.give_up("sq_mind_a_fodder_anchor_2")
-                cw_14.give_up("sq_mind_a_hallway_shanks")
-                cw_15.give_up("sq_mind_a_vents")
-                cw_16.give_up("sq_mind_a_vents_1")
-                cw_17.give_up("sq_mind_a_blight")
-                cw_18.give_up("sq_mind_a_blight_1")
-                cw_19.give_up("sq_mind_a_blight_2")
-                cw_20.give_up("sq_mind_a_blight_2a")
-                cw_21.give_up("sq_mind_a_blight_anchor")
-                cw_22.give_up("sq_mind_a_blight_1_anchor")
-                cw_23.give_up("sq_mind_a_blight_2_anchor")
-                cw_24.give_up("sq_mind_a_blight_2_anchor_named")
-                cw_25.give_up("sq_mind_a_blight_2_anchor_thrall")
-                cw_26.give_up("sq_mind_a_blight_2_anchor_named_thrall")
-                cw_27.give_up("sq_mind_a_blight_turrets")
-                cw_28.give_up("sq_mind_a_arc_hall")
-                cw_29.give_up("sq_mind_a_arc_hall_1")
-                cw_30.give_up("sq_mind_a_arc_hall_2")
-                cw_32.give_up("sq_mind_a_arc_hall_4")
-                cw_33.give_up("sq_mind_a_arc_hall_5")
-                cw_34.give_up("sq_mind_a_fallen")
-                cw_35.give_up("sq_mind_a_fallen_anchor")
-                cw_36.give_up("sq_mind_a_fallen_anchor_named")
-                cw_37.give_up("sq_mind_a_fallen_1")
-                cw_38.give_up("sq_mind_a_fallen_anchor_1")
-                cw_39.give_up("sq_mind_a_fallen_2")
-                cw_40.give_up("sq_mind_a_fallen_2a")
-                cw_41.give_up("sq_mind_a_fallen_3")
-                cw_42.give_up("sq_mind_a_fallen_3a")
-                cw_43.give_up("sq_mind_a_fallen_3b")
-                cw_44.give_up("sq_mind_a_fallen_3c")
+                cw_0.give_up("sq_mind_a_fodder", sq_mind_a_fodder, false)
+                cw_1.give_up("sq_mind_a_fodder_anchor", sq_mind_a_fodder_anchor, false)
+                cw_2.give_up("sq_mind_a_fodder_1", sq_mind_a_fodder_1, false)
+                cw_3.give_up("sq_mind_a_fodder_1a", sq_mind_a_fodder_1a, false)
+                cw_4.give_up("sq_mind_a_fodder_1b", sq_mind_a_fodder_1b, false)
+                cw_5.give_up("sq_mind_a_fodder_1_named", sq_mind_a_fodder_1_named, false)
+                cw_6.give_up("sq_mind_a_fodder_anchor_1", sq_mind_a_fodder_anchor_1, false)
+                cw_7.give_up("sq_mind_a_fodder_2", sq_mind_a_fodder_2, false)
+                cw_8.give_up("sq_mind_a_fodder_2a", sq_mind_a_fodder_2a, false)
+                cw_9.give_up("sq_mind_a_fodder_anchor_2", sq_mind_a_fodder_anchor_2, false)
+                cw_14.give_up("sq_mind_a_hallway_shanks", sq_mind_a_hallway_shanks, false)
+                cw_15.give_up("sq_mind_a_vents", sq_mind_a_vents, false)
+                cw_16.give_up("sq_mind_a_vents_1", sq_mind_a_vents_1, false)
+                cw_17.give_up("sq_mind_a_blight", sq_mind_a_blight, false)
+                cw_18.give_up("sq_mind_a_blight_1", sq_mind_a_blight_1, false)
+                cw_19.give_up("sq_mind_a_blight_2", sq_mind_a_blight_2, false)
+                cw_20.give_up("sq_mind_a_blight_2a", sq_mind_a_blight_2a, false)
+                cw_21.give_up("sq_mind_a_blight_anchor", sq_mind_a_blight_anchor, false)
+                cw_22.give_up("sq_mind_a_blight_1_anchor", sq_mind_a_blight_1_anchor, false)
+                cw_23.give_up("sq_mind_a_blight_2_anchor", sq_mind_a_blight_2_anchor, false)
+                cw_24.give_up("sq_mind_a_blight_2_anchor_named", sq_mind_a_blight_2_anchor_named, false)
+                cw_25.give_up("sq_mind_a_blight_2_anchor_thrall", sq_mind_a_blight_2_anchor_thrall, false)
+                cw_26.give_up("sq_mind_a_blight_2_anchor_named_thrall", sq_mind_a_blight_2_anchor_named_thrall, false)
+                cw_27.give_up("sq_mind_a_blight_turrets", sq_mind_a_blight_turrets, false)
+                cw_28.give_up("sq_mind_a_arc_hall", sq_mind_a_arc_hall, false)
+                cw_29.give_up("sq_mind_a_arc_hall_1", sq_mind_a_arc_hall_1, false)
+                cw_30.give_up("sq_mind_a_arc_hall_2", sq_mind_a_arc_hall_2, false)
+                cw_32.give_up("sq_mind_a_arc_hall_4", sq_mind_a_arc_hall_4, false)
+                cw_33.give_up("sq_mind_a_arc_hall_5", sq_mind_a_arc_hall_5, false)
+                cw_34.give_up("sq_mind_a_fallen", sq_mind_a_fallen, false)
+                cw_35.give_up("sq_mind_a_fallen_anchor", sq_mind_a_fallen_anchor, false)
+                cw_36.give_up("sq_mind_a_fallen_anchor_named", sq_mind_a_fallen_anchor_named, false)
+                cw_37.give_up("sq_mind_a_fallen_1", sq_mind_a_fallen_1, false)
+                cw_38.give_up("sq_mind_a_fallen_anchor_1", sq_mind_a_fallen_anchor_1, false)
+                cw_39.give_up("sq_mind_a_fallen_2", sq_mind_a_fallen_2, false)
+                cw_40.give_up("sq_mind_a_fallen_2a", sq_mind_a_fallen_2a, false)
+                cw_41.give_up("sq_mind_a_fallen_3", sq_mind_a_fallen_3, false)
+                cw_42.give_up("sq_mind_a_fallen_3a", sq_mind_a_fallen_3a, false)
+                cw_43.give_up("sq_mind_a_fallen_3b", sq_mind_a_fallen_3b, false)
+                cw_44.give_up("sq_mind_a_fallen_3c", sq_mind_a_fallen_3c, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -492,7 +492,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -501,7 +501,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

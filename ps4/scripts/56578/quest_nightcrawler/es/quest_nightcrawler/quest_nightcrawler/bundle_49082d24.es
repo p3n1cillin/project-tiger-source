@@ -152,22 +152,21 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("quest_nightcrawler: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_14.pending() or cw_15.pending():
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_14.pending():
             if idle_after([sq_left, sq_right, dreg_squads[0], dreg_squads[1], sq_hi_left, sq_hi_right, sq_hi_mid, sq_mid, sq_chamber_int_a, sq_cap_a, sq_cap_b, sq_cap_c, sq_ultra, sq_ultra_add, captain_squad], []) > 0:
-                cw_0.give_up("sq_left")
-                cw_1.give_up("sq_right")
-                cw_2.give_up("dreg_squads[0]")
-                cw_3.give_up("dreg_squads[1]")
-                cw_4.give_up("sq_hi_left")
-                cw_5.give_up("sq_hi_right")
-                cw_6.give_up("sq_hi_mid")
-                cw_7.give_up("sq_mid")
-                cw_9.give_up("sq_chamber_int_a")
-                cw_10.give_up("sq_cap_a")
-                cw_11.give_up("sq_cap_b")
-                cw_12.give_up("sq_cap_c")
-                cw_14.give_up("sq_ultra_add")
-                cw_15.give_up("captain_squad")
+                cw_0.give_up("sq_left", sq_left, false)
+                cw_1.give_up("sq_right", sq_right, false)
+                cw_2.give_up("dreg_squads[0]", dreg_squads[0], false)
+                cw_3.give_up("dreg_squads[1]", dreg_squads[1], false)
+                cw_4.give_up("sq_hi_left", sq_hi_left, false)
+                cw_5.give_up("sq_hi_right", sq_hi_right, false)
+                cw_6.give_up("sq_hi_mid", sq_hi_mid, false)
+                cw_7.give_up("sq_mid", sq_mid, false)
+                cw_9.give_up("sq_chamber_int_a", sq_chamber_int_a, false)
+                cw_10.give_up("sq_cap_a", sq_cap_a, false)
+                cw_11.give_up("sq_cap_b", sq_cap_b, false)
+                cw_12.give_up("sq_cap_c", sq_cap_c, false)
+                cw_14.give_up("sq_ultra_add", sq_ultra_add, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -214,7 +213,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -223,7 +222,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

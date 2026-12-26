@@ -117,6 +117,23 @@ export function bossName(ref) {
 // appear with nobody there (a player report and the lab's run of 26 December).
 export const PURE_WAITS = { cosmo_portal_1: [1, 2, 3, 4].map((i) => `sq_bossbattle_fallen0${i}`) };
 
+// A squad the content declares with one member (every squad row of that name). The script's rows do not carry the count.
+const squadSizes = new Map(); // world -> name -> largest declared size
+export function loneSquad(world, label) {
+  if (!squadSizes.has(world)) {
+    const sizes = new Map();
+    // (the arena levels have no export of their own: their generator reads the rows of the slot instead)
+    const file = path.join(process.env.D1_BUNDLES_DIR ?? "", `${world}.json`);
+    for (const row of fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).bundles.flatMap((b) => b.rows) : []) {
+      if (!row.cells) continue;
+      const name = row.name.split(".").pop();
+      sizes.set(name, Math.max(sizes.get(name) ?? 0, row.cells.reduce((a, b) => a + Number(b), 0)));
+    }
+    squadSizes.set(world, sizes);
+  }
+  return squadSizes.get(world).get(label.split(".").pop()) === 1;
+}
+
 export function slotMode(slot, finals, named, isBoss = bossTest(), isTransport = transportTest()) {
   if (isTransport(slot.row)) return { mode: "transport", why: "a transport" };
   // a squad that refills (by its name) is carried on like any other, and no wait on it is left without an end (the script's own limit): ours
@@ -155,8 +172,8 @@ def pending():
     return placed and waited and not done and not fell
 
 # a one-member squad of the last fight that the game has reported alive may be the boss under another name: held (ours)
-def give_up(label, sq, last):
-    if pending() and not (last and sq.is_lone() and sq.was_reported_alive()):
+def give_up(label, sq, lone_last):
+    if pending() and not (lone_last and sq.was_reported_alive()):
         done = true
         print("@WORLD@: nothing changed in this fight, going on without " + label)
 
@@ -422,7 +439,7 @@ ${clock.map((s) => {
             n = n + 1
             if n >= ${OV.logEvery}:
                 n = 0
-                print("${world}: no squad report from the game yet in this world: waits hold")${late.length ? `\n${giveUp(clock.map((s) => s.ref), late.map((s) => ({ k: slots.indexOf(s), label: s.ref, ref: s.ref, last: s.why.startsWith("in the last fight") })))}` : ""}`;
+                print("${world}: no squad report from the game yet in this world: waits hold")${late.length ? `\n${giveUp(clock.map((s) => s.ref), late.map((s) => ({ k: slots.indexOf(s), label: s.ref, ref: s.ref, last: s.why.startsWith("in the last fight") && s.row?.cells?.reduce((a, b) => a + Number(b), 0) === 1 })))}` : ""}`;
   const idleDefs = `
 
 ${idleCore(clock.map((s) => ({ ref: s.ref, k: slots.indexOf(s) })))}`;
@@ -485,7 +502,7 @@ export function applyIdle(root = OUT) {
       const file = path.join(dir, name);
       const text = fs.readFileSync(file, "utf8").replace(/\r\n/g, "\n");
       if (text.includes("def idle_after(")) continue;
-      const slots = [...text.matchAll(OBSERVE)].map((m) => ({ k: m[1], ref: m[2], label: m[3], why: m[5], last: m[4] === "last_fight" ? "last_fight" : m[5].startsWith("in the last fight") }));
+      const slots = [...text.matchAll(OBSERVE)].map((m) => ({ k: m[1], ref: m[2], label: m[3], why: m[5], last: !loneSquad(world, m[3]) ? false : m[4] === "last_fight" ? "last_fight" : m[5].startsWith("in the last fight") }));
       const late = slots.filter((s) => !/^a (named )?boss/.test(s.why) && !bossName(s.label.replace(/^\w+\./, "")) && !NAMED_TARGETS[world]?.includes(s.ref));
       if (!late.length) continue;
       // every squad the clock looks at is part of the fight
@@ -518,7 +535,7 @@ const MARK = "## The wait on a squad (ours)";
 export const readmeNote = (world) => `${MARK}
 
 **Ours, a stand-in: how long to wait on a squad the client never senses is not in the game's data.** The waits on squads in this world's encounter scripts (\`squads_dead()\` and \`fight()\`) go through one shared rule, written in \`${world}_squadwait.esu\` and in the \`carry_clock\` thread of each script that waits on squads.
-- A squad counts as fallen only after the client reported it alive (\`was_reported_alive()\`: a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill) and its count (\`alive_count()\`, or \`count_at_firing_area()\` when a named member keeps the roster up) has then held at 0 for ${OV.hold} s (\`held_down()\`, measured by the host from the client's own reports; a count above 0 in that time starts the ${OV.hold} s again). ${idleWorlds.has(world) ? `A squad reported alive has no cap of its own, but the wait on every ordinary squad (never a boss, a tank or a named mini-boss) also goes on once nothing in the fight of its script has changed for ${OV.idle} s (no loss, no new body, no new squad; ${OV.idleLast} s with one body left) while the party is in the area with nobody down, also when the squad was never reported alive; so a stuck or unreachable enemy cannot hold the mission, and a fight left alone for that long goes on too (ours).` : "A squad reported alive has no cap."}
+- A squad counts as fallen only after the client reported it alive (\`was_reported_alive()\`: a count above 0 for this placement; the placed roster does not count, and a 0 reported before the squad spawned is not a kill) and its count (\`alive_count()\`, or \`count_at_firing_area()\` when a named member keeps the roster up) has then held at 0 for ${OV.hold} s (\`held_down()\`, measured by the host from the client's own reports; a count above 0 in that time starts the ${OV.hold} s again). ${idleWorlds.has(world) ? `A squad reported alive has no cap of its own, but the wait on every ordinary squad (never a boss, a tank or a named mini-boss, nor a one-member squad of a last fight that was reported alive) also goes on once nothing in the fight of its script has changed for ${OV.idle} s (no loss, no new body, no new squad; ${OV.idleLast} s with one body left) while the party is in the area with nobody down, also when the squad was never reported alive; so a stuck or unreachable enemy cannot hold the mission, and a fight left alone for that long goes on too (ours).` : "A squad reported alive has no cap."}
 - A squad the client has not reported alive (never reported, or reported only at 0) more than ${OV.neverReported} s after ITS OWN placement is carried on: the wait ends and the script writes one line, \`${world}: the client never reported <squad> alive within ${OV.neverReported} s of placing it, carrying on\`, never earlier, never for a squad that is not placed, never twice; a new placement (after a hard wipe) starts the ${OV.neverReported} s again. No squad is carried on until the client has reported at least one squad alive in this world (\`reports_flowing()\`); until then every wait holds and one line per ${OV.logEvery} s says "no squad report from the game yet in this world: waits hold".
 - Never carried on: a boss (a one-member squad whose row name ends in \`boss\`, \`boss_squad\`, \`miniboss\` or \`ultra\`, with none of cloud, trash, add, minion or wave in it; ours, the export has no boss flag) and the squads of the world's last kill wait before its end${idleWorlds.has(world) ? " unless it is written as squads_spent()" : ""} (computed by the generator from the phase scripts). They log what they wait for every ${OV.logEvery} s. Also never carried on: the squads of the world's last kill wait(s) before its end${idleWorlds.has(world) ? " (a last wait written as squads_spent() is not one of these)" : ""} (and, for a phase that ends on an interaction, the fight before it), and the named bosses of the footage of the original (carry.mjs NAMED_TARGETS; The Coming War's Taken knight, Syrok).
 - Not waited on: a squad whose members are all transport archetypes (dropship, pilot, skiff, cloud) AND that is a vehicle (its archetypes include a dropship, skiff or cloud, or its name holds dropship, drop, skiff, cutter, hawk, cloud or harvester; a name with pike, tank, cyclops, minion or anchor never is (bar a harvester), nor is a boss that is not a skiff). It is placed as before; the script says "not waited on (transport)" once per run. A squad with no member archetype in the export is not tracked: it keeps the plain count, released at once.

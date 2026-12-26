@@ -69,11 +69,11 @@ script carry_clock():
                 print("mission_hound: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([hound_bluff_ext_vandal_2_squad, hound_bluff_ext_shank_1_squad, hound_bluff_ext_shank_3_squad, hound_bluff_ext_shank_3_squad_2, hound_bluff_ext_vandal_3_squad], []) > 0:
-                cw_0.give_up("hound_bluff_ext_vandal_2_squad")
-                cw_1.give_up("hound_bluff_ext_shank_1_squad")
-                cw_2.give_up("hound_bluff_ext_shank_3_squad")
-                cw_3.give_up("hound_bluff_ext_shank_3_squad_2")
-                cw_4.give_up("hound_bluff_ext_vandal_3_squad")
+                cw_0.give_up("hound_bluff_ext_vandal_2_squad", hound_bluff_ext_vandal_2_squad, false)
+                cw_1.give_up("hound_bluff_ext_shank_1_squad", hound_bluff_ext_shank_1_squad, false)
+                cw_2.give_up("hound_bluff_ext_shank_3_squad", hound_bluff_ext_shank_3_squad, false)
+                cw_3.give_up("hound_bluff_ext_shank_3_squad_2", hound_bluff_ext_shank_3_squad_2, false)
+                cw_4.give_up("hound_bluff_ext_vandal_3_squad", hound_bluff_ext_vandal_3_squad, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -100,7 +100,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -109,7 +109,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

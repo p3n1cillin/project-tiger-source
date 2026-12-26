@@ -122,13 +122,13 @@ script carry_clock():
                 print("act_cosmo_m2_dome_c: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending():
             if idle_after([sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_guards02b, sq_fallen_wave01a, sq_fallen_wave02b, sq_fallen_wave03a, sq_fallen_wave03b], []) > 0:
-                cw_0.give_up("sq_fallen_piperoom01b")
-                cw_1.give_up("sq_fallen_piperoom02a")
-                cw_2.give_up("sq_fallen_guards02b")
-                cw_3.give_up("sq_fallen_wave01a")
-                cw_4.give_up("sq_fallen_wave02b")
-                cw_5.give_up("sq_fallen_wave03a")
-                cw_6.give_up("sq_fallen_wave03b")
+                cw_0.give_up("sq_fallen_piperoom01b", sq_fallen_piperoom01b, false)
+                cw_1.give_up("sq_fallen_piperoom02a", sq_fallen_piperoom02a, false)
+                cw_2.give_up("sq_fallen_guards02b", sq_fallen_guards02b, false)
+                cw_3.give_up("sq_fallen_wave01a", sq_fallen_wave01a, false)
+                cw_4.give_up("sq_fallen_wave02b", sq_fallen_wave02b, false)
+                cw_5.give_up("sq_fallen_wave03a", sq_fallen_wave03a, false)
+                cw_6.give_up("sq_fallen_wave03b", sq_fallen_wave03b, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -159,7 +159,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -168,7 +168,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

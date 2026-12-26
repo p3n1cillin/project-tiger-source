@@ -158,7 +158,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -167,7 +167,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -203,21 +203,21 @@ script carry_clock():
                 print("mars_portal_2: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending():
             if idle_after([sq_cave_entry_left_anchor, sq_cave_entry_left_support1, sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2, sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2, sq_cave_platform_left_anchor, sq_cave_platform_left_support1, sq_cave_exit_center_anchor, sq_cave_exit_support1, sq_cave_exit_support2, sq_cave_exit_back_anchor, sq_cave_exit_back_support1], []) > 0:
-                cw_0.give_up("sq_cave_entry_left_anchor")
-                cw_1.give_up("sq_cave_entry_left_support1")
-                cw_2.give_up("sq_cave_entry_center_anchor")
-                cw_3.give_up("sq_cave_entry_center_support1")
-                cw_4.give_up("sq_cave_entry_center_support2")
-                cw_5.give_up("sq_cave_platform_center_anchor")
-                cw_6.give_up("sq_cave_platform_center_support1")
-                cw_7.give_up("sq_cave_platform_center_support2")
-                cw_8.give_up("sq_cave_platform_left_anchor")
-                cw_9.give_up("sq_cave_platform_left_support1")
-                cw_10.give_up("sq_cave_exit_center_anchor")
-                cw_11.give_up("sq_cave_exit_support1")
-                cw_12.give_up("sq_cave_exit_support2")
-                cw_13.give_up("sq_cave_exit_back_anchor")
-                cw_14.give_up("sq_cave_exit_back_support1")
+                cw_0.give_up("sq_cave_entry_left_anchor", sq_cave_entry_left_anchor, false)
+                cw_1.give_up("sq_cave_entry_left_support1", sq_cave_entry_left_support1, false)
+                cw_2.give_up("sq_cave_entry_center_anchor", sq_cave_entry_center_anchor, false)
+                cw_3.give_up("sq_cave_entry_center_support1", sq_cave_entry_center_support1, false)
+                cw_4.give_up("sq_cave_entry_center_support2", sq_cave_entry_center_support2, false)
+                cw_5.give_up("sq_cave_platform_center_anchor", sq_cave_platform_center_anchor, false)
+                cw_6.give_up("sq_cave_platform_center_support1", sq_cave_platform_center_support1, false)
+                cw_7.give_up("sq_cave_platform_center_support2", sq_cave_platform_center_support2, false)
+                cw_8.give_up("sq_cave_platform_left_anchor", sq_cave_platform_left_anchor, false)
+                cw_9.give_up("sq_cave_platform_left_support1", sq_cave_platform_left_support1, false)
+                cw_10.give_up("sq_cave_exit_center_anchor", sq_cave_exit_center_anchor, false)
+                cw_11.give_up("sq_cave_exit_support1", sq_cave_exit_support1, false)
+                cw_12.give_up("sq_cave_exit_support2", sq_cave_exit_support2, false)
+                cw_13.give_up("sq_cave_exit_back_anchor", sq_cave_exit_back_anchor, false)
+                cw_14.give_up("sq_cave_exit_back_support1", sq_cave_exit_back_support1, false)
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):

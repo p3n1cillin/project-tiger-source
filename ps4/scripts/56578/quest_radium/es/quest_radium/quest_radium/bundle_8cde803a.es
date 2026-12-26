@@ -77,12 +77,12 @@ script carry_clock():
                 print("quest_radium: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
             if idle_after([sq_gantry_support1, sq_gantry_support2, sq_staging_support1, sq_ball_anchor1, sq_ball_support1, sq_ball_support2], []) > 0:
-                cw_0.give_up("sq_gantry_support1")
-                cw_1.give_up("sq_gantry_support2")
-                cw_2.give_up("sq_staging_support1")
-                cw_3.give_up("sq_ball_anchor1")
-                cw_4.give_up("sq_ball_support1")
-                cw_5.give_up("sq_ball_support2")
+                cw_0.give_up("sq_gantry_support1", sq_gantry_support1, false)
+                cw_1.give_up("sq_gantry_support2", sq_gantry_support2, false)
+                cw_2.give_up("sq_staging_support1", sq_staging_support1, false)
+                cw_3.give_up("sq_ball_anchor1", sq_ball_anchor1, false)
+                cw_4.give_up("sq_ball_support1", sq_ball_support1, false)
+                cw_5.give_up("sq_ball_support2", sq_ball_support2, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -111,7 +111,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -120,7 +120,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

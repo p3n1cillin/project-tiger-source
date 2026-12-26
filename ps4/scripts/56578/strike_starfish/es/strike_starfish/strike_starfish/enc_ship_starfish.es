@@ -247,33 +247,33 @@ script carry_clock():
                 print("strike_starfish: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending():
             if idle_after([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04, sq_bossbattle_sweeper01, sq_bossbattle_anticheese01, sq_bossbattle_anticheese02, sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_arc_cannon, sq_solar_cannon, sq_void_cannon, sq_arc_cannon_1, sq_solar_cannon_1, sq_void_cannon_1, sq_bossbattle_cannon_support_a1, sq_bossbattle_cannon_support_a2, sq_bossbattle_cannon_support_s1, sq_bossbattle_cannon_support_s2, sq_bossbattle_cannon_support_v1, sq_bossbattle_cannon_support_v2, sq_bossbattle_boss01, sq_bossbattle_shanks01, sq_bossbattle_shanks02, sq_bossbattle_shanks03, sq_bossbattle_shanks04, sq_bossbattle_reinf01, sq_bossbattle_reinf02], []) > 0:
-                cw_0.give_up("sq_bossbattle_fallen01")
-                cw_1.give_up("sq_bossbattle_fallen02")
-                cw_2.give_up("sq_bossbattle_fallen03")
-                cw_3.give_up("sq_bossbattle_fallen04")
-                cw_4.give_up("sq_bossbattle_sweeper01")
-                cw_5.give_up("sq_bossbattle_anticheese01")
-                cw_6.give_up("sq_bossbattle_anticheese02")
-                cw_8.give_up("sq_bossbattle_dropsquad01")
-                cw_9.give_up("sq_bossbattle_dropsquad02")
-                cw_10.give_up("sq_arc_cannon")
-                cw_11.give_up("sq_solar_cannon")
-                cw_12.give_up("sq_void_cannon")
-                cw_13.give_up("sq_arc_cannon_1")
-                cw_14.give_up("sq_solar_cannon_1")
-                cw_15.give_up("sq_void_cannon_1")
-                cw_16.give_up("sq_bossbattle_cannon_support_a1")
-                cw_17.give_up("sq_bossbattle_cannon_support_a2")
-                cw_18.give_up("sq_bossbattle_cannon_support_s1")
-                cw_19.give_up("sq_bossbattle_cannon_support_s2")
-                cw_20.give_up("sq_bossbattle_cannon_support_v1")
-                cw_21.give_up("sq_bossbattle_cannon_support_v2")
-                cw_23.give_up("sq_bossbattle_shanks01")
-                cw_24.give_up("sq_bossbattle_shanks02")
-                cw_25.give_up("sq_bossbattle_shanks03")
-                cw_26.give_up("sq_bossbattle_shanks04")
-                cw_27.give_up("sq_bossbattle_reinf01")
-                cw_28.give_up("sq_bossbattle_reinf02")
+                cw_0.give_up("sq_bossbattle_fallen01", sq_bossbattle_fallen01, false)
+                cw_1.give_up("sq_bossbattle_fallen02", sq_bossbattle_fallen02, false)
+                cw_2.give_up("sq_bossbattle_fallen03", sq_bossbattle_fallen03, false)
+                cw_3.give_up("sq_bossbattle_fallen04", sq_bossbattle_fallen04, false)
+                cw_4.give_up("sq_bossbattle_sweeper01", sq_bossbattle_sweeper01, false)
+                cw_5.give_up("sq_bossbattle_anticheese01", sq_bossbattle_anticheese01, false)
+                cw_6.give_up("sq_bossbattle_anticheese02", sq_bossbattle_anticheese02, false)
+                cw_8.give_up("sq_bossbattle_dropsquad01", sq_bossbattle_dropsquad01, false)
+                cw_9.give_up("sq_bossbattle_dropsquad02", sq_bossbattle_dropsquad02, false)
+                cw_10.give_up("sq_arc_cannon", sq_arc_cannon, true)
+                cw_11.give_up("sq_solar_cannon", sq_solar_cannon, true)
+                cw_12.give_up("sq_void_cannon", sq_void_cannon, true)
+                cw_13.give_up("sq_arc_cannon_1", sq_arc_cannon_1, true)
+                cw_14.give_up("sq_solar_cannon_1", sq_solar_cannon_1, true)
+                cw_15.give_up("sq_void_cannon_1", sq_void_cannon_1, true)
+                cw_16.give_up("sq_bossbattle_cannon_support_a1", sq_bossbattle_cannon_support_a1, true)
+                cw_17.give_up("sq_bossbattle_cannon_support_a2", sq_bossbattle_cannon_support_a2, true)
+                cw_18.give_up("sq_bossbattle_cannon_support_s1", sq_bossbattle_cannon_support_s1, true)
+                cw_19.give_up("sq_bossbattle_cannon_support_s2", sq_bossbattle_cannon_support_s2, true)
+                cw_20.give_up("sq_bossbattle_cannon_support_v1", sq_bossbattle_cannon_support_v1, true)
+                cw_21.give_up("sq_bossbattle_cannon_support_v2", sq_bossbattle_cannon_support_v2, true)
+                cw_23.give_up("sq_bossbattle_shanks01", sq_bossbattle_shanks01, true)
+                cw_24.give_up("sq_bossbattle_shanks02", sq_bossbattle_shanks02, true)
+                cw_25.give_up("sq_bossbattle_shanks03", sq_bossbattle_shanks03, true)
+                cw_26.give_up("sq_bossbattle_shanks04", sq_bossbattle_shanks04, true)
+                cw_27.give_up("sq_bossbattle_reinf01", sq_bossbattle_reinf01, false)
+                cw_28.give_up("sq_bossbattle_reinf02", sq_bossbattle_reinf02, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -346,7 +346,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -355,7 +355,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

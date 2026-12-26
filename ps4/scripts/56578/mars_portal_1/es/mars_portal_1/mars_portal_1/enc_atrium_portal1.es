@@ -227,7 +227,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -236,7 +236,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -279,26 +279,26 @@ script carry_clock():
                 print("mars_portal_1: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_10.pending() or cw_11.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_24.pending() or cw_25.pending():
             if idle_after([sq_office_cabal01, sq_office_cabal02, sq_office_cabal03, sq_office_cabal04, sq_gate01_cabal01b, sq_gate01_cabal02, sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02, sq_atriumlower_cabal02a, sq_atriumlower_cabal02b, sq_atriumupper_cabal01, sq_atriumupper_cabal02, sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b, sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02], []) > 0:
-                cw_0.give_up("sq_office_cabal01")
-                cw_1.give_up("sq_office_cabal02")
-                cw_2.give_up("sq_office_cabal03")
-                cw_3.give_up("sq_office_cabal04")
-                cw_5.give_up("sq_gate01_cabal01b")
-                cw_6.give_up("sq_gate01_cabal02")
-                cw_7.give_up("sq_gate01_cabal03a")
-                cw_10.give_up("sq_gate01_miniboss_helper01")
-                cw_11.give_up("sq_gate01_miniboss_helper02")
-                cw_14.give_up("sq_atriumlower_cabal02a")
-                cw_15.give_up("sq_atriumlower_cabal02b")
-                cw_16.give_up("sq_atriumupper_cabal01")
-                cw_17.give_up("sq_atriumupper_cabal02")
-                cw_18.give_up("sq_gate02_cabal01")
-                cw_19.give_up("sq_gate02_cabal02a")
-                cw_20.give_up("sq_gate02_cabal02b")
-                cw_21.give_up("sq_gate02_cabal03")
-                cw_22.give_up("sq_gate02_cabal04")
-                cw_24.give_up("sq_gate02_miniboss_helper01")
-                cw_25.give_up("sq_gate02_miniboss_helper02")
+                cw_0.give_up("sq_office_cabal01", sq_office_cabal01, false)
+                cw_1.give_up("sq_office_cabal02", sq_office_cabal02, false)
+                cw_2.give_up("sq_office_cabal03", sq_office_cabal03, false)
+                cw_3.give_up("sq_office_cabal04", sq_office_cabal04, false)
+                cw_5.give_up("sq_gate01_cabal01b", sq_gate01_cabal01b, false)
+                cw_6.give_up("sq_gate01_cabal02", sq_gate01_cabal02, false)
+                cw_7.give_up("sq_gate01_cabal03a", sq_gate01_cabal03a, false)
+                cw_10.give_up("sq_gate01_miniboss_helper01", sq_gate01_miniboss_helper01, false)
+                cw_11.give_up("sq_gate01_miniboss_helper02", sq_gate01_miniboss_helper02, false)
+                cw_14.give_up("sq_atriumlower_cabal02a", sq_atriumlower_cabal02a, false)
+                cw_15.give_up("sq_atriumlower_cabal02b", sq_atriumlower_cabal02b, false)
+                cw_16.give_up("sq_atriumupper_cabal01", sq_atriumupper_cabal01, false)
+                cw_17.give_up("sq_atriumupper_cabal02", sq_atriumupper_cabal02, false)
+                cw_18.give_up("sq_gate02_cabal01", sq_gate02_cabal01, false)
+                cw_19.give_up("sq_gate02_cabal02a", sq_gate02_cabal02a, false)
+                cw_20.give_up("sq_gate02_cabal02b", sq_gate02_cabal02b, false)
+                cw_21.give_up("sq_gate02_cabal03", sq_gate02_cabal03, false)
+                cw_22.give_up("sq_gate02_cabal04", sq_gate02_cabal04, false)
+                cw_24.give_up("sq_gate02_miniboss_helper01", sq_gate02_miniboss_helper01, false)
+                cw_25.give_up("sq_gate02_miniboss_helper02", sq_gate02_miniboss_helper02, false)
 
 def place_group(squads):
     for sq in squads:

@@ -230,30 +230,30 @@ script carry_clock():
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending():
             if idle_after([sq_stage1_minigunners, sq_stage1_minigunners_1, sq_stage1_minigunners_2, sq_stage1_minigunners_3, sq_stage1_minigunners_4, sq_stage1_minigunners_5, sq_stage2_exploders, sq_stage2_exploders_1, sq_stage2_exploders_2, sq_stage2_exploders_3, sq_stage2_exploders_4, sq_stage2_exploders_5, sq_stage3_snipers, sq_stage3_snipers_1, sq_stage3_snipers_2, sq_stage3_snipers_3, sq_stage3_snipers_4, sq_stage3_snipers_5, sq_intro_servitor_1, sq_intro_servitor_2, sq_fallen_variable, sq_fallen_variable_1, sq_fallen_variable_2, sq_fallen_variable_2a], []) > 0:
-                cw_0.give_up("sq_stage1_minigunners")
-                cw_1.give_up("sq_stage1_minigunners_1")
-                cw_2.give_up("sq_stage1_minigunners_2")
-                cw_3.give_up("sq_stage1_minigunners_3")
-                cw_4.give_up("sq_stage1_minigunners_4")
-                cw_5.give_up("sq_stage1_minigunners_5")
-                cw_8.give_up("sq_stage2_exploders")
-                cw_9.give_up("sq_stage2_exploders_1")
-                cw_10.give_up("sq_stage2_exploders_2")
-                cw_11.give_up("sq_stage2_exploders_3")
-                cw_12.give_up("sq_stage2_exploders_4")
-                cw_13.give_up("sq_stage2_exploders_5")
-                cw_16.give_up("sq_stage3_snipers")
-                cw_17.give_up("sq_stage3_snipers_1")
-                cw_18.give_up("sq_stage3_snipers_2")
-                cw_19.give_up("sq_stage3_snipers_3")
-                cw_20.give_up("sq_stage3_snipers_4")
-                cw_21.give_up("sq_stage3_snipers_5")
-                cw_22.give_up("sq_intro_servitor_1")
-                cw_23.give_up("sq_intro_servitor_2")
-                cw_24.give_up("sq_fallen_variable")
-                cw_25.give_up("sq_fallen_variable_1")
-                cw_26.give_up("sq_fallen_variable_2")
-                cw_27.give_up("sq_fallen_variable_2a")
+                cw_0.give_up("sq_stage1_minigunners", sq_stage1_minigunners, false)
+                cw_1.give_up("sq_stage1_minigunners_1", sq_stage1_minigunners_1, false)
+                cw_2.give_up("sq_stage1_minigunners_2", sq_stage1_minigunners_2, false)
+                cw_3.give_up("sq_stage1_minigunners_3", sq_stage1_minigunners_3, false)
+                cw_4.give_up("sq_stage1_minigunners_4", sq_stage1_minigunners_4, false)
+                cw_5.give_up("sq_stage1_minigunners_5", sq_stage1_minigunners_5, false)
+                cw_8.give_up("sq_stage2_exploders", sq_stage2_exploders, false)
+                cw_9.give_up("sq_stage2_exploders_1", sq_stage2_exploders_1, false)
+                cw_10.give_up("sq_stage2_exploders_2", sq_stage2_exploders_2, false)
+                cw_11.give_up("sq_stage2_exploders_3", sq_stage2_exploders_3, false)
+                cw_12.give_up("sq_stage2_exploders_4", sq_stage2_exploders_4, false)
+                cw_13.give_up("sq_stage2_exploders_5", sq_stage2_exploders_5, false)
+                cw_16.give_up("sq_stage3_snipers", sq_stage3_snipers, false)
+                cw_17.give_up("sq_stage3_snipers_1", sq_stage3_snipers_1, false)
+                cw_18.give_up("sq_stage3_snipers_2", sq_stage3_snipers_2, false)
+                cw_19.give_up("sq_stage3_snipers_3", sq_stage3_snipers_3, false)
+                cw_20.give_up("sq_stage3_snipers_4", sq_stage3_snipers_4, false)
+                cw_21.give_up("sq_stage3_snipers_5", sq_stage3_snipers_5, false)
+                cw_22.give_up("sq_intro_servitor_1", sq_intro_servitor_1, false)
+                cw_23.give_up("sq_intro_servitor_2", sq_intro_servitor_2, false)
+                cw_24.give_up("sq_fallen_variable", sq_fallen_variable, true)
+                cw_25.give_up("sq_fallen_variable_1", sq_fallen_variable_1, true)
+                cw_26.give_up("sq_fallen_variable_2", sq_fallen_variable_2, true)
+                cw_27.give_up("sq_fallen_variable_2a", sq_fallen_variable_2a, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -318,7 +318,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -327,7 +327,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

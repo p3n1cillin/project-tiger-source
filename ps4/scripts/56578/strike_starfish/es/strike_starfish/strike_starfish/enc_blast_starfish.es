@@ -161,21 +161,21 @@ script carry_clock():
                 print("strike_starfish: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_15.pending():
             if idle_after([sq_fallen_left01, sq_fallen_left02, sq_fallen_right01, sq_fallen_right02, sq_fallen_mid01, sq_fallen_mid02, sq_fallen_mid03, sq_fallen_mid04, sq_fallen_mid05, sq_fallen_rear01, sq_fallen_door01, sq_fallen_shanks01, sq_fallen_shanks02, sq_fallen_anticheese01, sq_dropship_tank, sq_tank], []) > 0:
-                cw_0.give_up("sq_fallen_left01")
-                cw_1.give_up("sq_fallen_left02")
-                cw_2.give_up("sq_fallen_right01")
-                cw_3.give_up("sq_fallen_right02")
-                cw_4.give_up("sq_fallen_mid01")
-                cw_5.give_up("sq_fallen_mid02")
-                cw_6.give_up("sq_fallen_mid03")
-                cw_7.give_up("sq_fallen_mid04")
-                cw_8.give_up("sq_fallen_mid05")
-                cw_9.give_up("sq_fallen_rear01")
-                cw_10.give_up("sq_fallen_door01")
-                cw_11.give_up("sq_fallen_shanks01")
-                cw_12.give_up("sq_fallen_shanks02")
-                cw_13.give_up("sq_fallen_anticheese01")
-                cw_15.give_up("sq_dropship_tank")
+                cw_0.give_up("sq_fallen_left01", sq_fallen_left01, false)
+                cw_1.give_up("sq_fallen_left02", sq_fallen_left02, false)
+                cw_2.give_up("sq_fallen_right01", sq_fallen_right01, false)
+                cw_3.give_up("sq_fallen_right02", sq_fallen_right02, false)
+                cw_4.give_up("sq_fallen_mid01", sq_fallen_mid01, false)
+                cw_5.give_up("sq_fallen_mid02", sq_fallen_mid02, false)
+                cw_6.give_up("sq_fallen_mid03", sq_fallen_mid03, false)
+                cw_7.give_up("sq_fallen_mid04", sq_fallen_mid04, false)
+                cw_8.give_up("sq_fallen_mid05", sq_fallen_mid05, false)
+                cw_9.give_up("sq_fallen_rear01", sq_fallen_rear01, false)
+                cw_10.give_up("sq_fallen_door01", sq_fallen_door01, false)
+                cw_11.give_up("sq_fallen_shanks01", sq_fallen_shanks01, false)
+                cw_12.give_up("sq_fallen_shanks02", sq_fallen_shanks02, false)
+                cw_13.give_up("sq_fallen_anticheese01", sq_fallen_anticheese01, false)
+                cw_15.give_up("sq_dropship_tank", sq_dropship_tank, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -224,7 +224,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -233,7 +233,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

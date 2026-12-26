@@ -160,21 +160,21 @@ script carry_clock():
                 print("mission_memory: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_8.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending():
             if idle_after([sq_snowpit, sq_busstop, sq_wallcliff, sq_carchannel, sq_cliffrock, sq_ramp, sq_pedestal, sq_lake, sq_reinforcements, sq_gangplank_jumpers, sq_the_originals, sq_ketch_sniper, sq_ketch_gang, sq_ketch_cargo_snipers, sq_ketch_melee], []) > 0:
-                cw_0.give_up("sq_snowpit")
-                cw_1.give_up("sq_busstop")
-                cw_2.give_up("sq_wallcliff")
-                cw_3.give_up("sq_carchannel")
-                cw_4.give_up("sq_cliffrock")
-                cw_5.give_up("sq_ramp")
-                cw_6.give_up("sq_pedestal")
-                cw_8.give_up("sq_lake")
-                cw_10.give_up("sq_reinforcements")
-                cw_11.give_up("sq_gangplank_jumpers")
-                cw_12.give_up("sq_the_originals")
-                cw_13.give_up("sq_ketch_sniper")
-                cw_14.give_up("sq_ketch_gang")
-                cw_15.give_up("sq_ketch_cargo_snipers")
-                cw_16.give_up("sq_ketch_melee")
+                cw_0.give_up("sq_snowpit", sq_snowpit, false)
+                cw_1.give_up("sq_busstop", sq_busstop, false)
+                cw_2.give_up("sq_wallcliff", sq_wallcliff, false)
+                cw_3.give_up("sq_carchannel", sq_carchannel, false)
+                cw_4.give_up("sq_cliffrock", sq_cliffrock, false)
+                cw_5.give_up("sq_ramp", sq_ramp, false)
+                cw_6.give_up("sq_pedestal", sq_pedestal, false)
+                cw_8.give_up("sq_lake", sq_lake, false)
+                cw_10.give_up("sq_reinforcements", sq_reinforcements, false)
+                cw_11.give_up("sq_gangplank_jumpers", sq_gangplank_jumpers, true)
+                cw_12.give_up("sq_the_originals", sq_the_originals, false)
+                cw_13.give_up("sq_ketch_sniper", sq_ketch_sniper, true)
+                cw_14.give_up("sq_ketch_gang", sq_ketch_gang, false)
+                cw_15.give_up("sq_ketch_cargo_snipers", sq_ketch_cargo_snipers, true)
+                cw_16.give_up("sq_ketch_melee", sq_ketch_melee, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -221,7 +221,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -230,7 +230,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

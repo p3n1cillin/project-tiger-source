@@ -126,7 +126,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -135,7 +135,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -167,16 +167,16 @@ script carry_clock():
                 print("mars_portal_1: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_10.pending():
             if idle_after([sq_foyer_psion01, sq_foyer_psion02, sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05, sq_gate03_cabal01, sq_gate03_cabal02, sq_gate03_psion03, sq_gate03_psion04, sq_gate03_miniboss, sq_gate03_miniboss_helpers], []) > 0:
-                cw_0.give_up("sq_foyer_psion01")
-                cw_1.give_up("sq_foyer_psion02")
-                cw_2.give_up("sq_foyer_cabal03")
-                cw_3.give_up("sq_foyer_cabal04")
-                cw_4.give_up("sq_foyer_cabal05")
-                cw_5.give_up("sq_gate03_cabal01")
-                cw_6.give_up("sq_gate03_cabal02")
-                cw_7.give_up("sq_gate03_psion03")
-                cw_8.give_up("sq_gate03_psion04")
-                cw_10.give_up("sq_gate03_miniboss_helpers")
+                cw_0.give_up("sq_foyer_psion01", sq_foyer_psion01, false)
+                cw_1.give_up("sq_foyer_psion02", sq_foyer_psion02, false)
+                cw_2.give_up("sq_foyer_cabal03", sq_foyer_cabal03, false)
+                cw_3.give_up("sq_foyer_cabal04", sq_foyer_cabal04, false)
+                cw_4.give_up("sq_foyer_cabal05", sq_foyer_cabal05, false)
+                cw_5.give_up("sq_gate03_cabal01", sq_gate03_cabal01, false)
+                cw_6.give_up("sq_gate03_cabal02", sq_gate03_cabal02, false)
+                cw_7.give_up("sq_gate03_psion03", sq_gate03_psion03, false)
+                cw_8.give_up("sq_gate03_psion04", sq_gate03_psion04, false)
+                cw_10.give_up("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers, false)
 
 def place_group(squads):
     for sq in squads:

@@ -45,7 +45,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -54,7 +54,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -71,9 +71,9 @@ script carry_clock():
         cw_2.observe(secondary_squads[0], "quest_lithium_wave_b.secondary_squads[0]", false, "")
         if cw_0.pending() or cw_1.pending() or cw_2.pending():
             if idle_after([primary_squads[0], primary_squads[1], secondary_squads[0]], []) > 0:
-                cw_0.give_up("quest_lithium_wave_b.primary_squads[0]")
-                cw_1.give_up("quest_lithium_wave_b.primary_squads[1]")
-                cw_2.give_up("quest_lithium_wave_b.secondary_squads[0]")
+                cw_0.give_up("quest_lithium_wave_b.primary_squads[0]", primary_squads[0], false)
+                cw_1.give_up("quest_lithium_wave_b.primary_squads[1]", primary_squads[1], false)
+                cw_2.give_up("quest_lithium_wave_b.secondary_squads[0]", secondary_squads[0], false)
 
 def dead():
     ok = true

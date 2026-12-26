@@ -119,7 +119,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -128,7 +128,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -158,14 +158,14 @@ script carry_clock():
                 print("venus_portal_1: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_8.pending():
             if idle_after([sq_strike01_4, sq_strike02_4, sq_strike03_4, sq_strike01_6, sq_strike02_6, sq_strike03_6, sq_strike01_8, sq_strike03_8, sq_boss], []) > 0:
-                cw_0.give_up("sq_strike01_4")
-                cw_1.give_up("sq_strike02_4")
-                cw_2.give_up("sq_strike03_4")
-                cw_3.give_up("sq_strike01_6")
-                cw_4.give_up("sq_strike02_6")
-                cw_5.give_up("sq_strike03_6")
-                cw_6.give_up("sq_strike01_8")
-                cw_8.give_up("sq_strike03_8")
+                cw_0.give_up("sq_strike01_4", sq_strike01_4, false)
+                cw_1.give_up("sq_strike02_4", sq_strike02_4, false)
+                cw_2.give_up("sq_strike03_4", sq_strike03_4, false)
+                cw_3.give_up("sq_strike01_6", sq_strike01_6, false)
+                cw_4.give_up("sq_strike02_6", sq_strike02_6, false)
+                cw_5.give_up("sq_strike03_6", sq_strike03_6, false)
+                cw_6.give_up("sq_strike01_8", sq_strike01_8, false)
+                cw_8.give_up("sq_strike03_8", sq_strike03_8, false)
 
 def place_all(squads):
     for sq in squads:

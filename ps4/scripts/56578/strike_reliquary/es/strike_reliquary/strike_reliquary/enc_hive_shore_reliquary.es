@@ -200,27 +200,27 @@ script carry_clock():
                 print("strike_reliquary: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending():
             if idle_after([sq_warsat_wave1, sq_warsat_wave1_anchor, sq_warsat_wave1_1, sq_warsat_wave1_anchor_1, sq_warsat_wave1_2, sq_warsat_wave1_anchor_2, sq_warsat_wave2, sq_warsat_wave2_anchor, sq_warsat_wave2_1, sq_warsat_wave2_anchor_1, sq_warsat_wave2_2, sq_warsat_wave2_anchor_2, sq_warsat_cutter, sq_warsat_cutter_1, sq_warsat_wave3, sq_warsat_wave3_anchor, sq_warsat_wave3_1, sq_warsat_wave3_anchor_1, sq_warsat_wave3_anchor_1_named, sq_warsat_wave3_2, sq_warsat_wave3_anchor_2], []) > 0:
-                cw_0.give_up("sq_warsat_wave1")
-                cw_1.give_up("sq_warsat_wave1_anchor")
-                cw_2.give_up("sq_warsat_wave1_1")
-                cw_3.give_up("sq_warsat_wave1_anchor_1")
-                cw_4.give_up("sq_warsat_wave1_2")
-                cw_5.give_up("sq_warsat_wave1_anchor_2")
-                cw_6.give_up("sq_warsat_wave2")
-                cw_7.give_up("sq_warsat_wave2_anchor")
-                cw_8.give_up("sq_warsat_wave2_1")
-                cw_9.give_up("sq_warsat_wave2_anchor_1")
-                cw_10.give_up("sq_warsat_wave2_2")
-                cw_11.give_up("sq_warsat_wave2_anchor_2")
-                cw_12.give_up("sq_warsat_cutter")
-                cw_13.give_up("sq_warsat_cutter_1")
-                cw_14.give_up("sq_warsat_wave3")
-                cw_15.give_up("sq_warsat_wave3_anchor")
-                cw_16.give_up("sq_warsat_wave3_1")
-                cw_17.give_up("sq_warsat_wave3_anchor_1")
-                cw_18.give_up("sq_warsat_wave3_anchor_1_named")
-                cw_19.give_up("sq_warsat_wave3_2")
-                cw_20.give_up("sq_warsat_wave3_anchor_2")
+                cw_0.give_up("sq_warsat_wave1", sq_warsat_wave1, false)
+                cw_1.give_up("sq_warsat_wave1_anchor", sq_warsat_wave1_anchor, false)
+                cw_2.give_up("sq_warsat_wave1_1", sq_warsat_wave1_1, false)
+                cw_3.give_up("sq_warsat_wave1_anchor_1", sq_warsat_wave1_anchor_1, false)
+                cw_4.give_up("sq_warsat_wave1_2", sq_warsat_wave1_2, false)
+                cw_5.give_up("sq_warsat_wave1_anchor_2", sq_warsat_wave1_anchor_2, false)
+                cw_6.give_up("sq_warsat_wave2", sq_warsat_wave2, false)
+                cw_7.give_up("sq_warsat_wave2_anchor", sq_warsat_wave2_anchor, false)
+                cw_8.give_up("sq_warsat_wave2_1", sq_warsat_wave2_1, false)
+                cw_9.give_up("sq_warsat_wave2_anchor_1", sq_warsat_wave2_anchor_1, false)
+                cw_10.give_up("sq_warsat_wave2_2", sq_warsat_wave2_2, false)
+                cw_11.give_up("sq_warsat_wave2_anchor_2", sq_warsat_wave2_anchor_2, false)
+                cw_12.give_up("sq_warsat_cutter", sq_warsat_cutter, false)
+                cw_13.give_up("sq_warsat_cutter_1", sq_warsat_cutter_1, false)
+                cw_14.give_up("sq_warsat_wave3", sq_warsat_wave3, false)
+                cw_15.give_up("sq_warsat_wave3_anchor", sq_warsat_wave3_anchor, false)
+                cw_16.give_up("sq_warsat_wave3_1", sq_warsat_wave3_1, false)
+                cw_17.give_up("sq_warsat_wave3_anchor_1", sq_warsat_wave3_anchor_1, false)
+                cw_18.give_up("sq_warsat_wave3_anchor_1_named", sq_warsat_wave3_anchor_1_named, false)
+                cw_19.give_up("sq_warsat_wave3_2", sq_warsat_wave3_2, false)
+                cw_20.give_up("sq_warsat_wave3_anchor_2", sq_warsat_wave3_anchor_2, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -279,7 +279,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -288,7 +288,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

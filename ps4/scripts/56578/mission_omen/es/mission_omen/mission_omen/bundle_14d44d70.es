@@ -106,10 +106,10 @@ script carry_clock():
                 print("mission_omen: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
             if idle_after([_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top, _sq_hive_range_vs_rocksteady_c, _sq_echo], []) > 0:
-                cw_0.give_up("_sq_hive_portal_thrall_bot")
-                cw_1.give_up("_sq_hive_portal_thrall_mid")
-                cw_2.give_up("_sq_hive_portal_thrall_top")
-                cw_3.give_up("_sq_hive_range_vs_rocksteady_c")
+                cw_0.give_up("_sq_hive_portal_thrall_bot", _sq_hive_portal_thrall_bot, false)
+                cw_1.give_up("_sq_hive_portal_thrall_mid", _sq_hive_portal_thrall_mid, false)
+                cw_2.give_up("_sq_hive_portal_thrall_top", _sq_hive_portal_thrall_top, false)
+                cw_3.give_up("_sq_hive_range_vs_rocksteady_c", _sq_hive_range_vs_rocksteady_c, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -136,7 +136,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -145,7 +145,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

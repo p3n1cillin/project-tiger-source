@@ -315,42 +315,42 @@ script carry_clock():
                 print("quest_radium: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending():
             if idle_after([sq_minions_a0, sq_minions_a1, sq_minions_a2, sq_minions_a3, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a7, sq_minions_a8, sq_minions_b0, sq_minions_b1, sq_minions_b2, sq_minions_b3, sq_minions_b4, sq_minions_b5, sq_minions_b6, sq_minions_b7, sq_minions_c0, sq_minions_c1, sq_minions_c2, sq_minions_c3, sq_minions_c4, sq_minions_c10, sq_minions_c11, sq_minions_c12, sq_minions_c13, sq_minions_c14, sq_minions_d0, sq_minions_d1, sq_minions_d2, sq_minions_d3, sq_minions_d4, sq_minions_d5, sq_minions_d6, sq_minions_d7, sq_minions_e0], []) > 0:
-                cw_0.give_up("sq_minions_a0")
-                cw_1.give_up("sq_minions_a1")
-                cw_2.give_up("sq_minions_a2")
-                cw_3.give_up("sq_minions_a3")
-                cw_4.give_up("sq_minions_a4")
-                cw_5.give_up("sq_minions_a5")
-                cw_6.give_up("sq_minions_a6")
-                cw_7.give_up("sq_minions_a7")
-                cw_8.give_up("sq_minions_a8")
-                cw_9.give_up("sq_minions_b0")
-                cw_10.give_up("sq_minions_b1")
-                cw_11.give_up("sq_minions_b2")
-                cw_12.give_up("sq_minions_b3")
-                cw_13.give_up("sq_minions_b4")
-                cw_14.give_up("sq_minions_b5")
-                cw_15.give_up("sq_minions_b6")
-                cw_16.give_up("sq_minions_b7")
-                cw_17.give_up("sq_minions_c0")
-                cw_18.give_up("sq_minions_c1")
-                cw_19.give_up("sq_minions_c2")
-                cw_20.give_up("sq_minions_c3")
-                cw_21.give_up("sq_minions_c4")
-                cw_22.give_up("sq_minions_c10")
-                cw_23.give_up("sq_minions_c11")
-                cw_24.give_up("sq_minions_c12")
-                cw_25.give_up("sq_minions_c13")
-                cw_26.give_up("sq_minions_c14")
-                cw_27.give_up("sq_minions_d0")
-                cw_28.give_up("sq_minions_d1")
-                cw_29.give_up("sq_minions_d2")
-                cw_30.give_up("sq_minions_d3")
-                cw_31.give_up("sq_minions_d4")
-                cw_32.give_up("sq_minions_d5")
-                cw_33.give_up("sq_minions_d6")
-                cw_34.give_up("sq_minions_d7")
-                cw_35.give_up("sq_minions_e0")
+                cw_0.give_up("sq_minions_a0", sq_minions_a0, false)
+                cw_1.give_up("sq_minions_a1", sq_minions_a1, false)
+                cw_2.give_up("sq_minions_a2", sq_minions_a2, false)
+                cw_3.give_up("sq_minions_a3", sq_minions_a3, false)
+                cw_4.give_up("sq_minions_a4", sq_minions_a4, false)
+                cw_5.give_up("sq_minions_a5", sq_minions_a5, false)
+                cw_6.give_up("sq_minions_a6", sq_minions_a6, false)
+                cw_7.give_up("sq_minions_a7", sq_minions_a7, false)
+                cw_8.give_up("sq_minions_a8", sq_minions_a8, false)
+                cw_9.give_up("sq_minions_b0", sq_minions_b0, false)
+                cw_10.give_up("sq_minions_b1", sq_minions_b1, false)
+                cw_11.give_up("sq_minions_b2", sq_minions_b2, false)
+                cw_12.give_up("sq_minions_b3", sq_minions_b3, false)
+                cw_13.give_up("sq_minions_b4", sq_minions_b4, false)
+                cw_14.give_up("sq_minions_b5", sq_minions_b5, false)
+                cw_15.give_up("sq_minions_b6", sq_minions_b6, false)
+                cw_16.give_up("sq_minions_b7", sq_minions_b7, false)
+                cw_17.give_up("sq_minions_c0", sq_minions_c0, false)
+                cw_18.give_up("sq_minions_c1", sq_minions_c1, false)
+                cw_19.give_up("sq_minions_c2", sq_minions_c2, false)
+                cw_20.give_up("sq_minions_c3", sq_minions_c3, false)
+                cw_21.give_up("sq_minions_c4", sq_minions_c4, false)
+                cw_22.give_up("sq_minions_c10", sq_minions_c10, false)
+                cw_23.give_up("sq_minions_c11", sq_minions_c11, false)
+                cw_24.give_up("sq_minions_c12", sq_minions_c12, false)
+                cw_25.give_up("sq_minions_c13", sq_minions_c13, false)
+                cw_26.give_up("sq_minions_c14", sq_minions_c14, false)
+                cw_27.give_up("sq_minions_d0", sq_minions_d0, true)
+                cw_28.give_up("sq_minions_d1", sq_minions_d1, true)
+                cw_29.give_up("sq_minions_d2", sq_minions_d2, true)
+                cw_30.give_up("sq_minions_d3", sq_minions_d3, true)
+                cw_31.give_up("sq_minions_d4", sq_minions_d4, true)
+                cw_32.give_up("sq_minions_d5", sq_minions_d5, true)
+                cw_33.give_up("sq_minions_d6", sq_minions_d6, true)
+                cw_34.give_up("sq_minions_d7", sq_minions_d7, true)
+                cw_35.give_up("sq_minions_e0", sq_minions_e0, true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -439,7 +439,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -448,7 +448,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

@@ -100,7 +100,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -109,7 +109,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -131,7 +131,7 @@ script carry_clock():
                 print("moon_raid_1: no squad report from the game yet in this world: waits hold")
         if cw_0.pending():
             if idle_after([sq_thrall_bridge], []) > 0:
-                cw_0.give_up("sq_thrall_bridge")
+                cw_0.give_up("sq_thrall_bridge", sq_thrall_bridge, false)
 
 def group_dead(squads):
     ok = true

@@ -86,11 +86,11 @@ script carry_clock():
                 print("mission_traitor: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([sq_fallen_reinf_left, sq_fallen_reinf_right, sq_fallen_sniper, sq_major_captain, sq_major_vandal_blade], []) > 0:
-                cw_0.give_up("sq_fallen_reinf_left")
-                cw_1.give_up("sq_fallen_reinf_right")
-                cw_2.give_up("sq_fallen_sniper")
-                cw_3.give_up("sq_major_captain")
-                cw_4.give_up("sq_major_vandal_blade")
+                cw_0.give_up("sq_fallen_reinf_left", sq_fallen_reinf_left, false)
+                cw_1.give_up("sq_fallen_reinf_right", sq_fallen_reinf_right, false)
+                cw_2.give_up("sq_fallen_sniper", sq_fallen_sniper, false)
+                cw_3.give_up("sq_major_captain", sq_major_captain, false)
+                cw_4.give_up("sq_major_vandal_blade", sq_major_vandal_blade, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -117,7 +117,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -126,7 +126,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

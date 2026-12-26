@@ -122,18 +122,18 @@ script carry_clock():
                 print("quest_paper: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending():
             if idle_after([_sq_enc_1_hydra, _sq_enc_1_goblins_left, _sq_enc_1_goblins_right, _sq_enc_1_hobgoblins_left, _sq_enc_1_goblins_rear, _sq_enc_1_minotaur_rear, _sq_enc_2_hobgoblins_front_train, _sq_enc_2_goblins_front, _sq_enc_2_goblins_mid, _sq_enc_2_goblin_fodder[0], _sq_enc_2_goblin_fodder[1], _sq_enc_2_goblin_fodder[2]], []) > 0:
-                cw_0.give_up("_sq_enc_1_hydra")
-                cw_1.give_up("_sq_enc_1_goblins_left")
-                cw_2.give_up("_sq_enc_1_goblins_right")
-                cw_3.give_up("_sq_enc_1_hobgoblins_left")
-                cw_4.give_up("_sq_enc_1_goblins_rear")
-                cw_5.give_up("_sq_enc_1_minotaur_rear")
-                cw_6.give_up("_sq_enc_2_hobgoblins_front_train")
-                cw_7.give_up("_sq_enc_2_goblins_front")
-                cw_8.give_up("_sq_enc_2_goblins_mid")
-                cw_9.give_up("_sq_enc_2_goblin_fodder[0]")
-                cw_10.give_up("_sq_enc_2_goblin_fodder[1]")
-                cw_11.give_up("_sq_enc_2_goblin_fodder[2]")
+                cw_0.give_up("_sq_enc_1_hydra", _sq_enc_1_hydra, false)
+                cw_1.give_up("_sq_enc_1_goblins_left", _sq_enc_1_goblins_left, true)
+                cw_2.give_up("_sq_enc_1_goblins_right", _sq_enc_1_goblins_right, true)
+                cw_3.give_up("_sq_enc_1_hobgoblins_left", _sq_enc_1_hobgoblins_left, true)
+                cw_4.give_up("_sq_enc_1_goblins_rear", _sq_enc_1_goblins_rear, true)
+                cw_5.give_up("_sq_enc_1_minotaur_rear", _sq_enc_1_minotaur_rear, false)
+                cw_6.give_up("_sq_enc_2_hobgoblins_front_train", _sq_enc_2_hobgoblins_front_train, true)
+                cw_7.give_up("_sq_enc_2_goblins_front", _sq_enc_2_goblins_front, true)
+                cw_8.give_up("_sq_enc_2_goblins_mid", _sq_enc_2_goblins_mid, true)
+                cw_9.give_up("_sq_enc_2_goblin_fodder[0]", _sq_enc_2_goblin_fodder[0], true)
+                cw_10.give_up("_sq_enc_2_goblin_fodder[1]", _sq_enc_2_goblin_fodder[1], true)
+                cw_11.give_up("_sq_enc_2_goblin_fodder[2]", _sq_enc_2_goblin_fodder[2], true)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -174,7 +174,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -183,7 +183,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

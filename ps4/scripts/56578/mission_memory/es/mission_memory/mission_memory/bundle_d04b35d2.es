@@ -210,26 +210,26 @@ script carry_clock():
                 print("mission_memory: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_22.pending() or cw_23.pending():
             if idle_after([sq_captain_boss_fake, sq_servitors, sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2, sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_servitor_catwalk, sq_servitor_final, sq_captain_boss], []) > 0:
-                cw_0.give_up("sq_captain_boss_fake")
-                cw_1.give_up("sq_servitors")
-                cw_2.give_up("sq_sniper_near1")
-                cw_3.give_up("sq_sniper_near2")
-                cw_4.give_up("sq_sniper_far1")
-                cw_5.give_up("sq_sniper_far2")
-                cw_6.give_up("sq_fodder_near1")
-                cw_7.give_up("sq_fodder_near2")
-                cw_8.give_up("sq_fodder_far1")
-                cw_9.give_up("sq_fodder_far2")
-                cw_10.give_up("sq_bouncer_near")
-                cw_11.give_up("sq_bouncer_far")
-                cw_12.give_up("sq_pipe_hoppers")
-                cw_15.give_up("sq_fodder_near3")
-                cw_16.give_up("sq_fodder_far3")
-                cw_17.give_up("sq_fodder_far4")
-                cw_18.give_up("sq_fodder_far5")
-                cw_19.give_up("sq_pipe_shanks")
-                cw_22.give_up("sq_servitor_catwalk")
-                cw_23.give_up("sq_servitor_final")
+                cw_0.give_up("sq_captain_boss_fake", sq_captain_boss_fake, false)
+                cw_1.give_up("sq_servitors", sq_servitors, false)
+                cw_2.give_up("sq_sniper_near1", sq_sniper_near1, false)
+                cw_3.give_up("sq_sniper_near2", sq_sniper_near2, false)
+                cw_4.give_up("sq_sniper_far1", sq_sniper_far1, false)
+                cw_5.give_up("sq_sniper_far2", sq_sniper_far2, false)
+                cw_6.give_up("sq_fodder_near1", sq_fodder_near1, false)
+                cw_7.give_up("sq_fodder_near2", sq_fodder_near2, false)
+                cw_8.give_up("sq_fodder_far1", sq_fodder_far1, false)
+                cw_9.give_up("sq_fodder_far2", sq_fodder_far2, false)
+                cw_10.give_up("sq_bouncer_near", sq_bouncer_near, false)
+                cw_11.give_up("sq_bouncer_far", sq_bouncer_far, false)
+                cw_12.give_up("sq_pipe_hoppers", sq_pipe_hoppers, false)
+                cw_15.give_up("sq_fodder_near3", sq_fodder_near3, false)
+                cw_16.give_up("sq_fodder_far3", sq_fodder_far3, false)
+                cw_17.give_up("sq_fodder_far4", sq_fodder_far4, false)
+                cw_18.give_up("sq_fodder_far5", sq_fodder_far5, false)
+                cw_19.give_up("sq_pipe_shanks", sq_pipe_shanks, false)
+                cw_22.give_up("sq_servitor_catwalk", sq_servitor_catwalk, false)
+                cw_23.give_up("sq_servitor_final", sq_servitor_final, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -288,7 +288,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -297,7 +297,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

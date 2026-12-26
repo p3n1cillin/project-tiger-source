@@ -170,22 +170,22 @@ script carry_clock():
                 print("strike_oyster: no squad report from the game yet in this world: waits hold")
         if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending():
             if idle_after([sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02, sq_gateway_hive_melee, sq_court_hive01, sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard, sq_tube_fallen01, sq_tube_hive01, sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen01, sq_tube_obj_fallen02], []) > 0:
-                cw_1.give_up("sq_gateway_turret")
-                cw_2.give_up("sq_gateway_ranged01")
-                cw_3.give_up("sq_gateway_thrall01")
-                cw_4.give_up("sq_gateway_thrall02")
-                cw_5.give_up("sq_gateway_hive_melee")
-                cw_6.give_up("sq_court_hive01")
-                cw_7.give_up("sq_pod_boomer_acolytes")
-                cw_8.give_up("sq_pod_knights")
-                cw_9.give_up("sq_pod_wizard")
-                cw_10.give_up("sq_tube_fallen01")
-                cw_11.give_up("sq_tube_hive01")
-                cw_12.give_up("sq_tube_obj_hive01")
-                cw_13.give_up("sq_tube_obj_hive02")
-                cw_14.give_up("sq_tube_obj_hive03")
-                cw_15.give_up("sq_tube_obj_fallen01")
-                cw_16.give_up("sq_tube_obj_fallen02")
+                cw_1.give_up("sq_gateway_turret", sq_gateway_turret, false)
+                cw_2.give_up("sq_gateway_ranged01", sq_gateway_ranged01, false)
+                cw_3.give_up("sq_gateway_thrall01", sq_gateway_thrall01, false)
+                cw_4.give_up("sq_gateway_thrall02", sq_gateway_thrall02, false)
+                cw_5.give_up("sq_gateway_hive_melee", sq_gateway_hive_melee, false)
+                cw_6.give_up("sq_court_hive01", sq_court_hive01, false)
+                cw_7.give_up("sq_pod_boomer_acolytes", sq_pod_boomer_acolytes, false)
+                cw_8.give_up("sq_pod_knights", sq_pod_knights, false)
+                cw_9.give_up("sq_pod_wizard", sq_pod_wizard, false)
+                cw_10.give_up("sq_tube_fallen01", sq_tube_fallen01, false)
+                cw_11.give_up("sq_tube_hive01", sq_tube_hive01, false)
+                cw_12.give_up("sq_tube_obj_hive01", sq_tube_obj_hive01, false)
+                cw_13.give_up("sq_tube_obj_hive02", sq_tube_obj_hive02, false)
+                cw_14.give_up("sq_tube_obj_hive03", sq_tube_obj_hive03, false)
+                cw_15.give_up("sq_tube_obj_fallen01", sq_tube_obj_fallen01, false)
+                cw_16.give_up("sq_tube_obj_fallen02", sq_tube_obj_fallen02, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -234,7 +234,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -243,7 +243,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

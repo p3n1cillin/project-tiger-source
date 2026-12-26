@@ -181,7 +181,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -190,7 +190,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -228,23 +228,23 @@ script carry_clock():
                 print("mars_portal_2: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending():
             if idle_after([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2, sq_repair_ultra_support1, sq_repair_reinforce_support1, sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a, sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a, sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo, sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3], []) > 0:
-                cw_0.give_up("sq_repair_resident_anchor1")
-                cw_1.give_up("sq_repair_resident_support1")
-                cw_2.give_up("sq_repair_resident_support2")
-                cw_3.give_up("sq_repair_ultra_support1")
-                cw_5.give_up("sq_repair_reinforce_support1")
-                cw_6.give_up("sq_repair_ultra_reinf_anchor1")
-                cw_7.give_up("sq_repair_ultra_reinf_support1")
-                cw_8.give_up("sq_repair_ultra_reinf_support1a")
-                cw_9.give_up("sq_repair_ultra_reinf_support2")
-                cw_10.give_up("sq_repair_ultra_reinf_support2a")
-                cw_11.give_up("sq_repair_ultra_reinf_support3")
-                cw_12.give_up("sq_repair_ultra_reinf_support3a")
-                cw_13.give_up("sq_repair_ultra_reinf_ammo")
-                cw_14.give_up("sq_staging_anchor1")
-                cw_15.give_up("sq_staging_support1")
-                cw_16.give_up("sq_staging_support2")
-                cw_17.give_up("sq_staging_support3")
+                cw_0.give_up("sq_repair_resident_anchor1", sq_repair_resident_anchor1, false)
+                cw_1.give_up("sq_repair_resident_support1", sq_repair_resident_support1, false)
+                cw_2.give_up("sq_repair_resident_support2", sq_repair_resident_support2, false)
+                cw_3.give_up("sq_repair_ultra_support1", sq_repair_ultra_support1, false)
+                cw_5.give_up("sq_repair_reinforce_support1", sq_repair_reinforce_support1, false)
+                cw_6.give_up("sq_repair_ultra_reinf_anchor1", sq_repair_ultra_reinf_anchor1, false)
+                cw_7.give_up("sq_repair_ultra_reinf_support1", sq_repair_ultra_reinf_support1, false)
+                cw_8.give_up("sq_repair_ultra_reinf_support1a", sq_repair_ultra_reinf_support1a, false)
+                cw_9.give_up("sq_repair_ultra_reinf_support2", sq_repair_ultra_reinf_support2, false)
+                cw_10.give_up("sq_repair_ultra_reinf_support2a", sq_repair_ultra_reinf_support2a, false)
+                cw_11.give_up("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3, false)
+                cw_12.give_up("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a, false)
+                cw_13.give_up("sq_repair_ultra_reinf_ammo", sq_repair_ultra_reinf_ammo, false)
+                cw_14.give_up("sq_staging_anchor1", sq_staging_anchor1, false)
+                cw_15.give_up("sq_staging_support1", sq_staging_support1, false)
+                cw_16.give_up("sq_staging_support2", sq_staging_support2, false)
+                cw_17.give_up("sq_staging_support3", sq_staging_support3, false)
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):

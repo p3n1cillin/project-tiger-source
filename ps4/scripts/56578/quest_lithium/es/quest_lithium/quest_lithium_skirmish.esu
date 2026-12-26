@@ -55,7 +55,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -64,7 +64,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -82,10 +82,10 @@ script carry_clock():
         cw_3.observe(secondary_squads_b[0], "quest_lithium_skirmish.secondary_squads_b[0]", false, "")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
             if idle_after([primary_squads[0], secondary_squads[0], primary_squads_b[0], secondary_squads_b[0]], []) > 0:
-                cw_0.give_up("quest_lithium_skirmish.primary_squads[0]")
-                cw_1.give_up("quest_lithium_skirmish.secondary_squads[0]")
-                cw_2.give_up("quest_lithium_skirmish.primary_squads_b[0]")
-                cw_3.give_up("quest_lithium_skirmish.secondary_squads_b[0]")
+                cw_0.give_up("quest_lithium_skirmish.primary_squads[0]", primary_squads[0], false)
+                cw_1.give_up("quest_lithium_skirmish.secondary_squads[0]", secondary_squads[0], false)
+                cw_2.give_up("quest_lithium_skirmish.primary_squads_b[0]", primary_squads_b[0], false)
+                cw_3.give_up("quest_lithium_skirmish.secondary_squads_b[0]", secondary_squads_b[0], false)
 
 def dead():
     ok = true

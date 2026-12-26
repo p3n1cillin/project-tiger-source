@@ -346,7 +346,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -355,7 +355,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -411,41 +411,41 @@ script carry_clock():
                 print("mars_portal_3_com01: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_29.pending() or cw_30.pending() or cw_33.pending() or cw_34.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
             if idle_after([sq_entry_probe, sq_entry_anchor, sq_entry_upper, sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1, sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5, sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate, sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left, sq_hypo_taken_sniper, sq_boss_intro01, sq_boss_intro02, sq_named_knight, sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a, sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2, sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2, sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2, sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e], []) > 0:
-                cw_0.give_up("sq_entry_probe")
-                cw_1.give_up("sq_entry_anchor")
-                cw_2.give_up("sq_entry_upper")
-                cw_3.give_up("sq_bouncer360")
-                cw_4.give_up("sq_initial_sac")
-                cw_5.give_up("sq_sac_1")
-                cw_6.give_up("sq_sac_2")
-                cw_7.give_up("sq_ammo")
-                cw_8.give_up("sq_ammo_1")
-                cw_9.give_up("sq_vex_warped")
-                cw_10.give_up("sq_vex_warped_1")
-                cw_11.give_up("sq_vex_warped_2")
-                cw_12.give_up("sq_vex_warped_3")
-                cw_13.give_up("sq_vex_warped_4")
-                cw_14.give_up("sq_vex_warped_5")
-                cw_15.give_up("sq_back_bouncer")
-                cw_16.give_up("sq_hypo_vex_intro")
-                cw_17.give_up("sq_hypo_vex_gate")
-                cw_18.give_up("sq_hypo_taken_mid")
-                cw_19.give_up("sq_hypo_taken_right")
-                cw_20.give_up("sq_hypo_taken_left")
-                cw_21.give_up("sq_hypo_taken_sniper")
-                cw_22.give_up("sq_boss_intro01")
-                cw_23.give_up("sq_boss_intro02")
-                cw_24.give_up("sq_named_knight")
-                cw_25.give_up("sq_polyp_hypo_vex_a")
-                cw_26.give_up("sq_polyp_hypo_taken_a")
-                cw_29.give_up("sq_polyp_hypo_vex_b_2")
-                cw_30.give_up("sq_polyp_hypo_taken_b_2")
-                cw_33.give_up("sq_polyp_hypo_vex_c_2")
-                cw_34.give_up("sq_polyp_hypo_taken_c_2")
-                cw_37.give_up("sq_polyp_hypo_vex_d_2")
-                cw_38.give_up("sq_polyp_hypo_taken_d_2")
-                cw_39.give_up("sq_polyp_hypo_vex_e")
-                cw_40.give_up("sq_polyp_hypo_taken_e")
+                cw_0.give_up("sq_entry_probe", sq_entry_probe, false)
+                cw_1.give_up("sq_entry_anchor", sq_entry_anchor, false)
+                cw_2.give_up("sq_entry_upper", sq_entry_upper, false)
+                cw_3.give_up("sq_bouncer360", sq_bouncer360, false)
+                cw_4.give_up("sq_initial_sac", sq_initial_sac, false)
+                cw_5.give_up("sq_sac_1", sq_sac_1, false)
+                cw_6.give_up("sq_sac_2", sq_sac_2, false)
+                cw_7.give_up("sq_ammo", sq_ammo, false)
+                cw_8.give_up("sq_ammo_1", sq_ammo_1, false)
+                cw_9.give_up("sq_vex_warped", sq_vex_warped, false)
+                cw_10.give_up("sq_vex_warped_1", sq_vex_warped_1, false)
+                cw_11.give_up("sq_vex_warped_2", sq_vex_warped_2, false)
+                cw_12.give_up("sq_vex_warped_3", sq_vex_warped_3, false)
+                cw_13.give_up("sq_vex_warped_4", sq_vex_warped_4, false)
+                cw_14.give_up("sq_vex_warped_5", sq_vex_warped_5, false)
+                cw_15.give_up("sq_back_bouncer", sq_back_bouncer, false)
+                cw_16.give_up("sq_hypo_vex_intro", sq_hypo_vex_intro, false)
+                cw_17.give_up("sq_hypo_vex_gate", sq_hypo_vex_gate, false)
+                cw_18.give_up("sq_hypo_taken_mid", sq_hypo_taken_mid, false)
+                cw_19.give_up("sq_hypo_taken_right", sq_hypo_taken_right, false)
+                cw_20.give_up("sq_hypo_taken_left", sq_hypo_taken_left, false)
+                cw_21.give_up("sq_hypo_taken_sniper", sq_hypo_taken_sniper, false)
+                cw_22.give_up("sq_boss_intro01", sq_boss_intro01, false)
+                cw_23.give_up("sq_boss_intro02", sq_boss_intro02, false)
+                cw_24.give_up("sq_named_knight", sq_named_knight, false)
+                cw_25.give_up("sq_polyp_hypo_vex_a", sq_polyp_hypo_vex_a, false)
+                cw_26.give_up("sq_polyp_hypo_taken_a", sq_polyp_hypo_taken_a, false)
+                cw_29.give_up("sq_polyp_hypo_vex_b_2", sq_polyp_hypo_vex_b_2, false)
+                cw_30.give_up("sq_polyp_hypo_taken_b_2", sq_polyp_hypo_taken_b_2, false)
+                cw_33.give_up("sq_polyp_hypo_vex_c_2", sq_polyp_hypo_vex_c_2, false)
+                cw_34.give_up("sq_polyp_hypo_taken_c_2", sq_polyp_hypo_taken_c_2, false)
+                cw_37.give_up("sq_polyp_hypo_vex_d_2", sq_polyp_hypo_vex_d_2, false)
+                cw_38.give_up("sq_polyp_hypo_taken_d_2", sq_polyp_hypo_taken_d_2, false)
+                cw_39.give_up("sq_polyp_hypo_vex_e", sq_polyp_hypo_vex_e, false)
+                cw_40.give_up("sq_polyp_hypo_taken_e", sq_polyp_hypo_taken_e, false)
 
 def place_group(squads):
     for sq in squads:

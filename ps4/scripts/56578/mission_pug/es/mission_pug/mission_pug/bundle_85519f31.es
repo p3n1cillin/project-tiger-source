@@ -201,19 +201,19 @@ script carry_clock():
                 print("mission_pug: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending():
             if idle_after([sq_worshippers_intro, sq_worshippers, sq_worshippers_reinforce, sq_sepiks, sq_boss_reinforce_1, sq_boss_reinforce_1b, sq_boss_reinforce_2, sq_boss_reinforce_2b, sq_boss_reinforce_3, sq_boss_reinforce_3b, sq_boss_reinforce_4, sq_boss_reinforce_4b, sq_worshippers_final, sq_sepiks_final], []) > 0:
-                cw_0.give_up("sq_worshippers_intro")
-                cw_6.give_up("sq_worshippers")
-                cw_7.give_up("sq_worshippers_reinforce")
-                cw_8.give_up("sq_sepiks")
-                cw_13.give_up("sq_boss_reinforce_1")
-                cw_14.give_up("sq_boss_reinforce_1b")
-                cw_15.give_up("sq_boss_reinforce_2")
-                cw_16.give_up("sq_boss_reinforce_2b")
-                cw_17.give_up("sq_boss_reinforce_3")
-                cw_18.give_up("sq_boss_reinforce_3b")
-                cw_19.give_up("sq_boss_reinforce_4")
-                cw_20.give_up("sq_boss_reinforce_4b")
-                cw_21.give_up("sq_worshippers_final")
+                cw_0.give_up("sq_worshippers_intro", sq_worshippers_intro, false)
+                cw_6.give_up("sq_worshippers", sq_worshippers, false)
+                cw_7.give_up("sq_worshippers_reinforce", sq_worshippers_reinforce, false)
+                cw_8.give_up("sq_sepiks", sq_sepiks, false)
+                cw_13.give_up("sq_boss_reinforce_1", sq_boss_reinforce_1, false)
+                cw_14.give_up("sq_boss_reinforce_1b", sq_boss_reinforce_1b, false)
+                cw_15.give_up("sq_boss_reinforce_2", sq_boss_reinforce_2, false)
+                cw_16.give_up("sq_boss_reinforce_2b", sq_boss_reinforce_2b, false)
+                cw_17.give_up("sq_boss_reinforce_3", sq_boss_reinforce_3, false)
+                cw_18.give_up("sq_boss_reinforce_3b", sq_boss_reinforce_3b, false)
+                cw_19.give_up("sq_boss_reinforce_4", sq_boss_reinforce_4, false)
+                cw_20.give_up("sq_boss_reinforce_4b", sq_boss_reinforce_4b, true)
+                cw_21.give_up("sq_worshippers_final", sq_worshippers_final, false)
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
@@ -258,7 +258,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -267,7 +267,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180

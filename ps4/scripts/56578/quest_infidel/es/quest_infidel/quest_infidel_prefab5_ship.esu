@@ -63,7 +63,7 @@ def idle_after(squads, groups):
             least = v
         if v >= 0 and v < 180:
             return 0
-        if v >= 0:
+        if v >= 0 and sq.was_reported_alive():
             left = left + sq.alive_count()
     for group in groups:
         for sq in group:
@@ -72,7 +72,7 @@ def idle_after(squads, groups):
                 least = v
             if v >= 0 and v < 180:
                 return 0
-            if v >= 0:
+            if v >= 0 and sq.was_reported_alive():
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
@@ -91,11 +91,11 @@ script carry_clock():
         cw_4.observe(_squad[4], "quest_infidel_prefab5_ship._squad[4]", last_fight, "in the last fight of this world, before its end")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([_squad[0], _squad[1], _squad[2], _squad[3], _squad[4]], []) > 0:
-                cw_0.give_up("quest_infidel_prefab5_ship._squad[0]")
-                cw_1.give_up("quest_infidel_prefab5_ship._squad[1]")
-                cw_2.give_up("quest_infidel_prefab5_ship._squad[2]")
-                cw_3.give_up("quest_infidel_prefab5_ship._squad[3]")
-                cw_4.give_up("quest_infidel_prefab5_ship._squad[4]")
+                cw_0.give_up("quest_infidel_prefab5_ship._squad[0]", _squad[0], false)
+                cw_1.give_up("quest_infidel_prefab5_ship._squad[1]", _squad[1], false)
+                cw_2.give_up("quest_infidel_prefab5_ship._squad[2]", _squad[2], last_fight)
+                cw_3.give_up("quest_infidel_prefab5_ship._squad[3]", _squad[3], false)
+                cw_4.give_up("quest_infidel_prefab5_ship._squad[4]", _squad[4], last_fight)
 
 def dead():
     ok = true
