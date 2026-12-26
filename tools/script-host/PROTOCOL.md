@@ -89,7 +89,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `actor_health` | `…, fraction` | udt 6 kind 2, B image `+0x3C`, on a change (the row settings) | `<squad_member>.get_health_fraction()` |
 | `actor_shield` | `…, fraction` | udt 6 kind 2, B image `+0x40`, on a change (the row settings) | `<squad_member>.get_shield_fraction()`: what is left, 0 to 1, of its second health: a shield's, or that of a boss' part which can be hurt by itself. 1 until something is reported |
 | `actor_events` | `…, counts[4], fired` | udt 6 kind 2, B image `+0x1C` and `+0x2C`, on a change (the row settings) | `<squad_member>.event_has_come(name)`: how often the unit has taken up each of the four events its row asks for, and a bit for each that has come since |
-| `actor_drop_ack` | `…, drop_id, in_progress` | udt 6 kind 2, B image `+0x30` and `+0x34` (`D1_AH_SCRIPTS_SQUAD_GENERATION`) | the drop a carrier took last, counted from 1 each time it is placed, and whether it is still at it: `is_dropping()`; with `D1_AH_SCRIPTS_CARRIERS` the end of a drop lets its squads go (`spawnMode` 3, then 2) |
+| `actor_drop_ack` | `…, drop_id, in_progress` | udt 6 kind 2, B image `+0x30` and `+0x34` (`D1_AH_SCRIPTS_SQUAD_GENERATION`, in a public area's run `D1_AH_SCRIPTS_CARRIERS`) | the drop a carrier took last, counted from 1 each time it is placed, and whether it is still at it: `is_dropping()`; with `D1_AH_SCRIPTS_CARRIERS` the end of a drop lets its squads go (`spawnMode` 3, then 2) |
 | `actor_standing` | `…, epoch, standing` | udt 6 (later) | |
 | `actor_command_script` | `…, cookie_running?, heartbeat?, pc_reached?` | udt 6 (later) | |
 | `actor_state` | `bundle, type_index, generation, cookie, pc, failed` | named member report, when enabled by the host | updates command progress only when generation and cookie match a command issued to the current actor, creation succeeded and the program counter is in range |
@@ -99,7 +99,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `capturable` | `…, sense` (`{locked, lockStamp, owner, progressTenths?, resetStamp}`) | udt 6 (later) | |
 | `faction` | `…, faction` | udt 6 (later) | |
 | `safe_zone` | `…, inside` | udt 6 (later) | |
-| `interaction` | `names[]` (hashes), `key?`, `at?` | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`) |
+| `interaction` | `names[]` (hashes), `key?`, `at?`, `class?` (the user's: 0 Titan, 1 Hunter, 2 Warlock) | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`) |
 | `loot` | `materials[]` (hashes) | gather incidents | |
 | `hard_wipe` | none | the membership hard-wipe handshake completed | the running phase resets (`resetCurrentPhase`) |
 | `sandbox` | `args[]` (the words after `sandbox` in a control line) | `D1_SANDBOX=1` (#1150): `phase N`, `place SQUAD [COUNT]`, `clear SQUAD\|all`, `trigger NAME`, `list` | the named step, through BullShcript's own phase jump and row actions; a bad word logs one `sandbox:` line and changes nothing (`scale` stays in the host) |

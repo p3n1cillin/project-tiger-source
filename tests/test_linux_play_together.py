@@ -228,7 +228,7 @@ class NativeRebuild(unittest.TestCase):
             home = Path(tmp)
             (home / "Makefile").write_text("")
             (home / "d1native").write_text("")
-            ns = {"D1N_HOME": home, "os": os, "time": time}
+            ns = {"D1N_HOME": home, "os": os, "time": time, "native_ready": lambda: False}
             exec(compile(ast.Module([fn], []), "native_built", "exec"), ns)
             os.utime(home / "Makefile", (time.time() + 5 * 3600,) * 2)   # unpacked five hours west of its maker
             os.utime(home / "d1native", (time.time() - 60,) * 2)

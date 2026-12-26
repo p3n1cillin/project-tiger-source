@@ -885,6 +885,12 @@ pub struct ActivityInstance {
     held_step: Option<usize>,
     /// Re-publish `replicate_membership` on the next poll (a teleport state changed).
     membership_dirty: bool,
+    /// The wipe's world restart the last membership carried.
+    restart_sent: Option<crate::script_bridge::WorldRestart>,
+    /// The client's last [`ReplicateMembership::CLIENT_TELEPORT_STATE`].
+    teleport_state: u8,
+    /// The client's answer to the last slice-set request ([`ReplicateMembership::MEMBER_REQUEST_TOKEN`]).
+    request_token: u8,
     /// ⭐ The membership update number at image `+0x00` (the client's `MEM-%d`). The client's
     /// slice-set transition manager (56578 `0x778D60`) re-reads the PAH-tabulated region record
     /// only when this differs from the last one it processed (`sstm+0x3B0`), so every changed
@@ -1222,6 +1228,9 @@ impl ActivityInstance {
             slice_load: None,
             held_step: None,
             membership_dirty: false,
+            restart_sent: None,
+            teleport_state: 0,
+            request_token: 0,
             membership_update: 1,
             group: None, // MP(H)
             sensor_sent: false,
@@ -1384,10 +1393,11 @@ impl ActivityInstance {
     }
 
     /// The players' kills are counted here: on a step-driven activity and on patrol, whose enemies no mission counts.
-    /// A scripted run has its own accounting.
+    /// A scripted mission has its own accounting; a scripted patrol has none ([`crate::script_bridge`]'s `enemy_kills`), its
+    /// enemies are the public areas' and are reported to them.
     fn counts_kills(&self) -> bool {
-        (self.mission_steps.contains_key(&self.activity_index) || self.activity_name.contains("patrol"))
-            && !self.script_bridge.as_ref().is_some_and(|b| b.scripted())
+        self.activity_name.contains("patrol")
+            || (self.mission_steps.contains_key(&self.activity_index) && !self.script_bridge.as_ref().is_some_and(|b| b.scripted()))
     }
 
     /// One chain supplies the score, any kill XP and the loot cache's grant, where [`Self::counts_kills`].
@@ -1413,6 +1423,8 @@ impl ActivityInstance {
             },
         };
         let crate::scoreboard_rows::MissionScore { kills, deaths, orbs_created } = crate::script_bridge::pve_counts(catalog, image, n);
+        // A fireteam bot's death is nobody's.
+        let deaths = if incident_victim(image).is_some_and(d1_mp::identity::is_bot_key) { 0 } else { deaths };
         let Some(id) = self.joined_identity() else { return };
         let Some(player) = crate::scoreboard_rows::native_identity(id) else { return };
         // The physics host can report kills made by another player. Deaths
@@ -1642,6 +1654,25 @@ impl ActivityInstance {
         if let ClientMessage::ClientAuthoritativeDataUpdate { struct_image } = msg {
             self.track_current_slice(struct_image);
             self.follow_slice_target(struct_image, now);
+            let busy = struct_image.get(ReplicateMembership::CLIENT_TELEPORT_STATE).copied().unwrap_or(0);
+            if busy != self.teleport_state {
+                tracing::info!("the client's teleport state: {} -> {busy}", self.teleport_state);
+                self.teleport_state = busy;
+                if let Some(r) = self.restart_sent.filter(|r| busy == 0 && r.request != 0) {
+                    if let Some(b) = self.script_bridge.as_mut() {
+                        b.restart_arrived(r.epoch);
+                    }
+                }
+            }
+            let token = struct_image.get(ReplicateMembership::MEMBER_REQUEST_TOKEN).copied().unwrap_or(0);
+            if token != self.request_token && self.restart_sent.is_some() {
+                tracing::info!("the client took up slice-set request {token}; its place in the membership says so");
+                self.request_token = token;
+                self.membership_dirty = true;
+                if let Some(link) = &self.group {
+                    link.answered_request(token);
+                }
+            }
             self.track_target_search(struct_image, now);
             self.track_public_session(struct_image);
             // ── stream G hook ── a public instance learns its region from this report.
@@ -2269,7 +2300,7 @@ impl ActivityInstance {
         // ⭐⭐ The field rung 33 gates on. See `GlobalActivityState::ACTIVITY_INDEX`.
         s.set_activity_index(self.activity_index);
         // a Private Match game type is also the playlist the client takes the mode from
-        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref());
+        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient(), own_rules());
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -2364,6 +2395,9 @@ impl ActivityInstance {
             );
         }
 
+        m.image[ReplicateMembership::MEMBERS + ReplicateMembership::MEMBER_PROPERTIES + ReplicateMembership::MEMBER_REQUEST_TOKEN] =
+            self.request_token;
+
         // MP(H): in a shared instance, every member's identity and properties, the occupancy masks
         // and the elected physics host replace the solo echo (crate::group).
         if let Some(link) = &self.group {
@@ -2385,6 +2419,11 @@ impl ActivityInstance {
         if let Some((state, index, _)) = self.slice_request {
             if let Err(e) = m.set_slice_request(state, index, self.area_spawn(index)) {
                 tracing::warn!("⚠ teleport request not written: {e}");
+            }
+        }
+        if let Some(r) = self.restart_sent {
+            if let Err(e) = m.set_world_restart(&r, self.slice_request.is_none()) {
+                tracing::warn!("⚠ world restart not written: {e}");
             }
         }
         match self.pah_region {
@@ -2498,7 +2537,7 @@ impl ActivityInstance {
                     .unwrap_or(self.activity_index);
                 let map = self.group.as_ref().and_then(|g| g.launched_map(host, mode)).filter(|m| *m != mode);
                 self.launched_mode = map
-                    .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref()))
+                    .filter(|m| self.world_table.contains_key(m) && playlist_named(mode, std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient()))
                     .map(|_| mode);
                 if let (Some(_), Some(map)) = (self.launched_mode, map) {
                     tracing::info!("⭐ private match: game type {mode} on map {map}");
@@ -2701,6 +2740,10 @@ impl ActivityInstance {
                     // ⭐⭐ Built by [`Self::build_membership`], which is ALSO what the `udt 17`
                     // refresh arm below calls. Do not apply a membership field here - the refresh
                     // rebuilds this object 0.37 s later and would zero it. See that function.
+                    self.restart_sent = self.script_bridge.as_ref().and_then(|b| b.world_restart());
+                    if self.restart_sent.is_none() {
+                        self.request_token = 0; // a new run counts its epochs from the first again
+                    }
                     if let Some(m) = self.build_membership(struct_image) {
                         self.published_membership = true;
                         out.push(AhPush::new(recipient, AhMessage::ReplicateMembership(m)));
@@ -3137,6 +3180,11 @@ impl ActivityInstance {
         if self.group.as_mut().is_some_and(|g| g.take_changed()) {
             self.membership_dirty = true;
         }
+        let restart = self.script_bridge.as_ref().and_then(|b| b.world_restart()).map(|r| r.next_after(self.restart_sent, self.request_token, self.teleport_state));
+        if restart != self.restart_sent {
+            self.restart_sent = restart;
+            self.membership_dirty = true;
+        }
         if !self.membership_dirty || !matches!(self.state, InstanceState::Live) {
             return None;
         }
@@ -3327,6 +3375,11 @@ impl ActivityInstance {
         if only_clients_for_others(path, self.conn_id) {
             return;
         }
+        // `fireteam-bots` names no connection, and whoever takes it says whose console plays the bots: one that has not joined
+        // an instance leaves it.
+        if self.group.as_ref().and_then(|g| g.host()).is_none() && holds_fresh_bots_line(path) {
+            return;
+        }
         if let Err(e) = std::fs::rename(path, &taken) {
             tracing::warn!("control: could not take {}: {e} (left in place; retried at the next poll)", path.display());
             return;
@@ -3402,6 +3455,15 @@ impl ActivityInstance {
                         b.sandbox(rest);
                     } else {
                         tracing::warn!("control: ignored {line:?}: no scripted mission is running on this instance");
+                    }
+                    continue;
+                }
+                // `fireteam-bots N`: N seats in all in the fireteam of the console that holds this instance's simulation; bots, which
+                // that console plays, fill what its people leave (`lab/crucible-bots/bodylab/together.py` writes it; 0 takes them out).
+                ["fireteam-bots", n] => {
+                    match (n.parse::<usize>().ok().filter(|n| *n < crate::group::MEMBER_CAPACITY), self.group.as_ref()) {
+                        (Some(n), Some(g)) => tracing::info!("⭐ control: bots fill the fireteam to {n}{}", if g.set_bots(n) { "" } else { " (no change)" }),
+                        _ => tracing::warn!("control: ignored line {line:?} (a number below 20, and D1_AH_SHARED_INSTANCES=1)"),
                     }
                     continue;
                 }
@@ -3559,6 +3621,7 @@ impl ActivityInstance {
             if let Some(p) = self.public.as_mut() {
                 p.player_rows_sensed(&update.player_rows, self.player_mirror);
                 p.ambient_sense(&update.counts, &update.squads);
+                p.ambient_row_states(&update.rows);
             }
             if let Some(c) = self.crucible.as_ref() {
                 c.player_rows_sensed(&update.player_rows);
@@ -4201,15 +4264,39 @@ impl ActivityInstance {
 /// it the scoreboard definition. With them 0 the client took activity 0's (the Tower's) mode, whose
 /// team list has no score (native run, 14 Dec). Which entry the live service named is open; 0 is
 /// the first. Unset, or the index not listed: the state is not touched.
-fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>) {
-    if playlist_named(index, knob) {
+///
+/// A patrol ([`PATROL_PLAYLISTS`]) counts as listed with `D1_AH_PUBLIC_AMBIENT=1`, for the same reason: the mode also carries
+/// the activity's options and the extras the client adds to a player by them (`0x7DDC60`), and those of activity 0 are the
+/// Tower's.
+///
+/// `own_rules` (`D1_AH_OWN_RULES=1`): any other activity names no playlist (`0xFFFF`, the client's own word for none, written at
+/// `0x78E09B`), so the client takes the activity's own mode (`0x3DD21A` reads the launched record's `+0xA4`): a raid's
+/// respawn rules and scoreboard instead of the Tower's.
+fn name_playlist(s: &mut GlobalActivityState, index: u16, knob: Option<&str>, ambient: bool, own_rules: bool) {
+    if playlist_named(index, knob, ambient) {
         s.set_playlist(index, 0);
+    } else if own_rules {
+        s.set_playlist(u16::MAX, 0);
     }
 }
 
-/// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`.
-fn playlist_named(index: u16, knob: Option<&str>) -> bool {
-    knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+/// `D1_AH_OWN_RULES=1`, see [`name_playlist`].
+pub fn own_rules() -> bool {
+    std::env::var("D1_AH_OWN_RULES").as_deref() == Ok("1")
+}
+
+/// Whether the `D1_AH_PLAYLIST_ACTIVITIES` list names `index`, or `ambient` is on and it is a patrol.
+fn playlist_named(index: u16, knob: Option<&str>, ambient: bool) -> bool {
+    ambient && PATROL_PLAYLISTS.contains(&index)
+        || knob.is_some_and(|v| v.split(',').filter_map(|t| t.trim().parse::<u16>().ok()).any(|i| i == index))
+}
+
+/// The patrol activities.
+pub const PATROL_PLAYLISTS: [u16; 9] = [9, 10, 11, 93, 94, 95, 96, 97, 424];
+
+/// `D1_AH_PUBLIC_AMBIENT=1`.
+pub fn public_ambient() -> bool {
+    std::env::var("D1_AH_PUBLIC_AMBIENT").is_ok_and(|v| v.trim() == "1")
 }
 
 /// How long a `sandbox` line waits for the instance that runs the mission.
@@ -4238,6 +4325,16 @@ fn only_clients_for_others(path: &std::path::Path, me: Option<u64>) -> bool {
         .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
     let other = |l: &str| split_clients(l.trim()).and_then(|(s, _)| s).is_some_and(|s| me.is_none() || s.parse::<u64>().ok() != me);
     fresh && std::fs::read_to_string(path).is_ok_and(|t| !t.trim().is_empty() && t.lines().all(|l| l.trim().is_empty() || other(l)))
+}
+
+/// `path` holds a `fireteam-bots` line written in the last [`CLIENTS_LINE_WAIT`] (an older one is taken, so that a host
+/// without shared instances cannot have its file blocked).
+fn holds_fresh_bots_line(path: &std::path::Path) -> bool {
+    let fresh = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().map_or(true, |age| age < CLIENTS_LINE_WAIT));
+    let bots = |l: &str| l.split_whitespace().next() == Some("fireteam-bots");
+    fresh && std::fs::read_to_string(path).is_ok_and(|t| t.lines().any(bots))
 }
 
 /// `path` holds nothing but `sandbox` lines written in the last [`SANDBOX_LINE_WAIT`].
@@ -4643,15 +4740,23 @@ mod tests {
         };
         for knob in [None, Some(""), Some("400,402"), Some("junk")] {
             let mut s = base();
-            name_playlist(&mut s, 401, knob);
+            name_playlist(&mut s, 401, knob, true, false);
             assert_eq!(s.blob, base().blob, "knob {knob:?}: byte-identical");
         }
         let mut s = base();
-        name_playlist(&mut s, 401, Some("400, 401"));
+        name_playlist(&mut s, 401, Some("400, 401"), false, true);
         let at = GlobalActivityState::ACTIVITY_INDEX + 2;
         let diff: Vec<usize> = s.blob.iter().zip(&base().blob).enumerate().filter(|(_, (a, b))| a != b).map(|(i, _)| i).collect();
         assert!(diff.iter().all(|i| (at..at + 6).contains(i)), "only +0x682..+0x688 change: {diff:?}");
         assert_eq!(u16::from_le_bytes([s.blob[at], s.blob[at + 1]]), 401);
+        // With its own rules an activity that is on no list names no playlist.
+        let mut s = base();
+        name_playlist(&mut s, 15, Some("400, 401"), false, true);
+        assert_eq!(s.blob[at..at + 6], [0xFF, 0xFF, 0, 0, 0, 0]);
+        // the patrols are listed only with D1_AH_PUBLIC_AMBIENT on
+        for index in PATROL_PLAYLISTS {
+            assert!(playlist_named(index, None, true) && !playlist_named(index, Some("400,401"), false), "{index}");
+        }
     }
 
     /// Tests that set the public-threshold knobs own the process environment one at a time.
@@ -5535,12 +5640,27 @@ mod tests {
         img[0x158..0x15C].copy_from_slice(&24u32.to_le_bytes());
         img[0x15C..0x160].copy_from_slice(&0x4415_15C2u32.to_le_bytes());
         img[0x1F8] = 3;
-        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img }, now);
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
         let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
             panic!("expected a membership")
         };
         assert_eq!(number(&m), 2, "the next update number");
         assert_eq!(m.pah_region_id(), 24);
+        // The client took up a request with a token of its own: before a wipe nothing answers it.
+        assert!(i.membership_due(now).is_none());
+        img[ReplicateMembership::MEMBER_REQUEST_TOKEN] = 1;
+        i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        assert!(i.membership_due(now).is_none());
+        // From a wipe on its list entry answers with it, once.
+        i.restart_sent = Some(crate::script_bridge::WorldRestart { epoch: 1, step: 0, tick: 0, area: None, request: 2 });
+        for _ in 0..2 {
+            i.on_client_message(&ClientMessage::ClientAuthoritativeDataUpdate { struct_image: img.clone() }, now);
+        }
+        let AhMessage::ReplicateMembership(m) = i.membership_due(now).expect("re-published").message else {
+            panic!("expected a membership")
+        };
+        assert_eq!((number(&m), m.image[0x229]), (3, 1), "56578 0x7825EF reads the first member's token there (its record at +8 of the group it walks)");
+        assert!(i.membership_due(now).is_none());
     }
 
     /// ⭐ A host incident goes out as udt 18 with its type and body in place.
@@ -6250,6 +6370,29 @@ mod tests {
         let worst = ActivityInstance::HOST_HEARTBEAT_MS + ActivityInstance::HOST_HEARTBEAT_MS / 4;
         assert!(worst * 2 <= CLIENT_DROUGHT_WARN_MS, "worst gap {worst} ms is not half the 5 s drought line");
         assert!(CLIENT_DROUGHT_WARN_MS < HOST_SILENCE_LIMIT_MS);
+    }
+
+    #[test]
+    fn a_fireteam_bots_line_waits_for_a_joined_connection() {
+        let now = Instant::now();
+        let (groups, host) = (crate::group::InstanceGroups::shared(), 0xD1A0_0000_0000_0B07u64);
+        let dir = std::env::temp_dir().join(format!("d1ah-bots-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let control = dir.join("ah-control.txt");
+        std::fs::write(&control, "fireteam-bots 3\n").unwrap();
+        let mut i = ActivityInstance::new(host, "d1ah-pvp", now);
+        i.set_control_file(control.clone());
+        i.set_group(crate::group::GroupLink::new(groups.clone(), 0));
+        i.poll_control();
+        assert!(control.exists(), "not joined: left for one that is");
+        let mut link = crate::group::GroupLink::new(groups, 1);
+        let mut join = vec![0u8; 0x100];
+        join[8..16].copy_from_slice(&host.to_le_bytes());
+        link.join(host, &join).unwrap();
+        i.set_group(link);
+        i.poll_control();
+        assert!(!control.exists(), "a joined connection takes it");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// A `clients` control line is built off the tick (run sense98: a 30-state list built on it

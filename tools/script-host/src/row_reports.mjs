@@ -140,6 +140,8 @@ export function splitSquad(change, cells) {
 export const rowsOn = () =>
   ["SQUAD_GENERATION", "HOP_ONS", "OBJECT_STATES", "CARRIERS"].some((k) => process.env[`D1_AH_SCRIPTS_${k}`] === "1");
 
+import { comeAndGo } from "./named_members.mjs";
+
 const byWriter = new WeakMap();
 const installed = new WeakSet();
 
@@ -534,6 +536,15 @@ function killed(bs, self) {
   return done;
 }
 
+// kill() of a squad group goes to its squads by the same way: BullShcript's own walks its children past every row verb.
+function killedAll(bs, self) {
+  if (self.children?.length > 0) {
+    for (const child of self.children) killedAll(bs, child);
+    return true;
+  }
+  return self.row?.typeId === self.types.Squad ? killed(bs, self) : bs.nativeRegistry.lookup("kill")(self, []);
+}
+
 // What a verb of a row says beyond BullShcript's own; undefined leaves it to BullShcript.
 function moreOf(bs, self, method, args) {
   const reports = byWriter.get(self.writer);
@@ -576,6 +587,19 @@ function moreOf(bs, self, method, args) {
 
 const zoneVerbs = new WeakSet();
 
+const leaveVerbs = new WeakSet();
+
+// Where kill() reaches the client (named_members.mjs comeAndGo) it empties the squad, or every squad of a group, or the next
+// place() would change nothing. Once per verb table.
+export function installLeaveVerbs(bs) {
+  if (leaveVerbs.has(bs.nativeRegistry)) return;
+  leaveVerbs.add(bs.nativeRegistry);
+  bs.nativeRegistry.rowVerb(
+    (self) => comeAndGo() && (self.children?.length > 0 || self.row?.typeId === self.types.Squad),
+    (self, method) => (method === "kill" ? killedAll(bs, self) : undefined)
+  );
+}
+
 // In every activity, not only those of D1_AH_SCRIPTS_ROWS_ACTIVITIES: activate() and deactivate() of a trigger group bound
 // to a volume name it. A group bound to none stays BullShcript's. Once per verb table, ahead of installRowReportVerbs.
 export function installZoneVerbs(bs) {
@@ -612,9 +636,30 @@ function volumeOf(bs, self, value) {
   return row?.typeId === self.types.TriggerVolume ? { bundle: row.bundle, typeId: row.typeId, typeIndex: row.typeIndex } : undefined;
 }
 
+// Filter predicates the host has no 56578 encoding for (row_encoders.rs predicates_image): such a filter row is never sent.
+const NO_ENCODING = new Set(["combatantType", "playersOnTeam"]);
+
 // In every activity as well: what an effect is put on, and the filter that says who has it. The host sends neither without its
 // setting (D1_AH_SCRIPTS_HOP_ONS).
 function installEffectVerbs(bs) {
+  // <object>.snap_device_position(position): the position goes out with the object; only with row settings on also as a
+  // command that puts it there at once (outgoing()).
+  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
+    const own = byWriter.get(self.writer);
+    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
+    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
+  });
+  // A hop-on that names such a filter is not sent either: it would go on with no filter.
+  bs.nativeRegistry.rowVerb(
+    (self) => self.row !== undefined && self.row.typeId === self.types.HopOn,
+    (self, method, args) => {
+      if (method !== "set_filter" && method !== "set_filter_once") return undefined;
+      const predicates = bs.boundObjectOf(args[0])?.objectRow?.filterPredicates;
+      if (!predicates?.some((p) => NO_ENCODING.has(p.kind))) return undefined;
+      self.writer.note(`${self.path}:${method}() not sent: the filter has a predicate with no encoding`);
+      return true;
+    }
+  );
   bs.nativeRegistry.verb("set_all_players", (self) => {
     if (self.row?.typeId === self.types.HopOn) {
       self.writer.set(self.row, { kind: "hopOn", state: { once: true, players: true } }, "hop-on set_all_players()");
@@ -710,11 +755,6 @@ export function installRowReportVerbs(bs) {
   bs.nativeRegistry.verb("make_carryable", (self) => {
     if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.carryable.add(byWriter.get(self.writer).itemKey(self.row.bundle, self.row.typeIndex));
     return true;
-  });
-  bs.nativeRegistry.verb("snap_device_position", (self, args) => {
-    const own = byWriter.get(self.writer);
-    if (self.row?.typeId === self.types.Object) own?.snapped.add(own.itemKey(self.row.bundle, self.row.typeIndex));
-    return bs.nativeRegistry.lookup("set_device_position")(self, args, "set_device_position");
   });
   bs.nativeRegistry.verb("set_device_power", (self, args) => {
     if (self.row?.typeId === self.types.Object) byWriter.get(self.writer)?.setPower(self, Number(args[0]) || 0);

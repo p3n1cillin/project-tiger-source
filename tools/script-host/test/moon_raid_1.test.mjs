@@ -351,6 +351,13 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     assert.ok(!fight.slice(sealed).some((l) => l.includes("o_window_barrier") && l.includes("DEV 0.00")), fight.join(" | "));
     assert.ok(w.lines.some((l) => l.includes("crystal.o_crystal") && l.includes("DEV 0.75")), "the crystal waits at 0.75");
     assert.ok(w.lines.some((l) => l.includes("sq_ultra_knight__boss") && l.includes("1(edc289e1")), "Crota is given his entrance");
+    // his behaviour has the knee only while temper_shield_stun is on: from his placing in every try, and never taken off
+    const orders = w.lines.filter((l) => /\ssq_ultra_knight\s/.test(l));
+    const placings = orders.filter((l) => l.includes("-> obj_ultra_knight"));
+    assert.ok(placings.length >= 2, `he is placed again after the wipe: ${orders.join(" | ")}`);
+    const temper = `temps ${((await loadBullshcript()).api.fnv1("temper_shield_stun") >>> 0).toString(16)}`;
+    assert.ok(placings.every((l) => l.includes(temper)), placings.join(" | "));
+    assert.ok(!orders.some((l) => l.includes("temps none")), orders.join(" | "));
   });
 
   // The party is lost once where a totem is left alone, and once more by the end of Ir Yut's song.

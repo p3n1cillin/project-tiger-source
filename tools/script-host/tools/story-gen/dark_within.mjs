@@ -61,7 +61,7 @@ ${LINES}.first_line()
 obj_m1_o1a.announce()
 ${TANK}.place_tank()
 ${ROAD}.place_road()
-sleep_until(obj_m1_o1a.reached())
+sleep_until_timeout(obj_m1_o1a.reached(), 180)  # ours: the waypoint is outside this volume
 ${LINES}.door_line()
 obj_m1_o1a.finish()
 sleep(5)  # the 56578 reference notes' timing
@@ -73,7 +73,7 @@ sleep(7)  # one run of the live capture (two intervals): the objective ends abou
 obj_m1_o1b.finish()
 sleep(5)  # the same run: the next objective follows 5 s later
 obj_m1_o1c.announce()
-sleep_until(obj_m1_o1c.reached())
+sleep_until_timeout(obj_m1_o1c.reached(), 180)  # ours: the waypoint is outside this volume
 ${LINES}.basement_line()
 obj_m1_o1c.finish()`,
     },

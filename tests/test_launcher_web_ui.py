@@ -277,6 +277,19 @@ class Host(unittest.TestCase):
             self.assertEqual(os.environ.get("D1_STORE_SUFFIX"), suffix)
         os.environ.pop("D1_STORE_SUFFIX", None)
 
+    def test_mission_sandbox_command(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertIsNone(L.sandbox_command(root, {}, 7, mac=False))
+            for f in ("bin/linux/node/node", "bin/macos/node/arm64/node", "tools/script-host/tools/launch.mjs"):
+                (root / f).parent.mkdir(parents=True, exist_ok=True)
+                (root / f).write_text("")
+            with patch.dict(os.environ, {"D1_NODE": ""}):
+                got = L.sandbox_command(root, {"D1_GAME": "/g", "D1_UPDATE": "/u"}, 7, mac=False)
+                self.assertEqual(got[1:], [str(root / "tools/script-host/tools/launch.mjs"), "--parent", "7", "--game", "/g", "--update", "/u"])
+                self.assertEqual(got[0], str(root / "bin/linux/node/node"))
+                self.assertEqual(L.sandbox_command(root, {}, 7, mac=True, machine="arm64")[0], str(root / "bin/macos/node/arm64/node"))
+
     def test_test_only_actions_are_refused_in_the_play_modes_and_allowed_in_the_test_modes(self):
         for mode, allowed in (("ours", False), ("this-pc", False), ("test", True), ("test-this-pc", True), (None, True)):
             w = self.fake(f={})
@@ -285,7 +298,8 @@ class Host(unittest.TestCase):
             with patch.object(L, "write_env") as we:
                 L.Launcher.ui_tools_teleport(w, {"enabled": True})
                 L.Launcher.ui_tools_open_items(w, {})
-            self.assertEqual((we.called, w.on_items.called), (allowed, allowed), mode)
+                L.Launcher.ui_tools_open_sandbox(w, {})
+            self.assertEqual((we.called, w.on_items.called, w.open_sandbox.called), (allowed, allowed, allowed), mode)
         w = self.fake()
         w.ui_mode, w.test_actions = "ours", [MagicMock()]
         L.Launcher.set_ui_mode(w, "this-pc")

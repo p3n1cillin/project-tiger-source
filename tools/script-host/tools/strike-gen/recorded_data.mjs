@@ -13,21 +13,21 @@
 // taken_fx_object. test/recorded_orders.test.mjs walks the list.
 
 export const SITES = [
-  ["act_cosmo_m0_highway", 4, 0xfc0e45a3, "o_breach_control o_breach_gating_lights"],
-  ["act_cosmo_m2_dome_c", 2, 0x96268dc5, "o_m02_antenna2_cage"],
+  ["act_cosmo_m0_highway", 3, 0xfc0e45a3, "o_breach_control o_breach_gating_lights", "obj_investigate_wall.finish()"],
+  ["act_cosmo_m2_dome_c", 2, 0x96268dc5, "o_m02_antenna2_cage", "obj_m2_o2b.finish()"],
   ["act_cosmo_m2_dome_c", 3, 0x96268dc5, "o_m02_antenna1_cage"],
-  ["act_cosmo_m6_rasputin", 3, 0x60aa1f18, "o_core_lights"],
-  ["act_mars_m01_valley", 6, 0x866b68df, "o_m01_monitor_cage"],
+  ["act_cosmo_m6_rasputin", 3, 0x60aa1f18, "o_core_lights", "sp_objective_kill.finish()"],
+  ["act_mars_m01_valley", 6, 0x866b68df, "o_m01_monitor_cage", "sp_objective_monitor.finish()"],
   ["act_mars_m03_penthouse", 1, 0x75179c09, "o_door"],
   ["act_mars_m05_warbase", 8, 0x33ccb0f0, "phase_8_warbase.o_minoeye_cage"],
   ["act_mars_m05_warbase", 1, 0x75179c09, "o_door"],
   ["act_mars_m05_warbase", 8, 0xf305afe6, "specops_warbase_key.o_minotaur_eye"],
   ["act_mars_m06_subway", 1, 0x75179c09, "o_door"],
-  ["act_moon_m1_launchtubes", 3, 0xc4e501ec, "o_m01_guardian_cage", "bundle_c4e501ec.disarm_console()"],
+  ["act_moon_m1_launchtubes", 3, 0xc4e501ec, "o_m01_guardian_cage", "pf_obj_moonbase_m1_terminal.finish()"],
   ["act_moon_m3_lowercitadel", 1, 0x43f9e8c3, "o_gate_blocker o_gate_exit o_gate_intro"],
   ["act_moon_m6_reactor", 1, 0x26f3186d, "o_gate_rush"],
   ["act_moon_m6_reactor", 4, 0x879f48fa, "o_capacitor_a"],
-  ["act_venus_m02_southern_tides", 4, 0x6d4a34f4, "phase02.o_m02_terminal_cage"],
+  ["act_venus_m02_southern_tides", 4, 0x6d4a34f4, "phase02.o_m02_terminal_cage", "pf_po_defend.finish()"],
   ["act_venus_m02_southern_tides", 1, 0x22859cf8, "o_m1_sensor_cage_a"],
   ["act_venus_m05_vault", 2, 0xfca39099, "light_seq_event1", "pf_po_open_door.announce()"],
   ["act_venus_m06_ketch", 2, 0x21d6e12f, "phase_ketch_infiltrate.o_door"],
@@ -880,7 +880,7 @@ export const RECORDED = {
 };
 
 // Passage objects (teleporters, lifts, warp gates, portals, bridges) and doors the original has at position 1 only, which
-// a recording of the original has from the moment the area loads: made as the mission starts (recorded.mjs). Each row is
+// a recording of the original has from the moment the area loads: made when it first does (recorded.mjs). Each row is
 // [world, bundle, rows made, rows made and set to position 1].
 export const AT_AREA = [
   ["act_cosmo_m6_rasputin", 0x60aa1f18, "", "o_door_minions01 o_door_minions02"],
@@ -907,6 +907,13 @@ export const AT_AREA = [
   ["venus_portal_1", 0x5de7d8e2, "", "strike_door_device"],
 ];
 
+// Bundles of AT_AREA or AREA_OBJECTS whose rows are not made when the area loads: a film there moves the party's list to a slice
+// set without the bundle, and the client then keeps the objects it already has and ignores every later order for them (seen in
+// the lab). Made after the film instead: "world:bundle" -> [phase, the line of its main() they follow].
+export const AFTER_FILM = {
+  "act_moon_m5_strength:43f9e8c3": [5, "bundle_f385d0ca.after_cinematic()"],
+};
+
 // Door rows a script makes and never orders: a recording of the original that runs past the step has them at position 0 only.
 // On some of them 1 raises a wall across the way.
 export const AT_REST = {
@@ -919,7 +926,6 @@ export const AT_REST = {
 export const LEFT_OUT = {
   // whole worlds
   worlds: {
-    raid_epiphany: "King's Fall is written on its own branch",
     moon_raid_1: "Crota's End is being changed on its own branch",
   },
   // kinds of rows, by name
@@ -1080,12 +1086,6 @@ export const ZONE_SITES = [
   ["venus_portal_2_redux", "enc_technogod_portal2_redux", "zones_end", undefined, "", "t_kv_sphere_top t_kv_sphere_mid t_kv_sphere_low t_kv_sphere_bottom", [7, "sleep_until(enc_technogod_portal2_redux.taken_boss_dead())"]],
   ["mission_touchdown", "bundle_9e7d3c02", "begin_core", "ring_of_blood_aod_floor.raise_floor()", "", toggles("ring_of_blood_aod_floor", `remove_fire_debuff ${SAFE}`)],
   ["ambient_hiveship", "bundle_c0b675d3", "sc_recorded", undefined, "", `${toggles("ring_of_blood_aod_floor", `remove_fire_debuff ${SAFE}`)} arena_spawn_override_toggle pit_high_spawn_override_toggle pit_low_spawn_override_toggle`],
-  ["raid_epiphany", "raid_epiphany_ring_of_blood", "sc_hall", undefined, "", toggles("fire_floor", `remove_fire_debuff ${SAFE}`)],
-  ["raid_epiphany", "raid_epiphany_ring_of_blood", "sc_hall", "teleporter_source.create()", "fire_floor.remove_fire_debuff_toggle", toggles("fire_floor", FLOORS)],
-  ["raid_epiphany", 3, "main", "sleep_until(light_deposits >= deposits_needed and dark_deposits >= deposits_needed)", "", under("control_phase", "t_damage_dark t_damage_light")],
-  ["raid_epiphany", "raid_epiphany_control", "begin", undefined, "toggle_apply_dark toggle_apply_light", ""],
-  ["raid_epiphany", "raid_epiphany_control", "reveal_chest", undefined, "", "toggle_apply_dark toggle_apply_light"],
-  ["raid_epiphany", "raid_epiphany_knight_boss", "sc_warpriest", "boss_dead = true", "", "t_phylactery_kill_volume"],
 ];
 
 // A boss's entrance: the one-step command (scripted_sequence) a recording of the original gives him once he is there.
@@ -1105,13 +1105,8 @@ export const ZONE_LEFT_OUT = {
     at("strike_tracker", "t_kv_stairs t_kv_center", 1),
     at("venus_portal_2_redux", "t_kv_sphere_top t_kv_sphere_mid t_kv_sphere_low t_kv_sphere_bottom", 1),
   ].join(" "),
-  "a damage zone, and whether somebody stands in it at that moment is not known": [
-    at("raid_epiphany", under("control_phase", "t_damage_dark t_damage_light"), 1),
-    at("raid_epiphany", "t_phylactery_kill_volume", 1),
-  ].join(" "),
   "a fire floor the party walks on, whose cycle no script of ours runs": [
     at("mission_touchdown", toggles("ring_of_blood_aod_floor", FLOORS), 1),
-    at("raid_epiphany", toggles("fire_floor", FLOORS), 1),
     at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 1),
     at("ambient_hiveship", toggles("ring_of_blood_aod_floor", FLOORS), 0),
   ].join(" "),

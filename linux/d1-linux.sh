@@ -813,24 +813,32 @@ cmd_pre_start() {
 }
 
 # Patrol enemies: each public area runs its own ambient script (ps4/scripts/56578/ambient_*) in lab/script-runner, which needs nothing
-# but Python. The table of scripted missions is an empty one, so the missions play exactly as without this.
+# but Python, and a patrol's own host the beacons' terminals (patrol_*). No mission is in their table: missions play as without this.
 patrol_enemies() { # $1 = the run folder, $2 = the servers' folder
     local fix="$D1_SRC/ps4/fixtures/56578" runner="$D1_SRC/lab/script-runner" content="$D1_DATA/content-56578" w pkgs="" dirs=""
-    local worlds=(ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship)
+    local worlds=(ambient_cosmo ambient_moon ambient_venus ambient_mars ambient_hiveship patrol_deltas_com01 patrol_accel_com01 patrol_shat_com01 patrol_plains_com01)
     [[ -f "$runner/tools/worldexport.py" ]] || { say "Patrol enemies: $runner is missing (update the checkout)"; return 1; }
     [[ -x "$2/d1-oracle" ]] || { say "Patrol enemies: $2/d1-oracle is missing (cd $D1_SRC/ps4/d1-server && cargo build --release)"; return 1; }
     [[ "$runner" != *[[:space:]]* ]] || { say "Patrol enemies: the path of $D1_SRC has a space, which the activity host cannot start the scripts from"; return 1; }
     for w in "$D1_GAME/packages" "${D1_UPDATE:-}/packages"; do [[ -d "$w" ]] && pkgs="$pkgs${pkgs:+:}$w"; done
-    say "Patrol enemies: checking the enemy groups of ${#worlds[@]} planets (the first time they are read from your game files: some minutes)..."
+    say "Patrol enemies: checking the enemy groups and patrol beacons (the first time they are read from your game files: some minutes)..."
     python3 -I "$runner/tools/worldexport.py" "$2/d1-oracle" "$ELF" "$content" "$pkgs" "${worlds[@]}" >"$1/patrol-content.log" 2>&1 ||
         { tail -n 5 "$1/patrol-content.log" >&2; say "Patrol enemies: the groups could not be read (see $1/patrol-content.log)"; return 1; }
     tail -n 1 "$1/patrol-content.log"
     for w in "${worlds[@]}"; do dirs="$dirs${dirs:+:}$D1_SRC/ps4/scripts/56578/$w"; done
     echo "# no scripted mission (d1-linux.sh, D1_PATROL_ENEMIES)" >"$1/patrol-activities.txt"
+    # D1_AH_PUBLIC_AMBIENT: the enemies, and the patrols of patrol-activities.txt with the beacons' missions
     export D1_AH_PUBLIC_AMBIENT=1 D1_AH_SCRIPTS=1 D1_AH_SCRIPTS_SIDECAR="python3 $runner/sidecar.py" D1_AH_SCRIPTS_ACTIVITIES="$1/patrol-activities.txt"
     export D1_AH_SCRIPTS_SLICE_LISTS="$1/patrol-activities.txt"   # else the missions' step lists, several files, are read as one
     export D1_AH_SCRIPTS_START_DELAY=10 D1_AH_SCRIPTS_INCIDENTS="$fix/incidents-56578.tsv" D1_AH_SCRIPTS_SLICE_STATES="$fix/scripts/slice-states.tsv"
     export D1_SCRIPTS_DIR="$dirs" D1_BUNDLES_DIR="$content" D1_SCRIPTS_KNOWN_ORDERS=1 D1_SCRIPTS_NEAREST_ORDERS=1
+    # A patrol's own host has the beacons' terminals: a list for each public area, and which object a player used. As in full-game.env.
+    export D1_AH_SCRIPTS_PUBLIC_START_LIST=1 D1_AH_SCRIPTS_RELIST_PUBLIC_SLICES=1 D1_AH_SCRIPTS_RELIST_PRIVATE_SLICES=1
+    export D1_AH_SCRIPTS_INTERACTABLE=1 D1_AH_SCRIPTS_LIST_RETRY=10
+    # Its missions: the kills made in the public areas, who stands at a place to survey, and objectives with a counter and a waypoint.
+    export D1_AH_SCRIPTS_PUBLIC_INCIDENTS=1 D1_AH_SCRIPTS_PLAYER_MONITOR=1
+    export D1_AH_OBJECTIVE_INCOMING_MODE=2 D1_AH_OBJECTIVE_NO_PATH_HINT=1
+    export D1_AH_SCRIPTS_CARRIERS=1   # the public areas' dropships bring their squads
 }
 
 cmd_run() {
@@ -1056,7 +1064,8 @@ shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 
 # Settings "Run without the emulator (experimental)" (D1_LAUNCHER_NATIVE=1), as on Windows: d1native (the native/ folder of the source) stands in for
 # the emulator on a project-servers start (Our servers, the Test server), not on This PC. native/d1native-emu.sh takes the emulator's command line
-# and runs d1native. It is built here when it is not built yet or its sources changed (make decides), so the first start takes a while.
+# and runs d1native. The Linux release zip brings it ready-built (native/d1native; native/d1native.release names the source commit). A source
+# checkout builds it here when it is not built yet or its sources changed (make decides), so the first start takes a while.
 # A native start always takes the 60 Hz client patch (it carries the unsigned-manifest flag Our servers need, and d1native sets the rate on it).
 # d1native has no contained network on Linux: the lab network (net-up) is used (choose_net).
 # The separate native launcher (native/Play-Native.sh) runs a copy of this script with its own d1native-emu.sh as D1_EMU_BIN and the same
@@ -1064,6 +1073,28 @@ shared_session() { [[ "$1" == together || "$1" == test-together ]]; }
 is_native_emu() { [[ "${D1_EMU_BIN:-}" == */d1native-emu.sh ]]; }
 native_files() { [[ -f "$D1_SRC/native/Makefile" && -x "$D1_SRC/native/d1native-emu.sh" ]]; }
 native_wanted() { [[ "${D1_LAUNCHER_NATIVE:-}" == 1 ]] && ! is_native_emu; }
+# The release's own ready-built d1native: the commit in its marker is the one RELEASE.txt names. A source checkout has neither.
+native_ready() {
+    local m="$D1_SRC/native/d1native.release" c
+    [[ -f "$m" && -f "$D1_SRC/native/d1native" && -f "$D1_SRC/RELEASE.txt" ]] || return 1
+    c="$(sed -n 's/^Source commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' "$D1_SRC/RELEASE.txt" | head -n 1)"
+    [[ -n "$c" && "$(head -n 1 "$m")" == "$c" ]]
+}
+
+# d1native opens SDL3, Vulkan and OpenSSL itself (dlopen, the names in native/src), so ldd cannot see them: the loader is asked for each.
+can_load() { # true when the loader finds one of these names
+    local so said
+    for so in "$@"; do said="$(LD_PRELOAD="$so" cat /dev/null 2>&1)" && [[ "$said" != *"cannot be preloaded"* ]] && return 0; done
+    return 1
+}
+native_libs() { # stops the start, before any server, when one of them is missing
+    local miss=""
+    can_load libSDL3.so.0 libSDL3.so || miss+=$'\n  libSDL3.so.0: SDL3 (Fedora: SDL3, Arch: sdl3, Debian and Ubuntu 25.04 on: libsdl3-0; Ubuntu 22.04 and 24.04 have no package)'
+    can_load libvulkan.so.1 libvulkan.so || miss+=$'\n  libvulkan.so.1: the Vulkan loader (Fedora: vulkan-loader, Arch: vulkan-icd-loader, Debian and Ubuntu: libvulkan1)'
+    can_load libssl.so.3 libssl.so || miss+=$'\n  libssl.so.3: OpenSSL 3 (Fedora: openssl-libs, Arch: openssl, Debian and Ubuntu: libssl3)'
+    [[ -z "$miss" ]] || die "Run without the emulator: d1native needs libraries this system does not have:$miss
+Install them, or turn it off in Settings to play with the emulator."
+}
 
 # make in its own process group, so that a stop (the launcher's Stop, Ctrl-C) ends the compilers too: install_traps comes later in the start.
 # The lock is held by make as well: a build that outlived its script (kill -9) still keeps a second one out of the folder.
@@ -1097,8 +1128,15 @@ native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native
         say "Run without the emulator: not used, this install has no native files ($nd); Play uses the emulator"
         return 0
     fi
+    native_libs
     for c in gcc make python3; do has_cmd "$c" || miss+=("$c"); done
-    if (( ${#miss[@]} )); then
+    if native_ready; then       # never make: this system may have no compiler or C headers (SteamOS, Bazzite)
+        local lost; lost="$(ldd "$nd/d1native" 2>&1 | grep 'not found' || true)"
+        [[ -z "$lost" ]] || die "Run without the emulator: the ready-built d1native cannot start on this system, something it needs is missing:
+$lost
+Turn it off in Settings to play with the emulator."
+        say "d1native: using the one this release brings ready-built"
+    elif (( ${#miss[@]} )); then
         [[ -x "$nd/d1native" ]] ||
             die "Run without the emulator: building d1native needs ${miss[*]}. Fedora: sudo dnf install gcc make python3 SDL3 openssl fontconfig vulkan-loader-devel"
         say "NOTE: d1native could not be checked or rebuilt (missing: ${miss[*]}): starting the one built $(date -r "$nd/d1native" '+%Y-%m-%d %H:%M' 2>/dev/null || echo earlier), which may be older than this source"
@@ -1107,7 +1145,7 @@ native_prepare() { # sets D1_EMU_BIN and D1_FPS60 for this start; without native
         local log="$D1_DATA/d1native-build.log"; mkdir -p "$D1_DATA"
         if ! native_build "$nd" "$log"; then
             tail -n 15 "$log" >&2
-            die "Run without the emulator: building d1native failed (the whole output is in $log). A missing header usually means a -devel package (Fedora: vulkan-loader-devel). Or turn it off in Settings to play with the emulator."
+            die "Run without the emulator: building d1native failed (the whole output is in $log). A missing header like ctype.h means this system has no C headers (SteamOS, Bazzite): the Linux release zip brings d1native ready-built. A missing vulkan/vulkan.h means a -devel package (Fedora: vulkan-loader-devel). Or turn off Run without the emulator in Settings to play with the emulator."
         fi
     fi
     [[ -x "$nd/d1native" ]] || die "Run without the emulator: d1native is not built in $nd"

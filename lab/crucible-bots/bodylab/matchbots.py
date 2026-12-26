@@ -22,7 +22,7 @@ there) they lead along it; without one they follow you. While such an activity r
 Which activity was launched comes from session.launched(): the run folder's launched-activity.txt, else the activity
 host's own log line - an update that drops one still leaves the other."""
 import struct
-import json, os, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); MOD = os.path.dirname(HERE)
 APP = os.path.normpath(os.path.join(MOD, json.load(open(os.path.join(MOD, 'mod.json')))['d1reimagined_app']))
 SHAD = os.path.join(APP, 'bin', 'shadPS4', 'user', 'log', 'shad_log.txt')   # where a Windows release has it; guest.log_path() knows the others
@@ -474,6 +474,20 @@ def end_leftovers(wait_s=12.0):
         say(f'the brain run {pid} did not end by itself: ended')
 
 
+def people(otherwise, tries=5):
+    """With "shared_bots" (mod.json; together.py): (the people in the fireteam's session, does this PC hold it). The game is made to
+    let several players of one console in either way."""
+    py('together.py', 'join')
+    for _ in range(tries):
+        rc, out = py('together.py', 'people')
+        got = re.search(r'people (\d+) held ([01])', out or '')
+        if got:
+            return max(1, int(got[1])), got[2] == '1'
+        time.sleep(3)
+    say(f'the session could not be read ({(out or "").strip()[-120:]}): as if you were {otherwise}')
+    return otherwise, True
+
+
 def one_pve(world, kind, h):
     """A strike / nightfall / raid: fill the fireteam with bots that play alongside you."""
     cfg = mod_cfg()
@@ -481,10 +495,18 @@ def one_pve(world, kind, h):
     fill = cfg.get('pve_fill', 'fireteam')
     size = session.FIRETEAM.get(kind, 3) if fill == 'fireteam' else int(fill)
     humans = int(os.environ.get('CB_HUMANS', '1'))
+    shared = bool(cfg.get('shared_bots'))
+    if shared:
+        humans, here = people(humans)
+        if not here:
+            say(f'{kind} on {world}: another PC holds the session and plays the bots; this game lets them in')
+            return
     n = max(0, min(size - humans, int(os.environ.get('CB_MAX_BOTS', '11'))))
     name = session.activity_name(world, h)
     if n == 0:
         say(f'{kind} {name} on {world}: the fireteam is full ({humans} of {size}); no bots')
+        if shared:
+            py('together.py', '0')
         return
     end_leftovers()
     if brains_running():
@@ -503,7 +525,7 @@ def one_pve(world, kind, h):
         route, why = None, 'a raid: no route, they stay with you and hold what the script needs held'
     say(f'{kind} {name} on {world}: fireteam of {size}, {n} bot(s); '
         + (f'they lead along your route {route} ({why})' if route else f'they follow you ({why})'))
-    env = dict(os.environ, CB_MAP_KEY=world)
+    env = dict(os.environ, CB_MAP_KEY=world, **({'CB_SHARED_BOTS': '1'} if shared else {}))
     ensure_mesh(world, world)
     rec = None
     if cfg.get('record_pve', True) and not cfg.get('record') and not recorder_running():
@@ -528,6 +550,8 @@ def one_pve(world, kind, h):
         rc, out = py('brainsrun.py', *args, env=env)
         say(ended(rc, out))
     finally:
+        if shared:
+            py('together.py', '0')           # nobody waits for them in the next activity
         if rec is not None:
             try:
                 open(os.path.join(MOD, 'training', 'stop'), 'w').close()

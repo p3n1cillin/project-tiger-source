@@ -363,8 +363,20 @@ def native_script(env=None):
     return dest, None
 
 
+def native_ready():
+    """This folder is a Linux release's own native/ with the d1native it brings ready-built (native_ready in linux/d1-linux.sh)."""
+    try:
+        marker = (D1N_HOME / "d1native.release").read_text().split()
+        m = re.search(r"^Source commit \([^)]*\): *([0-9a-f]{7,40})", (D1N_HOME.parent / "RELEASE.txt").read_text(errors="replace"), re.M)
+    except OSError:
+        return False
+    return bool(m) and marker[:1] == [m.group(1)] and (D1N_HOME / "d1native").is_file()
+
+
 def native_built():
     """'ok', 'stale' (a source file is newer than the program) or 'missing'."""
+    if native_ready():      # never make: the unpacked files' times say nothing, and this PC may have no compiler
+        return "ok"
     exe = D1N_HOME / "d1native"
     try:
         built = exe.stat().st_mtime
@@ -431,7 +443,8 @@ def has_lib(soname):
 
 def native_missing():
     """[(name, {mgr: package})] of what d1native still needs to build and run."""
-    out = [(t, pk) for t, pk in NATIVE_BUILD_TOOLS.items() if not which(t)]
+    ready = native_ready()
+    out = [(t, pk) for t, pk in NATIVE_BUILD_TOOLS.items() if not (ready and t in ("gcc", "make")) and not which(t)]
     out += [(n, pk) for n, (so, pk) in NATIVE_RUN_LIBS.items() if not has_lib(so)]
     return out
 
@@ -4550,13 +4563,17 @@ class Launcher(QMainWindow):
                 if v and v not in pk:
                     pk.append(v)
             items.append(("Install what d1native needs", install_command(pk, self.mgr)))
-        items.append(("Build d1native", ["make", "-C", str(D1N_HOME), f"-j{max(1, min(os.cpu_count() or 2, 16))}"]))
+        if not native_ready():
+            items.append(("Build d1native", ["make", "-C", str(D1N_HOME), f"-j{max(1, min(os.cpu_count() or 2, 16))}"]))
         return items, None
 
     def act_native(self):
         items, problem = self.native_items()
         if problem:
             QMessageBox.warning(self, "Build d1native", problem)
+            return
+        if not items:
+            QMessageBox.information(self, "Build d1native", "This release brings d1native ready-built: there is nothing to build.")
             return
         self.enqueue(items)
 

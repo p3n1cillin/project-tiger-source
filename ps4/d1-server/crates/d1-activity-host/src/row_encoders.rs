@@ -25,7 +25,7 @@
 //! | cinematic (6) | `0x8080254D` | start (+0), change counter (+4), playing (+8) | `0x403140` setter; live start = stamp − 1 |
 //! | player trigger (29) | `0x80800463` | enabled (+0), arming (+4, 16 bits) | our armed images; live +4 changes |
 //! | squad (1) | `0x8080071E` | objective ref (+0), count (+0x2C/+0x30), generation (+0x44) | d1-squad-states.py layout; live objective ref |
-//! | player objective (32) | `0x80802A1B` | mode (+0), nav point (+0x60..), path bubble (+0x4C; we send the machine id, or none under `D1_AH_OBJECTIVE_NO_PATH_HINT`), and with `progress` the counter: current (+0x30), total (+0x34), source ref none (+0x38) | sensor_objective.rs (native divide16) |
+//! | player objective (32) | `0x80802A1B` | mode (+0), nav point (+0x60..) and its place (+0x50: where the marker goes while the client cannot find the nav point, 56578 `0x3d8a62`), path bubble (+0x4C; we send the machine id, or none under `D1_AH_OBJECTIVE_NO_PATH_HINT`), and with `progress` the counter: current (+0x30), total (+0x34), source ref none (+0x38) | sensor_objective.rs (native divide16) |
 //! | object (4) | `0x808007D9` | incarnation (+0), created (+8); with `D1_AH_SCRIPTS_INTERACTABLE` also the placement's interactable command (slot 0) and device command (slot 1) | blockers-2026-10-15 layout |
 //! | scoreboard (15) | `0x808008D0` | player row 0 stats, f32 at +0x20 + 4·column | the post-game scoreboard (kills 0, precision 18, deaths 22) |
 //! | sequence (5) | `0x808029A1` | start (+0, i32), step (+4, u8), target ref (+0x18) | 56578 apply `0x40CE50`/evaluator `0x40D000` (native, breach-sequences 31 Oct); the reference's move to +0x18 (final-build note); TU0 SequenceAuth [3] is the target |
@@ -282,9 +282,26 @@ pub const TAG_ZONE: u32 = 0x8080_06EB;
 /// An object a player can pick up and carry: an empty command beside the object's others (1 byte).
 pub const TAG_CARRY_COMMAND: u32 = 0x8080_063A;
 /// The marker an object has over it on the screen (the client's reader: 56578 0x3c89f0): `+0` a bool, it shows; `+4` the filter
-/// that says who sees it (none: everybody); `+0xC` an i8 and `+0x10` a name, both left as the content has them at -1 and the
-/// empty name; `+0x14` an i32, which marker (-1: the content's); `+0x18` and `+0x1C` two distances (0: the content's).
+/// that says who sees it (none: everybody); `+0xC` an i8, its kind (0 to 31), by which the HUD picks its picture (`0x3c838a`,
+/// `0x65c9a7`, `0xa6bb07`), and `+0x10` the name of a faction, whose emblem a marker of kind 18 has (`0xa7875e`, `0x54d000`), both
+/// left as they are at -1 and the empty name; `+0x14` an i32 the HUD has as a number of the mark's own (`0x3c853a`, `0xa78ded`;
+/// -1: as it is); `+0x18` and `+0x1C` two distances (0: the content's).
+///
+/// The kinds, seen one after the other over a patrol beacon (25 Dec 2026): 3, 4 and 18 (the beacons' own) a star in a circle, 13 a
+/// public event, 14 a shield, 15 a Ghost, 16 a diamond in four arrows, 17 a triangle, 21 a ring, 5 to 9, 19, 22, 26, 27, 30 and 31
+/// others, 29 an empty diamond; no picture for the rest.
+///
+/// With kind 18 the number is the kind of patrol mission. Seen the same way: 0 a star in a filled circle, 1 a star in a ring, 2 a
+/// diamond in four arrows (kill), 4 a triangle (collect), 5 a Ghost (scan), 6 a compass (survey), 7 two Ghosts, 8 a clock, 9 a IX,
+/// 10 a skull in four arrows, 11 and 12 the halves of a ring, 13 SIVA's sign (quarantine); 3 was not in the recording, 14 to 20 empty.
 pub const TAG_MARKER_COMMAND: u32 = 0x8080_2BA1;
+/// Where a player objective's value has a number the HUD's entry for it takes (56578 `0x40b01c` -> `0x992346`), 0 where nothing is
+/// told. Ours, by its likeness to the marker's: the kind of patrol mission, for the picture beside the text.
+pub const OBJECTIVE_PATROL: usize = 0x2C4;
+/// Where an objective's first waypoint stands, three floats: its place while the nav point's area is not loaded.
+const OBJECTIVE_PLACE: usize = 0x50;
+/// And which of its definition's directives (title, text, look of the counter: 20 bytes each) it shows, 0 the first (56578 `0x40ae6d`).
+pub const OBJECTIVE_DIRECTIVE: usize = 0x0C;
 /// What the client reports of a carried object, a component of the object's B: a bool (somebody has it), the holder's
 /// key after it.
 pub const TAG_CARRY_STATE: u32 = 0x8080_0478;
@@ -315,6 +332,10 @@ pub struct SquadWire {
     wave: u64,
     placed_at: Option<i64>,
     killed: i64,
+    /// Only where a squad just leaves ([`RowEncoders::leaves`]): the generations kills and removals made beside the wave's,
+    /// and whether one still waits for its placement.
+    pub bumps: u32,
+    gone: bool,
 }
 
 /// What a script's squad state says about its placement.
@@ -349,7 +370,35 @@ impl SquadWire {
             wave: p.wave,
             placed_at: p.placed_at,
             killed: p.killed,
+            bumps: 0,
+            gone: false,
         }
+    }
+
+    /// [`Self::step`] outside the row knobs' activities: the generation stays the wave's, but for a kill, a removal and the
+    /// placement after one of them.
+    fn step_leaving(&mut self, p: SquadPlacement) {
+        let (before, asked) = (self.asked, p.asked());
+        if p.killed > self.killed {
+            self.bumps += 1;
+            (self.policy, self.empty, self.gone) = (1, true, true);
+        } else if asked == 0 && before > 0 && !self.empty {
+            // (not the bodies a kill takes back: that generation has to stay a kill)
+            self.bumps += 1;
+            (self.policy, self.empty, self.gone) = (0, false, true);
+        } else if self.gone && asked > 0 && (before == 0 || (self.empty && (asked > before || p.placed_at != self.placed_at))) {
+            // The removal's or the kill's +0x74 stays on it: the client may get only this generation.
+            self.bumps += 1;
+            (self.empty, self.gone) = (false, false);
+        } else if p.wave > self.wave {
+            if !self.gone {
+                self.policy = -1;
+            }
+            self.empty = false;
+        }
+        self.generation = (p.wave as u32).wrapping_add(1).wrapping_add(self.bumps);
+        (self.asked, self.cells, self.placed_at) = (asked, p.cells, p.placed_at);
+        (self.wave, self.killed) = (self.wave.max(p.wave), self.killed.max(p.killed));
     }
 
     /// The squad's next state from the script. A kill, a new wave, fewer bodies and a placement after a kill or a removal are
@@ -363,7 +412,8 @@ impl SquadWire {
         if p.killed > self.killed {
             next(self, 1, true);
         } else if p.wave > self.wave
-            || asked < before
+            // (not the bodies a kill takes back: that generation has to stay a kill)
+            || (asked < before && !self.empty)
             || (before == 0 && asked > 0)
             || (self.empty && (asked > before || p.placed_at != self.placed_at))
         {
@@ -388,10 +438,19 @@ pub struct ActorWire {
     /// The scripts' own.
     pub incarnation: u32,
     killed: u64,
+    /// Outside the row knobs' activities, a member nothing has removed or killed yet: its row is as without this.
+    quiet: bool,
 }
 
 impl ActorWire {
     fn step(&mut self, placed: bool, incarnation: u32, killed: u64) {
+        if self.quiet {
+            if killed <= self.killed && (placed || !self.up) {
+                (self.generation, self.up, self.incarnation) = (incarnation, placed, incarnation);
+                return;
+            }
+            self.quiet = false;
+        }
         let next = |s: &mut Self, policy: i8, up: bool| {
             s.generation += 1;
             (s.policy, s.up) = (policy, up);
@@ -746,12 +805,8 @@ pub fn set_object_commands(image: &mut [u8], cmds: &[Value]) -> bool {
             put_u32(image, at, TAG_DEVICE_COMMAND);
             put_device_payload(image, at + 0x10, ch);
         } else if let Some(m) = c.get("marker") {
-            put_u32(image, at, TAG_MARKER_COMMAND);
-            image[at + 0x10] = u8::from(m.get("shown").and_then(Value::as_bool).unwrap_or(false));
-            put_ref(image, at + 0x14, None);
-            image[at + 0x1C] = 0xFF;
-            put_u32(image, at + 0x20, NONE_HASH);
-            put_u32(image, at + 0x24, m.get("which").and_then(Value::as_i64).unwrap_or(-1) as i32 as u32);
+            let shown = m.get("shown").and_then(Value::as_bool).unwrap_or(false);
+            put_marker_command(image, at, shown, -1, NONE_HASH, m.get("which").and_then(Value::as_i64).unwrap_or(-1) as i32);
         } else {
             put_u32(image, at, if c.get("carry").is_some() { TAG_CARRY_COMMAND } else { u32::MAX });
         }
@@ -778,6 +833,29 @@ pub fn set_interactable_commands(image: &mut [u8], mode: i8, filter: Option<Mapp
     put_u32(image, second, TAG_DEVICE_COMMAND);
     put_device_payload(image, second + 0x10, device);
     true
+}
+
+/// Beside an interactable placement's two commands ([`set_interactable_commands`]) a third: its marker, shown to everybody or to
+/// nobody, of the kind `kind`, with a faction's emblem and a number ([`TAG_MARKER_COMMAND`]; -1, the empty name and -1: as they
+/// were). False when the image is too short.
+pub fn set_marker(image: &mut [u8], shown: bool, kind: i8, faction: u32, number: i32) -> bool {
+    let at = COMMAND_FIRST + 2 * COMMAND_STRIDE;
+    if image.len() < at + COMMAND_STRIDE {
+        return false;
+    }
+    put_u32(image, COMMAND_COUNT, 3);
+    image[at..at + COMMAND_STRIDE].fill(0);
+    put_marker_command(image, at, shown, kind, faction, number);
+    true
+}
+
+fn put_marker_command(image: &mut [u8], at: usize, shown: bool, kind: i8, faction: u32, number: i32) {
+    put_u32(image, at, TAG_MARKER_COMMAND);
+    image[at + 0x10] = u8::from(shown);
+    put_ref(image, at + 0x14, None);
+    image[at + 0x1C] = kind as u8;
+    put_u32(image, at + 0x20, faction);
+    put_u32(image, at + 0x24, number as u32);
 }
 
 /// ⭐ An object filter image (`0x80800750`, 400 bytes) of "players holding one of these activity
@@ -1108,6 +1186,8 @@ pub struct RowEncoders {
     interactable: bool,
     /// [`loot_rows_knob`].
     pub(crate) loot_rows: bool,
+    /// The activity is a patrol with its beacons' missions, which need loot rows.
+    pub(crate) patrol_loot: bool,
     /// [`device_rows_knob`].
     pub(crate) device_rows: bool,
     /// An object's timer goes out: [`object_countdown_knob`], or the row knobs (the plates of the raid run on it).
@@ -1116,6 +1196,9 @@ pub struct RowEncoders {
     /// `D1_AH_SCRIPTS_SQUAD_GENERATION=1`: a squad's kill, removal and new placement reach the client as a new generation, see
     /// [`SquadWire`], and the client's own counts go to the scripts. Off, the generation is the script's wave number plus one.
     squad_generation: bool,
+    /// `D1_AH_SCRIPTS_CARRIERS=1` in a public area's run: its ships and clouds bring their squads (what a member carries, and
+    /// that a squad is carried), without the rest of the generations.
+    carriers: bool,
     /// `D1_AH_SCRIPTS_HOP_ONS=1`: hop-on rows and the filters they read go out, timer rows too, and the client's report of a
     /// hop-on goes to the scripts.
     hop_ons: bool,
@@ -1180,6 +1263,17 @@ pub fn rows_sidecar_env(activities: Option<&str>, activity: u32) -> Vec<(String,
     ROW_SETTINGS.iter().map(|k| ((*k).to_owned(), String::new())).collect()
 }
 
+/// `D1_AH_SCRIPTS_CARRIERS` (only `1` is on), for the public areas' runs: `D1_AH_SCRIPTS_ROWS_ACTIVITIES` names activities only.
+pub fn carriers_knob() -> bool {
+    knob("D1_AH_SCRIPTS_CARRIERS")
+}
+
+/// [`rows_sidecar_env`] of a public area's run: what its ships need stays as it is set.
+pub fn ambient_sidecar_env(activities: Option<&str>, activity: u32) -> Vec<(String, String)> {
+    let ships = ["D1_AH_SCRIPTS_ABILITIES", "D1_AH_SCRIPTS_CARRIERS"];
+    rows_sidecar_env(activities, activity).into_iter().filter(|(k, _)| !ships.contains(&k.as_str())).collect()
+}
+
 impl Default for RowEncoders {
     fn default() -> Self {
         Self::new()
@@ -1194,10 +1288,12 @@ impl RowEncoders {
             objective_incoming_mode: objective_incoming_mode_from(std::env::var("D1_AH_OBJECTIVE_INCOMING_MODE").ok().as_deref()),
             interactable: std::env::var("D1_AH_SCRIPTS_INTERACTABLE").is_ok_and(|v| v.trim() == "1"),
             loot_rows: loot_rows_knob(),
+            patrol_loot: false,
             device_rows: device_rows_knob(),
             object_countdown: object_countdown_knob(),
             countdown_wanted: object_countdown_knob(),
             squad_generation: knob("D1_AH_SCRIPTS_SQUAD_GENERATION"),
+            carriers: false,
             hop_ons: knob("D1_AH_SCRIPTS_HOP_ONS"),
             hard_wipe: false,
             rows_wanted: (knob("D1_AH_SCRIPTS_SQUAD_GENERATION"), knob("D1_AH_SCRIPTS_HOP_ONS")),
@@ -1244,6 +1340,16 @@ impl RowEncoders {
         self.squad_generation
     }
 
+    /// This is a public area's run ([`carriers_knob`]).
+    pub fn set_carriers(&mut self, on: bool) {
+        self.carriers = on;
+    }
+
+    /// What a member carries goes out, and the client's word on it goes to the scripts.
+    pub fn carries(&self) -> bool {
+        self.squad_generation || self.carriers
+    }
+
     /// Whether the hard wipe runs in this activity.
     pub fn set_hard_wipe(&mut self, on: bool) {
         self.hard_wipe = on;
@@ -1260,6 +1366,12 @@ impl RowEncoders {
     /// volume, which goes out in every activity once the settings are wanted.
     pub fn rows(&self) -> bool {
         self.squad_generation || self.hop_ons
+    }
+
+    /// A squad's kill() and remove(), a named member's removal: in every activity once `D1_AH_SCRIPTS_SQUAD_GENERATION` is
+    /// on. Outside `D1_AH_SCRIPTS_ROWS_ACTIVITIES` nothing else of the generations goes with them.
+    fn leaves(&self) -> bool {
+        self.carries() || self.rows_wanted.0
     }
 
     /// `D1_AH_SCRIPTS_HOP_ONS`: the env knob is read once in `new`; this replaces it.
@@ -1346,6 +1458,26 @@ impl RowEncoders {
         self.object_timers.clear();
     }
 
+    /// The row that takes away who stands of a squad or a named member the scripts placed, just before a wipe starts the
+    /// world again. The client's own default would leave them.
+    pub fn take_away(&mut self, key: &RowKey) -> Option<Row> {
+        if let Some(w) = self.squads.get(key).filter(|w| !w.empty) {
+            let mut image = squad_default();
+            put_u32(&mut image, 0x2C, 1); // one count, of nobody: without one the client takes the content's own
+            put_u32(&mut image, 0x44, w.generation.wrapping_add(1));
+            put_u32(&mut image, 0x60, w.binding);
+            put_u32(&mut image, 0x68, u32::MAX);
+            put_u32(&mut image, 0x6C, u32::MAX);
+            image[0x74] = 0;
+            return Some(Row { has_a: true, has_b: false, a: Some((TAG_SQUAD, image)), b: None });
+        }
+        let w = self.actors.get(key).filter(|w| w.up)?;
+        let mut image = actor_default();
+        put_u32(&mut image, 0, w.generation.wrapping_add(1));
+        (image[4], image[6]) = (0, 0);
+        Some(Row { has_a: true, has_b: false, a: Some((TAG_ACTOR, image)), b: None })
+    }
+
     /// A row the scripts put back to where it started (a hard wipe): what is made of it next counts from the start.
     pub fn forget(&mut self, key: &RowKey) {
         self.squads.remove(key);
@@ -1363,6 +1495,7 @@ impl RowEncoders {
     pub fn actor_incarnation(&self, key: &RowKey, generation: i32) -> Option<i32> {
         match self.actors.get(key) {
             None => Some(generation),
+            Some(w) if w.quiet => Some(generation),
             Some(w) => (w.up && w.generation as i32 == generation).then_some(w.incarnation as i32),
         }
     }
@@ -1395,8 +1528,9 @@ impl RowEncoders {
 
     /// [`Self::note_fields`], with the fields that go out only with the row knobs ([`Self::rows`]).
     fn note_fields_rows(&mut self, kind: &str, state: &Value, encoded: &[&str], with_rows: &[&str]) {
-        let rows = self.rows();
-        let known: Vec<&str> = encoded.iter().chain(with_rows.iter().filter(|_| rows)).copied().collect();
+        let (rows, carries) = (self.rows(), self.carries());
+        let sent = |k: &&&str| rows || (carries && [SPAWN_MODE, "drop"].contains(*k));
+        let known: Vec<&str> = encoded.iter().chain(with_rows.iter().filter(sent)).copied().collect();
         self.note_fields(kind, state, &known);
     }
 
@@ -1517,7 +1651,8 @@ impl RowEncoders {
                 // wave + 1.
                 put_u32(&mut image, 0x44, (wave + 1) as u32);
                 let mut emptied = false;
-                if self.squad_generation {
+                if self.leaves() {
+                    let all = self.squad_generation;
                     let placement = SquadPlacement {
                         wave,
                         cells: match (&roster, state.get("bodies").and_then(Value::as_i64)) {
@@ -1532,20 +1667,28 @@ impl RowEncoders {
                     };
                     let wire = match self.squads.entry(key) {
                         std::collections::hash_map::Entry::Occupied(mut e) => {
-                            e.get_mut().step(placement);
+                            if all { e.get_mut().step(placement) } else { e.get_mut().step_leaving(placement) }
                             e.into_mut()
                         }
                         std::collections::hash_map::Entry::Vacant(e) => e.insert(SquadWire::first(placement)),
                     };
                     emptied = wire.empty;
                     put_u32(&mut image, 0x44, wire.generation);
-                    put_u32(&mut image, 0x60, wire.binding);
-                    image[0x74] = wire.policy as u8;
-                    image[0x75] = spawn_mode(state);
-                    // Another squad this one's members put down (Acolytes and their Eyes): which, and the drop's number.
-                    let drop = state.get("drop").filter(|d| !d.is_null());
-                    put_ref(&mut image, 0x58, drop.and_then(|d| d.get("squads")?.get(0)).and_then(map));
-                    put_u32(&mut image, 0x70, drop.and_then(|d| d.get("id")?.as_u64()).unwrap_or(0) as u32);
+                    if all || wire.bumps > 0 {
+                        image[0x74] = wire.policy as u8;
+                    }
+                    if all {
+                        put_u32(&mut image, 0x60, wire.binding);
+                    }
+                    if self.carries() {
+                        image[0x75] = spawn_mode(state);
+                    }
+                    if all {
+                        // Another squad this one's members put down (Acolytes and their Eyes): which, and the drop's number.
+                        let drop = state.get("drop").filter(|d| !d.is_null());
+                        put_ref(&mut image, 0x58, drop.and_then(|d| d.get("squads")?.get(0)).and_then(map));
+                        put_u32(&mut image, 0x70, drop.and_then(|d| d.get("id")?.as_u64()).unwrap_or(0) as u32);
+                    }
                 }
                 // The live host's tasks: +0x68 the task's influencer, +0x6C the task (both -1
                 // unplaced); hangar squads 6, 11 and 12 at 866/938 s match BullShcript's
@@ -1606,7 +1749,7 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_PLAYER_OBJECTIVE) {
                     return e;
                 }
-                self.note_fields(kind, state, &["state", "navPoints", "progress"]);
+                self.note_fields(kind, state, &["state", "navPoints", "progress", "banner", "patrol", "directive"]);
                 // PlayerObjectiveStage: None 0, Incoming 1, Active 2, Complete 3, Failed 4.
                 // 56578 mode 1 shows the NEW MISSION banner with the title, 3 the title alone
                 // (native divide16). Incoming → 1 and Active → 3 is our reading of those; the
@@ -1614,10 +1757,13 @@ impl RowEncoders {
                 // Incoming goes out as mode 2 instead: what the live host sent on build 51539
                 // (an observation of another build, not a decoded 56578 fact): every objective
                 // went 0 → 2 → 3 → 0, 3 following 2 by 20 ticks, mode 1 never. Under test on 56578.
+                // Mode 4 is the HUD's "complete" (56578 `0x991cb9`, `0x991e85`: it queues the notice of it, for a patrol's
+                // objective as well; the display keeps that state 5 s, `0xa714e8`). A script asks for it with `banner`.
                 let stage = state.get("state").and_then(Value::as_u64).unwrap_or(0);
                 let mode = match stage {
                     1 => self.objective_incoming_mode,
                     2 => 3,
+                    3 if state.get("banner").and_then(Value::as_bool).unwrap_or(false) => 4,
                     _ => return with_a(TAG_PLAYER_OBJECTIVE, d1_oracle::sensor_objective::cleared()),
                 };
                 let nav = state
@@ -1636,6 +1782,14 @@ impl RowEncoders {
                             };
                         image[0] = mode;
                         image[0x64] = n.kind;
+                        // Its place, if the script side knows it. The client takes the nav point's own while its area is
+                        // loaded, and this one until then (56578 0x3d8a62): left zero, the marker stood at the world's
+                        // origin (a Taken hunt on Venus: under the Citadel).
+                        let point = state.pointer("/navPoints/0");
+                        for (i, axis) in ["x", "y", "z"].into_iter().enumerate() {
+                            let at = point.and_then(|p| p.get(axis)).and_then(Value::as_f64).unwrap_or(0.0) as f32;
+                            put_u32(&mut image, OBJECTIVE_PLACE + 4 * i, at.to_bits());
+                        }
                         image
                     }
                     _ => {
@@ -1667,13 +1821,19 @@ impl RowEncoders {
                         put_ref(&mut image, 0x38, None);
                     }
                 }
+                if let Some(patrol) = state.get("patrol").and_then(Value::as_i64).filter(|_| image.len() >= OBJECTIVE_PATROL + 4) {
+                    put_u32(&mut image, OBJECTIVE_PATROL, patrol as u32);
+                }
+                if let Some(directive) = state.get("directive").and_then(Value::as_u64).and_then(|d| u32::try_from(d).ok()) {
+                    put_u32(&mut image, OBJECTIVE_DIRECTIVE, directive);
+                }
                 with_a(TAG_PLAYER_OBJECTIVE, image)
             }
             "object" => {
                 if let Some(e) = expect(KIND_OBJECT) {
                     return e;
                 }
-                let known: &[&str] = if self.interactable { &["incarnation", "present", "device", "interactable", "countdown", "objectTimer"] } else { &["incarnation", "present", "device", "countdown", "objectTimer"] };
+                let known: &[&str] = if self.interactable { &["incarnation", "present", "device", "interactable", "countdown", "objectTimer", "icon", "marker", "markerFaction", "markerNumber"] } else { &["incarnation", "present", "device", "countdown", "objectTimer"] };
                 self.note_fields_rows(kind, state, known, &["commands"]);
                 // D1_AH_SCRIPTS_INTERACTABLE: the placement's mission-interactable command, from
                 // the script's own set_enabled_player_filter / set_disabled_player_filter / enable_all_players / clear.
@@ -1740,6 +1900,12 @@ impl RowEncoders {
                     }
                     if !set_interactable_commands(&mut image, mode, filter, stamp, channels) {
                         return Encoded::Unsupported("the object image is too short for its command list".into());
+                    }
+                    let (kind, shown) = (state.get("icon").and_then(Value::as_i64), state.get("marker").and_then(Value::as_bool));
+                    if kind.is_some() || shown.is_some() {
+                        let faction = state.get("markerFaction").and_then(Value::as_u64).unwrap_or(u64::from(NONE_HASH)) as u32;
+                        let number = state.get("markerNumber").and_then(Value::as_i64).unwrap_or(-1) as i32;
+                        set_marker(&mut image, shown.unwrap_or(true), kind.unwrap_or(-1) as i8, faction, number);
                     }
                     if let Some(f) = filter {
                         let filter_key = RowKey { group: f.group, kind: f.kind, index: f.index };
@@ -1908,11 +2074,12 @@ impl RowEncoders {
                 let placed = state.get("placed").and_then(Value::as_bool).unwrap_or(false);
                 let incarnation = state.get("incarnation").and_then(Value::as_u64).unwrap_or(1).clamp(1, 0x7FFF_FFFF) as u32;
                 let mut wire = None;
-                if self.squad_generation && (placed || self.actors.contains_key(&key)) {
+                if self.leaves() && (placed || self.actors.contains_key(&key)) {
+                    let quiet = !self.carries();
                     let killed = state.get("kill").and_then(|k| k.get("epoch")).and_then(Value::as_u64).unwrap_or(0);
-                    let w = self.actors.entry(key).or_insert(ActorWire { generation: incarnation, policy: 0, up: placed, incarnation, killed });
+                    let w = self.actors.entry(key).or_insert(ActorWire { generation: incarnation, policy: 0, up: placed, incarnation, killed, quiet });
                     w.step(placed, incarnation, killed);
-                    wire = Some(*w);
+                    wire = Some(*w).filter(|w| !w.quiet);
                 }
                 if !placed && wire.is_none() {
                     // Not placed: the client's own default, as an unplaced member is served.
@@ -1928,18 +2095,22 @@ impl RowEncoders {
                         }
                     }
                     image[4] = w.policy as u8;
-                    image[5] = spawn_mode(state);
+                    if self.carries() {
+                        image[5] = spawn_mode(state);
+                    }
                     image[6] = u8::from(w.up);
                     // What it carries, while it stands: how many squads (their references stay when it is gone) and the drop's number.
-                    let drop = state.get("drop").filter(|d| w.up && !d.is_null());
+                    let drop = state.get("drop").filter(|d| w.up && !d.is_null() && self.carries());
                     let squads: Vec<MappedRef> = drop
                         .and_then(|d| d.get("squads"))
                         .and_then(Value::as_array)
                         .map(|a| a.iter().filter_map(map).take(ACTOR_DROP_SQUADS).collect())
                         .unwrap_or_default();
                     let id = drop.and_then(|d| d.get("id")).and_then(Value::as_u64).unwrap_or(0).min(0x7FFF_FFFF) as u32;
-                    put_u32(&mut image, ACTOR_DROP, squads.len() as u32);
-                    put_u32(&mut image, ACTOR_DROP_ID, if squads.is_empty() { 0 } else { id });
+                    if self.carries() {
+                        put_u32(&mut image, ACTOR_DROP, squads.len() as u32);
+                        put_u32(&mut image, ACTOR_DROP_ID, if squads.is_empty() { 0 } else { id });
+                    }
                     for (i, r) in squads.iter().enumerate() {
                         put_ref(&mut image, ACTOR_DROP + 4 + 8 * i, Some(*r));
                     }
@@ -2197,7 +2368,7 @@ impl RowEncoders {
                 image[6] = u8::from(state.get("snap").and_then(Value::as_bool).unwrap_or(false));
                 with_a(TAG_DEVICE_ROW, image)
             }
-            "loot" if self.loot_rows => {
+            "loot" if self.loot_rows || self.patrol_loot => {
                 if let Some(e) = expect(KIND_LOOT) {
                     return e;
                 }
@@ -2837,6 +3008,38 @@ mod squad_generation_tests {
         assert_eq!((drops(&gone).0, drops(&gone).2, gone[6], u32_at(&gone, 0)), (0, 0, 0, Some(2)), "no drop once it is gone");
     }
 
+    /// A public area's ship, without the squad generations: two trips.
+    #[test]
+    fn a_public_areas_ship_brings_its_squad_without_the_generations() {
+        let mut e = RowEncoders::new();
+        e.set_squad_generation(false);
+        let squad = |e: &mut RowEncoders, wave: u64, mode: u64| {
+            let state = json!({"wave": wave, "roster": [3], "placedAt": 5 + wave, "spawnMode": mode});
+            let Encoded::Row(Row { a: Some((_, i)), .. }) = e.encode(KEY, "squad", &state, None, CTX, &map) else { panic!("no squad value") };
+            (u32_at(&i, 0x44).unwrap(), i[0x75], i[0x30])
+        };
+        let ship = |e: &mut RowEncoders, state: Value| {
+            let key = RowKey { group: 7, kind: KIND_ACTOR, index: 5 };
+            let Encoded::Row(r) = e.encode(key, "actor", &state, None, CTX, &map) else { panic!("no member row") };
+            r.a.map(|(_, i)| (u32_at(&i, 0).unwrap(), i[6], u32_at(&i, ACTOR_DROP).unwrap(), u32_at(&i, ACTOR_DROP_ID).unwrap()))
+        };
+        let trip = |n: u64| json!({"placed": true, "incarnation": n, "drop": {"id": 1, "squads": [{"bundle": 7, "typeId": 1, "typeIndex": 6}]}});
+        assert_eq!((squad(&mut e, 0, 3), ship(&mut e, trip(1))), ((1, 0, 3), Some((1, 1, 0, 0))), "a mission's rows stay as they are");
+        assert!(!e.carries());
+        e.reset();
+        e.set_carriers(true);
+        assert!(e.carries() && !e.squad_generation() && !e.rows());
+        assert_eq!(squad(&mut e, 0, 3), (1, 3, 3));
+        assert_eq!(ship(&mut e, trip(1)), Some((1, 1, 1, 1)));
+        assert_eq!(squad(&mut e, 0, 2), (1, 2, 3), "let go: the same generation");
+        assert_eq!(ship(&mut e, json!({"placed": false, "incarnation": 1})), Some((2, 0, 0, 0)), "it is gone");
+        let key = RowKey { group: 7, kind: KIND_ACTOR, index: 5 };
+        assert_eq!(e.actor_incarnation(&key, 1), None, "the first trip's report says nothing now");
+        assert_eq!(ship(&mut e, trip(2)), Some((3, 1, 1, 1)), "and comes again");
+        assert_eq!(e.actor_incarnation(&key, 3), Some(2));
+        assert_eq!(squad(&mut e, 1, 3), (2, 3, 3));
+    }
+
     #[test]
     fn a_member_carries_what_the_scripts_set_of_its_behaviour() {
         let key = RowKey { group: 7, kind: KIND_ACTOR, index: 4 };
@@ -2914,6 +3117,108 @@ mod squad_generation_tests {
         e.set_squad_generation(false);
         assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 2})), Some((2, -1, 1, 0)), "off: as before");
         assert_eq!(sent(&mut e, json!({"placed": false, "incarnation": 2})), None);
+    }
+
+    /// An engine for an activity `D1_AH_SCRIPTS_ROWS_ACTIVITIES` does not name, or one it names.
+    fn run_of(activity: u32) -> RowEncoders {
+        let mut e = RowEncoders::new();
+        e.set_squad_generation(true);
+        e.set_hop_ons(false);
+        e.set_rows_activities(vec![12]);
+        e.for_activity(activity);
+        e
+    }
+
+    fn image(e: &mut RowEncoders, kind: u8, name: &str, state: Value) -> Option<Vec<u8>> {
+        let key = RowKey { group: 7, kind, index: 3 };
+        match e.encode(key, name, &state, None, CTX, &map) {
+            Encoded::Row(Row { a, .. }) => a.map(|(_, i)| i),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn in_every_activity_a_squad_leaves_and_can_come_again() {
+        let mut e = run_of(7);
+        assert!(!e.squad_generation() && !e.zones_hold() && !e.rows() && e.object_countdown == super::object_countdown_knob());
+        let mut plain = RowEncoders::new();
+        plain.set_squad_generation(false);
+        let squad = |wave: u64, n: i64, placed: i64, killed: i64| {
+            json!({"wave": wave, "bodies": n, "roster": [n], "placedAt": placed, "killed": killed, "spawnMode": 3,
+                "objective": {"bundle": 7, "typeId": 3, "typeIndex": 1}, "drop": {"id": 1, "squads": [{"bundle": 7, "typeId": 1, "typeIndex": 6}]}})
+        };
+        // First placement, more, fewer and a new wave: byte for byte as without the generations.
+        for state in [squad(0, 5, 10, 0), squad(0, 6, 20, 0), squad(0, 3, 20, 0), squad(1, 3, 30, 0)] {
+            assert_eq!(image(&mut e, KIND_SQUAD, "squad", state.clone()), image(&mut plain, KIND_SQUAD, "squad", state));
+        }
+        let sent = |e: &mut RowEncoders, state: Value| {
+            let i = image(e, KIND_SQUAD, "squad", state).unwrap();
+            assert_eq!((u32_at(&i, 0x60), i[0x75], u32_at(&i, 0x70)), (Some(0), 0, Some(0)), "nothing else of the generations");
+            (u32_at(&i, 0x44).unwrap(), i[0x74] as i8, i16::from_le_bytes([i[0x30], i[0x31]]))
+        };
+        assert_eq!(sent(&mut e, squad(1, 0, 30, 0)), (3, 0, 0), "removed");
+        assert_eq!(sent(&mut e, squad(1, 3, 40, 0)), (4, 0, 3), "placed again, and still says the old ones go");
+        assert_eq!(sent(&mut e, squad(1, 4, 50, 0)), (4, 0, 4), "a refill");
+        assert_eq!(sent(&mut e, squad(1, 4, 50, 1)), (5, 1, 0), "killed");
+        assert_eq!(sent(&mut e, squad(1, 4, 50, 1)), (5, 1, 0), "and stays so");
+        assert_eq!(sent(&mut e, squad(1, 5, 60, 1)), (6, 1, 5), "placed after the kill");
+        assert_eq!(sent(&mut e, squad(2, 5, 70, 1)), (7, -1, 5), "a wave on top");
+        // The sidecar takes a killed squad's bodies back: still a kill, and it comes again.
+        assert_eq!(sent(&mut e, squad(2, 5, 70, 2)), (8, 1, 0), "killed");
+        assert_eq!(sent(&mut e, squad(2, 0, 70, 2)), (8, 1, 0), "emptied");
+        assert_eq!(sent(&mut e, squad(2, 5, 80, 2)), (9, 1, 5), "placed again");
+    }
+
+    #[test]
+    fn in_every_activity_a_named_member_leaves_once_it_is_removed_or_killed() {
+        let mut e = run_of(7);
+        let mut plain = RowEncoders::new();
+        plain.set_squad_generation(false);
+        let member = |placed: bool, incarnation: u32| json!({"placed": placed, "incarnation": incarnation, "spawnMode": 3});
+        let key = RowKey { group: 7, kind: KIND_ACTOR, index: 3 };
+        for state in [member(false, 1), member(true, 1), member(true, 2)] {
+            assert_eq!(image(&mut e, KIND_ACTOR, "actor", state.clone()), image(&mut plain, KIND_ACTOR, "actor", state));
+        }
+        assert_eq!(e.actor_incarnation(&key, 9), Some(9), "the client's own, as before");
+        let sent = |e: &mut RowEncoders, state: Value| {
+            let i = image(e, KIND_ACTOR, "actor", state).unwrap();
+            (u32_at(&i, 0).unwrap(), i[4] as i8, i[5], i[6])
+        };
+        assert_eq!(sent(&mut e, member(false, 2)), (3, 0, 0, 0), "erased");
+        assert_eq!(sent(&mut e, member(true, 2)), (4, 0, 0, 1), "and comes again");
+        assert_eq!((e.actor_incarnation(&key, 4), e.actor_incarnation(&key, 2)), (Some(2), None));
+        assert_eq!(sent(&mut e, json!({"placed": true, "incarnation": 2, "kill": {"epoch": 1}})), (5, 1, 0, 0), "killed");
+        // Killed without having been removed.
+        let mut e = run_of(7);
+        image(&mut e, KIND_ACTOR, "actor", json!({"placed": true}));
+        assert_eq!(sent(&mut e, json!({"placed": true, "kill": {"epoch": 1}})), (2, 1, 0, 0));
+    }
+
+    /// kill() in a raid: the script's kill, then the sidecar taking the bodies back.
+    #[test]
+    fn a_killed_squad_stays_killed_when_its_bodies_are_taken_back() {
+        let mut e = run_of(12);
+        let mut sent = |n: i64, placed: i64, killed: i64| {
+            let i = image(&mut e, KIND_SQUAD, "squad", json!({"wave": 0, "bodies": n, "roster": [n], "placedAt": placed, "killed": killed})).unwrap();
+            (u32_at(&i, 0x44).unwrap(), i[0x74] as i8)
+        };
+        assert_eq!(sent(3, 1, 0), (1, 0));
+        assert_eq!(sent(3, 1, 1), (2, 1), "killed");
+        assert_eq!(sent(0, 1, 1), (2, 1), "not erased");
+        assert_eq!(sent(3, 5, 1), (3, 0), "and comes again");
+    }
+
+    #[test]
+    fn a_listed_activity_keeps_all_of_the_generations() {
+        let mut listed = run_of(12);
+        let mut all = RowEncoders::new();
+        all.set_squad_generation(true);
+        all.set_hop_ons(false);
+        assert!(listed.squad_generation());
+        for n in [5, 3, 0, 2] {
+            let state = json!({"wave": 0, "bodies": n, "roster": [n], "placedAt": 1, "spawnMode": 3});
+            assert_eq!(image(&mut listed, KIND_SQUAD, "squad", state.clone()), image(&mut all, KIND_SQUAD, "squad", state));
+        }
     }
 
     #[test]
@@ -3099,6 +3404,8 @@ mod tests {
     fn the_sidecar_of_another_activity_starts_without_the_row_settings() {
         assert!(rows_sidecar_env(None, 302).is_empty() && rows_sidecar_env(Some(""), 302).is_empty(), "every activity");
         assert!(rows_sidecar_env(Some("12,13"), 13).is_empty());
+        let left = |e: Vec<(String, String)>| e.into_iter().map(|(k, _)| k).collect::<Vec<_>>();
+        assert_eq!(left(ambient_sidecar_env(Some("12,13"), 302)), ["D1_AH_SCRIPTS_SQUAD_GENERATION", "D1_AH_SCRIPTS_HOP_ONS", "D1_AH_SCRIPTS_OBJECT_STATES"], "a public area keeps its ships");
         let env = rows_sidecar_env(Some("12,13"), 302);
         assert_eq!(env.len(), ROW_SETTINGS.len());
         assert!(env.iter().all(|(k, v)| k.starts_with("D1_AH_SCRIPTS_") && v.is_empty()), "{env:?}");
@@ -3321,6 +3628,19 @@ mod tests {
         assert_eq!(counted, want);
         let none = image(&e.encode(k, "playerObjective", &json!({"state": 2, "navPoints": [], "progress": null}), None, CTX, &no_map)).to_vec();
         assert_eq!(none, plain, "no progress, no change");
+    }
+
+    #[test]
+    fn a_nav_points_place_goes_out_with_it() {
+        let k = RowKey { group: 0x992B_B471, kind: 32, index: 7 };
+        let at = |x: f32, y: f32, z: f32| {
+            let state = json!({"state": 2, "navPoints": [{"ref": {"bundle": 0x992B, "typeId": 0x2C, "typeIndex": 52}, "x": x, "y": y, "z": z}]});
+            image(&RowEncoders::new().encode(k, "playerObjective", &state, None, CTX, &map)).to_vec()
+        };
+        let (none, some) = (at(0.0, 0.0, 0.0), at(10.5, -20.25, 30.75));
+        let place: Vec<f32> = some[0x50..0x60].chunks(4).map(|c| f32::from_le_bytes(c.try_into().unwrap())).collect();
+        assert_eq!(place, [10.5, -20.25, 30.75, 1.0]);
+        assert_eq!((&some[..0x50], &some[0x5C..]), (&none[..0x50], &none[0x5C..]), "nothing else changes");
     }
 
     #[test]
@@ -3713,6 +4033,47 @@ mod tests {
         assert_eq!(u32le(&dev, 0x70), 0x8080_279A);
         assert_eq!(u32le(&dev, 0x80 + 0x18), 3, "channel 2's counter");
         assert_eq!(f32::from_le_bytes(dev[0x80 + 0x20..0x80 + 0x24].try_into().unwrap()), 1.0);
+    }
+
+    /// A patrol beacon's icon: the marker command after the two of the placement. A patrol's objective done: mode 4, with what
+    /// it had; a mission's, without `banner`, is taken off as before.
+    #[test]
+    fn a_placements_marker_has_its_kind_and_an_objective_can_be_shown_complete() {
+        let mut e = RowEncoders::new();
+        e.set_interactable(true);
+        let mut state = json!({"incarnation": 1, "present": true, "interactable": {"enabled": true, "used": {"stamp": 0, "value": false}}});
+        let plain = image(&e.encode(PLACEMENT, "object", &state, None, CTX, &map_filter)).to_vec();
+        state["icon"] = json!(15);
+        let img = image(&e.encode(PLACEMENT, "object", &state, None, CTX, &map_filter)).to_vec();
+        assert_eq!((u32le(&plain, 0x20), u32le(&img, 0x20), u32le(&img, 0xB0)), (2, 3, TAG_MARKER_COMMAND));
+        assert_eq!(img[0x30..0xB0], plain[0x30..0xB0], "the interactable and the device stay");
+        assert_eq!((img[0xC0], img[0xCC], u32le(&img, 0xD0), u32le(&img, 0xD4)), (1, 15, NONE_HASH, u32::MAX));
+        assert_eq!(&img[0xC4..0xCC], &[0xC5, 0x9D, 0x1C, 0x81, 0xFF, 0, 0xFF, 0xFF], "everybody sees it");
+        state["marker"] = json!(false);
+        let off = image(&e.encode(PLACEMENT, "object", &state, None, CTX, &map_filter)).to_vec();
+        assert_eq!((off[0xC0], off[0xCC]), (0, 15), "not on the screen, its kind as it was");
+        (state["markerFaction"], state["markerNumber"]) = (json!(FLAG), json!(3));
+        let emblem = image(&e.encode(PLACEMENT, "object", &state, None, CTX, &map_filter)).to_vec();
+        assert_eq!((u32le(&emblem, 0xD0), u32le(&emblem, 0xD4)), (FLAG, 3));
+        for k in ["markerFaction", "markerNumber"] {
+            state.as_object_mut().unwrap().remove(k);
+        }
+        state.as_object_mut().unwrap().remove("icon");
+        state["marker"] = json!(true);
+        let on = image(&e.encode(PLACEMENT, "object", &state, None, CTX, &map_filter)).to_vec();
+        assert_eq!((u32le(&on, 0x20), on[0xC0], on[0xCC]), (3, 1, 0xFF), "back, of the content's own kind");
+        let k = RowKey { group: FILTER_GROUP, kind: 32, index: 7 };
+        let mut said = |state: Value| image(&e.encode(k, "playerObjective", &state, None, CTX, &map_filter)).to_vec();
+        let running = said(json!({"state": 2, "navPoints": [], "progress": {"current": 20, "total": 20}}));
+        let done = said(json!({"state": 3, "navPoints": [], "progress": {"current": 20, "total": 20}, "banner": true}));
+        assert_eq!((running[0], done[0]), (3, 4));
+        assert_eq!(done[1..], running[1..]);
+        let survey = said(json!({"state": 2, "navPoints": [], "progress": {"current": 20, "total": 20}, "patrol": 6}));
+        assert_eq!((u32le(&running, OBJECTIVE_PATROL), u32le(&survey, OBJECTIVE_PATROL)), (0, 6));
+        assert_eq!((&survey[..OBJECTIVE_PATROL], &survey[OBJECTIVE_PATROL + 4..]), (&running[..OBJECTIVE_PATROL], &running[OBJECTIVE_PATROL + 4..]));
+        assert_eq!(said(json!({"state": 3, "navPoints": []})), d1_oracle::sensor_objective::cleared());
+        let race = said(json!({"state": 2, "navPoints": [], "progress": {"current": 20, "total": 20}, "directive": 11}));
+        assert_eq!((race[OBJECTIVE_DIRECTIVE], &race[..OBJECTIVE_DIRECTIVE], &race[OBJECTIVE_DIRECTIVE + 1..]), (11, &running[..OBJECTIVE_DIRECTIVE], &running[OBJECTIVE_DIRECTIVE + 1..]));
     }
 
     /// `enable_all_players()`: mode 2 with the none reference; `clear()`: mode 1 and the next stamp.

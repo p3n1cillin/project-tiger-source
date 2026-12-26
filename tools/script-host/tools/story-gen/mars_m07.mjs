@@ -242,9 +242,13 @@ sp_objective_goto.finish()`,
       comment: `the catacombs' pit and the upper garden. Two objectives in the order one run of the live capture shows them: the pit (a volume with its own trigger; served in slices 32 and then 200) and the kill (served in 200). The phase's start trigger (pt_start, volume tv_start) is not waited on: its row belongs to the upper garden's bubble (25), so the client in slice 32 never holds it, and waiting on it left the catacombs with no objective and no squads (a tester's session, 17 December). The catacombs squads of ${CAT} (served in that run on the entry to 32, in that order: the hall, the pit, the foyer) are placed as the pit starts, behind pt_hall, pt_pit and pt_foyer (read from the names, ours); the upper garden squads of ${UPP} (served in 200, in that order) are placed as the kill starts, behind pt_gulch, pt_pit, pt_stair and pt_bottom (ours), and the kill is done 3 s after the door that opens once the boss is dead (one run of the live capture).`,
       objectives: ["sp_objective_pit", "sp_objective_kill"],
       encs: [CAT, UPP],
-      body: `sp_objective_pit.announce()
+      instances: [["activity_flag", "catacombs_activity_flag"]],
+      body: `# recorded from the arrival here on: what the valley's second transporter asks a player for (no name found for it)
+catacombs_activity_flag.import_only_bind("0xE80A9810")
+catacombs_activity_flag.activate()
+sp_objective_pit.announce()
 ${CAT}.begin_catacombs()
-sleep_until(sp_objective_pit.reached())
+sleep_until_timeout(sp_objective_pit.reached(), 180)  # ours: the waypoint is outside this volume
 sp_objective_pit.finish()
 sp_objective_kill.announce()
 ${UPP}.begin_upper()

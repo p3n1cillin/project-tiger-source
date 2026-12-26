@@ -558,6 +558,7 @@ fn apply(st: &mut State, vendor: u8, sale_index: u16) -> anyhow::Result<(String,
         profile[e..e + 2].copy_from_slice(&sale.item.to_le_bytes());
         profile[e + 8..e + 16].copy_from_slice(&soid.to_le_bytes());
         profile[e + 0x10..e + 0x14].copy_from_slice(&1u32.to_le_bytes());
+        crate::vendors::purchase::open_slot_in(&mut profile, sale.bucket, sale.item);
     } else {
         let slot = (first..first + n).find(|s| !account.contains_key(s) || account[s].0 == sale.item)
             .ok_or_else(|| anyhow::anyhow!("account bucket {:#x} is full", sale.bucket))?;
@@ -1470,10 +1471,10 @@ pub fn signon_loadout_repair_enabled() -> bool {
 /// entry 6). Special, heavy and armour are never touched.
 const REPAIR_BUCKETS: [u8; 2] = [0x0C, 0x02];
 
-/// The buckets whose worn item the Guardian others see must match at sign-on: the subclass, the two above and the
-/// five armour pieces (0x07..=0x0B, entries 1-5). Records saved before a created Guardian's own card
-/// was used hold the stand-in's armour there (#1391).
-const FOLLOW_BUCKETS: [u8; 8] = [0x06, 0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B];
+/// The buckets whose worn item the Guardian others see (and Inspect) must match at sign-on: every one with an
+/// equipped entry but the emblem, which the cards follow on their own. A stored card holds a stand-in's gear
+/// in any entry nothing has written since (#1391).
+const FOLLOW_BUCKETS: [u8; 16] = [0x06, 0x0C, 0x02, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x03, 0x04, 0x0D, 0x0E, 0x1B, 0x1C, 0x1E, 0x24];
 
 /// The first instance a character bucket holds (content set, instance non-zero), as `(instance, content)`.
 fn first_held(profile: &[u8], ordinal: u8) -> Option<(u64, u16)> {
@@ -2001,6 +2002,65 @@ mod tests {
         assert_eq!(s.next_soid, 0x602, "a refused give mints nothing");
     }
 
+    /// Every route that puts a new item on a character opens its padlocked slot (the reward drop's
+    /// `deliver_instance` has its own test in `player_store`).
+    #[test]
+    fn every_route_to_the_inventory_opens_the_slot() {
+        use crate::store::tests::CHR;
+        use crate::store::{Item, MemoryStore, Owner, PlayerStore};
+        use crate::vendors::testing::{market, rich, WEDNESDAY};
+        let _knob = crate::vendors::purchase::KNOB_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let m = market();
+        let opened = |route: &str, sub: u16, run: &dyn Fn(&mut MemoryStore)| {
+            let mut s = rich();
+            run(&mut s);
+            assert_eq!(s.completion(CHR, sub), 2, "{route}");
+        };
+        let put = |s: &mut MemoryStore, owner, bucket, content| {
+            crate::store::give(s, owner, bucket, Item::instanced(content, 0x777, 0), 1).unwrap();
+        };
+        for (bucket, sub) in [(0x02, 615), (0x03, 616), (0x04, 614), (0x24, 1182), (0x0C, 610), (0x0D, 613), (0x1B, 609)] {
+            opened("store::give", sub, &|s| put(s, Owner::Character(CHR), bucket, 3598));
+        }
+        opened("give", 615, &|s| {
+            let hash = crate::content::item_hash(3598).unwrap();
+            crate::vendors::purchase::give(s, crate::tables::tables(), CHR, hash, 1).unwrap();
+        });
+        opened("an engram opened by the Cryptarch", 616, &|s| {
+            let clock = crate::vendors::Clock { unix: WEDNESDAY, stamp: 1 };
+            let opts = crate::vendors::purchase::BuyOptions { check_stock: false, ..Default::default() };
+            crate::vendors::purchase::buy(s, &m, CHR, 17, 46, clock, opts).unwrap();
+        });
+        opened("from the vault", 615, &|s| {
+            put(s, Owner::Account, crate::store::VAULT_WEAPONS, 3598);
+            let dir = crate::inventory_ops::Direction::FromVault;
+            crate::inventory_ops::transfer(s, crate::tables::tables(), CHR, dir, 0x777, 3598, 0).unwrap();
+        });
+        opened("from the Postmaster", 615, &|s| {
+            put(s, Owner::Character(CHR), crate::store::LOST_ITEMS, 3598);
+            crate::vendors::sell::sell(s, &m, CHR, 4, true, 0x777, -1, 0).unwrap();
+        });
+        // The vault itself opens nothing, and neither does an engram.
+        let engram = crate::rewards::tables::tables().items.values().filter(|d| d.is_engram() && d.instanced)
+            .filter_map(|d| crate::content::item_index(d.hash)).find(|c| crate::content::bucket_of(*c) == Some(0x04)).unwrap();
+        let mut s = rich();
+        put(&mut s, Owner::Account, crate::store::VAULT_WEAPONS, 3598);
+        put(&mut s, Owner::Character(CHR), 0x04, engram);
+        assert_eq!((s.completion(CHR, 615), s.completion(CHR, 614)), (0, 0));
+
+        // The routes that write the profile bytes themselves: a package or turn-in reward, and the
+        // vendor sale without `D1_SOCIAL`.
+        let at = crate::store::PROFILE_COMPLETIONS;
+        let mut snap = crate::investment::snapshot::tests::snapshot();
+        snap.give_instance(3598, vec![0; crate::investment::snapshot::element::BYTES]).unwrap();
+        assert_eq!(snap.profile[at + 615], 2, "a package or turn-in reward");
+        // A sale that is not instanced needs no codec.
+        let mut v = st(1000);
+        v.sales = parse_sales("vendor\tsale\tvendor_hash\tcontent_index\tbucket\tinstanced\tcosts\n6\t23\t0x080760b4\t3598\t0x04\t0\t869:570:0x1f\n");
+        apply(&mut v, 6, 23).unwrap();
+        assert_eq!(v.profile[at + 614], 2, "a vendor sale");
+    }
+
     #[test]
     fn a_dismantle_with_action_1_is_applied() {
         let mut s = st(100);
@@ -2491,6 +2551,14 @@ mod tests {
     /// The in-world loadout follows when the profile names an instance or content the peer card does
     /// not (empty, unreadable or another one), for the ship, primary and armour; equal entries ask for nothing.
     #[test]
+    fn every_equipment_entry_but_the_emblem_is_followed() {
+        for ordinal in 0..=u8::MAX {
+            let followed = equipped_index(ordinal).is_some() && ordinal != 0x19;
+            assert_eq!(FOLLOW_BUCKETS.contains(&ordinal), followed, "bucket {ordinal:#x}");
+        }
+    }
+
+    #[test]
     fn the_loadout_follows_when_the_peer_card_lags_the_profile() {
         let mut p = st(0).profile;
         put_item(&mut p, 123, 111, 0xD100_0000_0000_0E01);
@@ -2499,18 +2567,18 @@ mod tests {
         for (i, inst) in [(9, 0xD100_0000_0000_0E01u64), (6, 0xD100_0000_0000_0E02), (7, 0xD100_0000_0000_0E03)] {
             p[EQUIPPED + 8 * i..EQUIPPED + 8 * i + 8].copy_from_slice(&inst.to_le_bytes());
         }
-        let both = vec![(0xD100_0000_0000_0E02, 3598, 6), (0xD100_0000_0000_0E01, 111, 9)];
+        let all = vec![(0xD100_0000_0000_0E02, 3598, 6), (0xD100_0000_0000_0E03, 3598, 7), (0xD100_0000_0000_0E01, 111, 9)];
         let mut got = loadout_to_follow(&p, false, |_| Some((0, 0)));
         got.sort_by_key(|g| g.2);
-        assert_eq!(got, both, "empty peer entries (special at 7 is never followed)");
-        assert_eq!(loadout_to_follow(&p, false, |_| None).len(), 2, "an unreadable card asks for a follow");
-        let only_ship = loadout_to_follow(&p, false, |i| Some(if i == 6 { (0xD100_0000_0000_0E02, 3598) } else { (0xD100_0000_0000_0999, 111) }));
+        assert_eq!(got, all, "empty peer entries: every worn one, the special at 7 too");
+        assert_eq!(loadout_to_follow(&p, false, |_| None).len(), 3, "an unreadable card asks for a follow");
+        let only_ship = loadout_to_follow(&p, false, |i| Some(if i == 6 || i == 7 { (entry(&p, i), 3598) } else { (0xD100_0000_0000_0999, 111) }));
         assert_eq!(only_ship, vec![(0xD100_0000_0000_0E01, 111, 9)], "a different instance follows, an equal one does not");
-        let same = |i| Some((entry(&p, i), if i == 6 { 3598 } else { 111 }));
+        let same = |i| Some((entry(&p, i), if i == 6 || i == 7 { 3598 } else { 111 }));
         assert!(loadout_to_follow(&p, false, same).is_empty(), "equal entries: nothing");
         let kit = loadout_to_follow(&p, false, |i| same(i).map(|(s, c)| (s, if i == 6 { 1 } else { c })));
         assert_eq!(kit, vec![(0xD100_0000_0000_0E02, 3598, 6)], "the same instance with another content follows");
-        assert_eq!(loadout_to_follow(&p, true, same).len(), 2, "a reclassed card takes every worn entry");
+        assert_eq!(loadout_to_follow(&p, true, same).len(), 3, "a reclassed card takes every worn entry");
         // The stand-in's subclass (a created Titan's card, or an earlier follow that failed) follows by content.
         let mut q = p.clone();
         let at = equipped_index(0x06).unwrap();
@@ -2524,7 +2592,7 @@ mod tests {
             put_item(&mut p, bucket(ordinal).unwrap().0 as usize, 3598, instance);
             p[EQUIPPED + 8 * index..EQUIPPED + 8 * index + 8].copy_from_slice(&instance.to_le_bytes());
         }
-        let mut armour: Vec<usize> = loadout_to_follow(&p, false, |i| Some(if (1..=5).contains(&i) { (1, 1) } else { (entry(&p, i), if i == 6 { 3598 } else { 111 }) })).iter().map(|g| g.2).collect();
+        let mut armour: Vec<usize> = loadout_to_follow(&p, false, |i| Some(if (1..=5).contains(&i) { (1, 1) } else { (entry(&p, i), if i == 6 || i == 7 { 3598 } else { 111 }) })).iter().map(|g| g.2).collect();
         armour.sort();
         assert_eq!(armour, [1, 2, 3, 4, 5]);
         assert!(loadout_to_follow(&st(0).profile, false, |_| Some((0, 0))).is_empty(), "nothing equipped, nothing to follow");

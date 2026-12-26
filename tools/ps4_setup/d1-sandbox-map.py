@@ -24,8 +24,8 @@ Read from the packages (offline):
     (their box is the corner pair at +0xa4, which d1-mission-objects.py reads).
 yaw is degrees around z, 0 along +x. A row with no known place stays in the file without one.
 
-Locations: D1_BUNDLES_DIR, D1_NAV_PACKAGES, D1_TIGER_UNPACK, D1_OODLE_DIR (as the tools named above), D1_NODE (default:
-node on PATH), D1_TIGER (export-bundles.mjs), D1_SANDBOX_MAPS (--out, default <user data>/ProjectTiger/sandbox/maps, where the sandbox looks; unpacked
+Locations: D1_BUNDLES_DIR, D1_NAV_PACKAGES (as the tools named above), D1_NODE (default: node on PATH), D1_TIGER
+(a built tiger checkout, whose gibbon and poodle read the packages; export-bundles.mjs, unpack.mjs), D1_SANDBOX_MAPS (--out, default <user data>/ProjectTiger/sandbox/maps, where the sandbox looks; unpacked
 tags go to OUT/tags).
 """
 import argparse
@@ -235,18 +235,30 @@ def world_bubbles(world, fixtures):
 class Tags:
     """Unpacked tag bodies, cached in one folder (d1-mission-objects' recipe, in larger batches)."""
 
-    def __init__(self, cache, packages):
-        self.cache, self.packages = cache, packages
-        objects.UNPACK_BATCH = 256
+    def __init__(self, cache, packages, node):
+        self.cache, self.packages, self.node = cache, packages, node
 
     def get(self, tags):
         tags = set(tags)
-        objects.unpack(sorted(tags), str(self.cache), self.packages)
+        unpack(self.node, self.packages, self.cache, tags)
         have = {}
         for f in os.listdir(self.cache):
             if re.match(r'[0-9A-Fa-f]{8}_', f):
                 have[int(f[:8], 16)] = self.cache / f
         return {t: have[t].read_bytes() for t in tags if t in have}
+
+
+def unpack(node, packages, cache, tags):
+    """Unpack the tags missing from the cache, with tools/script-host/tools/unpack.mjs."""
+    cache.mkdir(parents=True, exist_ok=True)
+    have = {int(f[:8], 16) for f in os.listdir(cache) if re.match(r'[0-9A-Fa-f]{8}_', f)}
+    todo = sorted(set(tags) - have)
+    if not todo:
+        return
+    r = subprocess.run([node, str(HERE.parents[1] / 'tools' / 'script-host' / 'tools' / 'unpack.mjs'), str(packages), str(cache)],
+                       input=''.join('%08x\n' % t for t in todo), capture_output=True, text=True, encoding='utf-8')
+    if r.returncode:
+        raise SystemExit(f'd1-sandbox-map: unpack.mjs failed ({r.returncode}): {r.stderr.strip()[-400:]}')
 
 
 def node_map(node, packages, static_world, bubbles, tags):
@@ -256,6 +268,12 @@ def node_map(node, packages, static_world, bubbles, tags):
     if r.returncode:
         raise SystemExit(f'd1-sandbox-map: export-bundles.mjs failed ({r.returncode}): {r.stderr.strip()[-400:]}')
     return json.loads(r.stdout)
+
+
+def pkg_table(packages, pid):
+    """objects.pkg_table over a split dump (folders joined as in PATH): the update's table first."""
+    tables = (objects.pkg_table(folder, pid) for folder in reversed(str(packages).split(os.pathsep)))
+    return next((t for t in tables if t), None)
 
 
 def build_world(world, bundles, out, packages, node):
@@ -282,16 +300,22 @@ def build_world(world, bundles, out, packages, node):
                 navs.setdefault(t, []).extend(bubbles[int(bi)])
     # The destination's own walk-map tags too: the Moon's bubbles name none of theirs (their slice set stays unknown).
     destination = next(r['destination'] for r in tsv(fixtures / 'worlds.tsv') if r['world'] == world)
-    for t, family, _ in nav.list_tags(packages, f'ps4_{destination}_destina'):
+    tiles = {}
+    for folder in str(packages).split(os.pathsep):       # a split dump: the update's copy of a package replaces the base's
+        found = {}
+        for t, family, _ in nav.list_tags(folder, f'ps4_{destination}_destina'):
+            found.setdefault(family, []).append(t)
+        tiles.update(found)
+    for t in (t for found in tiles.values() for t in found):
         navs.setdefault(t, [])
     if not navs:
         print(f'd1-sandbox-map: {world}: no walk map found', file=sys.stderr)
 
-    store = Tags(out / 'tags', packages)
+    store = Tags(out / 'tags', packages, node)
     content_tags = set(host_tags)
     for b in export['bundles']:
         if b['rows']:
-            content_tags.update(objects.row_tags_for(lambda pid: objects.pkg_table(packages, pid), b['tag']))
+            content_tags.update(objects.row_tags_for(lambda pid: pkg_table(packages, pid), b['tag']))
     content = store.get(content_tags)
     keys = objects.collect_keys(content, {b['bundle'] for b in export['bundles']})
     rows = build_rows(export, keys, content, hosts, store.get(t for h in hosts for t in h[3:] if t))
@@ -305,8 +329,10 @@ def build_world(world, bundles, out, packages, node):
     doc = {'v': 1, 'world': world, 'build': '56578', 'rows': rows,
            'spawns': [{'p': list(p), 'yaw': h, 'set': slice_set_of(s)} for (p, h), s in spawns.items()], 'mesh': mesh}
     path = out / (world + '.map.json')
-    with open(path, 'w', encoding='utf-8') as f:
+    part = out / (world + '.map.json.part')           # a run that is cut off leaves no half map behind
+    with open(part, 'w', encoding='utf-8') as f:
         json.dump(doc, f, separators=(',', ':'))
+    os.replace(part, path)
     return doc, path
 
 

@@ -11,7 +11,8 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { ENTRANCES, AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES, ZONE_LEFT_OUT, ZONE_SITES, ZONES } from "./recorded_data.mjs";
+import { AREA_OBJECTS, CREATE_POSITIONS, CREATE_POSITIONS_IN } from "./recorded_area.mjs";
+import { AFTER_FILM, ENTRANCES, AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES, ZONE_LEFT_OUT, ZONE_SITES, ZONES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
 const HDR = "# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project\n# SPDX-License-Identifier: GPL-2.0-or-later\n";
@@ -65,6 +66,8 @@ const orders = (refs, indent) => refs.flatMap((r) => [...make([r], indent), ...o
 // The orders of one bundle and phase, as a method of the bundle's script file.
 export function method(text, name, lines, comment) {
   const block = `${comment}\ndef ${name}():\n${lines.join("\n")}\n`;
+  // a row declared since can stand between make_area()'s comment and its def, which would leave the old comment behind
+  if (name === "make_area") text = text.replace(/^# objects a recording.*\n/gm, "");
   const had = new RegExp(`(?:^# (?:recorded opening orders|objects a recording|objects of the area).*\\n)?^def ${name}\\(\\):\\n(?:    .*\\n?)+`, "m");
   return had.test(text) ? text.replace(had, () => block) : `${text.replace(/\n+$/, "")}\n\n${block}`;
 }
@@ -154,18 +157,46 @@ function makeOnce(text, ref) {
   return lines.join("\n");
 }
 
-// AT_AREA: a bundle's make_area(), called first by the activity's own startup script
-function applyArea(top, variant, sites, rows, files) {
+// every index of a "name[]" the export has
+const indices = (rows, bundle, name) => {
+  if (!name.endsWith("[]")) return [name];
+  const out = [];
+  while (rows.has(`${bundle}:${name.slice(0, -2)}[${out.length}]`)) out.push(`${name.slice(0, -2)}[${out.length}]`);
+  if (!out.length) throw new Error(`no rows ${name}`);
+  return out;
+};
+
+// AT_AREA and AREA_OBJECTS: a bundle's make_area(), run by the bundle's own startup thread (the activity bundle's: by the root's)
+function applyArea(top, variant, sites, rows, files, missions) {
   const dir = path.join(top, variant);
   const main = path.join(top, `${variant}.es`);
-  for (const [, bundle, shut, open] of sites) {
-    const file = bundleFile(dir, files, bundle, variant, "the objects made as the mission starts");
+  const bundles = new Map();
+  for (const [, bundle, shut, open = ""] of sites) {
+    const at = bundles.get(bundle) ?? bundles.set(bundle, { shut: [], open: [] }).get(bundle);
+    at.shut.push(...shut.split(" ").filter(Boolean).flatMap((n) => indices(rows, bundle, n)));
+    at.open.push(...open.split(" ").filter(Boolean));
+  }
+  for (const [bundle, { shut, open }] of bundles) {
+    const file = bundleFile(dir, files, bundle, variant, "the objects made when its area first loads");
+    edit(file, (text) => text.replace("written only for the objects made as the mission starts", "written only for the objects made when its area first loads"));
     const { declaration, prefabMember } = writers(top, variant, bundle, rows);
-    const names = (list) => list.split(" ").filter(Boolean);
-    const all = [...names(shut), ...names(open)].sort();
+    const all = [...new Set([...shut, ...open])].sort();
     const prefabs = new Set();
+    const film = AFTER_FILM[`${variant}:${bundle.toString(16).padStart(8, "0")}`];
     edit(file, (text) => {
       for (const full of all) {
+        // a row of the activity bundle that a phase holds ("phase.row"): made through the root's handle on the phase
+        const phase = missions.find((m) => full.startsWith(`${m.phase}.`));
+        if (phase && file === main) {
+          const rest = full.slice(phase.phase.length + 1);
+          edit(path.join(dir, `${phase.cls}.esp`), (mission) => {
+            mission = rest.includes(".") ? prefabMember(mission, rest, full) : declare(mission, ...declaration(full, rest));
+            const cls = new RegExp(`^(\\w+) ${rest.split(".")[0]}$`, "m").exec(mission)?.[1];
+            if (rest.includes(".") && cls) prefabs.add(`${cls}\n${rest.slice(rest.lastIndexOf(".") + 1)}`);
+            return makeOnce(mission, rest);
+          });
+          continue;
+        }
         text = full.includes(".") ? prefabMember(text, full, full) : declare(text, ...declaration(full, full));
         const dot = full.lastIndexOf(".");
         if (dot > 0) {
@@ -174,18 +205,30 @@ function applyArea(top, variant, sites, rows, files) {
         }
         text = makeOnce(text, full);
       }
-      const lines = all.flatMap((full) => [`    ${full}.create()`, ...(names(open).includes(full) ? [`    ${full}.set_device_position(1)`] : [])]);
-      return method(text, "make_area", lines, "# objects a recording of the original has from the moment the area loads: made as the mission starts");
+      const lines = all.flatMap((full) => [`    ${full}.create()`, ...(open.includes(full) ? [`    ${full}.set_device_position(1)`] : [])]);
+      return method(text, "make_area", lines, film ? "# objects a recording of the original has from the moment the area loads: made after the film here, which would leave them deaf to orders"
+        : "# objects a recording of the original has from the moment the area loads: made when it first does");
     });
     for (const [cls, leaf] of [...prefabs].map((p) => p.split("\n"))) edit(path.join(top, `${cls}.esu`), (text) => makeOnce(text, leaf));
-    const stem = path.basename(file, ".es");
-    edit(main, (text) => {
-      const call = file === main ? "make_area()" : `${stem}.make_area()`;
-      const root = file === main ? text : declare(text, `encounter_handle ${stem}`, stem);
-      const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(root);
-      if (startup) return atStart(root, startup[1], [`    ${call}`]);
-      return `${root.replace(/\n+$/, "")}\n\n@startup()\nscript sc_recorded():\n    ${call}\n`;
-    });
+    if (file === main) {
+      edit(main, (root) => {
+        const startup = /^@startup\(\)\nscript (\w+)\(\):/m.exec(root);
+        if (startup) return atStart(root, startup[1], ["    make_area()"]);
+        return `${root.replace(/\n+$/, "")}\n\n@startup()\nscript sc_recorded():\n    make_area()\n`;
+      });
+      continue;
+    }
+    if (film) {
+      const stem = path.basename(file, ".es");
+      edit(file, (text) => text.replace(/\n*^@startup\(\)\nscript sc_area\(\):\n    make_area\(\)$/m, ""));
+      edit(path.join(dir, `${missions[film[0] - 1].cls}.esp`), (text) => inMain(addHandle(text, stem), film[1], [`    ${stem}.make_area()`]));
+      continue;
+    }
+    // The bundle's own startup thread, not a call from the root: a hard wipe starts the bundle's script again with its rows as the
+    // host started them, and only its own startup threads run then.
+    edit(file, (text) => (text.includes("script sc_area():") ? text : `${text.replace(/\n+$/, "")}\n\n@startup()\nscript sc_area():\n    make_area()\n`));
+    // a hand-kept root may still hold the call
+    edit(main, (root) => root.replace(new RegExp(`\n@startup\\(\\)\nscript sc_recorded\\(\\):\n    ${path.basename(file, ".es")}\\.make_area\\(\\)\n(?!    )`), "").replace(new RegExp(`^    ${path.basename(file, ".es")}\\.make_area\\(\\)\n`, "gm"), ""));
   }
 }
 
@@ -226,7 +269,10 @@ function applyWorld(out, world, variant, sites, rows, area) {
           if (dot < 0) text = declare(text, ...declaration(prefix + leaf, leaf));
           else text = prefabMember(text, leaf, prefix + leaf);
         }
-        return inMain(text, after, [`    ${after ? note_("this step") : NOTE}`, ...orders(leaves, "    ")]);
+        const zero = AT_ZERO[world]?.[`0x${bundle.toString(16).padStart(8, "0")}`]?.split(" ") ?? [];
+        const made = after ? leaves.filter(([leaf]) => zero.includes(mine.find(([, l]) => l === leaf)[2] + leaf)) : [];
+        const lines = [`    ${after ? note_("this step") : NOTE}`, ...leaves.flatMap((r) => (made.includes(r) ? open_([r], "    ") : orders([r], "    ")))];
+        return inMain(made.length ? atStart(text, "main", make(made, "    ")) : text, after, lines);
       });
     }
     if (!inBundle.length) continue;
@@ -263,7 +309,7 @@ function applyWorld(out, world, variant, sites, rows, area) {
       return inMain(made, after, [`    ${stem}.${open}()`]);
     });
   }
-  applyArea(top, variant, area, rows, files);
+  applyArea(top, variant, area, rows, files, missions);
   return missions;
 }
 
@@ -401,7 +447,8 @@ function note(out, world, sites, missions) {
 
 export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
   const exports = process.env.D1_BUNDLES_DIR ?? process.argv[2];
-  for (const world of new Set([...SITES, ...AT_AREA, ...ZONE_SITES, ...ENTRANCES].map(([w]) => w))) {
+  const areas = [...AT_AREA, ...AREA_OBJECTS];
+  for (const world of new Set([...SITES, ...areas, ...ZONE_SITES, ...ENTRANCES].map(([w]) => w))) {
     const file = path.join(exports ?? "", `${world}.json`);
     if (!existsSync(path.join(out, world, "es")) || !existsSync(file)) continue;
     const rows = new Map(JSON.parse(readFileSync(file, "utf8")).bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle >>> 0}:${r.name}`, r.typeId])));
@@ -409,7 +456,7 @@ export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
     let missions = [];
     // Prison of Elders has a folder of scripts for each of its levels
     for (const variant of readdirSync(path.join(out, world, "es")).filter((v) => v.startsWith(world))) {
-      if (sites.length || AT_AREA.some(([w]) => w === world)) missions = applyWorld(out, world, variant, sites, rows, AT_AREA.filter(([w]) => w === world));
+      if (sites.length || areas.some(([w]) => w === world)) missions = applyWorld(out, world, variant, sites, rows, areas.filter(([w]) => w === world));
       applyZones(out, world, variant);
       applyEntrances(out, world, variant);
     }
@@ -419,3 +466,41 @@ export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) applyRecorded();
+
+// CREATE_POSITIONS: every create() of a listed row, in a generated script or a hand-kept one, gets the position first, unless
+// the next line orders one
+const POSITIONS = new Map(Object.entries(CREATE_POSITIONS).flatMap(([bundle, at]) =>
+  Object.entries(at).flatMap(([value, names]) => names.split(" ").map((name) => [`${Number(bundle)}:${name}`, value]))));
+
+// `files` is a world's scripts as [path, text]; a row is named in its bundle's own script, or as `<that script>.<row>`
+export function withPositions(files, world) {
+  const own = CREATE_POSITIONS_IN[world] ?? {};
+  const bundles = new Map(files.map(([file, text]) => [path.basename(file).replace(/\.\w+$/, ""), bundleOf(text)]));
+  return files.map(([file, text]) => {
+    const out = [];
+    const lines = text.split("\n");
+    for (const [n, line] of lines.entries()) {
+      const [, indent, ref] = /^(\s*)([\w.[\]]+)\.create\(\)/.exec(line) ?? [];
+      const [first, ...rest] = ref?.split(".") ?? [];
+      const [bundle, name] = bundles.get(first) !== undefined ? [bundles.get(first), rest.join(".")] : [bundleOf(text), ref];
+      const value = ref && (POSITIONS.get(`${bundle}:${name}`) ?? own[`0x${bundle?.toString(16).padStart(8, "0")}:${name}`]);
+      const snap = value && `${indent}${ref}.snap_device_position(${value})`;
+      // a position ordered right after the create goes out with it: no second write before it
+      const ordered = snap && lines[n + 1]?.trim().startsWith(`${ref}.set_device_position(`);
+      if (ordered && out.at(-1) === snap) out.pop();
+      if (snap && !ordered && out.at(-1) !== snap) out.push(snap);
+      out.push(line);
+    }
+    return [file, out.join("\n")];
+  });
+}
+
+export const worldScripts = (world) => readdirSync(path.join(SCRIPTS, world, "es"), { recursive: true })
+  .filter((f) => /\.es[pu]?$/.test(f)).map((f) => path.join(SCRIPTS, world, "es", f));
+
+export function applyPositions() {
+  for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(path.join(SCRIPTS, w, "es")))) {
+    const files = worldScripts(world).map((file) => [file, readFileSync(file, "utf8").replace(/\r\n/g, "\n")]);
+    for (const [i, [file, text]] of withPositions(files, world).entries()) if (text !== files[i][1]) edit(file, () => text);
+  }
+}

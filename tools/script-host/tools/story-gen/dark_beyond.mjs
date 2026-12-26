@@ -291,6 +291,12 @@ def drop_d_seen():
 def defend_cleared():
     return ${e.D(...ALL)}
 
+# The next Fallen come when a player crosses the volume. The objective is to defend the Ghost, so a
+# player may stay with it: with every enemy so far dead they come after 15 seconds (#1826).
+def walked_or_cleared(volume, squads):
+    sleep_until(volume.is_triggered() or squads_dead(squads, []))
+    sleep_until_timeout(volume.is_triggered(), 15)  # open value: ours
+
 def begin_false_start():
     false_start.wake()
 
@@ -304,7 +310,7 @@ ${retask(ROOM)}
     ${arrive("west")}
     sleep(4)
     pt_drop_exit.reset()
-    sleep_until(pt_drop_exit.is_triggered())
+    walked_or_cleared(pt_drop_exit, [${ROOM.map(([n]) => n).join(", ")}])
 ${retask(FRONT)}
     sleep(2)
     sq_drop_initial.set_task("0x81B1F773")
@@ -329,7 +335,7 @@ script true_start():
     ${leave("east_1")}
     sleep(15)
     ${arrive("east_2")}
-    sleep_until(pt_accel_exit.is_triggered())
+    walked_or_cleared(pt_accel_exit, [${ALL.filter((n) => n !== "sq_drop_d").join(", ")}])
     sq_drop_d.set_task("${EAST_DROP}")
     drop_from(sq_dropship_east__pilot, sq_drop_c)
     drop_from(sq_dropship_east__pilot, sq_drop_d)
