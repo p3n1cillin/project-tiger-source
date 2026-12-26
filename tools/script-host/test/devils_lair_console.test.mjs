@@ -135,16 +135,17 @@ describe("The Devils' Lair's refinery console and waves", { skip: !file && `D1_B
     assert.ok(t.waiting("sq_objective_fallen02b"), "the first web is down and the next wave is out");
   });
 
-  it("holds on a squad that never dies, however long: no clock ends a wave", async () => {
+  it("holds on a squad that never dies while it is fresh, and goes on once nothing has changed for 180 s", async () => {
     const t = await start();
     t.advance(30);
     t.use();
     t.advance(30);
-    const stuck = "sq_objective_fallen01a";
-    t.report(stuck, 2);
-    t.advance(1200);
+    t.report("sq_objective_fallen01a", 2);
+    t.advance(120);
     assert.ok(!t.waiting("sq_objective_suppressors01"), "held on the standing squad");
     assert.ok(!t.waiting("sq_objective_fallen02b"));
+    t.advance(600);
+    assert.ok(t.logs.some((l) => l.includes("nothing changed in this fight for 180 s")));
   });
 
   it("stays in the tank phase until the Devil Walker dies, ten minutes on", async () => {
