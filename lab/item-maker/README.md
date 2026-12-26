@@ -39,7 +39,8 @@ While you are in a world, **Instead of your sparrow** lists the other vehicles t
 place. Leave its area and your sparrow comes again; go back and the pick counts again. It ends with the page.
 
 The server cannot do this, so the page changes one number in the running game, on this PC only, and no code (`vehicles.py`). It offers only vehicles that are loaded
-at that moment and have the part the game needs to call one, because the game does not check and would crash. It goes in the way the bots do (`lab/crucible-bots/bodylab/guest.py`):
+at that moment and have the part the game needs to call one, because the game does not check and would crash. Dropships are vehicles to the game too; what lacks a
+fifth or more of a sparrow's parts is left out. It goes in the way the bots do (`lab/crucible-bots/bodylab/guest.py`):
 Windows, Linux (which may first want to be told that one program may look into another) and macOS (needs root; never run), the emulator and the native client. It
 does not work while another mod that hangs itself into the game is on and that file does not know it.
 
@@ -84,5 +85,6 @@ by instance id what is different, and the server writes it last, over what the d
 - Shader colors on a gun or a sparrow.
 - Another sparrow's body and driving, and whether a perk of a sparrow does anything when it is added this way.
 - A shader of your own.
-- Calling another vehicle. That the list finds them in a patrol has been seen (56578, emulator, Windows). The names in it are guesses from where they lie in the packages.
+- Driving another vehicle. Seen in a Cosmodrome patrol (56578, emulator, Windows): the list, and that the game calls what is picked. That was a dropship, which
+  is no longer offered. The names in the list are guesses.
 - Linux, macOS and `native/`: nobody has tried them.

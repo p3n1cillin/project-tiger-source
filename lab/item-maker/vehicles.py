@@ -7,8 +7,11 @@ running game: the object that the Guardian's own record says to call (+0x1208; t
 whether that object is there or fit to be called, it crashes; so both are looked up first, on every round, the way the game looks things up:
   * the object is loaded here (0x6DD90) and is a vehicle;
   * it has the part that 0x7420F0 writes into without a look (0x3090D0 with the class at 0x19B3FE8).
+Dropships are vehicles to the game too, and come when they are called, but nobody can drive them. So only what is made much like the sparrow he wears is
+offered: a sparrow, a dropship and a vehicle with a seat are lists of parts, and a dropship lacks more than a third of a sparrow's.
 No code of the game is changed. The way into the game is the bots' guest.py (Windows, Linux, macOS; both clients).
 """
+import json
 import os
 import struct
 import sys
@@ -24,7 +27,8 @@ OBJECT, MARK, VEHICLE = 0x80800734, bytes.fromhex('84018080'), 12     # the clas
 KIND_NAME = 0x9C                                # in a definition: what the vehicles of one sort share
 FIRST, PAGES, NONE = 0x80800000, 0x800, 0xFFFFFFFF
 # What the sorts most likely are, from where in the packages they lie. Anything else is offered by its number.
-NAMES = {0x821DA2D3: 'Pike (we think)', 0x821DA17F: 'Interceptor (we think)'}
+NAMES = {0x821DA34C: 'Pike (we think)'}
+ALIKE = 0.8                                     # how much of a sparrow's parts a vehicle has to have
 
 
 def way_in(app):
@@ -77,23 +81,28 @@ class Game:
         at = self.find(tag)
         head = self.p.some(at, 0x200) if at else b''
         mark = head.find(MARK)
-        if len(head) < 0x200 or mark < 6 or head[mark - 6] != VEHICLE or not self.callable(at):
+        if len(head) < 0x200 or mark < 6 or head[mark - 6] != VEHICLE or self.needed() not in self.parts(at):
             return None
         return struct.unpack_from('<I', head, KIND_NAME)[0]
 
-    def callable(self, at):
-        p = self.p
-        need, parts = p.u(p.u(self.base + PART, 'Q'), 'I'), at + 8 + p.u(at + 8, 'Q')
+    def needed(self):
+        return self.p.u(self.p.u(self.base + PART, 'Q'), 'I')
+
+    def parts(self, at):
+        """The classes of the parts a definition is made of."""
+        p, out = self.p, set()
+        parts = at + 8 + p.u(at + 8, 'Q')
         count, first = p.u(parts + 8, 'Q'), parts + 0x10 + p.u(parts + 0x10, 'Q') + 0x10
         for tag, in struct.iter_unpack('<I8x', p.read(first, 12 * min(count, 0x100))):
             part = self.find(tag)
             to = p.u(part + 0x18, 'Q') if part else 0
-            if to and p.u(part + to + 0x14, 'I') == need:
-                return True
-        return False
+            if to:
+                out.add(p.u(part + to + 0x14, 'I'))
+        return out
 
-    def vehicles(self):
-        """{sort: [definitions]} of what is loaded and can be called."""
+    def vehicles(self, sparrow):
+        """{sort: [definitions]} of what is loaded, can be called, and is made like that sparrow."""
+        like = self.parts(self.find(sparrow))
         out, pages = {}, self.p.u(self.p.u(self.base + POOLS, 'Q'), 'Q')
         rows = self.p.read(pages + 0x400 * 64, PAGES * 64)
         for n in range(PAGES):
@@ -101,7 +110,7 @@ class Game:
                 continue
             for tag in self.quietly(self.objects, pages + (0x400 + n) * 64) or ():
                 sort = self.quietly(self.sort, FIRST + (n << 13) + tag)
-                if sort is not None:
+                if sort is not None and len(like & self.parts(self.find(FIRST + (n << 13) + tag))) >= ALIKE * len(like):
                     out.setdefault(sort, []).append(FIRST + (n << 13) + tag)
         return out
 
@@ -125,8 +134,9 @@ class Game:
 class Vehicles:
     """The choice on the page, kept in the game while `may()` says so."""
 
-    def __init__(self, may, attach):
-        self.may, self.attach, self.lock = may, attach, threading.RLock()
+    def __init__(self, may, attach, file):
+        """`file`: where it notes what it put in and what was there, for a page that was closed with a pick in."""
+        self.may, self.attach, self.file, self.lock = may, attach, file, threading.RLock()
         self.game, self.wanted, self.here, self.sparrow, self.sparrow_sort, self.put, self.note = None, None, {}, None, None, None, ''
         self.looked, self.allowed, self.asked = -99.0, False, -99.0
 
@@ -159,21 +169,41 @@ class Vehicles:
                     self.here, self.put = {}, None
                     self.note = 'Go into a world first.'
                     return
+                if not self.wears(own):
+                    self.here, self.put, self.note = {}, None, 'You wear no sparrow.'
+                    return
                 if now - self.looked > 5:
-                    self.allowed, self.here, self.looked = self.may(), self.game.vehicles(), now
+                    self.allowed, self.here, self.looked = self.may(), self.game.vehicles(self.sparrow) if self.sparrow_sort else {}, now
                 self.keep(own)
             except (OSError, struct.error, OverflowError) as e:
                 self.lost(str(e))
 
-    def keep(self, own):
+    def wears(self, own):
+        """Learn which sparrow is his."""
         game, calls = self.game, self.game.p.u(own + CALLS, 'I')
         if calls in (0, NONE):
-            self.put, self.note = None, 'You wear no sparrow.'
-            return
+            return False
+        if self.put is None and self.sparrow is None:
+            left = self.left()
+            if left and left[1] == calls and game.loaded(left[0]):
+                self.sparrow, self.sparrow_sort, self.put = left[0], game.sort(left[0]), calls
         if calls != self.put:                       # what the game itself put there: the sparrow he wears
             if calls != self.sparrow:
                 self.sparrow, self.sparrow_sort = calls, game.sort(calls) if game.loaded(calls) else None
             self.put = None
+        return True
+
+    def left(self):
+        """(his sparrow, what was put in) of an earlier page in this same run of the game, or None."""
+        try:
+            with open(self.file, encoding='utf-8') as f:
+                pid, sparrow, put = json.load(f)
+            return (sparrow, put) if pid == self.game.p.pid else None
+        except (OSError, ValueError, TypeError):
+            return None
+
+    def keep(self, own):
+        game, calls = self.game, self.game.p.u(own + CALLS, 'I')
         self.note = '' if set(self.here) - {self.sparrow_sort} else 'No other vehicle is loaded where you are.'
         want = next((t for t in self.here.get(self.wanted, ()) if game.loaded(t) and game.sort(t) == self.wanted), None) if self.wanted and self.allowed else None
         if want is None:
@@ -181,6 +211,8 @@ class Vehicles:
         elif want != calls:
             if calls == self.put and game.loaded(calls):
                 return                              # another one of the same sort is in and still there
+            with open(self.file, 'w', encoding='utf-8') as f:
+                json.dump([game.p.pid, self.sparrow, want], f)
             game.p.write(own + CALLS, struct.pack('<I', want))
             self.put = want
 

@@ -2,6 +2,7 @@
 """The item maker's other vehicles (lab/item-maker/vehicles.py): only what is loaded and can be called goes into the Guardian's record, and his sparrow comes back."""
 import struct
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,7 +12,7 @@ import making  # noqa: E402
 import vehicles as v  # noqa: E402
 
 BASE, NEED, OWN = 0x400000, 0x80801234, 0x6003
-SPARROW, PIKE, LAME, CRATE = 0x80A7E001, 0x80A7E002, 0x80A7E003, 0x80A7E004      # one package
+SPARROW, PIKE, LAME, CRATE, SHIP = 0x80A7E001, 0x80A7E002, 0x80A7E003, 0x80A7E004, 0x80A7E005      # one package
 SPARROWS, PIKES, LAMES = 0x11, 0x22, 0x33
 
 
@@ -19,7 +20,7 @@ class Memory:
     """The game as far as this looks: one package of objects, one of parts, the Guardian's own record."""
 
     def __init__(self):
-        self.b, self.top = {}, 0x10000000
+        self.b, self.top, self.pid = {}, 0x10000000, 7
         chain, self.pages, players, player = self.room(16), self.room(64 * 0x4000), self.room(16), self.room(0x3000)
         self.put(BASE + v.POOLS, 'Q', chain)
         self.put(chain, 'QQ', self.pages, 64)
@@ -32,9 +33,11 @@ class Memory:
         self.kinds = self.package(SPARROW, 0x2000)
         self.package(0x80A80000, 0x1000)
         self.part(0x80A80001, NEED)
-        self.part(0x80A80002, 0x80809999)
-        for tag, sort, part, kind in ((SPARROW, SPARROWS, 0x80A80001, 12), (PIKE, PIKES, 0x80A80001, 12), (LAME, LAMES, 0x80A80002, 12), (CRATE, 0x44, 0x80A80001, 14)):
-            self.vehicle(tag, sort, part, kind)
+        for i in range(2, 8):
+            self.part(0x80A80000 | i, 0x80809990 + i)
+        for tag, sort, parts, kind in ((SPARROW, SPARROWS, (1, 2, 3, 4, 5), 12), (PIKE, PIKES, (6, 1, 2, 3, 4, 7), 12), (LAME, LAMES, (2, 3, 4, 5), 12),
+                                       (CRATE, 0x44, (1, 2, 3, 4, 5), 14), (SHIP, 0x55, (1, 2, 3, 6, 7), 12)):
+            self.vehicle(tag, sort, parts, kind)
         page = self.pages + 64 * (OWN >> 13)
         start = self.room(0x2000 * 8)
         self.put(page + 0x10, 'Q', start)
@@ -77,7 +80,7 @@ class Memory:
         self.put(page + 0x30, 'I', stride)
         self.put(table, 'QQI', count, kinds, 4)
         self.put(table + 0x28, 'I', v.NONE)
-        self.put(count + 0x1C, 'H', 6)
+        self.put(count + 0x1C, 'H', 8)
         return kinds
 
     def at(self, tag):
@@ -88,14 +91,15 @@ class Memory:
         self.put(self.at(tag) + 0x18, 'Q', 0x40)
         self.put(self.at(tag) + 0x40 + 0x14, 'I', what)
 
-    def vehicle(self, tag, sort, part, kind):
+    def vehicle(self, tag, sort, parts, kind):
         at = self.at(tag)
         self.put(at + 8, 'Q', 0x10)
-        self.put(at + 0x20, 'QQ', 1, 0x88)
+        self.put(at + 0x20, 'QQ', len(parts), 0x88)
         self.put(at + v.KIND_NAME, 'I', sort)
         self.write(at + 0xA6, bytes([kind]))
         self.write(at + 0xAC, v.MARK)
-        self.put(at + 0xC0, 'I', part)
+        for i, part in enumerate(parts):
+            self.put(at + 0xC0 + 12 * i, 'I', 0x80A80000 | part)
         self.there(tag, True)
 
     def there(self, tag, yes):
@@ -108,7 +112,9 @@ class Memory:
 class Vehicles(unittest.TestCase):
     def setUp(self):
         self.m, self.on = Memory(), True
-        self.v = v.Vehicles(lambda: self.on, lambda: (self.m, BASE))
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.v, self.another = (v.Vehicles(lambda: self.on, lambda: (self.m, BASE), str(Path(folder.name) / 'note.json')) for _ in range(2))
 
     def again(self):
         self.v.looked = -99.0
@@ -117,9 +123,9 @@ class Vehicles(unittest.TestCase):
     def test_it_offers_what_is_loaded_and_can_be_called(self):
         self.assertEqual(self.v.game, None)
         self.v.round()
-        self.assertEqual(self.v.here, {SPARROWS: [SPARROW], PIKES: [PIKE]}, 'not the crate, nor the one without the part')
+        self.assertEqual(self.v.here, {SPARROWS: [SPARROW], PIKES: [PIKE]}, 'not the crate, nor the one without the part, nor the dropship')
         self.assertEqual([x['id'] for x in self.v.state()['here']], [PIKES], 'his own sort is the first line of the list')
-        for sort in (LAMES, 0x44, 5):
+        for sort in (LAMES, 0x44, 0x55, 5):
             with self.assertRaises(making.Wrong):
                 self.v.choose(sort)
         self.assertEqual(self.m.calls(), SPARROW)
@@ -128,8 +134,8 @@ class Vehicles(unittest.TestCase):
         self.v.round()
         self.v.choose(PIKES)
         self.assertEqual(self.m.calls(), PIKE)
-        other = SPARROW | 5                                         # he puts on another sparrow: the game writes its own
-        self.m.vehicle(other, SPARROWS, 0x80A80001, 12)
+        other = SPARROW | 7                                         # he puts on another sparrow: the game writes its own
+        self.m.vehicle(other, SPARROWS, (1, 2, 3, 4, 5), 12)
         self.m.put(self.m.own + v.CALLS, 'I', other)
         self.v.round()
         self.assertEqual((self.m.calls(), self.v.sparrow), (PIKE, other))
@@ -159,6 +165,12 @@ class Vehicles(unittest.TestCase):
         self.assertEqual(self.m.calls(), PIKE)
         self.v.end()
         self.assertEqual(self.m.calls(), SPARROW)
+
+    def test_a_page_that_was_closed_with_a_pick_in(self):
+        self.v.round()
+        self.v.choose(PIKES)
+        self.another.round()                                        # the next page: the pike in the record is not his sparrow
+        self.assertEqual((self.another.sparrow, [x['id'] for x in self.another.state()['here']], self.m.calls()), (SPARROW, [PIKES], SPARROW))
 
     def test_no_sparrow_no_world_no_game(self):
         self.v.round()

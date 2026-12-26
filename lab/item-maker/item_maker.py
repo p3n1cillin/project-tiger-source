@@ -28,7 +28,8 @@ class Maker:
     def __init__(self, im):
         self.im, self.gear, self.perks, self.most, self.stats = im, {}, {}, {}, {}
         self.note, self.ready = 'Starting', False
-        self.vehicles = vehicles.Vehicles(lambda: im.responder_running() and making.is_on(im._store_dir()), lambda: vehicles.way_in(im.REPO).attach())
+        self.vehicles = vehicles.Vehicles(lambda: im.responder_running() and making.is_on(im._store_dir()), lambda: vehicles.way_in(im.REPO).attach(),
+                                          os.path.join(im.DATA, 'item-maker-vehicle.json'))
 
     def say(self, text):
         self.note = text
