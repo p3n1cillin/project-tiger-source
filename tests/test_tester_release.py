@@ -132,6 +132,16 @@ class TesterRelease(unittest.TestCase):
                "-ForkCommit", "abc1234def", "-Out", str(self.out), "-PwshZip", str(self.pwsh_zip), "-PythonZip", str(self.python_zip), *self.pin_args(), *extra]
         return subprocess.run(cmd, capture_output=True, text=True, timeout=300, env=self.script_env())
 
+    def test_an_emulator_built_by_this_repository_is_named_as_such(self):
+        r = self.run_script("-EmulatorInRepo")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with zipfile.ZipFile(self.out / "ProjectTiger-tester-0.1.0-TESTPIN.zip") as z:
+            release = z.read("RELEASE.txt").decode()
+        self.assertIn("Emulator commit (project-tiger-source, emulator/): abc1234def", release)
+        self.assertIn("project-tiger-source/tree/abc1234def/emulator", release)
+        self.assertNotIn("project-tiger-shadps4", release)
+        self.assertIn("refs/archive/emulator/", release)
+
     def test_the_mission_sandbox_is_packed_when_its_inputs_are_given(self):
         node_zip, tiger = os.environ.get("D1_NODE_ZIP"), os.environ.get("D1_TIGER_DIR")
         half = self.run_script("-NodeZip", str(self.launcher))
@@ -194,6 +204,7 @@ class TesterRelease(unittest.TestCase):
                       "Build date (UTC): 20", "GPL-2.0-or-later", "Bring your own game", "project-tiger-source", "0.1.0"]:
             self.assertIn(field, release)
         self.assertNotIn("third-party", release)
+        self.assertNotIn("refs/archive", release)   # those refs exist only from the switch on
 
     @unittest.skipUnless(os.name == "nt", "short (8.3) names are a Windows thing")
     def test_an_output_folder_given_by_its_short_windows_name(self):

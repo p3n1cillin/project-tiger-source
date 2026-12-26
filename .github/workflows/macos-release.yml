@@ -4,7 +4,7 @@
 # fork's d1-latest does not carry one today, so no macOS zip can be built until the emulator's CI publishes it.
 #   release_tag:   tag of the project-tiger-source release whose zip is the base, e.g. v0.1.12
 #   emulator_repo: where the shadPS4 macOS build was published (its release asset)
-#   emulator_tag:  the emulator release to take shadps4-d1-macos.zip from. Empty: d1-<commit> if it exists, else d1-latest.
+#   emulator_tag:  the emulator release to take shadps4-d1-macos.zip from. Empty: <prefix>-<commit> if it exists, else <prefix>-latest (<prefix>: emulator for builds of this repository, else d1).
 #                  Either way the release must be of the emulator commit the base zip's RELEASE.txt names, or the run fails.
 # Jobs: the six servers are built natively on an Apple Silicon runner and on an Intel one (macos-servers-build), then joined into
 # universal (arm64 + x86_64) binaries with lipo (macos-servers); the zip is assembled on Linux with GNU tools (macos-zip, using
@@ -16,8 +16,8 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:   { description: "Source release tag (base zip)", required: true }
-      emulator_repo: { description: "Emulator repo", required: true, default: "p3n1cillin/project-tiger-shadps4" }
-      emulator_tag:  { description: "Emulator release tag with shadps4-d1-macos.zip (empty: d1-<commit>, else d1-latest)", required: false, default: "" }
+      emulator_repo: { description: "Emulator repo (empty: the variable EMULATOR_REPO, else the old fork)", required: false, default: "" }
+      emulator_tag:  { description: "Emulator release tag with shadps4-d1-macos.zip (empty: <prefix>-<commit>, else <prefix>-latest)", required: false, default: "" }
       upload:        { description: "Attach the macOS zip to the source release", type: boolean, default: false }
       arm_runner:    { description: "Apple Silicon machine (pick macos-15 when no macos-26 one is free)", type: choice, options: [macos-26, macos-15], default: macos-26 }
 permissions:
@@ -30,7 +30,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.release_tag }}
-      EMULATOR_REPO: ${{ inputs.emulator_repo }}
+      EMULATOR_REPO: ${{ inputs.emulator_repo || vars.EMULATOR_REPO || 'p3n1cillin/project-tiger-shadps4' }}
+      EMULATOR_TAG_PREFIX: ${{ (inputs.emulator_repo || vars.EMULATOR_REPO) == github.repository && 'emulator' || 'd1' }}
       EMULATOR_TAG: ${{ inputs.emulator_tag }}
     steps:
       - name: Only tester releases with a macOS emulator build get a macOS zip
@@ -40,13 +41,13 @@ jobs:
             echo "::error::release_tag '$RELEASE_TAG' is not a tester release tag (vX.Y.Z)"
             exit 1
           fi
-          # the order the zip job uses: the given tag, else d1-<commit of the base zip> if it exists, else d1-latest. The base zip is
+          # the order the zip job uses: the given tag, else <prefix>-<commit of the base zip> if it exists, else <prefix>-latest. The base zip is
           # not read here, so the commit comes from the release notes of the tag (rolling releases name it there).
           tag="$EMULATOR_TAG"
           if [ -z "$tag" ]; then
             commit="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json body --jq .body 2>/dev/null | sed -n 's/^Emulator commit ([^)]*): *\([0-9a-f]\{7,40\}\).*/\1/p' | head -n 1 || true)"
-            tag=d1-latest
-            if [ -n "$commit" ] && gh release view "d1-${commit:0:7}" --repo "$EMULATOR_REPO" > /dev/null 2>&1; then tag="d1-${commit:0:7}"; fi
+            tag="$EMULATOR_TAG_PREFIX-latest"
+            if [ -n "$commit" ] && gh release view "$EMULATOR_TAG_PREFIX-${commit:0:7}" --repo "$EMULATOR_REPO" > /dev/null 2>&1; then tag="$EMULATOR_TAG_PREFIX-${commit:0:7}"; fi
           fi
           assets="$(gh release view "$tag" --repo "$EMULATOR_REPO" --json assets --jq '[.assets[].name] | join(" ")' 2>/dev/null || true)"
           case " $assets " in
@@ -161,7 +162,8 @@ jobs:
     runs-on: ubuntu-22.04
     env:
       RELEASE_TAG: ${{ inputs.release_tag }}
-      EMULATOR_REPO: ${{ inputs.emulator_repo }}
+      EMULATOR_REPO: ${{ inputs.emulator_repo || vars.EMULATOR_REPO || 'p3n1cillin/project-tiger-shadps4' }}
+      EMULATOR_TAG_PREFIX: ${{ (inputs.emulator_repo || vars.EMULATOR_REPO) == github.repository && 'emulator' || 'd1' }}
       EMULATOR_TAG: ${{ inputs.emulator_tag }}
     outputs:
       version: ${{ steps.base.outputs.version }}
@@ -212,13 +214,13 @@ jobs:
           short="${COMMIT:0:7}"
           tag="$EMULATOR_TAG"
           if [[ -z "$tag" ]]; then
-            if gh release view "d1-$short" --repo "$EMULATOR_REPO" > /dev/null 2>&1; then tag="d1-$short"; else tag="d1-latest"; fi
+            if gh release view "$EMULATOR_TAG_PREFIX-$short" --repo "$EMULATOR_REPO" > /dev/null 2>&1; then tag="$EMULATOR_TAG_PREFIX-$short"; else tag="$EMULATOR_TAG_PREFIX-latest"; fi
           fi
-          # the release must be of the base's emulator commit: its target commit, or its name (d1-latest's is "d1 latest (<sha7>, <date>)")
+          # the release must be of the base's emulator commit: its target commit, or its name (the -latest release's is "... latest (<sha7>, <date>)")
           target="$(gh release view "$tag" --repo "$EMULATOR_REPO" --json targetCommitish --jq .targetCommitish)"
           title="$(gh release view "$tag" --repo "$EMULATOR_REPO" --json name --jq .name)"
           if [[ "$target" != "$COMMIT"* && "$title" != *"$short"* ]]; then
-            echo "::error::emulator release $tag is $title (target $target), not the release's emulator commit $COMMIT. Publish a d1-$short release with that commit's shadps4-d1-macos.zip, or pass its tag."
+            echo "::error::emulator release $tag is $title (target $target), not the release's emulator commit $COMMIT. Publish a $EMULATOR_TAG_PREFIX-$short release with that commit's shadps4-d1-macos.zip, or pass its tag."
             exit 1
           fi
           # the emulator's CI publishes shadps4-d1-macos.zip: the x86_64 shadps4 program (it runs through Rosetta 2) and its Vulkan files

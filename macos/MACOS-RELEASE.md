@@ -11,14 +11,14 @@ release by `make-macos-release.sh`; nobody edits the zip by hand. It mirrors the
 |---|---|
 | `Destiny.exe` (launcher) | `Play-macOS.command` (a Terminal menu around `macos/d1-mac.sh`) |
 | `bin/pwsh/` | removed |
-| `bin/shadPS4/shadPS4.exe` | `bin/macos/shadps4` plus its Vulkan files (`libvulkan*.dylib`, `*.json`), from `project-tiger-shadps4` (branch `d1`) |
+| `bin/shadPS4/shadPS4.exe` | `bin/macos/shadps4` plus its Vulkan files (`libvulkan*.dylib`, `*.json`), built from [`emulator/`](../emulator/) |
 | `bin/servers/*.exe` | `bin/macos/servers/*` (the same six servers, universal arm64 + x86_64) |
 | `macos/` | the current runner files (`d1-mac.sh`, `d1-profile.py`, `d1-self-to-elf.py`, `mission1.env`, `README.md`) |
 | `SHA256SUMS.txt` | regenerated |
 
 `RELEASE.txt` line 1 stays unchanged. `d1-mac.sh` detects the layout (`<root>/macos/`, `<root>/RELEASE.txt`, `<root>/bin/macos/`)
 and then needs no `mac.env` for the source or the emulator: servers and emulator come from `bin/macos/`. A developer who wants
-their own build sets `D1_USE_OWN=1`. The macOS emulator is an x86_64 program that runs through Rosetta 2 (the fork's `macos-sdl` job
+their own build sets `D1_USE_OWN=1`. The macOS emulator is an x86_64 program that runs through Rosetta 2 (the `macos-sdl` job of `emulator.yml`
 builds it with `-DCMAKE_OSX_ARCHITECTURES=x86_64`); the servers are universal binaries (arm64 + x86_64, joined with `lipo`).
 The Qt launcher of the Linux zip is not shipped: it wraps
 `d1-linux.sh`, so the Mac gets a Terminal menu around `d1-mac.sh` instead.
@@ -31,13 +31,14 @@ checks them on an Intel runner too.
 
 ## Dispatching the workflow
 
-1. The emulator side first: run the fork's `build.yml` (job `macos-sdl`, manual runs only) on the release's emulator commit and publish
-   the artifact's contents as `shadps4-d1-macos.zip` on the emulator release `d1-<sha7>` (beside `shadps4-d1-linux-appimage.zip`).
+1. The emulator side first: the release's emulator commit needs a `d1-<sha7>` (old fork) or `emulator-<sha7>` release with
+   `shadps4-d1-macos.zip` (beside `shadps4-d1-linux-appimage.zip`). `emulator.yml` publishes the latter; the variable
+   `EMULATOR_REPO` chooses ([docs/RELEASING.md](../docs/RELEASING.md#where-the-emulator-builds-come-from)).
    The zip holds `shadps4`, `libvulkan.dylib`, `libvulkan_kosmickrisp.dylib` and `kosmickrisp_mesa_icd.json` (at its root or in one folder).
 2. Actions > macos-release > Run workflow:
    - `release_tag`: the source release whose Windows zip is the base, e.g. `v0.1.12`
-   - `emulator_repo`: `p3n1cillin/project-tiger-shadps4`
-   - `emulator_tag`: empty (`d1-<sha7>` of the base's emulator commit, else `d1-latest` while it is still that commit), or an explicit tag
+   - `emulator_repo`: empty (the variable `EMULATOR_REPO`, else the old fork)
+   - `emulator_tag`: empty (`<prefix>-<sha7>` of the base's emulator commit, else `<prefix>-latest` while it is still that commit; `<prefix>` is `emulator` for this repository's builds, else `d1`), or an explicit tag
    - `upload`: true to attach `ProjectTiger-macos-<version>.zip` and `SHA256SUMS-macos.txt` to the source release (only the last job can write)
 3. The run fails if the emulator release is not of the commit the base's `RELEASE.txt` names.
 
