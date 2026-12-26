@@ -499,6 +499,7 @@ def begin_ground():
 
 script sc_ground():
     place_group([sq_ground_hive01])
+    sleep(3)  # read from recordings of the original: the spacing of one recording
     place_group([sq_ground_hive02])
     sleep_until(squads_low([sq_ground_hive01], [], 2))
     place_group([sq_ground_hive03])
