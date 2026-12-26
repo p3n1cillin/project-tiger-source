@@ -33,6 +33,8 @@ static uintptr_t handles = 100;
 static int made, copies;
 static int fail_allocs, fail_views;  // how many of the next ones fail
 static int nfreed;
+static VkImageView gone[64];  // views destroyed at once
+static int ngone;
 static VkResult VKAPI_CALL create_image(VkDevice d, const VkImageCreateInfo* i, const VkAllocationCallbacks* a, VkImage* o) {
     (void)d; (void)i; (void)a; made++; *o = (VkImage)++handles; return VK_SUCCESS;
 }
@@ -61,7 +63,10 @@ static void VKAPI_CALL copy(VkCommandBuffer cb, VkImage s, VkImageLayout sl, VkI
 }
 
 static void VKAPI_CALL destroy_image(VkDevice d, VkImage i, const VkAllocationCallbacks* a) { (void)d; (void)i; (void)a; }
-static void VKAPI_CALL destroy_view(VkDevice d, VkImageView v, const VkAllocationCallbacks* a) { (void)d; (void)v; (void)a; }
+static void VKAPI_CALL destroy_view(VkDevice d, VkImageView v, const VkAllocationCallbacks* a) {
+    (void)d; (void)a;
+    if (v && ngone < 64) gone[ngone++] = v;
+}
 static void VKAPI_CALL free_memory(VkDevice d, VkDeviceMemory m, const VkAllocationCallbacks* a) {
     (void)d; (void)a;
     if (m) nfreed++;
@@ -125,6 +130,32 @@ static void reclaim(void) {
     spare_forget(&t);
 }
 
+// A grow or promotion that runs out of memory destroys a waiting copy's channel-select view on the way: the rolled back
+// target must not hold it again.
+static void rollback(int promote) {
+    Target t = {.w = 512, .h = 256, .layers = 1, .fmt = VK_FORMAT_R8G8B8A8_UNORM, .img = (VkImage)(uintptr_t)7,
+                .view = (VkImageView)(uintptr_t)7, .gen = 1};
+    D.spare_max = 1000;
+    D.flushes = 100;
+    VkImageView a = target_region_view(&t, 100, 100), sw = target_swizzled(&t, a, 4);
+    assert(sw != a);
+    VkImageView b = target_region_view(&t, 101, 101), kept = target_swizzled(&t, b, 4);  // A waits
+    D.flushes = 101 + NSLOT;
+    ngone = 0;
+    fail_allocs = 2;  // the new image, and again after the reclaim
+    if (promote) promote_layers(&t, 2);
+    else grow_extent(&t, 1024, 512);
+    assert(!fail_allocs && t.w == 512 && t.layers == 1 && t.img == (VkImage)(uintptr_t)7);
+    int dead = 0, held = 0;
+    for (int i = 0; i < ngone; i++) dead += gone[i] == sw;
+    for (int i = 0; i < 4; i++) {
+        assert(t.swz_view[i] != sw && t.swz_base[i] != a);
+        held += t.swz_view[i] == kept;
+    }
+    assert(dead == 1 && held == 1);  // the current copy's view stays
+    spare_forget(&t);
+}
+
 int main(void) {
     vkCreateImage = create_image; vkGetImageMemoryRequirements = requirements; vkAllocateMemory = allocate;
     vkBindImageMemory = bind_memory; vkCreateImageView = create_view; vkCmdPipelineBarrier = barrier; vkCmdCopyImage = copy;
@@ -159,6 +190,8 @@ int main(void) {
     reclaim();
     failures(0);
     failures(1);
+    rollback(0);
+    rollback(1);
     puts("copy_spare_test: ok");
     return 0;
 }
