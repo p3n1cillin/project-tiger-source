@@ -25,6 +25,7 @@ export const AREA_OBJECTS = [
   ["act_cosmo_m0_5_hangar", 0xd7f68da0, "candy_dynamic_objects[]"],
   ["act_cosmo_m1_dome_a", 0xd7f68da0, "candy_dynamic_objects[]"],
   ["act_cosmo_m2_dome_c", 0x96268dc5, "candy_dynamic_objects[0] candy_dynamic_objects[1] candy_dynamic_objects[2] candy_dynamic_objects[3] candy_dynamic_objects[4] candy_dynamic_objects[5] candy_dynamic_objects[7] candy_dynamic_objects[8]"],
+  ["act_cosmo_m2_dome_c", 0x85639451, "obj_placement_m2_o4b._object"], // the Fallen tap: it stands from the start (a player of the original)
   ["act_cosmo_m6_rasputin", 0x96268dc5, "candy_dynamic_objects[0] candy_dynamic_objects[1] candy_dynamic_objects[2] candy_dynamic_objects[3] candy_dynamic_objects[4] candy_dynamic_objects[6] candy_dynamic_objects[7] candy_dynamic_objects[9]"],
   ["act_mars_m01_valley", 0x20e6676d, "can_objects_dynamic[]"],
   ["act_mars_m01_valley", 0x61f2c2cd, "o_vex_block_network_a can_dynamics[]"],

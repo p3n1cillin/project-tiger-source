@@ -833,6 +833,8 @@ pub struct Store {
     generation: u64,
     /// The activity whose completion last paid Glimmer, and when (`adopt_edit`).
     glimmer_paid: Option<(u16, std::time::Instant)>,
+    /// Items made or changed since they last went to the client ([`Store::unsent_items`]). Never written to the file.
+    unsent: std::collections::BTreeSet<u64>,
 }
 
 /// What a vendor change (901, 403, 402) leaves: vendor.rs's state after it, encoded.
@@ -859,7 +861,7 @@ impl Store {
     #[allow(dead_code)] // an entry point for streams I, M, J and H; not called by the responder yet
     pub fn in_memory(id: Identity, src: &Sources) -> Store {
         Store { path: None, record: seed(src, id.account, id.character, id.profile), character: id.character,
-                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None }
+                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default() }
     }
 
     /// [`Store::open`] for a player named in `identities.json` (allocated on first sight).
@@ -907,7 +909,7 @@ impl Store {
                 .unwrap_or_else(|| seed(src, account, character, profile_soid))
         };
         let mut s = Store { path: Some(path), record, character, curves: Curves::load(), rewards: Rewards::load(),
-                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None };
+                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default() };
         if !s.record.characters.contains_key(&soid_key(character)) {
             let mut extra = BTreeMap::new();
             let chr = seed_character(src, Identity { account, character, profile: profile_soid }, &mut extra);
@@ -975,6 +977,7 @@ impl Store {
         // A first Guardian too: the session's own seed can be the geared one (the shared set's is).
         let id = self.identity();
         *self.chr_mut() = seed_character(src, id, &mut BTreeMap::new());
+        self.owe_all();
         self.pending_created = true;
         self.generation += 1;
         self.generation
@@ -1046,6 +1049,7 @@ impl Store {
         self.record.characters.clear();
         let mut extra = BTreeMap::new();
         self.record.characters.insert(soid_key(self.character), seed_character(src, id, &mut extra));
+        self.owe_all();
         self.save("start-over: every character removed")?;
         self.save("start-over: cleared record kept as the previous copy")
     }
@@ -1127,6 +1131,28 @@ impl Store {
             Some(i) => i.element = element.to_vec(),
             None => items.push(Item { soid, element: element.to_vec(), attributes: BTreeMap::new() }),
         }
+        self.unsent.insert(soid);
+    }
+
+    /// A reseeded Guardian: the client may lack any of its items (the one before may have dismantled one).
+    fn owe_all(&mut self) {
+        self.unsent = self.chr().items.iter().map(|i| i.soid).collect();
+    }
+
+    /// The held items the client has not been sent as they are now: no profile may leave before them, as one that
+    /// equips an item the game lacks crashes it (#670). A raw element is never sent ([`is_raw_element`]).
+    pub fn unsent_items(&self) -> Vec<(u64, Vec<u8>)> {
+        let unsent = self.chr().items.iter().filter(|i| self.unsent.contains(&i.soid) && !is_raw_element(i.soid, &i.element));
+        unsent.map(|i| (i.soid, i.element.clone())).collect()
+    }
+
+    /// The client has these. One changed since it was written stays unsent.
+    pub fn mark_sent<'a>(&mut self, items: impl IntoIterator<Item = (u64, &'a [u8])>) {
+        for (soid, element) in items {
+            if self.chr().items.iter().any(|i| i.soid == soid && i.element == element) {
+                self.unsent.remove(&soid);
+            }
+        }
     }
 
     /// Encode every held item that is still the raw struct ([`is_raw_element`]), of every character: the client drops
@@ -1148,6 +1174,7 @@ impl Store {
     }
 
     pub fn remove_item(&mut self, soid: u64) {
+        self.unsent.remove(&soid);
         self.chr_mut().items.retain(|i| i.soid != soid);
     }
 
@@ -2720,6 +2747,11 @@ pub fn look_sending() -> bool {
 /// activity starts (#670), which a new Guardian's emblem did.
 fn push_items(items: &[(u64, Vec<u8>)]) -> anyhow::Result<()> {
     for (soid, element) in items {
+        // The profile push before it may have carried it: a second one is a second pick-up notice.
+        wait_for_push_taken();
+        if view(|s| !s.unsent.contains(soid) && s.chr().items.iter().any(|i| i.soid == *soid)).unwrap_or(false) {
+            continue;
+        }
         let Some(profile) = view(|s| s.chr().profile.clone()).flatten() else { return Ok(()) };
         write_push_with_item(&profile, Some((*soid, element)))?;
         wait_for_push_taken();
@@ -4898,10 +4930,11 @@ fn with_subclass_flag(mut flags: Vec<u16>, level: u32) -> Vec<u16> {
 pub fn unlock_flag_spec() -> Option<String> {
     let served = |s: &Store| {
         let list = s.record.account.unlock_flags.clone()?;
-        Some(match store_level(s).filter(|_| subclass_levels()) {
+        let list = match store_level(s).filter(|_| subclass_levels()) {
             Some(level) => with_subclass_flag(list, level),
             None => list,
-        })
+        };
+        Some(crate::frontier::serve_flags(s, list))
     };
     match view(served) {
         Some(list) => list.map(|l| l.iter().map(u16::to_string).collect::<Vec<_>>().join(",")).filter(|s| !s.is_empty()),
@@ -6806,18 +6839,36 @@ fn decode_later(payload: Vec<u8>, follow_equips: bool) {
     }));
 }
 
+/// [`Store::unsent_items`] of the current player; none without the store.
+pub fn unsent_items() -> Vec<(u64, Vec<u8>)> {
+    view(Store::unsent_items).unwrap_or_default()
+}
+
+/// [`Store::mark_sent`] for the current player, after the write that carried them.
+pub fn items_sent<'a>(items: impl IntoIterator<Item = (u64, &'a [u8])>) {
+    if let Some(Ok(mut s)) = current_store().map(Mutex::lock) {
+        s.mark_sent(items);
+    }
+}
+
+/// Whether the responder itself wrote this profile to the current player's push file (else a tool did).
+pub fn own_push(payload: &[u8]) -> bool {
+    profile_push_file()
+        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent.iter().any(|s| s == payload)))
+}
+
 /// A profile push the client received (`D1_PROFILE_PUSH_FILE`, with its optional item).
 pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
     // The responder's own push: the store has this profile, or a newer one saved while the push waited.
-    let own = profile_push_file()
-        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent.iter().any(|s| s == payload)));
+    let own = own_push(payload);
     with("profile push", |s| {
         decode = !own && s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
             // The responder's own item came from the store, which may have changed it since: only a missing one is added.
             if !(own && s.chr().items.iter().any(|i| i.soid == soid)) {
                 s.put_item(soid, element); // ignores an empty element
+                s.unsent.remove(&soid); // it came from the client's own push
             }
         }
         if decode || item.is_some() {
@@ -6884,6 +6935,7 @@ pub fn note_loot_grant(soid: u64, element: &[u8], profile: Option<&[u8]>) {
     let mut decode = None;
     with("loot grant", |s| {
         s.put_item(soid, element);
+        s.unsent.remove(&soid); // noted once delivered
         if let Some(p) = profile {
             if s.set_profile(p, "loot") {
                 decode = Some(p.to_vec());
@@ -9182,6 +9234,25 @@ mod tests {
         TEST_STORE.with(|t| t.set(None));
         sent.unwrap();
         assert_eq!(reader.join().unwrap(), vec![("0xd100000000000602".into(), vec![1]), ("0xd100000000000603".into(), vec![2])]);
+    }
+
+    /// The created look's order: what the profile push carried is not pushed again.
+    #[test]
+    fn an_item_the_client_has_gets_no_push_of_its_own() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("sent-once");
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let mut s = Store::in_memory(Identity { account: ACCT, character: CHR, profile: PROF }, &lab_sources());
+        s.put_item(0xD100_0000_0000_0A02, b"carried");
+        s.mark_sent([(0xD100_0000_0000_0A02, b"carried".as_slice())]);
+        s.chr_mut().profile = Some(b"profile".to_vec());
+        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(s))))));
+        let sent = push_items(&[(0xD100_0000_0000_0A02, b"carried".to_vec())]);
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        TEST_STORE.with(|t| t.set(None));
+        sent.unwrap();
+        assert!(!push.exists());
     }
 
     /// Two writers for one player: each item goes out with its own bytes.

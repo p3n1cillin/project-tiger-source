@@ -62,10 +62,10 @@ Order is `capture`. The objectives of a phase are listed in the order one run of
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `cosmo_m2_phase00_delta_n` | `delta_s` (56, the start) | o1 | `bundle_a2f66e1a`, road bundles | ready, the vehicle grid armed (inferred: the original mission script declares the placement but does not arm it), the road squads, done once a player has used the grid or is in `pm_delta_n`, whichever comes first (the area fallback is ours, kept so the mission cannot stall while the grid prompt is unverified in game) |
-| 2 | `cosmo_m2_phase01_dry_sea` | `dry_sea` (88) | o2a (goto), o2b | `bundle_96268dc5` | o2a at its trigger; the antenna cages created, then a wait (open value: ours) for o2b |
+| 2 | `cosmo_m2_phase01_dry_sea` | `dry_sea` (88) | o2a (goto), o2b | `bundle_96268dc5` | o2a at its trigger; the antenna cages and the two amplifiers, then both scanned in either order (a net of ours of 180 s each) |
 | 3 | `cosmo_m2_phase02_dome_c` | `dome_c` (72) | o3 | `enc_dome_c_m2` | the placement armed and the pipe room and guards placed; done once the placement is used (ours) |
 | 4 | `cosmo_m2_phase03_dome_c` | `dome_c` (72) | o4a | `enc_dome_c_m2` | the three waves, done once they are dead (ours) |
-| 5 | `cosmo_m2_phase04_dome_c` | `dome_c` (72) | o4b | `enc_dome_c_m2` | the second placement, then a 3 s wait (open value: ours), `set_activity_complete()` and the lifetime's `end_game(30)` |
+| 5 | `cosmo_m2_phase04_dome_c` | `dome_c` (72) | o4b | `enc_dome_c_m2` | the Fallen tap destroyed (the client's `destructible_kill`; a net of ours of 180 s), `set_activity_complete()` and the lifetime's `end_game(30)` |
 
 Regions: the first phase plays in the start slice (56), the dry sea phase in `dry_sea` (88) and the later three in `dome_c` (72), the slices their names carry; slice 48 is passed through and has no phase of its own.
 
@@ -78,8 +78,8 @@ The test also checks that every declared member (64 of them) is a row of its bun
 
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
-- 10 s: how long `obj_m2_o2b` waits (`cosmo_m2_phase01_dry_sea`): nothing in the rows or the capture says what completes it. Open value, placeholder of ours.
-- 3 s: the wait before the activity completes (`cosmo_m2_phase04_dome_c`). Open value, ours.
+- 180 s: the net on each amplifier's scan and on the Fallen tap's destruction, for a report that never comes. Ours.
+- 9 s: an amplifier's scan, from its use to its end (one run of the live capture). The objective has one nav point, at the first amplifier: the host sends one per objective.
 - Which squads each objective counts, and where and when each is placed, are ours (one run of the live capture serves them and says no more).
 
 ## Not observable (open)
@@ -119,16 +119,6 @@ Ours: phase 2 ended on a spot on the way out. That wait now also ends when the c
 ## A fight already left behind (ours)
 
 Ours: in phase 1 a wait on a fight, console or flag of an area also ends once every player has been in a later area, one the mission has not used before: the area's own scripts stop running when no player is left there, so the wait could never end. In a fireteam the fight goes on while one player has not been further, and its area's scripts keep running. A squad left behind is not removed. Not covered: bosses, hard-wipe rooms, ways the script itself keeps shut. Offline results only: nothing here says how it plays in game.
-
-## Opening orders taken from a recording of the original
-
-Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
-rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
-again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 92 rows are written this way, in 36 worlds; of 1038 recorded rows, 446 are ordered by a script and 592 are left out.
-
-- after `obj_m2_o2b.finish()` in `cosmo_m2_phase01_dry_sea`: `o_m02_antenna2_cage`
-- start of `cosmo_m2_phase02_dome_c`: `o_m02_antenna1_cage`
 
 ## The wait on a squad (ours)
 
