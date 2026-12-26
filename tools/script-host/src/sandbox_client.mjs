@@ -26,7 +26,7 @@ export const KIND_OF_TYPE = Object.freeze({
   Device: "device", Sequence: "sequence", Cinematic: "film", PlayerObjective: "objective",
 });
 const TYPE_IDS = Object.freeze({ Device: 22, TriggerVolume: 58, PlayerMonitor: 28 });
-const OBJECTIVE_STATES = ["hidden", "incoming", "active", "complete", "failed"];
+export const OBJECTIVE_STATES = ["hidden", "incoming", "active", "complete", "failed"];
 const WAIT_READS = new Set(["is_triggered", "test_any_inside", "test_all_inside", "was_entered", "get_count", "is_active", "any_objects_are_inside", "is_alive"]);
 
 const hex8 = (n) => (n >>> 0).toString(16).padStart(8, "0");

@@ -17,6 +17,7 @@ export const select = (options, value, change, label) => {
 
 export const app = {
   state: { world: null, rows: {}, phases: [], findings: [], timeline: [] },
+  live: null, // /api/live while the Live switch is on
   rows: [], // /api/rows
   map: null, // /api/map
   note: "", // why the last "Make the map" made no level
@@ -43,7 +44,20 @@ export async function api(path, body) {
     return null;
   }
 }
-export const act = (verb, more = {}) => api("/api/do", { do: verb, ...more });
+export async function act(verb, more = {}) {
+  if (!app.live) return api("/api/do", { do: verb, ...more });
+  // A running game: the same buttons, as far as the game takes them.
+  const word = { remove: "clear", fire: "trigger" }[verb] ?? verb;
+  if (!app.live.control) return say("live: start the sandbox with --control FILE to act in the game");
+  try {
+    const res = await fetch("/api/live/do", { method: "POST", headers: { "Content-Type": "application/json", "X-D1-Token": app.live.token }, body: JSON.stringify({ do: word, ...more }) });
+    const answer = await res.json();
+    say(res.ok ? `live: sent "${answer.line}" (the host needs D1_SANDBOX=1)` : answer.error);
+  } catch {
+    say("the sandbox server does not answer");
+  }
+  return undefined;
+}
 
 export const place = (key) => {
   const known = app.map?.rows?.[key];

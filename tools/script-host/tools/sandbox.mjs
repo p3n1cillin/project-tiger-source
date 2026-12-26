@@ -5,7 +5,7 @@
 // The mission sandbox (README.md, "Mission sandbox"): a world's mission scripts against a simulated client, on a
 // page served to this computer only, or headless. Offline, synthetic: not in-game.
 //
-//   node tools/script-host/tools/sandbox.mjs [--world W] [--port N] [--maps DIR]
+//   node tools/script-host/tools/sandbox.mjs [--world W] [--port N] [--maps DIR] [--state DIR [--control FILE]]
 //   node tools/script-host/tools/sandbox.mjs --world W --auto --json [--from N] [--limit SECONDS]
 //
 // D1_BUNDLES_DIR: the private content export (without it, stand-in rows). The data folder is
@@ -17,7 +17,7 @@ import { execFile } from "node:child_process";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, relative, resolve } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { findBullshcript } from "../src/bullshcript.mjs";
 import { bossTest } from "./strike-gen/carry.mjs";
@@ -26,6 +26,7 @@ import {
   checkShape, compile, declarable, draftDir, exportMod, listDrafts, loadDraft, readWorld, saveDraft, takeApart, usesOf, warnings,
 } from "../src/sandbox_mission.mjs";
 import { NOT_CHECKED } from "../src/sandbox_check.mjs";
+import { controlLine, readLive, STALE, writeControl } from "../src/sandbox_live.mjs";
 import { Sidecar } from "../src/sidecar.mjs";
 import { bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
@@ -172,7 +173,10 @@ export async function openWorld({ world, index, phase, maps = mapsDir(), scripts
 
 // ---- The page -------------------------------------------------------------------------------------------------
 
-export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world, setup } = {}) {
+// `state`: the folder the sidecar writes a running mission to (D1_SCRIPTS_STATE); `control`: that run's control file.
+export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world, setup, state: stateDir, control } = {}) {
+  // Writing to a running game wants the token only this server's own page can read.
+  const token = randomBytes(16).toString("hex");
   let client;
   let opening = Promise.resolve();
   let playing = false;
@@ -384,6 +388,10 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           return json(200, { runtime: Boolean(findBullshcript()), bundles: Boolean(process.env.D1_BUNDLES_DIR), geometry: existsSync(GEO_TOOL) ? `python ${relative(REPO, GEO_TOOL).replaceAll("\\", "/")} WORLD` : null, launcher: setup?.status() });
         }
         if (pathname === "/api/drafts") return json(200, listDrafts(data));
+        if (pathname === "/api/live") {
+          if (!stateDir) return reply(204, "");
+          return json(200, { ...readLive(stateDir), stale: STALE, control: Boolean(control), token });
+        }
         if (pathname === "/api/problems") {
           const name = searchParams.get("world");
           if (name) return json(200, await problemsOf(name));
@@ -405,7 +413,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           res.write(`data: ${JSON.stringify(state())}\n\n`);
           return undefined;
         }
-      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/export", "/api/make"].includes(pathname)) {
+      } else if (req.method === "POST" && ["/api/open", "/api/do", "/api/draft", "/api/export", "/api/make", "/api/live/do"].includes(pathname)) {
         if (!/^application\/json\b/.test(req.headers["content-type"] ?? "")) return json(415, { error: "want application/json" });
         const limit = pathname === "/api/draft" ? MAX_DRAFT : MAX_BODY;
         const chunks = [];
@@ -419,6 +427,17 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           chunks.push(chunk);
         }
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+        if (pathname === "/api/live/do") {
+          if (req.headers["x-d1-token"] !== token) return json(403, { error: "refused" });
+          if (!control) return json(409, { error: "start the sandbox with --control FILE to act in the game" });
+          const live = readLive(stateDir);
+          if (!live || live.age > STALE) return json(409, { error: "no running mission is being read" });
+          const rows = client?.world === live.state.world ? listRows(client.session) : [];
+          const said = [...live.state.squads ?? [], ...live.state.triggers ?? []];
+          const line = controlLine(body, (key) => (rows.find((r) => r.key === key) ?? said.find((r) => r.key === key))?.name);
+          writeControl(control, line);
+          return json(200, { ok: true, line });
+        }
         if (pathname === "/api/retry") setup?.retry();
         else if (pathname === "/api/make") {
           try {
@@ -500,7 +519,7 @@ async function main(argv) {
     }
     return;
   }
-  const server = createSandboxServer({ maps, world });
+  const server = createSandboxServer({ maps, world, state: opt("--state"), control: opt("--control") });
   server.listen(Number(opt("--port") ?? 8791), "127.0.0.1", () => console.log(`mission sandbox: http://127.0.0.1:${server.address().port}/`));
   await server.ready;
 }

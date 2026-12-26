@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Project Tiger contributors
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { $, act, api, app, el, say } from "./common.js";
+import { $, act, api, app, el, place, say } from "./common.js";
 import { plain } from "./draft_ops.js";
 import { initList, refreshList, drawList, showRow } from "./list.js";
 import * as map2d from "./map2d.js";
@@ -51,7 +51,8 @@ function panels() {
   $("fight").checked = state.fight !== false;
   if (document.activeElement !== $("party")) $("party").value = state.party ?? 1;
   if (document.activeElement !== $("phase")) $("phase").value = state.step?.index ?? 0;
-  if (state.world) {
+  // While live, the line keeps what the last button said.
+  if (state.world && !app.live) {
     say(`${state.world}${state.draft ? ` (draft ${state.draft})` : ""} | ${state.t} s | ${state.outcome ?? (state.playing ? "running" : "paused")}${state.standIn ? " | stand-in rows, no content export" : ""}`);
   }
   markRunning();
@@ -161,6 +162,16 @@ function refresh() {
 
 new EventSource("/api/events").onmessage = (message) => {
   const event = JSON.parse(message.data);
+  // While a running game is shown, the simulation only serves to read a world's map and rows.
+  if (app.live) {
+    const id = `${event.world} ${event.run} ${event.draft}`;
+    if (event.type === "state" && id !== loaded && event.world) {
+      loaded = id;
+      app.state = { ...app.state, world: event.world, phases: event.phases ?? [] };
+      loading = load();
+    }
+    return;
+  }
   if (event.type === "state") {
     const id = `${event.world} ${event.run} ${event.draft}`;
     app.state = { rows: {}, phases: [], findings: [], timeline: [], ...event };
@@ -187,6 +198,79 @@ async function drafts() {
   $("drafts").replaceChildren(el("option", { value: "", textContent: "Open draft..." }), ...list.map((d) => el("option", { value: d.name, textContent: `${d.name} (${d.world})` })));
 }
 
+// ---- Live -------------------------------------------------------------------------------------------------------
+
+// The state file's lists as the page's own rows.
+function liveState(live) {
+  const s = live.state;
+  const rows = {};
+  for (const q of s.squads) rows[q.key] = { s: q.alive > 0 ? "alive" : "placed", alive: q.alive, want: q.placed };
+  for (const o of s.objects) rows[o.key] = { present: o.present, usable: o.usable, position: o.position ?? undefined };
+  for (const t of s.triggers) rows[t.key] = { armed: t.armed, fired: t.fired };
+  for (const m of s.monitors) rows[m.key] = { ...rows[m.key], inside: m.count > 0 };
+  for (const o of s.objectives) rows[o.key] = { s: o.state, marked: false, marker: o.marker };
+  const now = Math.round(s.t / 1000);
+  return {
+    world: s.world, rows, phases: app.state.phases, findings: [], timeline: [], player: null, t: 0, playing: false,
+    step: { index: s.phase.index, name: s.phase.name },
+    why: s.waits.map((w) => ({ thread: w.thread, on: w.on, rows: [`for ${Math.max(0, now - w.since)} s`] })),
+  };
+}
+
+let opening = null;
+let looked = null; // the world whose first living group the view has gone to
+// There is no player to centre on: the first group standing, in the current step's order.
+function lookAtLive() {
+  const at = app.live?.state?.squads.map((q) => q.alive > 0 && place(q.key)).find(Boolean);
+  if (at) view3d?.look(at);
+  return Boolean(at);
+}
+async function poll() {
+  if (!$("live").checked) return;
+  const answer = await api("/api/live");
+  if (!$("live").checked) return;
+  const note = $("livenote");
+  if (!answer) {
+    note.textContent = "start the sandbox with --state FOLDER to see a running game";
+  } else {
+    app.live = answer;
+    const s = answer.state;
+    if (!s) note.textContent = "no running mission has written its state yet";
+    else {
+      const stale = answer.age > answer.stale;
+      const wait = s.waits.find((w) => w.thread === "main") ?? s.waits[0];
+      note.textContent = [`${stale ? "STALE, " : ""}picture ${(answer.age / 1000).toFixed(1)} s old${answer.control ? "" : ", looking only"}`,
+        `step ${s.phase.index}: ${s.phase.name}`, `waits on ${wait ? wait.on : "nothing"}`].join(" | ");
+      if (app.state.world !== s.world && opening !== s.world) {
+        opening = s.world;
+        await api("/api/open", { world: s.world });
+      } else if (app.state.world === s.world) {
+        app.state = liveState(answer);
+        refresh();
+        await loading;
+        if (looked !== s.world && lookAtLive()) looked = s.world;
+      }
+    }
+  }
+  setTimeout(poll, 500);
+}
+$("live").onchange = () => {
+  opening = looked = null;
+  say($("live").checked ? "live" : "");
+  $("livenote").textContent = "";
+  for (const id of ["play", "speed", "restart", "auto", "fight", "party", "wipe"]) $(id).disabled = $("live").checked;
+  for (const b of document.querySelectorAll("[data-advance]")) b.disabled = $("live").checked;
+  if ($("live").checked) {
+    act("pause");
+    app.live = { control: false };
+    poll();
+  } else {
+    app.live = null;
+    // The simulation was left as it was.
+    api("/api/do", { do: "pause" });
+  }
+};
+
 $("open").onclick = () => api("/api/open", { world: $("world").value });
 $("play").onclick = () => act(app.state.playing ? "pause" : "play");
 $("speed").onchange = () => act("speed", { x: Number($("speed").value) });
@@ -207,7 +291,7 @@ $("layer").onchange = () => view3d.choose("layer", $("layer").value);
 $("area").onchange = () => view3d.choose("area", $("area").value);
 $("slice").onchange = height;
 $("height").oninput = height;
-$("centre").onclick = () => (front() === view3d ? view3d.frame() : map2d.centre());
+$("centre").onclick = () => (front() !== view3d ? map2d.centre() : (app.live && lookAtLive()) || view3d.frame());
 $("makemap").onclick = makeMap;
 $("retry").onclick = () => api("/api/retry", {});
 

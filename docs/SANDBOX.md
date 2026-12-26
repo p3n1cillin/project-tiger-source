@@ -104,6 +104,20 @@ report): when each step ran, which groups had members alive, which areas and tri
 quiet stretch with the waits in that step's script. The log does not say what a script was waiting for, or where the
 player stood.
 
+## Watch a running game
+
+On the computer that runs the servers, start them with `D1_SCRIPTS_STATE=<folder>` (off by default) and the sandbox
+with `--state <folder>`, then switch **Live** on:
+
+```sh
+node tools/script-host/tools/sandbox.mjs --state <folder> --control <run folder>/ah-control.txt
+```
+
+It draws the groups placed and alive, doors, armed triggers, the current step and what it waits on, and says how old
+the picture is; after 5 s it says it is stale. With `--control` the buttons place, kill and clear groups, fire triggers
+and change the step through the host's control file (the host needs `D1_SANDBOX=1` and `D1_AH_CONTROL_FILE`). Without
+it you can only look. The state file says neither where a player stands nor where a goal's marker is.
+
 ## Take it apart, change it, test it
 
 **Take apart** makes a draft of the mission. Each of the game's phases starts as one step; click a step to see its
