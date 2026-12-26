@@ -8,6 +8,7 @@
 int d1_mem_valid(u64 addr, u64 len) { return addr && len; }
 
 enum { SLOT = 7, OWNER = MAX_SLOTS + SLOT };
+static int g_test_module, g_test_allocs;
 static u8 frame[0x38];
 static const FpFrame identity = {.inv_live = {0,0,0,1}, .view = {0,0,0,1}};
 static void extract(u64 packet, u32 owner, u32 tick, float alpha) {
@@ -169,7 +170,15 @@ static void test_emitters(void) {
 
 // what the handler's other cases call: none of them runs here
 void d1_log(const char* fmt, ...) { (void)fmt; }
-Module* d1_module_by_addr(u64 a) { (void)a; return NULL; }
+Module* d1_module_by_addr(u64 a) { static int m; (void)a; return g_test_module ? (Module*)&m : NULL; }
+u8* d1_near_alloc(u64 near, u32 n) {
+    (void)near;
+    if (g_test_allocs-- <= 0) return NULL;
+    static uintptr_t at = 0x20000000;  // within a jump of EB
+    u8* p = mmap((void*)(at += 0x10000), n, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+    return p == MAP_FAILED ? NULL : p;
+}
+void d1_detour_track_code(u64 a, u32 n) { (void)a; (void)n; }
 int d1_tele_tick(void) { return 0; }
 void d1_mouse_latch_tick(float* y, float* p, int reset) { (void)y; (void)p; (void)reset; }
 int d1_mouse_look_active(void) { return 0; }
@@ -351,6 +360,59 @@ static void test_cloth_dt(void) {
     memcpy(pkt + PKT_ACCEPTED, &dt, 4);
     on_cloth(&regs, xmm);
     assert(xmm[0] == 0.0f);
+
+    // the packet's published share wins over its accepted time, as on main
+    u8 rec[0x38] = {0};
+    float share = 1.0f / 240.0f;
+    dt = 1.0f / 30.0f;
+    memcpy(rec + REC_ACCEPTED, &dt, 4);
+    memcpy(rec + REC_SHARE, &share, 4);
+    memcpy(pkt + PKT_ACCEPTED, &dt, 4);
+    pkt_stash_put(addr, rec, 1, 0.0f, &identity);
+    on_cloth(&regs, xmm);
+    assert(xmm[0] == share);
+}
+
+// An instance not captured whole keeps main's path: its transfer runs and its job steps by the packet's share.
+static void test_cloth_fallback(void) {
+    const u64 inst = 0x2000;
+    float job = 1.0f / 30.0f;
+    InterpRegs regs = {.rdi = inst, .rsi = (u64)(uintptr_t)&job};
+    memset(g_cloth_ok, 0, sizeof g_cloth_ok);
+    g_cloth_frame = (ClothFrameState){.should_step = 0, .step_dt = job, .share = 1.0f / 120.0f};
+    assert(!on_cloth_xfer(&regs) && !on_cloth_prestep(&regs) && job == 1.0f / 120.0f && !tl_cloth_skip);
+    *cloth_ok_at(inst) = inst;
+    g_cloth_frame.should_step = 1;
+    job = 1.0f / 30.0f;
+    assert(!on_cloth_xfer(&regs) && !on_cloth_prestep(&regs) && job == 1.0f / 30.0f);
+    g_cloth_frame.should_step = 0;
+    assert(on_cloth_xfer(&regs));
+    job = 0.0f;  // frozen stays frozen
+    assert(!on_cloth_prestep(&regs) && job == 0.0f);
+    memset(g_cloth_ok, 0, sizeof g_cloth_ok);
+}
+
+// The opt-out and a hook that fails part way both leave the game's code as it was.
+static void test_cloth_install(void) {
+    const unsigned n = sizeof k_cloth_interp_sites / sizeof *k_cloth_interp_sites;
+    const u64 pages[] = {0x7F2000, 0x84D000};
+    for (int i = 0; i < 2; i++)
+        assert(mmap((void*)(uintptr_t)(EB + pages[i]), 0x1000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0) != MAP_FAILED);
+    for (unsigned i = 0; i < n; i++) memcpy((void*)(uintptr_t)(EB + k_cloth_interp_sites[i].va), k_cloth_interp_sites[i].pinned, k_cloth_interp_sites[i].len);
+    memcpy((void*)(uintptr_t)(EB + VA_CLOTH_MT_DT), k_cloth_mt_dt_orig, sizeof k_cloth_mt_dt_orig);
+    static u8 before[2][0x1000];
+    for (int i = 0; i < 2; i++) memcpy(before[i], (void*)(uintptr_t)(EB + pages[i]), 0x1000);
+    g_test_module = 1;
+    for (int opt_out = 1; opt_out >= 0; opt_out--) {
+        if (opt_out) setenv("D1_NO_CLOTH_INTERP", "1", 1);
+        else unsetenv("D1_NO_CLOTH_INTERP");
+        g_test_allocs = 3;  // the fourth hook finds no room
+        assert(!install_cloth_interp() && g_test_allocs == (opt_out ? 3 : -1));
+        for (int i = 0; i < 2; i++) assert(!memcmp(before[i], (void*)(uintptr_t)(EB + pages[i]), 0x1000));
+    }
+    g_test_allocs = 100;
+    assert(install_cloth_interp() && !memcmp((void*)(uintptr_t)(EB + VA_CLOTH_MT_DT), k_cloth_mt_dt_patch, sizeof k_cloth_mt_dt_patch));
+    g_test_module = 0;
 }
 
 static void test_cloth_interp(void) {
@@ -438,6 +500,8 @@ int main(void) {
     test_director_gating();
     test_cloth_dt();
     test_cloth_interp();
+    test_cloth_fallback();
+    test_cloth_install();
     test_projectile();
     test_emitters();
     extract(1, OWNER, 10, 0);

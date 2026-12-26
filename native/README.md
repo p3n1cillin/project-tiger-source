@@ -382,6 +382,8 @@ everything works as with it off.
   later (`2` aims at the next counter check, `1` at the slower of two recent frames). It spins at most 2 ms per view.
 - `D1_SUBMIT_WAKE=1` (Linux, default off): recheck the submit counter on graphics interrupts.
 - `D1_NO_EMITTER_INTERP=1`: particle attachments keep their tick positions (for A/B).
+- `D1_NO_CLOTH_INTERP=1`: cloth is not held to the simulation's 30 steps a second and blended between them; it runs as before (for A/B).
+- `D1_CLOTH_TICK_DT=1` (default off; only without interpolation): the cloth solver steps by the tick's length too, not by its own 1/30 s.
 
 The `[interp]` lines at start say which hooks went in. `make check-interp` runs the pose, preview,
 display-pacer, input-timing and settings checks on made-up records.

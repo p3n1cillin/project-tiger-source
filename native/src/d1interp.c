@@ -555,6 +555,7 @@ typedef struct { float inv_live[4], view[4]; } FpFrame;
 // blend on the exact same (tick, alpha) as the camera that built the packet.
 typedef struct {
     u64 packet;
+    u32 accepted_bits, share_bits;
     u32 tick_now;
     u32 alpha_bits;
     u32 fp_bits[sizeof(FpFrame) / sizeof(u32)];
@@ -567,12 +568,15 @@ static u64 g_pose_owners[PKT_HISTORY][MAX_SLOTS];
 static u32 g_pkt_next;
 
 static void pkt_stash_put(u64 packet, const u8* rec, u32 tick_now, float alpha, const FpFrame* fp) {
-    (void)rec;
     u32 i = __atomic_fetch_add(&g_pkt_next, 1, __ATOMIC_RELAXED) % PKT_HISTORY;
     PktStash* s = &g_pkt_stash[i];
-    u32 alpha_bits = 0;
+    u32 acc_bits = 0, share_bits = 0, alpha_bits = 0;
+    memcpy(&acc_bits, rec + REC_ACCEPTED, 4);
+    memcpy(&share_bits, rec + REC_SHARE, 4);
     memcpy(&alpha_bits, &alpha, 4);
     __atomic_store_n(&s->packet, 0ull, __ATOMIC_RELAXED);
+    __atomic_store_n(&s->accepted_bits, acc_bits, __ATOMIC_RELAXED);
+    __atomic_store_n(&s->share_bits, share_bits, __ATOMIC_RELAXED);
     __atomic_store_n(&s->tick_now, tick_now, __ATOMIC_RELAXED);
     __atomic_store_n(&s->alpha_bits, alpha_bits, __ATOMIC_RELAXED);
     for (unsigned j = 0; j < sizeof(*fp) / sizeof(u32); ++j) {
@@ -643,12 +647,15 @@ enum {
     CLOTH_MAX_VERTS  = 16384,
     CLOTH_VERT_BYTES = 48,
     CLOTH_VERT_FLTS  = 12,
+    CLOTH_POOL_MAX   = 64 << 20,  // bytes of vertex copies; an instance that finds no room steps every frame
+    CLOTH_OK         = 1024,
 };
 
 typedef struct {
     u32 tick_now;
     float alpha;
     float step_dt;
+    float share;  // main's time share of this packet, for an instance that steps every frame
     u8 should_step;
     u8 blend_ok;
     u8 snap_all;
@@ -683,6 +690,12 @@ static u32 g_cloth_frame_seq;
 static u8 g_cloth_pool_lock;
 static ClothBufSlot g_cloth_slots[CLOTH_MAX_BUFS];
 static __thread int tl_cloth_skip;
+static size_t g_cloth_bytes;
+// Instances whose last step was captured whole. Only these may miss a transfer or a step: any other (new, no type-4
+// buffer, a layout not read, no room) runs as on main. An entry taken over by another instance only means that.
+static u64 g_cloth_ok[CLOTH_OK];
+static u64* cloth_ok_at(u64 inst) { return &g_cloth_ok[(inst * 0x9E3779B97F4A7C15ull) >> 54]; }
+static int cloth_ok(u64 inst) { return inst && __atomic_load_n(cloth_ok_at(inst), __ATOMIC_ACQUIRE) == inst; }
 
 static void cloth_spin_lock(u8* lk) {
     while (__atomic_exchange_n(lk, 1, __ATOMIC_ACQUIRE)) __builtin_ia32_pause();
@@ -830,6 +843,7 @@ static int cloth_slot_ensure_cap(ClothBufSlot* s, u32 count) {
             float* old_cur = s->cur_vb;
             s->prev_vb = alloc_prev;
             s->cur_vb = alloc_cur;
+            __atomic_add_fetch(&g_cloth_bytes, (size_t)(alloc_cap - s->cap) * 2 * CLOTH_VERT_BYTES, __ATOMIC_RELAXED);
             s->cap = alloc_cap;
             s->valid = 0;
             cloth_spin_unlock(&s->lock);
@@ -837,9 +851,11 @@ static int cloth_slot_ensure_cap(ClothBufSlot* s, u32 count) {
             free(old_cur);
             return 1;
         }
+        size_t more = (size_t)(need_cap - s->cap) * 2 * CLOTH_VERT_BYTES;
         cloth_spin_unlock(&s->lock);
         free(alloc_prev);
         free(alloc_cur);
+        if (__atomic_load_n(&g_cloth_bytes, __ATOMIC_RELAXED) + more > CLOTH_POOL_MAX) return 0;
         alloc_cap = need_cap;
         size_t bytes = (size_t)alloc_cap * CLOTH_VERT_BYTES;
         alloc_prev = malloc(bytes);
@@ -852,10 +868,10 @@ static int cloth_slot_ensure_cap(ClothBufSlot* s, u32 count) {
     }
 }
 
-static void cloth_slot_capture(ClothBufSlot* s, u64 inst_key, float* data, u32 count,
+static int cloth_slot_capture(ClothBufSlot* s, u64 inst_key, float* data, u32 count,
                                const ClothFrameState* cf) {
-    if (!s || !data || !count || count > CLOTH_MAX_VERTS) return;
-    if (!cloth_slot_ensure_cap(s, count)) return;
+    if (!s || !data || !count || count > CLOTH_MAX_VERTS) return 0;
+    if (!cloth_slot_ensure_cap(s, count)) return 0;
     size_t nbytes = (size_t)count * CLOTH_VERT_BYTES;
     cloth_spin_lock(&s->lock);
     s32 dtick = (s32)(cf->tick_now - s->last_tick);
@@ -869,7 +885,7 @@ static void cloth_slot_capture(ClothBufSlot* s, u64 inst_key, float* data, u32 c
         memcpy(s->prev_vb, s->cur_vb, nbytes);
         cnt_add(&c_cloth_snaps, 1);
         cloth_spin_unlock(&s->lock);
-        return;
+        return 1;
     }
     if (cf->tick_now != s->last_tick) {
         float* tmp = s->prev_vb;
@@ -903,6 +919,7 @@ static void cloth_slot_capture(ClothBufSlot* s, u64 inst_key, float* data, u32 c
             cloth_blend_verts(data, s->prev_vb, s->cur_vb, count, t);
     }
     cloth_spin_unlock(&s->lock);
+    return 1;
 }
 
 static int cloth_slot_emit(ClothBufSlot* s, u64 inst_key, float* data, u32 count,
@@ -954,18 +971,18 @@ static unsigned cloth_collect_vbs(u64 inst, ClothBufDesc* out, unsigned max_out)
         !d1_mem_valid(buf_insts, (u64)num_bufs * 8)) return 0;
 
     unsigned found = 0;
-    for (s32 i = 0; i < num_used && found < max_out; i++) {
+    for (s32 i = 0; i < num_used; i++) {
         s32 bidx = -1;
         memcpy(&bidx, (const void*)(used_bufs + (u64)i * 16), 4);
-        if (bidx < 0 || bidx >= num_bufs) continue;
+        if (bidx < 0 || bidx >= num_bufs) return 0;
         u64 bdef = 0, buf = 0;
         memcpy(&bdef, (const void*)(bdefs_arr + (u64)bidx * 8), 8);
-        if (!bdef || !d1_mem_valid(bdef, 0x20)) continue;
+        if (!bdef || !d1_mem_valid(bdef, 0x20)) return 0;
         u32 btype = 0;
         memcpy(&btype, (const void*)(bdef + 0x18), 4);
         if (btype != 4) continue;  // type 4 = dynamic GPU output vertex buffer
         memcpy(&buf, (const void*)(buf_insts + (u64)bidx * 8), 8);
-        if (!buf || !d1_mem_valid(buf, 0x130)) continue;
+        if (!buf || !d1_mem_valid(buf, 0x130) || found == max_out) return 0;  // one left out would not be written
         u64 data = 0;
         u32 count = 0, n_nrm = 0, n_tan = 0, n_bit = 0, alloc = 0;
         u8 stride = 0;
@@ -984,6 +1001,35 @@ static unsigned cloth_collect_vbs(u64 inst, ClothBufDesc* out, unsigned max_out)
         out[found++] = (ClothBufDesc){.buf = buf, .data = data, .count = count};
     }
     return found;
+}
+
+// The frame's own time share for the packet, as published with it. 0: no packet.
+static int cloth_share(u64 packet, float* out) {
+    if (!packet || !d1_mem_valid(packet + PKT_ACCEPTED, 4)) return 0;
+    float accepted = 0.0f;
+    memcpy(&accepted, (const void*)(packet + PKT_ACCEPTED), 4);
+    u32 bits = 0;
+    memcpy(&bits, &accepted, 4);
+    float dt = accepted;
+    u32 next = __atomic_load_n(&g_pkt_next, __ATOMIC_RELAXED);
+    for (u32 k = 1; k <= PKT_HISTORY; k++) {
+        const PktStash* s = &g_pkt_stash[(next - k) % PKT_HISTORY];
+        if (__atomic_load_n(&s->packet, __ATOMIC_ACQUIRE) != packet) continue;
+        if (__atomic_load_n(&s->accepted_bits, __ATOMIC_RELAXED) != bits) continue;
+        u32 sb = __atomic_load_n(&s->share_bits, __ATOMIC_RELAXED);
+        memcpy(&dt, &sb, 4);
+        break;
+    }
+    if (!(dt >= 0.0f)) dt = 0.0f;
+    if (dt > 0.1f) dt = 0.1f;
+    *out = dt;
+    return 1;
+}
+// Both constant loads at 0x7F2585 / 0x7F258F. With cloth interpolation the step is the sim ticks' length.
+static void on_cloth(InterpRegs* r, float* x) {
+    float dt = 0.0f;
+    if (g_cloth_interp_ok) set_xmm0(x, g_cloth_frame.step_dt);
+    else if (cloth_share(r->rdx, &dt)) set_xmm0(x, dt);
 }
 
 static void on_cloth_begin(const InterpRegs* r) {
@@ -1010,42 +1056,35 @@ static void on_cloth_begin(const InterpRegs* r) {
     ClothFrameState cf = cloth_frame_decide(tick_now, alpha, h, pkt_dt, stalled,
                                             &g_cloth_seen, &g_cloth_last_tick);
     cf.frame_seq = ++g_cloth_frame_seq;
+    if (!cloth_share(packet, &cf.share)) cf.share = pkt_dt;
     g_cloth_frame = cf;
     __atomic_thread_fence(__ATOMIC_RELEASE);
 }
 
-static int on_cloth_xfer(void) {
+// rdi: the cloth instance, as at the worker's calls
+static int on_cloth_xfer(const InterpRegs* r) {
     __atomic_thread_fence(__ATOMIC_ACQUIRE);
-    return g_cloth_frame.should_step ? 0 : 1;
+    return !g_cloth_frame.should_step && cloth_ok(r->rdi);
 }
 
-static int on_cloth_prestep(const InterpRegs* r) {
-    tl_cloth_skip = 0;
-    __atomic_thread_fence(__ATOMIC_ACQUIRE);
-    ClothFrameState cf = g_cloth_frame;
-    if (cf.should_step) return 0;
-    // If this specific instance is frozen (m_timeStep <= 0.0f), let stock path handle it.
-    if (r->rsi && d1_mem_valid(r->rsi, 4)) {
-        float job_dt = 0.0f;
-        memcpy(&job_dt, (const void*)r->rsi, 4);
-        if (!(job_dt > 0.0f)) return 0;
-    }
+// The last two steps blended into every type-4 buffer of the instance, instead of a step. 0: not possible.
+static int cloth_emit_all(u64 inst, const ClothFrameState* cf) {
     ClothBufDesc vbs[16];
-    unsigned n = cloth_collect_vbs(r->rdi, vbs, 16);
+    unsigned n = cloth_collect_vbs(inst, vbs, 16);
     if (!n) return 0;
     ClothBufSlot* slots[16];
     for (unsigned i = 0; i < n; i++) {
-        slots[i] = cloth_slot_find(vbs[i].buf, r->rdi, cf.frame_seq, 0);
+        slots[i] = cloth_slot_find(vbs[i].buf, inst, cf->frame_seq, 0);
         if (!slots[i]) return 0;
         cloth_spin_lock(&slots[i]->lock);
-        int ok = slots[i]->valid && slots[i]->inst_key == r->rdi &&
+        int ok = slots[i]->valid && slots[i]->inst_key == inst &&
                  slots[i]->count == vbs[i].count && vbs[i].count <= slots[i]->cap &&
                  slots[i]->cur_vb != NULL;
         cloth_spin_unlock(&slots[i]->lock);
         if (!ok) return 0;
     }
     for (unsigned i = 0; i < n; i++) {
-        if (!cloth_slot_emit(slots[i], r->rdi, (float*)vbs[i].data, vbs[i].count, &cf))
+        if (!cloth_slot_emit(slots[i], inst, (float*)vbs[i].data, vbs[i].count, cf))
             return 0;
     }
     // Mirror 0x848320 (type-4 hclBuffer::unlock) since we also skip postStep (0xCF5BF0).
@@ -1056,9 +1095,30 @@ static int on_cloth_prestep(const InterpRegs* r) {
         memcpy((void*)(vbs[i].buf + 0x50), &zero, 8);
         memcpy((void*)(vbs[i].buf + 0x68), &zero, 8);
     }
-    tl_cloth_skip = 1;
-    cnt_add(&c_cloth_interps, 1);
     return 1;
+}
+
+// rsi: the job's m_timeStep
+static int on_cloth_prestep(const InterpRegs* r) {
+    tl_cloth_skip = 0;
+    __atomic_thread_fence(__ATOMIC_ACQUIRE);
+    ClothFrameState cf = g_cloth_frame;
+    int has_dt = r->rsi && d1_mem_valid(r->rsi, 4);
+    if (has_dt) {
+        float job_dt = 0.0f;
+        memcpy(&job_dt, (const void*)r->rsi, 4);
+        if (!(job_dt > 0.0f)) return 0;  // frozen: the stock path handles it
+    }
+    if (cloth_ok(r->rdi)) {
+        if (cf.should_step) return 0;
+        if (cloth_emit_all(r->rdi, &cf)) {
+            tl_cloth_skip = 1;
+            cnt_add(&c_cloth_interps, 1);
+            return 1;
+        }
+    }
+    if (has_dt) memcpy((void*)r->rsi, &cf.share, 4);  // steps this frame: by this frame's share only
+    return 0;
 }
 
 static int on_cloth_poststep(const InterpRegs* r) {
@@ -1075,30 +1135,17 @@ static int on_cloth_poststep(const InterpRegs* r) {
     }
     ClothBufDesc vbs[16];
     unsigned n = cloth_collect_vbs(r->rdi, vbs, 16);
+    int all = n > 0;
     for (unsigned i = 0; i < n; i++) {
         ClothBufSlot* s = cloth_slot_find(vbs[i].buf, r->rdi, cf.frame_seq, 1);
-        cloth_slot_capture(s, r->rdi, (float*)vbs[i].data, vbs[i].count, &cf);
+        all &= cloth_slot_capture(s, r->rdi, (float*)vbs[i].data, vbs[i].count, &cf);
     }
+    if (all) __atomic_store_n(cloth_ok_at(r->rdi), r->rdi, __ATOMIC_RELEASE);
+    else if (cloth_ok(r->rdi)) __atomic_store_n(cloth_ok_at(r->rdi), 0, __ATOMIC_RELEASE);
     if (n) cnt_add(&c_cloth_steps, 1);
     return 0;
 }
 
-// Build 56578: 0x7ECBF6 copies frame_record.REC_ACCEPTED (+0x0C) into packet+0x192E8
-// (PKT_ACCEPTED). When decoupled cloth interpolation is active, on_cloth_begin() computes
-// the 30 Hz sim-tick step_dt; otherwise fall back to PKT_ACCEPTED.
-static void on_cloth(InterpRegs* r, float* x) {
-    if (g_cloth_interp_ok) {
-        set_xmm0(x, g_cloth_frame.step_dt);
-        return;
-    }
-    u64 packet = r->rdx;
-    if (!packet || !d1_mem_valid(packet + PKT_ACCEPTED, 4)) return;
-    float dt = 0.0f;
-    memcpy(&dt, (const void*)(packet + PKT_ACCEPTED), 4);
-    if (!(dt >= 0.0f)) dt = 0.0f;
-    if (dt > 0.1f) dt = 0.1f;
-    set_xmm0(x, dt);
-}
 
 // Without interpolation (the simulation at the frame rate) the two loads are replaced all the same: the game's
 // own constant (the first load's operand) or the tick length (engine clock *0x26BC880 +0x08) when that is shorter.
@@ -2274,7 +2321,7 @@ static PS4_SYSV_ABI int interp_handler(InterpRegs* r, float* x, u32 id) {
     case H_UI_WALL:          on_ui_clock(r, x, 1); return 0;
     case H_CLOTH:            on_cloth(r, x); return 0;
     case H_CLOTH_BEGIN:      on_cloth_begin(r); return 0;
-    case H_CLOTH_XFER:       return on_cloth_xfer();
+    case H_CLOTH_XFER:       return on_cloth_xfer(r);
     case H_CLOTH_PRESTEP:    return on_cloth_prestep(r);
     case H_CLOTH_OP:         return tl_cloth_skip ? 1 : 0;
     case H_CLOTH_POSTSTEP:   return on_cloth_poststep(r);
@@ -2525,6 +2572,24 @@ static int patch_cloth_mt_dt(const char* tag) {
     return 1;
 }
 
+// All of the cloth hooks and the step override, or none of them: then cloth runs as without this.
+static int install_cloth_interp(void) {
+    if (getenv("D1_NO_CLOTH_INTERP")) return 0;
+    const unsigned n = sizeof k_cloth_interp_sites / sizeof *k_cloth_interp_sites;
+    u64 mt = EB + VA_CLOTH_MT_DT;
+    if (!d1_module_by_addr(mt) || memcmp((const void*)mt, k_cloth_mt_dt_orig, sizeof k_cloth_mt_dt_orig)) return 0;
+    for (unsigned i = 0; i < n; i++) {
+        u64 va = EB + k_cloth_interp_sites[i].va;
+        if (!d1_module_by_addr(va) || memcmp((const void*)va, k_cloth_interp_sites[i].pinned, k_cloth_interp_sites[i].len)) return 0;
+    }
+    for (unsigned i = 0; i < n; i++)
+        if (!install_site(&k_cloth_interp_sites[i])) {
+            while (i--) memcpy((void*)(EB + k_cloth_interp_sites[i].va), k_cloth_interp_sites[i].pinned, k_cloth_interp_sites[i].len);
+            return 0;
+        }
+    return patch_cloth_mt_dt("interp");  // its bytes were checked above
+}
+
 int d1_interp_enabled(void) { return g_interp_on; }
 
 void d1_cloth_tick_boot(void) {
@@ -2542,10 +2607,10 @@ void d1_cloth_tick_boot(void) {
         s.id = H_CLOTH_TICK;
         ok = ok && install_site(&s);
     }
-    int mt_ok = ok && patch_cloth_mt_dt("rate");
-    d1_log("[rate] cloth %s (MT dt override: %s)",
-           ok ? "steps by the tick length" : "step not hooked",
-           mt_ok ? "patched" : "stock");
+    d1_log("[rate] cloth %s", ok ? "steps by the tick length" : "step not hooked");
+    // off unless asked: without interpolation the game is left as it was
+    const char* t = getenv("D1_CLOTH_TICK_DT");
+    if (ok && t && !strcmp(t, "1") && patch_cloth_mt_dt("rate")) d1_log("[rate] cloth solver steps by the same length (D1_CLOTH_TICK_DT=1)");
 }
 
 int d1_interp_boot(void) {
@@ -2587,26 +2652,7 @@ int d1_interp_boot(void) {
             if (install_site(&k_sites[i])) rigid_ok++;
     }
     g_interp_on = (installed == INTERP_CORE_SITES);
-    int cloth_mt_ok = g_interp_on && patch_cloth_mt_dt("interp");
-    d1_log("[interp] cloth MT dt override: %s", cloth_mt_ok ? "patched" : "stock");
-    g_cloth_interp_ok = 0;
-    if (cloth_mt_ok && !getenv("D1_NO_CLOTH_INTERP")) {
-        int all_ok = 1;
-        for (unsigned i = 0; i < sizeof k_cloth_interp_sites / sizeof *k_cloth_interp_sites; i++) {
-            u64 va = EB + k_cloth_interp_sites[i].va;
-            if (!d1_module_by_addr(va) ||
-                memcmp((const void*)va, k_cloth_interp_sites[i].pinned, k_cloth_interp_sites[i].len) != 0) {
-                all_ok = 0;
-                break;
-            }
-        }
-        if (all_ok) {
-            unsigned hooked_n = 0;
-            for (unsigned i = 0; i < sizeof k_cloth_interp_sites / sizeof *k_cloth_interp_sites; i++)
-                if (install_site(&k_cloth_interp_sites[i])) hooked_n++;
-            g_cloth_interp_ok = (hooked_n == sizeof k_cloth_interp_sites / sizeof *k_cloth_interp_sites);
-        }
-    }
+    g_cloth_interp_ok = g_interp_on && install_cloth_interp();
     d1_log("[interp] cloth 30 Hz + VB interpolation: %s", g_cloth_interp_ok ? "on" : "off");
     if (g_interp_on) d1_tele_note_tick_hook();
     int emitter_ok = g_interp_on && !getenv("D1_NO_EMITTER_INTERP") && install_site(&k_emitter);
