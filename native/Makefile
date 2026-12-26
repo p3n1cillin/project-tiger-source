@@ -290,6 +290,7 @@ build/normalized_test build/earlyz_test: build/%: tools/%.c $(TEST_XLATE)
 build/check/http_body_test: src/hle_net.c
 build/check/shader_lookup_test: src/render.c
 build/check/pad_select_test$(CHECK_SUFFIX): src/pad_select.h
+build/check/geo_slots_test$(CHECK_SUFFIX): src/geo_slots.h
 build/check/clock_test$(CHECK_SUFFIX): src/d1clock.h
 build/check/clock_hooks_test$(CHECK_SUFFIX): src/d1clock.h src/d1rate.c src/d1ticks.h src/d1pacer.h src/detour.c src/d1.h
 build/check/clock_hooks_test$(CHECK_SUFFIX): CHECK_SOURCES := src/detour.c
