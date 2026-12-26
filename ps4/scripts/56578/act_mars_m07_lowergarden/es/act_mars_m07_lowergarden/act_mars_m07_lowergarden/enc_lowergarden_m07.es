@@ -24,7 +24,6 @@ bool glyphs_done = false
 bool center_done = false
 bool minions_done = false
 bool center_placed = false
-bool block_up = false
 bool kiosk_seen = false
 bool heart_door_done = false
 object o_block
@@ -413,8 +412,7 @@ script sc_west_devices():
     o_west_ghost_cage.delete_object()
 
 # the east glyph's devices, the same with the tower (the cage 1 s after the glyph is reached, the control 2 s later, the tower and the cage's position 2 s
-# after that); once the hydra is dead and 3 s have passed the scaffolding goes to 0 and the block comes up for 1 s before it goes to 1 (the block is
-# only raised while the kiosk has not been used, ours: it is cleared when the kiosk is used and must never stay up)
+# after that); once the hydra is dead and 3 s have passed the scaffolding goes to 0
 script sc_east_devices():
     pt_glyph_b.reset()
     sleep_until(pt_glyph_b.is_triggered())
@@ -431,15 +429,17 @@ script sc_east_devices():
     sleep_until(squads_dead([sq_center_hydra], []))
     sleep(3)
     sp_specops_door.lower_scaffolding()
-    if not kiosk_seen:
-        block_up = true
-        o_block.create()
-        sleep(1)
-        o_block.set_device_position(1)
-        if kiosk_seen:
-            o_block.set_device_position(0)
 
-# the kiosk: 1 s after it is used its position is 0.1, 5 s later 1 and the block, if it is up, goes to 0; 3 s after that the key and its lasers
+# the block is the conflux the kiosk scans (inferred: it stands at the kiosk and goes down when it is used, as the other confluxes do). It comes up
+# for 1 s before it goes to 1, as the kiosk is offered (ours: a kiosk offered without it is a conflux nobody sees), and never stays up once used
+script sc_block():
+    o_block.create()
+    sleep(1)
+    o_block.set_device_position(1)
+    if kiosk_seen:
+        o_block.set_device_position(0)
+
+# the kiosk: 1 s after it is used its position is 0.1, 5 s later 1 and the block goes to 0; 3 s after that the key and its lasers
 # appear, 27 s after them the door to the heart goes to 1 and 4 s later the lasers are gone (the 56578 reference notes' values and timing; ours
 # waits for the kiosk placement's use where the reference waits for the kiosk to be active)
 script sc_kiosk_devices():
@@ -449,13 +449,13 @@ script sc_kiosk_devices():
     sp_placement_kiosk._object.set_device_position(0.1)
     sleep(5)
     sp_placement_kiosk._object.set_device_position(1)
-    if block_up:
-        o_block.set_device_position(0)
-        o_block.delete_object()
+    o_block.set_device_position(0)
+    o_block.delete_object()
     sleep(3)
     sp_specops_door.place_key()
     sleep(27)
     sp_specops_door.open_door()
+    sp_specops_heart.door_control()
     heart_door_done = true
     sleep(4)
     sp_specops_door.remove_lasers()
@@ -484,6 +484,7 @@ def glyphs_cleared():
     return glyphs_done
 
 def arm_kiosk():
+    sc_block.wake()
     sp_placement_kiosk.arm()
     sc_kiosk_devices.wake()
 
@@ -511,6 +512,24 @@ script sc_minions():
 def minions_cleared():
     return minions_done
 
+def door_control_done():
+    sp_specops_heart.door_control_done()
+
+def light_statue_a():
+    sp_specops_heart.light_statue_a()
+
+def light_statue_b():
+    sp_specops_heart.light_statue_b()
+
+def light_statue_c():
+    sp_specops_heart.light_statue_c()
+
+def open_heart():
+    sp_specops_heart.open_heart()
+
+def show_spectacle():
+    sp_specops_heart.show_spectacle()
+
 def place_mino_a():
     sp_specops_heart.place_a()
 
@@ -528,3 +547,18 @@ def mino_b_dead():
 
 def mino_c_dead():
     return sp_specops_heart.dead_c()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    sp_specops_heart.o_collar_illum.create()
+    sp_specops_heart.o_dumpling_control.create()
+    sp_specops_heart.o_dumpling_control_notrans.create()
+    sp_specops_heart.o_heart.create()
+    sp_specops_heart.o_spectacle.create()
+    sp_specops_heart.o_statue_a.create()
+    sp_specops_heart.o_statue_b.create()
+    sp_specops_heart.o_statue_c.create()
+
+@startup()
+script sc_area():
+    make_area()

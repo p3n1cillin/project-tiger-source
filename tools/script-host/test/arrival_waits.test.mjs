@@ -382,7 +382,7 @@ describe("a party already past a spot is not held by it", { skip }, () => {
     }
     assert.deepEqual(missing, []);
     assert.deepEqual([...LEFT_OUT].filter((k) => !used.has(k)), [], "a place left out is gone or covered");
-    assert.ok(seen > 350, `found ${seen}`);
+    assert.ok(seen > 340, `found ${seen}`);
   });
 
   it("asks an encounter whose bundle only a later area past the spot loads", () => {

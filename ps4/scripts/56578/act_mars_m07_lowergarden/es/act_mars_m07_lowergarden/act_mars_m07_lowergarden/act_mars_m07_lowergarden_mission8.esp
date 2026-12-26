@@ -25,6 +25,7 @@ script main():
     sleep_until(pt_boss.is_triggered())
     enc_lowergarden_m07.place_mino_b()
     sleep_until(enc_lowergarden_m07.mino_b_dead())
+    enc_lowergarden_m07.light_statue_b()
     sp_objective_kill.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
