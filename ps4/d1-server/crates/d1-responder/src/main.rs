@@ -1173,8 +1173,11 @@ async fn deliver_pushes(
             // Every item the client lacks, and the one beside the push, go ahead of the profile.
             let mut items = player_store::unsent_items();
             if let Some((soid, element)) = &item {
-                if !items.iter().any(|(s, _)| s == soid) {
-                    items.push((*soid, element.clone()));
+                match items.iter_mut().find(|(s, _)| s == soid) {
+                    // The store's copy is the newer one, unless a tool wrote this push.
+                    Some(owed) if !player_store::own_push(&payload) => owed.1 = element.clone(),
+                    Some(_) => {}
+                    None => items.push((*soid, element.clone())),
                 }
             }
             let b = items_then_profile(acct, version, &items, prof_soid, &payload);
@@ -1185,12 +1188,13 @@ async fn deliver_pushes(
                         Ok(f) => {
                             nonces.advance(d1_bap::Direction::ServerToClient);
                             if sock.write_all(&f).await.is_ok() {
+                                // Before the file goes: its writer reads the marks once it is gone.
+                                player_store::items_sent(items.iter().map(|(s, e)| (*s, e.as_slice())));
                                 mark_push_sent(&path, &payload, staged.as_deref().filter(|_| item.is_some()));
                                 vendor::note_profile_pushed(payload.clone());
                                 warn!("      ⭐⭐ PROFILE PUSH: {} ({}B{}) as family-4 delta version {version}, seq {server_seq}",
                                       path.display(), payload.len(),
                                       items.iter().map(|(s, e)| format!(" + item {s:#018x} {}B", e.len())).collect::<String>());
-                                player_store::items_sent(items.iter().map(|(s, e)| (*s, e.as_slice())));
                                 *family4_version = Some(version);
                                 *server_seq += 1;
                                 // The element that went: the store's own when it was newer than the file's.
@@ -2578,6 +2582,8 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                         player_store::note_served_items(&filled, "item grid on serve");
                                                                         // The sign-on carries every item, so none of these is owed to a profile push. A write
                                                                         // that fails ends the connection, and the next sign-on serves them again.
+                                                                        // shortcut: marked when built, not when written; move to the write paths if a built
+                                                                        // sign-on can ever be left unsent on a connection that stays up.
                                                                         player_store::items_sent(extras.iter().filter(|e| e.0 == d1_bap::INVENTORY_INSTANCE_TYPE).map(|e| (e.1, e.2.as_slice())));
                                                                         // ⚠ BOTH branches must receive `unlocks`. The live boot
                                                                         // route goes through D1_PROFILE_FILE; wiring only the
@@ -6271,13 +6277,13 @@ async fn main() -> Result<()> {
                                                                         // Other items the client lacks go with a profile, ahead of it.
                                                                         let mut owed = player_store::unsent_items();
                                                                         owed.retain(|(s, _)| *s != soid && profile.is_some());
+                                                                        // With a profile, every item goes ahead of it.
                                                                         let b = match &profile {
-                                                                            Some(p) if !owed.is_empty() => {
+                                                                            Some(p) => {
                                                                                 let all: Vec<_> = owed.iter().cloned().chain([(soid, element.clone())]).collect();
                                                                                 items_then_profile(acct, version, &all, prof_soid, p)
                                                                             }
-                                                                            _ => d1_bap::loot::item_grant_delta(acct, version, soid, &element,
-                                                                                profile.as_deref().map(|p| (prof_soid, p))),
+                                                                            None => d1_bap::loot::item_grant_delta(acct, version, soid, &element, None),
                                                                         };
                                                                         match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, server_seq, &b) {
                                                                             Ok(push) => {
@@ -8130,6 +8136,16 @@ mod items_before_profile_tests {
             player_store::write_push_with_item(b"profile again", None).unwrap();
             let acct = env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001);
             assert_eq!(delivered(&mut version), d1_bap::loot::profile_delta(acct, 2, PROFILE_SOID, b"profile again"));
+            // A tool's push file is newer than an unsent copy in the store.
+            store.lock().unwrap().put_item(0x902, b"old copy");
+            let push = player_store::profile_push_file().unwrap();
+            std::fs::write(push.with_extension("soid"), "0x902").unwrap();
+            std::fs::write(push.with_extension("item"), b"the tool's").unwrap();
+            std::fs::write(&push, b"the tool's profile").unwrap();
+            let delta = delivered(&mut version);
+            let first = d1_bap::queuez_span_objects(&delta).unwrap()[0].payload;
+            assert_eq!(&delta[first.0..first.1], b"the tool's");
+            assert!(store.lock().unwrap().unsent_items().is_empty());
         });
     }
 
@@ -8163,6 +8179,17 @@ mod items_before_profile_tests {
             player_store::write_push_with_item(b"profile", None).unwrap();
             assert_eq!(keys(&delivered(&mut None)), [0x901, 0x902, 0x903, PROFILE_SOID]);
             assert!(store.lock().unwrap().unsent_items().is_empty());
+            // A Guardian made over this one, or a start-over: the reseeded items are owed again.
+            let dir = player_store::profile_push_file().unwrap().with_file_name("seed");
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("ship.bin"), b"a seed ship").unwrap();
+            let src = player_store::Sources { inventory: Some(dir.to_string_lossy().into_owned()), item_soid_base: 0x950, ..Default::default() };
+            let mut s = store.lock().unwrap();
+            s.begin_created(&src);
+            assert_eq!(s.unsent_items(), [(0x950, b"a seed ship".to_vec())]);
+            s.mark_sent([(0x950, b"a seed ship".as_slice())]);
+            s.start_over(&src).unwrap();
+            assert_eq!(s.unsent_items(), [(0x950, b"a seed ship".to_vec())]);
         });
     }
 }

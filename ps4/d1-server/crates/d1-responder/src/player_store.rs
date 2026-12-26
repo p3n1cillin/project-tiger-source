@@ -977,6 +977,7 @@ impl Store {
         // A first Guardian too: the session's own seed can be the geared one (the shared set's is).
         let id = self.identity();
         *self.chr_mut() = seed_character(src, id, &mut BTreeMap::new());
+        self.owe_all();
         self.pending_created = true;
         self.generation += 1;
         self.generation
@@ -1048,6 +1049,7 @@ impl Store {
         self.record.characters.clear();
         let mut extra = BTreeMap::new();
         self.record.characters.insert(soid_key(self.character), seed_character(src, id, &mut extra));
+        self.owe_all();
         self.save("start-over: every character removed")?;
         self.save("start-over: cleared record kept as the previous copy")
     }
@@ -1130,6 +1132,11 @@ impl Store {
             None => items.push(Item { soid, element: element.to_vec(), attributes: BTreeMap::new() }),
         }
         self.unsent.insert(soid);
+    }
+
+    /// A reseeded Guardian: the client may lack any of its items (the one before may have dismantled one).
+    fn owe_all(&mut self) {
+        self.unsent = self.chr().items.iter().map(|i| i.soid).collect();
     }
 
     /// The held items the client has not been sent as they are now: no profile may leave before them, as one that
@@ -2740,6 +2747,11 @@ pub fn look_sending() -> bool {
 /// activity starts (#670), which a new Guardian's emblem did.
 fn push_items(items: &[(u64, Vec<u8>)]) -> anyhow::Result<()> {
     for (soid, element) in items {
+        // The profile push before it may have carried it: a second one is a second pick-up notice.
+        wait_for_push_taken();
+        if view(|s| !s.unsent.contains(soid) && s.chr().items.iter().any(|i| i.soid == *soid)).unwrap_or(false) {
+            continue;
+        }
         let Some(profile) = view(|s| s.chr().profile.clone()).flatten() else { return Ok(()) };
         write_push_with_item(&profile, Some((*soid, element)))?;
         wait_for_push_taken();
@@ -6712,12 +6724,17 @@ pub fn items_sent<'a>(items: impl IntoIterator<Item = (u64, &'a [u8])>) {
     }
 }
 
+/// Whether the responder itself wrote this profile to the current player's push file (else a tool did).
+pub fn own_push(payload: &[u8]) -> bool {
+    profile_push_file()
+        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent.iter().any(|s| s == payload)))
+}
+
 /// A profile push the client received (`D1_PROFILE_PUSH_FILE`, with its optional item).
 pub fn note_profile_delivered(payload: &[u8], item: Option<(u64, &[u8])>) {
     let mut decode = false;
     // The responder's own push: the store has this profile, or a newer one saved while the push waited.
-    let own = profile_push_file()
-        .is_some_and(|p| OWN_PUSHES.lock().unwrap_or_else(|e| e.into_inner()).get(&p).is_some_and(|sent| sent.iter().any(|s| s == payload)));
+    let own = own_push(payload);
     with("profile push", |s| {
         decode = !own && s.set_profile(payload, "push");
         if let Some((soid, element)) = item {
@@ -9075,6 +9092,25 @@ mod tests {
         TEST_STORE.with(|t| t.set(None));
         sent.unwrap();
         assert_eq!(reader.join().unwrap(), vec![("0xd100000000000602".into(), vec![1]), ("0xd100000000000603".into(), vec![2])]);
+    }
+
+    /// The created look's order: what the profile push carried is not pushed again.
+    #[test]
+    fn an_item_the_client_has_gets_no_push_of_its_own() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let d = tempdir("sent-once");
+        let push = d.0.join("profile-push.bin");
+        std::env::set_var("D1_PROFILE_PUSH_FILE", &push);
+        let mut s = Store::in_memory(Identity { account: ACCT, character: CHR, profile: PROF }, &lab_sources());
+        s.put_item(0xD100_0000_0000_0A02, b"carried");
+        s.mark_sent([(0xD100_0000_0000_0A02, b"carried".as_slice())]);
+        s.chr_mut().profile = Some(b"profile".to_vec());
+        TEST_STORE.with(|t| t.set(Some(Box::leak(Box::new(Mutex::new(s))))));
+        let sent = push_items(&[(0xD100_0000_0000_0A02, b"carried".to_vec())]);
+        std::env::remove_var("D1_PROFILE_PUSH_FILE");
+        TEST_STORE.with(|t| t.set(None));
+        sent.unwrap();
+        assert!(!push.exists());
     }
 
     /// Two writers for one player: each item goes out with its own bytes.
