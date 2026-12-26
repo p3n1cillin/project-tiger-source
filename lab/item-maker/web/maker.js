@@ -70,6 +70,25 @@ $('switch').onclick = async () => {
   busy = false;
 };
 
+// ── another vehicle in place of the sparrow: only what the game has loaded where you are ──
+async function drawVehicles() {
+  const v = await ask('/api/vehicles'), s = $('vehicle');
+  if (document.activeElement === s && s.dataset.busy) return;
+  const list = [{ id: '', name: 'Your own sparrow' }, ...v.here];
+  if (v.chosen !== null && !v.here.some(x => x.id === v.chosen)) list.push({ id: v.chosen, name: 'Your pick (not loaded here)' });
+  s.replaceChildren(...list.map(x => make('option', { value: String(x.id), textContent: x.name })));
+  s.value = v.chosen === null ? '' : String(v.chosen);
+  s.disabled = list.length < 2;
+  $('vehicle-note').textContent = !state.on ? 'Switch your items on first.' : v.note || (v.chosen === null ? 'These are loaded where you are. Pick one, then call your sparrow.' : v.in ? 'Call your sparrow to get it.' : '');
+}
+$('vehicle').onfocus = () => { $('vehicle').dataset.busy = '1'; };
+$('vehicle').onblur = () => { delete $('vehicle').dataset.busy; };
+$('vehicle').onchange = async () => {
+  try { say((await ask('/api/vehicle', { id: $('vehicle').value === '' ? null : Number($('vehicle').value) })).message); } catch (e) { say(e.message, true); }
+  $('vehicle').blur();
+  drawVehicles().catch(() => {});
+};
+
 // ── what the Guardian has ──
 async function refresh() {
   try {
@@ -91,6 +110,7 @@ async function refresh() {
     else say(state.running ? (state.on ? 'The game is on. Changes to what you wear show at once.' : 'The game is on.') : 'The game is off. You can change what you have; new items need the game.');
   }
   drawHeld();
+  drawVehicles().catch(() => {});
 }
 
 function drawHeld() {

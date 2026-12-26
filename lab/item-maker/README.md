@@ -30,8 +30,18 @@ to its folder, or write it into `mod.json` as `"app"`.
 ## What it needs
 
 A server that knows `D1_CUSTOM_ITEMS` (`ps4/d1-server/crates/d1-responder/src/custom_items.rs`); the full-game profile turns it on. The
-page says so when the server is older. The client is not touched, so it does not matter which one is played with. On hosted servers there is no such
-file, so nothing is changed there.
+page says so when the server is older. The client is not touched, so it does not matter which one is played with (other vehicles are the exception, below).
+On hosted servers there is no such file, so nothing is changed there.
+
+## Another vehicle instead of your sparrow
+
+While you are in a world, **Instead of your sparrow** lists the other vehicles the game has loaded there. Pick one and call your sparrow: it comes in its
+place. Leave its area and your sparrow comes again; go back and the pick counts again. It ends with the page.
+
+The server cannot do this, so the page changes one number in the running game, on this PC only, and no code (`vehicles.py`). It offers only vehicles that are loaded
+at that moment and have the part the game needs to call one, because the game does not check and would crash. It goes in the way the bots do (`lab/crucible-bots/bodylab/guest.py`):
+Windows, Linux (which may first want to be told that one program may look into another) and macOS (needs root; never run), the emulator and the native client. It
+does not work while another mod that hangs itself into the game is on and that file does not know it.
 
 ## How it works
 
@@ -55,6 +65,7 @@ by instance id what is different, and the server writes it last, over what the d
 | `item_maker.py` | the page's server; gives items and tells the server through `tools/item_manager` |
 | `catalogue.py` | what there is to choose from |
 | `making.py` | checks a pick and turns it into the server's entry; sharing |
+| `vehicles.py` | another vehicle instead of the sparrow, in the running game |
 | `web/` | the page |
 
 ## Limits
@@ -63,7 +74,7 @@ by instance id what is different, and the server writes it last, over what the d
 - There are 16 places for a gun's perks and 32 for the Guardian's, together with the ones the items already have. What does not fit is left out.
 - No new models or pictures. Colors are the game's own; a color of your own is not possible this way.
 - A sparrow's speed, boost, handling and health are part of its object in the game's files. The server does not send them, so there are no sliders for
-  them: pick another sparrow to change how yours drives. It cannot become a tank or have guns either.
+  them: pick another sparrow to change how yours drives. Another vehicle is only possible where the game has it loaded.
 - With hosted servers or friends, whoever does not use your server sees the original.
 
 ## Not seen in the game yet
@@ -73,4 +84,5 @@ by instance id what is different, and the server writes it last, over what the d
 - Shader colors on a gun or a sparrow.
 - Another sparrow's body and driving, and whether a perk of a sparrow does anything when it is added this way.
 - A shader of your own.
+- Calling another vehicle. That the list finds them in a patrol has been seen (56578, emulator, Windows). The names in it are guesses from where they lie in the packages.
 - Linux, macOS and `native/`: nobody has tried them.

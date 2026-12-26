@@ -4,6 +4,7 @@
 Run item-maker.bat (Linux: ./item-maker.sh), then http://127.0.0.1:8779. It works with the project's item manager as a
 library: the Guardian is read, an item given and the server told in the ways the item manager does all three.
 """
+import atexit
 import json
 import os
 import sys
@@ -15,6 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # the release's own Python does not do it
 import catalogue  # noqa: E402
 import making  # noqa: E402
+import vehicles  # noqa: E402
 
 PORT = int(os.environ.get('D1_ITEM_MAKER_PORT', '8779'))
 PAGE = {'/': ('index.html', 'text/html; charset=utf-8'), '/maker.js': ('maker.js', 'text/javascript; charset=utf-8'),
@@ -26,6 +28,7 @@ class Maker:
     def __init__(self, im):
         self.im, self.gear, self.perks, self.most, self.stats = im, {}, {}, {}, {}
         self.note, self.ready = 'Starting', False
+        self.vehicles = vehicles.Vehicles(lambda: im.responder_running() and making.is_on(im._store_dir()), lambda: vehicles.way_in(im.REPO).attach())
 
     def say(self, text):
         self.note = text
@@ -185,6 +188,8 @@ def handler(maker):
             if where == '/api/parts':
                 return self._answer(lambda: {'gear': list(maker.gear.values()), 'perks': list(maker.perks.values()),
                                              'stats': maker.stats, 'most': maker.most})
+            if where == '/api/vehicles':                                                    # not under the lock: it waits for nothing of the Guardian's
+                return self._send(200, maker.vehicles.state())
             if where == '/api/share':
                 return self._answer(lambda: maker.shared(query.partition('=')[2]))
             self._send(404, {'error': 'not found'})
@@ -197,6 +202,7 @@ def handler(maker):
             body = self.rfile.read(size)
             routes = {'/api/save': lambda b: maker.save(b['instance'], b['pick']), '/api/make': lambda b: maker.make(b['pick']),
                       '/api/reset': lambda b: maker.reset(b['instance']), '/api/switch': lambda b: maker.switch(b['on']),
+                      '/api/vehicle': lambda b: maker.vehicles.choose(b['id']),
                       '/api/unshare': lambda b: {'ok': True, 'pick': making.unshare(maker.gear, b['text'])}}
             if self.path not in routes:
                 return self._send(404, {'error': 'not found'})
@@ -204,7 +210,7 @@ def handler(maker):
     return Handler
 
 
-def end_with(pid, lock):
+def end_with(pid, lock, before=lambda: None):
     """Started by the item manager (--parent PID): end when it does, however it ended; never in the middle of a change."""
     if os.name == 'nt':  # not by reading a pipe: a read that waits on stdin can hold up the helpers this program starts
         import ctypes
@@ -217,25 +223,31 @@ def end_with(pid, lock):
         while os.getppid() == pid:
             time.sleep(1)
     with lock:
+        before()
         os._exit(0)
 
 
 def main():
     im = catalogue.item_manager()
-    if '--parent' in sys.argv:
-        threading.Thread(target=end_with, args=(int(sys.argv[sys.argv.index('--parent') + 1]), im.LOCK), daemon=True).start()
     maker = Maker(im)
+    if '--parent' in sys.argv:
+        threading.Thread(target=end_with, args=(int(sys.argv[sys.argv.index('--parent') + 1]), im.LOCK, maker.vehicles.end), daemon=True).start()
     if '--check' in sys.argv:  # everything but the page, in this window
         maker.start()
         print(f'server reads made items: {maker.server_knows()}')
         return 0 if maker.ready else 1
     server = ThreadingHTTPServer(('127.0.0.1', PORT), handler(maker))
     threading.Thread(target=maker.start, daemon=True).start()
+    threading.Thread(target=maker.vehicles.run, daemon=True).start()
+    atexit.register(maker.vehicles.end)
     print(f'Item maker: http://127.0.0.1:{PORT}  (close this window to stop)', flush=True)
     if '--no-browser' not in sys.argv:
         import webbrowser
         webbrowser.open(f'http://127.0.0.1:{PORT}')
-    server.serve_forever()
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
 
 
 if __name__ == '__main__':
