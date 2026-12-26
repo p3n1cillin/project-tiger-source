@@ -51,11 +51,9 @@ mission_touchdown_mission6 phase_touchdown_outro
 
 # flags every player holds for the whole activity (recorded; no name found for them)
 activity_flag player1_activity_flag
-encounter_handle bundle_9e7d3c02
 
 @startup()
 script ss_mission_touchdown():
-    bundle_9e7d3c02.make_area()
     print("script startup")
     player1_activity_flag.import_only_bind("0x5283DFE9")
     player1_activity_flag.activate()

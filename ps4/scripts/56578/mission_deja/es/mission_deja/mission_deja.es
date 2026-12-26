@@ -72,12 +72,10 @@ mission_deja_mission11 moonbay_phase
 # flags every player holds for the whole activity (recorded; no name found for them)
 activity_flag player1_activity_flag
 device secret_door_device
-encounter_handle bundle_c1381be8
 encounter_handle bundle_28edd4dd  # recorded sequences
 
 @startup()
 script ss_mission_deja():
-    bundle_c1381be8.make_area()
     print("script startup")
     player1_activity_flag.import_only_bind("0xBDD1A3EA")
     player1_activity_flag.activate()

@@ -20,6 +20,7 @@ act_cosmo_m0_highway_goto_nav obj_get_weapon
 object o_weapon
 encounter_handle bundle_3c2f5ed5
 encounter_handle bundle_9243dffb
+encounter_handle bundle_fc0e45a3
 trigger_volume sv_m0_gating
 trigger_group tg_m0_gating bind(sv_m0_gating)
 
@@ -28,11 +29,13 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_fc0e45a3.make_recorded_3()
     obj_investigate_wall.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(obj_investigate_wall.reached() or bundle_9243dffb.entered())
     obj_investigate_wall.finish()
     tg_m0_gating.activate()
+    bundle_fc0e45a3.open_recorded_3()
     bundle_3c2f5ed5.ghost_lines()
     obj_get_weapon.announce()
     o_weapon.create()

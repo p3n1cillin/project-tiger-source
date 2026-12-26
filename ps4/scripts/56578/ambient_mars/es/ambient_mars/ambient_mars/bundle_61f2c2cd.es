@@ -28,6 +28,7 @@ ambient_mars_group_1 pf_simple_gate_low
 ambient_mars_group_2 pf_simple_trenchleft1
 ambient_mars_group_2 pf_simple_trenchright1
 static_array<object, 3> patrol_beacons
+object o_vex_block_network_a
 
 @startup()
 script sc_patrol_beacons():
@@ -163,3 +164,12 @@ script sc_pf_simple_trenchright1():
     while true:
         sleep_until(pf_simple_trenchright1.back())  # dead 120 s (open value, ours); monitored: no player in its volume
         pf_simple_trenchright1.start()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    o_vex_block_network_a.snap_device_position(1)
+    o_vex_block_network_a.create()
+
+@startup()
+script sc_area():
+    make_area()

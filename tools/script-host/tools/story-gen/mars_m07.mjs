@@ -248,7 +248,7 @@ catacombs_activity_flag.import_only_bind("0xE80A9810")
 catacombs_activity_flag.activate()
 sp_objective_pit.announce()
 ${CAT}.begin_catacombs()
-sleep_until(sp_objective_pit.reached())
+sleep_until_timeout(sp_objective_pit.reached(), 180)  # ours: the waypoint is outside this volume
 sp_objective_pit.finish()
 sp_objective_kill.announce()
 ${UPP}.begin_upper()

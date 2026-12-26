@@ -50,11 +50,9 @@ mission_elevator_mission5 get_item_ball_phase
 
 # flags every player holds for the whole activity (recorded; no name found for them)
 activity_flag player1_activity_flag
-encounter_handle bundle_9d6d5f70
 
 @startup()
 script ss_mission_elevator():
-    bundle_9d6d5f70.make_area()
     print("script startup")
     player1_activity_flag.import_only_bind("0x785D7FBE")
     player1_activity_flag.activate()
