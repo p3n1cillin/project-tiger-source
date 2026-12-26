@@ -216,9 +216,6 @@ pub(crate) fn deliver<S: PlayerStore + ?Sized>(
     };
     let slot = store::give(work, owner, bucket, item.clone(), max_stack)
         .map_err(|e| Refusal { status: Status::NoInventorySpace, why: e })?;
-    if instanced && slot_unlock_enabled() && !crate::content::is_engram(content) {
-        open_weapon_slot(work, chr, bucket, content);
-    }
     Ok((item, slot))
 }
 
@@ -263,6 +260,20 @@ pub(crate) fn open_weapon_slot<S: PlayerStore + ?Sized>(s: &mut S, chr: Characte
     s.set_completion(chr, sub, 2);
     tracing::warn!("      ⭐ weapon slot: {name} opened (sub {sub}) by content {by}");
     true
+}
+
+/// The pickup rule ([`slot_unlock_enabled`], no engrams) on a decoded profile object, for the routes
+/// that write a new item into one directly instead of through [`store::give`].
+pub(crate) fn open_slot_in(object: &mut [u8], bucket: u8, content: u16) {
+    if !slot_unlock_enabled() || crate::content::is_engram(content) {
+        return;
+    }
+    let Some((sub, name)) = weapon_slot_sub(bucket) else { return };
+    let at = store::PROFILE_COMPLETIONS + usize::from(sub);
+    if usize::from(sub) < store::PROFILE_COMPLETION_COUNT && object.get(at).is_some_and(|v| *v != 2) {
+        object[at] = 2;
+        tracing::warn!("      ⭐ weapon slot: {name} opened (sub {sub}) by content {content}");
+    }
 }
 
 /// Held by the tests that set `D1_SLOT_UNLOCK_ON_PICKUP` or assert on the slots it opens.
