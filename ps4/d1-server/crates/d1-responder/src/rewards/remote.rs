@@ -782,6 +782,12 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 }
             }
         }
+        // The reward list's own reputation (House of Judgment), beside what the line names.
+        for (display, value) in &g.for_progression {
+            if let Some(name) = super::loot::reputation_of(*display).filter(|_| *value > 0) {
+                reputation.push((name.to_string(), *value));
+            }
+        }
         a.finish(&format!("rewards: {line}"))?;
         (g, a.notes.clone(), overlay_attributes(&a, own), a.delivered.clone())
     };
@@ -1511,6 +1517,40 @@ mod tests {
         cmd.activity_hash = 0xDEAD_BEEF;
         cmd.outcome = GrantOutcome::Completed;
         assert!(execute(&mut s, &cmd, &index, 0, false).is_err(), "not in the manifest table");
+    }
+
+    /// #1887: every activity whose list names an item as itself or a mapped reputation pays it: the
+    /// items once a week per character, the reputation every clear.
+    #[test]
+    fn every_listed_item_and_reputation_is_paid() {
+        use crate::rewards::loot::{reputation_of, TREASURE_OF_AGES};
+        let t = tables();
+        let (mut with_items, mut with_reputation) = (0, 0);
+        for activity in t.activities.values() {
+            let listed = |keep: &dyn Fn(u32) -> bool| activity.rewards.iter().copied().filter(|&(h, v)| v > 0 && keep(h)).collect::<Vec<_>>();
+            let items = listed(&|h| t.items.contains_key(&h) && h != TREASURE_OF_AGES && !t.reward_display.contains_key(&h) && !t.weekly_bonus.contains_key(&h));
+            let reputation = listed(&|h| reputation_of(h).is_some());
+            if items.is_empty() && reputation.is_empty() {
+                continue;
+            }
+            with_items += usize::from(!items.is_empty());
+            with_reputation += usize::from(!reputation.is_empty());
+            let mut s = lab_store();
+            let index = ResponderIndex::from_slots(&s.record.account.slots);
+            let cmd = GrantCommand { target: GrantTarget::Key(s.identity().character), activity_hash: activity.hash, outcome: GrantOutcome::Completed, page: None, engrams: false, seed: Some(7), source: None, reputation: Vec::new(), xp: 0, item: None };
+            for clear in 1..=2 {
+                let g = execute(&mut s, &cmd, &index, 0, true).unwrap();
+                for &(item, value) in &items {
+                    let paid: Vec<u32> = g.currencies.iter().filter(|c| c.0 == item).map(|c| c.1).collect();
+                    assert_eq!(paid, if clear == 1 { vec![value] } else { Vec::new() }, "{} item {item}, clear {clear}", activity.hash);
+                }
+                for &(display, value) in &reputation {
+                    let total = s.chr().progress.get(reputation_of(display).unwrap()).copied().unwrap_or(0);
+                    assert_eq!(total, u64::from(clear * value), "{} reputation, clear {clear}", activity.hash);
+                }
+            }
+        }
+        assert!(with_items >= 11 && with_reputation >= 11, "{with_items} {with_reputation}: the Challenge of the Elders arenas");
     }
 
     #[test]
