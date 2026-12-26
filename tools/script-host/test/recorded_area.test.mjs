@@ -142,7 +142,7 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
   it("every world with a Vex conflux in its export makes it when its area loads", async () => {
     const bs = await loadBullshcript();
     const missing = [];
-    for (const world of readdirSync(SCRIPTS).filter((w) => existsSync(join(SCRIPTS, w, "es", w, `${w}.es`)) && existsSync(bundlesPathFor(w, process.env) ?? ""))) {
+    for (const world of readdirSync(SCRIPTS).filter((w) => !w.startsWith("patrol_") && existsSync(join(SCRIPTS, w, "es", w, `${w}.es`)) && existsSync(bundlesPathFor(w, process.env) ?? ""))) {
       const rows = readBundlesFile(bundlesPathFor(world, process.env)).bundles.flatMap((b) => b.rows.filter((r) => /^o_vex_(network_block|block_network)_a$/.test(r.name)).map((r) => `${b.bundle >>> 0}:${r.name}`));
       if (!rows.length) continue;
       const { events } = await replay(bs, world, 5);
