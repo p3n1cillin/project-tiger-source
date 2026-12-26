@@ -59,6 +59,7 @@ mod character_user_data; // D1_CHARACTER_USER_DATA: investment 702's character d
 mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, kept and served back
 mod oracle_proc; // D1_ORACLE_SERVE: one long-running d1-oracle instead of a process per call
 mod perks; // native Rust perk, subclass ability, and derived armor stat derivation
+mod custom_items; // D1_CUSTOM_ITEMS: models, colours and perks a player gave single items
 mod player_store;
 mod progression;
 mod vendor;
@@ -3453,6 +3454,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_CONTENT_CACHE", "<unset>", "Folder of extracted content entries (`<tag>.bin`) the D1_LIVE_PERK_REBUILD derivation and the 801 node costs read and fill; unset = `content-cache` under `D1_STAGING`, else `d1-content-cache` in the system temp folder"),
     ("D1_STAGING", "<unset>", "The staging folder; without `D1_CONTENT_CACHE` the D1_LIVE_PERK_REBUILD derivation keeps its content entries in `content-cache` under it"),
     ("D1_PYTHON", "python (Windows), python3 (elsewhere)", "The Python that runs `D1_TALENT_NODE_TOOL`"),
+    ("D1_CUSTOM_ITEMS", "<unset>", "1 = `custom-items.json` in the player store's folder, anything else = that file (written by `lab/item-maker`): while the file says \"on\": true (the player's switch; missing = off), it gives single items of the store, by instance id, another model, other colours, another sparrow's object, more perks or other stat numbers in the loadout objects (`custom_items.rs`; perks need D1_LIVE_PERK_REBUILD). Without a file nothing changes. Read again when it changes; `refit INSTANCE` in D1_STORE_CONTROL makes it count for a worn item at once"),
     ("D1_ORNAMENTS", "0", "1 = an ornament node chosen in game (802) changes the worn piece's art and is remembered in the item (+0x26); an equip drops the previous piece's extra arrangements and brings back the item's ornament. Needs D1_TALENT_NODE_TOOL"),
     ("D1_ORNAMENT_MODE", "replace", "With D1_ORNAMENTS: `replace` = the ornament's art takes the equipped entry's main art (+0x0C); `extra` = it goes in the entry's first extra slot (+0x0E) beside the item's own (13 Dec in game: only a helmet's showed)"),
     ("D1_LOG_PEER_EQUIPMENT", "0", "1 = log what the served peer card (0/1) wears each time the roster is built (decodes the card: for diagnosis only)"),

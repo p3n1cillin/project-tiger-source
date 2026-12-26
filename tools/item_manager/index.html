@@ -69,6 +69,7 @@
   #charpick.multi .charpickcaret { display: block; }
   /* the select covers the whole card, so clicking anywhere switches Guardian */
   .charcard select { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; padding: 0; opacity: 0; border: 0; cursor: pointer; }
+  #makerLink { padding: 6px 12px; border-radius: 99px; font-size: 12.5px; white-space: nowrap; }
   #timLink { padding: 6px 12px; border: 1px solid var(--accent); border-radius: 99px; color: var(--accent); font-size: 12.5px; text-decoration: none; white-space: nowrap; }
   #timLink[hidden] { display: none; }
   #status { display: flex; align-items: center; gap: 7px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 99px; background: var(--bg2); color: var(--dim); font-size: 12.5px; white-space: nowrap; }
@@ -374,6 +375,7 @@
       </div>
     </div>
     <a id="timLink" href="/tim/" title="TIM, the Tiger Item Manager: the same Guardian and vault in one view" hidden>Open TIM</a>
+    <button id="makerLink" type="button" title="Put your own guns, armor, sparrows and shaders together: a mod, off until you switch it on there" hidden>Item maker</button>
     <span id="status">checking…</span>
   </div>
 </header>
@@ -1545,6 +1547,16 @@ document.addEventListener("keydown", e => {
   // Names and descriptions are downloaded once; say so when they are not there.
   fetch("/api/status").then(r => r.json()).then(st => {
     $("timLink").hidden = !st.tim;
+    $("makerLink").hidden = !st.maker;
+    $("makerLink").onclick = async () => {
+      try {
+        const r = await (await fetch("/api/item-maker", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json();
+        if (!r.ok) say(r.error, false);
+        else if (!window.open(r.url, "itemMaker")) location.href = r.url;  // a blocked new tab: this one goes there
+      } catch (e) {
+        say("The item manager is not answering: " + e, false);
+      }
+    };
     if (st.hosted) {
       (st.disabled || []).forEach(f => document.body.classList.add("off-" + f));
       $("namesText").textContent = "Playing on Our servers: names and icons download are off";

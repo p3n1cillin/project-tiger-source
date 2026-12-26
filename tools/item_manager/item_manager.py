@@ -21,6 +21,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -1602,8 +1603,8 @@ def check_equip(obj, slot, mine=None):
 TASKLIST_FAILED = [False]  # the last tasklist call (Linux: the /proc read) failed, so "not running" was not known
 
 
-def _proc_responder(proc="/proc"):
-    """True when a process called d1-responder runs (/proc/<pid>/comm, Linux); None when /proc cannot be read, which is not an answer."""
+def _proc_responder(proc="/proc", name="d1-responder"):
+    """True when a process called `name` (d1-responder) runs (/proc/<pid>/comm, Linux); None when /proc cannot be read, which is not an answer."""
     try:
         pids = [n for n in os.listdir(proc) if n.isdigit()]
     except OSError:
@@ -1611,11 +1612,20 @@ def _proc_responder(proc="/proc"):
     for pid in pids:
         try:
             with open(os.path.join(proc, pid, "comm"), encoding="utf-8", errors="replace") as f:
-                if f.read().strip() == "d1-responder":
+                if f.read().strip() == name:
                     return True
         except OSError:
             continue  # the process ended meanwhile
     return False
+
+
+def _pgrep_responder(name="d1-responder"):
+    """The same on macOS, which has no /proc: pgrep ends with 0 when it finds one and 1 when it does not."""
+    try:
+        code = subprocess.run(["pgrep", "-x", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+    except OSError:
+        return None
+    return {0: True, 1: False}.get(code)
 
 
 def responder_running():
@@ -1623,20 +1633,21 @@ def responder_running():
         TASKLIST_FAILED[0] = False
         alive = os.environ.get("D1_RESPONDER_ALIVE_FILE")
         return True if not alive else os.path.exists(alive)
+    found = process_running("d1-responder")
+    TASKLIST_FAILED[0] = found is None  # not knowing is kept apart: it counts as running (servers_may_run)
+    return bool(found)
+
+
+def process_running(name):
+    """True when a program called `name` runs on this PC, None when that cannot be told."""
     if os.name != "nt":
-        if not sys.platform.startswith("linux"):
-            return False
-        found = _proc_responder()
-        TASKLIST_FAILED[0] = found is None  # the same rule as a failed tasklist: not knowing counts as running
-        return bool(found)
+        return _proc_responder(name=name) if sys.platform.startswith("linux") else _pgrep_responder(name)
     try:
-        r = subprocess.run(["tasklist", "/FI", "IMAGENAME eq d1-responder.exe", "/NH"], capture_output=True, text=True,
+        r = subprocess.run(["tasklist", "/FI", f"IMAGENAME eq {name}.exe", "/NH"], capture_output=True, text=True,
                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError:
-        TASKLIST_FAILED[0] = True
-        return False
-    TASKLIST_FAILED[0] = r.returncode != 0
-    return "d1-responder.exe" in r.stdout
+        return None
+    return f"{name}.exe" in r.stdout if r.returncode == 0 else None
 
 
 def servers_may_run():
@@ -2270,6 +2281,38 @@ def audited(action, item, fn, *args):
     return out
 
 
+MAKER_SCRIPT = os.path.join(REPO, "lab", "item-maker", "item_maker.py")  # in a checkout and in every release zip
+MAKER = {"proc": None}
+
+
+def _answers(port):
+    try:
+        socket.create_connection(("127.0.0.1", port), 0.3).close()
+        return True
+    except OSError:
+        return False
+
+
+def open_item_maker():
+    """Start the item maker (lab/item-maker) unless its page is up already, and say where that is. It ends when this
+    program does. This PC only."""
+    if HOSTED:
+        raise Refused(NOT_AVAILABLE["error"])
+    port = int(os.environ.get("D1_ITEM_MAKER_PORT", "8779"))
+    if not _answers(port):
+        proc = MAKER["proc"]
+        if proc is None or proc.poll() is not None:
+            quiet = subprocess.DEVNULL if sys.stdout is None else None  # pythonw has no window to write to
+            proc = MAKER["proc"] = subprocess.Popen([sys.executable, "-I", MAKER_SCRIPT, "--no-browser", "--parent", str(os.getpid())],
+                                                    stdin=subprocess.DEVNULL, stdout=quiet, stderr=quiet)
+        until = time.monotonic() + 15
+        while not _answers(port):
+            if proc.poll() is not None or time.monotonic() > until:
+                raise Refused("the item maker did not start")
+            time.sleep(0.1)
+    return {"ok": True, "url": f"http://127.0.0.1:{port}"}
+
+
 # Required and optional JSON fields. Keep and name-fetch deliberately take an empty object.
 _POST_FIELDS = {
     "/api/give": ({"content": int}, {"quantity": int, "level": int}),
@@ -2281,6 +2324,7 @@ _POST_FIELDS = {
     "/api/player-name": ({"name": str}, {}),
     "/api/name": ({"name": str, "clan": str}, {}),
     "/api/xp": ({"kind": str, "value": int}, {}),
+    "/api/item-maker": ({}, {}),
 }
 
 
@@ -2426,6 +2470,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, out)
             if self.path == "/api/status":
                 return self._send(200, dict(NAMES_STATUS, items=len(ITEMS), hosted=HOSTED, tim=tim_file("/tim/") is not None,
+                                            maker=not HOSTED and os.path.isfile(MAKER_SCRIPT),
                                             disabled=list(HOSTED_DISABLED) if HOSTED else []))
             if self.path == "/api/guardians":
                 return self._send(200, saved_guardians())
@@ -2462,7 +2507,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.close_connection = True
                 return self._send(413, {"ok": False, "error": "request too large"})
             raw = self.rfile.read(size)
-            if HOSTED and self.path in ("/api/names/fetch", "/api/player-name", "/api/name"):
+            if HOSTED and self.path in ("/api/names/fetch", "/api/player-name", "/api/name", "/api/item-maker"):
                 return self._send(403, NOT_AVAILABLE)
             try:
                 body = json.loads(raw)
@@ -2514,6 +2559,8 @@ class Handler(BaseHTTPRequestHandler):
             return set_name(body.get("name"), body.get("clan"))
         if self.path == "/api/xp":
             return set_xp(body.get("kind"), body.get("value", 0))
+        if self.path == "/api/item-maker":
+            return open_item_maker()
         return None
 
 
