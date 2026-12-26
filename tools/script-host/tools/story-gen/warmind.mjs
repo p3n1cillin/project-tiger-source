@@ -41,7 +41,7 @@ const INTERACT_PLAIN = `${HDR.trim()}
 #
 # es\\${W}\\${W}_interact_plain.esu
 #
-${comment(`A world object the player destroys, as the bundle keeps it when it has no filter row (row <name>._object). Used by the o4b placement (the Fallen tap). The object is made as its area loads; an activity flag bound by its import identifier is raised when the objective starts (the 56578 reference notes: the flag is what lets the object be hurt). The client reports a destroyed object with the incident destructible_kill, which names no row, so the listener counts that incident from the moment it is armed. It is not narrowed to a place: the export has no other destructible object in the dome, and no player trigger or monitor at the tap. Our name for the class.`)}
+${comment(`A world object the player destroys, as the bundle keeps it when it has no filter row (row <name>._object). Used by the o4b placement (the Fallen tap). The object is made as its area loads; an activity flag bound by its import identifier is raised when the objective starts (the 56578 reference notes: the flag is what lets the object be hurt). One run of the live capture also orders the tap to device position 1 as its objective goes up; ours does the same. Whether either is what lets it be hurt has not been seen in the game. The client reports a destroyed object with the incident destructible_kill, which names no row, so the listener counts that incident from the moment it is armed. It is not narrowed to a place: the export has no other destructible object in the dome, and no player trigger or monitor at the tap. Our name for the class.`)}
 
 object _object
 activity_flag _activity_flag
@@ -53,6 +53,7 @@ def user_import():
 
 def arm():
     _object.create()
+    _object.set_device_position(1)
     _incident_listener.reset()
     _incident_listener.bind_incident_name_hash(_destructible_kill_hash)
     _activity_flag.activate()

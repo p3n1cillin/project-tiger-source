@@ -41,11 +41,11 @@ has all of them with their tables, by activity kind, by system and over time.
 - **Follow progress:** [Dev Blogs](https://d1reimagined.com/devblogs), and #dev-updates on the [Discord](https://d1reimagined.com/discord). To hear about each milestone here, choose **Watch → Custom → Releases**: every milestone gets a [release](https://github.com/p3n1cillin/project-tiger-source/releases) with its Dev Blog and video.
 - **Ask first:** the Discord help and ideas forums are the place for questions and early ideas. Issues are for confirmed problems and planned work.
 - **Testing:** want to try a tester release with your own game dump? [docs/TESTING.md](docs/TESTING.md) is the guide and the report template. Another region? [docs/REGIONS.md](docs/REGIONS.md) says how to send us your dump's build id.
-- **Emulator:** the project's shadPS4 build is [project-tiger-shadps4](https://github.com/p3n1cillin/project-tiger-shadps4) (branch `d1`).
+- **Emulator:** the project's shadPS4 build is in [emulator/](emulator/).
 
 ## Scope
 
-The active target is **PlayStation 4 CUSA00219 version 01.33** (internal build 56578, the final PS4 patch) with [the project's shadPS4 build](https://github.com/p3n1cillin/project-tiger-shadps4).
+The active target is **PlayStation 4 CUSA00219 version 01.33** (internal build 56578, the final PS4 patch) with [the project's shadPS4 build](emulator/).
 Earlier work pinned 01.29; its addresses are kept as a reference for locating the same code in 01.33.
 The [PS4 source tree](ps4/README.md) now includes the Rust services, protocol
 libraries, diagnostic tools, canonical harness and generators from aknumbers'
@@ -124,7 +124,7 @@ Destiny 1 on PS4 ran at 30 frames a second in 1080p. In the lab it can run faste
 - `tools/ps4_setup/d1-video-patch.py --fps 60 --res 2560x1440 --out <file>` writes one client patch
   for both (frame rates 10 to 1000, render sizes up to 3840x2160), passed to the lab launchers as
   `-ClientPatch`. Above 2048 wide or high it needs the project's
-  [shadPS4 fork](https://github.com/p3n1cillin/project-tiger-shadps4) (branch `d1`).
+  [shadPS4 build](emulator/).
 - The fork also holds a rate while the game runs (`D1_FPS=N`, or `D1_FPS=0` for uncapped) and keeps
   the game's per-tick rules (rate of fire, the jump) the same at every rate.
 - The game's own Settings → Display menu chooses them too: 30, 60, 100, 144, 240 or uncapped, live,
@@ -148,6 +148,8 @@ reports go privately via [SECURITY.md](SECURITY.md).
 
 The project is licensed under the GNU General Public License, not the AGPL; [LICENSE](LICENSE) holds the GPL version 2 text. Each file's SPDX header gives its terms:
 
+- **The emulator** (`emulator/`, a fork of shadPS4) is **GPL-2.0-or-later**, with its own licence texts in
+  [emulator/LICENSES](emulator/LICENSES) and file-by-file statements in [emulator/REUSE.toml](emulator/REUSE.toml).
 - **The PS4 route** (`ps4/`, `tools/`, `lab/`, `tests/`) is **GPL-2.0-or-later**. The "or later" is required, not optional: the PS4 servers build on shadPS4's GPL-2.0-or-later shadNet schema and link Apache-2.0 crates (prost, ring and others), which GPLv3 can combine with and GPL-2.0-only cannot ([licensing](ps4/design/licensing.md)).
 - **The retained PS3 route** (the RPCS3 patches and the original PS3 files without their own notice) is **GPL-2.0-only**, as RPCS3 is.
 

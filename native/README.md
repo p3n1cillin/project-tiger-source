@@ -165,7 +165,7 @@ Tiger source it comes from (`launcher/LICENSE`).
 sudo dnf install gcc make python3 SDL3
 make
 # optional: readable function names instead of NIDs in the logs
-make clean && make NAMES=/path/to/project-tiger-shadps4/src/core/aerolib/aerolib.inl
+make clean && make NAMES=../emulator/src/core/aerolib/aerolib.inl
 ```
 
 ## Run

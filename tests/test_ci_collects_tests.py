@@ -17,6 +17,8 @@ CI = ROOT / ".github" / "workflows" / "ci.yml"
 SKIP_DIRS = {".git", ".venv", "node_modules", "target", "build", "dist", "__pycache__", ".generated"}
 # Archived research, never run (kept for history; see lab/history/README).
 ARCHIVE = ("lab/history/",)
+# The shadPS4 fork and its submodules: its own CI (emulator.yml) runs its tests.
+THIRD_PARTY = ("emulator/",)
 # Test files that no CI command runs, each with the reason. Empty on purpose.
 ALLOWLIST = {}
 
@@ -27,7 +29,7 @@ def all_test_files():
         for name in files:
             path = Path(base) / name
             rel = path.relative_to(ROOT).as_posix()
-            if rel.startswith(ARCHIVE) or rel in ALLOWLIST:
+            if rel.startswith(ARCHIVE + THIRD_PARTY) or rel in ALLOWLIST:
                 continue
             yield rel
 
