@@ -40,6 +40,7 @@ ALLOWED = {
     'tests/test_explorer.py': ["'d1reimagined'"],                              # the folder an earlier release left
     'tests/test_forge.py': ["'d1reimagined'"],                              # the folder an earlier release left
     'tests/test_macos_tools.py': CONF,
+    'tests/test_release_workflows.py': ['(project-tiger|d1reimagined)-shadps4'],
     'tests/test_hosting_scripts.py': [r'd1reimagined\.com'],
 }
 
