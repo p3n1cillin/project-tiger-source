@@ -148,6 +148,7 @@ script sc_deck():
     # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
     pt_lockdown.reset()
     place_group([sq_performance01, sq_performance02, sq_performance03])
+    sleep_until_timeout(group_dead([sq_performance01, sq_performance02, sq_performance03]), 4)  # read from recordings of the original: the spacing of one recording
     place_group([sq_anchor, sq_guard01, sq_guard02])
     sleep_until(group_dead([sq_performance01, sq_performance02, sq_performance03]))
     place_group([sq_named_centurion])

@@ -68,7 +68,7 @@ const LEFT = [
     quest_peekaboo: "3 quarantine_trigger",
     quest_rock: "4 pm_apex",
     quest_safari: "3 vault_trigger_volume_objective+trough_trigger_volume_objective",
-    raid_epiphany: "1 pt_enc_start, 3 pm_door_to_control, 3 pm_quarantine_control, 3 raid_epiphany_control.light_brand_held(), 3 raid_epiphany_control.dark_brand_held(), 8 pt_quarantine_traps",
+    raid_epiphany: "3 pm_door_to_control+pm_quarantine_control, 3 pm_quarantine_control, 8 pt_quarantine_traps",
     strike_dolphin_dlc03: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 6 pt_dialog_30, 7 obj_r1_s2_strike2_phase05_m1, 8 pt_awaken_boss01",
     strike_kingpin: "3 pf_obj_goto_lowercitadel, 4 pf_obj_goto_wisdom",
     strike_lobster: "1 pt_engineering_entrance01, 4 trigger_volume_ruins",

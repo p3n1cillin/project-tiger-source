@@ -194,15 +194,16 @@ def open_encounter_lure():
 def begin_door():
     sc_door.wake()
 
-# The door squads in the four steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
+# The door squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
 script sc_door():
     place_squads([door_minion1_squad, door_minion2_squad, door_minion3_squad], [])
     sleep_until(squads_dead([door_minion1_squad, door_minion2_squad, door_minion3_squad], []))
     place_squads([door_minion6_squad, door_minion7_squad], [])
     sleep_until(squads_dead([door_minion6_squad, door_minion7_squad], []))
     place_squads([door_anchor1_squad], [])
+    sleep_until_timeout(group_dead([door_anchor1_squad]), 30)  # read from recordings of the original, one observation
+    place_group([door_minion4_squad, door_minion5_squad])
     sleep_until(squads_dead([door_anchor1_squad], []))
-    place_squads([door_minion4_squad, door_minion5_squad], [])
     sleep_until(squads_dead([door_minion4_squad, door_minion5_squad], []))
     door_done = true
 
@@ -218,8 +219,9 @@ def begin_henchmen():
 # The henchmen and arena squads in the order that run shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_henchmen():
     place_squads([gladiator_squad, ogre_squad], [])
+    sleep_until_timeout(group_dead([gladiator_squad, ogre_squad]), 10)  # read from recordings of the original, one observation
+    place_group([arena_anchor1_squad])
     sleep_until(squads_dead([gladiator_squad, ogre_squad], []))
-    place_squads([arena_anchor1_squad], [])
     sleep_until(squads_dead([arena_anchor1_squad], []))
     place_squads([arena_minion1_squad], [])
     sleep_until(squads_dead([arena_minion1_squad], []))
