@@ -265,6 +265,89 @@ script carry_clock():
                 n = 0
                 print("mars_portal_3: no squad report from the game yet in this world: waits hold")
 
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad)
+def squad_still(sq):
+    if sq == sq_hypo:
+        return cw_0.still_for()
+    if sq == sq_ledge:
+        return cw_1.still_for()
+    if sq == sq_pit:
+        return cw_2.still_for()
+    if sq == sq_annex:
+        return cw_3.still_for()
+    if sq == sq_stair_a:
+        return cw_4.still_for()
+    if sq == sq_stair_b:
+        return cw_5.still_for()
+    if sq == sq_stair_c:
+        return cw_6.still_for()
+    if sq == sq_stair_d:
+        return cw_7.still_for()
+    if sq == sq_bottom:
+        return cw_8.still_for()
+    if sq == sq_bottom_1:
+        return cw_9.still_for()
+    if sq == sq_harpy1:
+        return cw_10.still_for()
+    if sq == sq_stair_upper:
+        return cw_11.still_for()
+    if sq == vexcloud_upper_a1._squad[0]:
+        return cw_12.still_for()
+    if sq == vexcloud_upper_a2._squad[0]:
+        return cw_13.still_for()
+    if sq == vexcloud_upper_a3._squad[0]:
+        return cw_14.still_for()
+    if sq == vexcloud_upper_b1._squad[0]:
+        return cw_15.still_for()
+    if sq == vexcloud_upper_b2._squad[0]:
+        return cw_16.still_for()
+    if sq == vexcloud_upper_b3._squad[0]:
+        return cw_17.still_for()
+    if sq == vexcloud_upper_c1._squad[0]:
+        return cw_18.still_for()
+    if sq == vexcloud_upper_c2._squad[0]:
+        return cw_19.still_for()
+    if sq == vexcloud_upper_d1._squad[0]:
+        return cw_20.still_for()
+    if sq == vexcloud_upper_d2._squad[0]:
+        return cw_21.still_for()
+    if sq == vexcloud_upper_e1._squad[0]:
+        return cw_22.still_for()
+    if sq == vexcloud_upper_e2._squad[0]:
+        return cw_23.still_for()
+    if sq == vexcloud_upper_e3._squad[0]:
+        return cw_24.still_for()
+    if sq == vexcloud_upper_f1._squad[0]:
+        return cw_25.still_for()
+    if sq == vexcloud_upper_f2._squad[0]:
+        return cw_26.still_for()
+    if sq == vexcloud_upper_f3._squad[0]:
+        return cw_27.still_for()
+    if sq == sq_turret_minions:
+        return cw_28.still_for()
+    return -1
+
+def fight_idle(squads, groups):
+    least = -1
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+    if least >= 180:
+        print("mars_portal_3: nothing changed in this fight for 180 s, going on")
+        return true
+    return false
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
@@ -406,7 +489,7 @@ script sc_waves():
     vexcloud_upper_f2.arm()
     vexcloud_upper_f3.arm()
     wave([vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]])
-    sleep_until(group_dead([vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]]))
+    sleep_until(squads_spent([vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0]], []))
     waves_done = true
 
 def waves_cleared():

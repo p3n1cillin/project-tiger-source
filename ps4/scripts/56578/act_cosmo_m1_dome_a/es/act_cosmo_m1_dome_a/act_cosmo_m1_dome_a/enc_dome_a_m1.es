@@ -133,6 +133,51 @@ script carry_clock():
                 n = 0
                 print("act_cosmo_m1_dome_a: no squad report from the game yet in this world: waits hold")
 
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad)
+def squad_still(sq):
+    if sq == sq_hive_basement_thrall01:
+        return cw_0.still_for()
+    if sq == sq_hive_basement_troopers01:
+        return cw_1.still_for()
+    if sq == sq_hive_basement_troopers02:
+        return cw_2.still_for()
+    if sq == sq_hive_scare02a:
+        return cw_3.still_for()
+    if sq == sq_hive_scare02b:
+        return cw_4.still_for()
+    if sq == sq_hive_scare02c:
+        return cw_5.still_for()
+    if sq == sq_hive_scare02d:
+        return cw_6.still_for()
+    if sq == sq_hive_upper_front01:
+        return cw_7.still_for()
+    if sq == sq_hive_upper_front02:
+        return cw_8.still_for()
+    if sq == sq_hive_upper_front03:
+        return cw_9.still_for()
+    return -1
+
+def fight_idle(squads, groups):
+    least = -1
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+    if least >= 180:
+        print("act_cosmo_m1_dome_a: nothing changed in this fight for 180 s, going on")
+        return true
+    return false
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
+
 def place_group(squads):
     for sq in squads:
         carry_mark(sq)
@@ -262,7 +307,7 @@ script run_upper():
     sq_hive_upper_back01.set_task("0x8E05866A")
     place_squads([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03, sq_hive_upper_back01], [])
     lane_upper_rush.wake()
-    sleep_until_timeout(squads_dead([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []), 90)  # pacing, ours: it only brings the next wave (a stuck enemy does not stop it)
+    sleep_until(squads_spent([sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03], []))  # ours: the wizard comes once they are down, or idle
     sq_hive_upper_wizard01.set_task("0x8F0587D6")
     sq_hive_upper_rush02.set_task("0x8F0587DA")
     sq_hive_upper_back02.set_task("0x537FECCB")

@@ -31,14 +31,14 @@ def arm():
 `;
 
 // A wave: placed, then the next comes when it is down or after 90 s (pacing, ours). A sequence ends on finish(), the shared wait on every
-// squad of it (carry.mjs): no clock ends the fight.
+// squad of it (carry.mjs), which also goes on once nothing in them changed for 180 s.
 const WAVE_DEF = `def wave(squads):
     for sq in squads:
         sq.place()
     sleep(8)
     sleep_until_timeout(group_dead(squads), 90)  # pacing, ours: it only brings the next wave`;
 
-const finish = (groups) => `sleep_until(group_dead([${groups.flat().map((n) => `${n}._squad[0]`).join(", ")}]))`;
+const finish = (groups) => `sleep_until(squads_spent([${groups.flat().map((n) => `${n}._squad[0]`).join(", ")}], []))`;
 const waves = (...names) => `${names.map((n) => `${n}.arm()\n    `).join("")}wave([${names.map((n) => `${n}._squad[0]`).join(", ")}])`;
 const classes = (...names) => names.map((n) => `${WAVE} ${n}`);
 const nn = (stem, ...n) => n.map((x) => `${stem}${x}`);

@@ -128,7 +128,7 @@ const SIEGE = {
   regionNote: "Regions: the first phase plays in the start slice (48), the intro in 144 (a public slice with no name found, written by its region hash `0xB909C7B2`), the boss and the last phase in `rasputin` (136). Slice 88 is passed through and has no phase of its own.",
   replay: "`phase_rasputin_vendor_main` begins at 0 s, `phase_rasputin_intro` 23, `phase_rasputin_boss` 46, `phase_rasputin_final` 170, `activity_complete` at about 174 s with 5 assists",
   members: 77,
-  openValues: "- 3 s: the wait before the activity completes (`phase_rasputin_final`). Ours.\n- Which of the hall and road squads must die, and where each is placed, are ours (one run of the live capture serves them and says no more).\n- The boss fight: 0.5 of Omnigul's health or 12 s before she leaves, the pauses between the steps and the 180 s after which the next wave comes anyway. Ours.\n",
+  openValues: "- 3 s: the wait before the activity completes (`phase_rasputin_final`). Ours.\n- Which of the hall and road squads must die, and where each is placed, are ours (one run of the live capture serves them and says no more).\n- The boss fight: 0.5 of Omnigul's health or 12 s before she leaves, the pauses between the steps and the 180 s without any change in a wave (no loss, no new body) after which the next one comes anyway. Ours.\n",
   openList: "Open: the fourth phase's objective (`sp_objective_goto_terminal`, trigger `pt_end`), which one run of the live capture never shows; whether the enforcers of the boss bundle come.",
   notWritten: [
     "The mission's dialogue and music sequences (the audio bundle) and the objectives' own incoming and completion lines beyond waiting on them.",

@@ -11,11 +11,12 @@
 # fallen03 with suppressors04 and 05 (their captain is in fallen03c). One web falls after each
 # wave. The order of the console, the first wave and the webs is the original's. STAND-INS (ours):
 # which squads make waves two and three; the web falls on the death of its whole wave, except that
-# no clock ends a wave (a squad the client never reports is carried on by the shared wait); a
-# console not used within 180 s of the fight before it ending starts the scan by itself, so an
-# unreported use is never a dead end. Also ours: which squad takes which task of the bundle's AI
-# objectives (tools/strike-gen/lair_orders.mjs). Not written: the laser web's pusher, the squad
-# groups and the firing areas.
+# no clock ends a wave that is being fought (a squad the client never reports is carried on by the
+# shared wait, and a wave in which nothing changes for 180 s goes on; the tank and the boss
+# never); a console not used within 180 s of the fight before it ending starts the scan by itself,
+# so an unreported use is never a dead end. Also ours: which squad takes which task of the
+# bundle's AI objectives (tools/strike-gen/lair_orders.mjs). Not written: the laser web's pusher,
+# the squad groups and the firing areas.
 
 @activity_bundle("enc_refinery_portal1")
 bool scanning = false
@@ -274,6 +275,91 @@ script carry_clock():
                 n = 0
                 print("cosmo_portal_1: no squad report from the game yet in this world: waits hold")
 
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad)
+def squad_still(sq):
+    if sq == sq_trash01_hive01:
+        return cw_0.still_for()
+    if sq == sq_trash01_hive02:
+        return cw_1.still_for()
+    if sq == sq_trash01_hive03:
+        return cw_2.still_for()
+    if sq == sq_trash01_fallen01:
+        return cw_3.still_for()
+    if sq == sq_playfight_fallen01:
+        return cw_4.still_for()
+    if sq == sq_playfight_fallen02:
+        return cw_5.still_for()
+    if sq == sq_playfight_hive01:
+        return cw_6.still_for()
+    if sq == sq_playfight_hive02:
+        return cw_7.still_for()
+    if sq == sq_objective_fallen01a:
+        return cw_8.still_for()
+    if sq == sq_objective_fallen01b:
+        return cw_9.still_for()
+    if sq == sq_objective_fallen01c:
+        return cw_10.still_for()
+    if sq == sq_objective_fallen01d:
+        return cw_11.still_for()
+    if sq == sq_objective_fallen01e:
+        return cw_12.still_for()
+    if sq == sq_objective_suppressors01:
+        return cw_13.still_for()
+    if sq == sq_objective_suppressors02:
+        return cw_14.still_for()
+    if sq == sq_objective_suppressors03:
+        return cw_15.still_for()
+    if sq == sq_objective_fallen02a:
+        return cw_16.still_for()
+    if sq == sq_objective_fallen02b:
+        return cw_17.still_for()
+    if sq == sq_objective_fallen02c:
+        return cw_18.still_for()
+    if sq == sq_objective_fallen02d:
+        return cw_19.still_for()
+    if sq == sq_objective_fallen02e:
+        return cw_20.still_for()
+    if sq == sq_objective_hive01:
+        return cw_21.still_for()
+    if sq == sq_objective_hive02:
+        return cw_22.still_for()
+    if sq == sq_objective_hive03:
+        return cw_23.still_for()
+    if sq == sq_objective_hive04:
+        return cw_24.still_for()
+    if sq == sq_objective_fallen03a:
+        return cw_25.still_for()
+    if sq == sq_objective_fallen03b:
+        return cw_26.still_for()
+    if sq == sq_objective_fallen03c:
+        return cw_27.still_for()
+    if sq == sq_objective_suppressors04:
+        return cw_28.still_for()
+    if sq == sq_objective_suppressors05:
+        return cw_29.still_for()
+    return -1
+
+def fight_idle(squads, groups):
+    least = -1
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+    if least >= 180:
+        print("cosmo_portal_1: nothing changed in this fight for 180 s, going on")
+        return true
+    return false
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
@@ -396,7 +482,7 @@ def begin_waves():
 script sc_waves():
     sp_placement_array.arm()
     # stand-in, ours: never a dead end, and the countdown starts only once the fight before the console is over
-    sleep_until(sp_placement_array.used() or squads_dead([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01, sq_playfight_fallen01, sq_playfight_fallen02, sq_playfight_hive01, sq_playfight_hive02], []))
+    sleep_until(sp_placement_array.used() or squads_spent([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01, sq_playfight_fallen01, sq_playfight_fallen02, sq_playfight_hive01, sq_playfight_hive02], []))
     sleep_until_timeout(sp_placement_array.used(), 180)
     sp_placement_array.disarm()
     sp_placement_array._object.set_device_position(0.1)
@@ -427,12 +513,12 @@ script sc_waves():
     sq_objective_fallen01b.place()
     # stand-in, ours: a 0 reported before a squad has spawned is not a loss
     sleep_until_timeout(sq_objective_fallen01a.was_reported_alive() and sq_objective_fallen01b.was_reported_alive(), 15)
-    sleep_until(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or squads_dead([sq_objective_fallen01a, sq_objective_fallen01b], []))
+    sleep_until(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or squads_spent([sq_objective_fallen01a, sq_objective_fallen01b], []))
     sq_objective_fallen01c.set_objective(obj_refinery_objective)
     sq_objective_fallen01c.set_task("0x10F523D8")
     carry_mark(sq_objective_fallen01c)
     sq_objective_fallen01c.place()
-    sleep_until(squads_dead([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c], []))
+    sleep_until(squads_spent([sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c], []))
     sq_objective_fallen01d.set_objective(obj_refinery_objective)
     sq_objective_fallen01d.set_task("wave01d")
     carry_mark(sq_objective_fallen01d)
@@ -441,8 +527,8 @@ script sc_waves():
     sq_objective_fallen01e.set_task("wave01e")
     carry_mark(sq_objective_fallen01e)
     sq_objective_fallen01e.place()
-    sleep_until(squads_dead([sq_objective_fallen01d, sq_objective_fallen01e], []))
-    sleep_until(squads_dead([sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03], []))
+    sleep_until(squads_spent([sq_objective_fallen01d, sq_objective_fallen01e], []))
+    sleep_until(squads_spent([sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03], []))
     sleep(3)
     o_laserweb01.delete_object()
     o_laserweb_nutblock0101.delete_object()
@@ -466,7 +552,7 @@ script sc_waves():
     sq_objective_fallen02e.set_task("0xE85AA53A")
     carry_mark(sq_objective_fallen02e)
     sq_objective_fallen02e.place()
-    sleep_until(squads_dead([sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], []))
+    sleep_until(squads_spent([sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e], []))
     sleep(3)
     o_laserweb02.delete_object()
     o_laserweb_nutblock0201.delete_object()
@@ -492,7 +578,7 @@ script sc_waves():
     sq_objective_hive04.set_task("0x8BF42CC1")
     carry_mark(sq_objective_hive04)
     sq_objective_hive04.place()
-    sleep_until(squads_dead([sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04], []))
+    sleep_until(squads_spent([sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04], []))
     sq_objective_fallen03a.set_objective(obj_refinery_objective)
     sq_objective_fallen03a.set_task("0xC50F8E40")
     carry_mark(sq_objective_fallen03a)
@@ -513,7 +599,7 @@ script sc_waves():
     sq_objective_suppressors05.set_task("0xCFA272AC")
     carry_mark(sq_objective_suppressors05)
     sq_objective_suppressors05.place()
-    sleep_until(squads_dead([sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_suppressors04, sq_objective_suppressors05], []))
+    sleep_until(squads_spent([sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_suppressors04, sq_objective_suppressors05], []))
     sleep(2)
     o_ghost_scan_cage_orb.delete_object()
     o_ghost_scan_cage_cyln.delete_object()

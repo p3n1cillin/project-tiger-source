@@ -6,6 +6,7 @@
 // the order of the capture's phase triggers are evidence; which squad belongs to which step, the order of the waves and every
 // condition that ends a step without a trigger or volume row are stand-ins of ours.
 import path from "node:path";
+import { spent } from "../strike-gen/carry.mjs";
 import { lairOrders } from "../strike-gen/lair_orders.mjs";
 import { OUT, write } from "../strike-gen/lib.mjs";
 import { INTERACT_CLASS } from "./common.mjs";
@@ -15,8 +16,9 @@ const REF = "enc_refinery_portal1";
 const BLAST = "enc_blast_portal1";
 const SHIP = "enc_ship_portal1";
 
-// No clock ends a fight: every wait on squads is the shared one (strike-gen/carry.mjs), which carries on only a squad the client never reported.
-const dead = (e, ...pats) => `sleep_until(${e.D(...pats)})`;
+// No clock ends a fight in which something happens: ordinary waits are the shared ones (strike-gen/carry.mjs), which also go on once the fight
+// has been idle for 180 s. The tank's and the boss's waits are pure.
+const dead = (e, ...pats) => `sleep_until(${spent(e.D(...pats))})`;
 const fight = (e, ...pats) => `${e.P(...pats)}\n    ${dead(e, ...pats)}`;
 
 export const spec = {
@@ -175,7 +177,7 @@ set_activity_complete()`,
     {
       bundle: REF,
       orders: lairOrders,
-      header: `The refinery: the encounter of phase01 to phase03 (slice set 152). The trash squads, the Fallen and Hive playfight, the three laser webs with their nut blocks and behaviour objects, the console (sp_placement_array) with the Ghost's scan cage, and three waves: suppressors01-03 with fallen01a and 01b, then 01c once 3 or fewer of a and b are left, then the Shank squads fallen01d and 01e once a, b and c are down; then the fallen02 squads; then the Hive squads and the fallen03 with suppressors04 and 05 (their captain is in fallen03c). One web falls after each wave. The order of the console, the first wave and the webs is the original's. STAND-INS (ours): which squads make waves two and three; the web falls on the death of its whole wave, except that no clock ends a wave (a squad the client never reports is carried on by the shared wait); a console not used within 180 s of the fight before it ending starts the scan by itself, so an unreported use is never a dead end. Also ours: which squad takes which task of the bundle's AI objectives (tools/strike-gen/lair_orders.mjs). Not written: the laser web's pusher, the squad groups and the firing areas.`,
+      header: `The refinery: the encounter of phase01 to phase03 (slice set 152). The trash squads, the Fallen and Hive playfight, the three laser webs with their nut blocks and behaviour objects, the console (sp_placement_array) with the Ghost's scan cage, and three waves: suppressors01-03 with fallen01a and 01b, then 01c once 3 or fewer of a and b are left, then the Shank squads fallen01d and 01e once a, b and c are down; then the fallen02 squads; then the Hive squads and the fallen03 with suppressors04 and 05 (their captain is in fallen03c). One web falls after each wave. The order of the console, the first wave and the webs is the original's. STAND-INS (ours): which squads make waves two and three; the web falls on the death of its whole wave, except that no clock ends a wave that is being fought (a squad the client never reports is carried on by the shared wait, and a wave in which nothing changes for 180 s goes on; the tank and the boss never); a console not used within 180 s of the fight before it ending starts the scan by itself, so an unreported use is never a dead end. Also ours: which squad takes which task of the bundle's AI objectives (tools/strike-gen/lair_orders.mjs). Not written: the laser web's pusher, the squad groups and the firing areas.`,
       extraDecls: [`${W}_interact sp_placement_array`],
       body(e) {
         e.bools.push("scanning = false");
@@ -205,7 +207,7 @@ def begin_waves():
 script sc_waves():
     sp_placement_array.arm()
     # stand-in, ours: never a dead end, and the countdown starts only once the fight before the console is over
-    sleep_until(sp_placement_array.used() or ${e.D(/^sq_trash01_/, /^sq_playfight_/)})
+    sleep_until(sp_placement_array.used() or ${spent(e.D(/^sq_trash01_/, /^sq_playfight_/))})
     sleep_until_timeout(sp_placement_array.used(), 180)
     sp_placement_array.disarm()
     sp_placement_array._object.set_device_position(0.1)
@@ -217,7 +219,7 @@ script sc_waves():
     ${e.P(/^sq_objective_suppressors0[1-3]$/, /^sq_objective_fallen01[ab]$/)}
     # stand-in, ours: a 0 reported before a squad has spawned is not a loss
     sleep_until_timeout(sq_objective_fallen01a.was_reported_alive() and sq_objective_fallen01b.was_reported_alive(), 15)
-    sleep_until(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or ${e.D(/^sq_objective_fallen01[ab]$/)})
+    sleep_until(sq_objective_fallen01a.alive_count() + sq_objective_fallen01b.alive_count() <= 3 or ${spent(e.D(/^sq_objective_fallen01[ab]$/))})
     ${e.P("sq_objective_fallen01c")}
     ${dead(e, /^sq_objective_fallen01[a-c]$/)}
     ${e.P(/^sq_objective_fallen01[de]$/)}
@@ -258,7 +260,7 @@ def wave_count():
 
 script sc_tank():
     ${e.P("sq_tank", /^sq_fallen_(left|right|mid|rear|door)\d+$/, /^sq_fallen_shanks0[12]$/)}
-    ${dead(e, "sq_tank")}
+    sleep_until(${e.D("sq_tank")})
     tank_done = true
 
 def tank_cleared():
@@ -301,10 +303,10 @@ script sc_boss():
 # no wave is placed once Sepiks is dead
 script sc_adds():
     ${e.P("sq_bossbattle_reinf01", "sq_bossbattle_shanks01")}
-    sleep_until(boss_done or ${e.D("sq_bossbattle_reinf01", "sq_bossbattle_shanks01")})
+    sleep_until(boss_done or ${spent(e.D("sq_bossbattle_reinf01", "sq_bossbattle_shanks01"))})
     if not boss_done:
         ${e.P("sq_bossbattle_reinf02", "sq_bossbattle_shanks02")}
-        sleep_until(boss_done or ${e.D("sq_bossbattle_reinf02", "sq_bossbattle_shanks02")})
+        sleep_until(boss_done or ${spent(e.D("sq_bossbattle_reinf02", "sq_bossbattle_shanks02"))})
     if not boss_done:
         ${e.P(/^sq_bossbattle_(dropsquad0[12]|sweeper01|shanks0[34])$/)}
 

@@ -407,13 +407,13 @@ def squad_gone(sq):
     if sq == sq_boss_left_maj_shank[1]:
         return cw_59.gone(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", false, "")
     if sq == sq_end_dregs[0]:
-        return cw_60.gone(sq_end_dregs[0], "sq_end_dregs[0]", true, "in the last fight of this world, before its end")
+        return cw_60.gone(sq_end_dregs[0], "sq_end_dregs[0]", false, "")
     if sq == sq_end_dregs[1]:
-        return cw_61.gone(sq_end_dregs[1], "sq_end_dregs[1]", true, "in the last fight of this world, before its end")
+        return cw_61.gone(sq_end_dregs[1], "sq_end_dregs[1]", false, "")
     if sq == sq_end_dregs[2]:
-        return cw_62.gone(sq_end_dregs[2], "sq_end_dregs[2]", true, "in the last fight of this world, before its end")
+        return cw_62.gone(sq_end_dregs[2], "sq_end_dregs[2]", false, "")
     if sq == sq_end_dregs[3]:
-        return cw_63.gone(sq_end_dregs[3], "sq_end_dregs[3]", true, "in the last fight of this world, before its end")
+        return cw_63.gone(sq_end_dregs[3], "sq_end_dregs[3]", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -482,15 +482,168 @@ script carry_clock():
         held = cw_57.observe(sq_boss_left_sniper[6], "sq_boss_left_sniper[6]", false, "") or held
         held = cw_58.observe(sq_boss_left_maj_shank[0], "sq_boss_left_maj_shank[0]", false, "") or held
         held = cw_59.observe(sq_boss_left_maj_shank[1], "sq_boss_left_maj_shank[1]", false, "") or held
-        held = cw_60.observe(sq_end_dregs[0], "sq_end_dregs[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_61.observe(sq_end_dregs[1], "sq_end_dregs[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_62.observe(sq_end_dregs[2], "sq_end_dregs[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_63.observe(sq_end_dregs[3], "sq_end_dregs[3]", true, "in the last fight of this world, before its end") or held
+        held = cw_60.observe(sq_end_dregs[0], "sq_end_dregs[0]", false, "") or held
+        held = cw_61.observe(sq_end_dregs[1], "sq_end_dregs[1]", false, "") or held
+        held = cw_62.observe(sq_end_dregs[2], "sq_end_dregs[2]", false, "") or held
+        held = cw_63.observe(sq_end_dregs[3], "sq_end_dregs[3]", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("strike_vampire: no squad report from the game yet in this world: waits hold")
+
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad)
+def squad_still(sq):
+    if sq == sq_eye_capt_bouncer:
+        return cw_0.still_for()
+    if sq == sq_eye_snipers:
+        return cw_1.still_for()
+    if sq == sq_eye_shock_vandals:
+        return cw_2.still_for()
+    if sq == sq_eye_shanks:
+        return cw_3.still_for()
+    if sq == sq_eye_dagger_dregs:
+        return cw_4.still_for()
+    if sq == sq_eye_shank_bait:
+        return cw_5.still_for()
+    if sq == sq_eye_sword_vandal[0]:
+        return cw_6.still_for()
+    if sq == sq_eye_sword_vandal[1]:
+        return cw_7.still_for()
+    if sq == sq_eye_exit_dregs[0]:
+        return cw_8.still_for()
+    if sq == sq_eye_exit_dregs[1]:
+        return cw_9.still_for()
+    if sq == sq_eye_exit_dregs[2]:
+        return cw_10.still_for()
+    if sq == sq_front_left_dreg:
+        return cw_11.still_for()
+    if sq == sq_captain_left_flank:
+        return cw_12.still_for()
+    if sq == sq_mid_left_dreg:
+        return cw_13.still_for()
+    if sq == sq_far_left_vandals:
+        return cw_14.still_for()
+    if sq == sq_maj_captain_left_flank:
+        return cw_15.still_for()
+    if sq == sq_left_flank_vandals:
+        return cw_16.still_for()
+    if sq == sq_front_left_captain:
+        return cw_17.still_for()
+    if sq == sq_front_left_vandals:
+        return cw_18.still_for()
+    if sq == sq_far_balcony_sniper_left:
+        return cw_19.still_for()
+    if sq == sq_far_balcony_sniper_center:
+        return cw_20.still_for()
+    if sq == sq_far_balcony_sniper_right:
+        return cw_21.still_for()
+    if sq == sq_near_balcony_snipers:
+        return cw_22.still_for()
+    if sq == sq_front_right_vandals:
+        return cw_23.still_for()
+    if sq == sq_far_right_dregs:
+        return cw_24.still_for()
+    if sq == sq_mid_right_vandals:
+        return cw_25.still_for()
+    if sq == sq_front_right_captain:
+        return cw_26.still_for()
+    if sq == sq_mid_right_captain:
+        return cw_27.still_for()
+    if sq == sq_far_suicide_shanks:
+        return cw_28.still_for()
+    if sq == sq_near_suicide_shanks:
+        return cw_29.still_for()
+    if sq == sq_panic_vandal_front:
+        return cw_30.still_for()
+    if sq == sq_panic_vandal_back:
+        return cw_31.still_for()
+    if sq == sq_exit_dregs:
+        return cw_32.still_for()
+    if sq == sq_exit_shanks:
+        return cw_33.still_for()
+    if sq == sq_chase_shanks:
+        return cw_34.still_for()
+    if sq == sq_chase_dregs:
+        return cw_35.still_for()
+    if sq == sq_chase_vandals:
+        return cw_36.still_for()
+    if sq == sq_boss_left_capt:
+        return cw_37.still_for()
+    if sq == sq_boss_right_vandal[0]:
+        return cw_38.still_for()
+    if sq == sq_boss_right_vandal[1]:
+        return cw_39.still_for()
+    if sq == sq_boss_right_shank[0]:
+        return cw_40.still_for()
+    if sq == sq_boss_right_shank[1]:
+        return cw_41.still_for()
+    if sq == sq_boss_right_shank[2]:
+        return cw_42.still_for()
+    if sq == sq_boss_right_shank[3]:
+        return cw_43.still_for()
+    if sq == sq_boss_right_shank[4]:
+        return cw_44.still_for()
+    if sq == sq_boss_right_capt[0]:
+        return cw_45.still_for()
+    if sq == sq_boss_right_capt[1]:
+        return cw_46.still_for()
+    if sq == sq_boss_left_dreg[0]:
+        return cw_47.still_for()
+    if sq == sq_boss_left_dreg[1]:
+        return cw_48.still_for()
+    if sq == sq_boss_left_dreg[2]:
+        return cw_49.still_for()
+    if sq == sq_boss_left_dreg[3]:
+        return cw_50.still_for()
+    if sq == sq_boss_left_sniper[0]:
+        return cw_51.still_for()
+    if sq == sq_boss_left_sniper[1]:
+        return cw_52.still_for()
+    if sq == sq_boss_left_sniper[2]:
+        return cw_53.still_for()
+    if sq == sq_boss_left_sniper[3]:
+        return cw_54.still_for()
+    if sq == sq_boss_left_sniper[4]:
+        return cw_55.still_for()
+    if sq == sq_boss_left_sniper[5]:
+        return cw_56.still_for()
+    if sq == sq_boss_left_sniper[6]:
+        return cw_57.still_for()
+    if sq == sq_boss_left_maj_shank[0]:
+        return cw_58.still_for()
+    if sq == sq_boss_left_maj_shank[1]:
+        return cw_59.still_for()
+    if sq == sq_end_dregs[0]:
+        return cw_60.still_for()
+    if sq == sq_end_dregs[1]:
+        return cw_61.still_for()
+    if sq == sq_end_dregs[2]:
+        return cw_62.still_for()
+    if sq == sq_end_dregs[3]:
+        return cw_63.still_for()
+    return -1
+
+def fight_idle(squads, groups):
+    least = -1
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+    if least >= 180:
+        print("strike_vampire: nothing changed in this fight for 180 s, going on")
+        return true
+    return false
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
 
 def place_group(squads):
     for sq in squads:
@@ -614,7 +767,7 @@ script sc_boss():
     wait_fall(sq_boss_tank__boss)
     place_squads([sq_boss_final], [])
     wait_fall(sq_boss_final__boss)
-    sleep_until(squads_dead([sq_boss_left_capt], [sq_boss_right_vandal, sq_boss_right_shank, sq_boss_right_capt, sq_boss_left_dreg, sq_boss_left_sniper, sq_boss_left_maj_shank]))
+    sleep_until(squads_spent([sq_boss_left_capt], [sq_boss_right_vandal, sq_boss_right_shank, sq_boss_right_capt, sq_boss_left_dreg, sq_boss_left_sniper, sq_boss_left_maj_shank]))
     boss_done = true
 
 def boss_cleared():
@@ -624,7 +777,8 @@ def begin_end():
     sc_end.wake()
 
 script sc_end():
-    fight([], [sq_end_dregs])
+    place_squads([], [sq_end_dregs])
+    sleep_until(squads_spent([], [sq_end_dregs]))
     end_done = true
 
 def end_cleared():

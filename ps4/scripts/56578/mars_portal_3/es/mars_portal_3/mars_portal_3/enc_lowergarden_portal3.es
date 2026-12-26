@@ -253,6 +253,93 @@ script carry_clock():
                 n = 0
                 print("mars_portal_3: no squad report from the game yet in this world: waits hold")
 
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad)
+def squad_still(sq):
+    if sq == sq_harpy_right:
+        return cw_0.still_for()
+    if sq == sq_harpy_left:
+        return cw_1.still_for()
+    if sq == sq_sniper_right:
+        return cw_2.still_for()
+    if sq == sq_sniper_left:
+        return cw_3.still_for()
+    if sq == smp_lower1._squad[0]:
+        return cw_4.still_for()
+    if sq == smp_lower2._squad[0]:
+        return cw_5.still_for()
+    if sq == smp_lower3._squad[0]:
+        return cw_6.still_for()
+    if sq == smp_lower4._squad[0]:
+        return cw_7.still_for()
+    if sq == smp_lower5._squad[0]:
+        return cw_8.still_for()
+    if sq == cloud_sniper1._squad[0]:
+        return cw_9.still_for()
+    if sq == cloud_sniper2._squad[0]:
+        return cw_10.still_for()
+    if sq == cloud_sniper3._squad[0]:
+        return cw_11.still_for()
+    if sq == cloud_sniper4._squad[0]:
+        return cw_12.still_for()
+    if sq == cloud_sniper5._squad[0]:
+        return cw_13.still_for()
+    if sq == vexcloud_lowgarden._squad[0]:
+        return cw_14.still_for()
+    if sq == wave_1_back._squad[0]:
+        return cw_15.still_for()
+    if sq == wave_1_front._squad[0]:
+        return cw_16.still_for()
+    if sq == wave_1_front_1._squad[0]:
+        return cw_17.still_for()
+    if sq == wave_2_front._squad[0]:
+        return cw_18.still_for()
+    if sq == wave_2_top._squad[0]:
+        return cw_19.still_for()
+    if sq == wave_2_top_1._squad[0]:
+        return cw_20.still_for()
+    if sq == wave_2_harpy1._squad[0]:
+        return cw_21.still_for()
+    if sq == wave_2_harpy2._squad[0]:
+        return cw_22.still_for()
+    if sq == wave_3_back._squad[0]:
+        return cw_23.still_for()
+    if sq == wave_3_harpy1._squad[0]:
+        return cw_24.still_for()
+    if sq == wave_3_harpy2._squad[0]:
+        return cw_25.still_for()
+    if sq == cloud_hydra_top._squad[0]:
+        return cw_26.still_for()
+    if sq == cloud_hydra_left._squad[0]:
+        return cw_27.still_for()
+    if sq == cloud_hydra_right._squad[0]:
+        return cw_28.still_for()
+    if sq == cloud_hydra_front._squad[0]:
+        return cw_29.still_for()
+    if sq == wave_boss._squad[0]:
+        return cw_30.still_for()
+    return -1
+
+def fight_idle(squads, groups):
+    least = -1
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+    if least >= 180:
+        print("mars_portal_3: nothing changed in this fight for 180 s, going on")
+        return true
+    return false
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
@@ -354,7 +441,7 @@ script sc_lower():
     wave([cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0]])
     wave_boss.arm()
     wave([wave_boss._squad[0]])
-    sleep_until(group_dead([smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0], wave_boss._squad[0]]))
+    sleep_until(squads_spent([smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0], wave_boss._squad[0]], []))
     lower_done = true
 
 def lower_cleared():

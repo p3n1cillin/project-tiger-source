@@ -5,6 +5,7 @@
 // the later version (strike_oyster, oyster.mjs) without the later additions, and the flow is that script's. Names and types are the
 // content export's; order, delays and time limits are stand-ins, not seen in the game's data, and so is which squad takes which step.
 import { READY, build } from "./build.mjs";
+import { spent } from "./carry.mjs";
 import { ownReadme } from "./own.mjs";
 
 const W = "strike_vampire";
@@ -62,7 +63,7 @@ ${MT}.begin_guard()
 ketch_trigger_volume_objective.announce()
 # the teleporter stands from the start: a party already aboard the ketch is not held by the ground fights (ours)
 sleep_until(${MT}.guard_cleared() or ${MT}.ketch_reached())
-sleep_until(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared() or ${MT}.ketch_reached())
+sleep_until(ketch_trigger_volume_objective.reached() and ${MT}.ships_cleared() or ${MT}.ketch_reached() or ${MT}.ketch_idle())
 ketch_trigger_volume_objective.finish()
 ${MT}.begin_boss()
 sleep_until(${MT}.boss_cleared())`,
@@ -179,16 +180,18 @@ def exit_reached():
         e.member("sq_boss__boss");
         const tele = ["o_teleporter_destination", "o_teleporter_destination_1", "o_teleporter_destination_2", "o_teleporter_gravlift", "o_teleporter_phantom", "o_teleporter_illum"];
         e.obj(...tele);
+        const crew = ["sq_captain", "sq_vandals_right", /^sq_sniper_(rock|back_left|back_right|teleporter_left|teleporter_right|far_right)$/, /^sq_vandal_sword_(left|right)$/, /^sq_dreg_major_(left|right)$/];
+        const ships = [/^sq_ship_(left|right)_(melee|captain)$/, "sq_ship_left_snipers"];
         return `def begin_guard():
     ${tele.map((n) => `${n}.create()`).join("\n    ")}
     sc_guard.wake()
 
 script sc_guard():
     sleep_until(pt_start.is_triggered())
-    ${e.F("sq_captain", "sq_vandals_right", /^sq_sniper_(rock|back_left|back_right|teleporter_left|teleporter_right|far_right)$/, /^sq_vandal_sword_(left|right)$/, /^sq_dreg_major_(left|right)$/)}
+    ${e.F(...crew)}
     guard_done = true
     sleep_until(pt_player_advanced.is_triggered())
-    ${e.F(/^sq_ship_(left|right)_(melee|captain)$/, "sq_ship_left_snipers")}
+    ${e.F(...ships)}
     ships_done = true
 
 def guard_cleared():
@@ -203,6 +206,10 @@ def arm_ketch():
 
 def ketch_reached():
     return pt_ketch.is_triggered()
+
+# ours: nothing changed for 180 s in the crews of the throne and the ships (a new squad of theirs is a change)
+def ketch_idle():
+    return ${e.D(...crew, ...ships).replace("squads_dead(", "fight_idle(")}
 
 def begin_boss():
     sc_boss.wake()
@@ -297,7 +304,7 @@ script sc_boss():
     wait_fall(sq_boss_tank__boss)
     ${e.P("sq_boss_final")}
     wait_fall(sq_boss_final__boss)
-    sleep_until(${e.D(...escorts)})
+    sleep_until(${spent(e.D(...escorts))})
     boss_done = true
 
 def boss_cleared():
@@ -307,7 +314,8 @@ def begin_end():
     sc_end.wake()
 
 script sc_end():
-    ${e.F("sq_end_dregs")}
+    ${e.P("sq_end_dregs")}
+    sleep_until(${spent(e.D("sq_end_dregs"))})
     end_done = true
 
 def end_cleared():
@@ -320,4 +328,4 @@ def end_cleared():
 console.log(JSON.stringify(build(spec)));
 
 ownReadme(W, "The Shadow Thief", "activity 308", "strike_vampire.mjs",
-  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): no clock ends the ketch step: it waits for the ships' crews, or for a player at the ketch. Not written: the dialogue, the non-combat boss, the dropships,\nthe bubble shield, the anti-cheese objects, a hard wipe.");
+  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): the ketch step waits for the ships' crews, or for a player at the ketch, and also goes on once nothing has changed in the crews' fights for 180 s. The boss's escorts and the last dregs, ended by a 60 s clock before, are waited for and also go on after 180 s without any change, so an idle fight of three minutes goes on: a stuck or unreachable enemy must not hold the strike. Not written: the dialogue, the non-combat boss, the dropships,\nthe bubble shield, the anti-cheese objects, a hard wipe.");

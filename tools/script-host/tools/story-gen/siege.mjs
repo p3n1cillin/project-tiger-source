@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
+import { spent } from "../strike-gen/carry.mjs";
 
 export const W = "act_cosmo_m6_rasputin";
 const HALL = "enc_rasputin_m6_hall";
@@ -126,9 +127,9 @@ script sc_boss():
     ${e.P("sq_omnigul_watch")}
     sleep(13)  # ours
     ${e.P(...WAVE1)}
-    sleep_until_timeout(${e.D(...WAVE1)}, 180)  # ours: a stuck guard, it only brings the next wave
+    sleep_until(${spent(e.D(...WAVE1))})  # ours: the next wave comes once this one is down, or idle
     ${e.P(...WAVE2)}
-    sleep_until_timeout(${e.D(...WAVE2)}, 180)  # ours: the same
+    sleep_until(${spent(e.D(...WAVE2))})  # ours: the same
     ${e.P("sq_boss")}
 ${OGRE_ADDS.map((n, i) => `    sleep(${i ? 3 : 9})  # ours\n    ${e.P(n)}`).join("\n")}
     sleep_until(${e.D("sq_boss")})

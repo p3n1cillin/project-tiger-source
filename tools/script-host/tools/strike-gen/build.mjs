@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import fs from "node:fs";
 import path from "node:path";
-import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
+import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, idleSquads, registerIdle, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
 import { clearMarkers, mark } from "./markers.mjs";
 import { flagDecls, flagStartup } from "./player_flags.mjs";
 import { AT_REST } from "./recorded_data.mjs";
@@ -57,19 +57,22 @@ export function build(spec) {
     built.push({ e, enc, body });
   }
   const finals = finalSquads(spec.phases, new Map(built.map(({ e, enc, body }) => [e.bundle, { body, arrays: enc.rows.arrays }])));
+  const worldIdle = built.some(({ body }) => /\b(?:squads_spent|fight_idle)\(/.test(body));
+  if (worldIdle) registerIdle(spec.world);
   for (const { e, enc, body: built0 } of built) {
     let body = built0;
+    const idle = idleSquads(body, enc.rows.arrays);
     // The shared wait on a squad (carry.mjs): every squad the bundle's script waits on gets a wait instance, and a placement of it is marked.
     const slots = waitedSquads(body, enc.rows.arrays).filter((n) => enc.rows.has(n)).map((ref) => ({ ref, row: enc.rows.byName.get(ref) })).filter((x) => hasMembers(x.row))
-      .map((x) => ({ ...x, ...slotMode(x, finals.get(e.bundle), NAMED_TARGETS[spec.world]) }));
+      .map((x) => ({ ...x, ...slotMode(x, idle.has(x.ref) ? undefined : finals.get(e.bundle), NAMED_TARGETS[spec.world]) }));
     if (!EXEMPT_WORLDS.has(spec.world)) noteSlots(spec.world, e.bundle, slots);
-    const kit = slots.length && !EXEMPT_WORLDS.has(spec.world) ? bundleKit(spec.world, slots, e.clockAfter) : null;
+    const kit = slots.length && !EXEMPT_WORLDS.has(spec.world) ? bundleKit(spec.world, slots, e.clockAfter, idle.size > 0) : null;
     if (kit) {
       const marked = new Set(slots.map((x) => x.ref));
       body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
       // A squad that is only placed through one named member (`<squad>__<member>.place()`) is marked there.
       body = body.replace(/^(\s*)(\w+?)__\w+\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) && !built0.includes(`${ref}.place()`) ? `${ind}carry_mark(${ref})\n${m}` : m));
-      classes.set(className(spec.world), waitClass(spec.world));
+      classes.set(className(spec.world), waitClass(spec.world, worldIdle));
       registerWorld(spec.world);
     }
     const obj = enc.objective();
@@ -180,7 +183,7 @@ export function build(spec) {
   for (const [cls, text] of spec.extraClasses ?? []) write(path.join(root, `${cls}.esu`), text);
   // a class of the spec that holds wait instances (a prefab class, story-gen/batch9_common.mjs) needs the world's wait class and README note
   if ((spec.extraClasses ?? []).some(([, text]) => text.includes(`${className(spec.world)} cw_`))) {
-    write(path.join(root, `${className(spec.world)}.esu`), waitClass(spec.world));
+    write(path.join(root, `${className(spec.world)}.esu`), waitClass(spec.world, worldIdle));
     registerWorld(spec.world);
   }
   if (spec.carry) write(path.join(root, `${spec.world}_carry.esu`), CARRY_CLASS(spec.world, spec.carry));

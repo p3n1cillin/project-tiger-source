@@ -137,47 +137,47 @@ def carry_mark(sq):
 
 def squad_gone(sq):
     if sq == sq_minions_wizard3:
-        return cw_0.gone(sq_minions_wizard3, "sq_minions_wizard3", true, "in the last fight of this world, before its end")
+        return cw_0.gone(sq_minions_wizard3, "sq_minions_wizard3", false, "")
     if sq == sq_minions_a3:
-        return cw_1.gone(sq_minions_a3, "sq_minions_a3", true, "in the last fight of this world, before its end")
+        return cw_1.gone(sq_minions_a3, "sq_minions_a3", false, "")
     if sq == sq_minions_b3:
-        return cw_2.gone(sq_minions_b3, "sq_minions_b3", true, "in the last fight of this world, before its end")
+        return cw_2.gone(sq_minions_b3, "sq_minions_b3", false, "")
     if sq == sq_minions_c3:
-        return cw_3.gone(sq_minions_c3, "sq_minions_c3", true, "in the last fight of this world, before its end")
+        return cw_3.gone(sq_minions_c3, "sq_minions_c3", false, "")
     if sq == sq_minions_d3:
-        return cw_4.gone(sq_minions_d3, "sq_minions_d3", true, "in the last fight of this world, before its end")
+        return cw_4.gone(sq_minions_d3, "sq_minions_d3", false, "")
     if sq == sq_minions_a3_1:
-        return cw_5.gone(sq_minions_a3_1, "sq_minions_a3_1", true, "in the last fight of this world, before its end")
+        return cw_5.gone(sq_minions_a3_1, "sq_minions_a3_1", false, "")
     if sq == sq_minions_c3_1:
-        return cw_6.gone(sq_minions_c3_1, "sq_minions_c3_1", true, "in the last fight of this world, before its end")
+        return cw_6.gone(sq_minions_c3_1, "sq_minions_c3_1", false, "")
     if sq == sq_minions_wizard2:
-        return cw_7.gone(sq_minions_wizard2, "sq_minions_wizard2", true, "in the last fight of this world, before its end")
+        return cw_7.gone(sq_minions_wizard2, "sq_minions_wizard2", false, "")
     if sq == sq_minions_wizard4:
-        return cw_8.gone(sq_minions_wizard4, "sq_minions_wizard4", true, "in the last fight of this world, before its end")
+        return cw_8.gone(sq_minions_wizard4, "sq_minions_wizard4", false, "")
     if sq == sq_minions_a2:
-        return cw_9.gone(sq_minions_a2, "sq_minions_a2", true, "in the last fight of this world, before its end")
+        return cw_9.gone(sq_minions_a2, "sq_minions_a2", false, "")
     if sq == sq_minions_a4:
-        return cw_10.gone(sq_minions_a4, "sq_minions_a4", true, "in the last fight of this world, before its end")
+        return cw_10.gone(sq_minions_a4, "sq_minions_a4", false, "")
     if sq == sq_minions_b2:
-        return cw_11.gone(sq_minions_b2, "sq_minions_b2", true, "in the last fight of this world, before its end")
+        return cw_11.gone(sq_minions_b2, "sq_minions_b2", false, "")
     if sq == sq_minions_b4:
-        return cw_12.gone(sq_minions_b4, "sq_minions_b4", true, "in the last fight of this world, before its end")
+        return cw_12.gone(sq_minions_b4, "sq_minions_b4", false, "")
     if sq == sq_minions_c2:
-        return cw_13.gone(sq_minions_c2, "sq_minions_c2", true, "in the last fight of this world, before its end")
+        return cw_13.gone(sq_minions_c2, "sq_minions_c2", false, "")
     if sq == sq_minions_c4:
-        return cw_14.gone(sq_minions_c4, "sq_minions_c4", true, "in the last fight of this world, before its end")
+        return cw_14.gone(sq_minions_c4, "sq_minions_c4", false, "")
     if sq == sq_minions_d2:
-        return cw_15.gone(sq_minions_d2, "sq_minions_d2", true, "in the last fight of this world, before its end")
+        return cw_15.gone(sq_minions_d2, "sq_minions_d2", false, "")
     if sq == sq_minions_d4:
-        return cw_16.gone(sq_minions_d4, "sq_minions_d4", true, "in the last fight of this world, before its end")
+        return cw_16.gone(sq_minions_d4, "sq_minions_d4", false, "")
     if sq == sq_minions_a2_1:
-        return cw_17.gone(sq_minions_a2_1, "sq_minions_a2_1", true, "in the last fight of this world, before its end")
+        return cw_17.gone(sq_minions_a2_1, "sq_minions_a2_1", false, "")
     if sq == sq_minions_a4_1:
-        return cw_18.gone(sq_minions_a4_1, "sq_minions_a4_1", true, "in the last fight of this world, before its end")
+        return cw_18.gone(sq_minions_a4_1, "sq_minions_a4_1", false, "")
     if sq == sq_minions_c2_1:
-        return cw_19.gone(sq_minions_c2_1, "sq_minions_c2_1", true, "in the last fight of this world, before its end")
+        return cw_19.gone(sq_minions_c2_1, "sq_minions_c2_1", false, "")
     if sq == sq_minions_c4_1:
-        return cw_20.gone(sq_minions_c4_1, "sq_minions_c4_1", true, "in the last fight of this world, before its end")
+        return cw_20.gone(sq_minions_c4_1, "sq_minions_c4_1", false, "")
     if sq == sq_boss:
         return cw_21.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
@@ -188,33 +188,102 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_minions_wizard3, "sq_minions_wizard3", true, "in the last fight of this world, before its end") or held
-        held = cw_1.observe(sq_minions_a3, "sq_minions_a3", true, "in the last fight of this world, before its end") or held
-        held = cw_2.observe(sq_minions_b3, "sq_minions_b3", true, "in the last fight of this world, before its end") or held
-        held = cw_3.observe(sq_minions_c3, "sq_minions_c3", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(sq_minions_d3, "sq_minions_d3", true, "in the last fight of this world, before its end") or held
-        held = cw_5.observe(sq_minions_a3_1, "sq_minions_a3_1", true, "in the last fight of this world, before its end") or held
-        held = cw_6.observe(sq_minions_c3_1, "sq_minions_c3_1", true, "in the last fight of this world, before its end") or held
-        held = cw_7.observe(sq_minions_wizard2, "sq_minions_wizard2", true, "in the last fight of this world, before its end") or held
-        held = cw_8.observe(sq_minions_wizard4, "sq_minions_wizard4", true, "in the last fight of this world, before its end") or held
-        held = cw_9.observe(sq_minions_a2, "sq_minions_a2", true, "in the last fight of this world, before its end") or held
-        held = cw_10.observe(sq_minions_a4, "sq_minions_a4", true, "in the last fight of this world, before its end") or held
-        held = cw_11.observe(sq_minions_b2, "sq_minions_b2", true, "in the last fight of this world, before its end") or held
-        held = cw_12.observe(sq_minions_b4, "sq_minions_b4", true, "in the last fight of this world, before its end") or held
-        held = cw_13.observe(sq_minions_c2, "sq_minions_c2", true, "in the last fight of this world, before its end") or held
-        held = cw_14.observe(sq_minions_c4, "sq_minions_c4", true, "in the last fight of this world, before its end") or held
-        held = cw_15.observe(sq_minions_d2, "sq_minions_d2", true, "in the last fight of this world, before its end") or held
-        held = cw_16.observe(sq_minions_d4, "sq_minions_d4", true, "in the last fight of this world, before its end") or held
-        held = cw_17.observe(sq_minions_a2_1, "sq_minions_a2_1", true, "in the last fight of this world, before its end") or held
-        held = cw_18.observe(sq_minions_a4_1, "sq_minions_a4_1", true, "in the last fight of this world, before its end") or held
-        held = cw_19.observe(sq_minions_c2_1, "sq_minions_c2_1", true, "in the last fight of this world, before its end") or held
-        held = cw_20.observe(sq_minions_c4_1, "sq_minions_c4_1", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_minions_wizard3, "sq_minions_wizard3", false, "") or held
+        held = cw_1.observe(sq_minions_a3, "sq_minions_a3", false, "") or held
+        held = cw_2.observe(sq_minions_b3, "sq_minions_b3", false, "") or held
+        held = cw_3.observe(sq_minions_c3, "sq_minions_c3", false, "") or held
+        held = cw_4.observe(sq_minions_d3, "sq_minions_d3", false, "") or held
+        held = cw_5.observe(sq_minions_a3_1, "sq_minions_a3_1", false, "") or held
+        held = cw_6.observe(sq_minions_c3_1, "sq_minions_c3_1", false, "") or held
+        held = cw_7.observe(sq_minions_wizard2, "sq_minions_wizard2", false, "") or held
+        held = cw_8.observe(sq_minions_wizard4, "sq_minions_wizard4", false, "") or held
+        held = cw_9.observe(sq_minions_a2, "sq_minions_a2", false, "") or held
+        held = cw_10.observe(sq_minions_a4, "sq_minions_a4", false, "") or held
+        held = cw_11.observe(sq_minions_b2, "sq_minions_b2", false, "") or held
+        held = cw_12.observe(sq_minions_b4, "sq_minions_b4", false, "") or held
+        held = cw_13.observe(sq_minions_c2, "sq_minions_c2", false, "") or held
+        held = cw_14.observe(sq_minions_c4, "sq_minions_c4", false, "") or held
+        held = cw_15.observe(sq_minions_d2, "sq_minions_d2", false, "") or held
+        held = cw_16.observe(sq_minions_d4, "sq_minions_d4", false, "") or held
+        held = cw_17.observe(sq_minions_a2_1, "sq_minions_a2_1", false, "") or held
+        held = cw_18.observe(sq_minions_a4_1, "sq_minions_a4_1", false, "") or held
+        held = cw_19.observe(sq_minions_c2_1, "sq_minions_c2_1", false, "") or held
+        held = cw_20.observe(sq_minions_c4_1, "sq_minions_c4_1", false, "") or held
         held = cw_21.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("act_cosmo_m6_rasputin: no squad report from the game yet in this world: waits hold")
+
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad)
+def squad_still(sq):
+    if sq == sq_minions_wizard3:
+        return cw_0.still_for()
+    if sq == sq_minions_a3:
+        return cw_1.still_for()
+    if sq == sq_minions_b3:
+        return cw_2.still_for()
+    if sq == sq_minions_c3:
+        return cw_3.still_for()
+    if sq == sq_minions_d3:
+        return cw_4.still_for()
+    if sq == sq_minions_a3_1:
+        return cw_5.still_for()
+    if sq == sq_minions_c3_1:
+        return cw_6.still_for()
+    if sq == sq_minions_wizard2:
+        return cw_7.still_for()
+    if sq == sq_minions_wizard4:
+        return cw_8.still_for()
+    if sq == sq_minions_a2:
+        return cw_9.still_for()
+    if sq == sq_minions_a4:
+        return cw_10.still_for()
+    if sq == sq_minions_b2:
+        return cw_11.still_for()
+    if sq == sq_minions_b4:
+        return cw_12.still_for()
+    if sq == sq_minions_c2:
+        return cw_13.still_for()
+    if sq == sq_minions_c4:
+        return cw_14.still_for()
+    if sq == sq_minions_d2:
+        return cw_15.still_for()
+    if sq == sq_minions_d4:
+        return cw_16.still_for()
+    if sq == sq_minions_a2_1:
+        return cw_17.still_for()
+    if sq == sq_minions_a4_1:
+        return cw_18.still_for()
+    if sq == sq_minions_c2_1:
+        return cw_19.still_for()
+    if sq == sq_minions_c4_1:
+        return cw_20.still_for()
+    if sq == sq_boss:
+        return cw_21.still_for()
+    return -1
+
+def fight_idle(squads, groups):
+    least = -1
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+    if least >= 180:
+        print("act_cosmo_m6_rasputin: nothing changed in this fight for 180 s, going on")
+        return true
+    return false
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
 
 def place_group(squads):
     for sq in squads:
@@ -328,7 +397,7 @@ script sc_boss():
     sq_minions_c3_1.set_task("0xDC2B158A")
     carry_mark(sq_minions_c3_1)
     sq_minions_c3_1.place()
-    sleep_until_timeout(squads_dead([sq_minions_wizard3, sq_minions_a3, sq_minions_b3, sq_minions_c3, sq_minions_d3, sq_minions_a3_1, sq_minions_c3_1], []), 180)  # ours: a stuck guard, it only brings the next wave
+    sleep_until(squads_spent([sq_minions_wizard3, sq_minions_a3, sq_minions_b3, sq_minions_c3, sq_minions_d3, sq_minions_a3_1, sq_minions_c3_1], []))  # ours: the next wave comes once this one is down, or idle
     sq_minions_wizard2.set_objective(obj_rasputin_m6)
     sq_minions_wizard2.set_task("0xDC2B158A")
     carry_mark(sq_minions_wizard2)
@@ -385,7 +454,7 @@ script sc_boss():
     sq_minions_c4_1.set_task("0xDC2B158A")
     carry_mark(sq_minions_c4_1)
     sq_minions_c4_1.place()
-    sleep_until_timeout(squads_dead([sq_minions_wizard2, sq_minions_wizard4, sq_minions_a2, sq_minions_a4, sq_minions_b2, sq_minions_b4, sq_minions_c2, sq_minions_c4, sq_minions_d2, sq_minions_d4, sq_minions_a2_1, sq_minions_a4_1, sq_minions_c2_1, sq_minions_c4_1], []), 180)  # ours: the same
+    sleep_until(squads_spent([sq_minions_wizard2, sq_minions_wizard4, sq_minions_a2, sq_minions_a4, sq_minions_b2, sq_minions_b4, sq_minions_c2, sq_minions_c4, sq_minions_d2, sq_minions_d4, sq_minions_a2_1, sq_minions_a4_1, sq_minions_c2_1, sq_minions_c4_1], []))  # ours: the same
     sq_boss.set_objective(obj_rasputin_ogre)
     sq_boss.set_task("0xCE573CC0")
     carry_mark(sq_boss)

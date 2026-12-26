@@ -168,6 +168,65 @@ script carry_clock():
                 n = 0
                 print("strike_vampire: no squad report from the game yet in this world: waits hold")
 
+# Ours: a fight that had a clock before also goes on once nothing in it has changed for 180 s (no loss, no new body, no new squad)
+def squad_still(sq):
+    if sq == sq_captain:
+        return cw_0.still_for()
+    if sq == sq_vandals_right:
+        return cw_1.still_for()
+    if sq == sq_sniper_rock:
+        return cw_2.still_for()
+    if sq == sq_sniper_back_left:
+        return cw_3.still_for()
+    if sq == sq_sniper_back_right:
+        return cw_4.still_for()
+    if sq == sq_sniper_teleporter_left:
+        return cw_5.still_for()
+    if sq == sq_sniper_teleporter_right:
+        return cw_6.still_for()
+    if sq == sq_sniper_far_right:
+        return cw_7.still_for()
+    if sq == sq_vandal_sword_left:
+        return cw_8.still_for()
+    if sq == sq_vandal_sword_right:
+        return cw_9.still_for()
+    if sq == sq_dreg_major_left:
+        return cw_10.still_for()
+    if sq == sq_dreg_major_right:
+        return cw_11.still_for()
+    if sq == sq_ship_right_melee:
+        return cw_12.still_for()
+    if sq == sq_ship_right_captain:
+        return cw_13.still_for()
+    if sq == sq_ship_left_captain:
+        return cw_14.still_for()
+    if sq == sq_ship_left_melee:
+        return cw_15.still_for()
+    if sq == sq_ship_left_snipers:
+        return cw_16.still_for()
+    return -1
+
+def fight_idle(squads, groups):
+    least = -1
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and (least < 0 or v < least):
+            least = v
+    for group in groups:
+        for sq in group:
+            v = squad_still(sq)
+            if v >= 0 and (least < 0 or v < least):
+                least = v
+    if least >= 180:
+        print("strike_vampire: nothing changed in this fight for 180 s, going on")
+        return true
+    return false
+
+def squads_spent(squads, groups):
+    if squads_dead(squads, groups):
+        return true
+    return fight_idle(squads, groups)
+
 def place_group(squads):
     for sq in squads:
         arm_squad(sq)
@@ -244,6 +303,10 @@ def arm_ketch():
 
 def ketch_reached():
     return pt_ketch.is_triggered()
+
+# ours: nothing changed for 180 s in the crews of the throne and the ships (a new squad of theirs is a change)
+def ketch_idle():
+    return fight_idle([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], [])
 
 def begin_boss():
     sc_boss.wake()
