@@ -60,6 +60,7 @@ describe("objective classes with a navigation point", () => {
 
   it("no class without the row calls the native", () => {
     for (const world of readdirSync(SCRIPTS, { withFileTypes: true })) {
+      // The patrol missions run in lab/script-runner and use the calls by hand.
       if (!world.isDirectory() || world.name.startsWith("patrol_")) continue;
       const dir = join(SCRIPTS, world.name, "es", world.name);
       if (!existsSync(dir)) continue;

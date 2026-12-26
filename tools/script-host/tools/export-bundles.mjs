@@ -36,7 +36,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BUILD, EMPTY, fnv1, hex, loadGibbon } from "../../ps4_setup/d1-worlds.mjs";
+import { BUILD, EMPTY, fnv1, hex, loadGibbon, openSet } from "../../ps4_setup/d1-worlds.mjs";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const SUFFIX = ":scenario_client";
@@ -341,7 +341,7 @@ function main(argv) {
   const [packages, out, ...rest] = argv;
   if (out === "--map") {
     const g = loadGibbon(process.env.D1_TIGER ?? process.env.D1_TIGER_DIR);
-    const set = g.c_package_set.open_directory(packages);
+    const set = openSet(g, packages);
     process.stdout.write(JSON.stringify(readMap(g, set, JSON.parse(readFileSync(0, "utf8")))));
     return;
   }
@@ -350,7 +350,7 @@ function main(argv) {
     process.exit(2);
   }
   const g = loadGibbon(process.env.D1_TIGER ?? process.env.D1_TIGER_DIR);
-  const set = g.c_package_set.open_directory(packages);
+  const set = openSet(g, packages);
   if (out === "--tables") {
     const dir = rest[0];
     if (!dir) throw new Error("--tables needs a directory");

@@ -47,6 +47,23 @@ inline std::wstring itemManagerCommandLine(const std::wstring& python, const std
     return L"\"" + python + L"\" \"" + script + L"\"";
 }
 
+// The "Mission sandbox" button: the release's Node (bin\node), tools\script-host\tools\launch.mjs, the player's game
+// folder and the launcher's own process id (the sandbox ends with it). "" when the release has no sandbox.
+inline std::wstring sandboxNode(const std::wstring& exeDir) {
+    const std::wstring dir = items_detail::withoutTrailingSlash(exeDir);
+    return dir.empty() ? std::wstring() : dir + L"\\bin\\node\\node.exe";
+}
+inline std::wstring sandboxScript(const std::wstring& rootDir) {
+    const std::wstring dir = items_detail::withoutTrailingSlash(rootDir);
+    return dir.empty() ? std::wstring() : dir + L"\\tools\\script-host\\tools\\launch.mjs";
+}
+inline std::wstring sandboxCommandLine(const std::wstring& node, const std::wstring& script, std::wstring game, unsigned long parent) {
+    // A trailing backslash would escape the closing quote.
+    game = items_detail::withoutTrailingSlash(std::move(game));
+    return itemManagerCommandLine(node, script) + (game.empty() ? std::wstring() : L" --game \"" + game + L"\"") +
+           L" --parent " + std::to_wstring(parent);
+}
+
 // Whether the button works, and what its tooltip says either way.
 struct ItemsButton {
     bool enabled = false;

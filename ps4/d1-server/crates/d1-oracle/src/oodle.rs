@@ -17,7 +17,8 @@
 //! Nothing here implements LZH/LZHLW, in any language. We do not have, read, or want a
 //! third-party Oodle implementation; the only decoder involved is the one already inside the media
 //! this project owns. `d1-oracle` already ran the client's code under Unicorn
-//! ([`crate::harness`]), so the port is *this file*, not a codec.
+//! ([`crate::harness`]), so the port is *this file*, not a codec. (The mission sandbox's map and level are the
+//! exception: they use Blam Network's MIT poodle through `tools/script-host/tools/unpack.mjs`.)
 //!
 //! # The three things that make entry extraction non-trivial
 //!

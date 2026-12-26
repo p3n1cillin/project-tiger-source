@@ -81,7 +81,7 @@ class CiCollectsTests(unittest.TestCase):
             if rel.endswith(".mjs") and rel.startswith("tests/"):
                 self.assertIn(f"node --test {rel}", text, f"{rel} is in no CI command")
             elif rel.startswith("tools/script-host/test/") and rel.endswith(".test.mjs"):
-                self.assertRegex(text, r"working-directory: tools/script-host\n\s+env:[\s\S]*?run: node --test\n",
+                self.assertRegex(text, r"working-directory: tools/script-host\n\s+run: node --test\n",
                                  "the script-host job no longer runs `node --test`")
             elif rel.startswith("tools/launcher/ui/src/") and re.search(r"\.test\.tsx?$", rel):
                 self.assertIn("npm test", text, f"{rel}: the launcher-ui job no longer runs `npm test`")

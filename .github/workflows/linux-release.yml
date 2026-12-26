@@ -81,7 +81,7 @@ jobs:
       - name: Collect server binaries
         run: |
           mkdir -p linux-servers
-          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server; do
+          for b in d1-activity-host d1-oracle d1-pkg d1-relay d1-responder shadnet-server d1-world-geometry; do
             install -m 755 "ps4/d1-server/target/release/$b" linux-servers/
           done
       - name: Build the native game (d1native), so that players need no compiler
@@ -156,9 +156,14 @@ jobs:
           if grep -q -- '--native-commit)' linux/make-linux-release.sh; then
             native=(--native native/d1native --native-commit "$(git rev-parse HEAD)")
           fi
+          node=()
+          if grep -q -- '--node)' linux/make-linux-release.sh; then
+            curl -sSfLo node.tar.gz https://nodejs.org/dist/v24.22.3/node-v24.22.3-linux-x64.tar.gz   # pack_sandbox.py checks it
+            node=(--node node.tar.gz)
+          fi
           bash linux/make-linux-release.sh --base base.zip --servers linux-servers \
             --appimage shadPS4.AppImage --linux-src linux --ui-dist tools/launcher/ui/dist --emulator-commit "$COMMIT" \
-            "${native[@]}" \
+            "${native[@]}" "${node[@]}" \
             --emulator-note "AppImage from $EMULATOR_REPO release $EMU_TAG" --out "ProjectTiger-linux-$VERSION.zip"
           sha256sum "ProjectTiger-linux-$VERSION.zip" > SHA256SUMS-linux.txt
           cat SHA256SUMS-linux.txt

@@ -74,14 +74,50 @@ function switchView() {
 async function setup(geometry = "none") {
   const info = (await api("/api/setup")) ?? {};
   const world = app.state.world;
+  const byLauncher = info.launcher?.state === "ready";
   let text = "";
   if (info.runtime === false) text = "The script runtime is missing, so no mission can run: build BullShcript and set D1_TIGER_DIR (docs/SANDBOX.md).";
   else if (!world) text = "";
   else if (!info.bundles) text = "No game data: missions run with stand-in rows and no 3D. Export your own copy (docs/SANDBOX.md), then start again with D1_BUNDLES_DIR set.";
+  else if (byLauncher && !app.map) text = "";
   else if (!app.map) text = `No map for this world. Make it: python tools/ps4_setup/d1-sandbox-map.py ${world}`;
   else if (geometry !== "level") text = app.note || (info.geometry ? `No level geometry: walk map only. Make it: ${info.geometry.replace("WORLD", world)}` : "");
   $("nomap").textContent = text;
-  $("makemap").hidden = !(world && info.bundles && (!app.map || (view3d && geometry !== "level")));
+  const missing = Boolean(world && info.bundles && (!app.map || (view3d && geometry !== "level")));
+  $("makemap").hidden = !missing;
+  // Started by the launcher, a world's map is made by itself the first time; the button is then for trying again.
+  if (byLauncher) $("makemap").textContent = "Try again";
+  if (byLauncher && missing && !made.has(world)) {
+    made.add(world);
+    makeMap();
+  }
+}
+const made = new Set();
+
+async function makeMap() {
+  $("makemap").hidden = true;
+  say(app.map ? "Making the level…" : "Making the map…");
+  const answer = await api("/api/make", { world: app.state.world });
+  if (!answer) {
+    $("makemap").hidden = false;
+    return;
+  }
+  app.note = answer.note ?? "";
+  await act("restart");
+}
+
+// Started by the launcher: the page waits, saying what happens, while the player's copy is read.
+let waited = false;
+async function launcher() {
+  const at = (await api("/api/setup"))?.launcher;
+  if (!at) return;
+  $("setup").hidden = at.state === "ready";
+  $("setupline").textContent = at.line;
+  $("retry").hidden = at.state !== "failed";
+  if (at.state !== "ready") {
+    waited = true;
+    setTimeout(launcher, 1000);
+  } else if (waited) location.reload();
 }
 
 // ---- Updates --------------------------------------------------------------------------------------------------------
@@ -171,13 +207,8 @@ $("area").onchange = () => view3d.choose("area", $("area").value);
 $("slice").onchange = height;
 $("height").oninput = height;
 $("centre").onclick = () => (front() === view3d ? view3d.frame() : map2d.centre());
-$("makemap").onclick = async () => {
-  say("making the map and the level from your game data; this takes a few minutes...");
-  const answer = await api("/api/make", { world: app.state.world });
-  if (!answer) return;
-  app.note = answer.note ?? "";
-  await act("restart");
-};
+$("makemap").onclick = makeMap;
+$("retry").onclick = () => api("/api/retry", {});
 $("takeapart").onclick = async () => {
   const name = window.prompt("Name of the draft (a-z, 0-9, -)", `${app.state.world}-edit`.replaceAll("_", "-").slice(0, 32));
   if (!name || !(await takeApart(name))) return;
@@ -214,6 +245,7 @@ if (!view3d) {
 }
 switchView();
 render();
+launcher();
 setup();
 drafts();
 api("/api/worlds").then((worlds) => {

@@ -171,7 +171,7 @@ export async function openWorld({ world, index, phase, maps = mapsDir(), scripts
 
 // ---- The page -------------------------------------------------------------------------------------------------
 
-export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world } = {}) {
+export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open = openWorld, world, setup } = {}) {
   let client;
   let opening = Promise.resolve();
   let playing = false;
@@ -254,11 +254,16 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
   }
 
   // The world's map and level, made from the user's own game data by the two tools in tools/ps4_setup.
+  const making = new Map(); // by world: a second open while it is being made waits for the first
   function makeMap(name) {
+    if (!making.has(name)) making.set(name, makeNow(name).finally(() => making.delete(name)));
+    return making.get(name);
+  }
+  async function makeNow(name) {
     worldDir(name);
     if (!process.env.D1_BUNDLES_DIR) throw new Error("making a map needs your own game data: set D1_BUNDLES_DIR and start the sandbox again");
     const python = process.env.D1_PYTHON || (process.platform === "win32" ? "python" : "python3");
-    return makeWorld(name, maps, (tool) => new Promise((done, failed) => execFile(python, [tool, name, "--out", maps], { timeout: 15 * 60 * 1000, maxBuffer: 1 << 24 }, (error, _out, err) => {
+    return makeWorld(name, maps, (tool) => new Promise((done, failed) => execFile(python, ["-B", tool, name, "--out", maps], { env: { ...process.env, D1_NODE: process.env.D1_NODE || process.execPath }, timeout: 15 * 60 * 1000, maxBuffer: 1 << 24 }, (error, _out, err) => {
       if (error) failed(new Error(String(err || error.message)));
       else done();
     })));
@@ -358,7 +363,7 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           return json(200, listRows(client.session).map(({ row, bundle, memberItems, ...entry }) => ({ ...entry, declare: declarable(entry, phases) })));
         }
         if (pathname === "/api/setup") {
-          return json(200, { runtime: Boolean(findBullshcript()), bundles: Boolean(process.env.D1_BUNDLES_DIR), geometry: existsSync(GEO_TOOL) ? `python ${relative(REPO, GEO_TOOL).replaceAll("\\", "/")} WORLD` : null });
+          return json(200, { runtime: Boolean(findBullshcript()), bundles: Boolean(process.env.D1_BUNDLES_DIR), geometry: existsSync(GEO_TOOL) ? `python ${relative(REPO, GEO_TOOL).replaceAll("\\", "/")} WORLD` : null, launcher: setup?.status() });
         }
         if (pathname === "/api/drafts") return json(200, listDrafts(data));
         if (pathname === "/api/mission") {
@@ -389,8 +394,17 @@ export function createSandboxServer({ maps = mapsDir(), data = dataDir(), open =
           chunks.push(chunk);
         }
         const body = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-        if (pathname === "/api/make") {
-          return json(200, { ok: true, note: await makeMap(String(body.world)) });
+        if (pathname === "/api/retry") setup?.retry();
+        else if (pathname === "/api/make") {
+          try {
+            const note = await makeMap(String(body.world));
+            if (note) setup?.log(`${String(body.world)}: ${note}`);
+            return json(200, { ok: true, note });
+          } catch (error) {
+            if (!setup) throw error;
+            setup.log(`${String(body.world)}: ${error.message}`);
+            throw new Error("The map could not be made. The details are in sandbox.log in the Project Tiger data folder.");
+          }
         } else if (pathname === "/api/open") {
           const integer = (v) => (Number.isInteger(v) && v >= 0 ? v : undefined);
           if (body.draft) {
