@@ -145,7 +145,23 @@ describe("The Last Array's doors on the content export", { skip }, () => {
 
 describe("The Warmind's doors on the content export", { skip }, () => {
   it("the basement door goes to 1, then the console goes to 1 13.3 s after the waves", async () => {
-    const { logs, writes, messages } = await replay(WM, 900);
+    const { logs, writes: all, messages } = await replay(WM, 900);
+    // Before the dome: the two amplifiers (the dry sea bundle) go to 0.1 as they are used, and 9 s later to 1, each with its cage.
+    const dry = readBundlesFile(bundlesPathFor(WM, process.env)).bundles.find((b) => b.rows.some((r) => r.name === "o_m02_antenna1_cage"));
+    const sea = (name) => `${dry.bundle}:${dry.rows.find((r) => r.name === name).typeIndex}`;
+    const [amp1, amp2] = [0, 1].map((i) => sea(`obj_m2_o2b_placement._objects[${i}]`));
+    const [cage1, cage2] = [1, 2].map((i) => sea(`o_m02_antenna${i}_cage`));
+    const cages = all.filter((w) => w.key.startsWith(`${dry.bundle}:`));
+    assert.deepEqual(cages.map((w) => [w.key, Math.round(w.position * 10) / 10]), [[amp1, 0.1], [amp2, 0.1], [amp1, 1], [cage1, 1], [amp2, 1], [cage2, 1]]);
+    for (const [amp, use] of [[amp1, "sc_array0"], [amp2, "sc_array1"]]) {
+      const used = when(logs, new RegExp(`${use}:\\d+ obj_m2_o2b_placement\\.used_`));
+      const [scan, done] = cages.filter((w) => w.key === amp);
+      assert.ok(Math.abs(scan.t - used) < 0.5, `0.1 at the use (${scan.t - used})`);
+      assert.ok(Math.abs(done.t - used - 9) < 0.5, `1 when the scan is over, 9 s later (${done.t - used})`);
+      assert.equal(cages.find((w) => w.key === (amp === amp1 ? cage1 : cage2)).t, done.t, "its cage opens with it");
+    }
+    // The dome: the basement door and the console, and nothing else.
+    const writes = all.filter((w) => !w.key.startsWith(`${dry.bundle}:`));
     const door = logged(messages, /o_basement_door01 .*device position/);
     const console_ = logged(messages, /obj_placement_m2_o3a\._object .*device position/);
     assert.equal(door.length, 1, "the basement door is written once");
