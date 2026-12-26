@@ -47,8 +47,8 @@ export function dropsRunOn({ writer, itemState }) {
 export class Carriers {
   // named: the session's NamedMembers (which members a squad has); reset(item): a carrier's scripts count from the start
   // again, its last report is void.
-  constructor(types, named, { reset = () => {}, patience = PATIENCE, publicArea = false } = {}) {
-    Object.assign(this, { types, named, reset, patience, publicArea });
+  constructor(types, named, { reset = () => {}, patience = PATIENCE } = {}) {
+    Object.assign(this, { types, named, reset, patience });
     this.modes = new Map(); // squad key -> { mode, placement }: how it came, for as long as it is that placement
     this.drops = new Map(); // carrier key -> { id, base, squads, incarnation, since, done }
     this.asked = new Map(); // carrier key -> { id, incarnation }: the scripts' last drop, also of a carrier that is gone
@@ -117,11 +117,10 @@ export class Carriers {
       const own = keyOf(c.item);
       const { carried, spawnMode, ...state } = c.state ?? {};
       // An order given to a squad its carrier has yet to fill goes out ahead of its bodies: that is not its end.
-      // shortcut: public areas only, the event orders a crew so; some missions do too, fix them once seen in the game.
       let early = false;
       if (c.kind === "squad") {
         const held = this.modes.get(own);
-        early = this.publicArea && held !== undefined && held.placement === undefined && !stands(state);
+        early = this.unfilled(held, state);
         if (held && !early) held.placement ??= placementOf(state);
         // Killed, taken away or placed anew: it did not come that way any more.
         if (held && !early && (held.placement !== placementOf(state) || !stands(state))) this.modes.delete(own);
@@ -134,6 +133,11 @@ export class Carriers {
       this.last.set(own, { item: c.item, kind: c.kind, state });
     }
     return changes;
+  }
+
+  // Only what a carrier holds: a squad that is respawned comes by itself, and an order to it is not ahead of anything.
+  unfilled(held, state) {
+    return held?.carrier !== undefined && held.placement === undefined && !stands(state);
   }
 
   marked(state, kind, squadKey) {

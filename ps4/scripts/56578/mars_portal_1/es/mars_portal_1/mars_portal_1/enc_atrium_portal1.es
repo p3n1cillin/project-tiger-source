@@ -255,6 +255,8 @@ def end_scan_door1():
 
 def open_door1():
     pf_io_door1._object.delete_object()
+    o_dummy_door1.set_device_position(1)
+    o_dummy_door2.set_device_position(1)
 
 def begin_second():
     sc_second.wake()
@@ -295,6 +297,7 @@ def end_scan_door2():
 
 def open_door2():
     pf_io_door2._object.delete_object()
+    o_dummy_door2.set_device_position(0)  # recorded: back to 0 right after this console, as the party goes on
 
 # recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
 def open_recorded_1():
@@ -307,12 +310,12 @@ def open_recorded_1():
     o_dummy_up_ele_door_sw.create()
     o_dummy_up_ele_door_sw.set_device_position(1)
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
+# recorded: both stand at 0 until the first console and its fight are done (open_door1), then go to 1
 def open_recorded_2():
     o_dummy_door1.create()
-    o_dummy_door1.set_device_position(1)
+    o_dummy_door1.set_device_position(0)
     o_dummy_door2.create()
-    o_dummy_door2.set_device_position(1)
+    o_dummy_door2.set_device_position(0)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
