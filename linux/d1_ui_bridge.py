@@ -43,6 +43,7 @@ HANDLERS = {
     "settings/start-over": "ui_start_over",
     "tools/teleport": "ui_tools_teleport",
     "tools/open-items": "ui_tools_open_items",
+    "tools/open-sandbox": "ui_tools_open_sandbox",
     "friends/action": "ui_friends_action",
     "window/close": "ui_window_close",
     "open/external": "ui_open_external",

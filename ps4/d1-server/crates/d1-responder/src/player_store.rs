@@ -2122,18 +2122,9 @@ impl PlayerStore for Store {
                         tracing::warn!("      💾 rewards: {soid:#x} equipped at index {index} (its bucket {bucket:#x} had none)");
                     }
                 }
-                // The first weapon for a slot opens it, as `deliver` does for a purchase or a give:
-                // a loot drop is how a player finds their first special or heavy weapon in the game.
-                if crate::vendors::purchase::slot_unlock_enabled() {
-                    if let Some((sub, name)) = crate::vendors::purchase::weapon_slot_sub(bucket) {
-                        let at = crate::progression::layout::COMPLETIONS + usize::from(sub);
-                        if usize::from(sub) < crate::progression::layout::COMPLETION_BYTES && obj.len() > at && obj[at] != 2 {
-                            obj[at] = 2;
-                            tracing::warn!("      ⭐ weapon slot: {name} opened (sub {sub}) by content {content}");
-                        }
-                    }
-                }
             }
+            // A loot drop is how a player finds their first special or heavy weapon in the game.
+            crate::vendors::purchase::open_slot_in(obj, bucket, content);
             c.profile_stale = true;
             slot
         };
@@ -10972,6 +10963,13 @@ mod tests {
         let obj = s.chr().profile_object.as_ref().unwrap();
         assert_eq!((obj[c0 + 616], obj[c0 + 614]), (2, 2), "special and heavy slots open");
         assert_eq!(obj[c0 + 615], 0, "the primary slot is untouched");
+        // The other padlocks: primary, artifact, ship, vehicle, shader.
+        for (n, bucket) in [0x02u8, 0x24, 0x0C, 0x0D, 0x1B].into_iter().enumerate() {
+            s.deliver_instance(3598, bucket, 0xD100_0000_0000_0A10 + n as u64, b"item").unwrap();
+            let (sub, name) = crate::vendors::purchase::weapon_slot_sub(bucket).unwrap();
+            let obj = s.chr().profile_object.as_ref().unwrap();
+            assert_eq!(obj[c0 + usize::from(sub)], 2, "{name} slot opens");
+        }
     }
 
     // ── crash safety ──

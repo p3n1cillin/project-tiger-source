@@ -766,6 +766,11 @@ BridgeAction parseClientAction(std::string_view jsonText) {
         act.name = to->asString();
         return act;
     }
+    if (kind == "tools/open-sandbox") {
+        act.type = ActionType::TestTool;
+        act.target = "sandbox";
+        return act;
+    }
     if (kind == "tools/teleport" || kind == "tools/open-items") {
         const Json* payload = doc.find("payload");
         const Json* enabled = payload ? payload->find("enabled") : nullptr;

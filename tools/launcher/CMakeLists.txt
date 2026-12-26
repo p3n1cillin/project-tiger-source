@@ -72,7 +72,7 @@ list(JOIN D1L_RC_VERSION "," D1L_RC_VERSION)
 configure_file(src/version.rc.in "${CMAKE_CURRENT_BINARY_DIR}/version.rc" @ONLY)
 target_sources(destiny_launcher PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/version.rc")
 # The "Items (This PC)" button (src/items_launch.cpp): starts tools/item_manager with the bundled Python.
-target_sources(destiny_launcher PRIVATE src/items_launch.cpp)
+target_sources(destiny_launcher PRIVATE src/items_launch.cpp src/sandbox_launch.cpp)
 target_link_libraries(destiny_launcher PRIVATE ws2_32)
 
 if(D1L_WEBVIEW_UI)

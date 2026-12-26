@@ -127,6 +127,7 @@ int main() {
         a = parseClientAction(R"({"type":"tools/teleport","payload":{"enabled":true}})");
         EXPECT(a.type == ActionType::TestTool && a.target == "teleport" && a.enabled);
         EXPECT(parseClientAction(R"({"type":"tools/open-items"})").target == "items");
+        EXPECT(parseClientAction(R"({"type":"tools/open-sandbox"})").target == "sandbox");
         EXPECT(parseClientAction(R"({"type":"tools/teleport"})").type == ActionType::Invalid);
         EXPECT(has(encodeInfoMessage({"", "", "", "", true}), R"("teleport":true)"));
         a = parseClientAction(R"({"type":"settings/set-language","payload":{"id":5}})");
