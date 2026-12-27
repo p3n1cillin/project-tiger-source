@@ -61,11 +61,14 @@ const TRANSPORT_VEHICLES = new Set([...["dropship", "skiff", "cloud"].map((n) =>
 // A transport squad: it has members, every one is a transport archetype, and the squad is a vehicle: its archetypes include a dropship, a skiff
 // or a cloud, or its name holds dropship, drop, skiff, cutter, hawk, cloud or harvester. `pilot` alone is not enough (a pike rider is an enemy that is
 // killed). Whatever the archetype, a name with pike, tank, cyclops, boss, minion or anchor is never a transport (no evidence that those are
-// not waited on in the original); the exception is a boss squad that is a skiff (sq_boss_skiff01/02, shown cycling in the capture) or, ours by
+// not waited on in the original); the exceptions are a name that holds cloud, and a boss squad that is a skiff (sq_boss_skiff01/02, shown cycling in the capture) or, ours by
 // the same reading, a dropship (King of the Mountain's sq_boss_dropship_1 to _4, whose only member is the pilot).
 export const transportTest = () => (row) => {
   if (!row || (row.memberNames ?? []).length === 0 || !row.memberNames.every((h) => TRANSPORT_HASHES.has(h >>> 0))) return false;
   const name = row.name.split(".").pop();
+  // a cloud is the Vex's transport whatever it brings (sq_cloud_minions): a hosted run of 27 December 2026 has it reported standing and never
+  // gone, and the last fight of The Black Garden waited for it
+  if (/cloud/i.test(name)) return true;
   // a Harvester is the Cabal's dropship, and its only member is the pilot: sq_harvester_tank is the one that brings the tank
   if ((/pike|tank|cyclops|minion|anchor/i.test(name) && !/harvester/i.test(name)) || (/boss/i.test(name) && !/skiff|dropship/i.test(name))) return false; // sq_boss_skiff01/02: the capture shows their members cycling
   return row.memberNames.some((h) => TRANSPORT_VEHICLES.has(h >>> 0)) || /dropship|drop|skiff|cutter|hawk|cloud|harvester/i.test(name);
