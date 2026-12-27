@@ -4412,10 +4412,22 @@ pub fn request_perk_rebuild(delay: std::time::Duration) {
     });
 }
 
-/// The Python that runs `D1_TALENT_NODE_TOOL`: `D1_PYTHON` when set and not empty, else `python` on
-/// Windows and `python3` elsewhere (a Linux host has no `python`), so a hosted session needs no setting.
+/// The Python that runs `D1_TALENT_NODE_TOOL`: `D1_PYTHON` when set and not empty, else on Windows the one a release
+/// brings, or `python`, and `python3` elsewhere (a Linux host has no `python`), so a hosted session needs no setting.
 pub(crate) fn python_command() -> String {
-    std::env::var("D1_PYTHON").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| if cfg!(windows) { "python" } else { "python3" }.into())
+    std::env::var("D1_PYTHON").ok().filter(|v| !v.trim().is_empty()).unwrap_or_else(|| {
+        if !cfg!(windows) {
+            return "python3".into();
+        }
+        std::env::current_exe().ok().and_then(|exe| release_python(&exe)).unwrap_or_else(|| "python".into())
+    })
+}
+
+/// A release's own Python (`bin/python`, beside `bin/servers`): a PC without one answers `python` with the Microsoft
+/// Store's placeholder, which runs nothing.
+fn release_python(exe: &std::path::Path) -> Option<String> {
+    let own = exe.parent()?.parent()?.join("python").join("python.exe");
+    own.is_file().then(|| own.to_string_lossy().into_owned())
 }
 
 /// The peer view (decoded) with the abilities of `element`'s grid and active nodes: the talent tool
@@ -12162,6 +12174,17 @@ mod tests {
         assert!(r.chr().completions.is_empty() && r.chr().started.is_empty() && r.chr().checkpoints.is_empty());
         assert!(r.character_attribute(crate::rewards::mission_items::ATTR_GIVEN).is_none(), "the new one is given its own");
         assert_eq!(r.chr().progress.get("vanguard"), Some(&10), "reputation stays");
+    }
+
+    #[test]
+    fn a_release_brings_the_python_for_the_talent_tool() {
+        let bin = std::env::temp_dir().join(format!("d1 release {}", std::process::id())).join("bin");
+        let exe = bin.join("servers").join("d1-responder.exe");
+        std::fs::create_dir_all(bin.join("python")).unwrap();
+        assert_eq!(release_python(&exe), None, "none there: whatever the PC has");
+        std::fs::write(bin.join("python").join("python.exe"), b"").unwrap();
+        assert_eq!(release_python(&exe), Some(bin.join("python").join("python.exe").to_string_lossy().into_owned()));
+        std::fs::remove_dir_all(bin.parent().unwrap()).unwrap();
     }
 
     #[test]
