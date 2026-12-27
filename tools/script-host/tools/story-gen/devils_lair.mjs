@@ -300,6 +300,9 @@ script sc_boss():
     sc_adds.wake()
     wait_fall(sq_bossbattle_boss01__servitor)
     sleep_until(${e.D("sq_bossbattle_boss01")})
+    # those who joined the fight fall with Sepiks (testers' accounts of the original)
+    for sq in [${["reinf01", "shanks01", "reinf02", "shanks02", "dropsquad01", "dropsquad02", "sweeper01", "shanks03", "shanks04"].map((n) => `sq_bossbattle_${n}`).join(", ")}]:
+        sq.kill()
     boss_done = true
 
 # no wave is placed once Sepiks is dead

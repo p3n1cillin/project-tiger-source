@@ -294,6 +294,9 @@ script sc_boss():
     sc_adds.wake()
     wait_fall(sq_bossbattle_boss01__servitor)
     sleep_until(squads_dead([sq_bossbattle_boss01], []))
+    # those who joined the fight fall with Sepiks (testers' accounts of the original)
+    for sq in [sq_bossbattle_reinf01, sq_bossbattle_shanks01, sq_bossbattle_reinf02, sq_bossbattle_shanks02, sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_bossbattle_sweeper01, sq_bossbattle_shanks03, sq_bossbattle_shanks04]:
+        sq.kill()
     boss_done = true
 
 # no wave is placed once Sepiks is dead
