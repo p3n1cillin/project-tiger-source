@@ -94,11 +94,16 @@ ${KILL}.finish()`,
       short: "go to the airfield",
       comment: `the way to the airfield. One objective, ${AIR} (a volume with its own trigger; one run of the live capture shows it active in slice 8 and then in slice 0): that it is done when the party is in the volume is inferred from the row names. The hall squads that run shows change last in the base bundle (hall_phalanx_squad01 to 03, hall_anchor_squad01 and 02, hall_anchor_phalanx_squad01) are placed as the objective starts (ours). The phase's return-to-orbit override is not written.`,
       objectives: [AIR],
-      encs: [BASE],
-      body: `sleep(0.4)
+      encs: [BASE, AIRFIELD],
+      body: `${AIRFIELD}.shut_door()
+sleep(0.4)
 ${BASE}.open_hall()
 sleep(11.6)  # 0.9 s, then 8.7 s of dialogue, then 2 s: the 56578 reference notes
 ${AIR}.announce()
+# the door before the ship opens as the party comes into its area (ours: the spot below lies behind it)
+sleep_until(${AIRFIELD}.entered())
+sleep(2)  # open value: ours
+${AIRFIELD}.open_door()
 sleep_until(${AIR}.reached())
 sleep(3)
 ${AIR}.finish()`,
@@ -243,10 +248,18 @@ ${lane(e, "lane_hall_a", [
 
 # The airfield as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; its Taken effect, blights, schism objects and carrier
 # panels are not written). The elevator squads come at the elevator blight's trigger 4.6 s in (ours: the carrier panel's own trigger is a prefab row).
+# The last door, before the ship: from 1 to 0 opens it, as the reveal's (seen in a hosted run, 27 December 2026). The spot that ends
+# the way to the airfield lies behind it, so it moves as the party comes in, not at the exfil.
+def shut_door():
+    airfield_door_device.set_device_position(1)
+
+def open_door():
+    airfield_door_device.set_device_position(0)
+
 def begin_airfield():
     for sq in ${e.list(ALL)}:
         sq.set_objective(mission_darksnow_airfield_objective)
-    ${beats(e, [["prop", "airfield_door_device", 1], ["place", ["cabal_playfight_squad", "cabal_playfight"]]])}
+    ${beats(e, [["place", ["cabal_playfight_squad", "cabal_playfight"]]])}
 
 def harvester_crash():
     pass
