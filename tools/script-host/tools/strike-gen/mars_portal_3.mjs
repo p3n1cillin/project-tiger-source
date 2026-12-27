@@ -77,7 +77,7 @@ const spec = {
       name: "phase_lowergarden",
       region: "lowergarden",
       short: "the lower garden: its waves, the gate and the way up",
-      comment: `the lower garden. Once the party is ready the activity goes live. Its Vex fight in waves, then the gate (done at its volume, or after 120 s, ours), then the way to the upper garden (done in the location the row holds). The lower garden's door is opened at the start (stand-in).`,
+      comment: `the lower garden. Once the party is ready the activity goes live. Its Vex fight in waves, then the gate (done at its volume, or after 120 s, ours), then the way to the upper garden (done in the location the row holds). The lower garden's Vex barrier stays down.`,
       objectives: ["pf_objective_lower", "pf_objective_lower_gate", "pf_objective_upper"],
       areas: { pf_objective_upper: "uppergarden" },
       decls: [["location", "uppergarden"]],
@@ -162,8 +162,6 @@ set_activity_complete()`,
     {
       bundle: LOWER,
       doors: ["o_lowergarden_door"],
-      lateDoors: "the Vex barrier stands until the Vex are down. In a tester's clip (56578, 27 December 2026) nothing stood there at position 0, and the barrier came up as position 1 was sent; so it is made at 1, and taken away to let the party through (taken away and not moved, ours: then nothing can shut them out)",
-      barrier: true, // lateDoors whose objects show at position 1
       header: `The lower garden: the encounter of phase_lowergarden. The harpies and snipers, then the wave prefabs in the order of their names, the last wave_boss. Order, grouping and limits are stand-ins.`,
       extraDecls: classes(...LOWER_WAVES.flat()),
       body(e) {

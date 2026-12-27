@@ -916,6 +916,9 @@ export const AT_REST = {
   "act_moon_m1_launchtubes/bundle_43f9e8c0": "o_gate_exit_ketch o_gate_exit o_gate_blocker o_gate_lock01 o_gate_lock02 o_gate_lock03",
   "act_moon_m3_lowercitadel/enc_strength_m3": "o_gate_rush o_gate_intro o_gate_selection o_gate_selection_b",
   "act_moon_m5_strength/enc_strength_m5": "o_gate_rush o_gate_intro o_gate_selection o_gate_selection_b",
+  // The recording raises this one (1) at the gate's objective and takes it down again (0) later, at a step nobody knows: raised, it
+  // shut the party in (tester's clip, 56578, 27 December 2026).
+  "mars_portal_3/enc_lowergarden_portal3": "o_lowergarden_door",
   "mars_portal_3/enc_uppergarden_portal3": "o_door_x1 o_door_x2 o_door_y1 o_door_y2",
 };
 

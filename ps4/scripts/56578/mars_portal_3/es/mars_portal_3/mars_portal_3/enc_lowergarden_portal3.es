@@ -502,13 +502,9 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the Vex barrier stands until the Vex are down. In a tester's clip (56578, 27 December 2026) nothing stood there at position 0, and the barrier came up as position 1 was sent; so it is made at 1, and taken away to let the party through (taken away and not moved, ours: then nothing can shut them out)
-def shut_doors():
-    o_lowergarden_door.snap_device_position(1)
-    o_lowergarden_door.create()
-
+# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows
 def open_doors():
-    o_lowergarden_door.delete_object()
+    o_lowergarden_door.create()
 
 def wave(squads):
     for sq in squads:
