@@ -66,7 +66,9 @@ describe("the orders of the Devils' Lair squads", () => {
   }
 });
 
-describe("Sepiks Prime's death (replay)", { skip }, () => {
+const noReplay = bundlesPathFor("cosmo_portal_1", process.env) ? false : "no content export (set D1_BUNDLES_DIR)";
+if (noReplay) console.log(`# Sepiks Prime's death skipped: ${noReplay}`);
+describe("Sepiks Prime's death (replay)", { skip: noReplay }, () => {
   it("takes those who joined the fight with him", async () => {
     const W = "cosmo_portal_1";
     const bs = await loadBullshcript();
