@@ -838,7 +838,10 @@ script sc_boss():
     place_group([sq_bossbattle_boss01])
     sleep(6.75)
     sq_bossbattle_boss01__wizard01.execute(cs_entrance_wizard01())
-    wait_fall(sq_bossbattle_boss01__wizard01)
+    # she leaves at half health (ours, as in act_cosmo_m6_rasputin; that she flees is a tester's account of the original); killed first, the fight goes on the same
+    sleep_until_timeout(sq_bossbattle_boss01__wizard01.is_alive(), 30)
+    sleep_until(not sq_bossbattle_boss01__wizard01.is_alive() or sq_bossbattle_boss01__wizard01.get_health_fraction() <= 0.5)
+    sq_bossbattle_boss01.remove()
     for n in range(1, 6):
         place_group(round_squads(n))
         place_group([round_boss_squad(n)])
