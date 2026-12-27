@@ -101,6 +101,7 @@ def thinned(sq, size, n):
 def begin_airfield():
     for sq in [cabal_playfight_squad, taken_playfight_squad, upper_phalanx_squad, elevator_psion_squad01, elevator_psion_squad02, elevator_psion_squad03, elevator_phalanx_squad01, elevator_phalanx_squad02, upper_bridge_psion_squad01, upper_bridge_phalanx_squad01, upper_bridge_phalanx_squad02, lower_bridge_phalanx_squad01, lower_bridge_phalanx_squad02, bridge_anchor_squad]:
         sq.set_objective(mission_darksnow_airfield_objective)
+    airfield_door_device.set_device_position(1)
     cabal_playfight_squad.set_task("cabal_playfight")
     cabal_playfight_squad.place()
     placed_cabal_playfight_squad = true
