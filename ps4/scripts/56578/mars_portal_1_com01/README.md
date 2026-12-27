@@ -102,7 +102,7 @@ of the door objective's own object (rows). The script offers it, then starts the
 follows the use; doors 3 and 4: the use follows the fight before it). That order, and what a use starts, are our reading.
 What shuts and opens the ways is **not known**: after doors 1, 2 and 4 the script removes only the console's object; the
 atrium's `o_dummy_door1` and `o_dummy_door2` rows are never created, and door 4 has no such row. For door 3 the script
-creates and deletes `o_dummy_door3`, which is read as that door from its name alone (ours). A tester's
+moves `o_dummy_door3` from 0 to 1, as recorded; deleting it left the shutter shut in the game. A tester's
 run saw a shutter closed in phase00 and the first door's volume never reached, so phase00 does not wait on it.
 Stand-ins (ours), so that no console is a dead end: a console counts as used after 180 s, and phase00's two arrival volumes
 are waited on 30 s each once the party is at the entrance. Fights and walks have no limit.
