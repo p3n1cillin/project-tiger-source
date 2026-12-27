@@ -197,6 +197,17 @@ describe("the recorded sequences writer on the content export", { skip }, () => 
     }
   });
 
+  it("replay: a line follows an objective whose row names no phase, and one the mission ends with done()", async () => {
+    for (const [name, phaseIndex, row] of [
+      ["mission_paradox", 5, "dialog_110_sequence"],
+      ["quest_bonzo_dlc01", 1, "seq_bonzo_dialog_kill_knight"],
+    ]) {
+      const { plays, completeAt } = await replay(name, { seconds: 400, phaseIndex });
+      assert.equal(plays(row).length, 1, `${name} ${row}`);
+      assert.ok(completeAt === undefined || plays(row)[0][3] <= completeAt + 1, `${name} ${row} at ${plays(row)[0][3]}, complete at ${completeAt}`);
+    }
+  });
+
   it("replay: after a wipe a line already said is not said again", async () => {
     // the wipe falls while the cues of the first phase are still coming: this line was said 6 s before it
     const { plays } = await replay("act_moon_m3_lowercitadel", { seconds: 200, wipeAt: 70 });

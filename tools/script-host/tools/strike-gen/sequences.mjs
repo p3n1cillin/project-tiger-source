@@ -148,12 +148,23 @@ export class Variant {
     if (kind === "objective_up" || kind === "objective_done") {
       const obj = row.replace(/\._(player_objective|meta_objective)$/, "");
       const [verb, mark] = kind === "objective_up" ? ["announce", "set_active"] : ["finish", "set_complete"];
-      for (const f of this.scripts.filter((x) => x.phase && obj.startsWith(`${x.phase}.`))) {
-        const ref = obj.slice(f.phase.length + 1);
+      const phases = this.scripts.filter((x) => x.phase);
+      let own = phases.filter((x) => obj.startsWith(`${x.phase}.`));
+      // a row with no phase in its name (goto_selection_objective): the one mission that shows or ends it
+      if (!own.length && !obj.includes(".")) own = phases.filter((x) => x.members.has(obj) && x.text.includes(`${obj}.${verb}()`));
+      if (own.length > 1) own = [];
+      for (const f of own) {
+        const ref = obj.startsWith(`${f.phase}.`) ? obj.slice(f.phase.length + 1) : obj;
         const cls = this.files.get(f.members.get(ref)?.type);
         if (!cls?.defs.get(verb)?.some((l) => l === `_player_objective.${mark}()`)) continue;
         if (!f.text.includes(`${ref}.${verb}()`)) continue;
         return { file: f, wait: [`${ref}.seq_is_${kind === "objective_up" ? "up" : "done"}()`], flag: { cls, mark, name: kind === "objective_up" ? "up" : "done" } };
+      }
+      // a plain player_objective the mission ends with its own done() (Fist of Crota): a mark right after that line
+      const plain = phases.filter((x) => obj.startsWith(`${x.phase}.`) && x.members.get(obj.slice(x.phase.length + 1))?.type === "player_objective" && x.text.includes(`\n    done(${obj.slice(x.phase.length + 1)})\n`));
+      if (kind === "objective_done" && plain.length === 1) {
+        const ref = obj.slice(plain[0].phase.length + 1);
+        return { file: plain[0], wait: [`seq_${ref}_done`], mark: { file: plain[0], line: `    done(${ref})`, name: `seq_${ref}_done` } };
       }
       return "no objective of ours puts that row up";
     }
@@ -275,6 +286,10 @@ export class Variant {
     (cues.get(key) ?? cues.set(key, { head, calls: [] }).get(key)).calls.push(...calls);
   }
 
+  mark({ file, line, name }) {
+    (file.marks ??= new Map()).set(name, line);
+  }
+
   flag({ cls, mark, name }) {
     (cls.flags ??= new Map()).set(name, mark);
   }
@@ -295,6 +310,10 @@ export class Variant {
         all.splice(at, 0, `${line}${TAG}`);
       }
       const block = [];
+      for (const [name, line] of f.marks ?? []) {
+        all.splice(all.indexOf(line) + 1, 0, `    ${name} = true${TAG}`);
+        all.splice(all.findIndex((l) => /^(def|script)\b/.test(l)), 0, `bool ${name} = false${TAG}`);
+      }
       for (const [name, mark] of f.flags ?? []) {
         const verb = mark === "set_active" ? "announce" : "finish";
         let at = all.findIndex((l) => l.startsWith(`def ${verb}():`));
@@ -364,6 +383,7 @@ export function plan(variants, list, meta) {
       const { at, seq } = found;
       variant.declare(seq.edits);
       if (at.flag) variant.flag(at.flag);
+      if (at.mark) variant.mark(at.mark);
       const delay = Math.max(0, Number(line.delay) || 0);
       const head = [...at.wait, ...(delay >= 0.3 ? [`sleep(${Math.round(delay * 10) / 10})`] : [])];
       const part = line.op === "start" ? partAtStart.get(key) : undefined;
