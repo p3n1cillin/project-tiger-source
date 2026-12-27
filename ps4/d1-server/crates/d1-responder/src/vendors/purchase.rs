@@ -43,7 +43,7 @@ const MISSION: u8 = 0x0f;
 
 /// The level `sale` asks for, when a character of `level` is short of it. A level the item itself needs is about
 /// wearing it, not about buying it: the client shows it at the top of the item's card and still offers "Acquire"
-/// (56578, the Gunsmith's level 22 rifle, 27 December 2026), and a sale's own level by the price (the Shipwright's
+/// (56578, the Gunsmith's level 22 rifle, 27 December 2026; the item's own level or the one it is sold at), and a sale's own level by the price (the Shipwright's
 /// "Level 15"). Nothing already earned is held back by a level:
 /// - a price in a mission item (the first special and heavy weapons open their slots this way) or in
 ///   a bounty-slot item (exotic bounties);
@@ -58,9 +58,10 @@ pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, lev
         || (!pays(&|_| true)
             && ((sold.bucket == store::TEMPORARY && !sold.instanced)
                 || t.categories.get(&(vendor, r.category)).is_some_and(|c| c.hide && c.title == "Rewards")));
-    // (a free one stays held to its level: nothing is paid for it)
-    let to_wear = || crate::content::item_hash(sold.item).and_then(|h| crate::rewards::tables::tables().items.get(&h)).map_or(0, |d| d.required_level);
-    (r.required_level > level && !claim && !(pays(&|_| true) && r.required_level <= to_wear())).then_some(r.required_level)
+    // (a free one stays held to its level: nothing is paid for it; and a foundry's order is no gear yet)
+    let order = t.categories.get(&(vendor, r.category)).is_some_and(|c| c.title == "Foundry Orders");
+    let to_wear = || crate::content::item_hash(sold.item).and_then(|h| crate::rewards::tables::tables().items.get(&h)).map_or(0, |d| d.required_level).max(u32::try_from(sold.item_level).unwrap_or(0));
+    (r.required_level > level && !claim && !(pays(&|_| true) && !order && r.required_level <= to_wear())).then_some(r.required_level)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -502,7 +503,7 @@ mod tests {
         assert!(!matches!(buy(&mut s, &m, CHR, 5, xur_sale, at(SATURDAY), BuyOptions::default()), Err(e) if e.status == Status::NoProgression));
         // A sale with a level of its own does.
         let t = crate::tables::tables();
-        let (&(v, k), _) = m.sales.iter().find(|(k, x)| x.bucket == 0x13 && t.rules.get(k).is_some_and(|r| r.required_level == 20) && x.costs.iter().any(|c| c.1 > 0)).unwrap();
+        let (v, k) = *t.rules.iter().filter(|(k, r)| r.required_level == 30 && m.sales.contains_key(k) && t.categories.get(&(k.0, r.category)).is_some_and(|c| c.title == "Foundry Orders")).map(|(k, _)| k).min().unwrap();
         assert_eq!(buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err().status, Status::NoProgression);
     }
 
@@ -536,15 +537,19 @@ mod tests {
             assert_eq!(short_of_level(t, 38, k, &m.sales[&(38, k)], 1), None);
         }
         assert_eq!(short_of_level(t, 25, 255, &m.sales[&(25, 255)], 39), Some(40));
-        assert!(refused > 2000 && claims > 1900, "{refused} refused, {claims} claims");
+        assert!(refused > 1000 && claims > 2500, "{refused} refused, {claims} claims");
         // What is paid for can be had above the level it takes to wear it; a sale's own level holds, and so does a free one's.
         let of = |bucket: u8, level: u32| m.sales.iter().find(|(k, x)| x.bucket == bucket && t.rules.get(k).is_some_and(|r| r.required_level == level) && x.costs.iter().any(|c| c.1 > 0 && c.2 != MISSION && c.2 != crate::store::BOUNTIES)).unwrap();
         for bucket in [0x02, 0x03, 0x07] {
             let (k, x) = of(bucket, 20); // a primary, a special weapon, a helmet
             assert_eq!(short_of_level(t, k.0, k.1, x, 5), None, "{k:?}");
         }
-        let (k, x) = of(0x13, 20);
-        assert_eq!(short_of_level(t, k.0, k.1, x, 5), Some(20), "{k:?}: nothing to wear needs it");
+        // The Gunsmith sells at a level of its own, above the item's.
+        let (k, x) = m.sales.iter().find(|(k, x)| k.0 == 16 && x.item_level > 20 && t.rules.get(k).is_some_and(|r| r.required_level > 20) && !x.costs.is_empty()).unwrap();
+        assert_eq!(short_of_level(t, k.0, k.1, x, 5), None, "{k:?}");
+        for (k, r) in t.rules.iter().filter(|(k, r)| m.sales.contains_key(k) && r.required_level == 30 && t.categories.get(&(k.0, r.category)).is_some_and(|c| c.title == "Foundry Orders")) {
+            assert_eq!(short_of_level(t, k.0, k.1, &m.sales[k], 29), Some(r.required_level), "{k:?}: orders open at level 30");
+        }
         // The buy path refuses by it.
         let mut s = rich();
         s.characters[0].level = 1;
