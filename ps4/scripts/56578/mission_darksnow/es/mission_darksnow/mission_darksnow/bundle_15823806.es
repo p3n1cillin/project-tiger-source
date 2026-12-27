@@ -98,13 +98,10 @@ def thinned(sq, size, n):
 
 # The airfield as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; its Taken effect, blights, schism objects and carrier
 # panels are not written). The elevator squads come at the elevator blight's trigger 4.6 s in (ours: the carrier panel's own trigger is a prefab row).
-# The last door, before the ship: from 1 to 0 opens it, as the reveal's (seen in a hosted run, 27 December 2026). The spot that ends
-# the way to the airfield lies behind it, so it moves as the party comes in, not at the exfil.
-def shut_door():
-    airfield_door_device.set_device_position(1)
-
+# The last door, before the ship: 1 is open. A tester saw it open and shut again as it was ordered to 1 and then to 0 (hosted run,
+# 27 December 2026). The original's 0 comes once the party is through; it is not written, so nobody is shut out.
 def open_door():
-    airfield_door_device.set_device_position(0)
+    airfield_door_device.set_device_position(1)
 
 def begin_airfield():
     for sq in [cabal_playfight_squad, taken_playfight_squad, upper_phalanx_squad, elevator_psion_squad01, elevator_psion_squad02, elevator_psion_squad03, elevator_phalanx_squad01, elevator_phalanx_squad02, upper_bridge_psion_squad01, upper_bridge_phalanx_squad01, upper_bridge_phalanx_squad02, lower_bridge_phalanx_squad01, lower_bridge_phalanx_squad02, bridge_anchor_squad]:
@@ -120,7 +117,6 @@ def exfil():
     taken_playfight_squad.set_task("taken_playfight")
     taken_playfight_squad.place()
     placed_taken_playfight_squad = true
-    airfield_door_device.set_device_position(0)
     lane_upper.wake()
     lane_bridge.wake()
     lane_exfil.wake()

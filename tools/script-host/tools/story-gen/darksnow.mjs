@@ -95,15 +95,11 @@ ${KILL}.finish()`,
       comment: `the way to the airfield. One objective, ${AIR} (a volume with its own trigger; one run of the live capture shows it active in slice 8 and then in slice 0): that it is done when the party is in the volume is inferred from the row names. The hall squads that run shows change last in the base bundle (hall_phalanx_squad01 to 03, hall_anchor_squad01 and 02, hall_anchor_phalanx_squad01) are placed as the objective starts (ours). The phase's return-to-orbit override is not written.`,
       objectives: [AIR],
       encs: [BASE, AIRFIELD],
-      body: `${AIRFIELD}.shut_door()
+      body: `${AIRFIELD}.open_door()
 sleep(0.4)
 ${BASE}.open_hall()
 sleep(11.6)  # 0.9 s, then 8.7 s of dialogue, then 2 s: the 56578 reference notes
 ${AIR}.announce()
-# the door before the ship opens as the party comes into its area (ours: the spot below lies behind it)
-sleep_until(${AIRFIELD}.entered())
-sleep(2)  # open value: ours
-${AIRFIELD}.open_door()
 sleep_until(${AIR}.reached())
 sleep(3)
 ${AIR}.finish()`,
@@ -192,15 +188,15 @@ ${lane(e, "lane_buzzby", [["trig", "buzzby_trigger"], 1.5, ["prop", "buzzby_obje
 def begin_base():
     for sq in ${e.list([...psions, "taken_knight_squad", ...hall])}:
         sq.set_objective(mission_darksnow_base_objective)
-    # the original makes this door at 1 and moves it to 0 at the reveal; ordered to 0 alone it stood shut (hosted runs, 27 December 2026)
+    # 1 is open: the original has it so until the reveal; without an order it stands shut (hosted runs, 27 December 2026)
     ${beats(e, [["prop", "taken_door_device", 1], ["member", "taken_portal_squad01__centurion"]])}
 
-# the reveal: the door opens, 10 s later the psion squads and the knight come, and the psions fall back in turn
+# the reveal: the original shuts the door behind the party (not written, so nobody is shut out), 10 s later the psion squads and the knight come, and the psions fall back in turn
 def begin_reveal():
     ${beats(e, [["wake", "lane_reveal"]])}
 
 ${lane(e, "lane_reveal", [
-  ["prop", "taken_door_device", 0], 10, ["place", ...T("psions", ...psions), ["taken_knight_squad", "0xBE3D4ABB"]], ["flag", "knight_here"], 3,
+  10, ["place", ...T("psions", ...psions), ["taken_knight_squad", "0xBE3D4ABB"]], ["flag", "knight_here"], 3,
   ["tasks", ["init_psion_squad02", "psions_upper_back"]], 1, ["tasks", ["init_psion_squad04", "psions_upper_back"]], 3, ["tasks", ["init_psion_squad01", "psions_upper_back"]],
 ])}
 
@@ -248,13 +244,10 @@ ${lane(e, "lane_hall_a", [
 
 # The airfield as lanes of beats (see beats.mjs; the 56578 reference notes' tasks, triggers and gaps; its Taken effect, blights, schism objects and carrier
 # panels are not written). The elevator squads come at the elevator blight's trigger 4.6 s in (ours: the carrier panel's own trigger is a prefab row).
-# The last door, before the ship: from 1 to 0 opens it, as the reveal's (seen in a hosted run, 27 December 2026). The spot that ends
-# the way to the airfield lies behind it, so it moves as the party comes in, not at the exfil.
-def shut_door():
-    airfield_door_device.set_device_position(1)
-
+# The last door, before the ship: 1 is open. A tester saw it open and shut again as it was ordered to 1 and then to 0 (hosted run,
+# 27 December 2026). The original's 0 comes once the party is through; it is not written, so nobody is shut out.
 def open_door():
-    airfield_door_device.set_device_position(0)
+    airfield_door_device.set_device_position(1)
 
 def begin_airfield():
     for sq in ${e.list(ALL)}:
@@ -265,7 +258,7 @@ def harvester_crash():
     pass
 
 def exfil():
-    ${beats(e, [["place", ["taken_playfight_squad", "taken_playfight"]], ["prop", "airfield_door_device", 0], ...["lane_upper", "lane_bridge", "lane_exfil", "lane_elevator"].map((n) => ["wake", n])])}
+    ${beats(e, [["place", ["taken_playfight_squad", "taken_playfight"]], ...["lane_upper", "lane_bridge", "lane_exfil", "lane_elevator"].map((n) => ["wake", n])])}
 
 ${lane(e, "lane_upper", [["trig", "upper_blight_trigger"], 5, ["place", ["upper_phalanx_squad", "upper_phalanx"]]])}
 
