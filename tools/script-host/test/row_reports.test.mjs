@@ -282,9 +282,10 @@ it("splits a squad's bodies over its cells as the content has them", () => {
   assert.deepEqual(overCells([0, 0], 2), [2, 0]);
   const squad = (state) => ({ kind: "squad", item: rowOf(1, 5), state });
   assert.deepEqual(splitSquad(squad({ wave: 0, bodies: 3 }), [1, 2]).state, { wave: 0, bodies: 3, roster: [1, 2] });
-  for (const [other, cells] of [[{ bodies: 3, roster: [3, 0] }, [1, 2]], [{ bodies: 0 }, [1, 2]], [{ wave: 0 }, [1, 2]], [{ bodies: 3 }]]) {
+  assert.deepEqual(splitSquad(squad({ bodies: 0, killed: 1 }), [1, 2]).state, { bodies: 0, killed: 1, roster: [0, 0] }, "nobody, of every kind");
+  for (const [other, cells] of [[{ bodies: 3, roster: [3, 0] }, [1, 2]], [{ wave: 0 }, [1, 2]], [{ bodies: null }, [1, 2]], [{ bodies: 3 }]]) {
     const change = squad(other);
-    assert.equal(splitSquad(change, cells), change, "the script's own counts, nobody, no order yet, one cell");
+    assert.equal(splitSquad(change, cells), change, "the script's own counts, no order yet, one cell");
   }
 });
 

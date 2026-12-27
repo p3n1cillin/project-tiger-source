@@ -130,10 +130,11 @@ export function overCells(cells, bodies) {
 }
 
 // A squad's change as it goes out, in every activity (D1_AH_SCRIPTS_SQUAD_CELLS). cells: the bodies each cell has in the
-// content, for a squad with more than one.
+// content, for a squad with more than one. Nobody is said for every cell as well: the client copies only the cells it is sent
+// (56578 0x103792) and keeps what the others were asked for, so a killed squad came back with one of each other kind.
 export function splitSquad(change, cells) {
   const { bodies, roster } = change.state ?? {};
-  return cells && bodies > 0 && roster === undefined ? { ...change, state: { ...change.state, roster: overCells(cells, bodies) } } : change;
+  return cells && bodies >= 0 && bodies !== null && roster === undefined ? { ...change, state: { ...change.state, roster: overCells(cells, bodies) } } : change;
 }
 
 // Whether any of the settings that D1_AH_SCRIPTS_ROWS_ACTIVITIES keeps to its activities is on in this one.
