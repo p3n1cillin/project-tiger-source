@@ -170,10 +170,10 @@ const indices = (rows, bundle, name) => {
 };
 
 // Areas whose make_area() the root calls as the mission starts, when the area isn't loaded: that call makes nothing, the rows stay
-// `present: false` and the way stays free. The Wakening's Strength: with its four gates made by the area's own thread (26 and 27 December)
-// the way on was shut in two of three runs; unmade, as until then, every one of six runs got through. That the original has them made, at
-// 1, is recorded; why ours then shut the way is open.
-const BY_ROOT = new Set(["act_moon_m7_selection enc_strength_m7"]);
+// `present: false` and the way stays free. Made by the areas' own threads (from 26 December) they shut the way on; the runs of Our
+// servers that got past the spot, before and since: The Wakening's Strength 7 of 8 and 2 of 4, The Buried City's atrium 6 of 7 and
+// 0 of 3. That the original has them made, at 1, is recorded; why ours then shut the way is open.
+const BY_ROOT = new Set(["act_moon_m7_selection enc_strength_m7", "act_mars_m03_penthouse enc_atrium_m03"]);
 
 // AT_AREA and AREA_OBJECTS: a bundle's make_area(), run by the bundle's own startup thread (the activity bundle's: by the root's)
 function applyArea(top, variant, sites, rows, files, missions) {
