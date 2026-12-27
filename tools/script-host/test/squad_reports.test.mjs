@@ -62,6 +62,38 @@ async function start(options = {}) {
 }
 
 describe("client squad reports per placement", { skip }, () => {
+  // Chamber of Night, hosted, 27 December 2026: the ogre's count read 0 for 12 s while it fought.
+  it("a count of 0 waits for the squad's own state, and for no more than 60 s", async (t) => {
+    process.env.D1_AH_SCRIPTS_SQUAD_COUNTS = "1";
+    t.after(() => { delete process.env.D1_AH_SCRIPTS_SQUAD_COUNTS; });
+    const { advance, bundle, call, report, s, typeIndex } = await start();
+    const state = (value) => s.handle({ bundle, state: value, type: "squad_state", type_index: typeIndex });
+    const seconds = (n) => { for (let i = 0; i < n * s.tickHz; i++) s.handle({ now: s.ticks + 1, type: "tick" }); };
+    report(1);
+    report(0); // in one message with the state, before it
+    state(2);
+    seconds(5);
+    assert.equal(call("alive_count"), 1, "it fights on");
+    state(3);
+    seconds(7);
+    assert.equal(call("alive_count"), 1);
+    state(1);
+    assert.equal(call("alive_count"), 0, "finished: at once");
+    report(2);
+    state(2);
+    report(0);
+    seconds(3);
+    report(1); // one of two fell: the 0 between was none
+    seconds(70);
+    assert.equal(call("alive_count"), 1);
+    report(0);
+    seconds(55);
+    assert.equal(call("alive_count"), 1);
+    seconds(10);
+    assert.equal(call("alive_count"), 0, "a state that never comes holds nothing for ever");
+    advance();
+  });
+
   it("drops an inferred zero when the squad state returns to standing", async () => {
     const { bundle, call, flags, report, s, typeIndex } = await start();
     const state = (value) => s.handle({ bundle, state: value, type: "squad_state", type_index: typeIndex });

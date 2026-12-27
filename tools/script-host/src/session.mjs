@@ -66,6 +66,8 @@ const memberStates = () => process.env.D1_AH_SCRIPTS_MEMBER_STATES === "1";
 const progressCounters = () => process.env.D1_AH_SCRIPTS_PROGRESS === "1";
 // D1_AH_SCRIPTS_NAMED_SQUADS: squads and their named members as named_members.mjs says (content names needed).
 const namedSquads = () => process.env.D1_AH_SCRIPTS_NAMED_SQUADS === "1";
+// s: the longest a client's count of 0 waits for the squad's own state to say that it is finished (passZeros)
+const ZERO_WAIT = 60;
 // D1_AH_SCRIPTS_SQUAD_COUNTS: squad counts follow the client's own reports (named members' counts as
 // named_members.mjs says; a squad with no count this placement that the client reports up, then state 1, is at 0).
 const squadCounts = () => process.env.D1_AH_SCRIPTS_SQUAD_COUNTS === "1";
@@ -251,6 +253,8 @@ export class ActivitySession {
     // Squads the client never gave a live count but whose record state it reported (squad_state): key -> "up" after a state 2 or 3,
     // "down" after a later state 1. Only for squads with no squad_alive at all; a squad with counts is decided by its counts.
     this.stateOnly = new Map();
+    this.squadStates = new Map(); // squad -> its last state from the client
+    this.zeros = new Map(); // squad -> a count of 0 that waits for that state (passZeros)
     // D1_AH_SCRIPTS_SQUAD_COUNTS: per squad, since its latest placedAt: did the client report it up (state 2 or 3), and
     // did it send a count. Key -> {placedAt, up, counted}.
     this.sincePlaced = new Map();
@@ -285,6 +289,7 @@ export class ActivitySession {
           const key = this.api.itemKey(change.item.bundle, change.item.typeIndex);
           if (this.sincePlaced.get(key)?.placedAt !== change.state.placedAt) {
             this.sincePlaced.set(key, { placedAt: change.state.placedAt, up: false, down: false, counted: false });
+            this.zeros.delete(key); // it was about those before
             this.namedMembers?.placed(change.item);
           }
         }
@@ -328,6 +333,8 @@ export class ActivitySession {
             this.squadUp.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.memberDown.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.lastCounts.delete(this.api.itemKey(row.bundle, row.typeIndex));
+            this.squadStates.delete(this.api.itemKey(row.bundle, row.typeIndex));
+            this.zeros.delete(this.api.itemKey(row.bundle, row.typeIndex));
             this.stateOnly.delete(this.api.itemKey(row.bundle, row.typeIndex));
           }
         }
@@ -673,6 +680,23 @@ export class ActivitySession {
     for (const said of this.members.values()) if (said.diedAt !== undefined && this.runtime.now - said.diedAt < 2 && !this.bundleActive(said.bundle)) said.diedAt = undefined;
   }
 
+  countedAlive(row, count) {
+    this.arena?.squadAlive(row, count);
+    this.squadAlive(row, count);
+  }
+
+  // The counts of 0 that may go to the scripts now (of one squad: its state just said so). The client's count reads 0 while members still
+  // stand: as they spawn, and as one of several dies. In 40 logs of Our servers (December 2026) it came back above 0 some 4,800 times, 2,800
+  // of them after more than 3 s, and the ogre of Chamber of Night read 0 for 12 s before it fell. The squad's own state is 2 or 3 as long as
+  // it fights and 1 when it is finished: so a 0 waits for that, but no longer than ZERO_WAIT (about 60 squads of 14,000 never got there).
+  passZeros(only) {
+    for (const [key, { row, at }] of this.zeros) {
+      if (only !== undefined ? key !== only : (this.squadStates.get(key) === 2 || this.squadStates.get(key) === 3) && this.runtime.now - at < ZERO_WAIT) continue;
+      this.zeros.delete(key);
+      this.countedAlive(row, 0);
+    }
+  }
+
   // Runs one host message; returns the messages it produced, in order.
   // The client's count for a squad (squad_alive), or one taken from its own reports (D1_AH_SCRIPTS_SQUAD_COUNTS).
   squadAlive(row, rawCount) {
@@ -722,6 +746,7 @@ export class ActivitySession {
         if (msg.now !== undefined) {
           this.now = Number(msg.now);
         }
+        this.passZeros();
         r.tick();
         this.rowReports?.lateTimers();
         this.consoles?.tick(this.endedSent || r.activityEnded);
@@ -793,10 +818,14 @@ export class ActivitySession {
       case "incident":
         this.incident(msg);
         break;
-      case "squad_alive":
-        this.arena?.squadAlive(item(msg), Number(msg.count));
-        this.squadAlive(item(msg), Number(msg.count));
+      case "squad_alive": {
+        const row = item(msg);
+        const key = this.api.itemKey(row.bundle, row.typeIndex);
+        this.zeros.delete(key);
+        if (Number(msg.count) === 0 && squadCounts() && this.lastCounts.get(key) > 0) this.zeros.set(key, { row, at: this.runtime.now });
+        else this.countedAlive(row, Number(msg.count));
         break;
+      }
       case "squad_state": {
         // A squad's record state (host: script_bridge.rs SquadState). In one tester run on Our servers (15 Dec) eight squads that
         // also reported counts showed state 1 only at or just after their last count fell to 0, never while a member stood, and a
@@ -806,6 +835,8 @@ export class ActivitySession {
         const row = item(msg);
         const key = this.api.itemKey(row.bundle, row.typeIndex);
         const state = Number(msg.state);
+        this.squadStates.set(key, state);
+        if (state !== 2 && state !== 3) this.passZeros(key);
         this.rowReports?.take(msg, row);
         // D1_AH_SCRIPTS_SQUAD_COUNTS: a squad placed again (Devil's Lair's second rushers, sq_objective_fallen02e) went
         // state 2, 3, then 1 with no count at all for that placement, and the refinery waited on it at "2 of 3". The
@@ -1009,6 +1040,8 @@ export class ActivitySession {
         this.lastCounts.clear();
         this.squadPlaced.clear();
         this.stateOnly.clear();
+        this.squadStates.clear();
+        this.zeros.clear();
         this.reportFlow.on = false;
         this.entered.clear();
         this.areas.clear(); // everyone respawns behind; an area counts again when the host next reports it
