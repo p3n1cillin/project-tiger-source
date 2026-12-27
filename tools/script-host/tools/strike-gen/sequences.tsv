@@ -509,7 +509,7 @@ act_moon_m1_launchtubes	d66ce681	seq_d_o2_s08	start	objective_up	phase_3_launcht
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s08	stop	objective_done	phase_3_launchtubes.pf_objective_button_false._player_objective	0.0	1	ends by itself
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s09	start	report	o_gate_intro	0.0	1	a report our scripts do not wait for
 act_moon_m1_launchtubes	d66ce681	seq_d_o2_s093	start	report	o_gate_lock01	0.0	1	a report our scripts do not wait for
-act_moon_m1_launchtubes	d66ce681	seq_d_o2_s11	start	lifetime6	lifetime	3.3	1	nothing recorded within 3 s before it
+act_moon_m1_launchtubes	d66ce681	seq_d_o2_s11	start	lifetime6	lifetime	3.3	1	-
 act_moon_m1_launchtubes	d66ce681	seq_music_accelerator	mask:1	with_start	seq_music_accelerator	0.0	1	its start is not written
 act_moon_m1_launchtubes	d66ce681	seq_music_accelerator	mask:15	fallen	sq_drop_initial	13.1	1	nothing recorded within 3 s before it
 act_moon_m1_launchtubes	d66ce681	seq_music_accelerator	mask:3	objective_done	phase_1_accelerator.pf_objective_button_a._player_objective	0.0	1	nothing here starts the piece
@@ -828,7 +828,7 @@ act_venus_m06_ketch	9ed3bc2b	md_vn06_010_50	stop	objective_done	phase_ketch_infi
 act_venus_m06_ketch	9ed3bc2b	md_vn06_020_20	start	objective_up	phase_ketch_infiltrate.pf_goto_dock._player_objective	0.0	2	-
 act_venus_m06_ketch	9ed3bc2b	md_vn06_020_20	stop	order	phase_ketch_kill_captain.o_door	3.7	2	-
 act_venus_m06_ketch	9ed3bc2b	md_vn06_020_40	start	after	md_vn06_020_20	0.0	2	-
-act_venus_m06_ketch	9ed3bc2b	md_vn06_020_60	start	after	venus_m06_music_cue2	0.0	2	follows a piece nothing here plays
+act_venus_m06_ketch	9ed3bc2b	md_vn06_020_60	start	after	venus_m06_music_cue2	0.0	2	-
 act_venus_m06_ketch	9ed3bc2b	venus_m06_intro_music	start	start	lifetime	0.0	2	-
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_ascent	start	after	venus_m06_music_cue2	0.0	2	loops, and no stop of it that is sure to come can be ordered
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue1	mask:1	with_start	venus_m06_music_cue1	0.0	2	its start is not written
@@ -838,11 +838,11 @@ act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue1	mask:31	fallen	sq_bay01	1.0	2	
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue1	mask:7	order	phase_ketch_infiltrate.o_door	15.9	2	nothing recorded within 3 s before it
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue1	start	objective_up	phase_ketch_infiltrate.pf_goto_dock._player_objective	0.0	2	loops, and no stop of it that is sure to come can be ordered
 act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue1	stop	report	phase_ketch_infiltrate.o_door	0.0	2	plays for different reasons (a pool)
-act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:15	objective_done	phase_ketch_kill_captain.pf_kill_captain._player_objective	0.0	2	nothing here starts the piece
-act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:3	with_start	venus_m06_music_cue2	0.0	2	its start is not written
-act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:7	objective_done	phase_ketch_goto_throne.pf_goto_throne._player_objective	0.0	2	nothing here starts the piece
-act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	start	objective_done	phase_ketch_infiltrate.pf_infiltrate_ketch._player_objective	0.0	2	loops, and no stop of it that is sure to come can be ordered
-act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	stop	lifetime6	lifetime	0.0	2	cued by a later state of the activity (results): no question on our host
+act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:15	objective_done	phase_ketch_kill_captain.pf_kill_captain._player_objective	0.0	2	-
+act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:3	with_start	venus_m06_music_cue2	0.0	2	-
+act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	mask:7	objective_done	phase_ketch_goto_throne.pf_goto_throne._player_objective	0.0	2	-
+act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	start	objective_done	phase_ketch_infiltrate.pf_infiltrate_ketch._player_objective	0.0	2	-
+act_venus_m06_ketch	9ed3bc2b	venus_m06_music_cue2	stop	lifetime6	lifetime	0.0	2	-
 act_venus_m07_northern_tides	3854b365	md_vn07_010_10	start	objective_up	phase_complex_scan_node.pf_vex_node01._player_objective	1.3	1	-
 act_venus_m07_northern_tides	3854b365	md_vn07_010_25	start	objective_done	phase_complex_scan_node.pf_vex_node01._player_objective	0.0	1	our scripts name it: left to them
 act_venus_m07_northern_tides	3854b365	md_vn07_010_25	stop	report	pf_vex_node01._object	1.3	1	our scripts name it: left to them
@@ -895,7 +895,7 @@ arena_champion	abbe0f45	music_cue	mask:8192	report	hive_door	1.9	2	our scripts n
 arena_champion	abbe0f45	music_cue	mask:8388608	objective_done	phase_prison_treasure_room.treasure_room._player_objective	0.0	4	plays for different reasons (a pool)
 arena_champion	abbe0f45	music_cue	start	order	phase_prison_intro.intro._cinematic	0.0	4	our scripts name it: left to them
 arena_champion	abbe0f45	music_cue	stop	objective_done	phase_prison_main.round_2_objective._player_objective	0.0	2	our scripts name it: left to them
-arena_champion	abbe0f45	music_outro	start	lifetime6	lifetime	0.0	4	-
+arena_champion	abbe0f45	music_outro	start	lifetime6	lifetime	0.0	4	would play over music_cue, whose change at the treasure room is not written
 arena_champion	abbe0f45	seq_airlock	start	objective_up	phase_prison_main.airlock_objective._player_objective	0.0	4	our scripts name it: left to them
 arena_champion	abbe0f45	seq_airlock	stop	objective_done	phase_prison_main.round_2_objective._player_objective	0.0	2	ends by itself
 arena_champion	abbe0f45	seq_cabal	start	after	seq_round_3	0.2	3	not every recording with the cue has it
