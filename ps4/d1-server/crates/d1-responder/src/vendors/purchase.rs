@@ -15,8 +15,9 @@
 //! Checks, in order, each refusing with the game's own `VendorItemStatus`:
 //! 1. the sale exists, and the vendor is not a package or preview (`inhibitBuying`): NotAvailable;
 //! 2. the vendor offers it now ([`super::rotation`]; Xûr off his weekend): OutsidePurchaseWindow;
-//! 3. the sale's `requiredLevel` (manifest) against the character's level: NoProgression. Not for a
-//!    sale that collects something already earned ([`short_of_level`], which 904 shares);
+//! 3. the sale's `requiredLevel` (manifest) against the character's level: NoProgression. Not where it is
+//!    only the level to wear the item, nor for a sale that collects something already earned
+//!    ([`short_of_level`], which 904 shares);
 //! 4. a priced "Collect" sale with no reward to grant (Reforge Weapons is not served): NotAvailable;
 //! 5. one at a time: a bounty already held (UniquenessViolation), a cosmetic already owned
 //!    (AlreadyOwned; Eva's emblem said "Can only hold one at a time", run sense69);
@@ -40,8 +41,10 @@ const HOLD_ONE: &[u8] = &[0x0c, 0x0d, 0x19, 0x1b, 0x1c, 0x1e];
 /// The bucket of mission items (`BUCKET_MISSION`).
 const MISSION: u8 = 0x0f;
 
-/// The level `sale` asks for, when a character of `level` is short of it. Nothing already earned is
-/// held back by a level:
+/// The level `sale` asks for, when a character of `level` is short of it. A level the item itself needs is about
+/// wearing it, not about buying it: the client shows it at the top of the item's card and still offers "Acquire"
+/// (56578, the Gunsmith's level 22 rifle, 27 December 2026), and a sale's own level by the price (the Shipwright's
+/// "Level 15"). Nothing already earned is held back by a level:
 /// - a price in a mission item (the first special and heavy weapons open their slots this way) or in
 ///   a bounty-slot item (exotic bounties);
 /// - an Armsday delivery (orders open at level 30, deliveries say 40);
@@ -55,7 +58,9 @@ pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, lev
         || (!pays(&|_| true)
             && ((sold.bucket == store::TEMPORARY && !sold.instanced)
                 || t.categories.get(&(vendor, r.category)).is_some_and(|c| c.hide && c.title == "Rewards")));
-    (r.required_level > level && !claim).then_some(r.required_level)
+    // (a free one stays held to its level: nothing is paid for it)
+    let to_wear = || crate::content::item_hash(sold.item).and_then(|h| crate::rewards::tables::tables().items.get(&h)).map_or(0, |d| d.required_level);
+    (r.required_level > level && !claim && !(pays(&|_| true) && r.required_level <= to_wear())).then_some(r.required_level)
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -493,7 +498,12 @@ mod tests {
         s.characters[0].level = 5;
         let xur_sale = *rotation::offered(crate::tables::tables(), 5, SATURDAY / 60).iter()
             .find(|k| crate::tables::tables().rules[&(5, **k)].required_level > 5).unwrap();
-        assert_eq!(buy(&mut s, &m, CHR, 5, xur_sale, at(SATURDAY), BuyOptions::default()).unwrap_err().status, Status::NoProgression);
+        // Xûr's gear asks for the level it takes to wear it: that doesn't keep anybody from buying it.
+        assert!(!matches!(buy(&mut s, &m, CHR, 5, xur_sale, at(SATURDAY), BuyOptions::default()), Err(e) if e.status == Status::NoProgression));
+        // A sale with a level of its own does.
+        let t = crate::tables::tables();
+        let (&(v, k), _) = m.sales.iter().find(|(k, x)| x.bucket == 0x13 && t.rules.get(k).is_some_and(|r| r.required_level == 20) && x.costs.iter().any(|c| c.1 > 0)).unwrap();
+        assert_eq!(buy(&mut s, &m, CHR, v, k, at(WEDNESDAY), ANY_STOCK).unwrap_err().status, Status::NoProgression);
     }
 
     /// Every sale with a required level: level 40 is never short of it, a level 1 is refused all but
@@ -526,7 +536,15 @@ mod tests {
             assert_eq!(short_of_level(t, 38, k, &m.sales[&(38, k)], 1), None);
         }
         assert_eq!(short_of_level(t, 25, 255, &m.sales[&(25, 255)], 39), Some(40));
-        assert!(refused > 3000 && claims > 200, "{refused} refused, {claims} claims");
+        assert!(refused > 2000 && claims > 1900, "{refused} refused, {claims} claims");
+        // What is paid for can be had above the level it takes to wear it; a sale's own level holds, and so does a free one's.
+        let of = |bucket: u8, level: u32| m.sales.iter().find(|(k, x)| x.bucket == bucket && t.rules.get(k).is_some_and(|r| r.required_level == level) && x.costs.iter().any(|c| c.1 > 0 && c.2 != MISSION && c.2 != crate::store::BOUNTIES)).unwrap();
+        for bucket in [0x02, 0x03, 0x07] {
+            let (k, x) = of(bucket, 20); // a primary, a special weapon, a helmet
+            assert_eq!(short_of_level(t, k.0, k.1, x, 5), None, "{k:?}");
+        }
+        let (k, x) = of(0x13, 20);
+        assert_eq!(short_of_level(t, k.0, k.1, x, 5), Some(20), "{k:?}: nothing to wear needs it");
         // The buy path refuses by it.
         let mut s = rich();
         s.characters[0].level = 1;
