@@ -13,7 +13,8 @@
 # come with which round, and the order. Not written: the flame sequences and
 # their nav points (the rows name twenty-seven), the fog horn and laugh cues,
 # the reinforcement timer, the Ghost prefab, the squad groups (the rows list no
-# children), the AI objectives, the firing areas.
+# children), the AI objectives but the rounds' (obj_witch_battle), the firing
+# areas. The witch leaves at half health at her first appearance (ours).
 
 @activity_bundle("enc_dome_hive_portal2")
 cosmo_portal_2_interact pf_strike_ghost02
@@ -839,7 +840,7 @@ script sc_boss():
     place_group([sq_bossbattle_boss01])
     sleep(6.75)
     sq_bossbattle_boss01__wizard01.execute(cs_entrance_wizard01())
-    # she leaves at half health (ours, as in act_cosmo_m6_rasputin; that she flees is a tester's account of the original); killed first, the fight goes on the same
+    # she leaves at half health (ours, as in act_cosmo_m6_rasputin, but with no clock; that she flees is a tester's account of the original); killed first, the fight goes on the same
     sleep_until_timeout(sq_bossbattle_boss01__wizard01.is_alive(), 30)
     sleep_until(not sq_bossbattle_boss01__wizard01.is_alive() or sq_bossbattle_boss01__wizard01.get_health_fraction() <= 0.5)
     sq_bossbattle_boss01.remove()

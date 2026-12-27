@@ -103,6 +103,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen
   standing does not hang a phase). Ours.
 - 3 s: the pause before the last phase completes the activity. Ours.
+- Half health: when the witch leaves at her first appearance. Open value, ours.
 - The doors: `o_auto_door02` opens at the scan-code volume or after 60 s; `o_basement_door01`,
   opens when the last Dome C squad is down, or 180 s after it is placed; `o_dome_hive_gate01` and
   `o_arena_door01/02` stand shut until `phase05` starts, as one run of the live capture shows them (0.7 for the arena doors).
@@ -117,7 +118,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 
 - The Fallen dropships' flight (pilots, enter and exit control-point sets): the drop squads are placed
   directly. The lasers' and blocking grids' behaviour beyond standing until the ground floor is clear.
-- The squad groups (`sqg_*`: the rows list no children), the AI objectives (`obj_*` rows), the firing areas,
+- The squad groups (`sqg_*`: the rows list no children), the AI objectives (`obj_*` rows) but `obj_witch_battle` of the boss rounds, the firing areas,
   the kill volumes and the Ghost prefabs (`pf_strike_ghost01`, `pf_strike_ghost02`).
 - The flame sequences and their nav points, the fog horn and laugh cues, the reinforcement timer, the dialogue
   prefab (`pf_md_020_30`), the dialogue-volume triggers of the audio bundle.
