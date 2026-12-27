@@ -645,7 +645,7 @@ script sc_majors():
     place_group([sq_phase02_reinforce02, sq_phase02_reinforce02_1])
     sleep_until(group_dead([sq_objective_major00, sq_objective_major00_adds]))
     # a Servitor in a later room, on the way on; the next fight is back in this one, so nothing waits for it, and it is no body of a fight that stands idle (ours)
-    sq_objective_major01_adds.place()
+    place_group([sq_objective_major01_adds])
     majors_done = true
 
 def majors_cleared():
