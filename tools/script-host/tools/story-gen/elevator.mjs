@@ -93,7 +93,7 @@ goto_ship_trigger_volume_objective.finish()`,
       name: "gantry_ball_phase",
       region: START,
       short: "the ball, the bridge, the gantry",
-      comment: `the gantry. Three objectives in the order one run of the live capture shows them: goto_ball (a goto, active in slice 16, then 168, then 8), goto_bridge (a goto, slice 8) and gantry_objective (slice 8). The phase's elevator objective (elevator_objective) never appears in that run and is declared, never announced (open). The first objective places the blast bundle's next squads (the left and right Taken squads, then the centre anchor) and, once they are dead (ours), the ship bundle's (${SHIP}, served on the entry to slice 168) two psion squads, right then left; it is done once its trigger has fired. The ball's bundle (${BALL}, served on the entry to slice 8) holds the rest, in the order that run shows them: the elevator squad (placed once the bundle's elevator-spawn trigger has fired: inferred from the row name) and the two ambush groups (once the ambush trigger has fired: inferred), placed as the goto-bridge objective starts, which is done once its own trigger has fired; and the mid-section squads (once the mid-section spawn trigger has fired: inferred), placed as the gantry objective starts, which is done once they are dead (ours: nothing observed says what completes it). The phase's skip-gantry trigger (with its volume) and ball monitor are declared; what they gate is not observed. The doors and the elevator are ordered in the ball's bundle. The pipes object, the gantry ghost link and the phase's own elevator device are not written.`,
+      comment: `the gantry. Three objectives in the order one run of the live capture shows them: goto_ball (a goto, active in slice 16, then 168, then 8), goto_bridge (a goto, slice 8) and gantry_objective (slice 8). The phase's elevator objective (elevator_objective) never appears in that run and is declared, never announced (open). The first objective places the blast bundle's next squads (the left and right Taken squads, then the centre anchor) and, once they are dead (ours), the ship bundle's (${SHIP}, served on the entry to slice 168) two psion squads, right then left; it is done once its trigger has fired. The ball's bundle (${BALL}, served on the entry to slice 8) holds the rest, in the order that run shows them: the elevator squad (placed once the bundle's elevator-spawn trigger has fired: inferred from the row name) and the two ambush groups (once the ambush trigger has fired: inferred), placed as the goto-bridge objective starts, which is done once its own trigger has fired; and the mid-section squads (once the mid-section spawn trigger has fired: inferred), placed as the gantry objective starts, which is done once they are dead (ours: nothing observed says what completes it). The phase's skip-gantry trigger ends the gantry objective as well (inferred from its name). The ball monitor is declared; what it gates is not observed. The doors and the elevator are ordered in the ball's bundle. The pipes object, the gantry ghost link and the phase's own elevator device are not written.`,
       objectives: ["goto_ball", "elevator_objective", "goto_bridge", "gantry_objective"],
       decls: [["trigger_volume", "skip_gantry_volume"], ["player_trigger", "skip_gantry_trigger"]],
       monitors: ["ball_monitor"],
@@ -104,19 +104,20 @@ ${SHIP}.open_hangar_door()
 ${BALL}.open_elevator_doors()
 ${BALL}.rest_devices()  # ours: at 0 before the later phases move them
 ${BALL}.ride_elevator()
+${BALL}.begin_bridge()  # waits for its triggers itself; the first lies ahead of this objective's end (a hosted run, 27 December 2026)
 ${BLAST}.begin_second()
-sleep_until(${BLAST}.second_cleared())
+# or the party ran past them (ours): who isn't killed stays behind, and the way goes on
+sleep_until(${BLAST}.second_cleared() or goto_ball.reached())
 ${SHIP}.begin_psions()
-sleep_until(${SHIP}.psions_cleared())
+sleep_until(${SHIP}.psions_cleared() or goto_ball.reached())
 sleep_until(goto_ball.reached())
 goto_ball.finish()
 goto_bridge.announce()
-${BALL}.begin_bridge()
 sleep_until(goto_bridge.reached())
 goto_bridge.finish()
 gantry_objective.announce()
 ${BALL}.begin_gantry()
-sleep_until(${BALL}.gantry_cleared())
+sleep_until(${BALL}.gantry_cleared() or skip_gantry_trigger.is_triggered())  # the trigger by its name (inferred)
 gantry_objective.finish()`,
     },
     {

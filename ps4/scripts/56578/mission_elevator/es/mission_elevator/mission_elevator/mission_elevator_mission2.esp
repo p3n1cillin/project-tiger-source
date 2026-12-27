@@ -16,10 +16,10 @@
 # inferred), placed as the goto-bridge objective starts, which is done once its own trigger has
 # fired; and the mid-section squads (once the mid-section spawn trigger has fired: inferred),
 # placed as the gantry objective starts, which is done once they are dead (ours: nothing observed
-# says what completes it). The phase's skip-gantry trigger (with its volume) and ball monitor are
-# declared; what they gate is not observed. The doors and the elevator are ordered in the ball's
-# bundle. The pipes object, the gantry ghost link and the phase's own elevator device are not
-# written.
+# says what completes it). The phase's skip-gantry trigger ends the gantry objective as well
+# (inferred from its name). The ball monitor is declared; what it gates is not observed. The doors
+# and the elevator are ordered in the ball's bundle. The pipes object, the gantry ghost link and
+# the phase's own elevator device are not written.
 
 mission_elevator_goto_nav goto_ball
 mission_elevator_objective elevator_objective
@@ -45,20 +45,22 @@ script main():
     bundle_9d6d5f70.open_elevator_doors()
     bundle_9d6d5f70.rest_devices()  # ours: at 0 before the later phases move them
     bundle_9d6d5f70.ride_elevator()
+    bundle_9d6d5f70.begin_bridge()  # waits for its triggers itself; the first lies ahead of this objective's end (a hosted run, 27 December 2026)
     bundle_4a0f2dd9.begin_second()
-    sleep_until(bundle_4a0f2dd9.second_cleared())
+    # or the party ran past them (ours): who isn't killed stays behind, and the way goes on
+    sleep_until(bundle_4a0f2dd9.second_cleared() or goto_ball.reached())
     bundle_73410941.begin_psions()
-    sleep_until(bundle_73410941.psions_cleared())
+    sleep_until(bundle_73410941.psions_cleared() or goto_ball.reached())
     sleep_until(goto_ball.reached())
     goto_ball.finish()
     goto_bridge.announce()
-    bundle_9d6d5f70.begin_bridge()
     sleep_until(goto_bridge.reached())
     goto_bridge.finish()
     gantry_objective.announce()
     gantry_objective._player_objective.nav_point_activate(circuit_box_nav_point)  # waypoint: the live capture's
     bundle_9d6d5f70.begin_gantry()
-    sleep_until(bundle_9d6d5f70.gantry_cleared())
+    skip_gantry_trigger.reset()
+    sleep_until(bundle_9d6d5f70.gantry_cleared() or skip_gantry_trigger.is_triggered())  # the trigger by its name (inferred)
     gantry_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     gantry_objective.finish()
 
