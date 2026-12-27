@@ -81,7 +81,7 @@ the phase rows' own triggers fire in this order (`phase01..._goto._player_trigge
 |---|---|---|---|---|
 | 1 | `phase00_mesa_garage` | `mesa` (112) | `enc_gatehouse_portal2` | the Mesa garage objective: the garage's console (`bundle_77e0c26a`, the mesa's own bundle), then the door and the cave's six areas |
 | 2 | `phase01_gatehouse_outer_goto` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | the garage squads, a goto bound to the `gatehouse_outer` location |
-| 3 | `phase02_gatehouse_outer_outpost` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | kill the three guards, counted 0 to 3: the first stands when the objective appears, each later one is placed when the one before falls |
+| 3 | `phase02_gatehouse_outer_outpost` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | kill the three guards, counted 0 to 3: the outpost's first groups, the first guard among them, stand as the phase begins, the objective comes at `pt_phalanx_objective`, each later guard is placed when the one before falls |
 | 4 | `phase03_gatehouse_outer_tank` | `gatehouse_outer` (80) | `enc_gatehouse_outer_portal2` | the arena: the major, drop ship, anchor and supports all from the start; ends when the major falls |
 | 5 | `phase04_tank_goto` | `tank` (184) | none | a goto bound to the `tank` location |
 | 6 | `phase05_tank_commander` | `tank` (184) | `enc_tank_portal2` | staging, then (at `pt_staging_repair_trans`) the repair bay: the ultra gladiator with the resident squads, the reinforcement waves each after the one before; ends when the gladiator falls, whatever is left |

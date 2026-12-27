@@ -126,8 +126,10 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
   };
   const counts = (t) => [...new Set(t.changes(KILL).map((c) => JSON.stringify(c.state.progress)).filter(Boolean))].length;
 
-  it("places the outpost's guards one after another, the first as the objective appears", async () => {
+  it("places the outpost's guards one after another, the first as the party comes in", async () => {
     const t = await start(2);
+    assert.ok(t.placed("sq_outpost_platform_anchor") && t.placed("sq_outpost_center_anchor"), "they stand before the objective's volume");
+    assert.equal(t.changes(KILL).filter((c) => c.state.progress).length, 0, "the objective waits for it");
     t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");
     t.advance(1);
     assert.ok(t.changes(KILL).length > 0, "the objective is announced");
