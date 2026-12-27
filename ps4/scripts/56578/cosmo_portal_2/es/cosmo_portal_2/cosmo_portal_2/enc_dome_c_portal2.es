@@ -644,8 +644,7 @@ script sc_majors():
     place_group([sq_objective_major00, sq_objective_major00_adds])
     place_group([sq_phase02_reinforce02, sq_phase02_reinforce02_1])
     sleep_until(group_dead([sq_objective_major00, sq_objective_major00_adds]))
-    place_group([sq_objective_major01_adds])
-    sleep_until(group_dead([sq_objective_major01_adds]))
+    place_group([sq_objective_major01_adds])  # in a later room, on the way on; the next fight is back in this one, so nothing waits for it (ours)
     majors_done = true
 
 def majors_cleared():

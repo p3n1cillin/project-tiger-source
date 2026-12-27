@@ -92,6 +92,7 @@ squad_member sq_bossbattle_boss05__doppleganger
 squad_member sq_bossbattle_boss06__doppleganger
 sequence seq_wizard_laugh
 squad sq_bossbattle_boss01
+objective obj_witch_battle
 squad_member sq_bossbattle_boss01__wizard01
 squad sq_finalboss
 squad_member sq_finalboss__boss
@@ -843,6 +844,9 @@ script sc_boss():
     sleep_until(not sq_bossbattle_boss01__wizard01.is_alive() or sq_bossbattle_boss01__wizard01.get_health_fraction() <= 0.5)
     sq_bossbattle_boss01.remove()
     for n in range(1, 6):
+        # the objective every recorded squad of these rounds has; left to the host, the Knights and Acolytes of rounds 2 to 4 took the one of the room before (nearest)
+        for sq in round_squads(n):
+            sq.set_objective(obj_witch_battle)
         place_group(round_squads(n))
         place_group([round_boss_squad(n)])
         wait_fall(round_boss(n))

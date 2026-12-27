@@ -412,7 +412,7 @@ const crota = bundlesPathFor("cosmo_portal_2", process.env);
 const noCrota = !findBullshcript() ? "no built BullShcript checkout" : !crota ? "no content export (set D1_BUNDLES_DIR)" : false;
 if (noCrota) console.log(`# Omnigul's first appearance skipped: ${noCrota}`);
 describe("The Will of Crota: Omnigul's first appearance (replay, assist off)", { skip: noCrota }, () => {
-  it("she stays above half health, leaves at it, and the first round follows", async () => {
+  it("she stays above half health, leaves at it, and the rounds follow with the orders of her room", async () => {
     const W = "cosmo_portal_2";
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(crota);
@@ -420,10 +420,12 @@ describe("The Will of Crota: Omnigul's first appearance (replay, assist off)", {
     const session = await ActivitySession.create({ activity: W, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 6, scripts });
     const rows = bundles.bundles.flatMap((b) => b.rows.map((r) => ({ ...r, bundle: b.bundle })));
     const bodies = new Map();
+    const orders = new Map();
     const take = (out) => {
       for (const c of out.filter((m) => m.type === "rows").flatMap((m) => m.changes)) {
         const row = rows.find((r) => r.bundle === c.item.bundle && r.typeIndex === c.item.typeIndex);
         if (c.kind === "squad") bodies.set(row.name, c.state.bodies ?? 0);
+        if (c.kind === "squad" && c.state.objective) orders.set(row.name, rows.find((r) => r.bundle === c.state.objective.bundle && r.typeId === c.state.objective.typeId && r.typeIndex === c.state.objective.typeIndex).name);
         if (c.kind === "playerTrigger" && c.state.enabled) take(session.handle({ type: "trigger", bundle: c.item.bundle, type_index: c.item.typeIndex }));
       }
     };
@@ -446,5 +448,19 @@ describe("The Will of Crota: Omnigul's first appearance (replay, assist off)", {
     wait(3);
     assert.equal(bodies.get("sq_bossbattle_boss01"), 0, "gone below half");
     assert.equal(bodies.get("sq_bossbattle_boss02"), 1, "the first round");
+    const first = [...bodies].filter(([name, n]) => n > 0 && name.startsWith("sq_bossbattle_"));
+    for (const [name] of first) tell("squad_alive", name, { count: 1 });
+    tell("actor_alive", "sq_bossbattle_boss02__doppleganger", { alive: true });
+    wait(3);
+    tell("actor_alive", "sq_bossbattle_boss02__doppleganger", { alive: false });
+    for (const [name, n] of first) {
+      tell("squad_tally", name, { tally: [n] });
+      tell("squad_alive", name, { count: 0 });
+    }
+    wait(10);
+    for (const name of ["sq_bossbattle_knight02", "sq_bossbattle_knight02x2", "sq_bossbattle_hive02"]) {
+      assert.ok(bodies.get(name) > 0, `${name} comes with the second round`);
+      assert.equal(orders.get(name), "obj_witch_battle", name);
+    }
   });
 });
