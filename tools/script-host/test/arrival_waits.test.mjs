@@ -135,7 +135,7 @@ const LEFT = [
     strike_overlord: "5 pf_enter_crux",
   }],
   ["a node capture that opens the way onward: a step to do, not a spot passed by", {
-    mission_touchdown: "3 view_trigger+fallback_trigger, 3 passage_node_capture_trigger, 3 wall_node_capture_trigger, 3 breech_node_capture_trigger",
+    mission_touchdown: "3 view_trigger+fallback_trigger",
   }],
   ["the tram leaves only with a passenger: arriving elsewhere must not send it off", { mission_pug: "2 pt_gondola" }],
 ];

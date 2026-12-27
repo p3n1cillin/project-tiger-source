@@ -58,7 +58,9 @@ const WORLDS = (() => {
       ...at(p("disable_core"), 0x4612a11e, [0], 0),
       ...nodes.flatMap(([s, l, c]) => [...core([s, l], 0), ...core([c], 1)]),
       ...at(p("disable_core"), 0x9e7d3c02, [75, 76, 77, 78, 79, 80], 1), // the ring's floor
-      ...nodes.flatMap(([s, l, c]) => [...core([s, l], 1), ...core([c], 0)]),
+      // all three reached at once: the shells move together, then each light and conduit after its own hold (wall 12 s, passage 18, breech 47)
+      ...nodes.flatMap(([s]) => core([s], 1)),
+      ...[nodes[1], nodes[0], nodes[2]].flatMap(([, l, c]) => [...core([l], 1), ...core([c], 0)]),
       ...at(p("disable_core"), 0x4612a11e, [0], 1),
       ...at(p("goto_breech"), 0x4612a11e, [0], 1),
       // the stern door, ordered by this script before: 0.4, then 1
