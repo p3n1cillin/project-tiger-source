@@ -37,6 +37,14 @@ def place_all():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == _squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _squad[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _squad[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _squad[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -99,10 +107,10 @@ script carry_clock():
         cw_3.observe(_squad[3], "quest_infidel_prefab4_ship._squad[3]", last_fight, "in the last fight of this world, before its end")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
             if idle_after([_squad[0], _squad[1], _squad[2], _squad[3]], []) > 0:
-                cw_0.give_up("quest_infidel_prefab4_ship._squad[0]", _squad[0], false)
-                cw_1.give_up("quest_infidel_prefab4_ship._squad[1]", _squad[1], false)
-                cw_2.give_up("quest_infidel_prefab4_ship._squad[2]", _squad[2], false)
-                cw_3.give_up("quest_infidel_prefab4_ship._squad[3]", _squad[3], false)
+                cw_0.give_up("quest_infidel_prefab4_ship._squad[0]", _squad[0], true)
+                cw_1.give_up("quest_infidel_prefab4_ship._squad[1]", _squad[1], true)
+                cw_2.give_up("quest_infidel_prefab4_ship._squad[2]", _squad[2], true)
+                cw_3.give_up("quest_infidel_prefab4_ship._squad[3]", _squad[3], true)
 
 def dead():
     ok = true

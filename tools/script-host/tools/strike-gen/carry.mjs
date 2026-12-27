@@ -113,7 +113,7 @@ export function bossName(ref) {
   const name = ref.replace(/\[\d+\]$/, "").replace(/\._squad$/, "");
   // named bosses and targets whose row names say neither boss nor ultra (ours, read from the names)
   if (/^(sq_sepiks_final|deadking_squad|goliath_squad|kraken_squad|sq_skolas|sq_inconcievable|vip_fallen_major|sq_vip)$/.test(name)) return true;
-  if (/(^|_)(mini|m|final)?(boss|ultra)(_squads?)?\d*$|final_ogre|^sq_tank$/i.test(name)) return !/cloud|trash|minion|(^|_)add(_|$)/i.test(name);
+  if (/(^|_)(mini_?|m|final)?(boss|ultra)(_taken)?(_squads?)?(_?\d+)?$|final_ogre|^sq_tank$/i.test(name)) return !/cloud|trash|minion|(^|_)add(_|$)/i.test(name);
   return /^(sq_)?ultra_(?!add)|^sq_boss_(devils|kings|qodron|valik|wolves)$|^boss_(shadow|quest)_squad$/i.test(name);
 }
 
@@ -126,17 +126,21 @@ export const PURE_WAITS = { cosmo_portal_1: [1, 2, 3, 4].map((i) => `sq_bossbatt
 // A squad the content declares with one member (cells; the script's rows do not carry the count). By name, for the hand-kept scripts:
 // any row of that name with one member counts.
 export const isLone = (row) => row?.cells?.reduce((a, b) => a + Number(b), 0) === 1;
-const loneNames = new Map(); // world -> names
+const loneNames = new Map(); // world -> { lone, all }
 export function loneSquad(world, label) {
   if (!loneNames.has(world)) {
     // (the arena levels have no export of their own: their generator reads the rows of the slot instead)
     const file = path.join(process.env.D1_BUNDLES_DIR ?? "", `${world}.json`);
     const rows = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")).bundles.flatMap((x) => x.rows) : [];
-    loneNames.set(world, rows.filter(isLone).map((row) => row.name));
+    loneNames.set(world, { lone: rows.filter(isLone).map((row) => row.name), all: rows.filter((row) => row.cells).map((row) => row.name) });
   }
   // the whole name, or its tail after a "."; a script's label may name its bundle first (a prefab's "x._squad[0]" is never cut short)
   const name = label.replace(/^(?:enc|bundle)_\w+\./, "");
-  return loneNames.get(world).some((n) => n === name || n.endsWith(`.${name}`));
+  const { lone, all } = loneNames.get(world);
+  const is = (tail) => (n) => n === tail || n.endsWith(`.${tail}`);
+  if (all.some(is(name)) || !name.includes(".")) return lone.some(is(name));
+  // the label names a prefab's class, the content its instances: one instance with a lone squad of that name is enough to hold it
+  return lone.some(is(name.slice(name.indexOf(".") + 1)));
 }
 
 export function slotMode(slot, finals, named, isBoss = bossTest(), isTransport = transportTest()) {

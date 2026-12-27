@@ -28,6 +28,8 @@ def place_all():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == _squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -81,7 +83,7 @@ script carry_clock():
         cw_0.observe(_squad[0], "quest_nightcrawler_prefab1_ship._squad[0]", last_fight, "in the last fight of this world, before its end")
         if cw_0.pending():
             if idle_after([_squad[0]], []) > 0:
-                cw_0.give_up("quest_nightcrawler_prefab1_ship._squad[0]", _squad[0], false)
+                cw_0.give_up("quest_nightcrawler_prefab1_ship._squad[0]", _squad[0], true)
 
 def dead():
     ok = true

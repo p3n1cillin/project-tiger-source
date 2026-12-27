@@ -33,6 +33,16 @@ def place_all():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == primary_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads[2]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads[3]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads[4]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -98,11 +108,11 @@ script carry_clock():
         cw_4.observe(primary_squads[4], "quest_oxygen_wave01.primary_squads[4]", false, "")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending():
             if idle_after([primary_squads[0], primary_squads[1], primary_squads[2], primary_squads[3], primary_squads[4]], []) > 0:
-                cw_0.give_up("quest_oxygen_wave01.primary_squads[0]", primary_squads[0], false)
-                cw_1.give_up("quest_oxygen_wave01.primary_squads[1]", primary_squads[1], false)
-                cw_2.give_up("quest_oxygen_wave01.primary_squads[2]", primary_squads[2], false)
-                cw_3.give_up("quest_oxygen_wave01.primary_squads[3]", primary_squads[3], false)
-                cw_4.give_up("quest_oxygen_wave01.primary_squads[4]", primary_squads[4], false)
+                cw_0.give_up("quest_oxygen_wave01.primary_squads[0]", primary_squads[0], true)
+                cw_1.give_up("quest_oxygen_wave01.primary_squads[1]", primary_squads[1], true)
+                cw_2.give_up("quest_oxygen_wave01.primary_squads[2]", primary_squads[2], true)
+                cw_3.give_up("quest_oxygen_wave01.primary_squads[3]", primary_squads[3], true)
+                cw_4.give_up("quest_oxygen_wave01.primary_squads[4]", primary_squads[4], true)
 
 def dead():
     ok = true

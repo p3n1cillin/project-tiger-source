@@ -28,6 +28,10 @@ def place_all():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == _squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _squad[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -84,8 +88,8 @@ script carry_clock():
         cw_1.observe(_squad[1], "quest_safari_prefab2._squad[1]", last_fight, "in the last fight of this world, before its end")
         if cw_0.pending() or cw_1.pending():
             if idle_after([_squad[0], _squad[1]], []) > 0:
-                cw_0.give_up("quest_safari_prefab2._squad[0]", _squad[0], false)
-                cw_1.give_up("quest_safari_prefab2._squad[1]", _squad[1], false)
+                cw_0.give_up("quest_safari_prefab2._squad[0]", _squad[0], true)
+                cw_1.give_up("quest_safari_prefab2._squad[1]", _squad[1], true)
 
 def dead():
     ok = true

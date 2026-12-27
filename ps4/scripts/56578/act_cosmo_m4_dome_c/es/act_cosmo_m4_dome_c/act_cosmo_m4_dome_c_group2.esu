@@ -22,6 +22,10 @@ def place_all():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == _squad[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == _squad[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -78,8 +82,8 @@ script carry_clock():
         cw_1.observe(_squad[1], "act_cosmo_m4_dome_c_group2._squad[1]", false, "")
         if cw_0.pending() or cw_1.pending():
             if idle_after([_squad[0], _squad[1]], []) > 0:
-                cw_0.give_up("act_cosmo_m4_dome_c_group2._squad[0]", _squad[0], false)
-                cw_1.give_up("act_cosmo_m4_dome_c_group2._squad[1]", _squad[1], false)
+                cw_0.give_up("act_cosmo_m4_dome_c_group2._squad[0]", _squad[0], true)
+                cw_1.give_up("act_cosmo_m4_dome_c_group2._squad[1]", _squad[1], true)
 
 # how many of the group's squads have fallen; a squad the wait has carried on is not one, also if it shows up later
 def fallen():

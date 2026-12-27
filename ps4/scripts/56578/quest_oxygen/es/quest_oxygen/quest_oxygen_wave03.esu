@@ -29,6 +29,14 @@ def place_all():
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
+    if sq == primary_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == primary_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == secondary_squads[0]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == secondary_squads[1]:
+        return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
 def lone_up(squads, groups):
@@ -91,10 +99,10 @@ script carry_clock():
         cw_3.observe(secondary_squads[1], "quest_oxygen_wave03.secondary_squads[1]", false, "")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
             if idle_after([primary_squads[0], primary_squads[1], secondary_squads[0], secondary_squads[1]], []) > 0:
-                cw_0.give_up("quest_oxygen_wave03.primary_squads[0]", primary_squads[0], false)
-                cw_1.give_up("quest_oxygen_wave03.primary_squads[1]", primary_squads[1], false)
-                cw_2.give_up("quest_oxygen_wave03.secondary_squads[0]", secondary_squads[0], false)
-                cw_3.give_up("quest_oxygen_wave03.secondary_squads[1]", secondary_squads[1], false)
+                cw_0.give_up("quest_oxygen_wave03.primary_squads[0]", primary_squads[0], true)
+                cw_1.give_up("quest_oxygen_wave03.primary_squads[1]", primary_squads[1], true)
+                cw_2.give_up("quest_oxygen_wave03.secondary_squads[0]", secondary_squads[0], true)
+                cw_3.give_up("quest_oxygen_wave03.secondary_squads[1]", secondary_squads[1], true)
 
 def dead():
     ok = true
