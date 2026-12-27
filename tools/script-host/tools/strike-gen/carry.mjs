@@ -138,9 +138,10 @@ export function loneSquad(world, label) {
   const name = label.replace(/^(?:enc|bundle)_\w+\./, "");
   const { lone, all } = loneNames.get(world);
   const is = (tail) => (n) => n === tail || n.endsWith(`.${tail}`);
-  if (all.some(is(name)) || !name.includes(".")) return lone.some(is(name));
+  const head = name.slice(0, name.indexOf(".") + 1);
+  if (!head || all.some((n) => n.startsWith(head) || n.includes(`.${head}`))) return lone.some(is(name));
   // the label names a prefab's class, the content its instances: one instance with a lone squad of that name is enough to hold it
-  return lone.some(is(name.slice(name.indexOf(".") + 1)));
+  return lone.some(is(name.slice(head.length)));
 }
 
 export function slotMode(slot, finals, named, isBoss = bossTest(), isTransport = transportTest()) {

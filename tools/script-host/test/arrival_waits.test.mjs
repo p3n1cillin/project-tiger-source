@@ -138,6 +138,7 @@ const LEFT = [
   ["a node capture that opens the way onward: a step to do, not a spot passed by", {
     mission_touchdown: "3 view_trigger+fallback_trigger, 3 passage_node_capture_trigger, 3 wall_node_capture_trigger, 3 breech_node_capture_trigger",
   }],
+  ["the tram leaves only with a passenger: arriving elsewhere must not send it off", { mission_pug: "2 pt_gondola" }],
 ];
 const LEFT_OUT = new Set(LEFT.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 

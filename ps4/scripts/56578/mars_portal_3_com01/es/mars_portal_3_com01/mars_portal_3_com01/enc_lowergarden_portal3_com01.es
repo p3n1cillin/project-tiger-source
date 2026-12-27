@@ -491,7 +491,7 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mars_portal_3_com01: no squad report from the game yet in this world: waits hold")
-        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_26.pending() or cw_29.pending() or cw_30.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
+        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_26.pending() or cw_29.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
             if idle_after([sq_initial_vex_left_2, sq_initial_vex_right_1, sq_initial_vex_right_2, sq_initial_vex_sniper, sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, sq_initial_taken_base, sq_initial_taken_sniper, sq_initial_taken_center, sq_taken_turret_center, sq_initial_taken_left, sq_taken_turret_left, sq_initial_taken_right, sq_taken_turret_right, sq_taken_polyp_a_1, sq_taken_polyp_b_1, sq_taken_turret_b_1, sq_taken_polyp_b_2, sq_taken_turret_b_2, sq_taken_polyp_b_3, sq_taken_turret_b_3, sq_taken_stealth_b_1, sq_taken_stealth_b_3, sq_taken_sniper_b_3, sq_taken_blight_boss_1, sq_taken_exit_c_1, sq_taken_exit_c_2, sq_taken_exit_c_3, sq_taken_exit_d_1, sq_taken_exit_d_2, sq_taken_exit_e_1, sq_taken_exit_e_2, sq_taken_blight_named_1, sq_taken_blight_named_2], []) > 0:
                 cw_1.give_up("sq_initial_vex_left_2", sq_initial_vex_left_2, false)
                 cw_2.give_up("sq_initial_vex_right_1", sq_initial_vex_right_1, true)
@@ -519,7 +519,6 @@ script carry_clock():
                 cw_24.give_up("sq_taken_stealth_b_1", sq_taken_stealth_b_1, true)
                 cw_26.give_up("sq_taken_stealth_b_3", sq_taken_stealth_b_3, false)
                 cw_29.give_up("sq_taken_sniper_b_3", sq_taken_sniper_b_3, false)
-                cw_30.give_up("sq_taken_blight_boss_1", sq_taken_blight_boss_1, true)
                 cw_32.give_up("sq_taken_exit_c_1", sq_taken_exit_c_1, false)
                 cw_33.give_up("sq_taken_exit_c_2", sq_taken_exit_c_2, false)
                 cw_34.give_up("sq_taken_exit_c_3", sq_taken_exit_c_3, true)

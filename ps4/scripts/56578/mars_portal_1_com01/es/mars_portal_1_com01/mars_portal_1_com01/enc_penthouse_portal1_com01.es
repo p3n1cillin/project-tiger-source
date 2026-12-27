@@ -487,7 +487,7 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mars_portal_1_com01: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_7.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_40.pending() or cw_41.pending():
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_7.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_23.pending() or cw_24.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_40.pending() or cw_41.pending():
             if idle_after([sq_foyer_psion01, sq_foyer_psion02, sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05, sq_gate03_cabal01, sq_gate03_psion03, sq_gate03_miniboss, sq_gate03_miniboss_helpers, sq_foyer_cabal_intro, sq_foyer_taken_snipers_right, sq_foyer_taken_snipers_left, sq_foyer_taken_snipers_exit, sq_foyer_taken_replicant_1, sq_foyer_taken_door_blockers, sq_foyer_taken_door_major_blocker, sq_foyer_taken_door_major_blocker_support, sq_gate_taken_turrets[0], sq_gate_taken_turrets[1], sq_gate_taken_turrets[2], sq_gate_taken_miniboss_1, sq_gate_taken_miniboss_support_1, sq_gate_taken_miniboss_support_2, sq_gate_taken_miniboss_2, sq_gate_taken_miniboss_support_3, sq_gate_taken_named_major, sq_gate_taken_named_major_support, sq_foyer_vex_faction_fight, sq_foyer_cabal_faction_fight, sq_foyer_vex_anchor_1, sq_foyer_vex_anchor_2, sq_foyer_vex_anchor_3, sq_foyer_vex_support, sq_reactor_vex_intro, sq_reactor_vex_reinforcements[0], sq_reactor_vex_reinforcements[1], sq_reactor_vex_reinforcements[2], sq_reactor_vex_boss, sq_reactor_vex_boss_support[0], sq_reactor_vex_boss_support[1]], []) > 0:
                 cw_0.give_up("sq_foyer_psion01", sq_foyer_psion01, false)
                 cw_1.give_up("sq_foyer_psion02", sq_foyer_psion02, false)
@@ -508,10 +508,8 @@ script carry_clock():
                 cw_19.give_up("sq_gate_taken_turrets[0]", sq_gate_taken_turrets[0], true)
                 cw_20.give_up("sq_gate_taken_turrets[1]", sq_gate_taken_turrets[1], true)
                 cw_21.give_up("sq_gate_taken_turrets[2]", sq_gate_taken_turrets[2], true)
-                cw_22.give_up("sq_gate_taken_miniboss_1", sq_gate_taken_miniboss_1, false)
                 cw_23.give_up("sq_gate_taken_miniboss_support_1", sq_gate_taken_miniboss_support_1, true)
                 cw_24.give_up("sq_gate_taken_miniboss_support_2", sq_gate_taken_miniboss_support_2, true)
-                cw_25.give_up("sq_gate_taken_miniboss_2", sq_gate_taken_miniboss_2, false)
                 cw_26.give_up("sq_gate_taken_miniboss_support_3", sq_gate_taken_miniboss_support_3, true)
                 cw_27.give_up("sq_gate_taken_named_major", sq_gate_taken_named_major, true)
                 cw_28.give_up("sq_gate_taken_named_major_support", sq_gate_taken_named_major_support, true)
