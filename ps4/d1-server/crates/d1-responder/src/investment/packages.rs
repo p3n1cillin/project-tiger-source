@@ -418,8 +418,7 @@ mod tests {
         s.class_type = 2;
         assert_eq!(open(&mut s, TREASURE, &T).unwrap_err().status, Status::NoFunds, "an empty stack");
         s.give(TREASURE, 2, 99).unwrap();
-        let ids = [0xD100_0000_0000_0901, 0xD100_0000_0000_0902];
-        s.minted = ids.to_vec();
+        s.minted = vec![0xD100_0000_0000_0901]; // one, as a use reserves
         let prizes = bag_contents(TREASURE, 2, s.character ^ (u64::from(TREASURE) << 20));
         assert_eq!(prizes.len(), 2);
         let had: Vec<u32> = prizes.iter().map(|p| s.quantity(p.0)).collect();
@@ -427,7 +426,7 @@ mod tests {
         assert_eq!(s.quantity(TREASURE), 1, "{what}");
         for (&(item, quantity, instanced), had) in prizes.iter().zip(had) {
             if instanced {
-                assert!(ids.iter().any(|&i| s.content_of(i) == Some(item)), "{what}");
+                assert_eq!(s.content_of(0xD100_0000_0000_0901), Some(item), "{what}");
             } else {
                 assert_eq!(s.quantity(item), had + quantity, "{what}");
             }
