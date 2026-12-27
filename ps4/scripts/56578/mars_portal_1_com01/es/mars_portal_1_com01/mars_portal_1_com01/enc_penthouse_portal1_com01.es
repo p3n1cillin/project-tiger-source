@@ -270,12 +270,6 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_gate03_miniboss_helpers:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_foyer_taken_snipers_right:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_foyer_taken_snipers_left:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_foyer_taken_snipers_exit:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_foyer_taken_replicant_1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_foyer_taken_door_blockers:
@@ -325,7 +319,7 @@ def lone_up(squads, groups):
     return false
 
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
-# 180 s (no loss, no new body, no new squad; 600 s with one body left) while the party was in the area with nobody down
+# 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
     if sq == sq_foyer_psion01:
         return cw_0.still_for()
@@ -432,8 +426,8 @@ def idle_after(squads, groups):
                 left = left + sq.alive_count()
     if left != 1 and least >= 180:
         return 180
-    if least >= 600:
-        return 600
+    if least >= 240:
+        return 240
     return 0
 
 @startup()
@@ -498,9 +492,9 @@ script carry_clock():
                 cw_7.give_up("sq_gate03_psion03", sq_gate03_psion03, false)
                 cw_10.give_up("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers, true)
                 cw_11.give_up("sq_foyer_cabal_intro", sq_foyer_cabal_intro, false)
-                cw_12.give_up("sq_foyer_taken_snipers_right", sq_foyer_taken_snipers_right, true)
-                cw_13.give_up("sq_foyer_taken_snipers_left", sq_foyer_taken_snipers_left, true)
-                cw_14.give_up("sq_foyer_taken_snipers_exit", sq_foyer_taken_snipers_exit, true)
+                cw_12.give_up("sq_foyer_taken_snipers_right", sq_foyer_taken_snipers_right, false)
+                cw_13.give_up("sq_foyer_taken_snipers_left", sq_foyer_taken_snipers_left, false)
+                cw_14.give_up("sq_foyer_taken_snipers_exit", sq_foyer_taken_snipers_exit, false)
                 cw_15.give_up("sq_foyer_taken_replicant_1", sq_foyer_taken_replicant_1, true)
                 cw_16.give_up("sq_foyer_taken_door_blockers", sq_foyer_taken_door_blockers, true)
                 cw_17.give_up("sq_foyer_taken_door_major_blocker", sq_foyer_taken_door_major_blocker, true)
