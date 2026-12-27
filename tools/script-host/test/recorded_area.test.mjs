@@ -366,3 +366,26 @@ describe("hard wipes", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the con
     assert.deepEqual(lost, []);
   });
 });
+
+// The Wakening: Strength's four gates shut the way on once they stand (hosted runs, 27 December 2026), so nothing makes them.
+it("The Wakening's Strength gates are never made, before or after the area loads", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the content export)" }, async () => {
+  const bs = await loadBullshcript();
+  const world = "act_moon_m7_selection";
+  const top = join(SCRIPTS, world);
+  const strength = 0x7da1d57c;
+  for (const phaseIndex of [0, 1]) {
+    const session = await ActivitySession.create({ activity: world, bs, bundles: readBundlesFile(bundlesPathFor(world, process.env)), emit: () => undefined,
+      incidents: IncidentTable.load(), phaseIndex, scripts: overlaySet(bs.api, top, top) });
+    const made = [];
+    const take = (messages) => made.push(...messages.flatMap((m) => (m.type === "rows" ? m.changes : [])).filter((c) => c.kind === "object" && c.item.bundle >>> 0 === strength && c.state.present));
+    let tick = 0;
+    const run = (seconds) => { for (const end = tick + seconds * session.tickHz; tick < end; ) take(session.handle({ now: ++tick, type: "tick" })); };
+    take(session.handle({ bundles: [0x52f0f353], type: "active_bundles" }));
+    take(session.handle({ type: "start" }));
+    take(session.handle({ key: "0", type: "player_spawned" }));
+    run(6);
+    take(session.handle({ bundles: [0x52f0f353, strength], type: "active_bundles" }));
+    run(6);
+    assert.deepEqual(made, [], `started in phase ${phaseIndex + 1}`);
+  }
+});
