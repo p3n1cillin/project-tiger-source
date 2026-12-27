@@ -89,7 +89,7 @@ export function build(spec) {
         doorText = `\n\n# stand-in (ours): opened when the area's objective starts; the trigger is not in the rows\ndef open_doors():\n${lines.join("\n")}`;
         if (e.lateDoors) {
           lateOf.add(e.bundle);
-          doorText = `\n\n# ${e.lateDoors}\ndef shut_doors():\n${doors.map((n) => `    ${n}.create()`).join("\n")}\n\ndef open_doors():\n${doors.map((n) => `    ${n}.set_device_position(1)`).join("\n")}`;
+          doorText = `\n\n# ${e.lateDoors}\ndef shut_doors():\n${doors.map((n) => `${e.barrier ? `    ${n}.snap_device_position(1)\n` : ""}    ${n}.create()`).join("\n")}\n\ndef open_doors():\n${doors.map((n) => `    ${n}.${e.barrier ? "delete_object()" : "set_device_position(1)"}`).join("\n")}`;
         }
       }
     }

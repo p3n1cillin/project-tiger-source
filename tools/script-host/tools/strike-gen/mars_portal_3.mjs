@@ -162,7 +162,8 @@ set_activity_complete()`,
     {
       bundle: LOWER,
       doors: ["o_lowergarden_door"],
-      lateDoors: "the door stands shut until the Vex are down: one run of the live capture shows it opening as the gate objective is announced, and shutting again later (not written, so that nobody is shut out)",
+      lateDoors: "the Vex barrier stands until the Vex are down. In a tester's clip (56578, 27 December 2026) nothing stood there at position 0, and the barrier came up as position 1 was sent; so it is made at 1, and taken away to let the party through (taken away and not moved, ours: then nothing can shut them out)",
+      barrier: true, // lateDoors whose objects show at position 1
       header: `The lower garden: the encounter of phase_lowergarden. The harpies and snipers, then the wave prefabs in the order of their names, the last wave_boss. Order, grouping and limits are stand-ins.`,
       extraDecls: classes(...LOWER_WAVES.flat()),
       body(e) {
