@@ -78,7 +78,7 @@ ${INVESTIGATE}.finish()`,
       objectives: [KILL],
       decls: [["trigger_volume", "reveal_volume"], ["player_trigger", "reveal_trigger"]],
       encs: [BASE],
-      body: `sleep_until_timeout(reveal_trigger.is_triggered(), 20)  # open value: ours; who runs is past the spot before it listens, and stood at a shut door
+      body: `sleep_until_timeout(reveal_trigger.is_triggered(), 20)  # open value: ours; the spot lies close behind the door, and nobody should wait for it for ever
 sleep(1)
 ${BASE}.begin_reveal()
 sleep_until(${BASE}.knight_arrived())
