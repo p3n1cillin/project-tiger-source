@@ -366,12 +366,13 @@ describe("The Dreadnaught waits for the nodes and for the link", () => {
   const dir = join(SCRIPTS, "mission_touchdown/es/mission_touchdown/mission_touchdown");
   const read = (n) => readFileSync(join(dir, `mission_touchdown_mission${n}.esp`), "utf8").replace(/\r/g, "");
 
-  it("arms all three node triggers before the first wait and removes each shell", () => {
+  it("arms all three node triggers first and removes each shell on its own, in any order", () => {
     const text = read(3);
-    const first = text.indexOf("sleep_until(passage_node_capture_trigger.is_triggered())");
+    const first = text.indexOf("sc_passage_node.wake()");
     for (const node of ["passage", "wall", "breech"]) {
       assert.ok(text.indexOf(`${node}_node_capture_trigger.reset()`) < first, `${node} is armed first`);
-      assert.match(text, new RegExp(`sleep_until\\(${node}_node_capture_trigger\\.is_triggered\\(\\)\\)[^]*${node}_shell\\.delete_object\\(\\)`));
+      assert.match(text, new RegExp(`script sc_${node}_node\\(\\):\\n    sleep_until\\(${node}_node_capture_trigger\\.is_triggered\\(\\)\\)\\n[^]*?${node}_shell\\.delete_object\\(\\)[^]*?${node}_done = true`));
+      assert.match(text, new RegExp(`sleep_until\\([^\\n]*${node}_done`));
     }
   });
 
