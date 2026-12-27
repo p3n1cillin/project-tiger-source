@@ -59,7 +59,7 @@ pub(crate) fn short_of_level(t: &Tables, vendor: u8, sale: u16, sold: &Sale, lev
             && ((sold.bucket == store::TEMPORARY && !sold.instanced)
                 || t.categories.get(&(vendor, r.category)).is_some_and(|c| c.hide && c.title == "Rewards")));
     // (a free one stays held to its level: nothing is paid for it; and a foundry's order is no gear yet)
-    let order = t.categories.get(&(vendor, r.category)).is_some_and(|c| c.title == "Foundry Orders");
+    let order = t.category_title(vendor, sale) == armsday::FOUNDRY_ORDERS;
     let to_wear = || crate::content::item_hash(sold.item).and_then(|h| crate::rewards::tables::tables().items.get(&h)).map_or(0, |d| d.required_level).max(u32::try_from(sold.item_level).unwrap_or(0));
     (r.required_level > level && !claim && !(pays(&|_| true) && !order && r.required_level <= to_wear())).then_some(r.required_level)
 }
@@ -545,7 +545,7 @@ mod tests {
             assert_eq!(short_of_level(t, k.0, k.1, x, 5), None, "{k:?}");
         }
         // The Gunsmith sells at a level of its own, above the item's.
-        let (k, x) = m.sales.iter().find(|(k, x)| k.0 == 16 && x.item_level > 20 && t.rules.get(k).is_some_and(|r| r.required_level > 20) && !x.costs.is_empty()).unwrap();
+        let (k, x) = m.sales.iter().filter(|(k, x)| k.0 == 25 && x.item_level > 20 && t.category_title(k.0, k.1) == "Weapons" && t.rules.get(k).is_some_and(|r| r.required_level > 20) && !x.costs.is_empty()).min_by_key(|(k, _)| **k).unwrap();
         assert_eq!(short_of_level(t, k.0, k.1, x, 5), None, "{k:?}");
         for (k, r) in t.rules.iter().filter(|(k, r)| m.sales.contains_key(k) && r.required_level == 30 && t.categories.get(&(k.0, r.category)).is_some_and(|c| c.title == "Foundry Orders")) {
             assert_eq!(short_of_level(t, k.0, k.1, &m.sales[k], 29), Some(r.required_level), "{k:?}: orders open at level 30");
