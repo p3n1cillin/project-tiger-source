@@ -244,7 +244,8 @@ pub fn grant_first(s: &mut Snapshot, template: &[u8], agr_done: bool) -> Result<
 
 /// The swap: `activity` completed. Every held step that [`STEP_ENDS`] or, with `missions`, its own
 /// text ends with it is deleted and the next one given (the freed slot is the first free one, so it
-/// is reused). `Ok(None)`: nothing to advance.
+/// is reused). `Ok(None)`: nothing to advance. Nothing is paid: the rewards these steps list have the
+/// amount 0, a preview of the line's (both missions of The Nightstalker's Trail list the subclass).
 pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8]) -> Result<Option<String>, String> {
     let steps = &crate::rewards::tables::tables().quests;
     let starter = starter_line(s.class_type);
@@ -838,6 +839,9 @@ mod tests {
             // Ending a line's last step would leave nothing held, and the vendor would offer the line again.
             assert!(line_step(line, step).is_ok() && has_next(line, step), "{line:#x} step {step}");
             assert!(!activities.is_empty(), "{line:#x} step {step}");
+            let content = line_step(line, step).unwrap();
+            let paid = crate::tables::tables().bounties.get(&content).is_some_and(|b| b.rewards.iter().any(|r| r.1 > 0));
+            assert!(!paid, "{line:#x} step {step} lists a real reward, which `advance` does not pay");
         }
     }
 
