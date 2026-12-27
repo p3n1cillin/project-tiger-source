@@ -5037,11 +5037,25 @@ fn with_subclass_flag(mut flags: Vec<u16>, level: u32) -> Vec<u16> {
     flags
 }
 
-/// The served unlock-flag spec: the store's list, or `D1_UNLOCK_FLAGS`. With `D1_SUBCLASS_LEVELS` the
-/// store's list carries the level-15 subclass flag by the Guardian's level.
+/// `flags` and what joined `D1_UNLOCK_FLAGS` (`now`) since the store was seeded from it (`seeded`): a Guardian made before the raids'
+/// 1761 had no raids in its Director. A flag of the old list that the account no longer has was taken away, and stays so.
+fn with_later_flags(mut flags: Vec<u16>, seeded: Option<&str>, now: Option<&str>) -> Vec<u16> {
+    let list = |spec: Option<&str>| spec.and_then(parse_unlock_flags);
+    let (Some(seeded), Some(now)) = (list(seeded), list(now)) else { return flags };
+    for f in now {
+        if !seeded.contains(&f) && !flags.contains(&f) && flags.len() < crate::frontier::LIST_MAX {
+            flags.push(f);
+        }
+    }
+    flags
+}
+
+/// The served unlock-flag spec: the store's list with what joined `D1_UNLOCK_FLAGS` since it was seeded, or `D1_UNLOCK_FLAGS`.
+/// With `D1_SUBCLASS_LEVELS` the store's list carries the level-15 subclass flag by the Guardian's level.
 pub fn unlock_flag_spec() -> Option<String> {
     let served = |s: &Store| {
         let list = s.record.account.unlock_flags.clone()?;
+        let list = with_later_flags(list, s.record.seeded_from.get("D1_UNLOCK_FLAGS").map(String::as_str), std::env::var("D1_UNLOCK_FLAGS").ok().as_deref());
         let list = match store_level(s).filter(|_| subclass_levels()) {
             Some(level) => with_subclass_flag(list, level),
             None => list,
@@ -10675,6 +10689,18 @@ mod tests {
         progression::add_xp(&mut mote, &s.curves, 1000).unwrap();
         s.keep_objects(Some((b"mote", mote)), None).unwrap();
         assert_eq!(s.chr().current.unwrap().xp_at_start, 1140 + 1000);
+    }
+
+    /// A Guardian made before a flag joined the default list gets it too; one that was taken away stays away.
+    #[test]
+    fn a_flag_that_joined_the_list_later_reaches_an_older_guardian() {
+        let old = Some("98,419,3389");
+        assert_eq!(with_later_flags(vec![98, 419], old, Some("98,419,3389,1761")), [98, 419, 1761]);
+        assert_eq!(with_later_flags(vec![98, 1761], old, Some("98,419,1761")), [98, 1761], "never twice");
+        assert_eq!(with_later_flags(vec![98], None, Some("98,1761")), [98], "the old list is not known");
+        assert_eq!(with_later_flags(vec![98], old, None), [98]);
+        let full: Vec<u16> = (1..=crate::frontier::LIST_MAX as u16).collect();
+        assert_eq!(with_later_flags(full.clone(), old, Some("1761")), full, "the client's list is full");
     }
 
     #[test]
