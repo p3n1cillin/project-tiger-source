@@ -37,7 +37,7 @@ act_cosmo_m0_5_hangar	0de80b0d	seq_d_o4_s01	stop	objective_done	cosmo_m0_5_phase
 act_cosmo_m0_5_hangar	0de80b0d	seq_d_o4_s02	start	report	obj_placement_m0_5_o2._object	0.6	1	our scripts name it: left to them
 act_cosmo_m0_5_hangar	0de80b0d	seq_d_o4_s02	stop	objective_done	cosmo_m0_5_phase01_hangar.obj_m0_5_loot._player_objective	0.4	1	ends by itself
 act_cosmo_m0_5_hangar	0de80b0d	seq_d_o4_s03	start	report	o_ultra_audio	1.9	1	our scripts name it: left to them
-act_cosmo_m0_5_hangar	0de80b0d	seq_d_o4_s05	start	lifetime6	lifetime	1.6	1	cued by a later state of the activity (results): no question on our host
+act_cosmo_m0_5_hangar	0de80b0d	seq_d_o4_s05	start	lifetime6	lifetime	1.6	1	our scripts name it: left to them
 act_cosmo_m0_5_hangar	0de80b0d	seq_m_ascent	start	objective_done	cosmo_m0_5_phase01_hangar.obj_m0_5_loot._player_objective	2.3	1	our scripts name it: left to them
 act_cosmo_m0_5_hangar	0de80b0d	seq_m_cue1	mask:15	report	o_ultra_audio	1.9	1	our scripts name it: left to them
 act_cosmo_m0_5_hangar	0de80b0d	seq_m_cue1	mask:3	with_start	seq_m_cue1	0.0	1	our scripts name it: left to them
@@ -79,7 +79,7 @@ act_cosmo_m0_highway	3c2f5ed5	seq_fallen_scream_close	start	after	seq_d_o1_10	25
 act_cosmo_m0_highway	3c2f5ed5	seq_fallen_scream_far	start	objective_done	cosmo_m0_phase00_highway.obj_m0_phase00_m1._player_objective	1.5	1	loops, and no stop of it that is sure to come can be ordered
 act_cosmo_m0_highway	3c2f5ed5	seq_fallen_scream_mid	mask:1009737429	created	obj_placement_m0_m05._object	0.0	1	cued by an object appearing: no question on our host
 act_cosmo_m0_highway	3c2f5ed5	seq_fallen_scream_mid	start	after	seq_d_o1_10	10.4	1	nothing recorded within 3 s before it
-act_cosmo_m0_highway	3c2f5ed5	seq_m_ascent	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_cosmo_m0_highway	3c2f5ed5	seq_m_ascent	start	lifetime6	lifetime	0.0	1	-
 act_cosmo_m0_highway	3c2f5ed5	seq_m_cue1	mask:1	with_start	seq_m_cue1	0.0	1	its start is not written
 act_cosmo_m0_highway	3c2f5ed5	seq_m_cue1	mask:15	placed	sq_fallen_bouncedown_c	0.0	1	nothing here starts the piece
 act_cosmo_m0_highway	3c2f5ed5	seq_m_cue1	mask:3	objective_done	cosmo_m0_phase00_highway.obj_m0_phase00_m1._player_objective	0.0	1	nothing here starts the piece
@@ -138,7 +138,7 @@ act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s012	start	after	seq_d_o3_s01	0.0	2	our sc
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s012	stop	objective_done	cosmo_m1_phase01_dome_a.obj_m1_o2._player_objective	0.0	2	ends by itself
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s016	start	fallen	sq_hive_upper_rush01	1.9	2	plays for different reasons (a pool)
 act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s016	stop	objective_done	cosmo_m1_phase01_dome_a.obj_m1_o2._player_objective	0.0	2	ends by itself
-act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s05	start	lifetime6	lifetime	1.1	2	cued by a later state of the activity (results): no question on our host
+act_cosmo_m1_dome_a	8bd80dbe	seq_d_o3_s05	start	lifetime6	lifetime	1.1	2	-
 act_cosmo_m1_dome_a	8bd80dbe	seq_m_cue1	mask:15	report	o_door01	0.0	2	a report our scripts do not wait for
 act_cosmo_m1_dome_a	8bd80dbe	seq_m_cue1	mask:3	with_start	seq_m_cue1	0.0	2	-
 act_cosmo_m1_dome_a	8bd80dbe	seq_m_cue1	mask:7	placed	sq_hive_scare02a	2.9	2	plays for different reasons (a pool)
@@ -244,7 +244,7 @@ act_cosmo_m6_rasputin	ef78ad7a	seq_dialog_vendor_door_opened	start	objective_don
 act_cosmo_m6_rasputin	ef78ad7a	seq_light_event_sound	start	report	o_core_lights	0.0	1	loops, and no stop of it that is sure to come can be ordered
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_delta	mask:1	with_start	seq_music_delta	0.0	1	-
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_delta	start	objective_up	phase_rasputin_vendor_main.sp_objective_goto._player_objective	0.0	1	-
-act_cosmo_m6_rasputin	ef78ad7a	seq_music_outro	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_cosmo_m6_rasputin	ef78ad7a	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_rasputin	mask:1	with_start	seq_music_rasputin	0.0	1	its start is not written
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_rasputin	mask:13	report	o_wizard_spawn	2.3	1	nothing here starts the piece
 act_cosmo_m6_rasputin	ef78ad7a	seq_music_rasputin	mask:29	monitor	vestige.pf_vestige[8].pm_vestige	2.7	1	nothing here starts the piece
@@ -272,7 +272,7 @@ act_mars_m01_valley	11b7a83e	seq_dialog_plains_vent_complete	start	objective_don
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_gate_near	start	objective_up	phase_valley.sp_objective_monitor._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_gate_near	stop	order	scp_specops_overload.o_valley_cable	2.9	1	ends by itself
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_monitor_complete	start	objective_done	phase_valley.sp_objective_monitor._player_objective	0.0	1	-
-act_mars_m01_valley	11b7a83e	seq_dialog_valley_outro	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_mars_m01_valley	11b7a83e	seq_dialog_valley_outro	start	lifetime6	lifetime	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_overlook	start	objective_up	phase_valley.sp_objective_monitor._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_dialog_valley_overlook	stop	objective_done	phase_valley.sp_objective_monitor._player_objective	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_music_cabal_intro	mask:1	with_start	seq_music_cabal_intro	0.0	1	its start is not written
@@ -286,7 +286,7 @@ act_mars_m01_valley	11b7a83e	seq_music_checkpoint	mask:7	objective_done	phase_ch
 act_mars_m01_valley	11b7a83e	seq_music_checkpoint	start	order	phase_checkpoint.sp_objective_goto._player_trigger	1.2	1	an order our scripts give no one position for (nothing to ask)
 act_mars_m01_valley	11b7a83e	seq_music_checkpoint	stop	objective_done	phase_checkpoint_boss.sp_objective_loot._player_objective	0.0	1	nothing here starts the piece
 act_mars_m01_valley	11b7a83e	seq_music_intro	start	start	lifetime	0.1	1	-
-act_mars_m01_valley	11b7a83e	seq_music_outro	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_mars_m01_valley	11b7a83e	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
 act_mars_m01_valley	11b7a83e	seq_music_valley	mask:1	with_start	seq_music_valley	0.0	1	nothing recorded within 3 s before it
 act_mars_m01_valley	11b7a83e	seq_music_valley	start	created	mini_taken_invasion_core.mega_schism_object[4]	22.7	1	nothing recorded within 3 s before it
 act_mars_m01_valley	11b7a83e	seq_music_valley	stop	after	seq_dialog_valley_monitor_complete	1.1	1	nothing here starts the piece
@@ -620,7 +620,7 @@ act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_button	start	fallen	sq_chamber_t
 act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_button_complete	start	report	sp_placement_button._object	1.3	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_destroy	start	report	sp_specops_reactor.o_reactor_core	0.0	1	a report our scripts do not wait for
 act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_entry	start	objective_up	phase_reactor.sp_objective_goto._player_objective	0.0	1	-
-act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_outro	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_moon_m6_reactor	917e8c7e	seq_dialog_reactor_outro	start	lifetime6	lifetime	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_uppercitadel_kill_complete	start	objective_done	phase_uppercitadel.sp_objective_kill._player_objective	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_uppercitadel_lowercitadel_transition	start	objective_done	phase_uppercitadel.sp_objective_kill._player_objective	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_dialog_uppercitadel_skiff	start	slice	slice 00000060	6.2	1	nothing recorded within 3 s before it
@@ -628,7 +628,7 @@ act_moon_m6_reactor	917e8c7e	seq_dialog_uppercitadel_tunnel	start	start	lifetime
 act_moon_m6_reactor	917e8c7e	seq_dialog_uppercitadel_tunnel	stop	fallen	sq_hall_dreg_a	18.6	1	ends by itself
 act_moon_m6_reactor	917e8c7e	seq_dialog_wisdom_fallen	start	fallen	sq_drop_wisdom	13.7	1	a nudge after a long wait
 act_moon_m6_reactor	917e8c7e	seq_music_intro	start	start	lifetime	0.0	1	-
-act_moon_m6_reactor	917e8c7e	seq_music_outro	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_moon_m6_reactor	917e8c7e	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
 act_moon_m6_reactor	917e8c7e	seq_music_reactor	mask:1	with_start	seq_music_reactor	0.0	1	its start is not written
 act_moon_m6_reactor	917e8c7e	seq_music_reactor	mask:15	report	sp_placement_button._object	0.0	1	nothing here starts the piece
 act_moon_m6_reactor	917e8c7e	seq_music_reactor	mask:3	objective_done	phase_reactor.sp_objective_button._player_objective	0.0	1	nothing here starts the piece
@@ -709,7 +709,7 @@ act_moon_m7_selection	995fbd7f	seq_dialog_selection_kill_progress_b	start	placed
 act_moon_m7_selection	995fbd7f	seq_dialog_selection_outro	start	report	hive_crota_thrall_spawn_3.o_fx	2.1	1	a report our scripts do not wait for
 act_moon_m7_selection	995fbd7f	seq_dialog_strength_selection_transition	start	objective_up	moon_m7_phase_selection.sp_objective_goto._player_objective	0.0	1	-
 act_moon_m7_selection	995fbd7f	seq_music_intro	start	start	lifetime	3.0	1	-
-act_moon_m7_selection	995fbd7f	seq_music_outro	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_moon_m7_selection	995fbd7f	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
 act_moon_m7_selection	995fbd7f	seq_music_selection	mask:1	with_start	seq_music_selection	0.0	1	its start is not written
 act_moon_m7_selection	995fbd7f	seq_music_selection	mask:3	fallen	sq_arena_a_knight_c	1.5	1	nothing here starts the piece
 act_moon_m7_selection	995fbd7f	seq_music_selection	mask:7	monitor	pm_ledge	3.0	1	nothing here starts the piece
@@ -739,7 +739,7 @@ act_venus_m01_engineering	529d4bdc	md_vn01_020_50	start	objective_done	phase_ent
 act_venus_m01_engineering	529d4bdc	md_vn01_020_60	start	report	pf_vex_block._object	0.8	1	our scripts name it: left to them
 act_venus_m01_engineering	529d4bdc	md_vn01_020_70	start	report	pf_vex_block._object	0.0	1	our scripts name it: left to them
 act_venus_m01_engineering	529d4bdc	venus_m01_intro_music	start	start	lifetime	0.4	1	-
-act_venus_m01_engineering	529d4bdc	venus_m01_music_ascent	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+act_venus_m01_engineering	529d4bdc	venus_m01_music_ascent	start	lifetime6	lifetime	0.0	1	our scripts name it: left to them
 act_venus_m01_engineering	529d4bdc	venus_m01_music_cue1	mask:15	placed	sq_cloud03	0.0	1	our scripts name it: left to them
 act_venus_m01_engineering	529d4bdc	venus_m01_music_cue1	mask:3	with_start	venus_m01_music_cue1	0.0	1	our scripts name it: left to them
 act_venus_m01_engineering	529d4bdc	venus_m01_music_cue1	mask:31	objective_done	phase_entrance_resist_vex.pf_resist_vex._player_objective	1.1	1	our scripts name it: left to them
@@ -895,7 +895,7 @@ arena_champion	abbe0f45	music_cue	mask:8192	report	hive_door	1.9	2	our scripts n
 arena_champion	abbe0f45	music_cue	mask:8388608	objective_done	phase_prison_treasure_room.treasure_room._player_objective	0.0	4	plays for different reasons (a pool)
 arena_champion	abbe0f45	music_cue	start	order	phase_prison_intro.intro._cinematic	0.0	4	our scripts name it: left to them
 arena_champion	abbe0f45	music_cue	stop	objective_done	phase_prison_main.round_2_objective._player_objective	0.0	2	our scripts name it: left to them
-arena_champion	abbe0f45	music_outro	start	lifetime6	lifetime	0.0	4	cued by a later state of the activity (results): no question on our host
+arena_champion	abbe0f45	music_outro	start	lifetime6	lifetime	0.0	4	-
 arena_champion	abbe0f45	seq_airlock	start	objective_up	phase_prison_main.airlock_objective._player_objective	0.0	4	our scripts name it: left to them
 arena_champion	abbe0f45	seq_airlock	stop	objective_done	phase_prison_main.round_2_objective._player_objective	0.0	2	ends by itself
 arena_champion	abbe0f45	seq_cabal	start	after	seq_round_3	0.2	3	not every recording with the cue has it
@@ -965,8 +965,8 @@ cosmo_portal_1	c65adeef	s01_x100	start	slice	slice 00000010	2.0	1	cued by enteri
 cosmo_portal_1	c65adeef	s01_x100	stop	fallen	sq_fallen_anticheese01	84.6	1	ends by itself
 cosmo_portal_1	c65adeef	s01_x120	start	slice	slice 000000a8	1.5	1	cued by entering an area: our host has no question for a slice
 cosmo_portal_1	c65adeef	s01_x120	stop	report	phase05.o_cosmo_strike01_hangar_door01	0.0	1	nothing here starts the piece
-cosmo_portal_1	c65adeef	s01_x125	start	objective_done	phase07.obj_s1_phase07_m1._player_objective	6.8	1	nothing recorded within 3 s before it
-cosmo_portal_1	c65adeef	s01_x130	start	objective_done	phase07.obj_s1_phase07_m1._player_objective	6.8	1	nothing recorded within 3 s before it
+cosmo_portal_1	c65adeef	s01_x125	start	objective_done	phase07.obj_s1_phase07_m1._player_objective	6.8	1	-
+cosmo_portal_1	c65adeef	s01_x130	start	objective_done	phase07.obj_s1_phase07_m1._player_objective	6.8	1	-
 cosmo_portal_1	c65adeef	s01_xx40	start	report	o_laserweb_pusher01	0.4	1	a report our scripts do not wait for
 cosmo_portal_1	c65adeef	s01_xx40	stop	objective_done	phase01.obj_s1_phase01_m1._player_objective	0.0	1	ends by itself
 cosmo_portal_1	c65adeef	s01_xx45	start	fallen	sq_playfight_hive01	0.8	1	-
@@ -975,7 +975,7 @@ cosmo_portal_1	c65adeef	s01_xx60	start	objcount	phase02.po_repel_fallen01	0.0	1	
 cosmo_portal_1	c65adeef	s01_xx70	start	after	s01_xx60	1.2	1	follows a piece nothing here plays
 cosmo_portal_1	c65adeef	s01_xx80	start	objcount	phase02.po_repel_fallen01	0.0	1	cued by an objective's count: which count is not recorded
 cosmo_portal_1	c65adeef	s01_xx90	start	report	o_ghost_scan_cage_orb	0.0	1	a report our scripts do not wait for
-cosmo_portal_1	c65adeef	seq_music_ascent	start	objective_done	phase07.obj_s1_phase07_m1._player_objective	6.8	1	nothing recorded within 3 s before it
+cosmo_portal_1	c65adeef	seq_music_ascent	start	objective_done	phase07.obj_s1_phase07_m1._player_objective	6.8	1	loops, and no stop of it that is sure to come can be ordered
 cosmo_portal_1	fe8501fa	seq_soulfx_a	start	slice	slice 000000a8	1.5	1	cued by entering an area: our host has no question for a slice
 cosmo_portal_1	fe8501fa	seq_soulfx_a	stop	after	cue2	0.0	1	nothing here starts the piece
 cosmo_portal_1	fe8501fa	seq_soulfx_b	start	slice	slice 000000a8	1.5	1	cued by entering an area: our host has no question for a slice
@@ -1082,7 +1082,7 @@ mars_portal_1	edfb1e57	mss01_040_020_trigger._dialog_sequence	start	report	pf_io
 mars_portal_1	edfb1e57	mss01_040_030_trigger._dialog_sequence	start	objective_done	phase07.pf_killsquads_courtyard1._player_objective	1.2	1	-
 mars_portal_1	edfb1e57	mss01_040_040_trigger._dialog_sequence	start	after	mss01_040_030_trigger._dialog_sequence	0.8	1	-
 mars_portal_1	edfb1e57	mss01_cue1_trigger._dialog_sequence	start	fallen	pf_encounter_simple_deck_b._squad[0]	29.0	1	nothing recorded within 3 s before it
-mars_portal_1	edfb1e57	seq_music_ascent	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mars_portal_1	edfb1e57	seq_music_ascent	start	lifetime6	lifetime	0.0	1	-
 mars_portal_1_com01	1fc59631	seq_temp_persistent	start	report	o_dummy_door2	0.0	1	a report our scripts do not wait for
 mars_portal_1_com01	1fc59631	seq_temp_persistent	stop	report	pf_io_door2._object	0.9	1	nothing here starts the piece
 mars_portal_1_com01	2096f353	phase01.seq_rasputin_voice	start	report	pf_io_door1._object	2.9	1	our scripts name it: left to them
@@ -1110,7 +1110,7 @@ mars_portal_1_com01	66ee139c	mss01_040_010_trigger._dialog_sequence	start	placed
 mars_portal_1_com01	66ee139c	mss01_040_030_trigger._dialog_sequence	start	objective_done	phase07.pf_killsquads_courtyard1._player_objective	1.2	1	-
 mars_portal_1_com01	66ee139c	mss01_040_040_trigger._dialog_sequence	start	after	mss01_040_030_trigger._dialog_sequence	0.7	1	-
 mars_portal_1_com01	66ee139c	mss01_cue1_trigger._dialog_sequence	start	monitor	pf_encounter_simple_roof._player_monitor	1.9	1	loops, and no stop of it that is sure to come can be ordered
-mars_portal_1_com01	66ee139c	seq_music_ascent	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mars_portal_1_com01	66ee139c	seq_music_ascent	start	lifetime6	lifetime	0.0	1	-
 mars_portal_1_com01	b3175896	seq_temp_persistent	start	slice	slice 00000030	0.2	1	cued by entering an area: our host has no question for a slice
 mars_portal_1_com01	b3175896	seq_temp_persistent	stop	report	pf_io_door3._object	0.0	1	nothing here starts the piece
 mars_portal_1_com01	e577a382	seq_temp_persistent	start	slice	slice 00000030	0.2	1	cued by entering an area: our host has no question for a slice
@@ -1130,7 +1130,7 @@ mars_portal_2	83f52850	mss02_020_040_trigger._dialog_sequence	start	fallen	sq_ar
 mars_portal_2	83f52850	mss02_020_050_trigger._dialog_sequence	start	objective_up	phase04_tank_goto.pf_obj_tank_goto._player_objective	0.9	1	-
 mars_portal_2	83f52850	mss02_030_010_trigger._dialog_sequence	start	objective_done	phase05_tank_commander.pf_obj_kill_commander._player_objective	1.2	1	-
 mars_portal_2	83f52850	mss02_030_020_trigger._dialog_sequence	start	after	mss02_030_010_trigger._dialog_sequence	0.0	1	-
-mars_portal_2	83f52850	seq_music_ascent	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mars_portal_2	83f52850	seq_music_ascent	start	lifetime6	lifetime	0.0	1	-
 mars_portal_2_com01	78ea7633	cue_intro	start	objective_up	phase00_mesa_garage_com01.pf_obj_mesa_garage._player_objective	0.0	1	-
 mars_portal_2_com01	78ea7633	cue1	mask:14	fallen	sq_repair_ultra_reinf_support1a	19.6	1	nothing recorded within 3 s before it
 mars_portal_2_com01	78ea7633	cue1	mask:2	with_start	cue1	0.0	1	its start is not written
@@ -1142,8 +1142,8 @@ mars_portal_2_com01	78ea7633	mss02_010_040_trigger._dialog_sequence	start	object
 mars_portal_2_com01	78ea7633	mss02_020_010_trigger._dialog_sequence	start	monitor	sp_simple_tunnel_front._player_monitor	1.6	1	a report our scripts do not wait for
 mars_portal_2_com01	78ea7633	mss02_020_020_trigger._dialog_sequence	start	report	dm_cave_exit_door	1.4	1	a report our scripts do not wait for
 mars_portal_2_com01	78ea7633	mss02_030_010_trigger._dialog_sequence	start	objective_done	phase05_tank_commander_com01.pf_obj_kill_commander._player_objective	1.2	1	-
-mars_portal_2_com01	78ea7633	mss02_030_020_trigger._dialog_sequence	start	lifetime6	lifetime	1.0	1	cued by a later state of the activity (results): no question on our host
-mars_portal_2_com01	78ea7633	seq_music_ascent	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mars_portal_2_com01	78ea7633	mss02_030_020_trigger._dialog_sequence	start	lifetime6	lifetime	1.0	1	-
+mars_portal_2_com01	78ea7633	seq_music_ascent	start	lifetime6	lifetime	0.0	1	-
 mars_portal_2_com01	8cd866f0	taken_invasion_party[0].taken_invasion_spawn[1]._sequence	start	report	o_mesa_gatehouse_door	1.2	1	loops, and no stop of it that is sure to come can be ordered
 mars_portal_2_com01	8cd866f0	taken_invasion_party[0].taken_invasion_spawn[1]._sequence	stop	after	taken_invasion_party[2].taken_invasion_spawn[0]._sequence	0.0	1	nothing here starts the piece
 mars_portal_2_com01	8cd866f0	taken_invasion_party[2].taken_invasion_spawn[0]._sequence	start	report	o_mesa_gatehouse_door	1.2	1	loops, and no stop of it that is sure to come can be ordered
@@ -1162,7 +1162,7 @@ mars_portal_2_com01	efd4fbad	taken_invasion_party[3].taken_invasion_spawn[1]._se
 mars_portal_2_com01	efd4fbad	taken_invasion_party[3].taken_invasion_spawn[1]._sequence	stop	fallen	sq_tank_taken_middle_center	12.0	1	nothing recorded within 3 s before it
 mars_portal_3	26b38439	mss03_010_020_trigger._dialog_sequence	start	objective_up	phase_lowergarden.pf_objective_lower._player_objective	1.1	1	-
 mars_portal_3	26b38439	mss03_020_020_trigger._dialog_sequence	start	objective_done	phase_uppergarden.pf_objective_gate._player_objective	3.0	1	-
-mars_portal_3	26b38439	mss03_030_070_trigger._dialog_sequence	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mars_portal_3	26b38439	mss03_030_070_trigger._dialog_sequence	start	lifetime6	lifetime	0.0	1	-
 mars_portal_3	26b38439	seq_mars_portal3_cue1	start	objective_up	phase_lowergarden.pf_objective_lower._player_objective	0.0	1	-
 mars_portal_3	26b38439	seq_mars_portal3_cue1	stop	objective_done	phase_hypogeum.pf_objective_gate._player_objective	0.0	1	-
 mars_portal_3	26b38439	seq_mars_portal3_cue2	mask:2	placed	sq_boss__ultra_hydra	0.0	1	-
@@ -1171,7 +1171,7 @@ mars_portal_3	26b38439	seq_mars_portal3_cue2	stop	objective_done	phase_boss.pf_o
 mars_portal_3	26b38439	seq_music_ascent	start	order	mss03_030_070_trigger._player_trigger	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mars_portal_3_com01	9c8b7f92	mss03_010_020_trigger._dialog_sequence	start	objective_up	phase_lowergarden.pf_objective_lower._player_objective	1.2	1	-
 mars_portal_3_com01	9c8b7f92	mss03_020_020_trigger._dialog_sequence	start	order	mss03_020_020_trigger._player_trigger	3.7	1	nothing recorded within 3 s before it
-mars_portal_3_com01	9c8b7f92	mss03_030_070_trigger._dialog_sequence	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mars_portal_3_com01	9c8b7f92	mss03_030_070_trigger._dialog_sequence	start	lifetime6	lifetime	0.0	1	-
 mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue1	start	objective_up	phase_lowergarden.pf_objective_lower._player_objective	0.0	1	-
 mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue1	stop	objective_done	phase_hypogeum.pf_objective_gate._player_objective	0.0	1	-
 mars_portal_3_com01	9c8b7f92	seq_mars_portal3_cue2	mask:2	placed	sq_boss__ultra_hydra	0.0	1	-
@@ -1297,7 +1297,7 @@ mission_omen	9368148a	_seq_enter_cabal_ship	start	objective_done	use_hold_comput
 mission_omen	9368148a	_seq_forget_about_thrall	start	fallen	_sq_hive_portal_thrall_bot	1.9	1	-
 mission_omen	9368148a	_seq_get_through_reminder	start	fallen	_sq_hive_portal_thrall_bot	1.0	1	-
 mission_omen	9368148a	_seq_get_to_rupture_first_time	start	objective_done	activate_rupture_phase.pf_obj_scout_rupture._player_objective	0.0	1	-
-mission_omen	9368148a	_seq_mission_complete	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mission_omen	9368148a	_seq_mission_complete	start	lifetime6	lifetime	0.0	1	-
 mission_omen	9368148a	_seq_rocksteady_pre_taken	start	report	_taken_area_fx	5.7	1	nothing recorded within 3 s before it
 mission_omen	9368148a	_seq_rocksteady_taken	start	report	_taken_area_fx	0.5	1	a report our scripts do not wait for
 mission_omen	9368148a	_seq_rupture_repels_players	start	objective_done	contain_rupture_phase.pf_obj_enter_rupture._player_objective	0.9	1	-
@@ -1398,7 +1398,7 @@ mission_rook	e4fea749	seq_hsm_rok_010_40	start	order	o_block_taken_effect	24.9	1
 mission_rook	e4fea749	seq_hsm_rok_010_60	start	fallen	sq_initial1	0.8	1	a world with no scripts
 mission_rook	e4fea749	seq_hsm_rok_010_70	start	order	music	2.6	1	a world with no scripts
 mission_rook	e4fea749	seq_hsm_rok_010_80	start	order	music	0.0	1	a world with no scripts
-mission_rook	e4fea749	seq_hsm_rok_010_90	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+mission_rook	e4fea749	seq_hsm_rok_010_90	start	lifetime6	lifetime	0.0	1	a world with no scripts
 mission_souvenir	04c4619a	tomb_fx_sequence	start	report	lens_funeral_phase.sarcophagus_object	0.4	1	loops, and no stop of it that is sure to come can be ordered
 mission_souvenir	04c4619a	tomb_fx_sequence	stop	order	taken_fx_controller_lens.taken_area_fx_object	0.2	1	nothing here starts the piece
 mission_souvenir	2879c98c	mnm_svr_010_020_sequence	start	report	door_device	2.5	1	a report our scripts do not wait for
@@ -1551,8 +1551,8 @@ moon_portal_2	62b032e4	mns01_020_060_trigger._dialog_sequence	start	report	o_gat
 moon_portal_2	62b032e4	mns01_030_010_trigger._dialog_sequence	start	order	o_scan_sphere_1	0.0	1	-
 moon_portal_2	62b032e4	mns01_040_010_trigger._dialog_sequence	start	monitor	pm_anti_camp	0.6	1	a report our scripts do not wait for
 moon_portal_2	62b032e4	mns01_040_020_trigger._dialog_sequence	start	order	mns01_040_020_trigger._player_trigger	1.0	1	the event's row is not in our scripts
-moon_portal_2	62b032e4	mns01_040_030_trigger._dialog_sequence	start	lifetime6	lifetime	0.6	1	cued by a later state of the activity (results): no question on our host
-moon_portal_2	62b032e4	seq_music_ascent	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+moon_portal_2	62b032e4	mns01_040_030_trigger._dialog_sequence	start	lifetime6	lifetime	0.6	1	-
+moon_portal_2	62b032e4	seq_music_ascent	start	lifetime6	lifetime	0.0	1	-
 moon_raid_1	446cbbee	ascent	start	report	dark_lens.o_throne_static	0.2	1	our scripts name it: left to them
 moon_raid_1	446cbbee	cue1	mask:1	with_start	cue1	0.0	1	our scripts name it: left to them
 moon_raid_1	446cbbee	cue1	mask:15	objective_up	raid1_abyss_maze_phase.raid1_abyss_maze_obj._player_objective	0.0	1	our scripts name it: left to them
@@ -2114,7 +2114,7 @@ quest_peekaboo	2f95385a	dialog_20_15_sequence	start	slice	slice 00000038	0.0	1	c
 quest_peekaboo	2f95385a	dialog_20_20_sequence	start	order	music	0.0	1	the event's row is not in our scripts
 quest_peekaboo	2f95385a	dialog_30_10_sequence	start	objective_done	kill_wizards_objective._player_objective	1.5	1	no objective of ours puts that row up
 quest_radium	1a6154a3	seq_light_event_sound	start	report	o_core_lights	0.0	1	loops, and no stop of it that is sure to come can be ordered
-quest_radium	1a6154a3	seq_music_outro	start	lifetime6	lifetime	0.0	1	cued by a later state of the activity (results): no question on our host
+quest_radium	1a6154a3	seq_music_outro	start	lifetime6	lifetime	0.0	1	-
 quest_radium	1a6154a3	seq_music_rasputin	mask:1	with_start	seq_music_rasputin	0.0	1	its start is not written
 quest_radium	1a6154a3	seq_music_rasputin	mask:9	report	o_core_lights	0.9	1	nothing here starts the piece
 quest_radium	1a6154a3	seq_music_rasputin	start	objective_up	phase_radium_intro.sp_objective_goto_terminal._player_objective	0.0	1	loops, and no stop of it that is sure to come can be ordered

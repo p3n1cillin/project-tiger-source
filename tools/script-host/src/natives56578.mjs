@@ -288,6 +288,10 @@ export function installNatives56578(bs, log) {
         return true;
       });
     }
+    // is_over() of the lifetime: a script called end_game(), so the activity shows its results (state 5) or has ended.
+    if (!bs.nativeRegistry.lookup("is_over")) {
+      bs.nativeRegistry.verb("is_over", (self) => self.row?.typeId === self.types.Lifetime && self.lifetime.state >= 5);
+    }
     // #1290 Queen's Ransom can capture the captain while his squad still stands.
     if (!bs.nativeRegistry.lookup("capture_enabled")) {
       bs.nativeRegistry.verb("capture_enabled", () => process.env.D1_SCRIPTS_SKOLAS_CAPTURE === "1");

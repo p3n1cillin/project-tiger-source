@@ -38,6 +38,7 @@ sequence seq_wave_start_vex
 # its own and writes no row of its own (the phase's thread starts the sequences), so what it remembers survives the reset, and the phase
 # starts again at the round it was in.
 int at = 0
+sequence music_outro  # recorded sequences
 
 def round_at():
     return at

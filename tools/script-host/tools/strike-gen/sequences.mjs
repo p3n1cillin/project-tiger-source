@@ -142,6 +142,7 @@ export class Variant {
   // The file the event is asked in and the conditions, one sleep_until each; a string says why there is none.
   event(kind, row, bundle) {
     if (kind === "start") return { file: this.root, wait: ["c_player_script_utilities.all_players_are_ready()"] };
+    if (kind === "lifetime6") return { file: this.root, wait: ["c_lifetime_script_utilities.get_lifetime_sensor().is_over()"] };
     if (kind === "report" || kind === "monitor") return this.asked(kind, row, bundle);
     const found = this.declared(row, bundle);
     if (kind === "objective_up" || kind === "objective_done") {
@@ -376,7 +377,8 @@ export function plan(variants, list, meta) {
   };
   // a looping piece is started only with a stop that does not hang on a squad: a squad that is skipped or carried on would leave it playing
   const stoppable = new Set(todo.filter((l) => l.op === "stop" && l.event !== "fallen" && l.event !== "placed" && variants.some((v) => typeof reachable(v, l) !== "string")).map(keyOf));
-  for (const l of todo) if (l.op === "start" && loops(keyOf(l)) && !stoppable.has(keyOf(l))) why.set(l, "loops, and no stop of it that is sure to come can be ordered");
+  // (what plays over the results ends with the activity)
+  for (const l of todo) if (l.op === "start" && l.event !== "lifetime6" && loops(keyOf(l)) && !stoppable.has(keyOf(l))) why.set(l, "loops, and no stop of it that is sure to come can be ordered");
   const starts = todo.filter((l) => l.op === "start" && !why.has(l));
   // chains: a line that follows another cue waits until that one is planned
   for (let more = true; more; ) {

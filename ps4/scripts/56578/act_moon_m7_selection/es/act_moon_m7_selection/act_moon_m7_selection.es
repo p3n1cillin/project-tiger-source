@@ -63,4 +63,9 @@ script seq_cue_1():
     bundle_995fbd7f.seq_dialog_accelerator_moonbase_transition.cue_start()
     bundle_995fbd7f.seq_dialog_moonbase_launchtubes_transition.cue_start()
     bundle_995fbd7f.seq_music_intro.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    bundle_995fbd7f.seq_music_outro.cue_start()
 # end of recorded sequences

@@ -23,8 +23,16 @@
 arena_champion_mission1 phase_prison_intro
 arena_champion_mission2 phase_prison_main
 arena_champion_mission3 phase_prison_treasure_room
+encounter_handle arena_champion_sequences  # recorded sequences
 
 @startup()
 script ss_arena_champion():
     print("script startup")
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
+
+# recorded sequences (tools/strike-gen/sequences.tsv)
+@startup()
+script seq_cue_1():
+    sleep_until(c_lifetime_script_utilities.get_lifetime_sensor().is_over())
+    arena_champion_sequences.music_outro.cue_start()
+# end of recorded sequences

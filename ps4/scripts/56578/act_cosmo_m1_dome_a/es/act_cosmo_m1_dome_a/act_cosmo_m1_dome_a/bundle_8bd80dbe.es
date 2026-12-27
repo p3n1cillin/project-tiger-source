@@ -24,6 +24,7 @@ sequence seq_d_o2_s04
 sequence seq_d_o3_s01
 sequence seq_d_o3_s012
 sequence seq_m_intro
+sequence seq_d_o3_s05  # recorded sequences
 sequence seq_m_cue1  # recorded sequences
 
 def place_group(squads):
