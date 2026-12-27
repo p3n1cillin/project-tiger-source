@@ -147,6 +147,26 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     assert.equal(counts(t), 4, "the counter shows 0 to 3");
   });
 
+  it("doesn't count the first guard as fallen while the party is still on its way", async () => {
+    const t = await start(2);
+    t.tell("squad_alive", "sq_outpost_center_anchor", { count: 1 }); // the game reports squads, only not this one yet
+    t.advance(150);
+    t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");
+    t.advance(20);
+    assert.ok(!t.placed("sq_outpost_drop_anchor1"), "no wave for a guard nobody has seen");
+    fell(t, "sq_outpost_platform_anchor");
+    assert.ok(t.placed("sq_outpost_drop_anchor1"), "his real death brings it");
+  });
+
+  it("counts a first guard who fell before the objective", async () => {
+    const t = await start(2);
+    fell(t, "sq_outpost_platform_anchor");
+    assert.ok(!t.placed("sq_outpost_drop_anchor1"), "the next wave waits for the objective");
+    t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");
+    t.advance(6);
+    assert.ok(t.placed("sq_outpost_drop_anchor1"));
+  });
+
   it("waits for a guard who stands, with no limit, and takes his squad's count of 0 for his death", async () => {
     const t = await start(2);
     t.tell("trigger", "phase02_gatehouse_outer_outpost.pt_phalanx_objective");

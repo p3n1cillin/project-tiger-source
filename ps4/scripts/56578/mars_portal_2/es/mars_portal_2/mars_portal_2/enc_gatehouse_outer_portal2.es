@@ -204,12 +204,19 @@ def wait_squad(sq):
 def begin_garage():
     place_group([sq_garage_anchor, sq_garage_support1])
 
+# The outpost's first groups, as the phase begins: they stand when the party comes in.
+def place_outpost():
+    place_group([sq_outpost_platform_anchor, sq_outpost_outer_support1, sq_outpost_outer_support2, sq_outpost_outer_support3, sq_outpost_center_anchor, sq_outpost_center_support1, sq_outpost_platform_support1])
+
 def begin_outpost():
     sc_outpost.wake()
 
 script sc_outpost():
-    place_group([sq_outpost_platform_anchor, sq_outpost_outer_support1, sq_outpost_outer_support2, sq_outpost_outer_support3, sq_outpost_center_anchor, sq_outpost_center_support1, sq_outpost_platform_support1])
-    wait_squad(sq_outpost_platform_anchor)
+    # The first guard's clock starts here, not as he was placed: the way to the outpost may take longer than the 60 s after which a
+    # squad the game never reported is carried on, and he would count as fallen.
+    if not (sq_outpost_platform_anchor.was_reported_alive() and sq_outpost_platform_anchor.held_down(3)):  # already fallen: he counts at once
+        carry_mark(sq_outpost_platform_anchor)
+        wait_squad(sq_outpost_platform_anchor)
     guards = 1
     place_group([sq_outpost_drop_ship, sq_outpost_drop_anchor1, sq_outpost_drop_anchor2, sq_outpost_drop_support1, sq_outpost_drop_support2])
     wait_guard(sq_outpost_drop_anchor1, sq_outpost_drop_anchor1__major_phalanx)
