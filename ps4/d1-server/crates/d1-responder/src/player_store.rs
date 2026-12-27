@@ -1317,6 +1317,13 @@ impl Store {
             *list = before;
             anyhow::bail!("more than 50 unlock flags; unchanged");
         }
+        // Known from now on, so that with_later_flags doesn't bring a cleared one back.
+        if let Some(seeded) = self.record.seeded_from.get_mut("D1_UNLOCK_FLAGS") {
+            let known = parse_unlock_flags(seeded).unwrap_or_default();
+            for f in clear.iter().filter(|f| !known.contains(f)) {
+                seeded.push_str(&format!(",{f}"));
+            }
+        }
         Ok(format!("unlock flags +{add:?} -{clear:?}"))
     }
 
@@ -5043,7 +5050,7 @@ fn with_later_flags(mut flags: Vec<u16>, seeded: Option<&str>, now: Option<&str>
     let list = |spec: Option<&str>| spec.and_then(parse_unlock_flags);
     let (Some(seeded), Some(now)) = (list(seeded), list(now)) else { return flags };
     for f in now {
-        if !seeded.contains(&f) && !flags.contains(&f) && flags.len() < crate::frontier::LIST_MAX {
+        if !seeded.contains(&f) && !flags.contains(&f) && flags.len() < crate::frontier::LIST_MAX - 1 { // one place for with_subclass_flag
             flags.push(f);
         }
     }
@@ -10715,6 +10722,7 @@ mod tests {
         let d = tempdir("unlocks");
         let mut s = open(&d.0, &lab_sources());
         s.change_unlock_flags(&[2838], &[308, 3391]).unwrap();
+        assert!(s.record.seeded_from["D1_UNLOCK_FLAGS"].split(',').any(|f| f == "3391"), "a cleared flag is not a later one");
         let flags = s.record.account.unlock_flags.clone().unwrap();
         assert!(flags.contains(&2838) && !flags.contains(&308) && !flags.contains(&3391));
         assert!(s.change_unlock_flags(&(1000..1030).collect::<Vec<_>>(), &[]).is_err(), "50 at most");
