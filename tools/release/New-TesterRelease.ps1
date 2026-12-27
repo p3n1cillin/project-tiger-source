@@ -48,7 +48,7 @@ param(
     # OpenSSL comes from the pinned Python zip above (python.org's libssl-3.dll and libcrypto-3.dll). Both parameters, or neither.
     [string]$NativeExe,
     [string]$SdlZip,
-    # Optional mission sandbox (the launcher's "Mission sandbox" button): the official Node win-x64 zip and a built Blam-Network
+    # Optional mission sandbox (the launcher's "Mission sandbox" button) and This PC's mission scripts, which are off without it: the official Node win-x64 zip and a built Blam-Network
     # tiger checkout; tools/release/pack_sandbox.py pins and checks both. -ServerDir then also holds d1-world-geometry.exe.
     # Needs python on PATH. Both parameters, or neither.
     [string]$NodeZip,

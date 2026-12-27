@@ -3,7 +3,7 @@
 # Copyright 2026 Project Tiger contributors
 # The folders the Linux and macOS launchers keep: which one is used, and the one-time move from the old names.
 # Sourced by d1-linux.sh, d1-mac.sh and Play-macOS.command; run directly (the Python launchers) it only moves.
-# Works with bash 3.2 under set -euo pipefail.
+# Also mission_scripts, which both runners call. Works with bash 3.2 under set -euo pipefail.
 
 # A relative XDG folder is ignored, as the XDG spec says.
 for _d1v in XDG_CONFIG_HOME XDG_DATA_HOME; do [[ -z "${!_d1v:-}" || "${!_d1v}" == /* ]] || unset "$_d1v"; done; unset _d1v
@@ -81,6 +81,19 @@ d1_move_old_folders() {
         printf 'folders: %s\n' "$line" >&2
         printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$line" >>"$log" || true
     done
+}
+
+# mission_scripts PROFILE FOLDER NODE: reads the mission rows from the player's copy when needed and writes FOLDER/this-pc.env, PROFILE with
+# the mission scripts on (tools/ps4_setup/d1-this-pc-scripts.py). Returns 1, after a line that says why, when they stay off.
+mission_scripts() {
+    local rc=0
+    D1_SANDBOX_DATA="$D1_DATA/sandbox" python3 -I "$D1_SRC/tools/ps4_setup/d1-this-pc-scripts.py" --node "${D1_NODE:-$3}" --run "$2" \
+        --game "$D1_GAME" "--update=${D1_UPDATE:-}" --out "$2/mission-scripts.env" || rc=$?
+    if [[ $rc != 0 ]]; then
+        [[ $rc == 3 ]] || echo "Mission scripts: off for this session. Their setup stopped (exit $rc)."   # 3: it said why itself
+        return 1
+    fi
+    { printf '@include %s\n' "$1"; cat "$2/mission-scripts.env"; } > "$2/this-pc.env"
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

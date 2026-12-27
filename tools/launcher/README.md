@@ -290,7 +290,13 @@ The sessions, and the scripts behind each (all in `tools/launcher/Start-D1Sessio
   game identifier, unlock flags for the operator, how the lab played it). Valid only with mission1 on hosted servers; else the script
   stops with a message. It passes `-RelayActivity <index>` down to `Start-D1ContainedBoot.ps1`, which gives the relay client
   `--activity <index>`; the Discord status is the activity's name; a bug report's session line reads `mission1 activity <index>`.
-  With This PC servers it is refused (a tester release lacks the content export and scripts table).
+  With This PC servers it is refused (the pick goes through the relay): there missions start from the Director.
+- **Mission scripts on This PC** (orbit): before the servers start, `tools/ps4_setup/d1-this-pc-scripts.py` reads the mission rows from the
+  player's own copy when they are not there yet (the Mission sandbox's setup and folder, `sandbox/bundles` in the Project Tiger data folder:
+  about 50 MB, once per game copy and row reader) and puts our servers' script values (`ps4/hosting/d1-orbit-env`) after `session-base.env`. The
+  release's own Node runs the scripts; the activity host starts one per activity and it ends with it. When anything is missing the session
+  starts as `session-base.env` alone has it (missions load, nothing in them happens) and the launcher shows "Mission scripts: off" with the
+  reason. The same on Linux and macOS (`mission_scripts` in `linux/d1-folders.sh`).
   The pick starts on the Test server (the shared set of Our servers has no activity choice). A mission picked here has no Orbit to go on to (the Activity Rewards screen's hold-triangle wants it). On every route the launcher stays reachable
   while the game runs: it is minimised, not hidden (taskbar, Alt+Tab), and its Playing screen shows a hint and an **End session** button (plus **Items**
   on Our servers). End session stops the session's

@@ -81,6 +81,12 @@ std::string lastLines(std::string_view text, std::size_t count) {
     return out;
 }
 
+std::string scriptsOffNote(std::string_view log) {
+    const std::size_t at = log.find("Mission scripts: off");
+    if (at == std::string_view::npos) return {};
+    return std::string(log.substr(at, log.find_first_of("\r\n", at) - at));
+}
+
 std::string runFolderFromLog(std::string_view log) {
     constexpr std::string_view kKey = "run folder: ";
     std::string found;

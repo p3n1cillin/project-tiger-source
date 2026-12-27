@@ -811,6 +811,7 @@ PROGRESS = [
     (r"unpacking the emulator", "Unpacking the emulator (once)..."),
     (r"connecting to our servers", "Connecting to the project's servers..."),
     (r"relay ready", "Connected. Starting the game..."),
+    (r"^Mission scripts: (reading .*)", "Preparing the missions from your copy of the game (only the first time)..."),
     (r"waiting for the servers", "Starting the local servers (this can take a while the first time)..."),
     (r"servers up", "Servers are up. Starting the game..."),
     (r"still preparing its graphics", "The game is still preparing its graphics. This can take a few minutes."),
@@ -3147,6 +3148,7 @@ class Launcher(QMainWindow):
         self.full_retries = 0
         self.drive_anyway = ""     # D1_DRIVE_ANYWAY: the full drives a Play was refused for; the next one starts anyway for them
         self.last_play = None
+        self.scripts_off = ""      # why this start has no mission scripts (tools/ps4_setup/d1-this-pc-scripts.py)
         self.play_relay = ""      # the Test server address of the last Play ("" = not a Test server one)
         self.ask_cache = None
         self.ask_pid = None
@@ -4766,6 +4768,7 @@ class Launcher(QMainWindow):
         self.output_line = ""
         if label.startswith("Play"):
             self.last_play = (label, argv)
+            self.scripts_off = ""
             self.play_run_folder = None
             self.play_output = ""
         self.say(f"\n=== {label} ===")
@@ -4844,9 +4847,11 @@ class Launcher(QMainWindow):
                 self.problem = fm
                 if "Waiting and retrying" in fm[1]:
                     self.set_banner(f"{fm[0]} {fm[1]}", "warn")
+            if line.startswith("Mission scripts: off"):
+                self.scripts_off = "  " + line        # stays beside every later step of this start
             pm = progress_for(line)
             if pm:
-                self.set_banner(pm, "info")
+                self.set_banner(pm + self.scripts_off, "warn" if self.scripts_off else "info")
             self.say(line)
 
     def on_finished(self, code, _status):

@@ -515,12 +515,15 @@ EOF
     [[ -f "$profile" ]] || profile="$D1_SRC/ps4/profiles/$1"
     [[ -f "$profile" ]] || die "no profile '$1' (orbit, mission1, or a profile file)"
     mkdir -p "$D1_DATA/staging/sensor-cache"
+    if [[ "$want" == orbit ]] && mission_scripts "$profile" "$out" "$D1_SRC/bin/macos/node/$(uname -m)/node"; then profile="$out/this-pc.env"; fi
+    [[ "$want" != mission1 ]] || say "Mission scripts: off for this session. Mission 1 and the Tower play without them: start Orbit for the other missions."
     python3 -I "$HERE/d1-profile.py" "$profile" "$out/profile" REPO="$D1_SRC" FIXTURES="$D1_SRC/ps4/fixtures/56578" \
         PROFILES="$D1_SRC/ps4/profiles" RUN="$out" BIN="$bin" STAGING="$D1_DATA/staging" ROOT="$D1_DATA" \
         TOOLS="$D1_DATA/tools" WORKSPACE="$D1_DATA" || die "the profile could not be read"
     ACTIVITY="$(awk -F= '$1=="ACTIVITY"{print substr($0, index($0,"=")+1)}' "$out/profile/launch.env")"
     export D1_ACTIVITY_HOST=1 D1_AH_HOST_TOKEN=0xD1A0000000000001 D1_AH_HOST_TEXT=d1ah-d1a0000000000001 D1_AH_PORT=4110
     [[ -n "$ACTIVITY" ]] && export D1_AH_ACTIVITY="$ACTIVITY"
+    cat "$out/profile/sidecar.env" >> "$out/profile/server.env"   # the activity host hands its environment on to the script host
     local kv k v
     while IFS= read -r kv; do
         [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"

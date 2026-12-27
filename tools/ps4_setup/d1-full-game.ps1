@@ -465,7 +465,8 @@ $sidecar = [ordered]@{ needed = (On 'D1_AH_SCRIPTS') }
 if ($knobs.Contains('D1_AH_SCRIPTS_SIDECAR') -and $knobs['D1_AH_SCRIPTS_SIDECAR'].value) {
     $cmd = $knobs['D1_AH_SCRIPTS_SIDECAR'].value
     $sidecar.command = $cmd
-    $parts = @($cmd -split '\s+' | Where-Object { $_ })
+    # As the activity host splits it: at blanks, a part in double quotes stays whole.
+    $parts = @([regex]::Matches($cmd, '"([^"]*)"|\S+') | ForEach-Object { if ($_.Groups[1].Success) { $_.Groups[1].Value } else { $_.Value } })
     $soft = -not $sidecar.needed
     if ($parts.Count -ge 1) {
         # Only a real program is run for its version. A script (sidecar.mjs when no node was found, or any other non-program

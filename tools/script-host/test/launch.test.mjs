@@ -3,7 +3,7 @@
 //
 // The launcher's start of the sandbox: finding the copy, setup that resumes and notices a changed copy. Made-up files.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, describe, it } from "node:test";
@@ -50,6 +50,35 @@ describe("setup from the launcher", () => {
     assert.equal(existsSync(join(data, "maps")), false);
     assert.ok(existsSync(join(data, "drafts")));
     assert.equal(packageDirs(`${game}/`).length, 2);
+  });
+
+  it("reads the rows again when a release reads them in another way; maps stay", async () => {
+    mkdirSync(join(data, "maps"));
+    await start({ reader: "newer" });
+    await start({ reader: "newer" });
+    assert.equal(runs.length, 4);
+    assert.ok(existsSync(join(data, "maps")));
+  });
+
+  it("two first reads at the same moment: the first complete one stays, the other is dropped; only a dead read's folder is cleaned up", async () => {
+    const both = join(root, "both");
+    const dead = "bundles.part-99999999";
+    for (const name of ["bundles.part", dead, `bundles.part-${process.ppid}`]) mkdirSync(join(both, name), { recursive: true });
+    const first = async (packages, out) => {
+      // The other program, with a folder of its own, finishes while this one still reads.
+      mkdirSync(join(both, "bundles"));
+      writeFileSync(join(both, "bundles", "index.json"), "other");
+      writeFileSync(join(both, "bundles", "setup.json"), stamp);
+      await exportRows(false)(packages, out);
+    };
+    const stamp = readFileSync(join((await start({ reader: "newer" })).bundles, "setup.json"), "utf8");
+    const got = await start({ data: both, reader: "newer", exportRows: first });
+    assert.equal(readFileSync(join(got.bundles, "index.json"), "utf8"), "other");
+    assert.deepEqual(readdirSync(both).sort(), ["bundles", `bundles.part-${process.ppid}`]);
+    // Cut off before the swap: nothing half read is taken for complete.
+    const cut = join(root, "cut");
+    await assert.rejects(start({ data: cut, exportRows: exportRows(true) }), /cut off/);
+    assert.deepEqual(readdirSync(cut), []);
   });
 
   it("a split dump reads each package's newest patch", () => {

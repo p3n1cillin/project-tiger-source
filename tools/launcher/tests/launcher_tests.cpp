@@ -41,6 +41,9 @@ int main() {
     EXPECT(runFolderFromLog("x\n2026-12-03T10:00:00Z run folder: C:\\runs\\a b\\play-1 (manifest.json, boot\\)\r\ny\n") == "C:\\runs\\a b\\play-1");
     EXPECT(runFolderFromLog("run folder: one (manifest.json)\nrun folder: two\n") == "two");
     EXPECT(runFolderFromLog("nothing here\n").empty());
+    EXPECT(scriptsOffNote("a\r\nMission scripts: off for this session. No Python found.\r\nb\r\n") == "Mission scripts: off for this session. No Python found.");
+    EXPECT(scriptsOffNote("Mission scripts: off for this session.") == "Mission scripts: off for this session.");
+    EXPECT(scriptsOffNote("Mission scripts: on\n").empty());
     EXPECT(awaitingBootReport(true, false, 0));
     EXPECT(awaitingBootReport(false, true, 29999));
     EXPECT(!awaitingBootReport(false, false, 500));

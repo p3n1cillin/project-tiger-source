@@ -827,6 +827,8 @@ patrol_enemies() { # $1 = the run folder, $2 = the servers' folder
     python3 -I "$runner/tools/worldexport.py" "$2/d1-oracle" "$ELF" "$content" "$pkgs" "${worlds[@]}" >"$1/patrol-content.log" 2>&1 ||
         { tail -n 5 "$1/patrol-content.log" >&2; say "Patrol enemies: the groups could not be read (see $1/patrol-content.log)"; return 1; }
     tail -n 1 "$1/patrol-content.log"
+    # With the mission scripts on, the enemies run in their script host; only the beacons need this content and its runner.
+    if [[ "${D1_AH_SCRIPTS:-}" == 1 ]]; then export D1_AH_PUBLIC_AMBIENT=1 D1_AH_PUBLIC_PATROL_CONTENT="$content"; return 0; fi
     for w in "${worlds[@]}"; do dirs="$dirs${dirs:+:}$D1_SRC/ps4/scripts/56578/$w"; done
     echo "# no scripted mission (d1-linux.sh, D1_PATROL_ENEMIES)" >"$1/patrol-activities.txt"
     # D1_AH_PUBLIC_AMBIENT: the enemies, and the patrols of patrol-activities.txt with the beacons' missions
@@ -899,10 +901,13 @@ EOF
     local want="${1:-orbit}" profile
     profile="$(pick_profile "$want")"
     mkdir -p "$D1_DATA/staging/sensor-cache"
+    if [[ "$want" == orbit ]] && mission_scripts "$profile" "$out" "$D1_SRC/bin/linux/node/node"; then profile="$out/this-pc.env"; fi
+    [[ "$want" != mission1 ]] || say "Mission scripts: off for this session. Mission 1 and the Tower play without them: start Orbit for the other missions."
     read_profile "$profile" "$out/profile" "$bin" "$out"
     ACTIVITY="$(awk -F= '$1=="ACTIVITY"{print substr($0, index($0,"=")+1)}' "$out/profile/launch.env")"
     export D1_ACTIVITY_HOST=1 D1_AH_HOST_TOKEN=0xD1A0000000000001 D1_AH_HOST_TEXT=d1ah-d1a0000000000001 D1_AH_PORT=4110
     [[ -n "$ACTIVITY" ]] && export D1_AH_ACTIVITY="$ACTIVITY"
+    cat "$out/profile/sidecar.env" >> "$out/profile/server.env"   # the activity host hands its environment on to the script host
     local kv k v
     while IFS= read -r kv; do
         [[ -n "$kv" ]] || continue; k="${kv%%=*}"; v="${kv#*=}"

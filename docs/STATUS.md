@@ -113,7 +113,7 @@ Not in the testers' notes, so not tested by a tester: A Guardian Rises (164; a t
 | --- | --- | --- |
 | Doors open and enemies get their orders (#862, 51 worlds) | Live | Not yet seen in game. |
 | Squad tracking for The Dark Within and The Warmind (#868) | Live | A lab run with assist only. Last Rites and Lost to Light are not covered by #868. |
-| Kills passed on to mission steps (#891, #894, #897) | Live on Our servers | Seen in game by testers on 14 December: The Dark Within ends after the Wizard, The World's Grave moves past the Knight. Groups sharing one counter (#897): offline replay only. Not active on This PC (a local copy of Our servers) until the script bridge runs there. |
+| Kills passed on to mission steps (#891, #894, #897) | Live on Our servers | Seen in game by testers on 14 December: The Dark Within ends after the Wizard, The World's Grave moves past the Knight. Groups sharing one counter (#897): offline replay only. On This PC from 0.1.40, with the mission scripts (not yet seen in game there). |
 | Enemies leaving their spawn (default task, #896) | Off | Cause seen in the lab on 14 December (build 56578, release 0.1.19, Our servers, lab key): a group whose row names no task stood still (0 to 7 m in seven minutes); with a default task the same eight groups moved 10 to 110 m. The choice of task is ours, not the original's. Most placed groups in strikes, patrols and many missions name no encounter at all and are not covered. |
 | Restoration start position (#876) | Live | Not yet seen in game. |
 | A host teleport request is held until the client arrives (#880, #883) | Live | Not yet seen in game. |

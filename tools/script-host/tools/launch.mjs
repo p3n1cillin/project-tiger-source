@@ -4,21 +4,24 @@
 //
 // The launcher's "Mission sandbox" button, the same on Windows, Linux and macOS:
 //
-//   node launch.mjs --game <folder of the player's game copy> [--update <folder>] [--parent <pid>] [--no-open]
+//   node launch.mjs --game <folder of the player's game copy> [--update <folder>] [--parent <pid>] [--no-open | --prepare]
 //
 // Serves the sandbox on this computer only (port 8791, or a free one), opens the page in the default browser and
 // sets it up from the player's own copy, which the page shows. A second start opens the running one. It ends with
-// the launcher (--parent). Everything it writes is in <user data>/ProjectTiger/sandbox, which holds game data: its log
+// the launcher (--parent). --prepare only sets it up, for a This PC session (tools/ps4_setup/d1-this-pc-scripts.py): the
+// last line on stdout is {bundles, tiger} or {error}. Everything it writes is in <user data>/ProjectTiger/sandbox, which holds game data: its log
 // names steps and errors only.
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from "node:fs";
 import { delimiter, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { tigerDir } from "../../ps4_setup/d1-worlds.mjs";
 import { createSandboxServer, dataDir } from "./sandbox.mjs";
 
 const REPO = resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 const NEEDED_BYTES = 2e9; // the rows, then each opened world's map, level and unpacked parts
+const ROWS_BYTES = 2e8; // the rows alone
 
 // The packages folders of a dump: the base's, then its update's when it is a folder of its own (`update`, else the
 // one beside the base that the emulator would overlay).
@@ -37,31 +40,73 @@ export function fingerprint(dirs) {
   return hash.digest("hex");
 }
 
-// Reads the rows of every world (seconds) into data/bundles, again when the copy changed or a run was cut off.
-export async function setUp({ game, update, data, say, exportRows, free = (dir) => { const s = statfsSync(dir); return s.bavail * s.bsize; } }) {
+// Changes when a release reads the rows in another way.
+const readerVersion = () => {
+  const hash = createHash("sha256");
+  for (const f of ["tools/script-host/tools/export-bundles.mjs", "tools/ps4_setup/d1-worlds.mjs"]) hash.update(readFileSync(join(REPO, f)));
+  // The tiger libraries of the release, which do the reading.
+  hash.update(/^TIGER_COMMIT = .*$/m.exec(readFileSync(join(REPO, "tools/release/pack_sandbox.py"), "utf8"))[0].trim());
+  return hash.digest("hex");
+};
+
+const PART = /^bundles\.part(?:-(\d+)(?:-old)?)?$/;
+const running = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error.code === "EPERM";
+  }
+};
+
+// Reads the rows of every world (seconds) into data/bundles, again when the copy or the reader changed or a run was cut off.
+// The sandbox and a This PC session may do it at the same moment: each reads into its own folder, and the stamp is in that
+// folder, so data/bundles is only ever a complete one.
+export async function setUp({ game, update, data, say, exportRows, needed = NEEDED_BYTES, reader = readerVersion(), free = (dir) => { const s = statfsSync(dir); return s.bavail * s.bsize; } }) {
   const dirs = packageDirs(game, update);
   if (!game) throw new Error("Your copy of the game is not set up yet. Press Setup in the launcher, then try again.");
   if (!dirs.length || !readdirSync(dirs[0]).some((n) => n.endsWith(".pkg"))) {
     throw new Error("Your copy of the game is incomplete: it has no packages folder. Press Setup in the launcher.");
   }
   mkdirSync(data, { recursive: true });
-  const stamp = join(data, "setup.json");
   const bundles = join(data, "bundles");
   const want = fingerprint(dirs);
-  let have;
-  try {
-    have = JSON.parse(readFileSync(stamp, "utf8")).copy;
-  } catch {
-    have = undefined; // never set up, or cut off while writing it
+  const stamp = (dir) => {
+    try {
+      return JSON.parse(readFileSync(join(dir, "setup.json"), "utf8"));
+    } catch {
+      return undefined; // never set up
+    }
+  };
+  const ready = () => {
+    const have = stamp(bundles);
+    return have?.copy === want && have.reader === reader && existsSync(join(bundles, "index.json"));
+  };
+  for (const name of readdirSync(data)) {
+    const [part, pid] = PART.exec(name) ?? [];
+    if (part && !(pid && running(Number(pid)))) rmSync(join(data, part), { recursive: true, force: true }); // left by a read that was cut off
   }
-  if (have !== want || !existsSync(join(bundles, "index.json"))) {
-    if (free(data) < NEEDED_BYTES) throw new Error("There is not enough free disk space for the sandbox: it needs about 2 GB.");
+  if (!ready()) {
+    if (free(data) < needed) throw new Error(`There is not enough free disk space in ${data}: it needs about ${needed / 1e6} MB.`);
     say("Reading your copy of the game…");
-    // Maps made from another copy go; the drafts stay.
-    for (const old of ["setup.json", "maps", "bundles", "bundles.part"]) rmSync(join(data, old), { recursive: true, force: true });
-    await exportRows(dirs.join(delimiter), join(data, "bundles.part"));
-    renameSync(join(data, "bundles.part"), bundles);
-    writeFileSync(stamp, JSON.stringify({ copy: want }));
+    const part = join(data, `bundles.part-${process.pid}`);
+    try {
+      await exportRows(dirs.join(delimiter), part);
+      writeFileSync(join(part, "setup.json"), JSON.stringify({ copy: want, reader }));
+      if (!ready()) {
+        // Maps made from another copy go; the drafts stay. (0.1.39 and older kept the stamp beside the rows.)
+        if ((stamp(bundles) ?? stamp(data))?.copy !== want) rmSync(join(data, "maps"), { recursive: true, force: true });
+        rmSync(join(data, "setup.json"), { force: true });
+        try {
+          if (existsSync(bundles)) renameSync(bundles, `${part}-old`);
+          renameSync(part, bundles);
+        } catch (error) {
+          if (!ready()) throw error; // else the other one was first
+        }
+      }
+    } finally {
+      for (const dir of [part, `${part}-old`]) rmSync(dir, { recursive: true, force: true });
+    }
   }
   return { packages: dirs.join(delimiter), bundles };
 }
@@ -81,6 +126,18 @@ async function main(argv) {
   const opt = (name) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined);
   const data = dataDir();
   mkdirSync(data, { recursive: true });
+  if (argv.includes("--prepare")) {
+    const say = () => console.error("Mission scripts: reading your copy of the game (only the first time, up to a few minutes)...");
+    try {
+      const { bundles } = await setUp({ game: opt("--game"), update: opt("--update"), data, exportRows, say, needed: ROWS_BYTES });
+      console.log(JSON.stringify({ bundles, tiger: tigerDir() ?? "" }));
+    } catch (error) {
+      if (error.cause) console.error(String(error.cause).trim().slice(-800));
+      console.log(JSON.stringify({ error: error.message }));
+      process.exitCode = 1;
+    }
+    return;
+  }
   const show = argv.includes("--no-open") ? () => {} : openBrowser;
   const running = join(data, "running.json");
   try {

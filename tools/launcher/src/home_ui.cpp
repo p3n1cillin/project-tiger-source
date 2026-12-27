@@ -291,8 +291,8 @@ HomeAct drawHome(HomeState& st, const HomeModel& m, ImVec2 size, float dt, bool&
             if (button("Items", ImVec2(bx, by), ImVec2(iw, mh), itemsLabel, ButtonKind::Outline, items.enabled).pressed) d1items::open();
             if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", items.tip);
             bx += iw + bgap;
-            // Missions & strikes (the old tile, back after #703): the picker, on our servers only (a tester release lacks the content export and
-            // scripts table for This PC).
+            // Missions & strikes (the old tile, back after #703): the picker, on our servers only (a pick goes through the
+            // relay; on This PC missions start from the Director).
             const char* pickLabel = "Missions & strikes";
             const float pw2 = std::max(S(120), buttonWidth(pickLabel, mh));
             if (button("Missions & strikes", ImVec2(bx, by), ImVec2(pw2, mh), pickLabel, ButtonKind::Outline, m.hosted).pressed) act.kind = HomeKind::PickActivity;
