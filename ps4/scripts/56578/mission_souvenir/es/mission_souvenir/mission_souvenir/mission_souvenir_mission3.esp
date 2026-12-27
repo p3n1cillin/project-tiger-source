@@ -31,13 +31,5 @@ script main():
 @startup()
 script seq_cue_1():
     sleep_until(lens_goto_funeral_objective.seq_is_done())
-    sleep(1.9)
-    bundle_2879c98c.mnm_svr_010_110_sequence.cue_start()
-    bundle_2879c98c.mnm_svr_010_130_sequence.cue_start()
-    bundle_2879c98c.mnm_svr_010_135_sequence.cue_start()
-
-@startup()
-script seq_cue_2():
-    sleep_until(lens_goto_funeral_objective.seq_is_done())
     bundle_2879c98c.mnm_svr_010_137_sequence.cue_start()
 # end of recorded sequences

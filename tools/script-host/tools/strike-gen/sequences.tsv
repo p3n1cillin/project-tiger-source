@@ -1411,11 +1411,11 @@ mission_souvenir	2879c98c	mnm_svr_010_060_sequence	stop	report	lens_bridge_phase
 mission_souvenir	2879c98c	mnm_svr_010_090_sequence	start	objective_up	lens_get_key_objective._player_objective	0.0	1	-
 mission_souvenir	2879c98c	mnm_svr_010_090_sequence	stop	report	lens_bridge_phase.carry_hive.carry_object	0.6	1	nothing here starts the piece
 mission_souvenir	2879c98c	mnm_svr_010_100_sequence	start	report	lens_bridge_phase.carry_hive.carry_object	0.6	1	a report our scripts do not wait for
-mission_souvenir	2879c98c	mnm_svr_010_110_sequence	start	objective_done	lens_goto_funeral_objective._player_objective	1.9	1	-
+mission_souvenir	2879c98c	mnm_svr_010_110_sequence	start	objective_done	lens_goto_funeral_objective._player_objective	1.9	1	three lines at once over the one before: the recording's order is not clear
 mission_souvenir	2879c98c	mnm_svr_010_120_sequence	start	report	door_device	2.2	1	a report our scripts do not wait for
-mission_souvenir	2879c98c	mnm_svr_010_130_sequence	start	objective_done	lens_goto_funeral_objective._player_objective	1.9	1	-
+mission_souvenir	2879c98c	mnm_svr_010_130_sequence	start	objective_done	lens_goto_funeral_objective._player_objective	1.9	1	three lines at once over the one before: the recording's order is not clear
 mission_souvenir	2879c98c	mnm_svr_010_130_sequence	stop	objective_done	lens_goto_funeral_objective._player_objective	0.0	1	nothing here starts the piece
-mission_souvenir	2879c98c	mnm_svr_010_135_sequence	start	objective_done	lens_goto_funeral_objective._player_objective	1.9	1	-
+mission_souvenir	2879c98c	mnm_svr_010_135_sequence	start	objective_done	lens_goto_funeral_objective._player_objective	1.9	1	three lines at once over the one before: the recording's order is not clear
 mission_souvenir	2879c98c	mnm_svr_010_135_sequence	stop	objective_done	lens_goto_funeral_objective._player_objective	0.0	1	nothing here starts the piece
 mission_souvenir	2879c98c	mnm_svr_010_137_sequence	start	objective_done	lens_goto_funeral_objective._player_objective	0.0	1	-
 mission_souvenir	2879c98c	mnm_svr_010_140_sequence	start	report	lens_funeral_phase.sarcophagus_object	0.0	1	a report our scripts do not wait for
