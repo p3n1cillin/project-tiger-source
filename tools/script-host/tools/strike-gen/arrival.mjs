@@ -167,7 +167,7 @@ export const SITES = [
   ["mission_turing", 1, "bundle_5e50029c", "entry_upper_sniper_squad", "goto_rasputin_vendor.reached()"],
   ["mission_word", 1, "bundle_6387377f", "sq_dock_hive", "pt_foundry_to_tanker.is_triggered()"],
   ["mission_word", 3, "bundle_7af7ed6c", "sq_fallen_defense", "pt_near_lock.is_triggered()"],
-  ["quest_hydrogen", 1, "bundle_c16fc9ec", "wave00_primary_squads", "hydrogen_goto_gatehouse_objective.reached()"],
+  ["quest_hydrogen", 1, "bundle_e315b80a", "quest_encounter_wave00.primary_squads[0]", "hydrogen_goto_gatehouse_objective.reached()"],
   ["quest_hydrogen", 3, "bundle_c16fc9ec", "wave00_primary_squads", "hydrogen_main_warbase_objective.reached()"],
   ["quest_infidel", 2, "bundle_bd3354e6", "sq_skiffs", "cliff_trigger_volume_objective.reached()"],
   ["quest_lithium", 1, "bundle_75bb76f0", "sq_spider_boss", "lithium_goto_rubicon_objective.reached()"],

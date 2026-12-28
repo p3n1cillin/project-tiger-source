@@ -372,7 +372,9 @@ export class ActivitySession {
     // The Ghost comes back at every console (src/console_scans.mjs).
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
+    this.spawnFrom = new Map(); // squad key -> the squad whose spawn places it uses (set_spawn_squad)
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
+      spawnFrom: this.spawnFrom,
       down: this.squadDown, lost: this.squadLost, said: this.eventSaid, calls: this.eventCalls, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers,
       publicArea: /^ambient_/.test(this.activity.name),
     });
@@ -611,6 +613,8 @@ export class ActivitySession {
       }
       if (this.carriers) this.changes = [...this.letGo.splice(0), ...this.carriers.apply(this.changes, this.now / this.tickHz)];
       const changes = this.changes.map((change) => {
+        const spawnFrom = change.kind === "squad" && change.item && this.spawnFrom.get(this.api.itemKey(change.item.bundle, change.item.typeIndex));
+        if (spawnFrom) change = { ...change, state: { ...change.state, spawnFrom } };
         // Here, after named_members.mjs has said which squads are placed.
         if (change.kind === "squad" && this.tempers) return withRecorded(change, this.tempers);
         if (change.kind === "playerObjective" && change.state.progress && progressCounters()) {

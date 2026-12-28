@@ -1723,7 +1723,7 @@ impl RowEncoders {
                 if let Some(e) = expect(KIND_SQUAD) {
                     return e;
                 }
-                let known = ["wave", "bodies", "objective", "roster", "task", "taskInfluencer", "temperaments", "placedAt", "killed"];
+                let known = ["wave", "bodies", "objective", "roster", "task", "taskInfluencer", "temperaments", "placedAt", "killed", "spawnFrom"];
                 self.note_fields_rows(kind, state, &known, &["named", "drop", SPAWN_MODE]);
                 let wave = state.get("wave").and_then(Value::as_u64).unwrap_or(0);
                 let roster: Option<Vec<i64>> = state
@@ -1812,6 +1812,10 @@ impl RowEncoders {
                         put_ref(&mut image, 0x58, drop.and_then(|d| d.get("squads")?.get(0)).and_then(map));
                         put_u32(&mut image, 0x70, drop.and_then(|d| d.get("id")?.as_u64()).unwrap_or(0) as u32);
                     }
+                }
+                // The squad whose spawn places it uses (56578 0x179FB0; notes/ps4-56578-breach-sequences-2026-10-31.md).
+                if let Some(from) = state.get("spawnFrom").and_then(map) {
+                    put_ref(&mut image, 0x50, Some(from));
                 }
                 // The live host's tasks: +0x68 the task's influencer, +0x6C the task (both -1
                 // unplaced); hangar squads 6, 11 and 12 at 866/938 s match BullShcript's
@@ -3177,6 +3181,18 @@ mod squad_generation_tests {
 
     /// The rows of a carrier's trip as the live host sent them: the squad and its named member carried, let go, and the
     /// carrier with one squad, with another under the next number, and gone.
+    #[test]
+    fn a_squad_names_the_squad_whose_spawn_places_it_uses() {
+        let sent = |state: Value| {
+            let Encoded::Row(Row { a: Some((_, image)), .. }) = RowEncoders::new().encode(KEY, "squad", &state, None, CTX, &map) else { panic!("no squad value") };
+            image[0x50..0x58].to_vec()
+        };
+        let mut state = json!({"wave": 0, "bodies": 1, "roster": [1], "placedAt": 5});
+        assert_eq!(sent(state.clone()), squad_default()[0x50..0x58], "its own");
+        state["spawnFrom"] = json!({"bundle": 7, "typeId": 1, "typeIndex": 6});
+        assert_eq!(sent(state), [7, 0, 0, 0, 1, 0, 6, 0]);
+    }
+
     #[test]
     fn a_carrier_names_what_it_lets_go_and_the_squad_says_who_has_it() {
         let mut e = RowEncoders::new();

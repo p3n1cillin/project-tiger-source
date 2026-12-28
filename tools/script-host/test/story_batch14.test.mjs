@@ -53,11 +53,11 @@ const STRIKES = [
       ],
       [
         "hydrogen_gatehouse_main_phase",
-        "0xae6c430f"
+        "0xe4f268a4"
       ],
       [
         "hydrogen_warbase_main_phase",
-        "0xae6c430f"
+        "0xe4f268a4"
       ],
       [
         "hydrogen_warbase_boss_phase",
@@ -71,12 +71,15 @@ const STRIKES = [
       "hydrogen_warbase_boss_phase.hydrogen_boss_warbase_objective"
     ],
     "encounters": {
-      "bundle_844f6b71": 2219797361,
+      "bundle_e315b80a": 3809851402,
       "bundle_c16fc9ec": 3245328876
     },
     "regions": {
       "0xae6c430f": [
         112
+      ],
+      "0xe4f268a4": [
+        72
       ],
       "0x5300f932": [
         224
@@ -654,7 +657,9 @@ for (const strike of STRIKES) {
           for (const l of cls.split(/\r?\n/)) {
             const m1 = /^(?:squad|object) (\w+)$/.exec(l);
             const m2 = /^static_array<(?:squad|object), (\d+)> (\w+)$/.exec(l);
-            if (m1) { members += 1; assert.ok(rows.includes(`${inst}.${m1[1]}`), `${name}: ${inst}.${m1[1]} is placed`); }
+            // a memberless spawner is only a place: another squad is given it, nobody places it
+            if (m1?.[1] === "spawn_points") { members += 1; assert.ok(text.includes(`.spawn_at(${inst}.spawn_points)`), `${name}: ${inst} is used`); }
+            else if (m1) { members += 1; assert.ok(rows.includes(`${inst}.${m1[1]}`), `${name}: ${inst}.${m1[1]} is placed`); }
             else if (m2) for (let i = 0; i < Number(m2[1]); i++) { members += 1; assert.ok(rows.includes(`${inst}.${m2[2]}[${i}]`), `${name}: ${inst}.${m2[2]}[${i}] is placed`); }
           }
           assert.ok(members > 0, `${name}: the class of ${inst} declares members`);
