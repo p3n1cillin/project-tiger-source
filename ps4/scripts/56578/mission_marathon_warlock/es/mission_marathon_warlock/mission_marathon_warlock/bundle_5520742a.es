@@ -8,10 +8,10 @@
 # squads), the infinite-cycle squads of the left and the right (with their dropships), the seekers
 # (with their dropships) and the spawn trigger with its volume. Encounters 0, 1 and 2 in that
 # order (1 after the spawn trigger), the dropships placed before the squads and not waited on, and
-# the cycle and the seekers placed and left running are ours (inferred from the names). Not
-# written: the pilots, the infinite super hop-on, the cycle monitors, the firing areas and
-# influencer sets, the dropship squad groups, the encounter volumes and the objectives: nothing
-# says what places them.
+# the cycle and the seekers placed and left running are ours (inferred from the names). The
+# infinite super hop-on is on for everyone in the last phase (ours, from its name). Not written:
+# the pilots, the cycle monitors, the firing areas and influencer sets, the dropship squad groups,
+# the encounter volumes and the objectives: nothing says what places them.
 
 @activity_bundle(0x5520742a)
 bool ambient_done = false
@@ -54,6 +54,7 @@ squad _sq_dropship_encounter_infinite_cycle_right_hogoblins
 static_array<squad, 2> _sq_seekers
 squad _sq_dropship_seekers_1
 squad _sq_dropship_seekers_2
+hop_on _ho_infinite_super
 mission_marathon_warlock_squadwait cw_0
 mission_marathon_warlock_squadwait cw_1
 mission_marathon_warlock_squadwait cw_2
@@ -326,3 +327,9 @@ script sc_seekers():
 
 def seekers_cleared():
     return seekers_done
+
+def super_on():
+    _ho_infinite_super.keep_all_players()
+
+def super_off():
+    _ho_infinite_super.clear_filter()

@@ -8,9 +8,8 @@
 # three spawn monitors with their volumes. The order, the groups and which group waits for which
 # monitor (the one of its own name) are ours (inferred from the names). Not written: the final
 # objective (obj_final and its trigger), the three ambush announcement sequences and their action
-# points, the restrict monitors and volumes, the infinite super hop-on, the squad groups, the
-# firing areas and influencer sets, the kill volume and the globals: nothing says what places
-# them.
+# points, the restrict monitors and volumes, the squad groups, the firing areas and influencer
+# sets, the kill volume and the globals: nothing says what places them.
 
 @activity_bundle(0xdf881839)
 bool final_done = false
@@ -32,6 +31,7 @@ squad sq_final_anchors03_mid
 squad sq_final_anchors03_left
 squad sq_final_anchors04
 squad sq_final_cloud03
+hop_on ho_infinite_super
 trigger_volume tv_final_anchors01_spawn
 player_monitor pm_final_anchors01_spawn bind(tv_final_anchors01_spawn)
 trigger_volume tv_final_ambush02_spawn
@@ -294,6 +294,7 @@ def begin_final():
     sc_final.wake()
 
 script sc_final():
+    ho_infinite_super.keep_all_players()
     fight([sq_final_tevis_ambush01a, sq_final_tevis_ambush01b, sq_final_cloud01a, sq_final_cloud01b], [])
     sleep_until(pm_final_anchors01_spawn.test_any_inside())
     fight([sq_final_anchors01, sq_final_anchors02, sq_final_anchor_cloud01], [])
@@ -301,6 +302,7 @@ script sc_final():
     fight([sq_final_tevis_ambush02a, sq_final_tevis_ambush02b, sq_final_cloud02a, sq_final_cloud02b], [])
     sleep_until(pm_final_ambush03_spawn.test_any_inside())
     fight([sq_final_tevis_ambush03, sq_final_anchors03_right, sq_final_anchors03_mid, sq_final_anchors03_left, sq_final_anchors04, sq_final_cloud03], [])
+    ho_infinite_super.clear_filter()
     final_done = true
 
 def final_cleared():
