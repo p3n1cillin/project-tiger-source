@@ -613,7 +613,7 @@ export class ActivitySession {
       }
       if (this.carriers) this.changes = [...this.letGo.splice(0), ...this.carriers.apply(this.changes, this.now / this.tickHz)];
       const changes = this.changes.map((change) => {
-        const spawnFrom = change.kind === "squad" && change.item && this.spawnFrom.get(this.api.itemKey(change.item.bundle, change.item.typeIndex));
+        const spawnFrom = change.kind === "squad" && change.item && this.spawnFrom?.get(this.api.itemKey(change.item.bundle, change.item.typeIndex));
         if (spawnFrom) change = { ...change, state: { ...change.state, spawnFrom } };
         // Here, after named_members.mjs has said which squads are placed.
         if (change.kind === "squad" && this.tempers) return withRecorded(change, this.tempers);
