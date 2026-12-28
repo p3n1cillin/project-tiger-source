@@ -119,12 +119,13 @@ sleep_until(exit_trigger.is_triggered())`,
       objectives: [],
       instances: [obj("goto_lens_objective"), obj("lens_get_key_objective"), obj("lens_summon_bridge_objective"), [`${W}_carry`, "carry_hive"]],
       decls: [
-        ["trigger_volume", "interior_volume"], ["player_trigger", "interior_trigger"],
+        ["nav_point", "interior_nav_point"], ["trigger_volume", "interior_volume"], ["player_trigger", "interior_trigger"],
         ["trigger_volume", "bridge_volume"], ["player_trigger", "bridge_trigger"],
         ["trigger_volume", "end_volume"], ["player_trigger", "end_trigger"],
       ],
       encs: [SENTRY, RING],
-      body: `${RING}.cloak()
+      body: `goto_lens_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: by analogy (ours), where the step ends
+${RING}.cloak()
 ${SENTRY}.place_sentries()
 sleep_until(interior_trigger.is_triggered() or bridge_trigger.is_triggered())
 goto_lens_objective.finish()

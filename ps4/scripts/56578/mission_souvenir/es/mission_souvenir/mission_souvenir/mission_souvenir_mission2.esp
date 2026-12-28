@@ -17,6 +17,7 @@
 # fired (inferred). The bridge and door devices, the door trigger and the bundle's AI objective
 # are not written.
 
+nav_point interior_nav_point
 trigger_volume interior_volume
 player_trigger interior_trigger bind(interior_volume)
 trigger_volume bridge_volume
@@ -37,6 +38,7 @@ script complete(): pass
 
 script main():
     bundle_b6cb0732.make_recorded_2()
+    goto_lens_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: by analogy (ours), where the step ends
     bundle_7cfedd66.cloak()
     bundle_b6cb0732.place_sentries()
     interior_trigger.reset()

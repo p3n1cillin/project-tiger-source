@@ -13,6 +13,7 @@
 trigger_volume end_volume
 player_trigger end_trigger bind(end_volume)
 mission_souvenir_objective lens_goto_funeral_objective
+nav_point end_nav_point
 encounter_handle bundle_b6cb0732
 encounter_handle bundle_2879c98c  # recorded sequences
 
@@ -23,8 +24,10 @@ script complete(): pass
 script main():
     bundle_b6cb0732.open_recorded_3()
     lens_goto_funeral_objective.announce()
+    lens_goto_funeral_objective._player_objective.nav_point_activate(end_nav_point)  # waypoint: by analogy (ours)
     end_trigger.reset()
     sleep_until(end_trigger.is_triggered())
+    lens_goto_funeral_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     lens_goto_funeral_objective.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

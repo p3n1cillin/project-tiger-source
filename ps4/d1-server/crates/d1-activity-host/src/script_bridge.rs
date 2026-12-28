@@ -251,7 +251,7 @@ pub enum HostMsg {
     HopOn { bundle: u32, type_index: i16, active: bool },
     /// `D1_AH_SCRIPTS_HOP_ONS`: a ghost link's report: a Ghost has scanned it, and the number of the scan it is of.
     GhostScan { bundle: u32, type_index: i16, done: bool, epoch: i32 },
-    /// In a public area's run: a zone the scripts bound a `capturable` to is captured (the client's incident 1338).
+    /// A zone the scripts bound a `capturable` to is captured (the client's incident 1338).
     Capturable { bundle: u32, type_index: i16, sense: CaptureSense },
     /// `D1_AH_SCRIPTS_OBJECT_STATES`: an object the scripts made stands in the client's world, or stopped standing.
     ObjectAlive { bundle: u32, type_index: i16, alive: bool },
@@ -1493,6 +1493,15 @@ impl ScriptedActivity {
             .copied()
             .or_else(|| self.phase_slices.get(&name_hash).copied())
             .or_else(|| slice_hash.and_then(|h| self.bubble_slices.get(&h).copied()))
+    }
+
+    /// The private slice set of the area a script names: by its name, or by the name's hash (`0x...`).
+    pub fn region_named(&self, name: &str) -> Option<u32> {
+        let hash = match name.strip_prefix("0x") {
+            Some(h) => u32::from_str_radix(h, 16).ok()?,
+            None => crate::incident_catalog::fnv1(name),
+        };
+        self.bubble_slices.get(&hash).copied()
     }
 
     fn group_of(&self, bundle: u32) -> u32 {
@@ -2837,6 +2846,8 @@ pub struct ScriptBridge {
     status: Option<crate::status_file::StatusFile>,
     /// `D1_AH_PUBLIC_AMBIENT`: this bridge runs a public instance's ambient world ([`Self::start_ambient_world`]).
     ambient: Option<AmbientRun>,
+    /// The zone to capture a mission's scripts opened last, and the number of its last reset.
+    mission_zone: Option<((u32, i16), u32)>,
 }
 
 /// In which order the party first entered each slice set and each bundle: one order for everybody, so that a player who
@@ -3281,6 +3292,7 @@ impl ScriptBridge {
             granted: crate::checkpoints::granted_file_from_env(),
             status: if ambient { None } else { crate::status_file::StatusFile::from_env(Instant::now()) },
             ambient: None,
+            mission_zone: None,
         }
     }
 
@@ -3506,6 +3518,15 @@ impl ScriptBridge {
             tracing::info!("⭐ public event: a player used object {identifier:#010x}");
             self.send(HostMsg::Interaction { names: vec![identifier], key: None, at: None, class: None });
         }
+    }
+
+    /// A player's game says a zone was captured (it names none): the one a mission's scripts opened last. The scripts hear it
+    /// once until they touch the zone again.
+    fn zone_captured(&mut self) {
+        let Some(((bundle, type_index), reset_stamp)) = self.mission_zone.take() else { return };
+        tracing::info!("⭐ script bridge: zone {bundle:#010x}/0x4/{type_index} is captured → scripts");
+        let sense = CaptureSense { locked: false, lock_stamp: 0, owner: -1, progress_tenths: 10, reset_stamp };
+        self.send(HostMsg::Capturable { bundle, type_index, sense });
     }
 
     /// A member's game says a zone was captured: that of the event that is on. The report itself names none.
@@ -3800,6 +3821,12 @@ impl ScriptBridge {
     /// A region the scripts' phase wants the client in (the host teleport).
     pub fn take_region_request(&mut self) -> Option<u32> {
         self.region_out.take()
+    }
+
+    /// The area (slice set) of the running phase, where somebody who joins now belongs.
+    pub fn phase_region(&self) -> Option<u32> {
+        let bubble = self.run.as_ref()?.mission_phase?.bubble;
+        u32::try_from(bubble).ok().map(|b| b << 3)
     }
 
     /// The running phase's name (FNV-1), for the spawn point its move names.
@@ -5093,6 +5120,9 @@ impl ScriptBridge {
                 if let Some((group, kind, index)) = crate::state::trigger_report(image) {
                     self.devices_triggered(RowKey { group, kind, index: index as i16 });
                 }
+            }
+            if t == crate::state::INCIDENT_CAPTURE {
+                self.zone_captured();
             }
             if t == crate::state::INCIDENT_INTERACTION && !via_public && self.encoders.interactable() {
                 let hash = crate::state::interaction_identifier(image);
@@ -7007,6 +7037,9 @@ impl ScriptBridge {
         }
         if let (Some(a), Some(n)) = (self.ambient.as_mut(), c.state.pointer("/capturable/resetStamp").and_then(serde_json::Value::as_u64)) {
             a.zone_resets.insert((c.item.bundle, c.item.type_index), n as u32);
+        } else if let Some(zone) = c.state.get("capturable").filter(|z| z.get("locked").and_then(serde_json::Value::as_bool) == Some(false)) {
+            let stamp = zone.get("resetStamp").and_then(serde_json::Value::as_u64).unwrap_or(0);
+            self.mission_zone = Some(((c.item.bundle, c.item.type_index), stamp as u32));
         }
         match self.encoders.encode(key, &c.kind, &c.state, base.as_ref(), ctx, &map) {
             Encoded::Row(mut row) => {
@@ -9766,7 +9799,7 @@ pub(crate) mod tests {
     }
 
     /// The profile's `@generated` row for `index`, with the committed tables.
-    fn profile_activity(index: u16) -> (ScriptedActivity, crate::generated::GeneratedWorlds) {
+    pub(crate) fn profile_activity(index: u16) -> (ScriptedActivity, crate::generated::GeneratedWorlds) {
         let f = fixtures();
         let mut worlds = crate::generated::GeneratedWorlds::load(&f.join("worlds")).expect("the generated worlds");
         worlds.load_slice_states(&std::fs::read_to_string(f.join("scripts/slice-states.tsv")).unwrap()).unwrap();
@@ -12405,6 +12438,33 @@ pub(crate) mod tests {
         assert_eq!(class, Some(Some(1)));
         let json = serde_json::to_string(&HostMsg::Interaction { names: vec![7], key: None, at: None, class: Some(1) }).unwrap();
         assert_eq!(json, r#"{"type":"interaction","names":[7],"class":1}"#);
+    }
+
+    /// A mission's Warsat: the client's report of a full bar names no zone, so it is the one the scripts opened last, once.
+    #[test]
+    fn a_captured_zone_reaches_a_missions_scripts() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        let mut t = Instant::now();
+        b.on_client_message(&join(1), 165, HOST, t);
+        run_for(&mut b, &mut t, 1.0, &mut Vec::new());
+        let zone = |locked: bool| {
+            change("object", 5, 4, serde_json::json!({"present": true, "incarnation": 1, "capturable": {"locked": locked, "lockStamp": 1, "resetStamp": 3}}))
+        };
+        let captured = |shared: &Arc<Mutex<Shared>>| {
+            shared.lock().unwrap().sent.iter().filter_map(|m| match m {
+                HostMsg::Capturable { type_index, sense, .. } => Some((*type_index, sense.reset_stamp)),
+                _ => None,
+            }).collect::<Vec<_>>()
+        };
+        let full = incident(crate::state::INCIDENT_CAPTURE, None);
+        b.apply_change(zone(true), t);
+        b.on_client_message(&full, 165, HOST, t);
+        assert!(captured(&shared).is_empty(), "still locked");
+        b.apply_change(zone(false), t);
+        b.on_client_message(&full, 165, HOST, t);
+        b.on_client_message(&full, 165, HOST, t);
+        assert_eq!(captured(&shared), [(5, 3)], "two members say the same");
     }
 
     /// An enabled loot row goes out, and a pickup incident holding its material (here in the second

@@ -139,6 +139,8 @@ def carry_mark(sq):
     pass
 
 def squad_gone(sq):
+    if sq == encounter_d_spawn_owner_squad:
+        return true  # no members in the content: nothing to wait for
     if sq == encounter_c_shadow_squad:
         return cw_0.gone(encounter_c_shadow_squad, "encounter_c_shadow_squad", false, "")
     if sq == encounter_c_centurion_squad:

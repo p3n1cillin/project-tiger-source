@@ -6829,7 +6829,7 @@ mod tests {
                 let (a, b) = if local { (dir, None) } else { (None, dir) };
                 let want = home.join(if w[2] == "new" { new } else { old });
                 assert_eq!(
-                    crate::player_store::default_dir_from(a, b),
+                    d1_mp::store_dir::default_dir_from(a, b),
                     want.join("player-store"),
                     "{new}: {row}"
                 );

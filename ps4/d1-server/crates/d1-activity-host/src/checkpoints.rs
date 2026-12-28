@@ -46,7 +46,8 @@
 //!    launcher knows.
 //!
 //! The store holds one character (the one signed on), so only that character's saves are sent;
-//! the others stay in the mirror.
+//! the others stay in the mirror, and in a file beside the store's ([`OTHERS_FILE`]), so a server that
+//! several players share keeps them over a restart.
 //!
 //! **The weekly reset** is Tuesday 09:00 UTC, D1's reset time (Bungie's own; the manifest names it
 //! `WeeklyReset` on the raid and weekly categories but holds no time). [`reset_week`] numbers the
@@ -139,9 +140,61 @@ struct MemoryInner {
     looted: HashSet<(CheckpointKey, String, u64)>,
 }
 
+/// The checkpoints and lockouts of the players the store does not hold: `{"checkpoints": [[CHARACTER, ACTIVITY, INDEX, ID, WEEK]],
+/// "looted": [[CHARACTER, ACTIVITY, ID, WEEK]]}`.
+pub const OTHERS_FILE: &str = "raid-checkpoints.json";
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct OthersFile {
+    checkpoints: Vec<(CharacterId, u32, usize, String, u64)>,
+    looted: Vec<(CharacterId, u32, String, u64)>,
+}
+
 impl MemoryCheckpointStore {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// What [`Self::write`] kept; empty without a file.
+    fn read(path: &std::path::Path) -> Self {
+        let text = match std::fs::read_to_string(path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Self::default(),
+            Err(e) => {
+                tracing::warn!("checkpoints: {}: {e}", path.display());
+                return Self::default();
+            }
+        };
+        let file: OthersFile = serde_json::from_str(&text).unwrap_or_else(|e| {
+            tracing::warn!("checkpoints: {}: {e}; they begin anew", path.display());
+            OthersFile::default()
+        });
+        let store = Self::default();
+        for (character, activity_hash, encounter_index, encounter_id, week) in file.checkpoints {
+            store.save(Checkpoint { key: CheckpointKey { character, activity_hash }, encounter_index, encounter_id, week });
+        }
+        for (character, activity_hash, id, week) in file.looted {
+            store.mark_looted(CheckpointKey { character, activity_hash }, &id, week);
+        }
+        store
+    }
+
+    /// Everybody's but `own`'s, without what an earlier week than the newest left.
+    fn write(&self, path: &std::path::Path, own: CharacterId) -> std::io::Result<()> {
+        let inner = self.inner.lock().expect("checkpoint store poisoned");
+        let week = inner.checkpoints.values().map(|c| c.week).chain(inner.looted.iter().map(|l| l.2)).max();
+        let kept = |k: &CheckpointKey, w: u64| k.character != own && Some(w) == week;
+        let mut file = OthersFile {
+            checkpoints: inner.checkpoints.values().filter(|c| kept(&c.key, c.week))
+                .map(|c| (c.key.character, c.key.activity_hash, c.encounter_index, c.encounter_id.clone(), c.week)).collect(),
+            looted: inner.looted.iter().filter(|(k, _, w)| kept(k, *w)).map(|(k, id, w)| (k.character, k.activity_hash, id.clone(), *w)).collect(),
+        };
+        file.checkpoints.sort();
+        file.looted.sort();
+        // Under the lock, so that two raids at once do not write over each other.
+        let new = path.with_extension("json.new");
+        std::fs::write(&new, serde_json::to_string(&file)?)?;
+        std::fs::rename(&new, path)
     }
 
     /// How many checkpoints are held (tests).
@@ -286,6 +339,7 @@ pub struct ControlFileCheckpointStore {
     character: CharacterId,
     index_of: HashMap<u32, u16>,
     mirror: MemoryCheckpointStore,
+    others: Option<std::path::PathBuf>,
 }
 
 impl ControlFileCheckpointStore {
@@ -293,7 +347,21 @@ impl ControlFileCheckpointStore {
     pub fn new(path: impl Into<std::path::PathBuf>, character: CharacterId, index_of: HashMap<u32, u16>) -> Self {
         let path = path.into();
         let state = state_file_for(&path);
-        Self { path, state, character, index_of, mirror: MemoryCheckpointStore::new() }
+        Self { path, state, character, index_of, mirror: MemoryCheckpointStore::new(), others: None }
+    }
+
+    /// Keep the other players' in `file` ([`OTHERS_FILE`]), with what it holds already.
+    pub fn with_others(mut self, file: std::path::PathBuf) -> Self {
+        self.mirror = MemoryCheckpointStore::read(&file);
+        self.others = Some(file);
+        self
+    }
+
+    fn keep(&self, key: CheckpointKey) {
+        let Some(file) = self.others.as_ref().filter(|_| key.character != self.character) else { return };
+        if let Err(e) = self.mirror.write(file, self.character) {
+            tracing::warn!("checkpoints: {}: {e}", file.display());
+        }
     }
 
     /// With the store on (`D1_STORE=1`, `D1_STORE_CONTROL`): the store's character from its state
@@ -311,7 +379,9 @@ impl ControlFileCheckpointStore {
                 .unwrap_or(0xD100_0000_0000_0101)
         });
         let index_of = activity_table_from_env()?;
-        Some(Self::new(path, character, index_of))
+        let store = Self::new(path, character, index_of);
+        let dir = std::env::var_os("D1_STORE_DIR").filter(|d| !d.is_empty()).map_or_else(d1_mp::store_dir::default_dir, Into::into);
+        Some(store.with_others(dir.join(OTHERS_FILE)))
     }
 
     /// The store character this host sends for.
@@ -362,8 +432,10 @@ impl CheckpointStore for ControlFileCheckpointStore {
     }
 
     fn save(&self, checkpoint: Checkpoint) {
-        self.send(checkpoint.key, "checkpoint", &format_step(&checkpoint));
+        let key = checkpoint.key;
+        self.send(key, "checkpoint", &format_step(&checkpoint));
         self.mirror.save(checkpoint);
+        self.keep(key);
     }
 
     fn clear(&self, key: CheckpointKey) {
@@ -371,6 +443,7 @@ impl CheckpointStore for ControlFileCheckpointStore {
             self.send(key, "checkpoint", "-");
         }
         self.mirror.clear(key);
+        self.keep(key);
     }
 
     fn mark_looted(&self, key: CheckpointKey, encounter_id: &str, week: u64) {
@@ -378,6 +451,7 @@ impl CheckpointStore for ControlFileCheckpointStore {
             self.send(key, "lockout", &format!("{encounter_id} week={week}"));
         }
         self.mirror.mark_looted(key, encounter_id, week);
+        self.keep(key);
     }
 
     fn is_looted(&self, key: CheckpointKey, encounter_id: &str, week: u64) -> bool {
@@ -418,6 +492,33 @@ mod tests {
         assert!(store.is_empty(), "the stale checkpoint is cleared");
         store.save(Checkpoint { key: KEY, encounter_index: 2, encounter_id: "deathsinger".into(), week: reset_week(now) });
         assert_eq!(load_current(&store, KEY, now).map(|c| c.encounter_index), Some(2));
+    }
+
+    #[test]
+    fn the_other_players_keep_theirs_over_a_restart() {
+        let dir = std::env::temp_dir().join(format!("d1ah-others-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join(OTHERS_FILE);
+        let _ = std::fs::remove_file(&file);
+        let start = || ControlFileCheckpointStore::new(dir.join("control.txt"), 7, HashMap::new()).with_others(file.clone());
+        let of = |character, week, index| Checkpoint {
+            key: CheckpointKey { character, ..KEY }, encounter_index: index, encounter_id: format!("e{index}"), week,
+        };
+        let store = start();
+        store.save(of(9, 3, 1));
+        store.save(of(8, 4, 2));
+        store.save(of(7, 4, 3));
+        store.mark_looted(of(8, 4, 2).key, "templar", 4);
+        let again = start();
+        assert_eq!(again.load(of(8, 4, 2).key), Some(of(8, 4, 2)));
+        assert!(again.is_looted(of(8, 4, 2).key, "templar", 4));
+        assert!(again.load(of(9, 3, 1).key).is_none(), "last week's");
+        assert!(again.load(of(7, 4, 3).key).is_none(), "the store has its own character's");
+        again.clear(of(8, 4, 2).key);
+        assert!(start().load(of(8, 4, 2).key).is_none(), "spent by a full clear");
+        std::fs::write(&file, "not json").unwrap();
+        assert!(start().load(of(8, 4, 2).key).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

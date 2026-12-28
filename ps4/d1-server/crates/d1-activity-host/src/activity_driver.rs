@@ -104,7 +104,7 @@ pub fn character_id(c: &CharacterRef) -> CharacterId {
     d1_mp::identity::MemberIdentity::parse(&c.identity).map(|m| m.character.0).unwrap_or_else(|| c.key())
 }
 
-fn unix_now() -> UnixSeconds {
+pub fn unix_now() -> UnixSeconds {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 
@@ -423,7 +423,7 @@ mod tests {
         let lib = lib();
         let def = lib.by_hash(1_836_893_116).cloned().expect("the Crota's End definition");
         assert!(!def.encounters[0].rewards.is_empty() && !def.rewards.is_empty(), "stand-in loot lists");
-        let loot0: Vec<u32> = def.encounters[0].rewards.iter().flat_map(|r| r.items.iter().copied()).collect();
+        let loot0: Vec<u32> = def.encounters[0].rewards.iter().filter(|r| r.activity_hashes.is_empty() || r.activity_hashes.contains(&1_836_893_116)).flat_map(|r| r.items.iter().copied()).collect();
         let chest: Vec<u32> = def.rewards.iter().flat_map(|r| r.items.iter().copied()).collect();
         // The chest's other three lines are progress, not items.
         assert!(chest.contains(&3_974_974_481) && chest.len() == 4, "{chest:?}");
