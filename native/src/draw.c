@@ -20,8 +20,13 @@
 #include <math.h>
 #include <emmintrin.h>
 #include <sys/stat.h>
+#ifdef __linux__
+#include <sys/resource.h>
+#include <sys/syscall.h>
+#endif
 
 #include "render_int.h"
+#include "d1precomp.h"
 #include "spirv.h"
 #include "vk_int.h"
 #include "target_pick.h"
@@ -169,6 +174,7 @@ static struct {
     u64 pipe_async, pipe_cached, pipe_skips, pipe_sync;
     _Atomic u64 gpl_fast_links, gpl_fast_link_ns, gpl_lto_queued, gpl_lto_upgrades, gpl_lto_hits;
     _Atomic u64 gpl_pre_libs, gpl_fs_libs, gpl_fo_libs, gpl_fallbacks;
+    _Atomic u64 gpl_precomp_vs, gpl_precomp_ps;
     u32 pcap;
     int npipes, pipes_saved;
     VkPipelineCache pcache;
@@ -2515,9 +2521,11 @@ int d1_draw_copy_rect(const u32 src[8], const u32 dst[8], u32 sx, u32 sy, u32 dx
 void d1_draw_lock(void) { pthread_mutex_lock(&D.m); }
 void d1_draw_unlock(void) { pthread_mutex_unlock(&D.m); }
 
+static void pipe_bg_note_frame_draws(u64 cur_d);
 // call with the draw lock held
 int d1_draw_display_image(u64 addr, VkImage* img, VkImageView* view, u32* w, u32* h) {
     if (!D.ok) return -1;
+    pipe_bg_note_frame_draws(D.draws);
     if (D.ts.spill_free) tex_stage_reap(&D.ts, now_ns(), STAGE_SPILL_IDLE_NS);
     Target* t = find_target(addr);
     if (t && !t->depth && !t->fresh) { *img = t->img; *view = t->layers > 1 ? VK_NULL_HANDLE : t->view; *w = t->w; *h = t->h; return 0; }
@@ -2648,6 +2656,69 @@ static VkShaderModule make_module(const uint32_t* code, size_t words) {
     VkShaderModule mod = VK_NULL_HANDLE;
     if (vkCreateShaderModule(D.dev, &ci, NULL, &mod)) return VK_NULL_HANDLE;
     return mod;
+}
+
+static u64 hash_bytes(const void* data, size_t n) {
+    u64 h = 1469598103934665603ull;
+    const u8* p = (const u8*)data;
+    for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 1099511628211ull; }
+    return h ^ (h >> 33);
+}
+
+// Deduplicate SPIR-V words to a single VkShaderModule handle across load-time precomp
+// and draw-time shader translations so GPL stage-library keys match on first draw.
+// Borrowed entries rely on ShaderEnt owning immutable words for the renderer lifetime;
+// owned entries (take_ownership=1) retain their heap buffer on insert and free duplicates.
+typedef struct DrawModule {
+    const u32* code;
+    size_t words;
+    VkShaderModule module;
+    u8 precomp_queued;  // bit 0: VS precomp queued, bit 1: PS precomp queued (g_mod_m)
+    struct DrawModule* next;
+} DrawModule;
+static pthread_mutex_t g_mod_m = PTHREAD_MUTEX_INITIALIZER;
+static VkShaderModule draw_module_ex(const u32* code, size_t words, int take_ownership,
+                                     u8 precomp_bit, int* was_queued) {
+    static DrawModule* buckets[16384];
+    if (was_queued) *was_queued = 0;
+    if (!code || !words) {
+        if (take_ownership) free((void*)code);
+        return VK_NULL_HANDLE;
+    }
+    size_t bytes = words * sizeof *code;
+    u64 idx = hash_bytes(code, bytes) % (sizeof buckets / sizeof *buckets);
+    pthread_mutex_lock(&g_mod_m);
+    DrawModule** head = &buckets[idx];
+    for (DrawModule* e = *head; e; e = e->next)
+        if (e->words == words && !memcmp(e->code, code, bytes)) {
+            if (was_queued) *was_queued = (e->precomp_queued & precomp_bit) != 0;
+            if (precomp_bit) e->precomp_queued |= precomp_bit;
+            VkShaderModule m = e->module;
+            pthread_mutex_unlock(&g_mod_m);
+            if (take_ownership) free((void*)code);
+            return m;
+        }
+    VkShaderModule module = make_module(code, words);
+    if (!module) {
+        pthread_mutex_unlock(&g_mod_m);
+        if (take_ownership) free((void*)code);
+        return VK_NULL_HANDLE;
+    }
+    DrawModule* e = malloc(sizeof *e);
+    if (e) {
+        *e = (DrawModule){code, words, module, precomp_bit, *head};
+        *head = e;
+    } else if (take_ownership) {
+        free((void*)code);
+    }
+    pthread_mutex_unlock(&g_mod_m);
+    return module;
+}
+static VkShaderModule draw_module(const u32* code, size_t words) {
+    return draw_module_ex(code, words, 0, 0, NULL);
+}
+__attribute__((unused)) static VkShaderModule draw_module_owned(u32* code, size_t words) {
+    return draw_module_ex(code, words, 1, 0, NULL);
 }
 
 static VkShaderModule get_rect_gs(u32 mask) {
@@ -2842,17 +2913,33 @@ struct PipeJob {
     VkPipeline p;
     VkPipeline libs[4];  // GPL: {vi, pre, fs, fo} for fast-link -> LTO upgrade
     _Atomic int done;
-    u8 gpl_mode;         // 0 = monolithic, 1 = GPL stage build + fast-link, 2 = GPL async LTO upgrade
+    u8 gpl_mode;         // 0 = monolithic, 1 = GPL stage build + fast-link, 2 = GPL async LTO upgrade, 3 = GPL stage precomp
     u8 lto_done;         // 1 if gpl_mode == 1 already returned a cached LTO pipeline
     struct PipeJob* next;
 };
+static u64 g_frame_prev_draws;
+static _Atomic u64 g_frame_draws;
+static _Atomic u64 g_last_urgent_ns;
 static pthread_mutex_t g_pj_m = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t g_pj_c = PTHREAD_COND_INITIALIZER;
 static pthread_cond_t g_bg_c = PTHREAD_COND_INITIALIZER;
 static struct PipeJob *g_pj_head, *g_pj_tail;
+static struct PipeJob *g_precomp_head, *g_precomp_tail;
+static struct PipeJob *g_precomp_lo_head, *g_precomp_lo_tail;
 static struct PipeJob *g_lto_head, *g_lto_tail;
 static pthread_cond_t g_pj_done = PTHREAD_COND_INITIALIZER;
-static int g_pj_queued, g_urgent_workers, g_lto_active;
+static int g_pj_queued, g_urgent_workers, g_bg_workers_max, g_bg_active, g_urgent_active;
+static int g_precomp_on;  // D1_LOAD_PRECOMP; without it the workers are as many, and as eager, as before it
+static void pipe_bg_note_frame_draws(u64 cur_d) {
+    u64 fd = cur_d >= g_frame_prev_draws ? cur_d - g_frame_prev_draws : 0;
+    g_frame_prev_draws = cur_d;
+    u64 prev_fd = atomic_exchange_explicit(&g_frame_draws, fd, memory_order_relaxed);
+    if (prev_fd >= 500 && fd < 500) {
+        pthread_mutex_lock(&g_pj_m);
+        if (g_precomp_head || g_precomp_lo_head || g_lto_head) pthread_cond_broadcast(&g_bg_c);
+        pthread_mutex_unlock(&g_pj_m);
+    }
+}
 
 #if defined(VK_EXT_graphics_pipeline_library) && defined(VK_KHR_pipeline_library)
 enum { GPL_BUCKETS = 4096 };
@@ -2893,12 +2980,7 @@ static struct {
     GplFoEnt* fo[GPL_BUCKETS];
 } g_gpl = {.m = PTHREAD_MUTEX_INITIALIZER, .c = PTHREAD_COND_INITIALIZER};
 
-static u64 gpl_hash(const void* data, size_t n) {
-    u64 h = 1469598103934665603ull;
-    const u8* p = (const u8*)data;
-    for (size_t i = 0; i < n; i++) { h ^= p[i]; h *= 1099511628211ull; }
-    return h ^ (h >> 33);
-}
+static u64 gpl_hash(const void* data, size_t n) { return hash_bytes(data, n); }
 
 static VkPipeline gpl_create_vi(u32 topo_class) {
     static const VkPrimitiveTopology classes[3] = {
@@ -3330,45 +3412,133 @@ static VkResult gpl_link_pipeline(const VkPipeline libs[4], u32 color_control, V
 }
 #endif
 
+static int pipe_bg_limit_locked(int is_lto) {
+    if (!g_precomp_on) return 1;
+    if (g_pj_head || g_urgent_active > 0) return 0;
+    u64 fdraws = atomic_load_explicit(&g_frame_draws, memory_order_relaxed);
+    // Loading/Orbit (< 500 draws/f): run all nice +10 background workers at full speed
+    // so they never starve nice +5 d1 precomp translators or nice 0 urgent workers.
+    // Active in-world gameplay (>= 500 draws/f): allow up to 3 nice +10 workers for
+    // newly streamed bubble precomp while capping optional LTO upgrades to 1 worker.
+    if (fdraws < 500) return g_bg_workers_max;
+    if (!is_lto) return g_bg_workers_max < 3 ? g_bg_workers_max : 3;
+    return 1;
+}
+static void pipe_finish_urgent(struct PipeJob* j, VkPipeline p) {
+    j->p = p;
+    pthread_mutex_lock(&g_pj_m);
+    atomic_store_explicit(&j->done, 1, memory_order_release);
+    pthread_cond_broadcast(&g_pj_done);
+    if (g_urgent_active > 0) g_urgent_active--;
+    atomic_store_explicit(&g_last_urgent_ns, now_ns(), memory_order_relaxed);
+    if (!g_urgent_active && !g_pj_head &&
+        (g_precomp_head || g_precomp_lo_head || g_lto_head))
+        pthread_cond_broadcast(&g_bg_c);
+    pthread_mutex_unlock(&g_pj_m);
+}
 static void* pipe_worker(void* arg) {
     int wid = (int)(intptr_t)arg;
     int is_bg_worker = (wid >= g_urgent_workers);
     pthread_setname_np(pthread_self(), is_bg_worker ? "d1 pipe bg" : "d1 pipelines");
+#ifdef __linux__
+    if (is_bg_worker && g_precomp_on) setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 10);
+#endif
     for (;;) {
         pthread_mutex_lock(&g_pj_m);
         struct PipeJob* j = NULL;
-        int is_lto = 0;
+        int is_bg = 0;
         for (;;) {
             if (g_pj_head) {
                 j = g_pj_head;
                 g_pj_head = j->next;
                 if (!g_pj_head) g_pj_tail = NULL;
                 g_pj_queued--;
+                g_urgent_active++;
                 break;
             }
-            if (is_bg_worker && g_lto_head && g_lto_active < 1) {
-                j = g_lto_head;
-                g_lto_head = j->next;
-                if (!g_lto_head) g_lto_tail = NULL;
-                g_lto_active++;
-                is_lto = 1;
-                break;
+            u64 wait_ns = 0;
+            if (is_bg_worker) {
+                u64 fdraws = atomic_load_explicit(&g_frame_draws, memory_order_relaxed);
+                if ((g_precomp_head || g_precomp_lo_head) &&
+                    g_bg_active < pipe_bg_limit_locked(0)) {
+                    u64 now = now_ns();
+                    u64 last_urg = atomic_load_explicit(&g_last_urgent_ns, memory_order_relaxed);
+                    u64 quiet = (fdraws >= 500) ? 100000000ull : 0ull; // 100 ms quiet tail after active-gameplay miss
+                    if (!quiet || !last_urg || now < last_urg || (now - last_urg) >= quiet) {
+                        if (g_precomp_head) {
+                            j = g_precomp_head;
+                            g_precomp_head = j->next;
+                            if (!g_precomp_head) g_precomp_tail = NULL;
+                        } else {
+                            j = g_precomp_lo_head;
+                            g_precomp_lo_head = j->next;
+                            if (!g_precomp_lo_head) g_precomp_lo_tail = NULL;
+                        }
+                        g_bg_active++;
+                        is_bg = 1;
+                        break;
+                    }
+                    wait_ns = quiet - (now - last_urg);
+                }
+                if (!g_precomp_head && !g_precomp_lo_head && g_lto_head &&
+                    g_bg_active < pipe_bg_limit_locked(1)) {
+                    u64 now = now_ns();
+                    u64 last_urg = atomic_load_explicit(&g_last_urgent_ns, memory_order_relaxed);
+                    u64 quiet = g_precomp_on ? 500000000ull : 0ull; // 500 ms quiet window after any live-draw miss
+                    if (!last_urg || now < last_urg || (now - last_urg) >= quiet) {
+                        j = g_lto_head;
+                        g_lto_head = j->next;
+                        if (!g_lto_head) g_lto_tail = NULL;
+                        g_bg_active++;
+                        is_bg = 1;
+                        break;
+                    }
+                    wait_ns = quiet - (now - last_urg);
+                }
             }
-            pthread_cond_wait(is_bg_worker ? &g_bg_c : &g_pj_c, &g_pj_m);
+            if (!is_bg_worker) {
+                pthread_cond_wait(&g_pj_c, &g_pj_m);
+            } else if (wait_ns > 0) {
+                struct timespec ts;
+                clock_gettime(CLOCK_REALTIME, &ts);
+                u64 nsec = (u64)ts.tv_nsec + wait_ns;
+                ts.tv_sec += (time_t)(nsec / 1000000000ull);
+                ts.tv_nsec = (long)(nsec % 1000000000ull);
+                pthread_cond_timedwait(&g_bg_c, &g_pj_m, &ts);
+            } else {
+                pthread_cond_wait(&g_bg_c, &g_pj_m);
+            }
         }
         pthread_mutex_unlock(&g_pj_m);
         VkPipeline p = VK_NULL_HANDLE;
-        (void)is_lto;
+        (void)is_bg;
 #if defined(VK_EXT_graphics_pipeline_library) && defined(VK_KHR_pipeline_library)
+        if (j->gpl_mode == 3) {
+            if (j->key.vs) {
+                if (gpl_get_pre((VkShaderModule)j->key.vs, VK_NULL_HANDLE, 0))
+                    atomic_fetch_add_explicit(&D.gpl_precomp_vs, 1, memory_order_relaxed);
+            } else if (j->key.ps) {
+                if (gpl_get_fs((VkShaderModule)j->key.ps, 0, 0))
+                    atomic_fetch_add_explicit(&D.gpl_precomp_ps, 1, memory_order_relaxed);
+            }
+            free(j);
+            if (is_bg) {
+                pthread_mutex_lock(&g_pj_m);
+                g_bg_active--;
+                if (g_precomp_head || g_precomp_lo_head || g_lto_head) pthread_cond_signal(&g_bg_c);
+                pthread_mutex_unlock(&g_pj_m);
+            }
+            continue;
+        }
         if (j->gpl_mode == 2) {
             gpl_link_pipeline(j->libs, j->key.color_control,
                               VK_PIPELINE_CREATE_LINK_TIME_OPTIMIZATION_BIT_EXT, &p);
             j->p = p;
             atomic_store_explicit(&j->done, 1, memory_order_release);
-            if (is_lto) {
+            if (is_bg) {
                 pthread_mutex_lock(&g_pj_m);
-                g_lto_active--;
-                if (g_lto_head && !g_pj_head) pthread_cond_signal(&g_bg_c);
+                g_bg_active--;
+                if (g_precomp_head || g_precomp_lo_head || g_lto_head) pthread_cond_signal(&g_bg_c);
                 pthread_mutex_unlock(&g_pj_m);
             }
             continue;
@@ -3398,20 +3568,12 @@ static void* pipe_worker(void* arg) {
                 j->lto_done = 1;
                 create_pipeline(&j->key, 0, &p);
             }
-            j->p = p;
-            pthread_mutex_lock(&g_pj_m);
-            atomic_store_explicit(&j->done, 1, memory_order_release);
-            pthread_cond_broadcast(&g_pj_done);
-            pthread_mutex_unlock(&g_pj_m);
+            pipe_finish_urgent(j, p);
             continue;
         }
 #endif
         create_pipeline(&j->key, 0, &p);
-        j->p = p;
-        pthread_mutex_lock(&g_pj_m);
-        atomic_store_explicit(&j->done, 1, memory_order_release);
-        pthread_cond_broadcast(&g_pj_done);
-        pthread_mutex_unlock(&g_pj_m);
+        pipe_finish_urgent(j, p);
     }
     return NULL;
 }
@@ -3424,10 +3586,19 @@ static void pipe_async_init(void) {
         return;
     }
     long ncpu = sysconf(_SC_NPROCESSORS_ONLN);
-    int n = ncpu > 6 ? (int)(ncpu - 4) : 2;
-    if (n < 2) n = 2;
-    if (n > 4) n = 4;
-    g_urgent_workers = n >= 4 ? 2 : 1;
+    int urg = (ncpu >= 4) ? 2 : 1;
+    int bg = (int)ncpu - 2;
+    if (bg < 1) bg = 1;
+    if (bg > 6) bg = 6;
+    g_precomp_on = d1_precomp_wanted();
+    if (!g_precomp_on) {
+        int all = ncpu >= 8 ? 4 : ncpu == 7 ? 3 : 2;
+        urg = all >= 4 ? 2 : 1;
+        bg = all - urg;
+    }
+    int n = urg + bg;
+    g_urgent_workers = urg;
+    g_bg_workers_max = bg;
     int started = 0;
     for (int i = 0; i < n; i++) {
         pthread_t th;
@@ -3437,12 +3608,87 @@ static void pipe_async_init(void) {
         }
     }
     g_pipe_async_on = started > 0;
-    d1_log("[draw] new pipelines are built on %d worker threads%s", started,
+    d1_log("[draw] new pipelines are built on %d worker threads (%d urgent-only, %d background)%s",
+           started, g_urgent_workers, g_bg_workers_max,
            d1vk_cache_control() ? "; cached ones at once" : " (this driver can't tell cached ones apart: all go to the workers)");
 }
 static int pipe_async(void) {
     pthread_once(&g_pipe_async_once, pipe_async_init);
     return g_pipe_async_on;
+}
+
+int d1_draw_gpl_ready(void) {
+#if defined(VK_EXT_graphics_pipeline_library) && defined(VK_KHR_pipeline_library)
+    return __atomic_load_n(&D.ok, __ATOMIC_ACQUIRE) && D.gpl_ok;
+#else
+    return 0;
+#endif
+}
+
+static void draw_precomp_spirv_impl(int stage, u32* spirv, size_t words, int low_prio) {
+#if defined(VK_EXT_graphics_pipeline_library) && defined(VK_KHR_pipeline_library)
+    if (!__atomic_load_n(&D.ok, __ATOMIC_ACQUIRE) || !D.gpl_ok || !spirv || !words ||
+        (stage != GCN_STAGE_VS && stage != GCN_STAGE_PS)) {
+        free(spirv);
+        return;
+    }
+    int async = pipe_async();
+    u8 pbit = async ? (u8)(stage == GCN_STAGE_VS ? 1u : 2u) : 0u;
+    int already_queued = 0;
+    VkShaderModule mod = draw_module_ex(spirv, words, 1, pbit, &already_queued);
+    if (!mod || !async || already_queued) return;
+    if (stage == GCN_STAGE_VS) {
+        u64 kvals[2] = {(uintptr_t)mod, 0};
+        u32 b = (u32)(gpl_hash(kvals, sizeof kvals) & (GPL_BUCKETS - 1));
+        pthread_mutex_lock(&g_gpl.m);
+        GplPreEnt* e = g_gpl.pre[b];
+        while (e && (e->vs != mod || e->gs != VK_NULL_HANDLE)) e = e->next;
+        int exists = (e != NULL);
+        pthread_mutex_unlock(&g_gpl.m);
+        if (exists) return;
+    } else {
+        u64 kvals[2] = {(uintptr_t)mod, 0};
+        u32 b = (u32)(gpl_hash(kvals, sizeof kvals) & (GPL_BUCKETS - 1));
+        pthread_mutex_lock(&g_gpl.m);
+        GplFsEnt* e = g_gpl.fs[b];
+        while (e && (e->ps != mod || e->ds_fb_bit != 0)) e = e->next;
+        int exists = (e != NULL);
+        pthread_mutex_unlock(&g_gpl.m);
+        if (exists) return;
+    }
+    struct PipeJob* j = calloc(1, sizeof *j);
+    if (!j) return;
+    j->gpl_mode = 3;
+    if (stage == GCN_STAGE_VS) j->key.vs = mod;
+    else j->key.ps = mod;
+    pthread_mutex_lock(&g_pj_m);
+    // 2-tier LIFO: primary (first-seen) unique shader bytecodes compile before
+    // secondary linkage/static-texture permutations, newest-loaded zone first.
+    if (low_prio) {
+        j->next = g_precomp_lo_head;
+        g_precomp_lo_head = j;
+        if (!g_precomp_lo_tail) g_precomp_lo_tail = j;
+    } else {
+        j->next = g_precomp_head;
+        g_precomp_head = j;
+        if (!g_precomp_tail) g_precomp_tail = j;
+    }
+    pthread_cond_signal(&g_bg_c);
+    pthread_mutex_unlock(&g_pj_m);
+#else
+    (void)stage;
+    (void)words;
+    (void)low_prio;
+    free(spirv);
+#endif
+}
+
+void d1_draw_precomp_spirv(int stage, u32* spirv, size_t words) {
+    draw_precomp_spirv_impl(stage, spirv, words, 0);
+}
+
+void d1_draw_precomp_spirv_lo(int stage, u32* spirv, size_t words) {
+    draw_precomp_spirv_impl(stage, spirv, words, 1);
 }
 static int g_pipe_pending;  // set by get_pipeline when the pipeline is still being built
 // 1 once the job is finished; 0 at once when draws are not to wait for it
@@ -3561,6 +3807,7 @@ static VkPipeline get_pipeline(const PipeKey* k) {
             if (g_pj_tail) g_pj_tail->next = j; else g_pj_head = j;
             g_pj_tail = j;
             g_pj_queued++;
+            atomic_store_explicit(&g_last_urgent_ns, now_ns(), memory_order_relaxed);
             pthread_cond_signal(&g_pj_c);
             pthread_cond_signal(&g_bg_c);
             pthread_mutex_unlock(&g_pj_m);
@@ -5417,8 +5664,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
     // a translation shared with the same code at another address uses that one's module
     ShaderEnt* vm = vs->canon ? vs->canon : vs;
     ShaderEnt* pm = ps && ps->canon ? ps->canon : ps;
-    if (!vm->module) vm->module = make_module(vm->spirv, vm->spirv_words);
-    if (pm && !pm->module) pm->module = make_module(pm->spirv, pm->spirv_words);
+    if (!vm->module) vm->module = draw_module(vm->spirv, vm->spirv_words);
+    if (pm && !pm->module) pm->module = draw_module(pm->spirv, pm->spirv_words);
     if (!vm->module || (pm && !pm->module)) { skip("shader module"); goto out; }
     PipeKey k;
     memset(&k, 0, sizeof k);
@@ -6164,7 +6411,7 @@ int d1_draw_init(void) {
     u32 sdefault[4] = {0x92, 0, 0x500000, 0};  // clamp, linear
     get_sampler(sdefault);
     d1vk_geo_init(D.tl != VK_NULL_HANDLE);
-    D.ok = 1;
+    __atomic_store_n(&D.ok, 1, __ATOMIC_RELEASE);
     d1_log("[draw] draw execution ready (textures %s, eds3 %s, gpl %s)",
            D.tex_on ? "read from game memory" : "off: grey stand-ins",
            D.eds3_ok ? "on" : "off",
@@ -6192,7 +6439,7 @@ void d1_draw_stats(void) {
         atomic_load_explicit(&D.gpl_lto_hits, memory_order_relaxed)) {
         u64 fl = atomic_load_explicit(&D.gpl_fast_links, memory_order_relaxed);
         u64 fl_ns = atomic_load_explicit(&D.gpl_fast_link_ns, memory_order_relaxed);
-        d1_log("[draw] GPL: %lu fast-links (%.2f ms total, %.3f ms avg), %lu LTO cache hits, %lu/%lu LTO upgrades done/queued; libs (pre=%lu fs=%lu fo=%lu); %lu fallbacks",
+        d1_log("[draw] GPL: %lu fast-links (%.2f ms total, %.3f ms avg), %lu LTO cache hits, %lu/%lu LTO upgrades done/queued; libs (pre=%lu fs=%lu fo=%lu); precomp (vs=%lu ps=%lu); %lu fallbacks",
                (unsigned long)fl, fl_ns / 1e6, fl ? (fl_ns / 1e6) / (double)fl : 0.0,
                (unsigned long)atomic_load_explicit(&D.gpl_lto_hits, memory_order_relaxed),
                (unsigned long)atomic_load_explicit(&D.gpl_lto_upgrades, memory_order_relaxed),
@@ -6200,6 +6447,8 @@ void d1_draw_stats(void) {
                (unsigned long)atomic_load_explicit(&D.gpl_pre_libs, memory_order_relaxed),
                (unsigned long)atomic_load_explicit(&D.gpl_fs_libs, memory_order_relaxed),
                (unsigned long)atomic_load_explicit(&D.gpl_fo_libs, memory_order_relaxed),
+               (unsigned long)atomic_load_explicit(&D.gpl_precomp_vs, memory_order_relaxed),
+               (unsigned long)atomic_load_explicit(&D.gpl_precomp_ps, memory_order_relaxed),
                (unsigned long)atomic_load_explicit(&D.gpl_fallbacks, memory_order_relaxed));
     }
     d1_log("[draw] texture bindings: %lu new descriptor sets, %lu reused from the draw before, %lu found by content, %lu batches ended early (sets used up), %lu (texture staging full); %lu barriers saved between DMA copies; %lu target rows copied for 1D reads; %lu draws with the depth bounds test; %lu depth/stencil clears limited to a scissor rectangle; %lu depth buffers grown to their colour targets",

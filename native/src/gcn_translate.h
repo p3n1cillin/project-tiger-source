@@ -37,6 +37,7 @@ typedef struct {
     uint32_t cs_rsrc2;          // CS: COMPUTE_PGM_RSRC2 (user SGPRs, group ids, thread ids, LDS size)
     GcnDescFn desc;             // may be NULL: defaults (2D float textures, 32-bit float buffers)
     void* desc_ctx;
+    int live;                   // for a draw or dispatch now: a texture desc() cannot answer for stays 2D, 1D and 3D are not guessed
     int image_binding_base;     // descriptor set 0 binding of the first image (default 0)
     int sampler_binding_base;   // ... of the first sampler (default 0 = GCN_MAX_RES)
     int flatten;                // scalar loads through user-data pointers read a per-draw copy (see GcnFlat)

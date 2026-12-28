@@ -342,6 +342,11 @@ pub enum StepWhen {
     /// previous step. A walk into another bubble (a z-leg) switches on the client's own; this is
     /// the 01.24 mission's `{"on": {"type": 21, "slice_set": 24}}` (The Breach).
     OnSlice { slice: u32, timeout: Duration },
+    /// `~|N`: when the client sends its first own report (udt 6) after the previous step, or N seconds after that step.
+    /// Of the host's lists it only answers those it took, so for a step whose list the client gets while it still loads,
+    /// this is the first sign that its player stands in the world (A Guardian Rises, 56578: 0.2 s after
+    /// `activity:in_world`, 9.6 s after it reports the slice set).
+    OnReport { timeout: Duration },
     /// `^G/K/I|N`: when the client reports player trigger `G/K/I` (incident 3403 naming it, see
     /// [`trigger_report`]), or N seconds after the previous step. Each report is used once, so a
     /// trigger that fires before its step is due (two armed at once) still counts.
@@ -539,7 +544,7 @@ pub fn trigger_report(image: &[u8]) -> Option<(u32, u8, u16)> {
 }
 
 impl StepWhen {
-    /// Parse `N`, `+N`, `@T|N` or `%S|N` (seconds may be fractional).
+    /// Parse `N`, `+N`, `@T|N`, `%S|N` or `~|N` (seconds may be fractional).
     pub fn parse(s: &str) -> Option<Self> {
         let secs = |t: &str| t.parse::<f32>().ok().and_then(|v| Duration::try_from_secs_f32(v).ok());
         if let Some(rest) = s.strip_prefix('^') {
@@ -564,6 +569,9 @@ impl StepWhen {
             cohort.sort_unstable();
             if cohort.windows(2).any(|p| p[0] == p[1]) { return None; }
             return Some(Self::OnSquadsCleared { group, cohort, timeout: secs(n)? });
+        }
+        if let Some(n) = s.strip_prefix("~|") {
+            return Some(Self::OnReport { timeout: secs(n)? });
         }
         if let Some(rest) = s.strip_prefix('%') {
             let (slice, n) = rest.split_once('|')?;
@@ -799,6 +807,8 @@ pub struct ActivityInstance {
     /// When the step in force fired, and every incident type the client reported, with its time.
     mission_step_at: Option<Instant>,
     incidents: Vec<(u32, Instant)>,
+    /// When the client last sent a report of its own (udt 6), for [`StepWhen::OnReport`].
+    last_report: Option<Instant>,
     /// The slice set the client last reported as current (udt 21), for [`StepWhen::OnSlice`].
     current_slice: Option<u32>,
     /// The client's transition token when it arrived in `current_slice`.
@@ -1204,6 +1214,7 @@ impl ActivityInstance {
             mission_step: None,
             mission_step_at: None,
             incidents: Vec::new(),
+            last_report: None,
             current_slice: None,
             current_slice_token: 0,
             slice_records_seen: None,
@@ -3638,6 +3649,7 @@ impl ActivityInstance {
     /// D1_AH_SCRIPTS hook (run fg2f): the client sent a udt 6 (`sensor_sense_update`), decoded or
     /// not; the script bridge takes the first as its answer to the full list.
     pub fn on_sense_payload(&mut self, now: Instant) {
+        self.last_report = Some(now);
         // D1: the first udt 6 after a full list: the client holds the world (social_ambient).
         if self.sensor_sent {
             if let Some(a) = self.social_ambient.as_mut().filter(|a| !a.taken()) {
@@ -3877,6 +3889,13 @@ impl ActivityInstance {
                     self.squad_hold_logged = Some(i);
                 }
                 cleared
+            }
+            StepWhen::OnReport { timeout } => {
+                let reported = self.last_report.is_some_and(|at| at >= prev);
+                if reported {
+                    tracing::info!("⭐ mission step {i}: the client reports from the world");
+                }
+                reported || now.saturating_duration_since(prev) >= timeout
             }
             StepWhen::OnSlice { slice, timeout } => {
                 let here = self.current_slice == Some(slice);
@@ -6389,6 +6408,29 @@ mod tests {
         let (mut i, now) = hold_fixture(false, &[when]);
         assert!(!i.advance_mission(now + timeout - Duration::from_millis(1)));
         assert!(i.advance_mission(now + timeout));
+    }
+
+    /// The first film of A Guardian Rises waits for the player: on arrival the client empties the films' player records, and
+    /// a film that began before that has no Ghost. A report from before the step before doesn't count.
+    #[test]
+    fn the_first_film_waits_until_the_client_reports_from_the_world() {
+        let file = include_str!("../../../../fixtures/56578/mission/agr-steps-hand-played.txt");
+        let mut lines = file.lines().filter(|l| !l.starts_with('#') && !l.trim().is_empty());
+        assert!(lines.next().unwrap().ends_with("agr-step0-idle.txt"), "no film in the first list");
+        let film = lines.next().unwrap();
+        assert!(film.ends_with("sensor-clients-act_cosmo_m0_highway-r113-cine.txt"));
+        let when = StepWhen::parse(film.split_whitespace().nth(1).unwrap()).unwrap();
+        let StepWhen::OnReport { timeout } = when else { panic!("the film must wait for the player") };
+        let sec = Duration::from_secs;
+        let (mut i, now) = hold_fixture(false, &[StepWhen::At(sec(5)), when.clone()]);
+        i.on_sense_payload(now + sec(1));
+        assert!(i.advance_mission(now + sec(5)));
+        assert!(!i.advance_mission(now + sec(6)), "that report was an older one");
+        i.on_sense_payload(now + sec(7));
+        assert!(i.advance_mission(now + sec(7)));
+        let (mut i, now) = hold_fixture(false, &[when]);
+        assert!(!i.advance_mission(now + timeout - Duration::from_millis(1)));
+        assert!(i.advance_mission(now + timeout), "a client that never reports sees the film all the same");
     }
 
     /// A player who reaches the next area without the trigger before its border being reported does not wait for its time limit;

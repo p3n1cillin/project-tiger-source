@@ -189,7 +189,7 @@ static GcnShaderIn shader_in(int stage, const u32* code, u32 n, const u32* fetch
                              const u32* ps_cntl, u32 ps_n_interp, u32 colf, int dual, u32 vs_out, const u32* extra, DescCtx* dc) {
     int cs = stage == GCN_STAGE_CS, ps = stage == GCN_STAGE_PS;
     GcnShaderIn in = {
-        .stage = stage, .code = code, .code_dwords = n, .fetch = fetch, .fetch_dwords = fn,
+        .stage = stage, .code = code, .code_dwords = n, .fetch = fetch, .fetch_dwords = fn, .live = 1,
         .ps_input_ena = ps_ena, .ps_input_addr = ps_addr, .desc = desc_value, .desc_ctx = dc,
         .image_binding_base = cs ? BIND_CS_IMG : ps ? BIND_PS_IMG : BIND_VS_IMG,
         .sampler_binding_base = cs ? BIND_CS_SMP : ps ? BIND_PS_SMP : BIND_VS_SMP,
@@ -758,6 +758,7 @@ void d1_render_summary(void) {
                g_dispatches, g_ncs, g_cs_run, g_counts[2][0], g_counts[2][1], g_counts[2][2]);
     pthread_mutex_unlock(&g_lock);
     d1_draw_stats();
+    { void d1_precomp_stats(void); d1_precomp_stats(); }
     d1_kernel_wait_stats();
     d1_gpu_frame_stats();
     thread_cpu_stats();
