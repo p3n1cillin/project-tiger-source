@@ -71,7 +71,7 @@ const LEFT = [
     strike_dolphin_dlc03: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 7 obj_r1_s2_strike2_phase05_m1, 8 pt_awaken_boss01",
     strike_kingpin: "3 pf_obj_goto_lowercitadel, 4 pf_obj_goto_wisdom",
     strike_lobster: "1 pt_engineering_entrance01, 4 trigger_volume_ruins",
-    strike_overlord: "3 pt_tank, 6 pt_open_arena",
+    strike_overlord: "3 pt_tank",
     strike_oyster: "2 pt_to_moonthrone",
     strike_pandora: "6 pt_bridge01, 7 pt_descended_into_pit01",
     strike_reliquary: "4 pt_dialog_roomentry",

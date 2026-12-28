@@ -91,13 +91,13 @@ active before `pf_kill_bosses` (the earlier version had the kill first, from row
 | 3 | `overlord_hold_tank_phase` | `hold` (96) | `enc_hold_overlord` | the tank's guards, the tank and its three rounds of adds (volume `pt_tank`) |
 | 4 | `overlord_deck_goto_phase` | `hold` (96) | `enc_deck_overlord` | the deck's squads; a goto bound to the `deck` location |
 | 5 | `overlord_crux_goto_phase` | `deck` (88) | none | a goto bound to the `crux` location, done on entering slice 80 |
-| 6 | `overlord_crux_boss_phase` | `crux` (80) | `enc_crux_overlord` | the boss interaction, the arena volume, the six device controls (`pf_disable_turrets`), three Cabal rounds and the two bosses (`pf_kill_bosses`) |
+| 6 | `overlord_crux_boss_phase` | `crux` (80) | `enc_crux_overlord` | the Ghost on the generator (`pf_disable_turrets`), then Mau'ual, Tlu'urn and both again, each with Cabal (`pf_kill_bosses`) |
 | 7 | `overlord_crux_post_boss_phase` | `crux` (80) | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
 
 Regions: the order and the slice sequence are `capture`; the slices of the goto phases follow from the goto rule and
 are **inferred** where the capture does not show them directly. Open: the engine bay's squads (`enc_hold_overlord`,
-slice set 96) are fought while the first phase is still in 152, and the boss wave starts with the controls
-(ours: the capture gives the order of the two objectives, not what starts the wave).
+slice set 96) are fought while the first phase is still in 152, and the bosses start once the Ghost has
+been used on the generator (the capture ends the first objective half a second after the generator moves).
 
 Replay (script seconds, from the test): `overlord_hold_door_phase` begins at 44 s,
 `overlord_hold_tank_phase` 110, `overlord_deck_goto_phase` 280, `overlord_crux_goto_phase` 403,
@@ -119,8 +119,10 @@ members, every one a row of its bundle with the row's type; no member is "not a 
   own name, so they get that one. Offline only: not seen in game. The other squads of the hold get none from the script.
 - The squads of each wave and their order, which squads answer which objective, and which of the plain and
   `_taken` variants the strike plays (the plain ones are placed): ours (the rows say none of it).
-- That the six `o_device_control_*` objects are the controls of `pf_disable_turrets`, and that they are used
-  after the bosses and not before: inferred from names.
+- The bosses' order (Mau'ual, Tlu'urn, both) and the health at which the first two leave (0.4): players' guides of
+  the original; the capture's squad reports have the same order. The six `o_device_control_*` objects are moved
+  together at each of these steps, as the capture does; no player uses them. Which Cabal come with which boss, and at
+  what health (0.8): ours.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
 ## Doors
@@ -134,14 +136,14 @@ moments they change at are `capture` (one run); tying a moment inside a phase to
 | `0x02a9932b` (`enc_doors_overlord`) | the wall door (hold goto), the engine bay and hangar doors (hall), the deck door (deck goto) |
 | `0xeff1b0c8` (`enc_hold_overlord`) | the six vents: closed at the start, open for the hall, closed again when the tank is down |
 | `0xf5e6b957` (`enc_hull_overlord`) | the hull door (deck goto), the crux door (crux goto) |
-| `0x74c2d39e` (`enc_arena_overlord`) | the arena door and the boss door, open as the boss phase starts; the capture's shutting of the arena door is not written |
+| `0x74c2d39e` (`enc_arena_overlord`) | the arena door, open as the boss phase starts, and the boss door, open a second after the bosses' objective shows; the capture's shutting of the arena door is not written |
 
 ## Not written (open items)
 
 - The `_taken` variants of the squads, the Taken turrets and goto-deck squads, the mines, the ammo
   squads and crates, the fx objects.
-- The squad groups, the firing areas and their sets, the boss machines and safeguards, the central pillar and
-  generator of the crux, the slippery and ultra-health hop-ons.
+- The squad groups, the firing areas and their sets, the boss machines and safeguards, the central pillar
+  of the crux, the slippery and ultra-health hop-ons.
 - The deck's retreat, hull and crux volumes (`pt_retreat01`, `pt_retreat02`, `pt_enter_hull`,
   `pt_enter_crux`), the dynamic objects and the racial loot.
 - The objectives' own object rows (encounter bindings) and the `navigation` rows. (Waypoints are written:

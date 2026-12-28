@@ -108,8 +108,8 @@ doorEncounter(W, "enc_doors_overlord", "0x02A9932B", `The doors of the hold and 
   });
 doorEncounter(W, "enc_hull_overlord", "0xF5E6B957", `The hull and crux doors (bundle 0xf5e6b957; its name was not found, so the file name is ours). The capture opens the hull door right after the first fodder squad of the deck reports, and the crux door later, right after a performance squad of the deck reports. Our deck fight can be walked past, so the hull door is opened as the deck objective is shown and the crux door as the way to the crux is the objective (inferred: the earliest moments that shut nobody out). The command door of the bundle is not ordered (the capture does not show it).`,
   { close_ways: [["crux_door_device", 0]], open_hull: [["hull_door_device", 1]], open_crux: [["crux_door_device", 1]] });
-doorEncounter(W, "enc_arena_overlord", "0x74C2D39E", `The doors of the crux arena (bundle 0x74c2d39e; its name was not found, so the file name is ours). The capture opens the arena door a few seconds after the turret objective is shown, and the boss door as the first control is used; both are opened as the boss phase starts (inferred: the earliest moment that shuts nobody out). One run of the live capture shuts the arena door again at that same moment; not written, so that nobody is shut out.`,
-  { open_arena: [["arena1_door_device", 1], ["boss1_door_device", 1]] });
+doorEncounter(W, "enc_arena_overlord", "0x74C2D39E", `The doors of the crux arena (bundle 0x74c2d39e; its name was not found, so the file name is ours). The capture opens the arena door a few seconds after the turret objective is shown, and the boss door a second after that objective is done; the arena door is opened as the boss phase starts (inferred: the earliest moment that shuts nobody out). One run of the live capture shuts the arena door again half a second after the boss door opens; not written, so that nobody who comes back to life outside is shut out.`,
+  { open_arena: [["arena1_door_device", 1]], open_boss: [["boss1_door_device", 1]] });
 { // deck
   const B = new Bundle(world, 0xce021118);
   const perf = B.sq("sq_performance0[123]");
@@ -139,39 +139,44 @@ def deck_cleared():
   const w1 = B.sq("sq_psions0[12]", "sq_phalanx01", "sq_enforcers_lite0[12]");
   const w2 = B.sq("sq_legionary0[12]", "sq_centurion01", "sq_enforcers_heavy0[12]");
   const w3 = B.sq("sq_mixed0[123]", "sq_enforcers_anchor0[12]");
-  const bosses = B.sq("sq_boss_mortar", "sq_boss_melee");
-  const members = B.pick(2, "sq_boss_mortar__boss_mortar", "sq_boss_melee__boss_melee");
-  B.one("pt_crux_start");
+  B.sq("sq_boss_mortar", "sq_boss_melee");
+  const [mortar, melee] = B.pick(2, "sq_boss_mortar__boss_mortar", "sq_boss_melee__boss_melee");
   const ctl = B.obj("o_device_control_[1-6]");
-  const decl = B.decls().replace(/^/, "bool bosses_done = false\n") + ctl.map((_, i) => `interactable _control${i + 1}`).join("\n") + "\n";
-  encounter(W, "enc_crux_overlord", "0xFE74A4D7", `The crux: the encounter of crux_boss, in the bundle whose group id is 0xfe74a4d7 (slice set 80, region crux; its name was not found, so the file name is ours). Three rounds of Cabal at the arena's start volume (pt_crux_start), then the two bosses (sq_boss_mortar and sq_boss_melee, each with its actor), and the six device controls the party uses to disable the turrets (o_device_control_1 to 6, each an object with an interactable bound to it). That the controls are the turrets' (the phase's objective is pf_disable_turrets) is our reading of the names. Authored from the row names; the order of the squads is ours. Not written: the central pillar and the generator, the ammo squads and crates, the boss machines and safeguards, the slippery and ultra-health hop-ons, the scan ghost.`,
-    decl, `
-def user_import():
-${ctl.map((n, i) => `    _control${i + 1}.import_only_bind(${n})`).join("\n")}
-
+  encounter(W, "enc_crux_overlord", "0xFE74A4D7", `The crux: the encounter of crux_boss, in the bundle whose group id is 0xfe74a4d7 (slice set 80, region crux; its name was not found, so the file name is ours). The two bosses come as players of the original describe them: Valus Mau'ual (sq_boss_melee) until his health is down to 0.4, then Valus Tlu'urn (sq_boss_mortar) in the same way, then both again. The recording of the original has the same order in the squads' reports, and moves the six device controls (o_device_control_1 to 6) together at each of these steps: no player uses them. The Cabal that come with each step, and at what health (0.8), are ours; so is that a boss leaves at once. Not written: the central pillar, the ammo squads and crates, the boss machines and safeguards, the slippery and ultra-health hop-ons, the scan ghost.`,
+    B.decls().replace(/^/, "bool bosses_done = false\n"), `
 def begin_bosses():
     sc_bosses.wake()
 
+def make_controls():
+${ctl.map((n) => `    ${n}.snap_device_position(1)\n    ${n}.create()`).join("\n")}
+
+def move_controls():
+${ctl.map((n) => `    ${n}.set_device_position(1)`).join("\n")}
+
 script sc_bosses():
-    sleep_until(pt_crux_start.is_triggered())
-    fight(${L(w1)})
-    fight(${L(w2)})
-    fight(${L(w3)})
-    place_group(${L(bosses)})
-    wait_fall(${members[0]})
-    wait_fall(${members[1]})
+    move_controls()
+    place_group([sq_boss_melee])
+    sleep_until(${melee}.get_health_fraction() <= 0.8 or group_dead([sq_boss_melee]))
+    place_group(${L(w1)})
+    sleep_until(${melee}.get_health_fraction() <= 0.4 or group_dead([sq_boss_melee]))
+    sq_boss_melee.remove()
+    sleep_until(group_dead(${L(w1)}))
+    move_controls()
+    place_group([sq_boss_mortar])
+    sleep_until(${mortar}.get_health_fraction() <= 0.8 or group_dead([sq_boss_mortar]))
+    place_group(${L(w2)})
+    sleep_until(${mortar}.get_health_fraction() <= 0.4 or group_dead([sq_boss_mortar]))
+    sq_boss_mortar.remove()
+    sleep_until(group_dead(${L(w2)}))
+    move_controls()
+    place_group([sq_boss_melee, sq_boss_mortar])
+    place_group(${L(w3)})
+    sleep_until(group_dead([sq_boss_melee, sq_boss_mortar]))
     bosses_done = true
 
 def bosses_dead():
     return bosses_done
-
-def arm_controls():
-${ctl.map((n, i) => `    ${n}.create()\n    _control${i + 1}.enable_all_players()`).join("\n")}
-
-def controls_used():
-${ctl.map((_, i) => `    if not _control${i + 1}.is_active():\n        return false`).join("\n")}
-    return true
-`, { waitFall: true });
+`);
 }
 
 const PUBLIC = "0x7DB16DB9"; // the region hash of the public slice set 152 (its name was not found)
@@ -271,30 +276,25 @@ script main():
 def user_import():
     pf_enter_crux.bind_area(crux)
 `);
-mission(W, 6, 7, phases[5][0], "the boss fight. The party uses the boss placement (pf_interact_boss_placement; the objective's own object row is an encounter binding and is not used), walks into the arena's volume (pt_open_arena), uses the six device controls (pf_disable_turrets) and kills the two bosses (pf_kill_bosses). That pf_disable_turrets goes active before pf_kill_bosses is capture (Xbox 360, build 51539; earlier versions of this folder had them the other way round, from row names); that the bosses' fight starts with the first of them is ours; sv_spawn_override_crux_boss is a volume with no use here.",
-  `strike_overlord_objective pf_interact_boss_objective
-strike_overlord_placement pf_interact_boss_placement
+mission(W, 6, 7, phases[5][0], "the boss fight. The party's Ghost is used on the generator (pf_interact_boss_placement, the object the bosses' interaction is bound to), which ends pf_disable_turrets and starts pf_kill_bosses. That pf_disable_turrets is the objective shown until then, and that the generator, the six controls and the boss door move as it ends, is capture (Xbox 360, build 51539). pf_interact_boss_objective is not in that recording and is not shown; sv_spawn_override_crux_boss is a volume with no use here.",
+  `strike_overlord_placement pf_interact_boss_placement
 strike_overlord_objective pf_kill_bosses
 strike_overlord_objective pf_disable_turrets
 encounter_handle enc_crux_overlord
 encounter_handle enc_arena_overlord
-encounter_handle enc_hull_overlord
-trigger_volume tv_open_arena
-player_trigger pt_open_arena bind(tv_open_arena)`, `
+encounter_handle enc_hull_overlord`, `
 script main():
     enc_hull_overlord.open_crux()
     enc_arena_overlord.open_arena()
-    pf_interact_boss_objective.announce()
+    enc_crux_overlord.make_controls()
+    pf_disable_turrets.announce()
     pf_interact_boss_placement.arm()
     sleep_until(pf_interact_boss_placement.used())
-    pf_interact_boss_objective.finish()
-    sleep_until(pt_open_arena.is_triggered())
-    pf_disable_turrets.announce()
-    enc_crux_overlord.arm_controls()
-    enc_crux_overlord.begin_bosses()
-    sleep_until(enc_crux_overlord.controls_used())
     pf_disable_turrets.finish()
     pf_kill_bosses.announce()
+    enc_crux_overlord.begin_bosses()
+    sleep(1)
+    enc_arena_overlord.open_boss()
     sleep_until(enc_crux_overlord.bosses_dead())
     pf_kill_bosses.finish()
 `);
