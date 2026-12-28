@@ -195,7 +195,8 @@ describe("no script waits for ever on a squad", () => {
   });
 
   it("never asks a transport to fall", () => {
-    const transport = "\\w*(?<![a-z])(?:cloud|dropship|skiff|tombship|tomb_ship|harvester|phantom)\\d*";
+    // (a SIVA tendril cloud is a growth to destroy, no ship)
+    const transport = "\\w*(?<![a-z])(?:(?<!tendril_)cloud|dropship|skiff|tombship|tomb_ship|harvester|phantom)\\d*";
     const direct = new RegExp(`(?:wait_fall|wait_squad)\\([^)]*${transport}(?:\\)|,)|${transport}\\.(?:alive_count|is_alive)\\(\\)`);
     const problems = [];
     for (const file of files) {

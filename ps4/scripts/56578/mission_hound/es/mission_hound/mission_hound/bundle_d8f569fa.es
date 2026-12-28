@@ -14,15 +14,11 @@ squad hound_bluff_ext_shank_1_squad
 squad hound_bluff_ext_shank_3_squad
 squad hound_bluff_ext_shank_3_squad_2
 squad hound_bluff_ext_vandal_3_squad
-objective hound_bluff_ext_enemy_obj
 mission_hound_squadwait cw_0
 mission_hound_squadwait cw_1
 mission_hound_squadwait cw_2
 mission_hound_squadwait cw_3
 mission_hound_squadwait cw_4
-
-def arm_squad(sq):
-    sq.set_objective(hound_bluff_ext_enemy_obj)
 
 # The wait on a squad (ours, see mission_hound_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -143,14 +139,12 @@ def idle_after(squads, groups):
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             carry_mark(sq)
             sq.place()
 

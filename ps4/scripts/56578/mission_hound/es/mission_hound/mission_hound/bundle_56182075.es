@@ -16,6 +16,7 @@
 bool trenches_done = false
 bool tank_done = false
 squad_member hound_trenches_siva_tank_squad__tank
+objective hound_bunker_sivatank_enemy_obj
 trigger_volume hound_bunker01_captain_trigger_volume
 player_trigger hound_bunker01_captain_player_trigger bind(hound_bunker01_captain_trigger_volume)
 trigger_volume hound_bunker02_captain_trigger_volume
@@ -68,6 +69,8 @@ mission_hound_squadwait cw_12
 mission_hound_squadwait cw_13
 mission_hound_squadwait cw_14
 mission_hound_squadwait cw_15
+
+# The wait on a squad (ours, see mission_hound_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 mission_hound_area_o_siva_tendril_cloud turret_aagun_destruct_1
 mission_hound_area_o_siva_tendril_cloud turret_aagun_destruct_2
 mission_hound_area_o_siva_tendril_cloud turret_aagun_destruct_3
@@ -89,11 +92,6 @@ mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker02_1
 mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker02_2
 mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker03_1
 mission_hound_area_o_siva_tendril_cloud hound_tendril_cloud_bunker03_2
-
-def arm_squad(sq):
-    pass
-
-# The wait on a squad (ours, see mission_hound_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
     if sq == hound_trench_1_dreg_squad:
         cw_0.mark()
@@ -312,14 +310,12 @@ def idle_after(squads, groups):
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             carry_mark(sq)
             sq.place()
 
@@ -401,6 +397,9 @@ def begin_tank():
     sc_tank.wake()
 
 script sc_tank():
+    # by its name the tank would get the trenches' orders; outside its own area the game counts it as 0 (seen in the lab)
+    for sq in [hound_trenches_siva_tank_squad, hound_trenches_reinforce_left_squad, hound_trenches_reinforce_left_squad_2, hound_trenches_reinforce_right_squad, hound_trenches_reinforce_right_squad_2, hound_trenches_melee_left_squad, hound_trenches_melee_right_squad, hound_trenches_reinforce_captain_squad]:
+        sq.set_objective(hound_bunker_sivatank_enemy_obj)
     place_squads([hound_trenches_siva_tank_squad, hound_trenches_sivatank_skiff_squad], [])
     sc_reinforcements.wake()
     sleep_until(squads_dead([hound_trenches_siva_tank_squad], []))

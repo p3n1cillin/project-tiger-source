@@ -13,7 +13,7 @@
 //   sole-objective   the bundle has exactly one top-level objective (no '.', not pf_*).
 //   own-token        among two or more top-level objectives, the ones whose own name tokens (tokens every top-level objective shares
 //                    removed; sq/obj/wave numbers and the like dropped; wave0 and w0 unified) all occur in the squad's name; one hit, or
-//                    the one with the most own tokens when several hit.
+//                    the one with the most own tokens when several hit. Two words of the squad's name count as one too (boss_room: bossroom).
 //   base-objective   (mode "base" only; weak, wrong in 13 of 14 offline disagreements with an exact task name) no token matched and
 //                    exactly one top-level objective has no own token.
 // A squad no rule settles is left open: "several" if some rule found more than one candidate, else "none".
@@ -101,9 +101,11 @@ export function pickObjective({ objectives, rowName, fnv1, mode }) {
   if (top.length >= 2) {
     const own = ownTokens(top);
     const squadToks = new Set(tokens(lastPart(rowName)));
+    const words = tokens(lastPart(rowName));
+    const pairs = new Set(words.slice(1).map((w, i) => words[i] + w));
     const hits = [];
     own.forEach((s, i) => {
-      if (s.size > 0 && [...s].every((t) => squadToks.has(t))) hits.push(i);
+      if (s.size > 0 && [...s].every((t) => squadToks.has(t) || pairs.has(t))) hits.push(i);
     });
     if (hits.length === 1) return { objective: top[hits[0]], rule: "own-token" };
     if (hits.length > 1) {

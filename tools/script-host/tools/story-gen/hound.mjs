@@ -189,6 +189,7 @@ set_activity_complete()`,
         const reinforcements = [[0.8, of(/skiff_\d/)], [0.6, of(/reinforce_left/)], [0.4, of(/reinforce_right/)], [0.2, of(/melee|captain/)]];
         if (first.length + reinforcements.flatMap((r) => r[1]).length !== tank.length) throw new Error("mission_hound: a tank squad is in no group");
         e.member("hound_trenches_siva_tank_squad__tank");
+        e.decl("objective", "hound_bunker_sivatank_enemy_obj");
         e.trig(...captains.map((_, i) => `hound_bunker0${i + 1}_captain_player_trigger:hound_bunker0${i + 1}_captain_trigger_volume`));
         return `def begin_trenches():
     sc_trenches.wake()
@@ -210,6 +211,9 @@ def begin_tank():
     sc_tank.wake()
 
 script sc_tank():
+    # by its name the tank would get the trenches' orders; outside its own area the game counts it as 0 (seen in the lab)
+    for sq in [${tank.filter((n) => !/skiff/.test(n)).join(", ")}]:
+        sq.set_objective(hound_bunker_sivatank_enemy_obj)
     ${e.P(...first)}
     sc_reinforcements.wake()
     sleep_until(${e.D("hound_trenches_siva_tank_squad")})

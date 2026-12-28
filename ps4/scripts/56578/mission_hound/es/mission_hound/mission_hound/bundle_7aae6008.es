@@ -56,13 +56,10 @@ mission_hound_squadwait cw_13
 mission_hound_squadwait cw_14
 mission_hound_squadwait cw_15
 mission_hound_squadwait cw_16
-mission_hound_area_o_siva_tendril_cloud bunker_int_destruct_1
-mission_hound_area_o_siva_tendril_cloud bunker_int_destruct_2
-
-def arm_squad(sq):
-    pass
 
 # The wait on a squad (ours, see mission_hound_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
+mission_hound_area_o_siva_tendril_cloud bunker_int_destruct_1
+mission_hound_area_o_siva_tendril_cloud bunker_int_destruct_2
 def carry_mark(sq):
     if sq == hound_bunker_int_dreg_2_squad:
         cw_0.mark()
@@ -291,14 +288,12 @@ def idle_after(squads, groups):
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             carry_mark(sq)
             sq.place()
 
