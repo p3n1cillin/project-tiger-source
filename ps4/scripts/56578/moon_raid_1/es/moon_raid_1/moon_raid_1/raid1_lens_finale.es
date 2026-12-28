@@ -86,6 +86,8 @@ timer boomer_respawn_timer_left
 timer boomer_respawn_timer_right
 sequence au_wave_announce
 encounter_handle moon_raid_1_audio
+encounter_handle raid1_lens_hall
+encounter_handle raid1_lens_council
 int gather_seconds = 4     # everybody at the crystal for this long
 int wait_seconds = 45      # a party that leaves somebody behind begins after this
 int rise_seconds = 15      # from the start until he is placed: the throne first, in that run
@@ -160,6 +162,8 @@ script sc_crota():
     lit = true
     sealed = true
     o_start_encounter_glyph.delete_object()
+    raid1_lens_hall.leave()
+    raid1_lens_council.leave()
     moon_raid_1_audio.crota()
     au_wave_announce.start()
     risen = true
