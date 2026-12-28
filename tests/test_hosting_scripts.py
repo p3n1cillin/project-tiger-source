@@ -103,8 +103,17 @@ class ReleaseCopy(unittest.TestCase):
                 (d / 'bin' / b).write_text('', encoding='utf-8')
             env = {'D1H_ENV_FILE': EMPTY_SETTINGS, 'D1H_ROOT': str(d / 'root'), 'D1H_SRC': str(REPO), 'D1H_TARGET_DIR': str(d / 'bin'),
                    'D1H_RELEASE_REV': 'test', 'D1H_RELEASE_STAGE': '1', 'D1H_RELEASE_NEEDS_EBOOT': '0'}
+            tiger = os.environ.get('D1_TIGER_DIR', '')
+            built = bool(shutil.which('node')) and os.path.isfile(os.path.join(tiger, 'node_modules', 'typescript', 'bin', 'tsc'))
+            if built:
+                env.update(D1H_TIGER=tiger, D1H_NODE=shutil.which('node'))
             r = sh('./d1-release', env=env)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            engine = d / 'root' / 'releases' / 'test' / 'repo' / 'tools' / 'script-host' / 'third_party' / 'tiger'
+            if built:  # the copy's own changes are in what runs, and nothing points back at the checkout
+                js = engine / 'packages' / 'bullshcript' / 'dist' / 'host' / 'build' / 'instance_building.js'
+                self.assertIn('Project Tiger', js.read_text(encoding='utf-8'))
+                self.assertFalse((engine / 'node_modules').exists())
             repo = d / 'root' / 'releases' / 'test' / 'repo'
             fixtures = repo / 'ps4' / 'fixtures' / '56578'
             self.assertTrue((fixtures / 'worlds').is_dir() and (fixtures / 'scripts' / 'patrol-activities.txt').is_file())

@@ -22,9 +22,15 @@ def is_dev(tester):
     return any(fnmatch.fnmatchcase(tester, g) for g in os.environ.get('D1H_DEV_TESTERS', '').split())
 
 
+def tiger(repo):
+    """The release's own built copy of BullShcript (d1-release), else the checkout you bring."""
+    own = os.path.join(repo, 'tools', 'script-host', 'third_party', 'tiger')
+    return own if os.path.exists(os.path.join(own, 'packages', 'bullshcript', 'dist')) else TIGER
+
+
 def check_inputs(who, repo):
     """The inputs you bring (exit 4) and the release's own sidecar (exit 2)."""
-    for need in (NODE, os.path.join(TIGER, 'packages', 'bullshcript', 'dist'), BUNDLES):
+    for need in (NODE, os.path.join(tiger(repo), 'packages', 'bullshcript', 'dist'), BUNDLES):
         if not os.path.exists(need):
             die(who, f'missing {need} (an input you bring; README.md, "Inputs you bring")', EXIT_MISSING_INPUT)
     sidecar = os.path.join(repo, 'tools', 'script-host', 'src', 'sidecar.mjs')
