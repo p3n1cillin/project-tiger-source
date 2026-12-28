@@ -184,6 +184,7 @@ const STRIKES = [
     ],
     encounters: { bundle_79d0106b: 0x79d0106b, bundle_9d3694b6: 0x9d3694b6, bundle_d8f569fa: 0xd8f569fa, bundle_7aae6008: 0x7aae6008, bundle_56182075: 0x56182075 },
     regions: { rocketyard: [112], turret: [160], "0x4eeec4db": [168], "0xd14405b8": [8], "0x9dc7da06": [32] },
+    byHealth: /^hound_trenches_(skiff_|reinforce_|melee_)/,
     minMembers: 10,
   },
   {
@@ -513,7 +514,9 @@ for (const strike of STRIKES) {
           const one = /^(?:squad|object) (\S+)$/.exec(line);
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
           const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
-          if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
+          // a squad that waits for the boss's health: nothing in this replay hurts a boss, so only the script's own placing is checked
+          if (one && strike.byHealth?.test(one[1])) assert.match(text, new RegExp(`place_squads\\(\\[[^\\]]*\\b${one[1]}\\b`));
+          else if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a class instance is checked member by member below)
           else if (many) for (let i = 0; i < Number(many[1]); i++) assert.ok(rows.includes(`${many[2]}[${i}]`), `${name}: ${many[2]}[${i}] is placed`);
           else if (prefab) {
