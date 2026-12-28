@@ -88,6 +88,7 @@ const PROFILE_VALUES: usize = 0x5DC0;
 
 enum After {
     Starter,
+    Line(u32),
     Done(&'static [u16]),
     Level(u32),
 }
@@ -100,6 +101,16 @@ const STARTS: [(u32, After); 4] = [
     (0x3fe5_f79c, After::Done(&[180, 181, 522, 580])), // Fruit of the Garden, after Chamber of Night
     (0xfa11_fcd2, After::Level(25)),                   // The Taken King
 ];
+
+/// The most items [`settle`] can give at once: each line above, and a class line's start and its level step.
+pub(super) const STARTS_MAX: usize = STARTS.len() + 3;
+
+/// Each class's own quest, `(class, the line to 30, the line to 40)`: the first follows the starter quest,
+/// the second the first.
+const LEGENDS: [(u32, u32, u32); 3] = [(0, 0x0e19_2786, 0xa746_8999), (1, 0x3e94_52a2, 0x212b_ec2d), (2, 0x5550_e80f, 0x56b4_51f0)];
+/// The levels their even steps ask for ("Reach Level 4."); each odd step is the talk after it.
+const LEGEND_LEVELS: [u32; 5] = [4, 10, 15, 20, 30];
+const LEGEND_LAST: u32 = 40;
 
 /// shortcut: steps of those lines nothing here sees the end of (a talk no vendor has an interaction for,
 /// two visits to the Reef, the return to the Tower) are passed over, until arrivals are handled.
@@ -284,9 +295,13 @@ fn not_passed(line: u32, step: u32) -> u32 {
 /// last mission of it the character has finished, so nobody is sent back.
 fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
     let mut notes = Vec::new();
-    for (line, after) in &STARTS {
+    let class = s.class_type;
+    let own = LEGENDS.iter().find(|l| l.0 == class);
+    let legends = own.into_iter().flat_map(|l| [(l.1, After::Starter), (l.2, After::Line(l.1))]).collect::<Vec<_>>();
+    for (line, after) in STARTS.iter().chain(&legends) {
         let line = *line;
         let due = match after {
+            After::Line(l) => is_done(s, *l),
             After::Starter => starter_line(s.class_type).is_some_and(|l| is_done(s, l)),
             After::Done(any) => any.iter().any(|a| s.completions.contains(a)),
             After::Level(n) => crate::progression::character_level(&s.profile).is_some_and(|l| l >= *n),
@@ -305,12 +320,27 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
     notes
 }
 
+/// The held steps that ask for a level the character has end.
+/// shortcut: seen at the next quest change, mission end or sign-on, not at the level-up itself.
+fn end_level_steps(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
+    let (class, level) = (s.class_type, crate::progression::character_level(&s.profile).unwrap_or(0));
+    let mut notes = Vec::new();
+    for (line, need) in LEGENDS.iter().filter(|l| l.0 == class)
+        .flat_map(|l| LEGEND_LEVELS.iter().enumerate().map(|(n, need)| ((l.1, 2 * n as u32), *need)).chain([((l.2, 0), LEGEND_LAST)]))
+    {
+        let Some((instance, _)) = held_line(s, line.0).filter(|h| h.1 == line.1 && level >= need) else { continue };
+        notes.push(swap(s, line.0, instance, line.1, template).unwrap_or_else(|e| e));
+    }
+    notes
+}
+
 /// After any quest change: the lines now due are started and the values written.
 fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
     if !values_enabled() {
         return;
     }
     notes.extend(start_lines(s, template));
+    notes.extend(end_level_steps(s, template));
     write_values(s);
     super::bounties::live_order(&mut s.log);
 }
@@ -661,7 +691,7 @@ fn run_signon(k: Key) -> Result<bool, String> {
     let agr = crate::player_store::view(|s| s.chr().completions.contains_key(&A_GUARDIAN_RISES)).unwrap_or(false)
         || AGR_SEEN.lock().is_ok_and(|a| a.contains(&k));
     // The starter's step and any line that starts by itself.
-    let before = match store_io::load(&[], 1 + STARTS.len()) {
+    let before = match store_io::load(&[], 1 + STARTS_MAX) {
         Ok(b) => b,
         Err(e) => {
             if tried(k)? >= MAX_ATTEMPTS {
@@ -715,7 +745,7 @@ pub fn on_equipped(instance: u64) {
         crate::player_store::wait_for_push_taken();
         let _turn = crate::vendor::save_turn()?;
         let _one = LOCK.lock().map_err(|_| anyhow::anyhow!("lock poisoned"))?;
-        let before = store_io::load(&[], 1 + STARTS.len())?;
+        let before = store_io::load(&[], 1 + STARTS_MAX)?;
         let Some(content) = before.content_of(instance) else { return Ok(None) };
         let mut after = before.clone();
         let Some(note) = equipped(&mut after, content, &store_io::template()).map_err(anyhow::Error::msg)? else { return Ok(None) };
@@ -752,7 +782,7 @@ pub fn on_completed(activity: u16) -> Option<String> {
                 }
             }
         }
-        let before = store_io::load(&[], by_text.max(1) + STARTS.len())?;
+        let before = store_io::load(&[], by_text.max(1) + STARTS_MAX)?;
         let mut after = before.clone();
         after.completions.insert(activity);
         let Some(note) = advance(&mut after, activity, missions, &store_io::template()).map_err(anyhow::Error::msg)? else { return Ok(None) };
@@ -812,6 +842,7 @@ mod tests {
 
     #[test]
     fn a_new_guardian_is_given_step_0_of_its_class_once() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         for class in 0..3 {
             let mut s = as_class(class);
             let step0 = step_content(class, 0).unwrap();
@@ -837,6 +868,7 @@ mod tests {
 
     #[test]
     fn the_item_level_fields_come_from_the_template_and_are_not_hashes() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut template = [0u8; el::BYTES];
         template[el::LEVEL..el::LEVEL + 4].copy_from_slice(&1i32.to_le_bytes());
         let mut s = as_class(1);
@@ -854,6 +886,7 @@ mod tests {
 
     #[test]
     fn a_class_whose_step_cannot_be_resolved_gets_nothing_and_a_reason() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = as_class(7);
         let before = s.clone();
         let why = grant_first(&mut s, &T, false).unwrap_err();
@@ -863,6 +896,7 @@ mod tests {
 
     #[test]
     fn a_finished_agr_gives_step_1_and_a_held_step_is_not_given_again() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = as_class(1);
         let before = s.clone();
         assert!(grant_first(&mut s, &T, true).unwrap().contains("step 1"));
@@ -879,6 +913,7 @@ mod tests {
 
     #[test]
     fn a_guardian_rises_swaps_step_0_for_step_1_in_the_same_slot_deletion_first() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         for class in 0..3 {
             let mut s = as_class(class);
             grant_first(&mut s, &T, false).unwrap();
@@ -940,6 +975,7 @@ mod tests {
 
     #[test]
     fn another_line_is_advanced_through_its_turn_in_and_two_lines_get_two_values() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ((vendor, a), line, step) = other_line(true);
         let value = quests().values[&line];
         let mut s = as_class(1);
@@ -959,6 +995,7 @@ mod tests {
 
     #[test]
     fn a_turn_in_of_the_last_step_leaves_nothing_held() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let ((vendor, a), line, step) = other_line(false);
         let mut s = as_class(1);
         crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x77A, vec![0; el::BYTES]);
@@ -971,6 +1008,7 @@ mod tests {
 
     #[test]
     fn a_turn_in_with_rewards_pays_them_once_and_records_the_completion() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Vendor 120, interaction 4: 1000 Vanguard reputation on a line's last step.
         let (line, step, ..) = quests().turn_ins[&(120, 4)];
         let content = line_step(line, step).unwrap();
@@ -1012,6 +1050,7 @@ mod tests {
 
     #[test]
     fn a_turn_in_with_a_condition_that_cannot_be_met_is_refused() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         assert!(!holds("?21:0", &[], &[]), "a token the generator could not decode");
         assert!(holds("v797=0", &[], &[]) && !holds("v797=1", &[], &[]));
         assert!(holds("!f7604", &[], &[1]) && !holds("!f1", &[], &[1]) && holds("f1", &[], &[1]) && !holds("f2", &[], &[1]));
@@ -1038,6 +1077,7 @@ mod tests {
 
     #[test]
     fn the_class_vendor_turns_in_step_1_and_nothing_else_does() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         for class in 0..3 {
             let (vendor, a) = STARTER_TURN_INS[class as usize];
             let mut s = as_class(class);
@@ -1064,6 +1104,7 @@ mod tests {
 
     #[test]
     fn the_last_step_is_ended_by_no_completion_and_stays() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Step 6 (7861): no row in STEP_ENDS ends it (the Tower actions are next work).
         let mut s = as_class(1);
         crate::investment::snapshot::tests::with_instance(&mut s, 7861, 0x778, vec![0; el::BYTES]);
@@ -1077,6 +1118,7 @@ mod tests {
 
     #[test]
     fn a_step_ends_when_the_mission_its_text_names_is_finished() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let mut s = as_class(0);
         crate::investment::snapshot::tests::with_instance(&mut s, line_step(SUNBREAKER, 0).unwrap(), 0x779, vec![0; el::BYTES]);
         let before = s.clone();
@@ -1091,6 +1133,7 @@ mod tests {
 
     #[test]
     fn one_strike_moves_on_every_quest_that_names_it() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let saber = 72;
         let both: Vec<_> = quests().missions.iter().filter(|(_, m)| m.contains(&saber)).map(|(k, _)| *k).collect();
         assert_eq!((both.len(), ended_by(saber)), (2, 2));
@@ -1262,6 +1305,26 @@ mod tests {
                 }
             }
             assert!(is_done(&s, *line), "{line:#x} stops at {:?}", held_line(&s, *line));
+        });
+    }
+
+    #[test]
+    fn the_class_quests_follow_the_level() {
+        with_knobs(|| for (class, first, last) in LEGENDS {
+            let mut s = as_class(class);
+            s.minted = (0x9000..0x9100).collect();
+            mark_done(&mut s, starter_line(class).unwrap());
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, first).unwrap().1, 0, "class {class}: level 1 waits");
+            crate::progression::add_xp(&mut s.profile, &crate::progression::Curves::load(), 100_000_000).unwrap();
+            settle(&mut s, &T, &mut Vec::new());
+            for step in [1, 3, 5, 7, 9] {
+                assert_eq!(held_line(&s, first).unwrap().1, step, "class {class}");
+                talk(&mut s, first);
+            }
+            assert_eq!(held_line(&s, last).unwrap().1, 1, "class {class}: level 40 is there already");
+            talk(&mut s, last);
+            assert!(is_done(&s, first) && is_done(&s, last));
         });
     }
 
