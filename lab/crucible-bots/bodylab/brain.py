@@ -4021,9 +4021,35 @@ REVIVE_MODE = os.environ.get('CB_MODE', '') in ('', 'skirmish', 'elimination', '
 REVIVE_HOLD_S = float(os.environ.get('CB_REVIVE_S', '2.0'))   # interact hold for a revive (not measured on 56578 yet)
 REVIVE_WINDOW = 15.0  # s a downed bot waits for a teammate before the normal respawn
 REVIVE_REACH = 40.0   # m: teammates further than this do not go
-REBUILD_GAP = 10.0    # 22:01: 5 s crashed the game (0x65B7F2) on the 2nd rebuild 5 s after the 1st: keep 10
+REBUILD_GAP = float(os.environ.get('CB_REBUILD_GAP', '0'))    # s between two new bodies; 0: rebuild_gap's
 BLOCK_PULLS = 10       # trigger pulls at one target without a hit before it counts as behind cover
-SPREAD_AT_START = True # kill every bot once at the start so each one respawns at a spawn point (not all in one spot)
+SPREAD_AT_START = True # who begins in somebody's way is dropped once and comes back at a spawn point (in_the_way)
+ENEMY_NEAR, MATE_NEAR = 15.0, 1.5       # m: nobody begins this near to somebody of the other side, or to one of their own
+
+
+def in_the_way(places, team):
+    """Who has to begin somewhere else: of two that stand too near to each other the one with the higher number; you (0) stay. places: {player: (x, y, z)
+    or None}. bodylab.py puts each at a spawn point of their own already where the map's are known. Dropping them all cost an eleventh bot 110 s: they come
+    back one at a time."""
+    stay, go = [], []
+    for i in sorted(places):
+        if places[i] is None:
+            continue
+        near = any(math.dist(places[i][:3], places[j][:3]) < (MATE_NEAR if team(i) == team(j) else ENEMY_NEAR) for j in stay)
+        (go if near and i else stay).append(i)
+    return go
+
+
+def rebuild_gap(bots):
+    """Seconds between two new bodies in a match of so many bots. 22:01: 5 s crashed the game (0x65B7F2) on the 2nd rebuild 5 s after the 1st. That place has a
+    guard since (guard65b.py), and in a 6v6 (28 Dec) 64 bodies 5 s apart did not lead there once; with more than six bots 10 s keeps too many of them out."""
+    return REBUILD_GAP or (5.0 if bots > 6 else 10.0)
+
+
+def next_back(waiting):
+    """Whose turn it is to get a body: of {bot: down since} whoever waits longest. (In the order of their numbers the last four of eleven never came back.)"""
+    return min(waiting, key=lambda i: (waiting[i], i), default=None)
+
 SUPER_SLOT = False   # 18:55: the 'new gun = super' test fired 14-34 times in 90 s (false), so slot 3 is not forced
 KNOBS = {'LEAD': 0.12, 'AIM_SETTLE': 0.85, 'AIM_JITTER': 0.006, 'GATE_M': 0.35, 'RELOAD_AFTER': 2.5,
          'MELEE_M': 2.8, 'AIM_START': 1.0, 'ENGAGE_M': 10.0, 'SWITCH_AFTER': 3.0, 'HEAD_Z': 1.65, 'RUSH_M': 4.0}
@@ -5655,13 +5681,15 @@ def match_join(bots, say, raid=False):
     if not path:
         return
     order = [i for i in bots if team_of(i) != team_of(0)] + [i for i in bots if team_of(i) == team_of(0)]
-    with open(path, 'a', encoding='utf-8') as f:
-        for i in order:
-            # one fireteam per side: the host keeps a fireteam together, so the first of each side picks its team
-            ft = 0xCB0BE00000000000 if team_of(i) != team_of(0) else 0xCB0BA00000000000
-            if TEAM_MODE == 'ffa':
-                ft = 0xCB0BF00000000000 | i          # free-for-all: a fireteam of one
-            f.write(f'crucible-bot-join {BOT_ID | i:#x} {ft:#x}\n')
+    text = ''
+    for i in order:
+        # one fireteam per side: the host keeps a fireteam together, so the first of each side picks its team
+        ft = 0xCB0BE00000000000 if team_of(i) != team_of(0) else 0xCB0BA00000000000
+        if TEAM_MODE == 'ffa':
+            ft = 0xCB0BF00000000000 | i          # free-for-all: a fireteam of one
+        text += f'crucible-bot-join {BOT_ID | i:#x} {ft:#x}\n'
+    import session
+    session.order(path, text)
     say(f'brains: bots {order} ' + ('are named to the host: a player bundle for each' if raid else 'join the Crucible match (other side first)'))
 
 
@@ -5669,8 +5697,11 @@ def match_report(i, incidents, say):
     path = _control_file()
     if not path:
         return
-    with open(path, 'a', encoding='utf-8') as f:
-        f.write(f'crucible-bot-report {BOT_ID | i:#x} ' + ' '.join(str(t) for t in incidents) + '\n')
+    import session
+    try:
+        session.order(path, f'crucible-bot-report {BOT_ID | i:#x} ' + ' '.join(str(t) for t in incidents) + '\n')
+    except OSError as e:                     # a kill that isn't counted: the match goes on
+        say(f'brains: bot {i}: the host did not get the report ({e})')
 
 
 _SHAD_LOG = os.environ.get('CB_SHAD_LOG')      # else the one the running client writes (guest.py), looked for once
@@ -6145,6 +6176,8 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
         guardbe10.install(game, say)
         import guard65b                    # 13 Dec 21:25 the 0x65B7F2 crash guard (null object after a bot rebuild)
         guard65b.install(game, say)
+        import guard5f5                    # the 0x5F50C3 crash guard: an ability of a bot, and the record only the player has
+        guard5f5.install(game, say)
         import guard65c                    # 13 Dec 23:45 the 0x65BDDC crash, only on its own path (guard65a was too wide)
         guard65c.install(game, say)
         import guard7de                    # 13 Dec 23:20 the 0x7DE8EF crash (stale object/index after rebuilds)
@@ -6168,6 +6201,8 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
             say(f'brains: the crash catcher did not start: {e_!r}')
     log, t0, last_shot, k = [], time.time(), time.time(), 0
     dead_since, respawns = {}, {}
+    no_spot = {}                    # bot -> when there was no place for it: the others go first then
+    gap = rebuild_gap(len(brains))
     last_pose = {}
     # game teams (14:45): the disposition test 0x1D9CE0 reads a team byte per player; you are 0, bots start at
     # -1 (no team). Bots get the game team that matches team_of, so the game itself sorts friend from foe.
@@ -6403,11 +6438,17 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
     spread_drop = {}     # 07:15 (13 Dec): bots dropped to spread them at the start are placements, not deaths: not reported
     # not on a strike route
     if SPREAD_AT_START and len(smap.spawns) >= 4 and not STRIKE_ROUTE:
-        say(f'brains: spreading the bots over {len(smap.spawns)} spawn points (each is dropped once and respawns at one)')
-        # 22:20: never drop every body at once: with you dead there was nothing left to copy a transform from
-        keep_ = None if actions.pose(game, 0) else brains[0].i
-        for b_ in brains:
-            if b_.i == keep_:
+        at_ = {}
+        for i_ in [0] + [b_.i for b_ in brains]:
+            try:
+                got_ = actions.pose(game, i_)
+                at_[i_] = got_[0] if got_ else None
+            except Exception:  # noqa: BLE001
+                at_[i_] = None
+        go_ = set(in_the_way(at_, team_of))
+        say(f'brains: {len(go_)} of the bots begin in somebody\'s way, and come back at one of {len(smap.spawns)} spawn points')
+        for b_ in brains:                  # (22:20: never every body at once: whoever is not in the way stays)
+            if b_.i not in go_:
                 continue
             try:
                 firetest.drop(game, b_.i)
@@ -7249,7 +7290,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                         trap_from.setdefault(b.i, list(alive[0][:3]))
                         # 00:40: and it has not got anywhere (under 4 m from where it entered) - a spawn perch the
                         # floor graph has no exit for yet is walked off within seconds
-                        if now - trap_since[b.i] > TRAP_DROP_S and now - last_rebuild[0] > REBUILD_GAP \
+                        if now - trap_since[b.i] > TRAP_DROP_S and now - last_rebuild[0] > gap \
                                 and math.dist(alive[0][:2], trap_from[b.i][:2]) < 4.0:
                             trap_from.pop(b.i, None)
                             say(f'brains: bot {b.i} stuck in a trap cell {NAV.cell(alive[0][:3])} for {now - trap_since[b.i]:.0f} s: kill plane')
@@ -7291,8 +7332,11 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                 # 14:11: rebuilding a local bot crashed the game (0x65B7F2), twice right after another rebuild;
                 # 14:22: the game never revives local bots itself. So: one rebuild at a time, 10 s apart, with
                 # the bot's own identity back for the rebuild; it gets yours again 3 s later.
-                if now - last_rebuild[0] < REBUILD_GAP:
+                if now - last_rebuild[0] < gap:
                     continue
+                if next_back({i_: max(t_, no_spot.get(i_, 0.0)) for i_, t_ in dead_since.items() if i_ == b.i or
+                              now - t_ > 6 and respawns.get(i_, 0) < MAX_RESPAWNS and i_ not in BOT_DOWN}) != b.i:
+                    continue                       # somebody has waited longer
                 dn_ = BOT_DOWN.get(b.i)
                 if dn_ and dn_.get('reviver') is not None and poses.get(dn_['reviver']) is None:
                     dn_['reviver'] = None                    # the reviver died too
@@ -7321,6 +7365,7 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                         if RAID is not None and p0_ is not None:
                             p0_ = RAID.comes_back(b.i, p0_)            # out there, when it has to open the way home
                         if p0_ is None or NAV is None or not hasattr(NAV, 'near_spot'):
+                            no_spot[b.i] = now
                             continue
                         fspot = NAV.near_spot(p0_, avoid=[e_['pos'] for e_ in ENEMIES.values() if e_.get('pos')])
                         if fspot is None and poses.get(0) is not None and math.dist(p0_[:3], poses[0][:3]) < 1.5:
@@ -7328,7 +7373,8 @@ def run_team(game, bots, say, secs=60, hz=None, shot_every=0, shot_dir=None, sho
                             # rest of the run): a few steps back on your own way
                             fspot = safe_spots(act, [q_ for q_ in (steps_back(4.0), steps_back(6.0), steps_back(2.5), steps_back(9.0)) if q_])
                         if fspot is None:
-                            last_rebuild[0] = now - REBUILD_GAP + 2      # look again in 2 s
+                            last_rebuild[0] = now - gap + 2      # look again in 2 s
+                            no_spot[b.i] = now
                             continue
                     elif OBJECTIVE and NAV is not None and hasattr(NAV, 'near_spot'):
                         # 21:35 hold run (35% held): bots respawned at map spawns and spent their lives walking back.

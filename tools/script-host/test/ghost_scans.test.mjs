@@ -9,7 +9,7 @@ it("knows a Ghost's scan by its number: one of before is not one of now", () => 
   const commands = {}, sent = [];
   installGhostScanVerbs({ nativeRegistry: { verb: (name, handler) => (commands[name] = (self, ...args) => handler(self, args, name)) } });
   const writer = { note: () => {}, set: (row, change) => sent.push([row.typeIndex, change.kind, change.state.enabled, change.state.epoch]) };
-  const bundles = [{ bundle: 9, rows: [{ typeId: 4, typeIndex: 1, name: "gl" }, { typeId: 63, typeIndex: 5, name: "gl" }] }];
+  const bundles = [{ bundle: 9, rows: [{ typeId: 4, typeIndex: 1, name: "gl" }, { typeId: 63, typeIndex: 5, name: "gl" }, { typeId: 63, typeIndex: 6, name: "list[2]" }] }];
   const scans = new GhostScans({ writer }, bundles, (bundle, index) => `${bundle}:${index}`);
   const gl = { path: "gl", types: { GhostLink: 63 }, writer };
   commands.start_scan(gl);
@@ -26,4 +26,6 @@ it("knows a Ghost's scan by its number: one of before is not one of now", () => 
   assert.equal(commands.is_scanned(gl), true);
   commands.stop_scan(gl);
   assert.deepEqual(sent, [[5, "ghostLink", true, 1], [5, "ghostLink", true, 2], [5, "ghostLink", false, 2]]);
+  commands.bind_scan(gl, "0x9", "list", 2);
+  assert.equal(gl.row.typeIndex, 6);
 });

@@ -3,6 +3,7 @@
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { buildBatch7, sections } from "./batch7_common.mjs";
+import { INTERACT_CLASS } from "./common.mjs";
 
 export const W = "mission_elevator";
 // The regions are slice sets' own names (blast 16, ship 168, ball 8). No name was found for the mission's three encounter bundles: each
@@ -65,7 +66,7 @@ export const spec = {
   start: [START, "goto_ship_phase"],
   pad: 20,
   generic: true, // the door devices are not a hand tuning of the squads: the other bundles keep their helpers
-  extraClasses: [[`${W}_elevator`, ELEVATOR_CLASS], [`${W}_elevator_door`, ELEVATOR_DOOR_CLASS]],
+  extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the stash (pf_placement_button_loot).")], [`${W}_elevator`, ELEVATOR_CLASS], [`${W}_elevator_door`, ELEVATOR_DOOR_CLASS]],
   binds: { 1: [["skip_gantry_trigger", "skip_gantry_volume"]] },
   encountersComment: `The encounters are the mission's own bundles; none has a name found, so each is a file named for its group id. Which phase and objective a squad belongs to is ours; that one run of the live capture serves it, and in which order, is capture (see the README). The bundles of the slices that run does not visit are not used. Doors that are device rows (type 22) are sent only with D1_AH_SCRIPTS_DEVICE_ROWS=1.`,
   rootComment: `Cayde's Stash (world ${W}; activity 241 and the activities that name the same world). The root starts nothing of its own: it declares the five phase rows of its bundle (named ${W}: the FNV-1 of that name is the bundle's group id) in the order they are played, and each phase is the mission file beside it. Authored for this project from the rows of the content export; the start slice, the objective order and the slice sequence come from one run of the live capture (Xbox 360, build 51539) of this same world (provenance label capture); the flow inside a phase is read from row names and is ours or inferred wherever it says so. It is not Bungie's script (see the README beside the scripts). The bundle lists the phases in no order; the order here is the one that run shows them in. In that run the credits cinematic (activity 229) follows as a separate activity and is not part of this script. The mission's dialogue and music sequences, its cinematics and checkpoints are not written.`,
@@ -161,9 +162,12 @@ pf_gen_obj_boss.finish()`,
       outro: true,
       comment: `the stash. One objective, pf_objective_button_loot (no trigger of its own), active in slice 8; the phase is the last of the run's type-60 order. Nothing observed says what completes the objective (the loot button is an object and filter pair the phase holds, not written): its wait is an open value of ours. The phase then waits a short time and completes the activity (in that run the credits cinematic, activity 229, follows as a separate activity: not part of this script). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: ["pf_objective_button_loot"],
+      instances: [[`${W}_interact`, "pf_placement_button_loot"]],
       handles: [BALL],
       body: `pf_objective_button_loot.announce()
-sleep(10)  # open value: ours, nothing observed says what completes the loot
+pf_placement_button_loot.arm()
+sleep_until_timeout(pf_placement_button_loot.used(), 180)  # stand-in, ours: an unreported use never stops the mission
+pf_placement_button_loot.disarm()
 ${BALL}.ride_elevator()  # for a start at this phase
 ${BALL}.open_crate()  # one run of the live capture shows it once the loot button has been used
 pf_objective_button_loot.finish()

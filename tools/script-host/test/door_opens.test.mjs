@@ -98,6 +98,7 @@ const LEFT_SHUT = {
   mission_beagle: [/^d_ketch_door$/, PLAYED],
   mission_deja: [/_device$|^door_device$/, RECORDED],
   mission_destroyer: [/^tower_door_device$/, RECORDED],
+  mission_rook: [/^tower_door_device$/, RECORDED],
   mission_elevator: [/^gantry_ball_phase\.elevator_device$/, PLAYED],
   mission_memory: [/^d_ketch_door$/, "the same ketch as mission_beagle's"],
   mission_omen: [/^hold_to_(breach|wall)_door_device$|^(breech|wall)_door_device$/, PLAYED],

@@ -12,7 +12,7 @@ definition, +0x644 biped handle, and the biped's position.
 """
 import os
 import struct, time
-import goto, people, yourprompts
+import goto, looks, people, yourprompts
 
 FLAG, COUNTER = 0x2F6AF40, 0x2F6AF44  # 56578 eboot address, unverified
 SEATS = 0x14                 # of them, as the client registers the block (below)
@@ -272,25 +272,50 @@ GEAR_AT, GEAR_ENTRY, DYES_AT, DYES = 0xE40, 64, 0x28, 6
 # player's three guns were the item table's, but Attack, which is the level's. Without them a gun had three rounds.
 PERKS_AT, STATS_AT, NO_PERK, ATTACK = 0x1400, 0x14E0, 256, 11
 ITEMS = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', 'ps4', 'fixtures', '56578', 'items'))
-_ITEMS = {}
+NOTHING, NO_NAME = 0xFFFF, 0x811C9DC5
+_ITEMS, _WORN = {}, {}
+
+
+def _read_items():
+    """Fill _ITEMS (the guns, see item) and _WORN (armour and shaders, see piece) from the project's item tables. Without the tables both stay empty."""
+    def pairs(table):
+        with open(os.path.join(ITEMS, table), encoding='utf-8') as lines:
+            rows = [line.split() for line in lines]
+        return {int(f[0]): [tuple(map(int, d.split(':'))) for d in f[1].split(',')] for f in rows if len(f) == 2 and f[0].isdigit() and f[1] != '-'}
+    try:
+        dyes, locked, stats = pairs('item-default-dyes.tsv'), pairs('item-locked-dyes.tsv'), pairs('weapon-base-stats.tsv')
+        with open(os.path.join(ITEMS, 'item-art-arrangement.tsv'), encoding='utf-8') as lines:
+            rows = [f for f in (line.rstrip('\n').split('\t') for line in lines) if len(f) == 9 and f[0].isdigit()]
+    except OSError:
+        return
+    for f in rows:
+        n, cls, model, entry, weapon = (int(f[k]) for k in (0, 3, 4, 5, 8))
+        if entry in (6, 7, 8) and cls == 0 and weapon != NOTHING:                          # (a gun is the same for every class)
+            _ITEMS[int(f[1], 16)] = (entry, n, weapon, model, dyes.get(n, []), stats.get(n, []))
+        elif entry in looks.PLACES or entry == SHADER:
+            _WORN.setdefault(int(f[1], 16), (entry, n, {}, dyes.get(n, []), locked.get(n, [])))[2][cls] = model
 
 
 def item(hash_):
     """(entry, content index, weapon object, model, [(channel, dye)], [(stat, value)]) of a gun, from the project's item tables; None when it
     is not in them."""
     if not _ITEMS:
-        def pairs(table):
-            with open(os.path.join(ITEMS, table), encoding='utf-8') as lines:
-                rows = [line.split() for line in lines]
-            return {int(f[0]): [tuple(map(int, d.split(':'))) for d in f[1].split(',')] for f in rows if len(f) == 2 and f[0].isdigit() and f[1] != '-'}
-        dyes, stats = pairs('item-default-dyes.tsv'), pairs('weapon-base-stats.tsv')
-        with open(os.path.join(ITEMS, 'item-art-arrangement.tsv'), encoding='utf-8') as lines:
-            for line in lines:
-                f = line.rstrip('\n').split('\t')
-                if len(f) == 9 and f[0].isdigit() and f[3] == '0' and f[5] in ('6', '7', '8') and f[8] != '65535':    # (a gun is the same for every class)
-                    n = int(f[0])
-                    _ITEMS[int(f[1], 16)] = (int(f[5]), n, int(f[8]), int(f[4]), dyes.get(n, []), stats.get(n, []))
+        _read_items()
     return _ITEMS.get(hash_)
+
+
+def piece(hash_):
+    """(entry, content index, {class: model}, [(channel, dye)], [(channel, dye) no shader changes]) of a piece of armour or a shader, or None."""
+    if not _WORN:
+        _read_items()
+    return _WORN.get(hash_)
+
+
+def write_dyes(blob, at, dyes):
+    """The six dyes of the entry that begins at `at`; a channel 0xFF is none."""
+    for k in range(DYES):
+        channel, dye = dyes[k] if k < len(dyes) else (0xFF, NOTHING)
+        struct.pack_into('<BBH', blob, at + DYES_AT + 4 * k, channel, 0, dye)
 
 
 def arm(blob, start, guns):
@@ -304,9 +329,7 @@ def arm(blob, start, guns):
         entry, content, weapon, model, dyes, stats = it
         at = GEAR_AT - start + GEAR_ENTRY * entry
         struct.pack_into('<HHH', blob, at + 8, content, weapon, model)
-        for k in range(DYES):
-            channel, dye = dyes[k] if k < len(dyes) else (0xFF, 0xFFFF)
-            struct.pack_into('<BBH', blob, at + DYES_AT + 4 * k, channel, 0, dye)
+        write_dyes(blob, at, dyes)
         struct.pack_into('<16H', blob, PERKS_AT - start + 32 * (entry - 6), *[NO_PERK] * 16)
         table = STATS_AT - start + 128 * (entry - 6)
         was = {blob[table + 8 * k]: struct.unpack_from('<I', blob, table + 8 * k + 4)[0] for k in range(16)}
@@ -315,6 +338,128 @@ def arm(blob, start, guns):
             struct.pack_into('<BxxxI', blob, table + 8 * k, stat, was.get(stat, value) if stat == ATTACK else value)
         done += 1
     return done
+
+
+# Armour. What follows was read in the code of 56578 and in the item tables. In the game five bots, all Titans, wore what it gave them (28 Dec).
+# - The entries: 1 helmet, 2 arms, 3 chest, 4 legs, 5 class item, 13 shader. The table's column equip_slot is the item definition's own byte for it, and
+#   every item with a name that has one of these numbers is of that kind.
+# - The character data begins with class, gender and race, a byte each (0x54DFF0 copies them there from the peer view's +0xA, +9 and +8). The class is the
+#   number the item table has in its column class: 0x54DFF0 looks a piece's model up with it (0x28A330).
+# - A body does not get its armour from the list alone. 0x912240 hands the character data to 0x910E40, and that takes of an entry the six dyes and the
+#   name and number at +0x20, but the model from a second table beside the list: 32 bytes for each entry, the first of eight u32 that is not -1
+#   (0x90FF60). 0x54DFF0 fills that table when a card comes in, with 0x54F840. So a piece needs both, and MODEL_NAMES below asks the game for the second.
+#   (Up to seven parts of a gun come from this table too, 0x9109B0. `arm` does not write it, so their guns may still have the parts of yours.)
+# - A shader is nothing a body looks at: what armour is coloured with are the dyes of its own entry, on the channels 0, 1 and 2 that all armour and all
+#   shaders have. The servers put a worn shader's dyes there, but not on a piece's locked ones (d1-responder, dye_armour_with_shader), and so do we.
+SHADER = 13
+CLASS_AT = 0x850                     # and gender right after it
+MODELS_AT, MODELS_ENTRY = 0x9C8, 32
+CARD_GEAR_AT = 0x218                 # where the same list is in a card, the peer view 0x808017FD (dress_guardian.py, PEER_LIST)
+EXTRA_AT, EXTRA = 0x0E, 8            # an entry's further models, which take the place of its own (ornaments): u16 each, NOTHING is none
+NAMED_AT = 0x20                      # an entry's name and number (u32 each); empty is NO_NAME and 0, as the game's own constructor (0x1017C00) has it
+
+
+def colours(own, locked, shader):
+    """A piece's dyes under a shader: the shader's take the place of its own and join them, a locked one stays."""
+    over = {channel: dye for channel, dye in shader if channel not in dict(locked)}
+    return ([(channel, over.pop(channel, dye)) for channel, dye in own] + list(over.items()))[:DYES]
+
+
+def worn(blob, start):
+    """The look (looks.py) somebody has in character data that begins at the record's +start; None for what the tables do not know."""
+    piece(0)
+    known = {it[:2]: hash_ for hash_, it in _WORN.items()}
+    at = lambda entry: known.get((entry, struct.unpack_from('<H', blob, GEAR_AT - start + GEAR_ENTRY * entry + 8)[0]))
+    return tuple(at(entry) for entry in looks.PLACES), at(SHADER)
+
+
+def clothes(look, cls):
+    """A look (looks.py) as entries of an equipment list: [(entry, content index, model, dyes)], the armour in its shader's colours, then the shader."""
+    pieces, shader = look
+    over = piece(shader)[3] if piece(shader) else []
+    out = [(entry, content, model[cls], colours(dyes, locked, over)) for entry, content, model, dyes, locked in filter(None, map(piece, pieces))
+           if model.get(cls, NOTHING) != NOTHING]
+    return out + [(SHADER, piece(shader)[1] if over else NOTHING, NOTHING, over)]
+
+
+def put_on(data, gear_at, entries):
+    """Write entries (clothes) into the equipment list that begins at `gear_at`: that of a character's data, or of a card (CARD_GEAR_AT). Every item
+    instance stays, and so does the weapon object at +0xA, which is for guns, the Ghost and the vehicle."""
+    for entry, content, model, dyes in entries:
+        at = gear_at + GEAR_ENTRY * entry
+        struct.pack_into('<H', data, at + 8, content)
+        struct.pack_into(f'<{1 + EXTRA}H', data, at + EXTRA_AT - 2, model, *[NOTHING] * EXTRA)
+        struct.pack_into('<II', data, at + NAMED_AT, NO_NAME, 0)
+        write_dyes(data, at, dyes)
+
+
+def wear(blob, start, look, cls, models):
+    """Put a look into character data that begins at the record's +start: into the list, and into the table a body's models come from. `models`: {model:
+    its 32 bytes for that table}; a piece whose model is not among them stays the one that was there. How many went in."""
+    *armour, shader = clothes(look, cls)
+    armour = [one for one in armour if one[2] in models]
+    if armour:
+        put_on(blob, GEAR_AT - start, armour + [shader])
+    for entry, _, model, _ in armour:
+        at = MODELS_AT - start + MODELS_ENTRY * entry
+        blob[at:at + MODELS_ENTRY] = models[model]
+    return len(armour)
+
+
+# From a model's number to what the second table holds, by the game's own functions (56578, read in the code): READY() says whether its investment tables
+# are loaded, TABLES() where, ARRANGEMENT(tables, model) finds the model's record (0: there is none), and MODEL_NAMES(tables, gender, record, object, is it
+# a gun, its perks, further models, out) writes the eight u32. Object 0xFFFF is none: it would only add parts after the first, which armour does not use.
+# This way the item's own definition need not be loaded, which the game does only for what the players around you wear.
+READY, TABLES, ARRANGEMENT, MODEL_NAMES = 0x549510, 0x5494C0, 0x54C5B0, 0x54F840
+
+
+def models_code(base, models, gender, out):
+    """The function we have the game run: MODEL_NAMES for each of the models, 32 bytes each from `out` on."""
+    q = lambda v: struct.pack('<Q', v)
+    call = lambda fn: b'\x48\xB8' + q(base + fn) + b'\xFF\xD0'                                  # mov rax, fn; call rax
+    body = call(TABLES) + b'\x48\x89\xC3'                                                       # mov rbx, rax
+    for k, model in enumerate(models):
+        one = (b'\x48\x89\xC2' b'\x48\x89\xDF' b'\xBE' + struct.pack('<I', gender)             # mov rdx, rax; mov rdi, rbx; mov esi, gender
+               + b'\xB9\xFF\xFF\0\0' b'\x45\x31\xC0' b'\x45\x31\xC9'                            # mov ecx, 0xFFFF; xor r8d, r8d; xor r9d, r9d
+               + b'\x48\xC7\x04\x24\0\0\0\0'                                                    # mov qword [rsp], 0
+               + b'\x48\xB8' + q(out + MODELS_ENTRY * k) + b'\x48\x89\x44\x24\x08' + call(MODEL_NAMES))      # mov rax, out; mov [rsp+8], rax
+        body += (b'\x48\x89\xDF' b'\xBE' + struct.pack('<I', model) + call(ARRANGEMENT)          # mov rdi, rbx; mov esi, model
+                 + b'\x48\x85\xC0' b'\x74' + bytes([len(one)]) + one)                            # test rax, rax; jz past it
+    return (b'\x55\x48\x89\xE5\x53\x48\x83\xEC\x18' + call(READY)                              # push rbp; mov rbp, rsp; push rbx; sub rsp, 0x18
+            + b'\x84\xC0' b'\x0F\x84' + struct.pack('<I', len(body)) + body                      # test al, al; jz past it all
+            + b'\x31\xC0\x48\x83\xC4\x18\x5B\x5D\xC3')                                          # xor eax, eax; add rsp, 0x18; pop rbx; pop rbp; ret
+
+
+def find_models(game, models, gender, say):
+    """{model: its 32 bytes for the second table}, from the game itself; without those it has nothing for."""
+    p, models = game.p, sorted(set(models))
+    if not models:
+        return {}
+    code, out = p.alloc(0x1000, code=True), p.alloc(0x1000)
+    if not code or not out:
+        raise OSError('no memory in the game')
+    p.write(out, b'\xFF' * MODELS_ENTRY * len(models))
+    p.write(code, models_code(game.base, models, gender, out))
+    call_live(game, code, 0, say, rsi=0, absolute=True)
+    got = p.read(out, MODELS_ENTRY * len(models))
+    found = {model: got[MODELS_ENTRY * k:][:MODELS_ENTRY] for k, model in enumerate(models)}
+    return {model: names for model, names in found.items() if names[:4] != b'\xFF' * 4}
+
+
+def dress_up(game, blob, start, index, say):
+    """Their own armour for player `index`, into the copy of your character data that begins at the record's +start. How many pieces: 0 for somebody
+    nobody knows, a class without pools, without the item tables, or when the game has no models for us; then nothing has changed."""
+    if os.environ.get('CB_PEOPLE_LOOKS', '1') != '1' or not game.p.read(player0(game) + HAS_CHARACTER, 1)[0] & 2:
+        return 0
+    cls, gender = game.p.read(player0(game) + CLASS_AT, 2)          # (not from the copy: dress takes some of its words for pointers)
+    look = looks.outfits(people.seated(), cls, [worn(blob, start)]).get(index)
+    mine = [model for entry, _, model, _ in clothes(look, cls) if entry != SHADER] if look else []
+    try:
+        models = find_models(game, mine, gender, say)
+    except OSError as exc:
+        say(f'  no armour of their own: {exc}')
+        return 0
+    return wear(blob, start, look, cls, models) if look else 0
 
 
 # The game's own way from a gear list to a body's guns (56578, read in the code at 0x9116DB..0x91171D): 0x912240(player handle, &configuration) reads
@@ -367,12 +512,13 @@ def dress(game, index, say):
             kept += 1
     name = people.seated().get(index)
     guns = arm(blob, lo, people.loadout(name)) if name and os.environ.get('CB_PEOPLE_GUNS', '1') == '1' else 0
+    pieces = dress_up(game, blob, lo, index, say) if name else 0
     with p.frozen():
         p.write(r1 + lo, bytes(blob))
     say(f'  copied player 0 character data (+{lo:#x}..+{hi:#x}) to player {index} ({kept} pointer-like words left alone)')
-    own = build_own(game, index, say) if guns else None
-    if guns:
-        say(f'  {name}: ' + (f'{guns} guns of their own' if own else 'the game made no configuration of their own: they carry yours'))
+    own = build_own(game, index, say) if guns or pieces else None
+    if guns or pieces:
+        say(f'  {name}: ' + (f'{guns} guns and {pieces} pieces of armour of their own' if own else 'the game made no configuration of their own: they carry and wear yours'))
     res = call_live(game, SET_DEFINITION, index, say, rsi=own or r0 + 0x1660)
     say(f'  set-definition ran; player {index} definition now {p.u(r1 + 0x1660, "Q"):#018x}')
     return res

@@ -343,8 +343,8 @@ def crucible_join_and_run(world, key, n, ffa, env, mode):
     try:
         import lab
         cf = lab.run_folder()[1]
-        with open(cf, 'a', encoding='utf-8') as f:
-            f.writelines(bot_join_lines(n, ffa))
+        import session
+        session.order(cf, ''.join(bot_join_lines(n, ffa)))
         say(f'{n} bots joined the match before placement (the match starts once they have)')
     except BaseException as e:  # noqa: BLE001
         say(f'early bot join failed ({e})')

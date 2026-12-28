@@ -2782,6 +2782,8 @@ pub struct ScriptBridge {
     wipe_joined: bool,
     /// Whose game finished the restart's area change (see [`Self::restart_arrived`]).
     restart_arrivals: std::collections::BTreeSet<Option<[u8; 8]>>,
+    /// The tick of the last of them.
+    restart_arrived_at: u32,
     /// Who was in the activity when the restart began: whoever joins later loads the new world by itself.
     restart_party: std::collections::BTreeSet<Option<[u8; 8]>>,
     /// The squads and named members the scripts wrote in this phase: a wipe takes them away.
@@ -3251,6 +3253,7 @@ impl ScriptBridge {
             wipe_back: false,
             wipe_joined: false,
             restart_arrivals: Default::default(),
+            restart_arrived_at: 0,
             restart_party: Default::default(),
             phase_enemies: Default::default(),
             restart: None,
@@ -6101,21 +6104,25 @@ impl ScriptBridge {
         tracing::info!("script bridge: world restart {}: state {}, area {:?} (D1_AH_HARD_WIPE)", r.epoch, r.state(), r.area.map(|a| a.0));
     }
 
-    /// The reporting member's game finished the area change of the restart `epoch`.
-    pub fn restart_arrived(&mut self, epoch: u8) {
+    /// The reporting member's game finished the area change of the restart `epoch`, and its membership without the
+    /// request goes out now.
+    pub fn restart_arrived(&mut self, epoch: u8, now: Instant) {
         if self.restart.is_some_and(|r| r.epoch == epoch) {
             self.restart_arrivals.insert(self.reporter);
+            self.restart_arrived_at = self.rows.tick(now);
         }
     }
 
     /// Whether the reset list's repeat still waits for a player: a game that is changing areas drops the list, and
-    /// without it the Guardian never comes back (lab kf160re: 3.1 s for the change, the repeat after 1.5 s).
-    fn restart_waits(&self, late: u32) -> bool {
+    /// without it the Guardian never comes back (lab kf160re: 3.1 s for the change, the repeat after 1.5 s). So does one
+    /// that gets the list together with the membership that lets it out of its black screen: hence the gap after that.
+    fn restart_waits(&self, late: u32, tick: u32) -> bool {
         let missing = |p: &Option<[u8; 8]>| self.restart_party.contains(p) && !self.restart_arrivals.contains(p);
         late < WIPE_ARRIVAL_DEADLINE
             && self.restart.is_some_and(|r| r.area.is_some())
-            && self.present().map(player_key_bytes).any(|p| missing(&p))
-            && !(self.restart_party.len() < 2 && !self.restart_arrivals.is_empty())
+            && (tick < self.restart_arrived_at + WIPE_LIST_GAP && !self.restart_arrivals.is_empty()
+                || self.present().map(player_key_bytes).any(|p| missing(&p))
+                    && !(self.restart_party.len() < 2 && !self.restart_arrivals.is_empty()))
     }
 
     /// The latest a countdown can start and its try still end inside [`WIPE_WINDOW`].
@@ -6157,7 +6164,7 @@ impl ScriptBridge {
             if w.step == WIPE_REPEAT {
                 let late = tick - w.start - after;
                 // Nor does it wait so long that the wipe would end outside its window.
-                if self.restart_waits(late) && tick < self.wipe_latest_start() + WIPE_STEPS[WIPE_REPEAT] {
+                if self.restart_waits(late, tick) && tick < self.wipe_latest_start() + WIPE_STEPS[WIPE_REPEAT] {
                     break;
                 }
                 // The rest of the wipe keeps its distances to the repeat.
@@ -7504,6 +7511,9 @@ const WIPE_HOLD: u32 = 50;
 /// (ours; the 56578 client gives a wipe 120 s).
 const WIPE_REPEAT: usize = 2;
 const WIPE_ARRIVAL_DEADLINE: u32 = 600;
+/// Deciseconds between the last player's release from the black screen and the repeat (ours). Of 34 wipes on the servers
+/// nobody who had been let out 0.45 s or more before the list stayed behind; of those who got both at once, many did.
+const WIPE_LIST_GAP: u32 = 5;
 /// `(deciseconds after the restart's tick, state)`. Six recorded raid wipes: state 1 with the wipe's incidents, 2 with
 /// the reset list, 3 with that list's repeat (1.8-3.2 s after the reset), 4 at 6.4-6.7 s, 0 at 7.0-7.5 s.
 pub const RESTART_STEPS: [(u32, u8); 5] = [(0, 1), (2, 2), (20, 3), (67, 4), (73, 0)];
@@ -13490,13 +13500,18 @@ pub(crate) mod tests {
             if arrives {
                 assert!(rig.frames().iter().all(|f| !f.3), "no repeat into a game that is changing areas");
                 assert_eq!(rig.b.world_restart().unwrap().state(), 2);
-                rig.b.restart_arrived(rig.b.world_restart().unwrap().epoch.wrapping_add(1));
+                let epoch = rig.b.world_restart().unwrap().epoch.wrapping_add(1);
+                rig.b.restart_arrived(epoch, rig.t);
                 assert!(rig.b.restart_arrivals.is_empty(), "another restart's arrival");
-                rig.b.restart_arrived(rig.b.world_restart().unwrap().epoch);
+                let epoch = rig.b.world_restart().unwrap().epoch;
+                rig.b.restart_arrived(epoch, rig.t);
             }
             rig.step(0.8 + if late == 0 { 1.3 } else { 0.0 }, &shared);
             let full: Vec<u32> = rig.frames().iter().filter(|f| f.3).map(|f| f.0).collect();
             assert_eq!(full.len(), 1, "one repeat, {late} late");
+            if arrives {
+                assert!(full[0] >= rig.b.restart_arrived_at + WIPE_LIST_GAP, "never together with the release");
+            }
             assert_eq!(rig.b.world_restart().unwrap().state(), 3);
             rig.step(1.0, &shared);
             let three = rig.frames().iter().find(|f| f.4 == Some(3)).expect("the lifetime 3").0;
@@ -13517,7 +13532,7 @@ pub(crate) mod tests {
             rig.b.restart = Some(WorldRestart { epoch: 1, step: 1, tick: 0, area: Some((120, 7)), request: 0 });
             rig.b.players = there.iter().map(|&i| all[i].clone()).collect();
             (rig.b.restart_party, rig.b.restart_arrivals) = (keys(&[a, b]), keys(arrived));
-            rig.b.restart_waits(0)
+            rig.b.restart_waits(0, 100)
         };
         assert!(party(&mut rig, &[a, b], &[a]), "B is still on the way");
         assert!(!party(&mut rig, &[a, b], &[a, b]));
@@ -13526,10 +13541,10 @@ pub(crate) mod tests {
         assert!(!party(&mut rig, &[a], &[a]), "B left");
         assert!(party(&mut rig, &[a, b], &[a]));
         rig.b.on_client_message(&join(8), 165, HOST, rig.t);
-        assert!(!rig.b.restart_waits(0), "B joined again");
+        assert!(!rig.b.restart_waits(0, 100), "B joined again");
         assert!(party(&mut rig, &[a, b], &[b]));
         rig.b.on_client_message(&join(8), 165, HOST, rig.t);
-        assert!(rig.b.restart_waits(0), "B arrived and joined again; A is still on its way");
+        assert!(rig.b.restart_waits(0, 100), "B arrived and joined again; A is still on its way");
     }
 
     #[test]
