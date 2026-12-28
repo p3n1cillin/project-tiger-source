@@ -24,6 +24,7 @@ import { NamedMembers, comeAndGo } from "./named_members.mjs";
 import { keepVerbs } from "./verb_names.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
+import { DoorOpens } from "./door_opens.mjs";
 import { Players, installPlayerVerbs } from "./players.mjs";
 import { RowReports, installChannelVerbs, installLeaveVerbs, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
@@ -373,6 +374,8 @@ export class ActivitySession {
     // The Ghost comes back at every console (src/console_scans.mjs).
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
+    this.doors = this.standIn || process.env.D1_AH_SCRIPTS_DEVICE_ROWS !== "1" ? undefined
+      : new DoorOpens(bs, this.runtime, this.bundles, this.types, this.activity.name, (line) => this.log(line));
     this.spawnFrom = spawnPlaces(this.api.itemKey, this.types.Squad); // squad key -> the squad whose spawn places it uses
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
       spawnFrom: this.spawnFrom,
@@ -548,6 +551,7 @@ export class ActivitySession {
   phaseStarted(decl) {
     const name = this.phaseRowOf.get(decl) ?? decl;
     const authored = this.activity.phases.find((p) => p.name === name);
+    this.doors?.phase(name);
     this.out.push({
       decl,
       index: this.runtime.phaseIndex,
@@ -780,6 +784,7 @@ export class ActivitySession {
         r.tick();
         this.rowReports?.lateTimers();
         this.consoles?.tick(this.endedSent || r.activityEnded);
+        this.doors?.tick();
         this.assist?.scan();
         this.ticks += 1;
         this.collect();

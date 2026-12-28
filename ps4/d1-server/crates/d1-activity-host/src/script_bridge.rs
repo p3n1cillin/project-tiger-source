@@ -2764,6 +2764,8 @@ pub struct ScriptBridge {
     sense_link: Option<(u64, SenseQueue)>,
     /// `D1_AH_SCRIPTS_OBJECT_STATES` ([`object_states_knob`]).
     object_states: bool,
+    /// Whether an object stands goes to the scripts of every activity; the rest of `object_states` only where the rows are.
+    object_alive: bool,
     /// The object states and the hard wipe as their knobs say; `D1_AH_SCRIPTS_ROWS_ACTIVITIES` can keep them to some activities.
     rows_wanted: (bool, bool),
     pub frames_sent: u64,
@@ -3234,6 +3236,7 @@ impl ScriptBridge {
             public_sense: on(public_sense_knob()),
             sense_link: None,
             object_states: object_states_knob(),
+            object_alive: object_states_knob(),
             rows_wanted: (object_states_knob(), on(hard_wipe_knob())),
             frames_sent: 0,
             hard_wipe: on(hard_wipe_knob()),
@@ -3567,6 +3570,7 @@ impl ScriptBridge {
     /// Lab/tests: replaces the knob (`D1_AH_SCRIPTS_OBJECT_STATES`).
     pub fn set_object_states(&mut self, on: bool) {
         self.object_states = on;
+        self.object_alive = on;
         self.rows_wanted.0 = on;
     }
 
@@ -4683,9 +4687,10 @@ impl ScriptBridge {
     /// `D1_AH_SCRIPTS_OBJECT_STATES`: an object's report (B `0x80800387`: `+0` the incarnation it is of, `+4` it stands,
     /// `+0x20` its components). It stopped standing only if it stood with the incarnation the scripts last made.
     fn on_objects(&mut self, rows: &[crate::sense::RowStateSense]) {
-        if !self.object_states {
+        if !self.object_alive {
             return;
         }
+        let holders = self.object_states;
         for r in rows.iter().filter(|r| r.kind == crate::row_encoders::KIND_OBJECT) {
             let key = RowKey { group: r.group, kind: r.kind, index: r.index };
             let Some(up) = self.encoders.object_up(&key) else { continue };
@@ -4707,7 +4712,7 @@ impl ScriptBridge {
                 run.reports.standing.remove(&key);
                 out.push(HostMsg::ObjectAlive { bundle, type_index: r.index, alive: false });
             }
-            if run.reports.held.insert(key, holder).flatten() != holder {
+            if holders && run.reports.held.insert(key, holder).flatten() != holder {
                 out.push(HostMsg::ObjectHeld { bundle, type_index: r.index, held: holder.is_some(), key: held_key });
             }
             for m in out {
@@ -11973,6 +11978,10 @@ pub(crate) mod tests {
             HostMsg::ObjectAlive { bundle, type_index, alive: false },
             HostMsg::ObjectHeld { bundle, type_index, held: false, key: None },
         ]);
+        // Outside the raids' activities: whether it stands, not who carries it.
+        b.object_states = false;
+        assert_eq!(report(&mut b, row(3, 1, Some([9; 8]))), vec![HostMsg::ObjectAlive { bundle, type_index, alive: true }]);
+        assert_eq!(report(&mut b, row(3, 0, None)), vec![HostMsg::ObjectAlive { bundle, type_index, alive: false }]);
     }
 
     /// A safe zone says how many objects are inside, a player monitor whether everybody is; both on a change only.
