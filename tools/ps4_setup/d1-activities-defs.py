@@ -226,35 +226,33 @@ RAIDS = {
 CROTA_SEGMENTS = {'the-abyss': 0, 'the-bridge': 2, 'ir-yut': 4, 'crota': 5}
 
 # A raid's chests: its name here, the incident the client sends as it is opened (each has its own in 56578's catalogue,
-# beside gather_material), whether the client was seen to send it (56578, when that chest was opened), and the encounters
-# whose loot it draws from. ⚠ 2732 to 2734 were NOT seen: they are read from their place in the catalogue, next to the first
-# chest's. ⚠ Nor was Crota's (None): it is the one its own definition names. ⚠ What a raid chest drew from is not known: ours.
+# beside gather_material), whether the client was seen to send it (56578, when that chest was opened), and what it
+# pays at level 42 (each raid's own artifacts). ⚠ 2732 to 2734 were NOT seen: they are read from their place in the catalogue, next to the first
+# chest's. ⚠ Nor was Crota's (None): it is the one its own definition names.
+VAULT_ARTIFACTS = [2038632600, 2038632602, 2038632603, 656520735, 656520732, 656520734, 418165613, 418165614, 418165615]
+CROTA_ARTIFACTS = [2038632607, 2038632601, 2038632606, 656520730, 656520733, 656520731, 418165611, 418165612, 418165610]
 RAID_CHESTS = {'Vault of Glass': [
-    ('chest-entrance', 2731, True, ('confluxes', 'templar')),
-    ('chest-hidden', 2732, False, ('templar',)),
-    ('chest-obvious', 2733, False, ('templar',)),
-    ('chest-vault', 2734, False, ('templar',)),
-    ('chest-templar', 2402, True, ('templar',)),
+    ('chest-entrance', 2731, True, VAULT_ARTIFACTS + [2810867465]),
+    ('chest-hidden', 2732, False, VAULT_ARTIFACTS),
+    ('chest-obvious', 2733, False, VAULT_ARTIFACTS),
+    ('chest-vault', 2734, False, VAULT_ARTIFACTS),
+    ('chest-templar', 2402, True, VAULT_ARTIFACTS),
 ], "Crota's End": [
-    ('chest-hall', 2127, None, ('the-bridge', 'ir-yut')),
+    ('chest-hall', 2127, None, CROTA_ARTIFACTS),
 ]}
 CHEST_SEEN = 'the client sent this incident as the chest was opened (56578); its name here is ours'
 CHEST_NOT_SEEN = "NOT seen from the client: read from its place in 56578's incident catalogue, next to the first chest's; its name here is ours"
 CHEST_NAMED = "NOT seen from the client: the incident the chest's own definition names in 56578; its name here is ours"
 
 
-def raid_chests(name, encounters):
-    """The definition's `chests`: none without the encounters' loot (the community tables were not read)."""
-    loot = {e['id']: [h for r in e.get('rewards', []) for h in r['items']] for e in encounters}
-    out = []
-    for cid, incident, seen, of in RAID_CHESTS.get(name, []):
-        items = [h for eid in of for h in loot[eid]]
-        if items:
-            out.append({'id': cid, 'incident': incident,
-                        'rewards': [{'label': cid, 'items': items,
-                                     'evidence': ev('stand-in', f"what a raid chest drew from is not known: the list of {', '.join(of)} (ours)")}],
-                        'evidence': ev('inferred', {True: CHEST_SEEN, False: CHEST_NOT_SEEN, None: CHEST_NAMED}[seen])})
-    return out
+CHEST_LOOT = "lowlidev.com.au's raid loot pages (level 42): a community stand-in"
+
+
+def raid_chests(name):
+    return [{'id': cid, 'incident': incident,
+             'rewards': [{'label': cid, 'items': items, 'evidence': ev('community', CHEST_LOOT)}],
+             'evidence': ev('inferred', {True: CHEST_SEEN, False: CHEST_NOT_SEEN, None: CHEST_NAMED}[seen])}
+            for cid, incident, seen, items in RAID_CHESTS.get(name, [])]
 
 
 # The Vault of Glass before Age of Triumph (year 1 items), as a tester who played it to the end wrote it down (#2138); no second
@@ -276,17 +274,43 @@ VAULT_YEAR_1 = {  # normal, and what hard adds
 }
 
 
-def vault_loot_by_level(d, levels):
-    """`levels`: activity hash -> level. The lists that are there are for level 42; the others get year 1's."""
+# Crota's End before Age of Triumph: every piece has one row of the same name from year 1. The weapons of an encounter and the ship
+# and shader of hard mode are Destinypedia's; the armour pays where its level 42 row does, and the class items, materials and their
+# number are as in the Vault (ours). Left out: Crux of Crota and the Husk of the Pit (no source says what dropped them).
+CROTA_SOURCE = 'destinypedia.com/Crota\'s_End ("Rewards"), one source; the armour\'s places and the materials are ours; items: the year 1 rows of the manifest'
+CROTA_CLASS_ITEMS = [4253790216, 1349707258, 2339580799]  # Shroud of Flies, Mark of the Pit, Bone Circlet
+CROTA_GLOVES = [1736102875, 1462595581, 3148626578]  # Hunter, Titan, Warlock, as below
+CROTA_CHEST_BOOTS = [1261228341, 186143053, 2450884227, 3786747679, 3009953622, 3549968172]
+CROTA_HELMETS = [1311326450, 1898281764, 2477121987]
+CROTA_PRIMARIES = [868574327, 4144666151, 437329200, 4252504452]  # Oversoul Edict, Abyss Defiant, Word of Crota, Fang of Ir Yût
+CROTA_MATERIALS = [616706469] * 3 + [769865458] * 3  # Radiant Energy, Radiant Shards
+CROTA_LAST = [560601823, 788203480, 2361858758, 1906496743, 3458901841, 845577225]  # Black Hammer, Song of Ir Yût, Hunger of Crota, Cryptographic, "Light in the Abyss", S-13 "Graverobber"
+CROTA_YEAR_1 = {
+    'the-abyss': (CROTA_CLASS_ITEMS, []),
+    'the-bridge': ([3615265777, 1267147308] + CROTA_GLOVES, []),  # Swordbreaker, Light of the Abyss
+    'ir-yut': (CROTA_PRIMARIES + [1267147308] + CROTA_CHEST_BOOTS, []),
+    'crota': (CROTA_PRIMARIES + CROTA_LAST + CROTA_HELMETS, [1906496742, 3458901840]),  # Glowhoo, "Bane of Dark Gods"
+}
+# Raid -> what its encounters paid in year 1, its chests, the materials beside each, and where that is from.
+YEAR_1 = {'Vault of Glass': (VAULT_YEAR_1, VAULT_CLASS_ITEMS, VAULT_MATERIALS, VAULT_TESTER),
+          "Crota's End": (CROTA_YEAR_1, CROTA_CLASS_ITEMS, CROTA_MATERIALS, CROTA_SOURCE)}
+
+
+def loot_by_level(d, levels):
+    """`levels`: activity hash -> level. The lists that are there are for level 42; the others get year 1's. The hard mode is the one
+    above the lowest level."""
+    encounters, chest, materials, source = YEAR_1[d['name']]
     of = lambda want: sorted(h for h, level in levels.items() if want(level))
-    normal, hard, triumph = of(lambda n: n < 30), of(lambda n: 30 <= n < 42), of(lambda n: n >= 42)
+    low = min(levels.values())
+    normal, hard, triumph = of(lambda n: n == low), of(lambda n: low < n < 42), of(lambda n: n >= 42)
     rows = {e['id']: e for e in d['encounters']}
-    if 'rewards' in rows['confluxes']:
-        rows['oracles']['rewards'] = [dict(r) for r in rows['confluxes']['rewards']]  # the section is "Confluxes / Oracles"
-    year_1 = lambda label, hashes, items: {'label': label, 'activity_hashes': hashes, 'items': items + VAULT_MATERIALS, 'evidence': ev('community', VAULT_TESTER)}
-    for row, (base, more) in [(rows[k], v) for k, v in VAULT_YEAR_1.items()] + [(c, (VAULT_CLASS_ITEMS, [])) for c in d.get('chests', [])]:
+    if 'rewards' in rows.get('confluxes', {}):  # the section is "Confluxes / Oracles"; the Oracles paid the artifacts too (lowlidev)
+        rows['oracles']['rewards'] = [{**r, 'items': r['items'] + VAULT_ARTIFACTS} for r in rows['confluxes']['rewards']]
+    year_1 = lambda label, hashes, items: {'label': label, 'activity_hashes': hashes, 'items': items + materials, 'evidence': ev('community', source)}
+    for row, (base, more) in [(rows[k], v) for k, v in encounters.items()] + [(c, (chest, [])) for c in d.get('chests', [])]:
         row['rewards'] = [{'label': r['label'], 'activity_hashes': triumph, **{k: v for k, v in r.items() if k != 'label'}} for r in row.get('rewards', [])]
         row['rewards'] += [year_1('year 1, normal', normal, base), year_1('year 1, hard', hard, base + more)]
+
 
 # The project's own raid scripts (ps4/scripts/56578/<folder>); read from the repo, not the third-party tree.
 RAID_SCRIPTS_DIR = ROOT / 'ps4' / 'scripts' / '56578'
@@ -423,11 +447,11 @@ def raid_defs(catalog, sequences, community, prior=None):
         d['rewards'] = [{'label': 'manifest activity rewards (union over the difficulties)',
                          'items': sorted({h for r in rows for g in r['rewards'] for h in g}),
                          'evidence': ev('manifest', 'DestinyActivityDefinition.rewards')}]
-        chests = raid_chests(name, encounters)
+        chests = raid_chests(name) if community else []
         if chests:
             d['chests'] = chests
-        if community and name == 'Vault of Glass':
-            vault_loot_by_level(d, {r['hash']: r['level'] for r in rows})
+        if community and name in YEAR_1:
+            loot_by_level(d, {r['hash']: r['level'] for r in rows})
         d['needs_evidence'] = need
         out.append(d)
     return out

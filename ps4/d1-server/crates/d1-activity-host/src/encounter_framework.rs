@@ -1486,6 +1486,22 @@ mod tests {
         assert_eq!(paid("atheon", normal).iter().filter(|h| **h == 1_893_498_008).count(), 3, "three Ascendant Energy");
     }
 
+    #[test]
+    fn crotas_end_pays_by_its_level() {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../fixtures/56578/activities/definitions/raids.json");
+        let defs: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+        let raid = defs["activities"].as_array().unwrap().iter().find(|a| a["id"] == "raid-crotas-end").unwrap();
+        let raid: ActivityDef = serde_json::from_value(raid.clone()).unwrap();
+        let levels = [1_836_893_116, 1_836_893_119, 2_324_706_853, 4_000_873_610]; // 30, 33, 42, 42
+        let pays = |item| levels.map(|h| raid.encounters.iter().any(|e| paid_in(&e.rewards, h).contains(&item)));
+        assert_eq!(pays(3_227_022_822), [false, false, true, true], "Black Spindle");
+        assert_eq!(pays(560_601_823), [true, true, false, false], "Black Hammer");
+        assert_eq!(pays(3_458_901_840), [false, true, true, true], "Bane of Dark Gods");
+        for hash in levels {
+            assert!(raid.encounters.iter().map(|e| &e.rewards).chain(raid.chests.iter().map(|c| &c.rewards)).all(|r| !paid_in(r, hash).is_empty()));
+        }
+    }
+
     fn raid() -> Arc<ActivityDef> {
         Arc::new(ActivityDef {
             id: "raid-test".into(),

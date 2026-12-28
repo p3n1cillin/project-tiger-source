@@ -99,14 +99,14 @@ class RaidScriptPhases(unittest.TestCase):
                              [e['evidence'] for e in r['encounters']], name)
 
     def test_a_raids_chests_are_the_generators(self):
+        catalog = {a['hash']: a['level'] for a in json.loads((ACTIVITIES / 'catalog.json').read_text(encoding='utf-8'))['activities'] if 'level' in a}
         for name, r in self.raids.items():
             d = copy.deepcopy(r)
-            for e in d['encounters']:  # the lists as the community tables give them; the Vault's by level come after the chests
+            for e in d['encounters']:  # the lists as the community tables give them; those by level come after the chests
                 e['rewards'] = [{k: v for k, v in w.items() if k != 'activity_hashes'} for w in e.get('rewards', []) if not w['label'].startswith('year 1')]
-            d['chests'] = self.gen.raid_chests(name, d['encounters'])
-            if name == 'Vault of Glass':
-                levels = {h: n for n, h in ((26, 2659248071), (30, 2659248068), (31, 2659248069), (42, 856898338), (42, 4038697181))}
-                self.gen.vault_loot_by_level(d, levels)
+            d['chests'] = self.gen.raid_chests(name)
+            if name in self.gen.YEAR_1:
+                self.gen.loot_by_level(d, {h: catalog[h] for h in r['activity_hashes']})
                 self.assertEqual([e.get('rewards', []) for e in d['encounters']], [e.get('rewards', []) for e in r['encounters']])
             self.assertEqual(d['chests'], r.get('chests', []), name)
         chests = self.raids['Vault of Glass']['chests']
