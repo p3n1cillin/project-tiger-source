@@ -18,6 +18,7 @@ import { namedCommandAtoms } from "./command_atoms.mjs";
 import { keepEarlyTriggers } from "./early_triggers.mjs";
 import { loadSandboxApi, runSandbox } from "./sandbox.mjs";
 import { recordedTempers, withRecorded } from "./recorded_temperaments.mjs";
+import { spawnPlaces } from "./spawn_places.mjs";
 import { bindCues, bindDeviceReset, bindSquadReports, installNatives56578, missingNativeOf } from "./natives56578.mjs";
 import { NamedMembers, comeAndGo } from "./named_members.mjs";
 import { keepVerbs } from "./verb_names.mjs";
@@ -372,7 +373,7 @@ export class ActivitySession {
     // The Ghost comes back at every console (src/console_scans.mjs).
     this.consoles = this.standIn ? undefined : new ConsoleScans(bs, this.runtime, this.bundles, this.types,
       this.closure.map((path) => scripts.byPath.get(path)?.text ?? ""), (line) => this.log(line));
-    this.spawnFrom = new Map(); // squad key -> the squad whose spawn places it uses (set_spawn_squad)
+    this.spawnFrom = spawnPlaces(this.api.itemKey, this.types.Squad); // squad key -> the squad whose spawn places it uses
     bindSquadReports(this.runtime, this.squadReports, this.api.itemKey, this.assistReports, {
       spawnFrom: this.spawnFrom,
       down: this.squadDown, lost: this.squadLost, said: this.eventSaid, calls: this.eventCalls, up: this.squadUp, memberDown: this.memberDown, members: this.members, lastCounts: this.lastCounts, zeros: this.zeros, squadPlaced: this.squadPlaced, entered: this.entered, areas: this.areas, passed: this.passed, flow: this.reportFlow, stateOnly: this.stateOnly, gone: this.gone, goneMembers: this.goneMembers, named: this.namedMembers,
