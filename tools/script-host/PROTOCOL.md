@@ -100,7 +100,7 @@ it names unlicensed paths). Where this document differs, the difference is marke
 | `passenger_state` | `bundle, type_index, generation, passenger` | seat report, when enabled by the host | logs a matching acknowledgement for the current seat/release generation. No script wait reads this report yet |
 | `device` | `…, position, position_stamp` | udt 6 (later) | |
 | `interactable` | `…, used, used_stamp` | udt 6 (later) | |
-| `capturable` | `…, sense` (`{locked, lockStamp, owner, progressTenths?, resetStamp}`) | a public area's run: incident 1338 (`capture`) while its event is on, for the object the event's objective counts (`progressItem`), full (`progressTenths` 10), its owner not said (-1), `resetStamp` the scripts' last one; udt 6 later | `<capturable>.is_captured()` |
+| `capturable` | `…, sense` (`{locked, lockStamp, owner, progressTenths?, resetStamp}`) | a mission's run: incident 1338 (`capture`), for the zone its scripts unlocked last, once. A public area's run: incident 1338 while its event is on, for the object the event's objective counts (`progressItem`), full (`progressTenths` 10), its owner not said (-1), `resetStamp` the scripts' last one; udt 6 later | `<capturable>.is_captured()` |
 | `faction` | `…, faction` | udt 6 (later) | |
 | `safe_zone` | `…, inside` | udt 6 (later) | |
 | `interaction` | `names[]` (hashes), `key?`, `at?`, `class?` (the user's: 0 Titan, 1 Hunter, 2 Warlock) | interaction incidents | who used it, and where he stood; an object with no import identifier has the empty name, and is the one that is open to him (`<object>.next_user()`) |
