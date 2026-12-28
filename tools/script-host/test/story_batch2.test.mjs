@@ -341,6 +341,14 @@ describe("The Promethean Code places its squads when their slice is loaded", () 
     }
   });
 
+  it("\"Eliminate the Taken\" places the elevator hall's squads and counts them, not the snipers at the entry", () => {
+    const text = code(read("mission_turing_mission5.esp"));
+    assert.match(text, /clear_taken\.announce\(\)[^]*bundle_5e50029c\.place_elevator\(\)/);
+    assert.match(text, /sleep_until\(bundle_5e50029c\.elevator_cleared\(\)\)/);
+    const mind = code(read("bundle_5e50029c.es"));
+    for (const group of ["entry_anchor", "hall", "depths", "depths_anchor"]) assert.match(mind, new RegExp(`sleep_until\\(${group}_spawn_trigger\\.is_triggered\\(\\)\\)\\n\\s+place_squads`), group);
+  });
+
   it("the vendor bundle places nothing (the capture serves its two squads at the slice 144 load and never spawns them)", () => {
     const text = code(read("bundle_a21381dc.es"));
     assert.doesNotMatch(text, /@startup|place_vendor|sq_rasputin_vendor|sq_fotc_repairing/);
