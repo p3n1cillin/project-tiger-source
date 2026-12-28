@@ -249,6 +249,8 @@ pub enum HostMsg {
     SquadDropAck { bundle: u32, type_index: i16, drop_id: i32, in_progress: bool },
     /// `D1_AH_SCRIPTS_HOP_ONS`: a hop-on's effect is on something, or no longer on anything.
     HopOn { bundle: u32, type_index: i16, active: bool },
+    /// `D1_AH_SCRIPTS_HOP_ONS`: a ghost link's report: a Ghost has scanned it, and the number of the scan it is of.
+    GhostScan { bundle: u32, type_index: i16, done: bool, epoch: i32 },
     /// In a public area's run: a zone the scripts bound a `capturable` to is captured (the client's incident 1338).
     Capturable { bundle: u32, type_index: i16, sense: CaptureSense },
     /// `D1_AH_SCRIPTS_OBJECT_STATES`: an object the scripts made stands in the client's world, or stopped standing.
@@ -3009,6 +3011,7 @@ struct RowReports {
     /// The messages last sent for a squad and the generation they were of: an update that changes none of them sends none.
     squads: HashMap<RowKey, (u32, Vec<HostMsg>)>,
     hop_ons: HashMap<RowKey, bool>,
+    ghost_links: HashMap<RowKey, (bool, i32)>,
     /// The incarnation an object was last reported standing with.
     standing: HashMap<RowKey, u32>,
     held: HashMap<RowKey, Option<[u8; 8]>>,
@@ -3031,6 +3034,7 @@ impl RowReports {
         self.tallies.remove(key);
         self.squads.remove(key);
         self.hop_ons.remove(key);
+        self.ghost_links.remove(key);
         self.standing.remove(key);
         self.held.remove(key);
         self.zones.remove(key);
@@ -4538,6 +4542,7 @@ impl ScriptBridge {
     /// `D1_AH_SCRIPTS_MEMBER_STATES`: the client's member and passenger seat reports to the sidecar (and the log).
     pub fn on_row_states(&mut self, rows: &[crate::sense::RowStateSense]) {
         self.on_hop_ons(rows);
+        self.on_ghost_links(rows);
         self.on_objects(rows);
         self.on_zones(rows);
         if member_states_knob() {
@@ -4681,6 +4686,29 @@ impl ScriptBridge {
             let bundle = run.activity.bundle_of(r.group);
             tracing::info!("hop-on {key} {}", if active { "is on something" } else { "is on nothing" });
             self.send(HostMsg::HopOn { bundle, type_index: r.index, active });
+        }
+    }
+
+    /// `D1_AH_SCRIPTS_HOP_ONS`: a ghost link's report, on a change.
+    fn on_ghost_links(&mut self, rows: &[crate::sense::RowStateSense]) {
+        if !self.encoders.effects() {
+            return;
+        }
+        for r in rows.iter().filter(|r| r.kind == crate::row_encoders::KIND_GHOST_LINK && r.image.len() >= 12) {
+            let Some(run) = self.run.as_mut() else { return };
+            let key = RowKey { group: r.group, kind: r.kind, index: r.index };
+            let word = |at: usize| u32::from_le_bytes([r.image[at], r.image[at + 1], r.image[at + 2], r.image[at + 3]]);
+            let (scanning, progress, epoch) = (r.image[0] & 1 == 1, f32::from_bits(word(4)), word(8) as i32);
+            let was = run.reports.ghost_links.get(&key).copied();
+            // Done stays done for its number: the client may empty the bar after it.
+            let now = (progress >= 0.999 || was == Some((true, epoch)), epoch);
+            tracing::debug!("ghost link {key}: scanning {scanning} progress {progress} epoch {epoch}");
+            if run.reports.ghost_links.insert(key, now) == Some(now) {
+                continue;
+            }
+            tracing::info!("ghost link {key} epoch {epoch}: {}", if now.0 { "scanned" } else { "not scanned" });
+            let bundle = run.activity.bundle_of(r.group);
+            self.send(HostMsg::GhostScan { bundle, type_index: r.index, done: now.0, epoch: now.1 });
         }
     }
 
@@ -11897,6 +11925,28 @@ pub(crate) mod tests {
         assert_eq!(report(&mut b, 1), sent(true));
         assert!(report(&mut b, 1).is_empty());
         assert_eq!(report(&mut b, 0), sent(false));
+    }
+
+    #[test]
+    fn a_ghost_link_reports_its_changes() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut b = bridge(&shared, false);
+        let mut t = Instant::now();
+        b.on_client_message(&join(5), 165, HOST, t);
+        run_for(&mut b, &mut t, 0.5, &mut Vec::new());
+        b.encoders.set_hop_ons(true);
+        let report = |b: &mut ScriptBridge, scanning: u8, progress: f32| {
+            shared.lock().unwrap().sent.clear();
+            let image = [&[scanning, 0, 0, 0][..], &progress.to_le_bytes(), &1i32.to_le_bytes()].concat();
+            b.on_row_states(&[crate::sense::RowStateSense { group: 0x9243_DFFB, kind: 63, index: 2, image }]);
+            shared.lock().unwrap().sent.clone()
+        };
+        let sent = |done| vec![HostMsg::GhostScan { bundle: 0x9243_DFFB, type_index: 2, done, epoch: 1 }];
+        assert_eq!(report(&mut b, 0, 0.0), sent(false));
+        assert!(report(&mut b, 1, 0.7).is_empty(), "a Ghost is at it");
+        assert!(report(&mut b, 0, 0.0).is_empty(), "let go");
+        assert_eq!(report(&mut b, 1, 1.0), sent(true));
+        assert!(report(&mut b, 0, 0.0).is_empty(), "still done");
     }
 
     /// A member's health goes out once it stands, and again when it changes.

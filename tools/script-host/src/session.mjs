@@ -26,6 +26,7 @@ import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
 import { DoorOpens } from "./door_opens.mjs";
 import { Players, installPlayerVerbs } from "./players.mjs";
+import { GhostScans, installGhostScanVerbs } from "./ghost_scans.mjs";
 import { RowReports, installChannelVerbs, installLeaveVerbs, installRowReportVerbs, installZoneVerbs, rowsOn, splitSquad } from "./row_reports.mjs";
 import { aliasContent, annotateContent, parseBundles, standInBundles } from "./scripts.mjs";
 import {
@@ -113,6 +114,7 @@ export class ActivitySession {
     installZoneVerbs(bs);
     installLeaveVerbs(bs);
     installChannelVerbs(bs);
+    installGhostScanVerbs(bs);
     if (rowsOn()) installRowReportVerbs(bs);
     installPlayerVerbs(bs);
     this.activity =
@@ -391,6 +393,7 @@ export class ActivitySession {
       runtime: this.runtime,
       types: this.types,
     });
+    this.scans = new GhostScans(this.runtime, this.bundles, this.api.itemKey);
     // Only in the activities of D1_AH_SCRIPTS_ROWS_ACTIVITIES: what the client reports of a row beyond what BullShcript keeps,
     // a killed thread that runs no more, and a player who lives again (lives()).
     if (rowsOn()) {
@@ -940,6 +943,9 @@ export class ActivitySession {
         break;
       case "object_alive":
         r.reportObjectAlive(item(msg), Boolean(msg.alive));
+        break;
+      case "ghost_scan":
+        this.scans.take(msg, item(msg));
         break;
       case "squad_at_area":
       case "squad_engaged":
