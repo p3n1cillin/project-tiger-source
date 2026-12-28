@@ -27,6 +27,11 @@ Each list is the whole state, so later lists carry the earlier waves:
 - The host keeps every trigger report until a step uses it, so a trigger crossed before its step
   is due still counts.
 
+Three triggers place nobody: at the bridge the Ghost says there is more ahead (113), at the tripmines
+their beams come on and the grate of the climbing Dreg opens (104, as the live host did it:
+notes/ps4-56578-agr-audit-2026-11-07.md), and at the way out the Ghost speaks of the Fallen's hold (119).
+Where the two lines belong is from a recording of the final PS4 build (issue #2111).
+
 Entrances: the script's `enter(member, action, audio)` after a `place()` is the member's command
 script (`__cs.scripted_sequence(action)`, `member.execute(__cs)`; the audio sequence is left out).
 Each entered member gets that state (d1-member-states.py ACTION) and its squad an explicit zero
@@ -35,6 +40,7 @@ in later lists. `--no-entrances` writes the squads alone, as before.
 """
 import argparse
 import importlib.util
+import struct
 from pathlib import Path
 
 BREACH = '0xfc0e45a3'
@@ -47,12 +53,24 @@ WAVES = (
     (110, (24, 38)),       # pt_fallen_c_spawn: bouncedown c, wall l c
     (111, (42,)),          # pt_fallen_melee: dropdown e
     (112, (56, 58)),       # pt_fallen_arena_spawn: 1c, 2 (the bridge rush)
+    (113, ()),             # pt_bridge: a line
+    (104, ()),             # pt_tripmines: the beams
     (114, (44,)),          # pt_corr_spawn_b: dropdown f
     (115, (47, 49)),       # pt_corr_spawn_b_melee: floor f, wall r f
     (116, (51, 53, 55)),   # pt_corr_spawn_b_rear: dropdown g, wall l g, h
     (106, (72, 74, 68)),   # pt_fallen_vandal_spawn: the garage vandals and melee
     (107, (76,)),          # pt_fallen_3_spawn: garage exit
+    (119, ()),             # pt_exit: a line
 )
+# The Ghost's line a trigger starts: rows of the dialogue bundle, played at once and kept in the later lists.
+DIALOGUE = '0x3c2f5ed5'
+SAID = '0x808029A1 ffffff3f01' + '00' * 27
+LINES = {
+    113: 21,   # seq_d_o3_10, "There's more ahead! Keep it up!"
+    119: 22,   # seq_d_o3_20, "The Fallen have a tighter hold on this place than I thought. ..."
+}
+# The props a trigger moves to position 1: the tripwires 1-7 and the grates 2a and 2b.
+MOVED = {104: tuple(range(13, 20)) + (11, 12)}
 
 # Squads whose script gives @member_counts: their bodies, summed over the cells (variant 0 here).
 MEMBER_COUNTS = {
@@ -89,13 +107,25 @@ squad_states = _load('squad_states', 'd1-squad-states.py')
 member_states = _load('member_states', 'd1-member-states.py')
 
 
-def render(base_lines, squads, triggers, members=None):
+def moved(image):
+    """An object at rest with its device's position (channel 2) at 1: a rise of the channel's counter, no snap."""
+    image = bytearray(bytes.fromhex(image))
+    if struct.unpack_from('<I', image, 0x20)[0] != 1 or struct.unpack_from('<I', image, 0x30)[0] != 0x8080279A:
+        raise SystemExit('an object to move carries no device command in the base list')
+    struct.pack_into('<iif', image, 0x58, 1, 0, 1.0)
+    return image.hex()
+
+
+def render(base_lines, squads, triggers, members=None, lines=(), props=()):
     """BASE with `squads` {index: state}, `triggers` {index: hex} and `members` {index: state}
-    applied to the Breach rows."""
+    applied to the Breach rows, the dialogue rows `lines` started and the Breach objects `props` moved."""
     members = members or {}
     out, hit = [], set()
     for line in base_lines:
         p = line.split()
+        if len(p) >= 5 and p[0].lower() == DIALOGUE and p[1].lower() == '0x5' and int(p[2]) in lines:
+            line = ' '.join(p[:5] + [SAID]) + '\n'
+            hit.add(('line', int(p[2])))
         if len(p) >= 5 and p[0].lower() == BREACH:
             kind, index = p[1].lower(), int(p[2])
             if kind == '0x1' and index in squads:
@@ -107,9 +137,12 @@ def render(base_lines, squads, triggers, members=None):
             elif kind == '0x2' and index in members:
                 line = ' '.join(p[:5] + [member_states.TAG, members[index].hex()]) + '\n'
                 hit.add(('member', index))
+            elif kind == '0x4' and index in props:
+                line = ' '.join(p[:6] + [moved(p[6])]) + '\n'
+                hit.add(('prop', index))
         out.append(line)
     missing = {('squad', i) for i in squads} | {('trigger', i) for i in triggers}
-    missing |= {('member', i) for i in members}
+    missing |= {('member', i) for i in members} | {('line', i) for i in lines} | {('prop', i) for i in props}
     missing -= hit
     if missing:
         raise SystemExit(f'not in the base list: {sorted(missing)}')
@@ -138,6 +171,7 @@ def build(base_lines, gen=2, count=1, entrances=True):
     squads = {i: live() for i in OPENING}
     members = {}
     triggers = {t: ARMED for t, _ in WAVES}
+    lines, props = [], []
     lists = [('agr-bw-armed.txt', render(base_lines, squads, triggers, members))]
     for trigger, placed in WAVES:
         squads = {i: spent() for i in squads}
@@ -150,7 +184,9 @@ def build(base_lines, gen=2, count=1, entrances=True):
             else:
                 squads[i] = live()
         triggers[trigger] = UNARMED
-        lists.append((f'agr-bw-{trigger}.txt', render(base_lines, squads, triggers, members)))
+        lines += [LINES[trigger]] if trigger in LINES else []
+        props += MOVED.get(trigger, ())
+        lists.append((f'agr-bw-{trigger}.txt', render(base_lines, squads, triggers, members, lines, props)))
     return lists
 
 

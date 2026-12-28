@@ -47,6 +47,33 @@ details". Descriptions could be read only in Nav Mode, and only for the first th
 | 10 | none (outro cinematic) | Last enemy in the hangar killed | Hangar, then the launch and escape | Fallen fire at the ship as it leaves | Ghost: let it see if it can get you out of here; the ship hasn't jumped in centuries, with a remark on how far the Fallen have picked it over (ASR unclear); the Guardian asks if it will fly, and the Ghost says it can make it work; after launch it won't break orbit but may reach the City; about that transmat, "bringing you in". A closing line follows about coming back for them later and getting you home (speaker not identified from captions) | Start: [A 19:12](https://www.youtube.com/watch?v=7qv4wSLlgJY&t=1152s), [G 19:14](https://www.youtube.com/watch?v=XKQfiwPzjmc&t=1154s); "will it fly": [A 19:29](https://www.youtube.com/watch?v=7qv4wSLlgJY&t=1169s), [G 19:22](https://www.youtube.com/watch?v=XKQfiwPzjmc&t=1162s); after launch: [A 20:01](https://www.youtube.com/watch?v=7qv4wSLlgJY&t=1201s), [G 19:54](https://www.youtube.com/watch?v=XKQfiwPzjmc&t=1194s); closing line: [G 20:09](https://www.youtube.com/watch?v=XKQfiwPzjmc&t=1209s), [A 20:23](https://www.youtube.com/watch?v=7qv4wSLlgJY&t=1223s); hooded figure on a ledge: [A 20:36](https://www.youtube.com/watch?v=7qv4wSLlgJY&t=1236s) | "Will it fly?" is the Guardian's only line (G remarks on hearing the Hunter speak). Who says the closing line is uncertain |
 | 11 | none (mission complete) | Outro ends | **ACTIVITY REWARDS**, Advancement, Mission Summary; ship reward | — | — | Rewards screen (level 2): [R 15:25](https://www.youtube.com/watch?v=QLY1-Tyxod4&t=925s); the player in A reads out the summary at [20:39](https://www.youtube.com/watch?v=7qv4wSLlgJY&t=1239s); G mentions unlocking a ship at [20:39](https://www.youtube.com/watch?v=XKQfiwPzjmc&t=1239s) | Kill and precision numbers are per-player (R 52/19, A about 55/17) and are not constants |
 
+## The final build (28 December 2026)
+
+A contributor's recording of the last PS4 version (issue [#2111](https://github.com/p3n1cillin/project-tiger-source/issues/2111),
+[the mission from 1:30](https://youtu.be/XGqUYbC0gX4?t=90), a Warlock, French), read with its sound and at up to two frames a
+second. Lines are named by their sequence row in `0x3c2f5ed5` (text from the row's own subtitle in the 56578 packages).
+`agr-steps-hand-played.txt` follows these times.
+
+| Time | What is seen and said |
+| --- | --- |
+| 4:05.7 | Control: `o1_10` "We won't survive long out in the open"; 29 s later, still outside, `o1_15` "I didn't bring you back just for you to die again" |
+| 4:49.1 | In the Wall: `o2_10` "I need to find you a weapon"; Find a Weapon 4.5 s after it starts |
+| 4:57.0 | `o2_20` "Quiet", with the area card The Breach and the round torch light |
+| 5:05.2 | On the dark platform: `o2_40` "Hang tight", the Ghost's blue light flies ahead |
+| 5:13.1 | At the console: `o2_50` "hardened military systems", as `o2_40` has ended. The diamond is gone |
+| 5:20 | It goes dark, then the lamps come on one after another; the way to the rifle is open |
+| 5:28.1, 5:30.7 | `o2_70` "They're coming for us!", then `o2_80` "Here! I found a rifle!" with Grab the Rifle |
+| 5:34, 5:37.0, 5:41.6 | Pickup (25 rounds), `o2_90` "I hope you know how to use that thing" with Fight Through the Wall, `o2_95` "What was that?" |
+| 6:18.0 | On the bridge: `o3_10` "There's more ahead! Keep it up!" |
+| 6:24.1, 6:30.8 | `o3_30` "A loot cache" (51 Glimmer and the class's weapon), `o3_40` "Tripmines!" with red beams across the corridor |
+| 7:39.3 | By the fan: `o3_20` "The Fallen have a tighter hold on this place than I thought" |
+| 7:50.7, 7:58.0, 8:01.2 | The Divide: `o4_30` "This was an old Cosmodrome", red light over everything, `o4_40` "Incoming!", `o4_45` "Fallen ships!"; Fight Through the Fallen at 8:08 |
+| 9:13 to 9:20 | Level 2, by the experience of kills alone (the bar fills with each), `o5_10` "signs of an old jumpship" |
+| 9:56.7 | The hangar: the ship hangs on its wires with Rahn and others standing on it; they jump down as `o5_20` "There's a ship! Clear them out!" is said |
+| 10:36.0 | About 2.5 s after the last kill: `o5_30` "Alright, let me see if I can get us out of here"; black at 10:38.5 |
+| 10:44 to 12:04 | The film: one ship |
+| 12:11 to 12:28 | Advancement, then the activity report: kills, precision kills, deaths and one item, the Arcadia with orange panels (item 2390487994) |
+
 ## Version differences to keep in mind
 
 The target is the final PS4 patch (1.33, build 56578). A, G and M are launch-week 2014

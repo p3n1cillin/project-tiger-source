@@ -289,7 +289,8 @@ clearing it or giving its only key to another shortcut brings F10 back. Join and
 **F10** (by default) opens the settings panel (keys and mouse go to the panel while it is open):
 - **Video**: render size (from the next start; the launcher's, when it gives one), frame rate (30 / 60 / 72 / 120 / 144, applied at once; with interpolation also 240 and
   Max), the frame-rate guard, "Interpolated rendering" (from the next launch), FSR 1 and
-  its sharpening, fullscreen, a custom field of view (50-120 degrees; scope zoom is kept).
+  its sharpening, fullscreen, a custom field of view (50-120 degrees; scope zoom is kept, and films keep their own:
+  `D1_FILM_FOV=0` widens them too, as before, for A/B).
 - **Mouse**: look sensitivity, the multiplier while aiming, menu cursor speed, invert vertical look,
   and mouse play on or off.
 - **Audio**: volume.

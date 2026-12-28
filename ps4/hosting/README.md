@@ -192,6 +192,10 @@ To preview a template change without any server: `python3 ps4/hosting/d1-render-
 
 Release the activity host, responder and post-game watcher together.
 
+`agr-steps-hand-played.txt` shows the results itself: the step that plays the last film names the board (`results=LIST`), the
+host fills in the player's own counts and sends it while the film runs, and phase 7 follows the film. The watcher then only
+pays the rewards, as soon as the last fight is won. The rest of this section is for a schedule without `results=`.
+
 The watcher writes `postgame[@connection] GROUP BOARD_PATH<TAB>PHASE_PATH` as one UTF-8 line.
 The separator is a literal tab. The host builds both frames off the tick and sends the board
 twice before phase 7, leaving at least one normal sensor interval for the UI to copy it.

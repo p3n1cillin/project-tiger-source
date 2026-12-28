@@ -47,11 +47,13 @@
 //   pitch spring    0x921F6F vmovss xmm3,[rbp-0x260]: neutralizes soft pitch-limit spring rate for
 //                   player 0 under KBM while preserving the engine's hard clamp (+-1.4922565).
 //   field of view   0x18DCA70: engine FOV override in degrees (-1: camera's own); 0x8F0300 / 0x8F0308.
+//                   A film keeps its scene's own (0x8E07E0): the override is out while the film camera has the view.
 #define _GNU_SOURCE
 #include <math.h>
 #include <pthread.h>
 #include <stdatomic.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -1688,6 +1690,8 @@ static void on_look_rates(u64* r, float* x) {
 static int g_fov_ok;
 static float g_last_written = -1, g_last_ratio = 1, g_last_default;
 static int g_unflagged;
+static int g_film_own = 1;  // D1_FILM_FOV=0: the player's number in films too, as before (for A/B)
+static struct { int on; float fov, pos[3], fwd[3]; u64 back_ms; } g_film;  // the film camera's last view; when the player's opens again
 static const u8 k_jne[2] = {0x75, 0x2B}, k_nops[2] = {0x90, 0x90};
 static int g_jne_nopped;
 
@@ -1721,16 +1725,54 @@ static void fov_jne(int nop) {
     if (!nop && g_jne_nopped) { d1_code_poke((u64)at, k_jne, 2); g_jne_nopped = 0; }
 }
 
+// The view is the film camera's: c_cinematic_camera, in the director at +0x10 (the game asks its kind the same way at 0x8E39F0).
+// That camera takes the field of view from the scene's keys, 2 atan(film width / 2 focal lengths), and flags it at every update
+// as a first-person camera does (0x8E07E0), so the flag alone doesn't tell them apart.
+static int film_camera(void) {
+    u64 director, kind;
+    memcpy(&director, (const void*)(EB + 0x273C150), 8);
+    if (!d1_mem_valid(director + 0x10, 8)) return 0;
+    memcpy(&kind, (const void*)(director + 0x10), 8);
+    return kind == EB + 0x1949DF0;
+}
+
+// The first view after a film. When it goes on from where the film left it, the field of view opens from the film's to the
+// player's in half a second; after a cut it is the player's at once.
+static void film_over(u64 cam) {
+    float pos[3], fwd[3], far2 = 0, dot = 0;
+    memcpy(pos, (const void*)(cam + 0x768), 12);
+    memcpy(fwd, (const void*)(cam + 0x494), 12);
+    for (int i = 0; i < 3; i++) {
+        far2 += (pos[i] - g_film.pos[i]) * (pos[i] - g_film.pos[i]);
+        dot += fwd[i] * g_film.fwd[i];
+    }
+    int goes_on = far2 < 0.25f && dot > 0.9f;
+    g_film.on = 0;
+    g_film.back_ms = goes_on ? now_ms() : 0;
+    d1_log("[fov] the film is over: back to the player's %.0f degrees%s", g_set.fov, goes_on ? ", opening from the film's" : "");
+}
+
 static void on_fov(u64* r, float* x) {
     (void)x;
     float custom = g_set.fov;
     float* slot = (float*)(EB + 0x18DCA70);
-    if (custom <= 0) {
+    u64 r13 = r[3], view;
+    int film = custom > 0 && g_film_own && film_camera();
+    if (custom <= 0 || film) {
+        // the game's own code and value, as on the console
         if (g_jne_nopped) { fov_jne(0); *slot = -1; g_last_written = -1; g_last_ratio = 1; }
+        g_unflagged = 10;  // a camera without the flag that comes next has the game's own from its first view
+        if (film) {
+            memcpy(&g_film.fov, (const void*)(r13 + 0x794), 4);
+            memcpy(g_film.pos, (const void*)(r13 + 0x768), 12);
+            memcpy(g_film.fwd, (const void*)(r13 + 0x494), 12);
+            if (!g_film.on) d1_log("[fov] a film: its own field of view, %.1f degrees at the start (the player's is %.0f)", g_film.fov * 57.29578f, custom);
+        }
+        g_film.on = film;
+        g_film.back_ms = 0;
         return;
     }
     fov_jne(1);
-    u64 r13 = r[3], view;
     memcpy(&view, (void*)(r13 + 8), 8);
     float ratio = g_last_ratio;
     if (view && d1_mem_valid(view, 0x34) && (((u8*)view)[1] & 0x80)) {
@@ -1746,8 +1788,14 @@ static void on_fov(u64* r, float* x) {
             if (ratio > 2) ratio = 2;
         }
         g_unflagged = 0;
+        if (g_film.on) film_over(r13);
+        if (g_film.back_ms) {
+            float t = (float)(now_ms() - g_film.back_ms) / 500.0f, from = g_film.fov * 57.29578f;
+            if (t < 1) custom = from + (custom - from) * t * t * (3 - 2 * t);
+            else g_film.back_ms = 0;
+        }
     } else if (++g_unflagged >= 10) {
-        // no first-person camera (character creation, cutscenes, the sparrow): the game's own FOV
+        // a camera that leaves the field of view to the game (character creation): the game's own FOV
         g_last_ratio = 1;
         g_last_written = -1;
         *slot = -1;
@@ -1773,6 +1821,9 @@ void d1_mouse_install(void) {
     static const u8 s_spring[8]   = {0xC5, 0xFA, 0x10, 0x9D, 0xA0, 0xFD, 0xFF, 0xFF};
     static const u8 s_fov[8]      = {0x49, 0x8B, 0x45, 0x08, 0xF6, 0x40, 0x01, 0x80};
     static const u8 s_set_vis[12] = {0x55, 0x48, 0x89, 0xE5, 0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54};
+
+    const char* film_fov = getenv("D1_FILM_FOV");
+    g_film_own = !(film_fov && *film_fov == '0');
 
     int u = d1_detour(0x980635, s_cui, 11, on_cui_update);
     int ks = d1_detour(0x927060, s_kbm_sv, 7, on_kbm_save_latch);

@@ -10,8 +10,9 @@
   empty and CONTINUE did nothing. This watcher takes its cues from the host log instead:
     client is now in slice set 96 (the Divide)   profile: activity 164 active, XP 0
     client is now in slice set 104 (Dock 13)     profile: activity 164 active, XP 900
-    the outro over                               the completed profile with the Arcadia and its
-                                                 item; the host resends the scoreboard before phase 7
+    the last fight won                           the completed profile with the Arcadia and its item
+    the outro over                               the host resends the scoreboard before phase 7; not with a
+                                                 schedule that shows the results itself (results= on a step)
   "The outro over" is postgame5.sh's own rule: four mission steps after a cohort reads exactly zero.
   A schedule that completes the mission by a step (lab-agr-quick-then-reveal-steps.txt) has no last
   fight; its "activity 0x6e0dae89 complete" line is the cue instead, and the Breach rifle is
@@ -21,6 +22,8 @@
   This script still pushes fixture profiles, which replace a saved Guardian whole: use it for store-off lab runs only.
   The hosted twin, d1-postgame-watch.py, shares these cues and adds a store mode (D1_STORE=1: the states go through
   D1_STORE_CONTROL, not fixture profiles); keep the two in step.
+
+  XP 900 (level 2) already comes at the end of the Divide (its trigger 39 reported, or passed).
 
   The session must serve D1_PROFILE_PUSH_FILE=<Staging>\profile-push.bin and
   D1_AH_CONTROL_FILE=<Staging>\ah-control.txt (the defaults ending-run.ps1 and d1-agr-run.ps1 use).
@@ -85,7 +88,7 @@ function Publish-Results {
     return $true
 }
 
-$state = @{ divide = $false; dock = $false; zero = $false; after = 0; quick = $false; pending = $false; done = $false; seen = $false }
+$state = @{ divide = $false; dock = $false; zero = $false; after = 0; quick = $false; paid = $false; own = $false; pending = $false; done = $false; seen = $false }
 $pos = 0L; $carry = ''
 while ($true) {
     $alive = @(Get-Process -Name 'd1-activity-host' -ErrorAction SilentlyContinue).Count -gt 0
@@ -106,18 +109,22 @@ while ($true) {
     foreach ($line in $lines) {
         $line = $line -replace '\x1b\[[0-9;]*m', ''
         if (-not $state.divide -and $line -match 'client is now in slice set 96\b') { $state.divide = $true; Note 'the Divide'; Push-Profile $need.xp0 'activity 164, XP 0' }
-        if (-not $state.dock -and $line -match 'client is now in slice set 104\b') { $state.dock = $true; Note 'Dock 13'; Push-Profile $need.xp900 'activity 164, XP 900' }
+        if (-not $state.dock -and $line -match 'client is now in slice set 104\b|player trigger 0x992bb471/0x1d/39\b') { $state.dock = $true; Note 'the end of the Divide'; Push-Profile $need.xp900 'activity 164, XP 900' }
         if ($line -match 'is exactly zero') { if (-not $state.zero) { Note 'the last cohort reads zero' }; $state.zero = $true }
         elseif ($state.zero -and $line -match 'mission step \d+ at ') { $state.after++ }
         if ($line -match 'activity 0x6e0dae89 complete') { Note 'the schedule completed the mission'; $state.quick = $true }
+        if ($line -match "the schedule shows this player's results itself") { $state.own = $true }
     }
-    if ((($state.zero -and $state.after -ge 4) -or $state.quick) -and -not $state.done -and -not $state.pending) {
-        $state.pending = $true
+    if (($state.zero -or $state.quick) -and -not $state.paid) {
+        $state.paid = $true
         if ($state.quick) {
             Push-Profile $need.rifleProf 'the Breach rifle (skipped by the schedule)' $need.rifle 'd100000000000401'
             Start-Sleep -Seconds 5
         }
         Push-Profile $need.owned 'mission complete, XP 900, Arcadia owned' $need.item 'd1000000000003f1'
+    }
+    if ((($state.zero -and $state.after -ge 4) -or $state.quick) -and -not ($state.own -or $state.done -or $state.pending)) {
+        $state.pending = $true
     }
     if ($state.pending -and (Publish-Results)) {
         $state.pending = $false

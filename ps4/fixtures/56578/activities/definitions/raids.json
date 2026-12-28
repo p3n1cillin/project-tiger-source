@@ -48,6 +48,7 @@
     {
      "id": "the-spire",
      "name": "Opening the Vault",
+     "region": "warp_ruins",
      "begins_on": [
       "previous_complete",
       {
@@ -65,6 +66,7 @@
     {
      "id": "confluxes",
      "name": "The Confluxes",
+     "region": "raid_bridge",
      "begins_on": [
       "previous_complete",
       {
@@ -159,6 +161,7 @@
     {
      "id": "oracles",
      "name": "The Oracles",
+     "region": "raid_bridge",
      "begins_on": [
       "previous_complete",
       {
@@ -183,7 +186,16 @@
         1898539128,
         100312097,
         3253433517,
-        3107297018
+        3107297018,
+        2038632600,
+        2038632602,
+        2038632603,
+        656520735,
+        656520732,
+        656520734,
+        418165613,
+        418165614,
+        418165615
        ],
        "evidence": {
         "kind": "community",
@@ -264,6 +276,7 @@
     {
      "id": "templar",
      "name": "The Templar",
+     "region": "raid_bridge",
      "begins_on": [
       "previous_complete",
       {
@@ -388,6 +401,7 @@
     {
      "id": "gorgons-labyrinth",
      "name": "The Gorgons' Labyrinth",
+     "region": "raid_pit",
      "begins_on": [
       "previous_complete",
       {
@@ -405,6 +419,7 @@
     {
      "id": "the-jump",
      "name": "The Glass Throne approach",
+     "region": "raid_throne",
      "begins_on": [
       "previous_complete",
       {
@@ -422,6 +437,7 @@
     {
      "id": "gatekeepers",
      "name": "The Gatekeepers",
+     "region": "raid_throne",
      "begins_on": [
       "previous_complete",
       {
@@ -530,6 +546,7 @@
     {
      "id": "atheon",
      "name": "Atheon, Time's Conflux",
+     "region": "raid_throne",
      "begins_on": [
       "previous_complete",
       {
@@ -660,34 +677,20 @@
         4038697181
        ],
        "items": [
-        1898539128,
-        100312097,
-        3253433517,
-        3107297018,
-        2512322824,
-        1288233773,
-        3307602312,
-        1620583065,
-        3974974481,
-        17215187,
-        2399369391,
-        1456315384,
-        1370460719,
-        306958364,
-        3008445140,
-        1444401177,
-        3895707031,
-        1458926430,
-        905185492,
-        1151347422,
-        3534727768,
-        1569892242,
-        1477614333,
-        3801766431
+        2038632600,
+        2038632602,
+        2038632603,
+        656520735,
+        656520732,
+        656520734,
+        418165613,
+        418165614,
+        418165615,
+        2810867465
        ],
        "evidence": {
-        "kind": "stand-in",
-        "source": "what a raid chest drew from is not known: the list of confluxes, templar (ours)"
+        "kind": "community",
+        "source": "lowlidev.com.au's raid loot pages (level 42): a community stand-in"
        }
       },
       {
@@ -750,30 +753,19 @@
         4038697181
        ],
        "items": [
-        2512322824,
-        1288233773,
-        3307602312,
-        1620583065,
-        3974974481,
-        17215187,
-        2399369391,
-        1456315384,
-        1370460719,
-        306958364,
-        3008445140,
-        1444401177,
-        3895707031,
-        1458926430,
-        905185492,
-        1151347422,
-        3534727768,
-        1569892242,
-        1477614333,
-        3801766431
+        2038632600,
+        2038632602,
+        2038632603,
+        656520735,
+        656520732,
+        656520734,
+        418165613,
+        418165614,
+        418165615
        ],
        "evidence": {
-        "kind": "stand-in",
-        "source": "what a raid chest drew from is not known: the list of templar (ours)"
+        "kind": "community",
+        "source": "lowlidev.com.au's raid loot pages (level 42): a community stand-in"
        }
       },
       {
@@ -836,30 +828,19 @@
         4038697181
        ],
        "items": [
-        2512322824,
-        1288233773,
-        3307602312,
-        1620583065,
-        3974974481,
-        17215187,
-        2399369391,
-        1456315384,
-        1370460719,
-        306958364,
-        3008445140,
-        1444401177,
-        3895707031,
-        1458926430,
-        905185492,
-        1151347422,
-        3534727768,
-        1569892242,
-        1477614333,
-        3801766431
+        2038632600,
+        2038632602,
+        2038632603,
+        656520735,
+        656520732,
+        656520734,
+        418165613,
+        418165614,
+        418165615
        ],
        "evidence": {
-        "kind": "stand-in",
-        "source": "what a raid chest drew from is not known: the list of templar (ours)"
+        "kind": "community",
+        "source": "lowlidev.com.au's raid loot pages (level 42): a community stand-in"
        }
       },
       {
@@ -922,30 +903,19 @@
         4038697181
        ],
        "items": [
-        2512322824,
-        1288233773,
-        3307602312,
-        1620583065,
-        3974974481,
-        17215187,
-        2399369391,
-        1456315384,
-        1370460719,
-        306958364,
-        3008445140,
-        1444401177,
-        3895707031,
-        1458926430,
-        905185492,
-        1151347422,
-        3534727768,
-        1569892242,
-        1477614333,
-        3801766431
+        2038632600,
+        2038632602,
+        2038632603,
+        656520735,
+        656520732,
+        656520734,
+        418165613,
+        418165614,
+        418165615
        ],
        "evidence": {
-        "kind": "stand-in",
-        "source": "what a raid chest drew from is not known: the list of templar (ours)"
+        "kind": "community",
+        "source": "lowlidev.com.au's raid loot pages (level 42): a community stand-in"
        }
       },
       {
@@ -1008,30 +978,19 @@
         4038697181
        ],
        "items": [
-        2512322824,
-        1288233773,
-        3307602312,
-        1620583065,
-        3974974481,
-        17215187,
-        2399369391,
-        1456315384,
-        1370460719,
-        306958364,
-        3008445140,
-        1444401177,
-        3895707031,
-        1458926430,
-        905185492,
-        1151347422,
-        3534727768,
-        1569892242,
-        1477614333,
-        3801766431
+        2038632600,
+        2038632602,
+        2038632603,
+        656520735,
+        656520732,
+        656520734,
+        418165613,
+        418165614,
+        418165615
        ],
        "evidence": {
-        "kind": "stand-in",
-        "source": "what a raid chest drew from is not known: the list of templar (ours)"
+        "kind": "community",
+        "source": "lowlidev.com.au's raid loot pages (level 42): a community stand-in"
        }
       },
       {
@@ -1132,6 +1091,7 @@
     {
      "id": "the-abyss",
      "name": "The Abyss",
+     "region": "abyss",
      "begins_on": [
       {
        "slice_entered": 16
@@ -1150,6 +1110,10 @@
      "rewards": [
       {
        "label": "The Abyss",
+       "activity_hashes": [
+        2324706853,
+        4000873610
+       ],
        "items": [
         2810867465,
         1846613521,
@@ -1169,12 +1133,55 @@
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
        }
+      },
+      {
+       "label": "year 1, normal",
+       "activity_hashes": [
+        1836893116
+       ],
+       "items": [
+        4253790216,
+        1349707258,
+        2339580799,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
+      },
+      {
+       "label": "year 1, hard",
+       "activity_hashes": [
+        1836893119
+       ],
+       "items": [
+        4253790216,
+        1349707258,
+        2339580799,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
       }
      ]
     },
     {
      "id": "the-bridge",
      "name": "The Bridge",
+     "region": "lens",
      "begins_on": [
       {
        "slice_entered": 32
@@ -1196,6 +1203,10 @@
      "rewards": [
       {
        "label": "The Bridge",
+       "activity_hashes": [
+        2324706853,
+        4000873610
+       ],
        "items": [
         169290560,
         297997397,
@@ -1208,12 +1219,59 @@
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
        }
+      },
+      {
+       "label": "year 1, normal",
+       "activity_hashes": [
+        1836893116
+       ],
+       "items": [
+        3615265777,
+        1267147308,
+        1736102875,
+        1462595581,
+        3148626578,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
+      },
+      {
+       "label": "year 1, hard",
+       "activity_hashes": [
+        1836893119
+       ],
+       "items": [
+        3615265777,
+        1267147308,
+        1736102875,
+        1462595581,
+        3148626578,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
       }
      ]
     },
     {
      "id": "ir-yut",
      "name": "Ir Yut, the Deathsinger",
+     "region": "lens",
      "begins_on": [
       {
        "trigger": "0xf8b8a075/29/46"
@@ -1232,6 +1290,10 @@
      "rewards": [
       {
        "label": "Ir Yût, the Deathsinger (Boss)",
+       "activity_hashes": [
+        2324706853,
+        4000873610
+       ],
        "items": [
         3563445476,
         3139712529,
@@ -1256,12 +1318,71 @@
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
        }
+      },
+      {
+       "label": "year 1, normal",
+       "activity_hashes": [
+        1836893116
+       ],
+       "items": [
+        868574327,
+        4144666151,
+        437329200,
+        4252504452,
+        1267147308,
+        1261228341,
+        186143053,
+        2450884227,
+        3786747679,
+        3009953622,
+        3549968172,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
+      },
+      {
+       "label": "year 1, hard",
+       "activity_hashes": [
+        1836893119
+       ],
+       "items": [
+        868574327,
+        4144666151,
+        437329200,
+        4252504452,
+        1267147308,
+        1261228341,
+        186143053,
+        2450884227,
+        3786747679,
+        3009953622,
+        3549968172,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
       }
      ]
     },
     {
      "id": "crota",
      "name": "Crota, Son of Oryx",
+     "region": "lens",
      "begins_on": [
       {
        "trigger": "0xcbf226c5/29/58"
@@ -1280,6 +1401,10 @@
      "rewards": [
       {
        "label": "Crota (Boss)",
+       "activity_hashes": [
+        2324706853,
+        4000873610
+       ],
        "items": [
         3563445476,
         3139712529,
@@ -1305,6 +1430,70 @@
        "evidence": {
         "kind": "community",
         "source": "nruble/cryptarch-guide activityPageData.json (GPL-3.0): a community stand-in"
+       }
+      },
+      {
+       "label": "year 1, normal",
+       "activity_hashes": [
+        1836893116
+       ],
+       "items": [
+        868574327,
+        4144666151,
+        437329200,
+        4252504452,
+        560601823,
+        788203480,
+        2361858758,
+        1906496743,
+        3458901841,
+        845577225,
+        1311326450,
+        1898281764,
+        2477121987,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
+      },
+      {
+       "label": "year 1, hard",
+       "activity_hashes": [
+        1836893119
+       ],
+       "items": [
+        868574327,
+        4144666151,
+        437329200,
+        4252504452,
+        560601823,
+        788203480,
+        2361858758,
+        1906496743,
+        3458901841,
+        845577225,
+        1311326450,
+        1898281764,
+        2477121987,
+        1906496742,
+        3458901840,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
        }
       }
      ]
@@ -1332,35 +1521,66 @@
      "rewards": [
       {
        "label": "chest-hall",
+       "activity_hashes": [
+        2324706853,
+        4000873610
+       ],
        "items": [
-        169290560,
-        297997397,
-        1771861810,
-        1723945892,
-        2143732224,
-        1126257023,
-        3563445476,
-        3139712529,
-        4186638508,
-        3284317805,
-        3974974481,
-        2727182628,
-        3227022822,
-        3288685443,
-        4025684900,
-        504330683,
-        1090313784,
-        169290560,
-        136219292,
-        3654591822,
-        23451592,
-        1221552698,
-        925424697,
-        47507137
+        2038632607,
+        2038632601,
+        2038632606,
+        656520730,
+        656520733,
+        656520731,
+        418165611,
+        418165612,
+        418165610
        ],
        "evidence": {
-        "kind": "stand-in",
-        "source": "what a raid chest drew from is not known: the list of the-bridge, ir-yut (ours)"
+        "kind": "community",
+        "source": "lowlidev.com.au's raid loot pages (level 42): a community stand-in"
+       }
+      },
+      {
+       "label": "year 1, normal",
+       "activity_hashes": [
+        1836893116
+       ],
+       "items": [
+        4253790216,
+        1349707258,
+        2339580799,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
+       }
+      },
+      {
+       "label": "year 1, hard",
+       "activity_hashes": [
+        1836893119
+       ],
+       "items": [
+        4253790216,
+        1349707258,
+        2339580799,
+        616706469,
+        616706469,
+        616706469,
+        769865458,
+        769865458,
+        769865458
+       ],
+       "evidence": {
+        "kind": "community",
+        "source": "destinypedia.com/Crota's_End (\"Rewards\"), one source; the armour's places and the materials are ours; items: the year 1 rows of the manifest"
        }
       }
      ],
@@ -1420,6 +1640,7 @@
     {
      "id": "hall-of-souls",
      "name": "The Hall of Souls",
+     "region": "0xE1C5A72C",
      "begins_on": [
       "previous_complete",
       {
@@ -1449,6 +1670,7 @@
     {
      "id": "tomb-ships",
      "name": "The Tomb Ships",
+     "region": "0x186E3E3A",
      "begins_on": [
       "previous_complete",
       {
@@ -1466,6 +1688,7 @@
     {
      "id": "annihilator-totems",
      "name": "The Annihilator Totems",
+     "region": "0xBEAE5E70",
      "begins_on": [
       "previous_complete",
       {
@@ -1500,6 +1723,7 @@
     {
      "id": "warpriest",
      "name": "The Warpriest",
+     "region": "0xBEAE5E70",
      "begins_on": [
       "previous_complete",
       {
@@ -1545,6 +1769,7 @@
     {
      "id": "golgoroth",
      "name": "Golgoroth",
+     "region": "0x7729CB0A",
      "begins_on": [
       "previous_complete",
       {
@@ -1590,6 +1815,7 @@
     {
      "id": "daughters",
      "name": "The Daughters of Oryx",
+     "region": "0x1AC5D359",
      "begins_on": [
       "previous_complete",
       {
@@ -1622,6 +1848,7 @@
     {
      "id": "oryx",
      "name": "Oryx, the Taken King",
+     "region": "0x1AC5D359",
      "begins_on": [
       "previous_complete",
       {
@@ -1730,6 +1957,7 @@
     {
      "id": "entering-the-wall",
      "name": "Entering the Wall",
+     "region": "z_foundry",
      "begins_on": [
       "previous_complete",
       {
@@ -1760,6 +1988,7 @@
     {
      "id": "vosik",
      "name": "Vosik, the Archpriest",
+     "region": "z_nest",
      "begins_on": [
       "previous_complete",
       {
@@ -1802,6 +2031,7 @@
     {
      "id": "siege-engine",
      "name": "The Siege Engine",
+     "region": "z_horizon",
      "begins_on": [
       "previous_complete",
       {
@@ -1838,6 +2068,7 @@
     {
      "id": "perfection-complex",
      "name": "The Perfection Complex",
+     "region": "z_guard",
      "begins_on": [
       "previous_complete",
       {
@@ -1870,6 +2101,7 @@
     {
      "id": "aksis",
      "name": "Aksis, Archon Prime",
+     "region": "0x7ABD9857",
      "begins_on": [
       "previous_complete",
       {

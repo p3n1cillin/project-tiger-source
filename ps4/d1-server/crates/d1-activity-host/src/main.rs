@@ -992,7 +992,7 @@ fn main() -> anyhow::Result<()> {
                         for (path, line) in lines.iter().filter(|(_, l)| !l.is_empty()) {
                             let f: Vec<&str> = line.split_whitespace().collect();
                             if !(4..=8).contains(&f.len()) {
-                                anyhow::bail!("D1_AH_MISSION_STEPS line {line:?}: want `index seconds sensor_group sensor_file [region] [incident=TYPE:BODYHEX] [complete=HASH:TYPE:TYPE2:PLACE[:gameplay] [next=INDEX:HASH]]`");
+                                anyhow::bail!("D1_AH_MISSION_STEPS line {line:?}: want `index seconds sensor_group sensor_file [region] [incident=TYPE:BODYHEX] [complete=HASH:TYPE:TYPE2:PLACE[:gameplay] [next=INDEX:HASH]] [results=SENSOR_FILE]`");
                             }
                             // ⭐ incident=TYPE:BODYHEX: a host incident sent when the step fires.
                             let mut incident = None;
@@ -1003,9 +1003,14 @@ fn main() -> anyhow::Result<()> {
                             // ⭐ next=INDEX:HASH: the activity the completion hands off to (the
                             // store's `handoff`), as the activity table's next column names it.
                             let mut next = None;
+                            // ⭐ results=SENSOR_FILE: that list with the joined player's own results board, sent
+                            // as soon as it is built (MissionStep::results).
+                            let mut results = None;
                             let mut rest: Vec<&str> = Vec::new();
                             for t in &f[4..] {
-                                if let Some(v) = t.strip_prefix("next=") {
+                                if let Some(v) = t.strip_prefix("results=") {
+                                    results = Some(d1_activity_host::sensor_list::listed_path(path, v));
+                                } else if let Some(v) = t.strip_prefix("next=") {
                                     next = Some(d1_activity_host::state::StepCompletion::parse_next(v)
                                         .ok_or_else(|| anyhow::anyhow!("D1_AH_MISSION_STEPS: bad next {v:?} (want INDEX:HASH)"))?);
                                 } else if let Some(v) = t.strip_prefix("complete=") {
@@ -1068,6 +1073,10 @@ fn main() -> anyhow::Result<()> {
                                 incident,
                                 complete,
                                 lifetime: d1_activity_host::sensor_list::listed_phase(&list),
+                                results: match results {
+                                    Some(p) if !p.is_file() => anyhow::bail!("D1_AH_MISSION_STEPS line {line:?}: no file {}", p.display()),
+                                    p => p.map(|p| (group, p.to_string_lossy().into_owned())),
+                                },
                             });
                         }
                     }

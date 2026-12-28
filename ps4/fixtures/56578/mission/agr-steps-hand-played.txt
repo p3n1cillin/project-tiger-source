@@ -1,15 +1,19 @@
 # agr-steps-divide-waves.txt for a PERSON at the controls (not the unattended replay). Same steps and lists;
 # only these waits differ, and they are design choices, not measured retail timings:
-#  - the dark room: the "lights" trigger (0xfc0e45a3/0x1d/120) falls back after 4 s instead of 900 s, and the
-#    fixed waits before and after it are trimmed (4 s, 3 s, 4 s instead of 10 s, 8 s, 10 s; hand-played wait
-#    cut from ~36 s to ~17 s while keeping trigger order). When these waits were set the Ghost's
-#    lines were not served, so the waits stood in for them in silence (since #1520 the steps serve the lines
-#    inside the Wall, the weapon chest and the ship; which step each starts on is ours); and a player already past the trigger
-#    spot never reports it, so the step stood still (hand-played run agr-1, 2026-11-29).
+#  - the Ghost's lines and the lamps, in the order and at the times of the original (one recording of the final PS4 build,
+#    issue #2111; the texts are the sequences' own, in seq_d_* order o1_10 to o5_30): "We won't survive long" once the player stands (566 = player_spawned); a
+#    nudge after 32 s (`~`: not once the player is at the Wall); in the dark room "Hang tight" at the light-up trigger
+#    (0xfc0e45a3/0x1d/120), when it is said and the console is reached (0x992bb471/0x1d/34) "hardened military systems", and as
+#    that ends the lamps come on and the gate opens; then "They're coming for us!" and the rifle. "A loot cache" and
+#    "Tripmines!" are started early: the client holds each back until its player is in the place it belongs to
+#    (tv_lootcache, tv_mine; 56578 0x40c7e0).
+#  - a trigger the client misses falls back: 30 s for the light-up, 60 s for the console, and any of them once a later one is
+#    reported.
 #  - the Divide gate to Dock 13: the three trigger steps (39, 40, 41) fall back after 120 s instead of 4 h, so a
 #    missed trigger volume cannot hold the mission.
 #  - the outro: registered when the client reports slice 105, at the latest after the 40 s it always waited in a
-#    black screen before (#1419).
+#    black screen before (#1419). The Ghost has 3 s before that for its last line. The player's results go out while the film
+#    plays, so the results screen (lifetime phase 7) follows the film at once.
 #  - the two opening films: 99.3 s and 47.4 s from start to end report (2681 to 891, run gh42), 99.2 s and 47.3 s live.
 #    The fallback only serves a client that never reports the end. It counts from the step before, about 11 s ahead of the
 #    first film's start, so 70 s and 45 s ended both films early (the first after 60 s, its last four shots never shown).
@@ -27,16 +31,17 @@
 164  +1  0x4786c0e0  agr-step1.txt
 164  @891,1726|90  0x4786c0e0  agr-step2.txt
 164  +5       0x4786c0e0  agr-step3t.txt  112
+164  @566|60  0x4786c0e0  agr-highway-line.txt
+164  ~32  0x4786c0e0  agr-highway-nag.txt
 164  ^0x992bb471/0x1d/30|900  0x4786c0e0  agr-wall-done.txt
 164  +4  0x4786c0e0  agr-breach.txt
-164  %24|900  0x4786c0e0  agr-investigate.txt
-164  +4  0x4786c0e0  agr-b-light-armed.txt
-164  ^0xfc0e45a3/0x1d/120|4  0x4786c0e0  agr-b-light-up.txt
-164  +3  0x4786c0e0  agr-b-lights.txt
-164  +2  0x4786c0e0  agr-b-activate.txt
-164  +4  0x4786c0e0  agr-b-activate-c.txt  incident=1851:0000000140000000104fb75e0b0200000000000000000000000000000000000000001e8d0000000000000940000000000000000000000010f3549bf111a6291063722d20000000c0
-164  ^0x992bb471/0x1d/34|900  0x4786c0e0  agr-b-investigated2-c.txt
-164  +4  0x4786c0e0  agr-b-get-weapon2-c.txt
+164  %24|900  0x4786c0e0  agr-b-light-armed.txt
+164  ^0xfc0e45a3/0x1d/120|30  0x4786c0e0  agr-b-light-up.txt
+164  +7.8  0x4786c0e0  agr-b-light-up.txt
+164  ^0x992bb471/0x1d/34|60  0x4786c0e0  agr-b-system.txt
+164  +7.5  0x4786c0e0  agr-b-lamps.txt  incident=1851:0000000140000000104fb75e0b0200000000000000000000000000000000000000001e8d0000000000000940000000000000000000000010f3549bf111a6291063722d20000000c0
+164  +7.5  0x4786c0e0  agr-b-coming.txt
+164  +2.6  0x4786c0e0  agr-b-get-weapon2-c.txt
 164  ^0x992bb471/0x1d/35|900  0x4786c0e0  agr-b-got-weapon-c.txt
 164  +4  0x4786c0e0  agr-b-graveyard.txt
 164 +2 0x4786c0e0 agr-bw-armed.txt
@@ -44,18 +49,25 @@
 164 ^0xfc0e45a3/0x1d/110|900 0x4786c0e0 agr-bw-110.txt
 164 ^0xfc0e45a3/0x1d/111|900 0x4786c0e0 agr-bw-111.txt
 164 ^0xfc0e45a3/0x1d/112|900 0x4786c0e0 agr-bw-112.txt
+164 ^0xfc0e45a3/0x1d/113|900 0x4786c0e0 agr-bw-113.txt
+164 ^0xfc0e45a3/0x1d/104|900 0x4786c0e0 agr-bw-104.txt
 164 ^0xfc0e45a3/0x1d/114|900 0x4786c0e0 agr-bw-114.txt
 164 ^0xfc0e45a3/0x1d/115|900 0x4786c0e0 agr-bw-115.txt
 164 ^0xfc0e45a3/0x1d/116|900 0x4786c0e0 agr-bw-116.txt
 164 ^0xfc0e45a3/0x1d/106|900 0x4786c0e0 agr-bw-106.txt
 164 ^0xfc0e45a3/0x1d/107|900 0x4786c0e0 agr-bw-107.txt
+164 ^0xfc0e45a3/0x1d/119|900 0x4786c0e0 agr-bw-119.txt
 164 %96|5400 0x4786c0e0 agr-divide17-drop2-activate-control.txt
-164 +20 0x4786c0e0 agr-divide17-drop2-exit-candidate.txt
+164 +7 0x4786c0e0 agr-divide17-incoming.txt
+164 +4 0x4786c0e0 agr-divide17-ships.txt
+164 +9 0x4786c0e0 agr-divide17-drop2-exit-candidate.txt
 164 ^0x992bb471/0x1d/39|120 0x4786c0e0 agr-divide-objective20-m52-disarm39.txt
 164 %104|14400 0x4786c0e0 agr-dock13-obj20-arm40.txt
 164 ^0x992bb471/0x1d/40|120 0x4786c0e0 agr-dock13-obj23-m60-arm41.txt
 164 ^0x992bb471/0x1d/41|120 0x4786c0e0 agr-dock13-assign-1112.draft.txt
-164 !0x062dd95d:5,6,7,8,9,10,11,12|600 0x4786c0e0 agr-outro104-clear26-request105.draft.txt 105
+164 !0x062dd95d:5,6,7,8,9,10,11,12|600 0x4786c0e0 agr-dock13-cleared.txt
+164 +3 0x4786c0e0 agr-outro104-clear26-request105.draft.txt 105
 164 %105|40 0x4786c0e0 agr-outro105-register.draft.txt
-164 +3 0x4786c0e0 agr-outro105-play.draft.txt
+164 +3 0x4786c0e0 agr-outro105-play.draft.txt results=agr-outro105-board.txt
 164 @891,1726|150 0x4786c0e0 agr-outro105-stop.draft.txt
+164 +1 0x4786c0e0 agr-postgame-phase7.draft.txt

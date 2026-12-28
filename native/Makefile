@@ -242,8 +242,8 @@ CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test d
 CHECK_PLATFORM ?= $(if $(filter Windows_NT,$(OS)),windows,linux)
 ifeq ($(CHECK_PLATFORM),windows)
 # These tests use Linux interfaces/adapters or a Vulkan software device on Linux CI.
-# clock_hooks_test maps the executable at its own address, which a test program on Windows doesn't get.
-CHECK_SKIP := longjmp_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test clock_hooks_test staging_spill_test precomp_test $(DRAW_TESTS) $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
+# clock_hooks_test and film_fov_test map the executable at its own address, which a test program on Windows doesn't get.
+CHECK_SKIP := longjmp_test net_bind_test fsr_test xlate_vktest settings_path_test cvars_test http_body_test shader_lookup_test shader_reuse_test button_picture_test clock_hooks_test film_fov_test staging_spill_test precomp_test $(DRAW_TESTS) $(filter-out kernel_hle_test preview_test win_compat_test,$(CHECK_INTERP))
 CHECK_SUFFIX := .exe
 CHECK_WIN_FLAGS := -Isrc/win32 -include d1_win.h
 CHECK_WIN_LIBS := -pthread -lshell32 -lws2_32
@@ -318,6 +318,9 @@ build/check/button_picture_test build/check/http_body_test build/check/net_bind_
 $(DRAW_CHECKS): CHECK_LIBS := -pthread
 # the flat loads take 40-bit pointers: the test's tables must lie low
 build/check/direct_vsharp_test: CHECK_EXTRA += -fno-pie -no-pie
+build/check/film_fov_test$(CHECK_SUFFIX): src/d1mouse.c src/d1.h src/settings.h src/ui.h
+build/check/film_fov_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections
+build/check/film_fov_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread -lm
 build/check/discord_test$(CHECK_SUFFIX): src/d1discord.c src/d1.h
 build/check/abilities_test$(CHECK_SUFFIX): src/d1abilities.c src/d1abilities.h src/d1mods.h src/d1.h
 build/check/abilities_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG

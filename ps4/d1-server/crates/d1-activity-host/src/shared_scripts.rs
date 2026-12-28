@@ -525,6 +525,16 @@ impl ScriptHandle {
         })
     }
 
+    /// See [`ScriptBridge::phase_region`].
+    pub fn phase_region(&self) -> Option<u32> {
+        self.with(|s| s.bridge.phase_region())
+    }
+
+    /// See [`ScriptBridge::set_start_phase`].
+    pub fn set_start_phase(&self, table: HashMap<u16, u32>) {
+        self.with(|s| s.bridge.set_start_phase(table));
+    }
+
     pub fn phase_name_hash(&self) -> Option<u32> {
         self.with(|s| s.bridge.phase_name_hash())
     }

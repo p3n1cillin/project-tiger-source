@@ -2,7 +2,7 @@
 # Source authority13 is provisional for future arrivals: recheck local machine and pending clients.
 @authority 13,2,0
 # PREDICTED 22-client set, not a fresh native pending capture. Reconcile after arriving in105.
-0x4786c0e0 0xf 0 1 0
+# 0x4786c0e0 0xf 0, the results board, is not named: a row without a value would empty it.
 0x4786c0e0 0x22 1 1 0
 0x4786c0e0 0x11 2 1 0
 0x4786c0e0 0x10 3 1 0

@@ -750,7 +750,7 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
             None => super::grant_activity_rewards(&mut a, own, cmd.activity_hash, &outcome)?,
         };
         // Opt-in (`D1_MISSION1_SHIP_GRANT=1`, default off): award Arcadia Class Jumpship
-        // (hash 2390487995 / 0x8e7bf3bb, bucket 284967655) once per character on A Guardian Rises
+        // (hash 2390487994 / 0x8e7bf3ba, bucket 284967655) once per character on A Guardian Rises
         // (`0x6e0dae89`) completion. Fails closed if any existing store item cannot be decoded so
         // an unreadable element never causes a duplicate grant, and skips if the post-game watch
         // fixture SOID (`0xd1000000000003f1`) is already present.
@@ -1581,7 +1581,7 @@ mod tests {
     fn mission1_completion_grants_arcadia_ship_once_across_repeat_and_existing_save() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let saved = std::env::var_os("D1_MISSION1_SHIP_GRANT");
-        const ARCADIA: u32 = 2390487995;
+        const ARCADIA: u32 = 2390487994;
         let ship_ci = crate::content::item_index(ARCADIA).expect("Arcadia Class Jumpship content index");
         let tpl = fixture("vendor-item-template.obj");
 

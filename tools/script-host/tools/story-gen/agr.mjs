@@ -119,7 +119,8 @@ obj_m0_m04a.finish()
 obj_m0_m04b.announce()
 ${HANGAR}.begin_fallen()
 sleep_until(${HANGAR}.fallen_cleared())
-obj_m0_m04b.finish()`,
+obj_m0_m04b.finish()
+${HANGAR}.put_ship_away()  # ours: the film brings its own`,
     },
     {
       name: "cosmo_m0_phase04_outro",
@@ -195,7 +196,7 @@ def graveyard_cleared():
     {
       bundle: HANGAR,
       id: 0x062dd95d,
-      header: `The hangar: the bundle 0x062dd95d (slice set 104; no name found for it). Written: the eight squads one run of the live capture (Xbox 360, build 51539) shows change, in that order: the gating squad and the three playership squads (slice 104, while the first hangar objective is active), the first and second hangar Fallen squads (slice 104), and the two initial squads (the entry to slice 105); and the mission's placement (obj_placement_m0_m05), which that run shows change as the first hangar objective starts. Not written: the placement's filter, the hangar objective, the gating and exit objects, the four triggers: that run does not show them change or nothing says what places them. The ship over the arena and its wires (o_ship, o_ship_wires) are created with the gating squad (ours: that run does not show them change).`,
+      header: `The hangar: the bundle 0x062dd95d (slice set 104; no name found for it). Written: the eight squads one run of the live capture (Xbox 360, build 51539) shows change, in that order: the gating squad and the three playership squads (slice 104, while the first hangar objective is active), the first and second hangar Fallen squads (slice 104), and the two initial squads (the entry to slice 105); and the mission's placement (obj_placement_m0_m05), which that run shows change as the first hangar objective starts. Not written: the placement's filter, the hangar objective, the gating and exit objects, the four triggers: that run does not show them change or nothing says what places them. The ship over the arena and its wires (o_ship, o_ship_wires) are created with the gating squad and put away before the film, which has a ship of its own (ours: that run does not show them change).`,
       extraDecls: [`${W}_placement obj_placement_m0_m05`],
       body(e) {
         e.bools.push("fallen_done = false");
@@ -221,6 +222,10 @@ script sc_fallen():
 
 def fallen_cleared():
     return fallen_done
+
+def put_ship_away():
+    o_ship.delete_object()
+    o_ship_wires.delete_object()
 
 def begin_outro():
     sc_outro.wake()

@@ -2559,7 +2559,7 @@ mod tests {
     #[test]
     fn the_shared_arcadia_rule_fails_closed() {
         let (hash, ci) = arcadia();
-        let other = raw_element(ci.wrapping_add(1), 0xD100_0000_0000_0A01);
+        let other = raw_element(ci.wrapping_add(2), 0xD100_0000_0000_0A01);
         let ship = raw_element(ci, 0xD100_0000_0000_0A02);
         let held = |items: &[(u64, Vec<u8>)], overlay: &[u32]| {
             crate::rewards::arcadia_already_held(ci, overlay.iter().copied(), items.iter().map(|(s, e)| (*s, e.as_slice())))
@@ -2570,6 +2570,8 @@ mod tests {
         assert!(held(&[(1, other.clone()), (2, vec![1, 2, 3])], &[]), "an undecodable element means do not grant");
         assert!(held(&[(0xD100_0000_0000_03F1, other)], &[]), "the post-game fixture's SOID");
         assert!(held(&[], &[hash]), "an overlay instance");
+        let serviced = raw_element(crate::content::item_index(hash + 1).unwrap(), 0xD100_0000_0000_0A03);
+        assert!(held(&[(1, serviced)], &[]) && held(&[], &[hash + 1]), "the repaired one the mission gave before");
     }
 
     /// The backfill: a completed character with no ship gets the Arcadia and it is equipped, in one

@@ -71,8 +71,11 @@ pub(crate) fn raid_loot_draws() -> usize {
     std::env::var("D1_RAID_LOOT_DRAWS").ok().and_then(|v| v.trim().parse().ok()).unwrap_or(0)
 }
 
-/// Arcadia Class Jumpship (hash 2390487995 / 0x8e7bf3bb, bucket 284967655), the first-mission ship.
-pub(crate) const ARCADIA_CLASS_JUMPSHIP: u32 = 2390487995;
+/// Arcadia Class Jumpship (hash 2390487994 / 0x8e7bf3ba, bucket 284967655), the first-mission ship: the one with orange
+/// panels, which the results screen of the final PS4 build shows (recording in issue #2111, 12:22).
+pub(crate) const ARCADIA_CLASS_JUMPSHIP: u32 = 2390487994;
+/// Its twin "serviced by the Tower shipyard" (its description), which the mission gave here until December 2026.
+const ARCADIA_SERVICED: u32 = 2390487995;
 /// The post-game watch fixture's Arcadia instance (`0xd1000000000003f1`): when present, the ship is
 /// already delivered another way.
 const POSTGAME_WATCH_ARCADIA_SOID: u64 = 0xD100_0000_0000_03F1;
@@ -89,23 +92,24 @@ fn element_content(element: &[u8]) -> anyhow::Result<u16> {
 }
 
 /// Whether the Arcadia (content index `ship_ci`) must NOT be granted: an overlay instance already has
-/// the hash, the post-game fixture SOID is stored, a stored element names `ship_ci`, or any stored
-/// element cannot be decoded (fail closed: an unreadable element never causes a duplicate grant).
+/// the hash, the post-game fixture SOID is stored, a stored element names `ship_ci`, either as its
+/// [`ARCADIA_SERVICED`] twin, or any stored element cannot be decoded (fail closed: an unreadable element never causes a duplicate grant).
 /// The one rule the live first-mission award and the sign-on backfill share.
 pub(crate) fn arcadia_already_held<'a>(
     ship_ci: u16,
     overlay_hashes: impl IntoIterator<Item = u32>,
     stored: impl IntoIterator<Item = (u64, &'a [u8])>,
 ) -> bool {
-    if overlay_hashes.into_iter().any(|h| h == ARCADIA_CLASS_JUMPSHIP) {
+    if overlay_hashes.into_iter().any(|h| h == ARCADIA_CLASS_JUMPSHIP || h == ARCADIA_SERVICED) {
         return true;
     }
+    let serviced = crate::content::item_index(ARCADIA_SERVICED);
     for (soid, element) in stored {
         if soid == POSTGAME_WATCH_ARCADIA_SOID {
             return true;
         }
         match element_content(element) {
-            Ok(c) if c == ship_ci => return true,
+            Ok(c) if c == ship_ci || Some(c) == serviced => return true,
             Ok(_) => {}
             Err(err) => {
                 tracing::warn!("mission1 ship grant: cannot decode existing item {soid:#x} ({err:#}); skipping grant to avoid duplicates");
@@ -121,7 +125,7 @@ pub const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_REWARDS", "0", "1 = stream M's reward and growth services answer grant_activity_rewards (placeholders labelled; see notes/ps4-56578-rewards-and-growth-2026-11-05.md)"),
     ("D1_REWARDS_SEED", "<time>", "fixed seed for every reward roll (decimal or 0x hex), so a grant can be replayed"),
     ("D1_RAID_LOOT_DRAWS", "0", "N = a raid encounter's loot list (an items= grant with source=encounter:) gives a Guardian N pieces of the gear its class can use and one of the other pieces (ship, Sparrow, shader, emblem), by a lot of its own for the week, and every stack; 0 = the whole list. Every other list is given whole"),
-    ("D1_MISSION1_SHIP_GRANT", "0", "1 = award Arcadia Class Jumpship (2390487995) once per character on A Guardian Rises (0x6e0dae89) completion; skips if already owned or if an existing store item cannot be decoded. Off by default: the grant point is unsourced (notes/guardian-rises-acceptance.md lists it as open), and the This PC post-game watch (d1-agr-postgame-watch.ps1, mission1 route) pushes its own Arcadia, so enable only one of the two"),
+    ("D1_MISSION1_SHIP_GRANT", "0", "1 = award Arcadia Class Jumpship (2390487994) once per character on A Guardian Rises (0x6e0dae89) completion; skips if already owned or if an existing store item cannot be decoded. Off by default: the grant point is unsourced (notes/guardian-rises-acceptance.md lists it as open), and the This PC post-game watch (d1-agr-postgame-watch.ps1, mission1 route) pushes its own Arcadia, so enable only one of the two"),
 ];
 
 /// How a rule is known.

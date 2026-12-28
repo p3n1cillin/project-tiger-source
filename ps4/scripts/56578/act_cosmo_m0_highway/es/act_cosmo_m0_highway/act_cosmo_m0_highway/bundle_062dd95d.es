@@ -11,7 +11,8 @@
 # change as the first hangar objective starts. Not written: the placement's filter, the hangar
 # objective, the gating and exit objects, the four triggers: that run does not show them change or
 # nothing says what places them. The ship over the arena and its wires (o_ship, o_ship_wires) are
-# created with the gating squad (ours: that run does not show them change).
+# created with the gating squad and put away before the film, which has a ship of its own (ours:
+# that run does not show them change).
 
 @activity_bundle(0x062dd95d)
 bool fallen_done = false
@@ -187,6 +188,10 @@ script sc_fallen():
 
 def fallen_cleared():
     return fallen_done
+
+def put_ship_away():
+    o_ship.delete_object()
+    o_ship_wires.delete_object()
 
 def begin_outro():
     sc_outro.wake()

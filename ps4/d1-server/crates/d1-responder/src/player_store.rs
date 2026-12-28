@@ -42,6 +42,7 @@
 //! **The trait** other streams use is [`PlayerStore`] (vendors and inventory, rewards, Light,
 //! Grimoire, checkpoints, identity); [`with_store`] lends the responder's store through it.
 
+pub use d1_mp::store_dir::default_dir;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -2375,47 +2376,6 @@ pub struct Config {
     pub player: String,
     pub save_every: std::time::Duration,
     pub control: Option<PathBuf>,
-}
-
-/// Where the store lives when `D1_STORE_DIR` is unset: `%LOCALAPPDATA%\ProjectTiger\player-store`,
-/// else `$HOME/.project-tiger/player-store` (never the repository).
-pub fn default_dir() -> PathBuf {
-    default_dir_from(std::env::var_os("LOCALAPPDATA"), std::env::var_os("HOME"))
-}
-
-/// The folder of the new name if it can be opened, else the old name's if anything is there (also a link that leads nowhere today,
-/// unless it is our own, to the new name), else the new one (as d1paths.py user_folder; tests/folder_states.txt).
-pub(crate) fn default_dir_from(
-    local: Option<std::ffi::OsString>,
-    home: Option<std::ffi::OsString>,
-) -> PathBuf {
-    let (base, new, old) = match local {
-        Some(d) => (PathBuf::from(d), "ProjectTiger", "d1reimagined"),
-        None => (
-            PathBuf::from(home.unwrap_or_else(|| ".".into())),
-            ".project-tiger",
-            ".d1reimagined",
-        ),
-    };
-    let (new, old) = (base.join(new), base.join(old));
-    // "Cannot tell" counts as there.
-    let there = !matches!(std::fs::symlink_metadata(&old), Err(e) if e.kind() == std::io::ErrorKind::NotFound);
-    let ours = std::fs::read_link(&old).is_ok_and(|to| {
-        let to = to.to_string_lossy();
-        let to = to.strip_prefix(r"\\?\").unwrap_or(&to);
-        let new = new.to_string_lossy();
-        if cfg!(windows) {
-            to.eq_ignore_ascii_case(&new)
-        } else {
-            to == new
-        }
-    });
-    let folder = if std::fs::read_dir(&new).is_ok() || !there || ours {
-        new
-    } else {
-        old
-    };
-    folder.join("player-store")
 }
 
 impl Config {
@@ -7613,6 +7573,12 @@ pub fn parse_command(line: &str) -> anyhow::Result<Command> {
     })
 }
 
+/// Whether this character holds the ship A Guardian Rises gives ([`crate::rewards::arcadia_already_held`]).
+fn holds_first_ship() -> bool {
+    let Some(ship) = crate::content::item_index(crate::rewards::ARCADIA_CLASS_JUMPSHIP) else { return false };
+    view(|s| crate::rewards::arcadia_already_held(ship, [], s.chr().items.iter().map(|i| (i.soid, i.element.as_slice())))).unwrap_or(false)
+}
+
 /// Apply a profile-editing command to `obj` (no I/O).
 pub fn edit_profile(obj: &mut [u8], cmd: &Command, store: &Store) -> anyhow::Result<String> {
     match cmd {
@@ -7798,6 +7764,10 @@ fn run_command_inner(cmd: Command) -> anyhow::Result<String> {
             return Ok(w);
         }
         Command::Give(hash, quantity) => {
+            // The watcher's reward line comes with every completion, the first ship once (as the mission's own grant).
+            if *hash == crate::rewards::ARCADIA_CLASS_JUMPSHIP && holds_first_ship() {
+                return Ok(format!("give {hash:#010x}: this character has the first ship already; none given"));
+            }
             // The purchase's delivery and push, at no cost (the live client has it at its next push).
             let what = crate::vendor::give_item(*hash, *quantity)?;
             tracing::warn!("      ⭐ give {hash:#010x} x{quantity}: {what}");
@@ -12618,6 +12588,24 @@ mod tests {
         assert!(s.any_created());
         s.start_over(&src).unwrap();
         assert!(!s.any_created());
+    }
+
+    /// The mission-end watcher's `give` of the first ship comes with every run of the mission: who has it gets no second one.
+    #[test]
+    fn the_first_ship_is_given_once() {
+        let d = tempdir("first-ship");
+        let m: &'static Mutex<Store> = Box::leak(Box::new(Mutex::new(open(&d.0, &lab_sources()))));
+        TEST_STORE.with(|t| t.set(Some(m)));
+        m.lock().unwrap().chr_mut().items.clear();
+        let before = holds_first_ship();
+        let mut ship = vec![0u8; crate::rewards::item_instance::ELEMENT_BYTES];
+        let hash = crate::rewards::ARCADIA_CLASS_JUMPSHIP;
+        ship[ITEM_CONTENT..ITEM_CONTENT + 2].copy_from_slice(&crate::content::item_index(hash).unwrap().to_le_bytes());
+        m.lock().unwrap().put_item(0xD100_0000_0000_0777, &ship);
+        let given = run_command(Command::Give(hash, 1));
+        TEST_STORE.with(|t| t.set(None));
+        assert!(!before);
+        assert!(given.unwrap().ends_with("none given"));
     }
 
     /// A completion that levels the Guardian up queues the cards at the new level; XP inside a level, and

@@ -112,13 +112,35 @@ class BreachWaves(unittest.TestCase):
             if i != 76:  # the last wave's own squad is still live
                 self.assertEqual(desired(rows[('0x1', i)][1]), (0, 2), i)
 
-    def test_lists_change_only_breach_rows(self):
+    def test_lists_change_only_breach_rows_and_the_ghosts_lines(self):
         for text in self.lists.values():
             got = text.splitlines()
             self.assertEqual(len(got), len(BASE))
             for a, b in zip(BASE, got):
-                if a.split()[:1] != [M.BREACH]:
+                if a.split()[:1] != [M.BREACH] and a.split()[:3] not in [[M.DIALOGUE, '0x5', str(n)] for n in M.LINES.values()]:
                     self.assertEqual(a.rstrip('\n'), b)
+
+    def test_the_ghost_speaks_at_the_bridge_and_at_the_way_out(self):
+        def said(name):
+            return {int(p[2]) for p in (l.split() for l in self.lists[name].splitlines()) if p[:2] == [M.DIALOGUE, '0x5'] and len(p) > 5}
+        before = said('agr-bw-112.txt')
+        self.assertEqual(said('agr-bw-113.txt') - before, {21})
+        self.assertEqual(said('agr-bw-119.txt') - before, {21, 22})
+        self.assertLessEqual({20, 23, 24}, before)  # after the rifle; the cache's and the mines' wait for their place
+
+    def test_the_tripmines_beams_come_on_at_their_trigger_and_stay(self):
+        def positions(name):
+            rows = breach_rows(self.lists[name])
+            return {i: struct.unpack_from('<iif', bytes.fromhex(rows[('0x4', i)][1]), 0x58) for i in range(11, 20)}
+        self.assertEqual(set(positions('agr-bw-113.txt').values()), {(0, 0, 0.0)})
+        self.assertEqual(set(positions('agr-bw-104.txt').values()), {(1, 0, 1.0)})
+        self.assertEqual(positions('agr-bw-119.txt'), positions('agr-bw-104.txt'))
+
+    def test_the_served_lists_are_this_tools(self):
+        folder = ROOT / 'ps4/fixtures/56578/mission'
+        door = (folder / 'breach-prop3-only.txt').read_text().splitlines(keepends=True)
+        for name, text in M.build(M.overlay(BASE, door)):
+            self.assertEqual((folder / name).read_text(), text, name)
 
     def test_the_garage_door_overlay_reaches_every_list(self):
         door = (ROOT / 'ps4/fixtures/56578/mission/breach-prop3-only.txt').read_text().splitlines(keepends=True)
@@ -146,6 +168,52 @@ class BreachWaves(unittest.TestCase):
                     seen += 1
                     self.assertEqual(p[6][8:16], '00000000', f'{path.name}: {p[0]} {p[1]} {p[2]}')
         self.assertGreater(seen, 100)
+
+
+class HandPlayed(unittest.TestCase):
+    """agr-steps-hand-played.txt, the schedule a person plays: what the Ghost says and when the lamps come on (#1520)."""
+    FOLDER = ROOT / 'ps4/fixtures/56578/mission'
+    LAMPS = ((M.BREACH, '0x4', 0), (M.BREACH, '0x4', 1), (M.BREACH, '0x4', 4))  # o_breach_control, o_breach_doors_lights (the plate before the rifle), o_breach_gating_lights
+
+    def setUp(self):
+        lines = [l.split('#')[0].split() for l in (self.FOLDER / 'agr-steps-hand-played.txt').read_text(encoding='utf-8').splitlines()]
+        self.steps = [(f[1], self.rows(f[3]), f) for f in lines if f]
+
+    def rows(self, name):
+        parts = [l.split('#')[0].split() for l in (self.FOLDER / name).read_text(encoding='utf-8').splitlines()]
+        return {(p[0].lower(), p[1].lower(), int(p[2])): p[6] for p in parts if len(p) >= 7}
+
+    def first(self, line):
+        """The step that starts a line of the Ghost's."""
+        return next(i for i, (_, rows, _) in enumerate(self.steps) if (M.DIALOGUE, '0x5', line) in rows)
+
+    def test_the_ghost_says_what_the_original_did_in_its_order(self):
+        order = [3, 4, 9, 10, 14, 15, 17, 18, 19, 20, 21, 22, 27, 28, 29, 30, 31, 32]  # seq_d_o1_10 ... seq_d_o5_30
+        steps = [self.first(n) for n in order]
+        self.assertEqual(steps, sorted(set(steps)), 'one line a step, in order')
+        for n in (23, 24):  # the loot cache and the tripmines: held back by the client until the player is there
+            started = self.first(n)
+            there = next(i for i, (when, _, _) in enumerate(self.steps) if when.startswith(f'^{M.BREACH}/0x1d/113|'))
+            self.assertLess(started, there)
+            self.assertTrue(all((M.DIALOGUE, '0x5', n) in rows for _, rows, _ in self.steps[started:there + 4]), 'not taken back before')
+        self.assertTrue(self.steps[self.first(4)][0].startswith('~'), 'the nudge is for who is still outside')
+
+    def test_the_lamps_come_on_as_the_ghost_ends_and_the_rifle_is_there(self):
+        def position(i, row):
+            return struct.unpack_from('<iif', bytes.fromhex(self.steps[i][1][row]), 0x58)
+        ghost = self.first(15)  # "Another one of these hardened military systems..."
+        for row in self.LAMPS:
+            self.assertEqual((position(ghost, row), position(ghost + 1, row)), ((0, 0, 0.0), (1, 0, 1.0)))
+        for _, rows, _ in self.steps[ghost + 1:]:  # and nothing shuts the way again
+            for row in self.LAMPS:
+                self.assertIn(row not in rows or struct.unpack_from('<iif', bytes.fromhex(rows[row]), 0x58), (True, (1, 0, 1.0)))
+        self.assertTrue(self.steps[ghost][0].startswith('^0x992bb471/0x1d/34|') and self.steps[ghost + 1][0].startswith('+'))
+        self.assertTrue(self.steps[ghost + 1][2][4].startswith('incident=1851:'), 'the way to it opens: the rifle has to lie there')
+
+    def test_no_door_stands_in_the_way_out_of_the_breach(self):
+        """o_breach_doors_exit exists once its row has a body, and then it is shut: no list opens it, so none may make it."""
+        for when, rows, _ in self.steps:
+            self.assertNotIn((M.BREACH, '0x4', 2), rows, when)
 
 
 if __name__ == '__main__':

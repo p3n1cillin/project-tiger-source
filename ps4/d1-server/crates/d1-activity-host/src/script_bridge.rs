@@ -1495,6 +1495,15 @@ impl ScriptedActivity {
             .or_else(|| slice_hash.and_then(|h| self.bubble_slices.get(&h).copied()))
     }
 
+    /// The private slice set of the area a script names: by its name, or by the name's hash (`0x...`).
+    pub fn region_named(&self, name: &str) -> Option<u32> {
+        let hash = match name.strip_prefix("0x") {
+            Some(h) => u32::from_str_radix(h, 16).ok()?,
+            None => crate::incident_catalog::fnv1(name),
+        };
+        self.bubble_slices.get(&hash).copied()
+    }
+
     fn group_of(&self, bundle: u32) -> u32 {
         self.bundle_groups.get(&bundle).copied().unwrap_or(bundle)
     }
@@ -1597,7 +1606,8 @@ pub(crate) fn pve_counts(incidents: &IncidentCatalog, image: &[u8], n: u32) -> M
     }
 }
 
-/// F49: the loot cache opened: each of `players` gets their class's special weapon. The callers (a
+/// F49: the loot cache opened: each of `players` gets their class's special weapon and a chest's Glimmer (three recordings of the
+/// original show 48, 51 and 51 with the weapon; how it is rolled is not known, so it is what a chest pays). The callers (a
 /// script run here, a step-driven instance in `state.rs`) hold it to once a run.
 pub(crate) fn grant_special_weapon(rewards: &Mutex<dyn ActivityRewards + Send>, players: &[CharacterRef]) {
     tracing::info!("⭐ tutorial_weapon_special: the loot cache opened; the special weapon is granted (F49)");
@@ -1605,6 +1615,10 @@ pub(crate) fn grant_special_weapon(rewards: &Mutex<dyn ActivityRewards + Send>, 
         for c in players {
             if let Err(e) = rewards.tutorial_special_weapon(c) {
                 tracing::warn!("special weapon for {c:?}: {e}");
+            }
+            let roll = std::hash::BuildHasher::hash_one(&std::collections::hash_map::RandomState::new(), c.key());
+            if let Err(e) = rewards.gathered(c, &crate::gather::pays(crate::gather::Opened::Chest, None, roll)) {
+                tracing::warn!("the loot cache's Glimmer for {c:?}: {e}");
             }
         }
     }
@@ -3807,6 +3821,12 @@ impl ScriptBridge {
     /// A region the scripts' phase wants the client in (the host teleport).
     pub fn take_region_request(&mut self) -> Option<u32> {
         self.region_out.take()
+    }
+
+    /// The area (slice set) of the running phase, where somebody who joins now belongs.
+    pub fn phase_region(&self) -> Option<u32> {
+        let bubble = self.run.as_ref()?.mission_phase?.bubble;
+        u32::try_from(bubble).ok().map(|b| b << 3)
     }
 
     /// The running phase's name (FNV-1), for the spawn point its move names.
@@ -9779,7 +9799,7 @@ pub(crate) mod tests {
     }
 
     /// The profile's `@generated` row for `index`, with the committed tables.
-    fn profile_activity(index: u16) -> (ScriptedActivity, crate::generated::GeneratedWorlds) {
+    pub(crate) fn profile_activity(index: u16) -> (ScriptedActivity, crate::generated::GeneratedWorlds) {
         let f = fixtures();
         let mut worlds = crate::generated::GeneratedWorlds::load(&f.join("worlds")).expect("the generated worlds");
         worlds.load_slice_states(&std::fs::read_to_string(f.join("scripts/slice-states.tsv")).unwrap()).unwrap();

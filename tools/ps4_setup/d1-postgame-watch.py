@@ -6,9 +6,12 @@ The same cues and moments as d1-agr-postgame-watch.ps1 (the Windows twin; keep t
 set's own activity-host.log and, at each cue, brings the client's profile to the state postgame5.sh pushed:
   client is now in slice set 96 (the Divide)   profile: activity 164 active, XP 0
   client is now in slice set 104 (Dock 13)     profile: activity 164 active, XP 900
-  the outro over (4 mission steps after "is exactly zero", or "activity 0x6e0dae89 complete")
-      [complete cue only: the Breach rifle first] mission complete, XP 900, the Arcadia owned;
-      the host sends the scoreboard, resends it, then advances to phase 7.
+  the last fight won ("is exactly zero"), or "activity 0x6e0dae89 complete"
+      [complete cue only: the Breach rifle first] mission complete, XP 900, the Arcadia owned: paid while the
+      last film plays, as the original completed the mission before it.
+  the outro over (4 mission steps after "is exactly zero", or the complete cue)
+      the host sends the scoreboard, resends it, then advances to phase 7. Not with a schedule that says it
+      shows the results itself (`results=` in agr-steps-hand-played.txt): there they follow the film at once.
 
 Two ways to reach those states:
   store off   the fixture profiles are copied to RUN/profile-push.bin (the responder adopts a pushed profile
@@ -16,7 +19,7 @@ Two ways to reach those states:
   store on    D1_STORE=1: the fixtures would replace the tester's own Guardian in the per-player store, so the
               states go through the store's command file (D1_STORE_CONTROL) instead, and the store pushes its
               own profile to the client: `activity 164` + `xp 0`; `xp 900`; `complete 164`, then
-              `give 2390487995` (the Arcadia). Equipping it at the ship slot has no store command: left out.
+              `give 2390487994` (the Arcadia). Equipping it at the ship slot has no store command: left out.
 The mode is decided at each profile state, and the store counts as on if ANY source says D1_STORE=1: the env var,
 LOGS/server-environment.txt, RUN/server-environment.txt, RUN/store.env (what the responder itself ran with; this
 process may not inherit the set's environment). D1_STORE_CONTROL comes from the same sources. If no source can be
@@ -30,11 +33,13 @@ only that connection takes. The connection comes from the `conn{s=N}` of the act
 from the host's `connection N is account 0x...` line, and the character from the responder's own `MP: connection
 #.. account 0x.., ..: character 0x..` line in LOGS/responder.log. A character not found is not guessed: that
 instance's store states are skipped (the lists still publish). With D1_MP off nothing changes.
+XP 900 (level 2) already comes when the end of the Divide is reported or passed (its trigger 39): there the original's
+player got it, by kills alone.
 Sends no input and reads no game memory. Ends when the activity host (AH_PID; on Windows, any d1-activity-host) stops."""
 from collections import deque
 import os, re, shutil, subprocess, sys, tempfile, time
 
-ARCADIA_HASH = 2390487995  # the Arcadia's item hash, as the brief's `give` line names it
+ARCADIA_HASH = 2390487994  # the Arcadia the original gave, which the results screen shows (the store gives it once)
 ACTIVITY = 164             # A Guardian Rises (index)
 # The servers colour their logs, inside the `conn{s=N}` span too.
 COLOURS = re.compile(r'\x1b\[[0-9;]*m')
@@ -341,8 +346,8 @@ class Watcher:
         mp = self.mp()
         if mp:
             self.note('D1_MP=1: each connection runs its own stages, with its own store lines and lists')
-        fresh = lambda: dict(divide=False, dock=False, zero=False, after=0, quick=False, pending=False, done=False, away=False,
-                             batch=0, since=0)
+        fresh = lambda: dict(divide=False, dock=False, zero=False, after=0, quick=False, paid=False, own=False, pending=False,
+                             done=False, away=False, batch=0, since=0)
         insts = {}  # connection (None without D1_MP) -> that instance's stages
         seen = False
         pos, carry = 0, ''
@@ -377,15 +382,16 @@ class Watcher:
                     # An orbit set plays other missions too, and slice sets 96 and 104 are in their worlds as well.
                     st['away'] = int(launched[1]) != ACTIVITY
                     if st['away']:
-                        st.update(divide=False, dock=False, zero=False, after=0, quick=False, pending=False, done=False)
+                        st.update(divide=False, dock=False, zero=False, after=0, quick=False, paid=False, own=False,
+                                  pending=False, done=False)
                 if st['away']:
                     continue
                 who = lambda: self.character_of(conn) if mp else None
                 if not st['divide'] and re.search(r'client is now in slice set 96\b', line):
                     st['divide'] = True; self.note(f'the Divide{f" (connection {conn})" if mp else ""}')
                     self.state('xp0', who(), mp, st)
-                if not st['dock'] and re.search(r'client is now in slice set 104\b', line):
-                    st['dock'] = True; self.note(f'Dock 13{f" (connection {conn})" if mp else ""}')
+                if not st['dock'] and re.search(r'client is now in slice set 104\b|player trigger 0x992bb471/0x1d/39\b', line):
+                    st['dock'] = True; self.note(f'the end of the Divide{f" (connection {conn})" if mp else ""}')
                     self.state('xp900', who(), mp, st)
                 if 'is exactly zero' in line:
                     if not st['zero']:
@@ -395,11 +401,15 @@ class Watcher:
                     st['after'] += 1
                 if 'activity 0x6e0dae89 complete' in line:
                     self.note('the schedule completed the mission'); st['quick'] = True
-                if ((st['zero'] and st['after'] >= 4) or st['quick']) and not (st['pending'] or st['done']):
-                    st.update(pending=True, since=self.clock())
+                if "the schedule shows this player's results itself" in line:
+                    st['own'] = True
+                if (st['zero'] or st['quick']) and not st['paid']:
+                    st['paid'] = True
                     if st['quick']:
                         self.rifle()
                     self.state('owned', who(), mp, st)
+                if ((st['zero'] and st['after'] >= 4) or st['quick']) and not (st['own'] or st['pending'] or st['done']):
+                    st.update(pending=True, since=self.clock())
             # Retry each mailbox independently, even without new log lines.
             self.flush_store()
             if self.mailbox_ready('host'):
