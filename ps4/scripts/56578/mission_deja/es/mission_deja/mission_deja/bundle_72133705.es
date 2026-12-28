@@ -111,7 +111,7 @@ def wait_fall(boss):
     sleep_until(not boss.is_alive())
 
 # The door is a wall of smoke and its position 1 is shut (seen by a tester, 28 December 2026: the script shut it with the party still 35 m in
-# front of it). It stays open: ours, so that nobody is shut out of the fight.
+# front of it). The original shuts it in the boss phase. Ours leaves it open: no order opens it again and the way out is behind it.
 def create_boss_door():
     boss_door_object.create()
     boss_door_object.set_device_position(0)

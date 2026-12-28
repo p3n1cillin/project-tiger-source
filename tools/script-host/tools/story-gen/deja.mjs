@@ -91,7 +91,7 @@ goto_selection_objective.finish()`,
       name: "selection_boss_phase",
       region: "selection",
       short: "kill the boss, gather the shard",
-      comment: `the boss. Two objectives in the order one run of the live capture shows them, both active in slice 80: kill_boss_objective (shown announced only: that it is done once the boss squad is dead is ours) and gather_shard_objective (what completes it is not observed: its wait is an open value of ours). The objective rows carry no phase prefix, so placing them here is ours. The selection's bundle places the boss squad with the three ambient reinforcement squads, the first boss thrall squad, the second boss thrall squad with the four boss anchors, and Oryx's squad, in the order that run shows them change, as the first objective starts (one step at a time, ours); it is done once the boss squad is dead. The boss door (an object, created shut as the party enters the selection) opens as the first objective goes active, as both runs of the live capture show (capture). The phase's quarantine volume is not written.`,
+      comment: `the boss. Two objectives in the order one run of the live capture shows them, both active in slice 80: kill_boss_objective (shown announced only: that it is done once the boss squad is dead is ours) and gather_shard_objective (what completes it is not observed: its wait is an open value of ours). The objective rows carry no phase prefix, so placing them here is ours. The selection's bundle places the boss squad with the three ambient reinforcement squads, the first boss thrall squad, the second boss thrall squad with the four boss anchors, and Oryx's squad, in the order that run shows them change, as the first objective starts (one step at a time, ours); it is done once the boss squad is dead. The boss door (an object, created as the party enters the selection) is shut here by the original (both runs of the live capture order position 1); ours leaves it open, as no order opens it again and the way out is behind it. The phase's quarantine volume is not written.`,
       objectives: [],
       instances: [obj("kill_boss_objective"), obj("gather_shard_objective")],
       encs: [SELECTION],
@@ -268,7 +268,7 @@ def open_doors_in_turn():
         e.obj("boss_door_object", "taken_fx_object");
         e.member("boss_squad__boss");
         return `# The door is a wall of smoke and its position 1 is shut (seen by a tester, 28 December 2026: the script shut it with the party still 35 m in
-# front of it). It stays open: ours, so that nobody is shut out of the fight.
+# front of it). The original shuts it in the boss phase. Ours leaves it open: no order opens it again and the way out is behind it.
 def create_boss_door():
     boss_door_object.create()
     boss_door_object.set_device_position(0)
