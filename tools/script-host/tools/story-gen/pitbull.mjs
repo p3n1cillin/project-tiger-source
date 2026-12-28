@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
-import { INTERACT_CLASS, consoleDefs, consoleWait } from "./common.mjs";
+import { INTERACT_CLASS, SCAN, SCANNER, consoleDefs, consoleWait } from "./common.mjs";
 import { NO_CAPTURE, buildBatch10, sections } from "./batch10_common.mjs";
 
 export const W = "mission_pitbull";
@@ -103,12 +103,13 @@ pitbull_atrium_clear_objective.finish()`,
       name: "pitbull_atrium_defend_phase",
       region: ATRIUM_REGION,
       short: "get the data, clear again",
-      comment: `the defence. Two objectives in the order of their names (ours): pitbull_atrium_get_data_objective (no trigger of its own; the get-data placement object is created with it; an open value of ours completes it) and pitbull_atrium_clear_again_objective (done once the three waves of engineering squads, one wave after the other, each once the one before is dead, are dead; ours). The phase's archive ghost link and clear volume are not written.`,
+      comment: `the defence. Two objectives in the order of their names (ours): pitbull_atrium_get_data_objective (no trigger of its own; the get-data placement object is created with it; a Ghost's scan of the archive, archive_ghost_link, completes it) and pitbull_atrium_clear_again_objective (done once the three waves of engineering squads, one wave after the other, each once the one before is dead, are dead; ours). The phase's clear volume is not written.`,
       objectives: ["pitbull_atrium_get_data_objective", "pitbull_atrium_clear_again_objective"],
+      instances: [SCANNER("il_scan")],
       encs: [ATRIUM],
       body: `pitbull_atrium_get_data_objective.announce()
 ${ATRIUM}.arm_data()
-sleep(10)  # open value: ours, nothing observed says what completes the get-data objective
+${SCAN("il_scan", "0xAF720CF5", "pitbull_atrium_defend_phase.archive_ghost_link")}
 pitbull_atrium_get_data_objective.finish()
 pitbull_atrium_clear_again_objective.announce()
 ${ATRIUM}.begin_waves()
