@@ -782,6 +782,17 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 }
             }
         }
+        if cmd.item.is_none() && outcome.completed && super::THE_WARMIND.contains(&cmd.activity_hash)
+            && !super::holds_a_sparrow(a.store.items().iter().map(|it| it.element.as_slice()))
+        {
+            match super::loot::grant_item(&mut a, own, super::FIRST_SPARROW, cmd.seed) {
+                Ok(sparrow) => {
+                    g.items.extend(sparrow.items);
+                    g.rules.extend(sparrow.rules);
+                }
+                Err(err) => tracing::warn!("the first Sparrow was not given ({err:#})"),
+            }
+        }
         // The reward list's own reputation (House of Judgment), beside what the line names.
         for (display, value) in &g.for_progression {
             if let Some(name) = super::loot::reputation_of(*display).filter(|_| *value > 0) {
@@ -1575,6 +1586,29 @@ mod tests {
         let counters = s.character_attribute(ATTR_COUNTERS).and_then(Value::as_array).cloned().unwrap();
         let used = counters.iter().find(|r| r[1].as_str().is_some_and(|k| k.ends_with(".bonus"))).and_then(|r| r[4].as_u64());
         assert_eq!(used, Some(u64::from(limit)), "the counter stops at the limit and is kept");
+    }
+
+    #[test]
+    fn the_warmind_gives_the_first_sparrow_once() {
+        let tpl = fixture("vendor-item-template.obj");
+        let mut s = lab_store_with_profile();
+        let index = ResponderIndex::from_slots(&s.record.account.slots);
+        let me = s.identity().character;
+        let mut run = |activity_hash, outcome| {
+            let cmd = GrantCommand {
+                target: GrantTarget::Key(me), activity_hash, outcome, page: None, engrams: false, seed: Some(11),
+                source: None, reputation: Vec::new(), xp: 0, item: None,
+            };
+            execute_with(&mut s, &cmd, &index, 0, false, Some(&tpl)).unwrap().delivered.len()
+        };
+        let warmind = crate::rewards::THE_WARMIND[0];
+        assert_eq!(run(warmind, GrantOutcome::Incomplete), 0, "not finished");
+        assert_eq!(run(0x6e0d_ae89, GrantOutcome::Completed), 0, "another mission");
+        assert_eq!(run(warmind, GrantOutcome::Completed), 1);
+        assert_eq!(run(warmind, GrantOutcome::Completed), 0, "one is held");
+        let sparrow = crate::content::item_index(crate::rewards::FIRST_SPARROW).unwrap();
+        assert_eq!(crate::tables::tables().items[&sparrow].bucket, 0x0D);
+        assert!(crate::vendors::purchase::weapon_slot_sub(0x0D).is_some(), "its slot opens with it");
     }
 
     #[test]

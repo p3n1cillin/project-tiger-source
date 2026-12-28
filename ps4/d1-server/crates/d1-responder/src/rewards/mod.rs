@@ -120,6 +120,19 @@ pub(crate) fn arcadia_already_held<'a>(
     false
 }
 
+/// "Sparrow S-10", the first Sparrow a Guardian gets: The Warmind gives it (Destiny Game Wiki, "Sparrow"; its walkthroughs have
+/// the Ghost unlock it in the shed at the Mothyards).
+pub(crate) const FIRST_SPARROW: u32 = 1_614_459_137;
+/// The three activities called The Warmind (`fixtures/56578/worlds/activities.tsv`: 170, 171, 608).
+pub(crate) const THE_WARMIND: [u32; 3] = [0xb9fc_cac1, 0x66b6_5b0d, 0xab4c_70af];
+
+/// Whether one of the stored elements is a Sparrow; an element that cannot be read counts as one, so none is given twice.
+pub(crate) fn holds_a_sparrow<'a>(stored: impl IntoIterator<Item = &'a [u8]>) -> bool {
+    stored.into_iter().any(|e| {
+        element_content(e).map_or(true, |c| crate::tables::tables().items.get(&c).is_some_and(|row| row.bucket == 0x0D))
+    })
+}
+
 /// The knobs this module reads, in the responder's `KNOBS` format.
 pub const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_REWARDS", "0", "1 = stream M's reward and growth services answer grant_activity_rewards (placeholders labelled; see notes/ps4-56578-rewards-and-growth-2026-11-05.md)"),
