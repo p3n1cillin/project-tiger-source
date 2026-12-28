@@ -91,7 +91,7 @@ fn wants(r: &Request) -> (Vec<u64>, usize) {
         // A quest turn-in gives the next step, a line that starts then, and may give instanced rewards.
         Request::VendorInteract { vendor, a, .. } => {
             let visited = u8::try_from(vendor).ok().and_then(|v| starter_quest::visited_instance(v, a));
-            (visited.into_iter().collect(), if starter_quest::values_enabled() { 4 + starter_quest::STARTS_MAX } else { 1 })
+            (visited.into_iter().collect(), if starter_quest::values_enabled() { 6 + starter_quest::STARTS_MAX } else { 1 })
         }
         _ => (Vec::new(), 0),
     }

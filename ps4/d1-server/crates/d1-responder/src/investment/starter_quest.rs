@@ -128,9 +128,9 @@ struct Quests {
     values: HashMap<u32, u16>,
     /// The line's slot in the profile's values ([`PROFILE_VALUES`]); none for an account's line.
     slots: HashMap<u32, usize>,
-    /// `(vendor, interaction)` -> `(questline hash, the step it turns in, its other conditions, its sale
-    /// or -1, the step's objective it is)`.
-    turn_ins: HashMap<(u8, i16), (u32, u32, &'static str, i32, usize)>,
+    /// `(vendor, interaction)` -> `(questline hash, the step it turns in, its other conditions, the sales
+    /// it offers one of, the step's objective it is)`.
+    turn_ins: HashMap<(u8, i16), (u32, u32, &'static str, Vec<i32>, usize)>,
     /// `questline hash` -> `(step, how far its value is ahead of 100 * (step + 1))`: five lines skip a number.
     ahead: HashMap<u32, BTreeMap<u32, u32>>,
     /// `(questline hash, step)` -> the activities whose completion ends it (any one).
@@ -146,10 +146,10 @@ fn quests() -> &'static Quests {
         let values: HashMap<u32, u16> = rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(1)?.parse::<u16>().ok()?))).collect();
         let (mut turn_ins, mut ahead) = (HashMap::new(), HashMap::<u32, BTreeMap<u32, u32>>::new());
         for f in rows(TURN_INS) {
-            let row = || Some((f.first()?.parse::<u8>().ok()?, f.get(1)?.parse::<i16>().ok()?, hash(f.get(2)?)?, f.get(3)?.parse::<u32>().ok()?, *f.get(4)?, f.get(5)?.parse::<i32>().ok()?));
-            let Some((vendor, a, line, by_value, conditions, sale)) = row() else { continue };
+            let row = || Some((f.first()?.parse::<u8>().ok()?, f.get(1)?.parse::<i16>().ok()?, hash(f.get(2)?)?, f.get(3)?.parse::<u32>().ok()?, *f.get(4)?, f.get(5)?.split(',').filter_map(|n| n.parse().ok()).collect()));
+            let Some((vendor, a, line, by_value, conditions, sales)) = row() else { continue };
             let (step, objective) = values.get(&line).and_then(|v| objective_step(line, *v, by_value, conditions)).unwrap_or((by_value, 0));
-            turn_ins.insert((vendor, a), (line, step, conditions, sale, objective));
+            turn_ins.insert((vendor, a), (line, step, conditions, sales, objective));
             ahead.entry(line).or_default().insert(step, 100 * by_value.saturating_sub(step));
         }
         Quests {
@@ -501,15 +501,15 @@ pub(super) fn visited_instance(vendor: u8, a: i16) -> Option<u64> {
     }).flatten()
 }
 
-/// The sale an interaction hands over with a turn-in.
-pub(super) fn turn_in_sale(vendor: u8, a: i16) -> Option<i32> {
-    quests().turn_ins.get(&(vendor, a)).map(|t| t.3)
+/// Whether interaction `a` is a turn-in that offers `sale` (-1: one that offers none).
+pub(super) fn turn_in_offers(vendor: u8, a: i16, sale: i32) -> bool {
+    quests().turn_ins.get(&(vendor, a)).is_some_and(|t| if t.3.is_empty() { sale == -1 } else { t.3.contains(&sale) })
 }
 
 /// A vendor's turn-in of a held step: its conditions checked, the step swapped, its rewards paid with
-/// `gift` (the interaction's sale: content, instanced) and its completion recorded. A step several
+/// `gifts` (what the sale taken holds: content, amount) and its completion recorded. A step several
 /// vendors turn in is swapped at the last visit. `Ok(None)`: the interaction turns in nothing held.
-pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gift: Option<(u16, bool)>, template: &[u8]) -> Result<Option<String>, Refusal> {
+pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32)], template: &[u8]) -> Result<Option<String>, Refusal> {
     let Some(&(line, step, conditions, _, objective)) = quests().turn_ins.get(&(vendor, a)) else { return Ok(None) };
     let Some((instance, _)) = held_line(s, line).filter(|h| h.1 == step) else { return Ok(None) };
     if let Some(c) = unmet(conditions, s) {
@@ -546,9 +546,9 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gift: Option<(u16, bool)>, 
     }
     let mut rewards = row.filter(|_| ends).map(|b| b.rewards.clone()).unwrap_or_default();
     // An instanced reward of the step's own list is given whatever its amount: not twice.
-    if let Some((item, instanced)) = gift.filter(|g| !rewards.iter().any(|r| r.0 == g.0 && (g.1 || r.1 > 0))) {
-        rewards.push((item, u32::from(!instanced)));
-    }
+    let own = rewards.clone();
+    let instanced = |c: u16| super::talents::item_def(c).is_some_and(|d| d.instanced);
+    rewards.extend(gifts.iter().filter(|g| !own.iter().any(|r| r.0 == g.0 && (r.1 > 0 || instanced(g.0)))));
     if !super::bounties::pay(&mut after, &rewards, store_io::curves().as_ref(), template, &mut notes) {
         return Err(Refusal::new(Status::NoRoom, notes.join("; ")));
     }
@@ -992,12 +992,12 @@ mod tests {
         let mut want = vec![(VALUE_INDEX[1], 100), (value, 100 * (step + 1))];
         want.sort_unstable();
         assert_eq!(values_of(&s), want);
-        turn_in(&mut s, vendor, a, None, &T).unwrap().unwrap();
+        turn_in(&mut s, vendor, a, &[], &T).unwrap().unwrap();
         assert_eq!(held_line(&s, line).unwrap().1, step + 1);
         assert!(values_of(&s).contains(&(value, 100 * (step + 2))));
         assert_eq!(held(&s, 1).unwrap().1, 0, "the starter quest is where it was");
         let done = s.clone();
-        assert_eq!(turn_in(&mut s, vendor, a, None, &T), Ok(None), "that step is no longer held");
+        assert_eq!(turn_in(&mut s, vendor, a, &[], &T), Ok(None), "that step is no longer held");
         assert_eq!(s, done);
     }
 
@@ -1007,7 +1007,7 @@ mod tests {
         let ((vendor, a), line, step) = other_line(false);
         let mut s = as_class(1);
         crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x77A, vec![0; el::BYTES]);
-        turn_in(&mut s, vendor, a, None, &T).unwrap().unwrap();
+        turn_in(&mut s, vendor, a, &[], &T).unwrap().unwrap();
         assert_eq!(held_line(&s, line), None);
         assert_eq!(values_of(&s), [(quests().values[&line], u32::MAX)], "and the line reads as finished");
         assert_eq!(s.log[0], Touch::Deleted(0x77A));
@@ -1026,14 +1026,14 @@ mod tests {
         crate::investment::snapshot::tests::with_instance(&mut s, content, 0x77B, vec![0; el::BYTES]);
         s.bounties.insert(hash, (vec![0; need.len()], false));
         let before = s.clone();
-        assert!(turn_in(&mut s, 120, 4, None, &T).is_err(), "the record is incomplete");
+        assert!(turn_in(&mut s, 120, 4, &[], &T).is_err(), "the record is incomplete");
         assert_eq!(s, before);
         s.bounties.insert(hash, (need, true));
-        turn_in(&mut s, 120, 4, None, &T).unwrap().unwrap();
+        turn_in(&mut s, 120, 4, &[], &T).unwrap().unwrap();
         assert_eq!(s.reputation_grants.iter().map(|g| g.1).collect::<Vec<_>>(), [1000]);
         assert_eq!(s.bounties_done, [hash]);
         let paid = s.clone();
-        assert_eq!(turn_in(&mut s, 120, 4, None, &T), Ok(None));
+        assert_eq!(turn_in(&mut s, 120, 4, &[], &T), Ok(None));
         assert_eq!(s, paid, "paid once");
     }
 
@@ -1052,7 +1052,7 @@ mod tests {
         while s.give_instance(gear, T.to_vec()).is_ok() {}
         s.minted = minted;
         let before = s.clone();
-        assert_eq!(turn_in(&mut s, 121, 0, None, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(turn_in(&mut s, 121, 0, &[], &T).unwrap_err().status, Status::NoRoom);
         assert_eq!(s, before);
     }
 
@@ -1068,7 +1068,7 @@ mod tests {
         let mut s = as_class(1);
         crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x77C, vec![0; el::BYTES]);
         let before = s.clone();
-        let why = turn_in(&mut s, vendor, a, None, &T).unwrap_err().why;
+        let why = turn_in(&mut s, vendor, a, &[], &T).unwrap_err().why;
         assert!(why.contains("condition f"), "{conditions}: {why}");
         assert_eq!(s, before);
     }
@@ -1093,16 +1093,16 @@ mod tests {
             grant_first(&mut s, &T, false).unwrap();
             assert_eq!(values_of(&s), [(VALUE_INDEX[class as usize], 100)]);
             // Step 0 is not turned in.
-            assert_eq!(turn_in(&mut s, vendor, a, None, &T), Ok(None));
+            assert_eq!(turn_in(&mut s, vendor, a, &[], &T), Ok(None));
             advance(&mut s, A_GUARDIAN_RISES, false, &T).unwrap();
             assert_eq!(values_of(&s), [(VALUE_INDEX[class as usize], 200)]);
             let before = s.clone();
             let (other, other_a) = STARTER_TURN_INS[(class as usize + 1) % 3];
-            assert_eq!(turn_in(&mut s, other, other_a, None, &T), Ok(None), "another class's vendor");
-            assert_eq!(turn_in(&mut s, vendor, a + 1, None, &T), Ok(None));
+            assert_eq!(turn_in(&mut s, other, other_a, &[], &T), Ok(None), "another class's vendor");
+            assert_eq!(turn_in(&mut s, vendor, a + 1, &[], &T), Ok(None));
             assert_eq!(s, before);
             let (old, _) = held(&s, class).unwrap();
-            turn_in(&mut s, vendor, a, None, &T).unwrap().unwrap();
+            turn_in(&mut s, vendor, a, &[], &T).unwrap().unwrap();
             assert_eq!(held(&s, class).unwrap().1, 2);
             assert_eq!(s.locate(old), None);
             assert_eq!(values_of(&s), [(VALUE_INDEX[class as usize], 300)]);
@@ -1230,9 +1230,11 @@ mod tests {
     /// Every interaction that turns in what is held, once each, as a player would click them.
     fn talk(s: &mut Snapshot, line: u32) -> String {
         let step = held_line(s, line).expect("held").1;
-        let ((vendor, a), sale) = quests().turn_ins.iter().filter(|(_, t)| t.0 == line && t.1 == step)
-            .map(|(k, t)| (*k, t.3)).min().unwrap_or_else(|| panic!("{line:#x} step {step} has no turn-in"));
-        s.minted = (0..6).map(|i| 0xD100_0000_0001_0000 + u64::from(step) * 16 + u64::from(line) * 4096 + i).collect();
+        let ((vendor, a), sales) = quests().turn_ins.iter().filter(|(_, t)| t.0 == line && t.1 == step)
+            .map(|(k, t)| (*k, t.3.clone())).min().unwrap_or_else(|| panic!("{line:#x} step {step} has no turn-in"));
+        // The game shows the sales of the player's class.
+        let sale = sales.into_iter().find(|n| crate::investment::packages::sale_fits(vendor, *n as u16, s.class_type)).unwrap_or(-1);
+        s.minted = (0..12).map(|i| 0xD100_0000_0001_0000 + u64::from(step) * 16 + u64::from(line) * 4096 + i).collect();
         crate::investment::packages::interact(s, vendor as i8, a, 0, sale, &T).unwrap()
     }
 
@@ -1265,7 +1267,7 @@ mod tests {
             talk(&mut s, line);
             let had = s.elements.len();
             talk(&mut s, line);
-            assert_eq!(s.elements.len(), had + 1, "class {class}: the cache's piece, the step swapped");
+            assert_eq!(s.elements.len(), had + 4, "class {class}: a set of armour, the step swapped");
             assert_eq!(held_line(&s, line).unwrap().1, 3);
             let of = |b: std::ops::RangeInclusive<u8>| (0..u16::MAX).find(|c| crate::content::bucket_of(*c).is_some_and(|x| b.contains(&x))).unwrap();
             let (weapon, armour) = (of(2..=4), of(7..=11));
@@ -1303,7 +1305,7 @@ mod tests {
             crate::investment::snapshot::tests::with_instance(&mut s, line_step(*line, first).unwrap(), 0x77F, vec![0; el::BYTES]);
             for _ in 0..line_steps(*line).len() {
                 let Some((_, step)) = held_line(&s, *line) else { break };
-                s.minted = (0..6).map(|i| 0x7000 + u64::from(step) * 16 + i).collect();
+                s.minted = (0..12).map(|i| 0x7000 + u64::from(step) * 16 + i).collect();
                 match quests().missions.get(&(*line, step)) {
                     Some(m) => {
                         s.completions.insert(m[0]);
@@ -1361,9 +1363,9 @@ mod tests {
             assert_eq!(rows.len(), 3);
             for (n, (vendor, a)) in rows.iter().enumerate() {
                 assert_eq!(held_line(&s, line).unwrap().1, 0);
-                turn_in(&mut s, *vendor, *a, None, &T).unwrap().unwrap();
+                turn_in(&mut s, *vendor, *a, &[], &T).unwrap().unwrap();
                 if n < 2 {
-                    assert!(turn_in(&mut s, *vendor, *a, None, &T).is_err(), "each vendor once");
+                    assert!(turn_in(&mut s, *vendor, *a, &[], &T).is_err(), "each vendor once");
                     assert_eq!(values_of(&s).iter().filter(|v| v.1 == 1).count(), n + 1);
                 }
             }
@@ -1382,7 +1384,7 @@ mod tests {
     #[test]
     fn a_line_that_skips_a_number_is_held_at_the_step_its_objective_names() {
         // Rise of Iron: vendor 121's interaction 7 reads 900 for "A New Path", the eighth step.
-        let t = quests().turn_ins[&(121, 7)];
+        let t = &quests().turn_ins[&(121, 7)];
         assert_eq!((t.0, t.1, value_at(t.0, t.1)), (0x1854_6b24, 7, 900));
         assert_eq!(value_at(t.0, 2), 300);
         for (k, t) in &quests().turn_ins {
