@@ -131,6 +131,8 @@ const LEFT = [
     venus_raid_1: "7 enc_raid_blocks.at_the_edge(), 8 pm_chasm_end",
   }],
   ["the spot's name puts it at or inside the edge of the area that would prove arrival: not shown to lie before it", {
+    quest_catalyst: "2 tower_trigger+bundle_c6348bb7.platform_reached()",
+    quest_sightline: "2 command_trigger+end_trigger",
     moon_portal_2: "4 pf_tv_wormway_entrance",
     strike_overlord: "5 pf_enter_crux",
   }],
@@ -161,6 +163,7 @@ const HELD = [
     mission_word: "2 miniboss_cleared",
     quest_hydrogen: "2 attack_cleared",
     quest_oxygen: "2 attack_cleared",
+    quest_sightline: "1 boss_cleared",
     strike_kingpin: "2 goliath_dead, 2 boss_dead",
     strike_oath: "3 midboss_cleared",
     strike_overlord: "3 tank_dead",
