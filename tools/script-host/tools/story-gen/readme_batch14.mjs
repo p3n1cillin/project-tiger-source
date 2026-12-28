@@ -185,7 +185,7 @@ ${JOIN(2487, "Hunter")}`,
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the track and goto triggers do; what completes the gate in the real mission; the conditions of every trigger and monitor.",
   notWritten: [
     "The dialogue bundle and the second bundle's sequences and triggers, the music, the objectives' own incoming and completion lines beyond waiting on them, the nav points.",
-    "The enemy objective and its side gate, the Vex warpgate prefab (a squad, its gate squad and an animated object), the guards fallback volume, the kill volumes, the clouds' members, the squad in slice set 168 (`0x2f79b0c7`).",
+    "The enemy objective and its side gate, the two squads of the Vex warpgate prefab, the guards fallback volume, the kill volumes, the clouds' members, the squad in slice set 168 (`0x2f79b0c7`).",
     "The firing areas and influencer sets, the squad groups (the rows list no children) and the globals.",
     COMMON_NOT_WRITTEN,
   ],

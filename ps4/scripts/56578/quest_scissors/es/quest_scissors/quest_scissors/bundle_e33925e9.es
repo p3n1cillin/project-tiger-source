@@ -8,8 +8,8 @@
 # interaction (pf_placement_gate_ghost, an object with an interactable) and the monitor
 # pm_ambush06_spawn with its volume. The groups, their order and which monitor the last waits for
 # (the one of its own name) are ours (inferred from the names). Not written: the enemy objective
-# (obj_main and its side gate), the Vex warpgate prefab (vex_mega_warpgate: a squad, its gate
-# squad and an animated object), the guards fallback volume, the kill volumes, the clouds'
+# (obj_main and its side gate), the two squads of the Vex warpgate prefab (vex_mega_warpgate; its
+# animated object is written), the guards fallback volume, the kill volumes, the clouds'
 # members, the firing areas and influencer sets.
 
 @activity_bundle(0xe33925e9)
@@ -34,6 +34,7 @@ squad sq_ambush_cloud05
 squad sq_ambush06
 squad sq_ambush_cloud06
 quest_scissors_interact pf_placement_gate_ghost
+quest_scissors_warpgate vex_mega_warpgate
 trigger_volume tv_ambush06_spawn
 player_monitor pm_ambush06_spawn bind(tv_ambush06_spawn)
 quest_scissors_squadwait cw_0
@@ -284,6 +285,11 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
+
+# the gate stands open from the start (ours: when it came in the original is not known)
+@startup()
+script ss_gate():
+    vex_mega_warpgate.open()
 
 def arm_ghost():
     o_dead_ghost.create()
