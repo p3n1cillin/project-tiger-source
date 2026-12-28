@@ -120,7 +120,8 @@ ${sections(e, {
       body(e) {
         e.trig("platform_trigger:platform_volume");
         return `${sections(e, {
-          climb: [{ x: Array.from({ length: 8 }, (_, i) => `block_objects[${i}].create()`) }, { pw: ["mid_squad"] }],
+          // A block carries nobody until its device position is 1 (a tester fell through); the 0.5 s is mission_traitor's.
+          climb: [{ x: [...Array.from({ length: 8 }, (_, i) => `block_objects[${i}].create()`), "sleep(0.5)", ...Array.from({ length: 8 }, (_, i) => `block_objects[${i}].set_device_position(1)`)] }, { pw: ["mid_squad"] }],
           platforms: [{ pw: [/^platform_a_/] }, { pw: [/^platform_b_/] }, { pw: [/^platform_c_/] }],
           echo: [{ p: ["shade_squad"] }, { x: ["sc_minions.wake()"] }, { w: ["shade_squad"] }],
         })}
