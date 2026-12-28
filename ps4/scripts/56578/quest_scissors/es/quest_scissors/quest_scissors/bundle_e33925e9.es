@@ -9,8 +9,8 @@
 # pm_ambush06_spawn with its volume. The groups, their order and which monitor the last waits for
 # (the one of its own name) are ours (inferred from the names). Not written: the enemy objective
 # (obj_main and its side gate), the two squads of the Vex warpgate prefab (vex_mega_warpgate; its
-# animated object is written), the guards fallback volume, the kill volumes, the clouds'
-# members, the firing areas and influencer sets.
+# animated object is written), the guards fallback volume, the kill volumes, the clouds' members,
+# the firing areas and influencer sets.
 
 @activity_bundle(0xe33925e9)
 bool ambush_done = false
