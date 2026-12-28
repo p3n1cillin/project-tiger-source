@@ -173,19 +173,35 @@ set_activity_complete()`,
     {
       bundle: TRENCHES,
       id: 0x56182075,
-      header: `The trenches: the bundle 0x56182075 (slice set 160; no name found for it). Written: its 30 squads, in two groups by the names: the trench squads (the three trench dreg squads, the captain, Vandal, Servitor and shank squads) and the tank squads (the Siva tank and its skiff squad, the three skiffs, the reinforcement squads, the melee squads and the reinforcement captain). The groups, the order and that each is placed once the one before is dead are ours. Not written: the scorch objects, the server light-up objects, the two enemy objectives and the three captain triggers (their volumes carry other names).`,
+      header: `The trenches: the bundle 0x56182075 (slice set 160; no name found for it). Written: its 30 squads, in two groups by the names: the trench squads (the three trench dreg squads, the captain, Vandal, Servitor and shank squads) and the tank squads (the Siva tank and its skiff squad, the three skiffs, the reinforcement squads, the melee squads and the reinforcement captain). The guards come in three groups, each bunker's captain when his bunker's trigger fires, and the reinforcements while the tank stands, by its health; the groups, the order and the health marks are ours. Not written: the scorch objects, the server light-up objects, and the two enemy objectives.`,
       body(e) {
         e.bools.push("trenches_done = false", "tank_done = false");
         const names = e.rows.rows.filter((r) => r.typeId === 1 && !r.name.includes(".")).map((r) => r.name);
         const tank = names.filter((n) => TANK.test(n));
         const trench = names.filter((n) => !TANK.test(n));
-        const st = (list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
+        const captains = [1, 2, 3].map((n) => `hound_trenches_capt_1_squad_${n}`);
+        const guards = trench.filter((n) => !captains.includes(n));
+        // in three groups (ours), so no more than a group and the captains stand at once
+        const groups = [0, 1, 2].map((i) => guards.slice(Math.ceil(guards.length / 3) * i, Math.ceil(guards.length / 3) * (i + 1)));
+        const first = ["hound_trenches_siva_tank_squad", "hound_trenches_sivatank_skiff_squad"];
+        const of = (re) => tank.filter((n) => re.test(n));
+        // open values: ours
+        const reinforcements = [[0.8, of(/skiff_\d/)], [0.6, of(/reinforce_left/)], [0.4, of(/reinforce_right/)], [0.2, of(/melee|captain/)]];
+        if (first.length + reinforcements.flatMap((r) => r[1]).length !== tank.length) throw new Error("mission_hound: a tank squad is in no group");
+        e.member("hound_trenches_siva_tank_squad__tank");
+        e.trig(...captains.map((_, i) => `hound_bunker0${i + 1}_captain_player_trigger:hound_bunker0${i + 1}_captain_trigger_volume`));
         return `def begin_trenches():
     sc_trenches.wake()
 
 script sc_trenches():
-${st(trench.map((n) => [n]))}
+${groups.map((g) => `    if not targets_gone_5():\n        ${e.P(...g)}\n        sleep_until(${e.D(...g)} or targets_gone_5())`).join("\n")}
     trenches_done = true
+${captains.map((c, i) => `
+# the captain of a gun's bunker comes as a player walks in there: the trigger of the same number lies at that gun
+@startup()
+script sc_captain_${i + 1}():
+    sleep_until(hound_bunker0${i + 1}_captain_player_trigger.is_triggered())
+    ${e.P(c)}`).join("\n")}
 
 def trenches_cleared():
     return trenches_done
@@ -194,8 +210,16 @@ def begin_tank():
     sc_tank.wake()
 
 script sc_tank():
-${st(tank.map((n) => [n]))}
+    ${e.P(...first)}
+    sc_reinforcements.wake()
+    sleep_until(${e.D("hound_trenches_siva_tank_squad")})
     tank_done = true
+
+# the reinforcements come while the tank stands, as its health falls (the marks are ours)
+script sc_reinforcements():
+${reinforcements.map(([mark, list]) => `    sleep_until(tank_done or hound_trenches_siva_tank_squad__tank.get_health_fraction() <= ${mark})
+    if not tank_done and hound_trenches_siva_tank_squad__tank.get_health_fraction() > 0:
+        ${e.P(...list)}`).join("\n")}
 
 def tank_cleared():
     return tank_done`;

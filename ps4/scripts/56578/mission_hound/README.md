@@ -63,8 +63,8 @@ Order is inferred (above): the phase and objective names. The objectives of a ph
 | 2 | `phase_foundry_arrival` | `0x4eeec4db` (168) | `foundry_interior_enter_plaguelands_generic_objective`, `foundry_interior_kill_ai_generic_objective`, `foundry_goto_bluff_obj` | `bundle_9d3694b6` | the skiff squad; a 10 s wait (open value, ours); the interior squads, done once dead (ours); the objective's trigger (inferred) |
 | 3 | `phase_bluff_plaguelands` | `0xd14405b8` (8) | `bluff_wait_until_guns_generic_objective`, `bluff_goto_bunker_objective` | `bundle_d8f569fa` | the bluff squads, done once dead (ours); the objective's trigger (inferred) |
 | 4 | `phase_bunker_takedown` | `0x9dc7da06` (32) | `bunker_go_to_gun_obj`, `bunker_goto_shield_obj`, `bunker_destroy_generators_generic_obj`, `bunker_go_to_trenches_obj` | `bundle_7aae6008` | the exterior, interior and top squads (ours); the two goto triggers (inferred) |
-| 5 | `phase_trenches_infiltrate` | `turret` (160) | `trenches_go_to_exterior_obj`, `trenches_destroy_aaguns_generic_obj` | `bundle_56182075` | the objective's trigger (inferred); the trench squads one after the other, each once the one before is dead (ours) |
-| 6 | `phase_trenches_destroy` | `turret` (160) | `trenches_kill_tank_generic_obj` | `bundle_56182075` | the tank squads in steps (ours); a 3 s wait (open value, ours), `set_activity_complete()`, the lifetime's `end_game(30)` |
+| 5 | `phase_trenches_infiltrate` | `turret` (160) | `trenches_go_to_exterior_obj`, `trenches_destroy_aaguns_generic_obj` | `bundle_56182075` | the objective's trigger (inferred); the trench guards in three groups (ours), each bunker's captain at his bunker's trigger, done once the three gun growths are destroyed or all guards are dead |
+| 6 | `phase_trenches_destroy` | `turret` (160) | `trenches_kill_tank_generic_obj` | `bundle_56182075` | the tank, its reinforcements by its health (ours), done once the tank is dead; a 3 s wait (open value, ours), `set_activity_complete()`, the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice set the bundle of its objectives is served in (inferred).
 
@@ -91,7 +91,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
 - The phases' dialogue triggers and the rocketyard's splicer ghost link.
-- The bundles' triggers (the bluff's three, the bunker's four, the trenches' three captain triggers, the foundry's six; their volumes carry other names), shield barriers, scorch and light-up server objects and enemy objectives.
+- The bundles' triggers (the bluff's three, the bunker's four, the foundry's six; their volumes carry other names), shield barriers, scorch and light-up server objects and enemy objectives.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 
