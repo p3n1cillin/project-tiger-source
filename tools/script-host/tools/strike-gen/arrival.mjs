@@ -260,7 +260,7 @@ export const FIGHTS = [
   ["strike_turtle_dlc03", 1, "enc_turtle_lowercitadel_dlc03", "sq_hall_wizard", "enc_turtle_uppercitadel_dlc03.console_used() or pt_objective_door.is_triggered()"],
   ["strike_turtle_dlc03", 2, "enc_turtle_lowercitadel_dlc03", "sq_hall_wizard", "enc_turtle_uppercitadel_dlc03.hall_cleared()", "enc_turtle_uppercitadel_dlc03.round1_cleared()", "enc_turtle_uppercitadel_dlc03.round2_cleared()", "enc_turtle_uppercitadel_dlc03.round3_cleared()"],
   ["strike_vampire", 1, "bundle_b4046ff3", "sq_captain", "bundle_d733da5c.bowl_cleared()"],
-  ["strike_vampire", 2, "bundle_9f24395b", "sq_eye_capt_bouncer", "bundle_b4046ff3.guard_cleared()", "bundle_b4046ff3.ships_cleared()"],
+  ["strike_vampire", 2, "bundle_9f24395b", "sq_eye_capt_bouncer", "bundle_b4046ff3.guard_cleared()", "bundle_b4046ff3.ships_cleared()", "bundle_b4046ff3.boss_cleared()"],
   ["venus_portal_2", 2, "enc_technogod_portal2", "sq_fallen_init", "pt_dock_obj.is_triggered() or enc_thieves_den_portal2.den_cleared()"],
   ["venus_portal_2", 3, "enc_technogod_portal2", "sq_fallen_init", "enc_fallen_dock_portal2.clear_cleared()"],
   ["venus_portal_2_redux", 2, "enc_technogod_portal2_redux", "sq_boss", "pt_dock_obj.is_triggered() or enc_thieves_den_portal2_redux.den_cleared()"],

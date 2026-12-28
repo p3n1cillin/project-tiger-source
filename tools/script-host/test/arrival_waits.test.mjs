@@ -168,7 +168,6 @@ const HELD = [
     strike_starfish: "3 objective_cleared, 5 blast_cleared",
     strike_tracker: "3 approach_cleared",
     strike_turtle_dlc03: "2 boss_cleared, 3 lower_cleared",
-    strike_vampire: "2 boss_cleared",
   }],
   ["a hard-wipe room", { act_moon_m3_lowercitadel: "2 arena_cleared" }],
   ["way closed: the script opens a door, lift or barrier on the way only after this wait, or after a later one of the phase", {

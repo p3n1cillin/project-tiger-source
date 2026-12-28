@@ -64,7 +64,8 @@ pitbull_penthouse_goto_objective.finish()`,
       encs: [PENTHOUSE],
       body: `pitbull_penthouse_interactable_objective.announce()
 ${PENTHOUSE}.begin_upper()
-sleep(10)  # open value: ours, nothing observed says what completes the interaction
+sleep_until_timeout(${PENTHOUSE}.interactable_used(), 180)  # stand-in, ours: an unreported use never stops the mission
+${PENTHOUSE}.disarm_interactable()
 pitbull_penthouse_interactable_objective.finish()
 pitbull_penthouse_terminal_objective.announce()
 ${PENTHOUSE}.begin_lower()
@@ -147,7 +148,7 @@ set_activity_complete()`,
       bundle: PENTHOUSE,
       id: 0x88fb49f0,
       header: `The penthouse: the bundle 0x88fb49f0 (slice set 136; no name found for it). Written: its 15 squads (the breadcrumb squads, the upper chokepoint squads, the middle anchor, the courtyard dummy and the lower anchor, front and window squads) and the two placements (pitbull_penthouse_interactable_placement and pitbull_penthouse_terminal_placement). The split into upper and lower is inferred from the names (ours). Not written: the dummy door, door interactable and control-panel objects, the spawn trigger and the five fallback volumes, the two objectives.`,
-      extraDecls: [`${W}_placement pitbull_penthouse_interactable_placement`, `${W}_interact pitbull_penthouse_terminal_placement`],
+      extraDecls: [`${W}_interact pitbull_penthouse_interactable_placement`, `${W}_interact pitbull_penthouse_terminal_placement`],
       body(e) {
         const sec = sections(e, {
           upper_squads: [
@@ -159,8 +160,14 @@ set_activity_complete()`,
         return `${sec}
 
 def begin_upper():
-    pitbull_penthouse_interactable_placement.place()
+    pitbull_penthouse_interactable_placement.arm()
     begin_upper_squads()
+
+def interactable_used():
+    return pitbull_penthouse_interactable_placement.used()
+
+def disarm_interactable():
+    pitbull_penthouse_interactable_placement.disarm()
 
 def begin_lower():
     begin_lower_squads()
