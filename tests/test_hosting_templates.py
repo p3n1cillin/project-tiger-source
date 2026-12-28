@@ -15,6 +15,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -291,6 +292,19 @@ class FakeRelease(unittest.TestCase):
         self.assertEqual(out['D1_AH_MISSION_STEPS'], '')
         self.assertEqual(out['D1_AH_SCRIPTS_ASSIST'], '')
         self.assertTrue(out['D1_AH_SCRIPTS_SIDECAR'].startswith(str(self.node)))
+
+    def test_the_releases_own_script_engine_goes_before_the_checkout(self):
+        own = self.cur / 'repo' / 'tools' / 'script-host' / 'third_party' / 'tiger'
+        for name, args in (('d1-activity-env', ['180']), ('d1-orbit-env', [])):
+            _, out = self.overlay(name, *args, str(self.rendered))
+            self.assertEqual(out['D1_TIGER_DIR'], str(self.tiger), name)
+        (own / 'packages' / 'bullshcript' / 'dist').mkdir(parents=True)
+        try:
+            for name, args in (('d1-activity-env', ['180']), ('d1-orbit-env', [])):
+                _, out = self.overlay(name, *args, str(self.rendered))
+                self.assertEqual(out['D1_TIGER_DIR'], str(own), name)
+        finally:
+            shutil.rmtree(own)
 
     def test_the_overlays_keep_the_profiles_script_settings(self):
         # Our servers kept two old values of their own, which no lab run used any more.

@@ -103,7 +103,7 @@ def main():
         'D1_AH_DISTINCT_HOST_IDS': '1',
         'D1_SCRIPTS_DIR_FOR': ';'.join(worlds),
         'D1_AH_SCRIPTS_ACTIVITIES': filtered,
-        'D1_TIGER_DIR': o.TIGER,
+        'D1_TIGER_DIR': o.tiger(repo),
         'D1_RESPONDER_LOG_TIME': '1',  # reply latencies: a late reply is a known cause of an empty Director
         'D1_BUNDLES_DIR': o.BUNDLES,
     })

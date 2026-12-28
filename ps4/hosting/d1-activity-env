@@ -96,7 +96,7 @@ def main():
         'D1_UNLOCK_FLAGS': ','.join(flags),
         'D1_SCRIPTS_DIR': scripts,
         'D1_SCRIPTS_DIR_FOR': f'{activity}={scripts}',
-        'D1_TIGER_DIR': o.TIGER,
+        'D1_TIGER_DIR': o.tiger(repo),
         'D1_BUNDLES_DIR': o.BUNDLES,
     })
     # A public instance's ambient run loads its own world (ambient_*), whatever activity the set plays.
