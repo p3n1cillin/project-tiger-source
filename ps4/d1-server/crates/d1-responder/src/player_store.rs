@@ -446,6 +446,58 @@ pub struct Identities {
     /// How many identities have been allocated (the n-th gets [`Identity::allocated`]`(n)`).
     pub allocated: u32,
     pub players: BTreeMap<String, Identity>,
+    /// Owner ([`d1_status::names`]) -> the player name their Guardians are filed under.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub owners: BTreeMap<String, String>,
+}
+
+impl Identities {
+    /// `player` is `owner`'s name now: what they had under another name moves to it, and what someone else has
+    /// under it waits under a name nobody can take (`~<account>`) until they sign in again. Whether anything changed.
+    fn claim(&mut self, player: &str, owner: &str) -> bool {
+        let old = self.owners.get(owner).cloned();
+        if old.as_deref() == Some(player) {
+            return false;
+        }
+        let mine = old.as_ref().and_then(|o| self.players.remove(o));
+        let holder = self.owners.iter().find(|(_, n)| *n == player).map(|(o, _)| o.clone());
+        if mine.is_some() || holder.is_some() {
+            if let Some(theirs) = self.players.remove(player) {
+                let parked = format!("~{:x}", theirs.account);
+                if let Some(h) = holder {
+                    self.owners.insert(h, parked.clone());
+                }
+                self.players.insert(parked, theirs);
+            }
+        }
+        if let Some(id) = mine {
+            tracing::warn!("⭐ player store: account {:#x} has another name now and keeps its Guardians", id.account);
+            self.players.insert(player.to_string(), id);
+        }
+        self.owners.insert(owner.to_string(), player.to_string());
+        true
+    }
+}
+
+/// File every name whose owner is known under that owner, before anyone signs in: a name freed since then does not
+/// hand its Guardians to whoever takes it next.
+pub fn claim_names(dir: &Path) -> anyhow::Result<()> {
+    let path = dir.join("identities.json");
+    if !path.exists() {
+        return Ok(());
+    }
+    let mut ids: Identities = serde_json::from_value(read_json_recovering(&path)?.0)?;
+    let mut changed = false;
+    for player in d1_status::names::all(dir) {
+        let Some(owner) = d1_status::names::owner(dir, &player) else { continue };
+        if ids.players.contains_key(&player) && !ids.owners.contains_key(&owner) {
+            changed |= ids.claim(&player, &owner);
+        }
+    }
+    if changed {
+        atomic_write(&path, &serde_json::to_vec_pretty(&ids)?)?;
+    }
+    Ok(())
 }
 
 /// `identities.json` in `dir`: the player's identity, allocated (and saved) on first sight. The
@@ -463,8 +515,12 @@ pub fn identity_for(dir: &Path, player: &str, first: Identity) -> anyhow::Result
     } else {
         Identities { schema: 1, ..Default::default() }
     };
-    if let Some(id) = ids.players.get(player) {
-        return Ok(*id);
+    let claimed = d1_status::names::owner(dir, player).is_some_and(|owner| ids.claim(player, &owner));
+    if let Some(id) = ids.players.get(player).copied() {
+        if claimed {
+            atomic_write(&path, &serde_json::to_vec_pretty(&ids)?)?;
+        }
+        return Ok(id);
     }
     let id = if ids.allocated == 0 { first } else { Identity::allocated(ids.allocated) };
     anyhow::ensure!(!ids.players.values().any(|o| o.account == id.account), "identity {:#x} is already taken", id.account);
@@ -11671,7 +11727,7 @@ mod tests {
         let b = Identity { account: a.account, profile: a.character, ..Identity::allocated(2) };
         let c = Identity::allocated(3);
         let players = BTreeMap::from([("z".into(), c), ("c".into(), c), ("b".into(), b), ("a".into(), a)]);
-        let ids = Identities { schema: 1, allocated: 4, players };
+        let ids = Identities { schema: 1, allocated: 4, players, ..Default::default() };
         std::fs::write(d.0.join("identities.json"), serde_json::to_vec(&ids).unwrap()).unwrap();
         assert_eq!(filed_player(&d.0, &c).as_deref(), Some("c"));
         assert_eq!(filed_identity(&d.0, a.account, a.character), Some(a));
