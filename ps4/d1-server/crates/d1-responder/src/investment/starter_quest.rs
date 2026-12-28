@@ -44,7 +44,7 @@ use std::sync::{Mutex, OnceLock};
 
 use serde_json::Value;
 
-use super::snapshot::Snapshot;
+use super::snapshot::{element as el, Snapshot};
 use super::store_io::{self, Committed};
 use super::{Refusal, Status};
 use crate::player_store::{create_if_new, profile_push_file, view, Identity, Store};
@@ -350,7 +350,11 @@ fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
 
 /// `(content index, instance)` of every item in the Quests slots.
 fn quest_slots(s: &Snapshot) -> impl Iterator<Item = (u16, u64)> + '_ {
-    let (first, count, _) = crate::vendor::bucket(0x25).unwrap_or_default();
+    bucket_slots(s, 0x25)
+}
+
+fn bucket_slots(s: &Snapshot, bucket: u8) -> impl Iterator<Item = (u16, u64)> + '_ {
+    let (first, count, _) = crate::vendor::bucket(bucket).unwrap_or_default();
     (first..first + count).filter_map(move |slot| {
         let (content, instance, ..) = s.profile_slot(slot);
         (instance != 0).then_some((content, instance))
@@ -768,6 +772,81 @@ pub fn on_equipped(instance: u64) {
     }
 }
 
+/// `adds` (instance, content, what each objective gains) counted on the held items, up to each objective's
+/// completion value. A quest step whose objectives are all full then ends, unless a vendor takes it in.
+fn counted(s: &mut Snapshot, adds: &[(u64, u16, Vec<(usize, u32)>)], template: &[u8]) -> Result<Option<String>, String> {
+    let mut notes = Vec::new();
+    for (instance, content, gains) in adds {
+        let Some(need) = crate::tables::tables().bounties.get(content).map(|b| &b.objectives) else { continue };
+        let Some(mut e) = s.elements.get(instance).cloned() else { continue };
+        let now = |e: &[u8], slot: usize| el::u32_at(e, el::OBJECTIVES + 4 * slot);
+        let mut changed = false;
+        for &(slot, n) in gains {
+            let (was, full) = (now(&e, slot), need[slot].1);
+            if was < full {
+                let is = was.saturating_add(n).min(full);
+                super::bounties::set_objective(*content, &mut e, slot, is)?;
+                notes.push(format!("{content} objective {slot}: {is} of {full}"));
+                changed = true;
+            }
+        }
+        if !changed {
+            continue;
+        }
+        let ends = need.iter().enumerate().all(|(slot, o)| now(&e, slot) >= o.1);
+        s.set_element(*instance, e);
+        let step = held_step(*content).filter(|(line, step)| ends && values_enabled() && visit_mask(*line, *step) == 0);
+        if let Some((line, step)) = step {
+            notes.push(swap(s, line, *instance, step, template)?);
+            settle(s, template, &mut notes);
+        }
+    }
+    super::bounties::live_order(&mut s.log);
+    Ok((!notes.is_empty()).then(|| notes.join("; ")))
+}
+
+/// The questline and position of a quest step's item.
+fn held_step(content: u16) -> Option<(u32, u32)> {
+    let def = crate::rewards::tables::tables().quests.get(&crate::content::item_hash(content)?)?;
+    Some((def.questline, u32::try_from(def.position).ok()?))
+}
+
+/// The current player did `event` (`super::counts`), in the activity `hash` or the one it is in: counted on
+/// what it holds and queued as [`on_completed`]'s swap is. Nothing held asks for it: nothing is read or written.
+pub fn on_counted(event: super::counts::Event, hash: u32) -> Option<String> {
+    if !super::counts::on() {
+        return None;
+    }
+    let table = &crate::tables::tables().activities;
+    let now = crate::players::activity_now().and_then(|i| table.get(&i));
+    let at: Vec<_> = table.values().find(|a| a.hash == hash).into_iter().chain(now).collect();
+    let run = || -> anyhow::Result<Option<String>> {
+        let adds = |profile: Vec<u8>| -> Vec<(u64, u16, Vec<(usize, u32)>)> {
+            let s = Snapshot { profile, ..Default::default() };
+            [0x1a, 0x25].into_iter().flat_map(|b| bucket_slots(&s, b))
+                .map(|(content, instance)| (instance, content, super::counts::counts(content, event, &at)))
+                .filter(|a| !a.2.is_empty()).collect()
+        };
+        let Some(profile) = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten() else { return Ok(None) };
+        if adds(profile).is_empty() {
+            return Ok(None);
+        }
+        let _turn = crate::vendor::between_ops();
+        let _one = LOCK.lock().map_err(|_| anyhow::anyhow!("lock poisoned"))?;
+        let held = crate::player_store::view(|s| s.chr().profile_object.clone()).flatten().map(adds).unwrap_or_default();
+        let before = store_io::load(&held.iter().map(|a| a.0).collect::<Vec<_>>(), held.len() + STARTS_MAX)?;
+        let mut after = before.clone();
+        let Some(note) = counted(&mut after, &held, &store_io::template()).map_err(anyhow::Error::msg)? else { return Ok(None) };
+        let c = store_io::commit(&before, &after, &note)?;
+        queue(crate::players::current(), c);
+        Ok(Some(note))
+    };
+    match run() {
+        Ok(note) => note.map(|n| format!("; {n}")),
+        Err(e) => Some(format!("; {event:?} NOT counted: {e:#}")),
+    }
+}
+
 /// The store's completion of `activity` (a `Complete`, `CompleteAside` or `Recomplete`), for the
 /// current player: the step it ends is swapped, and the profile the completion then edits already
 /// holds the swap. The push (deletion, new item, profile) is queued for the connection ahead of the
@@ -810,7 +889,7 @@ pub fn on_completed(activity: u16) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::investment::snapshot::{element as el, tests::snapshot, Place, Touch};
+    use crate::investment::snapshot::{tests::{snapshot, with_instance}, Place, Touch};
 
     const T: [u8; el::BYTES] = [0; el::BYTES];
 
@@ -819,6 +898,32 @@ mod tests {
         s.class_type = class;
         s.minted = (0..4).map(|i| 0xD100_0000_0000_0901 + i).collect();
         s
+    }
+
+    #[test]
+    fn a_counted_step_ends_when_its_last_objective_is_full_and_a_bounty_waits_for_its_turn_in() {
+        with_knobs(|| {
+            // Eternal Vigilance: 3 patrols on each of six destinations; Anti-Splicer: 10 in the Plaguelands.
+            for (content, objectives, need) in [(8599u16, 6, 3), (7709, 1, 10)] {
+                let mut s = as_class(0);
+                with_instance(&mut s, content, 0x501, T.to_vec());
+                let one = |slot, n| [(0x501, content, vec![(slot, n)])];
+                for slot in 0..objectives - 1 {
+                    counted(&mut s, &one(slot, 9), &T).unwrap().unwrap();
+                }
+                counted(&mut s, &one(objectives - 1, need - 1), &T).unwrap().unwrap();
+                assert_eq!(el::u32_at(&s.elements[&0x501], el::OBJECTIVES), if objectives > 1 { need } else { need - 1 }, "not above the need");
+                assert_eq!(s.content_of(0x501), Some(content), "one is missing");
+                let what = counted(&mut s, &one(objectives - 1, 1), &T).unwrap().unwrap();
+                if content == 8599 {
+                    assert!(what.contains("(8600) given"), "{what}");
+                    assert_eq!(s.content_of(0x501), None);
+                } else {
+                    assert_eq!(s.content_of(0x501), Some(content), "{what}");
+                    assert_eq!(counted(&mut s, &one(0, 1), &T).unwrap(), None, "full: nothing changes");
+                }
+            }
+        });
     }
 
     #[test]

@@ -8025,28 +8025,7 @@ fn ensure_profile_object(m: &Mutex<Store>) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// `D1_BOUNTY_COUNTS` (#1228): a finished Crucible match counted on the held bounties that ask for it.
-fn count_crucible(m: &Mutex<Store>, source: &str) -> String {
-    use crate::investment::bounties;
-    let mut out = String::new();
-    let mut reading = true;
-    if let Err(e) = ensure_profile_object(m) {
-        return format!("; bounties NOT counted: {e:#}");
-    }
-    for (content, slot) in bounties::crucible_counts(source) {
-        if m.lock().is_ok_and(|s| matches!(held_instance(&s, content), Ok(None))) {
-            continue;
-        }
-        let what = format!("bounty {content} objective {slot} +1");
-        match change_objective(m, content, &what, &mut reading, |object| bounties::count_objective(content, object, slot)) {
-            Ok(w) => out += &format!("; {w}"),
-            Err(e) => out += &format!("; {what} NOT counted: {e:#}"),
-        }
-    }
-    out
-}
-
-/// [`run_objective`]'s and [`count_crucible`]'s change of one held item; `edit` answers whether it changed anything.
+/// [`run_objective`]'s change of one held item; `edit` answers whether it changed anything.
 /// `reading`: whether the client takes its pushes. Once it did not in the whole wait, nothing more is waited for or
 /// written over the push it left: the count is saved and served at the next sign-on.
 /// shortcut: a push of this same item left from before is delivered then and sets the older count; replace it here if
@@ -8132,7 +8111,8 @@ fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32) 
 /// A `kill` from the activity host: `D1_KILL_XP` x `count` to the character and its equipped items
 /// (the subclass included when it has a grid), then the profile and the items pushed.
 fn run_kill(m: &Mutex<Store>, count: u32) -> anyhow::Result<String> {
-    pay_xp(m, kill_xp()?.saturating_mul(count), &format!("kill XP ({count} kill(s))"))
+    let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Kills(count), 0).unwrap_or_default();
+    Ok(pay_xp(m, kill_xp()?.saturating_mul(count), &format!("kill XP ({count} kill(s))"))? + &counted)
 }
 
 /// `total` XP to the character and its equipped items, then the profile and the items pushed.
@@ -8546,7 +8526,15 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
     };
     let counted = match &g.source {
         // A retargeted grant is another player's result.
-        Some(source) if g.outcome == remote::GrantOutcome::Completed && !summary.retargeted && crate::investment::bounties::counts_on() => count_crucible(m, source),
+        Some(source) if g.outcome == remote::GrantOutcome::Completed && !summary.retargeted => {
+            use crate::investment::counts::Event;
+            let event = match source.as_str() {
+                "script" => Some(Event::Finished),
+                "patrol" => Some(Event::Patrol),
+                s => s.starts_with("crucible:").then_some(Event::Match(s)),
+            };
+            event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default()
+        }
         _ => String::new(),
     };
     let paid = match summary.xp {

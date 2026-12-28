@@ -31,6 +31,7 @@
 //! the client checks each request itself before sending it, so a refusal should be rare.
 
 pub mod bounties;
+pub mod counts;
 pub mod infusion;
 pub mod item_lock;
 pub mod packages;
