@@ -397,7 +397,7 @@ def begin_tank():
     sc_tank.wake()
 
 script sc_tank():
-    # by its name the tank would get the trenches' orders; outside its own area the game counts it as 0 (seen in the lab)
+    # the content has orders of its own for the tank fight; by its name the tank would get the trenches'
     for sq in [hound_trenches_siva_tank_squad, hound_trenches_reinforce_left_squad, hound_trenches_reinforce_left_squad_2, hound_trenches_reinforce_right_squad, hound_trenches_reinforce_right_squad_2, hound_trenches_melee_left_squad, hound_trenches_melee_right_squad, hound_trenches_reinforce_captain_squad]:
         sq.set_objective(hound_bunker_sivatank_enemy_obj)
     place_squads([hound_trenches_siva_tank_squad, hound_trenches_sivatank_skiff_squad], [])

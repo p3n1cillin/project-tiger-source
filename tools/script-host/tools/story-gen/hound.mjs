@@ -211,7 +211,7 @@ def begin_tank():
     sc_tank.wake()
 
 script sc_tank():
-    # by its name the tank would get the trenches' orders; outside its own area the game counts it as 0 (seen in the lab)
+    # the content has orders of its own for the tank fight; by its name the tank would get the trenches'
     for sq in [${tank.filter((n) => !/skiff/.test(n)).join(", ")}]:
         sq.set_objective(hound_bunker_sivatank_enemy_obj)
     ${e.P(...first)}
