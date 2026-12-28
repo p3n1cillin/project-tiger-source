@@ -6,6 +6,7 @@
 // il_*: BullShcript takes any other member with no row of its own name for a mistake.
 //
 //   <il_*>.bind_scan("0x36F21793", name)   the bundle as text: a script's own numbers are too coarse for it
+//   <il_*>.bind_scan("0x14D44D70", list, n)      the n-th of a list
 //   <il_*>.start_scan()      it can be scanned, once
 //   <il_*>.stop_scan()       it cannot
 //   <il_*>.is_scanned()      somebody's Ghost has scanned it since start_scan()
@@ -37,7 +38,7 @@ export function installGhostScanVerbs(bs) {
   const keyOf = (self) => byWriter.get(self.writer).itemKey(self.row.bundle, self.row.typeIndex);
   const isScan = (self) => self.row !== undefined && self.row.typeId === self.types.GhostLink;
   bs.nativeRegistry.verb("bind_scan", (self, args) => {
-    const [bundle, name] = [Number(args[0]) >>> 0, String(args[1])];
+    const [bundle, name] = [Number(args[0]) >>> 0, args[2] === undefined ? String(args[1]) : `${args[1]}[${Number(args[2])}]`];
     const row = byWriter.get(self.writer).bundles?.find((b) => b.bundle >>> 0 === bundle)?.rows.find((r) => r.typeId === self.types.GhostLink && r.name === name);
     if (row) {
       self.row = { bundle, name, typeId: row.typeId, typeIndex: row.typeIndex };
