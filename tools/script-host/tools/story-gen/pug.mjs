@@ -230,7 +230,9 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-${st([["sq_boss_dropship_1", "sq_boss_dropship_2", "sq_boss_dropship_3", "sq_boss_dropship_4"], ["sq_boss_reinforce_1", "sq_boss_reinforce_1b"], ["sq_boss_reinforce_2", "sq_boss_reinforce_2b"], ["sq_boss_reinforce_3", "sq_boss_reinforce_3b"], ["sq_boss_reinforce_4", "sq_boss_reinforce_4b"], ["sq_worshippers_final", "sq_sepiks_final"]])}
+${st([["sq_boss_dropship_1", "sq_boss_dropship_2", "sq_boss_dropship_3", "sq_boss_dropship_4"], ["sq_boss_reinforce_1", "sq_boss_reinforce_1b"], ["sq_boss_reinforce_2", "sq_boss_reinforce_2b"], ["sq_boss_reinforce_3", "sq_boss_reinforce_3b"], ["sq_boss_reinforce_4", "sq_boss_reinforce_4b"]])}
+    ${e.P("sq_worshippers_final", "sq_sepiks_final")}
+    sleep_until(${e.D("sq_sepiks_final")})  # Sepiks alone ends it, whoever else still stands
     boss_done = true
 
 def boss_cleared():

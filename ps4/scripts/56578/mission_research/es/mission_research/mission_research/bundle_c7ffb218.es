@@ -67,11 +67,11 @@ squad sq_right_back_rooftop_1
 squad sq_right_back_rooftop_2
 squad sq_right_back_hallway
 squad sq_hawk_2
-squad sq_boss
 squad sq_boss_fodder1
 squad sq_boss_fodder2
 squad sq_boss_fodder3
 squad sq_boss_fodder4
+squad sq_boss
 mission_research_squadwait cw_0
 mission_research_squadwait cw_1
 mission_research_squadwait cw_2
@@ -114,11 +114,6 @@ mission_research_squadwait cw_38
 mission_research_squadwait cw_39
 mission_research_squadwait cw_40
 mission_research_squadwait cw_41
-mission_research_squadwait cw_42
-mission_research_squadwait cw_43
-mission_research_squadwait cw_44
-mission_research_squadwait cw_45
-mission_research_squadwait cw_46
 
 def arm_squad(sq):
     pass
@@ -207,18 +202,8 @@ def carry_mark(sq):
         cw_39.mark()
     if sq == sq_right_back_hallway:
         cw_40.mark()
-    if sq == sq_hawk_2:
-        cw_41.mark()
     if sq == sq_boss:
-        cw_42.mark()
-    if sq == sq_boss_fodder1:
-        cw_43.mark()
-    if sq == sq_boss_fodder2:
-        cw_44.mark()
-    if sq == sq_boss_fodder3:
-        cw_45.mark()
-    if sq == sq_boss_fodder4:
-        cw_46.mark()
+        cw_41.mark()
     pass
 
 def squad_gone(sq):
@@ -304,18 +289,8 @@ def squad_gone(sq):
         return cw_39.gone(sq_right_back_rooftop_2, "sq_right_back_rooftop_2", false, "")
     if sq == sq_right_back_hallway:
         return cw_40.gone(sq_right_back_hallway, "sq_right_back_hallway", false, "")
-    if sq == sq_hawk_2:
-        return cw_41.skip("sq_hawk_2")
     if sq == sq_boss:
-        return cw_42.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
-    if sq == sq_boss_fodder1:
-        return cw_43.gone(sq_boss_fodder1, "sq_boss_fodder1", true, "in the last fight of this world, before its end")
-    if sq == sq_boss_fodder2:
-        return cw_44.gone(sq_boss_fodder2, "sq_boss_fodder2", true, "in the last fight of this world, before its end")
-    if sq == sq_boss_fodder3:
-        return cw_45.gone(sq_boss_fodder3, "sq_boss_fodder3", true, "in the last fight of this world, before its end")
-    if sq == sq_boss_fodder4:
-        return cw_46.gone(sq_boss_fodder4, "sq_boss_fodder4", true, "in the last fight of this world, before its end")
+        return cw_41.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -357,18 +332,14 @@ script carry_clock():
         held = cw_38.observe(sq_right_back_rooftop_1, "sq_right_back_rooftop_1", false, "") or held
         held = cw_39.observe(sq_right_back_rooftop_2, "sq_right_back_rooftop_2", false, "") or held
         held = cw_40.observe(sq_right_back_hallway, "sq_right_back_hallway", false, "") or held
-        held = cw_42.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
-        held = cw_43.observe(sq_boss_fodder1, "sq_boss_fodder1", true, "in the last fight of this world, before its end") or held
-        held = cw_44.observe(sq_boss_fodder2, "sq_boss_fodder2", true, "in the last fight of this world, before its end") or held
-        held = cw_45.observe(sq_boss_fodder3, "sq_boss_fodder3", true, "in the last fight of this world, before its end") or held
-        held = cw_46.observe(sq_boss_fodder4, "sq_boss_fodder4", true, "in the last fight of this world, before its end") or held
+        held = cw_41.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_research: no squad report from the game yet in this world: waits hold")
-        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending():
-            if idle_after([sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back, sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder, sq_left_bomb_guards, sq_left_upper, sq_left_rooftop, sq_left_back_rooftop_1, sq_left_back_rooftop_2, sq_left_back_hallway, sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder, sq_right_bomb_guards, sq_right_upper, sq_right_rooftop, sq_right_back_rooftop_1, sq_right_back_rooftop_2, sq_right_back_hallway, sq_boss, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], []) > 0:
+        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending():
+            if idle_after([sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back, sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder, sq_left_bomb_guards, sq_left_upper, sq_left_rooftop, sq_left_back_rooftop_1, sq_left_back_rooftop_2, sq_left_back_hallway, sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder, sq_right_bomb_guards, sq_right_upper, sq_right_rooftop, sq_right_back_rooftop_1, sq_right_back_rooftop_2, sq_right_back_hallway, sq_boss], []) > 0:
                 cw_1.give_up("sq_wave1_frontleft", sq_wave1_frontleft, true)
                 cw_2.give_up("sq_wave1_frontright", sq_wave1_frontright, true)
                 cw_3.give_up("sq_wave1_back", sq_wave1_back, true)
@@ -402,10 +373,6 @@ script carry_clock():
                 cw_38.give_up("sq_right_back_rooftop_1", sq_right_back_rooftop_1, false)
                 cw_39.give_up("sq_right_back_rooftop_2", sq_right_back_rooftop_2, false)
                 cw_40.give_up("sq_right_back_hallway", sq_right_back_hallway, false)
-                cw_43.give_up("sq_boss_fodder1", sq_boss_fodder1, false)
-                cw_44.give_up("sq_boss_fodder2", sq_boss_fodder2, false)
-                cw_45.give_up("sq_boss_fodder3", sq_boss_fodder3, false)
-                cw_46.give_up("sq_boss_fodder4", sq_boss_fodder4, false)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -529,15 +496,7 @@ def squad_still(sq):
     if sq == sq_right_back_hallway:
         return cw_40.still_for()
     if sq == sq_boss:
-        return cw_42.still_for()
-    if sq == sq_boss_fodder1:
-        return cw_43.still_for()
-    if sq == sq_boss_fodder2:
-        return cw_44.still_for()
-    if sq == sq_boss_fodder3:
-        return cw_45.still_for()
-    if sq == sq_boss_fodder4:
-        return cw_46.still_for()
+        return cw_41.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -674,8 +633,9 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    place_squads([sq_hawk_2, sq_boss, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], [])
-    sleep_until(squads_dead([sq_hawk_2, sq_boss, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], []))
+    place_squads([sq_hawk_2, sq_boss_fodder1, sq_boss_fodder2, sq_boss_fodder3, sq_boss_fodder4], [])
+    place_squads([sq_boss], [])
+    sleep_until(squads_dead([sq_boss], []))
     boss_done = true
 
 def boss_cleared():

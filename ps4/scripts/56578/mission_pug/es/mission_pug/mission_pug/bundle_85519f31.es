@@ -73,7 +73,6 @@ mission_pug_squadwait cw_18
 mission_pug_squadwait cw_19
 mission_pug_squadwait cw_20
 mission_pug_squadwait cw_21
-mission_pug_squadwait cw_22
 
 # The wait on a squad (ours, see mission_pug_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -119,10 +118,8 @@ def carry_mark(sq):
         cw_19.mark()
     if sq == sq_boss_reinforce_4b:
         cw_20.mark()
-    if sq == sq_worshippers_final:
-        cw_21.mark()
     if sq == sq_sepiks_final:
-        cw_22.mark()
+        cw_21.mark()
     pass
 
 def squad_gone(sq):
@@ -168,10 +165,8 @@ def squad_gone(sq):
         return cw_19.gone(sq_boss_reinforce_4, "sq_boss_reinforce_4", true, "in the last fight of this world, before its end")
     if sq == sq_boss_reinforce_4b:
         return cw_20.gone(sq_boss_reinforce_4b, "sq_boss_reinforce_4b", true, "in the last fight of this world, before its end")
-    if sq == sq_worshippers_final:
-        return cw_21.gone(sq_worshippers_final, "sq_worshippers_final", true, "in the last fight of this world, before its end")
     if sq == sq_sepiks_final:
-        return cw_22.gone(sq_sepiks_final, "sq_sepiks_final", true, "in the last fight of this world, before its end")
+        return cw_21.gone(sq_sepiks_final, "sq_sepiks_final", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -192,15 +187,14 @@ script carry_clock():
         held = cw_18.observe(sq_boss_reinforce_3b, "sq_boss_reinforce_3b", false, "") or held
         held = cw_19.observe(sq_boss_reinforce_4, "sq_boss_reinforce_4", true, "in the last fight of this world, before its end") or held
         held = cw_20.observe(sq_boss_reinforce_4b, "sq_boss_reinforce_4b", true, "in the last fight of this world, before its end") or held
-        held = cw_21.observe(sq_worshippers_final, "sq_worshippers_final", true, "in the last fight of this world, before its end") or held
-        held = cw_22.observe(sq_sepiks_final, "sq_sepiks_final", true, "in the last fight of this world, before its end") or held
+        held = cw_21.observe(sq_sepiks_final, "sq_sepiks_final", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_pug: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending():
-            if idle_after([sq_worshippers_intro, sq_worshippers, sq_worshippers_reinforce, sq_sepiks, sq_boss_reinforce_1, sq_boss_reinforce_1b, sq_boss_reinforce_2, sq_boss_reinforce_2b, sq_boss_reinforce_3, sq_boss_reinforce_3b, sq_boss_reinforce_4, sq_boss_reinforce_4b, sq_worshippers_final, sq_sepiks_final], []) > 0:
+        if cw_0.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending():
+            if idle_after([sq_worshippers_intro, sq_worshippers, sq_worshippers_reinforce, sq_sepiks, sq_boss_reinforce_1, sq_boss_reinforce_1b, sq_boss_reinforce_2, sq_boss_reinforce_2b, sq_boss_reinforce_3, sq_boss_reinforce_3b, sq_boss_reinforce_4, sq_boss_reinforce_4b, sq_sepiks_final], []) > 0:
                 cw_0.give_up("sq_worshippers_intro", sq_worshippers_intro, true)
                 cw_6.give_up("sq_worshippers", sq_worshippers, false)
                 cw_7.give_up("sq_worshippers_reinforce", sq_worshippers_reinforce, true)
@@ -213,7 +207,6 @@ script carry_clock():
                 cw_18.give_up("sq_boss_reinforce_3b", sq_boss_reinforce_3b, true)
                 cw_19.give_up("sq_boss_reinforce_4", sq_boss_reinforce_4, false)
                 cw_20.give_up("sq_boss_reinforce_4b", sq_boss_reinforce_4b, true)
-                cw_21.give_up("sq_worshippers_final", sq_worshippers_final, false)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -274,10 +267,8 @@ def squad_still(sq):
         return cw_19.still_for()
     if sq == sq_boss_reinforce_4b:
         return cw_20.still_for()
-    if sq == sq_worshippers_final:
-        return cw_21.still_for()
     if sq == sq_sepiks_final:
-        return cw_22.still_for()
+        return cw_21.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -415,7 +406,7 @@ script sc_boss():
     place_squads([sq_boss_reinforce_4, sq_boss_reinforce_4b], [])
     sleep_until(squads_dead([sq_boss_reinforce_4, sq_boss_reinforce_4b], []))
     place_squads([sq_worshippers_final, sq_sepiks_final], [])
-    sleep_until(squads_dead([sq_worshippers_final, sq_sepiks_final], []))
+    sleep_until(squads_dead([sq_sepiks_final], []))  # Sepiks alone ends it, whoever else still stands
     boss_done = true
 
 def boss_cleared():

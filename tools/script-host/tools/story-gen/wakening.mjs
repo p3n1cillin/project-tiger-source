@@ -156,7 +156,7 @@ script sc_arena():
     sleep_until(sp_specops_oversoul.oversoul_dead())
     sleep(3)  # as with every other squad: a count of 0 must last, a client can report one while a body changes hands
     sleep_until(sp_specops_oversoul.oversoul_dead())
-    sleep_until(squads_dead([${ARENA_SQUADS.join(", ")}], []))
+    # the oversoul's death is the end, whoever else still stands (a player waited a minute with nothing left to shoot)
     bundle_995fbd7f.stop_music()
     arena_done = true
 

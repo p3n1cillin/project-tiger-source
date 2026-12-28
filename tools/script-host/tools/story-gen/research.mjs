@@ -130,7 +130,7 @@ set_activity_complete()`,
           ],
           bomb1: side("left", 1),
           bomb2: side("right", 2),
-          boss: [{ pw: ["sq_hawk_2", "sq_boss", /^sq_boss_fodder/] }],
+          boss: [{ p: ["sq_hawk_2", /^sq_boss_fodder/] }, { pw: ["sq_boss"] }], // the boss alone ends it: the ship flies off, the fodder may hide
         });
         return `def raise_turrets():
     o_turret_1.create()
