@@ -1032,6 +1032,7 @@ mod tests {
             grant_first(&mut s, &T, false).unwrap();
             let (old, _) = held(&s, class).unwrap();
             s.log.clear();
+            s.given.clear();
             // Another activity changes nothing.
             assert_eq!(advance(&mut s, 165, false, &T), Ok(None));
             assert!(s.log.is_empty());
