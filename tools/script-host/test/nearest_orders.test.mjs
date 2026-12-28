@@ -39,6 +39,9 @@ describe("the generator's rule", () => {
     assert.deepEqual(squadOrders(row, [obj(1, "obj", 40)], [[1, 1, 0]], areasOf), { lines: [[1, 0]], tie: false });
     assert.equal(squadOrders(row, [obj(1, "obj", 100)], [[1, 1, 0]], areasOf).no, "nearest area over 60 m");
     assert.equal(squadOrders(row, [obj(1, "obj_east", 40), obj(2, "obj_west", 50)], [[1, 1, 0]], areasOf).no, "nearest area over 25 m");
+    // the name's objective is far and another is near: the near one stays first
+    const far = [obj(1, "obj_grunts", 40), obj(2, "obj_west", 5)];
+    assert.deepEqual(squadOrders(row, far, [[1, 1, 0]], areasOf).lines, [[2, 0], [1, 0]]);
     assert.equal(squadOrders(row, two, [], areasOf).no, "no spawn position");
   });
 

@@ -126,7 +126,8 @@ export function squadOrders(row, objectives, spawn, areasOf, tooFar = TOO_FAR) {
   }
   const lines = ranked
     .filter((r) => r.best.score <= limit(r.o))
-    .sort((a, b) => Number(b.o === first) - Number(a.o === first) || a.o.typeIndex - b.o.typeIndex)
+    // one beyond the usual limit comes last: a group with a nearer fight keeps that one
+    .sort((a, b) => Number(a.best.score > tooFar) - Number(b.best.score > tooFar) || Number(b.o === first) - Number(a.o === first) || a.o.typeIndex - b.o.typeIndex)
     .map((r) => [r.o.typeIndex, r.best.index]);
   const ordered = ranked.some((r) => r.o === first && r.best.score <= limit(r.o));
   if (ordered) return { lines, tie };
