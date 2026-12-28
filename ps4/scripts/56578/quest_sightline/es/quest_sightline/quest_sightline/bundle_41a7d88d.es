@@ -98,6 +98,10 @@ def carry_mark(sq):
     pass
 
 def squad_gone(sq):
+    if sq == wave_2_spawn_owner_squad:
+        return true  # no members in the content: nothing to wait for
+    if sq == wave_3_spawn_owner_squad:
+        return true  # no members in the content: nothing to wait for
     if sq == wave_1_squads[0]:
         return cw_0.gone(wave_1_squads[0], "wave_1_squads[0]", false, "")
     if sq == wave_1_squads[1]:

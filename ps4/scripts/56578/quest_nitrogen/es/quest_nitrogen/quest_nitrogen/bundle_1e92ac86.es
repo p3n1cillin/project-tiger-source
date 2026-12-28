@@ -284,6 +284,16 @@ def carry_mark(sq):
     pass
 
 def squad_gone(sq):
+    if sq == reinforce_spawners01:
+        return true  # no members in the content: nothing to wait for
+    if sq == reinforce_spawners02:
+        return true  # no members in the content: nothing to wait for
+    if sq == reinforce_spawners03:
+        return true  # no members in the content: nothing to wait for
+    if sq == reinforce_spawners04:
+        return true  # no members in the content: nothing to wait for
+    if sq == reinforce_spawners05:
+        return true  # no members in the content: nothing to wait for
     if sq == sq_praetorians[0]:
         return cw_0.gone(sq_praetorians[0], "sq_praetorians[0]", false, "")
     if sq == sq_praetorians[1]:

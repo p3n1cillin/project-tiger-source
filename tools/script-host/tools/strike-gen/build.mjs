@@ -68,6 +68,9 @@ export function build(spec) {
     if (!EXEMPT_WORLDS.has(spec.world)) noteSlots(spec.world, e.bundle, slots);
     const kit = slots.length && !EXEMPT_WORLDS.has(spec.world) ? bundleKit(spec.world, slots, e.clockAfter, idle.size > 0) : null;
     if (kit) {
+      // A squad without members is a place others appear at: placed, never alive, so a wait on it would have no end.
+      const empty = waitedSquads(body, enc.rows.arrays).filter((n) => enc.rows.has(n) && !hasMembers(enc.rows.byName.get(n)));
+      kit.defs = kit.defs.replace("def squad_gone(sq):\n", (m) => m + empty.map((ref) => `    if sq == ${ref}:\n        return true  # no members in the content: nothing to wait for\n`).join(""));
       const marked = new Set(slots.map((x) => x.ref));
       body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
       // A squad that is only placed through one named member (`<squad>__<member>.place()`) is marked there.
