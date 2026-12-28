@@ -306,7 +306,11 @@ build/check/rate_pacer_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread -lm
 ifeq ($(CHECK_PLATFORM),windows)
 build/check/rate_pacer_test.exe: CHECK_SOURCES := src/detour.c src/win32.c
 endif
-build/check/button_picture_test: src/d1prompts.c src/d1.h src/settings.h
+build/check/button_picture_test: src/d1prompts.c src/d1padart.h src/pad_map.h src/d1.h src/settings.h
+# another controller's buttons; pad_icons_test <file>.ppm draws them all
+build/check/pad_icons_test$(CHECK_SUFFIX): src/d1prompts.c src/d1padart.h src/pad_map.h src/input.c src/d1.h src/settings.h src/ui.h ../mods/button-icons/mod.json
+build/check/pad_icons_test$(CHECK_SUFFIX): CHECK_EXTRA := -fwhole-program
+build/check/pad_icons_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread
 DRAW_CHECKS := $(addprefix build/check/,$(DRAW_TESTS))
 $(DRAW_CHECKS): src/draw.c src/render_int.h src/vk_int.h src/spirv.h src/gcn_tile.h src/d1.h
 # Same-translation-unit tests retain only the offline functions they exercise.
@@ -389,6 +393,7 @@ mods: $(MODRUN)
 run-mods: $(MODS_TEST) $(MODRUN)
 	rm -rf build/mods/tmp
 	./$(MODS_TEST) ../mods build/mods/tmp src/settings.c
+	./$(MODRUN) ../mods/button-icons ../mods/button-icons/events.txt > build/mods/button-icons-session.txt
 	./$(MODRUN) ../mods/chat ../mods/chat/events.txt > build/mods/chat-session.txt
 	./$(MODRUN) ../mods/ability-colours ../mods/ability-colours/events.txt > build/mods/ability-colours-session.txt
 	./$(MODRUN) ../mods/no-sprint-cooldown ../mods/no-sprint-cooldown/events.txt > build/mods/no-sprint-cooldown-session.txt

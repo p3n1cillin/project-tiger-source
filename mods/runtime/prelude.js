@@ -99,6 +99,7 @@
                 if (!Number.isInteger(rgb) || rgb < 0 || rgb > 0xffffff) throw new Error('abilityColour needs 0xRRGGBB, or nothing');
                 host.abilityColour(rgb);
             },
+            buttonIcons: controller => host.buttonIcons(controller === undefined || controller === null ? null : String(controller)),
         },
         player: {
             sprintCooldown(on) {

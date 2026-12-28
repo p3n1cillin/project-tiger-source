@@ -94,7 +94,11 @@ static int travel(void* u, int ask, int activity) {
     if (ask == D1MOD_TRAVEL_GO) return travelled;
     return activity == 7 ? -1 : activity != shut_activity;
 }
-static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel};
+static int button_icons(void* u, const char* controller) {
+    note("icons %s\n", controller ? controller : "the game's own");
+    return !controller || strcmp(controller, "Abacus");
+}
+static const D1ModHost host = {NULL, rect, text, text_width, clip, logged, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons};
 
 static void clear(void) {
     out_n = 0;
@@ -735,6 +739,62 @@ static void tower_travel(void) {
     travelled = 1;
 }
 
+/* whose buttons the prompts show: the last mod to choose wins, and the game's own are back whichever way that mod ends */
+static void buttons(void) {
+    const char* r = folder("buttons");
+    mod(r, "one", "mod.log('one ' + mod.hud.buttonIcons('Xbox 360')); mod.on('settings', () => mod.log('back ' + mod.hud.buttonIcons()));");
+    mod(r, "two", "mod.hud.buttonIcons('PS3'); mod.on('draw', () => { if (mod.settings.loud) throw new Error('broken'); });");
+    mod(r, "odd", "mod.log('odd ' + mod.hud.buttonIcons('Abacus'));");
+    CHECK(start(r, NULL, "test", "one") == 1);
+    SAW("icons Xbox 360\nlog one: one true\n");
+    clear();
+    CHECK(d1mod_set_on("two", 1));
+    SAW("icons PS3\n");
+    CHECK(d1mod_set_setting("one", "loud", "true")); /* no longer its to take back */
+    SAW("log one: back false\n");
+    NOT_SAW("the game's own");
+    CHECK(d1mod_set_on("one", 0));
+    NOT_SAW("the game's own");
+    CHECK(d1mod_set_setting("two", "loud", "true"));
+    frame(0.1); /* it stops working */
+    CHECK(count("icons the game's own\n") == 1 && !info("two").running);
+    clear();
+    CHECK(d1mod_set_on("odd", 1));
+    SAW("log odd: odd false\n");
+    CHECK(d1mod_set_on("odd", 0));
+    CHECK(count("icons ") == 1); /* it had chosen nothing */
+    CHECK(d1mod_set_on("one", 1));
+    clear();
+    d1mod_stop();
+    CHECK(count("icons the game's own\n") == 1 && count("icons ") == 1);
+    /* a game that has no such pictures */
+    D1ModHost without = host;
+    without.button_icons = NULL;
+    clear();
+    CHECK(d1mod_start(&without, r, NULL, state, "test") >= 1);
+    SAW("log one: one false\n");
+}
+
+/* the Button icons mod, as it comes with the release */
+static void the_button_icons(void) {
+    static const char* const servers[] = {"our", "test", "this-pc"};
+    for (int i = 0; i < 3; i++) CHECK(start(mods_dir, NULL, servers[i], "button-icons") == 1);
+    start(mods_dir, NULL, "this-pc", "");
+    CHECK(info("button-icons").name[0] && !info("button-icons").on); /* off until switched on */
+    frame(0.1);
+    NOT_SAW("icons ");
+    CHECK(d1mod_set_on("button-icons", 1)); /* in the middle of the game */
+    CHECK(count("icons Xbox One\n") == 1 && count("icons ") == 1);
+    CHECK(d1mod_set_setting("button-icons", "controller", "\"PS3\""));
+    CHECK(count("icons PS3\n") == 1);
+    CHECK(d1mod_set_setting("button-icons", "controller", "\"Xbox 360\""));
+    CHECK(count("icons Xbox 360\n") == 1);
+    CHECK(!d1mod_set_setting("button-icons", "controller", "\"Abacus\""));
+    CHECK(count("icons ") == 3);
+    CHECK(d1mod_set_on("button-icons", 0));
+    CHECK(count("icons the game's own\n") == 1 && count("icons ") == 4);
+}
+
 /* the example in the documents for mod authors runs, and does what it says */
 static void documented(void) {
     static char script[8192];
@@ -1225,6 +1285,8 @@ int main(int argc, char** argv) {
     no_sprint_cooldown();
     travels();
     tower_travel();
+    buttons();
+    the_button_icons();
     chat();
     reviewed();
     d1mod_stop();

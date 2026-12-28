@@ -103,6 +103,7 @@ static const char k_prelude_js[] =
     "                if (!Number.isInteger(rgb) || rgb < 0 || rgb > 0xffffff) throw new Error('abilityColour needs 0xRRGGBB, or nothing');\n"
     "                host.abilityColour(rgb);\n"
     "            },\n"
+    "            buttonIcons: controller => host.buttonIcons(controller === undefined || controller === null ? null : String(controller)),\n"
     "        },\n"
     "        player: {\n"
     "            sprintCooldown(on) {\n"

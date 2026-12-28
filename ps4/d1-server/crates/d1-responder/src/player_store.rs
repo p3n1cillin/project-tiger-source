@@ -6537,7 +6537,7 @@ fn store_gear_light(s: &Store) -> Option<u32> {
 }
 
 /// [`store_gear_light`] on a decoded profile; `element` gives an equipped SOID's decoded element.
-fn gear_light(profile: &[u8], element: impl Fn(u64) -> Option<Vec<u8>>) -> Option<u32> {
+pub(crate) fn gear_light(profile: &[u8], element: impl Fn(u64) -> Option<Vec<u8>>) -> Option<u32> {
     use crate::progression::layout::EQUIPPED;
     use crate::investment::snapshot::element as el;
     let curve = crate::content::stat_curves().first()?; // curve 0 = Light (stat key 0)

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // d1native: the keyboard's keys and the mouse's buttons in place of the controller's button icons in
-// the game's prompts ("Hold (E) to ..."), from the keys set in F10 > Controls.
+// the game's prompts ("Hold (E) to ..."), from the keys set in F10 > Controls. And, while a controller is used and the mod
+// Button icons (../mods/button-icons) asks for it, another controller's buttons in place of the DualShock 4's (d1padart.h).
 //
 // Build 56578's text (layout and icon codes from Project Tiger's findings, d1_kbm_prompts.cpp in its
 // shadPS4 fork; the code is our own): a string is a record {s64 offset of its parts, u32 count}, a part
@@ -24,6 +25,10 @@
 //    picture's character a glyph number of our own, and the bitmap lookup (eboot+0x8D7920) then returns
 //    our bitmap for it, drawn at the text's size. An icon that got this far by another way is replaced
 //    here too, in the colour it has.
+//
+// The game's icons: U+E000 to E003 cross, circle, square and triangle, E004 and E005 the touchpad, E006 R2, E007 L2, E008 L1, E009 R1,
+// E010 and E012 the right and the left stick, E011 R3, E013 L3, E014 to E017 the d-pad up, right, down and left, E018 and E019 options.
+// E020 and E021 are the discs drawn behind a face button and behind the touchpad: the disc has the button's colour, the icon on it is dark.
 #define _GNU_SOURCE
 #include <math.h>
 #include <pthread.h>
@@ -34,12 +39,17 @@
 #include <string.h>
 #include <time.h>
 
+#include "d1padart.h"
 #include "settings.h"
 #include "ui.h"
 
 typedef struct { s64 fmt, text; u32 hash; u16 bytes, chars, shift; u8 style, flags; u32 pad; } Part;
 typedef struct { s64 parts; u32 count, pad; } Rec;
 _Static_assert(sizeof(Part) == 0x20 && sizeof(Rec) == 0x10, "the game's layout");
+// A part's format, as eboot+0x8DA200 reads it into a run's: three pairs of a mode and a number, which no icon of the game's uses, and
+// a colour with its mode (0: none, 1: this one, 2: times the text's, 3: plus it). The colour is read as a vector: 16 byte aligned.
+typedef struct { u8 other[0x30]; s8 mode; u8 pad[15]; float colour[4]; } Fmt;
+_Static_assert(offsetof(Fmt, mode) == 0x30 && offsetof(Fmt, colour) == 0x40, "the game's layout");
 
 #define MAX_PARTS 64
 #define LABEL 24
@@ -80,9 +90,10 @@ int d1_prompts_orbit_visible(void) {
 }
 
 enum {
-    IC_CROSS, IC_CIRCLE, IC_SQUARE, IC_TRIANGLE,
+    IC_CROSS, IC_CIRCLE, IC_SQUARE, IC_TRIANGLE, IC_TOUCHPAD2, IC_TOUCHPAD,
     IC_R2 = 6, IC_L2, IC_L1, IC_R1,
-    IC_RSTICK = 0x10, IC_R3 = 0x11, IC_LSTICK = 0x12, IC_L3 = 0x13, IC_OPTIONS = 0x18,
+    IC_RSTICK = 0x10, IC_R3 = 0x11, IC_LSTICK = 0x12, IC_L3 = 0x13, IC_UP, IC_RIGHT, IC_DOWN, IC_LEFT, IC_OPTIONS = 0x18, IC_OPTIONS2,
+    IC_DISC = 0x20, IC_DISC_TOUCHPAD,
     // Flags encoded in d1_prompts_classify() return values for monochrome hold-button cutout overlays
     // (e.g. Mission Summary CONTINUE's pulsing white disc with a transparent Triangle cutout).
     // Fits within draw.c's u8 x->icon (value + 1).
@@ -107,6 +118,11 @@ static int keys_wanted(void) {
     if (d1_mouse_controller_layout_active && d1_mouse_controller_layout_active()) return 0;
     return g_debug || g_set.prompts == 1 || (g_set.prompts == 0 && !atomic_load_explicit(&g_pad_last, memory_order_relaxed));
 }
+
+// Whose buttons to show now: the keyboard's and mouse's, those of k_pad_sets[n - 1], or the game's own.
+enum { BY_KEYS = -1, BY_GAME = 0 };
+static atomic_int g_pad_set;
+static int shown_by(void) { return keys_wanted() ? BY_KEYS : g_debug ? BY_GAME : atomic_load_explicit(&g_pad_set, memory_order_relaxed); }
 
 // a key's name, short enough for a prompt; "" when unbound (or not plain ASCII)
 static void key_label(u16 sc, char* out, size_t n) {
@@ -234,11 +250,48 @@ static void icon_label(u32 ic, int lone, char* out, size_t n) {
     }
 }
 
+// Another controller's buttons. A label for one is PAD_LABEL, the set and the icon it stands for; PAD_SIGN is its sign alone.
+enum { PAD_LABEL = 1, PAD_SIGN = 2, PAD_LABEL_SET = '0', PAD_LABEL_ICON = 0x40 };
+static int is_pad(const char* l) { return l[0] == PAD_LABEL || l[0] == PAD_SIGN; }
+static const PadButton* pad_shows(int set, u32 ic) {
+    static const u32 ps[0x20] = {
+        [IC_CROSS] = B_CROSS, [IC_CIRCLE] = B_CIRCLE, [IC_SQUARE] = B_SQUARE, [IC_TRIANGLE] = B_TRIANGLE, [IC_TOUCHPAD2] = B_TOUCHPAD, [IC_TOUCHPAD] = B_TOUCHPAD,
+        [IC_R2] = B_R2, [IC_L2] = B_L2, [IC_L1] = B_L1, [IC_R1] = B_R1, [IC_RSTICK] = B_RSTICK, [IC_R3] = B_R3, [IC_LSTICK] = B_LSTICK, [IC_L3] = B_L3,
+        [IC_UP] = B_UP, [IC_RIGHT] = B_RIGHT, [IC_DOWN] = B_DOWN, [IC_LEFT] = B_LEFT, [IC_OPTIONS] = B_OPTIONS, [IC_OPTIONS2] = B_OPTIONS};
+    return ic < 0x20 ? d1_padart_find(set - 1, ps[ic]) : NULL;
+}
+static const PadButton* pad_of(const char* l) { return pad_shows(l[1] - PAD_LABEL_SET, (u32)(l[2] - PAD_LABEL_ICON)); }
+static void label_by(int by, u32 ic, int lone, char* out, size_t n) {
+    if (by == BY_KEYS) { icon_label(ic, lone, out, n); return; }
+    if (pad_shows(by, ic)) snprintf(out, n, "%c%c%c", PAD_LABEL, PAD_LABEL_SET + by, (int)(PAD_LABEL_ICON + ic));
+    else out[0] = 0;
+}
+static int on_disc(u32 ic) { return ic <= IC_TOUCHPAD; }  // the game's icon has a disc behind it, and is dark itself
+static const char* label_text(const char* l) { return is_pad(l) ? pad_of(l)->name : l; }
+
+// The format for a button with a colour of its own, to be used in place of the game's for its disc and its icon.
+static _Alignas(16) Fmt g_pad_fmt[PAD_SETS][0x20];
+static float channel(u32 rgb, int c) { return (float)(rgb >> (16 - 8 * c) & 0xFF) / 255.0f; }
+int d1_prompts_pad(const char* name) {
+    int set = 0;
+    for (int i = 0; name && i < PAD_SETS; i++)
+        if (!strcmp(name, k_pad_sets[i].name)) set = i + 1;
+    for (u32 ic = 0; set && ic < 0x20; ic++) {
+        const PadButton* b = pad_shows(set, ic);
+        Fmt* f = &g_pad_fmt[set - 1][ic];
+        for (int c = 0; b && c < 3; c++) f->colour[c] = channel(b->rgb, c);
+        f->colour[3] = 1;
+        f->mode = 1;
+    }
+    if (atomic_exchange(&g_pad_set, set) != set) d1_log("[prompts] the controller's buttons shown: %s", set ? k_pad_sets[set - 1].name : "the game's own");
+    return !name || set;
+}
+
 // ---- pictures ----
 #define PIC_CHAR 0xEC00   // the character that stands for picture 0
 #define PIC_GLYPH 0xF800  // and its glyph number (past any glyph of the game's fonts)
 #define MAX_PIC 256
-#define MAX_BMP 1024
+#define MAX_BMP 2048
 static char g_pic[MAX_PIC][LABEL];  // what each picture shows; 0 is nothing at all, for the discs behind buttons
 static atomic_int g_npic = 1;
 static pthread_mutex_t g_pic_m = PTHREAD_MUTEX_INITIALIZER;
@@ -249,7 +302,7 @@ static int is_mouse(const char* l) {
 }
 // the picture for a label, or -1 (no font to draw a key with, or too many)
 static int pic_of(const char* label) {
-    if (!is_mouse(label) && !g_font) return -1;
+    if (!is_mouse(label) && !is_pad(label + (label[0] == '+' || label[0] == '-')) && !g_font) return -1;
     int n = atomic_load(&g_npic);
     for (int i = 1; i < n; i++) if (!strcmp(g_pic[i], label)) return i;
     pthread_mutex_lock(&g_pic_m);
@@ -262,6 +315,11 @@ static int pic_of(const char* label) {
     }
     pthread_mutex_unlock(&g_pic_m);
     return i;
+}
+// The game's icon that a character of a text stands for: itself, or the one another controller's button is shown for.
+u16 d1_prompts_icon(u16 ch) {
+    int pic = ch - PIC_CHAR;
+    return pic > 0 && pic < atomic_load(&g_npic) && is_pad(g_pic[pic]) ? (u16)(0xE000 + g_pic[pic][2] - PAD_LABEL_ICON) : ch;
 }
 
 // FreeType's FT_BitmapGlyphRec, as the game's version has it
@@ -306,7 +364,7 @@ static float mouse_cover(const char* l, float px, float py, float W, float H, fl
 }
 
 // Draws picture `pic` for text of `size` pixels. In one colour, as all text here: a key is a solid
-// cap with its name cut out, the mouse an outline with the button to press filled.
+// cap with its name cut out, the mouse an outline with the button to press filled. A controller's button is as high as the game's icons.
 static BitmapGlyph* pic_draw(int pic, int size) {
     BitmapGlyph* g = calloc(1, sizeof *g);
     if (!g) return NULL;
@@ -316,9 +374,12 @@ static BitmapGlyph* pic_draw(int pic, int size) {
     if (!pic || size < 4) return g;
     const char* l = g_pic[pic];
     float S = (float)size, H = roundf(S * 0.94f), W, em = 0;
-    int mouse = is_mouse(l);
+    int mouse = is_mouse(l), other = is_pad(l);
     if (mouse) W = roundf(S * 0.68f);
-    else {
+    else if (other) {
+        H = S;
+        W = (float)d1_padart_width(pad_of(l), size, l[0] == PAD_SIGN);
+    } else {
         em = S * (strlen(l) > 1 ? 0.62f : 0.74f);
         W = roundf(d1_ui_label_width(l, em) + S * 0.44f);
         if (W < H) W = H;
@@ -326,7 +387,8 @@ static BitmapGlyph* pic_draw(int pic, int size) {
     int w = (int)W, h = (int)H;
     g->buffer = calloc((size_t)w * h, 1);
     if (!g->buffer) return g;
-    if (mouse) {
+    if (other) d1_padart_text(pad_of(l), w, h, l[0] == PAD_SIGN, g->buffer);
+    else if (mouse) {
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++) g->buffer[y * w + x] = (u8)(mouse_cover(l, x + 0.5f - W / 2, y + 0.5f - H / 2, W, H, NULL) * 255 + 0.5f);
     } else {
@@ -340,7 +402,7 @@ static BitmapGlyph* pic_draw(int pic, int size) {
         free(text);
     }
     g->rows = h; g->width = g->pitch = w;
-    int side = (int)(S * 0.07f + 0.5f);
+    int side = (int)(S * (other ? 0.06f : 0.07f) + 0.5f);
     g->left = side;
     g->top = (int)roundf(S * 0.36f + H / 2);  // centred on the capitals
     g->advance_x = (s64)(w + 2 * side) << 16;
@@ -375,18 +437,19 @@ static int face_named(void) {  // all four face buttons have a key: their discs 
     for (u32 i = IC_CROSS; i <= IC_TRIANGLE; i++) { char l[LABEL - 2]; icon_label(i, 0, l, sizeof l); if (!l[0]) return 0; }
     return 1;
 }
-static int is_disc(int ic) { return ic == 0x20 || ic == 0x21; }  // the coloured disc drawn behind a face button
+static int is_disc(int ic) { return ic == IC_DISC || ic == IC_DISC_TOUCHPAD; }  // the coloured disc drawn behind a button
 
 static void note_unmapped(int ic) {
     static u64 told;
     if (is_disc(ic) || told >> ic & 1) return;
     told |= 1ull << ic;
-    d1_log("[prompts] button icon U+%04X has no key to show: left as the controller's", 0xE000 + ic);
+    d1_log("[prompts] button icon U+%04X has nothing to show in its place: left as the game's", 0xE000 + ic);
 }
 
 // The record to show for rec: itself, or our copy with names for its icons.
 static u64 swap(u64 rec) {
-    if (!rec || !keys_wanted()) return rec;
+    int by = rec ? shown_by() : BY_GAME;
+    if (by == BY_GAME) return rec;
     const Rec* r = (const Rec*)rec;
     u32 n = r->count;
     if (!n || n > MAX_PARTS || !r->parts) return rec;
@@ -406,13 +469,13 @@ static u64 swap(u64 rec) {
             if (is_disc(ic) && !g_debug && i + 1 < n) {  // goes with its button's icon
                 int nx = icon_of(&p[i + 1]);
                 char nn[LABEL - 2] = "";
-                if (nx >= 0 && !is_disc(nx)) icon_label((u32)nx, 0, nn, sizeof nn);
+                if (nx >= 0 && !is_disc(nx)) label_by(by, (u32)nx, 0, nn, sizeof nn);
                 if (nn[0]) continue;
-            } else if (!g_debug && g_pics && g_font && (ic == IC_R3 || ic == IC_L3)) {
+            } else if (by == BY_KEYS && !g_debug && g_pics && g_font && (ic == IC_R3 || ic == IC_L3)) {
                 // Keep R3/L3 raw in string records so d1mouse.c's Button Layout scan sees them;
                 // on_char() -> loose_icon() substitutes the PC keycap at glyph lookup instead.
             } else {
-                icon_label((u32)ic, n == 1, name, sizeof name);
+                label_by(by, (u32)ic, n == 1, name, sizeof name);
                 if (!name[0]) note_unmapped(ic);
             }
         }
@@ -424,11 +487,15 @@ static u64 swap(u64 rec) {
             // icon wide: no brackets there
             int bare = n == 1 && (ic == IC_L1 || ic == IC_R1) && !g_debug, pic = g_pics && !g_debug ? pic_of(name) : -1, l;
             q->fmt = 0;  // the default look (the icon's own is for the symbol font's size and colour)
+            if (by > 0) {  // another controller's button: in its own colour, or in the icon's
+                if (pad_shows(by, (u32)ic)->rgb) q->fmt = (s64)&g_pad_fmt[by - 1][ic];
+                else if (p[i].fmt && !on_disc((u32)ic)) q->fmt = (s64)&p[i] + p[i].fmt;
+            }
             if (pic > 0) {
                 u32 c = PIC_CHAR + (u32)pic;
                 l = snprintf(b.label[out], LABEL, "%c%c%c", 0xE0 | c >> 12, 0x80 | (c >> 6 & 0x3F), 0x80 | (c & 0x3F));
                 q->chars = 1;
-            } else q->chars = (u16)(l = snprintf(b.label[out], LABEL, bare ? "%s" : "[%s]", name));
+            } else q->chars = (u16)(l = snprintf(b.label[out], LABEL, bare ? "%s" : "[%s]", label_text(name)));
             q->bytes = (u16)l;
             q->shift = 0;
             q->flags |= 4;
@@ -474,15 +541,27 @@ static void on_r12(u64* r, float* x) { (void)x; r[4] = swap(r[4]); }
 // ---- glyphs ----
 // The picture for an icon that isn't from a swapped string; 0 is the blank one, -1 leaves the icon.
 static int loose_icon(u32 ch, const char* where) {
-    if (ch < 0xE000 || ch >= 0xE040 || g_debug || !keys_wanted()) return -1;
-    int ic = (int)(ch - 0xE000);
-    if (is_disc(ic)) return face_named() ? 0 : -1;
+    if (ch < 0xE000 || ch >= 0xE040 || g_debug) return -1;
+    int ic = (int)(ch - 0xE000), by = shown_by();
+    if (by == BY_GAME) return -1;
+    if (is_disc(ic)) return by > 0 || face_named() ? 0 : -1;
     char name[LABEL - 2];
-    icon_label((u32)ic, 0, name, sizeof name);
+    label_by(by, (u32)ic, 0, name, sizeof name);
     if (!name[0]) { note_unmapped(ic); return -1; }
     static atomic_ullong told;
-    if (!(atomic_fetch_or(&told, 1ull << ic) >> ic & 1)) d1_log("[prompts] button icon U+%04X in %s: shown as %s", ch, where, name);
+    if (!(atomic_fetch_or(&told, 1ull << ic) >> ic & 1)) d1_log("[prompts] button icon U+%04X in %s: shown as %s", ch, where, label_text(name));
     return pic_of(name);
+}
+// The same at the last moment, when its colour can't be changed any more, and that is dark for the disc behind it. For another
+// controller's button the game's disc stays, with another sign on it.
+static int late_icon(u32 ch) {
+    int pic = loose_icon(ch, "text built by the game's code");
+    if (pic < 0 || shown_by() <= 0 || !(pic == 0 || on_disc(ch - 0xE000))) return pic;
+    if (!pic) return -1;
+    char sign[LABEL];
+    snprintf(sign, sizeof sign, "%s", g_pic[pic]);
+    if (is_pad(sign)) sign[0] = PAD_SIGN;
+    return pic_of(sign);
 }
 
 static atomic_ullong g_drawn[4];  // symbols U+E000 to U+E0FF drawn as text so far
@@ -502,7 +581,7 @@ static void on_char(u64* r, float* x) {
     (void)x;
     u32 ch = (u32)r[13] & 0xFFFF;
     if (ch >= 0xE000 && ch < 0xE100) atomic_fetch_or(&g_drawn[(ch & 0xFF) / 64], 1ull << (ch & 63));
-    int pic = ch >= PIC_CHAR && ch < PIC_CHAR + MAX_PIC ? (int)(ch - PIC_CHAR) : loose_icon(ch, "text built by the game's code");
+    int pic = ch >= PIC_CHAR && ch < PIC_CHAR + MAX_PIC ? (int)(ch - PIC_CHAR) : late_icon(ch);
     t_char = pic + 1;
     if (pic >= 0) r[13] = 'M';  // any letter: gives the text's own font, for the line's height
 }
@@ -541,19 +620,24 @@ static void fix_runs(u64 head) {
         u16* t = *(u16**)(run + 0x38);
         u32 n = *(u32*)(run + 0x40);
         if (!t || n > 1024) continue;
+        int only = 1;  // nothing in it but icons
+        for (u32 i = 0; i < n && t[i]; i++) only &= t[i] >= 0xE000 && t[i] < 0xE040;
         for (u32 i = 0; i < n && t[i]; i++) {
             // World/Ghost text prompts built in code (0xA66A52 / 0x9B6D58) also expose Square
             // (Interact) and Triangle (Go to Orbit) visibility even when not drawn as textures.
-            if (t[i] == 0xE002u)
+            u16 icon = d1_prompts_icon(t[i]);
+            if (icon == 0xE002u)
                 atomic_store_explicit(&g_square_prompt_ms, prompts_ms(), memory_order_relaxed);
-            else if (t[i] == 0xE003u)
+            else if (icon == 0xE003u)
                 atomic_store_explicit(&g_orbit_prompt_ms, prompts_ms(), memory_order_relaxed);
             int pic = loose_icon(t[i], "a prompt in the world");
             if (pic < 0) continue;
             t[i] = (u16)(PIC_CHAR + pic);
             if (!pic) continue;
+            u32 rgb = is_pad(g_pic[pic]) ? pad_of(g_pic[pic])->rgb : 0;
+            if (is_pad(g_pic[pic]) && (!only || (!rgb && !on_disc(icon - 0xE000u)))) continue;  // the colour it has is right
             *(u32*)(run + 0x18) = 1;
-            for (int k = 0; k < 4; k++) ((float*)(run + 0x1C))[k] = 1.0f;
+            for (int k = 0; k < 4; k++) ((float*)(run + 0x1C))[k] = rgb && k < 3 ? channel(rgb, k) : 1.0f;
         }
     }
 }
@@ -701,7 +785,8 @@ static int classify_cutout(const u8* p, int n, int* out_in, int* out_luma) {
 }
 
 int d1_prompts_classify(const u8* p, int n) {
-    if (n < 30 || n > 128) return -1;
+    // the game's are 42 wide. Two of its icons, 96 wide, look alike: a blue knife across a lightning, and a red ring
+    if (n < 30 || n > 64) return -1;
     u8 mask[128 * 128];
     memset(mask, 0, (size_t)n * (size_t)n);
     int x0 = n, y0 = n, x1 = -1, y1 = -1, in = 0, sum[3] = {0};
@@ -776,9 +861,10 @@ int d1_prompts_button(int button) {
         atomic_store_explicit(&g_square_prompt_ms, prompts_ms(), memory_order_relaxed);
     else if (base == IC_TRIANGLE)
         atomic_store_explicit(&g_orbit_prompt_ms, prompts_ms(), memory_order_relaxed);
-    if (!g_on || g_debug || !keys_wanted()) return -1;
+    int by = shown_by();
+    if (!g_on || g_debug || by == BY_GAME) return -1;
     char name[LABEL - 2];
-    icon_label((u32)base, 0, name, sizeof name);
+    label_by(by, (u32)base, 0, name, sizeof name);
     if (!name[0]) { note_unmapped(base); return -1; }
     if (cutout) {
         char key[LABEL];
@@ -787,7 +873,7 @@ int d1_prompts_button(int button) {
     }
     return pic_of(name);
 }
-// Draws it, n*n RGBA: a light key with a dark name, a mouse, or a matching cutout pulse/dark
+// Draws it, n*n RGBA: another controller's button, a light key with a dark name, a mouse, or a matching cutout pulse/dark
 // overlay ('+' / '-' prefix) so hold-button blink animations pulse the PC keycap rather than
 // flashing a PS4 face-button silhouette over it.
 void d1_prompts_button_draw(int pic, u8* out, int n) {
@@ -795,6 +881,7 @@ void d1_prompts_button_draw(int pic, u8* out, int n) {
     int cutout = 0;
     if (l[0] == '+') { cutout = 1; l++; }
     else if (l[0] == '-') { cutout = 2; l++; }
+    if (is_pad(l)) { d1_padart_button(pad_of(l), n, cutout == 1 ? PA_PRESSED : cutout ? PA_OFF : PA_READY, out); return; }
     float N = (float)n, W, H, em = 0;
     int mouse = is_mouse(l);
     u8* text = calloc((size_t)n * n, 1);

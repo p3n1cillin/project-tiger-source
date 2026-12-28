@@ -46,7 +46,8 @@ static void h_sprint(void* u, int cooldown) { d1_sprint_cooldown(cooldown); }
 static int h_travel(void* u, int ask, int activity) {
     return ask == D1MOD_TRAVEL_HERE ? d1_travel_here() : ask == D1MOD_TRAVEL_MAY ? d1_travel_may(activity) : d1_travel_go(activity);
 }
-static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel};
+static int h_buttons(void* u, const char* controller) { return d1_prompts_pad(controller); }
+static const D1ModHost k_host = {NULL, h_rect, h_text, h_width, h_clip, h_log, h_send, h_capture, h_join, h_abilities, h_sprint, h_travel, h_buttons};
 
 static int is_folder(const char* path) {
     int kind = d1os_kind(path);

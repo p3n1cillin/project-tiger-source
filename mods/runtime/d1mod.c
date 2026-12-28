@@ -71,6 +71,7 @@ static struct {
     float w, h, scale;
     char where[16], activity[128], player[64], element[8];
     int in_menu, net_up;
+    Mod* icons; /* who chose the button icons */
     Mod* capture;
     Mod* abilities; /* whose colour the ability boxes have */
     int drawing;
@@ -399,6 +400,22 @@ static JSValue h_capture(JSContext* c, JSValueConst self, int argc, JSValueConst
     return JS_NewBool(c, G.capture == m);
 }
 
+static int button_icons(Mod* m, const char* controller) {
+    int known = G.host.button_icons && G.host.button_icons(G.host.user, controller) == 1;
+    G.icons = known && controller ? m : NULL;
+    return known;
+}
+
+/* the last mod to choose wins; only that one can take its choice back */
+static JSValue h_button_icons(JSContext* c, JSValueConst self, int argc, JSValueConst* argv) {
+    Mod* m = mod_of(c);
+    const char* controller = NULL;
+    if (!JS_IsNull(argv[0]) && !(controller = JS_ToCString(c, argv[0]))) return JS_EXCEPTION;
+    int known = !G.interrupted && (controller || G.icons == m) && button_icons(m, controller);
+    JS_FreeCString(c, controller);
+    return JS_NewBool(c, known);
+}
+
 static void ability_colour(Mod* m, int rgb) {
     G.abilities = m;
     if (G.host.ability_colour) G.host.ability_colour(G.host.user, rgb);
@@ -529,6 +546,7 @@ static void rejection(JSContext* c, JSValueConst promise, JSValueConst reason, b
 static void unload(Mod* m) {
     if (!m->rt) return;
     release(m);
+    if (G.icons == m) button_icons(NULL, NULL);
     if (G.abilities == m) ability_colour(NULL, -1);
     set_sprint_cooldown(m, 1);
     if (m->ctx) {
@@ -697,6 +715,7 @@ static void load(Mod* m) {
     function(c, host, "size", h_size, 0);
     function(c, host, "keyName", h_key_name, 1);
     function(c, host, "capture", h_capture, 1);
+    function(c, host, "buttonIcons", h_button_icons, 1);
     function(c, host, "send", h_send, 1);
     function(c, host, "join", h_join, 2);
     function(c, host, "log", h_log, 1);

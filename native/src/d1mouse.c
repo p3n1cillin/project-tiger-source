@@ -666,8 +666,12 @@ static float cui_widget_prop(u64 w, int idx) {
     return isfinite(v) ? v : 0.0f;
 }
 
+// another controller's buttons (d1prompts.c) count as the icons they stand for
+__attribute__((weak)) u16 d1_prompts_icon(u16 ch);
+static u16 icon_on_screen(u16 ch) { return d1_prompts_icon ? d1_prompts_icon(ch) : ch; }
+
 static u32 glyph_cp_to_ps_button(u16 cp) {
-    switch (cp) {
+    switch (icon_on_screen(cp)) {
     case 0xE000: case 0xE024: return 0x4000u; // Cross (Confirm)
     case 0xE001: return 0x2000u;              // Circle (Cancel)
     case 0xE002: return 0x8000u;              // Square
@@ -1058,7 +1062,8 @@ int d1_mouse_modal_hover_rect(float* x0, float* y0, float* x1, float* y1, float*
 // Language-independent detection of Settings -> Button Layout controller diagram:
 // only the controller diagram displays R3 (0xE011), L3 (0xE013), and all four D-pad arrows
 // (0xE014..0xE017) together on the same screen, regardless of game language (and none of these
-// six codepoints are rewritten in string records by d1prompts.c when glyph pictures are active).
+// six codepoints are rewritten in string records by d1prompts.c when glyph pictures are active; the
+// buttons of another controller are told by icon_on_screen()).
 static const u32 k_ctrl_layout_icon_mask = (1u << 0x11) | (1u << 0x13) | (0xFu << 0x14);
 
 typedef struct {
@@ -1085,8 +1090,9 @@ static void cui_scan_ctrl_layout(u64 w, int depth, CtrlLayoutScan* sc) {
                 u32 ln = 0;
                 if (run_read_u16(run, &s, &ln)) {
                     for (u32 i = 0; i < ln; i++) {
-                        if (s[i] >= 0xE000u && s[i] <= 0xE01Fu)
-                            sc->icon_mask |= 1u << (s[i] - 0xE000u);
+                        u16 icon = icon_on_screen(s[i]);
+                        if (icon >= 0xE000u && icon <= 0xE01Fu)
+                            sc->icon_mask |= 1u << (icon - 0xE000u);
                     }
                 }
                 if (!d1_mem_valid(run, 8)) break;

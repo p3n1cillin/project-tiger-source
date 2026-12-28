@@ -42,6 +42,9 @@ typedef struct {
     void (*sprint_cooldown)(void*, int on);
     /* from a social space straight to a destination (an activity's index): what is asked is one of D1MOD_TRAVEL_* */
     int (*travel)(void*, int ask, int activity);
+    /* the controller whose buttons the game's prompts show in place of the DualShock 4's, by its name ("Xbox 360"),
+     * or NULL for the game's own, which the runtime also asks for once the mod that chose one is off. 0: no such */
+    int (*button_icons)(void*, const char* controller);
 } D1ModHost;
 
 /* HERE: 1 while a destination can be taken. MAY: 1 when the game would let the player in, 0 when not, -1 when that

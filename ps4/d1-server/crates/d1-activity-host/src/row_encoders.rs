@@ -2837,8 +2837,9 @@ fn command_atom(a: &Value, map: &dyn Fn(&Value) -> Option<MappedRef>) -> Result<
             }
         }
         // Order 9's payload is `0x808008D3` (d1-rsat's atom table of build 56578): the ability's name, its argument, a u32,
-        // the point set it is aimed at, an i8 slot (-1 any) and an i8 marker of the point set (-1 without one). The script
-        // runner sends one by name only with D1_AH_SCRIPTS_ABILITIES.
+        // the point set it is aimed at, an i8 for whom it is aimed at (client 0x14FE90: -1 nobody, 0 the actor's first
+        // target) and an i8 marker of the point set (-1 without one). The script runner sends one by name only with
+        // D1_AH_SCRIPTS_ABILITIES.
         (Some("ability"), _) => {
             put_u32(&mut b, 0, ATOM_ABILITY);
             put_u32(&mut b, 0x10, a.get("name").and_then(Value::as_u64).ok_or("ability with no name")? as u32);

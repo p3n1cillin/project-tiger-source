@@ -21,27 +21,10 @@
 #include "d1.h"
 #include "d1mods.h"
 #include "d1rules.h"
+#include "pad_map.h"
 #include "pad_select.h"
 #include "settings.h"
 #include "ui.h"
-
-// PS4 pad button bits
-#define B_L3 0x2
-#define B_R3 0x4
-#define B_OPTIONS 0x8
-#define B_UP 0x10
-#define B_RIGHT 0x20
-#define B_DOWN 0x40
-#define B_LEFT 0x80
-#define B_L2 0x100
-#define B_R2 0x200
-#define B_L1 0x400
-#define B_R1 0x800
-#define B_TRIANGLE 0x1000
-#define B_CIRCLE 0x2000
-#define B_CROSS 0x4000
-#define B_SQUARE 0x8000
-#define B_TOUCHPAD 0x100000
 
 static pthread_mutex_t in_lock = PTHREAD_MUTEX_INITIALIZER;
 static PadState cur = {0, 0x80, 0x80, 0x80, 0x80, 0, 0};
@@ -237,14 +220,9 @@ static void poll_pad(PadState* s) {
         if (ids) pSDL_free(ids);
         if (!pad) return;
     }
-    static const struct { int sdl; u32 ps; } map[] = {
-        {0, B_CROSS}, {1, B_CIRCLE}, {2, B_SQUARE}, {3, B_TRIANGLE}, {4, B_TOUCHPAD}, {6, B_OPTIONS},
-        {7, B_L3}, {8, B_R3}, {9, B_L1}, {10, B_R1}, {11, B_UP}, {12, B_DOWN}, {13, B_LEFT},
-        {14, B_RIGHT}, {20, B_TOUCHPAD},
-    };
     u32 pad_btn = 0;
-    for (unsigned i = 0; i < sizeof map / sizeof *map; i++)
-        if (pSDL_GetGamepadButton(pad, map[i].sdl)) pad_btn |= map[i].ps;
+    for (int i = 0; i < PAD_MAPPED; i++)
+        if (k_pad_map[i].control < PAD_AXIS && pSDL_GetGamepadButton(pad, k_pad_map[i].control)) pad_btn |= k_pad_map[i].ps;
     s->buttons |= pad_btn;
     // Switch active device on rising edges (new press, stick crossing main's 16000 threshold or
     // moving deliberately past it, or trigger crossing 100/255), OR when the controller is actively
@@ -273,9 +251,9 @@ static void poll_pad(PadState* s) {
     u8 v = axis8(raw_); \
     if (abs((int)v - 128) > abs((int)s->f - 128)) s->f = v; \
 }
-    STICK(lx, 0) STICK(ly, 1) STICK(rx, 2) STICK(ry, 3)
+    STICK(lx, PAD_LX - PAD_AXIS) STICK(ly, PAD_LY - PAD_AXIS) STICK(rx, PAD_RX - PAD_AXIS) STICK(ry, PAD_RY - PAD_AXIS)
 #undef STICK
-    u8 l2 = trig8(pSDL_GetGamepadAxis(pad, 4)), r2 = trig8(pSDL_GetGamepadAxis(pad, 5));
+    u8 l2 = trig8(pSDL_GetGamepadAxis(pad, PAD_L2 - PAD_AXIS)), r2 = trig8(pSDL_GetGamepadAxis(pad, PAD_R2 - PAD_AXIS));
     if (l2 > 100) { pad_held = 1; if (!g_pad_prev_trig[0]) pad_edge = 1; g_pad_prev_trig[0] = 1; }
     else if (l2 < 60) g_pad_prev_trig[0] = 0;
     if (r2 > 100) { pad_held = 1; if (!g_pad_prev_trig[1]) pad_edge = 1; g_pad_prev_trig[1] = 1; }

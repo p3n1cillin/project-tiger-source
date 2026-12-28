@@ -80,6 +80,10 @@ static void set_travel(char* s) {
         else if (*p != '!' && n_in < 32) let_in[n_in++] = atoi(p);
     }
 }
+static int button_icons(void* u, const char* controller) {
+    printf("button icons: %s\n", controller ? controller : "the game's own");
+    return 1;
+}
 
 static int code_of(const char* name) {
     /* the few names a recorded script needs; numbers are SDL scancodes */
@@ -124,7 +128,7 @@ int main(int argc, char** argv) {
         return 2;
     }
 
-    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel};
+    D1ModHost host = {NULL, rect, text, text_width, clip, line, send_json, capture, join, ability_colour, sprint_cooldown, travel, button_icons};
     D1ModGame game = {"orbit", "", "You", 0, ""};
     char where[16] = "orbit", element[8] = "";
     float w = 1920, h = 1080;

@@ -655,6 +655,9 @@ static void test_cui_focus_and_modals(void) {
     *(u64*)(s_modal + CUI_WIDGET_CHILDS) = 0;
 }
 
+// another controller's buttons have characters of their own (tools/pad_icons_test.c)
+u16 d1_prompts_icon(u16 ch) { return ch >= 0xEC00 && ch < 0xEC20 ? (u16)(ch - 0xC00) : ch; }
+
 static void test_kbm_gameplay_and_layout_immunity(void) {
     u64 base = EB + VA_PLAYER0_INPUT;
     memset((void*)base, 0, 0x300);
@@ -770,6 +773,11 @@ static void test_kbm_gameplay_and_layout_immunity(void) {
     cui_list_push_top(mgr + CUI_WIN1_LIST_OFF, s_bl);
     u64 r_cui[16] = {0};
     r_cui[1] = mgr;
+    on_cui_update(r_cui, xmm);
+    assert(d1_mouse_controller_layout_active() == 1);
+    // the same screen with the buttons of another controller on it (d1prompts.c's characters)
+    assert(glyph_cp_to_ps_button(0xEC02) == 0x8000u);
+    for (int i = 0; i < 6; i++) txt_bl[i] += 0xC00;
     on_cui_update(r_cui, xmm);
     assert(d1_mouse_controller_layout_active() == 1);
 

@@ -362,6 +362,13 @@ servers. Which these are the launchers say in `D1_LAUNCHER_SERVERS` (`this-pc` a
 server, anything else or nothing: Our servers); `D1_MODS_SERVER` (`our`, `test` or `this-pc`) goes before it. Only a build made
 with `-DD1MOD_DEV` (the tests) also takes `D1_MODS_DIR` and `D1_MODS_STATE`.
 
+The Button icons mod chooses the controller whose buttons stand in the game's prompts in place of the DualShock 4's: Xbox 360, Xbox One or
+PS3. `src/d1prompts.c` puts them where it puts the keys, in texts, in prompts in the world and in place of the button textures, and only while
+a controller was used last (or F10 > Controls says "Controller"). The pictures are lines and letters in `src/d1padart.h`, drawn anew for every size.
+Which one stands for which button of the game comes from `src/pad_map.h`, the table `src/input.c` reads the controller by, so a picture always shows
+the button to press. Another controller is another table in `d1padart.h` and its name in the mod's `mod.json`; `pad_icons_test sheet.ppm` draws them all.
+A `[prompts]` line in the log says whose buttons are shown. Nobody has seen it in the game yet.
+
 Two things of the game itself reach a mod through `src/d1abilities.c`: your own element (from the subclass you wear, read
 only) and the colour of your own grenade and melee boxes, which is the game's again when the mod is off. Nothing on
 disk or in the game's code changes. The log has a `[mods]` line when the element changes.
@@ -519,7 +526,8 @@ Not yet tested in the game, or between two PCs.
 - `src/hle_system.c`: libc-internal, user/system service, pad, AppContent, DiscMap, rwlocks
 - `src/hle_av.c`: audio out (SDL3) and Ajm contexts
 - `src/hle_gpu.c`: PM4 command processor, GNM driver calls, video out and flips
-- `src/input.c`: SDL3 window, keyboard/mouse/gamepad to PS4 pad
+- `src/input.c`, `src/pad_map.h`: SDL3 window, keyboard/mouse/gamepad to PS4 pad
+- `src/d1prompts.c`, `src/d1padart.h`: keys, mouse buttons and other controllers' buttons in the game's prompts; the pictures of the latter
 - `src/gpu_capture.c`: frame capture (F12 with `D1_CAPTURE_KEY=1`)
 - `src/gcn.c`: GCN decoder and disassembler
 - `src/gcn_translate.c`, `src/spirv.c`: GCN to SPIR-V shader translator

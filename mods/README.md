@@ -10,7 +10,7 @@ The game stays as it was. Anything extra is a **mod**, and every mod is **off un
   they need to be shut in a process of their own first, so that a bad one can't harm your game or PC.
 - **The files in `mods` are not checked for changes.** Whatever is in that folder runs when you switch it on, so
   don't put files from anyone else there. An update of the game puts its own versions back.
-- A mod only draws on the screen, colours your own ability boxes, takes the cooldown off your own sprint, reads the keys you
+- A mod only draws on the screen, colours your own ability boxes, picks the button icons, takes the cooldown off your own sprint, reads the keys you
   press, talks to the server you play on, and in the Tower can ask the game to take you to an activity it would let you
   into. It cannot read or write your files, start programs or reach the internet on its own. Of your Guardian it is told the
   name and the element of your subclass, and nothing about enemies or positions.
@@ -69,6 +69,27 @@ Seen in the game on This PC (build 56578, native): patrol in the Cosmodrome, a s
 Tower. Not tried yet: raids, with a fireteam, and on a shared server. There the matchmaking stays the server's: a strike still waits as
 long for other players as it does from orbit.
 
+### Button icons
+
+While you play with a controller, the game shows the buttons of your own instead of the PS4's: in its texts and menus, and in prompts
+such as "Hold to pick up". Choose Xbox 360, Xbox One or PS3 below the switch. An Xbox Series controller has the Xbox One's buttons.
+
+| The game means | Xbox 360 | Xbox One | PS3 |
+|---|---|---|---|
+| cross, circle, square, triangle | A, B, X, Y | A, B, X, Y | the same four |
+| L1, R1, L2, R2 | LB, RB, LT, RT | LB, RB, LT, RT | L1, R1, L2, R2 |
+| L3, R3 (press a stick) | LS, RS | LS, RS | L3, R3 |
+| OPTIONS | Start | Menu (three lines) | START |
+| **the touchpad** (Ghost, Nav Mode) | **Back** | **View** (two windows) | **SELECT** |
+
+- Only the pictures change, and only for you. What a button does stays the same, with the mod and without.
+- With keyboard and mouse you see your keys, as before. Switch the mod off and the PS4's buttons are back.
+- You choose the controller yourself: the mod doesn't look at which one is plugged in.
+- Some pictures stay the PS4's: the controller in the game's settings, the two sticks with LS and RS on them, and the d-pad in Nav Mode.
+
+Seen in the game on This PC (build 56578, native), each of the three: orbit, the Director, the character screen, the super's message and
+Nav Mode on patrol. Not tried yet: a real controller of each kind, "Hold to pick up", popups, the Button Layout page and shared servers.
+
 ### Item maker
 
 Your own guns, armor, sparrows and shaders, put together from what the game has ([lab/item-maker](../lab/item-maker/README.md)). It is not on the
@@ -121,6 +142,7 @@ as [No sprint cooldown](no-sprint-cooldown/mod.json) does.
 | `mod.travel.here()` | true in a social space, while the player is the one who takes the fireteam somewhere |
 | `mod.travel.may(activity)` | whether the game would let them into the activity with that index (56578): true, false, or undefined while it isn't known; ask again |
 | `mod.travel.go(activity)` | the game goes there, through orbit without a stop. True when it was asked; what came of it is in the game's log (`[travel]`) |
+| `mod.hud.buttonIcons(controller)` | whose buttons the prompts show while a controller is used: `Xbox 360`, `Xbox One` or `PS3`; with nothing, the game's own. `false` when the game has none for that name. They are the game's own again when the mod is switched off or stops |
 | `mod.join(session, invitation)` | as if the player had accepted that invitation |
 | `mod.log(...)` | a line in the game's log |
 | `mod.textbox({max})` | a one-line editor: `text`, `length`, `caret`, `before`, `selection`, `set`, `insert`, `clear`, `key(ev)` |
