@@ -343,6 +343,19 @@ const STRIKES = [
     minMembers: 10,
   },
   {
+    world: "quest_deadflower",
+    binder: 0x4786c0e0,
+    title: "Dread Patrol",
+    phaseBundle: "quest_deadflower",
+    start: ["0x2c0a62ee", "plant0sight_breach_phase"],
+    startSlice: 8,
+    phases: [["plant0sight_breach_phase", "0x2c0a62ee"], ["plant1_wall_phase", "0x7db16db9"], ["race_wall_phase", "0x7db16db9"], ["plant2_core_phase", "core"], ["takenhunt_shroud_phase", "shroud"]],
+    objectives: ["plant0sight_breach_phase.plant_beacon0", "plant1_wall_phase.plant_beacon1", "plant2_core_phase.plant_beacon2", "takenhunt_shroud_phase.patrol_taken_hunt_shroud"],
+    encounters: { bundle_9eb9d975: 0x9eb9d975 },
+    regions: { "0x2c0a62ee": [8], "0x7db16db9": [152], core: [72], shroud: [128] },
+    minMembers: 10,
+  },
+  {
     world: "quest_apollo",
     binder: 0x4786c0e0,
     title: "Tenebrous Tunnels",
@@ -706,7 +719,8 @@ for (const strike of STRIKES) {
             else if (m1) { members += 1; assert.ok(rows.includes(`${inst}.${m1[1]}`), `${name}: ${inst}.${m1[1]} is placed`); }
             else if (m2) for (let i = 0; i < Number(m2[1]); i++) { members += 1; assert.ok(rows.includes(`${inst}.${m2[2]}[${i}]`), `${name}: ${inst}.${m2[2]}[${i}] is placed`); }
           }
-          assert.ok(members > 0, `${name}: the class of ${inst} declares members`);
+          // a class of prefab instances only is checked through its instances' own classes
+          assert.ok(members > 0 || new RegExp(`^static_array<${world}_`, "m").test(cls), `${name}: the class of ${inst} declares members`);
         };
         const left = neverPlacedIn(`${name}.es`, text);  // never placed by the original
         const whileBoss = (row) => strike.whileBoss?.test(row);  // waves that stop with the boss, whom the stand-in player kills at once

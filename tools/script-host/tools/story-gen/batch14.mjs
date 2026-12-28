@@ -19,14 +19,15 @@ import { readmesBatch14 } from "./readme_batch14.mjs";
 import { spec as catalyst } from "./catalyst.mjs";
 import { spec as sightline } from "./sightline.mjs";
 import { spec as rook } from "./rook.mjs";
+import { spec as deadflower } from "./deadflower.mjs";
 import { spec as rock } from "./rock.mjs";
 import { spec as scissors } from "./scissors.mjs";
 
 export function batch14() {
   const stats = {};
-  for (const spec of [rock, scissors, memory, helium, lithium, apollo, nitrogen, paper, hydrogen, oxygen, peekaboo, radium, catalyst, sightline, rook]) {
+  for (const spec of [rock, scissors, memory, helium, lithium, apollo, nitrogen, paper, hydrogen, oxygen, peekaboo, radium, catalyst, sightline, rook, deadflower]) {
     stats[spec.world] = buildBatch11(spec);
-    if ([hydrogen, oxygen, peekaboo, catalyst, sightline, rook].includes(spec)) write(OUT + "/" + spec.world + "/README.md",
+    if ([hydrogen, oxygen, peekaboo, catalyst, sightline, rook, deadflower].includes(spec)) write(OUT + "/" + spec.world + "/README.md",
       `<!-- SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project -->
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # ${spec.world}
