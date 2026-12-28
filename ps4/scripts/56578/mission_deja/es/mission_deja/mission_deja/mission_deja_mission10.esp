@@ -9,7 +9,8 @@
 # snipers and the third assault squad, then the E ambush's snipers, skirmishers and turret squad,
 # one step at a time, each once the one before is dead (ours). The phase is done once its
 # destination trigger (destination_trigger, with its volume destination_volume) has fired
-# (inferred from the name).
+# (inferred from the name). It does not wait for the squads: this is an escape, and a tester who
+# ran through reached the trigger before they were dead, after which nothing ended the phase.
 
 trigger_volume destination_volume
 player_trigger destination_trigger bind(destination_volume)
@@ -21,6 +22,5 @@ script complete(): pass
 
 script main():
     bundle_f3b33635.begin_e()
-    sleep_until(bundle_f3b33635.e_cleared())
     destination_trigger.reset()
     sleep_until(destination_trigger.is_triggered())

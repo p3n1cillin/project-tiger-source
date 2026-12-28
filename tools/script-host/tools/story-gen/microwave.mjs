@@ -75,9 +75,8 @@ arena_door_device.set_device_position(1)
 # one run of the live capture creates it at 1 as the party reaches the base; here it comes as the start phase begins, so the door is never in the way (inferred)
 base_transition_door_device.set_device_position(1)
 ${AIR}.begin_a()
-sleep_until(${AIR}.a_cleared())
+sleep_until(${AIR}.a_cleared() or base_trigger.is_triggered())
 ${AIR}.begin_b()
-sleep_until(${AIR}.b_cleared())
 sleep_until(base_trigger.is_triggered())
 track_shade_objective.finish()`,
     },

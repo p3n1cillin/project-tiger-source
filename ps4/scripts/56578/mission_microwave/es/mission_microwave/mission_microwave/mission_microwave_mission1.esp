@@ -41,10 +41,9 @@ script main():
     # one run of the live capture creates it at 1 as the party reaches the base; here it comes as the start phase begins, so the door is never in the way (inferred)
     base_transition_door_device.set_device_position(1)
     bundle_d46e0aaa.begin_a()
-    sleep_until(bundle_d46e0aaa.a_cleared())
-    bundle_d46e0aaa.begin_b()
-    sleep_until(bundle_d46e0aaa.b_cleared())
     base_trigger.reset()
+    sleep_until(bundle_d46e0aaa.a_cleared() or base_trigger.is_triggered())
+    bundle_d46e0aaa.begin_b()
     sleep_until(base_trigger.is_triggered())
     track_shade_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     track_shade_objective.finish()

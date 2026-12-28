@@ -4,12 +4,12 @@
 # es\mission_deja\mission_deja\mission_deja_mission11.esp
 #
 # Phase 11, moonbay_phase: the end. The phase's own location (moonbay) and trigger
-# (moonbay_trigger, bound to it) are declared; the trigger is not waited on, because one run of
-# the live capture shows the activity complete in slice 24 and the moon bay is slice set 56, which
-# it does not visit (open). The launch tubes' bundle places the F ambush's wizard and hunter
-# squads and the phase waits for them to be dead (ours); the escape objective is then finished and
-# the activity completed after a short wait (an open value of ours). The lifetime then ends the
-# game after the results (30 follows the #506 scripts' usage, unverified).
+# (moonbay_trigger, bound to it) are declared; one run of the live capture shows the activity
+# complete in slice 24, without a visit to the moon bay (slice set 56). The launch tubes' bundle
+# places the F ambush's wizard and hunter squads and the phase waits for them to be dead or for a
+# player to be out in the moon bay (ours); the escape objective is then finished and the activity
+# completed after a short wait (an open value of ours). The lifetime then ends the game after the
+# results (30 follows the #506 scripts' usage, unverified).
 
 location moonbay
 player_trigger moonbay_trigger
@@ -26,7 +26,8 @@ def user_import():
 
 script main():
     bundle_f3b33635.begin_f()
-    sleep_until(bundle_f3b33635.f_cleared())
+    moonbay_trigger.reset()
+    sleep_until(bundle_f3b33635.f_cleared() or moonbay_trigger.is_triggered())
     escape_objective.finish()
     sleep(3)  # open value: ours
     set_activity_complete()

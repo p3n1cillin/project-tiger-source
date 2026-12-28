@@ -186,25 +186,23 @@ sleep_until(launchtubes_trigger.is_triggered())`,
       name: "launchtubes_escape_a_phase",
       region: "launchtubes",
       short: "the first ambush at the launch tubes",
-      comment: `the first launch-tubes ambush. The phase holds no objective (the escape objective is still active). The launch tubes' bundle (${TUBES}, served on the entry to slice 24) places the D ambush's first waves in the order one run of the live capture shows them change (the first wave's anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive anchors with the first assault squad; the second assault squad), one step at a time, each once the one before is dead (ours; that the steps are sequential is not observed). One run of the live capture shows the three locks of the third door go to 1 as the party uses each key, and then the door open; the keys are not scripted, so they are ordered as the phase starts, so that the door holds nobody (inferred). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name).`,
+      comment: `the first launch-tubes ambush. The phase holds no objective (the escape objective is still active). The launch tubes' bundle (${TUBES}, served on the entry to slice 24) places the D ambush's first waves in the order one run of the live capture shows them change (the first wave's anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive anchors with the first assault squad; the second assault squad), one step at a time, each once the one before is dead (ours; that the steps are sequential is not observed). One run of the live capture shows the three locks of the third door go to 1 as the party uses each key, and then the door open; the keys are not scripted, so they are ordered as the phase starts, so that the door holds nobody (inferred). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name). It does not wait for the squads: this is an escape, and a tester who ran through reached the trigger before they were dead, after which nothing ended the phase.`,
       objectives: [],
       decls: [["trigger_volume", "destination_volume"], ["player_trigger", "destination_trigger"]],
       encs: [TUBES],
       body: `${TUBES}.open_third_door()
 ${TUBES}.begin_d()
-sleep_until(${TUBES}.d_cleared())
 sleep_until(destination_trigger.is_triggered())`,
     },
     {
       name: "launchtubes_escape_b_phase",
       region: "launchtubes",
       short: "the second ambush at the launch tubes",
-      comment: `the second launch-tubes ambush. The phase holds no objective. The launch tubes' bundle places the rest of what one run of the live capture shows change, in that order: the D ambush's first-wave snipers, the third wave's Fallen anchor and snipers and the third assault squad, then the E ambush's snipers, skirmishers and turret squad, one step at a time, each once the one before is dead (ours). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name).`,
+      comment: `the second launch-tubes ambush. The phase holds no objective. The launch tubes' bundle places the rest of what one run of the live capture shows change, in that order: the D ambush's first-wave snipers, the third wave's Fallen anchor and snipers and the third assault squad, then the E ambush's snipers, skirmishers and turret squad, one step at a time, each once the one before is dead (ours). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name). It does not wait for the squads: this is an escape, and a tester who ran through reached the trigger before they were dead, after which nothing ended the phase.`,
       objectives: [],
       decls: [["trigger_volume", "destination_volume"], ["player_trigger", "destination_trigger"]],
       encs: [TUBES],
       body: `${TUBES}.begin_e()
-sleep_until(${TUBES}.e_cleared())
 sleep_until(destination_trigger.is_triggered())`,
     },
     {
@@ -212,14 +210,14 @@ sleep_until(destination_trigger.is_triggered())`,
       region: "launchtubes",
       short: "the moon bay (the end)",
       outro: true,
-      comment: `the end. The phase's own location (moonbay) and trigger (moonbay_trigger, bound to it) are declared; the trigger is not waited on, because one run of the live capture shows the activity complete in slice 24 and the moon bay is slice set 56, which it does not visit (open). The launch tubes' bundle places the F ambush's wizard and hunter squads and the phase waits for them to be dead (ours); the escape objective is then finished and the activity completed after a short wait (an open value of ours). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
+      comment: `the end. The phase's own location (moonbay) and trigger (moonbay_trigger, bound to it) are declared; one run of the live capture shows the activity complete in slice 24, without a visit to the moon bay (slice set 56). The launch tubes' bundle places the F ambush's wizard and hunter squads and the phase waits for them to be dead or for a player to be out in the moon bay (ours); the escape objective is then finished and the activity completed after a short wait (an open value of ours). The lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified).`,
       objectives: [],
       instances: [obj("escape_objective")],
       decls: [["location", "moonbay"], ["player_trigger", "moonbay_trigger"]],
       userImport: ["moonbay_trigger.import_only_bind(moonbay)"],
       encs: [TUBES],
       body: `${TUBES}.begin_f()
-sleep_until(${TUBES}.f_cleared())
+sleep_until(${TUBES}.f_cleared() or moonbay_trigger.is_triggered())
 escape_objective.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,
