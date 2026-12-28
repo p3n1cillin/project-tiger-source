@@ -95,7 +95,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue bundle and the music, the objectives' own incoming and completion lines beyond waiting on them, the two nav points and the action point `ap_forge`.
-- The two enemy objectives (pre-forge and ambush), the squad members (the goblins and clouds), the three devices, the two laser activation sequences, the laser origins, the infinite super hop-on.
+- The two enemy objectives (pre-forge and ambush), the squad members (the goblins and clouds), the three devices, the two laser activation sequences, the laser origins.
 - The firing areas and influencer sets, the squad group (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

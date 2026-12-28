@@ -95,7 +95,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue bundle and the music, the objectives' own incoming and completion lines beyond waiting on them, the two action points and the nav point.
-- The nine disable triggers and their volumes, the three enemy objectives of the push, the final's objective and its trigger, the three ambush announcement sequences with their action points, the restrict monitors and volumes, the infinite super hop-on.
+- The nine disable triggers and their volumes, the three enemy objectives of the push, the final's objective and its trigger, the three ambush announcement sequences with their action points, the restrict monitors and volumes.
 - The firing areas and influencer sets, the squad groups (the rows list no children), the kill volumes and the globals.
 - Checkpoints and rewards: not in the rows.
 

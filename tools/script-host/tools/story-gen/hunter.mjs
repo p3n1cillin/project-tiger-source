@@ -58,7 +58,7 @@ sleep_until(pf_135d_bow.done())`,
       name: "phase_longshot_kill",
       region: REGION,
       short: "kill the Vex",
-      comment: `kill the Vex (inferred from the objective's name, pf_obj_kill_vex; an incoming and a completion line, no trigger of its own). The final bundle (${FINAL}) places Tevis's ambush squads, then the anchors, the second and the third ambush as the phase's spawn monitors (pm_final_*_spawn, bound to the volumes of the same name; inferred from the names; in game these waits would stall if nobody enters) see a player inside, each group after the one before is dead (ours). The objective is done when every squad is dead. The two action points, the three ambush announcement sequences and the infinite super hop-on are not written.`,
+      comment: `kill the Vex (inferred from the objective's name, pf_obj_kill_vex; an incoming and a completion line, no trigger of its own). The final bundle (${FINAL}) places Tevis's ambush squads, then the anchors, the second and the third ambush as the phase's spawn monitors (pm_final_*_spawn, bound to the volumes of the same name; inferred from the names; in game these waits would stall if nobody enters) see a player inside, each group after the one before is dead (ours). The objective is done when every squad is dead. The two action points, the three ambush announcement sequences are not written; the infinite super hop-on is on for everyone during the final (ours, from its name).`,
       objectives: ["pf_obj_kill_vex"],
       encs: [FINAL],
       body: `pf_obj_kill_vex.announce()
@@ -126,8 +126,9 @@ def raise_bow():
     {
       bundle: FINAL,
       id: 0xdf881839,
-      header: `The final: the bundle 0xdf881839 (slice set 0; no name found for it). Written: the 17 squads of the final (Tevis's five ambush squads, the six anchor squads and the six cloud squads) and the three spawn monitors with their volumes. The order, the groups and which group waits for which monitor (the one of its own name) are ours (inferred from the names). Not written: the final objective (obj_final and its trigger), the three ambush announcement sequences and their action points, the restrict monitors and volumes, the infinite super hop-on, the squad groups, the firing areas and influencer sets, the kill volume and the globals: nothing says what places them.`,
+      header: `The final: the bundle 0xdf881839 (slice set 0; no name found for it). Written: the 17 squads of the final (Tevis's five ambush squads, the six anchor squads and the six cloud squads) and the three spawn monitors with their volumes. The order, the groups and which group waits for which monitor (the one of its own name) are ours (inferred from the names). Not written: the final objective (obj_final and its trigger), the three ambush announcement sequences and their action points, the restrict monitors and volumes, the squad groups, the firing areas and influencer sets, the kill volume and the globals: nothing says what places them.`,
       extraDecls: [
+        "hop_on ho_infinite_super",
         "trigger_volume tv_final_anchors01_spawn", "player_monitor pm_final_anchors01_spawn bind(tv_final_anchors01_spawn)",
         "trigger_volume tv_final_ambush02_spawn", "player_monitor pm_final_ambush02_spawn bind(tv_final_ambush02_spawn)",
         "trigger_volume tv_final_ambush03_spawn", "player_monitor pm_final_ambush03_spawn bind(tv_final_ambush03_spawn)",
@@ -139,6 +140,7 @@ def raise_bow():
     sc_final.wake()
 
 script sc_final():
+    ho_infinite_super.keep_all_players()
     ${e.F(...s("tevis_ambush01a", "tevis_ambush01b", "cloud01a", "cloud01b"))}
     sleep_until(pm_final_anchors01_spawn.test_any_inside())
     ${e.F(...s("anchors01", "anchors02", "anchor_cloud01"))}
@@ -146,6 +148,7 @@ script sc_final():
     ${e.F(...s("tevis_ambush02a", "tevis_ambush02b", "cloud02a", "cloud02b"))}
     sleep_until(pm_final_ambush03_spawn.test_any_inside())
     ${e.F(...s("tevis_ambush03", "anchors03_right", "anchors03_mid", "anchors03_left", "anchors04", "cloud03"))}
+    ho_infinite_super.clear_filter()
     final_done = true
 
 def final_cleared():

@@ -100,7 +100,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 - The dialogue and music sequences (the music score row and the later meditation sequences), the objectives' own incoming and completion lines beyond waiting on them.
 - The ambient lightning effect objects (22) and the lightning effect trigger, the nav points, the meditation progress monitors, volumes and effects.
 - The respawn squads and dropships of the meditation sites and the pilots (squad members).
-- The firing areas and influencer sets, the squad groups (the rows list no children), the infinite super hop-on and the cycle monitors.
+- The firing areas and influencer sets, the squad groups (the rows list no children) and the cycle monitors.
 - Checkpoints and rewards: not in the rows.
 
 ## Running it
