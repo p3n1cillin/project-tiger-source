@@ -1603,7 +1603,7 @@ mod tests {
         };
         let warmind = crate::rewards::THE_WARMIND[0];
         assert_eq!(run(warmind, GrantOutcome::Incomplete), 0, "not finished");
-        assert_eq!(run(0x6e0d_ae89, GrantOutcome::Completed), 0, "another mission");
+        assert_eq!(run(0xb9fc_cac5, GrantOutcome::Completed), 0, "Siege of the Warmind");
         assert_eq!(run(warmind, GrantOutcome::Completed), 1);
         assert_eq!(run(warmind, GrantOutcome::Completed), 0, "one is held");
         let sparrow = crate::content::item_index(crate::rewards::FIRST_SPARROW).unwrap();
