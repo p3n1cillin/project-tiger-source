@@ -13,7 +13,7 @@
 
 mission_paradox_objective scan_remains_objective
 nav_point destination_point
-hop_on gl_remains
+interactable_incident_listener il_remains
 encounter_handle bundle_f9440ab9
 
 script init(): pass
@@ -21,14 +21,14 @@ script init(): pass
 script complete(): pass
 
 def user_import():
-    gl_remains.bind_scan("0x36F21793", "pit_scan_phase.remains_ghost_link")
+    il_remains.bind_scan("0x36F21793", "pit_scan_phase.remains_ghost_link")
 
 script main():
     scan_remains_objective.announce()
     scan_remains_objective._player_objective.nav_point_activate(destination_point)  # waypoint: the live capture's
     bundle_f9440ab9.open_door()
-    gl_remains.start_scan()
-    sleep_until_timeout(gl_remains.is_scanned(), 300)  # open value: ours
-    gl_remains.stop_scan()
+    il_remains.start_scan()
+    sleep_until_timeout(il_remains.is_scanned(), 300)  # open value: ours
+    il_remains.stop_scan()
     scan_remains_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     scan_remains_objective.finish()

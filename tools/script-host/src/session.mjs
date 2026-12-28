@@ -530,7 +530,7 @@ export class ActivitySession {
       // incidents for an import identifier and have no row in any bundle; the
       // content export confirms it), so they are listed apart, not as gaps.
       host_side: this.runtime.unresolvedBindings.filter((p) => this.hostSide(p)),
-      unresolved: this.runtime.unresolvedBindings.filter((p) => !this.hostSide(p) && !this.rowReports?.boundHere.has(p)),
+      unresolved: this.runtime.unresolvedBindings.filter((p) => !this.hostSide(p) && !this.rowReports?.boundHere.has(p) && !this.scans.bound.has(p)),
     });
   }
 

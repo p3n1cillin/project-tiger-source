@@ -96,8 +96,8 @@ goto_ship_trigger_volume_objective.finish()`,
       comment: `the gantry. Three objectives in the order one run of the live capture shows them: goto_ball (a goto, active in slice 16, then 168, then 8), goto_bridge (a goto, slice 8) and gantry_objective (slice 8). The phase's elevator objective (elevator_objective) never appears in that run and is declared, never announced (open). The first objective places the blast bundle's next squads (the left and right Taken squads, then the centre anchor) and, once they are dead (ours), the ship bundle's (${SHIP}, served on the entry to slice 168) two psion squads, right then left; it is done once its trigger has fired. The ball's bundle (${BALL}, served on the entry to slice 8) holds the rest, in the order that run shows them: the elevator squad (placed once the bundle's elevator-spawn trigger has fired: inferred from the row name) and the two ambush groups (once the ambush trigger has fired: inferred), placed as the goto-bridge objective starts, which is done once its own trigger has fired; and the mid-section squads (once the mid-section spawn trigger has fired: inferred), placed as the gantry objective starts. That objective is the scan of the circuit box (gantry_ghost_link, on with start_scan()), and it is done after 120 s in any case or at the phase's skip-gantry trigger (inferred from its name). The ball monitor is declared; what it gates is not observed. The doors and the elevator are ordered in the ball's bundle. The pipes object and the phase's own elevator device are not written.`,
       objectives: ["goto_ball", "elevator_objective", "goto_bridge", "gantry_objective"],
       decls: [["trigger_volume", "skip_gantry_volume"], ["player_trigger", "skip_gantry_trigger"]],
-      instances: [["hop_on", "gl_gantry"]],
-      userImport: ['gl_gantry.bind_scan("0x5BF0AA06", "gantry_ball_phase.gantry_ghost_link")'],
+      instances: [["interactable_incident_listener", "il_gantry"]],
+      userImport: ['il_gantry.bind_scan("0x5BF0AA06", "gantry_ball_phase.gantry_ghost_link")'],
       monitors: ["ball_monitor"],
       encs: [BLAST, SHIP, BALL],
       body: `goto_ball.announce()
@@ -120,9 +120,9 @@ goto_bridge.finish()
 gantry_objective.announce()
 ${BALL}.begin_gantry()
 # the Ghost at the circuit box; the mid-section squads can't end it, they stand beyond the gantry this lowers (hosted runs, 27 December 2026)
-gl_gantry.start_scan()
-sleep_until_timeout(gl_gantry.is_scanned() or skip_gantry_trigger.is_triggered(), 120)  # open value: ours; the scan here is not seen yet
-gl_gantry.stop_scan()
+il_gantry.start_scan()
+sleep_until_timeout(il_gantry.is_scanned() or skip_gantry_trigger.is_triggered(), 120)  # open value: ours; the scan here is not seen yet
+il_gantry.stop_scan()
 gantry_objective.finish()`,
     },
     {

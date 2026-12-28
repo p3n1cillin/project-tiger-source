@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // What a Ghost scans: a ghost link, a row of type 63 (gl_*, *_ghost_link). In every activity, whatever the row settings.
-// No script type names such a row, so a member of any type is given it by bundle and name:
+// No script type names such a row, so a member is given it by bundle and name. Declare it as an interactable_incident_listener
+// il_*: BullShcript takes any other member with no row of its own name for a mistake.
 //
-//   <any member>.bind_scan("0x36F21793", name)   the bundle as text: a script's own numbers are too coarse for it
-//   <that member>.start_scan()      it can be scanned, once
-//   <that member>.stop_scan()       it cannot
-//   <that member>.is_scanned()      somebody's Ghost has scanned it since start_scan()
+//   <il_*>.bind_scan("0x36F21793", name)   the bundle as text: a script's own numbers are too coarse for it
+//   <il_*>.start_scan()      it can be scanned, once
+//   <il_*>.stop_scan()       it cannot
+//   <il_*>.is_scanned()      somebody's Ghost has scanned it since start_scan()
 
 const byWriter = new WeakMap();
 const installed = new WeakSet();
@@ -19,6 +20,8 @@ export class GhostScans {
     // Per row the number of its last start_scan(), never set back: a scan of before a wipe is not one of after it.
     this.epochs = new Map();
     this.said = new Map();
+    // The members bind_scan() gave their row.
+    this.bound = new Set();
     byWriter.set(runtime.writer, this);
   }
 
@@ -36,7 +39,10 @@ export function installGhostScanVerbs(bs) {
   bs.nativeRegistry.verb("bind_scan", (self, args) => {
     const [bundle, name] = [Number(args[0]) >>> 0, String(args[1])];
     const row = byWriter.get(self.writer).bundles?.find((b) => b.bundle >>> 0 === bundle)?.rows.find((r) => r.typeId === self.types.GhostLink && r.name === name);
-    if (row) self.row = { bundle, name, typeId: row.typeId, typeIndex: row.typeIndex };
+    if (row) {
+      self.row = { bundle, name, typeId: row.typeId, typeIndex: row.typeIndex };
+      byWriter.get(self.writer).bound.add(self.path);
+    }
     self.writer.note(`${self.path}:bind_scan(${name}) ${row ? `-> t${row.typeId}#${row.typeIndex}` : "(no such ghost link)"}`);
     return true;
   });
