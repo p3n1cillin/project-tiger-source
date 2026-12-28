@@ -286,10 +286,10 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# the gate stands open from the start (ours: when it came in the original is not known)
+# the gate stands from the start (ours: when it came in the original is not known)
 @startup()
 script ss_gate():
-    vex_mega_warpgate.open()
+    vex_mega_warpgate.place()
 
 def arm_ghost():
     o_dead_ghost.create()

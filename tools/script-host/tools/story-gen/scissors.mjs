@@ -20,9 +20,9 @@ const WARPGATE = `# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservatio
 
 object warpgate_large_animated
 
-def open():
+# position 1 takes the gate away again (seen in the lab, 28 Dec 2026): it stays at 0
+def place():
     warpgate_large_animated.create()
-    warpgate_large_animated.set_device_position(1)
 `;
 
 export const spec = {
@@ -118,10 +118,10 @@ set_activity_complete()`,
         });
         const a = (...n) => n.map((x) => `sq_ambush${x}`);
         const c = (...n) => n.map((x) => `sq_ambush_cloud${x}`);
-        return `# the gate stands open from the start (ours: when it came in the original is not known)
+        return `# the gate stands from the start (ours: when it came in the original is not known)
 @startup()
 script ss_gate():
-    vex_mega_warpgate.open()
+    vex_mega_warpgate.place()
 
 def arm_ghost():
     o_dead_ghost.create()

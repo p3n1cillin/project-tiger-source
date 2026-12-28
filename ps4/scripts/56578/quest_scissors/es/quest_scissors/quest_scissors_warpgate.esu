@@ -8,6 +8,6 @@
 
 object warpgate_large_animated
 
-def open():
+# position 1 takes the gate away again (seen in the lab, 28 Dec 2026): it stays at 0
+def place():
     warpgate_large_animated.create()
-    warpgate_large_animated.set_device_position(1)
