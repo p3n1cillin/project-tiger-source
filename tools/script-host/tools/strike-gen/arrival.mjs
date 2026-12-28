@@ -236,7 +236,7 @@ export const FIGHTS = [
   ["quest_nightcrawler", 1, "bundle_49082d24", "sq_left", "bundle_94725a35.front_cleared()", "bundle_94725a35.rest_cleared()"],
   ["quest_paper", 2, "bundle_d1806916", "_sq_enc_1_hydra", "pt_lobby.is_triggered() or bundle_65f8d907.front_cleared()"],
   ["quest_paper", 3, "bundle_d1806916", "_sq_enc_1_hydra", "pt_subway.is_triggered() or bundle_65f8d907.main_cleared()"],
-  ["quest_rock", 3, "bundle_ff87b71e", "sq_hallways01", "bundle_7e4ce41d.antenna_cleared()", "bundle_7e4ce41d.upstairs_cleared()", "bundle_7e4ce41d.antenna_used()", "bundle_7e4ce41d.leaving_cleared()"],
+  ["quest_rock", 3, "bundle_ff87b71e", "sq_hallways01", "bundle_7e4ce41d.antenna_cleared()", "bundle_7e4ce41d.antenna_used()"],
   ["strike_dolphin_dlc03", 2, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.ground_cleared()", "enc_dolphin_dome_c_dlc03.console_used() or pt_dome_c_central01.is_triggered()"],
   ["strike_dolphin_dlc03", 3, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.majors_cleared()"],
   ["strike_dolphin_dlc03", 4, "enc_dolphin_array_dlc03", "sq_fallen_overwatch", "enc_dolphin_dome_c_dlc03.array_cleared()"],
