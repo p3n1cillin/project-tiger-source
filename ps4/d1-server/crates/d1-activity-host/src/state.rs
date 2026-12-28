@@ -2702,6 +2702,9 @@ impl ActivityInstance {
                 if let Some(host) = group_host {
                     self.join_shared_scripts(host, crate::script_bridge::ScriptBridge::new);
                 }
+                if mission.is_none() {
+                    self.begin_at_checkpoint(struct_image);
+                }
                 // ── stream G hook ── a join naming a mission host is a public instance: no region
                 // records, no mission steps, no frame until the client names its region (udt 21),
                 // and the slot handover answered (crate::public_host).
@@ -3034,6 +3037,50 @@ impl ActivityInstance {
         self.run_driver.as_ref()
     }
 
+    /// The definition of what this instance plays: the launched hash when it has one; else the published activity's (the
+    /// remapped index's hash: a lab launch of a stand-in has no definition of its own).
+    fn framework_hash(&self, fw: &crate::activity_driver::Framework) -> Option<u32> {
+        [fw.activity_hash(self.followed.map(|(h, _)| h), self.activity_index), fw.hash_of_index.get(&self.activity_index).copied()]
+            .into_iter()
+            .flatten()
+            .find(|h| fw.lib.by_hash(*h).is_some())
+    }
+
+    /// `D1_AH_RAID_CHECKPOINTS=1`: a weekly activity (a raid) begins at the checkpoint of whoever comes first, and somebody who
+    /// comes later is put where the party is.
+    fn begin_at_checkpoint(&mut self, struct_image: &[u8]) {
+        use d1_oracle::activity_host::replicate_membership::{IDENTITY_SIZE, JOIN_REQUEST_IDENTITY};
+        if !std::env::var("D1_AH_RAID_CHECKPOINTS").is_ok_and(|v| v.trim() == "1") {
+            return;
+        }
+        let Some(fw) = crate::activity_driver::Framework::get() else { return };
+        let Some(id) = struct_image.get(JOIN_REQUEST_IDENTITY..JOIN_REQUEST_IDENTITY + IDENTITY_SIZE) else { return };
+        let leader = crate::activity_driver::character_id(&crate::rewards::CharacterRef { identity: id.to_vec() });
+        self.begin_raid_at(fw, leader, crate::activity_driver::unix_now());
+    }
+
+    fn begin_raid_at(&mut self, fw: &crate::activity_driver::Framework, leader: u64, now: u64) {
+        let Some((hash, def)) = self.framework_hash(fw).and_then(|h| Some((h, fw.lib.by_hash(h)?))) else { return };
+        if def.checkpoints != crate::encounter_framework::CheckpointPolicy::Weekly {
+            return;
+        }
+        let Some(bridge) = self.script_bridge.as_ref() else { return };
+        let region = match bridge.phase_region() {
+            Some(region) => region,
+            None => {
+                let Some((phase, area)) = crate::encounter_framework::ActivityRun::checkpoint_phase(def, fw.store.as_ref(), hash, leader, now) else { return };
+                let Some(region) = self.script_config.as_ref().and_then(|c| c.activities.get(&self.activity_index)).and_then(|a| a.region_named(&area)) else {
+                    tracing::warn!("checkpoint: {} has no area {area:?}; it begins at its start", def.id);
+                    return;
+                };
+                tracing::info!("⭐ {} begins at the checkpoint: phase {phase}, region {region}", def.id);
+                bridge.set_start_phase(std::collections::HashMap::from([(self.activity_index, phase)]));
+                region
+            }
+        };
+        self.set_start_region(region);
+    }
+
     /// ── stream O2 ── feed the activity framework's run: a join starts it (or adds a member), the
     /// script bridge's phases and completion drive a scripted activity, the client's slice sets
     /// and trigger reports drive the rest, and its deaths and respawns drive wipes.
@@ -3053,13 +3100,8 @@ impl ActivityInstance {
                 if !self.framework_players.contains(&c) {
                     self.framework_players.push(c.clone());
                 }
-                // The launched hash when it has a definition; else the published activity's (the
-                // remapped index's hash: a lab launch of a stand-in has no definition of its own).
                 let launched = self.followed.map(|(h, _)| h);
-                let hash = [fw.activity_hash(launched, self.activity_index), fw.hash_of_index.get(&self.activity_index).copied()]
-                    .into_iter()
-                    .flatten()
-                    .find(|h| fw.lib.by_hash(*h).is_some());
+                let hash = self.framework_hash(fw);
                 if hash.is_none() && !self.framework_gap_logged {
                     self.framework_gap_logged = true;
                     match fw.activity_hash(launched, self.activity_index) {
@@ -7235,6 +7277,38 @@ mod tests {
         assert_eq!(lists(true, "act_cosmo_m0_5_hangar", true, true, true), 6, "a step-driven one");
         assert_eq!(lists(false, "act_cosmo_m0_5_hangar", true, true, false), 6, "without the ambient runs, as before");
         assert_eq!(lists(true, "patrol_deltas_com01", false, true, false), 6, "an answer from before the world was built");
+    }
+
+    /// #2076: a raid begins at the encounter its first player reached this week, in that encounter's area.
+    #[test]
+    fn a_raid_begins_at_the_checkpoint_of_the_week() {
+        use crate::activity_driver::Framework;
+        use crate::checkpoints::{reset_week, Checkpoint, CheckpointKey, CheckpointStore, MemoryCheckpointStore};
+        use std::sync::{Arc, Mutex};
+        let lib = Arc::new(crate::encounter_framework::ActivityLibrary::load(&crate::encounter_framework::ActivityLibrary::default_dir()).unwrap());
+        let (now, player) = (1_793_700_000, 7);
+        let begins = |index: u16, hash: u32, encounter: &str, week: u64, who: u64| {
+            let store = Arc::new(MemoryCheckpointStore::new());
+            let encounter_index = lib.by_hash(hash).unwrap().encounters.iter().position(|e| e.id == encounter).unwrap();
+            store.save(Checkpoint { key: CheckpointKey { character: player, activity_hash: hash }, encounter_index, encounter_id: encounter.into(), week });
+            let fw = Framework { lib: lib.clone(), store, rewards: None, loot_push: None, hash_of_index: [(index, hash)].into() };
+            let mut cfg = crate::script_bridge::tests::test_config(Arc::new(Mutex::new(crate::open_world::LoggedRewards)));
+            cfg.activities.insert(index, crate::script_bridge::tests::profile_activity(index).0);
+            let (mut i, _) = instance();
+            i.set_activity_index(index);
+            i.set_script_bridge(Arc::new(cfg));
+            i.begin_raid_at(&fw, who, now);
+            i.start_region.map(|(r, _)| r)
+        };
+        let week = reset_week(now);
+        let (crota, vault, fall) = (0x6D7C_C3BC, 0x9E80_E7C7, 0x3C98_FF0B);
+        assert_eq!(begins(15, crota, "crota", week, player), Some(32));
+        assert_eq!(begins(12, vault, "templar", week, player), Some(128));
+        assert_eq!(begins(12, vault, "atheon", week, player), Some(144));
+        assert_eq!(begins(621, fall, "golgoroth", week, player), Some(32));
+        assert_eq!(begins(621, fall, "oryx", week, player), Some(120));
+        assert_eq!(begins(15, crota, "crota", week - 1, player), None, "last week's");
+        assert_eq!(begins(15, crota, "crota", week, player + 1), None, "somebody else's");
     }
 
     /// #1306: one player runs each area of a shared social space. Stub frames with bit 8 clear

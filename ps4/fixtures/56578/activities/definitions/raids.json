@@ -48,6 +48,7 @@
     {
      "id": "the-spire",
      "name": "Opening the Vault",
+     "region": "warp_ruins",
      "begins_on": [
       "previous_complete",
       {
@@ -65,6 +66,7 @@
     {
      "id": "confluxes",
      "name": "The Confluxes",
+     "region": "raid_bridge",
      "begins_on": [
       "previous_complete",
       {
@@ -159,6 +161,7 @@
     {
      "id": "oracles",
      "name": "The Oracles",
+     "region": "raid_bridge",
      "begins_on": [
       "previous_complete",
       {
@@ -264,6 +267,7 @@
     {
      "id": "templar",
      "name": "The Templar",
+     "region": "raid_bridge",
      "begins_on": [
       "previous_complete",
       {
@@ -388,6 +392,7 @@
     {
      "id": "gorgons-labyrinth",
      "name": "The Gorgons' Labyrinth",
+     "region": "raid_pit",
      "begins_on": [
       "previous_complete",
       {
@@ -405,6 +410,7 @@
     {
      "id": "the-jump",
      "name": "The Glass Throne approach",
+     "region": "raid_throne",
      "begins_on": [
       "previous_complete",
       {
@@ -422,6 +428,7 @@
     {
      "id": "gatekeepers",
      "name": "The Gatekeepers",
+     "region": "raid_throne",
      "begins_on": [
       "previous_complete",
       {
@@ -530,6 +537,7 @@
     {
      "id": "atheon",
      "name": "Atheon, Time's Conflux",
+     "region": "raid_throne",
      "begins_on": [
       "previous_complete",
       {
@@ -1132,6 +1140,7 @@
     {
      "id": "the-abyss",
      "name": "The Abyss",
+     "region": "abyss",
      "begins_on": [
       {
        "slice_entered": 16
@@ -1175,6 +1184,7 @@
     {
      "id": "the-bridge",
      "name": "The Bridge",
+     "region": "lens",
      "begins_on": [
       {
        "slice_entered": 32
@@ -1214,6 +1224,7 @@
     {
      "id": "ir-yut",
      "name": "Ir Yut, the Deathsinger",
+     "region": "lens",
      "begins_on": [
       {
        "trigger": "0xf8b8a075/29/46"
@@ -1262,6 +1273,7 @@
     {
      "id": "crota",
      "name": "Crota, Son of Oryx",
+     "region": "lens",
      "begins_on": [
       {
        "trigger": "0xcbf226c5/29/58"
@@ -1420,6 +1432,7 @@
     {
      "id": "hall-of-souls",
      "name": "The Hall of Souls",
+     "region": "0xE1C5A72C",
      "begins_on": [
       "previous_complete",
       {
@@ -1449,6 +1462,7 @@
     {
      "id": "tomb-ships",
      "name": "The Tomb Ships",
+     "region": "0x186E3E3A",
      "begins_on": [
       "previous_complete",
       {
@@ -1466,6 +1480,7 @@
     {
      "id": "annihilator-totems",
      "name": "The Annihilator Totems",
+     "region": "0xBEAE5E70",
      "begins_on": [
       "previous_complete",
       {
@@ -1500,6 +1515,7 @@
     {
      "id": "warpriest",
      "name": "The Warpriest",
+     "region": "0xBEAE5E70",
      "begins_on": [
       "previous_complete",
       {
@@ -1545,6 +1561,7 @@
     {
      "id": "golgoroth",
      "name": "Golgoroth",
+     "region": "0x7729CB0A",
      "begins_on": [
       "previous_complete",
       {
@@ -1590,6 +1607,7 @@
     {
      "id": "daughters",
      "name": "The Daughters of Oryx",
+     "region": "0x1AC5D359",
      "begins_on": [
       "previous_complete",
       {
@@ -1622,6 +1640,7 @@
     {
      "id": "oryx",
      "name": "Oryx, the Taken King",
+     "region": "0x1AC5D359",
      "begins_on": [
       "previous_complete",
       {
@@ -1730,6 +1749,7 @@
     {
      "id": "entering-the-wall",
      "name": "Entering the Wall",
+     "region": "z_foundry",
      "begins_on": [
       "previous_complete",
       {
@@ -1760,6 +1780,7 @@
     {
      "id": "vosik",
      "name": "Vosik, the Archpriest",
+     "region": "z_nest",
      "begins_on": [
       "previous_complete",
       {
@@ -1802,6 +1823,7 @@
     {
      "id": "siege-engine",
      "name": "The Siege Engine",
+     "region": "z_horizon",
      "begins_on": [
       "previous_complete",
       {
@@ -1838,6 +1860,7 @@
     {
      "id": "perfection-complex",
      "name": "The Perfection Complex",
+     "region": "z_guard",
      "begins_on": [
       "previous_complete",
       {
@@ -1870,6 +1893,7 @@
     {
      "id": "aksis",
      "name": "Aksis, Archon Prime",
+     "region": "0x7ABD9857",
      "begins_on": [
       "previous_complete",
       {

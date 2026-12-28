@@ -961,6 +961,22 @@ impl ActivityRun {
         self.players.iter().map(|(&c, &a)| (c, a))
     }
 
+    /// Where the scripts begin for `leader`'s checkpoint of this week: the encounter's phase (its place in the script's list) and
+    /// the area it plays in. `None`: from the start.
+    pub fn checkpoint_phase(def: &ActivityDef, store: &dyn CheckpointStore, activity_hash: u32, leader: CharacterId, now: UnixSeconds) -> Option<(u32, String)> {
+        if def.checkpoints != CheckpointPolicy::Weekly {
+            return None;
+        }
+        let cp = checkpoints::load_current(store, CheckpointKey { character: leader, activity_hash }, now)?;
+        let e = def.encounters.get(cp.encounter_index).filter(|e| e.id == cp.encounter_id)?;
+        let phases = &def.script.as_ref()?.phases;
+        let index = e.begins_on.members().iter().find_map(|t| match t {
+            Trigger::ScriptPhase(p) => phases.iter().position(|x| x == p),
+            _ => None,
+        })?;
+        (index > 0).then_some((index as u32, e.region.clone()?))
+    }
+
     fn begin(&mut self, index: usize, fx: &mut Vec<Effect>) {
         let e = &self.def.encounters[index];
         self.state = RunState::Running { encounter: index, cleared: false };

@@ -52,6 +52,12 @@ class RaidScriptPhases(unittest.TestCase):
             order = [self.raids[name]['script']['phases'].index(p) for p in pairs.values()]
             self.assertEqual(order, sorted(order), f'{name}: phases in play order')
 
+    def test_an_encounter_names_the_area_its_phase_runs_in(self):
+        for name, (folder, pairs) in self.gen.RAID_PHASE_FOR.items():
+            areas = self.gen.raid_areas(folder)
+            for e in self.raids[name]['encounters']:
+                self.assertEqual(e.get('region'), areas.get(pairs.get(e['id'])), f"{name}/{e['id']}")
+
     def test_an_early_end_is_the_generators_and_lies_before_the_next_opening(self):
         ends = {name: {e['id']: e['ends_on'] for e in r['encounters'] if 'ends_on' in e} for name, r in self.raids.items()}
         self.assertEqual({name: e for name, e in ends.items() if e},

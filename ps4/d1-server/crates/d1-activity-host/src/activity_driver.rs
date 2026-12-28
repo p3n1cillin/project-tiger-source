@@ -104,7 +104,7 @@ pub fn character_id(c: &CharacterRef) -> CharacterId {
     d1_mp::identity::MemberIdentity::parse(&c.identity).map(|m| m.character.0).unwrap_or_else(|| c.key())
 }
 
-fn unix_now() -> UnixSeconds {
+pub fn unix_now() -> UnixSeconds {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
 }
 

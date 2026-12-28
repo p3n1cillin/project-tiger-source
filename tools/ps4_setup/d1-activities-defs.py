@@ -332,6 +332,12 @@ def read_raid_script(folder):
             'start_only_stub': not phases}
 
 
+def raid_areas(folder):
+    """The area each `@phase` of a raid root names, for a start at a checkpoint."""
+    text = (RAID_SCRIPTS_DIR / folder / 'es' / folder / f'{folder}.es').read_text(encoding='utf-8')
+    return dict(re.findall(r'^@phase\("([^"]+)",\s*"?([^")]+)"?\)', text, re.M))
+
+
 def community_loot(page):
     """{section title: [item hashes]} from a Cryptarch page; titles normalised for matching."""
     out = {}
@@ -397,6 +403,7 @@ def raid_defs(catalog, sequences, community, prior=None):
                 # A scripted run opens the encounter at this phase (it ignores slice sets and triggers).
                 # Keep the existing opener (the capture's, or previous_complete) and add the phase beside it.
                 phase = {'script_phase': pairs[eid]}
+                e = {k: v for key in e for k, v in ([('region', raid_areas(folder)[pairs[eid]])] if key == 'begins_on' else []) + [(key, e[key])]}
                 e['begins_on'] = [e['begins_on'], phase]
                 ends = RAID_ENDS_FOR.get(name, {}).get(eid)
                 if ends:
