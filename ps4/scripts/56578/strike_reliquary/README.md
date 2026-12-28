@@ -112,9 +112,10 @@ with the row's type; no member is "not a row".
 - `end_game(30)`: follows the #506 scripts' usage, unverified (e.g.
   `cosmo_portal_2`, which this folder follows).
 - Test budgets (assist 20 s, 7200 s limit) are ours.
-- The squads of each wave and their order, which squads belong to which objective of `access_minda_phase`,
-  and which of the three variants of the war satellite's waves the strike plays (the unprefixed ones are
-  placed, not the `taken` or `fallen` ones): ours (the rows say none of it).
+- The squads of each wave and their order, and which squads belong to which objective of `access_minda_phase`:
+  ours (the rows say none of it).
+- The war satellite's waves are Hive, Fallen or Taken, one of the three a run, as players of the original
+  describe it. Even odds, and the ships' waves, are ours.
 - That `test_squad_anchor` (with the bundle's only ultra) is the crypt's boss: inferred from its actor, and open.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
@@ -132,7 +133,7 @@ closing orders on the way (the Hive shore door to 0.45, the grenade blocker up) 
 
 ## Not written (open items)
 
-- The Taken and Fallen variants of the squads, the private countdown prefab of the war satellite (its
+- The private countdown prefab of the war satellite (its
   sequences, monitor and cover objects), the blight and polyp prefabs, the Taken mines, the ammo crates.
 - The squad groups (`sqg_*`), the shank spawn machines, the firing areas, the kill volumes and the quarantine
   and spawn override volumes.

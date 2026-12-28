@@ -53,13 +53,12 @@ const LIVE = `    sleep_until(c_player_script_utilities.all_players_are_ready())
 
 { // hive shore
   const B = new Bundle(world, 0x3e36929d);
-  const w1 = B.sq("sq_warsat_wave1(_.*)?");
-  const w2 = B.sq("sq_warsat_wave2(_.*)?", "sq_warsat_cutter(_1)?");
-  const w3 = B.sq("sq_warsat_wave3(_.*)?", "sq_warsat_skiff");
+  const waves = [["", 2, "sq_warsat_cutter(_1)?"], ["fallen_", 3, "sq_warsat_skiff"], ["taken_"]].map(([kind, at, ship]) =>
+    [1, 2, 3].map((n) => B.sq(`sq_${kind}warsat_wave${n}(_.*|a)?`, ...(n === at ? [ship] : []))));
   B.one("o_pod_door");
   B.one("pt_door_entry");
   for (const d of ["device_hive_shore_door", "device_door_rumble"]) B.one(d);
-  encounter(W, "enc_hive_shore_reliquary", "0x3E36929D", `The Hive shore: the encounter of warsat_hiveshore and goto_hiveshore, in the bundle whose group id is 0x3e36929d (slice set 120, region hive_shore; its name was not found, so the file name is ours and the bundle is written as its hash). The Warsat (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it is done when they are dead and its bar is full; the war satellite's three waves (the squads named sq_warsat_wave1 to 3 with their anchors, two cutters and a skiff), and the pod door (o_pod_door, with the volume pt_door_entry) the party opens to leave. The bundle holds a Taken and a Fallen variant of each wave (sq_taken_warsat_*, sq_fallen_warsat_*) and a private countdown prefab: only the unprefixed squads are placed, which of the three the strike plays is open. Authored from the row names; the order inside a wave is ours. Not written: the countdown prefab's sequences, monitor and trigger, the blight prefabs, the Taken mines, the ammo crates and the fx object. The Hive shore door and its rumble are device rows, ordered at the moments one run of the live capture has them: the door open on the way to the Hive shore, the rumble on as the pod door objective is shown and off about two seconds later (inferred: nothing the capture shows ends it). One run of the live capture lowers the door to 0.45 as the rumble starts; not written, so that nobody is shut out.`,
+  encounter(W, "enc_hive_shore_reliquary", "0x3E36929D", `The Hive shore: the encounter of warsat_hiveshore and goto_hiveshore, in the bundle whose group id is 0x3e36929d (slice set 120, region hive_shore; its name was not found, so the file name is ours and the bundle is written as its hash). The Warsat (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it is done when they are dead and its bar is full; the war satellite's three waves (the squads named sq_warsat_wave1 to 3 with their anchors, with two cutters), and the pod door (o_pod_door, with the volume pt_door_entry) the party opens to leave. The unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant of each wave (sq_fallen_warsat_*, sq_taken_warsat_*), and a run plays one of the three, as players of the original describe it. That each is as likely as the others, and which wave the ships come with (the cutters the Hive's, the skiff the Fallen's), is ours. Authored from the row names; the order inside a wave is ours. Not written: the countdown prefab's sequences, monitor and trigger, the blight prefabs, the Taken mines, the ammo crates and the fx object. The Hive shore door and its rumble are device rows, ordered at the moments one run of the live capture has them: the door open on the way to the Hive shore, the rumble on as the pod door objective is shown and off about two seconds later (inferred: nothing the capture shows ends it). One run of the live capture lowers the door to 0.45 as the rumble starts; not written, so that nobody is shut out.`,
     B.decls().replace(/^/, "bool warsat_done = false\n") + `interactable _pod_use\n${W}_warsat pf_private_countdown_hive_shore\n`, `
 def user_import():
     _pod_use.import_only_bind(o_pod_door)
@@ -69,10 +68,8 @@ def begin_warsat():
 
 script sc_warsat():
     pf_private_countdown_hive_shore.falls()
-    fight(${L(w1)})
-    fight(${L(w2)})
-    fight(${L(w3)})
-    pf_private_countdown_hive_shore.spent()
+    kind = mathlib.random_int_never_highest_value(0, 3)  # Hive, Fallen or Taken; even odds are ours
+${waves.map((w, k) => `    if kind == ${k}:\n${w.map((s) => `        fight(${L(s)})\n`).join("")}`).join("")}    pf_private_countdown_hive_shore.spent()
     warsat_done = true
 
 def warsat_cleared():
