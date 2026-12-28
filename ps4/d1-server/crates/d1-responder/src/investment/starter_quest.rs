@@ -90,16 +90,18 @@ enum After {
     Starter,
     Line(u32),
     Done(&'static [u16]),
-    Level(u32),
+    /// From this level, below the next, or once one of these is done.
+    Levels(u32, u32, &'static [u16]),
 }
 
 /// The story lines no vendor offers, and what each follows (ours, from the lines' own order; The Taken
-/// King's level is the one its first mission opens at in `story-frontier.tsv`).
+/// King's levels are those of `story-frontier.tsv`: its first mission opens at 25, and from 34 the line
+/// counts as finished so that what follows it is open; held, it would close that again).
 const STARTS: [(u32, After); 4] = [
     (0x1aa5_b459, After::Starter),                     // Nothing Left but the Fall
     (0x79eb_42ad, After::Done(&[168, 169, 607])),      // Against the Hive, after The Dark Within
     (0x3fe5_f79c, After::Done(&[180, 181, 522, 580])), // Fruit of the Garden, after Chamber of Night
-    (0xfa11_fcd2, After::Level(25)),                   // The Taken King
+    (0xfa11_fcd2, After::Levels(25, 34, &[273, 274, 547, 598])), // The Taken King; Regicide
 ];
 
 /// The most items [`settle`] can give at once: each line above, and a class line's start and its level step.
@@ -304,7 +306,8 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
             After::Line(l) => is_done(s, *l),
             After::Starter => starter_line(s.class_type).is_some_and(|l| is_done(s, l)),
             After::Done(any) => any.iter().any(|a| s.completions.contains(a)),
-            After::Level(n) => crate::progression::character_level(&s.profile).is_some_and(|l| l >= *n),
+            After::Levels(from, below, any) => crate::progression::character_level(&s.profile).is_some_and(|l| (*from..*below).contains(&l))
+                || any.iter().any(|a| s.completions.contains(a)),
         };
         if !due || is_done(s, line) || held_line(s, line).is_some() {
             continue;
@@ -345,9 +348,6 @@ fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
     super::bounties::live_order(&mut s.log);
 }
 
-/// The values a list of 50 has room for beside the story's own: every held line's, then finished ones'.
-const SERVED_MAX: usize = 30;
-
 /// `(content index, instance)` of every item in the Quests slots.
 fn quest_slots(s: &Snapshot) -> impl Iterator<Item = (u16, u64)> + '_ {
     let (first, count, _) = crate::vendor::bucket(0x25).unwrap_or_default();
@@ -357,20 +357,28 @@ fn quest_slots(s: &Snapshot) -> impl Iterator<Item = (u16, u64)> + '_ {
     })
 }
 
-/// The unlock values of the character the current connection plays; none with the knob off.
-pub fn unlock_values() -> Vec<(u16, u32)> {
+/// What 503/205 have to say of the playing character's quests beside `story`, the mission table's values.
+/// The client writes those lists over the profile's values (its sources run from 12 down to 0: the
+/// profile is 7, the lists 6 and 5) and asks for them on travel only, so a line the profile speaks for
+/// is left out: served, it would keep the old step until the next travel (#1366, #1942).
+pub fn serve_values(story: &mut Vec<(u16, u32)>) {
     if !values_enabled() {
-        return Vec::new();
+        return;
     }
-    crate::player_store::view(|s| {
+    let held = crate::player_store::view(|s| {
         let profile = s.chr().profile_object.clone()?;
         let class_type = crate::player_store::guardian_class(Some(&profile)).unwrap_or(0).into();
         let attributes = s.chr().attributes.iter().filter(|(k, _)| [DONE, VISITS].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
-        let mut values = values_of(&Snapshot { profile, class_type, attributes, ..Default::default() });
-        values.truncate(SERVED_MAX);
-        values.sort_unstable();
-        Some(values)
-    }).flatten().unwrap_or_default()
+        Some(values_of(&Snapshot { profile, class_type, attributes, ..Default::default() }))
+    }).flatten().unwrap_or_default();
+    beside(story, held);
+}
+
+fn beside(story: &mut Vec<(u16, u32)>, held: Vec<(u16, u32)>) {
+    let in_profile: BTreeSet<u16> = quests().slots.keys().filter_map(|l| quests().values.get(l).copied()).collect();
+    story.retain(|v| !held.iter().any(|h| h.0 == v.0));
+    story.extend(held.into_iter().filter(|v| !in_profile.contains(&v.0)));
+    story.sort_unstable();
 }
 
 /// The content index of step `step` (0-based) of `class`'s starter questline, by the manifest's
@@ -1361,6 +1369,14 @@ mod tests {
             }
             assert_eq!(held_line(&s, line).unwrap().1, 1);
         });
+    }
+
+    #[test]
+    fn the_lists_of_503_and_205_leave_a_held_line_to_the_profile() {
+        let (ttk, story_only) = (quests().values[&0xfa11_fcd2], 9_999);
+        let mut served = vec![(ttk, u32::MAX), (story_only, 5)];
+        beside(&mut served, vec![(ttk, 200), (ttk + 1, 1)]);
+        assert_eq!(served, [(ttk + 1, 1), (story_only, 5)], "the visit has no place in the profile");
     }
 
     #[test]

@@ -3733,8 +3733,9 @@ fn served_503_body() -> Vec<u8> {
 /// `D1_QUEST_VALUES` and `D1_STORY_FRONTIER`: the playing character's unlock values, last (the
 /// splice follows the flags).
 fn with_quest_values(body: Vec<u8>, splice: fn(&[u8], &[(u16, u32)]) -> Option<Vec<u8>>) -> Vec<u8> {
-    let mut values = investment::starter_quest::unlock_values();
+    let mut values = Vec::new();
     frontier::add_values(&mut values);
+    investment::starter_quest::serve_values(&mut values);
     if values.is_empty() {
         return body;
     }
