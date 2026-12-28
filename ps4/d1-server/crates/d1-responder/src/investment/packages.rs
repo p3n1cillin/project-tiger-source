@@ -70,6 +70,9 @@ fn accept_quest(s: &mut Snapshot, vendor: u8, a: i16, line: u32, template: &[u8]
     if let Some((instance, step)) = q::held_line(s, line) {
         return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} already held (step {step}, {instance:#x}); nothing given"));
     }
+    if q::is_done(s, line) {
+        return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} is finished; nothing given"));
+    }
     let content = match q::line_step(line, 0) {
         Ok(c) => c,
         Err(e) => return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} not given: {e}")),
@@ -242,13 +245,15 @@ pub fn interact(s: &mut Snapshot, vendor: i8, a: i16, b: i16, sale: i32, templat
     // An answer in a vendor's conversation that sells nothing (the reply's sale flag is 0 in the
     // vendor's definition): the live server acknowledged it. shortcut: a gift it may carry (one did,
     // live) is not given, until the item is known.
-    if sale == -1 {
-        use super::starter_quest as q;
-        if b == 0 && q::values_enabled() {
-            if let Some(what) = q::turn_in(s, v.index, a, template)? {
-                return Ok(format!("vendor {} interaction {a}: {what}", v.index));
-            }
+    use super::starter_quest as q;
+    // A quest step's turn-in; the sale it names is its reward, free whatever its price.
+    if b == 0 && q::values_enabled() && q::turn_in_sale(v.index, a) == Some(sale) {
+        let gift = u16::try_from(sale).ok().and_then(|n| sales().get(&(v.index, n))).map(|r| (r.item, r.instanced));
+        if let Some(what) = q::turn_in(s, v.index, a, gift, template)? {
+            return Ok(format!("vendor {} interaction {a}: {what}", v.index));
         }
+    }
+    if sale == -1 {
         if let Some(&line) = offers().get(&(v.index, a)) {
             // The offer's first reply accepts; any other gives nothing.
             if b != 0 {

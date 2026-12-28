@@ -67,6 +67,8 @@ pub struct Snapshot {
     /// bounty records turned in.
     pub reputation_grants: Vec<(String, u32)>,
     pub bounties_done: Vec<u32>,
+    /// The activities the character has completed.
+    pub completions: std::collections::BTreeSet<u16>,
     pub log: Vec<Touch>,
 }
 

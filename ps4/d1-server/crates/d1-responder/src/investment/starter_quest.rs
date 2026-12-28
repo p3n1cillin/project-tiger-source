@@ -31,10 +31,15 @@
 //! With the same knob a step ends when the mission or strike its own text names is finished
 //! (`quest-missions.tsv`; no line's last step is one).
 //!
+//! A turn-in's sale is the step's reward, given free. A step several vendors turn in ends after the
+//! last visit. Finished lines are remembered ([`DONE`]) and read as -1. The values are written into the
+//! profile too, which the client reads after every push (503/205 only on travel: #1366, #1942).
+//! The story lines no vendor offers start by themselves ([`STARTS`]).
+//!
 //! What this does not do (next work): counted steps (kills, patrols, items) do not end. Nothing in the
-//! manifest's objective definitions names a counter's source. Turn-ins that carry a sale are not handled.
+//! manifest's objective definitions names a counter's source.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Mutex, OnceLock};
 
 use serde_json::Value;
@@ -74,6 +79,32 @@ pub fn values_enabled() -> bool {
     std::env::var(VALUES_KNOB).is_ok_and(|v| v.trim() == "1")
 }
 
+/// The character attribute with the hashes of the questlines it has finished.
+const DONE: &str = "investment.quests_done";
+/// The character attribute with the visits made of steps several vendors turn in: `line:step` -> objective bits.
+const VISITS: &str = "investment.quest_visits";
+/// Where the profile object keeps the character's unlock values: s32 by slot (`quest-lines.tsv`).
+const PROFILE_VALUES: usize = 0x5DC0;
+
+enum After {
+    Starter,
+    Done(&'static [u16]),
+    Level(u32),
+}
+
+/// The story lines no vendor offers, and what each follows (ours, from the lines' own order; The Taken
+/// King's level is the one its first mission opens at in `story-frontier.tsv`).
+const STARTS: [(u32, After); 4] = [
+    (0x1aa5_b459, After::Starter),                     // Nothing Left but the Fall
+    (0x79eb_42ad, After::Done(&[168, 169, 607])),      // Against the Hive, after The Dark Within
+    (0x3fe5_f79c, After::Done(&[180, 181, 522, 580])), // Fruit of the Garden, after Chamber of Night
+    (0xfa11_fcd2, After::Level(25)),                   // The Taken King
+];
+
+/// shortcut: steps of those lines nothing here sees the end of (a talk no vendor has an interaction for,
+/// two visits to the Reef, the return to the Tower) are passed over, until arrivals are handled.
+const PASSED: [(u32, u32); 4] = [(0x79eb_42ad, 0), (0x3fe5_f79c, 1), (0x3fe5_f79c, 5), (0x3fe5_f79c, 11)];
+
 const LINES: &str = include_str!("../../../../../fixtures/56578/vendor/quest-lines.tsv");
 const TURN_INS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-turnins.tsv");
 const MISSIONS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-missions.tsv");
@@ -82,8 +113,13 @@ const MISSIONS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-
 struct Quests {
     /// The unlock value index of a questline, by its hash.
     values: HashMap<u32, u16>,
-    /// `(vendor, interaction)` -> `(questline hash, the step it turns in, its other conditions)`.
-    turn_ins: HashMap<(u8, i16), (u32, u32, &'static str)>,
+    /// The line's slot in the profile's values ([`PROFILE_VALUES`]); none for an account's line.
+    slots: HashMap<u32, usize>,
+    /// `(vendor, interaction)` -> `(questline hash, the step it turns in, its other conditions, its sale
+    /// or -1, the step's objective it is)`.
+    turn_ins: HashMap<(u8, i16), (u32, u32, &'static str, i32, usize)>,
+    /// `questline hash` -> `(step, how far its value is ahead of 100 * (step + 1))`: five lines skip a number.
+    ahead: HashMap<u32, BTreeMap<u32, u32>>,
     /// `(questline hash, step)` -> the activities whose completion ends it (any one).
     missions: HashMap<(u32, u32), Vec<u16>>,
 }
@@ -94,16 +130,75 @@ fn quests() -> &'static Quests {
         // Comment and column-name lines do not parse as rows.
         let rows = |text: &'static str| text.lines().filter(|l| !l.starts_with('#')).map(|l| l.split('\t').collect::<Vec<_>>());
         let hash = |s: &str| -> Option<u32> { u32::from_str_radix(s.strip_prefix("0x")?, 16).ok() };
+        let values: HashMap<u32, u16> = rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(1)?.parse::<u16>().ok()?))).collect();
+        let (mut turn_ins, mut ahead) = (HashMap::new(), HashMap::<u32, BTreeMap<u32, u32>>::new());
+        for f in rows(TURN_INS) {
+            let row = || Some((f.first()?.parse::<u8>().ok()?, f.get(1)?.parse::<i16>().ok()?, hash(f.get(2)?)?, f.get(3)?.parse::<u32>().ok()?, *f.get(4)?, f.get(5)?.parse::<i32>().ok()?));
+            let Some((vendor, a, line, by_value, conditions, sale)) = row() else { continue };
+            let (step, objective) = values.get(&line).and_then(|v| objective_step(line, *v, by_value, conditions)).unwrap_or((by_value, 0));
+            turn_ins.insert((vendor, a), (line, step, conditions, sale, objective));
+            ahead.entry(line).or_default().insert(step, 100 * by_value.saturating_sub(step));
+        }
         Quests {
-            values: rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(1)?.parse::<u16>().ok()?))).collect(),
-            turn_ins: rows(TURN_INS)
-                .filter_map(|f| Some(((f.first()?.parse::<u8>().ok()?, f.get(1)?.parse::<i16>().ok()?), (hash(f.get(2)?)?, f.get(3)?.parse::<u32>().ok()?, *f.get(4)?))))
-                .collect(),
+            values,
+            slots: rows(LINES).filter_map(|f| Some((hash(f.first()?)?, f.get(2)?.parse::<usize>().ok()?))).collect(),
+            turn_ins,
+            ahead,
             missions: rows(MISSIONS)
                 .filter_map(|f| Some(((hash(f.first()?)?, f.get(1)?.parse::<u32>().ok()?), f.get(2)?.split(',').filter_map(|a| a.parse().ok()).collect())))
                 .collect(),
         }
     })
+}
+
+/// The `(step, objective of it)` a turn-in's first condition names: `v<index>=0`, the line's objectives
+/// numbered through all its steps after the line's own value. `by_value` when that step has it.
+fn objective_step(line: u32, value: u16, by_value: u32, conditions: &str) -> Option<(u32, usize)> {
+    let index: usize = conditions.split(',').next()?.strip_prefix('v')?.strip_suffix("=0")?.parse().ok()?;
+    let mut left = index.checked_sub(usize::from(value) + 1)?;
+    let mut found = None;
+    for (step, count) in objective_counts(line).into_iter().enumerate() {
+        if left < count.max(1) && (found.is_none() || step as u32 == by_value) {
+            found = Some((step as u32, left));
+        }
+        let Some(rest) = left.checked_sub(count) else { break };
+        left = rest;
+    }
+    found
+}
+
+/// How many objectives each step of `line` has, by position.
+fn objective_counts(line: u32) -> Vec<usize> {
+    let of: BTreeMap<i32, usize> = crate::rewards::tables::tables().quests.values()
+        .filter(|q| q.questline == line && q.position >= 0).map(|q| (q.position, q.objectives.len())).collect();
+    of.into_values().collect()
+}
+
+/// The value the client reads for `line` at `step`.
+fn value_at(line: u32, step: u32) -> u32 {
+    let ahead = quests().ahead.get(&line).and_then(|a| a.range(..=step).next_back()).map_or(0, |a| *a.1);
+    100 * (step + 1) + ahead
+}
+
+/// The questlines the character has finished.
+fn done(s: &Snapshot) -> BTreeSet<u32> {
+    s.attribute(DONE).and_then(Value::as_array).map(|a| a.iter().filter_map(|h| u32::try_from(h.as_u64()?).ok()).collect()).unwrap_or_default()
+}
+
+pub(super) fn is_done(s: &Snapshot, line: u32) -> bool {
+    done(s).contains(&line)
+}
+
+fn mark_done(s: &mut Snapshot, line: u32) {
+    let mut all = done(s);
+    if all.insert(line) {
+        s.set_attribute(DONE, all.into_iter().collect::<Vec<_>>().into());
+    }
+}
+
+/// The objectives of `line`'s `step` already visited, as bits.
+fn visits(s: &Snapshot, line: u32, step: u32) -> u64 {
+    s.attribute(VISITS).and_then(|v| v.get(format!("{line}:{step}"))?.as_u64()).unwrap_or(0)
 }
 
 /// Whether a turn-in condition holds against what the server serves: `v<index>=<n>` an unlock value
@@ -134,20 +229,94 @@ fn served_flags() -> Vec<u16> {
         .unwrap_or_else(|| d1_bap::UNLOCK_FLAGS_56578.to_vec())
 }
 
-/// The held steps as the client reads them: a vendor's turn-in is offered at `100 * (step + 1)`.
-fn values_of(s: &Snapshot) -> Vec<(u16, u32)> {
+/// Every held `(questline hash, step)`.
+fn held_steps(s: &Snapshot) -> impl Iterator<Item = (u32, u32)> + '_ {
     let steps = &crate::rewards::tables::tables().quests;
-    let mut out: Vec<(u16, u32)> = quest_slots(s)
-        .filter_map(|(content, _)| {
-            let def = steps.get(&crate::content::item_hash(content)?)?;
-            let step = u32::try_from(def.position).ok()?;
-            Some((*quests().values.get(&def.questline)?, 100 * (step + 1)))
-        })
-        .collect();
-    out.sort_unstable();
-    out.dedup_by_key(|v| v.0);
+    quest_slots(s).filter_map(|(content, _)| {
+        let def = steps.get(&crate::content::item_hash(content)?)?;
+        Some((def.questline, u32::try_from(def.position).ok()?))
+    })
+}
+
+/// The lines as the client reads them: a held step's value ([`value_at`]; the visits made of it as 1),
+/// then -1 for each finished line.
+fn values_of(s: &Snapshot) -> Vec<(u16, u32)> {
+    let mut out: Vec<(u16, u32)> = Vec::new();
+    for (line, step) in held_steps(s) {
+        let Some(&value) = quests().values.get(&line) else { continue };
+        out.push((value, value_at(line, step)));
+        let first = value + 1 + objective_counts(line).iter().take(step as usize).sum::<usize>() as u16;
+        let seen = visits(s, line, step);
+        out.extend((0..64).filter(|n| seen >> n & 1 == 1).map(|n| (first + n, 1)));
+    }
+    let held = out.len();
+    out.extend(done(s).iter().filter_map(|l| Some((*quests().values.get(l)?, u32::MAX))));
+    out[..held].sort_unstable();
+    let mut seen = BTreeSet::new();
+    out.retain(|v| seen.insert(v.0));
     out
 }
+
+/// The held and finished lines' values into the profile. A line given up goes back to 0.
+fn write_values(s: &mut Snapshot) {
+    let values: HashMap<u16, u32> = values_of(s).into_iter().collect();
+    for (line, &slot) in &quests().slots {
+        let at = PROFILE_VALUES + 4 * slot;
+        let Some(was) = s.profile.get(at..at + 4).map(|b| i32::from_le_bytes([b[0], b[1], b[2], b[3]])) else { continue };
+        let now = match quests().values.get(line).and_then(|v| values.get(v)) {
+            Some(v) => *v as i32,
+            None if was >= 100 => 0,
+            None => continue,
+        };
+        if now != was {
+            s.profile[at..at + 4].copy_from_slice(&now.to_le_bytes());
+            s.touch(super::snapshot::Touch::Profile);
+        }
+    }
+}
+
+/// The first step of `line` at or after `step` that is not [`PASSED`].
+fn not_passed(line: u32, step: u32) -> u32 {
+    (step..).find(|n| !PASSED.contains(&(line, *n))).unwrap_or(step)
+}
+
+/// The story lines that start by themselves and are due ([`STARTS`]), each once: at the step after the
+/// last mission of it the character has finished, so nobody is sent back.
+fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
+    let mut notes = Vec::new();
+    for (line, after) in &STARTS {
+        let line = *line;
+        let due = match after {
+            After::Starter => starter_line(s.class_type).is_some_and(|l| is_done(s, l)),
+            After::Done(any) => any.iter().any(|a| s.completions.contains(a)),
+            After::Level(n) => crate::progression::character_level(&s.profile).is_some_and(|l| l >= *n),
+        };
+        if !due || is_done(s, line) || held_line(s, line).is_some() {
+            continue;
+        }
+        let last = quests().missions.iter().filter(|(k, m)| k.0 == line && m.iter().any(|a| s.completions.contains(a))).map(|(k, _)| k.1).max();
+        let step = not_passed(line, last.map_or(0, |n| n + 1));
+        let given = line_step(line, step).and_then(|c| new_step(s, c, template));
+        notes.push(match given {
+            Ok(soid) => format!("quest {line:#010x} starts at step {step} as {soid:#x}"),
+            Err(e) => format!("quest {line:#010x} not started: {e}"),
+        });
+    }
+    notes
+}
+
+/// After any quest change: the lines now due are started and the values written.
+fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
+    if !values_enabled() {
+        return;
+    }
+    notes.extend(start_lines(s, template));
+    write_values(s);
+    super::bounties::live_order(&mut s.log);
+}
+
+/// The values a list of 50 has room for beside the story's own: every held line's, then finished ones'.
+const SERVED_MAX: usize = 30;
 
 /// `(content index, instance)` of every item in the Quests slots.
 fn quest_slots(s: &Snapshot) -> impl Iterator<Item = (u16, u64)> + '_ {
@@ -166,7 +335,11 @@ pub fn unlock_values() -> Vec<(u16, u32)> {
     crate::player_store::view(|s| {
         let profile = s.chr().profile_object.clone()?;
         let class_type = crate::player_store::guardian_class(Some(&profile)).unwrap_or(0).into();
-        Some(values_of(&Snapshot { profile, class_type, ..Default::default() }))
+        let attributes = s.chr().attributes.iter().filter(|(k, _)| [DONE, VISITS].contains(&k.as_str())).map(|(k, v)| (k.clone(), v.clone())).collect();
+        let mut values = values_of(&Snapshot { profile, class_type, attributes, ..Default::default() });
+        values.truncate(SERVED_MAX);
+        values.sort_unstable();
+        Some(values)
     }).flatten().unwrap_or_default()
 }
 
@@ -262,6 +435,7 @@ pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8])
     for (line, instance, step) in ended {
         notes.push(swap(s, line, instance, step, template)?);
     }
+    settle(s, template, &mut notes);
     Ok((!notes.is_empty()).then(|| notes.join("; ")))
 }
 
@@ -274,10 +448,31 @@ fn has_next(line: u32, step: u32) -> bool {
     crate::rewards::tables::tables().quests.values().any(|q| q.questline == line && q.position == step as i32 + 1)
 }
 
-/// A vendor's turn-in of a held step: its conditions checked, the step swapped, its rewards paid and
-/// its completion recorded. `Ok(None)`: the interaction turns in nothing that is held.
-pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, template: &[u8]) -> Result<Option<String>, Refusal> {
-    let Some(&(line, step, conditions)) = quests().turn_ins.get(&(vendor, a)) else { return Ok(None) };
+/// The objectives of `line`'s `step` that vendors turn in, as bits.
+fn visit_mask(line: u32, step: u32) -> u64 {
+    quests().turn_ins.values().filter(|t| t.0 == line && t.1 == step).fold(0, |m, t| m | 1 << t.4.min(63))
+}
+
+/// The held instance whose objective an interaction would mark ([`turn_in`] of a step several vendors
+/// turn in): its element has to be loaded.
+pub(super) fn visited_instance(vendor: u8, a: i16) -> Option<u64> {
+    let &(line, step, ..) = quests().turn_ins.get(&(vendor, a)).filter(|t| values_enabled() && visit_mask(t.0, t.1).count_ones() > 1)?;
+    crate::player_store::view(|s| {
+        let profile = s.chr().profile_object.clone()?;
+        held_line(&Snapshot { profile, ..Default::default() }, line).filter(|h| h.1 == step).map(|h| h.0)
+    }).flatten()
+}
+
+/// The sale an interaction hands over with a turn-in.
+pub(super) fn turn_in_sale(vendor: u8, a: i16) -> Option<i32> {
+    quests().turn_ins.get(&(vendor, a)).map(|t| t.3)
+}
+
+/// A vendor's turn-in of a held step: its conditions checked, the step swapped, its rewards paid with
+/// `gift` (the interaction's sale: content, instanced) and its completion recorded. A step several
+/// vendors turn in is swapped at the last visit. `Ok(None)`: the interaction turns in nothing held.
+pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gift: Option<(u16, bool)>, template: &[u8]) -> Result<Option<String>, Refusal> {
+    let Some(&(line, step, conditions, _, objective)) = quests().turn_ins.get(&(vendor, a)) else { return Ok(None) };
     let Some((instance, _)) = held_line(s, line).filter(|h| h.1 == step) else { return Ok(None) };
     if let Some(c) = unmet(conditions, s) {
         let why = format!("quest {line:#010x} step {step}: condition {c} of vendor {vendor} interaction {a} does not hold or cannot be checked; not advanced");
@@ -287,32 +482,78 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, template: &[u8]) -> Result<
     let row = crate::tables::tables().bounties.get(&content);
     let mut after = s.clone();
     let mut notes = Vec::new();
-    if let Some(b) = row {
+    let mask = visit_mask(line, step);
+    let seen = visits(s, line, step) | 1 << objective.min(63);
+    let ends = seen & mask == mask;
+    if mask.count_ones() > 1 {
+        let mut all = s.attribute(VISITS).and_then(Value::as_object).cloned().unwrap_or_default();
+        if ends {
+            all.remove(&format!("{line}:{step}"));
+        } else {
+            all.insert(format!("{line}:{step}"), seen.into());
+        }
+        after.set_attribute(VISITS, all.into());
+        notes.push(format!("quest {line:#010x} step {step}: visit {} of {}", (seen & mask).count_ones(), mask.count_ones()));
+        if let (false, Some(mut e)) = (ends, after.elements.get(&instance).cloned()) {
+            let need = row.and_then(|b| b.objectives.get(objective)).map_or(1, |o| o.1);
+            super::bounties::set_objective(content, &mut e, objective, need).map_err(|e| Refusal::new(Status::Invalid, e))?;
+            after.set_element(instance, e);
+        }
+    } else if let Some(b) = row {
         super::bounties::record_completion(&mut after, content, b, &mut notes)?;
     }
     // The next step first, then the rewards: with no room for one of them nothing is turned in.
-    notes.insert(0, swap(&mut after, line, instance, step, template).map_err(|e| Refusal::new(Status::NoRoom, e))?);
-    if let Some(b) = row {
-        if !super::bounties::pay(&mut after, &b.rewards, store_io::curves().as_ref(), template, &mut notes) {
-            return Err(Refusal::new(Status::NoRoom, notes.join("; ")));
-        }
-        super::bounties::live_order(&mut after.log);
+    if ends {
+        notes.push(swap(&mut after, line, instance, step, template).map_err(|e| Refusal::new(Status::NoRoom, e))?);
     }
+    let mut rewards = row.filter(|_| ends).map(|b| b.rewards.clone()).unwrap_or_default();
+    // An instanced reward of the step's own list is given whatever its amount: not twice.
+    if let Some((item, instanced)) = gift.filter(|g| !rewards.iter().any(|r| r.0 == g.0 && (g.1 || r.1 > 0))) {
+        rewards.push((item, u32::from(!instanced)));
+    }
+    if !super::bounties::pay(&mut after, &rewards, store_io::curves().as_ref(), template, &mut notes) {
+        return Err(Refusal::new(Status::NoRoom, notes.join("; ")));
+    }
+    settle(&mut after, template, &mut notes);
+    super::bounties::live_order(&mut after.log);
     *s = after;
     Ok(Some(notes.join("; ")))
 }
 
-/// The held step is deleted and the next one given; after the line's last step there is none.
+/// The held step is deleted and the next one given; after the line's last step there is none and the
+/// line is recorded as finished.
 fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
-    let next = has_next(line, step).then(|| line_step(line, step + 1)).transpose()
-        .map_err(|e| format!("quest {line:#010x}: step {step} is held, step {} is unresolved ({e}); not advanced", step + 1))?;
+    let step_after = if values_enabled() { not_passed(line, step + 1) } else { step + 1 };
+    let next = has_next(line, step_after - 1).then(|| line_step(line, step_after)).transpose()
+        .map_err(|e| format!("quest {line:#010x}: step {step} is held, step {step_after} is unresolved ({e}); not advanced"))?;
     s.remove_instance(instance)?;
     let given = match next {
-        Some(next) => format!("step {} ({next}) given as {:#x}", step + 1, new_step(s, next, template)?),
-        None => "it was the last step".into(),
+        Some(next) => format!("step {step_after} ({next}) given as {:#x}", new_step(s, next, template)?),
+        None => {
+            mark_done(s, line);
+            "it was the last step".into()
+        }
     };
     super::bounties::live_order(&mut s.log);
     Ok(format!("quest {line:#010x}: step {step} {instance:#x} deleted, {given}"))
+}
+
+/// The starter quest's two equip steps, `(step, whether a weapon ends it)`.
+const EQUIP_STEPS: [(u32, bool); 2] = [(3, false), (5, true)];
+
+/// `content` was equipped: the starter quest's step that asks for a new weapon or piece of armour ends.
+/// shortcut: any weapon or armour does, the step does not remember which one it gave.
+fn equipped(s: &mut Snapshot, content: u16, template: &[u8]) -> Result<Option<String>, String> {
+    let weapon = match crate::content::bucket_of(content) {
+        Some(0x02..=0x04) => true,
+        Some(0x07..=0x0b) => false,
+        _ => return Ok(None),
+    };
+    let Some(line) = starter_line(s.class_type) else { return Ok(None) };
+    let Some((instance, step)) = held_line(s, line).filter(|h| EQUIP_STEPS.contains(&(h.1, weapon))) else { return Ok(None) };
+    let mut notes = vec![swap(s, line, instance, step, template)?];
+    settle(s, template, &mut notes);
+    Ok(Some(notes.join("; ")))
 }
 
 // ── the runtime ─────────────────────────────────────────────────────────────────────────────────
@@ -419,7 +660,8 @@ fn run_signon(k: Key) -> Result<bool, String> {
     // Read inside the lock: a completion that landed meanwhile is seen.
     let agr = crate::player_store::view(|s| s.chr().completions.contains_key(&A_GUARDIAN_RISES)).unwrap_or(false)
         || AGR_SEEN.lock().is_ok_and(|a| a.contains(&k));
-    let before = match store_io::load(&[], 1) {
+    // The starter's step and any line that starts by itself.
+    let before = match store_io::load(&[], 1 + STARTS.len()) {
         Ok(b) => b,
         Err(e) => {
             if tried(k)? >= MAX_ATTEMPTS {
@@ -429,7 +671,9 @@ fn run_signon(k: Key) -> Result<bool, String> {
         }
     };
     let mut after = before.clone();
-    let note = grant_first(&mut after, &store_io::template(), agr)?;
+    let mut notes = vec![grant_first(&mut after, &store_io::template(), agr)?];
+    settle(&mut after, &store_io::template(), &mut notes);
+    let note = notes.join("; ");
     if after.log.is_empty() && after.attributes == before.attributes {
         tracing::warn!("      ⭐ {note}");
         return Ok(true);
@@ -461,6 +705,31 @@ pub fn due() -> Option<Committed> {
     take_for(k.0)
 }
 
+/// `instance` was equipped by the current player: ends the starter quest's equip step, queued as
+/// [`on_completed`]'s swap is.
+pub fn on_equipped(instance: u64) {
+    if !enabled() || !values_enabled() {
+        return;
+    }
+    let run = || -> anyhow::Result<Option<String>> {
+        crate::player_store::wait_for_push_taken();
+        let _turn = crate::vendor::save_turn()?;
+        let _one = LOCK.lock().map_err(|_| anyhow::anyhow!("lock poisoned"))?;
+        let before = store_io::load(&[], 1 + STARTS.len())?;
+        let Some(content) = before.content_of(instance) else { return Ok(None) };
+        let mut after = before.clone();
+        let Some(note) = equipped(&mut after, content, &store_io::template()).map_err(anyhow::Error::msg)? else { return Ok(None) };
+        let c = store_io::commit(&before, &after, &note)?;
+        queue(crate::players::current(), c);
+        Ok(Some(note))
+    };
+    match run() {
+        Ok(None) => {}
+        Ok(Some(n)) => tracing::warn!("      ⭐ {n}"),
+        Err(e) => tracing::warn!("      ⛔ quest: the equip of {instance:#x} was not counted: {e:#}"),
+    }
+}
+
 /// The store's completion of `activity` (a `Complete`, `CompleteAside` or `Recomplete`), for the
 /// current player: the step it ends is swapped, and the profile the completion then edits already
 /// holds the swap. The push (deletion, new item, profile) is queued for the connection ahead of the
@@ -470,7 +739,8 @@ pub fn on_completed(activity: u16) -> Option<String> {
     let missions = values_enabled();
     // One new item for each quest this completion can move on.
     let by_text = if missions { ended_by(activity) } else { 0 };
-    if !enabled() || by_text == 0 && !STEP_ENDS.iter().any(|e| e.2 == activity) {
+    let starts = missions && STARTS.iter().any(|(_, a)| matches!(a, After::Done(any) if any.contains(&activity)));
+    if !enabled() || by_text == 0 && !starts && !STEP_ENDS.iter().any(|e| e.2 == activity) {
         return None;
     }
     let run = || -> anyhow::Result<Option<String>> {
@@ -482,8 +752,9 @@ pub fn on_completed(activity: u16) -> Option<String> {
                 }
             }
         }
-        let before = store_io::load(&[], by_text.max(1))?;
+        let before = store_io::load(&[], by_text.max(1) + STARTS.len())?;
         let mut after = before.clone();
+        after.completions.insert(activity);
         let Some(note) = advance(&mut after, activity, missions, &store_io::template()).map_err(anyhow::Error::msg)? else { return Ok(None) };
         let c = store_io::commit(&before, &after, &note)?;
         queue(crate::players::current(), c);
@@ -646,7 +917,10 @@ mod tests {
             assert_eq!(q.values[&line], VALUE_INDEX[class as usize]);
             let rows: Vec<_> = q.turn_ins.iter().filter(|(_, v)| v.0 == line).map(|(k, v)| (*k, v.1)).collect();
             assert_eq!(q.turn_ins[&STARTER_TURN_INS[class as usize]].2, ["v797=0,!f7604", "v789=0,!f7603", "v805=0,!f7605"][class as usize]);
-            assert_eq!(rows, [(STARTER_TURN_INS[class as usize], 1)], "class {class}");
+            assert!(rows.contains(&(STARTER_TURN_INS[class as usize], 1)), "class {class}");
+            let mut steps: Vec<u32> = rows.iter().map(|r| r.1).collect();
+            steps.sort_unstable();
+            assert_eq!(steps, [1, 2, 4, 6], "class {class}: the talk, the cache, Banshee-44's weapon, the ship");
         }
     }
 
@@ -674,12 +948,12 @@ mod tests {
         let mut want = vec![(VALUE_INDEX[1], 100), (value, 100 * (step + 1))];
         want.sort_unstable();
         assert_eq!(values_of(&s), want);
-        turn_in(&mut s, vendor, a, &T).unwrap().unwrap();
+        turn_in(&mut s, vendor, a, None, &T).unwrap().unwrap();
         assert_eq!(held_line(&s, line).unwrap().1, step + 1);
         assert!(values_of(&s).contains(&(value, 100 * (step + 2))));
         assert_eq!(held(&s, 1).unwrap().1, 0, "the starter quest is where it was");
         let done = s.clone();
-        assert_eq!(turn_in(&mut s, vendor, a, &T), Ok(None), "that step is no longer held");
+        assert_eq!(turn_in(&mut s, vendor, a, None, &T), Ok(None), "that step is no longer held");
         assert_eq!(s, done);
     }
 
@@ -688,9 +962,9 @@ mod tests {
         let ((vendor, a), line, step) = other_line(false);
         let mut s = as_class(1);
         crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x77A, vec![0; el::BYTES]);
-        turn_in(&mut s, vendor, a, &T).unwrap().unwrap();
+        turn_in(&mut s, vendor, a, None, &T).unwrap().unwrap();
         assert_eq!(held_line(&s, line), None);
-        assert_eq!(values_of(&s), []);
+        assert_eq!(values_of(&s), [(quests().values[&line], u32::MAX)], "and the line reads as finished");
         assert_eq!(s.log[0], Touch::Deleted(0x77A));
         assert_eq!(s.minted.len(), 4, "nothing was given");
     }
@@ -698,7 +972,7 @@ mod tests {
     #[test]
     fn a_turn_in_with_rewards_pays_them_once_and_records_the_completion() {
         // Vendor 120, interaction 4: 1000 Vanguard reputation on a line's last step.
-        let (line, step, _) = quests().turn_ins[&(120, 4)];
+        let (line, step, ..) = quests().turn_ins[&(120, 4)];
         let content = line_step(line, step).unwrap();
         let hash = crate::content::item_hash(content).unwrap();
         let need: Vec<u32> = crate::tables::tables().bounties[&content].objectives.iter().map(|o| o.1).collect();
@@ -706,14 +980,14 @@ mod tests {
         crate::investment::snapshot::tests::with_instance(&mut s, content, 0x77B, vec![0; el::BYTES]);
         s.bounties.insert(hash, (vec![0; need.len()], false));
         let before = s.clone();
-        assert!(turn_in(&mut s, 120, 4, &T).is_err(), "the record is incomplete");
+        assert!(turn_in(&mut s, 120, 4, None, &T).is_err(), "the record is incomplete");
         assert_eq!(s, before);
         s.bounties.insert(hash, (need, true));
-        turn_in(&mut s, 120, 4, &T).unwrap().unwrap();
+        turn_in(&mut s, 120, 4, None, &T).unwrap().unwrap();
         assert_eq!(s.reputation_grants.iter().map(|g| g.1).collect::<Vec<_>>(), [1000]);
         assert_eq!(s.bounties_done, [hash]);
         let paid = s.clone();
-        assert_eq!(turn_in(&mut s, 120, 4, &T), Ok(None));
+        assert_eq!(turn_in(&mut s, 120, 4, None, &T), Ok(None));
         assert_eq!(s, paid, "paid once");
     }
 
@@ -722,7 +996,7 @@ mod tests {
         // `give_instance`'s grid step reads D1_ENGRAM_SOURCES.
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         // Vendor 121, interaction 0: its reward is a piece of gear.
-        let (line, step, _) = quests().turn_ins[&(121, 0)];
+        let (line, step, ..) = quests().turn_ins[&(121, 0)];
         let content = line_step(line, step).unwrap();
         let gear = crate::tables::tables().bounties[&content].rewards.iter().map(|r| r.0)
             .find(|&r| crate::investment::talents::item_def(r).is_some_and(|d| d.instanced)).expect("an instanced reward");
@@ -732,7 +1006,7 @@ mod tests {
         while s.give_instance(gear, T.to_vec()).is_ok() {}
         s.minted = minted;
         let before = s.clone();
-        assert_eq!(turn_in(&mut s, 121, 0, &T).unwrap_err().status, Status::NoRoom);
+        assert_eq!(turn_in(&mut s, 121, 0, None, &T).unwrap_err().status, Status::NoRoom);
         assert_eq!(s, before);
     }
 
@@ -742,12 +1016,12 @@ mod tests {
         assert!(holds("v797=0", &[], &[]) && !holds("v797=1", &[], &[]));
         assert!(holds("!f7604", &[], &[1]) && !holds("!f1", &[], &[1]) && holds("f1", &[], &[1]) && !holds("f2", &[], &[1]));
         // The one row that needs a flag to be set, which nothing serves.
-        let (&(vendor, a), &(line, step, conditions)) =
+        let (&(vendor, a), &(line, step, conditions, ..)) =
             quests().turn_ins.iter().find(|(_, v)| v.2.starts_with('f') || v.2.contains(",f")).expect("a row with a flag");
         let mut s = as_class(1);
         crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x77C, vec![0; el::BYTES]);
         let before = s.clone();
-        let why = turn_in(&mut s, vendor, a, &T).unwrap_err().why;
+        let why = turn_in(&mut s, vendor, a, None, &T).unwrap_err().why;
         assert!(why.contains("condition f"), "{conditions}: {why}");
         assert_eq!(s, before);
     }
@@ -771,16 +1045,16 @@ mod tests {
             grant_first(&mut s, &T, false).unwrap();
             assert_eq!(values_of(&s), [(VALUE_INDEX[class as usize], 100)]);
             // Step 0 is not turned in.
-            assert_eq!(turn_in(&mut s, vendor, a, &T), Ok(None));
+            assert_eq!(turn_in(&mut s, vendor, a, None, &T), Ok(None));
             advance(&mut s, A_GUARDIAN_RISES, false, &T).unwrap();
             assert_eq!(values_of(&s), [(VALUE_INDEX[class as usize], 200)]);
             let before = s.clone();
             let (other, other_a) = STARTER_TURN_INS[(class as usize + 1) % 3];
-            assert_eq!(turn_in(&mut s, other, other_a, &T), Ok(None), "another class's vendor");
-            assert_eq!(turn_in(&mut s, vendor, a + 1, &T), Ok(None));
+            assert_eq!(turn_in(&mut s, other, other_a, None, &T), Ok(None), "another class's vendor");
+            assert_eq!(turn_in(&mut s, vendor, a + 1, None, &T), Ok(None));
             assert_eq!(s, before);
             let (old, _) = held(&s, class).unwrap();
-            turn_in(&mut s, vendor, a, &T).unwrap().unwrap();
+            turn_in(&mut s, vendor, a, None, &T).unwrap().unwrap();
             assert_eq!(held(&s, class).unwrap().1, 2);
             assert_eq!(s.locate(old), None);
             assert_eq!(values_of(&s), [(VALUE_INDEX[class as usize], 300)]);
@@ -900,5 +1174,140 @@ mod tests {
         assert!(due().is_none());
         assert!(!waiting());
         assert_eq!(on_completed(A_GUARDIAN_RISES), None);
+    }
+
+    /// Every interaction that turns in what is held, once each, as a player would click them.
+    fn talk(s: &mut Snapshot, line: u32) -> String {
+        let step = held_line(s, line).expect("held").1;
+        let ((vendor, a), sale) = quests().turn_ins.iter().filter(|(_, t)| t.0 == line && t.1 == step)
+            .map(|(k, t)| (*k, t.3)).min().unwrap_or_else(|| panic!("{line:#x} step {step} has no turn-in"));
+        s.minted = (0..6).map(|i| 0xD100_0000_0001_0000 + u64::from(step) * 16 + u64::from(line) * 4096 + i).collect();
+        crate::investment::packages::interact(s, vendor as i8, a, 0, sale, &T).unwrap()
+    }
+
+    fn profile_value(s: &Snapshot, line: u32) -> i32 {
+        let at = PROFILE_VALUES + 4 * quests().slots[&line];
+        i32::from_le_bytes(s.profile[at..at + 4].try_into().unwrap())
+    }
+
+    /// With the knobs a new Guardian's quests need.
+    fn with_knobs(run: impl FnOnce()) {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let was = std::env::var(VALUES_KNOB).ok();
+        std::env::set_var(VALUES_KNOB, "1");
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(run));
+        match was {
+            Some(v) => std::env::set_var(VALUES_KNOB, v),
+            None => std::env::remove_var(VALUES_KNOB),
+        }
+        r.unwrap_or_else(|e| std::panic::resume_unwind(e));
+    }
+
+    #[test]
+    fn a_new_guardian_plays_the_starter_quest_and_the_first_story_line_to_the_end() {
+        with_knobs(|| for class in 0..3 {
+            let mut s = as_class(class);
+            let line = starter_line(class).unwrap();
+            grant_first(&mut s, &T, false).unwrap();
+            advance(&mut s, A_GUARDIAN_RISES, true, &T).unwrap().unwrap();
+            assert_eq!(profile_value(&s, line), 200, "the profile says step 1");
+            talk(&mut s, line);
+            let had = s.elements.len();
+            talk(&mut s, line);
+            assert_eq!(s.elements.len(), had + 1, "class {class}: the cache's piece, the step swapped");
+            assert_eq!(held_line(&s, line).unwrap().1, 3);
+            let of = |b: std::ops::RangeInclusive<u8>| (0..u16::MAX).find(|c| crate::content::bucket_of(*c).is_some_and(|x| b.contains(&x))).unwrap();
+            let (weapon, armour) = (of(2..=4), of(7..=11));
+            assert_eq!(equipped(&mut s, weapon, &T), Ok(None), "the armour step");
+            equipped(&mut s, armour, &T).unwrap().unwrap();
+            talk(&mut s, line);
+            equipped(&mut s, weapon, &T).unwrap().unwrap();
+            talk(&mut s, line);
+            assert_eq!((held_line(&s, line), profile_value(&s, line)), (None, -1), "finished");
+            assert!(values_of(&s).contains(&(quests().values[&line], u32::MAX)));
+
+            // The next line starts with it, and runs to its end.
+            let story = STARTS[0].0;
+            assert_eq!(held_line(&s, story).unwrap().1, 0);
+            for _ in 0..11 {
+                let step = held_line(&s, story).unwrap().1;
+                match quests().missions.get(&(story, step)) {
+                    Some(m) => {
+                        s.completions.insert(m[0]);
+                        advance(&mut s, m[0], true, &T).unwrap().unwrap();
+                    }
+                    None => { talk(&mut s, story); }
+                }
+            }
+            assert!(is_done(&s, story) && held_line(&s, story).is_none());
+            assert_eq!(held_line(&s, STARTS[1].0).unwrap().1, 1, "The Dark Within started Against the Hive, past the talk nobody has");
+        });
+    }
+
+    #[test]
+    fn every_line_that_starts_by_itself_can_be_finished() {
+        with_knobs(|| for (line, _) in &STARTS {
+            let mut s = as_class(1);
+            let first = not_passed(*line, 0);
+            crate::investment::snapshot::tests::with_instance(&mut s, line_step(*line, first).unwrap(), 0x77F, vec![0; el::BYTES]);
+            for _ in 0..line_steps(*line).len() {
+                let Some((_, step)) = held_line(&s, *line) else { break };
+                s.minted = (0..6).map(|i| 0x7000 + u64::from(step) * 16 + i).collect();
+                match quests().missions.get(&(*line, step)) {
+                    Some(m) => {
+                        s.completions.insert(m[0]);
+                        advance(&mut s, m[0], true, &T).unwrap().unwrap();
+                    }
+                    None => { talk(&mut s, *line); }
+                }
+            }
+            assert!(is_done(&s, *line), "{line:#x} stops at {:?}", held_line(&s, *line));
+        });
+    }
+
+    #[test]
+    fn a_guardian_past_a_story_line_is_not_sent_back() {
+        with_knobs(|| {
+            let mut s = as_class(1);
+            s.completions = [168, 174, 176].into();
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, 0x79eb_42ad).unwrap().1, 4, "after The World's Grave");
+            assert_eq!(held_line(&s, 0x1aa5_b459), None, "the starter quest is not finished");
+            let before = s.clone();
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(s, before, "once");
+        });
+    }
+
+    #[test]
+    fn a_step_three_vendors_turn_in_ends_at_the_last_visit() {
+        with_knobs(|| {
+            let line = 0x2548_8dc9; // House of Wolves: Variks, Petra, Brother Vance
+            let mut s = as_class(1);
+            crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, 0).unwrap(), 0x780, vec![0; el::BYTES]);
+            let mut rows: Vec<_> = quests().turn_ins.iter().filter(|(_, t)| t.0 == line && t.1 == 0).map(|(k, _)| *k).collect();
+            rows.sort_unstable();
+            assert_eq!(rows.len(), 3);
+            for (n, (vendor, a)) in rows.iter().enumerate() {
+                assert_eq!(held_line(&s, line).unwrap().1, 0);
+                turn_in(&mut s, *vendor, *a, None, &T).unwrap().unwrap();
+                if n < 2 {
+                    assert!(turn_in(&mut s, *vendor, *a, None, &T).is_err(), "each vendor once");
+                    assert_eq!(values_of(&s).iter().filter(|v| v.1 == 1).count(), n + 1);
+                }
+            }
+            assert_eq!(held_line(&s, line).unwrap().1, 1);
+        });
+    }
+
+    #[test]
+    fn a_line_that_skips_a_number_is_held_at_the_step_its_objective_names() {
+        // Rise of Iron: vendor 121's interaction 7 reads 900 for "A New Path", the eighth step.
+        let t = quests().turn_ins[&(121, 7)];
+        assert_eq!((t.0, t.1, value_at(t.0, t.1)), (0x1854_6b24, 7, 900));
+        assert_eq!(value_at(t.0, 2), 300);
+        for (k, t) in &quests().turn_ins {
+            assert!(line_step(t.0, t.1).is_ok() || line_steps(t.0).is_empty(), "{k:?} names no step");
+        }
     }
 }
