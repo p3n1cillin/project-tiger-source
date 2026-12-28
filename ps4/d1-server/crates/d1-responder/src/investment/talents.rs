@@ -166,8 +166,23 @@ fn activate_with(s: &mut Snapshot, item: u64, node: i8, content: &dyn GridLoader
     let mut e = t.element;
     let byte = if n.is_random { n.state_byte(step_of(&g, n.index)) } else { state.saturating_add(1) };
     e[at] = byte;
+    ascend(&mut e, t.def, t.grid, content);
     s.set_element(item, e);
     Ok(format!("node {} of grid {} -> state {byte} (cost {costs:?})", n.index, t.grid.hash))
+}
+
+/// "Ascend": the client adds nothing for this node itself, the item's level is the server's to raise. Read for every
+/// active node, so an item that was ascended before this gets it with its next upgrade. Never lowers an item.
+fn ascend(e: &mut [u8], def: &ItemDef, grid: &GridDef, content: &dyn GridLoader) {
+    let (Some(row), Some(index)) = (crate::content::grid_index(grid.hash), crate::content::item_index(def.hash)) else { return };
+    let active = grid.nodes.iter().filter(|n| !n.is_random && e.get(el::NODE_STATES + n.index as usize).is_some_and(|b| *b > 0));
+    let Some(level) = active.filter_map(|n| crate::perks::step_item_level(content, row, n.index.into(), 0).ok().flatten()).max() else { return };
+    let quality = crate::content::curve_offset(index);
+    let tenths = |level: i32, quality: i16| level * 10 + i32::from(quality);
+    if tenths(level, quality) > tenths(el::i32_at(e, el::LEVEL), el::i16_at(e, el::CURVE_OFFSET)) {
+        el::set_i32(e, el::LEVEL, level);
+        e[el::CURVE_OFFSET..el::CURVE_OFFSET + 2].copy_from_slice(&quality.to_le_bytes());
+    }
 }
 
 fn step_of(state: &GridState, index: u16) -> u16 {
@@ -297,6 +312,25 @@ mod tests {
         let r = activate(&mut s, 0x401, node as i8);
         if r.is_err() {
             assert_eq!(s, before);
+        }
+    }
+
+    /// Murmur's Ascend (content 2865, node 16) with the level its content step names.
+    #[test]
+    fn ascend_raises_the_item_to_the_steps_level_with_its_own_quality_and_never_lowers_it() {
+        const MURMUR: u16 = 2865;
+        const ASCEND: usize = 16;
+        let grid = item_def(MURMUR).and_then(grid_of).unwrap();
+        let mut game = priced(MURMUR, &[0], &[&[]]);
+        crate::perks::synthetic::set_step_level(&mut game, crate::content::grid_index(grid.hash).unwrap(), ASCEND, 24);
+        for (before, after) in [((20, 0), (24, 60)), ((40, 0), (40, 0))] {
+            let mut element = vec![0; el::BYTES];
+            el::set_i32(&mut element, el::LEVEL, before.0);
+            let mut s = funded(MURMUR, 0x401);
+            s.elements.insert(0x401, element);
+            activate_with(&mut s, 0x401, ASCEND as i8, &game).unwrap();
+            let e = &s.elements[&0x401];
+            assert_eq!((el::i32_at(e, el::LEVEL), el::i16_at(e, el::CURVE_OFFSET)), after, "from level {}", before.0);
         }
     }
 

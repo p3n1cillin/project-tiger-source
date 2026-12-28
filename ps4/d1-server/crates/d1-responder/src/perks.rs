@@ -275,20 +275,25 @@ fn list(d: &[u8], at: usize, count: u64, tag: u32, stride: usize) -> anyhow::Res
     Ok(bytes.chunks_exact(stride))
 }
 
-/// The requirement sets of step `step` of node `node`, as rows of the requirement table: none
-/// (free), one, or four of which the element's variant byte picks.
-pub fn step_sets(d: &[u8], node: usize, step: usize) -> anyhow::Result<Vec<u16>> {
+/// Where step `step` of node `node` starts, its whole length inside the definition.
+fn step_at(d: &[u8], node: usize, step: usize) -> anyhow::Result<usize> {
     let nodes = parse_grid_nodes(d)?;
     let n = nodes.get(node).ok_or_else(|| anyhow::anyhow!("the grid definition has no node {node}"))?;
     // `parse_grid_nodes` has checked the node array; `n.steps` is where its step list starts.
     let header = 0x28 + usize::try_from(u64_le(d, 0x18).unwrap_or(0))? + NODE_SIZE * node;
     let steps = u64_le(d, header + 0x18).unwrap_or(0);
     anyhow::ensure!((step as u64) < steps, "node {node} has no step {step} ({steps} steps)");
-    let at = step
+    step
         .checked_mul(STEP_SIZE)
         .and_then(|o| n.steps.checked_add(0x10)?.checked_add(o))
         .filter(|&at| at.checked_add(STEP_SIZE).is_some_and(|end| end <= d.len()))
-        .ok_or_else(|| anyhow::anyhow!("node {node} step {step} lies past the definition"))?;
+        .ok_or_else(|| anyhow::anyhow!("node {node} step {step} lies past the definition"))
+}
+
+/// The requirement sets of step `step` of node `node`, as rows of the requirement table: none
+/// (free), one, or four of which the element's variant byte picks.
+pub fn step_sets(d: &[u8], node: usize, step: usize) -> anyhow::Result<Vec<u16>> {
+    let at = step_at(d, node, step)?;
     let count = u64_le(d, at + 0x20).unwrap_or(0);
     match count {
         0 => Ok(Vec::new()),
@@ -327,6 +332,14 @@ pub fn step_cost(loader: &dyn GridLoader, grid: u16, node: usize, step: usize, v
         _ => *sets.get(usize::from(variant)).ok_or_else(|| anyhow::anyhow!("variant {variant} is past the step's four requirement sets"))?,
     };
     requirement_set(&loader.load_entry(REQUIREMENT_TABLE_TAG)?, usize::from(set))
+}
+
+/// The item level activating a step gives its item (step `+0x64`): only the "Ascend" steps of Year 1 gear carry one,
+/// 24 or 25. With the item's own quality and its upgrade nodes that is level 34, the 170 Year 1 ended at.
+pub fn step_item_level(loader: &dyn GridLoader, grid: u16, node: usize, step: usize) -> anyhow::Result<Option<i32>> {
+    let definition = loader.load_entry(definition_tag(&loader.load_entry(GRID_TABLE_TAG)?, grid)?)?;
+    let level = u32_le(&definition, step_at(&definition, node, step)? + 0x64).unwrap_or(0);
+    Ok(i32::try_from(level).ok().filter(|l| *l > 0))
 }
 
 fn node_roll(d: &[u8], n: usize) -> Option<NodeRoll> {
@@ -1469,6 +1482,15 @@ pub(crate) mod synthetic {
             }
         }
         b
+    }
+
+    /// Gives step 0 of `node` in `grid`'s definition an item level.
+    pub(crate) fn set_step_level(e: &mut Entries, grid: u16, node: usize, level: u32) {
+        let tag = definition_tag(&e.0[&GRID_TABLE_TAG], grid).unwrap();
+        let mut d = e.0[&tag].to_vec();
+        let at = step_at(&d, node, 0).unwrap() + 0x64;
+        put(&mut d, at, &level.to_le_bytes());
+        e.0.insert(tag, Arc::new(d));
     }
 
     /// The requirement table: per row, `(content index, quantity)`.
