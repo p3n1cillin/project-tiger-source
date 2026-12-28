@@ -253,7 +253,7 @@ pub struct RewardDef {
 }
 
 /// What `rewards` pay in this activity.
-fn paid_in(rewards: &[RewardDef], activity_hash: u32) -> Vec<u32> {
+pub(crate) fn paid_in(rewards: &[RewardDef], activity_hash: u32) -> Vec<u32> {
     let here = |r: &&RewardDef| r.activity_hashes.is_empty() || r.activity_hashes.contains(&activity_hash);
     rewards.iter().filter(here).flat_map(|r| r.items.iter().copied()).collect()
 }

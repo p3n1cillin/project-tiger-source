@@ -11163,7 +11163,7 @@ pub(crate) mod tests {
         };
         let who = [7u8, 8].map(|n| character_id(&CharacterRef { identity: vec![n; 0x28] }));
         let paid = |c: &crate::encounter_framework::ChestDef| {
-            let items: Vec<u32> = c.rewards.iter().flat_map(|r| r.items.iter().copied()).collect();
+            let items = crate::encounter_framework::paid_in(&c.rewards, def.activity_hashes[0]);
             who.map(|character| vec![Effect::Rewards { character, encounter: c.id.clone(), items: items.clone() }]).to_vec()
         };
         let locked = |c: &crate::encounter_framework::ChestDef| who.map(|character| vec![Effect::RewardsLocked { character, encounter: c.id.clone() }]).to_vec();
