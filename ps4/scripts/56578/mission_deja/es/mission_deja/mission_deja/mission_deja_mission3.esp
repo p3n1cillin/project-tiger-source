@@ -26,7 +26,6 @@ script complete(): pass
 
 script main():
     kill_boss_objective.announce()
-    bundle_72133705.open_boss_door()
     bundle_72133705.begin_boss()
     sleep_until(bundle_72133705.boss_cleared())
     kill_boss_objective.finish()

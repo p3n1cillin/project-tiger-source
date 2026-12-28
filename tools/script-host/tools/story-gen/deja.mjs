@@ -96,7 +96,6 @@ goto_selection_objective.finish()`,
       instances: [obj("kill_boss_objective"), obj("gather_shard_objective")],
       encs: [SELECTION],
       body: `kill_boss_objective.announce()
-${SELECTION}.open_boss_door()
 ${SELECTION}.begin_boss()
 sleep_until(${SELECTION}.boss_cleared())
 kill_boss_objective.finish()
@@ -266,14 +265,13 @@ def open_doors_in_turn():
       id: 0x72133705,
       header: `The selection: the bundle 0x72133705 (slice set 80; no name found for it). Written: the squads one run of the live capture shows change, in that order: ambient squads 0, 1, 2 and 3, 4, 5; the boss squad with the ambient reinforcement squads 0 to 2; boss thrall squad 0; boss thrall squad 1 with the boss anchors 0 to 3; Oryx's squad; the Taken boss squad, the rear squads, the chaser squads and the forward squads A, B and C. The boss door object is created and moved. Not written: the Taken fx, blight and crystal objects, the invulnerability hop-on and filter, the blight and closet spawners, the performances, the boss, forward and rear-advance triggers and volumes, the objective rows and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        e.obj("boss_door_object");
-        return `def create_boss_door():
+        e.obj("boss_door_object", "taken_fx_object");
+        e.member("boss_squad__boss");
+        return `# The door is a wall of smoke and its position 1 is shut (seen by a tester, 28 December 2026: the script shut it with the party still 35 m in
+# front of it). It stays open: ours, so that nobody is shut out of the fight.
+def create_boss_door():
     boss_door_object.create()
     boss_door_object.set_device_position(0)
-
-def open_boss_door():
-    boss_door_object.set_device_position(1)
-
 ${sections(e, {
           ambient: [
             { p: el(e, "ambient_squads", 0) },
@@ -287,7 +285,10 @@ ${sections(e, {
             { p: el(e, "boss_thrall_squads", 0) },
             { p: [...el(e, "boss_thrall_squads", 1), ...all(e, "boss_anchor_squads")] },
             { p: ["oryx_squad"] },
-            { w: ["boss_squad"] },
+            // Baxx cannot be killed: a tester's run of 28 December 2026 has his health stop at 0.036 for good, as the boss of Queen's Ransom
+            // does (traitor.mjs). Oryx takes him. Ours: the 5 %, the seconds, and that he is removed while the effect plays; his
+            // performance (boss_performance) is not started, because no source gives the name of its scene.
+            { x: ["sleep_until_timeout(boss_squad__boss.is_alive(), 30)", "sleep_until(boss_squad__boss.get_health_fraction() < 0.05 or squads_dead([boss_squad], []))  # Oryx takes him: he cannot be killed", "taken_fx_object.create()", "sleep(4)", "boss_squad.remove()"] },
           ],
           escape: [
             { p: ["taken_boss_squad"] },
