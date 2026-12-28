@@ -111,6 +111,7 @@ const LEFT = [
     mission_pitbull: "3 pitbull_atrium_drop_down_objective",
     mission_pug: "3 obj_escape_gondola, 4 obj_ascend_mountain",
     mission_pursuit: "3 ledge_trigger_volume_objective",
+    mission_rook: "1 objective_goto_block",
     mission_souvenir: "2 bridge_trigger, 2 end_trigger, 3 end_trigger",
     mission_toaster: "3 goto_volume_deck",
     mission_topknot: "7 goto_volume_orb",

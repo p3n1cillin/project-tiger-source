@@ -9,6 +9,8 @@ quest_deadflower_objective plant_beacon2
 object _object
 object _generic_ring
 interactable _use
+encounter_handle bundle_3fb99687
+encounter_handle bundle_e617722b
 
 script init(): pass
 
@@ -18,6 +20,8 @@ def user_import():
     _use.import_only_bind(_object)
 
 script main():
+    bundle_3fb99687.open_door()
+    bundle_e617722b.open_door()
     plant_beacon2.announce()
     plant_beacon2._player_objective.nav_point_activate(_object)
     _generic_ring.create()

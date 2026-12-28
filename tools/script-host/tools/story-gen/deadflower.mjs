@@ -3,10 +3,14 @@
 import { READY } from "../strike-gen/build.mjs";
 import { HDR } from "../strike-gen/lib.mjs";
 import { questWave } from "./lithium.mjs";
+import { door } from "./rook.mjs";
 
 const world = "quest_deadflower";
 const note = "Dread Patrol (237). The way is destinypedia's (Dread Patrol): a beacon in the Hull Breach and the lookout, a beacon in the Mausoleum and the race, a beacon in the Hall of Souls and the Taken hunt in the Trenchway. The steps work as the patrol missions of their kind do; the order of the blights is ours.";
 const SHROUD = "bundle_9eb9d975"; // slice set 128, shroud
+const LZ = "bundle_4e8d6ed0", STERN = "bundle_6c4aec54"; // slice set 8, the start
+const BOW = "bundle_3fb99687"; // slice set 152
+const OUTER = "bundle_e617722b"; // slice set 128
 
 const cls = (suffix, what, text) => [`${world}_${suffix}`, `${HDR.trim()}
 #
@@ -176,7 +180,10 @@ object _taken_area_fx`),
       objectives: ["plant_beacon0"],
       ...PLANT,
       instances: [...PLANT.instances, [`${world}_sighting`, "patrol_sighting0"]],
+      handles: [LZ, STERN],
       body: `${READY}
+${LZ}.open_door()
+${STERN}.open_door()
 ${plant("plant_beacon0")}
 patrol_sighting0.run()`,
     },
@@ -205,7 +212,10 @@ patrol_sighting0.run()`,
       comment: "the beacon in the Hall of Souls.",
       objectives: ["plant_beacon2"],
       ...PLANT,
-      body: plant("plant_beacon2"),
+      handles: [BOW, OUTER],
+      body: `${BOW}.open_door()
+${OUTER}.open_door()
+${plant("plant_beacon2")}`,
     },
     {
       name: "takenhunt_shroud_phase",
@@ -228,6 +238,10 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    door(LZ, 0x4e8d6ed0, "lz_device", "The landing zone."),
+    door(STERN, 0x6c4aec54, "stern_door_device", "The stern door, out of the Hull Breach."),
+    door(BOW, 0x3fb99687, "bow_door_device", "The bow door, out of the Mausoleum."),
+    door(OUTER, 0xe617722b, "orb_outter_door_device", "The outer door of the Trenchway."),
     {
       bundle: SHROUD,
       id: 0x9eb9d975,

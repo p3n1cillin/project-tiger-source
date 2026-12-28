@@ -7,6 +7,20 @@ const world = "mission_rook";
 const note = "Pretender to the Throne (339). The way is destinypedia's (Pretender to the Throne): from the Mausoleum to the Founts, the Taken there, then Malok, who gets away. Which rows belong to which step and the order of the waves are ours, inferred from the names and the slice membership.";
 const BLOCK = "bundle_bdff5892"; // slice set 0, block
 
+const BOW = "bundle_3fb99687"; // slice set 152, the start
+const GATE = "bundle_92fe2532"; // slice set 0, block
+
+// A bundle whose only written row is a door on the way.
+export const door = (bundle, id, device, what) => ({
+  bundle, id,
+  header: `${what} Written: its device, opened as recordings of other Dreadnaught missions show it.`,
+  body(e) {
+    e.decl("device", device);
+    return `def open_door():
+    ${device}.set_device_position(1)`;
+  },
+});
+
 export const spec = {
   world,
   phaseBundle: world,
@@ -23,10 +37,12 @@ export const spec = {
       objectives: ["objective_goto_block"],
       decls: [["location", "block"]],
       areas: { objective_goto_block: "block" },
-      handles: [BLOCK],
+      handles: [BOW, GATE],
       body: `${READY}
+${BOW}.open_door()
+${GATE}.open_door()
 objective_goto_block.announce()
-sleep_until(objective_goto_block.reached() or ${BLOCK}.entered())
+sleep_until(objective_goto_block.reached())
 objective_goto_block.finish()`,
     },
     {
@@ -57,6 +73,8 @@ set_activity_complete()`,
     },
   ],
   encounters: [
+    door(BOW, 0x3fb99687, "bow_door_device", "The bow door, out of the Mausoleum."),
+    door(GATE, 0x92fe2532, "catacomb_gate_device", "The catacomb gate, on the way into the Cellblock."),
     {
       bundle: BLOCK,
       id: 0xbdff5892,
@@ -64,10 +82,7 @@ set_activity_complete()`,
       extraDecls: ["squad_member sq_boss__knight"],
       body(e) {
         e.trig("pt_initial:tv_initial", "pt_first:tv_first", "pt_second:tv_second", "pt_third:tv_third");
-        return `def entered():
-    return pt_initial.is_triggered() or pt_first.is_triggered()
-
-${sections(e, {
+        return sections(e, {
           block: [
             { x: ["sleep_until(pt_initial.is_triggered() or pt_first.is_triggered())"] }, { p: [/^sq_initial/] },
             { x: [`sleep_until(pt_first.is_triggered() or pt_second.is_triggered() or ${e.D(/^sq_initial/)})`] }, { p: ["sq_first"] },
@@ -79,7 +94,7 @@ ${sections(e, {
             { p: ["sq_boss"] },
             { x: ["sleep_until_timeout(sq_boss__knight.is_alive(), 30)", "sleep_until(sq_boss__knight.get_health_fraction() < 0.05 or squads_dead([sq_boss], []))  # he gets away: he cannot be killed", "sq_boss.remove()"] },
           ],
-        })}`;
+        });
       },
     },
   ],

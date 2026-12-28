@@ -28,7 +28,6 @@ static_array<squad, 2> sq_second
 static_array<squad, 5> sq_snipers
 static_array<squad, 2> sq_third
 squad sq_boss
-objective obj_rook
 squad_member sq_boss__knight
 mission_rook_squadwait cw_0
 mission_rook_squadwait cw_1
@@ -44,9 +43,6 @@ mission_rook_squadwait cw_10
 mission_rook_squadwait cw_11
 mission_rook_squadwait cw_12
 mission_rook_squadwait cw_13
-
-def arm_squad(sq):
-    sq.set_objective(obj_rook)
 
 # The wait on a squad (ours, see mission_rook_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -246,14 +242,12 @@ def idle_after(squads, groups):
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
         carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
             carry_mark(sq)
             sq.place()
 
@@ -291,9 +285,6 @@ def fight(squads, groups):
 def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
-
-def entered():
-    return pt_initial.is_triggered() or pt_first.is_triggered()
 
 def begin_block():
     sc_block.wake()
