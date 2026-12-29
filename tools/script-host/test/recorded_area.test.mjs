@@ -224,7 +224,7 @@ describe("replays", { skip: dir ? false : "D1_BUNDLES_DIR is not set (the conten
   // one: the Undying Mind's arena blocks move through partial positions with the fight, the two others are never recorded.
   it("every world's conflux rows are made by its scripts", () => {
     const leftOut = ["patrol_plains_com01:o_vex_block_network_a", "patrol_shat_com01:o_vex_network_block_a", "quest_rock:o_vex_block",
-      ...["mars_portal_3", "mars_portal_3_com01"].flatMap((w) => ["o_vex_block", "o_vex_block_1"].map((n) => `${w}:${n}`)),
+      ...["mars_portal_3_com01"].flatMap((w) => ["o_vex_block", "o_vex_block_1"].map((n) => `${w}:${n}`)),
       ...[1, 2, 3, 4].map((n) => `strike_lobster:o_vex_block_${n}`)];
     const missing = [];
     let rows = 0;
