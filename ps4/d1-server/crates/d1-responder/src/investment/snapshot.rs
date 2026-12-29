@@ -288,6 +288,16 @@ impl Snapshot {
         }
     }
 
+    /// `instance` is now a `content`, in the slot it is in.
+    pub fn replace_content(&mut self, instance: u64, content: u16) -> Result<(), String> {
+        let Some(Place::Profile { slot, .. }) = self.locate(instance) else {
+            return Err(format!("instance {instance:#x} is not in the character's inventory"));
+        };
+        let (_, _, quantity, flags) = self.profile_slot(slot);
+        self.write_profile_slot(slot, content, instance, quantity, flags);
+        Ok(())
+    }
+
     /// Destroy an instance: its slot freed, its element gone (pushed as a length-0 item object).
     pub fn remove_instance(&mut self, instance: u64) -> Result<(), String> {
         match self.locate(instance).ok_or_else(|| format!("instance {instance:#x} is in no slot"))? {

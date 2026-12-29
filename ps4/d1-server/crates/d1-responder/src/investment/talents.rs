@@ -116,9 +116,21 @@ pub(crate) fn foreign_subclass_grid(content: u16, element: &[u8]) -> Option<Stri
     (has != 0xFFFF && has != want).then(|| format!("subclass content {content} has talent grid {has}, not {want}: no node changed"))
 }
 
-/// 801: activate `node`.
-pub fn activate(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refusal> {
-    activate_with(s, item, node, &ContentCacheLoader)
+/// 801: activate `node`; the node that ends a weapon ([`super::husk`]) makes it the next one.
+pub fn activate(s: &mut Snapshot, item: u64, node: i8, template: &[u8]) -> Result<String, Refusal> {
+    activate_and_become(s, item, node, template, &ContentCacheLoader)
+}
+
+fn activate_and_become(s: &mut Snapshot, item: u64, node: i8, template: &[u8], content: &dyn GridLoader) -> Result<String, Refusal> {
+    let weapon = s.content_of(item).and_then(crate::content::item_hash).unwrap_or(0);
+    let next = u16::try_from(node).ok().and_then(|n| super::husk::next(weapon, n));
+    let Some(next) = next else { return activate_with(s, item, node, content) };
+    let mut after = s.clone();
+    let what = activate_with(&mut after, item, node, content)?;
+    let quest = super::starter_quest::upgraded(&mut after, weapon, template);
+    super::husk::become_next(&mut after, item, next).map_err(|e| Refusal::new(Status::Invalid, e))?;
+    *s = after;
+    Ok(format!("{what}; {weapon} is now {next}{quest}"))
 }
 
 fn activate_with(s: &mut Snapshot, item: u64, node: i8, content: &dyn GridLoader) -> Result<String, Refusal> {
@@ -263,7 +275,7 @@ mod tests {
 
     /// 801 against content where every node costs 500 Glimmer and 10 Weapon Parts.
     fn activate(s: &mut Snapshot, item: u64, node: i8) -> Result<String, Refusal> {
-        let Some(index) = s.content_of(item) else { return super::activate(s, item, node) };
+        let Some(index) = s.content_of(item) else { return super::activate(s, item, node, &[]) };
         activate_with(s, item, node, &priced(index, &[0], &[&[(held(GLIMMER), 500), (held(WEAPON_PARTS), 10)]]))
     }
 
@@ -313,6 +325,32 @@ mod tests {
         if r.is_err() {
             assert_eq!(s, before);
         }
+    }
+
+    /// Husk of the Pit, Eidolon Ally, Necrochasm: each is the same instance in the same slot, still equipped, as the next weapon.
+    #[test]
+    fn a_fed_husk_becomes_eidolon_ally_and_a_crux_makes_it_necrochasm() {
+        use crate::investment::snapshot::tests::equip;
+        let (husk, ally, necrochasm, crux) = (held(2_168_530_918), held(2_168_530_919), held(2_809_229_973), held(398_517_733));
+        let mut s = funded(husk, 0x401);
+        equip(&mut s, 6, 0x401);
+        let free = |c: u16| priced(c, &[], &[]);
+        assert_eq!(activate_and_become(&mut s, 0x401, 1, &[], &free(husk)).unwrap_err().status, Status::NotAvailable, "it has eaten nothing");
+        el::set_i32(s.elements.get_mut(&0x401).unwrap(), el::XP, 500);
+        activate_and_become(&mut s, 0x401, 1, &[], &free(husk)).unwrap();
+        let e = &s.elements[&0x401];
+        assert_eq!((s.content_of(0x401), el::u16_at(e, el::CONTENT), el::u32_at(e, el::XP)), (Some(ally), ally, 0));
+        assert_eq!(Some(el::u16_at(e, el::GRID)), crate::content::grid_index(3_807_163_128));
+        assert_eq!(crate::content::level_primary(el::i32_at(e, el::LEVEL)), crate::content::level_primary(crate::content::level_for_drop_light(140).unwrap()));
+
+        el::set_i32(s.elements.get_mut(&0x401).unwrap(), el::XP, 10_000_000);
+        for n in &tables().grids[&3_807_163_128].nodes {
+            let _ = activate_and_become(&mut s, 0x401, n.index as i8, &[], &priced(ally, &[0], &[&[(crux, 1)]]));
+        }
+        assert_eq!(s.content_of(0x401), Some(ally), "no Crux, no Necrochasm");
+        s.give(crux, 1, 5).unwrap();
+        activate_and_become(&mut s, 0x401, 3, &[], &priced(ally, &[0], &[&[(crux, 1)]])).unwrap();
+        assert_eq!((s.content_of(0x401), s.quantity(crux), s.is_equipped(0x401)), (Some(necrochasm), 0, true));
     }
 
     /// Murmur's Ascend (content 2865, node 16) with the level its content step names.

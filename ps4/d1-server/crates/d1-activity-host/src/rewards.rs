@@ -209,14 +209,14 @@ pub trait ActivityRewards {
         Ok(())
     }
     /// `count` enemies the character killed (one udt 18 chain from its own client, PvE only): the
-    /// store pays `D1_KILL_XP` for each. The default does nothing.
-    fn enemy_killed(&mut self, _character: &CharacterRef, _count: u32) -> Result<(), String> {
+    /// store pays `D1_KILL_XP` for each. `of`: what the report says of them ([`crate::state::kill_facts`]). The default does nothing.
+    fn enemy_killed(&mut self, _character: &CharacterRef, _count: u32, _of: &[u32]) -> Result<(), String> {
         Ok(())
     }
     /// One enemy the character killed and itself reported: the report's `serial`
     /// ([`crate::state::incident_serial`]) and the killer's u64 `id` as the report has it. The store may
     /// owe a drop (`D1_ENEMY_DROPS`). The default does nothing.
-    fn enemy_drop(&mut self, _character: &CharacterRef, _serial: u32, _id: u64) -> Result<(), String> {
+    fn enemy_drop(&mut self, _character: &CharacterRef, _serial: u32, _id: u64, _of: &[u32]) -> Result<(), String> {
         Ok(())
     }
     /// The character's fireteam finished a patrol mission. The default does nothing.

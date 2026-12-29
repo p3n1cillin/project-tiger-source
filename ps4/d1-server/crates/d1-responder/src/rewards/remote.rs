@@ -726,7 +726,12 @@ pub fn execute_with(store: &mut dyn PlayerStore, cmd: &GrantCommand, index: &dyn
                 match (super::raid_loot_draws(), raid_lot(cmd, own, a.now())) {
                     (draws @ 1.., Some(lot)) => {
                         let mut rng = super::Rng::new(lot);
-                        let items = drawn(items, class_type, draws, &mut rng);
+                        let mut items = drawn(items, class_type, draws, &mut rng);
+                        // The Crux of Crota, from Crota at level 33 only.
+                        let hard = super::tables::tables().activities.get(&cmd.activity_hash).is_some_and(|x| x.level == 33);
+                        if hard && cmd.source.as_deref() == Some("encounter:crota") && rng.range(0, 99) < super::placeholders::CRUX_DROP_PER_CENT {
+                            items.push(crate::investment::husk::CRUX_OF_CROTA);
+                        }
                         place_items(&mut a, own, &items, completed, Some(rng.next_u64()))
                     }
                     _ => place_items(&mut a, own, items, completed, cmd.seed),

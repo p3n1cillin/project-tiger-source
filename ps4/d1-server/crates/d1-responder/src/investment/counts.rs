@@ -15,6 +15,8 @@ pub enum Event<'a> {
     Kills(u32),
     Patrol,
     Finished,
+    /// A raid encounter won, by its id in `activities/definitions/raids.json`.
+    Encounter(&'a str),
     /// A Crucible match's outcome word (`crucible:won:place=1:trials=3-1`).
     /// shortcut: a Private Match counts too, until the host's outcome says it was one.
     Match(&'a str),
@@ -44,7 +46,7 @@ impl Rule {
     /// How much `event`, in one of `at`, adds.
     fn adds(&self, event: Event, at: &[&ActivityRow]) -> u32 {
         let here = self.places == ["*"] || at.iter().any(|a| {
-            self.places.iter().any(|p| *p == a.name || *p == a.type_name || p.parse() == Ok(a.destination))
+            self.places.iter().any(|p| *p == a.name || *p == a.type_name || p.parse() == Ok(a.destination) || p.strip_prefix('#').is_some_and(|i| i.parse() == Ok(a.index)))
         });
         if !here {
             return 0;
@@ -52,6 +54,7 @@ impl Rule {
         match (event, self.event) {
             (Event::Kills(n), "kill") => n,
             (Event::Patrol, "patrol") | (Event::Finished, "finish") => 1,
+            (Event::Encounter(id), rule) => (rule.strip_prefix("encounter:") == Some(id)).into(),
             (Event::Match(word), rule) => {
                 let mut words = word.split(':').skip(1);
                 let won = words.next() == Some("won");
@@ -96,9 +99,9 @@ mod tests {
         for r in rules() {
             assert!(tables().bounties.values().any(|b| b.objectives.iter().any(|o| o.0 == r.objective)), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
-            assert!(["kill", "patrol", "finish", "win", "match", "trials"].contains(&r.event), "{}", r.event);
+            assert!(["kill", "patrol", "finish", "win", "match", "trials"].contains(&r.event) || r.event.starts_with("encounter:"), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
-                assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination)), "{p}");
+                assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
             }
         }
     }

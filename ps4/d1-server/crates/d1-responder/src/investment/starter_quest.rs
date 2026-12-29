@@ -94,17 +94,23 @@ enum After {
     Done(&'static [u16]),
     /// From this level, below the next, or once one of these is done.
     Levels(u32, u32, &'static [u16]),
+    /// One of these items is held.
+    Holds(&'static [u32]),
 }
 
 /// The story lines no vendor offers, and what each follows (ours, from the lines' own order; The Taken
 /// King's levels are those of `story-frontier.tsv`: its first mission opens at 25, and from 34 the line
 /// counts as finished so that what follows it is open; held, it would close that again).
-const STARTS: [(u32, After); 4] = [
+const STARTS: [(u32, After); 5] = [
     (0x1aa5_b459, After::Starter),                     // Nothing Left but the Fall
     (0x79eb_42ad, After::Done(&[168, 169, 607])),      // Against the Hive, after The Dark Within
     (0x3fe5_f79c, After::Done(&[180, 181, 522, 580])), // Fruit of the Garden, after Chamber of Night
     (0xfa11_fcd2, After::Levels(25, 34, &[273, 274, 547, 598])), // The Taken King; Regicide
+    (HUSK_LINE, After::Holds(&super::husk::HUSKS_3)),  // The Crux of Darkness
 ];
+
+/// The year 3 Husk's quest, whose first step ends when the Husk becomes Eidolon Ally ([`upgraded`]).
+const HUSK_LINE: u32 = 0xe1db_58b6;
 
 /// The most items [`settle`] can give at once: each line above, a class line's start and its level step, and [`PASSED_REWARD`].
 pub(super) const STARTS_MAX: usize = STARTS.len() + 4;
@@ -316,6 +322,7 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
             After::Done(any) => any.iter().any(|a| s.completions.contains(a)),
             After::Levels(from, below, any) => crate::progression::character_level(&s.profile).is_some_and(|l| (*from..*below).contains(&l))
                 || any.iter().any(|a| s.completions.contains(a)),
+            After::Holds(any) => any.iter().any(|h| crate::content::item_index(*h).is_some_and(|c| !s.instances_of(c).is_empty())),
         };
         if !due || is_done(s, line) || held_line(s, line).is_some() {
             continue;
@@ -500,6 +507,20 @@ pub fn advance(s: &mut Snapshot, activity: u16, missions: bool, template: &[u8])
     }
     settle(s, template, &mut notes);
     Ok((!notes.is_empty()).then(|| notes.join("; ")))
+}
+
+/// `weapon` is about to become the next one: a year 3 Husk ends the first step of its quest, started here if it was not yet.
+pub(super) fn upgraded(s: &mut Snapshot, weapon: u32, template: &[u8]) -> String {
+    if !values_enabled() || !super::husk::HUSKS_3.contains(&weapon) {
+        return String::new();
+    }
+    let mut notes = Vec::new();
+    settle(s, template, &mut notes);
+    if let Some((instance, step)) = held_line(s, HUSK_LINE).filter(|h| h.1 == 0) {
+        notes.push(swap(s, HUSK_LINE, instance, step, template).unwrap_or_else(|e| e));
+        settle(s, template, &mut notes);
+    }
+    notes.iter().map(|n| format!("; {n}")).collect()
 }
 
 /// How many quest steps name `activity`.
@@ -944,6 +965,34 @@ mod tests {
                     assert_eq!(counted(&mut s, &one(0, 1), &T).unwrap(), None, "full: nothing changes");
                 }
             }
+        });
+    }
+
+    /// The Crux of Darkness starts with a year 3 Husk in hand, and its steps nobody turns in end by what was done.
+    #[test]
+    fn the_husks_quest_follows_the_weapon() {
+        with_knobs(|| {
+            let content = |step| line_step(HUSK_LINE, step).unwrap();
+            let husk = super::super::husk::HUSKS_3[2];
+            let mut s = as_class(0);
+            settle(&mut s, &T, &mut Vec::new());
+            assert!(held_line(&s, HUSK_LINE).is_none(), "no Husk, no quest");
+            with_instance(&mut s, crate::content::item_index(husk).unwrap(), 0x401, T.to_vec());
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, HUSK_LINE).map(|h| h.1), Some(0));
+            upgraded(&mut s, husk, &T);
+            assert_eq!(held_line(&s, HUSK_LINE).map(|h| h.1), Some(1), "to the Speaker");
+
+            let table = &crate::tables::tables().activities;
+            let mut s = as_class(0);
+            with_instance(&mut s, content(3), 0x501, T.to_vec());
+            use super::super::counts::{counts, Event};
+            assert!(counts(content(3), Event::Encounter("crota"), &[&table[&16]]).is_empty(), "level 33 is not the 390 Light one");
+            for (event, at) in [(Event::Encounter("the-abyss"), 620), (Event::Finished, 561), (Event::Encounter("crota"), 624)] {
+                assert_eq!(held_line(&s, HUSK_LINE).map(|h| h.1), Some(3));
+                counted(&mut s, &[(0x501, content(3), counts(content(3), event, &[&table[&at]]))], &T).unwrap().unwrap();
+            }
+            assert_eq!(held_line(&s, HUSK_LINE).map(|h| h.1), Some(4), "back to Eris");
         });
     }
 
@@ -1464,6 +1513,11 @@ mod tests {
                     Some(m) => {
                         s.completions.insert(m[0]);
                         advance(&mut s, m[0], true, &T).unwrap().unwrap();
+                    }
+                    // The Husk's quest: its weapon, then its raid and strike (`the_husks_quest_follows_the_weapon`).
+                    None if *line == HUSK_LINE && [0, 3].contains(&step) => {
+                        let (instance, _) = held_line(&s, *line).unwrap();
+                        swap(&mut s, *line, instance, step, &T).unwrap();
                     }
                     None => { talk(&mut s, *line); }
                 }

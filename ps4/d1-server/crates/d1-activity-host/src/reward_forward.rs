@@ -155,18 +155,23 @@ pub fn enemy_drops_on(var: impl Fn(&str) -> Option<String>) -> bool {
     var(ENEMY_DROPS_KNOB).is_some_and(|v| matches!(v.trim(), "1" | "all"))
 }
 
-/// `drop CHARACTER SERIAL ID`: one kill's report serial and the killer's u64 in it.
-pub fn drop_line(target: &GrantTarget, serial: u32, id: u64) -> Result<String, String> {
-    Ok(format!("drop {} {serial:#010x} {id:#018x}", target_word(target)?))
+/// ` of=N,N`: the incidents of a kill report ([`crate::state::kill_facts`]); nothing for none.
+fn of_word(of: &[u32]) -> String {
+    if of.is_empty() { String::new() } else { format!(" of={}", of.iter().map(u32::to_string).collect::<Vec<_>>().join(",")) }
 }
 
-/// `kill CHARACTER [count=N]`: the responder pays `D1_KILL_XP` for N (1..=100) enemy kills.
-pub fn kill_line(target: &GrantTarget, count: u32) -> Result<String, String> {
+/// `drop CHARACTER SERIAL ID [of=N,N]`: one kill's report serial and the killer's u64 in it.
+pub fn drop_line(target: &GrantTarget, serial: u32, id: u64, of: &[u32]) -> Result<String, String> {
+    Ok(format!("drop {} {serial:#010x} {id:#018x}{}", target_word(target)?, of_word(of)))
+}
+
+/// `kill CHARACTER [count=N] [of=N,N]`: the responder pays `D1_KILL_XP` for N (1..=100) enemy kills.
+pub fn kill_line(target: &GrantTarget, count: u32, of: &[u32]) -> Result<String, String> {
     if !(1..=100).contains(&count) {
         return Err(format!("a kill line takes 1 to 100 kills, got {count}"));
     }
     let who = target_word(target)?;
-    Ok(if count == 1 { format!("kill {who}") } else { format!("kill {who} count={count}") })
+    Ok(if count == 1 { format!("kill {who}") } else { format!("kill {who} count={count}") } + &of_word(of))
 }
 
 pub fn handoff_line(target: &GrantTarget, next_index: u16, from_hash: u32, next_hash: u32) -> Result<String, String> {
@@ -499,17 +504,17 @@ impl crate::rewards::ActivityRewards for GrantForwarder {
         tracing::info!("rewards: the loot cache: {character:?}'s class special weapon (F49)");
         self.send(special_weapon_line(&target_of(character))?)
     }
-    fn enemy_killed(&mut self, character: &crate::rewards::CharacterRef, count: u32) -> Result<(), String> {
+    fn enemy_killed(&mut self, character: &crate::rewards::CharacterRef, count: u32, of: &[u32]) -> Result<(), String> {
         if !self.kill_xp {
             return Ok(());
         }
-        self.send(kill_line(&target_of(character), count.clamp(1, 100))?)
+        self.send(kill_line(&target_of(character), count.clamp(1, 100), of)?)
     }
-    fn enemy_drop(&mut self, character: &crate::rewards::CharacterRef, serial: u32, id: u64) -> Result<(), String> {
+    fn enemy_drop(&mut self, character: &crate::rewards::CharacterRef, serial: u32, id: u64, of: &[u32]) -> Result<(), String> {
         if !self.drops {
             return Ok(());
         }
-        self.send(drop_line(&target_of(character), serial, id)?)
+        self.send(drop_line(&target_of(character), serial, id, of)?)
     }
     fn patrol_mission(&mut self, character: &crate::rewards::CharacterRef, reputation: u32, glimmer: u32, xp: u32) -> Result<(), String> {
         self.send(patrol_line(&target_of(character), reputation, glimmer, xp)?)
@@ -724,16 +729,16 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         let c = CharacterRef { identity: identity() };
         let mut off = GrantForwarder::new(&path).with_kill_xp(false);
-        off.enemy_killed(&c, 1).unwrap();
+        off.enemy_killed(&c, 1, &[]).unwrap();
         let mut on = GrantForwarder::new(&path).with_kill_xp(true);
-        on.enemy_killed(&c, 1).unwrap();
-        on.enemy_killed(&c, 3).unwrap();
+        on.enemy_killed(&c, 1, &[]).unwrap();
+        on.enemy_killed(&c, 3, &[3056, 2414]).unwrap();
         let text = wait_for(&path, 2);
         let lines: Vec<&str> = text.lines().collect();
         assert_eq!(lines.len(), 2, "knob off writes nothing: {text}");
         assert!(lines[0].starts_with("kill id:") && !lines[0].contains("count="), "{}", lines[0]);
-        assert!(lines[1].starts_with("kill id:") && lines[1].ends_with(" count=3"), "{}", lines[1]);
-        assert!(kill_line(&GrantTarget::Key(1), 0).is_err() && kill_line(&GrantTarget::Key(1), 101).is_err());
+        assert!(lines[1].starts_with("kill id:") && lines[1].ends_with(" count=3 of=3056,2414"), "{}", lines[1]);
+        assert!(kill_line(&GrantTarget::Key(1), 0, &[]).is_err() && kill_line(&GrantTarget::Key(1), 101, &[]).is_err());
         let vars = |v: &'static str| move |k: &str| (k == KILL_XP_KNOB).then(|| v.to_string());
         assert!(kill_xp_on(vars("20")) && !kill_xp_on(vars("0")) && !kill_xp_on(vars("")) && !kill_xp_on(vars("x")));
         let _ = std::fs::remove_dir_all(&dir);
@@ -746,11 +751,11 @@ mod tests {
         let path = dir.join("store-control.txt");
         let _ = std::fs::remove_file(&path);
         let c = CharacterRef { identity: identity() };
-        GrantForwarder::new(&path).with_enemy_drops(false).enemy_drop(&c, 1, 2).unwrap();
-        GrantForwarder::new(&path).with_enemy_drops(true).enemy_drop(&c, 0xAB, 0xD100_0000_0000_0101).unwrap();
+        GrantForwarder::new(&path).with_enemy_drops(false).enemy_drop(&c, 1, 2, &[]).unwrap();
+        GrantForwarder::new(&path).with_enemy_drops(true).enemy_drop(&c, 0xAB, 0xD100_0000_0000_0101, &[153]).unwrap();
         let text = wait_for(&path, 1);
         assert_eq!(text.lines().count(), 1, "knob off writes nothing: {text}");
-        assert!(text.starts_with("drop id:") && text.trim_end().ends_with(" 0x000000ab 0xd100000000000101"), "{text}");
+        assert!(text.starts_with("drop id:") && text.trim_end().ends_with(" 0x000000ab 0xd100000000000101 of=153"), "{text}");
         let vars = |v: &'static str| move |k: &str| (k == ENEMY_DROPS_KNOB).then(|| v.to_string());
         assert!(enemy_drops_on(vars("1")) && enemy_drops_on(vars("all")) && !enemy_drops_on(vars("0")) && !enemy_drops_on(vars("")));
         let _ = std::fs::remove_dir_all(&dir);

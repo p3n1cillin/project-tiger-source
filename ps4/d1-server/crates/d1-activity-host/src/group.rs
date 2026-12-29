@@ -111,7 +111,7 @@ pub struct Member {
     /// It has reported the area it is in ([`GroupLink::arrived`]).
     in_world: bool,
     /// Kill reports from this group's physics host, consumed by this connection.
-    step_kills: u32,
+    step_kills: Vec<Vec<u32>>,
     /// Its answer to the group's slice-set request ([`RM::MEMBER_REQUEST_TOKEN`]).
     request_token: u8,
     /// The area it is in (its slice set / 8), once it reported one ([`GroupLink::in_area`]).
@@ -467,7 +467,7 @@ impl InstanceGroups {
         };
         // On the same connection: a new load, and nothing of the old one is his any more.
         g.release_slots(slot);
-        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined, in_world: false, step_kills: 0, request_token: 0, area: None });
+        g.members.insert(slot, Member { conn, slot, identity: id.try_into().unwrap(), properties: props.to_vec(), joined, in_world: false, step_kills: Vec::new(), request_token: 0, area: None });
         let (epoch, entities) = g.slots.join(slot, entity_range(slot));
         let migration = if g.physics_host.is_none() { Some(g.elect_earliest()) } else { None };
         g.generation += 1;
@@ -722,7 +722,7 @@ impl GroupLink {
         let Some(g) = groups.groups.get_mut(&host) else { return };
         if let Some(m) = g.members.get_mut(&slot).filter(|m| m.identity[..8] == id[..8] && m.identity != *id) {
             if m.identity[0x18..0x20] != id[0x18..0x20] {
-                m.step_kills = 0;
+                m.step_kills.clear();
             }
             m.identity.copy_from_slice(id);
             m.properties[0xA0..0xA8].copy_from_slice(&id[0x20..0x28]);
@@ -873,23 +873,23 @@ impl GroupLink {
     /// Only the member who runs the area reports another member's kills. Resolve
     /// under the membership lock so a migration or slot reuse cannot redirect XP.
     /// Whether a member took them.
-    pub(crate) fn report_step_kills(&self, player: [u8; 8], kills: u32) -> bool {
+    pub(crate) fn report_step_kill(&self, player: [u8; 8], of: Vec<u32>) -> bool {
         let mut groups = self.lock();
         let Some(g) = self.host.and_then(|h| groups.groups.get_mut(&h)) else { return false };
         if self.slot.is_none() || g.runner() != self.slot { return false; }
         let Some(m) = g.members.values_mut().find(|m| m.conn != self.conn
             && crate::scoreboard_rows::native_identity(&m.identity) == Some(player))
         else { return false };
-        m.step_kills = m.step_kills.saturating_add(kills);
+        m.step_kills.push(of);
         true
     }
 
-    pub(crate) fn take_step_kills(&self, player: [u8; 8]) -> u32 {
+    pub(crate) fn take_step_kills(&self, player: [u8; 8]) -> Vec<Vec<u32>> {
         let mut groups = self.lock();
-        let Some(g) = self.host.and_then(|h| groups.groups.get_mut(&h)) else { return 0 };
+        let Some(g) = self.host.and_then(|h| groups.groups.get_mut(&h)) else { return Vec::new() };
         self.slot.and_then(|s| g.members.get_mut(&s))
             .filter(|m| m.conn == self.conn && crate::scoreboard_rows::native_identity(&m.identity) == Some(player))
-            .map_or(0, |m| std::mem::take(&mut m.step_kills))
+            .map_or_else(Vec::new, |m| std::mem::take(&mut m.step_kills))
     }
 
     pub fn is_physics_host(&self) -> bool {

@@ -32,6 +32,7 @@
 
 pub mod bounties;
 pub mod counts;
+pub mod husk;
 pub mod infusion;
 pub mod item_lock;
 pub mod packages;
@@ -87,7 +88,9 @@ pub fn gated(service: u16) -> bool {
 fn wants(r: &Request) -> (Vec<u64>, usize) {
     match *r {
         Request::ItemFlags { item, .. } => (vec![item.instance], 0),
-        Request::ActivateNode { item, .. } | Request::ChangeNodeStep { item, .. } => (vec![item], 0),
+        // A weapon's last node can end a quest step ([`husk`]).
+        Request::ActivateNode { item, .. } => (vec![item], 1 + starter_quest::STARTS_MAX),
+        Request::ChangeNodeStep { item, .. } => (vec![item], 0),
         Request::Infuse { target, source, .. } => (vec![target, source], 0),
         // A quest turn-in gives the next step, a line that starts then, and may give instanced rewards.
         Request::VendorInteract { vendor, a, .. } => {
@@ -102,7 +105,7 @@ fn wants(r: &Request) -> (Vec<u64>, usize) {
 pub fn handle(s: &mut snapshot::Snapshot, r: &Request, template: &[u8]) -> Result<String, Refusal> {
     match *r {
         Request::ItemFlags { item, flags } => item_lock::set_flags(s, item, flags),
-        Request::ActivateNode { item, node } => talents::activate(s, item, node),
+        Request::ActivateNode { item, node } => talents::activate(s, item, node, template),
         Request::ChangeNodeStep { item, node } => talents::change_step(s, item, node),
         Request::Infuse { target, node, source } => infusion::infuse(s, target, node, source),
         Request::VendorInteract { vendor, a, b, sale } => packages::interact(s, vendor, a, b, sale, template),

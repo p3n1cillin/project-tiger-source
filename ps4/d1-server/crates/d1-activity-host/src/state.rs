@@ -421,6 +421,17 @@ pub fn kill_credit(image: &[u8]) -> Option<[u8; 8]> {
     (len * 8 >= 627 + 64).then(|| body_bits(image, 627, 64)).flatten().filter(|id| *id != 0).map(u64::to_be_bytes)
 }
 
+/// What a kill report says besides "a kill": its other incidents (weapon slot and type, the enemy's kind and race), as the
+/// client lists them. It lists eight at most. Which is which: `d1-responder`'s `investment/husk.rs`.
+pub fn kill_facts(image: &[u8]) -> Vec<u32> {
+    let n = image.get(..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap())).min(8) as usize;
+    (1..=n).filter_map(|k| image.get(4 * k..4 * k + 4)).map(|b| u32::from_le_bytes(b.try_into().unwrap()))
+        .filter(|i| ![ANY_KILL, KILL].contains(i)).collect()
+}
+/// The two incidents every kill report has (56578).
+const ANY_KILL: u32 = 734;
+const KILL: u32 = 1825;
+
 /// The 32-bit serial a kill report starts with (body bits 0..31): the key of the loot the client draws
 /// where that enemy died. Source: seen as the key of source-kind-5 records in captured live sessions of
 /// build 51539; 56578 kill reports have it at the same place (table: notes/ps4-56578-blockers-2026-10-26.md).
@@ -1473,9 +1484,9 @@ impl ActivityInstance {
             let conn = self.conn_id;
             let mut pay = || {
                 if killer != player {
-                    return self.group.as_ref().is_some_and(|g| g.report_step_kills(killer, kills));
+                    return self.group.as_ref().is_some_and(|g| g.report_step_kill(killer, kill_facts(image)));
                 }
-                self.credit_step_kills(kills);
+                self.credit_step_kill(&kill_facts(image));
                 self.drop_step_kill(image);
                 true
             };
@@ -1505,18 +1516,18 @@ impl ActivityInstance {
         }
     }
 
-    fn credit_step_kills(&mut self, kills: u32) {
+    fn credit_step_kill(&mut self, of: &[u32]) {
         let Some(id) = self.joined_identity() else { return };
         if self.step_kills {
             let who = crate::rewards::CharacterRef { identity: id.to_vec() };
             if let Some(cfg) = &self.script_config {
-                crate::script_bridge::pay_kills(&cfg.rewards, &who, kills);
+                crate::script_bridge::pay_kills(&cfg.rewards, &who, 1, of);
             } else if let Some(forwarder) = &self.step_forwarder {
-                crate::script_bridge::pay_kills(forwarder, &who, kills);
+                crate::script_bridge::pay_kills(forwarder, &who, 1, of);
             }
         }
         if self.mission_t0.is_some() {
-            self.step_score.kills = self.step_score.kills.saturating_add(kills);
+            self.step_score.kills = self.step_score.kills.saturating_add(1);
         }
     }
 
@@ -1606,9 +1617,10 @@ impl ActivityInstance {
     fn collect_step_kills(&mut self) {
         let Some(group) = &self.group else { return };
         let Some(player) = self.joined_identity().and_then(crate::scoreboard_rows::native_identity) else { return };
-        let kills = group.take_step_kills(player);
-        if kills != 0 && self.counts_kills() {
-            self.credit_step_kills(kills);
+        for of in group.take_step_kills(player) {
+            if self.counts_kills() {
+                self.credit_step_kill(&of);
+            }
         }
     }
 
@@ -4659,11 +4671,11 @@ mod tests {
             fn grant_activity_rewards(&mut self, _: &crate::rewards::CharacterRef, _: u32, _: &crate::rewards::ActivityOutcome) -> Result<(), String> {
                 Ok(())
             }
-            fn enemy_killed(&mut self, c: &crate::rewards::CharacterRef, n: u32) -> Result<(), String> {
+            fn enemy_killed(&mut self, c: &crate::rewards::CharacterRef, n: u32, _: &[u32]) -> Result<(), String> {
                 self.0.lock().unwrap().push((c.identity.clone(), n));
                 Ok(())
             }
-            fn enemy_drop(&mut self, _: &crate::rewards::CharacterRef, serial: u32, id: u64) -> Result<(), String> {
+            fn enemy_drop(&mut self, _: &crate::rewards::CharacterRef, serial: u32, id: u64, _: &[u32]) -> Result<(), String> {
                 self.1.lock().unwrap().push((serial, id));
                 Ok(())
             }
@@ -4851,7 +4863,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(5));
         };
         std::fs::remove_file(path).unwrap();
-        assert_eq!(line.trim(), crate::reward_forward::kill_line(&crate::reward_forward::GrantTarget::Identity(id), 1).unwrap());
+        assert_eq!(line.trim(), crate::reward_forward::kill_line(&crate::reward_forward::GrantTarget::Identity(id), 1, &[]).unwrap());
     }
 
     #[test]

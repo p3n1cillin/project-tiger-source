@@ -3,7 +3,8 @@
 #   kill     each enemy the player defeats          patrol   each finished patrol mission
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
-# where: `*`, a destination hash (kill, patrol), or activity names or types joined with `|` (the rest).
+#   encounter:ID   a won raid encounter (activities/definitions/raids.json)
+# where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
 # A bounty that asks for more than the server sees (weapon, ability, enemy, medal, fireteam) is not listed: it would count wrongly.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
@@ -52,3 +53,6 @@ objective	event	where	text
 2795548913	finish	Vanguard Legacy|Taken War|SIVA Crisis	Complete Strikes in the Vanguard Playlist
 15804108	finish	Earth and Moon|Mars and Venus|Dark Champions|The Taken War|The Iron Lords	Complete a mission from the Weekly Story Playlist
 3487895072	finish	Earth and Moon|Mars and Venus|Dark Champions|The Taken War|The Iron Lords	Complete story missions in the featured Weekly Story Playlist
+276579494	encounter:the-abyss	#620|#624	Traverse the Abyss (Ally of the Dark: the 390 Light Crota's End)
+1396571100	encounter:crota	#620|#624	Crota (Ally of the Dark)
+987402450	finish	The Will of Crota	Omnigul (Ally of the Dark)

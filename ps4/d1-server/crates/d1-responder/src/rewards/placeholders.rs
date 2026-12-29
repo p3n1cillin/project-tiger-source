@@ -61,6 +61,11 @@ pub const KILL_DROP_OF: u32 = 2046;
 pub const KILL_DROP_RARE: u32 = 44;
 pub const KILL_DROP_LEGENDARY: u32 = 2;
 
+/// `husk.drop`: the per cent of Blades of Crota (year 1) and of Ogres (year 3) that leave a Husk of the Pit, and
+/// `crux.drop`: the per cent of level 33 Crota kills that give the Crux. ⚠ OURS: players' memories, no count.
+pub const HUSK_DROP_PER_CENT: u32 = 10;
+pub const CRUX_DROP_PER_CENT: u32 = 5;
+
 /// `records.book_points`: Record Book progression per completed record.
 pub const BOOK_POINTS_PER_RECORD: u32 = 1000;
 
@@ -80,5 +85,7 @@ pub const ALL: &[(&str, &str)] = &[
     ("grid.xp_share", "XP_SHARE_PER_MILLE = 1000"),
     ("kill.xp", "KILL_XP = 20 (D1_KILL_XP; the commonest amount of six live captures, 51539; the enemy's rank is not read)"),
     ("item.stat_roll", "uniform between the manifest minimum and maximum"),
+    ("husk.drop", "HUSK_DROP_PER_CENT = 10"),
+    ("crux.drop", "CRUX_DROP_PER_CENT = 5"),
     ("records.book_points", "BOOK_POINTS_PER_RECORD = 1000"),
 ];

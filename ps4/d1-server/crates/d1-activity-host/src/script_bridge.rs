@@ -1625,9 +1625,9 @@ pub(crate) fn grant_special_weapon(rewards: &Mutex<dyn ActivityRewards + Send>, 
 }
 
 /// Hand `kills` to the rewards for `killer` (`D1_KILL_XP`, in the forwarder).
-pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &CharacterRef, kills: u32) {
+pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &CharacterRef, kills: u32, of: &[u32]) {
     if let Ok(mut rewards) = rewards.lock() {
-        if let Err(e) = rewards.enemy_killed(killer, kills) {
+        if let Err(e) = rewards.enemy_killed(killer, kills, of) {
             tracing::warn!("kill XP for {killer:?}: {e}");
         }
     }
@@ -1637,7 +1637,7 @@ pub(crate) fn pay_kills(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &Ch
 pub(crate) fn drop_for_kill(rewards: &Mutex<dyn ActivityRewards + Send>, killer: &CharacterRef, image: &[u8]) {
     let (Some(serial), Some(id)) = (crate::state::incident_serial(image), crate::state::kill_credit(image)) else { return };
     if let Ok(mut rewards) = rewards.lock() {
-        if let Err(e) = rewards.enemy_drop(killer, serial, u64::from_be_bytes(id)) {
+        if let Err(e) = rewards.enemy_drop(killer, serial, u64::from_be_bytes(id), &crate::state::kill_facts(image)) {
             tracing::warn!("enemy drop for {killer:?}: {e}");
         }
     }
@@ -5393,7 +5393,7 @@ impl ScriptBridge {
             self.send(HostMsg::Kill { key, count: kills });
             return;
         }
-        pay_kills(&self.config.rewards, killer, kills);
+        pay_kills(&self.config.rewards, killer, kills, &crate::state::kill_facts(image));
         // shortcut: only the reporting player's own kills drop, a teammate's client numbers its reports by itself; when a two-player capture shows the rule
         if self.reporter.or_else(|| crate::state::incident_sender(image)) == crate::state::kill_credit(image) {
             drop_for_kill(&self.config.rewards, killer, image);
@@ -8444,7 +8444,7 @@ pub(crate) mod tests {
             self.0.lock().unwrap().patrols.push((c.key(), reputation, glimmer, xp));
             Ok(())
         }
-        fn enemy_killed(&mut self, c: &CharacterRef, count: u32) -> Result<(), String> {
+        fn enemy_killed(&mut self, c: &CharacterRef, count: u32, _: &[u32]) -> Result<(), String> {
             self.0.lock().unwrap().kills.push((c.key(), count));
             Ok(())
         }
@@ -8937,7 +8937,7 @@ pub(crate) mod tests {
             fn grant_activity_rewards(&mut self, _: &CharacterRef, _: u32, _: &ActivityOutcome) -> Result<(), String> {
                 Ok(())
             }
-            fn enemy_drop(&mut self, _: &CharacterRef, _: u32, id: u64) -> Result<(), String> {
+            fn enemy_drop(&mut self, _: &CharacterRef, _: u32, id: u64, _: &[u32]) -> Result<(), String> {
                 self.0.lock().unwrap().push(id);
                 Ok(())
             }

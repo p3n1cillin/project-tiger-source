@@ -90,7 +90,7 @@ fn gear_xp(s: &mut Snapshot, amount: u32) {
         if el::u16_at(&e, el::GRID) == 0xFFFF {
             continue;
         }
-        let xp = el::u32_at(&e, el::XP).saturating_add(share);
+        let xp = el::u32_at(&e, el::XP).saturating_add(super::husk::element_gain(&e, share, &[]));
         el::set_i32(&mut e, el::XP, xp as i32);
         s.set_element(id, e);
     }

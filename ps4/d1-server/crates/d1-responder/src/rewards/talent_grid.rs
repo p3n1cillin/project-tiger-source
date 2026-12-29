@@ -227,7 +227,8 @@ pub fn share_xp(store: &mut dyn RewardStore, character: CharacterId, xp: u32) ->
     for id in store.equipped(character) {
         let Some(inst) = store.item_mut(id) else { continue };
         let Some(grid) = inst.grid.as_mut() else { continue };
-        let (levels, nodes) = grid.add_xp(share)?;
+        let gain = grid_def(grid.grid).map_or(share, |g| crate::investment::husk::gain(g.progression, share, &[]));
+        let (levels, nodes) = grid.add_xp(gain)?;
         out.push((id, levels, nodes));
     }
     Ok(out)
