@@ -1132,12 +1132,18 @@ int d1vk_extra_ok(void) { return extra.len && !extra.bad; }
 
 // Guest address range -> (buffer, offset), if it lies inside one imported map.
 int d1_vk_guest_buffer(u64 addr, u64 len, VkBuffer* buf, u64* off) {
-    for (int i = 0; i < vk.nimp; i++)
-        if (addr >= vk.imp[i].va && addr + len <= vk.imp[i].va + vk.imp[i].len && !vk.imp[i].mirror) {
+    static u16 at[1 << 12];  // by address: the map it was found in, so an index buffer isn't looked for in all of them at every draw
+    u16* hint = &at[(u32)(addr >> 16) & 4095];
+    int h = __atomic_load_n(hint, __ATOMIC_RELAXED);
+    for (int n = -1; n < vk.nimp; n++) {
+        int i = n < 0 ? h : n;
+        if (i < vk.nimp && addr >= vk.imp[i].va && addr + len <= vk.imp[i].va + vk.imp[i].len && !vk.imp[i].mirror) {
             *buf = vk.imp[i].buf;
             *off = addr - vk.imp[i].va;
+            if (i != h) __atomic_store_n(hint, (u16)i, __ATOMIC_RELAXED);
             return 0;
         }
+    }
     return -1;
 }
 // The device address of guest memory [addr, addr + len), for a shader to read without the page table (D1_DIRECT_VSHARP).

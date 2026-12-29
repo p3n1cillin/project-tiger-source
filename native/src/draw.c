@@ -18,7 +18,6 @@
 #include <string.h>
 #include <time.h>
 #include <math.h>
-#include <emmintrin.h>
 #include <sys/stat.h>
 #ifdef __linux__
 #include <sys/resource.h>
@@ -1996,26 +1995,26 @@ static u32 g_ndirect;
 
 // ------------------------------------------------------------------------------------------
 // render targets
-static u64 g_tg_bloom[64];  // 4096 bits; set for every address a target ever used
-static inline u32 tg_bloom_bit(u64 addr) { return (u32)((addr >> 8) * 0x9E3779B1u >> 20) & 4095; }
-static inline int tg_maybe(u64 addr) { u32 b = tg_bloom_bit(addr); return (g_tg_bloom[b >> 6] >> (b & 63)) & 1; }
-// D.tg[i].addr >> 8 again, packed: every sampled texture looks through all targets, four at a time here
-static u32 g_tg_key[MAX_TARGETS] __attribute__((aligned(16)));
-_Static_assert(MAX_TARGETS % 4 == 0, "tg_at reads four keys");
+// The targets by address: every sampled texture asks. A list per bucket, the lowest place in D.tg first; numbers are place + 1, 0 ends it.
+static u16 g_tg_head[1024], g_tg_next[MAX_TARGETS + 1];
+static inline u16* tg_bucket(u64 addr) { return &g_tg_head[(u32)(addr >> 8) * 0x9E3779B1u >> 22]; }
+static void tg_link(int i) {
+    u16* p = tg_bucket(D.tg[i].addr);
+    while (*p && *p <= i) p = &g_tg_next[*p];
+    g_tg_next[i + 1] = *p;
+    *p = (u16)(i + 1);
+}
+static void tg_unlink(int i) {
+    for (u16* p = tg_bucket(D.tg[i].addr); *p; p = &g_tg_next[*p])
+        if (*p == i + 1) { *p = g_tg_next[i + 1]; return; }
+}
 // the first target at or after i with this address, or -1
 static int tg_at(u64 addr, int i) {
-    __m128i k = _mm_set1_epi32((int)(u32)(addr >> 8));
-    for (; i < D.ntg; i = (i | 3) + 1) {
-        __m128i four = _mm_load_si128((const __m128i*)&g_tg_key[i & ~3]);
-        for (int m = _mm_movemask_ps(_mm_castsi128_ps(_mm_cmpeq_epi32(four, k))) & (15 << (i & 3)); m; m &= m - 1) {
-            int j = (i & ~3) + __builtin_ctz(m);
-            if (j < D.ntg && D.tg[j].addr == addr) return j;  // the key is only part of the address
-        }
-    }
+    for (int j = *tg_bucket(addr); j; j = g_tg_next[j])
+        if (j > i && D.tg[j - 1].addr == addr) return j - 1;
     return -1;
 }
 static Target* find_target(u64 addr) {
-    if (!tg_maybe(addr)) return NULL;
     Target* best = NULL;
     for (int i = tg_at(addr, 0); i >= 0; i = tg_at(addr, i + 1))
         if (!best || D.tg[i].stamp > best->stamp) best = &D.tg[i];
@@ -2366,6 +2365,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
         for (u32 l = 0; l < t->layers && l < 64; l++) retire_view(t->lview[l]);
         spare_forget(t);
         retire_swz(t);
+        tg_unlink((int)(t - D.tg));
     }
     memset(t, 0, sizeof *t);
     {   // the first targets made, with the sizes they come from (for resolution problems)
@@ -2377,8 +2377,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
         }
     }
     t->addr = addr;
-    g_tg_key[t - D.tg] = (u32)(addr >> 8);
-    { u32 b = tg_bloom_bit(addr); g_tg_bloom[b >> 6] |= 1ull << (b & 63); }
+    tg_link((int)(t - D.tg));
     t->kw = w;
     t->kh = h;
     t->w = ew;
@@ -2387,7 +2386,7 @@ static Target* get_target(u64 addr, u32 w, u32 h, VkFormat fmt, int depth, u32 l
     t->depth = depth;
     t->layers = layers;
     t->stamp = ++D.stamp_ctr;
-    if (make_image(t)) { t->addr = 0; g_tg_key[t - D.tg] = 0; return NULL; }
+    if (make_image(t)) { tg_unlink((int)(t - D.tg)); t->addr = 0; return NULL; }
     if (newest && newest->wstamp) carry_alias(newest, t);
     return t;
 }
@@ -4314,9 +4313,12 @@ static u64 tex_sum(const u8* p, u64 n, int words) {
     if (n < 8) return h;
     if (n <= (512u << 10)) {  // small ones (UI, font atlases that gain glyphs as text appears): all of it
         const u64* q = (const u64*)p;
-        u64 a = h, b = ~h;
-        for (u64 i = 0; i < n / 8; i++) { a = (a ^ q[i]) * 0xff51afd7ed558ccdull; b += q[i]; }
-        return a ^ (b * 0x9E3779B97F4A7C15ull);
+        u64 a[4] = {h, h + 1, h + 2, h + 3}, b = ~h, i = 0;
+        for (; i + 4 <= n / 8; i += 4)  // four at a time: a multiplication waits for the one before it in its own row only
+            for (int k = 0; k < 4; k++) { a[k] = (a[k] ^ q[i + k]) * 0xff51afd7ed558ccdull; b += q[i + k]; }
+        for (; i < n / 8; i++) { a[0] = (a[0] ^ q[i]) * 0xff51afd7ed558ccdull; b += q[i]; }
+        for (int k = 1; k < 4; k++) a[0] = (a[0] ^ a[k] ^ a[k] >> 32) * 0xff51afd7ed558ccdull;
+        return a[0] ^ a[0] >> 32 ^ (b * 0x9E3779B97F4A7C15ull);  // >> 32: else the top bit of a word cancels out
     }
     for (int i = 0; i < words; i++) {
         u64 o = (n - 8) * (u64)i / (words - 1);
