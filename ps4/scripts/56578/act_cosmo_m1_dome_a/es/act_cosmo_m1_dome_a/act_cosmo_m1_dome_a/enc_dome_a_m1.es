@@ -381,8 +381,6 @@ def begin_upper():
 # the first wave is there when the party arrives and the wizard comes, with the last rush, once it has fallen (the order gameplay videos of the
 # original show)
 script run_upper():
-    pt_thrall_unfreeze.reset()
-    sleep_until(pt_thrall_unfreeze.is_triggered())
     sq_hive_upper_front02.set_task("0xA422EB12")
     sq_hive_upper_front03.set_task("0x355B0386")
     sq_hive_upper_back01.set_task("0x8E05866A")

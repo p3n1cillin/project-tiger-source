@@ -174,7 +174,6 @@ def begin_upper():
 # original show)
 script run_upper():
     ${beats(e, [
-      ["entry", "pt_thrall_unfreeze"],
       ["tasks", ["sq_hive_upper_front02", "0xA422EB12"], ["sq_hive_upper_front03", "0x355B0386"], ["sq_hive_upper_back01", "0x8E05866A"]],
       ["place", "sq_hive_upper_front01", "sq_hive_upper_front02", "sq_hive_upper_front03", "sq_hive_upper_back01"],
       ["raw", "lane_upper_rush.wake()"],

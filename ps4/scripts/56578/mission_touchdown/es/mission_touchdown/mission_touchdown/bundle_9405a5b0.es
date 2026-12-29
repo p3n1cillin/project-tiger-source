@@ -15,6 +15,7 @@ bool placed_hall1_h1_squad = false
 objective infiltrate_objective
 squad cave2_h1_squad
 squad hall1_h1_squad
+squad hall2_h1_squad
 object hall_lure
 object chasm_lure
 device bridge00_device
@@ -73,7 +74,8 @@ def wait_fall(boss):
 def thinned(sq, size, n):
     return sq.was_reported_alive() and sq.alive_count() <= size - n
 
-# The cave and hall squads wait for the shroud trigger, each with its task, and the lures stand while the party crosses the hall (lanes of beats, see
+# A cave and a hall squad stand there from the start (Project Golden Age's recording of the original), the other hall squad waits for
+# the shroud trigger, and the lures stand while the party crosses the hall (lanes of beats, see
 # beats.mjs; the 56578 reference notes' values).
 def place_caves():
     bridge00_device.set_device_position(1)
@@ -83,15 +85,16 @@ def place_caves():
     bridge04_device.set_device_position(1)
     bridge05_device.set_device_position(1)
     cave2_h1_squad.set_objective(infiltrate_objective)
+    place_squads([hall2_h1_squad], [])
+    cave2_h1_squad.set_task("0x88697CA4")
+    cave2_h1_squad.place()
+    placed_cave2_h1_squad = true
     lane_shroud.wake()
     lane_lures.wake()
 
 script lane_shroud():
     shroud_trigger.reset()
     sleep_until(shroud_trigger.is_triggered())
-    cave2_h1_squad.set_task("0x88697CA4")
-    cave2_h1_squad.place()
-    placed_cave2_h1_squad = true
     placed_hall1_h1_squad = true
 
 script lane_lures():

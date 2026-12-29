@@ -269,7 +269,7 @@ def open_breech_door():
       header: `The caves: the encounter of phase_touchdown_infiltrate_shroud, in the bundle 0x9405a5b0 (no name found for it). Written (the 56578 reference notes' values and order): the cave and hall squads that come at the shroud trigger, with their tasks, the two lures with their triggers, the lures' devices and the six bridges. Not written: the Taken effect, the other cave, exterior and hall squads, the monitors. Authored from the row names.`,
       body(e) {
         e.decl("objective", "infiltrate_objective");
-        e.sq("cave2_h1_squad", "hall1_h1_squad");
+        e.sq("cave2_h1_squad", "hall1_h1_squad", "hall2_h1_squad");
         e.obj("hall_lure", "chasm_lure");
         const bridges = [0, 1, 2, 3, 4, 5].map((i) => e.decl("device", `bridge0${i}_device`));
         e.decl("device", "hall_lure_device");
@@ -277,15 +277,17 @@ def open_breech_door():
         const move = (x) => bridges.map((b) => `    ${b}.set_device_position(${x})`).join("\n");
         return `${PRELUDE}
 
-# The cave and hall squads wait for the shroud trigger, each with its task, and the lures stand while the party crosses the hall (lanes of beats, see
+# A cave and a hall squad stand there from the start (Project Golden Age's recording of the original), the other hall squad waits for
+# the shroud trigger, and the lures stand while the party crosses the hall (lanes of beats, see
 # beats.mjs; the 56578 reference notes' values).
 def place_caves():
 ${move(1)}
     cave2_h1_squad.set_objective(infiltrate_objective)
+    ${e.P("hall2_h1_squad")}
     hall1_h1_squad.set_objective(infiltrate_objective)
-    ${beats(e, [["wake", "lane_shroud"], ["wake", "lane_lures"]])}
+    ${beats(e, [["place", ["cave2_h1_squad", "0x88697CA4"]], ["wake", "lane_shroud"], ["wake", "lane_lures"]])}
 
-${lane(e, "lane_shroud", [["trig", "shroud_trigger"], ["place", ["cave2_h1_squad", "0x88697CA4"], ["hall1_h1_squad", "0xC73B9F5D"]]])}
+${lane(e, "lane_shroud", [["trig", "shroud_trigger"], ["place", ["hall1_h1_squad", "0xC73B9F5D"]]])}
 
 ${lane(e, "lane_lures", [
   ["prop", "hall_lure", "create"], ["trig", "hall_kickoff_trigger"], ["prop", "hall_lure_device", 1], ["prop", "chasm_lure", "create"], 2, ["prop", "hall_lure", "delete"],
