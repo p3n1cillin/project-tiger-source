@@ -9,12 +9,11 @@
 # shows them change (the first wave's anchors 0 and 2, then 1; the second wave's anchors and
 # skirmishers; the third wave's Hive anchors with the first assault squad; the second assault
 # squad), one step at a time, each once the one before is dead (ours; that the steps are
-# sequential is not observed). One run of the live capture shows the three locks of the third door
-# go to 1 as the party uses each key, and then the door open; the keys are not scripted, so they
-# are ordered as the phase starts, so that the door holds nobody (inferred). The phase is done
-# once its destination trigger (destination_trigger, with its volume destination_volume) has fired
-# (inferred from the name). It does not wait for the squads: this is an escape, and a tester who
-# ran through reached the trigger before they were dead, after which nothing ended the phase.
+# sequential is not observed). The third door opens once its three relics are placed, as both runs
+# of the live capture show. The phase is done once its destination trigger (destination_trigger,
+# with its volume destination_volume) has fired (inferred from the name). It does not wait for the
+# squads: this is an escape, and a tester who ran through reached the trigger before they were
+# dead, after which nothing ended the phase.
 
 trigger_volume destination_volume
 player_trigger destination_trigger bind(destination_volume)
@@ -25,7 +24,7 @@ script init(): pass
 script complete(): pass
 
 script main():
-    bundle_f3b33635.open_third_door()
+    bundle_f3b33635.arm_door()  # again, for a start at this phase
     bundle_f3b33635.begin_d()
     destination_trigger.reset()
     sleep_until(destination_trigger.is_triggered())

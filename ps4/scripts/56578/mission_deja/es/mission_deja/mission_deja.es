@@ -71,7 +71,6 @@ mission_deja_mission11 moonbay_phase
 
 # flags every player holds for the whole activity (recorded; no name found for them)
 activity_flag player1_activity_flag
-device secret_door_device
 encounter_handle bundle_28edd4dd  # recorded sequences
 
 @startup()
@@ -80,11 +79,6 @@ script ss_mission_deja():
     player1_activity_flag.import_only_bind("0xBDD1A3EA")
     player1_activity_flag.activate()
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.pregame)
-
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_7():
-    secret_door_device.create()
-    secret_door_device.set_device_position(1)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
