@@ -163,7 +163,7 @@ export const SITES = [
   ["mission_topknot", 2, "bundle_9caeadd0", "door_minion1_squad", "gateway_activate_trigger.is_triggered() or enter_gateway.reached()", "enter_gateway.reached()"],
   ["mission_topknot", 3, "bundle_d07a6888", "stage1_minion1_squad", "goto_volume_tower.reached()"],
   ["mission_topknot", 6, "bundle_d07a6888", "stage1_minion1_squad", "goto_volume_shroud.reached()"],
-  ["mission_touchdown", 2, "bundle_9e7d3c02", "intro_minion1_squad", "goto_core_fallback.reached()", "find_path.reached()", "objective_fallback_trigger.is_triggered()"],
+  ["mission_touchdown", 2, "bundle_9e7d3c02", "intro_minion1_squad", "goto_core_fallback.reached()", "find_path.reached()", "objective_fallback_trigger.is_triggered()", "goto_core.reached()"],
   ["mission_traitor", 1, "bundle_253d3c66", "sq_fallen_btm01", "pf_enter_lower_tower.reached()"],
   ["mission_turing", 1, "bundle_5e50029c", "entry_upper_sniper_squad", "goto_rasputin_vendor.reached()"],
   ["mission_word", 1, "bundle_6387377f", "sq_dock_hive", "pt_foundry_to_tanker.is_triggered()"],

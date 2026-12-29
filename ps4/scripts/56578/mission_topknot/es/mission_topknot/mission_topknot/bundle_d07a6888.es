@@ -17,11 +17,14 @@
 bool opening_done = false
 bool closing_done = false
 device orb_inner_door_device
+squad_member deadking_squad__deadking
+trigger_volume deadking_kickoff_volume
+player_trigger deadking_kickoff_trigger bind(deadking_kickoff_volume)
+squad deadking_squad
 squad stage1_minion1_squad
 squad stage1_minion2_squad
 squad stage1_minion1_turret_squad
 squad stage1_minion2_turret_squad
-squad deadking_squad
 squad stage1_anchor1_squad
 squad stage2_minion1_squad
 squad stage2_anchor1_squad
@@ -32,84 +35,19 @@ squad stage4_minion1_node5_squad
 squad stage4_minion1_node3_squad
 squad stage4_minion1_node2_squad
 mission_topknot_squadwait cw_0
-mission_topknot_squadwait cw_1
-mission_topknot_squadwait cw_2
-mission_topknot_squadwait cw_3
-mission_topknot_squadwait cw_4
-mission_topknot_squadwait cw_5
-mission_topknot_squadwait cw_6
-mission_topknot_squadwait cw_7
-mission_topknot_squadwait cw_8
-mission_topknot_squadwait cw_9
-mission_topknot_squadwait cw_10
-mission_topknot_squadwait cw_11
-mission_topknot_squadwait cw_12
-mission_topknot_squadwait cw_13
 
 def arm_squad(sq):
     pass
 
 # The wait on a squad (ours, see mission_topknot_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == stage1_minion1_squad:
-        cw_0.mark()
-    if sq == stage1_minion2_squad:
-        cw_1.mark()
-    if sq == stage1_minion1_turret_squad:
-        cw_2.mark()
-    if sq == stage1_minion2_turret_squad:
-        cw_3.mark()
-    if sq == stage1_anchor1_squad:
-        cw_4.mark()
-    if sq == stage2_minion1_squad:
-        cw_5.mark()
-    if sq == stage2_anchor1_squad:
-        cw_6.mark()
-    if sq == stage3_minion1_squad:
-        cw_7.mark()
-    if sq == stage3_minion2_squad:
-        cw_8.mark()
-    if sq == stage3_anchor1_squad:
-        cw_9.mark()
-    if sq == stage4_minion1_node5_squad:
-        cw_10.mark()
-    if sq == stage4_minion1_node3_squad:
-        cw_11.mark()
-    if sq == stage4_minion1_node2_squad:
-        cw_12.mark()
     if sq == deadking_squad:
-        cw_13.mark()
+        cw_0.mark()
     pass
 
 def squad_gone(sq):
-    if sq == stage1_minion1_squad:
-        return cw_0.gone(stage1_minion1_squad, "stage1_minion1_squad", false, "")
-    if sq == stage1_minion2_squad:
-        return cw_1.gone(stage1_minion2_squad, "stage1_minion2_squad", false, "")
-    if sq == stage1_minion1_turret_squad:
-        return cw_2.gone(stage1_minion1_turret_squad, "stage1_minion1_turret_squad", false, "")
-    if sq == stage1_minion2_turret_squad:
-        return cw_3.gone(stage1_minion2_turret_squad, "stage1_minion2_turret_squad", false, "")
-    if sq == stage1_anchor1_squad:
-        return cw_4.gone(stage1_anchor1_squad, "stage1_anchor1_squad", false, "")
-    if sq == stage2_minion1_squad:
-        return cw_5.gone(stage2_minion1_squad, "stage2_minion1_squad", false, "")
-    if sq == stage2_anchor1_squad:
-        return cw_6.gone(stage2_anchor1_squad, "stage2_anchor1_squad", false, "")
-    if sq == stage3_minion1_squad:
-        return cw_7.gone(stage3_minion1_squad, "stage3_minion1_squad", false, "")
-    if sq == stage3_minion2_squad:
-        return cw_8.gone(stage3_minion2_squad, "stage3_minion2_squad", false, "")
-    if sq == stage3_anchor1_squad:
-        return cw_9.gone(stage3_anchor1_squad, "stage3_anchor1_squad", false, "")
-    if sq == stage4_minion1_node5_squad:
-        return cw_10.gone(stage4_minion1_node5_squad, "stage4_minion1_node5_squad", false, "")
-    if sq == stage4_minion1_node3_squad:
-        return cw_11.gone(stage4_minion1_node3_squad, "stage4_minion1_node3_squad", false, "")
-    if sq == stage4_minion1_node2_squad:
-        return cw_12.gone(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", true, "in the last fight of this world, before its end")
     if sq == deadking_squad:
-        return cw_13.gone(deadking_squad, "deadking_squad", true, "in the last fight of this world, before its end")
+        return cw_0.gone(deadking_squad, "deadking_squad", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -118,164 +56,12 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(stage1_minion1_squad, "stage1_minion1_squad", false, "") or held
-        held = cw_1.observe(stage1_minion2_squad, "stage1_minion2_squad", false, "") or held
-        held = cw_2.observe(stage1_minion1_turret_squad, "stage1_minion1_turret_squad", false, "") or held
-        held = cw_3.observe(stage1_minion2_turret_squad, "stage1_minion2_turret_squad", false, "") or held
-        held = cw_4.observe(stage1_anchor1_squad, "stage1_anchor1_squad", false, "") or held
-        held = cw_5.observe(stage2_minion1_squad, "stage2_minion1_squad", false, "") or held
-        held = cw_6.observe(stage2_anchor1_squad, "stage2_anchor1_squad", false, "") or held
-        held = cw_7.observe(stage3_minion1_squad, "stage3_minion1_squad", false, "") or held
-        held = cw_8.observe(stage3_minion2_squad, "stage3_minion2_squad", false, "") or held
-        held = cw_9.observe(stage3_anchor1_squad, "stage3_anchor1_squad", false, "") or held
-        held = cw_10.observe(stage4_minion1_node5_squad, "stage4_minion1_node5_squad", false, "") or held
-        held = cw_11.observe(stage4_minion1_node3_squad, "stage4_minion1_node3_squad", false, "") or held
-        held = cw_12.observe(stage4_minion1_node2_squad, "stage4_minion1_node2_squad", true, "in the last fight of this world, before its end") or held
-        held = cw_13.observe(deadking_squad, "deadking_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(deadking_squad, "deadking_squad", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_topknot: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending():
-            if idle_after([stage1_minion1_squad, stage1_minion2_squad, stage1_minion1_turret_squad, stage1_minion2_turret_squad, stage1_anchor1_squad, stage2_minion1_squad, stage2_anchor1_squad, stage3_minion1_squad, stage3_minion2_squad, stage3_anchor1_squad, stage4_minion1_node5_squad, stage4_minion1_node3_squad, stage4_minion1_node2_squad, deadking_squad], []) > 0:
-                cw_0.give_up("stage1_minion1_squad", stage1_minion1_squad, true)
-                cw_1.give_up("stage1_minion2_squad", stage1_minion2_squad, true)
-                cw_2.give_up("stage1_minion1_turret_squad", stage1_minion1_turret_squad, true)
-                cw_3.give_up("stage1_minion2_turret_squad", stage1_minion2_turret_squad, true)
-                cw_4.give_up("stage1_anchor1_squad", stage1_anchor1_squad, true)
-                cw_5.give_up("stage2_minion1_squad", stage2_minion1_squad, true)
-                cw_6.give_up("stage2_anchor1_squad", stage2_anchor1_squad, true)
-                cw_7.give_up("stage3_minion1_squad", stage3_minion1_squad, true)
-                cw_8.give_up("stage3_minion2_squad", stage3_minion2_squad, true)
-                cw_9.give_up("stage3_anchor1_squad", stage3_anchor1_squad, true)
-                cw_10.give_up("stage4_minion1_node5_squad", stage4_minion1_node5_squad, true)
-                cw_11.give_up("stage4_minion1_node3_squad", stage4_minion1_node3_squad, true)
-                cw_12.give_up("stage4_minion1_node2_squad", stage4_minion1_node2_squad, true)
-            elif (cw_0.met(stage1_minion1_squad) or cw_1.met(stage1_minion2_squad) or cw_2.met(stage1_minion1_turret_squad) or cw_3.met(stage1_minion2_turret_squad) or cw_4.met(stage1_anchor1_squad) or cw_5.met(stage2_minion1_squad) or cw_6.met(stage2_anchor1_squad) or cw_7.met(stage3_minion1_squad) or cw_8.met(stage3_minion2_squad) or cw_9.met(stage3_anchor1_squad) or cw_10.met(stage4_minion1_node5_squad) or cw_11.met(stage4_minion1_node3_squad) or cw_12.met(stage4_minion1_node2_squad)) and fight_quiet([stage1_minion1_squad, stage1_minion2_squad, stage1_minion1_turret_squad, stage1_minion2_turret_squad, stage1_anchor1_squad, stage2_minion1_squad, stage2_anchor1_squad, stage3_minion1_squad, stage3_minion2_squad, stage3_anchor1_squad, stage4_minion1_node5_squad, stage4_minion1_node3_squad, stage4_minion1_node2_squad, deadking_squad]):
-                cw_0.leave_out("stage1_minion1_squad", stage1_minion1_squad)
-                cw_1.leave_out("stage1_minion2_squad", stage1_minion2_squad)
-                cw_2.leave_out("stage1_minion1_turret_squad", stage1_minion1_turret_squad)
-                cw_3.leave_out("stage1_minion2_turret_squad", stage1_minion2_turret_squad)
-                cw_4.leave_out("stage1_anchor1_squad", stage1_anchor1_squad)
-                cw_5.leave_out("stage2_minion1_squad", stage2_minion1_squad)
-                cw_6.leave_out("stage2_anchor1_squad", stage2_anchor1_squad)
-                cw_7.leave_out("stage3_minion1_squad", stage3_minion1_squad)
-                cw_8.leave_out("stage3_minion2_squad", stage3_minion2_squad)
-                cw_9.leave_out("stage3_anchor1_squad", stage3_anchor1_squad)
-                cw_10.leave_out("stage4_minion1_node5_squad", stage4_minion1_node5_squad)
-                cw_11.leave_out("stage4_minion1_node3_squad", stage4_minion1_node3_squad)
-                cw_12.leave_out("stage4_minion1_node2_squad", stage4_minion1_node2_squad)
-
-# Ours: a squad of one member, reported alive and still up, is never released by idle time
-def lone(sq):
-    if sq == stage1_minion1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage1_minion2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage1_minion1_turret_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage1_minion2_turret_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage1_anchor1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage2_minion1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage2_anchor1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage3_minion1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage3_minion2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage3_anchor1_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage4_minion1_node5_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage4_minion1_node3_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == stage4_minion1_node2_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == deadking_squad:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    return false
-
-def lone_up(squads, groups):
-    for sq in squads:
-        if lone(sq):
-            return true
-    for group in groups:
-        for sq in group:
-            if lone(sq):
-                return true
-    return false
-
-# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
-# 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
-def squad_still(sq):
-    if sq == stage1_minion1_squad:
-        return cw_0.still_for()
-    if sq == stage1_minion2_squad:
-        return cw_1.still_for()
-    if sq == stage1_minion1_turret_squad:
-        return cw_2.still_for()
-    if sq == stage1_minion2_turret_squad:
-        return cw_3.still_for()
-    if sq == stage1_anchor1_squad:
-        return cw_4.still_for()
-    if sq == stage2_minion1_squad:
-        return cw_5.still_for()
-    if sq == stage2_anchor1_squad:
-        return cw_6.still_for()
-    if sq == stage3_minion1_squad:
-        return cw_7.still_for()
-    if sq == stage3_minion2_squad:
-        return cw_8.still_for()
-    if sq == stage3_anchor1_squad:
-        return cw_9.still_for()
-    if sq == stage4_minion1_node5_squad:
-        return cw_10.still_for()
-    if sq == stage4_minion1_node3_squad:
-        return cw_11.still_for()
-    if sq == stage4_minion1_node2_squad:
-        return cw_12.still_for()
-    if sq == deadking_squad:
-        return cw_13.still_for()
-    return -1
-
-# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
-def idle_after(squads, groups):
-    least = -1
-    left = 0
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and (least < 0 or v < least):
-            least = v
-        if v >= 0 and v < 180:
-            return 0
-        if v >= 0 and sq.was_reported_alive():
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            v = squad_still(sq)
-            if v >= 0 and (least < 0 or v < least):
-                least = v
-            if v >= 0 and v < 180:
-                return 0
-            if v >= 0 and sq.was_reported_alive():
-                left = left + sq.alive_count()
-    if left != 1 and least >= 180:
-        return 180
-    if least >= 240:
-        return 240
-    return 0
-
-# the same with the shorter time a squad the client never reported gets
-def fight_quiet(squads):
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and v < 60:
-            return false
-    return true
 
 def place_group(squads):
     for sq in squads:
@@ -331,14 +117,38 @@ def open_inner_door():
 def begin_opening():
     sc_opening.wake()
 
-# The first stage in the order one run of the live capture shows it change; the placement and the wait between steps are ours, the order is capture.
+def king_down():
+    return squads_dead([deadking_squad], [])
+
+# The Dead King stands first and his health brings the stages; their groups and clocks: Project Golden Age's recording of the original.
 script sc_opening():
-    place_squads([stage1_minion1_squad, stage1_minion2_squad, stage1_minion1_turret_squad, stage1_minion2_turret_squad], [])
-    sleep_until(squads_dead([stage1_minion1_squad, stage1_minion2_squad, stage1_minion1_turret_squad, stage1_minion2_turret_squad], []))
     place_squads([deadking_squad], [])
-    place_squads([stage1_anchor1_squad], [])
-    sleep_until(squads_dead([stage1_anchor1_squad], []))
+    deadking_kickoff_trigger.reset()
+    sleep_until_timeout(deadking_kickoff_trigger.is_triggered(), 60)
+    sc_stage1.wake()
+    sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.75)
+    sc_stage1.kill()
+    if not king_down():
+        sc_stage2.wake()
+    sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.5)
+    sc_stage2.kill()
     opening_done = true
+
+script sc_stage1():
+    place_squads([stage1_minion1_squad, stage1_minion2_squad, stage1_minion1_turret_squad, stage1_minion2_turret_squad], [])
+    sleep(20.7)
+    place_squads([stage1_anchor1_squad], [])
+    sleep(9.3)
+    stage1_minion2_turret_squad.respawn()
+    sleep(14.8)
+    stage1_minion2_turret_squad.respawn()
+    sleep(16.1)
+    for sq in [stage1_minion1_squad, stage1_minion1_turret_squad, stage1_minion2_squad, stage1_minion2_turret_squad]:
+        sq.respawn()
+
+script sc_stage2():
+    sleep(14.9)
+    place_squads([stage2_minion1_squad, stage2_anchor1_squad], [])
 
 def opening_cleared():
     return opening_done
@@ -346,22 +156,33 @@ def opening_cleared():
 def begin_closing():
     sc_closing.wake()
 
-# The later stages in the six steps that run shows them change; the placement and the wait between steps are ours, the order is capture.
 script sc_closing():
-    place_squads([stage2_minion1_squad, stage2_anchor1_squad], [])
-    sleep_until(squads_dead([stage2_minion1_squad, stage2_anchor1_squad], []))
-    place_squads([stage3_minion1_squad, stage3_minion2_squad], [])
-    sleep_until(squads_dead([stage3_minion1_squad, stage3_minion2_squad], []))
-    place_squads([stage3_anchor1_squad], [])
-    sleep_until(squads_dead([stage3_anchor1_squad], []))
-    place_squads([stage4_minion1_node5_squad], [])
-    sleep_until(squads_dead([stage4_minion1_node5_squad], []))
-    place_squads([stage4_minion1_node3_squad], [])
-    sleep_until(squads_dead([stage4_minion1_node3_squad], []))
-    place_squads([stage4_minion1_node2_squad], [])
-    sleep_until(squads_dead([stage4_minion1_node2_squad], []))
-    sleep_until(squads_dead([deadking_squad], []))
+    sc_stage3.wake()
+    sleep_until(king_down() or deadking_squad__deadking.get_health_fraction() <= 0.25)
+    sc_stage3.kill()
+    if not king_down():
+        sc_veil.wake()
+    sleep_until(king_down())
+    sc_veil.kill()
     closing_done = true
+
+script sc_stage3():
+    sleep(4.5)
+    place_squads([stage3_minion1_squad, stage3_minion2_squad], [])
+    sleep(36.1)
+    place_squads([stage3_anchor1_squad], [])
+    sleep(24.9)
+    stage3_minion1_squad.respawn()
+
+script sc_veil():
+    sleep(29.7)
+    place_squads([stage4_minion1_node5_squad], [])
+    sleep(35.6)
+    stage4_minion1_node5_squad.respawn()
+    sleep(34.4)
+    place_squads([stage4_minion1_node3_squad], [])
+    sleep(40.1)
+    place_squads([stage4_minion1_node2_squad], [])
 
 def closing_cleared():
     return closing_done

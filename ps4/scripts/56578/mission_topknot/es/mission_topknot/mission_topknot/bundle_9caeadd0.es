@@ -108,9 +108,9 @@ def squad_gone(sq):
     if sq == arena_anchor1_squad:
         return cw_11.gone(arena_anchor1_squad, "arena_anchor1_squad", false, "")
     if sq == arena_minion1_squad:
-        return cw_12.gone(arena_minion1_squad, "arena_minion1_squad", false, "")
+        return cw_12.gone(arena_minion1_squad, "arena_minion1_squad", true, "in the last fight of this world, before its end")
     if sq == arena_anchor4_squad:
-        return cw_13.gone(arena_anchor4_squad, "arena_anchor4_squad", false, "")
+        return cw_13.gone(arena_anchor4_squad, "arena_anchor4_squad", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -131,8 +131,8 @@ script carry_clock():
         held = cw_9.observe(gladiator_squad, "gladiator_squad", false, "") or held
         held = cw_10.observe(ogre_squad, "ogre_squad", false, "") or held
         held = cw_11.observe(arena_anchor1_squad, "arena_anchor1_squad", false, "") or held
-        held = cw_12.observe(arena_minion1_squad, "arena_minion1_squad", false, "") or held
-        held = cw_13.observe(arena_anchor4_squad, "arena_anchor4_squad", false, "") or held
+        held = cw_12.observe(arena_minion1_squad, "arena_minion1_squad", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(arena_anchor4_squad, "arena_anchor4_squad", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:

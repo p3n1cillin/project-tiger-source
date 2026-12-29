@@ -40,7 +40,7 @@ script main():
         sleep_until(find_path.reached() or bundle_9e7d3c02.entered())
         find_path.finish()
         goto_core.announce()
-        sleep_until(goto_core.reached())
+        sleep_until(goto_core.reached() or bundle_9e7d3c02.entered())
     goto_core.finish()
     goto_core_fallback.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)

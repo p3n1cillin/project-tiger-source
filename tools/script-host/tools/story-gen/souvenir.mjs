@@ -177,7 +177,7 @@ coffin_ghost_link_objective.finish()`,
       name: "lens_bomb_phase",
       region: "lens",
       short: "survive the Taken",
-      comment: `the bomb phase. One objective, survive_taken_objective (announced in the order one run of the live capture shows it, never shown active; scripted as reached, labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run and is not scripted (open). The Taken effect object, the five blights and the ring controller object (the bundle ${RING}) are placed as the phase starts (ours). The Taken squads (the bundle ${FUNERAL}) are placed in the steps that run shows them change, each once the one before is dead (ours: that the steps are sequential is not observed), and the objective is done once the last is dead, or 150 s after the game first reports one of them alive, with some still standing: the game's text for it is to survive the assault "long enough" to flee, and footage of the original has it end in the middle of the fight, about 2 min 27 s in. Whoever is left is gone then (ours; the players are moved away from them). The phase's teleport success volume and monitor are not written.`,
+      comment: `the bomb phase. One objective, survive_taken_objective (announced in the order one run of the live capture shows it, never shown active; scripted as reached, labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run and is not scripted (open). The Taken effect object, the five blights and the ring controller object (the bundle ${RING}) are placed as the phase starts (ours). The Taken squads (the bundle ${FUNERAL}) come on the clock of Project Golden Age's recording, and the objective is done as it runs out, or 150 s after the game first reports one of them alive, with some still standing: the game's text for it is to survive the assault "long enough" to flee, and footage of the original has it end in the middle of the fight, about 2 min 27 s in. Whoever is left is gone then (ours; the players are moved away from them). The phase's teleport success volume and monitor are not written.`,
       objectives: ["survive_taken_objective"],
       encs: [FUNERAL, RING],
       body: `${RING}.uncloak()
@@ -265,7 +265,6 @@ def place_sentries():
         e.bools.push("bomb_done = false");
         e.obj("deathsinger_chants_a", "deathsinger_chants_b", "deathsinger_chants_c", "deathsinger_chants_d");
         e.obj("teleport_point", "teleport_point_1", "teleport_point_2", "teleport_point_3");
-        const steps = BOMB_STEPS.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
         return `def arm_chants():
     deathsinger_chants_a.create()
     deathsinger_chants_b.create()
@@ -291,10 +290,30 @@ ${BLIGHTS.map((n) => `    ${n}.arm()`).join("\n")}
 def begin_bomb():
     sc_bomb.wake()
 
-# The Taken squads in the steps one run of the live capture shows them change; the placement and the wait between steps are ours, the order is capture.
+# The Taken come on a clock, not on deaths; the two ultras come last and the party leaves them behind: Project Golden Age's recording of the original.
 script sc_bomb():
-${steps}
+    sleep(4)
+    ${e.P(...BOMB_STEPS[0])}
+    sleep_until(bomb_fought())  # ours: a game that reports nobody starts no clock
+    sleep(5.5)
+    ${e.P(...BOMB_STEPS[1])}
+    sleep(3)
+    ${e.P(...BOMB_STEPS[2])}
+    sc_sides.wake()
+    sleep(52)
+    ${e.P(...BOMB_STEPS[3], ...BOMB_STEPS[4])}
+    taken_left_sniper_squad.respawn()
+    sleep(46.6)
+    ${e.P(...BOMB_STEPS[5])}
+    sleep(26)
     bomb_done = true
+
+script sc_sides():
+    while not bomb_done:
+        sleep(1)
+        for sq in [taken_right_squad, taken_left_squad]:
+            if sq.was_reported_alive():
+                sq.respawn()
 
 def bomb_cleared():
     return bomb_done
