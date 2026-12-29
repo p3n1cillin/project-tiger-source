@@ -58,13 +58,19 @@ try {
 """
 
 
-def read_client(packages, tiger, node="node"):
+def read_registry(packages, tiger, node="node"):
+    """The client's incident registry as it is in the packages, and where it was found."""
     result = subprocess.run([str(node), "-e", READ_CLIENT, str(Path(tiger).resolve()),
                              str(Path(packages).resolve())], capture_output=True, timeout=120)
     if result.returncode:
         raise ValueError("gibbon could not read the client registry: "
                          + result.stderr.decode("utf-8", "replace").strip())
-    return parse_catalog(result.stdout, ps4=True), json.loads(result.stderr)
+    return result.stdout, json.loads(result.stderr)
+
+
+def read_client(packages, tiger, node="node"):
+    data, found = read_registry(packages, tiger, node)
+    return parse_catalog(data, ps4=True), found
 
 
 def identities(records):
