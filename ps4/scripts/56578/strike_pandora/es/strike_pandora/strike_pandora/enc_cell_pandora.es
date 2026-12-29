@@ -9,9 +9,9 @@
 # volumes, then the boss with its adds. Authored from the row names (the bundle lists three
 # objectives: obj_cell_pandora, obj_cell_initial and obj_cell_bridge; that the guards come
 # first, the bridge next and the boss last is our reading of the volumes' names and of the phase
-# names cell_intro and cell_boss); the squads of each round are ours. Not written: the ammo
-# squads, the crow advance volume, the quarantine and no-stand volumes, the slippery hop-on and
-# the wave announcement sequence.
+# names cell_intro and cell_boss); the squads of each round are ours. Not written:
+# sq_inconcievable, the ammo squads, the crow advance volume, the quarantine and no-stand
+# volumes, the slippery hop-on and the wave announcement sequence.
 
 @activity_bundle(0xC6B5B997)
 bool guard_done = false
@@ -20,7 +20,6 @@ bool boss_done = false
 squad sq_boss
 squad_member sq_boss__boss
 squad sq_adds1
-squad sq_inconcievable
 squad sq_adds2
 squad sq_adds3
 squad sq_adds4
@@ -103,9 +102,6 @@ strike_pandora_squadwait cw_30
 strike_pandora_squadwait cw_31
 strike_pandora_squadwait cw_32
 strike_pandora_squadwait cw_33
-strike_pandora_squadwait cw_34
-strike_pandora_squadwait cw_35
-strike_pandora_squadwait cw_36
 
 # The wait on a squad (ours, see strike_pandora_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -175,14 +171,8 @@ def carry_mark(sq):
         cw_31.mark()
     if sq == sq_blademaster2:
         cw_32.mark()
-    if sq == sq_adds1:
-        cw_33.mark()
-    if sq == sq_inconcievable:
-        cw_34.mark()
-    if sq == sq_adds2:
-        cw_35.mark()
     if sq == sq_boss:
-        cw_36.mark()
+        cw_33.mark()
     pass
 
 def squad_gone(sq):
@@ -252,14 +242,8 @@ def squad_gone(sq):
         return cw_31.gone(sq_blademaster1, "sq_blademaster1", false, "")
     if sq == sq_blademaster2:
         return cw_32.gone(sq_blademaster2, "sq_blademaster2", false, "")
-    if sq == sq_adds1:
-        return cw_33.gone(sq_adds1, "sq_adds1", true, "in the last fight of this world, before its end")
-    if sq == sq_inconcievable:
-        return cw_34.gone(sq_inconcievable, "sq_inconcievable", true, "in the last fight of this world, before its end")
-    if sq == sq_adds2:
-        return cw_35.gone(sq_adds2, "sq_adds2", true, "in the last fight of this world, before its end")
     if sq == sq_boss:
-        return cw_36.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
+        return cw_33.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -301,17 +285,14 @@ script carry_clock():
         held = cw_30.observe(sq_blademaster0, "sq_blademaster0", false, "") or held
         held = cw_31.observe(sq_blademaster1, "sq_blademaster1", false, "") or held
         held = cw_32.observe(sq_blademaster2, "sq_blademaster2", false, "") or held
-        held = cw_33.observe(sq_adds1, "sq_adds1", true, "in the last fight of this world, before its end") or held
-        held = cw_34.observe(sq_inconcievable, "sq_inconcievable", true, "in the last fight of this world, before its end") or held
-        held = cw_35.observe(sq_adds2, "sq_adds2", true, "in the last fight of this world, before its end") or held
-        held = cw_36.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_33.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("strike_pandora: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_35.pending():
-            if idle_after([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_adds1, sq_inconcievable, sq_adds2, sq_boss], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending():
+            if idle_after([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_boss], []) > 0:
                 cw_0.give_up("sq_fodder_left1", sq_fodder_left1, true)
                 cw_1.give_up("sq_fodder_left2", sq_fodder_left2, true)
                 cw_2.give_up("sq_fodder_left3", sq_fodder_left3, false)
@@ -345,9 +326,7 @@ script carry_clock():
                 cw_30.give_up("sq_blademaster0", sq_blademaster0, true)
                 cw_31.give_up("sq_blademaster1", sq_blademaster1, true)
                 cw_32.give_up("sq_blademaster2", sq_blademaster2, true)
-                cw_33.give_up("sq_adds1", sq_adds1, false)
-                cw_35.give_up("sq_adds2", sq_adds2, true)
-            elif (cw_0.met(sq_fodder_left1) or cw_1.met(sq_fodder_left2) or cw_2.met(sq_fodder_left3) or cw_3.met(sq_fodder_right1) or cw_4.met(sq_fodder_right2) or cw_5.met(sq_fodder_right3) or cw_6.met(sq_enforcers) or cw_7.met(sq_shrieker_always1) or cw_8.met(sq_shrieker_always2) or cw_9.met(sq_shrieker_always3) or cw_10.met(sq_anchor_left) or cw_11.met(sq_anchor_right) or cw_12.met(sq_goalie_left) or cw_13.met(sq_goalie_right) or cw_14.met(sq_turret_left) or cw_15.met(sq_turret_right) or cw_16.met(sq_shrieker_left1) or cw_17.met(sq_shrieker_left2) or cw_18.met(sq_shrieker_left3) or cw_19.met(sq_shrieker_left4) or cw_20.met(sq_shrieker_right1) or cw_21.met(sq_shrieker_right2) or cw_22.met(sq_shrieker_right3) or cw_23.met(sq_shrieker_right4) or cw_24.met(sq_named_knight) or cw_25.met(sq_named_wizard) or cw_26.met(sq_bridge01) or cw_27.met(sq_bridge03) or cw_28.met(sq_bridge02) or cw_29.met(sq_bridge04) or cw_30.met(sq_blademaster0) or cw_31.met(sq_blademaster1) or cw_32.met(sq_blademaster2) or cw_33.met(sq_adds1) or cw_35.met(sq_adds2)) and fight_quiet([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_adds1, sq_inconcievable, sq_adds2, sq_boss]):
+            elif (cw_0.met(sq_fodder_left1) or cw_1.met(sq_fodder_left2) or cw_2.met(sq_fodder_left3) or cw_3.met(sq_fodder_right1) or cw_4.met(sq_fodder_right2) or cw_5.met(sq_fodder_right3) or cw_6.met(sq_enforcers) or cw_7.met(sq_shrieker_always1) or cw_8.met(sq_shrieker_always2) or cw_9.met(sq_shrieker_always3) or cw_10.met(sq_anchor_left) or cw_11.met(sq_anchor_right) or cw_12.met(sq_goalie_left) or cw_13.met(sq_goalie_right) or cw_14.met(sq_turret_left) or cw_15.met(sq_turret_right) or cw_16.met(sq_shrieker_left1) or cw_17.met(sq_shrieker_left2) or cw_18.met(sq_shrieker_left3) or cw_19.met(sq_shrieker_left4) or cw_20.met(sq_shrieker_right1) or cw_21.met(sq_shrieker_right2) or cw_22.met(sq_shrieker_right3) or cw_23.met(sq_shrieker_right4) or cw_24.met(sq_named_knight) or cw_25.met(sq_named_wizard) or cw_26.met(sq_bridge01) or cw_27.met(sq_bridge03) or cw_28.met(sq_bridge02) or cw_29.met(sq_bridge04) or cw_30.met(sq_blademaster0) or cw_31.met(sq_blademaster1) or cw_32.met(sq_blademaster2)) and fight_quiet([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_boss]):
                 cw_0.leave_out("sq_fodder_left1", sq_fodder_left1)
                 cw_1.leave_out("sq_fodder_left2", sq_fodder_left2)
                 cw_2.leave_out("sq_fodder_left3", sq_fodder_left3)
@@ -381,8 +360,6 @@ script carry_clock():
                 cw_30.leave_out("sq_blademaster0", sq_blademaster0)
                 cw_31.leave_out("sq_blademaster1", sq_blademaster1)
                 cw_32.leave_out("sq_blademaster2", sq_blademaster2)
-                cw_33.leave_out("sq_adds1", sq_adds1)
-                cw_35.leave_out("sq_adds2", sq_adds2)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -437,10 +414,6 @@ def lone(sq):
     if sq == sq_blademaster1:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_blademaster2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_inconcievable:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_adds2:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_boss:
         return sq.was_reported_alive() and sq.alive_count() > 0
@@ -525,14 +498,8 @@ def squad_still(sq):
         return cw_31.still_for()
     if sq == sq_blademaster2:
         return cw_32.still_for()
-    if sq == sq_adds1:
-        return cw_33.still_for()
-    if sq == sq_inconcievable:
-        return cw_34.still_for()
-    if sq == sq_adds2:
-        return cw_35.still_for()
     if sq == sq_boss:
-        return cw_36.still_for()
+        return cw_33.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -629,24 +596,24 @@ def bridge_cleared():
 def begin_boss():
     sc_boss.wake()
 
-# The first adds, then the boss with the next ones; the last adds come while he fights, and his death ends it.
+# He stands there first; his adds come on the clock and are filled up every 30 s for as long as he stands, and his death ends it
+# (Project Golden Age's version, from recordings of the original; the second group's 50 s is the start of their range).
 script sc_boss():
-    fight([sq_adds1, sq_inconcievable, sq_adds2])
-    place_group([sq_boss, sq_adds3, sq_adds4])
-    sc_late_adds.wake()
+    place_group([sq_boss])
+    sc_adds.wake()
     sleep_until(group_dead([sq_boss]))
+    sc_adds.kill()
     boss_done = true
 
-# Recordings of the original have these two groups come with the boss still standing (waves.tsv). Footage of it has the game say
-# that he charges his enemies at about a third of his health. The two values are ours, and nothing waits on these groups.
-script sc_late_adds():
-    sleep_until_timeout(sq_boss__boss.is_alive(), 30)  # open value: ours
-    sleep_until(sq_boss__boss.get_health_fraction() <= 0.66 or boss_done)
-    if not boss_done:
-        place_group([sq_adds5])
-    sleep_until(sq_boss__boss.get_health_fraction() <= 0.33 or boss_done)
-    if not boss_done:
-        place_group([sq_adds6])
+script sc_adds():
+    sleep(20)
+    place_group([sq_adds1, sq_adds2, sq_adds3])
+    sleep(30)
+    place_group([sq_adds4, sq_adds5, sq_adds6])
+    while true:
+        sleep(30)
+        for sq in [sq_adds1, sq_adds2, sq_adds3, sq_adds4, sq_adds5, sq_adds6]:
+            sq.respawn()
 
 def boss_dead():
     return boss_done

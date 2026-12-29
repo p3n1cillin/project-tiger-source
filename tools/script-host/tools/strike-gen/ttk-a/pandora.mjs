@@ -193,12 +193,11 @@ def consoles_done():
   const g3 = B.sq("sq_shrieker_(left|right)[1234]", "sq_named_knight", "sq_named_wizard");
   const br1 = B.sq("sq_bridge0[1234]");
   const br2 = B.sq("sq_blademaster[012]");
-  const boss1 = B.sq("sq_adds[12]", "sq_inconcievable");
   const boss = B.sq("sq_boss");
-  const boss2 = B.sq("sq_adds[3456]");
+  const adds = B.sq("sq_adds[123456]");
   B.one("sq_boss__boss");
   for (const t of ["pt_guard_enter", "pt_guard_mid", "pt_guard_hall", "pt_bridge_center", "pt_far_platform"]) B.one(t);
-  encounter(W, "enc_cell_pandora", "0xC6B5B997", `The cell: the encounter of cell_intro and cell_boss, in the bundle whose group id is 0xc6b5b997 (slice set 24, region cell; its name was not found, so the file name is ours). The guards in three rounds at the guard volumes, the bridge and the blademasters at the bridge volumes, then the boss with its adds. Authored from the row names (the bundle lists three objectives: obj_cell_pandora, obj_cell_initial and obj_cell_bridge; that the guards come first, the bridge next and the boss last is our reading of the volumes' names and of the phase names cell_intro and cell_boss); the squads of each round are ours. Not written: the ammo squads, the crow advance volume, the quarantine and no-stand volumes, the slippery hop-on and the wave announcement sequence.`,
+  encounter(W, "enc_cell_pandora", "0xC6B5B997", `The cell: the encounter of cell_intro and cell_boss, in the bundle whose group id is 0xc6b5b997 (slice set 24, region cell; its name was not found, so the file name is ours). The guards in three rounds at the guard volumes, the bridge and the blademasters at the bridge volumes, then the boss with its adds. Authored from the row names (the bundle lists three objectives: obj_cell_pandora, obj_cell_initial and obj_cell_bridge; that the guards come first, the bridge next and the boss last is our reading of the volumes' names and of the phase names cell_intro and cell_boss); the squads of each round are ours. Not written: sq_inconcievable, the ammo squads, the crow advance volume, the quarantine and no-stand volumes, the slippery hop-on and the wave announcement sequence.`,
     B.decls().replace(/^/, "bool guard_done = false\nbool bridge_done = false\nbool boss_done = false\n"), `
 def begin_guard():
     sc_guard.wake()
@@ -231,24 +230,24 @@ def bridge_cleared():
 def begin_boss():
     sc_boss.wake()
 
-# The first adds, then the boss with the next ones; the last adds come while he fights, and his death ends it.
+# He stands there first; his adds come on the clock and are filled up every 30 s for as long as he stands, and his death ends it
+# (Project Golden Age's version, from recordings of the original; the second group's 50 s is the start of their range).
 script sc_boss():
-    fight(${L(boss1)})
-    place_group(${L([...boss, ...boss2.slice(0, 2)])})
-    sc_late_adds.wake()
+    place_group(${L(boss)})
+    sc_adds.wake()
     sleep_until(group_dead(${L(boss)}))
+    sc_adds.kill()
     boss_done = true
 
-# Recordings of the original have these two groups come with the boss still standing (waves.tsv). Footage of it has the game say
-# that he charges his enemies at about a third of his health. The two values are ours, and nothing waits on these groups.
-script sc_late_adds():
-    sleep_until_timeout(sq_boss__boss.is_alive(), 30)  # open value: ours
-    sleep_until(sq_boss__boss.get_health_fraction() <= 0.66 or boss_done)
-    if not boss_done:
-        place_group(${L(boss2.slice(2, 3))})
-    sleep_until(sq_boss__boss.get_health_fraction() <= 0.33 or boss_done)
-    if not boss_done:
-        place_group(${L(boss2.slice(3))})
+script sc_adds():
+    sleep(20)
+    place_group(${L(adds.slice(0, 3))})
+    sleep(30)
+    place_group(${L(adds.slice(3))})
+    while true:
+        sleep(30)
+        for sq in ${L(adds)}:
+            sq.respawn()
 
 def boss_dead():
     return boss_done

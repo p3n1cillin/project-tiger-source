@@ -112,7 +112,7 @@ def squad_gone(sq):
     if sq == sq_worshipers:
         return cw_12.gone(sq_worshipers, "sq_worshipers", false, "")
     if sq == sq_boss_skivers:
-        return cw_13.gone(sq_boss_skivers, "sq_boss_skivers", true, "in the last fight of this world, before its end")
+        return cw_13.gone(sq_boss_skivers, "sq_boss_skivers", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -134,7 +134,7 @@ script carry_clock():
         held = cw_10.observe(sq_outer_troll[4], "sq_outer_troll[4]", false, "") or held
         held = cw_11.observe(sq_outer_troll[5], "sq_outer_troll[5]", false, "") or held
         held = cw_12.observe(sq_worshipers, "sq_worshipers", false, "") or held
-        held = cw_13.observe(sq_boss_skivers, "sq_boss_skivers", true, "in the last fight of this world, before its end") or held
+        held = cw_13.observe(sq_boss_skivers, "sq_boss_skivers", false, "") or held
         if held:
             n = n + 1
             if n >= 60:

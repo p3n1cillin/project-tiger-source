@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The Sunless Cell (strike_pandora), offline: the last Hive groups come while the boss fights, and his death ends the strike.
+// The Sunless Cell (strike_pandora), offline: the Hive come on the clock while the boss fights, are filled up, and his death ends the strike.
 
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -48,40 +48,37 @@ describe("The Sunless Cell: the boss and his adds (replay, assist off)", { skip 
       tell("squad_alive", of(n), { count: 0 });
       wait(6);
     };
-    const health = (fraction) => { tell("actor_health", of("sq_boss__boss"), { fraction }); wait(3); };
     const up = (n) => (bodies.get(n) ?? 0) > 0;
     take(session.handle({ type: "start" }));
     take(session.handle({ key: "0", type: "player_spawned" }));
     wait(20);
     tell("trigger", rows.find((r) => r.name.endsWith("pt_descended_into_pit01")), {});
-    wait(20);
-    for (const n of ["sq_adds1", "sq_inconcievable", "sq_adds2"]) assert.ok(up(n), `${n} has come`);
-    for (const n of ["sq_adds1", "sq_inconcievable", "sq_adds2"]) kill(n);
-    wait(10);
-    for (const n of ["sq_boss", "sq_adds3", "sq_adds4"]) { assert.ok(up(n), `${n} has come`); stand(n); }
-    wait(3);
-    return { done, health, kill, stand, up, wait };
+    wait(8);
+    assert.ok(up("sq_boss"), "he stands there");
+    stand("sq_boss");
+    return { done, kill, stand, up, wait };
   };
 
-  it("one group at two thirds of his health, one at a third, and his death ends the strike with them standing", async () => {
-    const { done, health, kill, stand, up, wait } = await open();
-    health(0.9);
-    assert.ok(!up("sq_adds5") && !up("sq_adds6"), "neither at 0.9");
-    health(0.6);
-    assert.ok(up("sq_adds5") && !up("sq_adds6"), "the first at 0.6");
-    health(0.3);
-    assert.ok(up("sq_adds6"), "the second at 0.3");
-    for (const n of ["sq_adds5", "sq_adds6"]) stand(n);
+  it("three groups, then three more, and his death ends the strike with them standing", async () => {
+    const { done, kill, stand, up, wait } = await open();
+    const first = ["sq_adds1", "sq_adds2", "sq_adds3"];
+    const second = ["sq_adds4", "sq_adds5", "sq_adds6"];
+    wait(18);
+    assert.ok(first.every(up) && !second.some(up), "the first three");
+    first.forEach(stand);
+    wait(30);
+    assert.ok(second.every(up), "the other three");
+    second.forEach(stand);
     kill("sq_boss");
     wait(30);
     assert.equal(done.length, 1, "the strike is complete");
   });
 
-  it("a boss killed before the first step brings nobody more", async () => {
+  it("a boss killed at once brings nobody", async () => {
     const { done, kill, up, wait } = await open();
     kill("sq_boss");
     wait(30);
-    assert.ok(!up("sq_adds5") && !up("sq_adds6"));
+    assert.ok(!["sq_adds1", "sq_adds2", "sq_adds3", "sq_adds4", "sq_adds5", "sq_adds6"].some(up));
     assert.equal(done.length, 1, "the strike is complete");
   });
 });

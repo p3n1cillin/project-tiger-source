@@ -82,17 +82,34 @@ def begin_tank():
     sc_tank.wake()
 
 # The tank with its first guards, as in the recording; the rear guard and the named squads when the party is at the back
-# (pt_anchor_back), then the adds in three rounds.
+# (pt_anchor_back). The adds come round by round for as long as it stands, 36 s apart, and its death alone ends the fight
+# (Project Golden Age's version, from recordings of the original).
 script sc_tank():
     place_group(${L(tank)})
-    fight(${L(guard)})
-    sleep_until(pt_anchor_back.is_triggered())
-    fight(${L(back)})
-    fight(${L(adds1)})
-    fight(${L(adds2)})
-    fight(${L(adds3)})
+    place_group(${L(guard)})
+    sc_back.wake()
+    sc_support.wake()
     wait_fall(${tankMember})
+    sc_back.kill()
+    sc_support.kill()
     tank_done = true
+
+script sc_back():
+    sleep_until(pt_anchor_back.is_triggered())
+    place_group(${L(back)})
+
+script sc_support():
+    sleep(12)
+    while true:
+        for sq in ${L(adds1)}:
+            sq.respawn()
+        sleep(36)
+        for sq in ${L(adds2)}:
+            sq.respawn()
+        sleep(36)
+        for sq in ${L(adds3)}:
+            sq.respawn()
+        sleep(36)
 
 def tank_dead():
     return tank_done
@@ -151,7 +168,7 @@ def deck_cleared():
   B.sq("sq_boss_mortar", "sq_boss_melee");
   const [mortar, melee] = B.pick(2, "sq_boss_mortar__boss_mortar", "sq_boss_melee__boss_melee");
   const ctl = B.obj("o_device_control_[1-6]");
-  encounter(W, "enc_crux_overlord", "0xFE74A4D7", `The crux: the encounter of crux_boss, in the bundle whose group id is 0xfe74a4d7 (slice set 80, region crux; its name was not found, so the file name is ours). The two bosses come as players of the original describe them: Valus Mau'ual (sq_boss_melee) until his health is down to 0.4, then Valus Tlu'urn (sq_boss_mortar) in the same way, then both again. The recording of the original has the same order in the squads' reports, and moves the six device controls (o_device_control_1 to 6) together at each of these steps: no player uses them. Reinforcements come twice for each of the first two, at 0.8 and as he leaves: footage of the original has its message both times, in two attempts of one run. Which squads those are (the second enforcers squad as he leaves), the 0.8 and that a boss leaves at once are ours. Not written: the central pillar, the ammo squads and crates, the boss machines and safeguards, the slippery and ultra-health hop-ons, the scan ghost.`,
+  encounter(W, "enc_crux_overlord", "0xFE74A4D7", `The crux: the encounter of crux_boss, in the bundle whose group id is 0xfe74a4d7 (slice set 80, region crux; its name was not found, so the file name is ours). Valus Mau'ual (sq_boss_melee) fights until half his health, then Valus Tlu'urn (sq_boss_mortar) in the same way, then both again; the groups and their times are those of Project Golden Age's version, from recordings of the original. The recording of ours has the same order in the squads' reports, and moves the six device controls (o_device_control_1 to 6) together at each of these steps: no player uses them. That a boss leaves at once is ours. Not written: the central pillar, the ammo squads and crates, the boss machines and safeguards, the slippery and ultra-health hop-ons, the scan ghost.`,
     B.decls().replace(/^/, "bool bosses_done = false\n"), `
 def begin_bosses():
     sc_bosses.wake()
@@ -162,28 +179,50 @@ ${ctl.map((n) => `    ${n}.snap_device_position(1)\n    ${n}.create()`).join("\n
 def move_controls():
 ${ctl.map((n) => `    ${n}.set_device_position(1)`).join("\n")}
 
+def worn_out(sq, member):
+    return member.get_health_fraction() <= 0.5 or group_dead([sq])
+
 script sc_bosses():
     move_controls()
     place_group([sq_boss_melee])
-    sleep_until(${melee}.get_health_fraction() <= 0.8 or group_dead([sq_boss_melee]))
-    place_group(${L(w1)})
-    sleep_until(${melee}.get_health_fraction() <= 0.4 or group_dead([sq_boss_melee]))
+    sc_wave1.wake()
+    sleep_until(worn_out(sq_boss_melee, ${melee}))
     sq_boss_melee.remove()
-    place_group(${L(flee1)})
-    sleep_until(group_dead(${L([...w1, ...flee1])}))
+    sleep(1)
+    place_group([sq_enforcers_lite01, sq_enforcers_lite02])
+    sleep(30)
+    sleep_until_timeout(group_dead([sq_enforcers_lite01, sq_enforcers_lite02]), 8)
     move_controls()
     place_group([sq_boss_mortar])
-    sleep_until(${mortar}.get_health_fraction() <= 0.8 or group_dead([sq_boss_mortar]))
-    place_group(${L(w2)})
-    sleep_until(${mortar}.get_health_fraction() <= 0.4 or group_dead([sq_boss_mortar]))
+    sc_wave3.wake()
+    sleep_until(worn_out(sq_boss_mortar, ${mortar}))
     sq_boss_mortar.remove()
-    place_group(${L(flee2)})
-    sleep_until(group_dead(${L([...w2, ...flee2])}))
+    sleep(1)
+    place_group([sq_enforcers_heavy01, sq_enforcers_anchor02])
+    sleep(53)
     move_controls()
     place_group([sq_boss_melee, sq_boss_mortar])
-    place_group(${L(w3)})
+    sc_wave5.wake()
+    sleep_until(group_dead([sq_boss_melee]) or group_dead([sq_boss_mortar]))
+    sc_wave6.wake()
     sleep_until(group_dead([sq_boss_melee, sq_boss_mortar]))
     bosses_done = true
+
+script sc_wave1():
+    sleep(25)
+    place_group([sq_psions01, sq_psions02, sq_phalanx01])
+
+script sc_wave3():
+    sleep(24)
+    place_group([sq_legionary01, sq_legionary02, sq_centurion01])
+
+script sc_wave5():
+    sleep(12)
+    place_group([sq_mixed01, sq_mixed02, sq_enforcers_anchor01])
+
+script sc_wave6():
+    sleep(2)
+    place_group([sq_enforcers_heavy02, sq_mixed03])
 
 def bosses_dead():
     return bosses_done

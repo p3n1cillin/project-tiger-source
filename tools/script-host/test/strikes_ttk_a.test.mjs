@@ -431,7 +431,7 @@ describe("Shield Brothers: who comes when (replay, assist off)", { skip: noCrux 
     return { alive, bodies, fell, orders, session, tell, wait, rows, take };
   };
 
-  it("reinforcements come at 0.8 and again as each boss leaves, and the last fight has its Cabal with the bosses", async () => {
+  it("each boss gets his Cabal on the clock and again as he leaves at half his health, and the last fight has its own", async () => {
     const s = await open(5);
     const { alive, bodies, fell, tell, wait } = s;
     const up = (names) => names.every((n) => bodies.get(n) > 0);
@@ -439,37 +439,32 @@ describe("Shield Brothers: who comes when (replay, assist off)", { skip: noCrux 
     const used = s.rows.find((r) => r.name.endsWith("pf_interact_boss_placement._object")).importIdent;
     s.take(s.session.handle({ key: "0", type: "interaction", names: [used] }));
     wait(20);
-    const first = ["sq_psions01", "sq_psions02", "sq_phalanx01", "sq_enforcers_lite01"];
-    const lite = ["sq_enforcers_lite02"];
-    const second = ["sq_legionary01", "sq_legionary02", "sq_centurion01", "sq_enforcers_heavy01"];
-    const heavy = ["sq_enforcers_heavy02"];
-    const mixed = ["sq_mixed01", "sq_mixed02", "sq_mixed03"];
-    const anchor = ["sq_enforcers_anchor01", "sq_enforcers_anchor02"];
-    for (const [boss, member, wave, more, next] of [
-      ["sq_boss_melee", "sq_boss_melee__boss_melee", first, lite, ["sq_boss_mortar"]],
-      ["sq_boss_mortar", "sq_boss_mortar__boss_mortar", second, heavy, ["sq_boss_melee", "sq_boss_mortar"]],
+    for (const [boss, member, wave, more, next, pause] of [
+      ["sq_boss_melee", "sq_boss_melee__boss_melee", ["sq_psions01", "sq_psions02", "sq_phalanx01"], ["sq_enforcers_lite01", "sq_enforcers_lite02"], ["sq_boss_mortar"], 42],
+      ["sq_boss_mortar", "sq_boss_mortar__boss_mortar", ["sq_legionary01", "sq_legionary02", "sq_centurion01"], ["sq_enforcers_heavy01", "sq_enforcers_anchor02"], ["sq_boss_melee", "sq_boss_mortar"], 56],
     ]) {
       assert.ok(up([boss]), `${boss} has come`);
       alive([boss]);
-      tell("actor_health", member, { fraction: 0.9 });
-      wait(3);
-      assert.ok(none([...wave, ...more]), `${boss}: nobody yet at 0.9`);
-      tell("actor_health", member, { fraction: 0.75 });
-      wait(3);
-      assert.ok(up(wave) && none(more), `${boss}: the first group at 0.75`);
+      tell("actor_health", member, { fraction: 0.6 });
+      wait(26);
+      assert.ok(up(wave) && up([boss]) && none(more), `${boss}: his first group on the clock`);
       alive(wave);
-      tell("actor_health", member, { fraction: 0.35 });
-      wait(3);
+      tell("actor_health", member, { fraction: 0.45 });
+      wait(4);
       assert.ok(none([boss]), `${boss} has left`);
       assert.ok(up(more), `${boss}: the second group as he leaves`);
       alive(more);
       tell("squad_alive", boss, { count: 0 });
-      fell(wave);
-      assert.ok(none(next), "the next step waits for the second group too");
-      fell(more);
-      assert.ok(up(next), `${next} after the second group`);
+      wait(pause);
+      assert.ok(up(next), `${next} on the clock, whoever still stands`);
     }
-    assert.ok(up(["sq_mixed01", "sq_mixed02", "sq_mixed03", "sq_enforcers_anchor01", "sq_enforcers_anchor02"]), "with their Cabal");
+    const mixed = ["sq_mixed01", "sq_mixed02", "sq_enforcers_anchor01"];
+    alive(["sq_boss_melee", "sq_boss_mortar"]);
+    wait(12);
+    assert.ok(up(mixed), "with their Cabal");
+    assert.ok(none(["sq_enforcers_heavy02", "sq_mixed03"]));
+    fell(["sq_boss_melee"]);
+    assert.ok(up(["sq_enforcers_heavy02", "sq_mixed03"]), "the last ones once the first boss is down");
   });
 
   it("the Taken stand on the way to the deck, with the order of that way", async () => {

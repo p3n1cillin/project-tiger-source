@@ -70,20 +70,6 @@ strike_overlord_squadwait cw_6
 strike_overlord_squadwait cw_7
 strike_overlord_squadwait cw_8
 strike_overlord_squadwait cw_9
-strike_overlord_squadwait cw_10
-strike_overlord_squadwait cw_11
-strike_overlord_squadwait cw_12
-strike_overlord_squadwait cw_13
-strike_overlord_squadwait cw_14
-strike_overlord_squadwait cw_15
-strike_overlord_squadwait cw_16
-strike_overlord_squadwait cw_17
-strike_overlord_squadwait cw_18
-strike_overlord_squadwait cw_19
-strike_overlord_squadwait cw_20
-strike_overlord_squadwait cw_21
-strike_overlord_squadwait cw_22
-strike_overlord_squadwait cw_23
 
 # The wait on a squad (ours, see strike_overlord_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -107,34 +93,6 @@ def carry_mark(sq):
         cw_8.mark()
     if sq == sq_firing_line4:
         cw_9.mark()
-    if sq == sq_tank_sentries:
-        cw_10.mark()
-    if sq == sq_tank_frontguard:
-        cw_11.mark()
-    if sq == sq_tank_backguard:
-        cw_12.mark()
-    if sq == sq_named_gladiator:
-        cw_13.mark()
-    if sq == sq_named_centurion:
-        cw_14.mark()
-    if sq == sq_tank_adds1a:
-        cw_15.mark()
-    if sq == sq_tank_adds1b:
-        cw_16.mark()
-    if sq == sq_tank_adds1c:
-        cw_17.mark()
-    if sq == sq_tank_adds2a:
-        cw_18.mark()
-    if sq == sq_tank_adds2b:
-        cw_19.mark()
-    if sq == sq_tank_adds2c:
-        cw_20.mark()
-    if sq == sq_tank_adds3a:
-        cw_21.mark()
-    if sq == sq_tank_adds3b:
-        cw_22.mark()
-    if sq == sq_tank_adds3c:
-        cw_23.mark()
     pass
 
 def squad_gone(sq):
@@ -158,34 +116,6 @@ def squad_gone(sq):
         return cw_8.gone(sq_firing_line3, "sq_firing_line3", false, "")
     if sq == sq_firing_line4:
         return cw_9.gone(sq_firing_line4, "sq_firing_line4", false, "")
-    if sq == sq_tank_sentries:
-        return cw_10.gone(sq_tank_sentries, "sq_tank_sentries", false, "")
-    if sq == sq_tank_frontguard:
-        return cw_11.gone(sq_tank_frontguard, "sq_tank_frontguard", false, "")
-    if sq == sq_tank_backguard:
-        return cw_12.gone(sq_tank_backguard, "sq_tank_backguard", false, "")
-    if sq == sq_named_gladiator:
-        return cw_13.gone(sq_named_gladiator, "sq_named_gladiator", false, "")
-    if sq == sq_named_centurion:
-        return cw_14.gone(sq_named_centurion, "sq_named_centurion", false, "")
-    if sq == sq_tank_adds1a:
-        return cw_15.gone(sq_tank_adds1a, "sq_tank_adds1a", false, "")
-    if sq == sq_tank_adds1b:
-        return cw_16.gone(sq_tank_adds1b, "sq_tank_adds1b", false, "")
-    if sq == sq_tank_adds1c:
-        return cw_17.gone(sq_tank_adds1c, "sq_tank_adds1c", false, "")
-    if sq == sq_tank_adds2a:
-        return cw_18.gone(sq_tank_adds2a, "sq_tank_adds2a", false, "")
-    if sq == sq_tank_adds2b:
-        return cw_19.gone(sq_tank_adds2b, "sq_tank_adds2b", false, "")
-    if sq == sq_tank_adds2c:
-        return cw_20.gone(sq_tank_adds2c, "sq_tank_adds2c", false, "")
-    if sq == sq_tank_adds3a:
-        return cw_21.gone(sq_tank_adds3a, "sq_tank_adds3a", false, "")
-    if sq == sq_tank_adds3b:
-        return cw_22.gone(sq_tank_adds3b, "sq_tank_adds3b", false, "")
-    if sq == sq_tank_adds3c:
-        return cw_23.gone(sq_tank_adds3c, "sq_tank_adds3c", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -204,27 +134,13 @@ script carry_clock():
         held = cw_7.observe(sq_firing_line2, "sq_firing_line2", false, "") or held
         held = cw_8.observe(sq_firing_line3, "sq_firing_line3", false, "") or held
         held = cw_9.observe(sq_firing_line4, "sq_firing_line4", false, "") or held
-        held = cw_10.observe(sq_tank_sentries, "sq_tank_sentries", false, "") or held
-        held = cw_11.observe(sq_tank_frontguard, "sq_tank_frontguard", false, "") or held
-        held = cw_12.observe(sq_tank_backguard, "sq_tank_backguard", false, "") or held
-        held = cw_13.observe(sq_named_gladiator, "sq_named_gladiator", false, "") or held
-        held = cw_14.observe(sq_named_centurion, "sq_named_centurion", false, "") or held
-        held = cw_15.observe(sq_tank_adds1a, "sq_tank_adds1a", false, "") or held
-        held = cw_16.observe(sq_tank_adds1b, "sq_tank_adds1b", false, "") or held
-        held = cw_17.observe(sq_tank_adds1c, "sq_tank_adds1c", false, "") or held
-        held = cw_18.observe(sq_tank_adds2a, "sq_tank_adds2a", false, "") or held
-        held = cw_19.observe(sq_tank_adds2b, "sq_tank_adds2b", false, "") or held
-        held = cw_20.observe(sq_tank_adds2c, "sq_tank_adds2c", false, "") or held
-        held = cw_21.observe(sq_tank_adds3a, "sq_tank_adds3a", false, "") or held
-        held = cw_22.observe(sq_tank_adds3b, "sq_tank_adds3b", false, "") or held
-        held = cw_23.observe(sq_tank_adds3c, "sq_tank_adds3c", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("strike_overlord: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending():
-            if idle_after([engine_bay_squad1, engine_bay_squad2, engine_bay_squad3, hall_high_squad1, hall_low_squad1, hall_low_squad2, sq_firing_line1, sq_firing_line2, sq_firing_line3, sq_firing_line4, sq_tank_sentries, sq_tank_frontguard, sq_tank_backguard, sq_named_gladiator, sq_named_centurion, sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c, sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c, sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending():
+            if idle_after([engine_bay_squad1, engine_bay_squad2, engine_bay_squad3, hall_high_squad1, hall_low_squad1, hall_low_squad2, sq_firing_line1, sq_firing_line2, sq_firing_line3, sq_firing_line4], []) > 0:
                 cw_0.give_up("engine_bay_squad1", engine_bay_squad1, true)
                 cw_1.give_up("engine_bay_squad2", engine_bay_squad2, true)
                 cw_2.give_up("engine_bay_squad3", engine_bay_squad3, true)
@@ -235,21 +151,7 @@ script carry_clock():
                 cw_7.give_up("sq_firing_line2", sq_firing_line2, true)
                 cw_8.give_up("sq_firing_line3", sq_firing_line3, true)
                 cw_9.give_up("sq_firing_line4", sq_firing_line4, true)
-                cw_10.give_up("sq_tank_sentries", sq_tank_sentries, true)
-                cw_11.give_up("sq_tank_frontguard", sq_tank_frontguard, true)
-                cw_12.give_up("sq_tank_backguard", sq_tank_backguard, true)
-                cw_13.give_up("sq_named_gladiator", sq_named_gladiator, true)
-                cw_14.give_up("sq_named_centurion", sq_named_centurion, true)
-                cw_15.give_up("sq_tank_adds1a", sq_tank_adds1a, true)
-                cw_16.give_up("sq_tank_adds1b", sq_tank_adds1b, false)
-                cw_17.give_up("sq_tank_adds1c", sq_tank_adds1c, false)
-                cw_18.give_up("sq_tank_adds2a", sq_tank_adds2a, true)
-                cw_19.give_up("sq_tank_adds2b", sq_tank_adds2b, true)
-                cw_20.give_up("sq_tank_adds2c", sq_tank_adds2c, true)
-                cw_21.give_up("sq_tank_adds3a", sq_tank_adds3a, true)
-                cw_22.give_up("sq_tank_adds3b", sq_tank_adds3b, false)
-                cw_23.give_up("sq_tank_adds3c", sq_tank_adds3c, false)
-            elif (cw_0.met(engine_bay_squad1) or cw_1.met(engine_bay_squad2) or cw_2.met(engine_bay_squad3) or cw_3.met(hall_high_squad1) or cw_4.met(hall_low_squad1) or cw_5.met(hall_low_squad2) or cw_6.met(sq_firing_line1) or cw_7.met(sq_firing_line2) or cw_8.met(sq_firing_line3) or cw_9.met(sq_firing_line4) or cw_10.met(sq_tank_sentries) or cw_11.met(sq_tank_frontguard) or cw_12.met(sq_tank_backguard) or cw_13.met(sq_named_gladiator) or cw_14.met(sq_named_centurion) or cw_15.met(sq_tank_adds1a) or cw_16.met(sq_tank_adds1b) or cw_17.met(sq_tank_adds1c) or cw_18.met(sq_tank_adds2a) or cw_19.met(sq_tank_adds2b) or cw_20.met(sq_tank_adds2c) or cw_21.met(sq_tank_adds3a) or cw_22.met(sq_tank_adds3b) or cw_23.met(sq_tank_adds3c)) and fight_quiet([engine_bay_squad1, engine_bay_squad2, engine_bay_squad3, hall_high_squad1, hall_low_squad1, hall_low_squad2, sq_firing_line1, sq_firing_line2, sq_firing_line3, sq_firing_line4, sq_tank_sentries, sq_tank_frontguard, sq_tank_backguard, sq_named_gladiator, sq_named_centurion, sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c, sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c, sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c]):
+            elif (cw_0.met(engine_bay_squad1) or cw_1.met(engine_bay_squad2) or cw_2.met(engine_bay_squad3) or cw_3.met(hall_high_squad1) or cw_4.met(hall_low_squad1) or cw_5.met(hall_low_squad2) or cw_6.met(sq_firing_line1) or cw_7.met(sq_firing_line2) or cw_8.met(sq_firing_line3) or cw_9.met(sq_firing_line4)) and fight_quiet([engine_bay_squad1, engine_bay_squad2, engine_bay_squad3, hall_high_squad1, hall_low_squad1, hall_low_squad2, sq_firing_line1, sq_firing_line2, sq_firing_line3, sq_firing_line4]):
                 cw_0.leave_out("engine_bay_squad1", engine_bay_squad1)
                 cw_1.leave_out("engine_bay_squad2", engine_bay_squad2)
                 cw_2.leave_out("engine_bay_squad3", engine_bay_squad3)
@@ -260,20 +162,6 @@ script carry_clock():
                 cw_7.leave_out("sq_firing_line2", sq_firing_line2)
                 cw_8.leave_out("sq_firing_line3", sq_firing_line3)
                 cw_9.leave_out("sq_firing_line4", sq_firing_line4)
-                cw_10.leave_out("sq_tank_sentries", sq_tank_sentries)
-                cw_11.leave_out("sq_tank_frontguard", sq_tank_frontguard)
-                cw_12.leave_out("sq_tank_backguard", sq_tank_backguard)
-                cw_13.leave_out("sq_named_gladiator", sq_named_gladiator)
-                cw_14.leave_out("sq_named_centurion", sq_named_centurion)
-                cw_15.leave_out("sq_tank_adds1a", sq_tank_adds1a)
-                cw_16.leave_out("sq_tank_adds1b", sq_tank_adds1b)
-                cw_17.leave_out("sq_tank_adds1c", sq_tank_adds1c)
-                cw_18.leave_out("sq_tank_adds2a", sq_tank_adds2a)
-                cw_19.leave_out("sq_tank_adds2b", sq_tank_adds2b)
-                cw_20.leave_out("sq_tank_adds2c", sq_tank_adds2c)
-                cw_21.leave_out("sq_tank_adds3a", sq_tank_adds3a)
-                cw_22.leave_out("sq_tank_adds3b", sq_tank_adds3b)
-                cw_23.leave_out("sq_tank_adds3c", sq_tank_adds3c)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -294,26 +182,6 @@ def lone(sq):
     if sq == sq_firing_line3:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_firing_line4:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_sentries:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_frontguard:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_backguard:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_named_gladiator:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_named_centurion:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_adds1a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_adds2a:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_adds2b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_adds2c:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_tank_adds3a:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -350,34 +218,6 @@ def squad_still(sq):
         return cw_8.still_for()
     if sq == sq_firing_line4:
         return cw_9.still_for()
-    if sq == sq_tank_sentries:
-        return cw_10.still_for()
-    if sq == sq_tank_frontguard:
-        return cw_11.still_for()
-    if sq == sq_tank_backguard:
-        return cw_12.still_for()
-    if sq == sq_named_gladiator:
-        return cw_13.still_for()
-    if sq == sq_named_centurion:
-        return cw_14.still_for()
-    if sq == sq_tank_adds1a:
-        return cw_15.still_for()
-    if sq == sq_tank_adds1b:
-        return cw_16.still_for()
-    if sq == sq_tank_adds1c:
-        return cw_17.still_for()
-    if sq == sq_tank_adds2a:
-        return cw_18.still_for()
-    if sq == sq_tank_adds2b:
-        return cw_19.still_for()
-    if sq == sq_tank_adds2c:
-        return cw_20.still_for()
-    if sq == sq_tank_adds3a:
-        return cw_21.still_for()
-    if sq == sq_tank_adds3b:
-        return cw_22.still_for()
-    if sq == sq_tank_adds3c:
-        return cw_23.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -475,21 +315,35 @@ def begin_tank():
     sc_tank.wake()
 
 # The tank with its first guards, as in the recording; the rear guard and the named squads when the party is at the back
-# (pt_anchor_back), then the adds in three rounds.
+# (pt_anchor_back). The adds come round by round for as long as it stands, 36 s apart, and its death alone ends the fight
+# (Project Golden Age's version, from recordings of the original).
 script sc_tank():
-    # Armed when the scene starts, not after the fights before it: a trigger the party passed during an
-    # earlier fight stays fired, so a group that waits on it is placed. Ours, inferred from tester runs
-    # (a phase that never ended behind a fight); the trigger rows say nothing about the order.
-    pt_anchor_back.reset()
     place_group([sq_tank])
-    fight([sq_tank_sentries, sq_tank_frontguard])
-    sleep_until(pt_anchor_back.is_triggered())
-    fight([sq_tank_backguard, sq_named_gladiator, sq_named_centurion])
-    fight([sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c])
-    fight([sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c])
-    fight([sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c])
+    place_group([sq_tank_sentries, sq_tank_frontguard])
+    sc_back.wake()
+    sc_support.wake()
     wait_fall(sq_tank__tank)
+    sc_back.kill()
+    sc_support.kill()
     tank_done = true
+
+script sc_back():
+    pt_anchor_back.reset()
+    sleep_until(pt_anchor_back.is_triggered())
+    place_group([sq_tank_backguard, sq_named_gladiator, sq_named_centurion])
+
+script sc_support():
+    sleep(12)
+    while true:
+        for sq in [sq_tank_adds1a, sq_tank_adds1b, sq_tank_adds1c]:
+            sq.respawn()
+        sleep(36)
+        for sq in [sq_tank_adds2a, sq_tank_adds2b, sq_tank_adds2c]:
+            sq.respawn()
+        sleep(36)
+        for sq in [sq_tank_adds3a, sq_tank_adds3b, sq_tank_adds3c]:
+            sq.respawn()
+        sleep(36)
 
 def tank_dead():
     return tank_done
