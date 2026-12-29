@@ -250,7 +250,6 @@ script sc_boss():
     sleep_until(pt_teleport_entry.is_triggered())
     ${e.P("sq_boss")}
     wait_leave(sq_boss, sq_boss__boss)
-    sleep_until(${e.D("sq_boss")})
     boss_done = true
 
 def boss_cleared():

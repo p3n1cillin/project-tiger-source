@@ -68,7 +68,6 @@ strike_oyster_squadwait cw_13
 strike_oyster_squadwait cw_14
 strike_oyster_squadwait cw_15
 strike_oyster_squadwait cw_16
-strike_oyster_squadwait cw_17
 
 # The wait on a squad (ours, see strike_oyster_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
@@ -106,8 +105,6 @@ def carry_mark(sq):
         cw_15.mark()
     if sq == sq_ship_left_snipers:
         cw_16.mark()
-    if sq == sq_boss:
-        cw_17.mark()
     pass
 
 def squad_gone(sq):
@@ -145,8 +142,6 @@ def squad_gone(sq):
         return cw_15.gone(sq_ship_left_melee, "sq_ship_left_melee", false, "")
     if sq == sq_ship_left_snipers:
         return cw_16.gone(sq_ship_left_snipers, "sq_ship_left_snipers", false, "")
-    if sq == sq_boss:
-        return cw_17.gone(sq_boss, "sq_boss", true, "a boss")
     return sq.alive_count() == 0
 
 @startup()
@@ -172,14 +167,13 @@ script carry_clock():
         held = cw_14.observe(sq_ship_left_captain, "sq_ship_left_captain", false, "") or held
         held = cw_15.observe(sq_ship_left_melee, "sq_ship_left_melee", false, "") or held
         held = cw_16.observe(sq_ship_left_snipers, "sq_ship_left_snipers", false, "") or held
-        held = cw_17.observe(sq_boss, "sq_boss", true, "a boss") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("strike_oyster: no squad report from the game yet in this world: waits hold")
         if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending():
-            if idle_after([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers, sq_boss], []) > 0:
+            if idle_after([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers], []) > 0:
                 cw_0.give_up("sq_captain", sq_captain, false)
                 cw_1.give_up("sq_vandals_right", sq_vandals_right, true)
                 cw_2.give_up("sq_sniper_rock", sq_sniper_rock, false)
@@ -197,7 +191,7 @@ script carry_clock():
                 cw_14.give_up("sq_ship_left_captain", sq_ship_left_captain, true)
                 cw_15.give_up("sq_ship_left_melee", sq_ship_left_melee, true)
                 cw_16.give_up("sq_ship_left_snipers", sq_ship_left_snipers, false)
-            elif (cw_0.met(sq_captain) or cw_1.met(sq_vandals_right) or cw_2.met(sq_sniper_rock) or cw_3.met(sq_sniper_back_left) or cw_4.met(sq_sniper_back_right) or cw_5.met(sq_sniper_teleporter_left) or cw_6.met(sq_sniper_teleporter_right) or cw_7.met(sq_sniper_far_right) or cw_8.met(sq_vandal_sword_left) or cw_9.met(sq_vandal_sword_right) or cw_10.met(sq_dreg_major_left) or cw_11.met(sq_dreg_major_right) or cw_12.met(sq_ship_right_melee) or cw_13.met(sq_ship_right_captain) or cw_14.met(sq_ship_left_captain) or cw_15.met(sq_ship_left_melee) or cw_16.met(sq_ship_left_snipers)) and fight_quiet([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers, sq_boss]):
+            elif (cw_0.met(sq_captain) or cw_1.met(sq_vandals_right) or cw_2.met(sq_sniper_rock) or cw_3.met(sq_sniper_back_left) or cw_4.met(sq_sniper_back_right) or cw_5.met(sq_sniper_teleporter_left) or cw_6.met(sq_sniper_teleporter_right) or cw_7.met(sq_sniper_far_right) or cw_8.met(sq_vandal_sword_left) or cw_9.met(sq_vandal_sword_right) or cw_10.met(sq_dreg_major_left) or cw_11.met(sq_dreg_major_right) or cw_12.met(sq_ship_right_melee) or cw_13.met(sq_ship_right_captain) or cw_14.met(sq_ship_left_captain) or cw_15.met(sq_ship_left_melee) or cw_16.met(sq_ship_left_snipers)) and fight_quiet([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers]):
                 cw_0.leave_out("sq_captain", sq_captain)
                 cw_1.leave_out("sq_vandals_right", sq_vandals_right)
                 cw_2.leave_out("sq_sniper_rock", sq_sniper_rock)
@@ -231,8 +225,6 @@ def lone(sq):
     if sq == sq_ship_left_captain:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_ship_left_melee:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_boss:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -283,8 +275,6 @@ def squad_still(sq):
         return cw_15.still_for()
     if sq == sq_ship_left_snipers:
         return cw_16.still_for()
-    if sq == sq_boss:
-        return cw_17.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -415,7 +405,6 @@ script sc_boss():
     sleep_until(pt_teleport_entry.is_triggered())
     place_squads([sq_boss], [])
     wait_leave(sq_boss, sq_boss__boss)
-    sleep_until(squads_dead([sq_boss], []))
     boss_done = true
 
 def boss_cleared():

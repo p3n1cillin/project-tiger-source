@@ -227,7 +227,7 @@ def waves_cleared():
           `${s.map((q) => `    ${q}.place()`).join("\n")}\n    sleep_until(squads_dead([${wait.join(", ")}], []))`;
         const first = [...S("sniper_squad", "boss_squad"), ...A("wave_1_forward_squads", 0, 1), ...A("wave_1_rear_squads", 0, 1)];
         const steps = [
-          step(first, first.filter((q) => q !== "boss_squad")),
+          step(first, first.filter((q) => !["boss_squad", "sniper_squad"].includes(q))), // one of the snipers stands far up in the shaft
           step(S("wave_2_forward_assault_squad", "wave_2_forward_sniper_squad")),
           step(A("wave_2_rear_squads", 0, 1)),
           step(A("wave_3_forward_squads", 0, 1)),

@@ -416,9 +416,10 @@ def wait_leave(sq, boss):
     sq.remove()
 
 script sc_boss():
-    sleep_until_timeout(pt_ketch.is_triggered(), 180)  # open value: ours
-    place_squads([sq_boss], [])
-    wait_leave(sq_boss, sq_boss__boss)
+    # he comes to the teleporter once the cavern is quiet, as in footage of the original; nobody waits for him aboard
+    if not pt_ketch.is_triggered():
+        place_squads([sq_boss], [])
+        wait_leave(sq_boss, sq_boss__boss)
     boss_done = true
 
 def boss_cleared():

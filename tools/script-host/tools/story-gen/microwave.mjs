@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { HDR, Rows, World, comment } from "../strike-gen/lib.mjs";
-import { hasMembers } from "../strike-gen/carry.mjs";
+import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { CAPTURE_IDENTITY, buildBatch11, plainObjective, sections } from "./batch11_common.mjs";
 
@@ -32,17 +31,8 @@ def raise():
     o_blight.create()
     o_polyp.create()
     sq_taken.place()
-
-# The squad's wait is the shared rule's (tools/strike-gen/carry.mjs): a squad the export gives no member archetype is not tracked and keeps the
-# plain count, released at once (ours; the rows of all four polyps are like that, which the generator checks against the export).
-def dead():
-    return sq_taken.alive_count() == 0
 `,
 ];
-// The rule's own test, on the export: if a polyp's Taken squad ever gets member archetypes, this class must use the wait instance like the others.
-const POLYP_SQUADS = ["polyps[0].sq_taken", "polyps[1].sq_taken", "polyps[2].sq_taken", "encounter_c_polyp.sq_taken"];
-const BASE_ROWS = new Rows(new World(W).bundle(0x6bb0c6e1));
-if (POLYP_SQUADS.some((n) => hasMembers(BASE_ROWS.byName.get(n)))) throw new Error(`${W}: a polyp's Taken squad has member archetypes now: give ${POLYP} the shared wait instance (strike-gen/carry.mjs)`);
 
 export const spec = {
   world: W,
@@ -159,14 +149,8 @@ ${fight("encounter_c_wizard_squads", "encounter_c_shadow_squad", "encounter_c_ps
     for p in polyps:
         p.raise()
     encounter_c_polyp.raise()
-    sleep_until(polyps_dead())
+    # not waited for: the content gives their Taken squads no members, so the count of such a squad never falls
     c_done = true
-
-def polyps_dead():
-    for p in polyps:
-        if not p.dead():
-            return false
-    return encounter_c_polyp.dead()
 
 def c_cleared():
     return c_done

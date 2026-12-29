@@ -517,14 +517,8 @@ script sc_c():
     for p in polyps:
         p.raise()
     encounter_c_polyp.raise()
-    sleep_until(polyps_dead())
+    # not waited for: the content gives their Taken squads no members, so the count of such a squad never falls
     c_done = true
-
-def polyps_dead():
-    for p in polyps:
-        if not p.dead():
-            return false
-    return encounter_c_polyp.dead()
 
 def c_cleared():
     return c_done
