@@ -31,7 +31,7 @@ const CONSOLES = [
   ["cosmo_portal_2", "pf_strike_ghost02", 0x74d68dd5, 45, "pt_strike2_phase04"],
   ["mission_mutt", "mutt_tomb_start_destruct_placement", 0xeff29b22],
   ["mission_pitbull", "pitbull_penthouse_terminal_placement", 0x88fb49f0],
-  ["mission_pitbull", "pitbull_atrium_open_door_placement", 0xe45dbdc3],
+  ["mission_pitbull", "pitbull_atrium_open_door_placement", 0xe45dbdc3, 5], // the replay also drops down the open shaft, which ends the wait
   ["mars_portal_2_com01", "pf_obj_gatehouse_outer_outpost_placement", 0x0d4148af],
   ["act_moon_m1_launchtubes", "phase_3_launchtubes.pf_placement_button_false", 0x7029bd3d],
   ["act_moon_m1_launchtubes", "phase_launchtubes_complete.pf_placement_button_ghost", 0x7029bd3d],
