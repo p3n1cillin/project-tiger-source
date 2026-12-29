@@ -359,7 +359,7 @@ script main():
     sleep_until(enc_mind_a_reliquary.fallen_cleared())
     enc_mind_a_reliquary.open_grille()
     enc_mind_a_reliquary.arm_servers()
-    sleep_until(enc_mind_a_reliquary.servers_destroyed())
+    sleep_until_timeout(enc_mind_a_reliquary.servers_destroyed(), 90)
     enc_mind_a_reliquary.disarm_servers()
     destructible_objective_mind_a.finish()
     enc_mind_a_reliquary.open_carry()
