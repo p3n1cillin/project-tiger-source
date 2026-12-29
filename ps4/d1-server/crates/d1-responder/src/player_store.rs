@@ -8248,7 +8248,7 @@ fn kill_facts<'a, 'b>(f: &'b [&'a str], line: &str) -> anyhow::Result<(Vec<u32>,
     match f.split_last() {
         Some((last, before)) if last.starts_with("of=") => {
             let of = last[3..].split(',').map(str::parse).collect::<Result<Vec<u32>, _>>().map_err(|e| anyhow::anyhow!("{line:?}: {last}: {e}"))?;
-            anyhow::ensure!(of.len() <= 8, "{line:?}: of= lists eight incidents at most");
+            anyhow::ensure!(of.len() <= 52, "{line:?}: of= lists 52 incidents at most");
             Ok((of, before))
         }
         _ => Ok((Vec::new(), f)),

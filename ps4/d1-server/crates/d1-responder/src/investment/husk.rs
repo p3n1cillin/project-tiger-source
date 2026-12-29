@@ -10,16 +10,15 @@
 use super::snapshot::{element as el, Snapshot};
 use crate::rewards::{placeholders as ph, tables::tables, Rng};
 
-/// 56578 incidents a kill report lists (`kill ... of=`), by what they were seen with in 30,606 kill reports of hosted
-/// sessions: 2414 and no other race in every Hive-only mission, each kind below only with 2414 and never with another kind.
-/// A report lists eight at most, so a kind may come without its race.
+/// 56578 incidents a kill report lists (`kill ... of=`), by what they were seen with in 30,164 kill reports of hosted
+/// sessions: 2414 alone of the races in every Hive-only mission, and never two of the kinds below in one report.
 const HIVE: u32 = 2414;
 const THRALL: u32 = 3736;
 const ACOLYTE: u32 = 1591;
 const KNIGHT: u32 = 491;
 const WIZARD: u32 = 178;
 const OGRE: u32 = 153;
-/// Killed with an auto rifle, which all these weapons are.
+/// Killed with an auto rifle, which all these weapons are (seen with one in the native client).
 const AUTO_RIFLE: u32 = 3056;
 
 /// The progressions only kills fill (`rewards/tables/progressions.tsv`), and the kills that do.

@@ -422,9 +422,9 @@ pub fn kill_credit(image: &[u8]) -> Option<[u8; 8]> {
 }
 
 /// What a kill report says besides "a kill": its other incidents (weapon slot and type, the enemy's kind and race), as the
-/// client lists them. It lists eight at most. Which is which: `d1-responder`'s `investment/husk.rs`.
+/// client lists them: up to 21 seen, room for 52. Which is which: `d1-responder`'s `investment/husk.rs`.
 pub fn kill_facts(image: &[u8]) -> Vec<u32> {
-    let n = image.get(..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap())).min(8) as usize;
+    let n = image.get(..4).map_or(0, |b| u32::from_le_bytes(b.try_into().unwrap())).min(52) as usize;
     (1..=n).filter_map(|k| image.get(4 * k..4 * k + 4)).map(|b| u32::from_le_bytes(b.try_into().unwrap()))
         .filter(|i| ![ANY_KILL, KILL].contains(i)).collect()
 }
