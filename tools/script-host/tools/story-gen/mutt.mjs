@@ -19,6 +19,7 @@ const SHIP_REGION = "0xb1ccc4a0"; // 2982986912, slice 136
 
 export const spec = {
   world: W,
+  generic: true, // the only device its own scripts move is a receptacle of the reactor
   phaseBundle: W,
   extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the console that starts the tomb's destruct.", { disarm: true })]],
   start: [COAST_REGION, "mission_mutt_tanker_goto_phase"],
@@ -47,11 +48,14 @@ mutt_tanker_goto_generic_objective.finish()`,
       name: "mission_mutt_tanker_interact_phase",
       region: SHIP_REGION,
       short: "destroy the tanker",
-      comment: `the tanker. One objective, mutt_tanker_destroy_generic_objective (no trigger of its own): done once the ship's squads are dead (inferred from the names). The ship bundle (${SHIP}, slice 136) places the two tanker objects and its squads in three steps by the names (the exterior, the halls and the engines), each once the one before is dead (ours). The phase's objective volume, the ship doors, the terminals' carry objects and the cable object are not written.`,
+      comment: `the tanker's reactor. One objective, mutt_tanker_destroy_generic_objective (no trigger of its own): done once both cells are in their receptacles, counted on it (0 of 2, as a player's recording of the original shows), or 180 s after the ship's squads are dead (ours, so that a cell that cannot be put in never stops the mission). The ship bundle (${SHIP}, slice 136) has the cells, the two tanker objects and the squads. The phase's objective volume, the ship doors and the cable object are not written.`,
       objectives: ["mutt_tanker_destroy_generic_objective"],
       encs: [SHIP],
       body: `mutt_tanker_destroy_generic_objective.announce()
 ${SHIP}.begin_ship()
+mutt_tanker_destroy_generic_objective._player_objective.progress_activate(0, 2)
+sleep_until(${SHIP}.cells_in() > 0 or ${SHIP}.ship_cleared())
+mutt_tanker_destroy_generic_objective._player_objective.progress_update(1)
 sleep_until(${SHIP}.ship_cleared())
 mutt_tanker_destroy_generic_objective.finish()`,
     },
@@ -177,19 +181,81 @@ sleep_until(black_screen_cinematic.is_done())`,
     {
       bundle: SHIP,
       id: 0x5ea85051,
-      header: `The ship: the bundle 0x5ea85051 (slice set 136; no name found for it). Written: its 16 squads (the exterior ground, sniper, ship infantry and anchor squads; the halls' two squads; the engines' front, mid, anchor, shank, crawler and swinger squads), in three steps by the names, and its two tanker objects (mutt_tanker_destroy_object[0] and [1]). Not written: the ship doors, the terminals' holder, carry, receptacle and interact objects, the cable object, the three triggers and the three objectives: nothing says what places them.`,
+      extraDecls: ["interactable terminal1_use", "interactable terminal2_use"],
+      header: `The ship: the bundle 0x5ea85051 (slice set 136; no name found for it). Written: its 16 squads (the exterior ground, sniper, ship infantry and anchor squads; the halls' two squads; the engines' front, mid, anchor, shank, crawler and swinger squads), in three steps by the names, the next one when the last is dead or a player is in its volume (halls_fallen_spawn_trigger, engines_fallen_spawn_trigger); its two tanker objects; and the two cells of the reactor. A cell (carryN_object) stands in its holder (terminalN_holder_object); whoever carries it can put it into its receptacle (terminalN_receptacle_object, used through terminalN_interact_object, open to its bearer alone by carryN_holder_filter), and one that is dropped or lost is back in its holder. A player's recording of the original shows two cells to put in ("0 of 2") and the objective done with the second; that the names go together this way is read from the rows and from the Relics of King's Fall, whose rows are the same. Not written: the ship doors, the cable object, the anchor's trigger and the three objectives.`,
       body(e) {
-        e.bools.push("ship_done = false");
+        e.bools.push("ship_done = false", "cell1_in = false", "cell2_in = false");
         e.obj("mutt_tanker_destroy_object");
-        const st = (list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
-        return `def begin_ship():
+        for (const n of [1, 2]) {
+          e.obj(`terminal${n}_holder_object`, `carry${n}_object`, `terminal${n}_receptacle_object`, `terminal${n}_interact_object`);
+          e.decl("object_filter", `carry${n}_holder_filter`);
+        }
+        e.trig("halls_fallen_spawn_trigger:halls_fallen_spawn_volume", "engines_fallen_spawn_trigger:engines_fallen_spawn_volume");
+        const [exterior, halls, engines] = [[/^exterior_/], [/^halls_/], [/^engines_/]];
+        const cell = (n) => `script sc_cell${n}():
+    terminal${n}_holder_object.create()
+    terminal${n}_receptacle_object.create()
+    while not cell${n}_in:
+        lay(carry${n}_object, terminal${n}_interact_object, terminal${n}_use, carry${n}_holder_filter)
+        cell${n}_in = brought(carry${n}_object, terminal${n}_interact_object, carry${n}_holder_filter)
+        carry${n}_object.delete_object()
+        sleep(0.5)
+    terminal${n}_interact_object.delete_object()
+    terminal${n}_receptacle_object.set_device_position(1)`;
+        return `def user_import():
+    terminal1_use.import_only_bind(terminal1_interact_object)
+    terminal2_use.import_only_bind(terminal2_interact_object)
+
+def begin_ship():
+    sc_cell1.wake()
+    sc_cell2.wake()
     sc_ship.wake()
 
 script sc_ship():
     for o in mutt_tanker_destroy_object:
         o.create()
-${st([[/^exterior_/], [/^halls_/], [/^engines_/]])}
+    ${e.P(...exterior)}
+    sleep_until(${e.D(...exterior)} or halls_fallen_spawn_trigger.is_triggered())
+    ${e.P(...halls)}
+    sleep_until(${e.D(...halls)} or engines_fallen_spawn_trigger.is_triggered())
+    ${e.P(...engines)}
+    sleep_until(${e.D(...engines)} or cells_in() == 2)
+    sleep_until_timeout(cells_in() == 2, 180)  # stand-in, ours: a cell that cannot be put in never stops the mission
     ship_done = true
+
+# A cell in its holder, for anybody to take; its receptacle is open to nobody.
+def lay(cell, slot, use, bearers):
+    bearers.clear()
+    cell.make_carryable()
+    cell.create()
+    use.set_enabled_player_filter(bearers)
+    slot.create()
+
+# True once its bearer has put it in, false when he has it no more.
+def brought(cell, slot, bearers):
+    sleep_until(cell.holder() != "" or not cell.is_alive(), 0.1)
+    bearer = cell.holder()
+    if bearer == "":
+        return false
+    slot.next_user()     # what was used before is not his
+    bearers.add_player(bearer)
+    while cell.holder() == bearer and cell.is_alive():
+        if slot.next_user() != "":
+            return true
+        sleep(0.1)
+    return slot.next_user() != ""
+
+${cell(1)}
+
+${cell(2)}
+
+# How many are in; every one of them once the ship is over.
+def cells_in():
+    if ship_done or (cell1_in and cell2_in):
+        return 2
+    if cell1_in or cell2_in:
+        return 1
+    return 0
 
 def ship_cleared():
     return ship_done`;
