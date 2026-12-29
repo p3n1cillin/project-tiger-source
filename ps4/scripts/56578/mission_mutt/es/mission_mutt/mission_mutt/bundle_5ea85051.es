@@ -6,13 +6,35 @@
 # The ship: the bundle 0x5ea85051 (slice set 136; no name found for it). Written: its 16 squads
 # (the exterior ground, sniper, ship infantry and anchor squads; the halls' two squads; the
 # engines' front, mid, anchor, shank, crawler and swinger squads), in three steps by the names,
-# and its two tanker objects (mutt_tanker_destroy_object[0] and [1]). Not written: the ship doors,
-# the terminals' holder, carry, receptacle and interact objects, the cable object, the three
-# triggers and the three objectives: nothing says what places them.
+# the next one when the last is dead or a player is in its volume (halls_fallen_spawn_trigger,
+# engines_fallen_spawn_trigger); its two tanker objects; and the two cells of the reactor. A cell
+# (carryN_object) stands in its holder (terminalN_holder_object); whoever carries it can put it
+# into its receptacle (terminalN_receptacle_object, used through terminalN_interact_object, open
+# to its bearer alone by carryN_holder_filter), and one that is dropped or lost is back in its
+# holder. The two change places: each receptacle is at the other's holder (seen in the game: Pull
+# Core, Place Core, "Cores reversed 1 of 2"). A player's recording of the original has the
+# objective done with the second. Not written: the ship doors, the cable object, the anchor's
+# trigger and the three objectives.
 
 @activity_bundle(0x5ea85051)
 bool ship_done = false
+bool cell1_in = false
+bool cell2_in = false
 static_array<object, 2> mutt_tanker_destroy_object
+object terminal1_holder_object
+object carry1_object
+object terminal1_receptacle_object
+object terminal1_interact_object
+object_filter carry1_holder_filter
+object terminal2_holder_object
+object carry2_object
+object terminal2_receptacle_object
+object terminal2_interact_object
+object_filter carry2_holder_filter
+trigger_volume halls_fallen_spawn_volume
+player_trigger halls_fallen_spawn_trigger bind(halls_fallen_spawn_volume)
+trigger_volume engines_fallen_spawn_volume
+player_trigger engines_fallen_spawn_trigger bind(engines_fallen_spawn_volume)
 squad exterior_ground_inf01_squad
 squad exterior_ground_inf02_squad
 squad exterior_ship_sniper01_squad
@@ -29,6 +51,8 @@ squad engines_fallen_shanks_left_squad
 squad engines_fallen_crawler1_squad
 squad engines_fallen_crawler2_squad
 squad engines_fallen_swinger1_squad
+interactable terminal1_use
+interactable terminal2_use
 mission_mutt_squadwait cw_0
 mission_mutt_squadwait cw_1
 mission_mutt_squadwait cw_2
@@ -337,22 +361,82 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+def user_import():
+    terminal1_use.import_only_bind(terminal1_interact_object)
+    terminal2_use.import_only_bind(terminal2_interact_object)
+
 def begin_ship():
+    sc_cell1.wake()
+    sc_cell2.wake()
     sc_ship.wake()
 
 script sc_ship():
     for o in mutt_tanker_destroy_object:
         o.create()
     place_squads([exterior_ground_inf01_squad, exterior_ground_inf02_squad, exterior_ship_sniper01_squad, exterior_ship_inf01_squad, exterior_ship_anchor01_squad], [])
-    sleep_until(squads_dead([exterior_ground_inf01_squad, exterior_ground_inf02_squad, exterior_ship_sniper01_squad, exterior_ship_inf01_squad, exterior_ship_anchor01_squad], []))
+    halls_fallen_spawn_trigger.reset()
+    sleep_until(squads_dead([exterior_ground_inf01_squad, exterior_ground_inf02_squad, exterior_ship_sniper01_squad, exterior_ship_inf01_squad, exterior_ship_anchor01_squad], []) or halls_fallen_spawn_trigger.is_triggered())
     place_squads([halls_fallen_inf01_squad, halls_fallen_inf02_squad], [])
-    sleep_until(squads_dead([halls_fallen_inf01_squad, halls_fallen_inf02_squad], []))
+    engines_fallen_spawn_trigger.reset()
+    sleep_until(squads_dead([halls_fallen_inf01_squad, halls_fallen_inf02_squad], []) or engines_fallen_spawn_trigger.is_triggered())
     place_squads([engines_fallen_front01_squad, engines_fallen_mid01_squad, engines_fallen_mid02_squad, engines_fallen_anchor01_squad, engines_fallen_anchor02_squad, engines_fallen_shanks_left_squad, engines_fallen_crawler1_squad, engines_fallen_crawler2_squad, engines_fallen_swinger1_squad], [])
     sleep_until(squads_dead([engines_fallen_front01_squad, engines_fallen_mid01_squad, engines_fallen_mid02_squad, engines_fallen_anchor01_squad, engines_fallen_anchor02_squad, engines_fallen_shanks_left_squad, engines_fallen_crawler1_squad, engines_fallen_crawler2_squad, engines_fallen_swinger1_squad], []))
+    sleep(180)  # stand-in, ours: a cell that cannot be put in never stops the mission
     ship_done = true
 
+# A cell in its holder, for anybody to take; its receptacle is open to nobody.
+def lay(cell, slot, use, bearers):
+    bearers.clear()
+    cell.make_carryable()
+    cell.create()
+    use.set_enabled_player_filter(bearers)
+    slot.create()
+
+# True once its bearer has put it in, false when he has it no more.
+def brought(cell, slot, bearers):
+    sleep_until(cell.holder() != "" or not cell.is_alive(), 0.1)
+    bearer = cell.holder()
+    if bearer == "":
+        return false
+    slot.next_user()     # what was used before is not his
+    bearers.add_player(bearer)
+    while cell.holder() == bearer and cell.is_alive():
+        if slot.next_user() != "":
+            return true
+        sleep(0.1)
+    return slot.next_user() != ""
+
+script sc_cell1():
+    terminal1_holder_object.create()
+    terminal1_receptacle_object.create()
+    while not cell1_in:
+        lay(carry1_object, terminal1_interact_object, terminal1_use, carry1_holder_filter)
+        cell1_in = brought(carry1_object, terminal1_interact_object, carry1_holder_filter)
+        carry1_object.delete_object()
+        sleep(0.5)
+    terminal1_interact_object.delete_object()
+    terminal1_receptacle_object.set_device_position(1)
+
+script sc_cell2():
+    terminal2_holder_object.create()
+    terminal2_receptacle_object.create()
+    while not cell2_in:
+        lay(carry2_object, terminal2_interact_object, terminal2_use, carry2_holder_filter)
+        cell2_in = brought(carry2_object, terminal2_interact_object, carry2_holder_filter)
+        carry2_object.delete_object()
+        sleep(0.5)
+    terminal2_interact_object.delete_object()
+    terminal2_receptacle_object.set_device_position(1)
+
+def cells_in():
+    if cell1_in and cell2_in:
+        return 2
+    if cell1_in or cell2_in:
+        return 1
+    return 0
+
 def ship_cleared():
-    return ship_done
+    return ship_done or cells_in() == 2
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

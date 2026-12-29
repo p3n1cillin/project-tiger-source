@@ -19,6 +19,7 @@ const SHIP_REGION = "0xb1ccc4a0"; // 2982986912, slice 136
 
 export const spec = {
   world: W,
+  generic: true, // the only device its own scripts move is a receptacle of the reactor
   phaseBundle: W,
   extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the console that starts the tomb's destruct.", { disarm: true })]],
   start: [COAST_REGION, "mission_mutt_tanker_goto_phase"],
@@ -47,12 +48,16 @@ mutt_tanker_goto_generic_objective.finish()`,
       name: "mission_mutt_tanker_interact_phase",
       region: SHIP_REGION,
       short: "destroy the tanker",
-      comment: `the tanker. One objective, mutt_tanker_destroy_generic_objective (no trigger of its own): done once the ship's squads are dead (inferred from the names). The ship bundle (${SHIP}, slice 136) places the two tanker objects and its squads in three steps by the names (the exterior, the halls and the engines), each once the one before is dead (ours). The phase's objective volume, the ship doors, the terminals' carry objects and the cable object are not written.`,
+      comment: `the tanker's reactor. One objective, mutt_tanker_destroy_generic_objective (no trigger of its own): done once both cells are in their receptacles, counted on it (0 of 2, as a player's recording of the original shows), or 180 s after the ship's squads are dead (ours, so that a cell that cannot be put in never stops the mission). The ship bundle (${SHIP}, slice 136) has the cells, the two tanker objects and the squads. The phase's objective volume, the ship doors and the cable object are not written.`,
       objectives: ["mutt_tanker_destroy_generic_objective"],
       encs: [SHIP],
       body: `mutt_tanker_destroy_generic_objective.announce()
 ${SHIP}.begin_ship()
+mutt_tanker_destroy_generic_objective._player_objective.progress_activate(0, 2)
+sleep_until(${SHIP}.cells_in() > 0 or ${SHIP}.ship_cleared())
+mutt_tanker_destroy_generic_objective._player_objective.progress_update(1)
 sleep_until(${SHIP}.ship_cleared())
+mutt_tanker_destroy_generic_objective._player_objective.progress_update(2)
 mutt_tanker_destroy_generic_objective.finish()`,
     },
     {
@@ -103,8 +108,9 @@ mutt_tomb_enter_elevator_trigger_objective.finish()`,
       name: "mission_mutt_tomb_enter_chamber_phase",
       region: "tomb",
       short: "enter the chamber, find the button",
-      comment: `the chamber. Two objectives in the order of their names (ours): mutt_tomb_enter_chamber_trigger_objective (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires) and mutt_tomb_find_button_objective (no trigger of its own; done once the chamber's squads are dead, inferred). The tomb bundle places the chamber's front squads as the first starts and the interior, bridge and door squads as the second starts (ours).`,
+      comment: `the chamber. Two objectives in the order of their names (ours): mutt_tomb_enter_chamber_trigger_objective (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires) and mutt_tomb_find_button_objective (no trigger of its own; done once somebody is at the phase's own mutt_tomb_find_button_monitor or the chamber's squads are dead, inferred). The tomb bundle places the chamber's front squads as the first starts and the interior, bridge and door squads as the second starts (ours).`,
       objectives: ["mutt_tomb_enter_chamber_trigger_objective", "mutt_tomb_find_button_objective"],
+      decls: [["player_monitor", "mutt_tomb_find_button_monitor"]],
       encs: [TOMB],
       body: `mutt_tomb_enter_chamber_trigger_objective.announce()
 ${TOMB}.begin_chamber_front()
@@ -112,7 +118,7 @@ sleep_until(mutt_tomb_enter_chamber_trigger_objective.reached())
 mutt_tomb_enter_chamber_trigger_objective.finish()
 mutt_tomb_find_button_objective.announce()
 ${TOMB}.begin_chamber()
-sleep_until(${TOMB}.chamber_cleared())
+sleep_until(${TOMB}.chamber_cleared() or mutt_tomb_find_button_monitor.test_any_inside())
 mutt_tomb_find_button_objective.finish()`,
     },
     {
@@ -139,15 +145,16 @@ mutt_tomb_boss_generic_objective.finish()`,
       name: "mission_mutt_tomb_escape_phase",
       region: "tomb",
       short: "start the destruct, escape",
-      comment: `the escape. Two objectives in the order of their names (ours): mutt_tomb_start_destruct_objective (done once a player has used its console, mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective (done once the escape squads, the two initial squads and the five escape infantry squads, are dead; ours). The tomb bundle places them as the second starts. The phase's door-close and tomb-escape monitors and volumes are not written.`,
+      comment: `the escape. Two objectives in the order of their names (ours): mutt_tomb_start_destruct_objective (done once a player has used its console, mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective (done once somebody is at the phase's own tomb_escape_monitor, whose volume holds the waypoint tomb_escape_nav_point, or the escape squads are dead; inferred). The tomb bundle places them as the second starts. The phase's door-close monitor and volume are not written.`,
       objectives: ["mutt_tomb_start_destruct_objective", "mutt_tomb_escape_objective"],
+      decls: [["player_monitor", "tomb_escape_monitor"]],
       encs: [TOMB],
       body: `mutt_tomb_start_destruct_objective.announce()
 ${consoleWait(TOMB)}
 mutt_tomb_start_destruct_objective.finish()
 mutt_tomb_escape_objective.announce()
 ${TOMB}.begin_escape()
-sleep_until(${TOMB}.escape_cleared())
+sleep_until(${TOMB}.escape_cleared() or tomb_escape_monitor.test_any_inside())
 mutt_tomb_escape_objective.finish()`,
     },
     {
@@ -175,22 +182,83 @@ sleep_until(black_screen_cinematic.is_done())`,
     {
       bundle: SHIP,
       id: 0x5ea85051,
-      header: `The ship: the bundle 0x5ea85051 (slice set 136; no name found for it). Written: its 16 squads (the exterior ground, sniper, ship infantry and anchor squads; the halls' two squads; the engines' front, mid, anchor, shank, crawler and swinger squads), in three steps by the names, and its two tanker objects (mutt_tanker_destroy_object[0] and [1]). Not written: the ship doors, the terminals' holder, carry, receptacle and interact objects, the cable object, the three triggers and the three objectives: nothing says what places them.`,
+      extraDecls: ["interactable terminal1_use", "interactable terminal2_use"],
+      header: `The ship: the bundle 0x5ea85051 (slice set 136; no name found for it). Written: its 16 squads (the exterior ground, sniper, ship infantry and anchor squads; the halls' two squads; the engines' front, mid, anchor, shank, crawler and swinger squads), in three steps by the names, the next one when the last is dead or a player is in its volume (halls_fallen_spawn_trigger, engines_fallen_spawn_trigger); its two tanker objects; and the two cells of the reactor. A cell (carryN_object) stands in its holder (terminalN_holder_object); whoever carries it can put it into its receptacle (terminalN_receptacle_object, used through terminalN_interact_object, open to its bearer alone by carryN_holder_filter), and one that is dropped or lost is back in its holder. The two change places: each receptacle is at the other's holder (seen in the game: Pull Core, Place Core, "Cores reversed 1 of 2"). A player's recording of the original has the objective done with the second. Not written: the ship doors, the cable object, the anchor's trigger and the three objectives.`,
       body(e) {
-        e.bools.push("ship_done = false");
+        e.bools.push("ship_done = false", "cell1_in = false", "cell2_in = false");
         e.obj("mutt_tanker_destroy_object");
-        const st = (list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
-        return `def begin_ship():
+        for (const n of [1, 2]) {
+          e.obj(`terminal${n}_holder_object`, `carry${n}_object`, `terminal${n}_receptacle_object`, `terminal${n}_interact_object`);
+          e.decl("object_filter", `carry${n}_holder_filter`);
+        }
+        e.trig("halls_fallen_spawn_trigger:halls_fallen_spawn_volume", "engines_fallen_spawn_trigger:engines_fallen_spawn_volume");
+        const [exterior, halls, engines] = [[/^exterior_/], [/^halls_/], [/^engines_/]];
+        const cell = (n) => `script sc_cell${n}():
+    terminal${n}_holder_object.create()
+    terminal${n}_receptacle_object.create()
+    while not cell${n}_in:
+        lay(carry${n}_object, terminal${n}_interact_object, terminal${n}_use, carry${n}_holder_filter)
+        cell${n}_in = brought(carry${n}_object, terminal${n}_interact_object, carry${n}_holder_filter)
+        carry${n}_object.delete_object()
+        sleep(0.5)
+    terminal${n}_interact_object.delete_object()
+    terminal${n}_receptacle_object.set_device_position(1)`;
+        return `def user_import():
+    terminal1_use.import_only_bind(terminal1_interact_object)
+    terminal2_use.import_only_bind(terminal2_interact_object)
+
+def begin_ship():
+    sc_cell1.wake()
+    sc_cell2.wake()
     sc_ship.wake()
 
 script sc_ship():
     for o in mutt_tanker_destroy_object:
         o.create()
-${st([[/^exterior_/], [/^halls_/], [/^engines_/]])}
+    ${e.P(...exterior)}
+    sleep_until(${e.D(...exterior)} or halls_fallen_spawn_trigger.is_triggered())
+    ${e.P(...halls)}
+    sleep_until(${e.D(...halls)} or engines_fallen_spawn_trigger.is_triggered())
+    ${e.P(...engines)}
+    sleep_until(${e.D(...engines)})
+    sleep(180)  # stand-in, ours: a cell that cannot be put in never stops the mission
     ship_done = true
 
+# A cell in its holder, for anybody to take; its receptacle is open to nobody.
+def lay(cell, slot, use, bearers):
+    bearers.clear()
+    cell.make_carryable()
+    cell.create()
+    use.set_enabled_player_filter(bearers)
+    slot.create()
+
+# True once its bearer has put it in, false when he has it no more.
+def brought(cell, slot, bearers):
+    sleep_until(cell.holder() != "" or not cell.is_alive(), 0.1)
+    bearer = cell.holder()
+    if bearer == "":
+        return false
+    slot.next_user()     # what was used before is not his
+    bearers.add_player(bearer)
+    while cell.holder() == bearer and cell.is_alive():
+        if slot.next_user() != "":
+            return true
+        sleep(0.1)
+    return slot.next_user() != ""
+
+${cell(1)}
+
+${cell(2)}
+
+def cells_in():
+    if cell1_in and cell2_in:
+        return 2
+    if cell1_in or cell2_in:
+        return 1
+    return 0
+
 def ship_cleared():
-    return ship_done`;
+    return ship_done or cells_in() == 2`;
       },
     },
     {
@@ -225,7 +293,10 @@ def ship_cleared():
       body(e) {
         for (const o of ["axe_artifact_object", "axe_artifact2_object", "axe_artifact3_object", "axe_artifact4_object"]) e.obj(o);
         e.bools.push("hvac_done = false", "chamber_done = false", "boss_done = false", "escape_done = false");
-        const st = (list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
+        const lords = [1, 2, 3].map((n) => `iron_lord${n}_intro_aoe_sequence`);
+        const waves = [1, 2, 3].map((n) => `fallen_wave${n}_spawn_sequence`);
+        for (const s of [...lords, ...waves, "siva_chamber_explode_windup_sequence", "siva_chamber_explode_sequence"]) e.decl("sequence", s);
+        const st = (list, scenes = []) => list.map((s, i) => `${(scenes[i] ?? []).map((q) => `    ${q}.cue_start()\n`).join("")}    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
         return `${consoleDefs("mutt_tomb_start_destruct_placement")}
 
 def arm_axes():
@@ -270,7 +341,7 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-${st([["tomb_iron_lord1_squad", "tomb_iron_lord2_squad", "tomb_iron_lord3_squad"], [/^tomb_wave1_/], [/^tomb_wave2_/], [/^tomb_wave3_/]])}
+${st([["tomb_iron_lord1_squad", "tomb_iron_lord2_squad", "tomb_iron_lord3_squad"], [/^tomb_wave1_/], [/^tomb_wave2_/], [/^tomb_wave3_/]], [lords, ...waves.map((q) => [q])])}
     boss_done = true
 
 def boss_cleared():
@@ -280,8 +351,15 @@ def begin_escape():
     sc_escape.wake()
 
 script sc_escape():
+    siva_chamber_explode_windup_sequence.cue_start()
+    sc_explode.wake()
 ${st([["escape_initial01_squad", "escape_initial02_squad"], ["escape_inf_squad"]])}
     escape_done = true
+
+# the chamber goes up behind the party (ours: the wind-up first, by the names)
+script sc_explode():
+    sleep_until_timeout(siva_chamber_explode_windup_sequence.is_done(), 15)  # stand-in, ours
+    siva_chamber_explode_sequence.cue_start()
 
 def escape_cleared():
     return escape_done`;

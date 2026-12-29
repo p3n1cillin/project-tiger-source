@@ -3,12 +3,12 @@
 #
 # es\mission_mutt\mission_mutt\mission_mutt_mission2.esp
 #
-# Phase 2, mission_mutt_tanker_interact_phase: the tanker. One objective,
-# mutt_tanker_destroy_generic_objective (no trigger of its own): done once the ship's squads are
-# dead (inferred from the names). The ship bundle (bundle_5ea85051, slice 136) places the two
-# tanker objects and its squads in three steps by the names (the exterior, the halls and the
-# engines), each once the one before is dead (ours). The phase's objective volume, the ship doors,
-# the terminals' carry objects and the cable object are not written.
+# Phase 2, mission_mutt_tanker_interact_phase: the tanker's reactor. One objective,
+# mutt_tanker_destroy_generic_objective (no trigger of its own): done once both cells are in their
+# receptacles, counted on it (0 of 2, as a player's recording of the original shows), or 180 s
+# after the ship's squads are dead (ours, so that a cell that cannot be put in never stops the
+# mission). The ship bundle (bundle_5ea85051, slice 136) has the cells, the two tanker objects and
+# the squads. The phase's objective volume, the ship doors and the cable object are not written.
 
 mission_mutt_objective mutt_tanker_destroy_generic_objective
 encounter_handle bundle_5ea85051
@@ -21,6 +21,10 @@ script complete(): pass
 script main():
     mutt_tanker_destroy_generic_objective.announce()
     bundle_5ea85051.begin_ship()
+    mutt_tanker_destroy_generic_objective._player_objective.progress_activate(0, 2)
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
+    sleep_until(bundle_5ea85051.cells_in() > 0 or bundle_5ea85051.ship_cleared() or bundle_87934d52.passed())
+    mutt_tanker_destroy_generic_objective._player_objective.progress_update(1)
     sleep_until(bundle_5ea85051.ship_cleared() or bundle_87934d52.passed())
+    mutt_tanker_destroy_generic_objective._player_objective.progress_update(2)
     mutt_tanker_destroy_generic_objective.finish()

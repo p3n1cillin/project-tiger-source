@@ -55,6 +55,7 @@ object_filter of_relic
 object_filter of_relic_waypoint
 
 def arm():
+    o_sword.make_carryable()  # without it the client never says who has it
     o_sword.create()
 
 def held():

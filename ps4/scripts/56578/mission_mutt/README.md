@@ -46,7 +46,7 @@ Every group id of the export is the FNV-1 of a file name. The phase bundle is th
 |---|---|---|
 | `mission_mutt` | `0xde5cc722` | the phase rows (type 60), their objectives, triggers and monitors (115 rows) |
 | `bundle_71eb65ee` | `0x71eb65ee` | slice 40: the coast's two squads (8 rows) |
-| `bundle_5ea85051` | `0x5ea85051` | slice 136: the ship's 16 squads and the tanker objects (97 rows) |
+| `bundle_5ea85051` | `0x5ea85051` | slice 136: the ship's 16 squads, the tanker objects and the reactor's two cells (97 rows) |
 | `bundle_87934d52` | `0x87934d52` | slice 48: the fortress's 12 squads (68 rows) |
 | `bundle_e1dfab35` | `0xe1dfab35` | slice 64: the pit's four squads (23 rows) |
 | `bundle_d13d9c8f` | `0xd13d9c8f` | slice 144: the thunderdome interior's four squads (26 rows) |
@@ -61,13 +61,13 @@ Order is inferred (above): the phase names. The objectives of a phase are listed
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `mission_mutt_tanker_goto_phase` | `0x93f6c89d` (40, the start) | `mutt_tanker_goto_generic_objective` | `bundle_71eb65ee` | ready; the coast squads; the phase's trigger (inferred) |
-| 2 | `mission_mutt_tanker_interact_phase` | `0xb1ccc4a0` (136) | `mutt_tanker_destroy_generic_objective` | `bundle_5ea85051` | the tanker objects; the ship squads in three steps (ours) |
+| 2 | `mission_mutt_tanker_interact_phase` | `0xb1ccc4a0` (136) | `mutt_tanker_destroy_generic_objective` | `bundle_5ea85051` | the tanker objects; the ship squads in three steps, the next when a player is in its volume or the last is dead (ours); the two cells of the reactor, counted on the objective, or 180 s after the last squad (ours) |
 | 3 | `mission_mutt_fortress_goto_phase` | `fortress` (48) | `mutt_fortress_goto_generic_objective` | `bundle_87934d52`, `bundle_e1dfab35`, `bundle_d13d9c8f` | the fortress, pit and thunderdome squads on their own threads (ours); the phase's trigger bound to its location (inferred) |
 | 4 | `mission_mutt_tomb_find_elevator_phase` | `tomb` (152) | `mutt_tomb_goto_generic_objective`, `mutt_tomb_find_elev_interact_objective` | `bundle_eff29b22` | the duct squads, done once dead (ours); a Ghost's scan of the monitor |
 | 5 | `mission_mutt_tomb_enter_elevator_phase` | `tomb` (152) | `mutt_tomb_enter_elevator_trigger_objective` | `bundle_eff29b22` | the elevator squads; the objective's trigger (inferred) |
-| 6 | `mission_mutt_tomb_enter_chamber_phase` | `tomb` (152) | `mutt_tomb_enter_chamber_trigger_objective`, `mutt_tomb_find_button_objective` | `bundle_eff29b22` | the chamber squads; the objective's trigger (inferred); done once dead (ours) |
+| 6 | `mission_mutt_tomb_enter_chamber_phase` | `tomb` (152) | `mutt_tomb_enter_chamber_trigger_objective`, `mutt_tomb_find_button_objective` | `bundle_eff29b22` | the chamber squads; the objective's trigger (inferred); done once somebody is at the button's monitor or they are dead (inferred) |
 | 7 | `mission_mutt_tomb_boss_phase` | `tomb` (152) | `mutt_tomb_press_button_objective`, `mutt_tomb_pick_up_axe_objective`, `mutt_tomb_boss_generic_objective` | `bundle_eff29b22` | a Ghost's scan of the replicator; the axe objects and a 10 s wait (open value, ours); the three Iron Lords and three waves in steps (ours) |
-| 8 | `mission_mutt_tomb_escape_phase` | `tomb` (152) | `mutt_tomb_start_destruct_objective`, `mutt_tomb_escape_objective` | `bundle_eff29b22` | the destruct console used (180 s at most, ours); the escape squads (ours) |
+| 8 | `mission_mutt_tomb_escape_phase` | `tomb` (152) | `mutt_tomb_start_destruct_objective`, `mutt_tomb_escape_objective` | `bundle_eff29b22` | the destruct console used (180 s at most, ours); the escape squads; done at the way out (`tomb_escape_monitor`) or once they are dead (inferred) |
 | 9 | `mission_mutt_tomb_end_phase` | `tomb` (152) | none (inferred) | none | `set_activity_complete()`, the cinematic `black_screen_cinematic`, the lifetime's `end_game(30)` |
 
 Regions: a phase's region is the slice set the bundle of its objectives is served in (inferred).
@@ -95,8 +95,8 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue and music sequences, the objectives' own incoming and completion lines beyond waiting on them.
-- The phases' monitors and volumes (the tanker destroy volume, the find-button and escape monitors).
-- The ship's doors, terminals' holder, carry, receptacle and interact objects, the cable object; the fortress's cable object and three triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, seven triggers and six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.
+- The phases' monitors and volumes (the tanker destroy volume, the escape's door-close monitor).
+- The ship's doors and the cable object; the fortress's cable object and three triggers; the tomb's doors, flare, urns, Siva objects, lights, console screen, escape audio, seven triggers and six objectives; the pit's alert trigger; the thunderdome's two spawn triggers.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

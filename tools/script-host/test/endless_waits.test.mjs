@@ -41,6 +41,7 @@ const OWN_WAITS = {
   "raid1_lens_hall:sc_hall": "raid mechanic: the turrets that hold the walls",
   "raid_epiphany_oryx_boss:first_of_the_taken": "raid mechanic: the two Knights that hold the plates before Oryx goes on",
   "raid_epiphany_ogre_pool:sc_hang": "an object (the sack), not a squad",
+  "bundle_5ea85051:brought": "an object (the reactor's cell), not a squad",
   "raid_epiphany_statue_lock:bring": "an object (the Relic), not a squad",
   "enc_raid_bridge_oracle:sc_minotaurs": "raid mechanic: one Minotaur at a time; it holds only its own next one",
   "enc_raid_throne_relic:sc_future": "a gate keeper and his guards",

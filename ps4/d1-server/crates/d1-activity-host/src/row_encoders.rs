@@ -2072,8 +2072,10 @@ impl RowEncoders {
                 // ⚠ Inferred beyond those values: each channel's first i32 carries the stamp, the
                 // second the position as an integer, the float the position. `+4` is not a stamp but
                 // which of the object's places it appears at (56578 0x124af7): it stays as served.
-                if let Some(cmds) = state.get("commands").and_then(Value::as_array).filter(|c| rows && !c.is_empty()) {
-                    // What the scripts of the raid add to an object: a device that is there at once, what makes it one to carry.
+                // Outside the rows' activities only an object to carry has them: without its command the client never says who has it.
+                let wanted = |c: &&Vec<Value>| !c.is_empty() && (rows || c.iter().any(|c| c.get("carry").is_some()));
+                if let Some(cmds) = state.get("commands").and_then(Value::as_array).filter(wanted) {
+                    // What the scripts add to an object: a device that is there at once, what makes it one to carry.
                     if !set_object_commands(&mut image, cmds) {
                         self.not_encoded(kind, "commands (the object image is too short)");
                     }
@@ -3443,6 +3445,17 @@ mod squad_generation_tests {
         match e.encode(key, name, &state, None, CTX, &map) {
             Encoded::Row(Row { a, .. }) => a.map(|(_, i)| i),
             other => panic!("{other:?}"),
+        }
+    }
+
+    /// The Iron Tomb's cores, 29 Dec (56578, lab): pulled and carried, and no report ever named the one who had them.
+    #[test]
+    fn in_every_activity_an_object_to_carry_says_so() {
+        for (activity, snapped) in [(12, 1), (7, 0)] {
+            let mut e = run_of(activity);
+            let mut count = |c: Value| u32_at(&image(&mut e, KIND_OBJECT, "object", json!({"incarnation": 1, "present": true, "commands": [c]})).unwrap(), COMMAND_COUNT);
+            assert_eq!(count(json!({"device": {"channels": []}})), Some(snapped), "{activity}: a device alone stays with the rows");
+            assert_eq!(count(json!({"carry": true})), Some(1), "{activity}");
         }
     }
 
