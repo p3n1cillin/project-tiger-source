@@ -4687,6 +4687,17 @@ impl ScriptBridge {
         }
     }
 
+    /// The squads whose row, as it stands, the client last reported with nobody left.
+    fn lost_squads(&self) -> Vec<RowKey> {
+        let told = self.run.iter().flat_map(|r| &r.reports.squads);
+        told.filter(|(k, (generation, said))| {
+            self.encoders.squad_wire(k).is_some_and(|w| w.generation == *generation)
+                && said.iter().any(|m| matches!(m, HostMsg::SquadAlive { count: 0, .. }))
+        })
+        .map(|(k, _)| *k)
+        .collect()
+    }
+
     /// Send what the client last said of a squad, if it says anything new of the row as it stands.
     fn squad_report(&mut self, key: RowKey) {
         let Some(run) = self.run.as_mut() else { return };
@@ -6227,7 +6238,10 @@ impl ScriptBridge {
                     // The reset list, generation + 1, lifetime 0.
                     let mut changed = self.rows.wipe_reset();
                     // The game builds its new world from this list: in it they were never placed, as at the start.
-                    for k in std::mem::take(&mut self.phase_placed) {
+                    // So are the squads of earlier phases that have lost everybody: their rows still ask for the bodies.
+                    let mut unplaced = std::mem::take(&mut self.phase_placed);
+                    unplaced.extend(self.lost_squads());
+                    for k in unplaced {
                         self.encoders.forget(&k);
                         changed += usize::from(self.rows.reset(k));
                     }
@@ -13752,6 +13766,30 @@ pub(crate) mod tests {
         rig.step(2.5, &shared);
         rig.b.apply(boss(), rig.t);
         assert!(matches!(rows(&rig.b), (Some((_, 1)), Some((_, 1)))), "started again they are placed");
+    }
+
+    /// Crota's End, 28 Dec: a wipe at Crota brought Ir Yut, dead since the fight before, back into the next try.
+    #[test]
+    fn a_squad_lost_in_an_earlier_phase_stays_dead_after_a_wipe() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.encoders.set_squad_generation(true);
+        let squad = |index| change("squad", index, 1, serde_json::json!({"wave": 0, "bodies": 1, "roster": [1], "placedAt": 10}));
+        let bodies = |b: &ScriptBridge, index| b.rows.rows().find(|(k, _)| k.kind == 1 && k.index == index).and_then(|(_, r)| r.a.clone()).map(|(_, i)| i[0x30]);
+        rig.b.apply(SidecarMsg::Rows { changes: vec![squad(9), squad(11)] }, rig.t);
+        assert_eq!((bodies(&rig.b, 9), bodies(&rig.b, 11)), (Some(1), Some(1)));
+        let keys: Vec<RowKey> = rig.b.phase_placed.iter().copied().collect();
+        for k in keys {
+            let generation = rig.b.encoders.squad_wire(&k).unwrap().generation;
+            let lost = vec![i32::from(k.index == 9)];
+            rig.b.on_squad_tallies(&[crate::sense::SquadTally { group: k.group, index: k.index, generation, at_area: 0, engaged: false, lost, drop: (0, false) }]);
+        }
+        rig.b.phase_placed.clear(); // the next phase
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        rig.step(0.1 * (WIPE_ROW_DELAY + 96) as f32, &shared);
+        assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe));
+        assert_eq!(bodies(&rig.b, 9), None, "dead before the wipe: never placed in the new world");
+        assert_eq!(bodies(&rig.b, 11), Some(1), "one that still stood is there again");
     }
 
     /// King's Fall, 28 Dec: six sacks hung over Golgoroth four seconds after the party had died. They hung in the next fight
