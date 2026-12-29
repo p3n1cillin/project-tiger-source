@@ -3,10 +3,72 @@
 #
 # es\mission_deja\mission_deja_lock.esu
 #
-# One lock of a door as the bundle keeps it (row <name>[i].lock_device). Only the lock's device is ordered; the key, the receptacle and
-# the interaction are not written. Our name for the class.
+# One lock of a door as the bundle keeps it (rows <name>[i].key_object, .receptacle_object, .interact_object, .lock_device and
+# .key_holder_filter): the relic a player carries, the stand it lies on, the spot at the door where it is placed, and the lock's light.
+# Two recordings of the original agree on the positions: the stand 0.5 with its relic and 0.1 without, the spot 0 as the relic is
+# taken and 1 as it is placed, the lock 0.1 and, two seconds after that, 1. A relic that is lost is back on its stand after about
+# ten seconds, the spot at 0.1 until then. Only its bearer can place it. The lock_object is not ordered in either recording. Our
+# name for the class.
 
+object key_object
+object receptacle_object
+object interact_object
 device lock_device
+object_filter key_holder_filter
+interactable _use
+bool _armed = false
+bool _placed = false
+bool _open = false
 
-def set_position(x):
-    lock_device.set_device_position(x)
+def user_import():
+    _use.import_only_bind(interact_object)
+
+# lays the relic out, once
+def arm():
+    if not _armed:
+        _armed = true
+        sc_key.wake()
+
+def opened():
+    return _open
+
+script sc_key():
+    lock_device.set_device_position(0.1)
+    receptacle_object.create()
+    while not _placed:
+        key_holder_filter.clear()
+        key_object.make_carryable()
+        key_object.create()
+        _use.set_enabled_player_filter(key_holder_filter)
+        interact_object.create()
+        receptacle_object.set_device_position(0.5)
+        while key_object.is_alive() and not _placed:
+            carried()
+        key_object.delete_object()
+        if not _placed:
+            interact_object.set_device_position(0.1)
+            sleep(10)
+    sleep(2)
+    lock_device.set_device_position(1)
+    _open = true
+
+# One bearer, until he has placed it or has it no more.
+def carried():
+    # nobody but a bearer can use it in the game: is_active() without one is the lab assist's stand-in for him
+    sleep_until(key_object.holder() != "" or not key_object.is_alive() or _use.is_active(), 0.1)
+    bearer = key_object.holder()
+    if bearer == "":
+        _placed = key_object.is_alive()
+        return
+    receptacle_object.set_device_position(0.1)
+    interact_object.set_device_position(0)
+    _use.next_user()  # what was used before is not his
+    key_holder_filter.clear()
+    key_holder_filter.add_player(bearer)
+    while key_object.holder() == bearer and key_object.is_alive() and not _placed:
+        _placed = _use.next_user() != ""
+        sleep(0.1)
+    if _use.next_user() != "":
+        _placed = true
+    if _placed:
+        interact_object.set_device_position(1)

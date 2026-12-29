@@ -31,6 +31,9 @@ const LEFT_OUT = {
   ],
   "the recorded party lit only the first rune, and that one is recorded at 1": [1, 2, 3, 4, 5].map((n) => `raid_epiphany:ogre_boss_phase.dark_artifact.o_rune[${n}] 1`),
   "how the pool looks while it stands is ours; the recording gives only the order that ends it": ["raid_epiphany:boss_pool.o_ultra_ogre_poison 1"],
+  "nobody lost this relic in the recordings; the same class's rows beside it are recorded at 0.1 while a lost one is away": [
+    "first_door_locks[0]", "second_door_locks[1]", "third_door_locks[1]", "third_door_locks[2]",
+  ].map((n) => `mission_deja:${n}.interact_object 0.1`),
   "both Relics of the first statue went in at the same moment; 0.5 with one of them in it is recorded at the others": [
     "raid_epiphany:epiphany_statue_lock[0].o_receptacle_end 0.5",
   ],

@@ -143,6 +143,7 @@ export const SITES = [
   ["mission_deja", 2, "bundle_f3b33635", "ambush_d_wave_1_anchor_squads", "destination_trigger.is_triggered()"],
   ["mission_deja", 5, "bundle_f3b33635", "ambush_d_wave_1_anchor_squads", "strength_trigger.is_triggered()"],
   ["mission_deja", 6, "bundle_f3b33635", "ambush_d_wave_1_anchor_squads", "quarantine_trigger.is_triggered()"],
+  ["mission_deja", 6, "bundle_f3b33635", "ambush_d_wave_1_anchor_squads", "bundle_63e75cfa.first_open()"],
   ["mission_elevator", 1, "bundle_9d6d5f70", "elevator_squad", "goto_ship_trigger_volume_objective.reached()"],
   ["mission_hound", 1, "bundle_9d3694b6", "hound_foundry_skiff_1_squad", "rocketyard_goto_foundry_obj.reached()"],
   ["mission_hound", 2, "bundle_d8f569fa", "hound_bluff_ext_vandal_2_squad", "foundry_goto_bluff_obj.reached()"],

@@ -17,19 +17,81 @@ const TUBES = "bundle_f3b33635";
 const OBJECTIVE = plainObjective(W);
 const obj = (name) => [OBJECTIVE.cls, name];
 
-// The door locks are prefab rows (<name>[i].lock_device): a class of ours holds the one row the script orders.
+// The door locks are prefab rows (<name>[i].lock_device and its relic): a class of ours holds them.
 const LOCK = `${W}_lock`;
 const LOCK_CLASS = `${HDR.trim()}
 #
 # es\\${W}\\${LOCK}.esu
 #
-# One lock of a door as the bundle keeps it (row <name>[i].lock_device). Only the lock's device is ordered; the key, the receptacle and
-# the interaction are not written. Our name for the class.
+# One lock of a door as the bundle keeps it (rows <name>[i].key_object, .receptacle_object, .interact_object, .lock_device and
+# .key_holder_filter): the relic a player carries, the stand it lies on, the spot at the door where it is placed, and the lock's light.
+# Two recordings of the original agree on the positions: the stand 0.5 with its relic and 0.1 without, the spot 0 as the relic is
+# taken and 1 as it is placed, the lock 0.1 and, two seconds after that, 1. A relic that is lost is back on its stand after about
+# ten seconds, the spot at 0.1 until then. Only its bearer can place it. The lock_object is not ordered in either recording. Our
+# name for the class.
 
+object key_object
+object receptacle_object
+object interact_object
 device lock_device
+object_filter key_holder_filter
+interactable _use
+bool _armed = false
+bool _placed = false
+bool _open = false
 
-def set_position(x):
-    lock_device.set_device_position(x)
+def user_import():
+    _use.import_only_bind(interact_object)
+
+# lays the relic out, once
+def arm():
+    if not _armed:
+        _armed = true
+        sc_key.wake()
+
+def opened():
+    return _open
+
+script sc_key():
+    lock_device.set_device_position(0.1)
+    receptacle_object.create()
+    while not _placed:
+        key_holder_filter.clear()
+        key_object.make_carryable()
+        key_object.create()
+        _use.set_enabled_player_filter(key_holder_filter)
+        interact_object.create()
+        receptacle_object.set_device_position(0.5)
+        while key_object.is_alive() and not _placed:
+            carried()
+        key_object.delete_object()
+        if not _placed:
+            interact_object.set_device_position(0.1)
+            sleep(10)
+    sleep(2)
+    lock_device.set_device_position(1)
+    _open = true
+
+# One bearer, until he has placed it or has it no more.
+def carried():
+    # nobody but a bearer can use it in the game: is_active() without one is the lab assist's stand-in for him
+    sleep_until(key_object.holder() != "" or not key_object.is_alive() or _use.is_active(), 0.1)
+    bearer = key_object.holder()
+    if bearer == "":
+        _placed = key_object.is_alive()
+        return
+    receptacle_object.set_device_position(0.1)
+    interact_object.set_device_position(0)
+    _use.next_user()  # what was used before is not his
+    key_holder_filter.clear()
+    key_holder_filter.add_player(bearer)
+    while key_object.holder() == bearer and key_object.is_alive() and not _placed:
+        _placed = _use.next_user() != ""
+        sleep(0.1)
+    if _use.next_user() != "":
+        _placed = true
+    if _placed:
+        interact_object.set_device_position(1)
 `;
 // The strength doors and the launch-tubes door are device rows of the phase bundle itself: the phases that order them declare them.
 const STRENGTH_DOORS = ["a", "b", "c", "d", "e"].map((x) => `strength_door_${x}_device`);
@@ -133,8 +195,10 @@ dummy_objective.clear()`,
       handles: [STRENGTH],
       body: `escape_objective.announce()
 ${STRENGTH_DOORS.map((d) => `${d}.set_device_position(1)`).join("\n")}
-${STRENGTH}.lock_doors()
+${STRENGTH}.arm_doors()
 ${SELECTION}.begin_escape()
+strength_trigger.reset()  # twice: the way in crossed it, and the first reset keeps an older crossing (src/early_triggers.mjs)
+strength_trigger.reset()
 sleep_until(strength_trigger.is_triggered())
 escape_objective.finish()`,
     },
@@ -142,16 +206,19 @@ escape_objective.finish()`,
       name: "strength_escape_a_phase",
       region: "strength",
       short: "pick up the key",
-      comment: `the return to slice 88. One objective, pick_up_key_objective (its row carries no phase prefix; no trigger of its own), active in slice 88 in one run of the live capture. Which phase holds it is not observed: the escape phases are listed in an order the type-60 rows give and this one is where the return to 88 fits (ours). The strength bundle places the three ambush groups the export holds (a, b and c) together as it starts, as that run shows them change on the return to slice 88, and the objective is done once the phase's quarantine trigger (quarantine_trigger, with its volume quarantine_volume) has fired (inferred from the name; trigger firing is never on the wire). Both runs of the live capture shut strength door d in slice 88 at the first-door monitor; not written, so that nobody is shut out. The first and second doors (with their locks) and the door to the launch tubes open as the phase starts: the capture opens them as each key is used, during this step and after it; the keys are not scripted, so they open at the earliest point (inferred). The keys and the first-door monitor of the bundle are not written.`,
+      comment: `the return to slice 88. One objective, pick_up_key_objective (its row carries no phase prefix; no trigger of its own), active in slice 88 in one run of the live capture. Which phase holds it is not observed: the escape phases are listed in an order the type-60 rows give and this one is where the return to 88 fits (ours). The strength bundle places the three ambush groups the export holds (a, b and c) together as it starts, as that run shows them change on the return to slice 88, and the objective is done once the phase's quarantine trigger (quarantine_trigger, with its volume quarantine_volume) has fired (inferred from the name; trigger firing is never on the wire). Both runs of the live capture shut strength door d in slice 88 at the first-door monitor; not written, so that nobody is shut out. The first door opens once its relic is placed, and the objective is done with it (ours: which of the two ends it is not observed). The door to the launch tubes opens as the phase starts. The first-door monitor of the bundle is not written.`,
       objectives: [],
       instances: [obj("pick_up_key_objective"), ...STRENGTH_DOORS.map((d) => ["device", d]), ["device", "launchtubes_door_a_device"]],
       decls: [["trigger_volume", "quarantine_volume"], ["player_trigger", "quarantine_trigger"]],
       encs: [STRENGTH],
       body: `pick_up_key_objective.announce()
 ${STRENGTH_DOORS.map((d) => `${d}.set_device_position(1)`).join("\n")}
-${STRENGTH}.open_doors_in_turn()
+${STRENGTH}.arm_doors()
 launchtubes_door_a_device.set_device_position(1)
 ${STRENGTH}.begin_ambush()
+quarantine_trigger.reset()  # twice: the way in crossed it, and the first reset keeps an older crossing (src/early_triggers.mjs)
+quarantine_trigger.reset()
+sleep_until(${STRENGTH}.first_open())
 sleep_until(quarantine_trigger.is_triggered())
 pick_up_key_objective.finish()`,
     },
@@ -159,15 +226,15 @@ pick_up_key_objective.finish()`,
       name: "strength_escape_b_phase",
       region: "strength",
       short: "escape again",
-      comment: `the second escape. The escape objective is announced again in slice 88 and stays active through the phases after this one until the last phase finishes it (one run of the live capture shows it announced again in 88 and then active until the activity completes; one escape objective across the phases is inferred, and which phase announces it again is ours). The orders for the first and second doors and the door to the launch tubes are given again (for a start at this phase). One run or both of the live capture create the third door's locks (0.1) and the fourth door (0.5) around here (capture). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name; trigger firing is never on the wire).`,
+      comment: `the second escape. The escape objective is announced again in slice 88 and stays active through the phases after this one until the last phase finishes it (one run of the live capture shows it announced again in 88 and then active until the activity completes; one escape objective across the phases is inferred, and which phase announces it again is ours). The second door opens once its two relics are placed. The doors are armed again and the door to the launch tubes is opened again for a start at this phase. One run or both of the live capture create the third door's locks (0.1) and the fourth door (0.5) around here (capture). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name; trigger firing is never on the wire).`,
       objectives: [],
       handles: [STRENGTH, TUBES],
       instances: [obj("escape_objective"), ["device", "launchtubes_door_a_device"]],
       decls: [["trigger_volume", "destination_volume"], ["player_trigger", "destination_trigger"]],
       body: `escape_objective.announce()
-${STRENGTH}.open_doors_in_turn()
+${STRENGTH}.arm_doors()
 launchtubes_door_a_device.set_device_position(1)
-${TUBES}.lock_doors()
+${TUBES}.arm_door()
 sleep_until(destination_trigger.is_triggered())`,
     },
     {
@@ -186,11 +253,11 @@ sleep_until(launchtubes_trigger.is_triggered())`,
       name: "launchtubes_escape_a_phase",
       region: "launchtubes",
       short: "the first ambush at the launch tubes",
-      comment: `the first launch-tubes ambush. The phase holds no objective (the escape objective is still active). The launch tubes' bundle (${TUBES}, served on the entry to slice 24) places the D ambush's first waves in the order one run of the live capture shows them change (the first wave's anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive anchors with the first assault squad; the second assault squad), one step at a time, each once the one before is dead (ours; that the steps are sequential is not observed). One run of the live capture shows the three locks of the third door go to 1 as the party uses each key, and then the door open; the keys are not scripted, so they are ordered as the phase starts, so that the door holds nobody (inferred). The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name). It does not wait for the squads: this is an escape, and a tester who ran through reached the trigger before they were dead, after which nothing ended the phase.`,
+      comment: `the first launch-tubes ambush. The phase holds no objective (the escape objective is still active). The launch tubes' bundle (${TUBES}, served on the entry to slice 24) places the D ambush's first waves in the order one run of the live capture shows them change (the first wave's anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive anchors with the first assault squad; the second assault squad), one step at a time, each once the one before is dead (ours; that the steps are sequential is not observed). The third door opens once its three relics are placed, as both runs of the live capture show. The phase is done once its destination trigger (destination_trigger, with its volume destination_volume) has fired (inferred from the name). It does not wait for the squads: this is an escape, and a tester who ran through reached the trigger before they were dead, after which nothing ended the phase.`,
       objectives: [],
       decls: [["trigger_volume", "destination_volume"], ["player_trigger", "destination_trigger"]],
       encs: [TUBES],
-      body: `${TUBES}.open_third_door()
+      body: `${TUBES}.arm_door()  # again, for a start at this phase
 ${TUBES}.begin_d()
 sleep_until(destination_trigger.is_triggered())`,
     },
@@ -217,7 +284,8 @@ sleep_until(destination_trigger.is_triggered())`,
       userImport: ["moonbay_trigger.import_only_bind(moonbay)"],
       encs: [TUBES],
       body: `${TUBES}.begin_f()
-sleep_until(${TUBES}.f_cleared() or moonbay_trigger.is_triggered())
+# the party is at the way out: the original ends about 20 s from here with nothing left to kill (footage); the 30 s are ours
+sleep_until_timeout(${TUBES}.f_cleared() or moonbay_trigger.is_triggered(), 30)
 escape_objective.finish()
 sleep(3)  # open value: ours
 set_activity_complete()`,
@@ -236,25 +304,36 @@ set_activity_complete()`,
       bundle: STRENGTH,
       id: 0x63e75cfa,
       extraDecls: [`static_array<${LOCK}, 1> first_door_locks`, `static_array<${LOCK}, 2> second_door_locks`],
-      header: `The strength: the bundle 0x63e75cfa (slice set 88; no name found for it). Written: the squads one run of the live capture shows change, in that order: ambient skirmisher 0, ambient hunter 0 and the ambient wizard squad; then, on the return to slice 88, the A, B and C ambush squads together. The first and second doors and their lock devices are ordered. Not written: the other ambient skirmishers and hunter, the keys and receptacles, the first-door monitor and ghost link, the ambush triggers and volumes, the objective rows, the Taken fx object, the kill volumes, the trooper utility objects and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The strength: the bundle 0x63e75cfa (slice set 88; no name found for it). Written: the squads one run of the live capture shows change, in that order: ambient skirmisher 0, ambient hunter 0 and the ambient wizard squad; then, on the return to slice 88, the A, B and C ambush squads together. The first and second doors, their locks and the relics that open them are ordered. Not written: the other ambient skirmishers and hunter, the first-door monitor and ghost link, the ambush triggers and volumes, the objective rows, the Taken fx object, the kill volumes, the trooper utility objects and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.decl("device", "first_door_device");
         e.decl("device", "second_door_device");
+        e.bools.push("first_done = false");
         return `${sections(e, {
           ambient: [{ p: el(e, "ambient_skirmisher_squads", 0) }, { p: el(e, "ambient_hunter_squads", 0) }, { p: ["ambient_wizard_squad"] }],
           ambush: [{ p: [/^ambush_[abc]_.*_squads$/] }],
         })}
 
-def lock_doors():
-    first_door_locks[0].set_position(0.1)
-    second_door_locks[0].set_position(0.1)
-    second_door_locks[1].set_position(0.1)
+# Each door has its relics: one for the first, two for the second. It opens four seconds after its last lock (recorded).
+def arm_doors():
+    sc_first_door.wake()
+    sc_second_door.wake()
 
-def open_doors_in_turn():
-    first_door_locks[0].set_position(1)
+script sc_first_door():
+    first_door_locks[0].arm()
+    sleep_until(first_door_locks[0].opened())
+    sleep(4)
     first_door_device.set_device_position(1)
-    second_door_locks[0].set_position(1)
-    second_door_locks[1].set_position(1)
+    first_done = true
+
+def first_open():
+    return first_done
+
+script sc_second_door():
+    second_door_locks[0].arm()
+    second_door_locks[1].arm()
+    sleep_until(second_door_locks[0].opened() and second_door_locks[1].opened())
+    sleep(4)
     second_door_device.set_device_position(1)`;
       },
     },
@@ -301,17 +380,21 @@ ${sections(e, {
       bundle: TUBES,
       id: 0xf3b33635,
       extraDecls: [`static_array<${LOCK}, 3> third_door_locks`],
-      header: `The launch tubes: the bundle 0xf3b33635 (slice set 24; no name found for it). Written: the squads one run of the live capture shows change, in that order: the D ambush's first-wave anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive anchors 0 and 1 with Hive assault 0; Hive assault 1; the first-wave snipers, the third wave's Fallen anchor and snipers, Hive assault 2; the E ambush's snipers, skirmishers and turret squad; the F ambush's wizard 0 with hunter 0; the third and fourth door devices and the third door's lock devices. Not written: the F ambush's suppressor, the E ambush's suppressors, the E and F triggers and volumes, the Taken fx object, the kill volumes, the trooper utility objects and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The launch tubes: the bundle 0xf3b33635 (slice set 24; no name found for it). Written: the squads one run of the live capture shows change, in that order: the D ambush's first-wave anchors 0 and 2, then 1; the second wave's anchors and skirmishers; the third wave's Hive anchors 0 and 1 with Hive assault 0; Hive assault 1; the first-wave snipers, the third wave's Fallen anchor and snipers, Hive assault 2; the E ambush's snipers, skirmishers and turret squad; the F ambush's wizard 0 with hunter 0; the third and fourth door devices, the third door's locks and the relics that open them. Not written: the F ambush's suppressor, the E ambush's suppressors, the E and F triggers and volumes, the Taken fx object, the kill volumes, the trooper utility objects and the squad groups: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.decl("device", "third_door_device");
         e.decl("device", "fourth_door_device");
-        const locks = (x) => [0, 1, 2].map((i) => `    third_door_locks[${i}].set_position(${x})`).join("\n");
-        return `def lock_doors():
-${locks(0.1)}
+        return `# Three relics open it, three seconds after the last lock (recorded). The fourth door stays at 0.5, as recorded.
+def arm_door():
     fourth_door_device.set_device_position(0.5)
+    sc_third_door.wake()
 
-def open_third_door():
-${locks(1)}
+script sc_third_door():
+    third_door_locks[0].arm()
+    third_door_locks[1].arm()
+    third_door_locks[2].arm()
+    sleep_until(third_door_locks[0].opened() and third_door_locks[1].opened() and third_door_locks[2].opened())
+    sleep(3)
     third_door_device.set_device_position(1)
 
 ${sections(e, {
