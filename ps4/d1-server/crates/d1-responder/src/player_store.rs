@@ -8368,7 +8368,7 @@ fn kill_facts<'a, 'b>(f: &'b [&'a str], line: &str) -> anyhow::Result<(Vec<u32>,
     }
 }
 
-/// `D1_KILL_XP`: the XP one enemy kill is worth. Off (unset, empty, 0) and above 10000 are refused.
+/// `D1_KILL_XP`: the XP a kill is worth whose report names no kind of enemy (the others: `kill_xp::pay`). Off (unset, empty, 0) and above 10000 are refused.
 fn kill_xp() -> anyhow::Result<u32> {
     let n = std::env::var("D1_KILL_XP").ok().and_then(|v| v.trim().parse::<u32>().ok()).unwrap_or(0);
     anyhow::ensure!(n > 0, "D1_KILL_XP is off: the kill is not paid");
@@ -8376,17 +8376,18 @@ fn kill_xp() -> anyhow::Result<u32> {
     Ok(n)
 }
 
-/// `total` XP to the character (the level curve, then prestige) and, at `grid.xp_share`, to each
-/// of the decoded `elements` that has a talent grid; the others are dropped from the list. No I/O:
-/// the caller pushes.
-fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32, kills: &[crate::investment::husk::Kills]) -> anyhow::Result<progression::XpGrant> {
+/// `total` XP to the character (the level curve, then prestige) and to its subclass, and at `grid.xp_share` `items` to each
+/// other of the decoded `elements` that has a talent grid; the rest are dropped from the list. No I/O: the caller pushes.
+fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32, items: u32, kills: &[crate::investment::husk::Kills]) -> anyhow::Result<progression::XpGrant> {
     use crate::investment::snapshot::element as el;
     let g = PlayerStore::add_xp(s, total)?;
-    let share = (u64::from(total) * u64::from(crate::rewards::placeholders::XP_SHARE_PER_MILLE) / 1000) as u32;
+    let share = |xp: u32| (u64::from(xp) * u64::from(crate::rewards::placeholders::XP_SHARE_PER_MILLE) / 1000) as u32;
     elements.retain_mut(|(_, e)| {
-        if el::u16_at(e, el::GRID) == 0xFFFF {
+        let grid = el::u16_at(e, el::GRID);
+        if grid == 0xFFFF {
             return false;
         }
+        let share = share(if SUBCLASS_GRIDS.iter().any(|g| g.contains(&grid)) { total } else { items });
         let xp = el::u32_at(e, el::XP).saturating_add(crate::investment::husk::element_gain(e, share, kills));
         el::set_i32(e, el::XP, xp as i32);
         true
@@ -8394,16 +8395,25 @@ fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32, 
     Ok(g)
 }
 
-/// A `kill` from the activity host: `D1_KILL_XP` x `count` to the character and its equipped items
+/// The nine subclasses' talent grids (tools/ps4_setup/d1-talent-grid.py).
+const SUBCLASS_GRIDS: [std::ops::RangeInclusive<u16>; 2] = [130..=135, 888..=890];
+
+/// A `kill` from the activity host: what it is worth (`kill_xp::pay`) to the character and its equipped items
 /// (the subclass included when it has a grid), then the profile and the items pushed.
 fn run_kill(m: &Mutex<Store>, kills: &[crate::investment::husk::Kills]) -> anyhow::Result<String> {
     let count = kills.iter().fold(0u32, |n, k| n.saturating_add(k.count));
     let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Kills(kills), 0).unwrap_or_default();
-    Ok(pay_xp(m, kill_xp()?.saturating_mul(count), kills, &format!("kill XP ({count} kill(s))"))? + &counted)
+    let level = store_level(&*m.lock().map_err(|_| anyhow::anyhow!("poisoned"))?).unwrap_or(1);
+    let place = crate::players::activity_now().and_then(|i| crate::tables::tables().activities.get(&i)).map(|a| (a.level, a.type_name.as_str()));
+    let (own, items) = crate::investment::kill_xp::pay(kills, kill_xp()?, place, level, gear_light_now().unwrap_or(0));
+    if (own, items) == (0, 0) {
+        return Ok(format!("no kill XP here ({count} kill(s))") + &counted);
+    }
+    Ok(pay_xp(m, own, items, kills, &format!("kill XP ({count} kill(s))"))? + &counted)
 }
 
-/// `total` XP to the character and its equipped items (what `kills` feed: `investment::husk`), then the profile and the items pushed.
-fn pay_xp(m: &Mutex<Store>, total: u32, kills: &[crate::investment::husk::Kills], why: &str) -> anyhow::Result<String> {
+/// `total` XP to the character and its subclass and `items` to its other equipped items (what `kills` feed: `investment::husk`), then the profile and the items pushed.
+fn pay_xp(m: &Mutex<Store>, total: u32, items: u32, kills: &[crate::investment::husk::Kills], why: &str) -> anyhow::Result<String> {
     use crate::investment::snapshot::element as el;
     let oracle = crate::vendor::oracle_path();
     let ops = crate::vendor::between_ops();
@@ -8436,7 +8446,7 @@ fn pay_xp(m: &Mutex<Store>, total: u32, kills: &[crate::investment::husk::Kills]
         if s.chr().profile_object.is_none() {
             s.chr_mut().profile_object = Some(obj);
         }
-        let g = apply_kill_xp(&mut s, &mut elements, total, kills)?;
+        let g = apply_kill_xp(&mut s, &mut elements, total, items, kills)?;
         let what = format!("{why} +{total}: level {} -> {}, prestige {} -> {}, {} item(s)",
                            g.level_before, g.level_after, g.prestige_before, g.prestige_after, elements.len());
         let items = put_encoded(&mut s, &elements, &what);
@@ -8830,7 +8840,7 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
     };
     let paid = match summary.xp {
         0 => String::new(),
-        xp => match pay_xp(m, xp, &[], "XP") {
+        xp => match pay_xp(m, xp, xp, &[], "XP") {
             Ok(w) => format!("; {w}"),
             Err(e) => format!("; its {xp} XP NOT paid: {e:#}"),
         },
@@ -11049,10 +11059,10 @@ mod tests {
         plain[el::GRID..el::GRID + 2].copy_from_slice(&0xFFFFu16.to_le_bytes());
         let mut els = vec![(1, gridded), (2, plain)];
         let level_before = summarize(s.chr().profile_object.as_ref().unwrap(), &s.curves).level;
-        let g = apply_kill_xp(&mut s, &mut els, 20 * 100, &[]).unwrap();
+        let g = apply_kill_xp(&mut s, &mut els, 1000, 2000, &[]).unwrap();
         assert_eq!(g.level_before, level_before);
-        assert!(g.level_after > level_before, "2000 XP levels a new Guardian up: {g:?}");
-        assert_eq!(summarize(s.chr().profile_object.as_ref().unwrap(), &s.curves).xp, 2000);
+        assert!(g.level_after > level_before, "1000 XP levels a new Guardian up: {g:?}");
+        assert_eq!(summarize(s.chr().profile_object.as_ref().unwrap(), &s.curves).xp, 1000, "the character's share, not the items'");
         assert!(s.chr().profile_stale, "the push re-encodes it");
         assert_eq!(els.len(), 1, "an item with no grid gets nothing and is not pushed");
         assert_eq!((els[0].0, el::u32_at(&els[0].1, el::XP)), (1, 2100), "the full XP, at grid.xp_share");
@@ -11064,7 +11074,7 @@ mod tests {
         let mut s = open(&d.0, &lab_sources());
         s.chr_mut().profile_object = Some(profile_object());
         s.chr_mut().current = Some(Current { activity: 164, xp_at_start: 0 });
-        apply_kill_xp(&mut s, &mut Vec::new(), 1140, &[]).unwrap();
+        apply_kill_xp(&mut s, &mut Vec::new(), 1140, 1140, &[]).unwrap();
         let (mut o, start) = (s.chr().profile_object.clone().unwrap(), s.chr().current.unwrap().xp_at_start);
         progression::complete_activity(&mut o, &s.curves, 164, s.rewards.0.get(&164), Some(start)).unwrap();
         assert_eq!(progression::total_xp(&o, &s.curves), 1140 + 900);

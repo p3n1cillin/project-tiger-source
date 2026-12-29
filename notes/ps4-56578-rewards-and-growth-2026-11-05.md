@@ -137,7 +137,7 @@ The placeholders' values are all in `rewards/placeholders.rs`. A test checks thi
 | `grid.random_roll` | Random nodes pick a step uniformly | Needs evidence | placeholder |
 | `grid.node_cost` | A node costs the requirement set its step names (four sets: the element's byte +0x86 picks); subclass nodes are free | Client content: talent grid steps and the requirement table 0x80A5E242, equal to the manifest on every step | verified |
 | `grid.xp_share` | Each equipped grid item gains the full XP | Community says they all gain XP; the split needs evidence | placeholder |
-| `kill.xp` | An enemy kill pays 20 XP (`D1_KILL_XP`) | Six live captures (51539): the commonest amount; the enemy's rank is not read, so a flat stand-in; needs evidence | placeholder |
+| `kill.xp` | A kill pays by its enemy, its yellow bar and the level between (`data/social/kill-xp.tsv`); 20 (`D1_KILL_XP`) when the report names no enemy | Measured in the original by Project Golden Age; six live captures (51539) have the same 20, 35 and 55. That all three weapons gain it is ours | placeholder |
 | `item.element_fields` | `0x80801732`: SOID `+0`, level `+0x18`, content index `+0x24`, XP `+0x38`, progression `+0x44`, grid `+0x58`, stats `+0x98` | Client ([items-and-gear §2](../ps4/design/items-and-gear.md)) | verified |
 | `item.node_state` | Node states `+0x5A` and step selection `+0x7E` | Not decoded, not written | placeholder |
 | `item.stat_roll` | Armour stats are uniform within the manifest range | The range is from the manifest; the distribution needs evidence | placeholder |

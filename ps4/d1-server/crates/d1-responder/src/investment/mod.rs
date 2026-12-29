@@ -35,6 +35,7 @@ pub mod counts;
 pub mod husk;
 pub mod infusion;
 pub mod item_lock;
+pub mod kill_xp;
 pub mod packages;
 pub mod record_books;
 pub mod snapshot;

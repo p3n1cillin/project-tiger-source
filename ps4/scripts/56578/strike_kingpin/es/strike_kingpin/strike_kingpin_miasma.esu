@@ -3,14 +3,17 @@
 #
 # es\strike_kingpin\strike_kingpin_miasma.esu
 #
-# The groups that come to Malok's help (rows pf_miasma.sq_polyp_stage2[0..2] and
-# sq_polyp_stage3[0..2] of the reactor bundle, of the prefab that holds the blights). Which step
-# of the fight each belongs to is read from its name. No order is written here: the host's table
-# of nearest orders has one for each (ours too). The rest of the prefab is not written. Our name
-# for the class.
+# The groups that come to Malok's help (rows pf_miasma.sq_polyp_stage2[0..2],
+# sq_polyp_stage3[0..2], sq_polyp_troll[0..2] and sq_polyp_ripper[0..2] of the reactor bundle,
+# of the prefab that holds the blights). Which step of the fight the stage groups belong to is
+# read from their names; that the trolls and rippers are the ones he calls in between is ours.
+# No order is written here: the host's table of nearest orders has one for each (ours too). The
+# rest of the prefab is not written. Our name for the class.
 
 static_array<squad, 3> sq_polyp_stage2
 static_array<squad, 3> sq_polyp_stage3
+static_array<squad, 3> sq_polyp_troll
+static_array<squad, 3> sq_polyp_ripper
 
 def stage2():
     for sq in sq_polyp_stage2:
@@ -19,3 +22,7 @@ def stage2():
 def stage3():
     for sq in sq_polyp_stage3:
         sq.place()
+
+def call(i):
+    sq_polyp_troll[i].place()
+    sq_polyp_ripper[i].place()

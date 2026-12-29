@@ -115,8 +115,10 @@ the row's type; no member is "not a row".
 - 0.75 and 0.33: the parts of Malok's health at which `pf_miasma.sq_polyp_stage2[0..2]` and `sq_polyp_stage3[0..2]`
   come (`strike_kingpin_miasma.esu`). Footage of the original (one run) shows the message "Malok adopts another strategy"
   (our translation from French) twice, at about 75 % and 30 % read off his health bar, with more Taken. The values are
-  ours, and that these two sets are the ones that come is inferred from their names. More Taken came at other moments of
-  that fight too: not written. Nothing waits on these groups.
+  ours, and that these two sets are the ones that come is inferred from their names. Nothing waits on these groups.
+- 50 s: the time between Malok's calls, three of them, each a `pf_miasma.sq_polyp_troll` and a `sq_polyp_ripper`. The same
+  footage shows "Malok orders his minions to help him" (our translation) eight times in the fight, 13 to 58 s apart, with more
+  Taken. The time, the number and which squads come are ours. Nothing waits on them.
 - 3 s: the pause before the last phase completes the activity. Ours.
 - `end_game(30)`: follows the #506 scripts' usage, unverified (e.g.
   `cosmo_portal_2`, which this folder follows).

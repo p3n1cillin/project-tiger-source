@@ -41,9 +41,11 @@ device lock_device
 write(`${OUT}/${W}/es/${W}/${W}_miasma.esu`, HDR + `#
 # es${BS}${W}${BS}${W}_miasma.esu
 #
-` + wrapComment(`The groups that come to Malok's help (rows pf_miasma.sq_polyp_stage2[0..2] and sq_polyp_stage3[0..2] of the reactor bundle, of the prefab that holds the blights). Which step of the fight each belongs to is read from its name. No order is written here: the host's table of nearest orders has one for each (ours too). The rest of the prefab is not written. Our name for the class.`) + `
+` + wrapComment(`The groups that come to Malok's help (rows pf_miasma.sq_polyp_stage2[0..2], sq_polyp_stage3[0..2], sq_polyp_troll[0..2] and sq_polyp_ripper[0..2] of the reactor bundle, of the prefab that holds the blights). Which step of the fight the stage groups belong to is read from their names; that the trolls and rippers are the ones he calls in between is ours. No order is written here: the host's table of nearest orders has one for each (ours too). The rest of the prefab is not written. Our name for the class.`) + `
 static_array<squad, 3> sq_polyp_stage2
 static_array<squad, 3> sq_polyp_stage3
+static_array<squad, 3> sq_polyp_troll
+static_array<squad, 3> sq_polyp_ripper
 
 def stage2():
     for sq in sq_polyp_stage2:
@@ -52,6 +54,10 @@ def stage2():
 def stage3():
     for sq in sq_polyp_stage3:
         sq.place()
+
+def call(i):
+    sq_polyp_troll[i].place()
+    sq_polyp_ripper[i].place()
 `);
 
 { // lower citadel
@@ -203,7 +209,7 @@ ${deviceOrders({
   B.one("pt_enter_bubble");
   const capacitors = ["d_capacitor[0]", "d_capacitor[1]"];
   for (const d of ["d_darkness_door", "d_centerpiece", ...capacitors]) B.one(d);
-  encounter(W, "strike_kingpin_reactor", `"strike_kingpin_reactor"`, `The reactor: the encounter of outer_reactor and boss_reactor, in the bundle strike_kingpin_reactor (group id 0x41a5545b, slice set 72, region reactor). The outer beasts and rings at the bubble volume (pt_enter_bubble) and the trolls after them (the goop trigger pt_outer_goop has no volume row and is not used), the worshipers, the boss's skivers and the boss (sq_kingpin_boss, with its knight actor). Authored from the row names (the bundle's objectives are obj_reactor and the miasma prefab's obj_blights); which squads belong to the destroy-the-blight objective and which to the boss is ours. The six groups pf_miasma.sq_polyp_stage2 and _stage3 come as the boss's health falls (${W}_miasma.esu). Not written: the rest of the miasma prefab (about a hundred rows: its other squads, its blight floors, fences and status volumes), the initial and outer blight prefabs, the six capacitor monitors and volumes, the encounter starter, the ammo crates, the kill volumes and the Taken effect object. The darkness door, the centrepiece and the two capacitor devices are ordered at the moments one run of the live capture has them: at rest on the way to the boss, the door open and the capacitors at 0.75 as the blight objective is shown, and the centrepiece to 1 after the boss (inferred: nothing the capture shows starts it).`,
+  encounter(W, "strike_kingpin_reactor", `"strike_kingpin_reactor"`, `The reactor: the encounter of outer_reactor and boss_reactor, in the bundle strike_kingpin_reactor (group id 0x41a5545b, slice set 72, region reactor). The outer beasts and rings at the bubble volume (pt_enter_bubble) and the trolls after them (the goop trigger pt_outer_goop has no volume row and is not used), the worshipers, the boss's skivers and the boss (sq_kingpin_boss, with its knight actor). Authored from the row names (the bundle's objectives are obj_reactor and the miasma prefab's obj_blights); which squads belong to the destroy-the-blight objective and which to the boss is ours. The six groups pf_miasma.sq_polyp_stage2 and _stage3 come as the boss's health falls, and sq_polyp_troll and _ripper in between, when he calls (${W}_miasma.esu). Not written: the rest of the miasma prefab (about a hundred rows: its other squads, its blight floors, fences and status volumes), the initial and outer blight prefabs, the six capacitor monitors and volumes, the encounter starter, the ammo crates, the kill volumes and the Taken effect object. The darkness door, the centrepiece and the two capacitor devices are ordered at the moments one run of the live capture has them: at rest on the way to the boss, the door open and the capacitors at 0.75 as the blight objective is shown, and the centrepiece to 1 after the boss (inferred: nothing the capture shows starts it).`,
     B.decls().replace(/^/, "bool outer_done = false\nbool blight_done = false\nbool boss_done = false\n") + "strike_kingpin_miasma pf_miasma\n", `
 def begin_outer():
     sc_outer.wake()
@@ -235,6 +241,7 @@ script sc_boss():
     fight(${L(skivers)})
     place_group(${L(boss)})
     sc_stages.wake()
+    sc_calls.wake()
     wait_fall(${knight})
     boss_done = true
 
@@ -248,6 +255,15 @@ script sc_stages():
     sleep_until(${knight}.get_health_fraction() <= 0.33 or boss_done)
     if not boss_done:
         pf_miasma.stage3()
+
+# Footage of the original: between those two changes the game keeps saying that he orders his minions to help him, about every 50 s, and more
+# Taken come. The time and the three calls are ours (a pair of squads each, as many as the bundle has); no wait of the strike is on them.
+script sc_calls():
+    sleep_until_timeout(${knight}.is_alive(), 30)  # open value: ours, as in wait_fall
+    for i in [0, 1, 2]:
+        sleep_until_timeout(boss_done, 50)
+        if not boss_done:
+            pf_miasma.call(i)
 
 def boss_dead():
     return boss_done

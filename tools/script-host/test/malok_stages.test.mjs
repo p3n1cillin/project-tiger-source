@@ -87,4 +87,19 @@ describe("Blighted Chalice: more Taken come twice as Malok weakens (replay, assi
     assert.ok([...stage2, ...stage3].every((n) => !bodies.get(n)));
     assert.equal(done.length, 1, "the strike is complete");
   });
+
+  it("he calls a pair of squads three times, 50 s apart, and nobody once he is dead", async () => {
+    const { bodies, done, kill, wait } = await open();
+    const calls = [0, 1, 2].map((i) => [`pf_miasma.sq_polyp_troll[${i}]`, `pf_miasma.sq_polyp_ripper[${i}]`]);
+    const come = () => calls.filter((names) => names.every((n) => bodies.get(n) > 0)).length;
+    assert.equal(come(), 0, "nobody at first");
+    wait(55);
+    assert.equal(come(), 1);
+    wait(50);
+    assert.equal(come(), 2);
+    kill("sq_kingpin_boss");
+    wait(60);
+    assert.equal(come(), 2, "no third call");
+    assert.equal(done.length, 1, "the strike is complete");
+  });
 });

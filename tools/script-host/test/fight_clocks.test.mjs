@@ -38,6 +38,7 @@ const NAMED = [
   ["enc_uppergarden_portal3.es", "group_dead(squads)", "brings the next wave; the sequence ends on a wait for every wave"],
   ["enc_selection_m7.es", "sp_specops_oversoul.oversoul_dead()", "the oversoul goes berserk; its death is still waited for"],
   ["quest_bonzo_dlc01/bundle_02136f70.es", "fight_done", "brings the next spawn; only the boss's death sets fight_done"],
+  ["strike_kingpin_reactor.es", "boss_done", "brings Malok's next call of Taken, whom nobody has to kill; only his death sets boss_done"],
   // a poll in a loop: the wait is asked again until the answer comes
   ["bundle_7556a7bb.es", "not squad_fell(", "a 3 s poll"],
   ["bundle_b41e2f1d.es", "not squad_fell(", "a 3 s poll"],

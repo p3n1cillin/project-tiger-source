@@ -270,6 +270,10 @@ def _k32():
     k.VirtualQueryEx.restype, k.VirtualQueryEx.argtypes = size, [wt.HANDLE, ptr, ptr, size]
     k.VirtualProtectEx.argtypes = [wt.HANDLE, ptr, size, wt.DWORD, ptr]
     k.FlushInstructionCache.argtypes = [wt.HANDLE, ptr, size]
+    k.CreateToolhelp32Snapshot.restype, k.CreateToolhelp32Snapshot.argtypes = wt.HANDLE, [wt.DWORD, wt.DWORD]
+    k.Thread32First.argtypes = k.Thread32Next.argtypes = [wt.HANDLE, ptr]
+    k.OpenThread.restype, k.OpenThread.argtypes = wt.HANDLE, [wt.DWORD, wt.BOOL, wt.DWORD]
+    k.GetThreadContext.argtypes = [wt.HANDLE, ptr]
     return k
 
 
@@ -326,14 +330,42 @@ class WinProc(_Proc):
         finally:
             self.nt.NtResumeProcess(self.h)
 
+    def _rips(self):
+        """Where each thread of the stopped game stands."""
+        snap = self.k.CreateToolhelp32Snapshot(4, 0)                # the threads of every program
+        try:
+            entry = (ctypes.c_uint32 * 7)(28)                       # THREADENTRY32: size, use, thread, process, ...
+            more = self.k.Thread32First(snap, entry)
+            while more:
+                if entry[3] == self.pid:
+                    thread = self.k.OpenThread(0x0008 | 0x0040, False, entry[2])
+                    if thread:
+                        try:
+                            raw = ctypes.create_string_buffer(1232 + 16)
+                            at = (ctypes.addressof(raw) + 15) & ~15     # CONTEXT stands on 16 bytes
+                            ctypes.c_uint32.from_address(at + 0x30).value = 0x100001     # the control registers alone
+                            if self.k.GetThreadContext(thread, at):
+                                yield ctypes.c_uint64.from_address(at + 0xF8).value
+                        finally:
+                            self.k.CloseHandle(thread)
+                more = self.k.Thread32Next(snap, entry)
+        finally:
+            self.k.CloseHandle(snap)
+
     def patch(self, addr, data):
-        with self.frozen():                                         # half a jump in a function that runs every frame ends the game
-            old, was = ctypes.c_uint32(), ctypes.c_uint32()
-            if not self.k.VirtualProtectEx(self.h, addr, len(data), 0x40, ctypes.byref(old)):
-                raise OSError(f'VirtualProtectEx {addr:#x} failed ({ctypes.get_last_error()})')
-            self.write(addr, data)
-            self.k.VirtualProtectEx(self.h, addr, len(data), old.value, ctypes.byref(was))
-            self.k.FlushInstructionCache(self.h, addr, len(data))
+        for _ in range(100):
+            with self.frozen():                                     # half a jump in a function that runs every frame ends the game
+                # and so does a thread that goes on in the middle of the new bytes: let it get out first
+                if not any(addr < rip < addr + len(data) for rip in self._rips()):
+                    old, was = ctypes.c_uint32(), ctypes.c_uint32()
+                    if not self.k.VirtualProtectEx(self.h, addr, len(data), 0x40, ctypes.byref(old)):
+                        raise OSError(f'VirtualProtectEx {addr:#x} failed ({ctypes.get_last_error()})')
+                    self.write(addr, data)
+                    self.k.VirtualProtectEx(self.h, addr, len(data), old.value, ctypes.byref(was))
+                    self.k.FlushInstructionCache(self.h, addr, len(data))
+                    return
+            time.sleep(0.001)
+        raise OSError(f'{addr:#x}: a thread of the game never leaves this place')
 
     def alive(self):
         code = ctypes.c_uint32()

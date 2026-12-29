@@ -10,15 +10,15 @@
 # boss (sq_kingpin_boss, with its knight actor). Authored from the row names (the bundle's
 # objectives are obj_reactor and the miasma prefab's obj_blights); which squads belong to the
 # destroy-the-blight objective and which to the boss is ours. The six groups
-# pf_miasma.sq_polyp_stage2 and _stage3 come as the boss's health falls
-# (strike_kingpin_miasma.esu). Not written: the rest of the miasma prefab (about a hundred rows:
-# its other squads, its blight floors, fences and status volumes), the initial and outer blight
-# prefabs, the six capacitor monitors and volumes, the encounter starter, the ammo crates, the
-# kill volumes and the Taken effect object. The darkness door, the centrepiece and the two
-# capacitor devices are ordered at the moments one run of the live capture has them: at rest on
-# the way to the boss, the door open and the capacitors at 0.75 as the blight objective is
-# shown, and the centrepiece to 1 after the boss (inferred: nothing the capture shows starts
-# it).
+# pf_miasma.sq_polyp_stage2 and _stage3 come as the boss's health falls, and sq_polyp_troll and
+# _ripper in between, when he calls (strike_kingpin_miasma.esu). Not written: the rest of the
+# miasma prefab (about a hundred rows: its other squads, its blight floors, fences and status
+# volumes), the initial and outer blight prefabs, the six capacitor monitors and volumes, the
+# encounter starter, the ammo crates, the kill volumes and the Taken effect object. The darkness
+# door, the centrepiece and the two capacitor devices are ordered at the moments one run of the
+# live capture has them: at rest on the way to the boss, the door open and the capacitors at
+# 0.75 as the blight objective is shown, and the centrepiece to 1 after the boss (inferred:
+# nothing the capture shows starts it).
 
 @activity_bundle("strike_kingpin_reactor")
 bool outer_done = false
@@ -340,6 +340,7 @@ script sc_boss():
     fight([sq_boss_skivers])
     place_group([sq_kingpin_boss])
     sc_stages.wake()
+    sc_calls.wake()
     wait_fall(sq_kingpin_boss__knight)
     boss_done = true
 
@@ -353,6 +354,15 @@ script sc_stages():
     sleep_until(sq_kingpin_boss__knight.get_health_fraction() <= 0.33 or boss_done)
     if not boss_done:
         pf_miasma.stage3()
+
+# Footage of the original: between those two changes the game keeps saying that he orders his minions to help him, about every 50 s, and more
+# Taken come. The time and the three calls are ours (a pair of squads each, as many as the bundle has); no wait of the strike is on them.
+script sc_calls():
+    sleep_until_timeout(sq_kingpin_boss__knight.is_alive(), 30)  # open value: ours, as in wait_fall
+    for i in [0, 1, 2]:
+        sleep_until_timeout(boss_done, 50)
+        if not boss_done:
+            pf_miasma.call(i)
 
 def boss_dead():
     return boss_done
