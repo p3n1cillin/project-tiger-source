@@ -6,13 +6,15 @@
 # Phase 6, mission_mutt_tomb_enter_chamber_phase: the chamber. Two objectives in the order of
 # their names (ours): mutt_tomb_enter_chamber_trigger_objective (a volume with its own trigger;
 # done when it has fired, inferred; in game this wait would stall if the trigger never fires) and
-# mutt_tomb_find_button_objective (no trigger of its own; done once the chamber's squads are dead,
-# inferred). The tomb bundle places the chamber's front squads as the first starts and the
-# interior, bridge and door squads as the second starts (ours).
+# mutt_tomb_find_button_objective (no trigger of its own; done once somebody is at the phase's own
+# mutt_tomb_find_button_monitor or the chamber's squads are dead, inferred). The tomb bundle
+# places the chamber's front squads as the first starts and the interior, bridge and door squads
+# as the second starts (ours).
 
 mission_mutt_goto_nav mutt_tomb_enter_chamber_trigger_objective
 mission_mutt_objective mutt_tomb_find_button_objective
 nav_point mutt_tomb_find_button_nav_point
+player_monitor mutt_tomb_find_button_monitor
 encounter_handle bundle_eff29b22
 
 script init(): pass
@@ -27,6 +29,6 @@ script main():
     mutt_tomb_find_button_objective.announce()
     mutt_tomb_find_button_objective._player_objective.nav_point_activate(mutt_tomb_find_button_nav_point)  # waypoint: by analogy (ours)
     bundle_eff29b22.begin_chamber()
-    sleep_until(bundle_eff29b22.chamber_cleared())
+    sleep_until(bundle_eff29b22.chamber_cleared() or mutt_tomb_find_button_monitor.test_any_inside())
     mutt_tomb_find_button_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     mutt_tomb_find_button_objective.finish()

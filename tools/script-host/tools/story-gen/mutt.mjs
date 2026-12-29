@@ -103,8 +103,9 @@ mutt_tomb_enter_elevator_trigger_objective.finish()`,
       name: "mission_mutt_tomb_enter_chamber_phase",
       region: "tomb",
       short: "enter the chamber, find the button",
-      comment: `the chamber. Two objectives in the order of their names (ours): mutt_tomb_enter_chamber_trigger_objective (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires) and mutt_tomb_find_button_objective (no trigger of its own; done once the chamber's squads are dead, inferred). The tomb bundle places the chamber's front squads as the first starts and the interior, bridge and door squads as the second starts (ours).`,
+      comment: `the chamber. Two objectives in the order of their names (ours): mutt_tomb_enter_chamber_trigger_objective (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires) and mutt_tomb_find_button_objective (no trigger of its own; done once somebody is at the phase's own mutt_tomb_find_button_monitor or the chamber's squads are dead, inferred). The tomb bundle places the chamber's front squads as the first starts and the interior, bridge and door squads as the second starts (ours).`,
       objectives: ["mutt_tomb_enter_chamber_trigger_objective", "mutt_tomb_find_button_objective"],
+      decls: [["player_monitor", "mutt_tomb_find_button_monitor"]],
       encs: [TOMB],
       body: `mutt_tomb_enter_chamber_trigger_objective.announce()
 ${TOMB}.begin_chamber_front()
@@ -112,7 +113,7 @@ sleep_until(mutt_tomb_enter_chamber_trigger_objective.reached())
 mutt_tomb_enter_chamber_trigger_objective.finish()
 mutt_tomb_find_button_objective.announce()
 ${TOMB}.begin_chamber()
-sleep_until(${TOMB}.chamber_cleared())
+sleep_until(${TOMB}.chamber_cleared() or mutt_tomb_find_button_monitor.test_any_inside())
 mutt_tomb_find_button_objective.finish()`,
     },
     {
@@ -139,15 +140,16 @@ mutt_tomb_boss_generic_objective.finish()`,
       name: "mission_mutt_tomb_escape_phase",
       region: "tomb",
       short: "start the destruct, escape",
-      comment: `the escape. Two objectives in the order of their names (ours): mutt_tomb_start_destruct_objective (done once a player has used its console, mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective (done once the escape squads, the two initial squads and the five escape infantry squads, are dead; ours). The tomb bundle places them as the second starts. The phase's door-close and tomb-escape monitors and volumes are not written.`,
+      comment: `the escape. Two objectives in the order of their names (ours): mutt_tomb_start_destruct_objective (done once a player has used its console, mutt_tomb_start_destruct_placement, or after 180 s, ours) and mutt_tomb_escape_objective (done once somebody is at the phase's own tomb_escape_monitor, whose volume holds the waypoint tomb_escape_nav_point, or the escape squads are dead; inferred). The tomb bundle places them as the second starts. The phase's door-close monitor and volume are not written.`,
       objectives: ["mutt_tomb_start_destruct_objective", "mutt_tomb_escape_objective"],
+      decls: [["player_monitor", "tomb_escape_monitor"]],
       encs: [TOMB],
       body: `mutt_tomb_start_destruct_objective.announce()
 ${consoleWait(TOMB)}
 mutt_tomb_start_destruct_objective.finish()
 mutt_tomb_escape_objective.announce()
 ${TOMB}.begin_escape()
-sleep_until(${TOMB}.escape_cleared())
+sleep_until(${TOMB}.escape_cleared() or tomb_escape_monitor.test_any_inside())
 mutt_tomb_escape_objective.finish()`,
     },
     {
@@ -225,7 +227,10 @@ def ship_cleared():
       body(e) {
         for (const o of ["axe_artifact_object", "axe_artifact2_object", "axe_artifact3_object", "axe_artifact4_object"]) e.obj(o);
         e.bools.push("hvac_done = false", "chamber_done = false", "boss_done = false", "escape_done = false");
-        const st = (list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
+        const lords = [1, 2, 3].map((n) => `iron_lord${n}_intro_aoe_sequence`);
+        const waves = [1, 2, 3].map((n) => `fallen_wave${n}_spawn_sequence`);
+        for (const s of [...lords, ...waves, "siva_chamber_explode_windup_sequence", "siva_chamber_explode_sequence"]) e.decl("sequence", s);
+        const st = (list, scenes = []) => list.map((s, i) => `${(scenes[i] ?? []).map((q) => `    ${q}.cue_start()\n`).join("")}    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
         return `${consoleDefs("mutt_tomb_start_destruct_placement")}
 
 def arm_axes():
@@ -270,7 +275,7 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-${st([["tomb_iron_lord1_squad", "tomb_iron_lord2_squad", "tomb_iron_lord3_squad"], [/^tomb_wave1_/], [/^tomb_wave2_/], [/^tomb_wave3_/]])}
+${st([["tomb_iron_lord1_squad", "tomb_iron_lord2_squad", "tomb_iron_lord3_squad"], [/^tomb_wave1_/], [/^tomb_wave2_/], [/^tomb_wave3_/]], [lords, ...waves.map((q) => [q])])}
     boss_done = true
 
 def boss_cleared():
@@ -280,8 +285,15 @@ def begin_escape():
     sc_escape.wake()
 
 script sc_escape():
+    siva_chamber_explode_windup_sequence.cue_start()
+    sc_explode.wake()
 ${st([["escape_initial01_squad", "escape_initial02_squad"], ["escape_inf_squad"]])}
     escape_done = true
+
+# the chamber goes up behind the party (ours: the wind-up first, by the names)
+script sc_explode():
+    sleep_until_timeout(siva_chamber_explode_windup_sequence.is_done(), 15)  # stand-in, ours
+    siva_chamber_explode_sequence.cue_start()
 
 def escape_cleared():
     return escape_done`;

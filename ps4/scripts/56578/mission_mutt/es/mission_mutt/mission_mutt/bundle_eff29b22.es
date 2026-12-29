@@ -20,6 +20,14 @@ object axe_artifact_object
 object axe_artifact2_object
 object axe_artifact3_object
 object axe_artifact4_object
+sequence iron_lord1_intro_aoe_sequence
+sequence iron_lord2_intro_aoe_sequence
+sequence iron_lord3_intro_aoe_sequence
+sequence fallen_wave1_spawn_sequence
+sequence fallen_wave2_spawn_sequence
+sequence fallen_wave3_spawn_sequence
+sequence siva_chamber_explode_windup_sequence
+sequence siva_chamber_explode_sequence
 squad hvac_dropdown_inf01_squad
 squad hvac_midlevel_inf01_squad
 squad hvac_midlevel_inf02_squad
@@ -584,12 +592,18 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
+    iron_lord1_intro_aoe_sequence.cue_start()
+    iron_lord2_intro_aoe_sequence.cue_start()
+    iron_lord3_intro_aoe_sequence.cue_start()
     place_squads([tomb_iron_lord1_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad], [])
     sleep_until(squads_dead([tomb_iron_lord1_squad, tomb_iron_lord2_squad, tomb_iron_lord3_squad], []))
+    fallen_wave1_spawn_sequence.cue_start()
     place_squads([tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad], [])
     sleep_until(squads_dead([tomb_wave1_infantry1_squad, tomb_wave1_infantry2_squad, tomb_wave1_infantry3_squad], []))
+    fallen_wave2_spawn_sequence.cue_start()
     place_squads([tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad], [])
     sleep_until(squads_dead([tomb_wave2_infantry1_squad, tomb_wave2_infantry2_squad, tomb_wave2_infantry3_squad], []))
+    fallen_wave3_spawn_sequence.cue_start()
     place_squads([tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad], [])
     sleep_until(squads_dead([tomb_wave3_infantry1_squad, tomb_wave3_infantry2_squad, tomb_wave3_infantry3_squad, tomb_wave3_infantry4_squad, tomb_wave3_infantry5_squad], []))
     boss_done = true
@@ -601,11 +615,18 @@ def begin_escape():
     sc_escape.wake()
 
 script sc_escape():
+    siva_chamber_explode_windup_sequence.cue_start()
+    sc_explode.wake()
     place_squads([escape_initial01_squad, escape_initial02_squad], [])
     sleep_until(squads_dead([escape_initial01_squad, escape_initial02_squad], []))
     place_squads([], [escape_inf_squad])
     sleep_until(squads_dead([], [escape_inf_squad]))
     escape_done = true
+
+# the chamber goes up behind the party (ours: the wind-up first, by the names)
+script sc_explode():
+    sleep_until_timeout(siva_chamber_explode_windup_sequence.is_done(), 15)  # stand-in, ours
+    siva_chamber_explode_sequence.cue_start()
 
 def escape_cleared():
     return escape_done
