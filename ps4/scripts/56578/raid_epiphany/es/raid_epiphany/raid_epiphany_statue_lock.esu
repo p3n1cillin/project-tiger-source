@@ -136,7 +136,9 @@ def bring(n):
                 key_object[k].hide_marker(11 + k % 2)
                 sleep(0.5)
             key_object[k].show_marker(11 + k % 2)
-            if carried(n, k, bearer):
+            in_place = carried(n, k, bearer)
+            key_holder_filter[n].clear()  # a use comes without a name and goes to the object open to him: this one no more
+            if in_place:
                 put_down(n, k)
                 return
         key_object[k].delete_object()
