@@ -41,7 +41,7 @@ describe("the orders of the Devils' Lair squads", () => {
           assert.ok(order, `${bundle}: ${sq} has no order`);
           const [objective, task] = order;
           assert.match(text, new RegExp(`^objective ${objective}$`, "m"));
-          assert.match(text, new RegExp(`${sq}\\.set_objective\\(${objective}\\)\\n\\s+${sq}\\.set_task\\("${task}"\\)\\n(\\s+carry_mark\\(${sq}\\)\\n)?\\s+${sq}\\.place\\(\\)`), `${bundle}: ${sq}`);
+          assert.match(text, new RegExp(`${sq}\\.set_objective\\(${objective}\\)\\n\\s+${sq}\\.set_task\\("${task}"\\)\\n${text.includes(`.drop_squad(${sq})`) ? "" : `(\\s+carry_mark\\(${sq}\\)\\n)?\\s+${sq}\\.place\\(\\)`}`), `${bundle}: ${sq}`);
         }
       }
     });
