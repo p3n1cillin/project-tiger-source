@@ -6,6 +6,7 @@
 // moves only on `tick`, one script tick per message, so the same messages
 // replay to the same outputs.
 
+import { StillWaiting } from "./still_waiting.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { existsSync, readFileSync } from "node:fs";
@@ -419,6 +420,7 @@ export class ActivitySession {
     }
     this.letGo = [];
     // OPT-IN (D1_SCRIPTS_EARLY_TRIGGERS): unset, nothing is installed.
+    this.stillWaiting = new StillWaiting(this.runtime, (i) => this.activity.phases[i]?.name, (line) => this.log(line));
     this.earlyTriggers = options.earlyTriggers ? keepEarlyTriggers(this.runtime, (line) => this.log(line)) : undefined;
     // LAB ONLY (D1_AH_SCRIPTS_ASSIST): unset, nothing is installed.
     this.assist = options.assist ? new Assist(this, options.assist) : undefined;
@@ -796,6 +798,7 @@ export class ActivitySession {
         this.consoles?.tick(this.endedSent || r.activityEnded);
         this.doors?.tick();
         this.assist?.scan();
+        this.stillWaiting.tick();
         this.ticks += 1;
         this.collect();
         const assisted = this.arena?.tick(r.now) ?? [];
