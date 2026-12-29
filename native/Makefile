@@ -15,7 +15,7 @@ CFLAGS ?= -O3 -g
 CFLAGS += -fPIE -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-format-truncation -Wno-missing-field-initializers -mstackrealign -fno-omit-frame-pointer -Ibuild -Isrc
 LDFLAGS += -pthread -pie -ldl -lm
 NAMES ?=
-SRCS := src/loader.c src/fsr.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/input.c src/hle_net.c src/gpu_capture.c \
+SRCS := src/loader.c src/fsr.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
 SRCS += src/d1interp.c src/d1precomp.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1discord.c src/d1travel.c
@@ -235,7 +235,7 @@ clean:
 # add a build rule for extra sources or a run rule for a special fixture. longjmp_test
 # requires a private libc.prx. lock_test and udp_reset_test check Win32 semantics.
 CHECK_TESTS := $(notdir $(basename $(wildcard tools/*test.c)))
-DRAW_TESTS := pass_merge_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test
+DRAW_TESTS := pass_merge_test direct_vsharp_test copy_spare_test tex_evict_test eds3_gpl_test record_parallel_test
 # run by check-interp and check-settings on Linux, with rules of their own above
 CHECK_INTERP := audio_port_lifetime_test controls_replay_test display_cap_test display_pacer_test earlyz_test event_queue_test input_latency_test interp_test \
     kernel_hle_test mods_glue_test mouse_device_test normalized_test np_id_test preview_test sysevent_test render_guard_test sdl_lookup_test settings_test stage_key_test swapchain_test video_gamma_test win_compat_test wx_trampoline_test
@@ -312,9 +312,10 @@ build/check/pad_icons_test$(CHECK_SUFFIX): src/d1prompts.c src/d1padart.h src/pa
 build/check/pad_icons_test$(CHECK_SUFFIX): CHECK_EXTRA := -fwhole-program
 build/check/pad_icons_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread
 DRAW_CHECKS := $(addprefix build/check/,$(DRAW_TESTS))
-$(DRAW_CHECKS): src/draw.c src/render_int.h src/d1precomp.h src/vk_int.h src/spirv.h src/gcn_tile.h src/d1.h
+$(DRAW_CHECKS): src/recpool.c src/recpool.h src/draw.c src/render_int.h src/d1precomp.h src/vk_int.h src/spirv.h src/gcn_tile.h src/d1.h
 # Same-translation-unit tests retain only the offline functions they exercise.
 build/check/button_picture_test build/check/http_body_test build/check/net_bind_test $(DRAW_CHECKS) build/check/render_guard_test build/check/shader_lookup_test build/check/shader_reuse_test: CHECK_EXTRA := -ffunction-sections -fdata-sections -Wl,--gc-sections
+$(DRAW_CHECKS): CHECK_SOURCES := src/recpool.c
 $(DRAW_CHECKS): CHECK_LIBS := -pthread
 # the flat loads take 40-bit pointers: the test's tables must lie low
 build/check/direct_vsharp_test: CHECK_EXTRA += -fno-pie -no-pie
@@ -363,7 +364,7 @@ build/check/net_bind_test: src/hle_net.c src/d1.h src/d1_moved.h
 build/check/net_moved_test$(CHECK_SUFFIX): src/d1_moved.h
 build/check/net_bind_test: CHECK_LIBS := -pthread -ldl
 build/check/drawq_test: CHECK_LIBS := -pthread
-build/check/drawq_test$(CHECK_SUFFIX): src/drawq.c src/drawq.h src/d1.h
+build/check/drawq_test$(CHECK_SUFFIX): src/drawq.c src/recpool.c src/drawq.h src/d1.h
 build/check/settings_path_test: CHECK_SOURCES := src/settings.c
 build/check/settings_path_test: src/settings.c src/settings.h
 build/check/cvars_test: CHECK_SOURCES := src/settings.c

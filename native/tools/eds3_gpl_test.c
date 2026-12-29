@@ -187,10 +187,10 @@ static void test_eds3_dynamic_state(void) {
     assert(atomic_load(&m_last_eds3_dyn_seen) == 3);
 
     // Verify dyn_apply across attachment count transitions: 0 -> 2 -> 1 -> 2 (catches stale att1!)
-    g_dyn_ok = 0;
+    g_rec.dyn_ok = 0;
     m_wmask_calls = m_ben_calls = m_beq_calls = 0;
     DynState s0 = {.vp = {0, 0, 100, 100, 0, 1}, .sc = {{0, 0}, {100, 100}}, .eds3_ncolor = 0};
-    dyn_apply(&s0);
+    dyn_apply(&g_rec, &s0);
     assert(m_wmask_calls == 0 && m_ben_calls == 0 && m_beq_calls == 0);  // NEVER call with attachmentCount == 0
 
     // Draw with 2 color targets: att0 blended (SRC_ALPHA, INV_SRC_ALPHA), att1 unblended, masks 0xf / 0xf
@@ -200,22 +200,22 @@ static void test_eds3_dynamic_state(void) {
     s2.eds3_tmask = 0xffu;
     s2.eds3_blend[0] = b_alpha;
     s2.eds3_blend[1] = 0;
-    dyn_apply(&s2);
+    dyn_apply(&g_rec, &s2);
     assert(m_wmask_calls == 1 && m_last_wmask_cnt == 2 && m_wmask[0] == 0xf && m_wmask[1] == 0xf);
     assert(m_ben_calls == 1 && m_last_ben_cnt == 2 && m_ben[0] == VK_TRUE && m_ben[1] == VK_FALSE);
     assert(m_beq_calls == 1 && m_last_beq_cnt == 2 && m_beq[0].srcColorBlendFactor == VK_BLEND_FACTOR_SRC_ALPHA);
 
     // Identical draw emits zero EDS3 calls
-    u64 skips_before = g_dyn_skips;
-    dyn_apply(&s2);
-    assert(g_dyn_skips == skips_before + 1);
+    u64 skips_before = g_rec.dyn_skips;
+    dyn_apply(&g_rec, &s2);
+    assert(g_rec.dyn_skips == skips_before + 1);
     assert(m_wmask_calls == 1 && m_ben_calls == 1 && m_beq_calls == 1);
 
     // Shrink to 1 color target with different write mask (0x7), leaving att1 GPU state at 0xf
     DynState s1 = s2;
     s1.eds3_ncolor = 1;
     s1.eds3_tmask = 0x07u;
-    dyn_apply(&s1);
+    dyn_apply(&g_rec, &s1);
     assert(m_wmask_calls == 2 && m_last_wmask_cnt == 1 && m_wmask[0] == 0x7);
     assert(m_ben_calls == 1 && m_beq_calls == 1);  // att0 blend unchanged
 
@@ -223,7 +223,7 @@ static void test_eds3_dynamic_state(void) {
     DynState s2b = s2;
     s2b.eds3_ncolor = 2;
     s2b.eds3_tmask = 0x37u;
-    dyn_apply(&s2b);
+    dyn_apply(&g_rec, &s2b);
     assert(m_wmask_calls == 3 && m_last_wmask_cnt == 2 && m_wmask[0] == 0x7 && m_wmask[1] == 0x3);
     assert(m_ben_calls == 1 && m_beq_calls == 1);
 

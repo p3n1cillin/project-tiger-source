@@ -25,6 +25,7 @@
 #endif
 
 #include "render_int.h"
+#include "recpool.h"
 #include "d1precomp.h"
 #include "spirv.h"
 #include "vk_int.h"
@@ -114,9 +115,13 @@ typedef struct {
 _Static_assert(sizeof(PipeKey) % 8 == 0, "PipeKey is hashed as 64-bit words");
 
 typedef struct { VkImage img; VkDeviceMemory mem; VkImageView view; VkPipeline pipe; } Garbage;
+#define PAR_PASSES 64  // passes of a batch whose draws are recorded by the workers (see "Recording long passes")
 typedef struct {
     VkCommandPool pool;
     VkCommandBuffer cb;
+    VkCommandBuffer piece[2 * PAR_PASSES];  // submitted after cb, in this order: a pass the workers recorded, what follows it, ...
+    int npiece;
+    struct { VkCommandPool pool; VkCommandBuffer* cb; u32 n, used; } rec[RP_THREADS + 1];  // each worker's own, and the drawing thread's
     VkCommandBuffer tex_cb;  // prelude CB: pre-batch texture uploads submitted right before cb
     int tex_cb_open;
     VkFence fence;
@@ -573,6 +578,9 @@ static void slot_retire(Slot* sl) {
     }
     vkResetFences(D.dev, 1, &sl->fence);
     vkResetCommandPool(D.dev, sl->pool, 0);
+    sl->npiece = 0;
+    for (int i = 0; i <= RP_THREADS; i++)
+        if (sl->rec[i].used) { vkResetCommandPool(D.dev, sl->rec[i].pool, 0); sl->rec[i].used = 0; }
     vkResetDescriptorPool(D.dev, sl->dpool, 0);
     for (int i = 0; i < sl->ngarbage; i++) {
         if (sl->garbage[i].pipe) {
@@ -619,11 +627,39 @@ static void wait_idle_locked(void) {
     }
 }
 
-static int g_dyn_ok;  // the dynamic-state cache below is valid for the command buffer
-// What the command buffer has bound, so a draw binds only what differs from the draw before (bindings outlast render
-// passes). D1_BIND_CACHE=0: every draw binds.
-static struct { VkPipeline pipe; VkDescriptorSet set; VkBuffer ib; u64 ioff; VkIndexType itype; } g_bound;
-static u64 g_binds_skipped;
+// What a command buffer has bound and set, so a draw binds and sets only what differs from the draw before (bindings
+// outlast render passes). One for each command buffer being recorded. D1_BIND_CACHE=0: every draw binds.
+typedef struct {
+    VkViewport vp;
+    VkRect2D sc;
+    u32 cull, front, topo, restart, dte, dwe, dcop, dbt, sten;
+    float dlo, dhi, bias[3], blend_const[4];
+    u32 sop[2][4], cmask[2], wmask[2], ref[2];
+    u32 eds3_tmask;
+    u32 eds3_blend[8];
+    u8 eds3_ncolor;
+} DynState;
+typedef struct {
+    VkCommandBuffer cb;
+    struct { VkPipeline pipe; VkDescriptorSet set; VkBuffer ib; u64 ioff; VkIndexType itype; } bound;
+    DynState dyn;
+    int dyn_ok;  // dyn is what cb has
+#ifdef VK_EXT_extended_dynamic_state3
+    struct {
+        u8 wmask_valid, en_valid, eq_valid;
+        u8 en_bits;
+        u32 tmask;
+        u32 eq[8];
+    } eds3;
+#endif
+    u64 dyn_sets, dyn_skips, binds_skipped;  // counted since the start
+} Rec;
+static Rec g_rec;  // D.cb's
+static void rec_reset(Rec* r, VkCommandBuffer cb) {
+    r->cb = cb;
+    r->dyn_ok = 0;
+    memset(&r->bound, 0, sizeof r->bound);
+}
 static int bind_cache(void) {
     static int on = -1;
     if (on < 0) { const char* e = getenv("D1_BIND_CACHE"); on = !e || strcmp(e, "0"); }
@@ -632,6 +668,7 @@ static int bind_cache(void) {
 DrawQ* d1_split;
 static _Atomic u64 g_signals;  // goes up before anything the game may take as "that memory is free": a batch (labels), ...
 void d1_split_signal(void) { atomic_fetch_add(&g_signals, 1); }  // ... an interrupt, a flip, a label written by the CPU
+static void par_batch(void);
 static void begin_batch(void) {
     if (D.recording) return;
     u64 tb0 = now_ns();
@@ -653,8 +690,8 @@ static void begin_batch(void) {
     pthread_mutex_unlock(d1vk_lock());
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     vkBeginCommandBuffer(D.cb, &bi);
-    g_dyn_ok = 0;
-    memset(&g_bound, 0, sizeof g_bound);
+    rec_reset(&g_rec, D.cb);
+    par_batch();
     D.recording = 1;
     D.rendering = 0;
     sl->tex_cb_open = 0;
@@ -943,6 +980,7 @@ static int g_nwb, g_wb_hit;
 enum { DRAW_QUEUE_STEP = 256 };
 static unsigned queued_draws;
 static void drain_draws(void);
+static void close_pass(void);
 static struct {
     int pending;
     unsigned limit;
@@ -953,7 +991,33 @@ static struct {
     u64 merged_ndraw;  // last D.slot[D.cur].ndraw counted in D.pass_merges
     VkPipeline pipe;
     Target* output;
+    int held;          // open, but not in D.cb yet: its draws are queued, for the workers if it gets long
+    VkFormat cfmt[8], dfmt;
 } pass_start;
+
+// See "Recording long passes on several threads".
+enum { PAR_STEP = 128 };  // draws in a run: well above what waking a thread costs
+static struct {
+    RecPool pool;
+    int n;         // workers; 0: off
+    int ab, on;    // D1_DRAW_RECORD_AB; this batch may use them
+    VkCommandBuffer* cb;  // the batch's secondaries, in order
+    u32 ncb, cap, first;  // first: of the open pass
+    int npass;
+    struct { VkRenderingInfo info; VkRenderingAttachmentInfo color[8], depth, stencil; u32 first, n; } pass[PAR_PASSES];
+    _Atomic u64 dyn_sets, dyn_skips, binds_skipped;  // the workers'
+    u64 passes, runs, draws, join_ns;
+} g_par;
+// Whether a pass opened now is held for the workers.
+static int par_pass(void) { return g_par.on && !g_cap_on && g_par.npass < PAR_PASSES; }
+static void copy_rendering(VkRenderingInfo* to, VkRenderingAttachmentInfo* color, VkRenderingAttachmentInfo* depth, VkRenderingAttachmentInfo* stencil,
+                           const VkRenderingInfo* ri) {
+    *to = *ri;
+    if (ri->colorAttachmentCount) memcpy(color, ri->pColorAttachments, ri->colorAttachmentCount * sizeof *color);
+    to->pColorAttachments = color;
+    if (ri->pDepthAttachment) { *depth = *ri->pDepthAttachment; to->pDepthAttachment = depth; }
+    if (ri->pStencilAttachment) { *stencil = *ri->pStencilAttachment; to->pStencilAttachment = stencil; }
+}
 
 static void begin_pending_pass(void) {
     if (!pass_start.pending) return;
@@ -963,6 +1027,14 @@ static void begin_pending_pass(void) {
 }
 
 static inline void issue_pass_commands(void) {
+    if (pass_start.held) return;
+    if (__builtin_expect(pass_start.pending, 0) && par_pass()) {  // from here on nothing goes before the pass, as if it were begun
+        pass_start.pending = 0;
+        pass_start.held = 1;
+        D.pass_prefix_draws += queued_draws;
+        D.bar_tail = 0;
+        return;
+    }
     if (__builtin_expect(queued_draws != 0, 0)) drain_draws();
     else if (__builtin_expect(pass_start.pending, 0)) begin_pending_pass();
 }
@@ -1003,9 +1075,8 @@ static int try_hoist_before_pass(const Target* tg, u64 tex_use_draw) {
 
 static void end_rendering_from(const char* by) {
     if (!D.rendering) { if (D.pass_pend) memory_barrier(); return; }
-    issue_pass_commands();
     count_end(by);
-    vkCmdEndRendering(D.cb);
+    close_pass();
     D.rendering = 0;
     pass_start.output = NULL;
     gp_stats_end();
@@ -1045,11 +1116,10 @@ static void end_pass(void) {
         end_rendering();
         return;
     }
-    issue_pass_commands();
     count_end("another target, attachments ordered only");
     for (int i = 0; i < 8; i++) pend_add(D.pass_color[i]);
     pend_add(D.pass_depth);
-    vkCmdEndRendering(D.cb);
+    close_pass();
     D.rendering = 0;
     pass_start.output = NULL;
     gp_stats_end();
@@ -1128,6 +1198,7 @@ static void flush_locked_mode(int wait) {
     flush_locked_mode_(wait);
     D.fl_ns += now_ns() - t0;  // includes waiting for the GPU when asked to
 }
+static void par_finish(void);
 static void flush_locked_mode_(int wait) {
     if (D.recording) {
         writeback_flush();
@@ -1139,6 +1210,7 @@ static void flush_locked_mode_(int wait) {
         if (d1vk_geo_record(D.cb, D.tl_val + 1)) D.bar_tail = 0;
         if (sl->timed) vkCmdWriteTimestamp(D.cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, sl->qp, 1);
         vkEndCommandBuffer(D.cb);
+        par_finish();
         if (!d1_split) D.sh_to = P.off;
         if (D.sh_gpu) memcpy(D.sh_gpu + D.sh_from, D.sh_map + D.sh_from, D.sh_to - D.sh_from);
         D.sh_from = D.sh_to;
@@ -1166,11 +1238,12 @@ static void flush_locked_mode_(int wait) {
             tex_cb = sl->tex_cb;
         }
         VkTimelineSemaphoreSubmitInfo tsi = {VK_STRUCTURE_TYPE_TIMELINE_SEMAPHORE_SUBMIT_INFO, NULL, 0, NULL, 1, &tv};
-        VkCommandBuffer cbs[3];
+        VkCommandBuffer cbs[3 + 2 * PAR_PASSES];
         u32 ncb = 0;
         if (pre) cbs[ncb++] = pre;
         if (tex_cb) cbs[ncb++] = tex_cb;
-        cbs[ncb++] = D.cb;
+        cbs[ncb++] = sl->cb;
+        for (int i = 0; i < sl->npiece; i++) cbs[ncb++] = sl->piece[i];
         VkSubmitInfo si = {VK_STRUCTURE_TYPE_SUBMIT_INFO, D.tl ? &tsi : NULL, 0, NULL, NULL, ncb, cbs, D.tl ? 1 : 0, D.tl ? &D.tl : NULL};
         pthread_mutex_lock(d1vk_lock());
         d1_split_signal();
@@ -4961,21 +5034,6 @@ static void plan_pass_start(Target* output, VkPipeline pipe, int load_clear) {
     pass_start.pending = load_clear || pass_start.limit;
 }
 
-static void save_pass_start(const VkRenderingInfo* ri) {
-    pass_start.info = *ri;
-    if (ri->colorAttachmentCount)
-        memcpy(pass_start.color, ri->pColorAttachments, ri->colorAttachmentCount * sizeof pass_start.color[0]);
-    pass_start.info.pColorAttachments = pass_start.color;
-    if (ri->pDepthAttachment) {
-        pass_start.depth = *ri->pDepthAttachment;
-        pass_start.info.pDepthAttachment = &pass_start.depth;
-    }
-    if (ri->pStencilAttachment) {
-        pass_start.stencil = *ri->pStencilAttachment;
-        pass_start.info.pStencilAttachment = &pass_start.stencil;
-    }
-}
-
 static inline void prepare_pass_draw(void) {
     if (__builtin_expect(pass_start.pending, 0) &&
         (queued_draws >= pass_start.limit || g_cap_on || g_gp.mode))
@@ -5068,8 +5126,12 @@ static void ensure_pass(Target* const* col, const u32* slice, Target* dep, VkCle
         gp_mark(g_gp_pass);
         gp_stats_begin(g_gp_pass);
     }
-    if (pass_start.pending) save_pass_start(&ri);
+    pass_start.held = !pass_start.pending && par_pass();
+    if (pass_start.pending || pass_start.held) copy_rendering(&pass_start.info, pass_start.color, &pass_start.depth, &pass_start.stencil, &ri);
     else vkCmdBeginRendering(D.cb, &ri);
+    for (int i = 0; i < 8; i++) pass_start.cfmt[i] = col[i] ? col[i]->fmt : VK_FORMAT_UNDEFINED;
+    pass_start.dfmt = dep ? dep->fmt : VK_FORMAT_UNDEFINED;
+    g_par.first = g_par.ncb;
     D.rendering = 1;
     D.bar_tail = 0;
     memcpy(D.pass_color, col, sizeof D.pass_color);
@@ -5112,89 +5174,67 @@ int d1_draw_flatten(void) { return D.sh_ok; }
 // values, it reuses that block (and the buffer copies already made for it).
 static struct { const ShaderEnt* e; u64 batch, ga, dgen, mgen; u32* raw; u32 cap; } g_fc[4096];  // mgen: the maps its device addresses are of
 static u32 g_flat_tmp[4096];
-// the dynamic state last set in the command buffer being recorded (GPU thread only)
-typedef struct {
-    VkViewport vp;
-    VkRect2D sc;
-    u32 cull, front, topo, restart, dte, dwe, dcop, dbt, sten;
-    float dlo, dhi, bias[3], blend_const[4];
-    u32 sop[2][4], cmask[2], wmask[2], ref[2];
-    u32 eds3_tmask;
-    u32 eds3_blend[8];
-    u8 eds3_ncolor;
-} DynState;
-static DynState g_dyn;
-#ifdef VK_EXT_extended_dynamic_state3
-static struct {
-    u8 wmask_valid, en_valid, eq_valid;
-    u8 en_bits;
-    u32 tmask;
-    u32 eq[8];
-} g_eds3_cb;
-#endif
-static int g_dyn_ok;
-static u64 g_dyn_sets, g_dyn_skips;
-static void dyn_apply(const DynState* n) {
-    DynState* o = &g_dyn;
-    int all = !g_dyn_ok;
-    u64 before = g_dyn_sets;
+static void dyn_apply(Rec* r, const DynState* n) {
+    DynState* o = &r->dyn;
+    int all = !r->dyn_ok;
+    u64 before = r->dyn_sets;
 #define CH(f) (all || memcmp(&o->f, &n->f, sizeof n->f))
-    if (CH(vp)) { vkCmdSetViewport(D.cb, 0, 1, &n->vp); g_dyn_sets++; }
-    if (CH(sc)) { vkCmdSetScissor(D.cb, 0, 1, &n->sc); g_dyn_sets++; }
-    if (CH(cull)) { vkCmdSetCullMode(D.cb, n->cull); g_dyn_sets++; }
-    if (CH(front)) { vkCmdSetFrontFace(D.cb, (VkFrontFace)n->front); g_dyn_sets++; }
-    if (CH(topo)) { vkCmdSetPrimitiveTopology(D.cb, (VkPrimitiveTopology)n->topo); g_dyn_sets++; }
-    if (CH(restart)) { vkCmdSetPrimitiveRestartEnable(D.cb, n->restart); g_dyn_sets++; }
-    if (CH(dte)) { vkCmdSetDepthTestEnable(D.cb, n->dte); g_dyn_sets++; }
-    if (CH(dwe)) { vkCmdSetDepthWriteEnable(D.cb, n->dwe); g_dyn_sets++; }
-    if (CH(dcop)) { vkCmdSetDepthCompareOp(D.cb, (VkCompareOp)n->dcop); g_dyn_sets++; }
+    if (CH(vp)) { vkCmdSetViewport(r->cb, 0, 1, &n->vp); r->dyn_sets++; }
+    if (CH(sc)) { vkCmdSetScissor(r->cb, 0, 1, &n->sc); r->dyn_sets++; }
+    if (CH(cull)) { vkCmdSetCullMode(r->cb, n->cull); r->dyn_sets++; }
+    if (CH(front)) { vkCmdSetFrontFace(r->cb, (VkFrontFace)n->front); r->dyn_sets++; }
+    if (CH(topo)) { vkCmdSetPrimitiveTopology(r->cb, (VkPrimitiveTopology)n->topo); r->dyn_sets++; }
+    if (CH(restart)) { vkCmdSetPrimitiveRestartEnable(r->cb, n->restart); r->dyn_sets++; }
+    if (CH(dte)) { vkCmdSetDepthTestEnable(r->cb, n->dte); r->dyn_sets++; }
+    if (CH(dwe)) { vkCmdSetDepthWriteEnable(r->cb, n->dwe); r->dyn_sets++; }
+    if (CH(dcop)) { vkCmdSetDepthCompareOp(r->cb, (VkCompareOp)n->dcop); r->dyn_sets++; }
     if (d1vk_depth_bounds()) {
-        if (CH(dbt)) { vkCmdSetDepthBoundsTestEnable(D.cb, n->dbt); g_dyn_sets++; }
-        if (n->dbt && (all || o->dlo != n->dlo || o->dhi != n->dhi || !o->dbt)) { vkCmdSetDepthBounds(D.cb, n->dlo, n->dhi); g_dyn_sets++; }
+        if (CH(dbt)) { vkCmdSetDepthBoundsTestEnable(r->cb, n->dbt); r->dyn_sets++; }
+        if (n->dbt && (all || o->dlo != n->dlo || o->dhi != n->dhi || !o->dbt)) { vkCmdSetDepthBounds(r->cb, n->dlo, n->dhi); r->dyn_sets++; }
     }
-    if (CH(bias)) { vkCmdSetDepthBias(D.cb, n->bias[0], n->bias[1], n->bias[2]); g_dyn_sets++; }
-    if (CH(blend_const)) { vkCmdSetBlendConstants(D.cb, n->blend_const); g_dyn_sets++; }
-    if (CH(sten)) { vkCmdSetStencilTestEnable(D.cb, n->sten); g_dyn_sets++; }
+    if (CH(bias)) { vkCmdSetDepthBias(r->cb, n->bias[0], n->bias[1], n->bias[2]); r->dyn_sets++; }
+    if (CH(blend_const)) { vkCmdSetBlendConstants(r->cb, n->blend_const); r->dyn_sets++; }
+    if (CH(sten)) { vkCmdSetStencilTestEnable(r->cb, n->sten); r->dyn_sets++; }
     for (int f = 0; f < 2; f++) {
         VkStencilFaceFlags face = f ? VK_STENCIL_FACE_BACK_BIT : VK_STENCIL_FACE_FRONT_BIT;
-        if (CH(sop[f])) { vkCmdSetStencilOp(D.cb, face, n->sop[f][0], n->sop[f][1], n->sop[f][2], (VkCompareOp)n->sop[f][3]); g_dyn_sets++; }
-        if (CH(cmask[f])) { vkCmdSetStencilCompareMask(D.cb, face, n->cmask[f]); g_dyn_sets++; }
-        if (CH(wmask[f])) { vkCmdSetStencilWriteMask(D.cb, face, n->wmask[f]); g_dyn_sets++; }
-        if (CH(ref[f])) { vkCmdSetStencilReference(D.cb, face, n->ref[f]); g_dyn_sets++; }
+        if (CH(sop[f])) { vkCmdSetStencilOp(r->cb, face, n->sop[f][0], n->sop[f][1], n->sop[f][2], (VkCompareOp)n->sop[f][3]); r->dyn_sets++; }
+        if (CH(cmask[f])) { vkCmdSetStencilCompareMask(r->cb, face, n->cmask[f]); r->dyn_sets++; }
+        if (CH(wmask[f])) { vkCmdSetStencilWriteMask(r->cb, face, n->wmask[f]); r->dyn_sets++; }
+        if (CH(ref[f])) { vkCmdSetStencilReference(r->cb, face, n->ref[f]); r->dyn_sets++; }
     }
 #undef CH
 #ifdef VK_EXT_extended_dynamic_state3
     if (D.eds3_ok) {
-        if (all) memset(&g_eds3_cb, 0, sizeof g_eds3_cb);
+        if (all) memset(&r->eds3, 0, sizeof r->eds3);
         u32 nc = n->eds3_ncolor;
         if (nc > 0) {
             u8 need = (u8)((1u << nc) - 1u);
             u32 cmask = (nc == 8) ? ~0u : ((1u << (nc * 4)) - 1u);
-            if ((g_eds3_cb.wmask_valid & need) != need || ((g_eds3_cb.tmask ^ n->eds3_tmask) & cmask) != 0) {
+            if ((r->eds3.wmask_valid & need) != need || ((r->eds3.tmask ^ n->eds3_tmask) & cmask) != 0) {
                 VkColorComponentFlags masks[8];
                 for (u32 i = 0; i < nc; i++)
                     masks[i] = (VkColorComponentFlags)((n->eds3_tmask >> (i * 4)) & 0xfu);
-                D.eds3.color_write_mask(D.cb, 0, nc, masks);
-                g_eds3_cb.tmask = (g_eds3_cb.tmask & ~cmask) | (n->eds3_tmask & cmask);
-                g_eds3_cb.wmask_valid |= need;
-                g_dyn_sets++;
+                D.eds3.color_write_mask(r->cb, 0, nc, masks);
+                r->eds3.tmask = (r->eds3.tmask & ~cmask) | (n->eds3_tmask & cmask);
+                r->eds3.wmask_valid |= need;
+                r->dyn_sets++;
             }
             u8 en_bits = 0;
             for (u32 i = 0; i < nc; i++)
                 if (n->eds3_blend[i] & (1u << 30)) en_bits |= (u8)(1u << i);
-            if ((g_eds3_cb.en_valid & need) != need || ((g_eds3_cb.en_bits ^ en_bits) & need) != 0) {
+            if ((r->eds3.en_valid & need) != need || ((r->eds3.en_bits ^ en_bits) & need) != 0) {
                 VkBool32 enables[8];
                 for (u32 i = 0; i < nc; i++)
                     enables[i] = (en_bits & (1u << i)) ? VK_TRUE : VK_FALSE;
-                D.eds3.color_blend_enable(D.cb, 0, nc, enables);
-                g_eds3_cb.en_bits = (u8)((g_eds3_cb.en_bits & ~need) | (en_bits & need));
-                g_eds3_cb.en_valid |= need;
-                g_dyn_sets++;
+                D.eds3.color_blend_enable(r->cb, 0, nc, enables);
+                r->eds3.en_bits = (u8)((r->eds3.en_bits & ~need) | (en_bits & need));
+                r->eds3.en_valid |= need;
+                r->dyn_sets++;
             }
-            int eq_diff = (g_eds3_cb.eq_valid & need) != need;
+            int eq_diff = (r->eds3.eq_valid & need) != need;
             if (!eq_diff) {
                 for (u32 i = 0; i < nc; i++) {
-                    if ((en_bits & (1u << i)) && g_eds3_cb.eq[i] != n->eds3_blend[i]) {
+                    if ((en_bits & (1u << i)) && r->eds3.eq[i] != n->eds3_blend[i]) {
                         eq_diff = 1;
                         break;
                     }
@@ -5204,11 +5244,11 @@ static void dyn_apply(const DynState* n) {
                 VkColorBlendEquationEXT eqs[8];
                 for (u32 i = 0; i < nc; i++) {
                     fill_blend_eq(&eqs[i], n->eds3_blend[i]);
-                    g_eds3_cb.eq[i] = n->eds3_blend[i];
+                    r->eds3.eq[i] = n->eds3_blend[i];
                 }
-                D.eds3.color_blend_equation(D.cb, 0, nc, eqs);
-                g_eds3_cb.eq_valid |= need;
-                g_dyn_sets++;
+                D.eds3.color_blend_equation(r->cb, 0, nc, eqs);
+                r->eds3.eq_valid |= need;
+                r->dyn_sets++;
             }
         }
     }
@@ -5217,8 +5257,8 @@ static void dyn_apply(const DynState* n) {
     float dlo = o->dlo, dhi = o->dhi;
     *o = *n;
     if (!n->dbt && !all) { o->dlo = dlo; o->dhi = dhi; }
-    g_dyn_ok = 1;
-    if (g_dyn_sets == before) g_dyn_skips++;
+    r->dyn_ok = 1;
+    if (r->dyn_sets == before) r->dyn_skips++;
 }
 
 typedef struct {
@@ -5232,51 +5272,227 @@ typedef struct {
     u64 ioff;
     VkIndexType itype;
     u32 count, inst;
+    int clear;  // not a draw: cl over cr
+    VkClearAttachment cl;
+    VkClearRect cr;
 } QueuedDraw;
-static QueuedDraw draw_queue[DRAW_QUEUE_STEP];
-_Static_assert(sizeof draw_queue <= 512 * 1024, "deferred draw storage exceeds 512 KiB");
+typedef struct DrawRun {
+    QueuedDraw q[DRAW_QUEUE_STEP];
+    unsigned n;
+    // for a worker:
+    Slot* sl;
+    u32 at;  // its command buffer's place in g_par.cb
+    VkFormat color[8], depth, stencil;
+    u32 ncolor;
+    _Atomic int busy;  // handed over and not recorded yet
+} DrawRun;
+static DrawRun g_runs[2 * RP_THREADS + 2];
+static DrawRun* g_run = g_runs;  // the one being filled
+_Static_assert(sizeof g_runs[0].q <= 512 * 1024, "deferred draw storage exceeds 512 KiB");
 
-static inline void record_draw(VkPipeline pipe, VkDescriptorSet set, const void* push, u32 push_size,
+static inline void record_draw(Rec* r, VkPipeline pipe, VkDescriptorSet set, const void* push, u32 push_size,
                                const DynState* state, int indexed, VkBuffer ibuf, u64 ioff,
                                VkIndexType itype, u32 count, u32 inst) {
-    if (pipe != g_bound.pipe || !bind_cache()) { vkCmdBindPipeline(D.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe); g_bound.pipe = pipe; }
-    else g_binds_skipped++;
-    if (set != g_bound.set || !bind_cache()) {
-        vkCmdBindDescriptorSets(D.cb, VK_PIPELINE_BIND_POINT_GRAPHICS, D.pl, 0, 1, &set, 0, NULL);
-        g_bound.set = set;
-    } else g_binds_skipped++;
-    vkCmdPushConstants(D.cb, D.pl, VK_SHADER_STAGE_ALL_GRAPHICS, 0, push_size, push);
-    dyn_apply(state);
+    if (pipe != r->bound.pipe || !bind_cache()) { vkCmdBindPipeline(r->cb, VK_PIPELINE_BIND_POINT_GRAPHICS, pipe); r->bound.pipe = pipe; }
+    else r->binds_skipped++;
+    if (set != r->bound.set || !bind_cache()) {
+        vkCmdBindDescriptorSets(r->cb, VK_PIPELINE_BIND_POINT_GRAPHICS, D.pl, 0, 1, &set, 0, NULL);
+        r->bound.set = set;
+    } else r->binds_skipped++;
+    vkCmdPushConstants(r->cb, D.pl, VK_SHADER_STAGE_ALL_GRAPHICS, 0, push_size, push);
+    dyn_apply(r, state);
     if (indexed) {
         // bound from its start and reached by the first index, so meshes in one buffer need no bind each
         u32 isize = itype == VK_INDEX_TYPE_UINT32 ? 4 : 2, first = 0;
         if (bind_cache() && !(ioff % isize) && ioff / isize <= 0xffffffffu - count) { first = (u32)(ioff / isize); ioff = 0; }
-        if (ibuf != g_bound.ib || ioff != g_bound.ioff || itype != g_bound.itype || !bind_cache()) {
-            vkCmdBindIndexBuffer(D.cb, ibuf, ioff, itype);
-            g_bound.ib = ibuf; g_bound.ioff = ioff; g_bound.itype = itype;
-        } else g_binds_skipped++;
-        vkCmdDrawIndexed(D.cb, count, inst, first, 0, 0);
+        if (ibuf != r->bound.ib || ioff != r->bound.ioff || itype != r->bound.itype || !bind_cache()) {
+            vkCmdBindIndexBuffer(r->cb, ibuf, ioff, itype);
+            r->bound.ib = ibuf; r->bound.ioff = ioff; r->bound.itype = itype;
+        } else r->binds_skipped++;
+        vkCmdDrawIndexed(r->cb, count, inst, first, 0, 0);
     } else {
-        vkCmdDraw(D.cb, count, inst, 0, 0);
+        vkCmdDraw(r->cb, count, inst, 0, 0);
     }
 }
 
-static void drain_draws(void) {
-    int prefix = pass_start.pending;
-    begin_pending_pass();
-    for (unsigned i = 0; i < queued_draws; i++) {
-        const QueuedDraw* q = &draw_queue[i];
-        record_draw(q->pipe, q->set, q->push, q->push_size, &q->state,
-                    q->indexed, q->ibuf, q->ioff, q->itype, q->count, q->inst);
+static void record_run(Rec* r, const DrawRun* run) {
+    for (unsigned i = 0; i < run->n; i++) {
+        const QueuedDraw* q = &run->q[i];
+        if (q->clear) vkCmdClearAttachments(r->cb, 1, &q->cl, 1, &q->cr);
+        else record_draw(r, q->pipe, q->set, q->push, q->push_size, &q->state,
+                         q->indexed, q->ibuf, q->ioff, q->itype, q->count, q->inst);
     }
-    if (prefix) D.pass_prefix_draws += queued_draws;
+}
+static void drain_draws(void) {
+    if (pass_start.pending) D.pass_prefix_draws += queued_draws;
+    begin_pending_pass();
+    g_run->n = queued_draws;
+    record_run(&g_rec, g_run);
     queued_draws = 0;
 }
 
+// ------------------------------------------------------------------------------------------
+// Recording long passes on several threads (D1_DRAW_RECORD_THREADS). The drawing thread does everything whose order
+// matters as before: targets, barriers, uploads, descriptor sets, reads of game memory. What is left of a draw is a
+// QueuedDraw, all values. In a pass that gets long, runs of these go to workers, each into a secondary command buffer.
+//   - A pass is opened "held": nothing of it is in D.cb yet. If it ends short, it is recorded into D.cb there and then.
+//   - Else D.cb ends before the pass, and the batch goes on in further command buffers (Slot.piece): one with the pass
+//     (only the secondaries, put in when the batch is submitted: they must be finished by then), one for what follows.
+// The GPU gets the same commands in the same order in the same submission. A batch is submitted only after rp_join, so
+// what draws use lives as long as without the workers.
+static void par_run(int worker, void* job) {
+    DrawRun* run = job;
+    typeof(run->sl->rec[0])* own = &run->sl->rec[worker];
+    if (own->used == own->n) {
+        u32 n = own->n ? own->n * 2 : 8;
+        VkCommandBuffer* cb = realloc(own->cb, n * sizeof *cb);
+        VkCommandBufferAllocateInfo ai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, own->pool, VK_COMMAND_BUFFER_LEVEL_SECONDARY, n - own->n};
+        VkResult r = cb ? vkAllocateCommandBuffers(D.dev, &ai, cb + own->n) : VK_ERROR_OUT_OF_HOST_MEMORY;
+        if (r) d1_gpu_gone("making command buffers for the recording threads", r);
+        own->cb = cb;
+        own->n = n;
+    }
+    Rec rec = {0};
+    rec_reset(&rec, own->cb[own->used++]);
+    VkCommandBufferInheritanceRenderingInfo ri = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_RENDERING_INFO, NULL, 0, 0, run->ncolor, run->color,
+                                                  run->depth, run->stencil, VK_SAMPLE_COUNT_1_BIT};
+    VkCommandBufferInheritanceInfo ii = {.sType = VK_STRUCTURE_TYPE_COMMAND_BUFFER_INHERITANCE_INFO, .pNext = &ri};
+    VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL,
+                                   VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT | VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT, &ii};
+    vkBeginCommandBuffer(rec.cb, &bi);
+    record_run(&rec, run);
+    VkResult r = vkEndCommandBuffer(rec.cb);
+    if (r) d1_gpu_gone("recording draws", r);
+    g_par.cb[run->at] = rec.cb;
+    atomic_fetch_add_explicit(&g_par.dyn_sets, rec.dyn_sets, memory_order_relaxed);
+    atomic_fetch_add_explicit(&g_par.dyn_skips, rec.dyn_skips, memory_order_relaxed);
+    atomic_fetch_add_explicit(&g_par.binds_skipped, rec.binds_skipped, memory_order_relaxed);
+    atomic_store_explicit(&run->busy, 0, memory_order_release);
+}
+// The queued draws of the held pass go to a worker.
+static void par_send(void) {
+    if (!queued_draws) return;
+    if (g_par.ncb == g_par.cap) {
+        rp_join(&g_par.pool);  // workers write into it
+        g_par.cap = g_par.cap ? g_par.cap * 2 : 256;
+        g_par.cb = realloc(g_par.cb, g_par.cap * sizeof *g_par.cb);
+        if (!g_par.cb) d1_gpu_gone("making room for command buffers", VK_ERROR_OUT_OF_HOST_MEMORY);
+    }
+    DrawRun* run = g_run;
+    run->n = queued_draws;
+    run->sl = &D.slot[D.cur];
+    run->at = g_par.ncb++;
+    run->ncolor = pass_start.info.colorAttachmentCount;
+    memcpy(run->color, pass_start.cfmt, sizeof run->color);
+    run->depth = pass_start.dfmt;
+    run->stencil = pass_start.info.pStencilAttachment ? pass_start.dfmt : VK_FORMAT_UNDEFINED;
+    g_par.runs++;
+    g_par.draws += queued_draws;
+    queued_draws = 0;
+    atomic_store_explicit(&run->busy, 1, memory_order_relaxed);
+    rp_put(&g_par.pool, run);
+    // There are more runs than workers: when none is free, one is waiting (or just taken) and this thread records it.
+    for (int i = 0;; i = (i + 1) % (int)(sizeof g_runs / sizeof g_runs[0])) {
+        if (!atomic_load_explicit(&g_runs[i].busy, memory_order_acquire)) { g_run = &g_runs[i]; return; }
+        if (i == sizeof g_runs / sizeof g_runs[0] - 1) rp_help(&g_par.pool);
+    }
+}
+static VkCommandBuffer piece_begin(void) {
+    Slot* sl = &D.slot[D.cur];
+    VkCommandBuffer* cb = &sl->piece[sl->npiece++];
+    if (!*cb) {
+        VkCommandBufferAllocateInfo ai = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_ALLOCATE_INFO, NULL, sl->pool, VK_COMMAND_BUFFER_LEVEL_PRIMARY, 1};
+        VkResult r = vkAllocateCommandBuffers(D.dev, &ai, cb);
+        if (r) d1_gpu_gone("making a command buffer", r);
+    }
+    VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
+    vkBeginCommandBuffer(*cb, &bi);
+    return *cb;
+}
+// Ends the open pass, held or not. D.cb may be another one afterwards.
+static void close_pass(void) {
+    issue_pass_commands();
+    if (pass_start.held && g_par.ncb != g_par.first) {
+        par_send();
+        typeof(g_par.pass[0])* p = &g_par.pass[g_par.npass++];
+        copy_rendering(&p->info, p->color, &p->depth, &p->stencil, &pass_start.info);
+        p->info.flags |= VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT;
+        p->first = g_par.first;
+        p->n = g_par.ncb - g_par.first;
+        g_par.passes++;
+        vkEndCommandBuffer(D.cb);
+        piece_begin();  // the pass: par_finish fills it
+        rec_reset(&g_rec, D.cb = piece_begin());
+    } else {
+        if (pass_start.held) { vkCmdBeginRendering(D.cb, &pass_start.info); drain_draws(); }
+        vkCmdEndRendering(D.cb);
+    }
+    pass_start.held = 0;
+}
+// Before the batch is submitted: all runs recorded, and the passes made of them.
+static void par_finish(void) {
+    if (!g_par.npass) return;
+    u64 t0 = now_ns();
+    rp_join(&g_par.pool);
+    g_par.join_ns += now_ns() - t0;
+    for (int i = 0; i < g_par.npass; i++) {
+        typeof(g_par.pass[0])* p = &g_par.pass[i];
+        VkCommandBuffer cb = D.slot[D.cur].piece[2 * i];
+        vkCmdBeginRendering(cb, &p->info);
+        vkCmdExecuteCommands(cb, p->n, g_par.cb + p->first);
+        vkCmdEndRendering(cb);
+        vkEndCommandBuffer(cb);
+    }
+    g_par.npass = 0;
+    g_par.ncb = 0;
+}
+// One thread feeds them and does more for each draw than they do, so more than two would sleep. The game's own threads need the rest.
+// shortcut: counts logical processors (half of them on most PCs); ask for cores if a PC with few turns out slower
+static int par_workers(long ncpu) { return ncpu <= 4 ? 0 : ncpu <= 8 ? 1 : 2; }
+static void par_init(void) {
+    const char *e = getenv("D1_DRAW_RECORD_THREADS"), *ab = getenv("D1_DRAW_RECORD_AB");
+    int want = e && *e ? atoi(e) : par_workers(sysconf(_SC_NPROCESSORS_ONLN));
+    if (want < 0) want = 0;
+    if (want > RP_THREADS) want = RP_THREADS;
+    if (!vkCmdExecuteCommands) want = 0;
+    for (int i = 0; want && i < NSLOT; i++)
+        for (int w = 0; w <= RP_THREADS; w++) {
+            VkCommandPoolCreateInfo ci = {VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO, NULL, 0, d1vk_queue_family()};
+            if (vkCreateCommandPool(D.dev, &ci, NULL, &D.slot[i].rec[w].pool)) want = 0;
+        }
+    g_par.n = want ? rp_start(&g_par.pool, want, par_run) : 0;
+    g_par.ab = g_par.n && ab && *ab == '1';
+    if (g_par.n) d1_log("[record] long passes are recorded on %d more thread%s%s", g_par.n, g_par.n > 1 ? "s" : "", g_par.ab ? ", on and off every 20 s" : "");
+    else d1_log("[record] the drawing thread records everything itself");
+}
+extern u64 d1_flip_count(void);
+// At a batch's start: whether it uses the workers.
+static void par_batch(void) {
+    static int off;
+    static u64 t0, cpu0, d0, f0, tid;
+    g_par.on = g_par.n && !off && !g_cap_on && !g_gp.mode;
+    if (!g_par.ab || (t0 && now_ns() - t0 < 20000000000ull)) return;
+    struct timespec c;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &c);
+    u64 t = now_ns(), cpu = (u64)c.tv_sec * 1000000000ull + (u64)c.tv_nsec, f = d1_flip_count(), n = D.draws - d0;
+    if (t0 && n && tid == thread_id()) {
+        d1_log("[record] last %.1f s %s: %.1f fps, %.0f draws/s, the drawing thread's CPU time %.0f ns a draw, %.0f%% of a core", (t - t0) / 1e9,
+               off ? "off" : "on", (f - f0) * 1e9 / (t - t0), n * 1e9 / (t - t0), (double)(cpu - cpu0) / n, (cpu - cpu0) * 100.0 / (t - t0));
+        off = !off;
+        g_par.on = !off && !g_cap_on && !g_gp.mode;
+    }
+    t0 = t; cpu0 = cpu; d0 = D.draws; f0 = f; tid = thread_id();
+}
+
+static void queue_check(void) {
+    if (pass_start.held && queued_draws >= PAR_STEP) par_send();
+    else if (queued_draws >= DRAW_QUEUE_STEP) drain_draws();
+}
 static void queue_draw(VkPipeline pipe, VkDescriptorSet set, const void* push, u32 push_size,
                        const DynState* state, int indexed, VkBuffer ibuf, u64 ioff,
                        VkIndexType itype, u32 count, u32 inst) {
-    QueuedDraw* q = &draw_queue[queued_draws++];
+    QueuedDraw* q = &g_run->q[queued_draws++];
+    q->clear = 0;
     q->pipe = pipe;
     q->set = set;
     q->push_size = push_size;
@@ -5288,7 +5504,14 @@ static void queue_draw(VkPipeline pipe, VkDescriptorSet set, const void* push, u
     q->itype = itype;
     q->count = count;
     q->inst = inst;
-    if (queued_draws >= DRAW_QUEUE_STEP) drain_draws();
+    queue_check();
+}
+static void queue_clear(const VkClearAttachment* cl, const VkClearRect* cr) {
+    QueuedDraw* q = &g_run->q[queued_draws++];
+    q->clear = 1;
+    q->cl = *cl;
+    q->cr = *cr;
+    queue_check();
 }
 
 static u64 flat_fill(const ShaderEnt* e, const u32* user) {
@@ -5640,7 +5863,8 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
                 if (!full_clear_rect(cr.rect, D.pass_extent)) D.partial_clears++;
                 if (cr.rect.extent.width && cr.rect.extent.height) {
                     issue_pass_commands();
-                    vkCmdClearAttachments(D.cb, 1, &cl, 1, &cr);
+                    if (pass_start.held) queue_clear(&cl, &cr);
+                    else vkCmdClearAttachments(D.cb, 1, &cl, 1, &cr);
                 }
             }
             dep->gen++;
@@ -6048,10 +6272,10 @@ static void draw_execute_inner(const u32* ctx, const u32* sh, const u32* uc, Sha
         g_gp.k[k].idx += (u64)count * inst;
         gp_mark(k);
     } else if (g_gp.mode) { g_gp.k[g_gp_pass].draws++; g_gp.k[g_gp_pass].idx += (u64)count * inst; }
-    if (__builtin_expect(pass_start.pending || queued_draws, 0))
+    if (pass_start.held || __builtin_expect(pass_start.pending || queued_draws, 0))
         queue_draw(pipe, set, push, GCN_PUSH_SIZE, &n, indexed, ibuf, ioff, itype, count, inst);
     else
-        record_draw(pipe, set, push, GCN_PUSH_SIZE, &n, indexed, ibuf, ioff, itype, count, inst);
+        record_draw(&g_rec, pipe, set, push, GCN_PUSH_SIZE, &n, indexed, ibuf, ioff, itype, count, inst);
     g_last_drawn = D.draws - 1 - g_cap_base;
     if (g_cap_on) {
         // D1_CAPTURE_DRAWS=first-last: snapshot the targets after each of these draws too
@@ -6153,7 +6377,6 @@ static int make_placeholders(void) {
     // fill them, and leave them in GENERAL layout
     VkCommandBufferBeginInfo bi = {VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO, NULL, VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT};
     vkBeginCommandBuffer(D.cb, &bi);
-    g_dyn_ok = 0;
     for (int i = 0; i < 3; i++) {
         VkImageMemoryBarrier b = {VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER, NULL, 0, VK_ACCESS_TRANSFER_WRITE_BIT, VK_IMAGE_LAYOUT_UNDEFINED,
                                   VK_IMAGE_LAYOUT_GENERAL, VK_QUEUE_FAMILY_IGNORED, VK_QUEUE_FAMILY_IGNORED, D.ph_img[i],
@@ -6274,6 +6497,7 @@ int d1_draw_init(void) {
         VkSemaphoreCreateInfo sci = {VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO, &ti};
         if (vkCreateSemaphore(D.dev, &sci, NULL, &D.tl) == VK_SUCCESS) D.async_irq = 1;
     }
+    par_init();
     d1_log("[draw] end-of-frame interrupts: %s", D.async_irq ? "signalled when the GPU finishes, while the next frame is recorded" :
            getenv("D1_SYNC_IRQ") ? "the GPU thread waits for the GPU (D1_SYNC_IRQ)" : "the GPU thread waits for the GPU (no timeline semaphores)");
     {
@@ -6456,9 +6680,12 @@ void d1_draw_stats(void) {
     d1_log("[draw] texture bindings: %lu new descriptor sets, %lu reused from the draw before, %lu found by content, %lu batches ended early (sets used up), %lu (texture staging full); %lu barriers saved between DMA copies; %lu target rows copied for 1D reads; %lu draws with the depth bounds test; %lu depth/stencil clears limited to a scissor rectangle; %lu depth buffers grown to their colour targets",
            D.ds_new, D.ds_reuse, D.ds_cached, D.ds_full, D.tex_short_flushes, D.dma_bar_saved, D.tex_row_copies, D.depth_bounds_draws, D.partial_clears, D.depth_grown);
     d1_log("[draw] fixed-function state: %lu driver calls, %lu draws needed none; table-dump lookups: %lu found by index, %lu needed the full search",
-           (unsigned long)g_dyn_sets, (unsigned long)g_dyn_skips, (unsigned long)P.didx_hits, (unsigned long)P.didx_walks);
+           (unsigned long)(g_rec.dyn_sets + atomic_load(&g_par.dyn_sets)), (unsigned long)(g_rec.dyn_skips + atomic_load(&g_par.dyn_skips)), (unsigned long)P.didx_hits, (unsigned long)P.didx_walks);
     d1_log("[draw] fence labels written at their pass's end: %lu", D.labels_waited);
-    d1_log("[draw] pipeline, descriptor set and index buffer binds left out: %lu", g_binds_skipped);
+    d1_log("[draw] pipeline, descriptor set and index buffer binds left out: %lu", g_rec.binds_skipped + atomic_load(&g_par.binds_skipped));
+    if (g_par.n)
+        d1_log("[record] %lu passes recorded on %d more threads: %lu draws in %lu runs (%lu of them by the drawing thread after all); it waited %.1f ms for them",
+               g_par.passes, g_par.n, g_par.draws, g_par.runs, g_par.pool.helped, g_par.join_ns / 1e6);
     d1_log("[draw] pass reuse: %lu splits avoided (%lu render-area pixels), %lu prefixes queued (%lu draws), %lu pre-batch texture uploads (%lu re-uploads); unused depth: %lu detached, %lu kept in open pass",
            D.pass_merges, D.pass_merge_pixels, D.pass_prefixes, D.pass_prefix_draws, D.tex_pre_uploads, D.tex_pre_reuploads, D.dep_detached, D.dep_preserved);
     d1_log("[draw] stream buffers reused %lu times, %lu not copied (no room); %lu table copies without room",

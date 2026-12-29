@@ -25,7 +25,7 @@
     X(vkFreeMemory) X(vkBindImageMemory) X(vkCreateBuffer) X(vkDestroyBuffer)                     \
     X(vkGetBufferMemoryRequirements) X(vkBindBufferMemory) X(vkGetMemoryHostPointerPropertiesEXT) X(vkGetMemoryFdKHR) \
     X(vkGetBufferDeviceAddress) X(vkDeviceWaitIdle) X(vkResetCommandBuffer) X(vkMapMemory) X(vkUnmapMemory)        \
-    X(vkCmdUpdateBuffer) X(vkCmdFillBuffer) X(vkCmdCopyBuffer) X(vkCmdBeginRendering) X(vkCmdEndRendering) X(vkCreateGraphicsPipelines)    \
+    X(vkCmdUpdateBuffer) X(vkCmdFillBuffer) X(vkCmdCopyBuffer) X(vkCmdBeginRendering) X(vkCmdEndRendering) X(vkCmdExecuteCommands) X(vkCreateGraphicsPipelines)    \
     X(vkCmdCopyImage) X(vkCreatePipelineCache) X(vkGetPipelineCacheData) X(vkCreatePipelineLayout) X(vkCreateDescriptorSetLayout) X(vkCreateDescriptorPool)           \
     X(vkAllocateDescriptorSets) X(vkResetDescriptorPool) X(vkUpdateDescriptorSets)               \
     X(vkCmdBindDescriptorSets) X(vkCmdBindPipeline) X(vkCmdBindIndexBuffer) X(vkCmdDraw)         \

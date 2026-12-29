@@ -14,6 +14,7 @@ FUNCS(X)
 #undef X
 
 void d1_log(const char* fmt, ...) { (void)fmt; }
+void d1_gpu_gone(const char* what, int r) { (void)what; (void)r; abort(); }
 int d1vk_depth_bounds(void) { return 0; }
 int d1vk_bias_clamp(void) { return 0; }
 int d1_render_height(void) { return 1080; }
@@ -158,7 +159,7 @@ static void issue_draw(Target* sample_tg, int region_copy) {
     if (pass_start.pending || queued_draws)
         queue_draw(pipeline, desc_set, &id, sizeof id, &state, 0, VK_NULL_HANDLE, 0, VK_INDEX_TYPE_UINT16, id, 1);
     else
-        record_draw(pipeline, desc_set, &id, sizeof id, &state, 0, VK_NULL_HANDLE, 0, VK_INDEX_TYPE_UINT16, id, 1);
+        record_draw(&g_rec, pipeline, desc_set, &id, sizeof id, &state, 0, VK_NULL_HANDLE, 0, VK_INDEX_TYPE_UINT16, id, 1);
 }
 
 static void test_repeated_splits(int enabled) {
@@ -445,7 +446,7 @@ int main(void) {
     g_gp.key[0] = gp_keys;
     g_gp.nkey = 1;
 
-    g_dyn_ok = 1;
+    g_rec.dyn_ok = 1;
     g_gp.mode = 0;
 
     // label_defer() reads the environment once, so that case runs in its own process
