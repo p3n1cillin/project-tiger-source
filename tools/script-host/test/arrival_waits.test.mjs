@@ -108,7 +108,6 @@ const LEFT = [
     mission_microwave: "1 base_trigger",
     mission_mutt: "5 mutt_tomb_enter_elevator_trigger_objective",
     mission_omen: "4 bundle_14d44d70.retreat_started(), 5 pt_enter_gate",
-    mission_pitbull: "3 pitbull_atrium_drop_down_objective",
     mission_pug: "3 obj_escape_gondola, 4 obj_ascend_mountain",
     mission_pursuit: "3 ledge_trigger_volume_objective",
     mission_rook: "1 objective_goto_block",
