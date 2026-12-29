@@ -8285,7 +8285,7 @@ fn apply_kill_xp(s: &mut Store, elements: &mut Vec<(u64, Vec<u8>)>, total: u32, 
 /// (the subclass included when it has a grid), then the profile and the items pushed.
 fn run_kill(m: &Mutex<Store>, kills: &[crate::investment::husk::Kills]) -> anyhow::Result<String> {
     let count = kills.iter().fold(0u32, |n, k| n.saturating_add(k.count));
-    let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Kills(count), 0).unwrap_or_default();
+    let counted = crate::investment::starter_quest::on_counted(crate::investment::counts::Event::Kills(kills), 0).unwrap_or_default();
     Ok(pay_xp(m, kill_xp()?.saturating_mul(count), kills, &format!("kill XP ({count} kill(s))"))? + &counted)
 }
 

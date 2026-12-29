@@ -1,11 +1,11 @@
 # What an objective counts, read by hand from its own text: no field of the definitions says it (#1228, #1403).
 # objective: DestinyObjectiveDefinition hash. event:
-#   kill     each enemy the player defeats          patrol   each finished patrol mission
+#   kill     each enemy the player defeats (kill:RACE  hive, fallen, vex, cabal or taken only)   patrol   each finished patrol mission
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
-# A bounty that asks for more than the server sees (weapon, ability, enemy, medal, fireteam) is not listed: it would count wrongly.
+# A bounty that asks for more than the server sees (weapon, ability, rank of the enemy, medal, fireteam) is not listed: it would count wrongly.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
 3729355702	win	*	Win a Crucible match in any playlist
@@ -56,3 +56,20 @@ objective	event	where	text
 276579494	encounter:the-abyss	#620|#624	Traverse the Abyss (Ally of the Dark: the 390 Light Crota's End)
 1396571100	encounter:crota	#620|#624	Crota (Ally of the Dark)
 987402450	finish	The Will of Crota	Omnigul (Ally of the Dark)
+3187300247	kill:hive	*	Hive Hunting: defeat 50 Hive
+2421097574	kill:hive	*	Hive Hunting: defeat 50 Hive
+3328171211	kill:fallen	*	Eliksni Hunting: defeat 50 Fallen
+34968766	kill:fallen	*	Eliksni Hunting: defeat 50 Fallen
+3001175850	kill:fallen	*	Stay Down: defeat Fallen
+3447594112	kill:vex	*	Aim For the Juicebox: defeat 50 Vex
+4042664347	kill:vex	*	Aim For the Juicebox: defeat 50 Vex
+2560527712	kill:cabal	*	Armor Breaker: defeat 50 Cabal
+4266275667	kill:cabal	*	Armor Breaker: defeat 50 Cabal
+2302753572	kill:taken	*	Oryx's Horde: defeat 50 Taken
+132352603	kill:taken	*	Hunting the Taken: kill Taken
+904248177	kill:fallen	3393213630	Thin the Pack: Fallen in the Cosmodrome
+2343060179	kill:fallen	518553403	Thin the Pack: Fallen on Venus
+3240413255	kill:fallen	4233735899	Thin the Pack: Fallen on the Moon
+3024770953	kill:fallen	2468353467	Take Back the Plaguelands: kill Fallen there
+3449126158	kill:fallen	2468353467	Flight of the Splicers: kill Fallen there
+2432125321	kill:fallen	2468353467	Harvest of the Lesser: wipe out Fallen there

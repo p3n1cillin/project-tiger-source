@@ -7,12 +7,17 @@
 
 use std::sync::OnceLock;
 
+use super::husk::Kills;
 use crate::tables::{tables, ActivityRow};
+
+/// The incident of 56578 each race's kill report lists (`Kills::of`): in 30,164 kill reports of hosted sessions never two of
+/// them in one, and each only in the missions its race is in.
+const RACES: [(&str, u32); 5] = [("hive", 2414), ("fallen", 3856), ("vex", 1183), ("cabal", 2709), ("taken", 3227)];
 
 /// Something the activity host reported of the current player, with the activity it happened in.
 #[derive(Debug, Clone, Copy)]
 pub enum Event<'a> {
-    Kills(u32),
+    Kills(&'a [Kills]),
     Patrol,
     Finished,
     /// A raid encounter won, by its id in `activities/definitions/raids.json`.
@@ -52,7 +57,10 @@ impl Rule {
             return 0;
         }
         match (event, self.event) {
-            (Event::Kills(n), "kill") => n,
+            (Event::Kills(k), rule) if rule == "kill" || rule.starts_with("kill:") => {
+                let race = rule.strip_prefix("kill:").map(|r| RACES.iter().find(|x| x.0 == r).map(|x| x.1));
+                k.iter().filter(|k| race.is_none_or(|r| r.is_some_and(|r| k.of.contains(&r)))).fold(0, |n, k| n.saturating_add(k.count))
+            }
             (Event::Patrol, "patrol") | (Event::Finished, "finish") => 1,
             (Event::Encounter(id), rule) => (rule.strip_prefix("encounter:") == Some(id)).into(),
             (Event::Match(word), rule) => {
@@ -99,7 +107,8 @@ mod tests {
         for r in rules() {
             assert!(tables().bounties.values().any(|b| b.objectives.iter().any(|o| o.0 == r.objective)), "{}", r.objective);
             assert_eq!(rules().iter().filter(|o| o.objective == r.objective).count(), 1, "{} is listed twice", r.objective);
-            assert!(["kill", "patrol", "finish", "win", "match", "trials"].contains(&r.event) || r.event.starts_with("encounter:"), "{}", r.event);
+            assert!(["kill", "patrol", "finish", "win", "match", "trials"].contains(&r.event) || r.event.starts_with("encounter:")
+                || r.event.strip_prefix("kill:").is_some_and(|k| RACES.iter().any(|x| x.0 == k)), "{}", r.event);
             for p in r.places.iter().filter(|p| **p != "*") {
                 assert!(tables().activities.values().any(|a| a.name == *p || a.type_name == *p || p.parse() == Ok(a.destination) || *p == format!("#{}", a.index)), "{p}");
             }
@@ -120,10 +129,22 @@ mod tests {
 
     #[test]
     fn kills_and_patrols_count_where_they_were_made() {
-        let (mars, moon) = (items(Event::Kills(3), "Blood in the Garden"), items(Event::Kills(3), "Patrol the Moon"));
+        let three = [Kills { count: 3, of: vec![] }];
+        let (mars, moon) = (items(Event::Kills(&three), "Blood in the Garden"), items(Event::Kills(&three), "Patrol the Moon"));
         assert!(!mars.is_empty() && !moon.is_empty() && !mars.iter().any(|c| moon.contains(c)), "{mars:?} {moon:?}");
-        assert_eq!(counts(mars[0], Event::Kills(3), &[at("Blood in the Garden")]), [(0, 3)]);
+        assert_eq!(counts(mars[0], Event::Kills(&three), &[at("Blood in the Garden")]), [(0, 3)]);
         assert!(!items(Event::Patrol, "Patrol the Moon").is_empty());
-        assert!(counts(mars[0], Event::Kills(3), &[]).is_empty(), "nowhere known: not counted");
+        assert!(counts(mars[0], Event::Kills(&three), &[]).is_empty(), "nowhere known: not counted");
+    }
+
+    #[test]
+    fn a_race_counts_on_what_asks_for_it_and_only_where_it_asks() {
+        let of = |race| [Kills { count: 2, of: vec![734, race] }, Kills { count: 1, of: vec![734] }];
+        let (hive, fallen) = (of(2414), of(3856));
+        let adds = |k: &[Kills], place: &str, objective: u32| rules().iter().find(|r| r.objective == objective).unwrap().adds(Event::Kills(k), &[at(place)]);
+        // Hive Hunting, Eliksni Hunting, Thin the Pack (the Moon).
+        assert_eq!([adds(&hive, "Patrol the Moon", 3_187_300_247), adds(&fallen, "Patrol the Moon", 3_187_300_247)], [2, 0]);
+        assert_eq!([adds(&fallen, "Blood in the Garden", 3_328_171_211), adds(&hive, "Blood in the Garden", 3_328_171_211)], [2, 0]);
+        assert_eq!([adds(&fallen, "Patrol the Moon", 3_240_413_255), adds(&fallen, "Blood in the Garden", 3_240_413_255)], [2, 0]);
     }
 }
