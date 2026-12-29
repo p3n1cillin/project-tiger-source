@@ -49,7 +49,8 @@ async function start(world, phaseIndex = 0, assist) {
 function limitsOf(text) {
   const next = new Set(parse(text).blocks.flatMap((b) => (b.items ?? []).flatMap((it, i) =>
     (it.how === "time" && b.items.slice(i + 1).some((w) => w.kind === "wait" && it.squads.every((s) => w.squads.includes(s))) ? it.lines.map((l) => l.trim()) : []))));
-  return (text.match(/sleep_until_timeout\(.*$/gm) ?? []).filter((l) => !next.has(l) && !l.includes("the spacing of one recording"));
+  return (text.match(/sleep_until_timeout\(.*$/gm) ?? []).filter((l) => !next.has(l) && !l.includes("the spacing of one recording")
+    && !/none_left\(|sq_dropship_cabal01__pilot/.test(l)); // the last fight's returning groups and its ship hold nothing back
 }
 
 for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
