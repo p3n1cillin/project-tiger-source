@@ -16,6 +16,7 @@
 //! - rewards: "Experience" into the character's level (the profile, `progression::add_xp`) and, at
 //!   `grid.xp_share`, into each equipped item that has a talent grid (element `+0x38`); the
 //!   "… Reputation" pseudo-items into the store's reputation; real items into their buckets;
+//! - the gear the client only names ("Legendary Weapon") from `bounty-gear.tsv`;
 //! - a quest step gives the questline's next step.
 
 use d1_bap::investment_ops::ItemSelector;
@@ -141,6 +142,38 @@ pub(super) fn pay(s: &mut Snapshot, rewards: &[(u16, u32)], curves: Option<&crat
     room
 }
 
+/// The gear of a bounty whose reward the client only names ("Legendary Weapon", "Unknown Rewards"), from
+/// `bounty-gear.tsv`. Without room for it nothing is turned in, so the bounty can be tried again.
+fn pay_gear(s: &mut Snapshot, content: u16, instance: u64, template: &[u8], notes: &mut Vec<String>) -> Result<(), Refusal> {
+    let Some(options) = crate::tables::tables().bounty_gear.get(&content) else { return Ok(()) };
+    let mut rng = crate::rewards::Rng::new(s.character ^ instance.rotate_left(32));
+    for of_pick in options.chunk_by(|a, b| a.pick == b.pick) {
+        if !rng.chance(of_pick[0].chance * 10) {
+            continue;
+        }
+        let mut at = rng.range(1, of_pick.iter().map(|o| o.weight).sum());
+        let Some(o) = of_pick.iter().find(|o| { let hit = at <= o.weight; at = at.saturating_sub(o.weight); hit }) else { continue };
+        let mut items = if o.items.is_empty() { exotics() } else { o.items.clone() };
+        items.retain(|i| super::talents::item_def(*i).is_some_and(|d| d.class_type == 3 || d.class_type == s.class_type));
+        let Some(&item) = rng.pick(&items) else { continue };
+        if super::talents::item_def(item).is_some_and(|d| d.instanced) {
+            let soid = s.give_instance(item, template.to_vec()).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+            notes.push(format!("gear {item} as {soid:#x}"));
+        } else {
+            let cap = crate::content::item_hash(item).map_or(u32::MAX, crate::rewards::currencies::cap);
+            let n = s.give(item, rng.range(o.min, o.max), cap).map_err(|e| Refusal::new(Status::NoRoom, e))?;
+            notes.push(format!("{n} of {item}"));
+        }
+    }
+    Ok(())
+}
+
+/// The items of the Exotic engrams.
+fn exotics() -> Vec<u16> {
+    crate::rewards::tables::tables().engram_pools.iter().filter(|p| p.tier == d1_loadout::model::Tier::Exotic && !p.legacy)
+        .flat_map(|p| &p.items).filter_map(|h| crate::content::item_index(*h)).collect()
+}
+
 pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::progression::Curves>, template: &[u8]) -> Result<String, Refusal> {
     let t = crate::tables::tables();
     let content = s.content_of(item.instance).ok_or_else(|| Refusal::new(Status::NotFound, format!("instance {:#x} is not held", item.instance)))?;
@@ -149,6 +182,7 @@ pub fn turn_in(s: &mut Snapshot, item: ItemSelector, curves: Option<&crate::prog
     record_completion(s, content, b, &mut notes)?;
     s.remove_instance(item.instance).map_err(|e| Refusal::new(Status::NotFound, e))?;
     pay(s, &b.rewards, curves, template, &mut notes);
+    pay_gear(s, content, item.instance, template, &mut notes)?;
     if let Some(next) = b.next {
         match s.give_instance(next, template.to_vec()) {
             Ok(soid) => notes.push(format!("next step {next} as {soid:#x}")),
@@ -171,6 +205,37 @@ mod tests {
         k.sort_by_key(|(c, _)| **c);
         let (c, b) = k[0];
         (*c, b.rewards.iter().find(|r| reward_progression(t, r.0) == Some(EXPERIENCE)).unwrap().1)
+    }
+
+    #[test]
+    fn a_weekly_bounty_pays_its_gear_and_waits_for_room() {
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        for (content, options) in &crate::tables::tables().bounty_gear {
+            for item in options.iter().flat_map(|o| &o.items).copied().chain(exotics()) {
+                assert!(crate::content::bucket_of(item).is_some(), "{content}: {item} has no bucket");
+            }
+        }
+        // Point and Shoot: an auto rifle, every time.
+        let content = 7812;
+        let rifles = &crate::tables::tables().bounty_gear[&content][0].items;
+        let turn = |s: &mut Snapshot| turn_in(s, ItemSelector { instanced: true, instance: 0x501, index: content as i16 }, None, &[0; el::BYTES]);
+        let mut s = snapshot();
+        with_instance(&mut s, content, 0x501, vec![0; el::BYTES]);
+        let mut full = s.clone();
+        let what = turn(&mut s).unwrap();
+        assert!(rifles.iter().any(|r| what.contains(&format!("gear {r} as "))), "{what}");
+        full.minted.clear();
+        assert_eq!(turn(&mut full).unwrap_err().status, Status::NoRoom);
+        // A Hunt for Glory: weapons, Exotics and coins all come up.
+        let mut kinds = std::collections::BTreeSet::new();
+        for instance in 1..200u64 {
+            let (mut s, mut notes) = (snapshot(), Vec::new());
+            s.minted = vec![0x900, 0x901, 0x902];
+            pay_gear(&mut s, 7720, instance, &[0; el::BYTES], &mut notes).unwrap();
+            let first = notes[0].split(' ').nth(1).unwrap().to_string();
+            kinds.insert(if first == "of" { 2 } else if exotics().contains(&first.parse().unwrap()) { 1 } else { 0 });
+        }
+        assert_eq!(kinds.len(), 3, "{kinds:?}");
     }
 
     #[test]
