@@ -85,8 +85,8 @@ the phase rows' own triggers fire in this order (`phase00.pt_atrium_initialize01
 | 5 | `phase04` | `penthouse` (136) | `enc_penthouse_portal1` | the penthouse entrance, the third door, the dialogue volume |
 | 6 | `phase05` | `penthouse` (136) | `enc_penthouse_portal1` | the penthouse kill objective (foyer, third gate and mini-boss) |
 | 7 | `phase06` | `courtyard` (40) | `enc_courtyard_portal1` | the courtyard entrance, the kill objective (first Cabal, fourth gate's first squads), the fourth door |
-| 8 | `phase07` | `courtyard` (40) | `enc_courtyard_portal1` | the courtyard kill objective (psions, drop-ship Cabal, reinforcements) |
-| 9 | `phase08` | `courtyard` (40) | `enc_courtyard_portal1` | the bosses and three flayers, the psion AI placed, `set_activity_complete()`; `end_game(30)` |
+| 8 | `phase07` | `courtyard` (40) | `enc_courtyard_portal1` | the courtyard kill objective: the three Flayers at once, two psion groups, and with each death more guards and a drop ship that comes twice (order and times recorded in the original) |
+| 9 | `phase08` | `courtyard` (40) | `enc_courtyard_portal1` | `set_activity_complete()` after 3.7 s; `end_game(30)` |
 
 Regions: each phase's `@phase` region is the region name of the slice set the capture shows the party in when
 the phase's own triggers fire (stages 48 from 25 s, 136 from 500 s, 40 from 714 s). The start is `downtown`
@@ -120,12 +120,11 @@ nearly all of it assist waits (20 s each) where a player would be the real wait.
 - The objectives' objects and squads (encounter-binding rows, type 61, `_object` and `_squad`), the nav points that are not an objective's own (those are shown: an objective whose bundle has a `_nav_point` row uses the `*_nav.esu` class of its kind, which shows the waypoint while the objective is active and clears it when it is done), the Cabal drop path (`cps`), the squad groups
   (`sqg_*`: the rows list no children), the AI objectives (`obj_*` rows), the firing areas, the kill volumes and
   the scenery doors (`o_dummy_*`).
-- The psion AI (`pf_destroy_psionai`) is only placed: its destruction is not waited on (the lab assist answers
-  no destructible by default, and nothing in the rows says the strike waits for it). The phase-in devices
-  stand with the boss squads.
+- The psion AI (`pf_destroy_psionai`): its destruction is not waited on (the lab assist answers
+  no destructible by default, and nothing in the rows says the strike waits for it). It is not placed any more: the original's
+  recording never shows it. The phase-in devices open as the Flayers come.
 - The audio bundle's dialogue triggers (`mss01_*`), the anti-camp squad and monitor, the music sequences.
-- The courtyard's fourth gate has more squads than the objectives need (flayer minions come with each flayer
-  in turn); which belong with the bosses and which with the courtyard objective is ours.
+- The courtyard's fourth gate has more squads than the recording ever placed; those stay out.
 
 ## Run it
 

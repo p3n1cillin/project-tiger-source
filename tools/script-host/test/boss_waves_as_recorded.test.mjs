@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Two bosses whose reinforcements come while they fight, on the recorded clock: the Nexus Mind and Phogoth. A replay with the lab
+// Bosses whose reinforcements come while they fight, as recorded: the Nexus Mind, Phogoth, the Psion Flayers. A replay with the lab
 // assist, which kills everything but the boss; it needs the content export (D1_BUNDLES_DIR).
 import assert from "node:assert/strict";
 import { dirname, join, resolve } from "node:path";
@@ -16,6 +16,7 @@ const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/s
 
 // -> [[second, squad]] of every placement and drop, and the phase's end if the boss is killed at `dies`
 async function fight(world, phaseIndex, boss, dies, seconds) {
+  const ends = typeof boss === "string" ? { [boss]: dies } : boss;
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world));
   const rows = new Map(bundles.bundles.flatMap((b) => b.rows.map((r) => [`${b.bundle >>> 0}:${r.typeId}:${r.typeIndex}`, r.name.split(".").pop()])));
@@ -41,7 +42,7 @@ async function fight(world, phaseIndex, boss, dies, seconds) {
     take(session.handle({ type: "tick", now: tick }));
     for (const [name, s] of alive) {
       if (!s.up && session.runtime.now >= s.at + 1) { s.up = true; tell(s.item, 1); }
-      if (s.up && !s.down && session.runtime.now >= (name === boss ? dies : s.at + 10)) { s.down = true; tell(s.item, 0); }
+      if (s.up && !s.down && session.runtime.now >= (ends[name] ?? s.at + 10)) { s.down = true; tell(s.item, 0); }
     }
   }
   return { came, phases, at: (name) => came.find(([, n]) => n === name)?.[0] };
@@ -71,3 +72,15 @@ test("Phogoth's reinforcements come in the recorded order", { skip: !bundlesPath
     assert.ok(Math.abs(at - t) <= 12, `${name}: ${at} s, recorded ${t}`);
   }
 });
+
+for (const world of ["mars_portal_1", "mars_portal_1_com01"]) {
+  test(`${world}: the three Flayers fight at once, and each death brings the next guards`, { skip: !bundlesPathFor(world) && "no content export" }, async () => {
+    const run = await fight(world, 7, { sq_gate04_flayer3: 60, sq_gate04_flayer1: 200, sq_gate04_flayer2: 400 }, 0, 460);
+    const flayers = [1, 2, 3].map((n) => run.at(`sq_gate04_flayer${n}`));
+    assert.ok(Math.max(...flayers) - Math.min(...flayers) <= 1 && flayers[0] < 20, `together (${flayers})`);
+    const [first, second, third] = ["sq_reinf_cabal01", "sq_reinf_cabal02", "sq_reinf_cabal03"].map(run.at);
+    assert.ok(first < 60 && second > 70 && second < 180 && third > 210 && third < 310, `a ship for each stage (${[first, second, third]})`);
+    assert.ok(run.at("sq_gate04_flayer3_minions") > 200, "the last guards after the second death");
+    assert.deepEqual(run.phases.filter(([, n]) => n === "phase08").map(([t]) => t >= 400), [true], "the third death ends it");
+  });
+}

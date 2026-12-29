@@ -19,7 +19,7 @@ mars_portal_1_interact pf_io_door4
 mars_portal_1_target pf_destroy_psionai
 bool preboss_done = false
 bool courtyard_done = false
-bool boss_done = false
+int stage = 0
 squad sq_courtyard_cabal01a
 squad sq_courtyard_cabal01b
 squad sq_courtyard_cabal02
@@ -29,6 +29,9 @@ squad sq_gate04_psion03
 squad sq_gate04_psion04
 squad sq_gate04_ammo_psions
 squad sq_dropship_cabal01
+squad_member sq_dropship_cabal01__pilot
+control_point_set dropship_cabal01_enter
+control_point_set dropship_cabal01_exit
 squad sq_reinf_cabal01
 squad sq_reinf_cabal02
 squad sq_reinf_cabal03
@@ -68,10 +71,7 @@ mars_portal_1_squadwait cw_12
 mars_portal_1_squadwait cw_13
 mars_portal_1_squadwait cw_14
 mars_portal_1_squadwait cw_15
-mars_portal_1_squadwait cw_16
 mars_portal_1_squadwait cw_17
-mars_portal_1_squadwait cw_18
-mars_portal_1_squadwait cw_19
 mars_portal_1_squadwait cw_20
 mars_portal_1_squadwait cw_21
 mars_portal_1_squadwait cw_22
@@ -116,14 +116,8 @@ def carry_mark(sq):
         cw_14.mark()
     if sq == sq_reinf_cabal04:
         cw_15.mark()
-    if sq == sq_gate04_boss01:
-        cw_16.mark()
     if sq == sq_gate04_boss02:
         cw_17.mark()
-    if sq == sq_gate04_boss03:
-        cw_18.mark()
-    if sq == sq_gate04_boss04:
-        cw_19.mark()
     if sq == sq_gate04_flayer1:
         cw_20.mark()
     if sq == sq_gate04_flayer1_minions:
@@ -175,16 +169,10 @@ def squad_gone(sq):
         return cw_14.gone(sq_reinf_cabal03, "sq_reinf_cabal03", false, "")
     if sq == sq_reinf_cabal04:
         return cw_15.gone(sq_reinf_cabal04, "sq_reinf_cabal04", false, "")
-    if sq == sq_gate04_boss01:
-        return cw_16.gone(sq_gate04_boss01, "sq_gate04_boss01", false, "")
     if sq == sq_gate04_boss02:
         return cw_17.gone(sq_gate04_boss02, "sq_gate04_boss02", false, "")
-    if sq == sq_gate04_boss03:
-        return cw_18.gone(sq_gate04_boss03, "sq_gate04_boss03", false, "")
-    if sq == sq_gate04_boss04:
-        return cw_19.gone(sq_gate04_boss04, "sq_gate04_boss04", false, "")
     if sq == sq_gate04_flayer1:
-        return cw_20.gone(sq_gate04_flayer1, "sq_gate04_flayer1", false, "")
+        return cw_20.gone(sq_gate04_flayer1, "sq_gate04_flayer1", true, "in the last fight of this world, before its end")
     if sq == sq_gate04_flayer1_minions:
         return cw_21.gone(sq_gate04_flayer1_minions, "sq_gate04_flayer1_minions", false, "")
     if sq == sq_gate04_flayer1_minions_1:
@@ -192,7 +180,7 @@ def squad_gone(sq):
     if sq == sq_gate04_flayer1_minions_2:
         return cw_23.gone(sq_gate04_flayer1_minions_2, "sq_gate04_flayer1_minions_2", false, "")
     if sq == sq_gate04_flayer2:
-        return cw_24.gone(sq_gate04_flayer2, "sq_gate04_flayer2", false, "")
+        return cw_24.gone(sq_gate04_flayer2, "sq_gate04_flayer2", true, "in the last fight of this world, before its end")
     if sq == sq_gate04_flayer2_minions:
         return cw_25.gone(sq_gate04_flayer2_minions, "sq_gate04_flayer2_minions", false, "")
     if sq == sq_gate04_flayer2_minions_1:
@@ -258,14 +246,8 @@ def squad_still(sq):
         return cw_14.still_for()
     if sq == sq_reinf_cabal04:
         return cw_15.still_for()
-    if sq == sq_gate04_boss01:
-        return cw_16.still_for()
     if sq == sq_gate04_boss02:
         return cw_17.still_for()
-    if sq == sq_gate04_boss03:
-        return cw_18.still_for()
-    if sq == sq_gate04_boss04:
-        return cw_19.still_for()
     if sq == sq_gate04_flayer1:
         return cw_20.still_for()
     if sq == sq_gate04_flayer1_minions:
@@ -341,15 +323,12 @@ script carry_clock():
         held = cw_13.observe(sq_reinf_cabal02, "sq_reinf_cabal02", false, "") or held
         held = cw_14.observe(sq_reinf_cabal03, "sq_reinf_cabal03", false, "") or held
         held = cw_15.observe(sq_reinf_cabal04, "sq_reinf_cabal04", false, "") or held
-        held = cw_16.observe(sq_gate04_boss01, "sq_gate04_boss01", false, "") or held
         held = cw_17.observe(sq_gate04_boss02, "sq_gate04_boss02", false, "") or held
-        held = cw_18.observe(sq_gate04_boss03, "sq_gate04_boss03", false, "") or held
-        held = cw_19.observe(sq_gate04_boss04, "sq_gate04_boss04", false, "") or held
-        held = cw_20.observe(sq_gate04_flayer1, "sq_gate04_flayer1", false, "") or held
+        held = cw_20.observe(sq_gate04_flayer1, "sq_gate04_flayer1", true, "in the last fight of this world, before its end") or held
         held = cw_21.observe(sq_gate04_flayer1_minions, "sq_gate04_flayer1_minions", false, "") or held
         held = cw_22.observe(sq_gate04_flayer1_minions_1, "sq_gate04_flayer1_minions_1", false, "") or held
         held = cw_23.observe(sq_gate04_flayer1_minions_2, "sq_gate04_flayer1_minions_2", false, "") or held
-        held = cw_24.observe(sq_gate04_flayer2, "sq_gate04_flayer2", false, "") or held
+        held = cw_24.observe(sq_gate04_flayer2, "sq_gate04_flayer2", true, "in the last fight of this world, before its end") or held
         held = cw_25.observe(sq_gate04_flayer2_minions, "sq_gate04_flayer2_minions", false, "") or held
         held = cw_26.observe(sq_gate04_flayer2_minions_1, "sq_gate04_flayer2_minions_1", false, "") or held
         held = cw_27.observe(sq_gate04_flayer2_minions_2, "sq_gate04_flayer2_minions_2", false, "") or held
@@ -358,8 +337,8 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mars_portal_1: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending():
-            if idle_after([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss01, sq_gate04_boss02, sq_gate04_boss03, sq_gate04_boss04, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending():
+            if idle_after([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss02, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2], []) > 0:
                 cw_0.give_up("sq_gate04_flayer3_minions", sq_gate04_flayer3_minions, false)
                 cw_1.give_up("sq_gate04_flayer3_minions_1", sq_gate04_flayer3_minions_1, false)
                 cw_2.give_up("sq_gate04_flayer3_minions_2", sq_gate04_flayer3_minions_2, false)
@@ -375,15 +354,13 @@ script carry_clock():
                 cw_13.give_up("sq_reinf_cabal02", sq_reinf_cabal02, false)
                 cw_14.give_up("sq_reinf_cabal03", sq_reinf_cabal03, false)
                 cw_15.give_up("sq_reinf_cabal04", sq_reinf_cabal04, false)
-                cw_20.give_up("sq_gate04_flayer1", sq_gate04_flayer1, true)
                 cw_21.give_up("sq_gate04_flayer1_minions", sq_gate04_flayer1_minions, false)
                 cw_22.give_up("sq_gate04_flayer1_minions_1", sq_gate04_flayer1_minions_1, false)
                 cw_23.give_up("sq_gate04_flayer1_minions_2", sq_gate04_flayer1_minions_2, false)
-                cw_24.give_up("sq_gate04_flayer2", sq_gate04_flayer2, true)
                 cw_25.give_up("sq_gate04_flayer2_minions", sq_gate04_flayer2_minions, false)
                 cw_26.give_up("sq_gate04_flayer2_minions_1", sq_gate04_flayer2_minions_1, false)
                 cw_27.give_up("sq_gate04_flayer2_minions_2", sq_gate04_flayer2_minions_2, false)
-            elif (cw_0.met(sq_gate04_flayer3_minions) or cw_1.met(sq_gate04_flayer3_minions_1) or cw_2.met(sq_gate04_flayer3_minions_2) or cw_4.met(sq_courtyard_cabal01a) or cw_5.met(sq_courtyard_cabal01b) or cw_6.met(sq_courtyard_cabal02) or cw_7.met(sq_gate04_cabal01) or cw_8.met(sq_gate04_cabal02) or cw_9.met(sq_gate04_psion03) or cw_10.met(sq_gate04_psion04) or cw_11.met(sq_gate04_ammo_psions) or cw_12.met(sq_reinf_cabal01) or cw_13.met(sq_reinf_cabal02) or cw_14.met(sq_reinf_cabal03) or cw_15.met(sq_reinf_cabal04) or cw_20.met(sq_gate04_flayer1) or cw_21.met(sq_gate04_flayer1_minions) or cw_22.met(sq_gate04_flayer1_minions_1) or cw_23.met(sq_gate04_flayer1_minions_2) or cw_24.met(sq_gate04_flayer2) or cw_25.met(sq_gate04_flayer2_minions) or cw_26.met(sq_gate04_flayer2_minions_1) or cw_27.met(sq_gate04_flayer2_minions_2)) and fight_quiet([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss01, sq_gate04_boss02, sq_gate04_boss03, sq_gate04_boss04, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2]):
+            elif (cw_0.met(sq_gate04_flayer3_minions) or cw_1.met(sq_gate04_flayer3_minions_1) or cw_2.met(sq_gate04_flayer3_minions_2) or cw_4.met(sq_courtyard_cabal01a) or cw_5.met(sq_courtyard_cabal01b) or cw_6.met(sq_courtyard_cabal02) or cw_7.met(sq_gate04_cabal01) or cw_8.met(sq_gate04_cabal02) or cw_9.met(sq_gate04_psion03) or cw_10.met(sq_gate04_psion04) or cw_11.met(sq_gate04_ammo_psions) or cw_12.met(sq_reinf_cabal01) or cw_13.met(sq_reinf_cabal02) or cw_14.met(sq_reinf_cabal03) or cw_15.met(sq_reinf_cabal04) or cw_21.met(sq_gate04_flayer1_minions) or cw_22.met(sq_gate04_flayer1_minions_1) or cw_23.met(sq_gate04_flayer1_minions_2) or cw_25.met(sq_gate04_flayer2_minions) or cw_26.met(sq_gate04_flayer2_minions_1) or cw_27.met(sq_gate04_flayer2_minions_2)) and fight_quiet([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss02, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2]):
                 cw_0.leave_out("sq_gate04_flayer3_minions", sq_gate04_flayer3_minions)
                 cw_1.leave_out("sq_gate04_flayer3_minions_1", sq_gate04_flayer3_minions_1)
                 cw_2.leave_out("sq_gate04_flayer3_minions_2", sq_gate04_flayer3_minions_2)
@@ -399,11 +376,9 @@ script carry_clock():
                 cw_13.leave_out("sq_reinf_cabal02", sq_reinf_cabal02)
                 cw_14.leave_out("sq_reinf_cabal03", sq_reinf_cabal03)
                 cw_15.leave_out("sq_reinf_cabal04", sq_reinf_cabal04)
-                cw_20.leave_out("sq_gate04_flayer1", sq_gate04_flayer1)
                 cw_21.leave_out("sq_gate04_flayer1_minions", sq_gate04_flayer1_minions)
                 cw_22.leave_out("sq_gate04_flayer1_minions_1", sq_gate04_flayer1_minions_1)
                 cw_23.leave_out("sq_gate04_flayer1_minions_2", sq_gate04_flayer1_minions_2)
-                cw_24.leave_out("sq_gate04_flayer2", sq_gate04_flayer2)
                 cw_25.leave_out("sq_gate04_flayer2_minions", sq_gate04_flayer2_minions)
                 cw_26.leave_out("sq_gate04_flayer2_minions_1", sq_gate04_flayer2_minions_1)
                 cw_27.leave_out("sq_gate04_flayer2_minions_2", sq_gate04_flayer2_minions_2)
@@ -456,42 +431,126 @@ def end_scan_door4():
 def open_door4():
     pf_io_door4._object.delete_object()
 
+# The Psion Flayers, as recorded in the original (Project Golden Age's notes): the three appear together and fight at once. Each death
+# but the last brings the next stage: more guards, and a drop ship that comes twice with its own squad. A group comes back once, 35 s
+# after it has fallen. Which Flayer dies first is the party's choice.
 def begin_courtyard():
     sc_courtyard.wake()
 
 script sc_courtyard():
-    fight([sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions])
-    place_group([sq_dropship_cabal01])  # ours: a transport squad is placed, not waited on (it may never die or be reported; same rule as carry.mjs transportTest)
-    fight([sq_reinf_cabal01, sq_reinf_cabal02])
-    fight([sq_reinf_cabal03, sq_reinf_cabal04])
+    for device in [o_psion_phase_in_device1, o_psion_phase_in_device2, o_psion_phase_in_device3]:
+        device.create()
+        device.set_device_position(0.9)
+        sleep(1)
+    sleep(9)
+    for device in [o_psion_phase_in_device1, o_psion_phase_in_device2, o_psion_phase_in_device3]:
+        device.set_device_position(1)
+    stage = 1
+    sc_ships.wake()
+    sleep(0.5)
+    place_group([sq_gate04_flayer1, sq_gate04_flayer2, sq_gate04_flayer3])
+    place_group([sq_gate04_psion03, sq_gate04_psion04])
+    sc_again_psion03.wake()
+    sc_again_psion04.wake()
+    sleep_until(flayers_down() >= 1)
+    sleep(10.8)
+    stage = 2
+    place_group([sq_gate04_boss02, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_2])
+    sc_again_boss02.wake()
+    sc_again_minions2.wake()
+    sleep_until(flayers_down() >= 2)
+    sleep(10.9)
+    stage = 3
+    sq_gate04_flayer2_minions.respawn()
+    sq_gate04_flayer2_minions_2.respawn()
+    place_group([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
+    sc_again_minions3.wake()
+    sleep_until(flayers_down() >= 3)  # the last boss: its death ends the strike, no cap
+    sc_ships.kill()
+    sq_dropship_cabal01__pilot.remove()
+    sc_again_psion03.kill()
+    sc_again_psion04.kill()
+    sc_again_boss02.kill()
+    sc_again_minions2.kill()
+    sc_again_minions3.kill()
     courtyard_done = true
+
+def flayers_down():
+    n = 0
+    for sq in [sq_gate04_flayer1, sq_gate04_flayer2, sq_gate04_flayer3]:
+        if squad_gone(sq):
+            n = n + 1
+    return n
+
+def none_left(squads):
+    for sq in squads:
+        if sq.alive_count() > 0:
+            return false
+    return true
+
+def comes_back(squads):
+    sleep(10)
+    sleep_until_timeout(none_left(squads), 600)
+    sleep(35)
+    for sq in squads:
+        sq.respawn()
+
+script sc_again_psion03():
+    comes_back([sq_gate04_psion03])
+
+script sc_again_psion04():
+    comes_back([sq_gate04_psion04])
+
+script sc_again_boss02():
+    comes_back([sq_gate04_boss02])
+
+script sc_again_minions2():
+    comes_back([sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_2])
+
+script sc_again_minions3():
+    comes_back([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
+
+script sc_ships():
+    for n in [1, 2, 3]:
+        sleep_until(stage >= n)
+        ship_brings(n)
+        sleep_until_timeout(none_left(brought(n)) or stage > n, 240)
+        if stage == n:
+            sleep(20)
+            ship_brings(n)
+
+def brought(n):
+    if n == 1:
+        return [sq_reinf_cabal01]
+    if n == 2:
+        return [sq_reinf_cabal02]
+    return [sq_reinf_cabal03, sq_reinf_cabal04]
+
+def ship_brings(n):
+    sq_dropship_cabal01__pilot.place()
+    sq_dropship_cabal01__pilot.execute(cs_ship_comes())
+    sleep(17.3)
+    for sq in brought(n):
+        sq_dropship_cabal01__pilot.drop_squad(sq)
+    sleep(2.7)
+    sleep_until_timeout(not sq_dropship_cabal01__pilot.is_dropping(), 12)
+    sq_dropship_cabal01__pilot.execute(cs_ship_goes())
+    sleep(2)
+    sleep_until_timeout(sq_dropship_cabal01__pilot.get_command_script_state() != e_command_script_state.executing, 20)
+    sq_dropship_cabal01__pilot.remove()
+
+command_script cs_ship_comes():
+    snap_to(dropship_cabal01_enter, 0)
+    ability("dropship", "enter_45")
+    set_channel_scalar("doors", 1)
+
+command_script cs_ship_goes():
+    set_channel_scalar("doors", 0)
+    move_to(dropship_cabal01_exit, 0, false)
+    ability("dropship", "exit_45")
 
 def courtyard_cleared():
     return courtyard_done
-
-def begin_boss():
-    sc_boss.wake()
-
-# The phase-in devices stand, the boss squads come, then each flayer with its
-# minions in turn, and the psion AI the party destroys is placed last. Its
-# destruction is not waited on: the lab assist answers no destructible by default,
-# and nothing in the rows says the strike waits for it.
-script sc_boss():
-    o_psion_phase_in_device1.create()
-    o_psion_phase_in_device2.create()
-    o_psion_phase_in_device3.create()
-    fight([sq_gate04_boss01, sq_gate04_boss02])
-    fight([sq_gate04_boss03, sq_gate04_boss04])
-    fight([sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2])
-    fight([sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2])
-    place_group([sq_gate04_flayer3, sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2])
-    sleep_until(group_dead([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2]))
-    sleep_until(group_dead([sq_gate04_flayer3]))  # the last boss: its death ends the strike, no cap
-    pf_destroy_psionai.raise()
-    boss_done = true
-
-def boss_dead():
-    return boss_done
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():
