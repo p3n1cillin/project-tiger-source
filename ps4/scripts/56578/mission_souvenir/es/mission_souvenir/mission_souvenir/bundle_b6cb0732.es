@@ -11,6 +11,7 @@
 # what places them is not in the rows.
 
 @activity_bundle(0xb6cb0732)
+device bridge_device
 squad right_balcony_patrol_squad
 squad left_balcony_patrol_squad
 squad key_room_patrol_squad
@@ -22,8 +23,6 @@ squad right_door_patrol_squad
 squad left_door_patrol_squad
 squad wizard_squad
 objective bridge_objective
-device bridge_device
-device door_device
 
 def arm_squad(sq):
     sq.set_objective(bridge_objective)
@@ -70,18 +69,19 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-def place_sentries():
-    place_squads([right_balcony_patrol_squad, left_balcony_patrol_squad, key_room_patrol_squad, left_patrol_squad, right_patrol_squad, far_left_patrol_squad, door_patrol_squad, right_door_patrol_squad, left_door_patrol_squad, wizard_squad], [])
-
-# recorded opening orders: made as the phase starts, opened at the step below
-def make_recorded_2():
+# The bridge stood in the lab game until it was given its position 0.
+def shut_ways():
     bridge_device.create()
+    door_device.create()
+    bridge_device.set_device_position(0)
+    door_device.set_device_position(0)
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this step) is ours
-def open_recorded_2():
+def open_bridge():
     bridge_device.set_device_position(1)
 
-# recorded opening orders: the rows and that the original opens them are recorded; the moment (this start) is ours
-def open_recorded_3():
-    door_device.create()
+# the original shuts it again ten seconds later: not written, so that nobody is shut out
+def open_gate():
     door_device.set_device_position(1)
+
+def place_sentries():
+    place_squads([right_balcony_patrol_squad, left_balcony_patrol_squad, key_room_patrol_squad, left_patrol_squad, right_patrol_squad, far_left_patrol_squad, door_patrol_squad, right_door_patrol_squad, left_door_patrol_squad, wizard_squad], [])

@@ -51,7 +51,7 @@ const STRIKES = [
     ],
     objectives: [
       "abyss_phase.goto_lens_objective", "lens_bridge_phase.lens_get_key_objective", "lens_bridge_phase.lens_summon_bridge_objective",
-      "lens_hallway_phase.lens_goto_funeral_objective", "lens_funeral_phase.coffin_ghost_link_objective",
+      "lens_bridge_phase.lens_goto_funeral_objective", "lens_funeral_phase.coffin_ghost_link_objective",
       "lens_bomb_phase.survive_taken_objective",
     ],
     // objective rows with no phase prefix: the host binds each phase member under the phase's name and then bare

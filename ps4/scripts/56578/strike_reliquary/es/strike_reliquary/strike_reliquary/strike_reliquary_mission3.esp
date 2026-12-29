@@ -3,15 +3,17 @@
 #
 # es\strike_reliquary\strike_reliquary\strike_reliquary_mission3.esp
 #
-# Phase 3 of 7, goto_hiveshore_phase_reliquary: leave the Hive shore. The first objective is an
-# interaction (the pod door of the encounter, used once the party is at its volume; the
-# objective's own object row is an encounter binding and is not used); the second is the bubble
-# to Mind A, bound to the phase's location row (mind_a). The two ghost lights of the door
-# (gl_hive_door_r, gl_hive_door_l) are not written.
+# Phase 3 of 7, goto_hiveshore_phase_reliquary: leave the Hive shore. The first objective is the
+# bunker's door: a player's Ghost opens it, at the one or the other side (gl_hive_door_r,
+# gl_hive_door_l; that these two rows are what opens it is ours), and it goes down as the
+# recording has it, from 1 to 0.45 with a rumble of 2.6 s; the second is the bubble to Mind A,
+# bound to the phase's location row (mind_a).
 
 strike_reliquary_objective_nav interactable_objective_hive_shore
 strike_reliquary_goto_area_nav trigger_bubble_objective_mind_a
 location mind_a
+interactable_incident_listener il_door_r
+interactable_incident_listener il_door_l
 encounter_handle enc_hive_shore_reliquary
 encounter_handle enc_mind_a_reliquary
 encounter_handle enc_crypt_reliquary
@@ -23,19 +25,24 @@ script complete(): pass
 
 def user_import():
     trigger_bubble_objective_mind_a.bind_area(mind_a)
+    il_door_r.bind_scan("0xCB4A0B0C", "goto_hiveshore_phase_reliquary.gl_hive_door_r")
+    il_door_l.bind_scan("0xCB4A0B0C", "goto_hiveshore_phase_reliquary.gl_hive_door_l")
 
 script main():
     interactable_objective_hive_shore.announce()
-    enc_hive_shore_reliquary.open_shore_door()
+    enc_hive_shore_reliquary.shut_shore_door()
+    il_door_r.start_scan()
+    il_door_l.start_scan()
+    sleep_until(il_door_r.is_scanned() or il_door_l.is_scanned() or enc_mind_a_reliquary.entered())
+    il_door_r.stop_scan()
+    il_door_l.stop_scan()
+    enc_hive_shore_reliquary.lower_shore_door()
     enc_hive_shore_reliquary.start_rumble()
-    sleep(2)  # the capture ends the rumble about 2.5 s after it starts
-    enc_hive_shore_reliquary.stop_rumble()
-    enc_hive_shore_reliquary.wait_door()
-    enc_hive_shore_reliquary.arm_door()
-    sleep_until(enc_hive_shore_reliquary.door_used())
     interactable_objective_hive_shore.finish()
     trigger_bubble_objective_mind_a.announce()
     enc_mind_a_reliquary.open_story()
+    sleep(2.6)
+    enc_hive_shore_reliquary.stop_rumble()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(trigger_bubble_objective_mind_a.reached() or enc_crypt_reliquary.entered())
     trigger_bubble_objective_mind_a.finish()

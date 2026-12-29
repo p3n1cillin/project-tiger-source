@@ -16,7 +16,7 @@
 #
 #   strike_reliquary_mission1.esp  goto_drysea_phase               through the Dry Sea to the Hive shore
 #   strike_reliquary_mission2.esp  warsat_hiveshore_phase          the war satellite's waves at the Hive shore
-#   strike_reliquary_mission3.esp  goto_hiveshore_phase_reliquary  the pod door, then to Mind A
+#   strike_reliquary_mission3.esp  goto_hiveshore_phase_reliquary  the bunker door, then to Mind A
 #   strike_reliquary_mission4.esp  access_minda_phase              into Mind A: fodder, blight, the carry
 #   strike_reliquary_mission5.esp  fodder_crypt_phase              the crypt's fodder, to the catwalk
 #   strike_reliquary_mission6.esp  kill_crypt_phase                the crypt's boss

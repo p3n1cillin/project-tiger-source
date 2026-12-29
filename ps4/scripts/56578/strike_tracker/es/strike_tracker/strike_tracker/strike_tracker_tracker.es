@@ -15,6 +15,7 @@
 
 @activity_bundle("strike_tracker_tracker")
 bool pickup_done = false
+bool relays_done = false
 bool deliver_done = false
 bool boss_done = false
 device d_beam
@@ -547,8 +548,7 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
-# The beam and the pit floor are at position 1 when one run of the live capture creates them (capture). The beam's on and off
-# with each relay is not written (our relays are all open at once); the floor's drop at the end is not written, so that nobody
+# The beam and the pit floor are at position 1 when the original creates them. The floor's drop at the end is not written, so that nobody
 # is dropped.
 def show_arena():
     d_beam.set_device_position(1)
@@ -572,15 +572,28 @@ script sc_pickup():
 def pickup_cleared():
     return pickup_done
 
-def arm_relays():
-    for c in [pf_carry_90_270, pf_carry_90_180, pf_carry_180_90, pf_carry_180_270, pf_carry_270_90, pf_carry_270_180]:
+def begin_relays():
+    sc_relays.wake()
+
+# One relay after the other, in the order of both recordings; the beam goes out with each and is back with the next. The original goes on with the
+# last two in turn until its boss is down; ours comes after them.
+script sc_relays():
+    beam_out(3, 12.5)
+    sleep(15)
+    for c in [pf_carry_180_270, pf_carry_270_90, pf_carry_90_180, pf_carry_180_90]:
         c.arm()
+        sleep_until(c.used())
+        beam_out(0.3, 30)
+    relays_done = true
+
+def beam_out(after, seconds):
+    sleep(after)
+    d_beam.set_device_position(0)
+    sleep(seconds)
+    d_beam.set_device_position(1)
 
 def relays_used():
-    for c in [pf_carry_90_270, pf_carry_90_180, pf_carry_180_90, pf_carry_180_270, pf_carry_270_90, pf_carry_270_180]:
-        if not c.used():
-            return false
-    return true
+    return relays_done
 
 def begin_deliver():
     sc_deliver.wake()

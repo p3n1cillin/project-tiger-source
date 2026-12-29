@@ -82,7 +82,7 @@ export const spec = {
   generic: true, // the abyss devices are not a hand tuning of the squads: the other bundles keep their helpers
   binds: {
     0: [["exit_trigger", "exit_volume"]],
-    1: [["interior_trigger", "interior_volume"], ["bridge_trigger", "bridge_volume"], ["end_trigger", "end_volume"]],
+    1: [["interior_trigger", "interior_volume"], ["door_trigger", "door_volume"], ["end_trigger", "end_volume"]],
     2: [["end_trigger", "end_volume"]],
   },
   carry: "Used by the bridge phase's one carry prefab (carry_hive).",
@@ -115,40 +115,42 @@ sleep_until(exit_trigger.is_triggered())`,
       name: "lens_bridge_phase",
       region: "lens",
       short: "go to the lens, get the key, summon the bridge",
-      comment: `the lens, where the party arrives from the abyss. Three objectives in the order one run of the live capture shows them: goto_lens_objective (shown active; announced in the abyss phase and finished here), lens_get_key_objective and lens_summon_bridge_objective (each announced in that run, never shown active; scripted as reached, labelled so). Their rows carry no phase prefix, so they belong to no phase by name: placing them here is ours. The sentry group (the bundle ${SENTRY}, served on the entry to slice 32) places its ten squads in the order that run shows them change, as the phase starts (ours: which objective they belong to is not observed). That the first objective is done when the party reaches the phase's interior trigger, the second when the carry prefab's interact object has been used (the key) and the third when its bridge trigger has fired is inferred from the row names; trigger firing is never on the wire. The phase then ends when its end trigger has fired (inferred). The bridge and door devices, the door trigger and the bundle's AI objective are not written.`,
+      comment: `the lens, where the party arrives from the abyss. Four objectives in the order one recording of the original shows them: goto_lens_objective (announced in the abyss phase, finished soon after the arrival), lens_get_key_objective (done when somebody takes the shard), lens_summon_bridge_objective (done when it is in its urn, which raises the bridge) and lens_goto_funeral_objective (done at the gate, which opens). Their rows carry no phase prefix; placing them here is ours. The interior trigger is not at the lens but behind the gate: no tester's session ever reported it before the bridge, and this step waited for it. The sentry group (the bundle ${SENTRY}, served on the entry to slice 32) places its ten squads in the order that recording shows them change, as the phase starts. The phase ends when its end trigger has fired (inferred). The bundle's AI objective is not written.`,
       objectives: [],
-      instances: [obj("goto_lens_objective"), obj("lens_get_key_objective"), obj("lens_summon_bridge_objective"), [`${W}_carry`, "carry_hive"]],
+      instances: [obj("goto_lens_objective"), obj("lens_get_key_objective"), obj("lens_summon_bridge_objective"), obj("lens_goto_funeral_objective"), [`${W}_carry`, "carry_hive"]],
       decls: [
         ["nav_point", "interior_nav_point"], ["trigger_volume", "interior_volume"], ["player_trigger", "interior_trigger"],
-        ["trigger_volume", "bridge_volume"], ["player_trigger", "bridge_trigger"],
+                ["trigger_volume", "door_volume"], ["player_trigger", "door_trigger"],
         ["trigger_volume", "end_volume"], ["player_trigger", "end_trigger"],
       ],
       encs: [SENTRY, RING],
-      body: `goto_lens_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: by analogy (ours), where the step ends
+      body: `${SENTRY}.shut_ways()
 ${RING}.cloak()
 ${SENTRY}.place_sentries()
-sleep_until(interior_trigger.is_triggered() or bridge_trigger.is_triggered())
+sleep(15)  # ours: about where the original has the next objective; the bridge trigger is at the far end of the bridge
 goto_lens_objective.finish()
 lens_get_key_objective.announce()
 carry_hive.arm()
-sleep_until(carry_hive.used())
+sleep_until(carry_hive.taken())
 lens_get_key_objective.finish()
 lens_summon_bridge_objective.announce()
-sleep_until(bridge_trigger.is_triggered())
+sleep_until(carry_hive.used())
+${SENTRY}.open_bridge()
 lens_summon_bridge_objective.finish()
+lens_goto_funeral_objective.announce()
+sleep_until(door_trigger.is_triggered() or interior_trigger.is_triggered())
+${SENTRY}.open_gate()
+lens_goto_funeral_objective.finish()
 sleep_until(end_trigger.is_triggered())`,
     },
     {
       name: "lens_hallway_phase",
       region: "lens",
       short: "go to the funeral",
-      comment: `the hallway to the funeral. One objective, lens_goto_funeral_objective (its row carries no phase prefix; placing it here is ours), in the order one run of the live capture shows it. That the phase starts where the bridge phase ends is inferred (the boundary between the two is not observed). The objective is done when the phase's end trigger has fired (inferred from the row name; trigger firing is never on the wire). The phase's nav point is not written.`,
+      comment: `the hallway behind the gate. It has no objective of its own; it ends when its end trigger has fired (inferred from the row name).`,
       objectives: [],
-      instances: [obj("lens_goto_funeral_objective")],
       decls: [["trigger_volume", "end_volume"], ["player_trigger", "end_trigger"]],
-      body: `lens_goto_funeral_objective.announce()
-sleep_until(end_trigger.is_triggered())
-lens_goto_funeral_objective.finish()`,
+      body: `sleep_until(end_trigger.is_triggered())`,
     },
     {
       name: "lens_funeral_phase",
@@ -226,7 +228,22 @@ def arm_checkpoints():
       id: 0xb6cb0732,
       header: `The sentry group: the bundle 0xb6cb0732 (slice set 32; no name found for it). Written: the ten squads one run of the live capture shows change on the entry to slice 32, in that order (the balcony, key room, left, right, far left and door patrols, then the wizard squad, together). Not written: the four sentry squads, the bridge objective, the bridge and door devices, the wizard performance and the patrol sequences: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        return `def place_sentries():
+        e.decl("device", "bridge_device", "door_device");
+        return `# The bridge stood in the lab game until it was given its position 0.
+def shut_ways():
+    bridge_device.create()
+    door_device.create()
+    bridge_device.set_device_position(0)
+    door_device.set_device_position(0)
+
+def open_bridge():
+    bridge_device.set_device_position(1)
+
+# the original shuts it again ten seconds later: not written, so that nobody is shut out
+def open_gate():
+    door_device.set_device_position(1)
+
+def place_sentries():
     ${e.P(...PATROLS)}`;
       },
     },

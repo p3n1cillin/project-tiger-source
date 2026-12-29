@@ -55,14 +55,9 @@ const LIVE = `    sleep_until(c_player_script_utilities.all_players_are_ready())
   const B = new Bundle(world, 0x3e36929d);
   const waves = [["", 2, "sq_warsat_cutter(_1)?"], ["fallen_", 3, "sq_warsat_skiff"], ["taken_"]].map(([kind, at, ship]) =>
     [1, 2, 3].map((n) => B.sq(`sq_${kind}warsat_wave${n}(_.*|a)?`, ...(n === at ? [ship] : []))));
-  B.one("o_pod_door");
-  B.one("pt_door_entry");
   for (const d of ["device_hive_shore_door", "device_door_rumble"]) B.one(d);
-  encounter(W, "enc_hive_shore_reliquary", "0x3E36929D", `The Hive shore: the encounter of warsat_hiveshore and goto_hiveshore, in the bundle whose group id is 0x3e36929d (slice set 120, region hive_shore; its name was not found, so the file name is ours and the bundle is written as its hash). The Warsat (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it is done when they are dead and its bar is full; the war satellite's three waves (the squads named sq_warsat_wave1 to 3 with their anchors, with two cutters), and the pod door (o_pod_door, with the volume pt_door_entry) the party opens to leave. The unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant of each wave (sq_fallen_warsat_*, sq_taken_warsat_*), and a run plays one of the three, as players of the original describe it. That each is as likely as the others, and which wave the ships come with (the cutters the Hive's, the skiff the Fallen's), is ours. Authored from the row names; the order inside a wave is ours. Not written: the countdown prefab's sequences, monitor and trigger, the blight prefabs, the Taken mines, the ammo crates and the fx object. The Hive shore door and its rumble are device rows, ordered at the moments one run of the live capture has them: the door open on the way to the Hive shore, the rumble on as the pod door objective is shown and off about two seconds later (inferred: nothing the capture shows ends it). One run of the live capture lowers the door to 0.45 as the rumble starts; not written, so that nobody is shut out.`,
-    B.decls().replace(/^/, "bool warsat_done = false\n") + `interactable _pod_use\n${W}_warsat pf_private_countdown_hive_shore\n`, `
-def user_import():
-    _pod_use.import_only_bind(o_pod_door)
-
+  encounter(W, "enc_hive_shore_reliquary", "0x3E36929D", `The Hive shore: the encounter of warsat_hiveshore and goto_hiveshore, in the bundle whose group id is 0x3e36929d (slice set 120, region hive_shore; its name was not found, so the file name is ours and the bundle is written as its hash). The Warsat (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it is done when they are dead and its bar is full; the war satellite's three waves (the squads named sq_warsat_wave1 to 3 with their anchors, with two cutters). The door's device stands at 1 while it is shut. Not written: the pod door object (o_pod_door) and the volume pt_door_entry. The unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant of each wave (sq_fallen_warsat_*, sq_taken_warsat_*), and a run plays one of the three, as players of the original describe it. That each is as likely as the others, and which wave the ships come with (the cutters the Hive's, the skiff the Fallen's), is ours. Authored from the row names; the order inside a wave is ours. Not written: the countdown prefab's sequences, monitor and trigger, the blight prefabs, the Taken mines, the ammo crates and the fx object. The Hive shore door and its rumble are device rows, ordered at the moments one run of the live capture has them: the door at 1 (shut: seen in the lab game) from the way to the Hive shore on, at 0.45 and rumbling once it is opened, still 2.6 s later.`,
+    B.decls().replace(/^/, "bool warsat_done = false\n") + `${W}_warsat pf_private_countdown_hive_shore\n`, `
 def begin_warsat():
     sc_warsat.wake()
 
@@ -75,20 +70,9 @@ ${waves.map((w, k) => `    if kind == ${k}:\n${w.map((s) => `        fight(${L(s
 def warsat_cleared():
     return warsat_done
 
-# The wait on the door's volume is a blocking def, not a polled one: the shared pass (arm.mjs) arms a trigger only in front
-# of a sleep_until it can see, and a trigger nobody armed never fires, so the door was never placed. Ours.
-def wait_door():
-    sleep_until(pt_door_entry.is_triggered())
-
-def arm_door():
-    o_pod_door.create()
-    _pod_use.enable_all_players()
-
-def door_used():
-    return _pod_use.is_active()
-
 ${deviceOrders({
-  open_shore_door: [["device_hive_shore_door", 1]],
+  shut_shore_door: [["device_hive_shore_door", 1]],
+  lower_shore_door: [["device_hive_shore_door", 0.45]],
   start_rumble: [["device_door_rumble", 1]],
   stop_rumble: [["device_door_rumble", 0]],
 })}`);
@@ -229,7 +213,7 @@ root(W, {
   bundle: "strike_reliquary", title: "Fallen S.A.B.E.R.", activityNote: "activity 72 and the strike activities that name the same world",
   orderNote: "# The order, the start and the slices are capture (Xbox 360, build 51539, this same world; one run): the party starts in the dry sea (slice set 88; the activity table's own start, ball 8, is not where it starts) and moves 88, 120 (hive_shore), 128 (mind_a), 40 (crypt). A goto objective is active in the slice before its destination and is done by a trigger volume in the destination, so the crypt's fodder goto plays in mind_a (128), read from that rule and not seen as such; the other phases play in the slice their names carry.",
   start: ["dry_sea", phases[0][0]], phases,
-  descs: ["through the Dry Sea to the Hive shore", "the war satellite's waves at the Hive shore", "the pod door, then to Mind A", "into Mind A: fodder, blight, the carry", "the crypt's fodder, to the catwalk", "the crypt's boss", "the end of the strike"],
+  descs: ["through the Dry Sea to the Hive shore", "the war satellite's waves at the Hive shore", "the bunker door, then to Mind A", "into Mind A: fodder, blight, the carry", "the crypt's fodder, to the catwalk", "the crypt's boss", "the end of the strike"],
 });
 mission(W, 1, 7, phases[0][0], "through the Dry Sea. Once the party is ready the activity goes live. The phase plays in the dry sea, slice set 88, where the party starts (capture, Xbox 360, build 51539). The first objective ends in its volume; the second (the bubble to the Hive shore) has no volume row and is bound to the phase's location row (hive_shore).",
   `strike_reliquary_goto goto_drysea
@@ -241,14 +225,14 @@ ${LIVE}    goto_drysea.announce()
     sleep_until(goto_drysea.reached())
     goto_drysea.finish()
     trigger_bubble_objective_hive_shore.announce()
-    enc_hive_shore_reliquary.open_shore_door()
+    enc_hive_shore_reliquary.shut_shore_door()
     sleep_until(trigger_bubble_objective_hive_shore.reached())
     trigger_bubble_objective_hive_shore.finish()
 `, `
 def user_import():
     trigger_bubble_objective_hive_shore.bind_area(hive_shore)
 `);
-mission(W, 2, 7, phases[1][0], "the war satellite at the Hive shore: three waves (enc_hive_shore_reliquary). That this phase comes before the pod door (the next one) is capture (Xbox 360, build 51539; ap_hiveshore_warsat is the phase's one nav point).",
+mission(W, 2, 7, phases[1][0], "the war satellite at the Hive shore: three waves (enc_hive_shore_reliquary). That this phase comes before the bunker door (the next one) is capture (Xbox 360, build 51539; ap_hiveshore_warsat is the phase's one nav point).",
   `strike_reliquary_objective generic_objective_hive_shore
 encounter_handle enc_hive_shore_reliquary`, `
 script main():
@@ -257,29 +241,36 @@ script main():
     sleep_until(enc_hive_shore_reliquary.warsat_cleared())
     generic_objective_hive_shore.finish()
 `);
-mission(W, 3, 7, phases[2][0], "leave the Hive shore. The first objective is an interaction (the pod door of the encounter, used once the party is at its volume; the objective's own object row is an encounter binding and is not used); the second is the bubble to Mind A, bound to the phase's location row (mind_a). The two ghost lights of the door (gl_hive_door_r, gl_hive_door_l) are not written.",
+mission(W, 3, 7, phases[2][0], "leave the Hive shore. The first objective is the bunker's door: a player's Ghost opens it, at the one or the other side (gl_hive_door_r, gl_hive_door_l; that these two rows are what opens it is ours), and it goes down as the recording has it, from 1 to 0.45 with a rumble of 2.6 s; the second is the bubble to Mind A, bound to the phase's location row (mind_a).",
   `strike_reliquary_objective interactable_objective_hive_shore
 strike_reliquary_goto_area trigger_bubble_objective_mind_a
 location mind_a
+interactable_incident_listener il_door_r
+interactable_incident_listener il_door_l
 encounter_handle enc_hive_shore_reliquary
 encounter_handle enc_mind_a_reliquary`, `
 script main():
     interactable_objective_hive_shore.announce()
-    enc_hive_shore_reliquary.open_shore_door()
+    enc_hive_shore_reliquary.shut_shore_door()
+    il_door_r.start_scan()
+    il_door_l.start_scan()
+    sleep_until(il_door_r.is_scanned() or il_door_l.is_scanned() or enc_mind_a_reliquary.entered())
+    il_door_r.stop_scan()
+    il_door_l.stop_scan()
+    enc_hive_shore_reliquary.lower_shore_door()
     enc_hive_shore_reliquary.start_rumble()
-    sleep(2)  # the capture ends the rumble about 2.5 s after it starts
-    enc_hive_shore_reliquary.stop_rumble()
-    enc_hive_shore_reliquary.wait_door()
-    enc_hive_shore_reliquary.arm_door()
-    sleep_until(enc_hive_shore_reliquary.door_used())
     interactable_objective_hive_shore.finish()
     trigger_bubble_objective_mind_a.announce()
     enc_mind_a_reliquary.open_story()
+    sleep(2.6)
+    enc_hive_shore_reliquary.stop_rumble()
     sleep_until(trigger_bubble_objective_mind_a.reached())
     trigger_bubble_objective_mind_a.finish()
 `, `
 def user_import():
     trigger_bubble_objective_mind_a.bind_area(mind_a)
+    il_door_r.bind_scan("0xCB4A0B0C", "goto_hiveshore_phase_reliquary.gl_hive_door_r")
+    il_door_l.bind_scan("0xCB4A0B0C", "goto_hiveshore_phase_reliquary.gl_hive_door_l")
 `);
 mission(W, 4, 7, phases[3][0], "Mind A. Four objectives in the order the capture shows them going active (Xbox 360, build 51539): the destructible (blight squads; its object row is an encounter binding and is not used), the carry to the exit (which ends in its volume), the containing of the fodder (generic_objective_contain1) and last a goto into the place (goto_mind_a). The order is capture, which puts the goto last where its name reads as first: whether it is a goto into the room or a marker of the end of the phase is open. What each objective asks is our reading of its name; the room-entry volume (pt_dialog_roomentry) is waited on before the fodder; the action point ap_contain_second and pt_bubble are not used.",
   `strike_reliquary_goto goto_mind_a

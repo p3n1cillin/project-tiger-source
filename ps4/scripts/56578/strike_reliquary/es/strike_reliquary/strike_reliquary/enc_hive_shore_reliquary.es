@@ -8,22 +8,20 @@
 # name is ours and the bundle is written as its hash). The Warsat
 # (pf_private_countdown_hive_shore) falls, its three waves come once a player reaches it, and it
 # is done when they are dead and its bar is full; the war satellite's three waves (the squads
-# named sq_warsat_wave1 to 3 with their anchors, with two cutters), and the pod door
-# (o_pod_door, with the volume pt_door_entry) the party opens to leave. The unprefixed squads
-# are Hive; the bundle holds a Fallen and a Taken variant of each wave (sq_fallen_warsat_*,
-# sq_taken_warsat_*), and a run plays one of the three, as players of the original describe it.
-# That each is as likely as the others, and which wave the ships come with (the cutters the
-# Hive's, the skiff the Fallen's), is ours. Authored from the row names; the order inside a wave
-# is ours. Not written: the countdown prefab's sequences, monitor and trigger, the blight
-# prefabs, the Taken mines, the ammo crates and the fx object. The Hive shore door and its
-# rumble are device rows, ordered at the moments one run of the live capture has them: the door
-# open on the way to the Hive shore, the rumble on as the pod door objective is shown and off
-# about two seconds later (inferred: nothing the capture shows ends it). One run of the live
-# capture lowers the door to 0.45 as the rumble starts; not written, so that nobody is shut out.
+# named sq_warsat_wave1 to 3 with their anchors, with two cutters). The door's device stands at
+# 1 while it is shut. Not written: the pod door object (o_pod_door) and the volume
+# pt_door_entry. The unprefixed squads are Hive; the bundle holds a Fallen and a Taken variant
+# of each wave (sq_fallen_warsat_*, sq_taken_warsat_*), and a run plays one of the three, as
+# players of the original describe it. That each is as likely as the others, and which wave the
+# ships come with (the cutters the Hive's, the skiff the Fallen's), is ours. Authored from the
+# row names; the order inside a wave is ours. Not written: the countdown prefab's sequences,
+# monitor and trigger, the blight prefabs, the Taken mines, the ammo crates and the fx object.
+# The Hive shore door and its rumble are device rows, ordered at the moments one run of the live
+# capture has them: the door at 1 (shut: seen in the lab game) from the way to the Hive shore
+# on, at 0.45 and rumbling once it is opened, still 2.6 s later.
 
 @activity_bundle(0x3E36929D)
 bool warsat_done = false
-object o_pod_door
 squad sq_warsat_wave1
 squad sq_warsat_wave1_anchor
 squad sq_warsat_wave1_1
@@ -91,9 +89,6 @@ squad sq_fallen_warsat_wave3_2
 squad sq_fallen_warsat_wave3_anchor_2
 device device_hive_shore_door
 device device_door_rumble
-trigger_volume tv_door_entry
-player_trigger pt_door_entry bind(tv_door_entry)
-interactable _pod_use
 strike_reliquary_warsat pf_private_countdown_hive_shore
 strike_reliquary_squadwait cw_0
 strike_reliquary_squadwait cw_1
@@ -853,9 +848,6 @@ def fight(squads):
     place_group(squads)
     sleep_until(group_dead(squads))
 
-def user_import():
-    _pod_use.import_only_bind(o_pod_door)
-
 def begin_warsat():
     sc_warsat.wake()
 
@@ -880,21 +872,11 @@ script sc_warsat():
 def warsat_cleared():
     return warsat_done
 
-# The wait on the door's volume is a blocking def, not a polled one: the shared pass (arm.mjs) arms a trigger only in front
-# of a sleep_until it can see, and a trigger nobody armed never fires, so the door was never placed. Ours.
-def wait_door():
-    pt_door_entry.reset()
-    sleep_until(pt_door_entry.is_triggered())
-
-def arm_door():
-    o_pod_door.create()
-    _pod_use.enable_all_players()
-
-def door_used():
-    return _pod_use.is_active()
-
-def open_shore_door():
+def shut_shore_door():
     device_hive_shore_door.set_device_position(1)
+
+def lower_shore_door():
+    device_hive_shore_door.set_device_position(0.45)
 
 def start_rumble():
     device_door_rumble.set_device_position(1)

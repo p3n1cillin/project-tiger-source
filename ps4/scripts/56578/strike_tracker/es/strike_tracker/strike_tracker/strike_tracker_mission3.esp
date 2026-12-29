@@ -27,14 +27,17 @@ def user_import():
 
 script main():
     strike_tracker_southerntides.open_gates()
-    bundle_2b7394fe.open_tracker_door()
+    bundle_2b7394fe.shut_tracker_door()
+    strike_tracker_northerntides.arm_relic()
     pf_obj_goto_northerntides.announce()
     strike_tracker_northerntides.begin_approach()
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
     sleep_until(pf_obj_goto_northerntides.reached() or strike_tracker_northerntides.approach_cleared())
     pf_obj_goto_northerntides.finish()
     pf_tracker_door_obj.announce()
-    sleep_until(strike_tracker_northerntides.approach_cleared())
+    sleep_until(strike_tracker_northerntides.relic_brought())
+    sleep(4)  # as in both recordings
+    bundle_2b7394fe.open_tracker_door()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(strike_tracker_northerntides.at_gate() or strike_tracker_tracker.entered())
     pf_tracker_door_obj.finish()

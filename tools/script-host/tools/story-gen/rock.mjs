@@ -21,6 +21,7 @@ const CLOUD = squadSetClass(
 
 export const spec = {
   world: W,
+  generic: true, // a door in an encounter is not a hand tuning of the squads: the other bundles keep their helpers
   phaseBundle: W,
   start: ["plaza", "phase_opening_cri"],
   pad: 30,
@@ -154,16 +155,18 @@ ${text}`;
     {
       bundle: DIG,
       id: 0xff87b71e,
-      header: `The dig site: the bundle 0xff87b71e (slice set 40; no name found for it). Written: the nine squads (the hallways, staircase, downstairs, balcony and pit squads, the hydra and the three pit ambush squads), the three Vex clouds (static_array of ${W}_cloud: rows vex_cloud[i]._cloud_squad), the dead Titan and its interaction (pf_placement_dead_titan, an object with an interactable) and the two spawn triggers with their volumes. The groups, their order and which trigger each waits for (the one of its own name) are ours (inferred from the names). Not written: the vex block and the dig site door objects, the enemy objective (obj_dig_site), the squad members (the hydra and the clouds' members), the teleport point set, the four squad groups (the rows list no children), the firing areas and influencer sets.`,
+      header: `The dig site: the bundle 0xff87b71e (slice set 40; no name found for it). Written: the nine squads (the hallways, staircase, downstairs, balcony and pit squads, the hydra and the three pit ambush squads), the three Vex clouds (static_array of ${W}_cloud: rows vex_cloud[i]._cloud_squad), the dead Titan and its interaction (pf_placement_dead_titan, an object with an interactable) and the two spawn triggers with their volumes. The groups, their order and which trigger each waits for (the one of its own name) are ours (inferred from the names). The dig site door (o_dig_site_door) opens for the staircase squad, which stands behind it; when is ours. Not written: the vex block object, the enemy objective (obj_dig_site), the squad members (the hydra and the clouds' members), the teleport point set, the four squad groups (the rows list no children), the firing areas and influencer sets.`,
       extraDecls: [`${W}_interact pf_placement_dead_titan`, `static_array<${W}_cloud, 3> vex_cloud`],
       body(e) {
         e.trig("pt_staircase_spawn", "pt_downstairs_spawn");
         e.obj("o_dead_titan");
         const text = sections(e, {
           approach: [
-            { pw: ["sq_hallways01"] },
-            { g: "pt_staircase_spawn" }, { pw: ["sq_staircase01"] },
-            { g: "pt_downstairs_spawn" }, { pw: ["sq_downstairs01", "sq_balcony01"] },
+            { c: ["o_dig_site_door"] }, { pw: ["sq_hallways01"] },
+            // the staircase squad stands behind the dig site door, which is shut until it is told to open (seen in the lab game); the
+            // limits are for a party that walked past a spot before it was armed (ours)
+            { x: ["sleep_until_timeout(pt_staircase_spawn.is_triggered(), 30)"] }, { x: ["o_dig_site_door.set_device_position(1)"] }, { pw: ["sq_staircase01"] },
+            { x: ["sleep_until_timeout(pt_downstairs_spawn.is_triggered(), 30)"] }, { pw: ["sq_downstairs01", "sq_balcony01"] },
           ],
           pit: [{ pw: ["sq_pit01"] }, { pw: ["sq_pit_hydra"] }, { pw: ["sq_pit_ambush01a", "sq_pit_ambush01b"] }, { pw: ["sq_pit_ambush02"] }],
         });

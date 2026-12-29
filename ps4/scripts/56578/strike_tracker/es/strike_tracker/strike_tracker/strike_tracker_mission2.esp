@@ -6,9 +6,9 @@
 # Phase 2, gates_southerntides_phase: the Southern Tides' gates. Three objectives in the order
 # their names give: find the charge (a volume with its own trigger), get it and bring it (no
 # trigger rows). The campus squads stand while the party looks for the charge; the charge zone's
-# guards and Fallen come when it is found; the party uses the charge's pickup and then the two
-# sets of four delivery points. The phase's own player objective po_left_behind (a bare objective
-# with no lines) and the monitors are not written.
+# guards and Fallen come when it is found; the party carries it to its place, and then one charge
+# of each of the two sets of four; a gate opens with each of the three. The phase's own player
+# objective po_left_behind (a bare objective with no lines) and the monitors are not written.
 
 strike_tracker_goto_nav pf_find_charge
 strike_tracker_objective pf_get_charge
@@ -30,12 +30,14 @@ script main():
     strike_tracker_southerntides.begin_charge()
     sleep_until(strike_tracker_southerntides.charge_taken())
     pf_get_charge.finish()
-    strike_tracker_southerntides.open_first_gate()
     pf_bring_charge.announce()
-    strike_tracker_southerntides.arm_deliver()
     strike_tracker_southerntides.begin_timotaurs()
+    sleep_until(strike_tracker_southerntides.charge_brought())
+    strike_tracker_southerntides.open_first_gate()
+    strike_tracker_southerntides.arm_second()
     sleep_until(strike_tracker_southerntides.first_delivered())
     strike_tracker_southerntides.open_second_gate()
+    strike_tracker_southerntides.arm_third()
     sleep_until(strike_tracker_southerntides.delivered())
     strike_tracker_southerntides.open_last_gate()
     # two recordings of the original end it under 1 s after the last delivery: the timotaurs are fought on behind it (ours)

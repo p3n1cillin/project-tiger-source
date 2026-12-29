@@ -60,7 +60,7 @@ millions of candidates); they are written by their group id and their file names
 | Bundle | Group id | Slice set (region) | What it holds |
 |---|---|---|---|
 | `strike_reliquary` | `0xcb4a0b0c` | all | the seven phase rows (type 60), their objectives, triggers and locations |
-| `enc_hive_shore_reliquary` (name not found) | `0x3e36929d` | 120 (`hive_shore`) | the war satellite's waves (Hive, Taken and Fallen variants), the pod door, the private countdown prefab (244 rows) |
+| `enc_hive_shore_reliquary` (name not found) | `0x3e36929d` | 120 (`hive_shore`) | the war satellite's waves (Hive, Taken and Fallen variants), the bunker's door, the private countdown prefab (244 rows) |
 | `enc_mind_a_reliquary` (name not found) | `0x31978f1d` | 128 (`mind_a`) | Mind A: fodder, blight and Fallen squads, the arc hall, the carry (234 rows) |
 | `enc_crypt_reliquary` (name not found) | `0xd420fc29` | 40 (`crypt`) | the crypt: three stages of Fallen fodder, the intro servitors, the boss squads (222 rows) |
 | `strike_reliquary_audio` | `0x43d0e587` | all | dialogue and music sequences (not scripted) |
@@ -77,7 +77,7 @@ binder; they are the public or ambient layers other scripts own and are not scri
 The bundle lists the phases in no order and their names carry no numbers. The order is `capture` (Xbox 360, build 51539, this same
 world; the row-name reading of the earlier version agreed with it): the party starts in the dry sea, slice set 88 (not
 the activity table's start, `ball`, 8) and moves 88, 120 (`hive_shore`), 128 (`mind_a`), 40 (`crypt`). The objectives seen
-going active, in order: `goto_drysea`, the war satellite's, the pod door and then the bubble to Mind A, then in Mind A the
+going active, in order: `goto_drysea`, the war satellite's, the bunker's door and then the bubble to Mind A, then in Mind A the
 destructible, `goto_carry_mind_a`, the contain objective and `goto_mind_a` (the earlier version had the goto first and
 the contain objective before the destructible), then the crypt's fodder objective, `generic_objective_crypt_intro` and
 `generic_objective_crypt`. A goto objective is active in the slice before its destination and is done by a trigger volume in the destination, so a goto phase plays in the slice it leaves.
@@ -86,7 +86,7 @@ the contain objective before the destructible), then the crypt's fodder objectiv
 |---|---|---|---|---|
 | 1 | `goto_drysea_phase` | `dry_sea` (88) | none | a goto ending in its volume, then the bubble bound to the `hive_shore` location |
 | 2 | `warsat_hiveshore_phase` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the war satellite's three waves |
-| 3 | `goto_hiveshore_phase_reliquary` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the pod door (an interaction), then the bubble bound to the `mind_a` location |
+| 3 | `goto_hiveshore_phase_reliquary` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the bunker's door (a Ghost scans it, at either side), then the bubble bound to the `mind_a` location |
 | 4 | `access_minda_phase` | `mind_a` (128) | `enc_mind_a_reliquary` | the destructible (blight squads), the carry (Fallen squads, a goto), contain (fodder), then a goto |
 | 5 | `fodder_crypt_phase` | `mind_a` (128) | `enc_crypt_reliquary` | three stages of Fallen fodder, the catwalk volume, a goto ending on entering the crypt |
 | 6 | `kill_crypt_phase` | `crypt` (40) | `enc_crypt_reliquary` | the intro servitors, then the Fallen and the boss squad |
@@ -122,8 +122,9 @@ with the row's type; no member is "not a row".
 ## Doors
 
 The doors are device rows (type 22), ordered only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`. The positions and the moments
-they change at are `capture`; tying a moment inside a phase to our events is **inferred**. Offline only. The capture's
-closing orders on the way (the Hive shore door to 0.45, the grenade blocker up) are not written, so nobody is shut out.
+they change at are `capture`; tying a moment inside a phase to our events is **inferred**. The Hive
+shore door stands at 1 while it is shut and at 0.45 once it is open (capture; seen in our lab game). The capture's grenade
+blocker going up is not written, so nobody is shut out.
 
 | Bundle (script) | Rows ordered |
 |---|---|
@@ -139,7 +140,7 @@ closing orders on the way (the Hive shore door to 0.45, the grenade blocker up) 
   and spawn override volumes.
 - Mind A's carry object and its receptacles (`specops_carry_seraph`), the destructible placement and the arc
   fences; the crypt's covers, shank doors, capacitors, arcs and slide and freeze hop-ons.
-- The ghost scan (`ghost_scan_crypt`) and the two ghost lights of the pod door; the objectives' own object
+- The ghost scan (`ghost_scan_crypt`) and the pod door object (`o_pod_door`); the objectives' own object
   rows (encounter bindings), `pt_bubble` and the action points not used as waypoints. (Waypoints are
   written: an objective's own nav point where it has one, `ap_hiveshore_warsat` as the live capture
   carries it and `ap_contain_first` by analogy.)

@@ -35,7 +35,7 @@ pf_obj_goto_southerntides.finish()`,
       name: "gates_southerntides_phase",
       region: "southern_tides",
       short: "find, get and bring the charge through the campus",
-      comment: `the Southern Tides' gates. Three objectives in the order their names give: find the charge (a volume with its own trigger), get it and bring it (no trigger rows). The campus squads stand while the party looks for the charge; the charge zone's guards and Fallen come when it is found; the party uses the charge's pickup and then the two sets of four delivery points. The phase's own player objective po_left_behind (a bare objective with no lines) and the monitors are not written.`,
+      comment: `the Southern Tides' gates. Three objectives in the order their names give: find the charge (a volume with its own trigger), get it and bring it (no trigger rows). The campus squads stand while the party looks for the charge; the charge zone's guards and Fallen come when it is found; the party carries it to its place, and then one charge of each of the two sets of four; a gate opens with each of the three. The phase's own player objective po_left_behind (a bare objective with no lines) and the monitors are not written.`,
       objectives: ["pf_find_charge", "pf_get_charge", "pf_bring_charge"],
       encs: [ST],
       body: `${ST}.shut_gates()
@@ -48,12 +48,14 @@ ${ST}.arm_charge()
 ${ST}.begin_charge()
 sleep_until(${ST}.charge_taken())
 pf_get_charge.finish()
-${ST}.open_first_gate()
 pf_bring_charge.announce()
-${ST}.arm_deliver()
 ${ST}.begin_timotaurs()
+sleep_until(${ST}.charge_brought())
+${ST}.open_first_gate()
+${ST}.arm_second()
 sleep_until(${ST}.first_delivered())
 ${ST}.open_second_gate()
+${ST}.arm_third()
 sleep_until(${ST}.delivered())
 ${ST}.open_last_gate()
 # two recordings of the original end it under 1 s after the last delivery: the timotaurs are fought on behind it (ours)
@@ -70,13 +72,16 @@ pf_bring_charge.finish()`,
       encs: [NT],
       handles: [ST, DOOR],
       body: `${ST}.open_gates()
-${DOOR}.open_tracker_door()
+${DOOR}.shut_tracker_door()
+${NT}.arm_relic()
 pf_obj_goto_northerntides.announce()
 ${NT}.begin_approach()
 sleep_until(pf_obj_goto_northerntides.reached())
 pf_obj_goto_northerntides.finish()
 pf_tracker_door_obj.announce()
-sleep_until(${NT}.approach_cleared())
+sleep_until(${NT}.relic_brought())
+sleep(4)  # as in both recordings
+${DOOR}.open_tracker_door()
 sleep_until(${NT}.at_gate())
 pf_tracker_door_obj.finish()`,
     },
@@ -98,7 +103,7 @@ pf_obj_goto_tracker.finish()`,
       name: "boss_tracker_phase",
       region: "tracker",
       short: "enter, disrupt the power, kill the harpy",
-      comment: `the Tracker. Three objectives in the order their names give: enter the Tracker (done when the party reveals the boss, pt_reveal_boss in the encounter's bundle), disrupt the power (the phase's own initial carry prefab, then the six relay carries of the encounter, with the pickup and delivery adds) and kill the boss (the ultra harpy). The shenanigans monitor and its volume, the filters and the invulnerability hop-on are not written.`,
+      comment: `the Tracker. Three objectives in the order their names give: enter the Tracker (done when the party reveals the boss, pt_reveal_boss in the encounter's bundle), disrupt the power (the phase's own initial carry prefab, then four of the six relay carries of the encounter, one after the other, with the pickup and delivery adds) and kill the boss (the ultra harpy). The shenanigans monitor and its volume, the filters and the invulnerability hop-on are not written.`,
       objectives: ["pf_obj_enter_tracker", "pf_obj_disrupt_power", "pf_obj_kill_boss"],
       instances: [["strike_tracker_carry", "pf_carry_initial"]],
       encs: [TR],
@@ -110,8 +115,8 @@ pf_obj_disrupt_power.announce()
 pf_carry_initial.arm()
 ${TR}.begin_pickup()
 sleep_until(pf_carry_initial.used())
+${TR}.begin_relays()
 sleep_until(${TR}.pickup_cleared())
-${TR}.arm_relays()
 ${TR}.begin_deliver()
 sleep_until(${TR}.relays_used())
 sleep_until(${TR}.deliver_cleared())
@@ -136,6 +141,7 @@ set_activity_complete()`,
     {
       bundle: NT,
       header: `The Northern Tides: the encounter of fallen_northerntides_phase, in the bundle ${NT} (slice set 104). The Vex near, mid, far and on the hill with their sniper, the cyclopes (one at the crush turret), the Taken in ten squads, three skiffs and four step drops, the spider tank and the cave's captain and dregs, with the gate, step, enter and cave volumes. Authored from the row names; the order, and which squads come at which volume, are ours (the rows say neither). Not written: the seven intro skiffs' flight, the Blight prefabs (their Taken, polyps and tendril clouds), the Vex clouds and the warpgate, the carry prefab, the four turrets, the ammo drops, the firing areas and squad groups (the rows list no children), the boss pillar and the monitor of the shenanigans.`,
+      extraDecls: ["strike_tracker_carry pf_carry_object"],
       body(e) {
         e.bools.push("approach_done = false");
         e.trig("pt_trigger_lower_steps", "pt_trigger_upper_steps", "pt_cave_approach", "pt_gate");
@@ -163,13 +169,19 @@ script sc_approach():
 def approach_cleared():
     return approach_done
 
+def arm_relic():
+    pf_carry_object.arm()
+
+def relic_brought():
+    return pf_carry_object.used()
+
 def at_gate():
     return pt_gate.is_triggered()`;
       },
     },
     {
       bundle: ST,
-      header: `The campus gates (d_door, devices): one run of the live capture opens the first right after the charge is picked up, the second right after a delivery at one of the first four points and the third right after a delivery at one of the second four, as the next objective is announced (capture). Ours: the second opens at the first delivery of the first set and the third once all are delivered. The Southern Tides: the encounter of gates_southerntides_phase, in the bundle ${ST} (slice set 168). The campus squads with their drops and snipers and the campus skiff, the charge zone's guards, Fallen and extras and the three charge skiffs, the timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets of four delivery points). Authored from the row names; the order is ours. The campus, charge-zone and extras squads exist in three variants (no suffix or _fallen, _vex and _taken): the Fallen set is placed and the other two are not written (which one a run uses is not in the rows). Not written: the Vex clouds, the warpgates, the Blight prefabs, the polyps, the ammo drops, the monitors, the firing areas and squad groups (the rows list no children).`,
+      header: `The campus gates (d_door, devices): in both recordings of the original each of the three opens as a charge is placed. The Southern Tides: the encounter of gates_southerntides_phase, in the bundle ${ST} (slice set 168). The campus squads with their drops and snipers and the campus skiff, the charge zone's guards, Fallen and extras and the three charge skiffs, the timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets of four delivery points). Authored from the row names; the order is ours. The campus, charge-zone and extras squads exist in three variants (no suffix or _fallen, _vex and _taken): the Fallen set is placed and the other two are not written (which one a run uses is not in the rows). Not written: the Vex clouds, the warpgates, the Blight prefabs, the polyps, the ammo drops, the monitors, the firing areas and squad groups (the rows list no children).`,
       extraDecls: ["strike_tracker_carry pf_carry_object0", "static_array<strike_tracker_carry, 4> pf_carry_object1", "static_array<strike_tracker_carry, 4> pf_carry_object2"],
       body(e) {
         e.bools.push("charge_done = false");
@@ -191,12 +203,6 @@ def open_gates():
     for gate in d_door:
         gate.set_device_position(1)
 
-def first_delivered():
-    for c in pf_carry_object1:
-        if c.used():
-            return true
-    return false
-
 def begin_campus():
     sc_campus.wake()
 
@@ -216,22 +222,23 @@ def arm_charge():
     pf_carry_object0.arm()
 
 def charge_taken():
+    return pf_carry_object0.taken()
+
+def charge_brought():
     return pf_carry_object0.used()
 
-def arm_deliver():
-    for c in pf_carry_object1:
-        c.arm()
-    for c in pf_carry_object2:
-        c.arm()
+# one charge of each set: both recordings of the original lay out the one with index 1, and never another of its set
+def arm_second():
+    pf_carry_object1[1].arm()
+
+def first_delivered():
+    return pf_carry_object1[1].used()
+
+def arm_third():
+    pf_carry_object2[1].arm()
 
 def delivered():
-    for c in pf_carry_object1:
-        if not c.used():
-            return false
-    for c in pf_carry_object2:
-        if not c.used():
-            return false
-    return true
+    return pf_carry_object2[1].used()
 
 def begin_timotaurs():
     sc_timotaurs.wake()
@@ -248,11 +255,10 @@ script sc_timotaurs():
       body(e) {
         e.decl("device", "d_beam");
         e.decl("device", "d_pit_floor");
-        e.bools.push("pickup_done = false", "deliver_done = false", "boss_done = false");
+        e.bools.push("pickup_done = false", "relays_done = false", "deliver_done = false", "boss_done = false");
         e.trig("pt_reveal_boss");
         e.member("sq_boss__ultra_harpy");
-        return `# The beam and the pit floor are at position 1 when one run of the live capture creates them (capture). The beam's on and off
-# with each relay is not written (our relays are all open at once); the floor's drop at the end is not written, so that nobody
+        return `# The beam and the pit floor are at position 1 when the original creates them. The floor's drop at the end is not written, so that nobody
 # is dropped.
 def show_arena():
     d_beam.set_device_position(1)
@@ -272,15 +278,28 @@ script sc_pickup():
 def pickup_cleared():
     return pickup_done
 
-def arm_relays():
-    for c in [pf_carry_90_270, pf_carry_90_180, pf_carry_180_90, pf_carry_180_270, pf_carry_270_90, pf_carry_270_180]:
+def begin_relays():
+    sc_relays.wake()
+
+# One relay after the other, in the order of both recordings; the beam goes out with each and is back with the next. The original goes on with the
+# last two in turn until its boss is down; ours comes after them.
+script sc_relays():
+    beam_out(3, 12.5)
+    sleep(15)
+    for c in [pf_carry_180_270, pf_carry_270_90, pf_carry_90_180, pf_carry_180_90]:
         c.arm()
+        sleep_until(c.used())
+        beam_out(0.3, 30)
+    relays_done = true
+
+def beam_out(after, seconds):
+    sleep(after)
+    d_beam.set_device_position(0)
+    sleep(seconds)
+    d_beam.set_device_position(1)
 
 def relays_used():
-    for c in [pf_carry_90_270, pf_carry_90_180, pf_carry_180_90, pf_carry_180_270, pf_carry_270_90, pf_carry_270_180]:
-        if not c.used():
-            return false
-    return true
+    return relays_done
 
 def begin_deliver():
     sc_deliver.wake()
@@ -308,11 +327,14 @@ def boss_cleared():
     {
       bundle: DOOR,
       id: 0x2b7394fe,
-      header: `The tracker door, alone in its bundle (0x2b7394fe; no name found for it). One run of the live capture creates it at position 1 as the Northern Tides' goto objective is announced (capture). The same run shuts it again as the goto to the Tracker is announced; not written, so that nobody is shut out.`,
+      header: `The tracker door, alone in its bundle (0x2b7394fe; no name found for it). Both recordings of the original create it at position 1 as the Northern Tides' goto objective is announced and move it to 0 four seconds after the relic is placed: 1 is shut.`,
       body(e) {
         e.decl("device", "d_tracker_door");
-        return `def open_tracker_door():
-    d_tracker_door.set_device_position(1)`;
+        return `def shut_tracker_door():
+    d_tracker_door.set_device_position(1)
+
+def open_tracker_door():
+    d_tracker_door.set_device_position(0)`;
       },
     },
   ],

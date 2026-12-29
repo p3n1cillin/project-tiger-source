@@ -54,8 +54,6 @@ export const SITES = [
   ["mission_deja", 1, 0x78a23570, "o_door_dummy"],
   ["mission_destroyer", 1, 0x4e8d6ed0, "cabal_screen_a cabal_screen_b hive_console_a hive_console_b"],
   ["mission_elevator", 3, 0x5bf0aa06, "climb_ball_phase.o_gantry_arm"],
-  ["mission_souvenir", 2, 0xb6cb0732, "bridge_device", "lens_summon_bridge_objective.finish()"],
-  ["mission_souvenir", 3, 0xb6cb0732, "door_device"],
   ["mission_souvenir", 4, 0x04c4619a, "battleship_device"],
   ["mission_toaster", 1, 0x4e8d6ed0, "cabal_screen_a cabal_screen_b hive_console_a hive_console_b"],
   ["mission_topknot", 1, 0x4e8d6ed0, "cabal_screen_a cabal_screen_b hive_console_a hive_console_b"],

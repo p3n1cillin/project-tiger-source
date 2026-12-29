@@ -3,30 +3,28 @@
 #
 # es\mission_souvenir\mission_souvenir\mission_souvenir_mission2.esp
 #
-# Phase 2, lens_bridge_phase: the lens, where the party arrives from the abyss. Three objectives
-# in the order one run of the live capture shows them: goto_lens_objective (shown active;
-# announced in the abyss phase and finished here), lens_get_key_objective and
-# lens_summon_bridge_objective (each announced in that run, never shown active; scripted as
-# reached, labelled so). Their rows carry no phase prefix, so they belong to no phase by name:
-# placing them here is ours. The sentry group (the bundle bundle_b6cb0732, served on the entry to
-# slice 32) places its ten squads in the order that run shows them change, as the phase starts
-# (ours: which objective they belong to is not observed). That the first objective is done when
-# the party reaches the phase's interior trigger, the second when the carry prefab's interact
-# object has been used (the key) and the third when its bridge trigger has fired is inferred from
-# the row names; trigger firing is never on the wire. The phase then ends when its end trigger has
-# fired (inferred). The bridge and door devices, the door trigger and the bundle's AI objective
-# are not written.
+# Phase 2, lens_bridge_phase: the lens, where the party arrives from the abyss. Four objectives in
+# the order one recording of the original shows them: goto_lens_objective (announced in the abyss
+# phase, finished soon after the arrival), lens_get_key_objective (done when somebody takes the
+# shard), lens_summon_bridge_objective (done when it is in its urn, which raises the bridge) and
+# lens_goto_funeral_objective (done at the gate, which opens). Their rows carry no phase prefix;
+# placing them here is ours. The interior trigger is not at the lens but behind the gate: no
+# tester's session ever reported it before the bridge, and this step waited for it. The sentry
+# group (the bundle bundle_b6cb0732, served on the entry to slice 32) places its ten squads in the
+# order that recording shows them change, as the phase starts. The phase ends when its end trigger
+# has fired (inferred). The bundle's AI objective is not written.
 
 nav_point interior_nav_point
 trigger_volume interior_volume
 player_trigger interior_trigger bind(interior_volume)
-trigger_volume bridge_volume
-player_trigger bridge_trigger bind(bridge_volume)
+trigger_volume door_volume
+player_trigger door_trigger bind(door_volume)
 trigger_volume end_volume
 player_trigger end_trigger bind(end_volume)
 mission_souvenir_objective goto_lens_objective
 mission_souvenir_objective lens_get_key_objective
 mission_souvenir_objective lens_summon_bridge_objective
+mission_souvenir_objective lens_goto_funeral_objective
 mission_souvenir_carry carry_hive
 encounter_handle bundle_b6cb0732
 encounter_handle bundle_7cfedd66
@@ -37,23 +35,28 @@ script init(): pass
 script complete(): pass
 
 script main():
-    bundle_b6cb0732.make_recorded_2()
-    goto_lens_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: by analogy (ours), where the step ends
+    bundle_b6cb0732.shut_ways()
     bundle_7cfedd66.cloak()
     bundle_b6cb0732.place_sentries()
-    interior_trigger.reset()
-    bridge_trigger.reset()
-    sleep_until(interior_trigger.is_triggered() or bridge_trigger.is_triggered())
+    sleep(15)  # ours: about where the original has the next objective; the bridge trigger is at the far end of the bridge
     goto_lens_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     goto_lens_objective.finish()
     lens_get_key_objective.announce()
     carry_hive.arm()
-    sleep_until(carry_hive.used())
+    sleep_until(carry_hive.taken())
     lens_get_key_objective.finish()
     lens_summon_bridge_objective.announce()
-    sleep_until(bridge_trigger.is_triggered())
+    sleep_until(carry_hive.used())
+    bundle_b6cb0732.open_bridge()
     lens_summon_bridge_objective.finish()
-    bundle_b6cb0732.open_recorded_2()
+    lens_goto_funeral_objective.announce()
+    lens_goto_funeral_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: by analogy (ours)
+    door_trigger.reset()
+    interior_trigger.reset()
+    sleep_until(door_trigger.is_triggered() or interior_trigger.is_triggered())
+    bundle_b6cb0732.open_gate()
+    lens_goto_funeral_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
+    lens_goto_funeral_objective.finish()
     end_trigger.reset()
     sleep_until(end_trigger.is_triggered())
 
@@ -63,4 +66,9 @@ script seq_cue_1():
     sleep_until(lens_get_key_objective.seq_is_up())
     bundle_2879c98c.mnm_svr_010_060_sequence.cue_start()
     bundle_2879c98c.mnm_svr_010_090_sequence.cue_start()
+
+@startup()
+script seq_cue_2():
+    sleep_until(lens_goto_funeral_objective.seq_is_done())
+    bundle_2879c98c.mnm_svr_010_137_sequence.cue_start()
 # end of recorded sequences

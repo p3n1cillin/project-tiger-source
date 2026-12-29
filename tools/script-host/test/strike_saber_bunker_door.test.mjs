@@ -1,9 +1,8 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Fallen S.A.B.E.R. (strike_reliquary, activity 288) with the lab assist OFF. The pod door (the strike's one interaction) is placed once the
-// party is at its volume. The wait on that volume was a polled def, which the shared arming pass (tools/strike-gen/arm.mjs) cannot see, so the
-// trigger was never armed, never fired and the door never spawned. wait_door() is a blocking def the pass arms.
+// Fallen S.A.B.E.R. (strike_reliquary, activity 288) with the lab assist OFF. The bunker's door opens when a player's Ghost has scanned it, at
+// the one or the other side (two ghost links). Its device stands at 1 while it is shut and goes to 0.45 when it opens, as recorded.
 // The script text test needs nothing private. The replay needs BullShcript and the private content export (D1_BUNDLES_DIR) and skips without
 // them, saying so. The "client" is synthetic (client_reports.mjs for squads; triggers and uses are sent by the test). Offline: nothing here
 // says the strike works in game.
@@ -25,11 +24,8 @@ const SAB = "strike_reliquary";
 const text = (w, f) => readFileSync(join(SCRIPTS, w, "es", w, w, f), "utf8");
 
 describe("script text", () => {
-  it("S.A.B.E.R. arms the pod door's volume in a blocking wait and places the door after it", () => {
-    const e = text(SAB, "enc_hive_shore_reliquary.es");
-    assert.match(e, /def wait_door\(\):\n {4}pt_door_entry\.reset\(\)\n {4}sleep_until\(pt_door_entry\.is_triggered\(\)\)/);
-    assert.ok(!e.includes("def at_door"), "no polled wait on the volume");
-    assert.match(text(SAB, `${SAB}_mission3.esp`), /announce\(\)\n(?: {4}enc_hive_shore_reliquary\.(?:open_shore_door|start_rumble|stop_rumble)\(\)\n| {4}sleep\(2\).*\n)+ {4}enc_hive_shore_reliquary\.wait_door\(\)\n {4}enc_hive_shore_reliquary\.arm_door\(\)\n {4}sleep_until\(enc_hive_shore_reliquary\.door_used\(\)\)/);
+  it("S.A.B.E.R. shuts the bunker's door, waits for a scan of either side and only then lowers it", () => {
+    assert.match(text(SAB, `${SAB}_mission3.esp`), /shut_shore_door\(\)[^]*il_door_r\.start_scan\(\)\n {4}il_door_l\.start_scan\(\)\n {4}sleep_until\(il_door_r\.is_scanned\(\) or il_door_l\.is_scanned\(\)[^]*lower_shore_door\(\)/);
   });
 });
 
@@ -47,7 +43,7 @@ async function run(world, { hold = () => false, until = () => false, seconds = 3
   const session = await ActivitySession.create({ activity: world, bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: 0, scripts: synth.scripts });
   // Every squad is reported, transports too, and a named member (a boss) is reported spent below.
   const reporter = clientReporter(session, bundles, { skip: () => false });
-  const seen = { phases: [], present: new Map(), open: new Map(), interactable: new Map(), complete: undefined, logs: [], armed: new Map(), assists: 0 };
+  const seen = { door: [], scan: new Map(), phases: [], present: new Map(), open: new Map(), interactable: new Map(), complete: undefined, logs: [], armed: new Map(), assists: 0 };
   // A named member (a boss, row <squad>__<member>) is standing until the client reports its own death edge (actor_bound, flag7), whatever its squad's
   // count says, and a kill is on its squad's tally; the replay's client sends both FALL_AFTER + 2 s after it reported the squad.
   const members = new Map();
@@ -64,6 +60,8 @@ async function run(world, { hold = () => false, until = () => false, seconds = 3
       if (m.type === "phase") seen.phases.push(m.name);
       if (m.type === "activity_complete" && seen.complete === undefined) seen.complete = now;
       if (m.type === "log") seen.logs.push(m.text);
+      const door = m.type === "log" && /device_hive_shore_door .*device position ([\d.]+) stamp/.exec(m.text);
+      if (door) seen.door.push([now, Math.round(Number(door[1]) * 100) / 100]); // positions are sent as floats
       if (m.type !== "rows") continue;
       for (const c of m.changes) {
         const key = `${c.item.bundle >>> 0}:${c.item.typeIndex}`;
@@ -75,6 +73,9 @@ async function run(world, { hold = () => false, until = () => false, seconds = 3
             fired.add(id);
             pending.set(`t${id}`, { name, msg: { bundle: c.item.bundle, type: "trigger", type_index: c.item.typeIndex } });
           }
+        } else if (c.kind === "ghostLink" && c.state.enabled) {
+          if (!seen.scan.has(name)) seen.scan.set(name, now);
+          pending.set(`g${key}`, { name, msg: { bundle: c.item.bundle, done: true, epoch: c.state.epoch, type: "ghost_scan", type_index: c.item.typeIndex } });
         } else if (c.kind === "object") {
           if (c.state.present && !seen.present.has(name)) seen.present.set(name, now);
           if (c.state.device?.position === 1 && !seen.open.has(name)) seen.open.set(name, now);
@@ -115,20 +116,14 @@ async function run(world, { hold = () => false, until = () => false, seconds = 3
 }
 
 describe("Fallen S.A.B.E.R. with the assist off", { skip }, () => {
-  it("arms the pod door's volume, holds without the client's report, places the door after it, holds for the use, then completes", async () => {
-    const WITHHOLD = 700; // (the Warsat before it takes 240 s here: this client never reports its bar full) script seconds the report of the volume and of the use are held back (ours, a replay value)
-    const held = await run(SAB, {
-      hold: (name, now) => (name === "pt_door_entry" || name === "o_pod_door") && now < WITHHOLD,
-      until: (_, now) => now >= WITHHOLD - 1,
-    });
-    assert.ok(held.armed.has("pt_door_entry"), "the volume's trigger is armed (the row is written armed)");
-    assert.ok(held.armed.get("pt_door_entry") < WITHHOLD - 100, "armed well before the report");
-    assert.ok(!held.present.has("o_pod_door"), "no door before the party is at its volume");
-    assert.ok(!held.phases.includes("access_minda_phase"), "the strike holds at the door");
-
-    const whole = await run(SAB, { hold: (name, now) => (name === "pt_door_entry" || name === "o_pod_door") && now < WITHHOLD });
-    assert.ok(whole.present.get("o_pod_door") >= WITHHOLD, "the door is placed only after the client reports the volume");
-    assert.ok(whole.interactable.get("o_pod_door") >= WITHHOLD, "enabled for the party");
+  it("holds at the shut door until a Ghost has scanned one side, then opens it and completes", async () => {
+    const WITHHOLD = 700; // (the Warsat before it takes 240 s here: this client never reports its bar full) script seconds the scan is held back (ours, a replay value)
+    const LEFT = "goto_hiveshore_phase_reliquary.gl_hive_door_l", RIGHT = "goto_hiveshore_phase_reliquary.gl_hive_door_r";
+    const whole = await run(SAB, { hold: (name, now) => name === LEFT || (name === RIGHT && now < WITHHOLD) });
+    assert.ok(whole.scan.get(RIGHT) < WITHHOLD - 100 && whole.scan.has(LEFT), "both sides can be scanned well before the report");
+    const lowered = whole.door.find(([, position]) => position === 0.45);
+    assert.ok(whole.door.every(([t, position]) => position === 1 || t >= WITHHOLD), "shut before the scan");
+    assert.ok(lowered && lowered[0] >= WITHHOLD && lowered[0] < WITHHOLD + 5, "open right after it");
     assert.deepEqual(whole.phases, ["goto_drysea_phase", "warsat_hiveshore_phase", "goto_hiveshore_phase_reliquary", "access_minda_phase", "fodder_crypt_phase", "kill_crypt_phase", "cleanup_crypt_phase"]);
     assert.ok(whole.complete !== undefined, "activity_complete with the assist off");
     assert.equal(whole.assists, 0);

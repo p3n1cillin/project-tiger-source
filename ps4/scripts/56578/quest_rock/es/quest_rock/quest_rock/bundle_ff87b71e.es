@@ -9,9 +9,10 @@
 # vex_cloud[i]._cloud_squad), the dead Titan and its interaction (pf_placement_dead_titan, an
 # object with an interactable) and the two spawn triggers with their volumes. The groups, their
 # order and which trigger each waits for (the one of its own name) are ours (inferred from the
-# names). Not written: the vex block and the dig site door objects, the enemy objective
-# (obj_dig_site), the squad members (the hydra and the clouds' members), the teleport point set,
-# the four squad groups (the rows list no children), the firing areas and influencer sets.
+# names). The dig site door (o_dig_site_door) opens for the staircase squad, which stands behind
+# it; when is ours. Not written: the vex block object, the enemy objective (obj_dig_site), the
+# squad members (the hydra and the clouds' members), the teleport point set, the four squad groups
+# (the rows list no children), the firing areas and influencer sets.
 
 @activity_bundle(0xff87b71e)
 bool approach_done = false
@@ -21,6 +22,7 @@ player_trigger pt_staircase_spawn bind(tv_staircase_spawn)
 trigger_volume tv_downstairs_spawn
 player_trigger pt_downstairs_spawn bind(tv_downstairs_spawn)
 object o_dead_titan
+object o_dig_site_door
 squad sq_hallways01
 squad sq_staircase01
 squad sq_downstairs01
@@ -261,14 +263,16 @@ def begin_approach():
     sc_approach.wake()
 
 script sc_approach():
+    o_dig_site_door.create()
     place_squads([sq_hallways01], [])
     sleep_until(squads_dead([sq_hallways01], []))
     pt_staircase_spawn.reset()
-    sleep_until(pt_staircase_spawn.is_triggered())
+    sleep_until_timeout(pt_staircase_spawn.is_triggered(), 30)
+    o_dig_site_door.set_device_position(1)
     place_squads([sq_staircase01], [])
     sleep_until(squads_dead([sq_staircase01], []))
     pt_downstairs_spawn.reset()
-    sleep_until(pt_downstairs_spawn.is_triggered())
+    sleep_until_timeout(pt_downstairs_spawn.is_triggered(), 30)
     place_squads([sq_downstairs01, sq_balcony01], [])
     sleep_until(squads_dead([sq_downstairs01, sq_balcony01], []))
     approach_done = true

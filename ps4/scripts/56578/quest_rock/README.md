@@ -99,7 +99,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 ## Not written
 
 - The dialogue bundle and the music, the objectives' own incoming and completion lines beyond waiting on them, the action points and the nav points.
-- The engineering door and its monitor, the leaving despawn trigger, the vex block and the dig site door objects, the two enemy objectives, the goblin and hydra actor rows and the clouds' members, the teleport point set, the 15 dynamic and five explosive objects, the cover point set.
+- The engineering door and its monitor, the leaving despawn trigger, the vex block object, the two enemy objectives, the goblin and hydra actor rows and the clouds' members, the teleport point set, the 15 dynamic and five explosive objects, the cover point set.
 - The firing areas and influencer sets, the squad groups (the rows list no children), the kill volumes and the globals.
 - Checkpoints and rewards: not in the rows.
 

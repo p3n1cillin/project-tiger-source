@@ -4,11 +4,12 @@
 # es\mission_souvenir\mission_souvenir_carry.esu
 #
 # A carry prefab as the bundle keeps it (rows <name>.carry_object, .o_receptacle_start,
-# .o_receptacle_end, .interact_object and .carry_holder_filter): the object the party carries, its
-# two receptacles and the object the party uses to pick it up. Used by the bridge phase's one
-# carry prefab (carry_hive). The script places the objects and is done once a player has used the
-# interact object (the interactable is bound to it). The carrying itself, the holder filter and
-# the receptacles' effects are not written. Our name for the class.
+# .o_receptacle_end, .interact_object and .carry_holder_filter): the object a player carries, the
+# receptacle it stands in, the receptacle it goes to and the object that is used to put it there.
+# Used by the bridge phase's one carry prefab (carry_hive). Recordings of the original of two
+# strikes and a mission agree on the receptacles' positions: 0.5 and 0 as the object is laid out,
+# 0.1 when it is taken and 1 when it is placed. Only its bearer can place it (the holder filter).
+# An object that is lost is laid out again (ours). Our name for the class.
 
 object carry_object
 object o_receptacle_start
@@ -16,16 +17,60 @@ object o_receptacle_end
 object interact_object
 object_filter carry_holder_filter
 interactable _use
+bool _taken = false
+bool _placed = false
 
 def user_import():
     _use.import_only_bind(interact_object)
 
 def arm():
-    carry_object.create()
+    _taken = false
+    _placed = false
     o_receptacle_start.create()
     o_receptacle_end.create()
-    interact_object.create()
-    _use.enable_all_players()
+    sc_carry.wake()
 
+# somebody has it, or had it
+def taken():
+    return _taken
+
+# it is in its place
 def used():
-    return _use.is_active()
+    return _placed
+
+script sc_carry():
+    while not _placed:
+        carry_holder_filter.clear()
+        carry_object.make_carryable()
+        carry_object.create()
+        _use.set_enabled_player_filter(carry_holder_filter)
+        interact_object.create()
+        o_receptacle_start.set_device_position(0.5)
+        o_receptacle_end.set_device_position(0)
+        while carry_object.is_alive() and not _placed:
+            carried()
+        carry_object.delete_object()
+        sleep(0.5)
+    interact_object.delete_object()
+
+# One bearer, until he has placed it or has it no more.
+def carried():
+    # nobody but a bearer can use it in the game: is_active() without one is the lab assist's stand-in for him
+    sleep_until(carry_object.holder() != "" or not carry_object.is_alive() or _use.is_active(), 0.1)
+    bearer = carry_object.holder()
+    if bearer == "":
+        _placed = carry_object.is_alive()
+        _taken = _taken or _placed
+        return
+    _taken = true
+    o_receptacle_start.set_device_position(0.1)
+    _use.next_user()  # what was used before is not his
+    carry_holder_filter.clear()
+    carry_holder_filter.add_player(bearer)
+    while carry_object.holder() == bearer and carry_object.is_alive() and not _placed:
+        _placed = _use.next_user() != ""
+        sleep(0.1)
+    if _use.next_user() != "":
+        _placed = true
+    if _placed:
+        o_receptacle_end.set_device_position(1)

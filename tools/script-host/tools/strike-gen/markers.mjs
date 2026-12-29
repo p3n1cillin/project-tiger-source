@@ -275,7 +275,7 @@ export const ANALOGY = {
     "phase_fight2/pobj_defuse_bomb2": "nav_bomb2",
   },
   mission_souvenir: {
-    "lens_hallway_phase/lens_goto_funeral_objective": "end_nav_point", // the step ends at end_volume
+    "lens_bridge_phase/lens_goto_funeral_objective": "interior_nav_point", // behind the gate the step ends at
   },
   mission_toaster: {
     "assassinate_hold_phase/kill_ai": "kill_ai_point",

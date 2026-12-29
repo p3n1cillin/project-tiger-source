@@ -43,6 +43,7 @@ squad sq_cave_captain
 squad sq_cave_dreg0
 squad sq_cave_dreg1
 squad sq_cave_dreg2
+strike_tracker_carry pf_carry_object
 strike_tracker_squadwait cw_0
 strike_tracker_squadwait cw_1
 strike_tracker_squadwait cw_2
@@ -518,6 +519,12 @@ script sc_approach():
 
 def approach_cleared():
     return approach_done
+
+def arm_relic():
+    pf_carry_object.arm()
+
+def relic_brought():
+    return pf_carry_object.used()
 
 def at_gate():
     return pt_gate.is_triggered()

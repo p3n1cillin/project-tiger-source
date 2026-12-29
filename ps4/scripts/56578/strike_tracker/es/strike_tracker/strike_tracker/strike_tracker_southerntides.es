@@ -3,19 +3,16 @@
 #
 # es\strike_tracker\strike_tracker\strike_tracker_southerntides.es
 #
-# The campus gates (d_door, devices): one run of the live capture opens the first right after the
-# charge is picked up, the second right after a delivery at one of the first four points and the
-# third right after a delivery at one of the second four, as the next objective is announced
-# (capture). Ours: the second opens at the first delivery of the first set and the third once all
-# are delivered. The Southern Tides: the encounter of gates_southerntides_phase, in the bundle
-# strike_tracker_southerntides (slice set 168). The campus squads with their drops and snipers and
-# the campus skiff, the charge zone's guards, Fallen and extras and the three charge skiffs, the
-# timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets of four
-# delivery points). Authored from the row names; the order is ours. The campus, charge-zone and
-# extras squads exist in three variants (no suffix or _fallen, _vex and _taken): the Fallen set is
-# placed and the other two are not written (which one a run uses is not in the rows). Not written:
-# the Vex clouds, the warpgates, the Blight prefabs, the polyps, the ammo drops, the monitors, the
-# firing areas and squad groups (the rows list no children).
+# The campus gates (d_door, devices): in both recordings of the original each of the three opens
+# as a charge is placed. The Southern Tides: the encounter of gates_southerntides_phase, in the
+# bundle strike_tracker_southerntides (slice set 168). The campus squads with their drops and
+# snipers and the campus skiff, the charge zone's guards, Fallen and extras and the three charge
+# skiffs, the timotaurs and the wanderer, and the three carry prefabs (the charge, then two sets
+# of four delivery points). Authored from the row names; the order is ours. The campus,
+# charge-zone and extras squads exist in three variants (no suffix or _fallen, _vex and _taken):
+# the Fallen set is placed and the other two are not written (which one a run uses is not in the
+# rows). Not written: the Vex clouds, the warpgates, the Blight prefabs, the polyps, the ammo
+# drops, the monitors, the firing areas and squad groups (the rows list no children).
 
 @activity_bundle("strike_tracker_southerntides")
 bool charge_done = false
@@ -569,12 +566,6 @@ def open_gates():
     for gate in d_door:
         gate.set_device_position(1)
 
-def first_delivered():
-    for c in pf_carry_object1:
-        if c.used():
-            return true
-    return false
-
 def begin_campus():
     sc_campus.wake()
 
@@ -594,22 +585,23 @@ def arm_charge():
     pf_carry_object0.arm()
 
 def charge_taken():
+    return pf_carry_object0.taken()
+
+def charge_brought():
     return pf_carry_object0.used()
 
-def arm_deliver():
-    for c in pf_carry_object1:
-        c.arm()
-    for c in pf_carry_object2:
-        c.arm()
+# one charge of each set: both recordings of the original lay out the one with index 1, and never another of its set
+def arm_second():
+    pf_carry_object1[1].arm()
+
+def first_delivered():
+    return pf_carry_object1[1].used()
+
+def arm_third():
+    pf_carry_object2[1].arm()
 
 def delivered():
-    for c in pf_carry_object1:
-        if not c.used():
-            return false
-    for c in pf_carry_object2:
-        if not c.used():
-            return false
-    return true
+    return pf_carry_object2[1].used()
 
 def begin_timotaurs():
     sc_timotaurs.wake()

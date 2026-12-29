@@ -144,7 +144,7 @@ ${JOIN(2509, "Titan")}`,
   openList: "Open: everything about the order and the slices (the way to confirm it is a lab run); what the two engineering triggers and the dig site's volumes do; what completes the antenna and the scan in the real mission; the conditions of every trigger and monitor.",
   notWritten: [
     "The dialogue bundle and the music, the objectives' own incoming and completion lines beyond waiting on them, the action points and the nav points.",
-    "The engineering door and its monitor, the leaving despawn trigger, the vex block and the dig site door objects, the two enemy objectives, the goblin and hydra actor rows and the clouds' members, the teleport point set, the 15 dynamic and five explosive objects, the cover point set.",
+    "The engineering door and its monitor, the leaving despawn trigger, the vex block object, the two enemy objectives, the goblin and hydra actor rows and the clouds' members, the teleport point set, the 15 dynamic and five explosive objects, the cover point set.",
     "The firing areas and influencer sets, the squad groups (the rows list no children), the kill volumes and the globals.",
     COMMON_NOT_WRITTEN,
   ],
