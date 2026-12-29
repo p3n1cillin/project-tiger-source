@@ -19,6 +19,13 @@ Most of the PS4 work here is built on **aknumbers'** Destiny 1 Preservation Proj
 - aknumbers' published videos and notes on builds 01.29 and 56578 (1.33) also guided the move to
   the final PS4 build.
 
+## Project Golden Age
+
+**Project Golden Age** is the Destiny 1 Preservation Project's own server, native clients and research for Destiny 1
+(GPL-2.0-or-later). This project takes parts of it, with their file headers kept, and says so where it does:
+
+- `native/src/d1jobs.c`: the number of the game's job threads, from its native client.
+
 ## Emulators
 
 - **[shadPS4](https://github.com/shadps4-emu/shadPS4)**, by the shadPS4 Emulator Project and its
