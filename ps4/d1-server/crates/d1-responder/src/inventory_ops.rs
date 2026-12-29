@@ -321,11 +321,11 @@ mod tests {
         let mut s = wire();
         give(&mut s, Owner::Character(CHR), 0x02, Item::instanced(3598, 0x30b, 0), 1).unwrap();
         transfer(&mut s, t(), CHR, Direction::ToVault, 0x30b, 3598, 0).unwrap();
-        // The vault's weapons are account slots 20.. (bucket 0x16): the entry and its instance.
-        assert_eq!(s.account[&20], (3598, 0), "an instance's entry, quantity 0");
-        assert_eq!(s.account_instances[&20], 0x30b);
+        // The vault's weapons are account slots 200.. (bucket 0x18): the entry and its instance.
+        assert_eq!(s.account[&200], (3598, 0), "an instance's entry, quantity 0");
+        assert_eq!(s.account_instances[&200], 0x30b);
         transfer(&mut s, t(), CHR, Direction::FromVault, 0x30b, 3598, 0).unwrap();
-        assert!(s.account.get(&20).is_none());
+        assert!(s.account.get(&200).is_none());
         assert_eq!(store::find_instance(&s, CHR, 0x30b).map(|x| x.1), Some(0x02));
     }
 

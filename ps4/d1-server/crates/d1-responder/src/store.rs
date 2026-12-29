@@ -179,8 +179,8 @@ const BUCKET_NAMES: &[(u8, &str)] = &[
     (0x0a, "Leg Armor"), (0x0b, "Class Armor"), (0x0c, "Ships"), (0x0d, "Vehicle"), (0x0e, "Ghost"),
     (0x0f, "Mission"), (0x10, "~Lost Items or Messages (Postmaster)"), (0x11, "?5-slot (manifest 1626737477)"),
     (0x12, "Hidden"), (0x13, "Temporary"), (0x14, "~Messages or Lost Items (Postmaster)"),
-    (0x15, "~Special Orders (account)"), (0x16, "~Vault: Weapons"), (0x17, "~Vault: General"),
-    (0x18, "~Vault: Armor"), (0x19, "Emblems"), (0x1a, "Bounties"), (0x1b, "Shaders"), (0x1c, "Emotes"),
+    (0x15, "~Special Orders (account)"), (0x16, "Vault: Armor"), (0x17, "~Vault: General"),
+    (0x18, "~Vault: Weapons"), (0x19, "Emblems"), (0x1a, "Bounties"), (0x1b, "Shaders"), (0x1c, "Emotes"),
     (0x1d, "Ornaments"), (0x1e, "~Sparrow Horn"), (0x1f, "Glimmer"), (0x20, "Vanguard Marks"),
     (0x21, "Crucible Marks"), (0x22, "Silver"), (0x23, "Legendary Marks"), (0x24, "Artifacts"),
     (0x25, "~Quests"), (0x26, "~Record Books"), (0x27, "~Legacy Record Books"),
@@ -206,10 +206,11 @@ pub fn owner_of(ordinal: u8, chr: CharacterId) -> Owner {
     }
 }
 
-/// The vault buckets (account, scope 1) by their slot counts: 108 weapons, 72 general, 108 armour.
-pub const VAULT_WEAPONS: u8 = 0x16;
+/// The vault buckets (account, scope 1). Weapons and Armor both have 108 slots, so the counts cannot tell
+/// them apart: the client's vault screen does (what is stored in 0x16 it shows under Armor).
+pub const VAULT_WEAPONS: u8 = 0x18;
 pub const VAULT_GENERAL: u8 = 0x17;
-pub const VAULT_ARMOR: u8 = 0x18;
+pub const VAULT_ARMOR: u8 = 0x16;
 /// The Postmaster's Lost Items. ⚠ 0x10 and 0x14 are both 20-slot character buckets with no item
 /// voting for either; which is Lost Items and which Messages is open (see the note).
 pub const LOST_ITEMS: u8 = 0x10;

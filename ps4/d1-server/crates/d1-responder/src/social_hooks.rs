@@ -452,7 +452,7 @@ mod tests {
         let sales = crate::tables::fixture_sales();
         let op = Op::Transfer { a: 0, b: 0, instance: 0x30b, content: 3598, quantity: 0 };
         apply(&mut w, sales, op.clone()).unwrap();
-        assert_eq!(w.account_instances.get(&20), Some(&0x30b));
+        assert_eq!(w.account_instances.get(&200), Some(&0x30b));
         apply(&mut w, sales, op).unwrap();
         assert!(w.account_instances.is_empty());
     }

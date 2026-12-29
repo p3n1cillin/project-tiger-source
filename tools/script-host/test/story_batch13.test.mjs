@@ -138,6 +138,7 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle, ba
         if (STAND_IN_ROW_TYPE[type]) continue;
         // an activity flag is on the players, bound by identifier: no row
         if (type === "activity_flag") continue;
+        if (type === "c_command_script") continue; // a ship's flight orders: the script's own
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);
@@ -327,7 +328,7 @@ for (const strike of STRIKES) {
       });
       console.log(`# ${world}: ${phaseDeclared} squads and objects declared by the phase files, all placed`);
 
-      // every squad and object an encounter script declares (and every prefab instance) is placed: its rows change in the replay, so no
+      // every squad and object an encounter script declares (and every prefab instance) is placed (a ship by its pilot): its rows change in the replay, so no
       // placement is vacuous
       const changed = new Set();
       for (const m of messages) {
@@ -359,7 +360,7 @@ for (const strike of STRIKES) {
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
           const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
           const prefabs = new RegExp(`^static_array<${world}_(\\w+), (\\d+)> (\\S+)$`).exec(line);
-          if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
+          if (one) assert.ok(rows.includes(one[1]) || text.includes(`${one[1]}__pilot.place()`), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a class instance is checked member by member)
           else if (many) for (let i = 0; i < Number(many[1]); i++) assert.ok(rows.includes(`${many[2]}[${i}]`), `${name}: ${many[2]}[${i}] is placed`);
           else if (prefab) instance(prefab[1], prefab[2]);

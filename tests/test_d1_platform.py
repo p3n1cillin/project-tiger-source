@@ -92,7 +92,7 @@ class PlatformTests(unittest.TestCase):
         store.mkdir()
         record = {"characters": {CHARACTER: {"profile": profile(), "items": [
                       {"soid": f"{WORN:#x}", "element": element()}, {"soid": f"{STORED:#x}", "element": element()}]}},
-                  "account": {"slots": {"20": [2, 1]}, "slot_instances": {"20": STORED}}}
+                  "account": {"slots": {"200": [2, 1]}, "slot_instances": {"200": STORED}}}
         (store / "account-made-up.json").write_text(json.dumps(record))
         self.m = m = load()
         kinds = {1: (RIFLE, 2, "Primary Weapons"), 2: (OTHER_RIFLE, 2, "Primary Weapons"), 3: (HELMET, 7, "Helmet")}
@@ -206,8 +206,8 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(visits, expected)
 
         visits.clear()
-        rec["account"]["slots"].update({"21": [1, 1], "22": [2, 1]})
-        rec["account"]["slot_instances"].update({"21": WORN, "22": SPARE})
+        rec["account"]["slots"].update({"201": [1, 1], "202": [2, 1]})
+        rec["account"]["slot_instances"].update({"201": WORN, "202": SPARE})
         rows = self.p.vault(self.m, rec)["buckets"][0]["items"]
         self.assertEqual([i["itemInstanceId"] for i in rows], [str(STORED), str(WORN), str(SPARE)])
         self.assertEqual(rows[1]["nodes"][1]["stepIndex"], 2)
@@ -218,7 +218,7 @@ class PlatformTests(unittest.TestCase):
         rec = self.m.read_store()
         items = rec["characters"][CHARACTER]["items"]
         items.append({})  # a search that found its match must not read this tail
-        rec["account"]["slots"]["21"] = [2, 4]
+        rec["account"]["slots"]["201"] = [2, 4]
         with mock.patch.object(self.m, "decode", wraps=self.m.decode) as decode:
             rows = self.p.vault(self.m, rec)["buckets"][0]["items"]
         self.assertIn("primaryStat", rows[0])
@@ -227,7 +227,7 @@ class PlatformTests(unittest.TestCase):
 
     def test_vault_refused_first_copy_does_not_fall_back_or_survive_a_store_change(self):
         rec = self.m.read_store()
-        rec["account"]["slots"]["20"] = [1, 1]
+        rec["account"]["slots"]["200"] = [1, 1]
         rec["characters"]["other"] = {"items": [{"soid": hex(STORED), "element": element(rolls=2)}]}
         store = Path(self.m.store_file())
 
@@ -287,10 +287,10 @@ class PlatformTests(unittest.TestCase):
             return answer
 
         def into(a):
-            a["slots"]["21"], a["slot_instances"]["21"] = [2, 1], SPARE
+            a["slots"]["201"], a["slot_instances"]["201"] = [2, 1], SPARE
 
         def out(a):
-            del a["slots"]["20"], a["slot_instances"]["20"]
+            del a["slots"]["200"], a["slot_instances"]["200"]
         for change, extra in ((into, {"transferToVault": True}), (out, {"transferToVault": False, "itemId": str(STORED)}),
                               (lambda a: a["slots"].update({"60": [3, 2]}), {"transferToVault": True, "itemId": "0", "itemReferenceHash": HELMET, "stackSize": 2})):
             answer = transfer(change, **extra)

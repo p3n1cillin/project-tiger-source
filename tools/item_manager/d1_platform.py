@@ -20,7 +20,7 @@ ACTION_FORBIDDEN = 1641
 NOT_AVAILABLE = 1664
 
 MEMBERSHIP_TYPE = 2  # the service's PlayStation platform number; the game here is the PS4 build
-VAULT = {0x16: 4046403665, 0x17: 138197802, 0x18: 3003523923}  # account bucket -> the vault bucket hash (responder store.rs VAULT_*)
+VAULT = {0x16: 3003523923, 0x17: 138197802, 0x18: 4046403665}  # account bucket -> the vault bucket hash (responder store.rs VAULT_*)
 MARK_SLOTS, ACCOUNT_SLOTS = (278, 279), (308, 309, 310)  # currencies: character profile slots, account slots
 LOCK_AT = 0x18  # profile slot entry: bit 0 is the lock (responder vendor.rs refuses to dismantle it)
 ATTACK_STAT = 368428387  # the primary stat of weapons: only their other stats are the same for every copy
