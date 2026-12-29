@@ -57,10 +57,10 @@ describe("armTriggerWaits", () => {
     assert.equal(armTriggerWaits(none), none);
   });
 
-  it("the shared objective class arms its trigger as the objective goes active", () => {
+  it("the shared objective class arms its trigger before it waits for its line", () => {
     for (const vol of [false, true]) {
       const { text } = objectiveClass("w", { comp: true, inc: true, trig: true, vol });
-      assert.match(text, /set_active\(\)\n    _player_trigger\.reset\(\)\n\ndef reached\(\)/);
+      assert.match(text, /def announce\(\):\n    _player_trigger\.reset\(\)\n    _incoming_sequence\.start\(\)/);
     }
     assert.doesNotMatch(objectiveClass("w", { comp: true, inc: true, trig: false, vol: false }).text, /reset\(\)/);
   });
