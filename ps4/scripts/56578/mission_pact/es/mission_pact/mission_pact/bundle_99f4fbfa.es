@@ -41,6 +41,13 @@ mission_pact_squadwait cw_3
 mission_pact_squadwait cw_4
 mission_pact_squadwait cw_5
 mission_pact_squadwait cw_6
+squad sq_fallen_entrance02
+squad sq_fallen_entrance03
+squad sq_hive_entrance_back01
+squad sq_hive_entrance_back02
+squad sq_hive_entrance_front01
+squad sq_hive_entrance_front02
+squad sq_hive_entrance_shrieker01
 
 def arm_squad(sq):
     pass
@@ -264,3 +271,17 @@ script sc_cave():
 
 def cave_cleared():
     return cave_done
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    sq_fallen_entrance02.place()
+    sq_fallen_entrance03.place()
+    sq_hive_entrance_back01.place()
+    sq_hive_entrance_back02.place()
+    sq_hive_entrance_front01.place()
+    sq_hive_entrance_front02.place()
+    sq_hive_entrance_shrieker01.place()
+
+@startup()
+script sc_area():
+    make_area()

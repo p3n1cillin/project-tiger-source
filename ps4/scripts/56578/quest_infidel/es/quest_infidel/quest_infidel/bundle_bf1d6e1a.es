@@ -12,6 +12,15 @@
 bool landing_done = false
 squad sq_landing
 objective main_objective
+squad sq_intro_bridge
+squad sq_bridge_fb
+squad sq_bridge_snipe_a
+squad sq_bridge_snipe_end
+squad sq_landing_rear
+squad sq_corridor_a
+squad sq_corridor_b
+squad sq_corridor_c
+squad wanted_main_squad
 
 def arm_squad(sq):
     sq.set_objective(main_objective)
@@ -67,3 +76,19 @@ script sc_landing():
 
 def landing_cleared():
     return landing_done
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    sq_intro_bridge.place()
+    sq_bridge_fb.place()
+    sq_bridge_snipe_a.place()
+    sq_bridge_snipe_end.place()
+    sq_landing_rear.place()
+    sq_corridor_a.place()
+    sq_corridor_b.place()
+    sq_corridor_c.place()
+    wanted_main_squad.place()
+
+@startup()
+script sc_area():
+    make_area()

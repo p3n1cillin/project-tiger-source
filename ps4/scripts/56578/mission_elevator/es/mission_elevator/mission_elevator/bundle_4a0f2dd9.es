@@ -24,6 +24,12 @@ objective mission_elevator_blast_objective
 mission_elevator_squadwait cw_0
 mission_elevator_squadwait cw_1
 mission_elevator_squadwait cw_2
+squad initial_fallen_squad01
+squad initial_fallen_squad02
+squad initial_taken_squad01
+squad initial_taken_squad02
+squad taken_sniper_mid_squad01
+squad taken_sniper_mid_squad02
 
 def arm_squad(sq):
     sq.set_objective(mission_elevator_blast_objective)
@@ -205,3 +211,16 @@ script sc_second():
 
 def second_cleared():
     return second_done
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    initial_fallen_squad01.place()
+    initial_fallen_squad02.place()
+    initial_taken_squad01.place()
+    initial_taken_squad02.place()
+    taken_sniper_mid_squad01.place()
+    taken_sniper_mid_squad02.place()
+
+@startup()
+script sc_area():
+    make_area()

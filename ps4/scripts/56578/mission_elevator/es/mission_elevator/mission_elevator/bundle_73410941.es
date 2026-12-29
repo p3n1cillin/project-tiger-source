@@ -18,6 +18,10 @@ squad psion_left_squad
 objective mission_elevator_ship_objective
 mission_elevator_squadwait cw_0
 mission_elevator_squadwait cw_1
+squad anchor_left_squad
+squad anchor_right_squad
+squad sniper_back_squad
+squad sniper_left_squad
 
 def arm_squad(sq):
     sq.set_objective(mission_elevator_ship_objective)
@@ -182,3 +186,14 @@ script sc_psions():
 
 def psions_cleared():
     return psions_done
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    anchor_left_squad.place()
+    anchor_right_squad.place()
+    sniper_back_squad.place()
+    sniper_left_squad.place()
+
+@startup()
+script sc_area():
+    make_area()
