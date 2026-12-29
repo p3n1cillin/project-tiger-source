@@ -24,7 +24,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 SCRIPT_KEYS = re.compile(r'D1_AH_SCRIPTS\w*|D1_SCRIPTS_DIR(_FOR)?|D1_TIGER_DIR|D1_BUNDLES_DIR')
 # The bridge's other two [server] knobs, which session-base.env has off with it.
-ALSO = ('D1_AH_OBJECTIVE_INCOMING_MODE', 'D1_AH_HARD_WIPE')
+ALSO = ('D1_AH_OBJECTIVE_INCOMING_MODE', 'D1_AH_HARD_WIPE', 'D1_AH_HARD_WIPE_EVERYWHERE')
 
 
 class Off(Exception):
