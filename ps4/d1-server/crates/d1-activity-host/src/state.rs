@@ -4162,7 +4162,7 @@ impl ActivityInstance {
         if let Some(g) = &self.group {
             g.arrived();
         }
-        if absent {
+        if absent && !matches!(self.slice_request, Some((_, 0, _))) {
             return;
         }
         // A report naming the requested slice set after the request is the arrival, also when
@@ -6303,6 +6303,30 @@ mod tests {
         assert!(i.slice_bridge_told);
         assert!(i.membership_due(now + Duration::from_secs(124)).is_none());
         assert_eq!(req(i.membership_due(now + Duration::from_secs(125))), Some((0, 0)));
+    }
+
+    /// The way back to slice set 0 ends when its target clears, not after the 20 s of a trip with no report.
+    #[test]
+    fn a_teleport_to_slice_set_0_arrives_when_its_target_clears() {
+        let (mut i, now) = instance();
+        let basis = 0x811C_9DC5u32;
+        let report = |current: u32, target: u32, token: u8| {
+            let mut b = vec![0u8; 0x220];
+            for (at, v) in [(0xB8, current), (0xBC, basis), (0x158, target), (0x15C, basis)] {
+                b[at..at + 4].copy_from_slice(&v.to_le_bytes());
+            }
+            b[0x1F8] = token;
+            b
+        };
+        i.track_current_slice(&report(1, u32::MAX, 2));
+        assert_eq!(i.current_slice, Some(1));
+        i.request_teleport(0, now);
+        for (current, target) in [(1, 0), (u32::MAX, 0)] {
+            i.track_current_slice(&report(current, target, 3));
+            assert_eq!((i.slice_arrived, i.current_slice), (false, Some(1)), "still on the way");
+        }
+        i.track_current_slice(&report(0, u32::MAX, 3));
+        assert_eq!((i.slice_arrived, i.current_slice), (true, Some(0)));
     }
 
     /// The slice set on record can be stale, so a request for it is not an arrival by itself:
