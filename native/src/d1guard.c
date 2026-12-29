@@ -30,6 +30,11 @@
 //   stack walk     0x5D2EF..0x6494E: the game's call-stack capture follows rbp links without checking them.
 //                  A fault on a link read is taken as the end of the stack (d1_guard_fault, from the
 //                  crash handler).
+//   absent entity  0xB5900E, 0xB58D43, 0xB58D48, 0xB593D6: three passes over a batch of received entity records look each
+//                  entity up and use the null of one that is not here (crash at 0xB579F6). Null: the pass's own
+//                  "flag not set" exit, as the pass at 0xB58D60 does itself. The batch frees its records later anyway.
+//   physics pair   0xFF87B7 / 0xFF8740: the broad phase names its boundary node, which has no object, as the second of a pair.
+//                  Null: the next pair. No contact can exist for such a pair, as adding one reads the object first.
 //   hitch halt     0x92A875 je 0x92AC1B: the thread BLOCK_DETECT ends the game when a watched job stands longer than its
 //                  limit (a disk or a driver on a PC can). The je becomes a jmp: the game's own report-only path, and the
 //                  game carries on when the job does. D1_HITCH_HALT=1 keeps the halt.
@@ -47,12 +52,13 @@
 #include "d1rules.h"
 
 static u64* g_counts;  // near the eboot (the stubs count with rip-relative increments)
-#define NGUARDS 9
+#define NGUARDS 11
 static u64 g_seen[NGUARDS];
 static const char* k_names[NGUARDS] = {"entity bucket (eboot+0x4cd7ea)", "handle slot loop (eboot+0x336b67)",
                                        "handle slot object (eboot+0xd2348)", "ground-probe result store (eboot+0x20f34f)",
                                        "render object lookup (eboot+0x833411)", "stale render node (eboot+0x935322)",
-                                       "handle unhook (eboot+0x7d6aa6)", "slice mask (eboot+0x3458d3)", "stack walk (eboot+0x5d2ef)"};
+                                       "handle unhook (eboot+0x7d6aa6)", "slice mask (eboot+0x3458d3)", "stack walk (eboot+0x5d2ef)",
+                                       "record of an absent entity (eboot+0xb579f6)", "physics pair without an object (eboot+0xff87c3)"};
 
 // 56578: the job dispatched at 0x83943C walks handles at [rbx+0x18C].
 // The -1 branch skips empty entries, but during world cleanup a queued
@@ -141,6 +147,40 @@ static int render_guards(void) {
         if (!memcmp((void*)(0x400000 + 0x5D3C0), code, 4)) { g_walk = 1; ok |= 8; }
     }
     return ok;
+}
+
+// Null pointers in the entity records' passes (bit 1) and the physics pair lists (bit 2)
+static int null_guards(void) {
+    static const struct { u32 site, skip, reg; u8 n, code[9], before[5], next[5]; } s[] = {
+        // mov dl,[r8+0x44]; and eax,0x3fff   after test byte [r8+0x42],0x10; je
+        {0xB5900E, 0xB5902A, D1_GUARD_RSI, 9, {0x41, 0x8A, 0x50, 0x44, 0x25, 0xFF, 0x3F, 0, 0}, {0x40, 0x42, 0x10, 0x74, 0x1C}, {0x48, 0x8D, 0x04, 0x40, 0x88}},
+        // or byte [r9+0x50],0x20   after test r8b,4; je
+        {0xB58D43, 0xB58D5F, D1_GUARD_R9, 5, {0x41, 0x80, 0x49, 0x50, 0x20}, {0xF6, 0xC0, 0x04, 0x74, 0x05}, {0x66, 0x8B, 0x4E, 0x02, 0x66}},
+        // mov cx,[rsi+2]; cmp [r9+2],cx
+        {0xB58D48, 0xB58D5F, D1_GUARD_R9, 9, {0x66, 0x8B, 0x4E, 0x02, 0x66, 0x41, 0x39, 0x49, 0x02}, {0}, {0x74, 0x05, 0x66, 0x41, 0x89}},
+        // movsx esi,byte [r14]; mov rdi,[rbx+0x10]   after test byte [r14+0x42],2; je
+        {0xB593D6, 0xB594C8, D1_GUARD_R13, 8, {0x41, 0x0F, 0xBE, 0x36, 0x48, 0x8B, 0x7B, 0x10}, {0x84, 0xF2, 0, 0, 0}, {0xE8, 0x0D, 0x98, 0x05, 0}},
+        // remove pairs: movsx rcx,byte [rcx+4]   after mov rcx,[rbx]; mov rax,[rbx+8]
+        {0xFF87B7, 0xFF87D5, D1_GUARD_RAX, 5, {0x48, 0x0F, 0xBE, 0x49, 0x04}, {0x0B, 0x48, 0x8B, 0x43, 0x08}, {0x48, 0xC1, 0xE1, 0x06, 0x4C}},
+        // add pairs: movsx rsi,byte [rcx+5]   after the same loads
+        {0xFF8740, 0xFF8759, D1_GUARD_RAX, 5, {0x48, 0x0F, 0xBE, 0x71, 0x05}, {0x0B, 0x48, 0x8B, 0x43, 0x08}, {0x48, 0x01, 0xCE, 0x48, 0x0F}},
+    };
+    // where the skips land
+    static const u8 ret = 0xC3, leave[4] = {0x49, 0x8B, 0x04, 0x24};                // mov rax,[r12] (the canary check)
+    static const u8 removed[7] = {0x48, 0x83, 0xC3, 0x10, 0x41, 0xFF, 0xCE};        // add rbx,16; dec r14d
+    static const u8 added[7] = {0x41, 0xFF, 0xCF, 0x84, 0xC0, 0x74, 0xD0};          // dec r15d; test al,al; je next
+    static const u8 filtered[2] = {0x31, 0xC0};                                     // xor eax,eax: "the filter said no"
+    const u8* base = (u8*)0x400000;
+    int good[2] = {base[0xB5902A] == ret && base[0xB58D5F] == ret && !memcmp(base + 0xB594C8, leave, sizeof leave),
+                   !memcmp(base + 0xFF87D5, removed, sizeof removed) && !memcmp(base + 0xFF8759, added, sizeof added)};
+    for (int i = 0; i < 6; i++) {  // a group's sites all match or none is touched
+        const u8* site = base + s[i].site;
+        if (memcmp(site, s[i].code, s[i].n) || memcmp(site + s[i].n, s[i].next, 5) || (i != 2 && memcmp(site - 5, s[i].before, 5))) good[i > 3] = 0;
+    }
+    for (int i = 0; i < 6; i++)
+        if (good[i > 3] && !d1_pointer_guard(s[i].site, s[i].code, s[i].n, s[i].reg, NULL, 0, s[i].code, s[i].n, s[i].site + s[i].n,
+                                            filtered, i == 5 ? sizeof filtered : 0, s[i].skip, &g_counts[i > 3 ? 10 : 9])) good[i > 3] = 0;
+    return good[0] | good[1] << 1;
 }
 
 // -1: other bytes there, 1: kept, 0: left out
@@ -270,6 +310,8 @@ void d1_guards_install(void) {
     int r = render_guards();
     d1_log("[guard] render guards: stale node %s, handle unhook %s, slice mask %s, stack walk %s",
            r & 1 ? "on" : "NOT FOUND", r & 2 ? "on" : "NOT FOUND", r & 4 ? "on" : "NOT FOUND", r & 8 ? "on" : "NOT FOUND");
+    int n = null_guards();
+    d1_log("[guard] null guards: absent entity %s, physics pair %s", n & 1 ? "on" : "NOT FOUND", n & 2 ? "on" : "NOT FOUND");
 }
 
 void d1_guards_poll(void) {

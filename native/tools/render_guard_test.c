@@ -38,6 +38,42 @@ static void test_print_stack(void) {
     munmap(map, 2 * 4096);
 }
 
+typedef __attribute__((sysv_abi)) void (*Pass)(void* table, void* record);
+typedef __attribute__((sysv_abi)) void (*Pairs)(void* dispatch, void* pairs, s32 n, void* filter);
+static int g_calls;
+static __attribute__((sysv_abi)) u8 on_pair(void) { g_calls++; return 1; }
+
+// The game's own passes and pair loops, run with a record of an entity that is not there and with pairs that have no second object.
+static void test_null_guards(u8* code) {
+    static u64 canary = 0x1234;
+    *(u64*)(code + 0x1A1F100) = (u64)&canary;
+    static _Alignas(16) u8 table[0x13500], record[0x84];
+    static u8 before[sizeof table];
+    memset(record + 8, 0xFF, 4);  // no entity
+    static const struct { u32 fn; u8 flags; } pass[] = {{0xB58FB0, 0x10}, {0xB58CE0, 0x20}, {0xB58CE0, 0x24}, {0xB59350, 2}};
+    for (int i = 0; i < 4; i++) {
+        record[0x42] = 0;
+        ((Pass)(code + pass[i].fn))(table, record);
+        assert(g_counts[9] == (u64)i);  // nothing to do: not counted
+        record[0x42] = pass[i].flags;
+        ((Pass)(code + pass[i].fn))(table, record);
+        assert(g_counts[9] == (u64)i + 1);
+    }
+    assert(!memcmp(table, before, sizeof table));
+
+    void* vt[4] = {on_pair, on_pair, on_pair, on_pair};
+    void* object = vt;
+    void* dispatch[64];
+    for (int i = 0; i < 64; i++) dispatch[i] = &object;
+    static u8 a[16], b[16];
+    a[4] = 1; b[4] = 2;
+    void* pairs[4][2] = {{a, b}, {a, NULL}, {b, a}, {a, NULL}};
+    ((Pairs)(code + 0xFF8790))(dispatch, pairs, 4, NULL);
+    assert(g_calls == 2 && g_counts[10] == 2);
+    ((Pairs)(code + 0xFF8710))(dispatch, pairs, 4, &object);  // the filter, then the add, for each of the two
+    assert(g_calls == 6 && g_counts[10] == 4);
+}
+
 int main(void) {
     test_print_stack();
     const char* path = getenv("D1_EBOOT");
@@ -82,8 +118,14 @@ int main(void) {
     d1_guards_install();
     assert(!g_counts && code[0x833411] == original);
     assert(!unsetenv("D1_CRASH_GUARDS"));
+    // One wrong byte leaves a whole group out (tried before the counters exist: nothing may be written).
+    code[0xB593DE] ^= 1; code[0xFF8759] ^= 1;
+    assert(!null_guards() && code[0xB5900E] == 0x41 && code[0xFF87B7] == 0x48);
+    code[0xB593DE] ^= 1; code[0xFF8759] ^= 1;
     d1_guards_install();
     assert(g_counts && code[0x833411] == 0xE9);
+    static const u32 null_site[] = {0xB5900E, 0xB58D43, 0xB58D48, 0xB593D6, 0xFF87B7, 0xFF8740};
+    for (int i = 0; i < 6; i++) assert(code[null_site[i]] == 0xE9);
     assert(code[0x92A875] == 0x90 && code[0x92A876] == 0xE9 && *(s32*)(code + 0x92A877) == 0x3A0);
     static const struct { u32 site; int n; } door[] = {{0x5D18C4, 2}, {0x5D1924, 2}, {0x5D1984, 2}, {0x5D2CA6, 6}, {0x5D2E48, 2}, {0x5D2F4B, 6},
         {0x5D3DBA, 2}, {0x5D3E4A, 2}, {0x5D3EDA, 2}, {0x404178, 6}, {0x5D33CE, 6}};
@@ -128,6 +170,8 @@ int main(void) {
     assert(g_counts[4] == 3);
     assert(out[0] == (0x1234 ^ 0x5678) && out[5] == out[0]);
     assert(!out[1] && !out[2] && !out[3] && !out[4]);
+    test_null_guards(code);
+    puts("56578 null guards passed: absent entity in all three passes, two of four physics pairs without an object");
     puts("56578 render guard passed: two live, one empty, two retired, one recycled, full loop completed");
     return 0;
 }
