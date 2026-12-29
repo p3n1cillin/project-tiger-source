@@ -6,13 +6,14 @@
 # The strength: the bundle 0x63e75cfa (slice set 88; no name found for it). Written: the squads
 # one run of the live capture shows change, in that order: ambient skirmisher 0, ambient hunter 0
 # and the ambient wizard squad; then, on the return to slice 88, the A, B and C ambush squads
-# together. The first and second doors and their lock devices are ordered. Not written: the other
-# ambient skirmishers and hunter, the keys and receptacles, the first-door monitor and ghost link,
-# the ambush triggers and volumes, the objective rows, the Taken fx object, the kill volumes, the
+# together. The first and second doors, their locks and the relics that open them are ordered. Not
+# written: the other ambient skirmishers and hunter, the first-door monitor and ghost link, the
+# ambush triggers and volumes, the objective rows, the Taken fx object, the kill volumes, the
 # trooper utility objects and the squad groups: one run of the live capture does not show them
 # change and what places them is not in the rows.
 
 @activity_bundle(0x63e75cfa)
+bool first_done = false
 bool ambient_done = false
 bool ambush_done = false
 device first_door_device
@@ -104,14 +105,24 @@ script sc_ambush():
 def ambush_cleared():
     return ambush_done
 
-def lock_doors():
-    first_door_locks[0].set_position(0.1)
-    second_door_locks[0].set_position(0.1)
-    second_door_locks[1].set_position(0.1)
+# Each door has its relics: one for the first, two for the second. It opens four seconds after its last lock (recorded).
+def arm_doors():
+    sc_first_door.wake()
+    sc_second_door.wake()
 
-def open_doors_in_turn():
-    first_door_locks[0].set_position(1)
+script sc_first_door():
+    first_door_locks[0].arm()
+    sleep_until(first_door_locks[0].opened())
+    sleep(4)
     first_door_device.set_device_position(1)
-    second_door_locks[0].set_position(1)
-    second_door_locks[1].set_position(1)
+    first_done = true
+
+def first_open():
+    return first_done
+
+script sc_second_door():
+    second_door_locks[0].arm()
+    second_door_locks[1].arm()
+    sleep_until(second_door_locks[0].opened() and second_door_locks[1].opened())
+    sleep(4)
     second_door_device.set_device_position(1)

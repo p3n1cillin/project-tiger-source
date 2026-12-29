@@ -34,18 +34,20 @@ const WORLDS = (() => {
   ];
   const deja = () => {
     const strength = (phase) => at(phase, 0xff0bf112, [0, 1, 2, 3, 4], 1);
-    // the first door's lock and door, then the second's two locks and door
-    const inTurn = (phase) => at(phase, 0x63e75cfa, [45, 40, 50, 55, 41], 1);
+    // Each relic's lock is at 0.1 and its stand at 0.5 when it is laid out; the locks go to 1 as the relics are placed, then the door.
+    const [first, second] = [[45, 50, 55], [47, 52, 57]];
+    const relics = (phase, bundle, locks) => [...at(phase, bundle, locks, 0.1), ...at(phase, bundle, locks.map((n) => n + 1), 0.5)];
     return [
       ...strength("goto_selection_phase"),
       // The original orders 1 (shut) in selection_boss_phase. Ours leaves it open: no order opens it again and the way out is behind it.
       ...at("selection_entrance_phase", 0x72133705, [0], 0),
-      ...strength("selection_escape_phase"), ...at("selection_escape_phase", 0x63e75cfa, [45, 50, 55], 0.1),
-      ...strength("strength_escape_a_phase"), ...inTurn("strength_escape_a_phase"), ...at("strength_escape_a_phase", 0xff0bf112, [5], 1),
-      ...inTurn("strength_escape_b_phase"), ...at("strength_escape_b_phase", 0xff0bf112, [5], 1),
-      ...at("strength_escape_b_phase", 0xf3b33635, [47, 52, 57], 0.1), ...at("strength_escape_b_phase", 0xf3b33635, [43], 0.5),
-      ...at("goto_launchtubes_phase", 0xff0bf112, [5], 1),
-      ...at("launchtubes_escape_a_phase", 0xf3b33635, [47, 52, 57, 42], 1),
+      ...strength("selection_escape_phase"), ...relics("selection_escape_phase", 0x63e75cfa, first),
+      ...at("strength_escape_a_phase", 0x63e75cfa, first, 1), ...strength("strength_escape_a_phase"), ...at("strength_escape_a_phase", 0xff0bf112, [5], 1),
+      ...at("strength_escape_a_phase", 0x63e75cfa, [40, 41], 1),
+      ...at("strength_escape_b_phase", 0xff0bf112, [5], 1),
+      ...at("strength_escape_b_phase", 0xf3b33635, [43], 0.5), ...relics("strength_escape_b_phase", 0xf3b33635, second),
+      ...at("goto_launchtubes_phase", 0xff0bf112, [5], 1), ...at("goto_launchtubes_phase", 0xf3b33635, second, 1),
+      ...at("goto_launchtubes_phase", 0xf3b33635, [42], 1), ...at("launchtubes_escape_a_phase", 0xf3b33635, [43], 0.5),
     ];
   };
   const touchdown = () => {

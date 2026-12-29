@@ -26,8 +26,9 @@ def user_import():
 
 script main():
     bundle_f3b33635.begin_f()
+    # the party is at the way out: the original ends about 20 s from here with nothing left to kill (footage); the 30 s are ours
     moonbay_trigger.reset()
-    sleep_until(bundle_f3b33635.f_cleared() or moonbay_trigger.is_triggered())
+    sleep_until_timeout(bundle_f3b33635.f_cleared() or moonbay_trigger.is_triggered(), 30)
     escape_objective.finish()
     sleep(3)  # open value: ours
     set_activity_complete()
