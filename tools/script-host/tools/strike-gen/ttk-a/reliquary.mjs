@@ -18,6 +18,8 @@ object o_event_countdown_object_spawner
 object o_event_countdown_beacon
 capturable _zone
 player_trigger pt_event_engaged
+player_monitor pm_event_countdown_sudden_death
+int filled = 0
 
 def user_import():
     _zone.import_only_bind(o_event_countdown_object_spawner)
@@ -41,9 +43,26 @@ def falls():
     _zone.unlock()
     o_event_countdown_object_spawner.set_device_position(0.2)
 
-# One player fills the bar in about three minutes; should the word of a full bar never come, the strike goes on after four.
+# One player fills the bar in about three minutes. The game's own word of a full bar has never been seen from this build in a
+# strike, so it is counted here, as at the patrol Warsat, and shown as a per cent.
+def fills():
+    while filled < 100:
+        sleep_until(pm_event_countdown_sudden_death.get_count() > 0)
+        players = pm_event_countdown_sudden_death.get_count()
+        if players > 2:
+            sleep(0.9)
+        elif players == 2:
+            sleep(1.2)
+        else:
+            sleep(1.8)
+        filled = filled + 1
+
+def per_cent():
+    return filled
+
+# after four minutes the strike goes on
 def spent():
-    sleep_until_timeout(_zone.is_captured(), 240)
+    sleep_until_timeout(_zone.is_captured() or filled >= 100, 240)
     move(0.3)
     o_event_countdown_beacon.set_device_position(1)
 `);
@@ -63,9 +82,16 @@ def begin_warsat():
 
 script sc_warsat():
     pf_private_countdown_hive_shore.falls()
+    sc_bar.wake()
     kind = mathlib.random_int_never_highest_value(0, 3)  # Hive, Fallen or Taken; even odds are ours
 ${waves.map((w, k) => `    if kind == ${k}:\n${w.map((s) => `        fight(${L(s)})\n`).join("")}`).join("")}    pf_private_countdown_hive_shore.spent()
     warsat_done = true
+
+script sc_bar():
+    pf_private_countdown_hive_shore.fills()
+
+def warsat_per_cent():
+    return pf_private_countdown_hive_shore.per_cent()
 
 def warsat_cleared():
     return warsat_done
@@ -238,8 +264,15 @@ encounter_handle enc_hive_shore_reliquary`, `
 script main():
     generic_objective_hive_shore.announce()
     enc_hive_shore_reliquary.begin_warsat()
+    sc_per_cent.wake()
     sleep_until(enc_hive_shore_reliquary.warsat_cleared())
     generic_objective_hive_shore.finish()
+
+script sc_per_cent():
+    generic_objective_hive_shore._player_objective.progress_activate(0, 100)
+    while not enc_hive_shore_reliquary.warsat_cleared():
+        generic_objective_hive_shore._player_objective.progress_update(enc_hive_shore_reliquary.warsat_per_cent())
+        sleep(1)
 `);
 mission(W, 3, 7, phases[2][0], "leave the Hive shore. The first objective is the bunker's door: a player's Ghost opens it, at the one or the other side (gl_hive_door_r, gl_hive_door_l; that these two rows are what opens it is ours), and it goes down as the recording has it, from 1 to 0.45 with a rumble of 2.6 s; the second is the bubble to Mind A, bound to the phase's location row (mind_a).",
   `strike_reliquary_objective interactable_objective_hive_shore

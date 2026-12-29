@@ -924,6 +924,7 @@ def begin_warsat():
 
 script sc_warsat():
     pf_private_countdown_hive_shore.falls()
+    sc_bar.wake()
     kind = mathlib.random_int_never_highest_value(0, 3)  # Hive, Fallen or Taken; even odds are ours
     if kind == 0:
         fight([sq_warsat_wave1, sq_warsat_wave1_anchor, sq_warsat_wave1_1, sq_warsat_wave1_anchor_1, sq_warsat_wave1_2, sq_warsat_wave1_anchor_2])
@@ -939,6 +940,12 @@ script sc_warsat():
         fight([sq_taken_warsat_wave3, sq_taken_warsat_wave3a, sq_taken_warsat_wave3_anchor, sq_taken_warsat_wave3_1, sq_taken_warsat_wave3_1a, sq_taken_warsat_wave3_anchor_1, sq_taken_warsat_wave3_2, sq_taken_warsat_wave3_2a, sq_taken_warsat_wave3_anchor_2])
     pf_private_countdown_hive_shore.spent()
     warsat_done = true
+
+script sc_bar():
+    pf_private_countdown_hive_shore.fills()
+
+def warsat_per_cent():
+    return pf_private_countdown_hive_shore.per_cent()
 
 def warsat_cleared():
     return warsat_done

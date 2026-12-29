@@ -1980,8 +1980,8 @@ impl RowEncoders {
                 // `progress: {current, total}`: the objective's counter ("Mesh Layers Deactivated 1/3"). Build 56578:
                 // the HUD entry (0x40b29b) takes its current value from state +0x30 and its total from +0x34 (i32).
                 if let Some(pr) = state.get("progress").filter(|p| !p.is_null()) {
-                    // BullShcript has them as `min` and `max`: read in a public area's run, a mission's stays as it was.
-                    let of = |k: &str, bs: &str| pr.get(k).or_else(|| pr.get(bs).filter(|_| event)).and_then(Value::as_i64).unwrap_or(0) as i32;
+                    // BullShcript has them as `min` and `max`.
+                    let of = |k: &str, bs: &str| pr.get(k).or_else(|| pr.get(bs)).and_then(Value::as_i64).unwrap_or(0) as i32;
                     let (current, total) = (of("current", "min"), of("total", "max"));
                     if image.len() >= 0x40 {
                         image[0x30..0x34].copy_from_slice(&current.to_le_bytes());

@@ -22,6 +22,7 @@ bool taken_done = false
 bool door_done = false
 bool cleanup_done = false
 int scans_done = 0
+int counting = 0
 strike_pandora_transmat pf_transmat_countdown_left
 interactable_incident_listener il_left
 object scan_left
@@ -744,13 +745,14 @@ script sc_console_left():
     il_left.start_scan()
     sleep_until(il_left.is_scanned())
     pf_transmat_countdown_left.begin()
-    # ours, the 90 s: a full counter does not say which of the two it was, so with both on at once one would wait for ever
-    sleep_until_timeout(pf_transmat_countdown_left.full(), 90)
+    counting = 1
+    pf_transmat_countdown_left.fills()
     d_scan_left.set_device_position(1)
     d_glow_left.set_device_position(1)
     sleep(1)
     scans_done = scans_done + 1
     pandora_tower_arena_door_device.set_device_position(0.1 * scans_done)
+    counting = 0
     pf_transmat_countdown_left.settle()
 
 script sc_console_right():
@@ -759,14 +761,27 @@ script sc_console_right():
     il_right.start_scan()
     sleep_until(il_right.is_scanned())
     pf_transmat_countdown_right.begin()
-    # ours, the 90 s: a full counter does not say which of the two it was, so with both on at once one would wait for ever
-    sleep_until_timeout(pf_transmat_countdown_right.full(), 90)
+    counting = 2
+    pf_transmat_countdown_right.fills()
     d_scan_right.set_device_position(1)
     d_glow_right.set_device_position(1)
     sleep(1)
     scans_done = scans_done + 1
     pandora_tower_arena_door_device.set_device_position(0.1 * scans_done)
+    counting = 0
     pf_transmat_countdown_right.settle()
+
+# 1 the left one, 2 the right one, 0 neither
+def console_counting():
+    return counting
+
+def show_counter(objective):
+    if counting == 1:
+        pf_transmat_countdown_left.show(objective)
+    elif counting == 2:
+        pf_transmat_countdown_right.show(objective)
+    else:
+        objective.progress_clear()
 
 def consoles_done():
     return scans_done >= 2

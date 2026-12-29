@@ -13,6 +13,8 @@ object o_event_countdown_object_spawner
 object o_event_countdown_beacon
 capturable _zone
 player_trigger pt_event_engaged
+player_monitor pm_event_countdown_sudden_death
+int filled = 0
 
 def user_import():
     _zone.import_only_bind(o_event_countdown_object_spawner)
@@ -36,8 +38,25 @@ def falls():
     _zone.unlock()
     o_event_countdown_object_spawner.set_device_position(0.2)
 
-# One player fills the bar in about three minutes; should the word of a full bar never come, the strike goes on after four.
+# One player fills the bar in about three minutes. The game's own word of a full bar has never been seen from this build in a
+# strike, so it is counted here, as at the patrol Warsat, and shown as a per cent.
+def fills():
+    while filled < 100:
+        sleep_until(pm_event_countdown_sudden_death.get_count() > 0)
+        players = pm_event_countdown_sudden_death.get_count()
+        if players > 2:
+            sleep(0.9)
+        elif players == 2:
+            sleep(1.2)
+        else:
+            sleep(1.8)
+        filled = filled + 1
+
+def per_cent():
+    return filled
+
+# after four minutes the strike goes on
 def spent():
-    sleep_until_timeout(_zone.is_captured(), 240)
+    sleep_until_timeout(_zone.is_captured() or filled >= 100, 240)
     move(0.3)
     o_event_countdown_beacon.set_device_position(1)

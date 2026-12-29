@@ -26,6 +26,7 @@ script main():
     enc_tower_pandora.close_ways()
     pf_obj_open_door.announce()
     enc_tower_pandora.arm_consoles()
+    sc_counter.wake()
     enc_tower_pandora.begin_door()
     sleep_until(enc_tower_pandora.consoles_done() or enc_cell_pandora.passed())
     sleep_until(enc_tower_pandora.door_cleared())
@@ -35,3 +36,9 @@ script main():
     # or once every player has been in a later area: these scripts stop when no player is left in theirs, so the wait would never end (ours)
     sleep_until(enc_tower_pandora.cleanup_cleared() or enc_cell_pandora.passed())
     pf_obj_cleanup.finish()
+
+# the running counter is shown on the objective (footage)
+script sc_counter():
+    while not enc_tower_pandora.consoles_done():
+        enc_tower_pandora.show_counter(pf_obj_open_door._player_objective)
+        sleep(1)

@@ -7,17 +7,16 @@
 # (footage: the prompt "Scan"), then the game's own counter "Transmatting" fills while somebody
 # stands in the ring, about ten seconds. Recorded (Xbox 360, build 51539): the prefab's device
 # goes to 1 as the counter starts and to 0.5 three seconds after it is full, the ring leaving in
-# between; with nobody in the ring it waits. That o_transmat_object is what is captured is ours,
-# from its report just before the counter was full. The encounter binds its own listener to the
+# between; with nobody in the ring it waits. That report has never been seen from this build, so
+# the seconds somebody stands in the ring (pm_capture_volume) are counted here and shown on the
+# objective: ten is ours, from the footage. The encounter binds its own listener to the
 # console's ghost link.
 
 object o_transmat_object
 object o_transmat_zone
-capturable _zone
 device d_countdown_device
-
-def user_import():
-    _zone.import_only_bind(o_transmat_object)
+player_monitor pm_capture_volume
+int held = 0
 
 def arm():
     d_countdown_device.set_device_position(0)
@@ -25,11 +24,17 @@ def arm():
 def begin():
     o_transmat_zone.create()
     o_transmat_object.create()
-    _zone.reset()
     d_countdown_device.set_device_position(1)
 
-def full():
-    return _zone.is_captured()
+def fills():
+    while held < 10:
+        sleep_until(pm_capture_volume.get_count() > 0)
+        sleep(1)
+        held = held + 1
+
+def show(objective):
+    objective.progress_activate(0, 10)
+    objective.progress_update(held)
 
 def settle():
     o_transmat_object.delete()

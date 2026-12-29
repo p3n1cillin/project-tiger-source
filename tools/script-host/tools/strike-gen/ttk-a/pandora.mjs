@@ -14,14 +14,12 @@ const LIVE = `    sleep_until(c_player_script_utilities.all_players_are_ready())
 write(`${OUT}/${W}/es/${W}/${W}_transmat.esu`, HDR + `#
 # es${BS}${W}${BS}${W}_transmat.esu
 #
-` + wrapComment(`One of the tower's two consoles (pf_transmat_countdown_left, _right). A Ghost scans it (footage: the prompt "Scan"), then the game's own counter "Transmatting" fills while somebody stands in the ring, about ten seconds. Recorded (Xbox 360, build 51539): the prefab's device goes to 1 as the counter starts and to 0.5 three seconds after it is full, the ring leaving in between; with nobody in the ring it waits. That o_transmat_object is what is captured is ours, from its report just before the counter was full. The encounter binds its own listener to the console's ghost link.`) + `
+` + wrapComment(`One of the tower's two consoles (pf_transmat_countdown_left, _right). A Ghost scans it (footage: the prompt "Scan"), then the game's own counter "Transmatting" fills while somebody stands in the ring, about ten seconds. Recorded (Xbox 360, build 51539): the prefab's device goes to 1 as the counter starts and to 0.5 three seconds after it is full, the ring leaving in between; with nobody in the ring it waits. That report has never been seen from this build, so the seconds somebody stands in the ring (pm_capture_volume) are counted here and shown on the objective: ten is ours, from the footage. The encounter binds its own listener to the console's ghost link.`) + `
 object o_transmat_object
 object o_transmat_zone
-capturable _zone
 device d_countdown_device
-
-def user_import():
-    _zone.import_only_bind(o_transmat_object)
+player_monitor pm_capture_volume
+int held = 0
 
 def arm():
     d_countdown_device.set_device_position(0)
@@ -29,11 +27,17 @@ def arm():
 def begin():
     o_transmat_zone.create()
     o_transmat_object.create()
-    _zone.reset()
     d_countdown_device.set_device_position(1)
 
-def full():
-    return _zone.is_captured()
+def fills():
+    while held < 10:
+        sleep_until(pm_capture_volume.get_count() > 0)
+        sleep(1)
+        held = held + 1
+
+def show(objective):
+    objective.progress_activate(0, 10)
+    objective.progress_update(held)
 
 def settle():
     o_transmat_object.delete()
@@ -98,6 +102,7 @@ def block_cleared():
 bool door_done = false
 bool cleanup_done = false
 int scans_done = 0
+int counting = 0
 ${sides.map((s) => `${W}_transmat pf_transmat_countdown_${s}
 interactable_incident_listener il_${s}
 object scan_${s}
@@ -155,15 +160,28 @@ ${sides.map((s) => `script sc_console_${s}():
     il_${s}.start_scan()
     sleep_until(il_${s}.is_scanned())
     pf_transmat_countdown_${s}.begin()
-    # ours, the 90 s: a full counter does not say which of the two it was, so with both on at once one would wait for ever
-    sleep_until_timeout(pf_transmat_countdown_${s}.full(), 90)
+    counting = ${s === "left" ? 1 : 2}
+    pf_transmat_countdown_${s}.fills()
     d_scan_${s}.set_device_position(1)
     d_glow_${s}.set_device_position(1)
     sleep(1)
     scans_done = scans_done + 1
     ${arena}.set_device_position(0.1 * scans_done)
+    counting = 0
     pf_transmat_countdown_${s}.settle()
 `).join("\n")}
+# 1 the left one, 2 the right one, 0 neither
+def console_counting():
+    return counting
+
+def show_counter(objective):
+    if counting == 1:
+        pf_transmat_countdown_left.show(objective)
+    elif counting == 2:
+        pf_transmat_countdown_right.show(objective)
+    else:
+        objective.progress_clear()
+
 def consoles_done():
     return scans_done >= 2
 `);
@@ -286,6 +304,7 @@ script main():
     enc_tower_pandora.close_ways()
     pf_obj_open_door.announce()
     enc_tower_pandora.arm_consoles()
+    sc_counter.wake()
     enc_tower_pandora.begin_door()
     sleep_until(enc_tower_pandora.consoles_done() or enc_cell_pandora.passed())
     sleep_until(enc_tower_pandora.door_cleared())
@@ -294,6 +313,12 @@ script main():
     enc_tower_pandora.begin_cleanup()
     sleep_until(enc_tower_pandora.cleanup_cleared())
     pf_obj_cleanup.finish()
+
+# the running counter is shown on the objective (footage)
+script sc_counter():
+    while not enc_tower_pandora.consoles_done():
+        enc_tower_pandora.show_counter(pf_obj_open_door._player_objective)
+        sleep(1)
 `);
 mission(W, 4, 8, phases[3][0], "the Hive of the tower (the objective's rows are named pf_obj_crypt_keepers). Its place after the opening of the cell is capture (Xbox 360, build 51539, this same world). The phase ends when the tower's first squads are dead.",
   `strike_pandora_objective pf_obj_crypt_keepers
