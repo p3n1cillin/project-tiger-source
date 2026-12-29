@@ -638,16 +638,59 @@ def at_coffin():
 def begin_boss():
     sc_boss.wake()
 
-# The servitors, shanks and vandals come first, the captains with them, then the Archon.
+# The Archon first, his support while he stands, as in the base world.
 script sc_boss():
-    fight([sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02])
-    fight([sq_boss_servitor_tier2, sq_boss_shanks_btm01, sq_boss_shanks_btm02])
-    fight([sq_boss_invis_vandals_top, sq_boss_invis_vandals_btm01, sq_boss_invis_vandals_btm02])
-    fight([sq_boss_captains, sq_boss_captains_tier2])
     place_group([sq_boss])
+    sc_boss_waves.wake()
     wait_fall(sq_boss__ultra_captain)
+    sc_boss_waves.kill()
     soul_coffin_prefab.drop()
     boss_done = true
+
+# His support on the clock of Project Golden Age's version, whose author calls the gaps longer than the original's: six groups, then
+# one more every half minute for as long as he stands. A group comes again only once its last one has fallen (ours).
+def again(squads):
+    for sq in squads:
+        if sq.alive_count() == 0:
+            sq.respawn()
+
+script sc_boss_waves():
+    sleep(15.5)
+    place_group([sq_boss_servitor, sq_boss_shanks_btm01, sq_boss_shanks_top01])
+    sleep(55)
+    place_group([sq_boss_captains])
+    sleep(15)
+    place_group([sq_boss_invis_vandals_top, sq_boss_invis_vandals_btm01, sq_boss_invis_vandals_btm02])
+    sleep(14.5)
+    place_group([sq_boss_shanks_btm02, sq_boss_shanks_top02])
+    sleep(22.5)
+    place_group([sq_boss_captains_tier2])
+    sleep(10)
+    place_group([sq_boss_servitor_tier2])
+    sleep(21)
+    again([sq_boss_shanks_btm02, sq_boss_invis_vandals_top])
+    sleep(16)
+    again([sq_boss_servitor_tier2])
+    sleep(27)
+    again([sq_boss_servitor])
+    sleep(6)
+    again([sq_boss_shanks_top02])
+    sleep(12)
+    again([sq_boss_invis_vandals_btm01])
+    sleep(31)
+    again([sq_boss_invis_vandals_btm02, sq_boss_shanks_btm01])
+    sleep(18)
+    again([sq_boss_captains])
+    sleep(11)
+    again([sq_boss_shanks_top01])
+    sleep(21)
+    again([sq_boss_shanks_btm02])
+    sleep(20)
+    again([sq_boss_invis_vandals_top])
+    while true:
+        for sq in [sq_boss_shanks_btm01, sq_boss_invis_vandals_top, sq_boss_shanks_top01, sq_boss_captains, sq_boss_invis_vandals_btm01, sq_boss_shanks_btm02, sq_boss_servitor, sq_boss_invis_vandals_btm02, sq_boss_shanks_top02, sq_boss_captains_tier2, sq_boss_servitor_tier2]:
+            sleep(30)
+            again([sq])
 
 def boss_dead():
     return boss_done

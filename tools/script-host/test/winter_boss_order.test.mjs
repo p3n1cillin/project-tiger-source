@@ -8,12 +8,12 @@ import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
-const world = "venus_portal_2";
-const folder = fileURLToPath(new URL("../../../ps4/scripts/56578/venus_portal_2/", import.meta.url));
-const skip = !findBullshcript() ? "built compiler unavailable" : !bundlesPathFor(world) ? "world content export unavailable" : false;
+const base = "venus_portal_2";
+const skip = !findBullshcript() ? "built compiler unavailable" : !bundlesPathFor(base) ? "world content export unavailable" : false;
 
 // Operate the real encounter with only the named coffin trigger as input; no simulated kills or assist.
-async function encounter(phaseIndex) {
+async function encounter(phaseIndex, world = base) {
+  const folder = fileURLToPath(new URL(`../../../ps4/scripts/56578/${world}/`, import.meta.url));
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world));
   const { scripts } = synthesiseLifetimeBinders(ScriptSet.fromDir(bs.api, folder), bundles);
@@ -63,9 +63,28 @@ test("Winter's Run releases one Archon without waiting for the support squads to
   release();
   tick(30);
   assert.ok(placements.has("sq_boss_servitor"), "first support group remains");
-  assert.ok(!placements.has("sq_boss_tier2_servitor"), "the next group still waits for the first");
+  assert.ok(!placements.has("sq_boss_tier2_servitor"), "the second Servitor is not due yet");
   assert.equal(placements.get("sq_boss")?.size, 1, "one Archon placed before any support deaths");
   assert.equal(phases.at(-1), "phase_technogod_boss");
+  tick(60);
+  assert.ok(placements.has("sq_boss_tier2_captains01"), "the Captains come on the clock, with the first group alive");
+});
+
+test("Winter's Run, year 2 version: the Archon comes first and his support on the same clock", { skip: skip || !bundlesPathFor("venus_portal_2_redux") }, async () => {
+  const { placements, tick, release, stand, fall } = await encounter(6, "venus_portal_2_redux");
+  tick(20);
+  release();
+  tick(5);
+  assert.equal(placements.get("sq_boss")?.size, 1, "the Archon before any support");
+  stand("sq_boss");
+  tick(100);
+  assert.ok(placements.has("sq_boss_servitor") && placements.has("sq_boss_captains"));
+  assert.ok(!placements.has("sq_boss_taken"));
+  fall("sq_boss");
+  tick(5);
+  release();  // the coffin once more, for the Taken Archon
+  tick(5);
+  assert.ok(placements.has("sq_boss_taken"), "his death alone is enough for the Taken Archon");
 });
 
 test("Winter's Run ends when the Archon falls, with his support still standing", { skip }, async () => {
