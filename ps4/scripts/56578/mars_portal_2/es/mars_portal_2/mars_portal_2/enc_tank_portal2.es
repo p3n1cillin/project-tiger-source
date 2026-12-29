@@ -21,8 +21,6 @@ squad sq_staging_anchor1
 squad sq_staging_support1
 squad sq_staging_support2
 squad sq_staging_support3
-trigger_volume tv_staging_repair_trans
-player_trigger pt_staging_repair_trans bind(tv_staging_repair_trans)
 squad sq_repair_resident_anchor1
 squad sq_repair_resident_support1
 squad sq_repair_resident_support2
@@ -40,18 +38,13 @@ squad sq_repair_ultra_reinf_support3a
 squad sq_repair_ultra_reinf_ammo
 squad_member sq_repair_ultra_gladiator__ultra_gladiator
 mars_portal_2_squadwait cw_0
-mars_portal_2_squadwait cw_1
-mars_portal_2_squadwait cw_2
 mars_portal_2_squadwait cw_3
-mars_portal_2_squadwait cw_5
-mars_portal_2_squadwait cw_6
 mars_portal_2_squadwait cw_7
 mars_portal_2_squadwait cw_8
 mars_portal_2_squadwait cw_9
 mars_portal_2_squadwait cw_10
 mars_portal_2_squadwait cw_11
 mars_portal_2_squadwait cw_12
-mars_portal_2_squadwait cw_13
 mars_portal_2_squadwait cw_14
 mars_portal_2_squadwait cw_15
 mars_portal_2_squadwait cw_16
@@ -61,16 +54,8 @@ mars_portal_2_squadwait cw_17
 def carry_mark(sq):
     if sq == sq_repair_resident_anchor1:
         cw_0.mark()
-    if sq == sq_repair_resident_support1:
-        cw_1.mark()
-    if sq == sq_repair_resident_support2:
-        cw_2.mark()
     if sq == sq_repair_ultra_support1:
         cw_3.mark()
-    if sq == sq_repair_reinforce_support1:
-        cw_5.mark()
-    if sq == sq_repair_ultra_reinf_anchor1:
-        cw_6.mark()
     if sq == sq_repair_ultra_reinf_support1:
         cw_7.mark()
     if sq == sq_repair_ultra_reinf_support1a:
@@ -83,8 +68,6 @@ def carry_mark(sq):
         cw_11.mark()
     if sq == sq_repair_ultra_reinf_support3a:
         cw_12.mark()
-    if sq == sq_repair_ultra_reinf_ammo:
-        cw_13.mark()
     if sq == sq_staging_anchor1:
         cw_14.mark()
     if sq == sq_staging_support1:
@@ -98,16 +81,8 @@ def carry_mark(sq):
 def squad_gone(sq):
     if sq == sq_repair_resident_anchor1:
         return cw_0.gone(sq_repair_resident_anchor1, "sq_repair_resident_anchor1", false, "")
-    if sq == sq_repair_resident_support1:
-        return cw_1.gone(sq_repair_resident_support1, "sq_repair_resident_support1", false, "")
-    if sq == sq_repair_resident_support2:
-        return cw_2.gone(sq_repair_resident_support2, "sq_repair_resident_support2", false, "")
     if sq == sq_repair_ultra_support1:
         return cw_3.gone(sq_repair_ultra_support1, "sq_repair_ultra_support1", false, "")
-    if sq == sq_repair_reinforce_support1:
-        return cw_5.gone(sq_repair_reinforce_support1, "sq_repair_reinforce_support1", false, "")
-    if sq == sq_repair_ultra_reinf_anchor1:
-        return cw_6.gone(sq_repair_ultra_reinf_anchor1, "sq_repair_ultra_reinf_anchor1", false, "")
     if sq == sq_repair_ultra_reinf_support1:
         return cw_7.gone(sq_repair_ultra_reinf_support1, "sq_repair_ultra_reinf_support1", false, "")
     if sq == sq_repair_ultra_reinf_support1a:
@@ -120,8 +95,6 @@ def squad_gone(sq):
         return cw_11.gone(sq_repair_ultra_reinf_support3, "sq_repair_ultra_reinf_support3", false, "")
     if sq == sq_repair_ultra_reinf_support3a:
         return cw_12.gone(sq_repair_ultra_reinf_support3a, "sq_repair_ultra_reinf_support3a", false, "")
-    if sq == sq_repair_ultra_reinf_ammo:
-        return cw_13.gone(sq_repair_ultra_reinf_ammo, "sq_repair_ultra_reinf_ammo", false, "")
     if sq == sq_staging_anchor1:
         return cw_14.gone(sq_staging_anchor1, "sq_staging_anchor1", false, "")
     if sq == sq_staging_support1:
@@ -157,16 +130,8 @@ def lone_up(squads, groups):
 def squad_still(sq):
     if sq == sq_repair_resident_anchor1:
         return cw_0.still_for()
-    if sq == sq_repair_resident_support1:
-        return cw_1.still_for()
-    if sq == sq_repair_resident_support2:
-        return cw_2.still_for()
     if sq == sq_repair_ultra_support1:
         return cw_3.still_for()
-    if sq == sq_repair_reinforce_support1:
-        return cw_5.still_for()
-    if sq == sq_repair_ultra_reinf_anchor1:
-        return cw_6.still_for()
     if sq == sq_repair_ultra_reinf_support1:
         return cw_7.still_for()
     if sq == sq_repair_ultra_reinf_support1a:
@@ -179,8 +144,6 @@ def squad_still(sq):
         return cw_11.still_for()
     if sq == sq_repair_ultra_reinf_support3a:
         return cw_12.still_for()
-    if sq == sq_repair_ultra_reinf_ammo:
-        return cw_13.still_for()
     if sq == sq_staging_anchor1:
         return cw_14.still_for()
     if sq == sq_staging_support1:
@@ -233,18 +196,13 @@ script carry_clock():
         sleep(1)
         held = false
         held = cw_0.observe(sq_repair_resident_anchor1, "sq_repair_resident_anchor1", false, "") or held
-        held = cw_1.observe(sq_repair_resident_support1, "sq_repair_resident_support1", false, "") or held
-        held = cw_2.observe(sq_repair_resident_support2, "sq_repair_resident_support2", false, "") or held
         held = cw_3.observe(sq_repair_ultra_support1, "sq_repair_ultra_support1", false, "") or held
-        held = cw_5.observe(sq_repair_reinforce_support1, "sq_repair_reinforce_support1", false, "") or held
-        held = cw_6.observe(sq_repair_ultra_reinf_anchor1, "sq_repair_ultra_reinf_anchor1", false, "") or held
         held = cw_7.observe(sq_repair_ultra_reinf_support1, "sq_repair_ultra_reinf_support1", false, "") or held
         held = cw_8.observe(sq_repair_ultra_reinf_support1a, "sq_repair_ultra_reinf_support1a", false, "") or held
         held = cw_9.observe(sq_repair_ultra_reinf_support2, "sq_repair_ultra_reinf_support2", false, "") or held
         held = cw_10.observe(sq_repair_ultra_reinf_support2a, "sq_repair_ultra_reinf_support2a", false, "") or held
         held = cw_11.observe(sq_repair_ultra_reinf_support3, "sq_repair_ultra_reinf_support3", false, "") or held
         held = cw_12.observe(sq_repair_ultra_reinf_support3a, "sq_repair_ultra_reinf_support3a", false, "") or held
-        held = cw_13.observe(sq_repair_ultra_reinf_ammo, "sq_repair_ultra_reinf_ammo", false, "") or held
         held = cw_14.observe(sq_staging_anchor1, "sq_staging_anchor1", false, "") or held
         held = cw_15.observe(sq_staging_support1, "sq_staging_support1", false, "") or held
         held = cw_16.observe(sq_staging_support2, "sq_staging_support2", false, "") or held
@@ -254,39 +212,29 @@ script carry_clock():
             if n >= 60:
                 n = 0
                 print("mars_portal_2: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending():
-            if idle_after([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2, sq_repair_ultra_support1, sq_repair_reinforce_support1, sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a, sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a, sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo, sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3], []) > 0:
+        if cw_0.pending() or cw_3.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending():
+            if idle_after([sq_repair_resident_anchor1, sq_repair_ultra_support1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a, sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a, sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3], []) > 0:
                 cw_0.give_up("sq_repair_resident_anchor1", sq_repair_resident_anchor1, false)
-                cw_1.give_up("sq_repair_resident_support1", sq_repair_resident_support1, false)
-                cw_2.give_up("sq_repair_resident_support2", sq_repair_resident_support2, false)
                 cw_3.give_up("sq_repair_ultra_support1", sq_repair_ultra_support1, false)
-                cw_5.give_up("sq_repair_reinforce_support1", sq_repair_reinforce_support1, false)
-                cw_6.give_up("sq_repair_ultra_reinf_anchor1", sq_repair_ultra_reinf_anchor1, false)
                 cw_7.give_up("sq_repair_ultra_reinf_support1", sq_repair_ultra_reinf_support1, false)
                 cw_8.give_up("sq_repair_ultra_reinf_support1a", sq_repair_ultra_reinf_support1a, false)
                 cw_9.give_up("sq_repair_ultra_reinf_support2", sq_repair_ultra_reinf_support2, false)
                 cw_10.give_up("sq_repair_ultra_reinf_support2a", sq_repair_ultra_reinf_support2a, false)
                 cw_11.give_up("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3, true)
                 cw_12.give_up("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a, true)
-                cw_13.give_up("sq_repair_ultra_reinf_ammo", sq_repair_ultra_reinf_ammo, false)
                 cw_14.give_up("sq_staging_anchor1", sq_staging_anchor1, true)
                 cw_15.give_up("sq_staging_support1", sq_staging_support1, false)
                 cw_16.give_up("sq_staging_support2", sq_staging_support2, false)
                 cw_17.give_up("sq_staging_support3", sq_staging_support3, false)
-            elif (cw_0.met(sq_repair_resident_anchor1) or cw_1.met(sq_repair_resident_support1) or cw_2.met(sq_repair_resident_support2) or cw_3.met(sq_repair_ultra_support1) or cw_5.met(sq_repair_reinforce_support1) or cw_6.met(sq_repair_ultra_reinf_anchor1) or cw_7.met(sq_repair_ultra_reinf_support1) or cw_8.met(sq_repair_ultra_reinf_support1a) or cw_9.met(sq_repair_ultra_reinf_support2) or cw_10.met(sq_repair_ultra_reinf_support2a) or cw_11.met(sq_repair_ultra_reinf_support3) or cw_12.met(sq_repair_ultra_reinf_support3a) or cw_13.met(sq_repair_ultra_reinf_ammo) or cw_14.met(sq_staging_anchor1) or cw_15.met(sq_staging_support1) or cw_16.met(sq_staging_support2) or cw_17.met(sq_staging_support3)) and fight_quiet([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2, sq_repair_ultra_support1, sq_repair_reinforce_support1, sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a, sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a, sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo, sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3]):
+            elif (cw_0.met(sq_repair_resident_anchor1) or cw_3.met(sq_repair_ultra_support1) or cw_7.met(sq_repair_ultra_reinf_support1) or cw_8.met(sq_repair_ultra_reinf_support1a) or cw_9.met(sq_repair_ultra_reinf_support2) or cw_10.met(sq_repair_ultra_reinf_support2a) or cw_11.met(sq_repair_ultra_reinf_support3) or cw_12.met(sq_repair_ultra_reinf_support3a) or cw_14.met(sq_staging_anchor1) or cw_15.met(sq_staging_support1) or cw_16.met(sq_staging_support2) or cw_17.met(sq_staging_support3)) and fight_quiet([sq_repair_resident_anchor1, sq_repair_ultra_support1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a, sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a, sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3]):
                 cw_0.leave_out("sq_repair_resident_anchor1", sq_repair_resident_anchor1)
-                cw_1.leave_out("sq_repair_resident_support1", sq_repair_resident_support1)
-                cw_2.leave_out("sq_repair_resident_support2", sq_repair_resident_support2)
                 cw_3.leave_out("sq_repair_ultra_support1", sq_repair_ultra_support1)
-                cw_5.leave_out("sq_repair_reinforce_support1", sq_repair_reinforce_support1)
-                cw_6.leave_out("sq_repair_ultra_reinf_anchor1", sq_repair_ultra_reinf_anchor1)
                 cw_7.leave_out("sq_repair_ultra_reinf_support1", sq_repair_ultra_reinf_support1)
                 cw_8.leave_out("sq_repair_ultra_reinf_support1a", sq_repair_ultra_reinf_support1a)
                 cw_9.leave_out("sq_repair_ultra_reinf_support2", sq_repair_ultra_reinf_support2)
                 cw_10.leave_out("sq_repair_ultra_reinf_support2a", sq_repair_ultra_reinf_support2a)
                 cw_11.leave_out("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3)
                 cw_12.leave_out("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a)
-                cw_13.leave_out("sq_repair_ultra_reinf_ammo", sq_repair_ultra_reinf_ammo)
                 cw_14.leave_out("sq_staging_anchor1", sq_staging_anchor1)
                 cw_15.leave_out("sq_staging_support1", sq_staging_support1)
                 cw_16.leave_out("sq_staging_support2", sq_staging_support2)
@@ -306,12 +254,6 @@ def order(sq):
     if sq == sq_repair_resident_anchor1:
         sq.set_objective(obj_tank_repair)
         sq.set_task("0x5123AA9A")  # ours: the task's area is this squad's spawn or room
-    if sq == sq_repair_resident_support1:
-        sq.set_objective(obj_tank_repair)
-        sq.set_task("0xCCBC6255")  # ours: the task's area is this squad's spawn or room
-    if sq == sq_repair_resident_support2:
-        sq.set_objective(obj_tank_repair)
-        sq.set_task("0x6F76752A")  # ours: the task's area is this squad's spawn or room
 
 def place_group(squads):
     for sq in squads:
@@ -344,51 +286,82 @@ def wait_fall(sq, boss):
     sleep_until(not boss.is_alive() or boss_gone(sq))
 
 def begin_staging():
-    # Armed before anything waits on it: nothing else resets this trigger, and a trigger nobody armed is never reported (ours).
-    pt_staging_repair_trans.reset()
     o_tank_door.create()
     sc_staging.wake()
 
 script sc_staging():
-    place_group([sq_staging_anchor1, sq_staging_support1])
+    place_group([sq_staging_anchor1, sq_staging_support1, sq_repair_resident_anchor1])
     sleep(2)  # read from recordings of the original: the spacing of one recording
     place_group([sq_staging_support2])
     sleep(1)  # read from recordings of the original: the spacing of one recording
     place_group([sq_staging_support3])
     sleep_until(group_dead([sq_staging_anchor1, sq_staging_support1]))
-    sleep_until(group_dead([sq_staging_support2, sq_staging_support3]))
+    sleep_until(group_dead([sq_staging_support2, sq_staging_support3, sq_repair_resident_anchor1]))
     staging_done = true
 
 def staging_cleared():
     return staging_done
 
-def in_repair():
-    return pt_staging_repair_trans.is_triggered()
-
+# As recorded in the original (Project Golden Age's notes; one run): the bay's guards are dead, its door opens and Valus Ta'aurc comes
+# 9.6 s later. Seven groups come while he fights, each first at its own time after him and then 60 s after it has fallen. His death
+# ends the phase, whoever else still stands.
 def begin_repair():
-    o_tank_door.delete_object()
     sc_repair.wake()
 
-# The gladiator stands with the resident squads from the start; the reinforcements come
-# in turn, each when the wave before it is dead. The phase ends when the gladiator has
-# fallen, whatever is left, and no wave is placed after that.
-def wave(squads):
-    if not repair_done:
-        place_group(squads)
-        sleep_until(repair_done or group_dead(squads))
-
 script sc_repair():
+    sleep(0.9)
+    o_tank_door.delete_object()
+    sleep(9.6)
     place_group([sq_repair_ultra_gladiator])
-    sc_waves.wake()
+    sc_roll_1.wake()
+    sc_roll_2.wake()
+    sc_roll_3.wake()
+    sc_roll_4.wake()
+    sc_roll_5.wake()
+    sc_roll_6.wake()
+    sc_roll_7.wake()
     wait_fall(sq_repair_ultra_gladiator, sq_repair_ultra_gladiator__ultra_gladiator)
+    sc_roll_1.kill()
+    sc_roll_2.kill()
+    sc_roll_3.kill()
+    sc_roll_4.kill()
+    sc_roll_5.kill()
+    sc_roll_6.kill()
+    sc_roll_7.kill()
     repair_done = true
 
-script sc_waves():
-    wave([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2])
-    wave([sq_repair_ultra_support1, sq_repair_reinforce_support1])
-    wave([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a])
-    wave([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a])
-    wave([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo])
+def none_left(sq):
+    return sq.alive_count() == 0
+
+def rolls(sq, first):
+    sleep(first)
+    place_group([sq])
+    for n in [1, 2, 3, 4, 5, 6]:
+        sleep(10)
+        sleep_until_timeout(none_left(sq), 600)
+        sleep(60)
+        sq.respawn()
+
+script sc_roll_1():
+    rolls(sq_repair_ultra_reinf_support3a, 34.5)
+
+script sc_roll_2():
+    rolls(sq_repair_ultra_reinf_support3, 74.3)
+
+script sc_roll_3():
+    rolls(sq_repair_ultra_support1, 126.7)
+
+script sc_roll_4():
+    rolls(sq_repair_ultra_reinf_support1a, 127.2)
+
+script sc_roll_5():
+    rolls(sq_repair_ultra_reinf_support1, 161.4)
+
+script sc_roll_6():
+    rolls(sq_repair_ultra_reinf_support2a, 261.2)
+
+script sc_roll_7():
+    rolls(sq_repair_ultra_reinf_support2, 325)
 
 def repair_cleared():
     return repair_done

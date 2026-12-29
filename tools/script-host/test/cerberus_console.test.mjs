@@ -189,22 +189,22 @@ describe("Cerberus Vae III's fights", { skip: !file && `D1_BUNDLES_DIR is not se
     assert.ok(t.placed("sq_arena_major"));
   });
 
-  it("has Ta'aurc in the repair bay on entry and ends on his death with a wave alive", async () => {
+  it("has Ta'aurc come once the bay's guards are dead and ends on his death with a wave alive", async () => {
     const t = await start(5);
     t.advance(20);
     for (const name of ["anchor1", "support1", "support2", "support3"]) fell(t, `sq_staging_${name}`);
     t.advance(20);
-    assert.ok(!t.placed("sq_repair_ultra_gladiator"), "not before the party is in the bay");
-    t.tell("trigger", "pt_staging_repair_trans");
-    t.advance(2);
-    assert.ok(t.placed("sq_repair_ultra_gladiator") && t.placed("sq_repair_resident_support2"));
-    assert.ok(!t.placed("sq_repair_ultra_support1"));
-    for (const name of ["anchor1", "support1", "support2"]) fell(t, `sq_repair_resident_${name}`);
-    assert.ok(t.placed("sq_repair_ultra_support1"), "the next wave");
+    assert.ok(!t.placed("sq_repair_ultra_gladiator"), "the bay's own guard still stands");
+    fell(t, "sq_repair_resident_anchor1");
+    t.advance(20);
+    assert.ok(t.placed("sq_repair_ultra_gladiator"));
+    assert.ok(!t.placed("sq_repair_ultra_reinf_support3a"));
+    t.advance(35);
+    assert.ok(t.placed("sq_repair_ultra_reinf_support3a"), "the first group while he fights");
     fell(t, "sq_repair_ultra_gladiator");
     t.advance(40);
     assert.ok(t.phases().includes("phase06_postgame_wrapup"), "his death ends the phase");
-    for (const name of ["ultra_support1", "ultra_support1a", "reinforce_support1"]) fell(t, `sq_repair_${name}`);
-    assert.ok(!t.placed("sq_repair_ultra_reinf_anchor1"), "no further wave");
+    t.advance(60);
+    assert.ok(!t.placed("sq_repair_ultra_reinf_support3"), "no further group");
   });
 });

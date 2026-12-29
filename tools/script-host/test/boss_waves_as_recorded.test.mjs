@@ -100,3 +100,11 @@ test("The Undying Mind: the gate's two groups first, then five rounds while she 
   [-70, -40, 2, 16, 133, 147, 416, 430].forEach((want, i) => assert.ok(Math.abs(after[i] - want) <= 20, `wave ${i}: ${after[i]} s, recorded ${want} s`));
   assert.deepEqual(run.phases.filter(([, n]) => n === "phase_end").map(([t]) => t >= 760), [true], "only her death ends it");
 });
+
+test("Cerberus Vae III: seven groups come while Valus Ta'aurc fights, each at its recorded time", { skip: !bundlesPathFor("mars_portal_2") && "no content export" }, async () => {
+  const run = await fight("mars_portal_2", 5, "sq_repair_ultra_gladiator", 420, 460);
+  const boss = run.at("sq_repair_ultra_gladiator");
+  const after = ["support3a", "support3", "support1a", "support1", "support2a", "support2"].map((n) => Math.round(run.at(`sq_repair_ultra_reinf_${n}`) - boss));
+  [34.5, 74.3, 127.2, 161.4, 261.2, 325].forEach((want, i) => assert.ok(Math.abs(after[i] - want) <= 3, `group ${i}: ${after[i]} s, recorded ${want} s`));
+  assert.deepEqual(run.phases.filter(([, n]) => n === "phase06_postgame_wrapup").map(([t]) => t >= 420), [true], "his death alone ends it");
+});

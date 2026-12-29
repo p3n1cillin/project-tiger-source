@@ -137,6 +137,11 @@
 0xe577a382	mars_portal_1_com01	sq_gate04_boss04	out	never placed in a step that was played
 0xe577a382	mars_portal_1_com01	sq_gate04_flayer2_minions_1	out	never placed in a step that was played
 0x70def2b4	mars_portal_2	sq_arena_support3	out	never placed in a step that was played
+0xa27c9787	mars_portal_2	sq_repair_reinforce_support1	out	never placed in a step that was played
+0xa27c9787	mars_portal_2	sq_repair_resident_support1	out	never placed in a step that was played
+0xa27c9787	mars_portal_2	sq_repair_resident_support2	out	never placed in a step that was played
+0xa27c9787	mars_portal_2	sq_repair_ultra_reinf_ammo	out	never placed in a step that was played
+0xa27c9787	mars_portal_2	sq_repair_ultra_reinf_anchor1	out	never placed in a step that was played
 0xa27c9787	mars_portal_2	sq_repair_ultra_support1a	out	never placed in a step that was played
 0x0d4148af	mars_portal_2_com01	sq_taken_gatehouse_arena_stage3[0]	kept	one entry of a pooled array the script places whole
 0x0d4148af	mars_portal_2_com01	sq_taken_gatehouse_arena_stage3[1]	kept	one entry of a pooled array the script places whole

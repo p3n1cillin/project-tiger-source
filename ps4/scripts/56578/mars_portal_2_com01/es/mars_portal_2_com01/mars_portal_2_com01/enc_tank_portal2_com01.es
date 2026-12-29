@@ -492,12 +492,18 @@ def begin_repair():
     o_tank_door.delete_object()
     sc_repair.wake()
 
-# The resident squads, the ultra gladiator with its supports, then the
-# reinforcement waves in turn; the phase ends when the gladiator is down and the
-# last wave is dead.
+# The resident squads, then the ultra gladiator with its supports; the
+# reinforcement waves come in turn while he fights. His death ends the phase,
+# whoever else still stands, as in the original strike.
 script sc_repair():
     fight([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2])
     place_group([sq_repair_ultra_gladiator, sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1])
+    sc_waves.wake()
+    wait_fall(sq_repair_ultra_gladiator__ultra_gladiator)
+    sc_waves.kill()
+    repair_done = true
+
+script sc_waves():
     sleep_until(group_dead([sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1]))
     fight([sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a])
     place_group([sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a])
@@ -507,8 +513,6 @@ script sc_repair():
     sleep_until(group_dead([sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo]))
     fight([sq_tank_taken_middle_center_hold, sq_tank_taken_middle_center_hold_named, sq_tank_taken_exit])
     fight([sq_tank_taken_bossroom_anchor, sq_tank_taken_bossroom_fodder, sq_tank_cabal_bossroom_defenders])
-    wait_fall(sq_repair_ultra_gladiator__ultra_gladiator)
-    repair_done = true
 
 def repair_cleared():
     return repair_done
