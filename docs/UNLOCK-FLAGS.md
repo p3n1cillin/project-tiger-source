@@ -49,6 +49,14 @@ that needs it. With it the Director also shows the Dreadnaught.
 | 5021 | Needed by 117 activities (the later story missions, strikes and patrols). |
 | 5998, 6029 | Needed by about 70 activities each, among them Rise of Iron's (The Plaguelands, Blighted Chalice, A Khvostov Rising). |
 
+## The week's modifiers
+
+With `D1_MODIFIER_FLAGS=1` the responder adds the flags of the week's modifiers (Nightfall 3410 to 3435, 5766, 5767, 7161,
+7162; Heroic strikes 3436 to 3453; weekly story 6832 to 6849; Challenge of the Elders 5478 to 5495), so that the Director's
+cards list them. The container holds 50 flags: with the clock served (`D1_UNLOCK_CLOCK`), the flags the client's own
+schedule leaves on for good (419, 433, 440 and 5998 of the default list) are left out to make room, and a group that does not
+fit whole is not shown. See [the modifiers note](../notes/ps4-56578-modifiers-2026-12-28.md).
+
 ## Never serve these
 
 Each ban comes as a pair, one flag from each of two ranges, and each activity's rule wants both of

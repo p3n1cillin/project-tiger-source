@@ -39,6 +39,7 @@ const LEFT = [
     act_moon_m7_selection: "4 pt_crota",
     act_venus_m02_southern_tides: "3 southern_tides_objective01, 4 pt_dome",
     act_venus_m06_ketch: "2 pt_goto_dock",
+    arena_angelfish: "3 airlock_player_monitor, 4 airlock_player_monitor",
     arena_champion: "2 airlock_player_monitor",
     cosmo_portal_1: "6 obj_s1_phase05_m1",
     cosmo_portal_2: "2 pt_md_10_40, 2 pt_cue3_start, 2 pt_objective_start01, 3 pt_dialog_70, 6 enc_dome_hive_portal2.arrived(), 6 obj_r1_s2_strike2_phase05_m1, 7 pt_awaken_boss01",
@@ -141,9 +142,9 @@ const LEFT = [
 ];
 const LEFT_OUT = new Set(LEFT.flatMap(([, list]) => Object.entries(list).flatMap(([world, keys]) => keys.split(", ").map((k) => `${world} ${k}`))));
 
-// Waits on a fight, console or flag left as they are: why, then per world "phase what, phase what". Raids and the Prison of Elders are
+// Waits on a fight, console or flag left as they are: why, then per world "phase what, phase what". Raids and the elders' arenas are
 // left out whole: their encounters are gates.
-const GATED = ["raid_epiphany", "raid_promise", "moon_raid_1", "venus_raid_1", "arena_champion"];
+const GATED = ["raid_epiphany", "raid_promise", "moon_raid_1", "venus_raid_1", "arena_champion", "arena_angelfish"];
 const HELD = [
   ["a boss or named target: its death is a step of its own", {
     act_moon_m6_reactor: "2 baron_dead",

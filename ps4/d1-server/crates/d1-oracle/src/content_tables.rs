@@ -200,6 +200,126 @@ fn activities(c: &mut Content) -> Result<BTreeMap<String, String>> {
     ]))
 }
 
+/// A week of the unlock schedule, and the reset it starts at (Tuesday 09:00 UTC, as every weekly entry has it).
+const WEEK: u64 = 7 * 86_400;
+const FIRST_RESET: u64 = 1_410_253_200; // Tuesday 9 September 2014, 09:00 UTC, the first of the live game
+
+/// The weekly modifiers: which unlock flags pick the option sets of the activities that change by the week.
+///
+/// The client turns these flags on by itself from a dated schedule in its content, and that ends in May 2017. Each
+/// group of activities that reads the same flags gets the last unbroken run of weeks its own flags have there, one
+/// line a week, for the servers to repeat. A group whose flags the schedule never sets (the live service sent them)
+/// borrows the run of the group most of whose option tags it shares, one week on for the first such group, two for
+/// the second, so that they do not all have the same week. That shift is ours; everything else is the content's.
+fn modifier_weeks(c: &mut Content) -> Result<String> {
+    let mut src = Sources::default();
+    let root = src.read(c, 0x80A5_8001, 0x8080_1750)?;
+    let b = src.read(c, u32_at(&root, 0x48)?, 0x8080_1915)?;
+    let s = src.read(c, u32_at(&root, 0x518)?, 0x8080_17DE)?;
+    let mut schedule: BTreeMap<u32, Vec<(u64, u8)>> = BTreeMap::new();
+    for at in block(&s, 8, 16, 0x8080_18E4)? {
+        schedule
+            .entry(u32::from(u16_at(&s, at)?))
+            .or_default()
+            .push((u64_at(&s, at + 8)?, s[at + 2]));
+    }
+    // (activity, flag, option tag) of every set one flag picks.
+    let mut sets = Vec::new();
+    for (index, r) in block(&b, 8, 16, 0x8080_18A7)?.into_iter().enumerate() {
+        let def = relative(&b, r + 8)?.ok_or_else(|| shape("activity missing its definition"))?;
+        for o in block(&b, def + 0x78, 40, 0x8080_19A4)? {
+            let tokens = block(&b, o, 8, 0x8080_1776)?;
+            let tag = u32_at(&b, o + 16)?;
+            if let ([at], true) = (&tokens[..], tag != u32::MAX) {
+                if b[*at] == 1 {
+                    sets.push((index as u32, u32_at(&b, at + 4)?, tag));
+                }
+            }
+        }
+    }
+    Ok(src.header()
+        + "# The activities' weekly modifiers (d1_bap::modifier_weeks): activities, the first week's reset (Unix\n\
+           # seconds), the flags of one week. A group's lines are its weeks in order; they start over after the last.\n\
+           # The line *: the flags the schedule leaves on for good, and its last entry's time.\n\
+           activities\tstart\tflags\n"
+        + &weeks_table(&sets, &schedule))
+}
+
+/// The lines of [`modifier_weeks`].
+fn weeks_table(sets: &[(u32, u32, u32)], schedule: &BTreeMap<u32, Vec<(u64, u8)>>) -> String {
+    type Group = (BTreeSet<u32>, BTreeMap<u32, u32>); // the activities, and the tag each flag picks
+    let mut groups: Vec<Group> = Vec::new();
+    for &(activity, flag, tag) in sets {
+        let mut one: Group = (BTreeSet::from([activity]), BTreeMap::from([(flag, tag)]));
+        let (same, mut other): (Vec<Group>, Vec<Group>) =
+            groups.into_iter().partition(|g| g.0.contains(&activity) || g.1.contains_key(&flag));
+        for g in same {
+            one.0.extend(g.0);
+            one.1.extend(g.1);
+        }
+        other.push(one);
+        groups = other;
+    }
+    groups.sort();
+    // The last entry at or before `t` decides; 2 is on.
+    let on = |flag: &u32, t: u64| {
+        schedule
+            .get(flag)
+            .is_some_and(|e| e.iter().rfind(|e| e.0 <= t).is_some_and(|e| e.1 == 2))
+    };
+    let end = schedule.values().flatten().map(|e| e.0).max().unwrap_or(0);
+    let run = |flags: &BTreeMap<u32, u32>| {
+        let mut run: (u64, Vec<Vec<u32>>) = (0, Vec::new());
+        let mut open = false;
+        for start in (FIRST_RESET..=end).step_by(WEEK as usize) {
+            let week: Vec<u32> = flags.keys().copied().filter(|f| on(f, start + WEEK / 2)).collect();
+            if !week.is_empty() {
+                if !open {
+                    run = (start, Vec::new());
+                }
+                run.1.push(week.clone());
+            }
+            open = !week.is_empty();
+        }
+        run
+    };
+    let dated = |g: &Group| {
+        2 * g.1.keys().filter(|f| schedule.contains_key(f)).count() > g.1.len()
+    };
+    let list = |v: &mut dyn Iterator<Item = &u32>| v.map(u32::to_string).collect::<Vec<_>>().join(",");
+    let mut parts = Vec::new();
+    let mut shift = 0;
+    for g in &groups {
+        let (start, weeks) = if dated(g) {
+            run(&g.1)
+        } else {
+            let shared = |o: &&Group| {
+                o.1.values().filter(|t| g.1.values().any(|x| x == *t)).count()
+            };
+            let Some(from) = groups.iter().filter(|o| dated(o)).max_by_key(shared).filter(|o| shared(o) > 0) else {
+                continue;
+            };
+            shift += 1;
+            let (start, weeks) = run(&from.1);
+            let ours = |week: &Vec<u32>| -> Vec<u32> {
+                let tags: Vec<u32> = week.iter().map(|f| from.1[f]).collect();
+                g.1.iter().filter(|(_, t)| tags.contains(t)).map(|(f, _)| *f).collect()
+            };
+            let n = weeks.len();
+            (start, (0..n).map(|i| ours(&weeks[(i + shift) % n])).collect())
+        };
+        let mut text = String::new();
+        for week in &weeks {
+            text.push_str(&format!("{}\t{start}\t{}\n", list(&mut g.0.iter()), list(&mut week.iter())));
+        }
+        parts.push((std::cmp::Reverse(start), text));
+    }
+    // The newest calendar first: the servers cannot always show every group.
+    parts.sort_by_key(|p| p.0);
+    let settled = schedule.keys().filter(|f| on(f, end)).copied().collect::<Vec<_>>();
+    format!("*\t{end}\t{}\n", list(&mut settled.iter())) + &parts.into_iter().map(|p| p.1).collect::<String>()
+}
+
 fn vendors(c: &mut Content) -> Result<(String, String)> {
     let mut src = Sources::default();
     let b = src.read(c, crate::vendor_sales::VENDOR_TABLE_TAG, 0x8080_193B)?;
@@ -555,6 +675,10 @@ pub fn export(c: &mut Content) -> Result<BTreeMap<String, String>> {
         render_json(&activity_options(c)?),
     );
     out.insert(
+        "activities/modifier-weeks.tsv".into(),
+        modifier_weeks(c)?,
+    );
+    out.insert(
         "items/item-content-index.tsv".into(),
         items.render_tsv("d1-oracle content-tables"),
     );
@@ -647,7 +771,7 @@ mod tests {
         assert!(Path::new(&eboot).is_file());
         let mut c = Content::open_default().unwrap();
         let out = export(&mut c).unwrap();
-        assert_eq!(out.len(), 15);
+        assert_eq!(out.len(), 16);
         for (name, expected) in out {
             let path = Path::new(&repo).join("ps4/fixtures/56578").join(&name);
             assert_eq!(

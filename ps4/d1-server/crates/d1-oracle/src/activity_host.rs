@@ -605,9 +605,13 @@ impl AhCodec {
             }
             // `ObjectOracle::new` runs the pinned object control first and refuses otherwise.
             // udt 1 (global_activity_state) carries the activity option list, whose entries hold
-            // typed values (bool `0x80800004`, int `0x80800007`): its codec must know those types.
+            // typed values: its codec must know those types.
             let mut o = if user_defined_type == 1 {
-                ObjectOracle::with_types(tag, crate::sensor::typed_value_types())?
+                let mut types = crate::sensor::typed_value_types().to_vec();
+                types.extend(crate::sensor::OPTION_TYPES);
+                types.sort_unstable();
+                types.dedup();
+                ObjectOracle::with_types(tag, &types)?
             } else {
                 ObjectOracle::new(tag)?
             };

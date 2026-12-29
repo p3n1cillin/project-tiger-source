@@ -250,7 +250,7 @@ def main():
            'instanced = +0x8B, action, reward_set) from d1-item-actions.py.',
            'tier (manifest tierType): 2 Basic, 3 Common, 4 Rare, 5 Legendary, 6 Exotic; class: 0 Titan, 1 Hunter, 2 Warlock, 3 any;',
            'flags: 1 nonTransferrable, 2 equippable, 4 instanced, 8 exclusive, 16 uniquenessHash set (an equip-uniqueness group; set on 5,090 items, the Khvostov included).',
-           "sources: the item definition's sourceHashes, comma-separated (- = none); an engram decodes only into items sharing one of its sources."],
+           "sources: the item definition's sourceHashes, comma-separated (- = none); which engram drops is told by them (rewards::engrams::engram_for)."],
           ['content', 'bucket', 'tier', 'class', 'flags', 'max_stack', 'item_type', 'action', 'reward_set', 'sources'], items)
 
     # --- buckets: the client's ordinal for each manifest bucket, by the items in both ----------

@@ -65,14 +65,6 @@ async function start(world, phaseIndex) {
   const rowNamed = (name, bundle) => rows.find((r) => (!bundle || r.bundle === bundle) && (r.name === name || r.name.endsWith(`.${name}`)));
   const trigger = (name, bundle) => { const r = rowNamed(name, bundle); assert.ok(r, name); send({ type: "trigger", bundle: r.bundle, type_index: r.typeIndex }); };
   const use = (name) => send({ type: "interaction", names: [rows.find((r) => r.name === name).importIdent] });
-  const fall = (member, squad) => { // a named member falls: his squad reported, then his death edge
-    report(squad, 1);
-    report(squad, 0);
-    const o = s.runtime.objects.find((x) => x.path?.endsWith(member));
-    assert.ok(o, member);
-    send({ bundle: o.row.bundle, flag7: true, flag8: false, type: "actor_bound", type_index: o.row.typeIndex });
-    advance(8);
-  };
   const releases = () => logs.filter((l) => l.includes("nothing changed in this fight"));
   const released = () => releases().length;
   // the releases since `from`: some, and none of a squad outside `mine`
@@ -87,7 +79,7 @@ async function start(world, phaseIndex) {
   const names = (fight) => [...fight.singles, ...fight.arrays.flatMap((a) => rows.filter((r) => r.typeId === s.types.Squad && new RegExp(`(^|\\.)${a}\\[\\d+\\]$`).test(r.name)).map((r) => r.name))];
   // every player in one slice set (168 is the Lair), as the host says it
   const at = (set) => send({ type: "active_bundles", bundles: bundles.slices.find((x) => x.slice_set === set).bundles });
-  return { advance, report, isPlaced, trigger, use, fall, released, only, lone, names, logs, counts, watch, killed, at, send };
+  return { advance, report, isPlaced, trigger, use, released, only, lone, names, logs, counts, watch, killed, at, send };
 }
 
 // One fight: placed squads alive, a kill every 100 s for ten minutes, then survivors that stay.
@@ -125,7 +117,7 @@ const fightWith = (world, squad) => {
 describe("a fight that had a clock ends only when it falls or goes idle", { skip }, () => {
   it("counts the fights: a new one needs a replay here", () => {
     assert.deepEqual(Object.fromEntries(WORLDS.map((w) => [w, idleFights(w).length])),
-      { cosmo_portal_1: 10, mars_portal_3: 2, strike_vampire: 5, act_cosmo_m6_rasputin: 2, act_cosmo_m1_dome_a: 1 });
+      { cosmo_portal_1: 10, mars_portal_3: 2, strike_vampire: 3, act_cosmo_m6_rasputin: 2, act_cosmo_m1_dome_a: 1 });
   });
 
   it("The Devils' Lair: the fight before the console", async () => {
@@ -307,19 +299,6 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     await replay(t, crews, 2);
     t.trigger("pt_player_advanced", MOON_THRONE);
     await replay(t, fightWith("strike_vampire", "sq_ship_right_melee"));
-  });
-
-  it("The Shadow Thief: the boss's escorts", async () => {
-    const t = await start("strike_vampire", 6);
-    t.advance(200);
-    t.fall("sq_boss_tank__boss", "sq_boss_tank");
-    t.fall("sq_boss_final__boss", "sq_boss_final");
-    await replay(t, fightWith("strike_vampire", "sq_boss_left_capt"));
-  });
-
-  it("The Shadow Thief: the last dregs, and the strike completes", async () => {
-    const t = await start("strike_vampire", 7);
-    await replay(t, fightWith("strike_vampire", "sq_end_dregs"));
   });
 
   it("Rasputin: both waves before the Ogre", async () => {

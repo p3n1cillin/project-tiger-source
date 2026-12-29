@@ -113,6 +113,8 @@ int d1_prompts_button(int button);                      // the picture to show f
 void d1_prompts_button_draw(int pic, u8* rgba, int n);  // draws that picture
 void d1_prompts_report(void);      // logs the symbols drawn as text (with a frame capture)
 void d1_guards_poll(void);
+void d1_jobs_boot(void);            // d1jobs.c: D1_JOB_THREADS
+int d1_job_threads_parse(const char* s, u8* job, u8* async);
 void d1_rate_boot(void);            // d1rate.c: fixed sim rate + decoupled render rate
 int d1_rate_sim(void);              // d1rate.c: fixed simulation tick rate (Hz)
 int d1_render_cap(void);            // host render limit, zero when uncapped or coupled

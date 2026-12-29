@@ -12565,6 +12565,7 @@ mod tests {
             };
             TEST_STORE.with(|t| t.set(None));
             std::env::remove_var("D1_PROFILE_PUSH_FILE");
+            take_loadout_push(); // the level it earned; left waiting, another test's player would get it
             done.unwrap_or_else(|e| panic!("grant {scripted_grant}: {e:#}"));
             let due = crate::vendor::HAND_OUTS.with(|h| h.borrow().clone());
             assert_eq!(due, [[1_455_055_453]], "grant: {scripted_grant}");

@@ -24,6 +24,7 @@ const OTHERS = new Set(["moon_raid_1", "raid_epiphany", "venus_raid_1"]); // rai
 const UNMARKED = {
   act_cosmo_m1_dome_a: ["cosmo_m1_phase01_dome_a/obj_m1_o2"],
   act_cosmo_m6_rasputin: ["phase_rasputin_boss/sp_objective_kill"],
+  arena_angelfish: ["phase_prison_angelfish_round1/round_1_objective", "phase_prison_angelfish_round2/round_2_objective", "phase_prison_angelfish_round3/round_3_objective"],
   arena_champion: ["phase_prison_main/airlock_objective", "phase_prison_main/round_1_objective", "phase_prison_main/round_2_objective", "phase_prison_main/round_3_objective", "phase_prison_main/round_4_objective", "phase_prison_main/round_5_objective", "phase_prison_treasure_room/treasure_room"],
   cosmo_portal_1: ["phase06/obj_s1_phase06_m1"],
   cosmo_portal_2: ["phase02/obj_r1_s2_strike2_phase02_m1", "phase03/obj_r1_s2_strike2_phase03_m1", "phase06/obj_r1_s2_strike2_phase05_m2"],

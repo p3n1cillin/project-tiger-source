@@ -79,6 +79,7 @@ pub mod activity_driver; // stream O2: drives encounter_framework::ActivityRun o
 pub mod checkpoints;
 pub mod codec;
 pub mod completion;
+pub mod content_options; // D1_AH_CONTENT_OPTIONS: an activity's modifiers and other options
 pub mod controls;
 pub mod encounter_framework;
 pub mod entity;

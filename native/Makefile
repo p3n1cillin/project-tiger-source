@@ -18,7 +18,7 @@ NAMES ?=
 SRCS := src/loader.c src/fsr.c src/d1rate.c src/detour.c src/d1guard.c src/d1ammo.c src/settings.c src/ui.c src/d1mouse.c src/d1tele.c src/d1prompts.c src/shadnet.c src/gcn_tile.c src/hle_kernel.c src/hle_system.c src/hle_av.c src/hle_gpu.c src/drawq.c src/recpool.c src/input.c src/hle_net.c src/gpu_capture.c \
         src/vk.c src/draw.c src/render.c src/gcn.c src/gcn_translate.c src/spirv.c
 
-SRCS += src/d1interp.c src/d1precomp.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1discord.c src/d1travel.c
+SRCS += src/d1interp.c src/d1precomp.c src/d1jobs.c src/d1mods.c src/d1abilities.c src/d1sprint.c src/d1discord.c src/d1travel.c
 
 # mods (../mods/runtime, C with quickjs-ng): linked into the game; the rules are at the end
 MODS := ../mods/runtime
@@ -323,6 +323,8 @@ build/check/film_fov_test$(CHECK_SUFFIX): src/d1mouse.c src/d1.h src/settings.h 
 build/check/film_fov_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections
 build/check/film_fov_test$(CHECK_SUFFIX): CHECK_LIBS := -pthread -lm
 build/check/discord_test$(CHECK_SUFFIX): src/d1discord.c src/d1.h
+build/check/jobs_test$(CHECK_SUFFIX): src/d1jobs.c src/d1.h
+build/check/jobs_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
 build/check/abilities_test$(CHECK_SUFFIX): src/d1abilities.c src/d1abilities.h src/d1mods.h src/d1.h
 build/check/abilities_test$(CHECK_SUFFIX): CHECK_EXTRA := -UNDEBUG
 build/check/sprint_test$(CHECK_SUFFIX): src/d1sprint.c src/d1sprint.h src/d1.h

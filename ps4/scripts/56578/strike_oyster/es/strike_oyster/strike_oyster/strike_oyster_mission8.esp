@@ -4,9 +4,9 @@
 # es\strike_oyster\strike_oyster\strike_oyster_mission8.esp
 #
 # Phase 8, phase_moonbay_end: the end of the strike. The phase row holds no other row; the last
-# dregs of the bay (sq_end_dregs) fight, and when they are down the strike is complete and the
-# lifetime ends the game after the results (30 follows the #506 scripts' usage, e.g.
-# cosmo_portal_2, which this folder follows, unverified).
+# dregs of the bay (sq_end_dregs) come, nobody waits for them (by analogy with strike_vampire,
+# footage), the strike is complete and the lifetime ends the game after the results (30 follows
+# the #506 scripts' usage, e.g. cosmo_portal_2, which this folder follows, unverified).
 
 encounter_handle bundle_f35bc347
 

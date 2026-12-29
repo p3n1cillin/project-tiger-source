@@ -116,6 +116,14 @@ The client reports a trigger volume on entry, armed or not, and BullShcript forg
 trigger: a player who ran ahead had to walk back. With the knob, a trigger's first arm keeps an earlier report of any age; later arms, and
 triggers crossed before a hard wipe, ask for a new entry. Offline only so far.
 
+## Darkness zones (`D1_SCRIPTS_DARKNESS_ZONES=1`; on in ps4/profiles/full-game.env and on our servers, off when unset)
+
+`ps4/fixtures/56578/scripts/darkness-zones.tsv` names, per world, the phases the content flags as a darkness zone. In those the hard wipe
+is armed as if the script said `@hard_wipe()`: once the whole team is dead the phase starts again (the host's `D1_AH_HARD_WIPE`, in every
+activity with `D1_AH_HARD_WIPE_EVERYWHERE=1`). `test/hard_wipe_walk.test.mjs` wipes once in every one of them and checks that what an
+earlier phase set up (objects, open doors, objectives) is still there. Seen in the lab (29 December 2026, build 56578): the refinery of
+the Sepiks strike starts again; in a public area nobody is wiped.
+
 ## Recorded temperaments (`D1_SCRIPTS_RECORDED_TEMPERS=1`; off when unset, in no profile)
 
 Some behaviour of an enemy is read only while one of its squad's temperaments is on. `src/recorded_temperaments.tsv` lists, per world

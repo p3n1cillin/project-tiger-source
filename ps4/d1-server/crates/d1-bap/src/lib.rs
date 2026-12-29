@@ -139,6 +139,8 @@ pub mod investment_ops;
 pub mod matchmaking;
 /// Messages 42/43 - the session directory's searches, advertisements and results (stream H).
 pub mod matchmaking_sessions;
+/// The week's modifiers, which the responder shows and the activity host applies.
+pub mod modifier_weeks;
 /// Session-parameter payloads. **Reference only - the server can never set one.**
 pub mod session_params;
 

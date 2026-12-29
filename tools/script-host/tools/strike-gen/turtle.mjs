@@ -251,17 +251,28 @@ def fallen_cleared():
 def begin_boss():
     sc_boss.wake()
 
-# The ogre with the Hive, snipers and ground squads; then the reinforcement waves
-# one after the other; the boss is down when the ogre falls and the rest is dead.
+# The ogre with the Hive, snipers and ground squads, and the reinforcement waves one after the other while he stands. His death
+# ends the fight: footage of the original has the mission complete about 5 s after it.
 script sc_boss():
     ${e.P("sq_bossbattle_boss01", /^sq_bossbattle_hive\d+$/, /^sq_bossbattle_(snipers01|snipers02|snipers03)(_\d)?$/, /^sq_bossbattle_ground\d+(_\d)?$/, /^sq_bossbattle_sword_knight(_\d)?$/, "sq_dropship_hive01")}
-    ${e.F(/^sq_bossbattle_shrieker(_\d)?$/, /^sq_bossbattle_snipers_reinf\d+(_\d)?$/)}
-    ${e.F(/^sq_bossbattle_reinf01_/)}
-    ${e.F(/^sq_bossbattle_reinf02_/)}
-    ${e.F(/^sq_bossbattle_reinf03_/)}
+    sc_boss_waves.wake()
     wait_fall(sq_bossbattle_boss01__ogre)
-    sleep_until(${e.D("sq_bossbattle_boss01", /^sq_bossbattle_hive\d+$/, /^sq_bossbattle_(snipers01|snipers02|snipers03)(_\d)?$/, /^sq_bossbattle_ground\d+(_\d)?$/, /^sq_bossbattle_sword_knight(_\d)?$/, "sq_dropship_hive01")})
+    sleep_until(${e.D("sq_bossbattle_boss01")})
     boss_done = true
+
+script sc_boss_waves():
+    if not boss_done:
+        ${e.P(/^sq_bossbattle_shrieker(_\d)?$/, /^sq_bossbattle_snipers_reinf\d+(_\d)?$/)}
+        sleep_until(${e.D(/^sq_bossbattle_shrieker(_\d)?$/, /^sq_bossbattle_snipers_reinf\d+(_\d)?$/)} or boss_done)
+    if not boss_done:
+        ${e.P(/^sq_bossbattle_reinf01_/)}
+        sleep_until(${e.D(/^sq_bossbattle_reinf01_/)} or boss_done)
+    if not boss_done:
+        ${e.P(/^sq_bossbattle_reinf02_/)}
+        sleep_until(${e.D(/^sq_bossbattle_reinf02_/)} or boss_done)
+    if not boss_done:
+        ${e.P(/^sq_bossbattle_reinf03_/)}
+        sleep_until(${e.D(/^sq_bossbattle_reinf03_/)} or boss_done)
 
 def boss_cleared():
     return boss_done`;

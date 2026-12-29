@@ -1,11 +1,12 @@
 # What an objective counts, read by hand from its own text: no field of the definitions says it (#1228, #1403).
 # objective: DestinyObjectiveDefinition hash. event:
-#   kill     each enemy the player defeats (kill:RACE  hive, fallen, vex, cabal or taken only)   patrol   each finished patrol mission
+#   kill     each enemy the player defeats          patrol   each finished patrol mission
+#   kill:WHAT   only such a kill, in the words of kill-kinds.tsv: `+` and, `/` or (fallen+major/ultra)
 #   finish   a finished activity                    win      a won Crucible match
 #   match    a played Crucible match, 1 or 3 won    trials   a match with a Trials card
 #   encounter:ID   a won raid encounter (activities/definitions/raids.json)
 # where: `*`, a destination hash (kill, patrol), `#N` an activity index, or activity names or types joined with `|` (the rest).
-# A bounty that asks for more than the server sees (weapon, ability, rank of the enemy, medal, fireteam) is not listed: it would count wrongly.
+# A bounty that asks for more than the server sees (an element, a time, no death, a medal, fireteam) is not listed: it would count wrongly.
 objective	event	where	text
 2638480528	win	*	Win a Crucible match in any playlist
 3729355702	win	*	Win a Crucible match in any playlist
@@ -73,3 +74,33 @@ objective	event	where	text
 3024770953	kill:fallen	2468353467	Take Back the Plaguelands: kill Fallen there
 3449126158	kill:fallen	2468353467	Flight of the Splicers: kill Fallen there
 2432125321	kill:fallen	2468353467	Harvest of the Lesser: wipe out Fallen there
+4167680434	kill:precision	*	Quick Drops: 30 precision kills
+2529454498	kill:precision	*	Quick Drops: 30 precision kills
+221270182	kill:primary+precision	*	Primary Precision: 30 precision kills with a primary weapon
+1913801063	kill:primary+precision	*	Primary Precision: 30 precision kills with a primary weapon
+2593822557	kill:grenade	*	Exploding Light: 20 grenade kills
+2832315171	kill:grenade	*	Exploding Light: 20 grenade kills
+1977459221	kill:super	*	Shining Light: 30 Super kills
+45298721	kill:super	*	Shining Light: 30 Super kills
+3727708725	kill:major	*	Most Wanted: kill any Major
+1900152550	kill:cabal+major/ultra	*	Elite Breaker: defeat 10 Cabal Majors or Ultras
+3131325421	kill:cabal+major/ultra	*	Elite Breaker: defeat 10 Cabal Majors or Ultras
+1084151387	kill:fallen+major/ultra	*	House Breaking: defeat 10 Fallen Majors or Ultras
+1758076882	kill:fallen+major/ultra	*	House Breaking: defeat 10 Fallen Majors or Ultras
+3433571642	kill:fallen+major/ultra	*	Pull the Plug: kill Fallen Majors and Ultras
+2106348247	kill:hive+major/ultra	*	Hunting the Exalted: defeat 10 Hive Majors or Ultras
+1107738570	kill:hive+major/ultra	*	Hunting the Exalted: defeat 10 Hive Majors or Ultras
+2030454834	kill:vex+major/ultra	*	Heavy Duty Models: defeat 10 Vex Majors or Ultras
+4067254497	kill:vex+major/ultra	*	Heavy Duty Models: defeat 10 Vex Majors or Ultras
+3994690130	kill:taken+major/ultra	*	Taken Hunting: defeat 10 Taken Majors or Ultras
+1111679618	kill:taken+ultra	*	Hunting the Taken: kill Taken Ultras
+622675221	kill:taken+major/ultra	2897855902	Take the Fight to Them: defeat 5 powerful Taken on the Dreadnaught
+1226388691	kill:taken+grenade	2897855902	Like Beacons in the Dark: kill 10 Taken with grenades on the Dreadnaught
+2973183388	kill:taken+melee	2897855902	Dreadnaught Pugilist: kill 15 Taken with melee damage on the Dreadnaught
+1914794396	kill:taken+precision	2897855902	Dreadnaught Headhunter: defeat 15 Taken with precision damage on the Dreadnaught
+2675483026	kill:grenade/melee	*	Slay Enemies: 50 with your grenade or melee attacks
+2237379040	kill:grenade/melee	*	Slay Enemies: 50 with your grenade or melee attacks
+3898117150	kill:super/grenade/melee	*	Slay Enemies: 50 with your Arc Blade, grenade or melee attack
+472255096	kill:super/grenade/melee	*	Slay Enemies: 50 with your Fist of Havoc, grenade or melee attack
+2931440993	kill:super/grenade/melee	*	Slay Enemies: 50 with your Golden Gun, grenade or melee attack
+3605959191	kill:super/grenade/melee	*	Slay Enemies: 50 with your Nova Bomb, grenade or melee attack

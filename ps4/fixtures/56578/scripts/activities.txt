@@ -3,7 +3,7 @@
 # quest mission, strike, raid and arena with a world in ps4/fixtures/56578/worlds/. Identifiers only.
 # Needs D1_AH_WORLDS (the world tables, for @generated) and ps4/fixtures/56578/scripts/slice-states.tsv.
 # 473 activities; 27 more have no world yet (listed at the end).
-# 28 of them name a world that neither a restored script nor ps4/scripts/56578 starts: the sidecar serves those as
+# 26 of them name a world that neither a restored script nor ps4/scripts/56578 starts: the sidecar serves those as
 # start-only stubs on their content bundles ("no script" below).
 # Vault of Glass (ACTIVITY_TYPE_RAID, world cross-checked)
 12 venus_raid_1 0x4786c0e0 @generated start=224 hash=0x9e80e7c7 type=0x79cbded5 type2=0x79cbded5 place=0xe6bbd7c8
@@ -493,9 +493,9 @@
 335 arena_champion 0x24c67333 @generated start=8 hash=0x5c784b7b type=0x288be48a type2=0x288be48a place=0x95c17d0f team=0
 # Prison of Elders: Taken (ARENA, world generated; no script: a start-only stub)
 336 arena_goldfish 0x24c67333 @generated start=8 hash=0x2400935f type=0x288be48a type2=0x288be48a place=0x95c17d0f team=0
-# Challenge of the Elders (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Challenge of the Elders (ARENA_CHALLENGE, world generated)
 337 arena_angelfish 0x24c67333 @generated start=8 hash=0x8d99aeef type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
-# Challenge of the Elders (ARENA_CHALLENGE, world generated; no script: a start-only stub)
+# Challenge of the Elders (ARENA_CHALLENGE, world generated)
 338 arena_angelfish 0x24c67333 @generated start=8 hash=0x833a166f type=0xdce0dab4 type2=0xdce0dab4 place=0x95c17d0f team=0
 # Pretender to the Throne (QUEST, world cross-checked; no script: a start-only stub)
 339 mission_rook 0x4786c0e0 @generated start=152 hash=0x25b75587 type=0x6b5d0665 type2=0x6b5d0665 place=0x23938e94

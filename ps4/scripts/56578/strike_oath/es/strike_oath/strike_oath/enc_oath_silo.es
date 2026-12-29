@@ -94,25 +94,6 @@ strike_oath_squadwait cw_28
 strike_oath_squadwait cw_29
 strike_oath_squadwait cw_30
 strike_oath_squadwait cw_31
-strike_oath_squadwait cw_32
-strike_oath_squadwait cw_33
-strike_oath_squadwait cw_34
-strike_oath_squadwait cw_35
-strike_oath_squadwait cw_36
-strike_oath_squadwait cw_37
-strike_oath_squadwait cw_38
-strike_oath_squadwait cw_39
-strike_oath_squadwait cw_40
-strike_oath_squadwait cw_41
-strike_oath_squadwait cw_42
-strike_oath_squadwait cw_43
-strike_oath_squadwait cw_44
-strike_oath_squadwait cw_45
-strike_oath_squadwait cw_46
-strike_oath_squadwait cw_47
-strike_oath_squadwait cw_48
-strike_oath_squadwait cw_49
-strike_oath_squadwait cw_50
 static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_d
 static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_e
 static_array<strike_oath_area_o_siva_tendril_cloud, 3> nanite_colony_f
@@ -184,46 +165,8 @@ def carry_mark(sq):
         cw_29.mark()
     if sq == sq_oath_room5_2:
         cw_30.mark()
-    if sq == sq_oath_adds[0]:
+    if sq == sq_oath_boss:
         cw_31.mark()
-    if sq == sq_oath_adds[1]:
-        cw_32.mark()
-    if sq == sq_oath_adds[2]:
-        cw_33.mark()
-    if sq == sq_oath_adds[3]:
-        cw_34.mark()
-    if sq == sq_oath_adds[4]:
-        cw_35.mark()
-    if sq == sq_oath_addshank[0]:
-        cw_36.mark()
-    if sq == sq_oath_addshank[1]:
-        cw_37.mark()
-    if sq == sq_oath_addshank[2]:
-        cw_38.mark()
-    if sq == sq_oath_addshank[3]:
-        cw_39.mark()
-    if sq == sq_oath_addshank[4]:
-        cw_40.mark()
-    if sq == sq_oath_addshank[5]:
-        cw_41.mark()
-    if sq == sq_oath_addshank[6]:
-        cw_42.mark()
-    if sq == sq_oath_addshank[7]:
-        cw_43.mark()
-    if sq == sq_oath_addshank[8]:
-        cw_44.mark()
-    if sq == sq_oath_addshank[9]:
-        cw_45.mark()
-    if sq == sq_oath_addshank[10]:
-        cw_46.mark()
-    if sq == sq_oath_addshank[11]:
-        cw_47.mark()
-    if sq == sq_oath_addshank[12]:
-        cw_48.mark()
-    if sq == sq_oath_addshank[13]:
-        cw_49.mark()
-    if sq == sq_oath_addshank[14]:
-        cw_50.mark()
     pass
 
 def squad_gone(sq):
@@ -289,46 +232,8 @@ def squad_gone(sq):
         return cw_29.gone(sq_oath_room5_1, "sq_oath_room5_1", false, "")
     if sq == sq_oath_room5_2:
         return cw_30.gone(sq_oath_room5_2, "sq_oath_room5_2", false, "")
-    if sq == sq_oath_adds[0]:
-        return cw_31.gone(sq_oath_adds[0], "sq_oath_adds[0]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_adds[1]:
-        return cw_32.gone(sq_oath_adds[1], "sq_oath_adds[1]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_adds[2]:
-        return cw_33.gone(sq_oath_adds[2], "sq_oath_adds[2]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_adds[3]:
-        return cw_34.gone(sq_oath_adds[3], "sq_oath_adds[3]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_adds[4]:
-        return cw_35.gone(sq_oath_adds[4], "sq_oath_adds[4]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[0]:
-        return cw_36.gone(sq_oath_addshank[0], "sq_oath_addshank[0]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[1]:
-        return cw_37.gone(sq_oath_addshank[1], "sq_oath_addshank[1]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[2]:
-        return cw_38.gone(sq_oath_addshank[2], "sq_oath_addshank[2]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[3]:
-        return cw_39.gone(sq_oath_addshank[3], "sq_oath_addshank[3]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[4]:
-        return cw_40.gone(sq_oath_addshank[4], "sq_oath_addshank[4]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[5]:
-        return cw_41.gone(sq_oath_addshank[5], "sq_oath_addshank[5]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[6]:
-        return cw_42.gone(sq_oath_addshank[6], "sq_oath_addshank[6]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[7]:
-        return cw_43.gone(sq_oath_addshank[7], "sq_oath_addshank[7]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[8]:
-        return cw_44.gone(sq_oath_addshank[8], "sq_oath_addshank[8]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[9]:
-        return cw_45.gone(sq_oath_addshank[9], "sq_oath_addshank[9]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[10]:
-        return cw_46.gone(sq_oath_addshank[10], "sq_oath_addshank[10]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[11]:
-        return cw_47.gone(sq_oath_addshank[11], "sq_oath_addshank[11]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[12]:
-        return cw_48.gone(sq_oath_addshank[12], "sq_oath_addshank[12]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[13]:
-        return cw_49.gone(sq_oath_addshank[13], "sq_oath_addshank[13]", true, "in the last fight of this world, before its end")
-    if sq == sq_oath_addshank[14]:
-        return cw_50.gone(sq_oath_addshank[14], "sq_oath_addshank[14]", true, "in the last fight of this world, before its end")
+    if sq == sq_oath_boss:
+        return cw_31.gone(sq_oath_boss, "sq_oath_boss", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -368,33 +273,14 @@ script carry_clock():
         held = cw_28.observe(sq_oath_room5, "sq_oath_room5", false, "") or held
         held = cw_29.observe(sq_oath_room5_1, "sq_oath_room5_1", false, "") or held
         held = cw_30.observe(sq_oath_room5_2, "sq_oath_room5_2", false, "") or held
-        held = cw_31.observe(sq_oath_adds[0], "sq_oath_adds[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_32.observe(sq_oath_adds[1], "sq_oath_adds[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_33.observe(sq_oath_adds[2], "sq_oath_adds[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_34.observe(sq_oath_adds[3], "sq_oath_adds[3]", true, "in the last fight of this world, before its end") or held
-        held = cw_35.observe(sq_oath_adds[4], "sq_oath_adds[4]", true, "in the last fight of this world, before its end") or held
-        held = cw_36.observe(sq_oath_addshank[0], "sq_oath_addshank[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_37.observe(sq_oath_addshank[1], "sq_oath_addshank[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_38.observe(sq_oath_addshank[2], "sq_oath_addshank[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_39.observe(sq_oath_addshank[3], "sq_oath_addshank[3]", true, "in the last fight of this world, before its end") or held
-        held = cw_40.observe(sq_oath_addshank[4], "sq_oath_addshank[4]", true, "in the last fight of this world, before its end") or held
-        held = cw_41.observe(sq_oath_addshank[5], "sq_oath_addshank[5]", true, "in the last fight of this world, before its end") or held
-        held = cw_42.observe(sq_oath_addshank[6], "sq_oath_addshank[6]", true, "in the last fight of this world, before its end") or held
-        held = cw_43.observe(sq_oath_addshank[7], "sq_oath_addshank[7]", true, "in the last fight of this world, before its end") or held
-        held = cw_44.observe(sq_oath_addshank[8], "sq_oath_addshank[8]", true, "in the last fight of this world, before its end") or held
-        held = cw_45.observe(sq_oath_addshank[9], "sq_oath_addshank[9]", true, "in the last fight of this world, before its end") or held
-        held = cw_46.observe(sq_oath_addshank[10], "sq_oath_addshank[10]", true, "in the last fight of this world, before its end") or held
-        held = cw_47.observe(sq_oath_addshank[11], "sq_oath_addshank[11]", true, "in the last fight of this world, before its end") or held
-        held = cw_48.observe(sq_oath_addshank[12], "sq_oath_addshank[12]", true, "in the last fight of this world, before its end") or held
-        held = cw_49.observe(sq_oath_addshank[13], "sq_oath_addshank[13]", true, "in the last fight of this world, before its end") or held
-        held = cw_50.observe(sq_oath_addshank[14], "sq_oath_addshank[14]", true, "in the last fight of this world, before its end") or held
+        held = cw_31.observe(sq_oath_boss, "sq_oath_boss", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("strike_oath: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending() or cw_31.pending() or cw_32.pending() or cw_33.pending() or cw_34.pending() or cw_35.pending() or cw_36.pending() or cw_37.pending() or cw_38.pending() or cw_39.pending() or cw_40.pending() or cw_41.pending() or cw_42.pending() or cw_43.pending() or cw_44.pending() or cw_45.pending() or cw_46.pending() or cw_47.pending() or cw_48.pending() or cw_49.pending() or cw_50.pending():
-            if idle_after([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4, sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1, sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6, sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2, sq_oath_adds[0], sq_oath_adds[1], sq_oath_adds[2], sq_oath_adds[3], sq_oath_adds[4], sq_oath_addshank[0], sq_oath_addshank[1], sq_oath_addshank[2], sq_oath_addshank[3], sq_oath_addshank[4], sq_oath_addshank[5], sq_oath_addshank[6], sq_oath_addshank[7], sq_oath_addshank[8], sq_oath_addshank[9], sq_oath_addshank[10], sq_oath_addshank[11], sq_oath_addshank[12], sq_oath_addshank[13], sq_oath_addshank[14]], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_13.pending() or cw_14.pending() or cw_15.pending() or cw_16.pending() or cw_17.pending() or cw_18.pending() or cw_19.pending() or cw_20.pending() or cw_21.pending() or cw_22.pending() or cw_23.pending() or cw_24.pending() or cw_25.pending() or cw_26.pending() or cw_27.pending() or cw_28.pending() or cw_29.pending() or cw_30.pending():
+            if idle_after([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4, sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1, sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6, sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2, sq_oath_boss], []) > 0:
                 cw_0.give_up("sq_oath_silo1", sq_oath_silo1, true)
                 cw_1.give_up("sq_oath_silo1_1", sq_oath_silo1_1, true)
                 cw_2.give_up("sq_oath_silo1_2", sq_oath_silo1_2, true)
@@ -426,27 +312,7 @@ script carry_clock():
                 cw_28.give_up("sq_oath_room5", sq_oath_room5, true)
                 cw_29.give_up("sq_oath_room5_1", sq_oath_room5_1, true)
                 cw_30.give_up("sq_oath_room5_2", sq_oath_room5_2, true)
-                cw_31.give_up("sq_oath_adds[0]", sq_oath_adds[0], true)
-                cw_32.give_up("sq_oath_adds[1]", sq_oath_adds[1], true)
-                cw_33.give_up("sq_oath_adds[2]", sq_oath_adds[2], true)
-                cw_34.give_up("sq_oath_adds[3]", sq_oath_adds[3], true)
-                cw_35.give_up("sq_oath_adds[4]", sq_oath_adds[4], true)
-                cw_36.give_up("sq_oath_addshank[0]", sq_oath_addshank[0], true)
-                cw_37.give_up("sq_oath_addshank[1]", sq_oath_addshank[1], true)
-                cw_38.give_up("sq_oath_addshank[2]", sq_oath_addshank[2], true)
-                cw_39.give_up("sq_oath_addshank[3]", sq_oath_addshank[3], true)
-                cw_40.give_up("sq_oath_addshank[4]", sq_oath_addshank[4], true)
-                cw_41.give_up("sq_oath_addshank[5]", sq_oath_addshank[5], true)
-                cw_42.give_up("sq_oath_addshank[6]", sq_oath_addshank[6], true)
-                cw_43.give_up("sq_oath_addshank[7]", sq_oath_addshank[7], true)
-                cw_44.give_up("sq_oath_addshank[8]", sq_oath_addshank[8], true)
-                cw_45.give_up("sq_oath_addshank[9]", sq_oath_addshank[9], true)
-                cw_46.give_up("sq_oath_addshank[10]", sq_oath_addshank[10], true)
-                cw_47.give_up("sq_oath_addshank[11]", sq_oath_addshank[11], true)
-                cw_48.give_up("sq_oath_addshank[12]", sq_oath_addshank[12], true)
-                cw_49.give_up("sq_oath_addshank[13]", sq_oath_addshank[13], true)
-                cw_50.give_up("sq_oath_addshank[14]", sq_oath_addshank[14], true)
-            elif (cw_0.met(sq_oath_silo1) or cw_1.met(sq_oath_silo1_1) or cw_2.met(sq_oath_silo1_2) or cw_3.met(sq_oath_room1) or cw_4.met(sq_oath_room1_1) or cw_5.met(sq_oath_room1_2) or cw_6.met(sq_oath_room1_3) or cw_7.met(sq_oath_room1_4) or cw_8.met(sq_oath_silo2) or cw_9.met(sq_oath_silo2_1) or cw_10.met(sq_oath_silo2_2) or cw_11.met(sq_oath_silo2_3) or cw_12.met(sq_oath_room2) or cw_13.met(sq_oath_room2_1) or cw_14.met(sq_oath_silo3) or cw_15.met(sq_oath_silo3_1) or cw_16.met(sq_oath_silo3_2) or cw_17.met(sq_oath_room3) or cw_18.met(sq_oath_room3_1) or cw_19.met(sq_oath_room3_2) or cw_20.met(sq_oath_room3_3) or cw_21.met(sq_oath_room3_4) or cw_22.met(sq_oath_room3_5) or cw_23.met(sq_oath_room3_6) or cw_24.met(sq_oath_silo4) or cw_25.met(sq_oath_silo4_1) or cw_26.met(sq_oath_room4) or cw_27.met(sq_oath_room4_1) or cw_28.met(sq_oath_room5) or cw_29.met(sq_oath_room5_1) or cw_30.met(sq_oath_room5_2) or cw_31.met(sq_oath_adds[0]) or cw_32.met(sq_oath_adds[1]) or cw_33.met(sq_oath_adds[2]) or cw_34.met(sq_oath_adds[3]) or cw_35.met(sq_oath_adds[4]) or cw_36.met(sq_oath_addshank[0]) or cw_37.met(sq_oath_addshank[1]) or cw_38.met(sq_oath_addshank[2]) or cw_39.met(sq_oath_addshank[3]) or cw_40.met(sq_oath_addshank[4]) or cw_41.met(sq_oath_addshank[5]) or cw_42.met(sq_oath_addshank[6]) or cw_43.met(sq_oath_addshank[7]) or cw_44.met(sq_oath_addshank[8]) or cw_45.met(sq_oath_addshank[9]) or cw_46.met(sq_oath_addshank[10]) or cw_47.met(sq_oath_addshank[11]) or cw_48.met(sq_oath_addshank[12]) or cw_49.met(sq_oath_addshank[13]) or cw_50.met(sq_oath_addshank[14])) and fight_quiet([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4, sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1, sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6, sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2, sq_oath_adds[0], sq_oath_adds[1], sq_oath_adds[2], sq_oath_adds[3], sq_oath_adds[4], sq_oath_addshank[0], sq_oath_addshank[1], sq_oath_addshank[2], sq_oath_addshank[3], sq_oath_addshank[4], sq_oath_addshank[5], sq_oath_addshank[6], sq_oath_addshank[7], sq_oath_addshank[8], sq_oath_addshank[9], sq_oath_addshank[10], sq_oath_addshank[11], sq_oath_addshank[12], sq_oath_addshank[13], sq_oath_addshank[14]]):
+            elif (cw_0.met(sq_oath_silo1) or cw_1.met(sq_oath_silo1_1) or cw_2.met(sq_oath_silo1_2) or cw_3.met(sq_oath_room1) or cw_4.met(sq_oath_room1_1) or cw_5.met(sq_oath_room1_2) or cw_6.met(sq_oath_room1_3) or cw_7.met(sq_oath_room1_4) or cw_8.met(sq_oath_silo2) or cw_9.met(sq_oath_silo2_1) or cw_10.met(sq_oath_silo2_2) or cw_11.met(sq_oath_silo2_3) or cw_12.met(sq_oath_room2) or cw_13.met(sq_oath_room2_1) or cw_14.met(sq_oath_silo3) or cw_15.met(sq_oath_silo3_1) or cw_16.met(sq_oath_silo3_2) or cw_17.met(sq_oath_room3) or cw_18.met(sq_oath_room3_1) or cw_19.met(sq_oath_room3_2) or cw_20.met(sq_oath_room3_3) or cw_21.met(sq_oath_room3_4) or cw_22.met(sq_oath_room3_5) or cw_23.met(sq_oath_room3_6) or cw_24.met(sq_oath_silo4) or cw_25.met(sq_oath_silo4_1) or cw_26.met(sq_oath_room4) or cw_27.met(sq_oath_room4_1) or cw_28.met(sq_oath_room5) or cw_29.met(sq_oath_room5_1) or cw_30.met(sq_oath_room5_2)) and fight_quiet([sq_oath_silo1, sq_oath_silo1_1, sq_oath_silo1_2, sq_oath_room1, sq_oath_room1_1, sq_oath_room1_2, sq_oath_room1_3, sq_oath_room1_4, sq_oath_silo2, sq_oath_silo2_1, sq_oath_silo2_2, sq_oath_silo2_3, sq_oath_room2, sq_oath_room2_1, sq_oath_silo3, sq_oath_silo3_1, sq_oath_silo3_2, sq_oath_room3, sq_oath_room3_1, sq_oath_room3_2, sq_oath_room3_3, sq_oath_room3_4, sq_oath_room3_5, sq_oath_room3_6, sq_oath_silo4, sq_oath_silo4_1, sq_oath_room4, sq_oath_room4_1, sq_oath_room5, sq_oath_room5_1, sq_oath_room5_2, sq_oath_boss]):
                 cw_0.leave_out("sq_oath_silo1", sq_oath_silo1)
                 cw_1.leave_out("sq_oath_silo1_1", sq_oath_silo1_1)
                 cw_2.leave_out("sq_oath_silo1_2", sq_oath_silo1_2)
@@ -478,26 +344,6 @@ script carry_clock():
                 cw_28.leave_out("sq_oath_room5", sq_oath_room5)
                 cw_29.leave_out("sq_oath_room5_1", sq_oath_room5_1)
                 cw_30.leave_out("sq_oath_room5_2", sq_oath_room5_2)
-                cw_31.leave_out("sq_oath_adds[0]", sq_oath_adds[0])
-                cw_32.leave_out("sq_oath_adds[1]", sq_oath_adds[1])
-                cw_33.leave_out("sq_oath_adds[2]", sq_oath_adds[2])
-                cw_34.leave_out("sq_oath_adds[3]", sq_oath_adds[3])
-                cw_35.leave_out("sq_oath_adds[4]", sq_oath_adds[4])
-                cw_36.leave_out("sq_oath_addshank[0]", sq_oath_addshank[0])
-                cw_37.leave_out("sq_oath_addshank[1]", sq_oath_addshank[1])
-                cw_38.leave_out("sq_oath_addshank[2]", sq_oath_addshank[2])
-                cw_39.leave_out("sq_oath_addshank[3]", sq_oath_addshank[3])
-                cw_40.leave_out("sq_oath_addshank[4]", sq_oath_addshank[4])
-                cw_41.leave_out("sq_oath_addshank[5]", sq_oath_addshank[5])
-                cw_42.leave_out("sq_oath_addshank[6]", sq_oath_addshank[6])
-                cw_43.leave_out("sq_oath_addshank[7]", sq_oath_addshank[7])
-                cw_44.leave_out("sq_oath_addshank[8]", sq_oath_addshank[8])
-                cw_45.leave_out("sq_oath_addshank[9]", sq_oath_addshank[9])
-                cw_46.leave_out("sq_oath_addshank[10]", sq_oath_addshank[10])
-                cw_47.leave_out("sq_oath_addshank[11]", sq_oath_addshank[11])
-                cw_48.leave_out("sq_oath_addshank[12]", sq_oath_addshank[12])
-                cw_49.leave_out("sq_oath_addshank[13]", sq_oath_addshank[13])
-                cw_50.leave_out("sq_oath_addshank[14]", sq_oath_addshank[14])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -561,45 +407,7 @@ def lone(sq):
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == sq_oath_room5_2:
         return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_adds[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_adds[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_adds[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_adds[3]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_adds[4]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[3]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[4]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[5]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[6]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[7]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[8]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[9]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[10]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[11]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[12]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[13]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_oath_addshank[14]:
+    if sq == sq_oath_boss:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -678,46 +486,8 @@ def squad_still(sq):
         return cw_29.still_for()
     if sq == sq_oath_room5_2:
         return cw_30.still_for()
-    if sq == sq_oath_adds[0]:
+    if sq == sq_oath_boss:
         return cw_31.still_for()
-    if sq == sq_oath_adds[1]:
-        return cw_32.still_for()
-    if sq == sq_oath_adds[2]:
-        return cw_33.still_for()
-    if sq == sq_oath_adds[3]:
-        return cw_34.still_for()
-    if sq == sq_oath_adds[4]:
-        return cw_35.still_for()
-    if sq == sq_oath_addshank[0]:
-        return cw_36.still_for()
-    if sq == sq_oath_addshank[1]:
-        return cw_37.still_for()
-    if sq == sq_oath_addshank[2]:
-        return cw_38.still_for()
-    if sq == sq_oath_addshank[3]:
-        return cw_39.still_for()
-    if sq == sq_oath_addshank[4]:
-        return cw_40.still_for()
-    if sq == sq_oath_addshank[5]:
-        return cw_41.still_for()
-    if sq == sq_oath_addshank[6]:
-        return cw_42.still_for()
-    if sq == sq_oath_addshank[7]:
-        return cw_43.still_for()
-    if sq == sq_oath_addshank[8]:
-        return cw_44.still_for()
-    if sq == sq_oath_addshank[9]:
-        return cw_45.still_for()
-    if sq == sq_oath_addshank[10]:
-        return cw_46.still_for()
-    if sq == sq_oath_addshank[11]:
-        return cw_47.still_for()
-    if sq == sq_oath_addshank[12]:
-        return cw_48.still_for()
-    if sq == sq_oath_addshank[13]:
-        return cw_49.still_for()
-    if sq == sq_oath_addshank[14]:
-        return cw_50.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -839,11 +609,12 @@ def scanned():
 def begin_boss():
     sc_boss.wake()
 
+# Kovik's death ends the fight: footage of the original has the mission complete a few seconds after it, with the ogre still up
+# (very probably him).
 script sc_boss():
     place_squads([sq_oath_boss, sq_oath_boss_1], [sq_oath_adds, sq_oath_addshank])
     wait_fall(sq_oath_boss__korvik)
-    wait_fall(sq_oath_boss_1__blind_ogre)
-    sleep_until(squads_dead([], [sq_oath_adds, sq_oath_addshank]))
+    sleep_until(squads_dead([sq_oath_boss], []))
     boss_done = true
 
 def boss_cleared():

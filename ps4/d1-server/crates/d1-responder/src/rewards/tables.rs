@@ -36,6 +36,17 @@ pub struct ItemDef {
     pub required_level: u32,
 }
 
+/// From `required_level` on, Strike or Crucible (the two sources every random drop of its rarity names) drops the item, with
+/// `min` to `max` Attack or Defense (0 where it has none).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DropBand {
+    pub required_level: u32,
+    pub min: u32,
+    pub max: u32,
+    /// Strike names it; else only Crucible.
+    pub strike: bool,
+}
+
 /// The manifest's Attack and Defense: the primary stat of a weapon, and of a piece of armour.
 const GEAR_STATS: [u32; 2] = [368_428_387, 3_897_883_278];
 /// The manifest's bucket of ships.
@@ -208,6 +219,8 @@ pub struct MarkLimit {
 
 pub struct Tables {
     pub items: HashMap<u32, ItemDef>,
+    /// The drop bands of the Common, Uncommon and Rare weapons and armour, by item, the lowest level first.
+    pub drop_bands: HashMap<u32, Vec<DropBand>>,
     pub progressions: HashMap<u32, ProgressionDef>,
     pub grids: HashMap<u32, GridDef>,
     pub activities: HashMap<u32, ActivityDef>,
@@ -227,6 +240,7 @@ pub struct Tables {
 }
 
 const ITEMS: &str = include_str!("tables/items.tsv");
+const DROP_BANDS: &str = include_str!("tables/drop_bands.tsv");
 const PROGRESSIONS: &str = include_str!("tables/progressions.tsv");
 const GRIDS: &str = include_str!("tables/talent_grids.tsv");
 const ROLLS: &str = include_str!("../../../../../fixtures/56578/items/talent-grid-nodes.tsv");
@@ -298,6 +312,17 @@ fn parse_all() -> Tables {
         };
         items.insert(d.hash, d);
     }
+
+    let drop_bands = rows("drop_bands.tsv", DROP_BANDS, 2)
+        .map(|(n, f)| {
+            let band = |b: &str| {
+                let v: Vec<u32> = list("drop_bands.tsv", n, b, ':');
+                assert_eq!(v.len(), 4, "drop_bands.tsv:{n}: {b:?}");
+                DropBand { required_level: v[0], min: v[1], max: v[2], strike: v[3] != 0 }
+            };
+            (num("drop_bands.tsv", n, f[0]), f[1].split(',').map(band).collect())
+        })
+        .collect();
 
     let mut progressions = HashMap::new();
     for (n, f) in rows("progressions.tsv", PROGRESSIONS, 5) {
@@ -509,6 +534,7 @@ fn parse_all() -> Tables {
 
     Tables {
         items,
+        drop_bands,
         progressions,
         grids,
         activities,
@@ -584,7 +610,7 @@ mod tests {
     #[test]
     fn every_table_header_cites_its_source() {
         for (name, text) in [
-            ("items", ITEMS), ("progressions", PROGRESSIONS), ("grids", GRIDS), ("activities", ACTIVITIES),
+            ("items", ITEMS), ("drop_bands", DROP_BANDS), ("progressions", PROGRESSIONS), ("grids", GRIDS), ("activities", ACTIVITIES),
             ("reward_display", REWARD_DISPLAY), ("weekly_bonus", WEEKLY_BONUS), ("record_books", RECORD_BOOKS),
             ("records", RECORDS), ("objectives", OBJECTIVES), ("quests", QUESTS), ("grimoire", GRIMOIRE),
             ("engram_pools", ENGRAM_POOLS), ("mark_limits", MARK_LIMITS),

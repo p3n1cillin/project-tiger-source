@@ -123,7 +123,7 @@ sleep_until(${MB}.boss_cleared())
 kill_bay_generic_objective.finish()`,
       }, doors("depot_entrance_door_object")),
     phase("phase_moonbay_end", "moonbay", "the end of the strike",
-      `the end of the strike. The bay's last dregs fight; the strike is complete when they are down.`,
+      `the end of the strike. The bay's last dregs come and nobody waits for them: in footage of the original the strike is complete at Taniks's death, with a small enemy still up.`,
       {
         outro: true,
         encs: [MB],
@@ -302,7 +302,7 @@ def chase_cleared():
 def begin_boss():
     sc_boss.wake()
 
-# the escorts and the boss's tank, then the final boss; then the escorts left
+# the escorts and the boss's tank, then the final boss; his death ends the fight, as in footage of the original
 script sc_boss():
     sleep_until_timeout(pt_boss_trigger.is_triggered(), 180)  # ours: the arrival safety net
     for teleport in teleport_players_boss:
@@ -312,7 +312,7 @@ script sc_boss():
     wait_fall(sq_boss_tank__boss)
     ${e.P("sq_boss_final")}
     wait_fall(sq_boss_final__boss)
-    sleep_until(${spent(e.D(...escorts))})
+    sleep_until(${e.D("sq_boss_final")})
     boss_done = true
 
 def boss_cleared():
@@ -323,7 +323,6 @@ def begin_end():
 
 script sc_end():
     ${e.P("sq_end_dregs")}
-    sleep_until(${spent(e.D("sq_end_dregs"))})
     end_done = true
 
 def end_cleared():
@@ -336,4 +335,4 @@ def end_cleared():
 console.log(JSON.stringify(build(spec)));
 
 ownReadme(W, "The Shadow Thief", "activity 308", "strike_vampire.mjs",
-  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): the ketch step waits for the ships' crews, or for a player at the ketch, and also goes on once nothing has changed in the crews' fights for 180 s. The boss's escorts and the last dregs, ended by a 60 s clock before, are waited for and also go on after 180 s without any change, so an idle fight of three minutes goes on: a stuck or unreachable enemy must not hold the strike. Not written: the dialogue, the non-combat boss, the dropships,\nthe bubble shield, the anti-cheese objects, a hard wipe.");
+  "The order inside a phase, the doors' open times and\nevery time limit are stand-ins until a run of ours confirms them. Whether the teleporter gets a player aboard the ketch is not\nknown (issue #952): the ketch step waits for the ships' crews, or for a player at the ketch, and also goes on once nothing has changed in the crews' fights for 180 s. The strike ends with Taniks: neither his escorts nor the last dregs are waited for (one run of the original, footage: complete within seconds of his death, a small enemy still up). Not written: the dialogue, the non-combat boss, the dropships,\nthe bubble shield, the anti-cheese objects, a hard wipe.");

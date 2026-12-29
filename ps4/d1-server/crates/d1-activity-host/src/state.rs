@@ -966,6 +966,8 @@ pub struct ActivityInstance {
     remapped_launch: Option<u32>,
     /// The Private Match game type launched, when `activity_index` is the map it plays on.
     launched_mode: Option<u16>,
+    /// [`crate::content_options::enabled`].
+    content_options: bool,
     /// ⭐ `D1_AH_SENSOR_STAMP=1`: frame udt 5 as the live hosts did (see [`SensorStamp`]).
     /// `None` (default) keeps every frame as built: stamp 0, `init = 1`, no heartbeats.
     sensor_stamp: Option<SensorStamp>,
@@ -1295,6 +1297,7 @@ impl ActivityInstance {
             activity_remaps: std::collections::HashSet::new(),
             remapped_launch: None,
             launched_mode: None,
+            content_options: crate::content_options::enabled(),
             sensor_last_sent: None,
             sensor_stamp: None,
             script_bridge: None,
@@ -2421,6 +2424,16 @@ impl ActivityInstance {
         now.saturating_duration_since(self.last_pushed)
     }
 
+    /// What the content gives the served activity and the playlist it was launched from, with the knob on and outside the
+    /// Crucible, whose game types keep their options to themselves.
+    fn content_options(&self) -> Vec<(u32, crate::messages::OptionValue)> {
+        if !self.content_options || self.activity_name.starts_with("pvp_") {
+            return Vec::new();
+        }
+        let launched = self.followed.map(|(hash, _)| hash);
+        crate::content_options::of(self.activity_index, launched, d1_bap::modifier_weeks::now(), own_rules())
+    }
+
     /// `global_activity_state` for this instance, falling back to an empty one rather than
     /// dropping the push. Used by the join, by `udt 17`, and by the heartbeat.
     fn publish_activity_state(&self) -> AhPush {
@@ -2448,6 +2461,12 @@ impl ActivityInstance {
         }
         if let Some((region, hash)) = self.start_region {
             s.set_start_region(region, hash);
+        }
+        // D1_AH_CONTENT_OPTIONS: the modifiers and other options the content gives this activity and its playlist.
+        for (name, value) in self.content_options() {
+            if let Err(e) = s.set_option(name, value) {
+                tracing::warn!("activity option {name:#010x} for activity {}: {e}", self.activity_index);
+            }
         }
         // D1_AH_CRUCIBLE_IS_FFA: the client's `is_ffa` bool option (FNV-1), which makes its
         // scoreboard drop the two team widgets. Before the knob below, so an explicit option wins.
@@ -2685,6 +2704,11 @@ impl ActivityInstance {
                     );
                     self.activity_name = w.name;
                     self.activity_checksum = w.checksum;
+                    let options = self.content_options();
+                    if !options.is_empty() {
+                        tracing::info!("⭐ activity {} (launched {:x?}): {} options of the content (D1_AH_CONTENT_OPTIONS): {options:x?}",
+                            self.activity_index, self.followed.map(|f| f.0), options.len());
+                    }
                     self.bubble_count = w.bubble_count;
                     self.bubble_chosen = w.chosen;
                     self.public_regions = w.public_regions;
@@ -5507,6 +5531,38 @@ mod tests {
         assert_ne!(want.blob, mayhem_off.blob, "knob off: no option");
         assert_eq!(mayhem_on.blob, want.blob);
         assert_eq!(control_on.blob, control_off.blob, "a team mode: no option");
+    }
+
+    /// D1_AH_CONTENT_OPTIONS: a strike launched from the Nightfall carries the Nightfall's options in udt 1, the same strike
+    /// launched by itself only its own, and without the knob there are none.
+    #[test]
+    fn a_strike_carries_the_modifiers_of_the_playlist_it_was_launched_from() {
+        const NIGHTFALL: u32 = 0xA085_18F5; // 627
+        const STRIKE: u32 = 0x0F7D_7140; // 484, one of its strikes
+        let file = std::env::temp_dir().join(format!("d1ah-options-{}.txt", std::process::id()));
+        let options = |hash: u32, on: bool| {
+            std::fs::write(&file, hash.to_string()).unwrap();
+            let (mut i, now) = instance();
+            i.content_options = on;
+            i.set_activity_name("strike_reliquary");
+            i.set_activity_follow(file.clone(), [(STRIKE, 484)].into_iter().collect());
+            i.set_strike_playlists([(NIGHTFALL, vec![484])].into_iter().collect());
+            let out = i.on_client_message(&join_request([0; 4]), now);
+            let state = out.into_iter().find_map(|p| match p.message {
+                AhMessage::GlobalActivityState(s) => Some(s),
+                _ => None,
+            });
+            let state = state.expect("the join publishes udt 1");
+            assert_eq!(state.activity_index(), 484);
+            state.struct_bytes().expect("every option's type has an encoding");
+            state.launch_slot_count() as usize
+        };
+        let count = |launched| crate::content_options::of(484, Some(launched), d1_bap::modifier_weeks::now(), own_rules()).len();
+        assert_eq!(options(NIGHTFALL, false), 0);
+        assert_eq!(options(STRIKE, true), count(STRIKE));
+        assert_eq!(options(NIGHTFALL, true), count(NIGHTFALL));
+        assert!(count(NIGHTFALL) > count(STRIKE), "the playlist's are more");
+        let _ = std::fs::remove_file(&file);
     }
 
     /// ⭐ Activity follow: the join publishes the index the followed hash names, re-read per join,

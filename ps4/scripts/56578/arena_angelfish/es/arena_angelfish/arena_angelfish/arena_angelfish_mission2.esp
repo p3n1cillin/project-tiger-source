@@ -1,0 +1,194 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\arena_angelfish\arena_angelfish\arena_angelfish_mission2.esp
+#
+# Phase 2, phase_prison_angelfish_round1: round 1 of 3. The party's week is picked, the activity
+# goes live; then the round's objective and line, the way into the field, the boss's film with his
+# line, the boss (held still until the film is over) and his squads, which keep coming until he
+# falls. The faction and the boss are the week's. A hard wipe starts the round again, with the
+# same boss. Every number is ours or the Prison of Elders'. Not written: the score and its bonus
+# timer (pve_score), the skulls (script_skulls), taken_util, the bonus round's line.
+
+@hard_wipe()
+arena_angelfish_objective round_1_objective
+trigger_volume field_spawn_override_volume
+trigger_group field_spawn_override_volume_toggle bind(field_spawn_override_volume)
+encounter_handle arena_angelfish_fallen
+encounter_handle arena_angelfish_vex
+encounter_handle arena_angelfish_hive
+encounter_handle arena_angelfish_cabal
+encounter_handle arena_angelfish_sequences
+
+script init(): pass
+
+script complete(): pass
+
+def round_start(f):
+    if f == 1:
+        arena_angelfish_fallen.round_start()
+    if f == 2:
+        arena_angelfish_vex.round_start()
+    if f == 3:
+        arena_angelfish_hive.round_start()
+    if f == 4:
+        arena_angelfish_cabal.round_start()
+
+def open_door(f):
+    if f == 1:
+        arena_angelfish_fallen.open_door()
+    if f == 2:
+        arena_angelfish_vex.open_door()
+    if f == 3:
+        arena_angelfish_hive.open_door()
+    if f == 4:
+        arena_angelfish_cabal.open_door()
+
+def start_film(f):
+    if f == 1:
+        arena_angelfish_fallen.start_film()
+    if f == 2:
+        arena_angelfish_vex.start_film()
+    if f == 3:
+        arena_angelfish_hive.start_film()
+    if f == 4:
+        arena_angelfish_cabal.start_film()
+
+def film_over(f):
+    if f == 1:
+        return arena_angelfish_fallen.film_over()
+    if f == 2:
+        return arena_angelfish_vex.film_over()
+    if f == 3:
+        return arena_angelfish_hive.film_over()
+    if f == 4:
+        return arena_angelfish_cabal.film_over()
+    return true
+
+def place_boss(f, n):
+    if f == 1:
+        arena_angelfish_fallen.place_boss(n)
+    if f == 2:
+        arena_angelfish_vex.place_boss(n)
+    if f == 3:
+        arena_angelfish_hive.place_boss(n)
+    if f == 4:
+        arena_angelfish_cabal.place_boss(n)
+
+def hold_boss(f, n):
+    if f == 1:
+        arena_angelfish_fallen.hold_boss(n)
+    if f == 2:
+        arena_angelfish_vex.hold_boss(n)
+    if f == 3:
+        arena_angelfish_hive.hold_boss(n)
+    if f == 4:
+        arena_angelfish_cabal.hold_boss(n)
+
+def free_boss(f, n):
+    if f == 1:
+        arena_angelfish_fallen.free_boss(n)
+    if f == 2:
+        arena_angelfish_vex.free_boss(n)
+    if f == 3:
+        arena_angelfish_hive.free_boss(n)
+    if f == 4:
+        arena_angelfish_cabal.free_boss(n)
+
+def fade_in(f):
+    if f == 1:
+        arena_angelfish_fallen.fade_in()
+    if f == 2:
+        arena_angelfish_vex.fade_in()
+    if f == 3:
+        arena_angelfish_hive.fade_in()
+    if f == 4:
+        arena_angelfish_cabal.fade_in()
+
+def start_fight(f, n):
+    if f == 1:
+        arena_angelfish_fallen.start_fight(n)
+    if f == 2:
+        arena_angelfish_vex.start_fight(n)
+    if f == 3:
+        arena_angelfish_hive.start_fight(n)
+    if f == 4:
+        arena_angelfish_cabal.start_fight(n)
+
+def boss_down(f, n):
+    if f == 1:
+        return arena_angelfish_fallen.boss_down(n)
+    if f == 2:
+        return arena_angelfish_vex.boss_down(n)
+    if f == 3:
+        return arena_angelfish_hive.boss_down(n)
+    if f == 4:
+        return arena_angelfish_cabal.boss_down(n)
+    return true
+
+def end_fight(f, n):
+    if f == 1:
+        arena_angelfish_fallen.end_fight(n)
+    if f == 2:
+        arena_angelfish_vex.end_fight(n)
+    if f == 3:
+        arena_angelfish_hive.end_fight(n)
+    if f == 4:
+        arena_angelfish_cabal.end_fight(n)
+
+def round_end(f):
+    if f == 1:
+        arena_angelfish_fallen.round_end()
+    if f == 2:
+        arena_angelfish_vex.round_end()
+    if f == 3:
+        arena_angelfish_hive.round_end()
+    if f == 4:
+        arena_angelfish_cabal.round_end()
+
+def airlock_close(f):
+    if f == 1:
+        arena_angelfish_fallen.airlock_close()
+    if f == 2:
+        arena_angelfish_vex.airlock_close()
+    if f == 3:
+        arena_angelfish_hive.airlock_close()
+    if f == 4:
+        arena_angelfish_cabal.airlock_close()
+
+script main():
+    field_spawn_override_volume_toggle.deactivate()
+    # the intro ran in pregame: the rounds run active, and going active spawns the party
+    c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
+    arena_angelfish_fallen.world_up()
+    arena_angelfish_vex.world_up()
+    arena_angelfish_hive.world_up()
+    arena_angelfish_cabal.world_up()
+    arena_angelfish_sequences.begin()
+    f = arena_angelfish_sequences.faction(1)
+    n = arena_angelfish_sequences.boss(1)
+    arena_angelfish_sequences.enter(1)
+    round_1_objective.announce()
+    insertion_point()
+    sleep(8.2)  # open value: ours
+    arena_angelfish_sequences.play_welcome()
+    arena_angelfish_sequences.play_round_1()
+    round_start(f)
+    arena_angelfish_sequences.play_salutation()
+    sleep(7)  # open value: ours
+    open_door(f)
+    start_film(f)
+    arena_angelfish_sequences.boss_line(f, n)
+    sleep(4.5)
+    place_boss(f, n)
+    sleep(3.1)
+    hold_boss(f, n)
+    sleep_until_timeout(film_over(f), 60)  # open value: ours, for a client that never reports it over
+    free_boss(f, n)
+    fade_in(f)
+    start_fight(f, n)
+    sleep_until(boss_down(f, n))
+    end_fight(f, n)
+    round_1_objective.finish()
+    round_end(f)
+    arena_angelfish_sequences.play_round_end()

@@ -70,6 +70,7 @@ const PHEROMONE = [/pheromone_cloud/, "pheromone clouds: the Hive's (the rows of
 
 // world -> [row names, why they stay out]
 export const LEFT_OUT = {
+  arena_angelfish: [[/^bm_(left|right)_\d+\.o_mine$/, "blight mines of the Hive's bosses: nothing says when they come or what takes them away"]],
   strike_oath: [BONE, PHEROMONE],
   strike_starfish: [
     BONE,

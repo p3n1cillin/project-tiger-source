@@ -3453,6 +3453,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_205_RAW", "<unset>", "⭐ 205 body override - MUST agree with D1_503_RAW on the shared 0x80801941"),
     ("D1_ACTIVITY_FOLLOW_FILE", "<unset>", "write each kind-4 matchmaking request's activity hash here (read by the Activity Host)"),
     ("D1_UNLOCK_CLOCK", "<unset>", "⭐ the unlock schedule clock in 0x80801941 field [1] on BOTH 503 and 205: `now` = the Unix seconds at responder start (frozen per process so 503 and 205 agree), a decimal integer = that Unix-seconds value; unset/empty/0 = off (bodies as before). Dated flags (435 TTK, 128 VoG) apply only when the clock is sent. Not applied to D1_503_RAW/D1_205_RAW"),
+    ("D1_MODIFIER_FLAGS", "0", "1 = the unlock flags of the week's modifiers are served besides, so the Director's cards list them (Nightfall, Heroic strikes, ...; ps4/fixtures/56578/activities/modifier-weeks.tsv); D1_AH_CONTENT_OPTIONS puts them in force"),
     ("D1_UNLOCK_FLAGS", "<unset>", "⭐ unlock-flag INDICES (<= 50) served on BOTH 503 and 205, decoded back before use"),
     ("D1_504_RAW", "<unset>", "504 login_character body override"),
     ("D1_701_RAW", "<unset>", "701 body override"),
@@ -3579,7 +3580,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_STARTER_ITEM_LEVEL", "<unset>", "1..40 = a created Guardian's weapons, armour, Ghost and artifact get this item level (+0x18, curve offset 0), and so do the tutorial rifle and special weapon below level 40; unset, 0 or anything else = the item template's 40 (#1432)"),
     ("D1_DROP_LIGHT", "<unset>", "1 = an item the server creates (purchase, Cryptarch decode, reward grant) carries the Light it was given as its level (#1070); below character level 40 it also keeps decrypts, purchases and named grants in the item's own band (#1432)"),
     ("D1_DECODE_AT_GUARDIAN_LIGHT", "<unset>", "1 = below character level 40 the Cryptarch decodes an engram at the Light curve's value for the Guardian's level (#1679); from level 40 at or above the Guardian's Light from the equipped gear (needs D1_LIGHT_FROM_GEAR=1 and the player store), up to the tier's cap (Rare 365, Legendary 390, Exotic 400); unset = the best Light held in the bucket (the stand-in)"),
-    ("D1_ENGRAM_SOURCES", "<unset>", "1 = a Cryptarch decode gives only items sharing a manifest sourceHash with the engram (an engram with none: items with a source some engram has, or none; so no raid-only item), and a decoded, bought or given weapon or armour piece is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid."),
+    ("D1_ENGRAM_SOURCES", "<unset>", "1 = a Cryptarch decode of a Common, Uncommon or Rare engram gives only what the manifest's item sources drop at the Guardian's level (Strike's rows, else Crucible's; so no raid or vendor item, no Year 1 item from level 27), below level 40 with the Attack or Defense they drop with there; a Legendary or Exotic one the Cryptarch Guide's list; and a decoded, bought or given weapon or armour piece is served with its talent grid (auto-unlocked nodes; random-node steps stay open). Empty pool: the old pool. Off: any equippable item of the slot, tier and class, no grid."),
     ("D1_STACK_ITEM_USE", "<unset>", "1 = a 402 on a stack item (no instance) that is an ammo synthesis, a Mote of Light or an inventory package takes one from that stack (a mote also gives its 1000 experience to the character and the equipped gear, a package its guaranteed contents) and pushes the change; other consumables are left alone (needs the player store). Unset = as before (answered, nothing changes)"),
     ("D1_VENDOR_SALES", "<unset>", "vendor-sales.tsv (d1-oracle vendor-sales write): apply 901 purchases and push the account and profile"),
     ("D1_VENDOR_PROFILE_OBJ", "<unset>", "the served profile as a decoded C object (purchases add items to it)"),
@@ -3834,6 +3835,7 @@ fn unlock_flag_override() -> Option<(Vec<u8>, Vec<u8>)> {
             return None;
         }
     };
+    let indices = with_modifier_flags(indices);
     let Some((b503, b205)) = d1_bap::unlock_bodies_with_clock(&indices, unlock_clock()) else {
         warn!("      ⛔ D1_UNLOCK_FLAGS has {} flags; the container holds 50 - serving the default flags", indices.len());
         return None;
@@ -3849,6 +3851,19 @@ fn unlock_flag_override() -> Option<(Vec<u8>, Vec<u8>)> {
     }
     warn!("      ⭐ D1_UNLOCK_FLAGS: serving {} unlock flags on 503+205: {indices:?}", indices.len());
     Some((b503, b205))
+}
+
+/// `D1_MODIFIER_FLAGS=1`: the flags of the week's modifiers besides, as far as the container's 50 have room, so that the
+/// Director's cards list the modifiers the activity host puts in force ([`d1_bap::modifier_weeks`], #2148).
+fn with_modifier_flags(indices: Vec<u16>) -> Vec<u16> {
+    if !std::env::var("D1_MODIFIER_FLAGS").is_ok_and(|v| v.trim() == "1") {
+        return indices;
+    }
+    let (out, left) = d1_bap::modifier_weeks::with_week(&indices, 50, d1_bap::modifier_weeks::now(), unlock_clock());
+    for g in left {
+        warn!("      D1_MODIFIER_FLAGS: no room for the modifiers of activities {:?}; they are in force, but not on the cards", g.activities);
+    }
+    out
 }
 
 /// The 503 body with `account_soid` at [`d1_bap::INV_503_ACCOUNT_SOID_BIT_OFFSET`], MSB-first.

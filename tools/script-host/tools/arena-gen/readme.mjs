@@ -81,8 +81,8 @@ areas of the vip twist, squad groups, the skulls (\`script_skulls\`), the step-s
 
 ## Not built
 
-The levels no capture shows (Broken Legion, Cult of the Worm, Urrox's Grudge, level 41), the Taken world (\`arena_goldfish\`) and the Challenge of the
-Elders world (\`arena_angelfish\`), and the skulls.
+The levels no capture shows (Broken Legion, Cult of the Worm, Urrox's Grudge, level 41), the Taken world (\`arena_goldfish\`), and the skulls.
+The Challenge of the Elders (\`arena_angelfish\`) has a generator of its own, \`elders.mjs\`.
 
 Regenerate: \`D1_BUNDLES_DIR=<export> node tools/script-host/tools/arena-gen/gen.mjs\`. The replay test is \`test/arena_champion.test.mjs\`. Offline
 results only: nothing here says how the arena plays in game.

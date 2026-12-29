@@ -1265,29 +1265,22 @@ fn main() -> anyhow::Result<()> {
                     _ => anyhow::bail!("D1_AH_ACTIVITY_FOLLOW_FILE and D1_AH_ACTIVITY_TABLE go together"),
                 };
 
-            // D1_AH_STRIKE_PLAYLISTS=1: a launched strike playlist is served as one of its strikes.
+            // D1_AH_STRIKE_PLAYLISTS=1: a launched playlist is served as one of its members.
             let strike_playlists = if activity_follow.is_some() && d1_activity_host::noworld::strike_playlists_on() {
                 let worlds = std::env::var("D1_AH_WORLDS").map_err(|_| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS needs D1_AH_WORLDS"))?;
-                let table = match (std::env::var("D1_AH_PLAYLISTS"), std::env::var("D1_AH_ACTIVITY_FRAMEWORK")) {
-                    (Ok(p), _) if !p.is_empty() => std::path::PathBuf::from(p),
-                    (_, Ok(dir)) if std::path::Path::new(&dir).is_dir() => std::path::Path::new(&dir).join("matchmaking-playlists.tsv"),
-                    _ => "ps4/fixtures/56578/activities/matchmaking-playlists.tsv".into(),
+                // The client's own lists, beside the matchmaker's table: sets do not run from the repository root.
+                let dir = match (std::env::var("D1_AH_PLAYLISTS"), std::env::var("D1_AH_ACTIVITY_FRAMEWORK")) {
+                    (Ok(p), _) if !p.is_empty() => std::path::PathBuf::from(p).with_file_name(""),
+                    (_, Ok(dir)) if std::path::Path::new(&dir).is_dir() => dir.into(),
+                    _ => "ps4/fixtures/56578/activities".into(),
                 };
+                let lists = d1_activity_host::playlist_entries::PlaylistEntries::load(&dir, &|_| true)
+                    .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e}"))?;
                 let scripts = std::env::var("D1_SCRIPTS_DIR_FOR").unwrap_or_default();
-                let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &table, &scripts)
+                let p = d1_activity_host::noworld::strike_playlists_from(std::path::Path::new(&worlds), &lists, &scripts)
                     .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS: {e:#}"))?;
-                // The story lists sit next to the playlist table: sets do not run from the repository root.
-                let story_file = table.with_file_name("story-playlists.tsv");
-                let story = if story_file.is_file() {
-                    d1_activity_host::noworld::story_playlists_from(std::path::Path::new(&worlds), &story_file, &scripts)
-                        .map_err(|e| anyhow::anyhow!("D1_AH_STRIKE_PLAYLISTS (story): {e:#}"))?
-                } else {
-                    tracing::warn!("D1_AH_STRIKE_PLAYLISTS: no {}; the Weekly Story playlists are not served", story_file.display());
-                    Default::default()
-                };
-                let p: std::collections::HashMap<u32, Vec<u16>> = p.into_iter().chain(story).collect();
                 for (hash, members) in &p {
-                    tracing::info!("strike playlist {hash:#010x}: served as one of {members:?}");
+                    tracing::info!("playlist {hash:#010x}: served as one of {members:?}");
                 }
                 p
             } else {

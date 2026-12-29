@@ -92,6 +92,10 @@ pub const TAG_AUTHORITY: u32 = 0x8080_0CF7;
 /// bool cell to `0x80800004` and the int cell (`0x28DBD70`) to `0x80800007`; a bool entry is 66 bits
 /// and round-trips byte-identical (notes/ps4-56578-ghost-option-2026-11-08.md).
 pub const TYPED_VALUE_TYPES: &[u32] = &[0x8080_279A, 0x8080_1732, 0x8080_19A8, 0x8080_0004, 0x8080_0007];
+/// Every type an activity option of the game's content has: bool, int, float, sixteen bytes and four enumerations of
+/// one byte (the pairs in the client's copy routine, 56578 `0x100ecb0`).
+pub const OPTION_TYPES: &[u32] =
+    &[0x8080_0004, 0x8080_0007, 0x8080_000F, 0x8080_4376, 0x8080_443F, 0x8080_4616, 0x8080_4651, 0x8080_46ED];
 /// `0x808027E9`: an object's countdown command (bool, the timer `0x80800AB3`, bool; 56578
 /// descriptor), which the activity host writes only behind `D1_AH_SCRIPTS_OBJECT_COUNTDOWN` (#1343) or,
 /// for the activities of `D1_AH_SCRIPTS_ROWS_ACTIVITIES`, `D1_AH_SCRIPTS_SQUAD_GENERATION`.

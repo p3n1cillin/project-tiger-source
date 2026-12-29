@@ -37,6 +37,7 @@ use std::path::Path;
 use anyhow::{anyhow, Context, Result};
 
 use crate::generated::GeneratedWorlds;
+use crate::playlist_entries::PlaylistEntries;
 
 /// One row of the client's activity table, as far as this module needs it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -222,78 +223,49 @@ fn load(worlds_dir: &Path, playlists_path: &Path) -> Result<(Vec<ActivityRow>, P
     Ok((rows_from(&generated, &tsv), playlists))
 }
 
-/// `D1_AH_STRIKE_PLAYLISTS=1`: a strike playlist is served as one of its strikes.
+/// `D1_AH_STRIKE_PLAYLISTS=1`: a playlist (strikes, weekly story missions, arenas, social spaces) is served as one of its members.
 pub fn strike_playlists_on() -> bool {
     std::env::var("D1_AH_STRIKE_PLAYLISTS").is_ok_and(|v| v.trim() == "1")
 }
 
-/// Each strike playlist of `table` -> the activities it can be served as: one per world, in the playlist's
-/// order, only worlds in `scripted` unless the playlist has none. Where a strike has several versions the
-/// first is taken (which one a playlist used is not in our data).
-pub fn strike_playlists(table: &[ActivityRow], playlists: &Playlists, scripted: &HashSet<String>) -> HashMap<u32, Vec<u16>> {
-    let by_hash: HashMap<u32, &ActivityRow> = table.iter().map(|r| (r.hash, r)).collect();
-    playlists
-        .by_hash
-        .iter()
-        .filter(|(h, p)| p.kind == "coop" && by_hash.get(h).is_some_and(|r| r.world.is_none()))
-        .filter_map(|(&h, p)| {
-            let mut seen = HashSet::new();
-            let all: Vec<(&str, u16)> = p
-                .members
-                .iter()
-                .filter_map(|m| by_hash.get(m).and_then(|r| r.world.as_deref().map(|w| (w, r.index))))
-                .filter(|(w, _)| seen.insert(*w))
-                .collect();
-            let ours: Vec<u16> = all.iter().filter(|(w, _)| scripted.contains(*w)).map(|m| m.1).collect();
-            let members = if ours.is_empty() { all.iter().map(|m| m.1).collect() } else { ours };
-            (!members.is_empty()).then_some((h, members))
-        })
-        .collect()
-}
-
-/// [`strike_playlists`] from the folder of `D1_AH_WORLDS`, the playlist table and the worlds
-/// `D1_SCRIPTS_DIR_FOR` (`world=folder;...`) has scripts for.
-pub fn strike_playlists_from(worlds_dir: &Path, playlists_path: &Path, scripts_for: &str) -> Result<HashMap<u32, Vec<u16>>> {
-    let (rows, playlists) = load(worlds_dir, playlists_path)?;
-    let scripted = scripts_for.split(';').filter_map(|e| e.split_once('=')).map(|(w, _)| w.trim().to_string()).collect();
-    Ok(strike_playlists(&rows, &playlists, &scripted))
-}
-
-/// The five Weekly Story playlists (`story-playlists.tsv`: `hash name member-hashes`) -> the story missions each
-/// can be served as, filtered to `scripted` worlds like [`strike_playlists`].
-pub fn story_playlists(table: &[ActivityRow], text: &str, scripted: &HashSet<String>) -> Result<HashMap<u32, Vec<u16>>> {
-    let by_hash: HashMap<u32, &ActivityRow> = table.iter().map(|r| (r.hash, r)).collect();
+/// Each playlist of the client's own `lists` that names no world itself -> the activities it can be served as, in the client's
+/// order. A member needs a world, a weight and its flags; where no member's flags are set, all count (a Nightfall's flag is its
+/// week's, which the host does not know). One per world, and only worlds in `scripted` unless the playlist has none. The
+/// Crucible's playlists are left out: they pick a map and a mode.
+pub fn strike_playlists(table: &[ActivityRow], lists: &PlaylistEntries, scripted: &HashSet<String>) -> HashMap<u32, Vec<u16>> {
+    let by_index: HashMap<u16, &ActivityRow> = table.iter().map(|r| (r.index, r)).collect();
+    let world = |index: &u16| by_index.get(index).and_then(|r| r.world.as_deref());
     let mut out = HashMap::new();
-    for line in text.lines().map(|l| l.trim_end_matches('\r')).filter(|l| !l.is_empty() && !l.starts_with('#')) {
-        let f: Vec<&str> = line.split('\t').collect();
-        if f.len() < 3 {
-            return Err(anyhow!("story playlist row has {} columns, want 3: {line:?}", f.len()));
+    for (hash, index, entries) in lists.lists().filter(|(_, index, _)| world(index).is_none()) {
+        let mut all: Vec<(&str, u16, bool)> =
+            entries.iter().filter(|e| e.1 > 0.0).filter_map(|&(activity, _, on)| Some((world(&activity)?, activity, on))).collect();
+        if all.iter().any(|m| m.0.starts_with("pvp_")) {
+            continue;
         }
-        let mut all = Vec::new();
-        for m in f[2].split(',') {
-            let r = by_hash.get(&hash_of(m)?).ok_or_else(|| anyhow!("story playlist member {m} is not an activity"))?;
-            if let Some(w) = &r.world {
-                all.push((w.as_str(), r.index));
-            }
+        if all.iter().any(|m| m.2) {
+            all.retain(|m| m.2);
         }
-        let ours: Vec<u16> = all.iter().filter(|(w, _)| scripted.contains(*w)).map(|m| m.1).collect();
-        let members: Vec<u16> = if ours.is_empty() { all.iter().map(|m| m.1).collect() } else { ours };
-        if members.is_empty() {
-            tracing::warn!("story playlist {} ({}): none of its missions has a world here; not served", f[0], f[1]);
+        let mut seen = HashSet::new();
+        all.retain(|m| seen.insert(m.0));
+        if all.iter().any(|m| scripted.contains(m.0)) {
+            all.retain(|m| scripted.contains(m.0));
+        }
+        if all.is_empty() {
+            tracing::warn!("playlist {index} ({hash:#010x}): none of its members has a world here; not served");
         } else {
-            out.insert(hash_of(f[0])?, members);
+            out.insert(hash, all.into_iter().map(|m| m.1).collect());
         }
     }
-    Ok(out)
+    out
 }
 
-/// [`story_playlists`] from the folder of `D1_AH_WORLDS`, the fixture and the worlds `D1_SCRIPTS_DIR_FOR` has scripts for.
-pub fn story_playlists_from(worlds_dir: &Path, path: &Path, scripts_for: &str) -> Result<HashMap<u32, Vec<u16>>> {
+/// [`strike_playlists`] from the folder of `D1_AH_WORLDS`, the client's `lists` and the worlds `D1_SCRIPTS_DIR_FOR`
+/// (`world=folder;...`) has scripts for.
+pub fn strike_playlists_from(worlds_dir: &Path, lists: &PlaylistEntries, scripts_for: &str) -> Result<HashMap<u32, Vec<u16>>> {
     let generated = GeneratedWorlds::load(worlds_dir).map_err(|e| anyhow!("{e:#}"))?;
     let tsv = std::fs::read_to_string(worlds_dir.join("activities.tsv")).context("activities.tsv")?;
-    let text = std::fs::read_to_string(path).with_context(|| format!("{}", path.display()))?;
     let scripted = scripts_for.split(';').filter_map(|e| e.split_once('=')).map(|(w, _)| w.trim().to_string()).collect();
-    story_playlists(&rows_from(&generated, &tsv), &text, &scripted)
+    Ok(strike_playlists(&rows_from(&generated, &tsv), lists, &scripted))
 }
 
 /// The member instance `host` plays: the same for everyone who joins it, another one for the next.
@@ -307,48 +279,51 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_strike_playlist_lists_each_scripted_strike_once() {
-        let (table, playlists) = (
-            vec![
-                row(280, 0xA0, "Vanguard Legacy", "", None),
-                row(343, 0xC0, "Clash", "", None),
-                row(1, 1, "S", "", Some("strike_a")),
-                row(2, 2, "S, harder", "", Some("strike_a")),
-                row(3, 3, "T", "", Some("strike_b")),
-                row(4, 4, "U", "", Some("strike_c")),
-            ],
-            Playlists::parse("0xa0\tcoop\t3\t-\t-\t1,2,3,4\tVanguard Legacy\n0xc0\tversus\t2\t6\t6\t1,3\tClash\n").unwrap(),
-        );
-        let scripts = |w: &[&str]| w.iter().map(|w| w.to_string()).collect();
-        assert_eq!(strike_playlists(&table, &playlists, &scripts(&["strike_a", "strike_c"])), HashMap::from([(0xA0, vec![1, 4])]));
-        assert_eq!(strike_playlists(&table, &playlists, &scripts(&[])), HashMap::from([(0xA0, vec![1, 3, 4])]), "none scripted: every strike");
+    fn a_playlist_lists_each_scripted_world_once() {
+        let table = vec![
+            row(280, 0xA0, "Vanguard Legacy", "", None),
+            row(98, 0xC0, "Clash", "", None),
+            row(0, 0xD0, "Tower", "", Some("tower")),
+            row(1, 1, "S", "", Some("strike_a")),
+            row(2, 2, "S, harder", "", Some("strike_a")),
+            row(3, 3, "T", "", Some("strike_b")),
+            row(4, 4, "U", "", Some("strike_c")),
+            row(5, 5, "Map", "", Some("pvp_map")),
+        ];
+        let entry = |list: &str, place: u16, activity: u16, weight: u16| format!("{list}\t{place}\t{weight}\t{activity}\t0x{activity:x}\t0xc1\t-\n");
+        let text = [(1, 1), (2, 1), (3, 0), (4, 1), (98, 1)].iter().enumerate().map(|(n, &(a, w))| entry("280\t0xa0", n as u16, a, w)).collect::<String>()
+            + &entry("98\t0xc0", 0, 5, 1)
+            + &entry("0\t0xd0", 0, 1, 1);
+        let lists = PlaylistEntries::parse(&text, "", &|_| true, HashSet::new()).unwrap();
+        let of = |w: &[&str]| strike_playlists(&table, &lists, &w.iter().map(|w| w.to_string()).collect());
+        assert_eq!(of(&["strike_c", "strike_b"]), HashMap::from([(0xA0, vec![4])]), "weight 0 is never picked");
+        assert_eq!(of(&[]), HashMap::from([(0xA0, vec![1, 4])]), "none scripted: every strike");
     }
 
+    /// The client's own lists, as the servers serve them (offline, from the fixtures).
     #[test]
-    fn a_story_playlist_lists_its_worlded_missions() {
-        let table = vec![row(1, 1, "A", "", Some("m_a")), row(2, 2, "B", "", Some("m_b")), row(3, 0x50, "Weekly", "", None)];
-        let none = HashSet::new();
-        let got = story_playlists(&table, "# c\n0x50\tWeekly\t0x1,0x2\n", &none).unwrap();
-        assert_eq!(got, HashMap::from([(0x50, vec![1, 2])]));
-        assert_eq!(story_playlists(&table, "0x50\tW\t1,2\n", &HashSet::from(["m_b".to_string()])).unwrap()[&0x50], vec![2]);
-        assert!(story_playlists(&table, "0x50\tW\t0x99\n", &none).is_err());
-    }
-
-    #[test]
-    fn the_committed_story_playlists_are_the_five_with_worlded_members() {
-        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578");
-        let tsv = std::fs::read_to_string(root.join("worlds/activities.tsv")).unwrap();
-        let by_hash: HashMap<u32, Vec<&str>> = tsv.lines().filter(|l| !l.starts_with('#')).skip(1).map(|l| l.split('\t').collect::<Vec<_>>()).map(|f| (hash_of(f[1]).unwrap(), f)).collect();
-        let text = std::fs::read_to_string(root.join("activities/story-playlists.tsv")).unwrap();
-        let five: HashSet<u32> = [0x0175695b, 0x01756958, 0x173ba7d1, 0x4298416e, 0x195e5ac9].into();
-        let rows: Vec<Vec<&str>> = text.lines().filter(|l| !l.starts_with('#')).map(|l| l.split('\t').collect()).collect();
-        assert_eq!(rows.iter().map(|r| hash_of(r[0]).unwrap()).collect::<HashSet<_>>(), five);
-        for r in &rows {
-            for m in r[2].split(',') {
-                let a = &by_hash[&hash_of(m).unwrap()];
-                assert!(a[3].contains("STORY") && a[4] != "-", "{m} in {}", r[1]);
-            }
-        }
+    fn the_committed_playlists_are_served_as_the_clients_members() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../fixtures/56578");
+        let read = |name: &str| std::fs::read_to_string(root.join("activities").join(name)).unwrap();
+        let (entries, flags) = (read("playlist-entries.tsv"), read("playlist-flags.tsv"));
+        let of = |scripts: &str, set: &[u16]| {
+            let lists = PlaylistEntries::parse(&entries, &flags, &|_| true, set.iter().copied().collect()).unwrap();
+            strike_playlists_from(&root.join("worlds"), &lists, scripts).unwrap()
+        };
+        let lists = of("", &[]);
+        // The weekly story lists. The Taken War's Dreadnaught missions, Rise of Iron with King of the Mountain.
+        assert_eq!(lists[&0x4298_416E], [593, 594, 595, 596, 597, 598, 599, 600]);
+        assert_eq!(lists[&0x195E_5AC9], [605, 602, 603, 604, 601]);
+        assert_eq!([0x0175_695B, 0x0175_6958, 0x173B_A7D1].map(|h: u32| lists[&h].len()), [9, 10, 9]);
+        // The Iron Temple on an ordinary day; Iron Banner's flag turns it.
+        assert_eq!((&lists[&0xD129_0DE0][..], &of("", &[3916])[&0xD129_0DE0][..]), (&[398][..], &[399][..]));
+        // The arenas: the elder levels that have a script, else both.
+        assert_eq!((&lists[&0x53B8_CF38][..], &of("arena_champion=x", &[])[&0x53B8_CF38][..]), (&[335, 336][..], &[335][..]));
+        assert_eq!((&lists[&0xF790_34A8][..], &lists[&0x63C6_2A1A][..]), (&[337][..], &[338][..]));
+        // A Nightfall is a week's; a strike list holds a strike once, Echo Chamber only where it is owned.
+        assert_eq!((lists[&0x4D11_B2E4].len(), lists[&0x5A75_F57D].len(), of("", &[833])[&0x5A75_F57D].len()), (16, 14, 15));
+        assert!(!lists.contains_key(&0x8AE8_DA69), "the Tower has a world of its own");
+        assert_eq!(lists.len(), 20, "and no Crucible list");
     }
 
     #[test]

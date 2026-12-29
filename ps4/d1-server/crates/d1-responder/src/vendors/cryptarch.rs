@@ -11,9 +11,9 @@
 //! - The engram is the price: it leaves its bucket (an engram sits in the slot it decodes into).
 //! - The result goes to the sold item's bucket, for the character's class (manifest classType, or
 //!   any-class items), at the sold item's tier (manifest tierType: an Exotic Engram gives an exotic).
-//! - ⚠ STAND-IN: the outcome pool. The live servers chose from loot tables that no data holds; here
-//!   the candidates are every equippable, instanced item of that bucket, tier and class in the
-//!   client's item table, picked at random with a seed from the engram's instance and the character.
+//! - The outcome pool ([`pool_for_engram`]): a Common, Uncommon or Rare engram gives what the manifest's own item
+//!   sources drop at the Guardian's level, a Legendary or Exotic one what the Cryptarch Guide lists. ⚠ STAND-IN:
+//!   every item of it is equally likely (a seed from the engram's instance and the character).
 //! - ⚠ STAND-IN: the result's Light. Rise of Iron decoded near the Guardian's best Light for the
 //!   slot; here it is the best Light held in that bucket (0 where the store does not know Light).
 //!   With `D1_DECODE_AT_GUARDIAN_LIGHT`, a Guardian below level 40 gets the Light curve's value for its
@@ -22,6 +22,7 @@
 
 use super::purchase::Purchase;
 use super::{refuse, Market, Refusal, Status};
+use crate::rewards::engrams;
 use crate::store::{self, CharacterId, Item, Owner, PlayerStore};
 use crate::tables::{ItemAction, Tables};
 use crate::vendor::Sale;
@@ -39,42 +40,26 @@ pub fn pool(t: &Tables, bucket: u8, tier: u8, class: u8) -> Vec<u16> {
     v
 }
 
-fn guide_pool(engram: u16, tier: u8, class: u8) -> Option<Vec<u16>> {
-    let hash = crate::content::item_hash(engram)?;
-    let slot = crate::rewards::tables::tables().items.get(&hash)?.bucket;
-    let tier = d1_loadout::model::Tier::from_tier_type(u32::from(tier));
-    let mut v: Vec<u16> = crate::rewards::engrams::guide_pool(hash, tier, slot, u32::from(class))?
-        .into_iter().filter_map(crate::content::item_index).collect();
-    v.sort_unstable();
-    v.dedup();
-    Some(v)
-}
-
 /// `D1_ENGRAM_SOURCES`: on with `1` (unset, empty or `0`: off).
 pub fn engram_sources_on() -> bool {
     std::env::var("D1_ENGRAM_SOURCES").is_ok_and(|v| v.trim() == "1")
 }
 
 /// [`pool`] limited to what the engram could give in the original (`D1_ENGRAM_SOURCES`): the Cryptarch Guide's
-/// list for a Legendary or Exotic engram ([`crate::rewards::engrams::guide_pool`]). For the others, the items
-/// sharing a manifest source (sourceHashes) with the engram. An engram with no sources, or whose sources
-/// no item of that bucket, tier and class shares (the generic engrams), keeps the items with a source some
-/// engram has (so no raid-only item) or no source at all; only if that leaves nothing does the plain
-/// [`pool`] stay.
-pub fn pool_for_engram(t: &Tables, engram: u16, bucket: u8, tier: u8, class: u8) -> Vec<u16> {
-    if let Some(v) = guide_pool(engram, tier, class) {
-        return v;
-    }
-    let all = pool(t, bucket, tier, class);
-    if let Some(es) = t.sources.get(&engram) {
-        let own: Vec<u16> = all.iter().copied().filter(|c| t.sources.get(c).is_some_and(|s| s.iter().any(|h| es.contains(h)))).collect();
-        if !own.is_empty() {
-            return own;
-        }
-    }
-    let any = t.engram_sources();
-    let keep: Vec<u16> = all.iter().copied().filter(|c| t.sources.get(c).is_none_or(|s| s.iter().any(|h| any.contains(h)))).collect();
-    if keep.is_empty() { all } else { keep }
+/// list for a Legendary or Exotic engram ([`engrams::guide_pool`]); for the others what the game's own item sources
+/// drop at the Guardian's `level` ([`engrams::band_pool`]: no vendor's item, no Year 1 item from level 27, no sidearm
+/// before it). An engram of no gear slot keeps the plain [`pool`].
+pub fn pool_for_engram(t: &Tables, engram: u16, bucket: u8, tier: u8, class: u8, level: u32) -> Vec<u16> {
+    let Some(hash) = crate::content::item_hash(engram) else { return pool(t, bucket, tier, class) };
+    let Some(slot) = crate::rewards::tables::tables().items.get(&hash).map(|d| d.bucket) else { return pool(t, bucket, tier, class) };
+    let (rarity, class_type) = (d1_loadout::model::Tier::from_tier_type(u32::from(tier)), u32::from(class));
+    let guide = engrams::guide_pool(hash, rarity, slot, class_type);
+    let listed = guide.is_some();
+    let items = guide.unwrap_or_else(|| engrams::band_pool(rarity, slot, class_type, level));
+    let mut v: Vec<u16> = items.into_iter().filter_map(crate::content::item_index).collect();
+    v.sort_unstable();
+    v.dedup();
+    if v.is_empty() && !listed { pool(t, bucket, tier, class) } else { v }
 }
 
 /// `D1_DECODE_AT_GUARDIAN_LIGHT`: on with `1` (unset, empty or `0`: off).
@@ -130,8 +115,8 @@ pub fn open<S: PlayerStore + Clone>(
     let soid = work.mint_soid();
     let (instance, eslot) = held.unwrap_or((soid, 0));
     let tier = m.t.items.get(&opened).map(|r| r.tier).unwrap_or(0);
-    let candidates = if engram_sources_on() { pool_for_engram(m.t, engram, bucket, tier, c.class) } else { pool(m.t, bucket, tier, c.class) };
     let level = crate::player_store::level_now().unwrap_or(c.level);
+    let candidates = if engram_sources_on() { pool_for_engram(m.t, engram, bucket, tier, c.class, level) } else { pool(m.t, bucket, tier, c.class) };
     let candidates = wearable(candidates, level);
     if candidates.is_empty() {
         return refuse(Status::UnknownError, format!("no tier-{tier} item for bucket {bucket:#x}, class {}", c.class));
@@ -152,7 +137,9 @@ pub fn open<S: PlayerStore + Clone>(
         }
     }
     if crate::content::drop_light_enabled() {
-        light = crate::content::band_drop_light(content, light, level, crate::player_store::gear_light_now);
+        let band = || engrams::band_light(crate::content::item_hash(content)?, light, level);
+        light = band().filter(|_| engram_sources_on() && level < 40)
+            .unwrap_or_else(|| crate::content::band_drop_light(content, light, level, crate::player_store::gear_light_now));
     }
     let item = Item::instanced(content, soid, light);
     let slot = store::give(work, Owner::Character(chr), bucket, item.clone(), 1)
@@ -345,7 +332,8 @@ mod tests {
                         // Level 40: the whole pool and the worn (else held) Light, as before.
                         let seed = instance ^ CHR.rotate_left(17);
                         assert_eq!(p.item.content, candidates[super::super::pick(seed, candidates.len(), 1)[0]]);
-                        assert_eq!(p.item.light, if gear { guardian_decode_light(215, tier, seed) } else { 215 });
+                        let light = if gear { guardian_decode_light(215, tier, seed) } else { 215 };
+                        assert_eq!(p.item.light, if d.primary_max > 0 { light.clamp(d.primary_min, d.primary_max) } else { light });
                     }
                 }
             }
@@ -387,7 +375,7 @@ mod tests {
             for engram in p.engrams.iter().filter_map(|h| crate::content::item_index(*h)) {
                 let r = &t.items[&engram];
                 for class in 0..3 {
-                    for c in pool_for_engram(t, engram, r.bucket, r.tier, class) {
+                    for c in pool_for_engram(t, engram, r.bucket, r.tier, class, 40) {
                         assert!(p.items.contains(&crate::content::item_hash(c).unwrap()), "{} gave {c}", p.slug);
                         named += 1;
                     }
@@ -398,7 +386,7 @@ mod tests {
         let marks = d1_loadout::model::Slot::ClassItem.bucket_hash();
         let exotic = crate::rewards::tables::tables().items.values().filter(|d| d.is_engram() && d.bucket == marks && d.tier == d1_loadout::model::Tier::Exotic);
         for e in exotic.filter_map(|d| crate::content::item_index(d.hash)) {
-            assert!((0..3).all(|c| pool_for_engram(t, e, t.items[&e].bucket, 6, c).is_empty()));
+            assert!((0..3).all(|c| pool_for_engram(t, e, t.items[&e].bucket, 6, c, 40).is_empty()));
         }
     }
 
@@ -412,7 +400,7 @@ mod tests {
         let crota = crate::content::item_index(437329200);
         for class in 0..3 {
             let old = pool(t, 2, 5, class);
-            let new = pool_for_engram(t, engram, 2, 5, class);
+            let new = pool_for_engram(t, engram, 2, 5, class, 40);
             assert!(!new.is_empty() && new.len() < old.len(), "class {class}: {} of {}", new.len(), old.len());
             assert!(crota.is_none_or(|c| !new.contains(&c)), "Word of Crota is not an engram drop");
             for c in &new {
@@ -428,14 +416,59 @@ mod tests {
         assert!(crota.is_some_and(|c| pool(t, 2, 5, 0).contains(&c) || pool(t, 2, 5, 1).contains(&c) || pool(t, 2, 5, 2).contains(&c)));
     }
 
+    /// #2063, #2159, #1679: what a Common, Uncommon or Rare engram gives a Guardian of each level, by the game's own item sources.
     #[test]
-    fn an_engram_without_sources_gives_no_item_only_a_non_engram_source_has() {
+    fn an_engram_opens_into_the_gear_of_the_guardians_level() {
+        use crate::rewards::tables::{tables, ItemDef};
+        use d1_loadout::model::{Slot, Tier};
+        const TAKEN_KING: u32 = 2_659_839_637; // the source every item since Year 2 names
+        // Sidearms have no type of their own in the tables: two Rare ones and the Vanguard Quartermaster's Uncommon one.
+        let sidearms = [2_080_150_147u32, 3_098_274_658, 3_952_413_339];
         let t = crate::tables::tables();
-        let any = t.engram_sources();
-        let (&engram, _) = t.items.iter().find(|(c, r)| r.item_type == 8 && r.tier == 5 && r.bucket == 2 && !t.sources.contains_key(c)).expect("a source-less engram");
-        for class in 0..3 {
-            for c in pool_for_engram(t, engram, 2, 5, class) {
-                assert!(t.sources.get(&c).is_none_or(|s| s.iter().any(|h| any.contains(h))));
+        let slots = [Slot::Primary, Slot::Special, Slot::Heavy, Slot::Head, Slot::Arms, Slot::Chest, Slot::Legs, Slot::ClassItem];
+        let mut seen = std::collections::BTreeSet::new();
+        for (tier, levels) in [(Tier::Common, 2..=15u32), (Tier::Uncommon, 4..=39), (Tier::Rare, 11..=40)] {
+            for slot in slots {
+                let engram = crate::rewards::engrams::engram_for(tier, slot.bucket_hash()).and_then(crate::content::item_index);
+                for (level, class) in levels.clone().flat_map(|l| (0..3u8).map(move |c| (l, c))) {
+                    let hashes = match engram {
+                        Some(e) => pool_for_engram(t, e, t.items[&e].bucket, tier as u8, class, level).iter().map(|c| crate::content::item_hash(*c).unwrap()).collect(),
+                        None => engrams::band_pool(tier, slot.bucket_hash(), class.into(), level),
+                    };
+                    let what = format!("{tier:?} {slot:?} class {class} level {level}");
+                    assert!(!hashes.is_empty(), "{what}");
+                    for h in hashes {
+                        let d: &ItemDef = &tables().items[&h];
+                        assert!(d.tier == tier && d.bucket == slot.bucket_hash() && d.fits_class(class.into()), "{what}: {h}");
+                        // A class item states no level in some rows, and no Uncommon weapon has a row below 4: those are the lowest.
+                        assert!(tables().drop_bands[&h].iter().any(|b| b.required_level <= level), "{what}: {h} drops later");
+                        if tier == Tier::Rare && level >= 27 {
+                            assert!(t.sources[&crate::content::item_index(h).unwrap()].contains(&TAKEN_KING), "{what}: {h} is a Year 1 item");
+                        }
+                        if sidearms.contains(&h) {
+                            assert!(tier == Tier::Rare && level >= 27, "{what}: sidearm {h}");
+                            seen.insert(h);
+                        }
+                        // #1679: the Light follows the level: what a Rare drops with from each band's level on.
+                        let light = engrams::band_light(h, crate::content::level_primary(level as i32).unwrap(), level);
+                        if let (Tier::Rare, Some(light)) = (tier, light) {
+                            let least = [(11, 80), (16, 105), (20, 125), (27, 160), (36, 210)].iter().rev().find(|b| b.0 <= level).unwrap().1;
+                            assert!((least..=d.primary_max).contains(&light), "{what}: {h} at {light}");
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(seen.into_iter().collect::<Vec<_>>(), sidearms[..2], "Rare sidearms from level 27, the vendor's Uncommon one never");
+    }
+
+    /// #2159: no decode is above the item's own highest Attack or Defense, whatever Light the Guardian has.
+    #[test]
+    fn a_decode_is_never_above_the_items_own_maximum() {
+        for d in crate::rewards::tables::tables().items.values().filter(|d| d.is_gear() && d.primary_max > 0) {
+            let Some(c) = crate::content::item_index(d.hash) else { continue };
+            for level in [30, 40] {
+                assert!(crate::content::band_drop_light(c, 390, level, || None) <= d.primary_max.max(d.primary_min), "{} at level {level}", d.hash);
             }
         }
     }
@@ -449,7 +482,7 @@ mod tests {
         for r in t.engrams.values().filter(|r| r.tier == 4 || r.tier == 5) {
             let Some(bucket) = r.bucket else { continue };
             for class in 0..3 {
-                let p = pool_for_engram(t, r.engram, bucket, r.tier, class);
+                let p = pool_for_engram(t, r.engram, bucket, r.tier, class, 40);
                 assert!(!p.contains(&crota), "engram {} class {class}", r.engram);
                 checked += usize::from(!p.is_empty());
             }

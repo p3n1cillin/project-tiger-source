@@ -577,8 +577,8 @@ impl GlobalActivityState {
     /// transition (`0x7a9880`) into its game options, and at activity start `0x417b00` builds the
     /// "Activity Options Game State" table from it, the table `0x118870` looks options up in
     /// (e.g. `0xB3C6F690`, which the Ghost spawn gate `0x741af0` reads). Each 24-byte entry is
-    /// `{u32 name hash; typed value}`: the type handle at `+4` (bool `0x80800004`, int
-    /// `0x80800007`) and the value at `+8`. An option already present is replaced.
+    /// `{u32 name hash; typed value}`: the type handle at `+4` ([`OptionValue::wire`]) and the value at `+8`. An
+    /// option already present is replaced.
     pub fn set_option(&mut self, name: u32, value: OptionValue) -> Result<(), AhError> {
         let count = self.launch_slot_count() as usize;
         let existing = (0..count.min(Self::LAUNCH_SLOT_CAPACITY)).find(|&i| {
@@ -600,16 +600,9 @@ impl GlobalActivityState {
         let entry = &mut self.blob[at..at + Self::LAUNCH_SLOT_STRIDE];
         entry.fill(0);
         entry[0..4].copy_from_slice(&name.to_le_bytes());
-        match value {
-            OptionValue::Bool(b) => {
-                entry[4..8].copy_from_slice(&OPTION_TYPE_BOOL.to_le_bytes());
-                entry[8] = u8::from(b);
-            }
-            OptionValue::Int(v) => {
-                entry[4..8].copy_from_slice(&OPTION_TYPE_INT.to_le_bytes());
-                entry[8..12].copy_from_slice(&v.to_le_bytes());
-            }
-        }
+        let (kind, bytes) = value.wire();
+        entry[4..8].copy_from_slice(&kind.to_le_bytes());
+        entry[8..8 + bytes.len()].copy_from_slice(&bytes);
         if existing.is_none() {
             self.blob[Self::LAUNCH_SLOT_COUNT..Self::LAUNCH_SLOT_COUNT + 4]
                 .copy_from_slice(&((count + 1) as u32).to_le_bytes());
@@ -617,14 +610,14 @@ impl GlobalActivityState {
         Ok(())
     }
 
-    /// The option list's entries whose typed value the codec cannot encode (a type handle other
-    /// than the bool's or the int's), by index.
+    /// The option list's entries whose typed value the codec cannot encode (a type handle that is none
+    /// of [`d1_oracle::sensor::OPTION_TYPES`]), by index.
     fn unencodable_options(&self) -> Vec<usize> {
         (0..(self.launch_slot_count() as usize).min(Self::LAUNCH_SLOT_CAPACITY))
             .filter(|&i| {
                 let at = Self::LAUNCH_SLOTS + i * Self::LAUNCH_SLOT_STRIDE + 4;
                 let t = u32::from_le_bytes(self.blob[at..at + 4].try_into().unwrap());
-                t != OPTION_TYPE_BOOL && t != OPTION_TYPE_INT
+                !d1_oracle::sensor::OPTION_TYPES.contains(&t)
             })
             .collect()
     }
@@ -658,16 +651,57 @@ impl GlobalActivityState {
 }
 
 /// An activity option's typed value ([`GlobalActivityState::set_option`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum OptionValue {
     Bool(bool),
     Int(i32),
+    Float(f32),
+    /// Sixteen small numbers.
+    Bytes([u8; 16]),
+    /// A value of one of the four enumerations of one byte, by its type handle.
+    Enum(u32, i8),
 }
 
 /// The typed-value handle of a bool option (a 1-byte struct, one kind-2 field).
 pub const OPTION_TYPE_BOOL: u32 = 0x8080_0004;
 /// The typed-value handle of an int option (an i32 biased by `0x80000000` on the wire).
 pub const OPTION_TYPE_INT: u32 = 0x8080_0007;
+
+impl OptionValue {
+    /// The value an option of the game's content has in the client's table: `class` is the content class of the entry
+    /// (`activity-options.json`'s `type`), `value` its number or numbers. The pairs of content class and type are those
+    /// of the client's own copy routine (56578 `0x100ecb0`, read with its type cells). None for a class no option of
+    /// this build has.
+    pub fn of_content(class: u32, value: &serde_json::Value) -> Option<Self> {
+        // An enumeration's second byte is a category of the Director's, not part of the value.
+        let small = |kind: u32| value.as_u64().map(|v| Self::Enum(kind, v as u8 as i8));
+        match class {
+            0x8080_07CB => value.as_bool().map(Self::Bool),
+            0x8080_0347 => value.as_i64().and_then(|v| v.try_into().ok()).map(Self::Int),
+            0x8080_08CC => value.as_f64().map(|v| Self::Float(v as f32)),
+            0x8080_07EE => {
+                let bytes: Option<Vec<u8>> = value.as_array()?.iter().map(|v| v.as_u64().map(|v| v as u8)).collect();
+                bytes?.try_into().ok().map(Self::Bytes)
+            }
+            0x8080_41BE => small(0x8080_443F),
+            0x8080_4726 => small(0x8080_4616),
+            0x8080_46D7 => small(0x8080_4651),
+            0x8080_46BB => small(0x8080_46ED),
+            _ => None,
+        }
+    }
+
+    /// The type handle and the value's bytes, as the client's option entries hold them.
+    pub fn wire(self) -> (u32, Vec<u8>) {
+        match self {
+            Self::Bool(b) => (OPTION_TYPE_BOOL, vec![u8::from(b)]),
+            Self::Int(v) => (OPTION_TYPE_INT, v.to_le_bytes().to_vec()),
+            Self::Float(v) => (0x8080_000F, v.to_le_bytes().to_vec()),
+            Self::Bytes(v) => (0x8080_4376, v.to_vec()),
+            Self::Enum(kind, v) => (kind, vec![v as u8]),
+        }
+    }
+}
 
 /// `[C]` udt **11** `replicate_membership` - ⭐ the fourth and last message `FUN_00298EF0` waits
 /// on, and the one that sets `ac+0x131 & 1`.

@@ -1,0 +1,159 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+//! The week's modifiers: the unlock flags that pick the option sets of the Nightfall, the Heroic strikes, the weekly
+//! story lists and the arenas (`ps4/fixtures/56578/activities/modifier-weeks.tsv`, written by `d1-oracle content-tables`).
+//!
+//! The client turns these flags on by itself from a dated schedule that ends in May 2017. The servers go on with it:
+//! each group of activities starts its weeks over after the last. The responder serves the week's flags, so the
+//! Director lists the modifiers; the activity host sends their options, so they are in force. Both ask here, and so
+//! agree.
+
+/// The committed table.
+const TABLE: &str = include_str!("../../../../fixtures/56578/activities/modifier-weeks.tsv");
+const WEEK: i64 = 7 * 86_400;
+
+/// Activities that change together.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Group {
+    /// Their indices in the client's activity table.
+    pub activities: Vec<u16>,
+    /// The first week's reset, in Unix seconds.
+    start: i64,
+    weeks: Vec<Vec<u16>>,
+}
+
+impl Group {
+    /// The flags that are on at `now` (Unix seconds).
+    pub fn flags(&self, now: i64) -> &[u16] {
+        let week = (now - self.start).div_euclid(WEEK).rem_euclid(self.weeks.len() as i64);
+        &self.weeks[week as usize]
+    }
+}
+
+/// The flags the client's schedule leaves on for good, and the time of its last entry.
+struct Settled {
+    since: i64,
+    flags: Vec<u16>,
+}
+
+fn parse(text: &str) -> (Settled, Vec<Group>) {
+    let list = |s: &str| s.split(',').filter_map(|v| v.parse().ok()).collect::<Vec<u16>>();
+    let mut settled = Settled { since: i64::MAX, flags: Vec::new() };
+    let mut groups: Vec<Group> = Vec::new();
+    for line in text.lines() {
+        // Comments and the column names have no number in the second column.
+        let f: Vec<&str> = line.trim_end().split('\t').collect();
+        let &[activities, start, flags] = &f[..] else { continue };
+        let Ok(start) = start.parse() else { continue };
+        if activities == "*" {
+            settled = Settled { since: start, flags: list(flags) };
+            continue;
+        }
+        let activities = list(activities);
+        match groups.last_mut().filter(|g| g.activities == activities) {
+            Some(g) => g.weeks.push(list(flags)),
+            None => groups.push(Group { activities, start, weeks: vec![list(flags)] }),
+        }
+    }
+    (settled, groups)
+}
+
+fn table() -> &'static (Settled, Vec<Group>) {
+    static PARSED: std::sync::OnceLock<(Settled, Vec<Group>)> = std::sync::OnceLock::new();
+    PARSED.get_or_init(|| parse(TABLE))
+}
+
+/// Every group of the table, the newest calendar first.
+pub fn groups() -> &'static [Group] {
+    &table().1
+}
+
+/// The time the week is taken from: a fixed `D1_UNLOCK_CLOCK` (the client's schedule runs on it), else now.
+pub fn now() -> i64 {
+    let fixed = std::env::var("D1_UNLOCK_CLOCK").ok().and_then(|v| v.trim().parse().ok()).filter(|v| *v != 0);
+    fixed.unwrap_or_else(|| {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+    })
+}
+
+/// `flags` with the week's flags of every group that still fits into `room` entries, whole groups only (half a list
+/// would name the wrong modifiers), and the groups left out. With the schedule's clock served as well (`clock`), the
+/// flags it turns on by itself need no entry and make room.
+pub fn with_week(flags: &[u16], room: usize, now: i64, clock: Option<i64>) -> (Vec<u16>, Vec<&'static Group>) {
+    let settled = &table().0;
+    let by_itself = |f: &u16| clock.is_some_and(|c| c >= settled.since) && settled.flags.contains(f);
+    let (mut out, mut left) = (flags.iter().copied().filter(|f| !by_itself(f)).collect::<Vec<u16>>(), Vec::new());
+    for g in groups() {
+        let new: Vec<u16> = g.flags(now).iter().copied().filter(|f| !out.contains(f)).collect();
+        if out.len() + new.len() <= room {
+            out.extend(new);
+        } else {
+            left.push(g);
+        }
+    }
+    (out, left)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_groups_weeks_start_over_and_its_reset_changes_them() {
+        let g = &parse("# x\nactivities\tstart\tflags\n*\t50\t5\n7,8\t1000\t1,2\n7,8\t1000\t3\n9\t1000\t4\n").1[..];
+        assert_eq!((g.len(), &g[0].activities[..], &g[1].activities[..]), (2, &[7, 8][..], &[9][..]));
+        assert_eq!(g[0].flags(1000), [1, 2]);
+        assert_eq!(g[0].flags(1000 + WEEK - 1), [1, 2]);
+        assert_eq!(g[0].flags(1000 + WEEK), [3]);
+        assert_eq!(g[0].flags(1000 + 2 * WEEK), [1, 2]);
+        assert_eq!(g[0].flags(999), [3], "before the first week");
+    }
+
+    /// The committed table: the Age of Triumph's Nightfall (627) has a set of modifiers and one difficulty in every
+    /// week of the content's own calendar, and what has no calendar of its own has something in every week too.
+    #[test]
+    fn the_committed_weeks_are_complete() {
+        let of = |activity: u16| groups().iter().find(|g| g.activities.contains(&activity)).expect("a group");
+        let nightfall = of(627);
+        assert_eq!(nightfall.activities, [71, 461, 483, 627]);
+        assert_eq!(nightfall.start, 1_490_691_600, "28 March 2017, 09:00 UTC");
+        for w in 0..nightfall.weeks.len() as i64 {
+            let now = nightfall.start + w * WEEK;
+            let flags = nightfall.flags(now);
+            assert_eq!(flags.iter().filter(|f| [7161, 7162].contains(*f)).count(), 1, "Epic or Daybreak, week {w}: {flags:?}");
+            assert!(flags.len() >= 5, "week {w}: {flags:?}");
+            // SIVA Crisis Heroic and a weekly story list.
+            assert!(!of(505).flags(now).is_empty() && !of(573).flags(now).is_empty(), "week {w}");
+        }
+    }
+
+    #[test]
+    fn a_group_goes_in_whole_or_not_at_all() {
+        let now = 1_490_691_600;
+        let first = groups()[0].flags(now).len();
+        let base = [1u16, 2, 3];
+        let (all, left) = with_week(&base, 1000, now, None);
+        assert!(left.is_empty());
+        assert_eq!(all.len(), 3 + groups().iter().map(|g| g.flags(now).len()).sum::<usize>());
+        let (some, left) = with_week(&base, 3 + first, now, None);
+        assert_eq!((some.len(), &some[..3]), (3 + first, &base[..]));
+        assert_eq!(left.len(), groups().len() - 1);
+    }
+
+    /// The default list (`ps4/profiles/lab-base.env`) and the week: what the schedule sets by itself makes room.
+    #[test]
+    fn with_the_clock_the_default_list_has_room_for_the_strikes_and_the_stories() {
+        let profile = include_str!("../../../../profiles/lab-base.env");
+        let line = profile.lines().find_map(|l| l.strip_prefix("D1_UNLOCK_FLAGS=")).expect("the default list");
+        let base: Vec<u16> = line.split(',').map(|f| f.trim().parse().unwrap()).collect();
+        let now = 1_798_450_000; // 28 December 2026
+        for w in 0..5 {
+            let (out, left) = with_week(&base, 50, now + w * WEEK, Some(now));
+            assert!(out.len() <= 50);
+            assert!(left.iter().all(|g| !g.activities.iter().any(|a| [627, 505, 573].contains(a))), "week {w}: {left:?}");
+            assert!(!out.contains(&419) && out.contains(&98), "419 is the schedule's, 98 is not");
+        }
+        assert!(with_week(&base, 50, now, None).0.contains(&419), "no clock, no schedule");
+    }
+}
