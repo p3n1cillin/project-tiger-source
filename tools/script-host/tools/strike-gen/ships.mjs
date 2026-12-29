@@ -73,6 +73,12 @@ export const SHIPS = {
   "651ac41f": Object.fromEntries(["wisdom", "strength"].map((n) => [`sq_drop_${n}_cutter`,
     fly(TOMB_SHIP, [`cps_drop_${n}_entry_path`, 0], [`cps_drop_${n}_exit_path`, 0], `sq_drop_${n}`)])),
   "49082d24": { sq_skiff_a: fly(SKIFF, ["cp_skiff_a", 0], ["cp_skiff_a", 0]) },
+  "9243dffb": {
+    sq_fallen_dropship_1: fly(SKIFF, ["cp_dropship_enter_1", 1], ["cp_dropship_exit_1", 0], "sq_fallen_m0_drop_1"),
+    sq_fallen_dropship_2: fly(SKIFF, ["cp_dropship_enter_2", 1], ["cp_dropship_exit_2", 0]),
+    sq_fallen_dropship_3: fly(SKIFF, ["cp_dropship_enter_3", 1], ["cp_dropship_exit_3", 0]),
+    sq_fallen_dropship_4: fly(SKIFF, ["cp_dropship_enter_4", 1], ["cp_dropship_exit_4", 0], "sq_fallen_m0_drop_2", "sq_fallen_m0_drop_2_b"),
+  },
   "7e83354d": { sq_dropship_fallen01: fly(SKIFF, ["cp_dropship_fallen01_enter", 0], ["cp_dropship_fallen01_exit", 0], "sq_bossbattle_dropsquad01", "sq_bossbattle_dropsquad02") },
   "256fec07": {
     sq_skiff_pilot: fly(SKIFF, ["cps_skiff_entry_path", 2], ["cps_skiff_exit_path", 1], "sq_skiff_fallen"),

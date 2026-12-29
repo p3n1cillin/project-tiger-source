@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
-import { CUTSCENE_CLASS, buildBatch10, sections } from "./batch10_common.mjs";
+import { taskHash } from "./ref_flow.mjs";
+import { CUTSCENE_CLASS, buildBatch10 } from "./batch10_common.mjs";
 
 export const W = "act_cosmo_m0_highway";
 // No name was found for the mission's five encounter bundles: each is a file named for its group id (ours).
@@ -102,7 +103,7 @@ obj_goto_graveyard.finish()`,
       encs: [GRAVEYARD],
       body: `obj_m0_m04.announce()
 ${GRAVEYARD}.begin_graveyard()
-sleep_until(${GRAVEYARD}.graveyard_cleared())
+sleep_until(${GRAVEYARD}.crossed() or pt_obj_backup_adv.is_triggered())
 obj_m0_m04.finish()`,
     },
     {
@@ -130,9 +131,7 @@ ${HANGAR}.put_ship_away()  # ours: the film brings its own`,
       comment: `the end of the mission. One run of the live capture (Xbox 360, build 51539) shows the party move to slice 105 after the last objective and the activity complete a second later; the phase that holds the cinematic pf_105_cto is placed last for that reason and its name (inferred). The hangar bundle's two initial squads (that run shows them change on the entry to slice 105) are placed as the phase starts. The activity is completed, then the cinematic plays; the lifetime then ends the game after the results (30 follows the #506 scripts' usage, unverified). What the cinematic shows is not written; playback is not observable.`,
       objectives: [],
       instances: [[`${W}_cutscene`, "pf_105_cto"]],
-      encs: [HANGAR],
-      body: `${HANGAR}.begin_outro()
-set_activity_complete()
+      body: `set_activity_complete()
 pf_105_cto.play()
 sleep_until(pf_105_cto.done())`,
     },
@@ -165,13 +164,45 @@ sleep_until(pf_105_cto.done())`,
       header: `The breach: the bundle 0xfc0e45a3 (slice set 24; no name found for it). Written: the 16 squads one run of the live capture (Xbox 360, build 51539) shows change after the party enters slice 24, in that order: the first Vandal, the third bounce-down, the third left-wall, the fifth drop-down, the first and second Fallen squads, the sixth drop-down, floor and right-wall squads, the seventh drop-down and left-wall squads, the eighth Fallen squad, the second and third garage Vandal squads, the garage melee squad and the garage exit. They are placed one after the other, not waited on (ours). Not written: the 14 squads that never change in that run, the other objects but one (the cables among them; the tripwires and floor grates; the breach controls and lights are only opened, see below), the 21 triggers, the sequences and the performances: that run does not show them change or nothing says what places them. The class's weapon chest (o_chest_primary_weapon) is created as the breach begins (ours: that run does not show it change).`,
       body(e) {
         e.obj("o_chest_primary_weapon");
-        const squads = sections(e, {
-          breach: [
-            "sq_fallen_first_vandal", "sq_fallen_bouncedown_c", "sq_fallen_wall_l_c", "sq_fallen_dropdown_e", "sq_fallen_1c", "sq_fallen_2", "sq_fallen_dropdown_f", "sq_fallen_floor_f",
-            "sq_fallen_wall_r_f", "sq_fallen_dropdown_g", "sq_fallen_wall_l_g", "sq_fallen_h", "sq_fallen_garage_vandals_2", "sq_fallen_garage_vandals_3", "sq_fallen_garage_melee", "sq_fallen_garage_exit",
-          ].map((n) => ({ p: [n] })),
-        });
-        return `def arm_chest():\n    o_chest_primary_weapon.create()\n\n${squads}`;
+        const O = "obj_breach_fallen01";
+        const T = {
+          sq_fallen_first_vandal: "drop_downs_anchor_fallback", sq_fallen_wall_l_c: "drop_downs_b", sq_fallen_dropdown_e: "drop_downs_melee", sq_fallen_1c: "bridge_rush", sq_fallen_2: "bridge_rush",
+          sq_fallen_dropdown_f: "drop_downs_c", sq_fallen_floor_f: "drop_downs_f_rear", sq_fallen_wall_r_f: "drop_downs_f_rear", sq_fallen_dropdown_g: "drop_downs_f", sq_fallen_wall_l_g: "drop_downs_f",
+          sq_fallen_h: "drop_downs_g", sq_fallen_garage_exit: "garage_exit", sq_fallen_garage_vandals_2: "garage_vandals_fallback", sq_fallen_garage_vandals_3: "garage_vandals_fallback",
+          sq_fallen_garage_obj: "garage_vandals_fallback", sq_fallen_garage_melee: "garage_melee_fallback",
+        };
+        e.orders = (n) => (n === "sq_fallen_bouncedown_c" ? [O, "0xAE2DC12E"] : T[n] && [O, taskHash(e, O, T[n])]);
+        const wires = [1, 2, 3, 4, 5, 6, 7].map((n) => `o_fallen_tripwire_${n}`);
+        e.obj(...wires);
+        // each group with its own volume, and the next one's for a party that ran past
+        const LANES = [
+          ["pt_fallen_1b_spawn", "sq_fallen_first_vandal"],
+          ["pt_fallen_c_spawn", "sq_fallen_bouncedown_c", "sq_fallen_wall_l_c"],
+          ["pt_fallen_melee", "sq_fallen_dropdown_e"],
+          ["pt_fallen_arena_spawn", "sq_fallen_1c", "sq_fallen_2"],
+          ["pt_corr_spawn_b", "sq_fallen_dropdown_f"],
+          ["pt_corr_spawn_b_melee", "sq_fallen_floor_f", "sq_fallen_wall_r_f"],
+          ["pt_corr_spawn_b_rear", "sq_fallen_dropdown_g", "sq_fallen_wall_l_g", "sq_fallen_h"],
+          ["pt_fallen_vandal_spawn", "sq_fallen_garage_vandals_2", "sq_fallen_garage_vandals_3", "sq_fallen_garage_melee", "sq_fallen_garage_obj"],
+          ["pt_garage_fallback", "sq_fallen_garage_exit"],
+        ];
+        e.trig(...LANES.map(([t]) => t));
+        const name = (t) => t.replace(/^pt_/, "sc_");
+        const lanes = LANES.map(([t, ...squads], i) => `script ${name(t)}():
+    ${t}.reset()
+    sleep_until(${[t, LANES[i + 1]?.[0]].filter(Boolean).map((x) => `${x}.is_triggered()`).join(" or ")})
+${t === "pt_fallen_arena_spawn" ? `    sq_fallen_first_vandal.set_task("${taskHash(e, O, "first_vandal")}")\n` : ""}    ${e.P(...squads)}${t === "pt_corr_spawn_b_melee" ? `\n    for wire in [${wires.join(", ")}]:\n        wire.set_device_position(1)` : ""}`);
+        return `def arm_chest():
+    o_chest_primary_weapon.create()
+
+# Which volume brings which group, their tasks and the tripwires: Project Golden Age's recording of the original.
+def begin_breach():
+    for wire in [${wires.join(", ")}]:
+        wire.create()
+        wire.set_device_position(0)
+${LANES.map(([t]) => `    ${name(t)}.wake()`).join("\n")}
+
+${lanes.join("\n\n")}`;
       },
     },
     {
@@ -179,18 +210,35 @@ sleep_until(pf_105_cto.done())`,
       id: 0x9243dffb,
       header: `The graveyard: the bundle 0x9243dffb (slice set 96; no name found for it). Written: the six squads one run of the live capture (Xbox 360, build 51539) shows change after the party enters slice 96, in that order: the first drop, the sniper, the second drop and its b squad, the upgrade squad and the exit shanks. Not written: the six squads that never change in that run (the four dropships, the tank dropship and the drop-down), the ketch objects, the signal flare, the gantry, the ten triggers, the skiff passenger, the objective and the cinematic: that run does not show them change or nothing says what places them.`,
       body(e) {
-        e.bools.push("graveyard_done = false");
-        const st = (list) => list.map((s) => `    ${e.P(...s)}`).join("\n");
-        return `def begin_graveyard():
-    sc_graveyard.wake()
+        const O = "obj_fallen_m0";
+        const T = { sq_fallen_m0_drop_1: "drop_1", sq_fallen_m0_drop_2: "drop_2", sq_fallen_m0_drop_2_b: "drop_2_b", sq_fallen_m0_sniper: "sniper", sq_fallen_m0_upgrade: "upgrade_dregs", sq_fallen_m0_exit_shanks: "exit_shanks" };
+        e.orders = (n) => T[n] && [O, taskHash(e, O, T[n])];
+        e.trig("pt_exit_shanks");
+        return `# The skiffs, who they bring and the clock: Project Golden Age's recording of the original.
+def begin_graveyard():
+    sc_ships.wake()
+    sc_sniper.wake()
+    sc_exit_shanks.wake()
 
-script sc_graveyard():
-${st([["sq_fallen_m0_drop_1"], ["sq_fallen_m0_sniper"], ["sq_fallen_m0_drop_2", "sq_fallen_m0_drop_2_b"], ["sq_fallen_m0_upgrade"], ["sq_fallen_m0_exit_shanks"]])}
-    sleep_until(${e.D("sq_fallen_m0_drop_1", "sq_fallen_m0_sniper", "sq_fallen_m0_drop_2", "sq_fallen_m0_drop_2_b", "sq_fallen_m0_upgrade", "sq_fallen_m0_exit_shanks")})
-    graveyard_done = true
+script sc_ships():
+    sleep(8.4)
+    ${e.P("sq_fallen_dropship_1", "sq_fallen_m0_drop_1")}
+    sleep(12)
+    ${e.P("sq_fallen_dropship_3")}
+    ${e.P("sq_fallen_dropship_2")}
+    ${e.P("sq_fallen_dropship_4", "sq_fallen_m0_drop_2", "sq_fallen_m0_drop_2_b")}
 
-def graveyard_cleared():
-    return graveyard_done`;
+script sc_sniper():
+    sleep(26)
+    ${e.P("sq_fallen_m0_sniper")}
+
+script sc_exit_shanks():
+    sleep_until_timeout(pt_exit_shanks.is_triggered(), 60.5)
+    ${e.P("sq_fallen_m0_upgrade", "sq_fallen_m0_exit_shanks")}
+
+# the party is at the far end: nobody has to be killed on the way (the same recording)
+def crossed():
+    return pt_exit_shanks.is_triggered()`;
       },
     },
     {
@@ -199,25 +247,41 @@ def graveyard_cleared():
       header: `The hangar: the bundle 0x062dd95d (slice set 104; no name found for it). Written: the eight squads one run of the live capture (Xbox 360, build 51539) shows change, in that order: the gating squad and the three playership squads (slice 104, while the first hangar objective is active), the first and second hangar Fallen squads (slice 104), and the two initial squads (the entry to slice 105); and the mission's placement (obj_placement_m0_m05), which that run shows change as the first hangar objective starts. Not written: the placement's filter, the hangar objective, the gating and exit objects, the four triggers: that run does not show them change or nothing says what places them. The ship over the arena and its wires (o_ship, o_ship_wires) are created with the gating squad and put away before the film, which has a ship of its own (ours: that run does not show them change).`,
       extraDecls: [`${W}_placement obj_placement_m0_m05`],
       body(e) {
-        e.bools.push("fallen_done = false");
+        e.bools.push("fallen_done = false", "inside = false");
         e.obj("o_ship", "o_ship_wires");
-        return `def begin_gating():
+        const O = "obj_m0_hangar_fallen";
+        const ship = [1, 2, 3].map((n) => `sq_ch1_fallen_on_playership_${n}`);
+        const T = { sq_m0_fallen_init: "initial_room", sq_m0_fallen_init_b: "initial_room_b", sq_m0_fallen_gating: "gating", sq_m0_fallen_1: "task_1", sq_m0_fallen_2: "front" };
+        e.orders = (n) => (ship.includes(n) ? [O, taskHash(e, O, "objective")] : T[n] && [O, taskHash(e, O, T[n])]);
+        e.trig("pt_main_room", "pt_fallen_ship");
+        return `# Who comes when: Project Golden Age's recording of the original.
+def begin_gating():
     obj_placement_m0_m05.place()
     o_ship.create()
     o_ship_wires.create()
-    sc_gating.wake()
+    ${e.P("sq_m0_fallen_init", "sq_m0_fallen_init_b", "sq_m0_fallen_gating")}
+    sc_ship.wake()
+    sc_main_room.wake()
 
-script sc_gating():
-    ${e.P("sq_m0_fallen_gating")}
-    ${e.P("sq_ch1_fallen_on_playership_1", "sq_ch1_fallen_on_playership_2", "sq_ch1_fallen_on_playership_3")}
+script sc_ship():
+    sleep_until(pt_fallen_ship.is_triggered() or inside)
+    ${e.P(...ship)}
+
+script sc_main_room():
+    sleep_until(pt_main_room.is_triggered() or inside)
+    sleep_until_timeout(pt_main_room.is_triggered(), 6)
+    ${e.P("sq_m0_fallen_1")}
+    for sq in [${ship.join(", ")}]:
+        sq.set_task("${taskHash(e, O, "objective_1")}")
+    sleep(13.1)
+    ${e.P("sq_m0_fallen_2")}
 
 def begin_fallen():
+    inside = true
     sc_fallen.wake()
 
 script sc_fallen():
-    ${e.P("sq_m0_fallen_1")}
-    ${e.P("sq_m0_fallen_2")}
-    sleep_until(${e.D("sq_m0_fallen_1", "sq_m0_fallen_2")})
+    sleep_until(${e.D(...ship, "sq_m0_fallen_1", "sq_m0_fallen_2")})
     fallen_done = true
 
 def fallen_cleared():
@@ -225,13 +289,7 @@ def fallen_cleared():
 
 def put_ship_away():
     o_ship.delete_object()
-    o_ship_wires.delete_object()
-
-def begin_outro():
-    sc_outro.wake()
-
-script sc_outro():
-    ${e.P("sq_m0_fallen_init", "sq_m0_fallen_init_b")}`;
+    o_ship_wires.delete_object()`;
       },
     },
   ],

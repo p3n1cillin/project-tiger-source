@@ -12,171 +12,39 @@
 # does not show them change or nothing says what places them.
 
 @activity_bundle(0x9243dffb)
-bool graveyard_done = false
+trigger_volume tv_exit_shanks
+player_trigger pt_exit_shanks bind(tv_exit_shanks)
+squad sq_fallen_dropship_1
 squad sq_fallen_m0_drop_1
-objective obj_fallen_m0
-squad sq_fallen_m0_sniper
+squad sq_fallen_dropship_3
+squad sq_fallen_dropship_2
+squad sq_fallen_dropship_4
 squad sq_fallen_m0_drop_2
 squad sq_fallen_m0_drop_2_b
+squad sq_fallen_m0_sniper
 squad sq_fallen_m0_upgrade
 squad sq_fallen_m0_exit_shanks
-act_cosmo_m0_highway_squadwait cw_0
-act_cosmo_m0_highway_squadwait cw_1
-act_cosmo_m0_highway_squadwait cw_2
-act_cosmo_m0_highway_squadwait cw_3
-act_cosmo_m0_highway_squadwait cw_4
-act_cosmo_m0_highway_squadwait cw_5
-
-def arm_squad(sq):
-    sq.set_objective(obj_fallen_m0)
-
-# The wait on a squad (ours, see act_cosmo_m0_highway_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
-def carry_mark(sq):
-    if sq == sq_fallen_m0_drop_1:
-        cw_0.mark()
-    if sq == sq_fallen_m0_sniper:
-        cw_1.mark()
-    if sq == sq_fallen_m0_drop_2:
-        cw_2.mark()
-    if sq == sq_fallen_m0_drop_2_b:
-        cw_3.mark()
-    if sq == sq_fallen_m0_upgrade:
-        cw_4.mark()
-    if sq == sq_fallen_m0_exit_shanks:
-        cw_5.mark()
-    pass
-
-def squad_gone(sq):
-    if sq == sq_fallen_m0_drop_1:
-        return cw_0.gone(sq_fallen_m0_drop_1, "sq_fallen_m0_drop_1", false, "")
-    if sq == sq_fallen_m0_sniper:
-        return cw_1.gone(sq_fallen_m0_sniper, "sq_fallen_m0_sniper", false, "")
-    if sq == sq_fallen_m0_drop_2:
-        return cw_2.gone(sq_fallen_m0_drop_2, "sq_fallen_m0_drop_2", false, "")
-    if sq == sq_fallen_m0_drop_2_b:
-        return cw_3.gone(sq_fallen_m0_drop_2_b, "sq_fallen_m0_drop_2_b", false, "")
-    if sq == sq_fallen_m0_upgrade:
-        return cw_4.gone(sq_fallen_m0_upgrade, "sq_fallen_m0_upgrade", false, "")
-    if sq == sq_fallen_m0_exit_shanks:
-        return cw_5.gone(sq_fallen_m0_exit_shanks, "sq_fallen_m0_exit_shanks", false, "")
-    return sq.alive_count() == 0
-
-@startup()
-script carry_clock():
-    n = 0
-    while true:
-        sleep(1)
-        held = false
-        held = cw_0.observe(sq_fallen_m0_drop_1, "sq_fallen_m0_drop_1", false, "") or held
-        held = cw_1.observe(sq_fallen_m0_sniper, "sq_fallen_m0_sniper", false, "") or held
-        held = cw_2.observe(sq_fallen_m0_drop_2, "sq_fallen_m0_drop_2", false, "") or held
-        held = cw_3.observe(sq_fallen_m0_drop_2_b, "sq_fallen_m0_drop_2_b", false, "") or held
-        held = cw_4.observe(sq_fallen_m0_upgrade, "sq_fallen_m0_upgrade", false, "") or held
-        held = cw_5.observe(sq_fallen_m0_exit_shanks, "sq_fallen_m0_exit_shanks", false, "") or held
-        if held:
-            n = n + 1
-            if n >= 60:
-                n = 0
-                print("act_cosmo_m0_highway: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
-            if idle_after([sq_fallen_m0_drop_1, sq_fallen_m0_sniper, sq_fallen_m0_drop_2, sq_fallen_m0_drop_2_b, sq_fallen_m0_upgrade, sq_fallen_m0_exit_shanks], []) > 0:
-                cw_0.give_up("sq_fallen_m0_drop_1", sq_fallen_m0_drop_1, false)
-                cw_1.give_up("sq_fallen_m0_sniper", sq_fallen_m0_sniper, false)
-                cw_2.give_up("sq_fallen_m0_drop_2", sq_fallen_m0_drop_2, true)
-                cw_3.give_up("sq_fallen_m0_drop_2_b", sq_fallen_m0_drop_2_b, true)
-                cw_4.give_up("sq_fallen_m0_upgrade", sq_fallen_m0_upgrade, true)
-                cw_5.give_up("sq_fallen_m0_exit_shanks", sq_fallen_m0_exit_shanks, false)
-            elif (cw_0.met(sq_fallen_m0_drop_1) or cw_1.met(sq_fallen_m0_sniper) or cw_2.met(sq_fallen_m0_drop_2) or cw_3.met(sq_fallen_m0_drop_2_b) or cw_4.met(sq_fallen_m0_upgrade) or cw_5.met(sq_fallen_m0_exit_shanks)) and fight_quiet([sq_fallen_m0_drop_1, sq_fallen_m0_sniper, sq_fallen_m0_drop_2, sq_fallen_m0_drop_2_b, sq_fallen_m0_upgrade, sq_fallen_m0_exit_shanks]):
-                cw_0.leave_out("sq_fallen_m0_drop_1", sq_fallen_m0_drop_1)
-                cw_1.leave_out("sq_fallen_m0_sniper", sq_fallen_m0_sniper)
-                cw_2.leave_out("sq_fallen_m0_drop_2", sq_fallen_m0_drop_2)
-                cw_3.leave_out("sq_fallen_m0_drop_2_b", sq_fallen_m0_drop_2_b)
-                cw_4.leave_out("sq_fallen_m0_upgrade", sq_fallen_m0_upgrade)
-                cw_5.leave_out("sq_fallen_m0_exit_shanks", sq_fallen_m0_exit_shanks)
-
-# Ours: a squad of one member, reported alive and still up, is never released by idle time
-def lone(sq):
-    if sq == sq_fallen_m0_drop_2:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_m0_drop_2_b:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_fallen_m0_upgrade:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    return false
-
-def lone_up(squads, groups):
-    for sq in squads:
-        if lone(sq):
-            return true
-    for group in groups:
-        for sq in group:
-            if lone(sq):
-                return true
-    return false
-
-# Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
-# 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
-def squad_still(sq):
-    if sq == sq_fallen_m0_drop_1:
-        return cw_0.still_for()
-    if sq == sq_fallen_m0_sniper:
-        return cw_1.still_for()
-    if sq == sq_fallen_m0_drop_2:
-        return cw_2.still_for()
-    if sq == sq_fallen_m0_drop_2_b:
-        return cw_3.still_for()
-    if sq == sq_fallen_m0_upgrade:
-        return cw_4.still_for()
-    if sq == sq_fallen_m0_exit_shanks:
-        return cw_5.still_for()
-    return -1
-
-# the seconds without a change after which this fight counts as idle, once it has had them; 0 before
-def idle_after(squads, groups):
-    least = -1
-    left = 0
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and (least < 0 or v < least):
-            least = v
-        if v >= 0 and v < 180:
-            return 0
-        if v >= 0 and sq.was_reported_alive():
-            left = left + sq.alive_count()
-    for group in groups:
-        for sq in group:
-            v = squad_still(sq)
-            if v >= 0 and (least < 0 or v < least):
-                least = v
-            if v >= 0 and v < 180:
-                return 0
-            if v >= 0 and sq.was_reported_alive():
-                left = left + sq.alive_count()
-    if left != 1 and least >= 180:
-        return 180
-    if least >= 240:
-        return 240
-    return 0
-
-# the same with the shorter time a squad the client never reported gets
-def fight_quiet(squads):
-    for sq in squads:
-        v = squad_still(sq)
-        if v >= 0 and v < 60:
-            return false
-    return true
+squad_member sq_fallen_dropship_1__pilot
+control_point_set cp_dropship_enter_1
+control_point_set cp_dropship_exit_1
+squad_member sq_fallen_dropship_2__pilot
+control_point_set cp_dropship_enter_2
+control_point_set cp_dropship_exit_2
+squad_member sq_fallen_dropship_3__pilot
+control_point_set cp_dropship_enter_3
+control_point_set cp_dropship_exit_3
+squad_member sq_fallen_dropship_4__pilot
+control_point_set cp_dropship_enter_4
+control_point_set cp_dropship_exit_4
+c_command_script __cs
 
 def place_group(squads):
     for sq in squads:
-        arm_squad(sq)
-        carry_mark(sq)
         sq.place()
 
 def place_arrays(groups):
     for group in groups:
         for sq in group:
-            arm_squad(sq)
-            carry_mark(sq)
             sq.place()
 
 def place_squads(squads, groups):
@@ -184,24 +52,20 @@ def place_squads(squads, groups):
     place_arrays(groups)
 
 def group_dead(squads):
-    ok = true
     for sq in squads:
-        if not squad_gone(sq):
-            ok = false
-    return ok
+        if sq.alive_count() > 0:
+            return false
+    return true
 
 def arrays_dead(groups):
-    ok = true
     for group in groups:
         for sq in group:
-            if not squad_gone(sq):
-                ok = false
-    return ok
+            if sq.alive_count() > 0:
+                return false
+    return true
 
 def squads_dead(squads, groups):
-    a = group_dead(squads)
-    b = arrays_dead(groups)
-    return a and b
+    return group_dead(squads) and arrays_dead(groups)
 
 # Place a group (single squads and arrays of squads) and wait for it to be dead.
 def fight(squads, groups):
@@ -214,20 +78,118 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+# The skiffs, who they bring and the clock: Project Golden Age's recording of the original.
 def begin_graveyard():
-    sc_graveyard.wake()
+    sc_ships.wake()
+    sc_sniper.wake()
+    sc_exit_shanks.wake()
 
-script sc_graveyard():
-    place_squads([sq_fallen_m0_drop_1], [])
+script sc_ships():
+    sleep(8.4)
+    sc_fly_sq_fallen_dropship_1.wake()
+    sleep(12)
+    sc_fly_sq_fallen_dropship_3.wake()
+    sc_fly_sq_fallen_dropship_2.wake()
+    sc_fly_sq_fallen_dropship_4.wake()
+
+script sc_sniper():
+    sleep(26)
     place_squads([sq_fallen_m0_sniper], [])
-    place_squads([sq_fallen_m0_drop_2, sq_fallen_m0_drop_2_b], [])
-    place_squads([sq_fallen_m0_upgrade], [])
-    place_squads([sq_fallen_m0_exit_shanks], [])
-    sleep_until(squads_dead([sq_fallen_m0_drop_1, sq_fallen_m0_sniper, sq_fallen_m0_drop_2, sq_fallen_m0_drop_2_b, sq_fallen_m0_upgrade, sq_fallen_m0_exit_shanks], []))
-    graveyard_done = true
 
-def graveyard_cleared():
-    return graveyard_done
+script sc_exit_shanks():
+    pt_exit_shanks.reset()
+    sleep_until_timeout(pt_exit_shanks.is_triggered(), 60.5)
+    place_squads([sq_fallen_m0_upgrade, sq_fallen_m0_exit_shanks], [])
+
+# the party is at the far end: nobody has to be killed on the way (the same recording)
+def crossed():
+    return pt_exit_shanks.is_triggered()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_fallen_dropship_1():
+    sq_fallen_dropship_1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_enter_1, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cp_dropship_enter_1, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_fallen_dropship_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_fallen_dropship_1__pilot.drop_squad(sq_fallen_m0_drop_1)
+    sleep(2)
+    sleep_until_timeout(not sq_fallen_dropship_1__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_exit_1, 0, false)
+    __cs.ability("dropship", "exit_25")
+    sq_fallen_dropship_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_fallen_dropship_1__pilot.remove()
+
+script sc_fly_sq_fallen_dropship_2():
+    sq_fallen_dropship_2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_enter_2, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cp_dropship_enter_2, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_fallen_dropship_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_exit_2, 0, false)
+    __cs.ability("dropship", "exit_25")
+    sq_fallen_dropship_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_fallen_dropship_2__pilot.remove()
+
+script sc_fly_sq_fallen_dropship_3():
+    sq_fallen_dropship_3__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_enter_3, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cp_dropship_enter_3, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_fallen_dropship_3__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_3__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_exit_3, 0, false)
+    __cs.ability("dropship", "exit_25")
+    sq_fallen_dropship_3__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_3__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_fallen_dropship_3__pilot.remove()
+
+script sc_fly_sq_fallen_dropship_4():
+    sq_fallen_dropship_4__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_enter_4, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cp_dropship_enter_4, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_fallen_dropship_4__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_4__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_fallen_dropship_4__pilot.drop_squad(sq_fallen_m0_drop_2)
+    sq_fallen_dropship_4__pilot.drop_squad(sq_fallen_m0_drop_2_b)
+    sleep(2)
+    sleep_until_timeout(not sq_fallen_dropship_4__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_exit_4, 0, false)
+    __cs.ability("dropship", "exit_25")
+    sq_fallen_dropship_4__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_dropship_4__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_fallen_dropship_4__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

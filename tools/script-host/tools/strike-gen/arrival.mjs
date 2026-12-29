@@ -187,7 +187,7 @@ export const SITES = [
 // hard-wipe rooms, and ways the script itself keeps shut.
 export const FIGHTS = [
   ["act_cosmo_m0_5_hangar", 1, "bundle_7556a7bb", "sq_amb_fallen_north_2", "bundle_d7f68da0.first_used()", "bundle_d7f68da0.second_used()"],
-  ["act_cosmo_m0_highway", 5, "bundle_062dd95d", "sq_m0_fallen_gating", "bundle_9243dffb.graveyard_cleared()"],
+  ["act_cosmo_m0_highway", 5, "bundle_062dd95d", "sq_m0_fallen_gating", "bundle_9243dffb.crossed() or pt_obj_backup_adv.is_triggered()"],
   ["act_cosmo_m2_dome_c", 1, "bundle_96268dc5", "o_m02_antenna1_cage", "bundle_a2f66e1a.grid_used() or pm_delta_n.test_any_inside()"],
   ["act_mars_m01_valley", 3, "enc_checkpoint_m01", "sq_road_front_legionary", "enc_plains_m01.plains_cleared()"],
   ["act_mars_m07_lowergarden", 2, "enc_catacombs_m07", "sq_hall_goblin_a", "bundle_866b68df.gate_cleared()"],
