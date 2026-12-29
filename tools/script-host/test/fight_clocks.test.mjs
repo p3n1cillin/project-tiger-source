@@ -55,6 +55,7 @@ const NAMED = [
   ["strike_vampire/bundle_9f24395b.es", "right_out and squads_dead(", "Taniks comes back to the middle; only his death ends the last fight"],
   ["strike_vampire/bundle_9f24395b.es", "left_out and squads_dead(", "Taniks comes back to the middle; only his death ends the last fight"],
   ["strike_vampire/bundle_b4046ff3.es", "not boss.is_alive()", "Taniks slips away by himself here (footage); the last fight waits for his death"],
+  ["strike_overlord/enc_crux_overlord.es", "group_dead([sq_enforcers_lite01, sq_enforcers_lite02])", "Tlu'urn comes a little later while the second group still stands, as recorded; only the two bosses' deaths end the fight"],
   // the game's own timers, lost when they run out
   ["venus_raid_1_oracle.esu", "not _destruct.is_alive()", "the oracle's time limit: running out is the miss"],
   ["quest_safari_oracle.esu", "not _destruct.is_alive()", "an oracle nobody destroys goes by itself (#1962, on main): a quest object, not a squad"],
