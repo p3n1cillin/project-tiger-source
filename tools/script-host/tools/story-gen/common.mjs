@@ -177,9 +177,11 @@ def one_used():
 `;
 
 // The lines of a step a Ghost's scan completes (src/ghost_scans.mjs); `il` is an interactable_incident_listener il_* of the file. The
-// 300 s are ours: a scan the game never reports does not stop the mission.
-export const SCAN = (il, bundle, row) => `${il}.bind_scan("${bundle}", "${row}")
+// 300 s are ours: a scan the game never reports does not stop the mission. A row the game has no place for (UNPLACED) can never be
+// scanned: its step only gives the time to walk there.
+export const UNPLACED = "30)  # ours: the game places no scan point for this row, so no prompt ever comes";
+export const SCAN = (il, bundle, row, limit = "300)  # open value: ours") => `${il}.bind_scan("${bundle}", "${row}")
 ${il}.start_scan()
-sleep_until_timeout(${il}.is_scanned(), 300)  # open value: ours
+sleep_until_timeout(${il}.is_scanned(), ${limit}
 ${il}.stop_scan()`;
 export const SCANNER = (il) => ["interactable_incident_listener", il];

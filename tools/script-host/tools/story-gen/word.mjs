@@ -149,12 +149,12 @@ set_activity_complete()`,
     {
       bundle: KEY,
       id: 0xd1b72768,
-      header: `The key: the bundle 0xd1b72768 (slice set 136; no name found for it). Written: the squads of the tanker (five snipers and three hive squads), the underdock (three hive and six fallen squads), the key miniboss and his posse, and the trigger pt_on_dock with its volume (the underdock squads wait for it, inferred from the names). The order is ours. Not written: the seraph turret prefab, the siva tendrils, the three enemy objectives, the key loot, the miniboss's location and action point, the teleport sequence, the triggers pt_tanker_to_foundry and pt_siva_nearby, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The key: the bundle 0xd1b72768 (slice set 136; no name found for it). Written: the squads of the tanker (five snipers and three hive squads), the underdock (three hive and six fallen squads, together: "Join the fight" is between the two, and footage of the original shows both there), the key miniboss and his posse, and the trigger pt_on_dock with its volume (the underdock squads wait for it, inferred from the names). The order is ours. Not written: the seraph turret prefab, the siva tendrils, the three enemy objectives, the key loot, the miniboss's location and action point, the teleport sequence, the triggers pt_tanker_to_foundry and pt_siva_nearby, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
         e.trig("pt_on_dock");
         return sections(e, {
           tanker: [{ pw: ["sq_tanker_sniper"] }, { pw: ["sq_tanker_hive"] }],
-          underdock: [{ g: "pt_on_dock" }, { pw: ["sq_underdock_hive"] }, { pw: ["sq_underdock_fallen"] }],
+          underdock: [{ g: "pt_on_dock" }, { pw: ["sq_underdock_hive", "sq_underdock_fallen"] }],
           miniboss: [{ pw: ["sq_key_boss_posse"] }, { pw: ["sq_key_miniboss"] }],
         });
       },

@@ -4,7 +4,8 @@
 # es\mission_word\mission_word\bundle_d1b72768.es
 #
 # The key: the bundle 0xd1b72768 (slice set 136; no name found for it). Written: the squads of the
-# tanker (five snipers and three hive squads), the underdock (three hive and six fallen squads),
+# tanker (five snipers and three hive squads), the underdock (three hive and six fallen squads,
+# together: "Join the fight" is between the two, and footage of the original shows both there),
 # the key miniboss and his posse, and the trigger pt_on_dock with its volume (the underdock squads
 # wait for it, inferred from the names). The order is ours. Not written: the seraph turret prefab,
 # the siva tendrils, the three enemy objectives, the key loot, the miniboss's location and action
@@ -377,10 +378,8 @@ def begin_underdock():
 script sc_underdock():
     pt_on_dock.reset()
     sleep_until(pt_on_dock.is_triggered())
-    place_squads([], [sq_underdock_hive])
-    sleep_until(squads_dead([], [sq_underdock_hive]))
-    place_squads([], [sq_underdock_fallen])
-    sleep_until(squads_dead([], [sq_underdock_fallen]))
+    place_squads([], [sq_underdock_hive, sq_underdock_fallen])
+    sleep_until(squads_dead([], [sq_underdock_hive, sq_underdock_fallen]))
     underdock_done = true
 
 def underdock_cleared():
