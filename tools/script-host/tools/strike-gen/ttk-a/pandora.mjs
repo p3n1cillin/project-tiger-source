@@ -100,6 +100,7 @@ bool cleanup_done = false
 int scans_done = 0
 ${sides.map((s) => `${W}_transmat pf_transmat_countdown_${s}
 interactable_incident_listener il_${s}
+object scan_${s}
 `).join("")}`), `
 def begin_taken():
     sc_taken.wake()
@@ -150,10 +151,12 @@ def arm_consoles():
 ${sides.map((s) => `    sc_console_${s}.wake()\n`).join("")}
 ${sides.map((s) => `script sc_console_${s}():
     pf_transmat_countdown_${s}.arm()
+    scan_${s}.create()  # what the ghost link sits on
     il_${s}.start_scan()
     sleep_until(il_${s}.is_scanned())
     pf_transmat_countdown_${s}.begin()
-    sleep_until(pf_transmat_countdown_${s}.full())
+    # ours, the 90 s: a full counter does not say which of the two it was, so with both on at once one would wait for ever
+    sleep_until_timeout(pf_transmat_countdown_${s}.full(), 90)
     d_scan_${s}.set_device_position(1)
     d_glow_${s}.set_device_position(1)
     sleep(1)

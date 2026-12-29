@@ -73,7 +73,7 @@ Order is `capture` except the abyss phase's place, the hallway phase's boundary 
 | 1 | `abyss_phase` | `abyss` (0, the start) | go to the lens (stays active) | `bundle_23064a8e` | ready; 30 s, the door opens; 16 s, the bridge rises; the checkpoints (ours); the exit trigger |
 | 2 | `lens_bridge_phase` | `lens` (32) | go to the lens, get the key, summon the bridge (the last two announced only) | `bundle_b6cb0732` | the sentry group's ten squads; the shard taken and put into its urn, which raises the bridge; the door trigger, which opens the gate; the end trigger |
 | 3 | `lens_hallway_phase` | `lens` (32) | go to the funeral | none | the phase's end trigger |
-| 4 | `lens_funeral_phase` | `lens` (32) | the coffin ghost link | `bundle_04c4619a` | the sarcophagus and chants; the funeral's squads (ours: done once they are dead) |
+| 4 | `lens_funeral_phase` | `lens` (32) | the coffin ghost link | `bundle_04c4619a` | the sarcophagus and chants; the funeral's squads; done once a Ghost has taken the essence from the coffin |
 | 5 | `lens_bomb_phase` | `lens` (32) | survive the Taken (announced only) | `bundle_04c4619a`, `bundle_7cfedd66` | the Taken effect object, blights and ring controller; the Taken steps one at a time (ours) |
 | 6 | `lens_outro_phase` | `lens` (32) | none | `bundle_04c4619a` | the four teleport points, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 
@@ -103,7 +103,7 @@ Everything the scripts do about them is ours and labelled so above.
 - The dialogue and music sequences (`0x2879c98c`), the objectives' own incoming and completion lines beyond waiting on them.
 - Of the abyss bundle: `eris_squad` (no script here places a standing squad that is not fought), the invisibility hop-on, the state machine, the player filter, the kill and Eris volumes and the checkpoints' nav points; the slice set 16 bundle (`0x8962f2a4`).
 - The bridge phase's door and bridge devices and triggers and the bundle's bridge objective, the wizard performance and the patrol sequences.
-- The funeral's Oryx and knight squads, the worshippers, the bouncer, the failure squads, the anchors, the performances, the battleship device, the tomb sequence and the two hop-ons; the ring controller's failure rows; the Crota ghost link and the teleport success monitor and volume.
+- The funeral's Oryx and knight squads, the worshippers, the bouncer, the failure squads, the anchors, the performances, the battleship device, the tomb sequence and the two hop-ons; the ring controller's failure rows; the teleport success monitor and volume.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 
@@ -132,10 +132,8 @@ Ours: phase 1 ended on a spot on the way out. That wait now also ends when the c
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
+(`LEFT_OUT`). In all worlds: 88 rows are written this way, in 35 worlds; of 1038 recorded rows, 444 are ordered by a script and 594 are left out.
 
-- after `lens_summon_bridge_objective.finish()` in `lens_bridge_phase`: `bridge_device`
-- start of `lens_hallway_phase`: `door_device`
 - start of `lens_funeral_phase`: `battleship_device`
 
 ## The wait on a squad (ours)

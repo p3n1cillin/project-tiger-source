@@ -8,12 +8,14 @@
 # shows it. The sarcophagus object is placed as it starts, and so are the four deathsinger chants
 # objects (ours). The funeral's squads (the bundle bundle_04c4619a, served with the sentry group
 # on the entry to slice 32; the wizard, then the catwalk, tower and pit patrols, in the order that
-# run shows them change) are placed as it starts (ours) and the objective is done once they are
-# dead (ours: nothing observed says what counts). The phase's Crota ghost link is not written.
+# run shows them change) are placed as it starts (ours). The objective is done once a Ghost has
+# taken the essence from the coffin (crota_ghost_link; footage: a held prompt, about eight
+# seconds, with none of the funeral killed).
 
 object sarcophagus_object
 mission_souvenir_objective coffin_ghost_link_objective
 nav_point coffin_nav_point
+interactable_incident_listener il_essence
 encounter_handle bundle_04c4619a
 encounter_handle bundle_2879c98c  # recorded sequences
 
@@ -28,8 +30,11 @@ script main():
     sarcophagus_object.create()
     bundle_04c4619a.arm_chants()
     bundle_04c4619a.begin_funeral()
-    sleep_until(bundle_04c4619a.funeral_cleared() or bundle_04c4619a.at_tomb())
-    sleep(6)  # ours: the essence is taken
+    il_essence.bind_scan("0x6828D1A7", "lens_funeral_phase.crota_ghost_link")
+    il_essence.start_scan()
+    sleep_until(il_essence.is_scanned() or bundle_04c4619a.at_tomb())
+    sleep_until_timeout(il_essence.is_scanned(), 120)  # ours: a party at the tomb is not held for ever
+    il_essence.stop_scan()
     coffin_ghost_link_objective._player_objective.nav_point_clear()  # waypoint: the live capture's
     coffin_ghost_link_objective.finish()
 

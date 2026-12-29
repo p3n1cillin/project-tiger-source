@@ -24,8 +24,10 @@ bool cleanup_done = false
 int scans_done = 0
 strike_pandora_transmat pf_transmat_countdown_left
 interactable_incident_listener il_left
+object scan_left
 strike_pandora_transmat pf_transmat_countdown_right
 interactable_incident_listener il_right
+object scan_right
 squad sq_right_shrieker
 squad sq_left_shrieker
 squad sq_initial_fodder
@@ -738,10 +740,12 @@ def arm_consoles():
 
 script sc_console_left():
     pf_transmat_countdown_left.arm()
+    scan_left.create()  # what the ghost link sits on
     il_left.start_scan()
     sleep_until(il_left.is_scanned())
     pf_transmat_countdown_left.begin()
-    sleep_until(pf_transmat_countdown_left.full())
+    # ours, the 90 s: a full counter does not say which of the two it was, so with both on at once one would wait for ever
+    sleep_until_timeout(pf_transmat_countdown_left.full(), 90)
     d_scan_left.set_device_position(1)
     d_glow_left.set_device_position(1)
     sleep(1)
@@ -751,10 +755,12 @@ script sc_console_left():
 
 script sc_console_right():
     pf_transmat_countdown_right.arm()
+    scan_right.create()  # what the ghost link sits on
     il_right.start_scan()
     sleep_until(il_right.is_scanned())
     pf_transmat_countdown_right.begin()
-    sleep_until(pf_transmat_countdown_right.full())
+    # ours, the 90 s: a full counter does not say which of the two it was, so with both on at once one would wait for ever
+    sleep_until_timeout(pf_transmat_countdown_right.full(), 90)
     d_scan_right.set_device_position(1)
     d_glow_right.set_device_position(1)
     sleep(1)

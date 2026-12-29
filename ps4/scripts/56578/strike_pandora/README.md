@@ -26,7 +26,7 @@ where the capture disagreed, the capture won.
 | `es/strike_pandora/strike_pandora.es` | the root: the phases in order, their slice regions, the lifetime start |
 | `es/strike_pandora/strike_pandora/strike_pandora_missionN.esp` | one file per phase (objectives, triggers, the flow of the phase) |
 | `es/strike_pandora/strike_pandora/enc_*_pandora.es` | one file per encounter bundle (squads, the encounter's flow) |
-| `es/strike_pandora/*.esu` | small classes for rows that come in groups (the phase objective and its variants, the two-part interaction) |
+| `es/strike_pandora/*.esu` | small classes for rows that come in groups (the phase objective and its variants, a console with its counter) |
 
 ## The binder is written from the rows
 
@@ -86,7 +86,7 @@ them the other way round, from row names). A goto objective is active in the sli
 |---|---|---|---|---|
 | 1 | `pandora_block_goto_phase` | `0x7DB16DB9` (152, public) | `enc_block_pandora` | the Hive at the start; a goto bound to the `block` location, done on entering slice 0; it ends on its trigger, not when the squads are down |
 | 2 | `pandora_tower_goto_phase` | `block` (0) | none | a goto bound to the `tower` location |
-| 3 | `pandora_tower_open_cell_phase` | `tower` (136) | `enc_tower_pandora` | the two-part interaction, the door guards, the after-door squads and the sweepers |
+| 3 | `pandora_tower_open_cell_phase` | `tower` (136) | `enc_tower_pandora` | the two consoles, the door guards, the after-door squads and the sweepers |
 | 4 | `pandora_tower_defeat_taken_phase` | `tower` (136) | `enc_tower_pandora` | the tower's fodder, shriekers, balconies, wizards and terrace |
 | 5 | `pandora_cell_goto_phase` | `tower` (136) | none | a goto bound to the `cell` location |
 | 6 | `pandora_cell_intro_phase` | `cell` (24) | `enc_cell_pandora` | the guards in three rounds, the bridge and the blademasters |
@@ -133,13 +133,12 @@ they change at are `capture` (one run); tying a moment inside a phase to our eve
 
 ## Not written (open items)
 
-- The `_taken` variants of the squads, the blight and polyp prefabs, the Taken mines and fx objects, the
-  transmat countdown prefabs, the thrall spawn machines, the ammo crates.
+- The `_taken` variants of the squads, the blight and polyp prefabs, the Taken mines and fx objects,
+  the thrall spawn machines, the ammo crates.
 - The squad groups (`sg_*`: the rows list no children), the firing areas and their sets, the kill volumes.
-- The tower's scanner prefabs, the cutter devices (the capture cycles them on a timer through the tower's
-  fights) and the transmat countdown devices; the cell's right door. The two-part interaction uses
-  the phase bundle's own two objects (`pf_multi_interact_tower._objects`) and leaves its four object filters
-  declared and unused.
+- The tower's cutter devices (the capture cycles them on a timer through the tower's fights); the cell's right
+  door. The two consoles are scanned and their counters filled (`strike_pandora_transmat.esu`);
+  `pf_multi_interact_tower`, two objects on the same spots, is not used.
 - `pandora_tower_open_cell_phase`'s objectives `pf_obj_open_door` and `pf_obj_cleanup` are announced and
   finished around the flows described above; what they ask beyond that is our reading.
 - The cell's `pf_generic_kill_watcher` is read as the boss itself; the Watcher is not identified.

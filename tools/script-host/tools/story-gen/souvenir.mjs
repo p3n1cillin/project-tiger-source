@@ -3,6 +3,7 @@
 import { HDR, comment } from "../strike-gen/lib.mjs";
 import { READY } from "../strike-gen/build.mjs";
 import { buildBatch6, plainObjective } from "./batch6_common.mjs";
+import { SCANNER } from "./common.mjs";
 
 export const W = "mission_souvenir";
 // No name was found for the mission's two encounter bundles nor for the ring controller's bundle: each is a file named for its group id.
@@ -157,17 +158,20 @@ sleep_until(end_trigger.is_triggered())`,
       name: "lens_funeral_phase",
       region: "lens",
       short: "the funeral, the coffin",
-      comment: `the funeral. One objective, coffin_ghost_link_objective (its row carries no phase prefix; placing it here is ours), in the order one run of the live capture shows it. The sarcophagus object is placed as it starts, and so are the four deathsinger chants objects (ours). The funeral's squads (the bundle ${FUNERAL}, served with the sentry group on the entry to slice 32; the wizard, then the catwalk, tower and pit patrols, in the order that run shows them change) are placed as it starts (ours) and the objective is done once they are dead (ours: nothing observed says what counts). The phase's Crota ghost link is not written.`,
+      comment: `the funeral. One objective, coffin_ghost_link_objective (its row carries no phase prefix; placing it here is ours), in the order one run of the live capture shows it. The sarcophagus object is placed as it starts, and so are the four deathsinger chants objects (ours). The funeral's squads (the bundle ${FUNERAL}, served with the sentry group on the entry to slice 32; the wizard, then the catwalk, tower and pit patrols, in the order that run shows them change) are placed as it starts (ours). The objective is done once a Ghost has taken the essence from the coffin (crota_ghost_link; footage: a held prompt, about eight seconds, with none of the funeral killed).`,
       objectives: [],
-      instances: [obj("coffin_ghost_link_objective")],
+      instances: [obj("coffin_ghost_link_objective"), SCANNER("il_essence")],
       decls: [["object", "sarcophagus_object"]],
       encs: [FUNERAL],
       body: `coffin_ghost_link_objective.announce()
 sarcophagus_object.create()
 ${FUNERAL}.arm_chants()
 ${FUNERAL}.begin_funeral()
-sleep_until(${FUNERAL}.funeral_cleared() or ${FUNERAL}.at_tomb())
-sleep(6)  # ours: the essence is taken
+il_essence.bind_scan("0x6828D1A7", "lens_funeral_phase.crota_ghost_link")
+il_essence.start_scan()
+sleep_until(il_essence.is_scanned() or ${FUNERAL}.at_tomb())
+sleep_until_timeout(il_essence.is_scanned(), 120)  # ours: a party at the tomb is not held for ever
+il_essence.stop_scan()
 coffin_ghost_link_objective.finish()`,
     },
     {
@@ -257,7 +261,7 @@ def place_sentries():
         `${W}_taken_fx taken_fx_controller_lens`,
       ],
       body(e) {
-        e.bools.push("funeral_done = false", "bomb_done = false");
+        e.bools.push("bomb_done = false");
         e.obj("deathsinger_chants_a", "deathsinger_chants_b", "deathsinger_chants_c", "deathsinger_chants_d");
         e.decl("hop_on", "tomb_activated_hop_on");
         e.decl("trigger_volume", "tomb_activated_volume");
@@ -273,8 +277,7 @@ def begin_funeral():
     sc_funeral.wake()
     tomb_activated_hop_on.set_volume(tomb_activated_volume)
 
-# Somebody stands at the tomb: the client reports the effect of the tomb's volume. The party is cloaked and is meant to walk past the
-# funeral, not to kill it. Ours: that being there is enough (the original has the crystal used there, a ghost link no script type reads).
+# Somebody stands at the tomb: the client reports the effect of the tomb's volume.
 def at_tomb():
     return tomb_activated_hop_on.is_active()
 
@@ -287,11 +290,6 @@ def end_funeral():
 # The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
 script sc_funeral():
     ${e.P(...FUNERAL_SQUADS)}
-    sleep_until(${e.D(...FUNERAL_SQUADS)})
-    funeral_done = true
-
-def funeral_cleared():
-    return funeral_done
 
 def arm_bomb():
     taken_fx_controller_lens.arm()
