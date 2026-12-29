@@ -302,9 +302,33 @@ fn write_values(s: &mut Snapshot) {
     }
 }
 
-/// The first step of `line` at or after `step` that is not [`PASSED`].
-fn not_passed(line: u32, step: u32) -> u32 {
-    (step..).find(|n| !PASSED.contains(&(line, *n))).unwrap_or(step)
+/// The one line that asks for strikes again, so having done them before does not count.
+const AGAIN: u32 = 0xf8c7_d88d; // Variations on a Theme
+
+/// `line`'s `step` asks for a mission the character has finished. In the original the quest is what opens the mission; here the
+/// Director shows them all, so it may well be done before the quest is taken.
+fn mission_done(s: &Snapshot, line: u32, step: u32) -> bool {
+    line != AGAIN && quests().missions.get(&(line, step)).is_some_and(|m| m.iter().any(|a| s.completions.contains(a)))
+}
+
+/// The first step of `line` at or after `step` that is still to do: not [`PASSED`], its mission not finished.
+pub(super) fn next_open(s: &Snapshot, line: u32, step: u32) -> u32 {
+    (step..).find(|n| !PASSED.contains(&(line, *n)) && !mission_done(s, line, *n)).unwrap_or(step)
+}
+
+/// The held steps whose mission was finished before the quest was taken end. As many as there are new items for; the rest with
+/// the next [`settle`].
+fn end_done_missions(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
+    let steps = &crate::rewards::tables::tables().quests;
+    let done: Vec<(u32, u64, u32)> = quest_slots(s)
+        .filter_map(|(content, instance)| {
+            let def = steps.get(&crate::content::item_hash(content)?)?;
+            Some((def.questline, instance, u32::try_from(def.position).ok()?))
+        })
+        .filter(|(line, _, step)| mission_done(s, *line, *step))
+        .take(s.minted.len())
+        .collect();
+    done.into_iter().map(|(line, instance, step)| swap(s, line, instance, step, template).unwrap_or_else(|e| e)).collect()
 }
 
 /// The story lines that start by themselves and are due ([`STARTS`]), each once: at the step after the
@@ -328,7 +352,7 @@ fn start_lines(s: &mut Snapshot, template: &[u8]) -> Vec<String> {
             continue;
         }
         let last = quests().missions.iter().filter(|(k, m)| k.0 == line && m.iter().any(|a| s.completions.contains(a))).map(|(k, _)| k.1).max();
-        let step = not_passed(line, last.map_or(0, |n| n + 1));
+        let step = next_open(s, line, last.map_or(0, |n| n + 1));
         let given = line_step(line, step).and_then(|c| new_step(s, c, template));
         notes.push(match given {
             Ok(soid) => format!("quest {line:#010x} starts at step {step} as {soid:#x}"),
@@ -360,6 +384,7 @@ fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
     notes.extend(start_lines(s, template));
     notes.extend(end_level_steps(s, template));
     notes.extend(pay_passed(s, template));
+    notes.extend(end_done_missions(s, template));
     write_values(s);
     super::bounties::live_order(&mut s.log);
 }
@@ -607,7 +632,7 @@ pub fn turn_in(s: &mut Snapshot, vendor: u8, a: i16, gifts: &[(u16, u32)], templ
 /// The held step is deleted and the next one given; after the line's last step there is none and the
 /// line is recorded as finished.
 fn swap(s: &mut Snapshot, line: u32, instance: u64, step: u32, template: &[u8]) -> Result<String, String> {
-    let step_after = if values_enabled() { not_passed(line, step + 1) } else { step + 1 };
+    let step_after = if values_enabled() { next_open(s, line, step + 1) } else { step + 1 };
     let next = has_next(line, step_after - 1).then(|| line_step(line, step_after)).transpose()
         .map_err(|e| format!("quest {line:#010x}: step {step} is held, step {step_after} is unresolved ({e}); not advanced"))?;
     s.remove_instance(instance)?;
@@ -1300,6 +1325,25 @@ mod tests {
     /// The Sunbreakers' Challenge: two missions, then Zavala.
     const SUNBREAKER: u32 = 4_234_197_745;
 
+    /// Shield Brothers, then a visit; and the line whose strikes are to be done again.
+    #[test]
+    fn a_mission_finished_before_the_quest_was_taken_counts() {
+        const BEACHHEAD: u32 = 0xcbe6_5078;
+        with_knobs(|| {
+            let mut s = as_class(1);
+            s.minted = (0x9000..0x9010).collect();
+            crate::investment::snapshot::tests::with_instance(&mut s, line_step(BEACHHEAD, 0).unwrap(), 0x77D, vec![0; el::BYTES]);
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, BEACHHEAD).unwrap().1, 0, "the strike is not done");
+            s.completions.insert(294);
+            assert_eq!((next_open(&s, BEACHHEAD, 0), next_open(&s, AGAIN, 0)), (1, 0));
+            settle(&mut s, &T, &mut Vec::new());
+            assert_eq!(held_line(&s, BEACHHEAD).unwrap().1, 1);
+            s.completions.insert(quests().missions[&(AGAIN, 0)][0]);
+            assert_eq!(next_open(&s, AGAIN, 0), 0);
+        });
+    }
+
     #[test]
     fn a_step_ends_when_the_mission_its_text_names_is_finished() {
         let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
@@ -1504,7 +1548,7 @@ mod tests {
     fn every_line_that_starts_by_itself_can_be_finished() {
         with_knobs(|| for (line, _) in &STARTS {
             let mut s = as_class(1);
-            let first = not_passed(*line, 0);
+            let first = next_open(&s, *line, 0);
             crate::investment::snapshot::tests::with_instance(&mut s, line_step(*line, first).unwrap(), 0x77F, vec![0; el::BYTES]);
             for _ in 0..line_steps(*line).len() {
                 let Some((_, step)) = held_line(&s, *line) else { break };
