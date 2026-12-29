@@ -374,6 +374,46 @@ script carry_clock():
                 cw_38.give_up("sq_adds4", sq_adds4, false)
                 cw_39.give_up("sq_adds5", sq_adds5, false)
                 cw_40.give_up("sq_adds6", sq_adds6, false)
+            elif (cw_0.met(sq_fodder_left1) or cw_1.met(sq_fodder_left2) or cw_2.met(sq_fodder_left3) or cw_3.met(sq_fodder_right1) or cw_4.met(sq_fodder_right2) or cw_5.met(sq_fodder_right3) or cw_6.met(sq_enforcers) or cw_7.met(sq_shrieker_always1) or cw_8.met(sq_shrieker_always2) or cw_9.met(sq_shrieker_always3) or cw_10.met(sq_anchor_left) or cw_11.met(sq_anchor_right) or cw_12.met(sq_goalie_left) or cw_13.met(sq_goalie_right) or cw_14.met(sq_turret_left) or cw_15.met(sq_turret_right) or cw_16.met(sq_shrieker_left1) or cw_17.met(sq_shrieker_left2) or cw_18.met(sq_shrieker_left3) or cw_19.met(sq_shrieker_left4) or cw_20.met(sq_shrieker_right1) or cw_21.met(sq_shrieker_right2) or cw_22.met(sq_shrieker_right3) or cw_23.met(sq_shrieker_right4) or cw_24.met(sq_named_knight) or cw_25.met(sq_named_wizard) or cw_26.met(sq_bridge01) or cw_27.met(sq_bridge03) or cw_28.met(sq_bridge02) or cw_29.met(sq_bridge04) or cw_30.met(sq_blademaster0) or cw_31.met(sq_blademaster1) or cw_32.met(sq_blademaster2) or cw_33.met(sq_adds1) or cw_35.met(sq_adds2) or cw_37.met(sq_adds3) or cw_38.met(sq_adds4) or cw_39.met(sq_adds5) or cw_40.met(sq_adds6)) and fight_quiet([sq_fodder_left1, sq_fodder_left2, sq_fodder_left3, sq_fodder_right1, sq_fodder_right2, sq_fodder_right3, sq_enforcers, sq_shrieker_always1, sq_shrieker_always2, sq_shrieker_always3, sq_anchor_left, sq_anchor_right, sq_goalie_left, sq_goalie_right, sq_turret_left, sq_turret_right, sq_shrieker_left1, sq_shrieker_left2, sq_shrieker_left3, sq_shrieker_left4, sq_shrieker_right1, sq_shrieker_right2, sq_shrieker_right3, sq_shrieker_right4, sq_named_knight, sq_named_wizard, sq_bridge01, sq_bridge03, sq_bridge02, sq_bridge04, sq_blademaster0, sq_blademaster1, sq_blademaster2, sq_adds1, sq_inconcievable, sq_adds2, sq_boss, sq_adds3, sq_adds4, sq_adds5, sq_adds6]):
+                cw_0.leave_out("sq_fodder_left1", sq_fodder_left1)
+                cw_1.leave_out("sq_fodder_left2", sq_fodder_left2)
+                cw_2.leave_out("sq_fodder_left3", sq_fodder_left3)
+                cw_3.leave_out("sq_fodder_right1", sq_fodder_right1)
+                cw_4.leave_out("sq_fodder_right2", sq_fodder_right2)
+                cw_5.leave_out("sq_fodder_right3", sq_fodder_right3)
+                cw_6.leave_out("sq_enforcers", sq_enforcers)
+                cw_7.leave_out("sq_shrieker_always1", sq_shrieker_always1)
+                cw_8.leave_out("sq_shrieker_always2", sq_shrieker_always2)
+                cw_9.leave_out("sq_shrieker_always3", sq_shrieker_always3)
+                cw_10.leave_out("sq_anchor_left", sq_anchor_left)
+                cw_11.leave_out("sq_anchor_right", sq_anchor_right)
+                cw_12.leave_out("sq_goalie_left", sq_goalie_left)
+                cw_13.leave_out("sq_goalie_right", sq_goalie_right)
+                cw_14.leave_out("sq_turret_left", sq_turret_left)
+                cw_15.leave_out("sq_turret_right", sq_turret_right)
+                cw_16.leave_out("sq_shrieker_left1", sq_shrieker_left1)
+                cw_17.leave_out("sq_shrieker_left2", sq_shrieker_left2)
+                cw_18.leave_out("sq_shrieker_left3", sq_shrieker_left3)
+                cw_19.leave_out("sq_shrieker_left4", sq_shrieker_left4)
+                cw_20.leave_out("sq_shrieker_right1", sq_shrieker_right1)
+                cw_21.leave_out("sq_shrieker_right2", sq_shrieker_right2)
+                cw_22.leave_out("sq_shrieker_right3", sq_shrieker_right3)
+                cw_23.leave_out("sq_shrieker_right4", sq_shrieker_right4)
+                cw_24.leave_out("sq_named_knight", sq_named_knight)
+                cw_25.leave_out("sq_named_wizard", sq_named_wizard)
+                cw_26.leave_out("sq_bridge01", sq_bridge01)
+                cw_27.leave_out("sq_bridge03", sq_bridge03)
+                cw_28.leave_out("sq_bridge02", sq_bridge02)
+                cw_29.leave_out("sq_bridge04", sq_bridge04)
+                cw_30.leave_out("sq_blademaster0", sq_blademaster0)
+                cw_31.leave_out("sq_blademaster1", sq_blademaster1)
+                cw_32.leave_out("sq_blademaster2", sq_blademaster2)
+                cw_33.leave_out("sq_adds1", sq_adds1)
+                cw_35.leave_out("sq_adds2", sq_adds2)
+                cw_37.leave_out("sq_adds3", sq_adds3)
+                cw_38.leave_out("sq_adds4", sq_adds4)
+                cw_39.leave_out("sq_adds5", sq_adds5)
+                cw_40.leave_out("sq_adds6", sq_adds6)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -562,6 +602,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

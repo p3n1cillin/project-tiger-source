@@ -207,6 +207,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -250,6 +258,22 @@ script carry_clock():
                 cw_12.give_up("sq_cave_exit_support2", sq_cave_exit_support2, true)
                 cw_13.give_up("sq_cave_exit_back_anchor", sq_cave_exit_back_anchor, true)
                 cw_14.give_up("sq_cave_exit_back_support1", sq_cave_exit_back_support1, false)
+            elif (cw_0.met(sq_cave_entry_left_anchor) or cw_1.met(sq_cave_entry_left_support1) or cw_2.met(sq_cave_entry_center_anchor) or cw_3.met(sq_cave_entry_center_support1) or cw_4.met(sq_cave_entry_center_support2) or cw_5.met(sq_cave_platform_center_anchor) or cw_6.met(sq_cave_platform_center_support1) or cw_7.met(sq_cave_platform_center_support2) or cw_8.met(sq_cave_platform_left_anchor) or cw_9.met(sq_cave_platform_left_support1) or cw_10.met(sq_cave_exit_center_anchor) or cw_11.met(sq_cave_exit_support1) or cw_12.met(sq_cave_exit_support2) or cw_13.met(sq_cave_exit_back_anchor) or cw_14.met(sq_cave_exit_back_support1)) and fight_quiet([sq_cave_entry_left_anchor, sq_cave_entry_left_support1, sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2, sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2, sq_cave_platform_left_anchor, sq_cave_platform_left_support1, sq_cave_exit_center_anchor, sq_cave_exit_support1, sq_cave_exit_support2, sq_cave_exit_back_anchor, sq_cave_exit_back_support1]):
+                cw_0.leave_out("sq_cave_entry_left_anchor", sq_cave_entry_left_anchor)
+                cw_1.leave_out("sq_cave_entry_left_support1", sq_cave_entry_left_support1)
+                cw_2.leave_out("sq_cave_entry_center_anchor", sq_cave_entry_center_anchor)
+                cw_3.leave_out("sq_cave_entry_center_support1", sq_cave_entry_center_support1)
+                cw_4.leave_out("sq_cave_entry_center_support2", sq_cave_entry_center_support2)
+                cw_5.leave_out("sq_cave_platform_center_anchor", sq_cave_platform_center_anchor)
+                cw_6.leave_out("sq_cave_platform_center_support1", sq_cave_platform_center_support1)
+                cw_7.leave_out("sq_cave_platform_center_support2", sq_cave_platform_center_support2)
+                cw_8.leave_out("sq_cave_platform_left_anchor", sq_cave_platform_left_anchor)
+                cw_9.leave_out("sq_cave_platform_left_support1", sq_cave_platform_left_support1)
+                cw_10.leave_out("sq_cave_exit_center_anchor", sq_cave_exit_center_anchor)
+                cw_11.leave_out("sq_cave_exit_support1", sq_cave_exit_support1)
+                cw_12.leave_out("sq_cave_exit_support2", sq_cave_exit_support2)
+                cw_13.leave_out("sq_cave_exit_back_anchor", sq_cave_exit_back_anchor)
+                cw_14.leave_out("sq_cave_exit_back_support1", sq_cave_exit_back_support1)
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):

@@ -152,6 +152,20 @@ script carry_clock():
                 cw_10.give_up("stage4_minion1_node5_squad", stage4_minion1_node5_squad, true)
                 cw_11.give_up("stage4_minion1_node3_squad", stage4_minion1_node3_squad, true)
                 cw_12.give_up("stage4_minion1_node2_squad", stage4_minion1_node2_squad, true)
+            elif (cw_0.met(stage1_minion1_squad) or cw_1.met(stage1_minion2_squad) or cw_2.met(stage1_minion1_turret_squad) or cw_3.met(stage1_minion2_turret_squad) or cw_4.met(stage1_anchor1_squad) or cw_5.met(stage2_minion1_squad) or cw_6.met(stage2_anchor1_squad) or cw_7.met(stage3_minion1_squad) or cw_8.met(stage3_minion2_squad) or cw_9.met(stage3_anchor1_squad) or cw_10.met(stage4_minion1_node5_squad) or cw_11.met(stage4_minion1_node3_squad) or cw_12.met(stage4_minion1_node2_squad)) and fight_quiet([stage1_minion1_squad, stage1_minion2_squad, stage1_minion1_turret_squad, stage1_minion2_turret_squad, stage1_anchor1_squad, stage2_minion1_squad, stage2_anchor1_squad, stage3_minion1_squad, stage3_minion2_squad, stage3_anchor1_squad, stage4_minion1_node5_squad, stage4_minion1_node3_squad, stage4_minion1_node2_squad, deadking_squad]):
+                cw_0.leave_out("stage1_minion1_squad", stage1_minion1_squad)
+                cw_1.leave_out("stage1_minion2_squad", stage1_minion2_squad)
+                cw_2.leave_out("stage1_minion1_turret_squad", stage1_minion1_turret_squad)
+                cw_3.leave_out("stage1_minion2_turret_squad", stage1_minion2_turret_squad)
+                cw_4.leave_out("stage1_anchor1_squad", stage1_anchor1_squad)
+                cw_5.leave_out("stage2_minion1_squad", stage2_minion1_squad)
+                cw_6.leave_out("stage2_anchor1_squad", stage2_anchor1_squad)
+                cw_7.leave_out("stage3_minion1_squad", stage3_minion1_squad)
+                cw_8.leave_out("stage3_minion2_squad", stage3_minion2_squad)
+                cw_9.leave_out("stage3_anchor1_squad", stage3_anchor1_squad)
+                cw_10.leave_out("stage4_minion1_node5_squad", stage4_minion1_node5_squad)
+                cw_11.leave_out("stage4_minion1_node3_squad", stage4_minion1_node3_squad)
+                cw_12.leave_out("stage4_minion1_node2_squad", stage4_minion1_node2_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -254,6 +268,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

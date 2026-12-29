@@ -207,6 +207,26 @@ script carry_clock():
                 cw_16.give_up("sq_captain_shanks01", sq_captain_shanks01, true)
                 cw_17.give_up("sq_captain_shanks02", sq_captain_shanks02, true)
                 cw_18.give_up("sq_captain_vandals", sq_captain_vandals, true)
+            elif (cw_0.met(sq_equipment01) or cw_1.met(sq_equipment02) or cw_2.met(sq_equipment03) or cw_3.met(sq_hall_dregs) or cw_4.met(sq_hall_vandals) or cw_5.met(sq_control_anchor) or cw_6.met(sq_control01) or cw_7.met(sq_control02) or cw_8.met(sq_control03) or cw_9.met(sq_control_servitor) or cw_10.met(sq_control_right_mc) or cw_11.met(sq_control_left_mc) or cw_12.met(sq_throne_front) or cw_13.met(sq_throne_back) or cw_14.met(sq_captain_dreg01) or cw_15.met(sq_captain_dreg02) or cw_16.met(sq_captain_shanks01) or cw_17.met(sq_captain_shanks02) or cw_18.met(sq_captain_vandals)) and fight_quiet([sq_equipment01, sq_equipment02, sq_equipment03, sq_hall_dregs, sq_hall_vandals, sq_control_anchor, sq_control01, sq_control02, sq_control03, sq_control_servitor, sq_control_right_mc, sq_control_left_mc, sq_throne_front, sq_throne_back, sq_captain_dreg01, sq_captain_dreg02, sq_captain_shanks01, sq_captain_shanks02, sq_captain_vandals]):
+                cw_0.leave_out("sq_equipment01", sq_equipment01)
+                cw_1.leave_out("sq_equipment02", sq_equipment02)
+                cw_2.leave_out("sq_equipment03", sq_equipment03)
+                cw_3.leave_out("sq_hall_dregs", sq_hall_dregs)
+                cw_4.leave_out("sq_hall_vandals", sq_hall_vandals)
+                cw_5.leave_out("sq_control_anchor", sq_control_anchor)
+                cw_6.leave_out("sq_control01", sq_control01)
+                cw_7.leave_out("sq_control02", sq_control02)
+                cw_8.leave_out("sq_control03", sq_control03)
+                cw_9.leave_out("sq_control_servitor", sq_control_servitor)
+                cw_10.leave_out("sq_control_right_mc", sq_control_right_mc)
+                cw_11.leave_out("sq_control_left_mc", sq_control_left_mc)
+                cw_12.leave_out("sq_throne_front", sq_throne_front)
+                cw_13.leave_out("sq_throne_back", sq_throne_back)
+                cw_14.leave_out("sq_captain_dreg01", sq_captain_dreg01)
+                cw_15.leave_out("sq_captain_dreg02", sq_captain_dreg02)
+                cw_16.leave_out("sq_captain_shanks01", sq_captain_shanks01)
+                cw_17.leave_out("sq_captain_shanks02", sq_captain_shanks02)
+                cw_18.leave_out("sq_captain_vandals", sq_captain_vandals)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -321,6 +341,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

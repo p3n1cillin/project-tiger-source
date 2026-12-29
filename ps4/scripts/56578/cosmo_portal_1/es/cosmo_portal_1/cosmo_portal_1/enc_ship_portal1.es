@@ -117,6 +117,11 @@ script carry_clock():
                 cw_6.give_up("sq_bossbattle_shanks01", sq_bossbattle_shanks01, true)
                 cw_7.give_up("sq_bossbattle_reinf02", sq_bossbattle_reinf02, false)
                 cw_8.give_up("sq_bossbattle_shanks02", sq_bossbattle_shanks02, true)
+            elif (cw_5.met(sq_bossbattle_reinf01) or cw_6.met(sq_bossbattle_shanks01) or cw_7.met(sq_bossbattle_reinf02) or cw_8.met(sq_bossbattle_shanks02)) and fight_quiet([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04, sq_bossbattle_boss01, sq_bossbattle_reinf01, sq_bossbattle_shanks01, sq_bossbattle_reinf02, sq_bossbattle_shanks02]):
+                cw_5.leave_out("sq_bossbattle_reinf01", sq_bossbattle_reinf01)
+                cw_6.leave_out("sq_bossbattle_shanks01", sq_bossbattle_shanks01)
+                cw_7.leave_out("sq_bossbattle_reinf02", sq_bossbattle_reinf02)
+                cw_8.leave_out("sq_bossbattle_shanks02", sq_bossbattle_shanks02)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -187,6 +192,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

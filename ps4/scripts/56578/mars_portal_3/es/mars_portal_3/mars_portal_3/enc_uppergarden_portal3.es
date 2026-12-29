@@ -295,6 +295,36 @@ script carry_clock():
                 cw_26.give_up("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0], true)
                 cw_27.give_up("vexcloud_upper_f3._squad[0]", vexcloud_upper_f3._squad[0], false)
                 cw_28.give_up("sq_turret_minions", sq_turret_minions, true)
+            elif (cw_0.met(sq_hypo) or cw_1.met(sq_ledge) or cw_2.met(sq_pit) or cw_3.met(sq_annex) or cw_4.met(sq_stair_a) or cw_5.met(sq_stair_b) or cw_6.met(sq_stair_c) or cw_7.met(sq_stair_d) or cw_8.met(sq_bottom) or cw_9.met(sq_bottom_1) or cw_10.met(sq_harpy1) or cw_11.met(sq_stair_upper) or cw_12.met(vexcloud_upper_a1._squad[0]) or cw_13.met(vexcloud_upper_a2._squad[0]) or cw_14.met(vexcloud_upper_a3._squad[0]) or cw_15.met(vexcloud_upper_b1._squad[0]) or cw_16.met(vexcloud_upper_b2._squad[0]) or cw_17.met(vexcloud_upper_b3._squad[0]) or cw_18.met(vexcloud_upper_c1._squad[0]) or cw_19.met(vexcloud_upper_c2._squad[0]) or cw_20.met(vexcloud_upper_d1._squad[0]) or cw_21.met(vexcloud_upper_d2._squad[0]) or cw_22.met(vexcloud_upper_e1._squad[0]) or cw_23.met(vexcloud_upper_e2._squad[0]) or cw_24.met(vexcloud_upper_e3._squad[0]) or cw_25.met(vexcloud_upper_f1._squad[0]) or cw_26.met(vexcloud_upper_f2._squad[0]) or cw_27.met(vexcloud_upper_f3._squad[0]) or cw_28.met(sq_turret_minions)) and fight_quiet([sq_hypo, sq_ledge, sq_pit, sq_annex, sq_stair_a, sq_stair_b, sq_stair_c, sq_stair_d, sq_bottom, sq_bottom_1, sq_harpy1, sq_stair_upper, vexcloud_upper_a1._squad[0], vexcloud_upper_a2._squad[0], vexcloud_upper_a3._squad[0], vexcloud_upper_b1._squad[0], vexcloud_upper_b2._squad[0], vexcloud_upper_b3._squad[0], vexcloud_upper_c1._squad[0], vexcloud_upper_c2._squad[0], vexcloud_upper_d1._squad[0], vexcloud_upper_d2._squad[0], vexcloud_upper_e1._squad[0], vexcloud_upper_e2._squad[0], vexcloud_upper_e3._squad[0], vexcloud_upper_f1._squad[0], vexcloud_upper_f2._squad[0], vexcloud_upper_f3._squad[0], sq_turret_minions]):
+                cw_0.leave_out("sq_hypo", sq_hypo)
+                cw_1.leave_out("sq_ledge", sq_ledge)
+                cw_2.leave_out("sq_pit", sq_pit)
+                cw_3.leave_out("sq_annex", sq_annex)
+                cw_4.leave_out("sq_stair_a", sq_stair_a)
+                cw_5.leave_out("sq_stair_b", sq_stair_b)
+                cw_6.leave_out("sq_stair_c", sq_stair_c)
+                cw_7.leave_out("sq_stair_d", sq_stair_d)
+                cw_8.leave_out("sq_bottom", sq_bottom)
+                cw_9.leave_out("sq_bottom_1", sq_bottom_1)
+                cw_10.leave_out("sq_harpy1", sq_harpy1)
+                cw_11.leave_out("sq_stair_upper", sq_stair_upper)
+                cw_12.leave_out("vexcloud_upper_a1._squad[0]", vexcloud_upper_a1._squad[0])
+                cw_13.leave_out("vexcloud_upper_a2._squad[0]", vexcloud_upper_a2._squad[0])
+                cw_14.leave_out("vexcloud_upper_a3._squad[0]", vexcloud_upper_a3._squad[0])
+                cw_15.leave_out("vexcloud_upper_b1._squad[0]", vexcloud_upper_b1._squad[0])
+                cw_16.leave_out("vexcloud_upper_b2._squad[0]", vexcloud_upper_b2._squad[0])
+                cw_17.leave_out("vexcloud_upper_b3._squad[0]", vexcloud_upper_b3._squad[0])
+                cw_18.leave_out("vexcloud_upper_c1._squad[0]", vexcloud_upper_c1._squad[0])
+                cw_19.leave_out("vexcloud_upper_c2._squad[0]", vexcloud_upper_c2._squad[0])
+                cw_20.leave_out("vexcloud_upper_d1._squad[0]", vexcloud_upper_d1._squad[0])
+                cw_21.leave_out("vexcloud_upper_d2._squad[0]", vexcloud_upper_d2._squad[0])
+                cw_22.leave_out("vexcloud_upper_e1._squad[0]", vexcloud_upper_e1._squad[0])
+                cw_23.leave_out("vexcloud_upper_e2._squad[0]", vexcloud_upper_e2._squad[0])
+                cw_24.leave_out("vexcloud_upper_e3._squad[0]", vexcloud_upper_e3._squad[0])
+                cw_25.leave_out("vexcloud_upper_f1._squad[0]", vexcloud_upper_f1._squad[0])
+                cw_26.leave_out("vexcloud_upper_f2._squad[0]", vexcloud_upper_f2._squad[0])
+                cw_27.leave_out("vexcloud_upper_f3._squad[0]", vexcloud_upper_f3._squad[0])
+                cw_28.leave_out("sq_turret_minions", sq_turret_minions)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -435,6 +465,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

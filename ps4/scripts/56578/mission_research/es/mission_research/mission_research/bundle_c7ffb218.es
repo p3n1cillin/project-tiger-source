@@ -373,6 +373,40 @@ script carry_clock():
                 cw_38.give_up("sq_right_back_rooftop_1", sq_right_back_rooftop_1, false)
                 cw_39.give_up("sq_right_back_rooftop_2", sq_right_back_rooftop_2, false)
                 cw_40.give_up("sq_right_back_hallway", sq_right_back_hallway, false)
+            elif (cw_1.met(sq_wave1_frontleft) or cw_2.met(sq_wave1_frontright) or cw_3.met(sq_wave1_back) or cw_5.met(sq_wave2_back) or cw_6.met(sq_wave2_frontright) or cw_7.met(sq_wave2_frontleft) or cw_10.met(sq_wave3_frontright) or cw_11.met(sq_wave3_frontleft) or cw_12.met(sq_wave3_back) or cw_15.met(sq_left_arch) or cw_16.met(sq_left_ledge) or cw_17.met(sq_left_courtyard) or cw_18.met(sq_left_catwalk) or cw_19.met(sq_left_hallway) or cw_20.met(sq_left_fodder) or cw_21.met(sq_left_bomb_guards) or cw_22.met(sq_left_upper) or cw_23.met(sq_left_rooftop) or cw_24.met(sq_left_back_rooftop_1) or cw_25.met(sq_left_back_rooftop_2) or cw_26.met(sq_left_back_hallway) or cw_29.met(sq_right_arch) or cw_30.met(sq_right_ledge) or cw_31.met(sq_right_courtyard) or cw_32.met(sq_right_catwalk) or cw_33.met(sq_right_hallway) or cw_34.met(sq_right_fodder) or cw_35.met(sq_right_bomb_guards) or cw_36.met(sq_right_upper) or cw_37.met(sq_right_rooftop) or cw_38.met(sq_right_back_rooftop_1) or cw_39.met(sq_right_back_rooftop_2) or cw_40.met(sq_right_back_hallway)) and fight_quiet([sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back, sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder, sq_left_bomb_guards, sq_left_upper, sq_left_rooftop, sq_left_back_rooftop_1, sq_left_back_rooftop_2, sq_left_back_hallway, sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder, sq_right_bomb_guards, sq_right_upper, sq_right_rooftop, sq_right_back_rooftop_1, sq_right_back_rooftop_2, sq_right_back_hallway, sq_boss]):
+                cw_1.leave_out("sq_wave1_frontleft", sq_wave1_frontleft)
+                cw_2.leave_out("sq_wave1_frontright", sq_wave1_frontright)
+                cw_3.leave_out("sq_wave1_back", sq_wave1_back)
+                cw_5.leave_out("sq_wave2_back", sq_wave2_back)
+                cw_6.leave_out("sq_wave2_frontright", sq_wave2_frontright)
+                cw_7.leave_out("sq_wave2_frontleft", sq_wave2_frontleft)
+                cw_10.leave_out("sq_wave3_frontright", sq_wave3_frontright)
+                cw_11.leave_out("sq_wave3_frontleft", sq_wave3_frontleft)
+                cw_12.leave_out("sq_wave3_back", sq_wave3_back)
+                cw_15.leave_out("sq_left_arch", sq_left_arch)
+                cw_16.leave_out("sq_left_ledge", sq_left_ledge)
+                cw_17.leave_out("sq_left_courtyard", sq_left_courtyard)
+                cw_18.leave_out("sq_left_catwalk", sq_left_catwalk)
+                cw_19.leave_out("sq_left_hallway", sq_left_hallway)
+                cw_20.leave_out("sq_left_fodder", sq_left_fodder)
+                cw_21.leave_out("sq_left_bomb_guards", sq_left_bomb_guards)
+                cw_22.leave_out("sq_left_upper", sq_left_upper)
+                cw_23.leave_out("sq_left_rooftop", sq_left_rooftop)
+                cw_24.leave_out("sq_left_back_rooftop_1", sq_left_back_rooftop_1)
+                cw_25.leave_out("sq_left_back_rooftop_2", sq_left_back_rooftop_2)
+                cw_26.leave_out("sq_left_back_hallway", sq_left_back_hallway)
+                cw_29.leave_out("sq_right_arch", sq_right_arch)
+                cw_30.leave_out("sq_right_ledge", sq_right_ledge)
+                cw_31.leave_out("sq_right_courtyard", sq_right_courtyard)
+                cw_32.leave_out("sq_right_catwalk", sq_right_catwalk)
+                cw_33.leave_out("sq_right_hallway", sq_right_hallway)
+                cw_34.leave_out("sq_right_fodder", sq_right_fodder)
+                cw_35.leave_out("sq_right_bomb_guards", sq_right_bomb_guards)
+                cw_36.leave_out("sq_right_upper", sq_right_upper)
+                cw_37.leave_out("sq_right_rooftop", sq_right_rooftop)
+                cw_38.leave_out("sq_right_back_rooftop_1", sq_right_back_rooftop_1)
+                cw_39.leave_out("sq_right_back_rooftop_2", sq_right_back_rooftop_2)
+                cw_40.leave_out("sq_right_back_hallway", sq_right_back_hallway)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -525,6 +559,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -350,6 +350,40 @@ script carry_clock():
                 cw_32.give_up("sq_third_stage_adds[2]", sq_third_stage_adds[2], false)
                 cw_33.give_up("sq_third_stage_adds[3]", sq_third_stage_adds[3], false)
                 cw_34.give_up("sq_third_stage_adds[4]", sq_third_stage_adds[4], true)
+            elif (cw_0.met(sq_initial_pickup_adds) or cw_1.met(sq_sniper0) or cw_4.met(sq_initial_harpies[0]) or cw_5.met(sq_initial_harpies[1]) or cw_6.met(sq_pickup_adds[0]) or cw_7.met(sq_pickup_adds[1]) or cw_8.met(sq_pickup_adds[2]) or cw_9.met(sq_pickup_adds[3]) or cw_10.met(sq_pickup_adds[4]) or cw_11.met(sq_pickup_adds[5]) or cw_12.met(sq_pickup_adds[6]) or cw_13.met(sq_pickup_adds[7]) or cw_14.met(sq_pickup_adds[8]) or cw_15.met(sq_pickup_adds[9]) or cw_16.met(sq_pickup_adds[10]) or cw_17.met(sq_pickup_adds[11]) or cw_18.met(sq_deliver_adds[0]) or cw_19.met(sq_deliver_adds[1]) or cw_20.met(sq_deliver_adds[2]) or cw_21.met(sq_deliver_adds[3]) or cw_22.met(sq_deliver_adds[4]) or cw_23.met(sq_deliver_adds[5]) or cw_24.met(sq_deliver_adds[6]) or cw_25.met(sq_deliver_adds[7]) or cw_26.met(sq_deliver_adds[8]) or cw_27.met(sq_deliver_adds[9]) or cw_28.met(sq_deliver_adds[10]) or cw_29.met(sq_deliver_adds[11]) or cw_30.met(sq_third_stage_adds[0]) or cw_31.met(sq_third_stage_adds[1]) or cw_32.met(sq_third_stage_adds[2]) or cw_33.met(sq_third_stage_adds[3]) or cw_34.met(sq_third_stage_adds[4])) and fight_quiet([sq_initial_pickup_adds, sq_sniper0, sq_initial_harpies[0], sq_initial_harpies[1], sq_pickup_adds[0], sq_pickup_adds[1], sq_pickup_adds[2], sq_pickup_adds[3], sq_pickup_adds[4], sq_pickup_adds[5], sq_pickup_adds[6], sq_pickup_adds[7], sq_pickup_adds[8], sq_pickup_adds[9], sq_pickup_adds[10], sq_pickup_adds[11], sq_deliver_adds[0], sq_deliver_adds[1], sq_deliver_adds[2], sq_deliver_adds[3], sq_deliver_adds[4], sq_deliver_adds[5], sq_deliver_adds[6], sq_deliver_adds[7], sq_deliver_adds[8], sq_deliver_adds[9], sq_deliver_adds[10], sq_deliver_adds[11], sq_third_stage_adds[0], sq_third_stage_adds[1], sq_third_stage_adds[2], sq_third_stage_adds[3], sq_third_stage_adds[4]]):
+                cw_0.leave_out("sq_initial_pickup_adds", sq_initial_pickup_adds)
+                cw_1.leave_out("sq_sniper0", sq_sniper0)
+                cw_4.leave_out("sq_initial_harpies[0]", sq_initial_harpies[0])
+                cw_5.leave_out("sq_initial_harpies[1]", sq_initial_harpies[1])
+                cw_6.leave_out("sq_pickup_adds[0]", sq_pickup_adds[0])
+                cw_7.leave_out("sq_pickup_adds[1]", sq_pickup_adds[1])
+                cw_8.leave_out("sq_pickup_adds[2]", sq_pickup_adds[2])
+                cw_9.leave_out("sq_pickup_adds[3]", sq_pickup_adds[3])
+                cw_10.leave_out("sq_pickup_adds[4]", sq_pickup_adds[4])
+                cw_11.leave_out("sq_pickup_adds[5]", sq_pickup_adds[5])
+                cw_12.leave_out("sq_pickup_adds[6]", sq_pickup_adds[6])
+                cw_13.leave_out("sq_pickup_adds[7]", sq_pickup_adds[7])
+                cw_14.leave_out("sq_pickup_adds[8]", sq_pickup_adds[8])
+                cw_15.leave_out("sq_pickup_adds[9]", sq_pickup_adds[9])
+                cw_16.leave_out("sq_pickup_adds[10]", sq_pickup_adds[10])
+                cw_17.leave_out("sq_pickup_adds[11]", sq_pickup_adds[11])
+                cw_18.leave_out("sq_deliver_adds[0]", sq_deliver_adds[0])
+                cw_19.leave_out("sq_deliver_adds[1]", sq_deliver_adds[1])
+                cw_20.leave_out("sq_deliver_adds[2]", sq_deliver_adds[2])
+                cw_21.leave_out("sq_deliver_adds[3]", sq_deliver_adds[3])
+                cw_22.leave_out("sq_deliver_adds[4]", sq_deliver_adds[4])
+                cw_23.leave_out("sq_deliver_adds[5]", sq_deliver_adds[5])
+                cw_24.leave_out("sq_deliver_adds[6]", sq_deliver_adds[6])
+                cw_25.leave_out("sq_deliver_adds[7]", sq_deliver_adds[7])
+                cw_26.leave_out("sq_deliver_adds[8]", sq_deliver_adds[8])
+                cw_27.leave_out("sq_deliver_adds[9]", sq_deliver_adds[9])
+                cw_28.leave_out("sq_deliver_adds[10]", sq_deliver_adds[10])
+                cw_29.leave_out("sq_deliver_adds[11]", sq_deliver_adds[11])
+                cw_30.leave_out("sq_third_stage_adds[0]", sq_third_stage_adds[0])
+                cw_31.leave_out("sq_third_stage_adds[1]", sq_third_stage_adds[1])
+                cw_32.leave_out("sq_third_stage_adds[2]", sq_third_stage_adds[2])
+                cw_33.leave_out("sq_third_stage_adds[3]", sq_third_stage_adds[3])
+                cw_34.leave_out("sq_third_stage_adds[4]", sq_third_stage_adds[4])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -498,6 +532,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

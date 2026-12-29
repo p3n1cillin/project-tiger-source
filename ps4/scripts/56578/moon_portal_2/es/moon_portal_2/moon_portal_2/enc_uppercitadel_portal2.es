@@ -170,6 +170,21 @@ script carry_clock():
                 cw_11.give_up("sq_wave_rear02", sq_wave_rear02, false)
                 cw_12.give_up("sq_wave_rear03", sq_wave_rear03, false)
                 cw_13.give_up("sq_wave_rear04", sq_wave_rear04, false)
+            elif (cw_0.met(sq_wave_left01) or cw_1.met(sq_wave_left02) or cw_2.met(sq_wave_left03) or cw_3.met(sq_wave_left_sustain01) or cw_4.met(sq_wave_left_sustain02) or cw_5.met(sq_wave_right01) or cw_6.met(sq_wave_right02) or cw_7.met(sq_wave_right03) or cw_8.met(sq_wave_right_sustain01) or cw_9.met(sq_wave_right_sustain02) or cw_10.met(sq_wave_rear01) or cw_11.met(sq_wave_rear02) or cw_12.met(sq_wave_rear03) or cw_13.met(sq_wave_rear04)) and fight_quiet([sq_wave_left01, sq_wave_left02, sq_wave_left03, sq_wave_left_sustain01, sq_wave_left_sustain02, sq_wave_right01, sq_wave_right02, sq_wave_right03, sq_wave_right_sustain01, sq_wave_right_sustain02, sq_wave_rear01, sq_wave_rear02, sq_wave_rear03, sq_wave_rear04, sq_wave_boss]):
+                cw_0.leave_out("sq_wave_left01", sq_wave_left01)
+                cw_1.leave_out("sq_wave_left02", sq_wave_left02)
+                cw_2.leave_out("sq_wave_left03", sq_wave_left03)
+                cw_3.leave_out("sq_wave_left_sustain01", sq_wave_left_sustain01)
+                cw_4.leave_out("sq_wave_left_sustain02", sq_wave_left_sustain02)
+                cw_5.leave_out("sq_wave_right01", sq_wave_right01)
+                cw_6.leave_out("sq_wave_right02", sq_wave_right02)
+                cw_7.leave_out("sq_wave_right03", sq_wave_right03)
+                cw_8.leave_out("sq_wave_right_sustain01", sq_wave_right_sustain01)
+                cw_9.leave_out("sq_wave_right_sustain02", sq_wave_right_sustain02)
+                cw_10.leave_out("sq_wave_rear01", sq_wave_rear01)
+                cw_11.leave_out("sq_wave_rear02", sq_wave_rear02)
+                cw_12.leave_out("sq_wave_rear03", sq_wave_rear03)
+                cw_13.leave_out("sq_wave_rear04", sq_wave_rear04)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -250,6 +265,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

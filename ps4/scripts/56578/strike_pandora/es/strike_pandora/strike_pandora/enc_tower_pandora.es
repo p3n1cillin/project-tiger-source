@@ -399,6 +399,47 @@ script carry_clock():
                 cw_42.give_up("sq_after_door_anchor", sq_after_door_anchor, true)
                 cw_43.give_up("sq_after_door_turret", sq_after_door_turret, true)
                 cw_44.give_up("sq_sweeper1", sq_sweeper1, true)
+            elif (cw_0.met(sq_right_shrieker) or cw_1.met(sq_left_shrieker) or cw_2.met(sq_initial_fodder) or cw_3.met(sq_sentinel1) or cw_4.met(sq_sentinel2) or cw_5.met(sq_balcony1) or cw_6.met(sq_balcony2) or cw_7.met(sq_thrall1) or cw_13.met(sq_left) or cw_14.met(sq_right) or cw_15.met(sq_left_wizard) or cw_16.met(sq_right_wizard) or cw_17.met(sq_left_surge_wizard01) or cw_18.met(sq_left_surge_wizard02) or cw_19.met(sq_right_surge_wizard01) or cw_20.met(sq_right_surge_wizard02) or cw_21.met(sq_blight_left) or cw_22.met(sq_blight_right) or cw_23.met(sq_blight_left2) or cw_24.met(sq_blight_right2) or cw_25.met(sq_terrace_left) or cw_26.met(sq_terrace_right) or cw_27.met(sq_terrace_anchor) or cw_28.met(sq_lurkturret_left) or cw_29.met(sq_suppressturret_left) or cw_30.met(sq_lurkturret_right) or cw_31.met(sq_surpressturret_right) or cw_32.met(sq_suppress_left) or cw_33.met(sq_suppress_right) or cw_34.met(sq_door_guardian) or cw_35.met(sq_door_enforcer) or cw_36.met(sq_door_bouncer) or cw_37.met(sq_door_shadow) or cw_38.met(sq_stormers_weak) or cw_39.met(sq_stormers_strong) or cw_40.met(sq_after_door_fodder) or cw_41.met(sq_after_door_enforcer) or cw_42.met(sq_after_door_anchor) or cw_43.met(sq_after_door_turret) or cw_44.met(sq_sweeper1)) and fight_quiet([sq_right_shrieker, sq_left_shrieker, sq_initial_fodder, sq_sentinel1, sq_sentinel2, sq_balcony1, sq_balcony2, sq_thrall1, sq_left, sq_right, sq_left_wizard, sq_right_wizard, sq_left_surge_wizard01, sq_left_surge_wizard02, sq_right_surge_wizard01, sq_right_surge_wizard02, sq_blight_left, sq_blight_right, sq_blight_left2, sq_blight_right2, sq_terrace_left, sq_terrace_right, sq_terrace_anchor, sq_lurkturret_left, sq_suppressturret_left, sq_lurkturret_right, sq_surpressturret_right, sq_suppress_left, sq_suppress_right, sq_door_guardian, sq_door_enforcer, sq_door_bouncer, sq_door_shadow, sq_stormers_weak, sq_stormers_strong, sq_after_door_fodder, sq_after_door_enforcer, sq_after_door_anchor, sq_after_door_turret, sq_sweeper1]):
+                cw_0.leave_out("sq_right_shrieker", sq_right_shrieker)
+                cw_1.leave_out("sq_left_shrieker", sq_left_shrieker)
+                cw_2.leave_out("sq_initial_fodder", sq_initial_fodder)
+                cw_3.leave_out("sq_sentinel1", sq_sentinel1)
+                cw_4.leave_out("sq_sentinel2", sq_sentinel2)
+                cw_5.leave_out("sq_balcony1", sq_balcony1)
+                cw_6.leave_out("sq_balcony2", sq_balcony2)
+                cw_7.leave_out("sq_thrall1", sq_thrall1)
+                cw_13.leave_out("sq_left", sq_left)
+                cw_14.leave_out("sq_right", sq_right)
+                cw_15.leave_out("sq_left_wizard", sq_left_wizard)
+                cw_16.leave_out("sq_right_wizard", sq_right_wizard)
+                cw_17.leave_out("sq_left_surge_wizard01", sq_left_surge_wizard01)
+                cw_18.leave_out("sq_left_surge_wizard02", sq_left_surge_wizard02)
+                cw_19.leave_out("sq_right_surge_wizard01", sq_right_surge_wizard01)
+                cw_20.leave_out("sq_right_surge_wizard02", sq_right_surge_wizard02)
+                cw_21.leave_out("sq_blight_left", sq_blight_left)
+                cw_22.leave_out("sq_blight_right", sq_blight_right)
+                cw_23.leave_out("sq_blight_left2", sq_blight_left2)
+                cw_24.leave_out("sq_blight_right2", sq_blight_right2)
+                cw_25.leave_out("sq_terrace_left", sq_terrace_left)
+                cw_26.leave_out("sq_terrace_right", sq_terrace_right)
+                cw_27.leave_out("sq_terrace_anchor", sq_terrace_anchor)
+                cw_28.leave_out("sq_lurkturret_left", sq_lurkturret_left)
+                cw_29.leave_out("sq_suppressturret_left", sq_suppressturret_left)
+                cw_30.leave_out("sq_lurkturret_right", sq_lurkturret_right)
+                cw_31.leave_out("sq_surpressturret_right", sq_surpressturret_right)
+                cw_32.leave_out("sq_suppress_left", sq_suppress_left)
+                cw_33.leave_out("sq_suppress_right", sq_suppress_right)
+                cw_34.leave_out("sq_door_guardian", sq_door_guardian)
+                cw_35.leave_out("sq_door_enforcer", sq_door_enforcer)
+                cw_36.leave_out("sq_door_bouncer", sq_door_bouncer)
+                cw_37.leave_out("sq_door_shadow", sq_door_shadow)
+                cw_38.leave_out("sq_stormers_weak", sq_stormers_weak)
+                cw_39.leave_out("sq_stormers_strong", sq_stormers_strong)
+                cw_40.leave_out("sq_after_door_fodder", sq_after_door_fodder)
+                cw_41.leave_out("sq_after_door_enforcer", sq_after_door_enforcer)
+                cw_42.leave_out("sq_after_door_anchor", sq_after_door_anchor)
+                cw_43.leave_out("sq_after_door_turret", sq_after_door_turret)
+                cw_44.leave_out("sq_sweeper1", sq_sweeper1)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -589,6 +630,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -274,6 +274,34 @@ script carry_clock():
                 cw_26.give_up("sq_bossbattle_shanks04", sq_bossbattle_shanks04, true)
                 cw_27.give_up("sq_bossbattle_reinf01", sq_bossbattle_reinf01, false)
                 cw_28.give_up("sq_bossbattle_reinf02", sq_bossbattle_reinf02, false)
+            elif (cw_0.met(sq_bossbattle_fallen01) or cw_1.met(sq_bossbattle_fallen02) or cw_2.met(sq_bossbattle_fallen03) or cw_3.met(sq_bossbattle_fallen04) or cw_4.met(sq_bossbattle_sweeper01) or cw_5.met(sq_bossbattle_anticheese01) or cw_6.met(sq_bossbattle_anticheese02) or cw_8.met(sq_bossbattle_dropsquad01) or cw_9.met(sq_bossbattle_dropsquad02) or cw_10.met(sq_arc_cannon) or cw_11.met(sq_solar_cannon) or cw_12.met(sq_void_cannon) or cw_13.met(sq_arc_cannon_1) or cw_14.met(sq_solar_cannon_1) or cw_15.met(sq_void_cannon_1) or cw_16.met(sq_bossbattle_cannon_support_a1) or cw_17.met(sq_bossbattle_cannon_support_a2) or cw_18.met(sq_bossbattle_cannon_support_s1) or cw_19.met(sq_bossbattle_cannon_support_s2) or cw_20.met(sq_bossbattle_cannon_support_v1) or cw_21.met(sq_bossbattle_cannon_support_v2) or cw_23.met(sq_bossbattle_shanks01) or cw_24.met(sq_bossbattle_shanks02) or cw_25.met(sq_bossbattle_shanks03) or cw_26.met(sq_bossbattle_shanks04) or cw_27.met(sq_bossbattle_reinf01) or cw_28.met(sq_bossbattle_reinf02)) and fight_quiet([sq_bossbattle_fallen01, sq_bossbattle_fallen02, sq_bossbattle_fallen03, sq_bossbattle_fallen04, sq_bossbattle_sweeper01, sq_bossbattle_anticheese01, sq_bossbattle_anticheese02, sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02, sq_arc_cannon, sq_solar_cannon, sq_void_cannon, sq_arc_cannon_1, sq_solar_cannon_1, sq_void_cannon_1, sq_bossbattle_cannon_support_a1, sq_bossbattle_cannon_support_a2, sq_bossbattle_cannon_support_s1, sq_bossbattle_cannon_support_s2, sq_bossbattle_cannon_support_v1, sq_bossbattle_cannon_support_v2, sq_bossbattle_boss01, sq_bossbattle_shanks01, sq_bossbattle_shanks02, sq_bossbattle_shanks03, sq_bossbattle_shanks04, sq_bossbattle_reinf01, sq_bossbattle_reinf02]):
+                cw_0.leave_out("sq_bossbattle_fallen01", sq_bossbattle_fallen01)
+                cw_1.leave_out("sq_bossbattle_fallen02", sq_bossbattle_fallen02)
+                cw_2.leave_out("sq_bossbattle_fallen03", sq_bossbattle_fallen03)
+                cw_3.leave_out("sq_bossbattle_fallen04", sq_bossbattle_fallen04)
+                cw_4.leave_out("sq_bossbattle_sweeper01", sq_bossbattle_sweeper01)
+                cw_5.leave_out("sq_bossbattle_anticheese01", sq_bossbattle_anticheese01)
+                cw_6.leave_out("sq_bossbattle_anticheese02", sq_bossbattle_anticheese02)
+                cw_8.leave_out("sq_bossbattle_dropsquad01", sq_bossbattle_dropsquad01)
+                cw_9.leave_out("sq_bossbattle_dropsquad02", sq_bossbattle_dropsquad02)
+                cw_10.leave_out("sq_arc_cannon", sq_arc_cannon)
+                cw_11.leave_out("sq_solar_cannon", sq_solar_cannon)
+                cw_12.leave_out("sq_void_cannon", sq_void_cannon)
+                cw_13.leave_out("sq_arc_cannon_1", sq_arc_cannon_1)
+                cw_14.leave_out("sq_solar_cannon_1", sq_solar_cannon_1)
+                cw_15.leave_out("sq_void_cannon_1", sq_void_cannon_1)
+                cw_16.leave_out("sq_bossbattle_cannon_support_a1", sq_bossbattle_cannon_support_a1)
+                cw_17.leave_out("sq_bossbattle_cannon_support_a2", sq_bossbattle_cannon_support_a2)
+                cw_18.leave_out("sq_bossbattle_cannon_support_s1", sq_bossbattle_cannon_support_s1)
+                cw_19.leave_out("sq_bossbattle_cannon_support_s2", sq_bossbattle_cannon_support_s2)
+                cw_20.leave_out("sq_bossbattle_cannon_support_v1", sq_bossbattle_cannon_support_v1)
+                cw_21.leave_out("sq_bossbattle_cannon_support_v2", sq_bossbattle_cannon_support_v2)
+                cw_23.leave_out("sq_bossbattle_shanks01", sq_bossbattle_shanks01)
+                cw_24.leave_out("sq_bossbattle_shanks02", sq_bossbattle_shanks02)
+                cw_25.leave_out("sq_bossbattle_shanks03", sq_bossbattle_shanks03)
+                cw_26.leave_out("sq_bossbattle_shanks04", sq_bossbattle_shanks04)
+                cw_27.leave_out("sq_bossbattle_reinf01", sq_bossbattle_reinf01)
+                cw_28.leave_out("sq_bossbattle_reinf02", sq_bossbattle_reinf02)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -410,6 +438,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

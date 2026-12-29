@@ -152,6 +152,14 @@ script carry_clock():
                 cw_5.give_up("sq_bridge_a_b", sq_bridge_a_b, false)
                 cw_6.give_up("sq_bridge_b_b", sq_bridge_b_b, true)
                 cw_7.give_up("sq_bridge_b_c", sq_bridge_b_c, false)
+            elif (cw_0.met(sq_bridge_a_a) or cw_1.met(sq_bridge_b_a) or cw_2.met(sq_lastline) or cw_4.met(sq_lastline_top_a) or cw_5.met(sq_bridge_a_b) or cw_6.met(sq_bridge_b_b) or cw_7.met(sq_bridge_b_c)) and fight_quiet([sq_bridge_a_a, sq_bridge_b_a, sq_lastline, sq_lastline_top_a, sq_bridge_a_b, sq_bridge_b_b, sq_bridge_b_c, sq_boss]):
+                cw_0.leave_out("sq_bridge_a_a", sq_bridge_a_a)
+                cw_1.leave_out("sq_bridge_b_a", sq_bridge_b_a)
+                cw_2.leave_out("sq_lastline", sq_lastline)
+                cw_4.leave_out("sq_lastline_top_a", sq_lastline_top_a)
+                cw_5.leave_out("sq_bridge_a_b", sq_bridge_a_b)
+                cw_6.leave_out("sq_bridge_b_b", sq_bridge_b_b)
+                cw_7.leave_out("sq_bridge_b_c", sq_bridge_b_c)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -222,6 +230,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

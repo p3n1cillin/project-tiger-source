@@ -38,7 +38,7 @@ export function dropNeverPlaced(file, text) {
       .replace(new RegExp(`^ +if sq == ${name}:\\n +(return )?cw_\\d+\\.(mark|gone|still_for)\\(.*\\n`, "gm"), "")
       .replace(new RegExp(`^ +if sq == ${name}:\\n +return sq\\.was_reported_alive\\(\\).*\\n`, "gm"), "")
       .replace(new RegExp(`^ +held = cw_\\d+\\.observe\\(${name}, .*\\n`, "gm"), "")
-      .replace(new RegExp(`^ +cw_\\d+\\.give_up\\("${name}", .*\\n`, "gm"), "")
+      .replace(new RegExp(`^ +cw_\\d+\\.(?:give_up|leave_out)\\("${name}", .*\\n`, "gm"), "")
       // its placement and orders
       .replace(new RegExp(`^[ \\t]*(carry_mark|arm_squad)\\(${name}\\)[ \\t]*(#.*)?\\n`, "gm"), "")
       .replace(new RegExp(`^[ \\t]*field\\(${name}, .*\\n`, "gm"), "")  // a script's own "order and place"
@@ -49,6 +49,7 @@ export function dropNeverPlaced(file, text) {
         return items.includes(name) ? `[${items.filter((x) => x !== name).join(", ")}]` : all;
       });
     for (const cw of waits) t = t.replace(new RegExp(`${cw}\\.pending\\(\\) or | or ${cw}\\.pending\\(\\)`, "g"), "");
+    for (const cw of waits) t = t.replace(new RegExp(`${cw}\\.met\\(${name}\\) or | or ${cw}\\.met\\(${name}\\)`, "g"), "");
     for (const cw of waits) t = t.replace(new RegExp(`^\\w+_squadwait ${cw}\\n`, "m"), "");
   }
   // a call that had nothing else

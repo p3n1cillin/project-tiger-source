@@ -129,6 +129,19 @@ script carry_clock():
                 cw_9.give_up("chase_e_psion_squads[1]", chase_e_psion_squads[1], false)
                 cw_10.give_up("chase_e_knight_squads[0]", chase_e_knight_squads[0], true)
                 cw_11.give_up("chase_e_knight_squads[1]", chase_e_knight_squads[1], true)
+            elif (cw_0.met(chase_a_squad) or cw_1.met(chase_b_squad) or cw_2.met(chase_c_phalanx_squad) or cw_3.met(chase_c_sniper_squad) or cw_4.met(chase_c_minotaur_squads[0]) or cw_5.met(chase_c_minotaur_squads[1]) or cw_6.met(chase_d_wizard_squad) or cw_7.met(chase_d_shadow_squad) or cw_8.met(chase_e_psion_squads[0]) or cw_9.met(chase_e_psion_squads[1]) or cw_10.met(chase_e_knight_squads[0]) or cw_11.met(chase_e_knight_squads[1])) and fight_quiet([chase_a_squad, chase_b_squad, chase_c_phalanx_squad, chase_c_sniper_squad, chase_c_minotaur_squads[0], chase_c_minotaur_squads[1], chase_d_wizard_squad, chase_d_shadow_squad, chase_e_psion_squads[0], chase_e_psion_squads[1], chase_e_knight_squads[0], chase_e_knight_squads[1]]):
+                cw_0.leave_out("chase_a_squad", chase_a_squad)
+                cw_1.leave_out("chase_b_squad", chase_b_squad)
+                cw_2.leave_out("chase_c_phalanx_squad", chase_c_phalanx_squad)
+                cw_3.leave_out("chase_c_sniper_squad", chase_c_sniper_squad)
+                cw_4.leave_out("chase_c_minotaur_squads[0]", chase_c_minotaur_squads[0])
+                cw_5.leave_out("chase_c_minotaur_squads[1]", chase_c_minotaur_squads[1])
+                cw_6.leave_out("chase_d_wizard_squad", chase_d_wizard_squad)
+                cw_7.leave_out("chase_d_shadow_squad", chase_d_shadow_squad)
+                cw_8.leave_out("chase_e_psion_squads[0]", chase_e_psion_squads[0])
+                cw_9.leave_out("chase_e_psion_squads[1]", chase_e_psion_squads[1])
+                cw_10.leave_out("chase_e_knight_squads[0]", chase_e_knight_squads[0])
+                cw_11.leave_out("chase_e_knight_squads[1]", chase_e_knight_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -211,6 +224,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

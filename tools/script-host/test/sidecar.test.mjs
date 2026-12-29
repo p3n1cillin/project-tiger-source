@@ -168,4 +168,11 @@ describe("sidecar process", { skip }, () => {
     assert.equal(out[0].drives_lifetime, false, "a start-only stub leaves the lifetime to the host");
     assert.equal(await sidecar.line(JSON.stringify({ type: "end" })), false);
   });
+
+  it("passes on what a script prints and keeps the other script notes back", () => {
+    const out = [];
+    const sidecar = new Sidecar({ logLua: false, write: (m) => out.push(m.text) });
+    for (const text of ["lua print w: waiting for sq_a", "lua thread main start"]) sidecar.send({ text, type: "log" });
+    assert.deepEqual(out, ["lua print w: waiting for sq_a"]);
+  });
 });

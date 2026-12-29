@@ -485,6 +485,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -583,6 +591,47 @@ script carry_clock():
                 cw_47.give_up("sq_atrium_miniboss_support_taken[0]", sq_atrium_miniboss_support_taken[0], true)
                 cw_48.give_up("sq_atrium_miniboss_support_taken[1]", sq_atrium_miniboss_support_taken[1], true)
                 cw_49.give_up("sq_atrium_turret_vex", sq_atrium_turret_vex, true)
+            elif (cw_0.met(sq_office_intro_faction_fight_taken) or cw_1.met(sq_office_intro_faction_fight_cabal) or cw_2.met(sq_office_intro_named_major) or cw_3.met(sq_office_cabal01) or cw_4.met(sq_office_cabal02) or cw_5.met(sq_office_cabal03) or cw_6.met(sq_office_cabal04) or cw_8.met(sq_gate01_cabal01b) or cw_9.met(sq_gate01_cabal02) or cw_10.met(sq_gate01_cabal03a) or cw_13.met(sq_gate01_miniboss_helper01) or cw_14.met(sq_gate01_miniboss_helper02) or cw_15.met(sq_office_post_faction_fight_taken) or cw_16.met(sq_office_gate_rusher_taken_1) or cw_17.met(sq_office_gate_rusher_taken_2) or cw_19.met(sq_atriumlower_cabal01a) or cw_20.met(sq_atriumlower_cabal01b) or cw_21.met(sq_atrium_intro_cabal) or cw_22.met(sq_atrium_snipers_taken) or cw_23.met(sq_atrium_door_blocker_taken) or cw_24.met(sq_atrium_downstairs_snipers_taken) or cw_25.met(sq_atrium_downstairs_rusher_taken_1) or cw_26.met(sq_atrium_downstairs_rusher_taken_2) or cw_27.met(sq_atriumlower_cabal02a) or cw_28.met(sq_atriumlower_cabal02b) or cw_29.met(sq_atriumupper_cabal01) or cw_30.met(sq_atriumupper_cabal02) or cw_31.met(sq_atrium_upstairs_guards_taken_1) or cw_32.met(sq_atrium_upstairs_guards_taken_2) or cw_33.met(sq_atrium_upstairs_fodder_taken) or cw_34.met(sq_atrium_upstairs_rusher_taken_1) or cw_35.met(sq_atrium_upstairs_rusher_taken_2) or cw_36.met(sq_atrium_upstairs_snipers_taken) or cw_37.met(sq_gate02_cabal01) or cw_38.met(sq_gate02_cabal02a) or cw_40.met(sq_gate02_cabal03) or cw_43.met(sq_gate02_miniboss_helper01) or cw_47.met(sq_atrium_miniboss_support_taken[0]) or cw_48.met(sq_atrium_miniboss_support_taken[1]) or cw_49.met(sq_atrium_turret_vex)) and fight_quiet([sq_office_intro_faction_fight_taken, sq_office_intro_faction_fight_cabal, sq_office_intro_named_major, sq_office_cabal01, sq_office_cabal02, sq_office_cabal03, sq_office_cabal04, sq_gate01_cabal01b, sq_gate01_cabal02, sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02, sq_office_post_faction_fight_taken, sq_office_gate_rusher_taken_1, sq_office_gate_rusher_taken_2, sq_office_gate_mini_boss_taken, sq_atriumlower_cabal01a, sq_atriumlower_cabal01b, sq_atrium_intro_cabal, sq_atrium_snipers_taken, sq_atrium_door_blocker_taken, sq_atrium_downstairs_snipers_taken, sq_atrium_downstairs_rusher_taken_1, sq_atrium_downstairs_rusher_taken_2, sq_atriumlower_cabal02a, sq_atriumlower_cabal02b, sq_atriumupper_cabal01, sq_atriumupper_cabal02, sq_atrium_upstairs_guards_taken_1, sq_atrium_upstairs_guards_taken_2, sq_atrium_upstairs_fodder_taken, sq_atrium_upstairs_rusher_taken_1, sq_atrium_upstairs_rusher_taken_2, sq_atrium_upstairs_snipers_taken, sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal03, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_atrium_named_major, sq_atrium_miniboss_taken, sq_atrium_miniboss_support_taken[0], sq_atrium_miniboss_support_taken[1], sq_atrium_turret_vex]):
+                cw_0.leave_out("sq_office_intro_faction_fight_taken", sq_office_intro_faction_fight_taken)
+                cw_1.leave_out("sq_office_intro_faction_fight_cabal", sq_office_intro_faction_fight_cabal)
+                cw_2.leave_out("sq_office_intro_named_major", sq_office_intro_named_major)
+                cw_3.leave_out("sq_office_cabal01", sq_office_cabal01)
+                cw_4.leave_out("sq_office_cabal02", sq_office_cabal02)
+                cw_5.leave_out("sq_office_cabal03", sq_office_cabal03)
+                cw_6.leave_out("sq_office_cabal04", sq_office_cabal04)
+                cw_8.leave_out("sq_gate01_cabal01b", sq_gate01_cabal01b)
+                cw_9.leave_out("sq_gate01_cabal02", sq_gate01_cabal02)
+                cw_10.leave_out("sq_gate01_cabal03a", sq_gate01_cabal03a)
+                cw_13.leave_out("sq_gate01_miniboss_helper01", sq_gate01_miniboss_helper01)
+                cw_14.leave_out("sq_gate01_miniboss_helper02", sq_gate01_miniboss_helper02)
+                cw_15.leave_out("sq_office_post_faction_fight_taken", sq_office_post_faction_fight_taken)
+                cw_16.leave_out("sq_office_gate_rusher_taken_1", sq_office_gate_rusher_taken_1)
+                cw_17.leave_out("sq_office_gate_rusher_taken_2", sq_office_gate_rusher_taken_2)
+                cw_19.leave_out("sq_atriumlower_cabal01a", sq_atriumlower_cabal01a)
+                cw_20.leave_out("sq_atriumlower_cabal01b", sq_atriumlower_cabal01b)
+                cw_21.leave_out("sq_atrium_intro_cabal", sq_atrium_intro_cabal)
+                cw_22.leave_out("sq_atrium_snipers_taken", sq_atrium_snipers_taken)
+                cw_23.leave_out("sq_atrium_door_blocker_taken", sq_atrium_door_blocker_taken)
+                cw_24.leave_out("sq_atrium_downstairs_snipers_taken", sq_atrium_downstairs_snipers_taken)
+                cw_25.leave_out("sq_atrium_downstairs_rusher_taken_1", sq_atrium_downstairs_rusher_taken_1)
+                cw_26.leave_out("sq_atrium_downstairs_rusher_taken_2", sq_atrium_downstairs_rusher_taken_2)
+                cw_27.leave_out("sq_atriumlower_cabal02a", sq_atriumlower_cabal02a)
+                cw_28.leave_out("sq_atriumlower_cabal02b", sq_atriumlower_cabal02b)
+                cw_29.leave_out("sq_atriumupper_cabal01", sq_atriumupper_cabal01)
+                cw_30.leave_out("sq_atriumupper_cabal02", sq_atriumupper_cabal02)
+                cw_31.leave_out("sq_atrium_upstairs_guards_taken_1", sq_atrium_upstairs_guards_taken_1)
+                cw_32.leave_out("sq_atrium_upstairs_guards_taken_2", sq_atrium_upstairs_guards_taken_2)
+                cw_33.leave_out("sq_atrium_upstairs_fodder_taken", sq_atrium_upstairs_fodder_taken)
+                cw_34.leave_out("sq_atrium_upstairs_rusher_taken_1", sq_atrium_upstairs_rusher_taken_1)
+                cw_35.leave_out("sq_atrium_upstairs_rusher_taken_2", sq_atrium_upstairs_rusher_taken_2)
+                cw_36.leave_out("sq_atrium_upstairs_snipers_taken", sq_atrium_upstairs_snipers_taken)
+                cw_37.leave_out("sq_gate02_cabal01", sq_gate02_cabal01)
+                cw_38.leave_out("sq_gate02_cabal02a", sq_gate02_cabal02a)
+                cw_40.leave_out("sq_gate02_cabal03", sq_gate02_cabal03)
+                cw_43.leave_out("sq_gate02_miniboss_helper01", sq_gate02_miniboss_helper01)
+                cw_47.leave_out("sq_atrium_miniboss_support_taken[0]", sq_atrium_miniboss_support_taken[0])
+                cw_48.leave_out("sq_atrium_miniboss_support_taken[1]", sq_atrium_miniboss_support_taken[1])
+                cw_49.leave_out("sq_atrium_turret_vex", sq_atrium_turret_vex)
 
 def place_group(squads):
     for sq in squads:

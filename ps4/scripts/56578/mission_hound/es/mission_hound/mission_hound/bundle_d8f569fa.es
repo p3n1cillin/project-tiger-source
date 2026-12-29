@@ -70,6 +70,12 @@ script carry_clock():
                 cw_2.give_up("hound_bluff_ext_shank_3_squad", hound_bluff_ext_shank_3_squad, true)
                 cw_3.give_up("hound_bluff_ext_shank_3_squad_2", hound_bluff_ext_shank_3_squad_2, true)
                 cw_4.give_up("hound_bluff_ext_vandal_3_squad", hound_bluff_ext_vandal_3_squad, true)
+            elif (cw_0.met(hound_bluff_ext_vandal_2_squad) or cw_1.met(hound_bluff_ext_shank_1_squad) or cw_2.met(hound_bluff_ext_shank_3_squad) or cw_3.met(hound_bluff_ext_shank_3_squad_2) or cw_4.met(hound_bluff_ext_vandal_3_squad)) and fight_quiet([hound_bluff_ext_vandal_2_squad, hound_bluff_ext_shank_1_squad, hound_bluff_ext_shank_3_squad, hound_bluff_ext_shank_3_squad_2, hound_bluff_ext_vandal_3_squad]):
+                cw_0.leave_out("hound_bluff_ext_vandal_2_squad", hound_bluff_ext_vandal_2_squad)
+                cw_1.leave_out("hound_bluff_ext_shank_1_squad", hound_bluff_ext_shank_1_squad)
+                cw_2.leave_out("hound_bluff_ext_shank_3_squad", hound_bluff_ext_shank_3_squad)
+                cw_3.leave_out("hound_bluff_ext_shank_3_squad_2", hound_bluff_ext_shank_3_squad_2)
+                cw_4.leave_out("hound_bluff_ext_vandal_3_squad", hound_bluff_ext_vandal_3_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -136,6 +142,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

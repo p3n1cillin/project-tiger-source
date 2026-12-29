@@ -152,6 +152,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -182,6 +190,15 @@ script carry_clock():
                 cw_5.give_up("sq_strike03_6", sq_strike03_6, false)
                 cw_6.give_up("sq_strike01_8", sq_strike01_8, false)
                 cw_8.give_up("sq_strike03_8", sq_strike03_8, false)
+            elif (cw_0.met(sq_strike01_4) or cw_1.met(sq_strike02_4) or cw_2.met(sq_strike03_4) or cw_3.met(sq_strike01_6) or cw_4.met(sq_strike02_6) or cw_5.met(sq_strike03_6) or cw_6.met(sq_strike01_8) or cw_8.met(sq_strike03_8)) and fight_quiet([sq_strike01_4, sq_strike02_4, sq_strike03_4, sq_strike01_6, sq_strike02_6, sq_strike03_6, sq_strike01_8, sq_strike03_8, sq_boss]):
+                cw_0.leave_out("sq_strike01_4", sq_strike01_4)
+                cw_1.leave_out("sq_strike02_4", sq_strike02_4)
+                cw_2.leave_out("sq_strike03_4", sq_strike03_4)
+                cw_3.leave_out("sq_strike01_6", sq_strike01_6)
+                cw_4.leave_out("sq_strike02_6", sq_strike02_6)
+                cw_5.leave_out("sq_strike03_6", sq_strike03_6)
+                cw_6.leave_out("sq_strike01_8", sq_strike01_8)
+                cw_8.leave_out("sq_strike03_8", sq_strike03_8)
 
 def place_all(squads):
     for sq in squads:

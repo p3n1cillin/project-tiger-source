@@ -138,6 +138,19 @@ script carry_clock():
                 cw_9.give_up("wave_3_primary_squads[0]", wave_3_primary_squads[0], false)
                 cw_10.give_up("wave_3_sniper_squads[0]", wave_3_sniper_squads[0], false)
                 cw_11.give_up("wave_3_sniper_squads[1]", wave_3_sniper_squads[1], false)
+            elif (cw_0.met(wave_1_primary_squads[0]) or cw_1.met(wave_1_assault_squads[0]) or cw_2.met(wave_2_primary_squads[0]) or cw_3.met(wave_2_primary_squads[1]) or cw_4.met(wave_2_primary_squads[2]) or cw_5.met(wave_2_assault_squads[0]) or cw_6.met(wave_2_assault_squads[1]) or cw_7.met(wave_2_sniper_squads[0]) or cw_8.met(wave_2_sniper_squads[1]) or cw_9.met(wave_3_primary_squads[0]) or cw_10.met(wave_3_sniper_squads[0]) or cw_11.met(wave_3_sniper_squads[1])) and fight_quiet([wave_1_primary_squads[0], wave_1_assault_squads[0], wave_2_primary_squads[0], wave_2_primary_squads[1], wave_2_primary_squads[2], wave_2_assault_squads[0], wave_2_assault_squads[1], wave_2_sniper_squads[0], wave_2_sniper_squads[1], wave_3_primary_squads[0], wave_3_sniper_squads[0], wave_3_sniper_squads[1], boss_squad]):
+                cw_0.leave_out("wave_1_primary_squads[0]", wave_1_primary_squads[0])
+                cw_1.leave_out("wave_1_assault_squads[0]", wave_1_assault_squads[0])
+                cw_2.leave_out("wave_2_primary_squads[0]", wave_2_primary_squads[0])
+                cw_3.leave_out("wave_2_primary_squads[1]", wave_2_primary_squads[1])
+                cw_4.leave_out("wave_2_primary_squads[2]", wave_2_primary_squads[2])
+                cw_5.leave_out("wave_2_assault_squads[0]", wave_2_assault_squads[0])
+                cw_6.leave_out("wave_2_assault_squads[1]", wave_2_assault_squads[1])
+                cw_7.leave_out("wave_2_sniper_squads[0]", wave_2_sniper_squads[0])
+                cw_8.leave_out("wave_2_sniper_squads[1]", wave_2_sniper_squads[1])
+                cw_9.leave_out("wave_3_primary_squads[0]", wave_3_primary_squads[0])
+                cw_10.leave_out("wave_3_sniper_squads[0]", wave_3_sniper_squads[0])
+                cw_11.leave_out("wave_3_sniper_squads[1]", wave_3_sniper_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -216,6 +229,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

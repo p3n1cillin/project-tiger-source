@@ -305,6 +305,36 @@ script carry_clock():
                 cw_27.give_up("sq_objective_fallen03c", sq_objective_fallen03c, false)
                 cw_28.give_up("sq_objective_suppressors04", sq_objective_suppressors04, true)
                 cw_29.give_up("sq_objective_suppressors05", sq_objective_suppressors05, true)
+            elif (cw_0.met(sq_trash01_hive01) or cw_1.met(sq_trash01_hive02) or cw_2.met(sq_trash01_hive03) or cw_3.met(sq_trash01_fallen01) or cw_4.met(sq_playfight_fallen01) or cw_5.met(sq_playfight_fallen02) or cw_6.met(sq_playfight_hive01) or cw_7.met(sq_playfight_hive02) or cw_8.met(sq_objective_fallen01a) or cw_9.met(sq_objective_fallen01b) or cw_10.met(sq_objective_fallen01c) or cw_11.met(sq_objective_fallen01d) or cw_12.met(sq_objective_fallen01e) or cw_13.met(sq_objective_suppressors01) or cw_14.met(sq_objective_suppressors02) or cw_15.met(sq_objective_suppressors03) or cw_17.met(sq_objective_fallen02b) or cw_18.met(sq_objective_fallen02c) or cw_19.met(sq_objective_fallen02d) or cw_20.met(sq_objective_fallen02e) or cw_21.met(sq_objective_hive01) or cw_22.met(sq_objective_hive02) or cw_23.met(sq_objective_hive03) or cw_24.met(sq_objective_hive04) or cw_25.met(sq_objective_fallen03a) or cw_26.met(sq_objective_fallen03b) or cw_27.met(sq_objective_fallen03c) or cw_28.met(sq_objective_suppressors04) or cw_29.met(sq_objective_suppressors05)) and fight_quiet([sq_trash01_hive01, sq_trash01_hive02, sq_trash01_hive03, sq_trash01_fallen01, sq_playfight_fallen01, sq_playfight_fallen02, sq_playfight_hive01, sq_playfight_hive02, sq_objective_fallen01a, sq_objective_fallen01b, sq_objective_fallen01c, sq_objective_fallen01d, sq_objective_fallen01e, sq_objective_suppressors01, sq_objective_suppressors02, sq_objective_suppressors03, sq_objective_fallen02b, sq_objective_fallen02c, sq_objective_fallen02d, sq_objective_fallen02e, sq_objective_hive01, sq_objective_hive02, sq_objective_hive03, sq_objective_hive04, sq_objective_fallen03a, sq_objective_fallen03b, sq_objective_fallen03c, sq_objective_suppressors04, sq_objective_suppressors05]):
+                cw_0.leave_out("sq_trash01_hive01", sq_trash01_hive01)
+                cw_1.leave_out("sq_trash01_hive02", sq_trash01_hive02)
+                cw_2.leave_out("sq_trash01_hive03", sq_trash01_hive03)
+                cw_3.leave_out("sq_trash01_fallen01", sq_trash01_fallen01)
+                cw_4.leave_out("sq_playfight_fallen01", sq_playfight_fallen01)
+                cw_5.leave_out("sq_playfight_fallen02", sq_playfight_fallen02)
+                cw_6.leave_out("sq_playfight_hive01", sq_playfight_hive01)
+                cw_7.leave_out("sq_playfight_hive02", sq_playfight_hive02)
+                cw_8.leave_out("sq_objective_fallen01a", sq_objective_fallen01a)
+                cw_9.leave_out("sq_objective_fallen01b", sq_objective_fallen01b)
+                cw_10.leave_out("sq_objective_fallen01c", sq_objective_fallen01c)
+                cw_11.leave_out("sq_objective_fallen01d", sq_objective_fallen01d)
+                cw_12.leave_out("sq_objective_fallen01e", sq_objective_fallen01e)
+                cw_13.leave_out("sq_objective_suppressors01", sq_objective_suppressors01)
+                cw_14.leave_out("sq_objective_suppressors02", sq_objective_suppressors02)
+                cw_15.leave_out("sq_objective_suppressors03", sq_objective_suppressors03)
+                cw_17.leave_out("sq_objective_fallen02b", sq_objective_fallen02b)
+                cw_18.leave_out("sq_objective_fallen02c", sq_objective_fallen02c)
+                cw_19.leave_out("sq_objective_fallen02d", sq_objective_fallen02d)
+                cw_20.leave_out("sq_objective_fallen02e", sq_objective_fallen02e)
+                cw_21.leave_out("sq_objective_hive01", sq_objective_hive01)
+                cw_22.leave_out("sq_objective_hive02", sq_objective_hive02)
+                cw_23.leave_out("sq_objective_hive03", sq_objective_hive03)
+                cw_24.leave_out("sq_objective_hive04", sq_objective_hive04)
+                cw_25.leave_out("sq_objective_fallen03a", sq_objective_fallen03a)
+                cw_26.leave_out("sq_objective_fallen03b", sq_objective_fallen03b)
+                cw_27.leave_out("sq_objective_fallen03c", sq_objective_fallen03c)
+                cw_28.leave_out("sq_objective_suppressors04", sq_objective_suppressors04)
+                cw_29.leave_out("sq_objective_suppressors05", sq_objective_suppressors05)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -429,6 +459,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

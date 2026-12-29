@@ -212,6 +212,27 @@ script carry_clock():
                 cw_17.give_up("sq_final_alcolyte_e", sq_final_alcolyte_e, false)
                 cw_18.give_up("sq_final_knights_e", sq_final_knights_e, false)
                 cw_19.give_up("sq_final_wizards_e", sq_final_wizards_e, true)
+            elif (cw_0.met(sq_final_thrall_a) or cw_1.met(sq_final_alcolyte_a) or cw_2.met(sq_final_knights_a) or cw_3.met(sq_final_wizards_a) or cw_4.met(sq_final_thrall_b) or cw_5.met(sq_final_alcolyte_b) or cw_6.met(sq_final_knights_b) or cw_7.met(sq_final_wizards_b) or cw_8.met(sq_final_thrall_c) or cw_9.met(sq_final_alcolyte_c) or cw_10.met(sq_final_knights_c) or cw_11.met(sq_final_wizards_c) or cw_12.met(sq_final_thrall_d) or cw_13.met(sq_final_alcolyte_d) or cw_14.met(sq_final_knights_d) or cw_15.met(sq_final_wizards_d) or cw_16.met(sq_final_thrall_e) or cw_17.met(sq_final_alcolyte_e) or cw_18.met(sq_final_knights_e) or cw_19.met(sq_final_wizards_e)) and fight_quiet([sq_final_thrall_a, sq_final_alcolyte_a, sq_final_knights_a, sq_final_wizards_a, sq_final_thrall_b, sq_final_alcolyte_b, sq_final_knights_b, sq_final_wizards_b, sq_final_thrall_c, sq_final_alcolyte_c, sq_final_knights_c, sq_final_wizards_c, sq_final_thrall_d, sq_final_alcolyte_d, sq_final_knights_d, sq_final_wizards_d, sq_final_thrall_e, sq_final_alcolyte_e, sq_final_knights_e, sq_final_wizards_e, sq_final_ogre_a, sq_final_ogre_b]):
+                cw_0.leave_out("sq_final_thrall_a", sq_final_thrall_a)
+                cw_1.leave_out("sq_final_alcolyte_a", sq_final_alcolyte_a)
+                cw_2.leave_out("sq_final_knights_a", sq_final_knights_a)
+                cw_3.leave_out("sq_final_wizards_a", sq_final_wizards_a)
+                cw_4.leave_out("sq_final_thrall_b", sq_final_thrall_b)
+                cw_5.leave_out("sq_final_alcolyte_b", sq_final_alcolyte_b)
+                cw_6.leave_out("sq_final_knights_b", sq_final_knights_b)
+                cw_7.leave_out("sq_final_wizards_b", sq_final_wizards_b)
+                cw_8.leave_out("sq_final_thrall_c", sq_final_thrall_c)
+                cw_9.leave_out("sq_final_alcolyte_c", sq_final_alcolyte_c)
+                cw_10.leave_out("sq_final_knights_c", sq_final_knights_c)
+                cw_11.leave_out("sq_final_wizards_c", sq_final_wizards_c)
+                cw_12.leave_out("sq_final_thrall_d", sq_final_thrall_d)
+                cw_13.leave_out("sq_final_alcolyte_d", sq_final_alcolyte_d)
+                cw_14.leave_out("sq_final_knights_d", sq_final_knights_d)
+                cw_15.leave_out("sq_final_wizards_d", sq_final_wizards_d)
+                cw_16.leave_out("sq_final_thrall_e", sq_final_thrall_e)
+                cw_17.leave_out("sq_final_alcolyte_e", sq_final_alcolyte_e)
+                cw_18.leave_out("sq_final_knights_e", sq_final_knights_e)
+                cw_19.leave_out("sq_final_wizards_e", sq_final_wizards_e)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -316,6 +337,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

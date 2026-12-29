@@ -462,5 +462,28 @@ describe("The Will of Crota: Omnigul's first appearance (replay, assist off)", {
       assert.ok(bodies.get(name) > 0, `${name} comes with the second round`);
       assert.equal(orders.get(name), "obj_witch_battle", name);
     }
+    // Rounds two and three, played out; the Acolytes of the third never appear (a tester's run: the room stood empty for 81 s, and the tester left)
+    const dead = new Set([...first.map(([name]) => name), "sq_bossbattle_boss01"]);
+    const play = (boss, missing) => {
+      const wave = [...bodies].filter(([name, n]) => n > 0 && /^sq_(bossbattle_|acolytes)/.test(name) && !dead.has(name));
+      const seen = wave.filter(([name]) => name !== missing);
+      assert.ok(seen.some(([name]) => name === boss) && (!missing || wave.length > seen.length), `${boss} has come`);
+      for (const [name] of seen) tell("squad_alive", name, { count: 1 });
+      tell("actor_alive", `${boss}__doppleganger`, { alive: true });
+      wait(4);
+      tell("actor_alive", `${boss}__doppleganger`, { alive: false });
+      for (const [name, n] of seen) {
+        tell("squad_tally", name, { tally: [n] });
+        tell("squad_alive", name, { count: 0 });
+      }
+      for (const [name] of wave) dead.add(name);
+    };
+    play("sq_bossbattle_boss03");
+    wait(10);
+    play("sq_bossbattle_boss04", "sq_acolytes2");
+    wait(40);
+    assert.ok(!bodies.get("sq_bossbattle_boss05"), "the Acolytes still have time to appear");
+    wait(35);
+    assert.equal(bodies.get("sq_bossbattle_boss05"), 1, "the fourth round comes without them");
   });
 });

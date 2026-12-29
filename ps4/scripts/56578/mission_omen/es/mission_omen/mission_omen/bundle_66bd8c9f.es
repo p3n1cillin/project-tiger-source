@@ -160,6 +160,21 @@ script carry_clock():
                 cw_11.give_up("sq_hive_thrall_right", sq_hive_thrall_right, true)
                 cw_12.give_up("sq_cabal_drop_troops", sq_cabal_drop_troops, true)
                 cw_14.give_up("sq_hive_center_reinforcements", sq_hive_center_reinforcements, false)
+            elif (cw_0.met(sq_cabal_initial_center) or cw_1.met(sq_cabal_initial_center_deep) or cw_2.met(sq_cabal_initial_left) or cw_3.met(sq_cabal_initial_right) or cw_4.met(sq_hive_initial_center_left) or cw_5.met(sq_hive_initial_center_right) or cw_6.met(sq_hive_initial_left) or cw_7.met(sq_hive_initial_right) or cw_8.met(sq_hive_initial_rear_anchor) or cw_9.met(sq_hive_thrall_left) or cw_10.met(sq_hive_thrall_center) or cw_11.met(sq_hive_thrall_right) or cw_12.met(sq_cabal_drop_troops) or cw_14.met(sq_hive_center_reinforcements)) and fight_quiet([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right, sq_hive_initial_center_left, sq_hive_initial_center_right, sq_hive_initial_left, sq_hive_initial_right, sq_hive_initial_rear_anchor, sq_hive_thrall_left, sq_hive_thrall_center, sq_hive_thrall_right, sq_cabal_drop_troops, sq_hive_center_reinforcements]):
+                cw_0.leave_out("sq_cabal_initial_center", sq_cabal_initial_center)
+                cw_1.leave_out("sq_cabal_initial_center_deep", sq_cabal_initial_center_deep)
+                cw_2.leave_out("sq_cabal_initial_left", sq_cabal_initial_left)
+                cw_3.leave_out("sq_cabal_initial_right", sq_cabal_initial_right)
+                cw_4.leave_out("sq_hive_initial_center_left", sq_hive_initial_center_left)
+                cw_5.leave_out("sq_hive_initial_center_right", sq_hive_initial_center_right)
+                cw_6.leave_out("sq_hive_initial_left", sq_hive_initial_left)
+                cw_7.leave_out("sq_hive_initial_right", sq_hive_initial_right)
+                cw_8.leave_out("sq_hive_initial_rear_anchor", sq_hive_initial_rear_anchor)
+                cw_9.leave_out("sq_hive_thrall_left", sq_hive_thrall_left)
+                cw_10.leave_out("sq_hive_thrall_center", sq_hive_thrall_center)
+                cw_11.leave_out("sq_hive_thrall_right", sq_hive_thrall_right)
+                cw_12.leave_out("sq_cabal_drop_troops", sq_cabal_drop_troops)
+                cw_14.leave_out("sq_hive_center_reinforcements", sq_hive_center_reinforcements)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -246,6 +261,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

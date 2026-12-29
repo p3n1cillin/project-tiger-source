@@ -391,6 +391,48 @@ script carry_clock():
                 cw_40.give_up("sq_bossbattle_ground02_1", sq_bossbattle_ground02_1, false)
                 cw_41.give_up("sq_bossbattle_sword_knight", sq_bossbattle_sword_knight, true)
                 cw_42.give_up("sq_bossbattle_sword_knight_1", sq_bossbattle_sword_knight_1, true)
+            elif (cw_0.met(sq_fallen_start) or cw_2.met(sq_fallen_reinf01_d) or cw_3.met(sq_fallen_reinf01_1_d) or cw_4.met(sq_fallen_reinf01_2) or cw_5.met(sq_fallen_reinf01_3) or cw_6.met(sq_fallen_reinf02_d) or cw_7.met(sq_fallen_reinf02_1_d) or cw_8.met(sq_fallen_reinf02_2) or cw_9.met(sq_fallen_reinf02_3) or cw_10.met(sq_bossbattle_shrieker) or cw_11.met(sq_bossbattle_shrieker_1) or cw_12.met(sq_bossbattle_shrieker_2) or cw_13.met(sq_bossbattle_shrieker_3) or cw_14.met(sq_bossbattle_snipers_reinf01) or cw_15.met(sq_bossbattle_snipers_reinf01_1) or cw_16.met(sq_bossbattle_snipers_reinf02) or cw_17.met(sq_bossbattle_snipers_reinf02_1) or cw_18.met(sq_bossbattle_reinf01_3rd) or cw_19.met(sq_bossbattle_reinf01_4th) or cw_20.met(sq_bossbattle_reinf01_2nd) or cw_21.met(sq_bossbattle_reinf02_1st) or cw_22.met(sq_bossbattle_reinf02_3rd) or cw_23.met(sq_bossbattle_reinf02_4th) or cw_24.met(sq_bossbattle_reinf03_bounty) or cw_25.met(sq_bossbattle_reinf03_4th) or cw_26.met(sq_bossbattle_reinf03_1st) or cw_27.met(sq_bossbattle_reinf03_3rd) or cw_29.met(sq_bossbattle_hive01) or cw_30.met(sq_bossbattle_hive02) or cw_31.met(sq_bossbattle_hive03) or cw_32.met(sq_bossbattle_hive04) or cw_33.met(sq_bossbattle_snipers01) or cw_34.met(sq_bossbattle_snipers01_1) or cw_35.met(sq_bossbattle_snipers02) or cw_36.met(sq_bossbattle_snipers03) or cw_37.met(sq_bossbattle_ground01) or cw_38.met(sq_bossbattle_ground01_1) or cw_39.met(sq_bossbattle_ground02) or cw_40.met(sq_bossbattle_ground02_1) or cw_41.met(sq_bossbattle_sword_knight) or cw_42.met(sq_bossbattle_sword_knight_1)) and fight_quiet([sq_fallen_start, sq_fallen_reinf01_d, sq_fallen_reinf01_1_d, sq_fallen_reinf01_2, sq_fallen_reinf01_3, sq_fallen_reinf02_d, sq_fallen_reinf02_1_d, sq_fallen_reinf02_2, sq_fallen_reinf02_3, sq_bossbattle_shrieker, sq_bossbattle_shrieker_1, sq_bossbattle_shrieker_2, sq_bossbattle_shrieker_3, sq_bossbattle_snipers_reinf01, sq_bossbattle_snipers_reinf01_1, sq_bossbattle_snipers_reinf02, sq_bossbattle_snipers_reinf02_1, sq_bossbattle_reinf01_3rd, sq_bossbattle_reinf01_4th, sq_bossbattle_reinf01_2nd, sq_bossbattle_reinf02_1st, sq_bossbattle_reinf02_3rd, sq_bossbattle_reinf02_4th, sq_bossbattle_reinf03_bounty, sq_bossbattle_reinf03_4th, sq_bossbattle_reinf03_1st, sq_bossbattle_reinf03_3rd, sq_bossbattle_boss01, sq_bossbattle_hive01, sq_bossbattle_hive02, sq_bossbattle_hive03, sq_bossbattle_hive04, sq_bossbattle_snipers01, sq_bossbattle_snipers01_1, sq_bossbattle_snipers02, sq_bossbattle_snipers03, sq_bossbattle_ground01, sq_bossbattle_ground01_1, sq_bossbattle_ground02, sq_bossbattle_ground02_1, sq_bossbattle_sword_knight, sq_bossbattle_sword_knight_1]):
+                cw_0.leave_out("sq_fallen_start", sq_fallen_start)
+                cw_2.leave_out("sq_fallen_reinf01_d", sq_fallen_reinf01_d)
+                cw_3.leave_out("sq_fallen_reinf01_1_d", sq_fallen_reinf01_1_d)
+                cw_4.leave_out("sq_fallen_reinf01_2", sq_fallen_reinf01_2)
+                cw_5.leave_out("sq_fallen_reinf01_3", sq_fallen_reinf01_3)
+                cw_6.leave_out("sq_fallen_reinf02_d", sq_fallen_reinf02_d)
+                cw_7.leave_out("sq_fallen_reinf02_1_d", sq_fallen_reinf02_1_d)
+                cw_8.leave_out("sq_fallen_reinf02_2", sq_fallen_reinf02_2)
+                cw_9.leave_out("sq_fallen_reinf02_3", sq_fallen_reinf02_3)
+                cw_10.leave_out("sq_bossbattle_shrieker", sq_bossbattle_shrieker)
+                cw_11.leave_out("sq_bossbattle_shrieker_1", sq_bossbattle_shrieker_1)
+                cw_12.leave_out("sq_bossbattle_shrieker_2", sq_bossbattle_shrieker_2)
+                cw_13.leave_out("sq_bossbattle_shrieker_3", sq_bossbattle_shrieker_3)
+                cw_14.leave_out("sq_bossbattle_snipers_reinf01", sq_bossbattle_snipers_reinf01)
+                cw_15.leave_out("sq_bossbattle_snipers_reinf01_1", sq_bossbattle_snipers_reinf01_1)
+                cw_16.leave_out("sq_bossbattle_snipers_reinf02", sq_bossbattle_snipers_reinf02)
+                cw_17.leave_out("sq_bossbattle_snipers_reinf02_1", sq_bossbattle_snipers_reinf02_1)
+                cw_18.leave_out("sq_bossbattle_reinf01_3rd", sq_bossbattle_reinf01_3rd)
+                cw_19.leave_out("sq_bossbattle_reinf01_4th", sq_bossbattle_reinf01_4th)
+                cw_20.leave_out("sq_bossbattle_reinf01_2nd", sq_bossbattle_reinf01_2nd)
+                cw_21.leave_out("sq_bossbattle_reinf02_1st", sq_bossbattle_reinf02_1st)
+                cw_22.leave_out("sq_bossbattle_reinf02_3rd", sq_bossbattle_reinf02_3rd)
+                cw_23.leave_out("sq_bossbattle_reinf02_4th", sq_bossbattle_reinf02_4th)
+                cw_24.leave_out("sq_bossbattle_reinf03_bounty", sq_bossbattle_reinf03_bounty)
+                cw_25.leave_out("sq_bossbattle_reinf03_4th", sq_bossbattle_reinf03_4th)
+                cw_26.leave_out("sq_bossbattle_reinf03_1st", sq_bossbattle_reinf03_1st)
+                cw_27.leave_out("sq_bossbattle_reinf03_3rd", sq_bossbattle_reinf03_3rd)
+                cw_29.leave_out("sq_bossbattle_hive01", sq_bossbattle_hive01)
+                cw_30.leave_out("sq_bossbattle_hive02", sq_bossbattle_hive02)
+                cw_31.leave_out("sq_bossbattle_hive03", sq_bossbattle_hive03)
+                cw_32.leave_out("sq_bossbattle_hive04", sq_bossbattle_hive04)
+                cw_33.leave_out("sq_bossbattle_snipers01", sq_bossbattle_snipers01)
+                cw_34.leave_out("sq_bossbattle_snipers01_1", sq_bossbattle_snipers01_1)
+                cw_35.leave_out("sq_bossbattle_snipers02", sq_bossbattle_snipers02)
+                cw_36.leave_out("sq_bossbattle_snipers03", sq_bossbattle_snipers03)
+                cw_37.leave_out("sq_bossbattle_ground01", sq_bossbattle_ground01)
+                cw_38.leave_out("sq_bossbattle_ground01_1", sq_bossbattle_ground01_1)
+                cw_39.leave_out("sq_bossbattle_ground02", sq_bossbattle_ground02)
+                cw_40.leave_out("sq_bossbattle_ground02_1", sq_bossbattle_ground02_1)
+                cw_41.leave_out("sq_bossbattle_sword_knight", sq_bossbattle_sword_knight)
+                cw_42.leave_out("sq_bossbattle_sword_knight_1", sq_bossbattle_sword_knight_1)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -553,6 +595,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

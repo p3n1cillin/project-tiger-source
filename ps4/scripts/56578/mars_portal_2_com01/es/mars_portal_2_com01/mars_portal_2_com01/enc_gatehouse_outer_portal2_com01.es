@@ -581,6 +581,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -700,6 +708,60 @@ script carry_clock():
                 cw_51.give_up("sq_taken_arena_cliff_center", sq_taken_arena_cliff_center, true)
                 cw_52.give_up("sq_taken_arena_cliff_left", sq_taken_arena_cliff_left, true)
                 cw_53.give_up("sq_taken_arena_cliff_right", sq_taken_arena_cliff_right, true)
+            elif (cw_0.met(sq_outpost_drop_anchor1) or cw_1.met(sq_outpost_drop_anchor2) or cw_2.met(sq_outpost_outer_support1) or cw_3.met(sq_outpost_outer_support2) or cw_4.met(sq_outpost_outer_support3) or cw_5.met(sq_outpost_center_anchor) or cw_6.met(sq_outpost_center_support1) or cw_7.met(sq_outpost_platform_anchor) or cw_8.met(sq_outpost_platform_support1) or cw_9.met(sq_outpost_drop_support1) or cw_10.met(sq_outpost_drop_support2) or cw_11.met(sq_outpost_push_anchor1) or cw_12.met(sq_outpost_push_support1) or cw_13.met(sq_outpost_push_anchor2) or cw_14.met(sq_outpost_push_support2) or cw_16.met(sq_arena_anchor) or cw_17.met(sq_arena_support1) or cw_18.met(sq_arena_support2) or cw_19.met(sq_arena_support3) or cw_20.met(sq_taken_outpost_garage) or cw_21.met(sq_taken_outpost_tower) or cw_22.met(sq_taken_outpost_platform_front) or cw_23.met(sq_taken_outpost_platform_side) or cw_24.met(sq_taken_outpost_sniper1) or cw_25.met(sq_taken_outpost_sniper3) or cw_26.met(sq_taken_outpost_wave1_platform_major) or cw_27.met(sq_taken_outpost_wave1_platform_support) or cw_28.met(sq_taken_outpost_wave1_fork_right) or cw_29.met(sq_taken_outpost_wave1_fork_left) or cw_30.met(sq_taken_outpost_wave2_behind_major) or cw_31.met(sq_taken_outpost_wave2_behind_support1) or cw_32.met(sq_taken_outpost_wave2_behind_support2) or cw_33.met(sq_taken_outpost_wave2_center_major) or cw_34.met(sq_taken_outpost_wave2_center_support) or cw_35.met(sq_taken_outpost_wave2_garage_major) or cw_36.met(sq_taken_outpost_wave2_garage_major_named) or cw_37.met(sq_taken_outpost_wave2_garage_support1) or cw_38.met(sq_taken_outpost_wave2_garage_support2) or cw_39.met(sq_taken_gatehouse_arena_stage1[0]) or cw_40.met(sq_taken_gatehouse_arena_stage1[1]) or cw_41.met(sq_taken_gatehouse_arena_stage1[2]) or cw_42.met(sq_taken_gatehouse_arena_stage1[3]) or cw_43.met(sq_taken_gatehouse_arena_stage2[0]) or cw_44.met(sq_taken_gatehouse_arena_stage2[1]) or cw_45.met(sq_taken_gatehouse_arena_stage2[2]) or cw_46.met(sq_taken_gatehouse_arena_stage2[3]) or cw_47.met(sq_taken_gatehouse_arena_stage3[0]) or cw_48.met(sq_taken_gatehouse_arena_stage3[1]) or cw_49.met(sq_taken_gatehouse_arena_stage3[2]) or cw_50.met(sq_taken_gatehouse_arena_stage3[3]) or cw_51.met(sq_taken_arena_cliff_center) or cw_52.met(sq_taken_arena_cliff_left) or cw_53.met(sq_taken_arena_cliff_right)) and fight_quiet([sq_outpost_drop_anchor1, sq_outpost_drop_anchor2, sq_outpost_outer_support1, sq_outpost_outer_support2, sq_outpost_outer_support3, sq_outpost_center_anchor, sq_outpost_center_support1, sq_outpost_platform_anchor, sq_outpost_platform_support1, sq_outpost_drop_support1, sq_outpost_drop_support2, sq_outpost_push_anchor1, sq_outpost_push_support1, sq_outpost_push_anchor2, sq_outpost_push_support2, sq_arena_anchor, sq_arena_support1, sq_arena_support2, sq_arena_support3, sq_taken_outpost_garage, sq_taken_outpost_tower, sq_taken_outpost_platform_front, sq_taken_outpost_platform_side, sq_taken_outpost_sniper1, sq_taken_outpost_sniper3, sq_taken_outpost_wave1_platform_major, sq_taken_outpost_wave1_platform_support, sq_taken_outpost_wave1_fork_right, sq_taken_outpost_wave1_fork_left, sq_taken_outpost_wave2_behind_major, sq_taken_outpost_wave2_behind_support1, sq_taken_outpost_wave2_behind_support2, sq_taken_outpost_wave2_center_major, sq_taken_outpost_wave2_center_support, sq_taken_outpost_wave2_garage_major, sq_taken_outpost_wave2_garage_major_named, sq_taken_outpost_wave2_garage_support1, sq_taken_outpost_wave2_garage_support2, sq_taken_gatehouse_arena_stage1[0], sq_taken_gatehouse_arena_stage1[1], sq_taken_gatehouse_arena_stage1[2], sq_taken_gatehouse_arena_stage1[3], sq_taken_gatehouse_arena_stage2[0], sq_taken_gatehouse_arena_stage2[1], sq_taken_gatehouse_arena_stage2[2], sq_taken_gatehouse_arena_stage2[3], sq_taken_gatehouse_arena_stage3[0], sq_taken_gatehouse_arena_stage3[1], sq_taken_gatehouse_arena_stage3[2], sq_taken_gatehouse_arena_stage3[3], sq_taken_arena_cliff_center, sq_taken_arena_cliff_left, sq_taken_arena_cliff_right]):
+                cw_0.leave_out("sq_outpost_drop_anchor1", sq_outpost_drop_anchor1)
+                cw_1.leave_out("sq_outpost_drop_anchor2", sq_outpost_drop_anchor2)
+                cw_2.leave_out("sq_outpost_outer_support1", sq_outpost_outer_support1)
+                cw_3.leave_out("sq_outpost_outer_support2", sq_outpost_outer_support2)
+                cw_4.leave_out("sq_outpost_outer_support3", sq_outpost_outer_support3)
+                cw_5.leave_out("sq_outpost_center_anchor", sq_outpost_center_anchor)
+                cw_6.leave_out("sq_outpost_center_support1", sq_outpost_center_support1)
+                cw_7.leave_out("sq_outpost_platform_anchor", sq_outpost_platform_anchor)
+                cw_8.leave_out("sq_outpost_platform_support1", sq_outpost_platform_support1)
+                cw_9.leave_out("sq_outpost_drop_support1", sq_outpost_drop_support1)
+                cw_10.leave_out("sq_outpost_drop_support2", sq_outpost_drop_support2)
+                cw_11.leave_out("sq_outpost_push_anchor1", sq_outpost_push_anchor1)
+                cw_12.leave_out("sq_outpost_push_support1", sq_outpost_push_support1)
+                cw_13.leave_out("sq_outpost_push_anchor2", sq_outpost_push_anchor2)
+                cw_14.leave_out("sq_outpost_push_support2", sq_outpost_push_support2)
+                cw_16.leave_out("sq_arena_anchor", sq_arena_anchor)
+                cw_17.leave_out("sq_arena_support1", sq_arena_support1)
+                cw_18.leave_out("sq_arena_support2", sq_arena_support2)
+                cw_19.leave_out("sq_arena_support3", sq_arena_support3)
+                cw_20.leave_out("sq_taken_outpost_garage", sq_taken_outpost_garage)
+                cw_21.leave_out("sq_taken_outpost_tower", sq_taken_outpost_tower)
+                cw_22.leave_out("sq_taken_outpost_platform_front", sq_taken_outpost_platform_front)
+                cw_23.leave_out("sq_taken_outpost_platform_side", sq_taken_outpost_platform_side)
+                cw_24.leave_out("sq_taken_outpost_sniper1", sq_taken_outpost_sniper1)
+                cw_25.leave_out("sq_taken_outpost_sniper3", sq_taken_outpost_sniper3)
+                cw_26.leave_out("sq_taken_outpost_wave1_platform_major", sq_taken_outpost_wave1_platform_major)
+                cw_27.leave_out("sq_taken_outpost_wave1_platform_support", sq_taken_outpost_wave1_platform_support)
+                cw_28.leave_out("sq_taken_outpost_wave1_fork_right", sq_taken_outpost_wave1_fork_right)
+                cw_29.leave_out("sq_taken_outpost_wave1_fork_left", sq_taken_outpost_wave1_fork_left)
+                cw_30.leave_out("sq_taken_outpost_wave2_behind_major", sq_taken_outpost_wave2_behind_major)
+                cw_31.leave_out("sq_taken_outpost_wave2_behind_support1", sq_taken_outpost_wave2_behind_support1)
+                cw_32.leave_out("sq_taken_outpost_wave2_behind_support2", sq_taken_outpost_wave2_behind_support2)
+                cw_33.leave_out("sq_taken_outpost_wave2_center_major", sq_taken_outpost_wave2_center_major)
+                cw_34.leave_out("sq_taken_outpost_wave2_center_support", sq_taken_outpost_wave2_center_support)
+                cw_35.leave_out("sq_taken_outpost_wave2_garage_major", sq_taken_outpost_wave2_garage_major)
+                cw_36.leave_out("sq_taken_outpost_wave2_garage_major_named", sq_taken_outpost_wave2_garage_major_named)
+                cw_37.leave_out("sq_taken_outpost_wave2_garage_support1", sq_taken_outpost_wave2_garage_support1)
+                cw_38.leave_out("sq_taken_outpost_wave2_garage_support2", sq_taken_outpost_wave2_garage_support2)
+                cw_39.leave_out("sq_taken_gatehouse_arena_stage1[0]", sq_taken_gatehouse_arena_stage1[0])
+                cw_40.leave_out("sq_taken_gatehouse_arena_stage1[1]", sq_taken_gatehouse_arena_stage1[1])
+                cw_41.leave_out("sq_taken_gatehouse_arena_stage1[2]", sq_taken_gatehouse_arena_stage1[2])
+                cw_42.leave_out("sq_taken_gatehouse_arena_stage1[3]", sq_taken_gatehouse_arena_stage1[3])
+                cw_43.leave_out("sq_taken_gatehouse_arena_stage2[0]", sq_taken_gatehouse_arena_stage2[0])
+                cw_44.leave_out("sq_taken_gatehouse_arena_stage2[1]", sq_taken_gatehouse_arena_stage2[1])
+                cw_45.leave_out("sq_taken_gatehouse_arena_stage2[2]", sq_taken_gatehouse_arena_stage2[2])
+                cw_46.leave_out("sq_taken_gatehouse_arena_stage2[3]", sq_taken_gatehouse_arena_stage2[3])
+                cw_47.leave_out("sq_taken_gatehouse_arena_stage3[0]", sq_taken_gatehouse_arena_stage3[0])
+                cw_48.leave_out("sq_taken_gatehouse_arena_stage3[1]", sq_taken_gatehouse_arena_stage3[1])
+                cw_49.leave_out("sq_taken_gatehouse_arena_stage3[2]", sq_taken_gatehouse_arena_stage3[2])
+                cw_50.leave_out("sq_taken_gatehouse_arena_stage3[3]", sq_taken_gatehouse_arena_stage3[3])
+                cw_51.leave_out("sq_taken_arena_cliff_center", sq_taken_arena_cliff_center)
+                cw_52.leave_out("sq_taken_arena_cliff_left", sq_taken_arena_cliff_left)
+                cw_53.leave_out("sq_taken_arena_cliff_right", sq_taken_arena_cliff_right)
 
 def place_group(squads):
     for sq in squads:

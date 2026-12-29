@@ -296,6 +296,41 @@ script carry_clock():
                 cw_31.give_up("ambush_e_turret_squad", ambush_e_turret_squad, true)
                 cw_32.give_up("ambush_f_wizard_squads[0]", ambush_f_wizard_squads[0], true)
                 cw_33.give_up("ambush_f_hunter_squads[0]", ambush_f_hunter_squads[0], true)
+            elif (cw_0.met(ambush_d_wave_1_anchor_squads[0]) or cw_1.met(ambush_d_wave_1_anchor_squads[2]) or cw_2.met(ambush_d_wave_1_anchor_squads[1]) or cw_3.met(ambush_d_wave_2_anchor_squads[0]) or cw_4.met(ambush_d_wave_2_anchor_squads[1]) or cw_5.met(ambush_d_wave_2_skirmisher_squads[0]) or cw_6.met(ambush_d_wave_2_skirmisher_squads[1]) or cw_7.met(ambush_d_wave_2_skirmisher_squads[2]) or cw_8.met(ambush_d_wave_2_skirmisher_squads[3]) or cw_9.met(ambush_d_wave_3_hive_anchor_squads[0]) or cw_10.met(ambush_d_wave_3_hive_anchor_squads[1]) or cw_11.met(ambush_d_wave_3_hive_assault_squads[0]) or cw_12.met(ambush_d_wave_3_hive_assault_squads[1]) or cw_13.met(ambush_d_wave_1_sniper_squads[0]) or cw_14.met(ambush_d_wave_1_sniper_squads[1]) or cw_15.met(ambush_d_wave_1_sniper_squads[2]) or cw_16.met(ambush_d_wave_1_sniper_squads[3]) or cw_17.met(ambush_d_wave_3_fallen_anchor_squads[0]) or cw_18.met(ambush_d_wave_3_fallen_sniper_squads[0]) or cw_19.met(ambush_d_wave_3_fallen_sniper_squads[1]) or cw_20.met(ambush_d_wave_3_fallen_sniper_squads[2]) or cw_21.met(ambush_d_wave_3_fallen_sniper_squads[3]) or cw_22.met(ambush_d_wave_3_fallen_sniper_squads[4]) or cw_23.met(ambush_d_wave_3_fallen_sniper_squads[5]) or cw_24.met(ambush_d_wave_3_hive_assault_squads[2]) or cw_25.met(ambush_e_sniper_squads[0]) or cw_26.met(ambush_e_sniper_squads[1]) or cw_27.met(ambush_e_sniper_squads[2]) or cw_28.met(ambush_e_skirmisher_squads[0]) or cw_29.met(ambush_e_skirmisher_squads[1]) or cw_30.met(ambush_e_skirmisher_squads[2]) or cw_31.met(ambush_e_turret_squad) or cw_32.met(ambush_f_wizard_squads[0]) or cw_33.met(ambush_f_hunter_squads[0])) and fight_quiet([ambush_d_wave_1_anchor_squads[0], ambush_d_wave_1_anchor_squads[2], ambush_d_wave_1_anchor_squads[1], ambush_d_wave_2_anchor_squads[0], ambush_d_wave_2_anchor_squads[1], ambush_d_wave_2_skirmisher_squads[0], ambush_d_wave_2_skirmisher_squads[1], ambush_d_wave_2_skirmisher_squads[2], ambush_d_wave_2_skirmisher_squads[3], ambush_d_wave_3_hive_anchor_squads[0], ambush_d_wave_3_hive_anchor_squads[1], ambush_d_wave_3_hive_assault_squads[0], ambush_d_wave_3_hive_assault_squads[1], ambush_d_wave_1_sniper_squads[0], ambush_d_wave_1_sniper_squads[1], ambush_d_wave_1_sniper_squads[2], ambush_d_wave_1_sniper_squads[3], ambush_d_wave_3_fallen_anchor_squads[0], ambush_d_wave_3_fallen_sniper_squads[0], ambush_d_wave_3_fallen_sniper_squads[1], ambush_d_wave_3_fallen_sniper_squads[2], ambush_d_wave_3_fallen_sniper_squads[3], ambush_d_wave_3_fallen_sniper_squads[4], ambush_d_wave_3_fallen_sniper_squads[5], ambush_d_wave_3_hive_assault_squads[2], ambush_e_sniper_squads[0], ambush_e_sniper_squads[1], ambush_e_sniper_squads[2], ambush_e_skirmisher_squads[0], ambush_e_skirmisher_squads[1], ambush_e_skirmisher_squads[2], ambush_e_turret_squad, ambush_f_wizard_squads[0], ambush_f_hunter_squads[0]]):
+                cw_0.leave_out("ambush_d_wave_1_anchor_squads[0]", ambush_d_wave_1_anchor_squads[0])
+                cw_1.leave_out("ambush_d_wave_1_anchor_squads[2]", ambush_d_wave_1_anchor_squads[2])
+                cw_2.leave_out("ambush_d_wave_1_anchor_squads[1]", ambush_d_wave_1_anchor_squads[1])
+                cw_3.leave_out("ambush_d_wave_2_anchor_squads[0]", ambush_d_wave_2_anchor_squads[0])
+                cw_4.leave_out("ambush_d_wave_2_anchor_squads[1]", ambush_d_wave_2_anchor_squads[1])
+                cw_5.leave_out("ambush_d_wave_2_skirmisher_squads[0]", ambush_d_wave_2_skirmisher_squads[0])
+                cw_6.leave_out("ambush_d_wave_2_skirmisher_squads[1]", ambush_d_wave_2_skirmisher_squads[1])
+                cw_7.leave_out("ambush_d_wave_2_skirmisher_squads[2]", ambush_d_wave_2_skirmisher_squads[2])
+                cw_8.leave_out("ambush_d_wave_2_skirmisher_squads[3]", ambush_d_wave_2_skirmisher_squads[3])
+                cw_9.leave_out("ambush_d_wave_3_hive_anchor_squads[0]", ambush_d_wave_3_hive_anchor_squads[0])
+                cw_10.leave_out("ambush_d_wave_3_hive_anchor_squads[1]", ambush_d_wave_3_hive_anchor_squads[1])
+                cw_11.leave_out("ambush_d_wave_3_hive_assault_squads[0]", ambush_d_wave_3_hive_assault_squads[0])
+                cw_12.leave_out("ambush_d_wave_3_hive_assault_squads[1]", ambush_d_wave_3_hive_assault_squads[1])
+                cw_13.leave_out("ambush_d_wave_1_sniper_squads[0]", ambush_d_wave_1_sniper_squads[0])
+                cw_14.leave_out("ambush_d_wave_1_sniper_squads[1]", ambush_d_wave_1_sniper_squads[1])
+                cw_15.leave_out("ambush_d_wave_1_sniper_squads[2]", ambush_d_wave_1_sniper_squads[2])
+                cw_16.leave_out("ambush_d_wave_1_sniper_squads[3]", ambush_d_wave_1_sniper_squads[3])
+                cw_17.leave_out("ambush_d_wave_3_fallen_anchor_squads[0]", ambush_d_wave_3_fallen_anchor_squads[0])
+                cw_18.leave_out("ambush_d_wave_3_fallen_sniper_squads[0]", ambush_d_wave_3_fallen_sniper_squads[0])
+                cw_19.leave_out("ambush_d_wave_3_fallen_sniper_squads[1]", ambush_d_wave_3_fallen_sniper_squads[1])
+                cw_20.leave_out("ambush_d_wave_3_fallen_sniper_squads[2]", ambush_d_wave_3_fallen_sniper_squads[2])
+                cw_21.leave_out("ambush_d_wave_3_fallen_sniper_squads[3]", ambush_d_wave_3_fallen_sniper_squads[3])
+                cw_22.leave_out("ambush_d_wave_3_fallen_sniper_squads[4]", ambush_d_wave_3_fallen_sniper_squads[4])
+                cw_23.leave_out("ambush_d_wave_3_fallen_sniper_squads[5]", ambush_d_wave_3_fallen_sniper_squads[5])
+                cw_24.leave_out("ambush_d_wave_3_hive_assault_squads[2]", ambush_d_wave_3_hive_assault_squads[2])
+                cw_25.leave_out("ambush_e_sniper_squads[0]", ambush_e_sniper_squads[0])
+                cw_26.leave_out("ambush_e_sniper_squads[1]", ambush_e_sniper_squads[1])
+                cw_27.leave_out("ambush_e_sniper_squads[2]", ambush_e_sniper_squads[2])
+                cw_28.leave_out("ambush_e_skirmisher_squads[0]", ambush_e_skirmisher_squads[0])
+                cw_29.leave_out("ambush_e_skirmisher_squads[1]", ambush_e_skirmisher_squads[1])
+                cw_30.leave_out("ambush_e_skirmisher_squads[2]", ambush_e_skirmisher_squads[2])
+                cw_31.leave_out("ambush_e_turret_squad", ambush_e_turret_squad)
+                cw_32.leave_out("ambush_f_wizard_squads[0]", ambush_f_wizard_squads[0])
+                cw_33.leave_out("ambush_f_hunter_squads[0]", ambush_f_hunter_squads[0])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -452,6 +487,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

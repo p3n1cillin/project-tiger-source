@@ -256,6 +256,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -309,6 +317,27 @@ script carry_clock():
                 cw_17.give_up("sq_mid_taken01", sq_mid_taken01, false)
                 cw_18.give_up("sq_mid_taken02", sq_mid_taken02, true)
                 cw_19.give_up("sq_mid_taken_anchor", sq_mid_taken_anchor, true)
+            elif (cw_0.met(sq_back_anchor_ledge) or cw_1.met(sq_back_ledge) or cw_2.met(sq_back_taken_anchor_ledge) or cw_3.met(sq_back_taken_ledge) or cw_4.met(sq_back_fallen_anchor_ledge) or cw_5.met(sq_back_fallen_ledge) or cw_6.met(sq_back_anchor_bottom) or cw_7.met(sq_back_bottom) or cw_8.met(sq_back_taken_anchor_bottom) or cw_9.met(sq_back_taken_bottom) or cw_10.met(sq_back_fallen_anchor_bottom) or cw_11.met(sq_back_fallen_bottom) or cw_12.met(sq_mid_snipers) or cw_13.met(sq_mid_taken_snipers) or cw_14.met(sq_mid01) or cw_15.met(sq_mid02) or cw_16.met(sq_mid_anchor) or cw_17.met(sq_mid_taken01) or cw_18.met(sq_mid_taken02) or cw_19.met(sq_mid_taken_anchor)) and fight_quiet([sq_back_anchor_ledge, sq_back_ledge, sq_back_taken_anchor_ledge, sq_back_taken_ledge, sq_back_fallen_anchor_ledge, sq_back_fallen_ledge, sq_back_anchor_bottom, sq_back_bottom, sq_back_taken_anchor_bottom, sq_back_taken_bottom, sq_back_fallen_anchor_bottom, sq_back_fallen_bottom, sq_mid_snipers, sq_mid_taken_snipers, sq_mid01, sq_mid02, sq_mid_anchor, sq_mid_taken01, sq_mid_taken02, sq_mid_taken_anchor]):
+                cw_0.leave_out("sq_back_anchor_ledge", sq_back_anchor_ledge)
+                cw_1.leave_out("sq_back_ledge", sq_back_ledge)
+                cw_2.leave_out("sq_back_taken_anchor_ledge", sq_back_taken_anchor_ledge)
+                cw_3.leave_out("sq_back_taken_ledge", sq_back_taken_ledge)
+                cw_4.leave_out("sq_back_fallen_anchor_ledge", sq_back_fallen_anchor_ledge)
+                cw_5.leave_out("sq_back_fallen_ledge", sq_back_fallen_ledge)
+                cw_6.leave_out("sq_back_anchor_bottom", sq_back_anchor_bottom)
+                cw_7.leave_out("sq_back_bottom", sq_back_bottom)
+                cw_8.leave_out("sq_back_taken_anchor_bottom", sq_back_taken_anchor_bottom)
+                cw_9.leave_out("sq_back_taken_bottom", sq_back_taken_bottom)
+                cw_10.leave_out("sq_back_fallen_anchor_bottom", sq_back_fallen_anchor_bottom)
+                cw_11.leave_out("sq_back_fallen_bottom", sq_back_fallen_bottom)
+                cw_12.leave_out("sq_mid_snipers", sq_mid_snipers)
+                cw_13.leave_out("sq_mid_taken_snipers", sq_mid_taken_snipers)
+                cw_14.leave_out("sq_mid01", sq_mid01)
+                cw_15.leave_out("sq_mid02", sq_mid02)
+                cw_16.leave_out("sq_mid_anchor", sq_mid_anchor)
+                cw_17.leave_out("sq_mid_taken01", sq_mid_taken01)
+                cw_18.leave_out("sq_mid_taken02", sq_mid_taken02)
+                cw_19.leave_out("sq_mid_taken_anchor", sq_mid_taken_anchor)
 
 def place_group(squads):
     for sq in squads:

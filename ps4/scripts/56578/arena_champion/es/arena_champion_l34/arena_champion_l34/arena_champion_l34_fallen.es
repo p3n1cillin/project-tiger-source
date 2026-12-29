@@ -279,6 +279,31 @@ script carry_clock():
                 cw_25.give_up("shank_squads[0]", shank_squads[0], true)
                 cw_26.give_up("shank_squads[1]", shank_squads[1], true)
                 cw_27.give_up("captain_squads[1]", captain_squads[1], true)
+            elif (cw_0.met(dreg_squads[0]) or cw_1.met(dreg_squads[1]) or cw_2.met(dreg_squads[2]) or cw_3.met(dreg_squads[3]) or cw_4.met(vandal_squads[0]) or cw_5.met(vandal_squads[1]) or cw_6.met(vandal_squads[2]) or cw_7.met(servitor_major_squads[0]) or cw_8.met(captain_squads[0]) or cw_9.met(vandal_stealth_squads[0]) or cw_10.met(servitor_major_squads[1]) or cw_11.met(captain_blade_squads[0]) or cw_12.met(captain_major_squads[0]) or cw_13.met(captain_major_squads[1]) or cw_14.met(shank_exploder_squads[0]) or cw_15.met(vandal_blade_squads[0]) or cw_16.met(vandal_sniper_squads[0]) or cw_17.met(vandal_major_squads[0]) or cw_18.met(captain_major_squads[2]) or cw_19.met(servitor_squads[0]) or cw_20.met(servitor_squads[1]) or cw_25.met(shank_squads[0]) or cw_26.met(shank_squads[1]) or cw_27.met(captain_squads[1])) and fight_quiet([dreg_squads[0], dreg_squads[1], dreg_squads[2], dreg_squads[3], vandal_squads[0], vandal_squads[1], vandal_squads[2], servitor_major_squads[0], captain_squads[0], vandal_stealth_squads[0], servitor_major_squads[1], captain_blade_squads[0], captain_major_squads[0], captain_major_squads[1], shank_exploder_squads[0], vandal_blade_squads[0], vandal_sniper_squads[0], vandal_major_squads[0], captain_major_squads[2], servitor_squads[0], servitor_squads[1], sq_boss_valik, dreg_boss_squads[0], dreg_boss_squads[1], dreg_boss_squads[2], shank_squads[0], shank_squads[1], captain_squads[1], vip_fallen_major]):
+                cw_0.leave_out("dreg_squads[0]", dreg_squads[0])
+                cw_1.leave_out("dreg_squads[1]", dreg_squads[1])
+                cw_2.leave_out("dreg_squads[2]", dreg_squads[2])
+                cw_3.leave_out("dreg_squads[3]", dreg_squads[3])
+                cw_4.leave_out("vandal_squads[0]", vandal_squads[0])
+                cw_5.leave_out("vandal_squads[1]", vandal_squads[1])
+                cw_6.leave_out("vandal_squads[2]", vandal_squads[2])
+                cw_7.leave_out("servitor_major_squads[0]", servitor_major_squads[0])
+                cw_8.leave_out("captain_squads[0]", captain_squads[0])
+                cw_9.leave_out("vandal_stealth_squads[0]", vandal_stealth_squads[0])
+                cw_10.leave_out("servitor_major_squads[1]", servitor_major_squads[1])
+                cw_11.leave_out("captain_blade_squads[0]", captain_blade_squads[0])
+                cw_12.leave_out("captain_major_squads[0]", captain_major_squads[0])
+                cw_13.leave_out("captain_major_squads[1]", captain_major_squads[1])
+                cw_14.leave_out("shank_exploder_squads[0]", shank_exploder_squads[0])
+                cw_15.leave_out("vandal_blade_squads[0]", vandal_blade_squads[0])
+                cw_16.leave_out("vandal_sniper_squads[0]", vandal_sniper_squads[0])
+                cw_17.leave_out("vandal_major_squads[0]", vandal_major_squads[0])
+                cw_18.leave_out("captain_major_squads[2]", captain_major_squads[2])
+                cw_19.leave_out("servitor_squads[0]", servitor_squads[0])
+                cw_20.leave_out("servitor_squads[1]", servitor_squads[1])
+                cw_25.leave_out("shank_squads[0]", shank_squads[0])
+                cw_26.leave_out("shank_squads[1]", shank_squads[1])
+                cw_27.leave_out("captain_squads[1]", captain_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -439,6 +464,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

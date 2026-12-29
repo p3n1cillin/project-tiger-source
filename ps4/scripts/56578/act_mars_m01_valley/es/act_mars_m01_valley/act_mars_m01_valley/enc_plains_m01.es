@@ -158,6 +158,17 @@ script carry_clock():
                 cw_8.give_up("sq_sand_legionary_a", sq_sand_legionary_a, true)
                 cw_9.give_up("sq_sand_legionary_b", sq_sand_legionary_b, true)
                 cw_10.give_up("sq_sand_legionary_c", sq_sand_legionary_c, true)
+            elif (cw_0.met(sq_base_legionary_a) or cw_1.met(sq_base_legionary_b) or cw_2.met(sq_base_legionary_c) or cw_3.met(sq_base_phalanx) or cw_4.met(sq_backup_legionary_a) or cw_5.met(sq_backup_legionary_b) or cw_7.met(sq_anchor_centurion) or cw_8.met(sq_sand_legionary_a) or cw_9.met(sq_sand_legionary_b) or cw_10.met(sq_sand_legionary_c)) and fight_quiet([sq_base_legionary_a, sq_base_legionary_b, sq_base_legionary_c, sq_base_phalanx, sq_backup_legionary_a, sq_backup_legionary_b, sq_anchor_centurion, sq_sand_legionary_a, sq_sand_legionary_b, sq_sand_legionary_c]):
+                cw_0.leave_out("sq_base_legionary_a", sq_base_legionary_a)
+                cw_1.leave_out("sq_base_legionary_b", sq_base_legionary_b)
+                cw_2.leave_out("sq_base_legionary_c", sq_base_legionary_c)
+                cw_3.leave_out("sq_base_phalanx", sq_base_phalanx)
+                cw_4.leave_out("sq_backup_legionary_a", sq_backup_legionary_a)
+                cw_5.leave_out("sq_backup_legionary_b", sq_backup_legionary_b)
+                cw_7.leave_out("sq_anchor_centurion", sq_anchor_centurion)
+                cw_8.leave_out("sq_sand_legionary_a", sq_sand_legionary_a)
+                cw_9.leave_out("sq_sand_legionary_b", sq_sand_legionary_b)
+                cw_10.leave_out("sq_sand_legionary_c", sq_sand_legionary_c)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -244,6 +255,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

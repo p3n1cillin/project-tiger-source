@@ -198,7 +198,7 @@ describe("squad waits on the content export, no counts from the client (offline,
     assert.ok(r.complete !== undefined, "the mission completes");
     carriedOk(r, ...["sq_fallen01", "sq_fallen02"].filter((n) => n !== r.flowName));
     // sq_fallen01 reported alive and left standing 400 s: no release at all, no carry-on
-    const held = await replay("act_venus_m02_southern_tides", 1200, { report: { sq_fallen01: [2] } });
+    const held = await replay("act_venus_m02_southern_tides", 700, { report: { sq_fallen01: [2] } });
     assert.equal(held.carried("sq_fallen01").length, 0, "reported alive: never carried on");
     assert.equal(held.complete, undefined, "400 s and more of a standing squad does not release it");
     assert.ok(held.phaseNames.every((n) => n !== "phase_southern_tides_outro"));

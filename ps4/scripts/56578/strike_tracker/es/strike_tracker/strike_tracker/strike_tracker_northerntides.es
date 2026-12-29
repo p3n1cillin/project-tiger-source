@@ -300,6 +300,38 @@ script carry_clock():
                 cw_31.give_up("sq_cave_dreg0", sq_cave_dreg0, true)
                 cw_32.give_up("sq_cave_dreg1", sq_cave_dreg1, true)
                 cw_33.give_up("sq_cave_dreg2", sq_cave_dreg2, true)
+            elif (cw_0.met(sq_vex_mid) or cw_1.met(sq_vex_sniper) or cw_2.met(sq_vex_near[0]) or cw_3.met(sq_vex_near[1]) or cw_4.met(sq_vex_far[0]) or cw_5.met(sq_vex_far[1]) or cw_6.met(sq_vex_far[2]) or cw_7.met(sq_vex_hill[0]) or cw_8.met(sq_vex_hill[1]) or cw_9.met(sq_cyclops_crush) or cw_10.met(sq_cyclops[0]) or cw_11.met(sq_cyclops[1]) or cw_15.met(sq_taken[0]) or cw_16.met(sq_taken[1]) or cw_17.met(sq_taken[2]) or cw_18.met(sq_taken[3]) or cw_19.met(sq_taken[4]) or cw_20.met(sq_taken[5]) or cw_21.met(sq_taken[6]) or cw_22.met(sq_taken[7]) or cw_23.met(sq_taken[8]) or cw_24.met(sq_taken[9]) or cw_25.met(sq_steps_drop[0]) or cw_26.met(sq_steps_drop[1]) or cw_27.met(sq_steps_drop[2]) or cw_28.met(sq_steps_drop[3]) or cw_29.met(sq_spider) or cw_30.met(sq_cave_captain) or cw_31.met(sq_cave_dreg0) or cw_32.met(sq_cave_dreg1) or cw_33.met(sq_cave_dreg2)) and fight_quiet([sq_vex_mid, sq_vex_sniper, sq_vex_near[0], sq_vex_near[1], sq_vex_far[0], sq_vex_far[1], sq_vex_far[2], sq_vex_hill[0], sq_vex_hill[1], sq_cyclops_crush, sq_cyclops[0], sq_cyclops[1], sq_taken[0], sq_taken[1], sq_taken[2], sq_taken[3], sq_taken[4], sq_taken[5], sq_taken[6], sq_taken[7], sq_taken[8], sq_taken[9], sq_steps_drop[0], sq_steps_drop[1], sq_steps_drop[2], sq_steps_drop[3], sq_spider, sq_cave_captain, sq_cave_dreg0, sq_cave_dreg1, sq_cave_dreg2]):
+                cw_0.leave_out("sq_vex_mid", sq_vex_mid)
+                cw_1.leave_out("sq_vex_sniper", sq_vex_sniper)
+                cw_2.leave_out("sq_vex_near[0]", sq_vex_near[0])
+                cw_3.leave_out("sq_vex_near[1]", sq_vex_near[1])
+                cw_4.leave_out("sq_vex_far[0]", sq_vex_far[0])
+                cw_5.leave_out("sq_vex_far[1]", sq_vex_far[1])
+                cw_6.leave_out("sq_vex_far[2]", sq_vex_far[2])
+                cw_7.leave_out("sq_vex_hill[0]", sq_vex_hill[0])
+                cw_8.leave_out("sq_vex_hill[1]", sq_vex_hill[1])
+                cw_9.leave_out("sq_cyclops_crush", sq_cyclops_crush)
+                cw_10.leave_out("sq_cyclops[0]", sq_cyclops[0])
+                cw_11.leave_out("sq_cyclops[1]", sq_cyclops[1])
+                cw_15.leave_out("sq_taken[0]", sq_taken[0])
+                cw_16.leave_out("sq_taken[1]", sq_taken[1])
+                cw_17.leave_out("sq_taken[2]", sq_taken[2])
+                cw_18.leave_out("sq_taken[3]", sq_taken[3])
+                cw_19.leave_out("sq_taken[4]", sq_taken[4])
+                cw_20.leave_out("sq_taken[5]", sq_taken[5])
+                cw_21.leave_out("sq_taken[6]", sq_taken[6])
+                cw_22.leave_out("sq_taken[7]", sq_taken[7])
+                cw_23.leave_out("sq_taken[8]", sq_taken[8])
+                cw_24.leave_out("sq_taken[9]", sq_taken[9])
+                cw_25.leave_out("sq_steps_drop[0]", sq_steps_drop[0])
+                cw_26.leave_out("sq_steps_drop[1]", sq_steps_drop[1])
+                cw_27.leave_out("sq_steps_drop[2]", sq_steps_drop[2])
+                cw_28.leave_out("sq_steps_drop[3]", sq_steps_drop[3])
+                cw_29.leave_out("sq_spider", sq_spider)
+                cw_30.leave_out("sq_cave_captain", sq_cave_captain)
+                cw_31.leave_out("sq_cave_dreg0", sq_cave_dreg0)
+                cw_32.leave_out("sq_cave_dreg1", sq_cave_dreg1)
+                cw_33.leave_out("sq_cave_dreg2", sq_cave_dreg2)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -440,6 +472,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

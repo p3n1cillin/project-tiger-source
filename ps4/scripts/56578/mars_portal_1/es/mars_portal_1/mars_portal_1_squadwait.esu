@@ -21,13 +21,15 @@
 # this world (reports_flowing()); until then every wait holds and a line says so every 60 s. A
 # squad that is not placed is never carried on, and a new placement (after a hard wipe) starts the
 # 60 s again. A boss, and a squad in the last kill wait before the world's end, is never carried
-# on: the script says what it waits for every 60 s. A transport squad (every member a dropship,
-# pilot, skiff or cloud archetype, and a vehicle by archetype or name; transportTest()) is not
-# waited on. Every wait writes a line when it starts and when it ends. The 3 s, the 60 s and the
-# 60 s are open values of ours. One instance per squad; the bundle's carry_clock thread calls
-# observe() once a sleep(1), and the squad's age counts those steps, so it is carried on at the
-# first step that makes more than 60 of them (a step is at least a second, and the host stretches
-# a sleep by up to a tick: never earlier than 60 s after the placement).
+# on by that clock: the script says what it waits for every 60 s. A squad of the last fight that
+# is no boss and was never reported alive is let go once another squad of that fight was, and
+# nothing in the fight has changed for 60 s. A transport squad (every member a dropship, pilot,
+# skiff or cloud archetype, and a vehicle by archetype or name; transportTest()) is not waited on.
+# Every wait writes a line when it starts and when it ends. The 3 s, the 60 s and the 60 s are
+# open values of ours. One instance per squad; the bundle's carry_clock thread calls observe()
+# once a sleep(1), and the squad's age counts those steps, so it is carried on at the first step
+# that makes more than 60 of them (a step is at least a second, and the host stretches a sleep by
+# up to a tick: never earlier than 60 s after the placement).
 
 bool placed = false
 bool done = false
@@ -119,6 +121,16 @@ def give_up(label, sq, lone):
     if pending() and not (lone and sq.was_reported_alive()):
         done = true
         print("mars_portal_1: nothing changed in this fight, going on without " + label)
+
+# somebody has been in this fight: one of its squads was waited on and reported alive
+def met(sq):
+    return waited and sq.was_reported_alive()
+
+# ours: once the last fight has been met, a squad of it the client never reported is only waited on until the fight has been quiet for 60 s
+def leave_out(label, sq):
+    if pending() and not sq.was_reported_alive():
+        done = true
+        print("mars_portal_1: the rest of this fight is over and the client never reported it alive, going on without " + label)
 
 def gone(sq, label, never, why):
     if not waited:

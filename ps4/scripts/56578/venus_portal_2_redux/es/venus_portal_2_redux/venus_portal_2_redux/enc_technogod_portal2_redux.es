@@ -435,6 +435,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -522,6 +530,44 @@ script carry_clock():
                 cw_34.give_up("sq_boss_invis_vandals_btm02", sq_boss_invis_vandals_btm02, true)
                 cw_35.give_up("sq_boss_captains", sq_boss_captains, false)
                 cw_36.give_up("sq_boss_captains_tier2", sq_boss_captains_tier2, false)
+            elif (cw_0.met(sq_fallen_init) or cw_1.met(sq_vex) or cw_2.met(sq_ledge_sniper01) or cw_3.met(sq_ledge_sniper02) or cw_4.met(sq_shock_daggers01) or cw_5.met(sq_shock_daggers02) or cw_6.met(sq_shock_shanks01) or cw_7.met(sq_shock_shanks02) or cw_8.met(sq_init_taken) or cw_9.met(sq_taken_melee01) or cw_10.met(sq_taken_melee02) or cw_11.met(sq_taken_ranged01) or cw_12.met(sq_taken_ranged02) or cw_13.met(sq_taken_sniper01) or cw_14.met(sq_taken_sniper02) or cw_15.met(sq_taken_fodder_top01) or cw_16.met(sq_taken_fodder_top02) or cw_17.met(sq_taken_mid_fodder_top) or cw_18.met(sq_taken_fodder_btm01) or cw_19.met(sq_taken_fodder_btm02) or cw_20.met(sq_taken_mid_fodder_btm01) or cw_21.met(sq_taken_mid_fodder_btm02) or cw_22.met(sq_taken_anchor) or cw_23.met(sq_taken_anchor_tier2) or cw_24.met(sq_taken_heavy) or cw_25.met(sq_taken_heavy_tier2) or cw_26.met(sq_boss_servitor) or cw_27.met(sq_boss_shanks_top01) or cw_28.met(sq_boss_shanks_top02) or cw_29.met(sq_boss_servitor_tier2) or cw_30.met(sq_boss_shanks_btm01) or cw_31.met(sq_boss_shanks_btm02) or cw_32.met(sq_boss_invis_vandals_top) or cw_33.met(sq_boss_invis_vandals_btm01) or cw_34.met(sq_boss_invis_vandals_btm02) or cw_35.met(sq_boss_captains) or cw_36.met(sq_boss_captains_tier2)) and fight_quiet([sq_fallen_init, sq_vex, sq_ledge_sniper01, sq_ledge_sniper02, sq_shock_daggers01, sq_shock_daggers02, sq_shock_shanks01, sq_shock_shanks02, sq_init_taken, sq_taken_melee01, sq_taken_melee02, sq_taken_ranged01, sq_taken_ranged02, sq_taken_sniper01, sq_taken_sniper02, sq_taken_fodder_top01, sq_taken_fodder_top02, sq_taken_mid_fodder_top, sq_taken_fodder_btm01, sq_taken_fodder_btm02, sq_taken_mid_fodder_btm01, sq_taken_mid_fodder_btm02, sq_taken_anchor, sq_taken_anchor_tier2, sq_taken_heavy, sq_taken_heavy_tier2, sq_boss_servitor, sq_boss_shanks_top01, sq_boss_shanks_top02, sq_boss_servitor_tier2, sq_boss_shanks_btm01, sq_boss_shanks_btm02, sq_boss_invis_vandals_top, sq_boss_invis_vandals_btm01, sq_boss_invis_vandals_btm02, sq_boss_captains, sq_boss_captains_tier2]):
+                cw_0.leave_out("sq_fallen_init", sq_fallen_init)
+                cw_1.leave_out("sq_vex", sq_vex)
+                cw_2.leave_out("sq_ledge_sniper01", sq_ledge_sniper01)
+                cw_3.leave_out("sq_ledge_sniper02", sq_ledge_sniper02)
+                cw_4.leave_out("sq_shock_daggers01", sq_shock_daggers01)
+                cw_5.leave_out("sq_shock_daggers02", sq_shock_daggers02)
+                cw_6.leave_out("sq_shock_shanks01", sq_shock_shanks01)
+                cw_7.leave_out("sq_shock_shanks02", sq_shock_shanks02)
+                cw_8.leave_out("sq_init_taken", sq_init_taken)
+                cw_9.leave_out("sq_taken_melee01", sq_taken_melee01)
+                cw_10.leave_out("sq_taken_melee02", sq_taken_melee02)
+                cw_11.leave_out("sq_taken_ranged01", sq_taken_ranged01)
+                cw_12.leave_out("sq_taken_ranged02", sq_taken_ranged02)
+                cw_13.leave_out("sq_taken_sniper01", sq_taken_sniper01)
+                cw_14.leave_out("sq_taken_sniper02", sq_taken_sniper02)
+                cw_15.leave_out("sq_taken_fodder_top01", sq_taken_fodder_top01)
+                cw_16.leave_out("sq_taken_fodder_top02", sq_taken_fodder_top02)
+                cw_17.leave_out("sq_taken_mid_fodder_top", sq_taken_mid_fodder_top)
+                cw_18.leave_out("sq_taken_fodder_btm01", sq_taken_fodder_btm01)
+                cw_19.leave_out("sq_taken_fodder_btm02", sq_taken_fodder_btm02)
+                cw_20.leave_out("sq_taken_mid_fodder_btm01", sq_taken_mid_fodder_btm01)
+                cw_21.leave_out("sq_taken_mid_fodder_btm02", sq_taken_mid_fodder_btm02)
+                cw_22.leave_out("sq_taken_anchor", sq_taken_anchor)
+                cw_23.leave_out("sq_taken_anchor_tier2", sq_taken_anchor_tier2)
+                cw_24.leave_out("sq_taken_heavy", sq_taken_heavy)
+                cw_25.leave_out("sq_taken_heavy_tier2", sq_taken_heavy_tier2)
+                cw_26.leave_out("sq_boss_servitor", sq_boss_servitor)
+                cw_27.leave_out("sq_boss_shanks_top01", sq_boss_shanks_top01)
+                cw_28.leave_out("sq_boss_shanks_top02", sq_boss_shanks_top02)
+                cw_29.leave_out("sq_boss_servitor_tier2", sq_boss_servitor_tier2)
+                cw_30.leave_out("sq_boss_shanks_btm01", sq_boss_shanks_btm01)
+                cw_31.leave_out("sq_boss_shanks_btm02", sq_boss_shanks_btm02)
+                cw_32.leave_out("sq_boss_invis_vandals_top", sq_boss_invis_vandals_top)
+                cw_33.leave_out("sq_boss_invis_vandals_btm01", sq_boss_invis_vandals_btm01)
+                cw_34.leave_out("sq_boss_invis_vandals_btm02", sq_boss_invis_vandals_btm02)
+                cw_35.leave_out("sq_boss_captains", sq_boss_captains)
+                cw_36.leave_out("sq_boss_captains_tier2", sq_boss_captains_tier2)
 
 def place_group(squads):
     for sq in squads:

@@ -376,6 +376,45 @@ script carry_clock():
                 cw_36.give_up("sq_minions_c_minotaur_b", sq_minions_c_minotaur_b, true)
                 cw_37.give_up("sq_minions_c_goblin_b", sq_minions_c_goblin_b, true)
                 cw_38.give_up("sq_minions_c_goblin_a", sq_minions_c_goblin_a, true)
+            elif (cw_0.met(sq_center_hydra) or cw_1.met(sq_glyph_a_hobgoblin) or cw_2.met(sq_glyph_a_goblin_a) or cw_3.met(sq_glyph_a_goblin_b) or cw_4.met(sq_glyph_b_harpy_a) or cw_5.met(sq_glyph_b_harpy_b) or cw_6.met(sq_glyph_b_harpy_c) or cw_7.met(sq_glyph_b_harpy_d) or cw_8.met(sq_glyph_a_anchor) or cw_9.met(sq_glyph_b_anchor) or cw_10.met(sq_nexus_a) or cw_11.met(sq_nexus_b) or cw_12.met(sq_minions_init_goblin_a) or cw_13.met(sq_minions_init_goblin_b) or cw_14.met(sq_minions_init_goblin_c) or cw_15.met(sq_minions_init_goblin_d) or cw_16.met(sq_minions_init_goblin_e) or cw_17.met(sq_minions_init_goblin_f) or cw_18.met(sq_minions_init_goblin_g) or cw_19.met(sq_minions_init_goblin_h) or cw_20.met(sq_minions_init_goblin_i) or cw_21.met(sq_minions_init_hobgoblin_a) or cw_22.met(sq_minions_init_hobgoblin_b) or cw_23.met(sq_minions_init_hobgoblin_c) or cw_25.met(sq_minions_a_harpy_a) or cw_26.met(sq_minions_a_harpy_b) or cw_27.met(sq_minions_a_harpy_c) or cw_28.met(sq_minions_a_harpy_d) or cw_29.met(sq_minions_a_harpy_e) or cw_30.met(sq_minions_a_harpy_f) or cw_31.met(sq_minions_b_hobgoblin_a) or cw_32.met(sq_minions_b_hobgoblin_b) or cw_33.met(sq_minions_b_goblin_a) or cw_34.met(sq_minions_b_goblin_b) or cw_35.met(sq_minions_c_minotaur_a) or cw_36.met(sq_minions_c_minotaur_b) or cw_37.met(sq_minions_c_goblin_b) or cw_38.met(sq_minions_c_goblin_a)) and fight_quiet([sq_center_hydra, sq_glyph_a_hobgoblin, sq_glyph_a_goblin_a, sq_glyph_a_goblin_b, sq_glyph_b_harpy_a, sq_glyph_b_harpy_b, sq_glyph_b_harpy_c, sq_glyph_b_harpy_d, sq_glyph_a_anchor, sq_glyph_b_anchor, sq_nexus_a, sq_nexus_b, sq_minions_init_goblin_a, sq_minions_init_goblin_b, sq_minions_init_goblin_c, sq_minions_init_goblin_d, sq_minions_init_goblin_e, sq_minions_init_goblin_f, sq_minions_init_goblin_g, sq_minions_init_goblin_h, sq_minions_init_goblin_i, sq_minions_init_hobgoblin_a, sq_minions_init_hobgoblin_b, sq_minions_init_hobgoblin_c, sq_minions_a_harpy_a, sq_minions_a_harpy_b, sq_minions_a_harpy_c, sq_minions_a_harpy_d, sq_minions_a_harpy_e, sq_minions_a_harpy_f, sq_minions_b_hobgoblin_a, sq_minions_b_hobgoblin_b, sq_minions_b_goblin_a, sq_minions_b_goblin_b, sq_minions_c_minotaur_a, sq_minions_c_minotaur_b, sq_minions_c_goblin_b, sq_minions_c_goblin_a]):
+                cw_0.leave_out("sq_center_hydra", sq_center_hydra)
+                cw_1.leave_out("sq_glyph_a_hobgoblin", sq_glyph_a_hobgoblin)
+                cw_2.leave_out("sq_glyph_a_goblin_a", sq_glyph_a_goblin_a)
+                cw_3.leave_out("sq_glyph_a_goblin_b", sq_glyph_a_goblin_b)
+                cw_4.leave_out("sq_glyph_b_harpy_a", sq_glyph_b_harpy_a)
+                cw_5.leave_out("sq_glyph_b_harpy_b", sq_glyph_b_harpy_b)
+                cw_6.leave_out("sq_glyph_b_harpy_c", sq_glyph_b_harpy_c)
+                cw_7.leave_out("sq_glyph_b_harpy_d", sq_glyph_b_harpy_d)
+                cw_8.leave_out("sq_glyph_a_anchor", sq_glyph_a_anchor)
+                cw_9.leave_out("sq_glyph_b_anchor", sq_glyph_b_anchor)
+                cw_10.leave_out("sq_nexus_a", sq_nexus_a)
+                cw_11.leave_out("sq_nexus_b", sq_nexus_b)
+                cw_12.leave_out("sq_minions_init_goblin_a", sq_minions_init_goblin_a)
+                cw_13.leave_out("sq_minions_init_goblin_b", sq_minions_init_goblin_b)
+                cw_14.leave_out("sq_minions_init_goblin_c", sq_minions_init_goblin_c)
+                cw_15.leave_out("sq_minions_init_goblin_d", sq_minions_init_goblin_d)
+                cw_16.leave_out("sq_minions_init_goblin_e", sq_minions_init_goblin_e)
+                cw_17.leave_out("sq_minions_init_goblin_f", sq_minions_init_goblin_f)
+                cw_18.leave_out("sq_minions_init_goblin_g", sq_minions_init_goblin_g)
+                cw_19.leave_out("sq_minions_init_goblin_h", sq_minions_init_goblin_h)
+                cw_20.leave_out("sq_minions_init_goblin_i", sq_minions_init_goblin_i)
+                cw_21.leave_out("sq_minions_init_hobgoblin_a", sq_minions_init_hobgoblin_a)
+                cw_22.leave_out("sq_minions_init_hobgoblin_b", sq_minions_init_hobgoblin_b)
+                cw_23.leave_out("sq_minions_init_hobgoblin_c", sq_minions_init_hobgoblin_c)
+                cw_25.leave_out("sq_minions_a_harpy_a", sq_minions_a_harpy_a)
+                cw_26.leave_out("sq_minions_a_harpy_b", sq_minions_a_harpy_b)
+                cw_27.leave_out("sq_minions_a_harpy_c", sq_minions_a_harpy_c)
+                cw_28.leave_out("sq_minions_a_harpy_d", sq_minions_a_harpy_d)
+                cw_29.leave_out("sq_minions_a_harpy_e", sq_minions_a_harpy_e)
+                cw_30.leave_out("sq_minions_a_harpy_f", sq_minions_a_harpy_f)
+                cw_31.leave_out("sq_minions_b_hobgoblin_a", sq_minions_b_hobgoblin_a)
+                cw_32.leave_out("sq_minions_b_hobgoblin_b", sq_minions_b_hobgoblin_b)
+                cw_33.leave_out("sq_minions_b_goblin_a", sq_minions_b_goblin_a)
+                cw_34.leave_out("sq_minions_b_goblin_b", sq_minions_b_goblin_b)
+                cw_35.leave_out("sq_minions_c_minotaur_a", sq_minions_c_minotaur_a)
+                cw_36.leave_out("sq_minions_c_minotaur_b", sq_minions_c_minotaur_b)
+                cw_37.leave_out("sq_minions_c_goblin_b", sq_minions_c_goblin_b)
+                cw_38.leave_out("sq_minions_c_goblin_a", sq_minions_c_goblin_a)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -570,6 +609,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

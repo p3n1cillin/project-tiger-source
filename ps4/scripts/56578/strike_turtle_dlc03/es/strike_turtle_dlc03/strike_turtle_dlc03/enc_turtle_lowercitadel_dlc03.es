@@ -243,6 +243,30 @@ script carry_clock():
                 cw_22.give_up("sq_tomb_wizard", sq_tomb_wizard, true)
                 cw_23.give_up("sq_blocker_hive", sq_blocker_hive, false)
                 cw_24.give_up("sq_blocker_fallen", sq_blocker_fallen, false)
+            elif (cw_0.met(sq_hall_wizard) or cw_1.met(sq_hall_fodder) or cw_2.met(sq_hall_captain) or cw_3.met(sq_hall_fallen_fodder) or cw_4.met(sq_hall_fallen) or cw_5.met(sq_floor_boomer) or cw_6.met(sq_floor_fodder) or cw_7.met(sq_floor_sniper) or cw_8.met(sq_floor_fallen_fodder) or cw_9.met(sq_floor_reinf) or cw_10.met(sq_floor_fallen_reinf) or cw_11.met(sq_hall_reinf) or cw_12.met(sq_hall_fallen_reinf) or cw_13.met(sq_balcony_knight) or cw_14.met(sq_balcony_fodder) or cw_15.met(sq_balcony_wizard) or cw_16.met(sq_balcony_hive_fodder) or cw_18.met(sq_skiff_fallen) or cw_20.met(sq_ambush_shanks) or cw_21.met(sq_agitators_wizard) or cw_22.met(sq_tomb_wizard) or cw_23.met(sq_blocker_hive) or cw_24.met(sq_blocker_fallen)) and fight_quiet([sq_hall_wizard, sq_hall_fodder, sq_hall_captain, sq_hall_fallen_fodder, sq_hall_fallen, sq_floor_boomer, sq_floor_fodder, sq_floor_sniper, sq_floor_fallen_fodder, sq_floor_reinf, sq_floor_fallen_reinf, sq_hall_reinf, sq_hall_fallen_reinf, sq_balcony_knight, sq_balcony_fodder, sq_balcony_wizard, sq_balcony_hive_fodder, sq_skiff_fallen, sq_ambush_shanks, sq_agitators_wizard, sq_tomb_wizard, sq_blocker_hive, sq_blocker_fallen]):
+                cw_0.leave_out("sq_hall_wizard", sq_hall_wizard)
+                cw_1.leave_out("sq_hall_fodder", sq_hall_fodder)
+                cw_2.leave_out("sq_hall_captain", sq_hall_captain)
+                cw_3.leave_out("sq_hall_fallen_fodder", sq_hall_fallen_fodder)
+                cw_4.leave_out("sq_hall_fallen", sq_hall_fallen)
+                cw_5.leave_out("sq_floor_boomer", sq_floor_boomer)
+                cw_6.leave_out("sq_floor_fodder", sq_floor_fodder)
+                cw_7.leave_out("sq_floor_sniper", sq_floor_sniper)
+                cw_8.leave_out("sq_floor_fallen_fodder", sq_floor_fallen_fodder)
+                cw_9.leave_out("sq_floor_reinf", sq_floor_reinf)
+                cw_10.leave_out("sq_floor_fallen_reinf", sq_floor_fallen_reinf)
+                cw_11.leave_out("sq_hall_reinf", sq_hall_reinf)
+                cw_12.leave_out("sq_hall_fallen_reinf", sq_hall_fallen_reinf)
+                cw_13.leave_out("sq_balcony_knight", sq_balcony_knight)
+                cw_14.leave_out("sq_balcony_fodder", sq_balcony_fodder)
+                cw_15.leave_out("sq_balcony_wizard", sq_balcony_wizard)
+                cw_16.leave_out("sq_balcony_hive_fodder", sq_balcony_hive_fodder)
+                cw_18.leave_out("sq_skiff_fallen", sq_skiff_fallen)
+                cw_20.leave_out("sq_ambush_shanks", sq_ambush_shanks)
+                cw_21.leave_out("sq_agitators_wizard", sq_agitators_wizard)
+                cw_22.leave_out("sq_tomb_wizard", sq_tomb_wizard)
+                cw_23.leave_out("sq_blocker_hive", sq_blocker_hive)
+                cw_24.leave_out("sq_blocker_fallen", sq_blocker_fallen)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -369,6 +393,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

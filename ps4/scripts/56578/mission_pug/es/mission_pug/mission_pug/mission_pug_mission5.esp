@@ -197,6 +197,21 @@ script carry_clock():
                 cw_11.give_up("sq_reinforce_intro_2", sq_reinforce_intro_2, true)
                 cw_16.give_up("sq_mountain_top_1", sq_mountain_top_1, true)
                 cw_17.give_up("sq_mountain_top_2", sq_mountain_top_2, true)
+            elif (cw_0.met(sq_intro_stealth) or cw_1.met(sq_intro_stealth_1) or cw_2.met(sq_intro_stealth_2) or cw_3.met(sq_intro_stealth_3) or cw_4.met(sq_intro_stealth_4) or cw_5.met(sq_intro_stealth_5) or cw_6.met(sq_mountain_mid_1) or cw_7.met(sq_mountain_mid_2) or cw_8.met(sq_mountain_mid_3) or cw_9.met(sq_mountain_mid_4) or cw_10.met(sq_reinforce_intro) or cw_11.met(sq_reinforce_intro_2) or cw_16.met(sq_mountain_top_1) or cw_17.met(sq_mountain_top_2)) and fight_quiet([sq_intro_stealth, sq_intro_stealth_1, sq_intro_stealth_2, sq_intro_stealth_3, sq_intro_stealth_4, sq_intro_stealth_5, sq_mountain_mid_1, sq_mountain_mid_2, sq_mountain_mid_3, sq_mountain_mid_4, sq_reinforce_intro, sq_reinforce_intro_2, sq_mountain_top_1, sq_mountain_top_2]):
+                cw_0.leave_out("sq_intro_stealth", sq_intro_stealth)
+                cw_1.leave_out("sq_intro_stealth_1", sq_intro_stealth_1)
+                cw_2.leave_out("sq_intro_stealth_2", sq_intro_stealth_2)
+                cw_3.leave_out("sq_intro_stealth_3", sq_intro_stealth_3)
+                cw_4.leave_out("sq_intro_stealth_4", sq_intro_stealth_4)
+                cw_5.leave_out("sq_intro_stealth_5", sq_intro_stealth_5)
+                cw_6.leave_out("sq_mountain_mid_1", sq_mountain_mid_1)
+                cw_7.leave_out("sq_mountain_mid_2", sq_mountain_mid_2)
+                cw_8.leave_out("sq_mountain_mid_3", sq_mountain_mid_3)
+                cw_9.leave_out("sq_mountain_mid_4", sq_mountain_mid_4)
+                cw_10.leave_out("sq_reinforce_intro", sq_reinforce_intro)
+                cw_11.leave_out("sq_reinforce_intro_2", sq_reinforce_intro_2)
+                cw_16.leave_out("sq_mountain_top_1", sq_mountain_top_1)
+                cw_17.leave_out("sq_mountain_top_2", sq_mountain_top_2)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -299,6 +314,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

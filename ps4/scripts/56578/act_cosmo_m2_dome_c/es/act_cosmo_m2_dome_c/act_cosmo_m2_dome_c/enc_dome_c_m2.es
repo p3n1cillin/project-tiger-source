@@ -129,6 +129,14 @@ script carry_clock():
                 cw_4.give_up("sq_fallen_wave02b", sq_fallen_wave02b, false)
                 cw_5.give_up("sq_fallen_wave03a", sq_fallen_wave03a, false)
                 cw_6.give_up("sq_fallen_wave03b", sq_fallen_wave03b, false)
+            elif (cw_0.met(sq_fallen_piperoom01b) or cw_1.met(sq_fallen_piperoom02a) or cw_2.met(sq_fallen_guards02b) or cw_3.met(sq_fallen_wave01a) or cw_4.met(sq_fallen_wave02b) or cw_5.met(sq_fallen_wave03a) or cw_6.met(sq_fallen_wave03b)) and fight_quiet([sq_fallen_piperoom01b, sq_fallen_piperoom02a, sq_fallen_guards02b, sq_fallen_wave01a, sq_fallen_wave02b, sq_fallen_wave03a, sq_fallen_wave03b]):
+                cw_0.leave_out("sq_fallen_piperoom01b", sq_fallen_piperoom01b)
+                cw_1.leave_out("sq_fallen_piperoom02a", sq_fallen_piperoom02a)
+                cw_2.leave_out("sq_fallen_guards02b", sq_fallen_guards02b)
+                cw_3.leave_out("sq_fallen_wave01a", sq_fallen_wave01a)
+                cw_4.leave_out("sq_fallen_wave02b", sq_fallen_wave02b)
+                cw_5.leave_out("sq_fallen_wave03a", sq_fallen_wave03a)
+                cw_6.leave_out("sq_fallen_wave03b", sq_fallen_wave03b)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -193,6 +201,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

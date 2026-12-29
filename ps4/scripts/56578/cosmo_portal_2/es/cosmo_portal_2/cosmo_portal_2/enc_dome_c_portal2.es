@@ -478,6 +478,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -571,6 +579,47 @@ script carry_clock():
                 cw_45.give_up("sq_fallen_trash06", sq_fallen_trash06, false)
                 cw_46.give_up("sq_fallen_trash_boss01", sq_fallen_trash_boss01, true)
                 cw_47.give_up("sq_fallen_trash_boss02", sq_fallen_trash_boss02, false)
+            elif (cw_0.met(sq_fallen_initial01) or cw_1.met(sq_fallen_captain01) or cw_2.met(sq_fallen_initial02) or cw_3.met(sq_fallen_initial02_major) or cw_4.met(sq_fallen_captain02) or cw_5.met(sq_fallen_initial03) or cw_6.met(sq_fallen_initial03_major) or cw_7.met(sq_fallen_captain03) or cw_8.met(sq_fallen_captain03_major) or cw_10.met(sq_fallen_captain05) or cw_11.met(sq_fallen_shanks) or cw_12.met(sq_fallen_shanks_1) or cw_13.met(sq_fallen_stealth) or cw_14.met(sq_fallen_stealth_1) or cw_15.met(sq_phase02_initial01) or cw_16.met(sq_phase02_initial02) or cw_17.met(sq_phase02_initial03) or cw_18.met(sq_phase02_initial04) or cw_19.met(sq_objective_major00) or cw_20.met(sq_objective_major00_adds) or cw_22.met(sq_objective_major01_adds) or cw_23.met(sq_objective_groundsquad01) or cw_24.met(sq_objective_groundsquad02) or cw_25.met(sq_objective_dropsquad01) or cw_26.met(sq_objective_dropsquad02) or cw_27.met(sq_objective_dropsquad03) or cw_28.met(sq_objective_dropsquad04) or cw_29.met(sq_objective_dropsquad05) or cw_30.met(sq_objective_dropsquad06) or cw_31.met(sq_objective_endsquad) or cw_32.met(sq_hive_trash00) or cw_33.met(sq_hive_trash01) or cw_34.met(sq_hive_trash02) or cw_39.met(sq_hive_trash04) or cw_40.met(sq_hive_trash05) or cw_41.met(sq_hive_trash06) or cw_44.met(sq_fallen_trash05) or cw_45.met(sq_fallen_trash06) or cw_46.met(sq_fallen_trash_boss01) or cw_47.met(sq_fallen_trash_boss02)) and fight_quiet([sq_fallen_initial01, sq_fallen_captain01, sq_fallen_initial02, sq_fallen_initial02_major, sq_fallen_captain02, sq_fallen_initial03, sq_fallen_initial03_major, sq_fallen_captain03, sq_fallen_captain03_major, sq_fallen_captain05, sq_fallen_shanks, sq_fallen_shanks_1, sq_fallen_stealth, sq_fallen_stealth_1, sq_phase02_initial01, sq_phase02_initial02, sq_phase02_initial03, sq_phase02_initial04, sq_objective_major00, sq_objective_major00_adds, sq_objective_groundsquad01, sq_objective_groundsquad02, sq_objective_dropsquad01, sq_objective_dropsquad02, sq_objective_dropsquad03, sq_objective_dropsquad04, sq_objective_dropsquad05, sq_objective_dropsquad06, sq_objective_endsquad, sq_hive_trash00, sq_hive_trash01, sq_hive_trash02, sq_hive_trash04, sq_hive_trash05, sq_hive_trash06, sq_fallen_trash05, sq_fallen_trash06, sq_fallen_trash_boss01, sq_fallen_trash_boss02]):
+                cw_0.leave_out("sq_fallen_initial01", sq_fallen_initial01)
+                cw_1.leave_out("sq_fallen_captain01", sq_fallen_captain01)
+                cw_2.leave_out("sq_fallen_initial02", sq_fallen_initial02)
+                cw_3.leave_out("sq_fallen_initial02_major", sq_fallen_initial02_major)
+                cw_4.leave_out("sq_fallen_captain02", sq_fallen_captain02)
+                cw_5.leave_out("sq_fallen_initial03", sq_fallen_initial03)
+                cw_6.leave_out("sq_fallen_initial03_major", sq_fallen_initial03_major)
+                cw_7.leave_out("sq_fallen_captain03", sq_fallen_captain03)
+                cw_8.leave_out("sq_fallen_captain03_major", sq_fallen_captain03_major)
+                cw_10.leave_out("sq_fallen_captain05", sq_fallen_captain05)
+                cw_11.leave_out("sq_fallen_shanks", sq_fallen_shanks)
+                cw_12.leave_out("sq_fallen_shanks_1", sq_fallen_shanks_1)
+                cw_13.leave_out("sq_fallen_stealth", sq_fallen_stealth)
+                cw_14.leave_out("sq_fallen_stealth_1", sq_fallen_stealth_1)
+                cw_15.leave_out("sq_phase02_initial01", sq_phase02_initial01)
+                cw_16.leave_out("sq_phase02_initial02", sq_phase02_initial02)
+                cw_17.leave_out("sq_phase02_initial03", sq_phase02_initial03)
+                cw_18.leave_out("sq_phase02_initial04", sq_phase02_initial04)
+                cw_19.leave_out("sq_objective_major00", sq_objective_major00)
+                cw_20.leave_out("sq_objective_major00_adds", sq_objective_major00_adds)
+                cw_22.leave_out("sq_objective_major01_adds", sq_objective_major01_adds)
+                cw_23.leave_out("sq_objective_groundsquad01", sq_objective_groundsquad01)
+                cw_24.leave_out("sq_objective_groundsquad02", sq_objective_groundsquad02)
+                cw_25.leave_out("sq_objective_dropsquad01", sq_objective_dropsquad01)
+                cw_26.leave_out("sq_objective_dropsquad02", sq_objective_dropsquad02)
+                cw_27.leave_out("sq_objective_dropsquad03", sq_objective_dropsquad03)
+                cw_28.leave_out("sq_objective_dropsquad04", sq_objective_dropsquad04)
+                cw_29.leave_out("sq_objective_dropsquad05", sq_objective_dropsquad05)
+                cw_30.leave_out("sq_objective_dropsquad06", sq_objective_dropsquad06)
+                cw_31.leave_out("sq_objective_endsquad", sq_objective_endsquad)
+                cw_32.leave_out("sq_hive_trash00", sq_hive_trash00)
+                cw_33.leave_out("sq_hive_trash01", sq_hive_trash01)
+                cw_34.leave_out("sq_hive_trash02", sq_hive_trash02)
+                cw_39.leave_out("sq_hive_trash04", sq_hive_trash04)
+                cw_40.leave_out("sq_hive_trash05", sq_hive_trash05)
+                cw_41.leave_out("sq_hive_trash06", sq_hive_trash06)
+                cw_44.leave_out("sq_fallen_trash05", sq_fallen_trash05)
+                cw_45.leave_out("sq_fallen_trash06", sq_fallen_trash06)
+                cw_46.leave_out("sq_fallen_trash_boss01", sq_fallen_trash_boss01)
+                cw_47.leave_out("sq_fallen_trash_boss02", sq_fallen_trash_boss02)
 
 def arm_console():
     pf_strike_ghost01.arm()

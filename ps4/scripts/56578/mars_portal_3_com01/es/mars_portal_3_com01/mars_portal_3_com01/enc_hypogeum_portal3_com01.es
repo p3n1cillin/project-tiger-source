@@ -423,6 +423,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -506,6 +514,42 @@ script carry_clock():
                 cw_38.give_up("sq_polyp_hypo_taken_d_2", sq_polyp_hypo_taken_d_2, true)
                 cw_39.give_up("sq_polyp_hypo_vex_e", sq_polyp_hypo_vex_e, true)
                 cw_40.give_up("sq_polyp_hypo_taken_e", sq_polyp_hypo_taken_e, true)
+            elif (cw_0.met(sq_entry_probe) or cw_1.met(sq_entry_anchor) or cw_2.met(sq_entry_upper) or cw_3.met(sq_bouncer360) or cw_4.met(sq_initial_sac) or cw_5.met(sq_sac_1) or cw_6.met(sq_sac_2) or cw_7.met(sq_ammo) or cw_8.met(sq_ammo_1) or cw_9.met(sq_vex_warped) or cw_10.met(sq_vex_warped_1) or cw_11.met(sq_vex_warped_2) or cw_12.met(sq_vex_warped_3) or cw_13.met(sq_vex_warped_4) or cw_14.met(sq_vex_warped_5) or cw_15.met(sq_back_bouncer) or cw_16.met(sq_hypo_vex_intro) or cw_17.met(sq_hypo_vex_gate) or cw_18.met(sq_hypo_taken_mid) or cw_19.met(sq_hypo_taken_right) or cw_20.met(sq_hypo_taken_left) or cw_21.met(sq_hypo_taken_sniper) or cw_22.met(sq_boss_intro01) or cw_23.met(sq_boss_intro02) or cw_24.met(sq_named_knight) or cw_25.met(sq_polyp_hypo_vex_a) or cw_26.met(sq_polyp_hypo_taken_a) or cw_29.met(sq_polyp_hypo_vex_b_2) or cw_30.met(sq_polyp_hypo_taken_b_2) or cw_33.met(sq_polyp_hypo_vex_c_2) or cw_34.met(sq_polyp_hypo_taken_c_2) or cw_37.met(sq_polyp_hypo_vex_d_2) or cw_38.met(sq_polyp_hypo_taken_d_2) or cw_39.met(sq_polyp_hypo_vex_e) or cw_40.met(sq_polyp_hypo_taken_e)) and fight_quiet([sq_entry_probe, sq_entry_anchor, sq_entry_upper, sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1, sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5, sq_back_bouncer, sq_hypo_vex_intro, sq_hypo_vex_gate, sq_hypo_taken_mid, sq_hypo_taken_right, sq_hypo_taken_left, sq_hypo_taken_sniper, sq_boss_intro01, sq_boss_intro02, sq_named_knight, sq_polyp_hypo_vex_a, sq_polyp_hypo_taken_a, sq_polyp_hypo_vex_b_2, sq_polyp_hypo_taken_b_2, sq_polyp_hypo_vex_c_2, sq_polyp_hypo_taken_c_2, sq_polyp_hypo_vex_d_2, sq_polyp_hypo_taken_d_2, sq_polyp_hypo_vex_e, sq_polyp_hypo_taken_e]):
+                cw_0.leave_out("sq_entry_probe", sq_entry_probe)
+                cw_1.leave_out("sq_entry_anchor", sq_entry_anchor)
+                cw_2.leave_out("sq_entry_upper", sq_entry_upper)
+                cw_3.leave_out("sq_bouncer360", sq_bouncer360)
+                cw_4.leave_out("sq_initial_sac", sq_initial_sac)
+                cw_5.leave_out("sq_sac_1", sq_sac_1)
+                cw_6.leave_out("sq_sac_2", sq_sac_2)
+                cw_7.leave_out("sq_ammo", sq_ammo)
+                cw_8.leave_out("sq_ammo_1", sq_ammo_1)
+                cw_9.leave_out("sq_vex_warped", sq_vex_warped)
+                cw_10.leave_out("sq_vex_warped_1", sq_vex_warped_1)
+                cw_11.leave_out("sq_vex_warped_2", sq_vex_warped_2)
+                cw_12.leave_out("sq_vex_warped_3", sq_vex_warped_3)
+                cw_13.leave_out("sq_vex_warped_4", sq_vex_warped_4)
+                cw_14.leave_out("sq_vex_warped_5", sq_vex_warped_5)
+                cw_15.leave_out("sq_back_bouncer", sq_back_bouncer)
+                cw_16.leave_out("sq_hypo_vex_intro", sq_hypo_vex_intro)
+                cw_17.leave_out("sq_hypo_vex_gate", sq_hypo_vex_gate)
+                cw_18.leave_out("sq_hypo_taken_mid", sq_hypo_taken_mid)
+                cw_19.leave_out("sq_hypo_taken_right", sq_hypo_taken_right)
+                cw_20.leave_out("sq_hypo_taken_left", sq_hypo_taken_left)
+                cw_21.leave_out("sq_hypo_taken_sniper", sq_hypo_taken_sniper)
+                cw_22.leave_out("sq_boss_intro01", sq_boss_intro01)
+                cw_23.leave_out("sq_boss_intro02", sq_boss_intro02)
+                cw_24.leave_out("sq_named_knight", sq_named_knight)
+                cw_25.leave_out("sq_polyp_hypo_vex_a", sq_polyp_hypo_vex_a)
+                cw_26.leave_out("sq_polyp_hypo_taken_a", sq_polyp_hypo_taken_a)
+                cw_29.leave_out("sq_polyp_hypo_vex_b_2", sq_polyp_hypo_vex_b_2)
+                cw_30.leave_out("sq_polyp_hypo_taken_b_2", sq_polyp_hypo_taken_b_2)
+                cw_33.leave_out("sq_polyp_hypo_vex_c_2", sq_polyp_hypo_vex_c_2)
+                cw_34.leave_out("sq_polyp_hypo_taken_c_2", sq_polyp_hypo_taken_c_2)
+                cw_37.leave_out("sq_polyp_hypo_vex_d_2", sq_polyp_hypo_vex_d_2)
+                cw_38.leave_out("sq_polyp_hypo_taken_d_2", sq_polyp_hypo_taken_d_2)
+                cw_39.leave_out("sq_polyp_hypo_vex_e", sq_polyp_hypo_vex_e)
+                cw_40.leave_out("sq_polyp_hypo_taken_e", sq_polyp_hypo_taken_e)
 
 def place_group(squads):
     for sq in squads:

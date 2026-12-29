@@ -189,6 +189,25 @@ script carry_clock():
                 cw_15.give_up("sq_back_bouncer", sq_back_bouncer, true)
                 cw_16.give_up("sq_boss_intro01", sq_boss_intro01, true)
                 cw_17.give_up("sq_boss_intro02", sq_boss_intro02, true)
+            elif (cw_0.met(sq_entry_probe) or cw_1.met(sq_entry_anchor) or cw_2.met(sq_entry_upper) or cw_3.met(sq_bouncer360) or cw_4.met(sq_initial_sac) or cw_5.met(sq_sac_1) or cw_6.met(sq_sac_2) or cw_7.met(sq_ammo) or cw_8.met(sq_ammo_1) or cw_9.met(sq_vex_warped) or cw_10.met(sq_vex_warped_1) or cw_11.met(sq_vex_warped_2) or cw_12.met(sq_vex_warped_3) or cw_13.met(sq_vex_warped_4) or cw_14.met(sq_vex_warped_5) or cw_15.met(sq_back_bouncer) or cw_16.met(sq_boss_intro01) or cw_17.met(sq_boss_intro02)) and fight_quiet([sq_entry_probe, sq_entry_anchor, sq_entry_upper, sq_bouncer360, sq_initial_sac, sq_sac_1, sq_sac_2, sq_ammo, sq_ammo_1, sq_vex_warped, sq_vex_warped_1, sq_vex_warped_2, sq_vex_warped_3, sq_vex_warped_4, sq_vex_warped_5, sq_back_bouncer, sq_boss_intro01, sq_boss_intro02]):
+                cw_0.leave_out("sq_entry_probe", sq_entry_probe)
+                cw_1.leave_out("sq_entry_anchor", sq_entry_anchor)
+                cw_2.leave_out("sq_entry_upper", sq_entry_upper)
+                cw_3.leave_out("sq_bouncer360", sq_bouncer360)
+                cw_4.leave_out("sq_initial_sac", sq_initial_sac)
+                cw_5.leave_out("sq_sac_1", sq_sac_1)
+                cw_6.leave_out("sq_sac_2", sq_sac_2)
+                cw_7.leave_out("sq_ammo", sq_ammo)
+                cw_8.leave_out("sq_ammo_1", sq_ammo_1)
+                cw_9.leave_out("sq_vex_warped", sq_vex_warped)
+                cw_10.leave_out("sq_vex_warped_1", sq_vex_warped_1)
+                cw_11.leave_out("sq_vex_warped_2", sq_vex_warped_2)
+                cw_12.leave_out("sq_vex_warped_3", sq_vex_warped_3)
+                cw_13.leave_out("sq_vex_warped_4", sq_vex_warped_4)
+                cw_14.leave_out("sq_vex_warped_5", sq_vex_warped_5)
+                cw_15.leave_out("sq_back_bouncer", sq_back_bouncer)
+                cw_16.leave_out("sq_boss_intro01", sq_boss_intro01)
+                cw_17.leave_out("sq_boss_intro02", sq_boss_intro02)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -287,6 +306,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

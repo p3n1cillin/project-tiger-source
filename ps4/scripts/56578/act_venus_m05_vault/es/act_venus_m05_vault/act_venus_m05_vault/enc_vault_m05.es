@@ -210,6 +210,25 @@ script carry_clock():
                 cw_32.give_up("sq_follow_f1", sq_follow_f1, true)
                 cw_34.give_up("sq_follow_f3", sq_follow_f3, true)
                 cw_36.give_up("sq_follow_f5", sq_follow_f5, true)
+            elif (cw_2.met(sq_wave1_f1) or cw_5.met(sq_wave1_f4) or cw_6.met(sq_wave2_f1) or cw_7.met(sq_wave2_f2) or cw_9.met(sq_wave2_f4) or cw_15.met(sq_wave4_f1) or cw_16.met(sq_wave4_f2) or cw_17.met(sq_wave4_f3) or cw_20.met(sq_wave4_f6) or cw_21.met(sq_int1_f1) or cw_22.met(sq_int1_f2) or cw_23.met(sq_int1_f3) or cw_26.met(sq_int2_f1) or cw_27.met(sq_int2_f2) or cw_31.met(sq_int2_f6) or cw_32.met(sq_follow_f1) or cw_34.met(sq_follow_f3) or cw_36.met(sq_follow_f5)) and fight_quiet([sq_wave1_f1, sq_wave1_f4, sq_wave2_f1, sq_wave2_f2, sq_wave2_f4, sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6, sq_int1_f1, sq_int1_f2, sq_int1_f3, sq_int2_f1, sq_int2_f2, sq_int2_f6, sq_follow_f1, sq_follow_f3, sq_follow_f5]):
+                cw_2.leave_out("sq_wave1_f1", sq_wave1_f1)
+                cw_5.leave_out("sq_wave1_f4", sq_wave1_f4)
+                cw_6.leave_out("sq_wave2_f1", sq_wave2_f1)
+                cw_7.leave_out("sq_wave2_f2", sq_wave2_f2)
+                cw_9.leave_out("sq_wave2_f4", sq_wave2_f4)
+                cw_15.leave_out("sq_wave4_f1", sq_wave4_f1)
+                cw_16.leave_out("sq_wave4_f2", sq_wave4_f2)
+                cw_17.leave_out("sq_wave4_f3", sq_wave4_f3)
+                cw_20.leave_out("sq_wave4_f6", sq_wave4_f6)
+                cw_21.leave_out("sq_int1_f1", sq_int1_f1)
+                cw_22.leave_out("sq_int1_f2", sq_int1_f2)
+                cw_23.leave_out("sq_int1_f3", sq_int1_f3)
+                cw_26.leave_out("sq_int2_f1", sq_int2_f1)
+                cw_27.leave_out("sq_int2_f2", sq_int2_f2)
+                cw_31.leave_out("sq_int2_f6", sq_int2_f6)
+                cw_32.leave_out("sq_follow_f1", sq_follow_f1)
+                cw_34.leave_out("sq_follow_f3", sq_follow_f3)
+                cw_36.leave_out("sq_follow_f5", sq_follow_f5)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -320,6 +339,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -565,6 +565,69 @@ script carry_clock():
                 cw_62.give_up("sq_taken_warsat_wave3_2", sq_taken_warsat_wave3_2, true)
                 cw_63.give_up("sq_taken_warsat_wave3_2a", sq_taken_warsat_wave3_2a, true)
                 cw_64.give_up("sq_taken_warsat_wave3_anchor_2", sq_taken_warsat_wave3_anchor_2, true)
+            elif (cw_0.met(sq_warsat_wave1) or cw_1.met(sq_warsat_wave1_anchor) or cw_2.met(sq_warsat_wave1_1) or cw_3.met(sq_warsat_wave1_anchor_1) or cw_4.met(sq_warsat_wave1_2) or cw_5.met(sq_warsat_wave1_anchor_2) or cw_6.met(sq_warsat_wave2) or cw_7.met(sq_warsat_wave2_anchor) or cw_8.met(sq_warsat_wave2_1) or cw_9.met(sq_warsat_wave2_anchor_1) or cw_10.met(sq_warsat_wave2_2) or cw_11.met(sq_warsat_wave2_anchor_2) or cw_14.met(sq_warsat_wave3) or cw_15.met(sq_warsat_wave3_anchor) or cw_16.met(sq_warsat_wave3_1) or cw_17.met(sq_warsat_wave3_anchor_1) or cw_18.met(sq_warsat_wave3_anchor_1_named) or cw_19.met(sq_warsat_wave3_2) or cw_20.met(sq_warsat_wave3_anchor_2) or cw_21.met(sq_fallen_warsat_wave1) or cw_22.met(sq_fallen_warsat_wave1_anchor) or cw_23.met(sq_fallen_warsat_wave1_1) or cw_24.met(sq_fallen_warsat_wave1_anchor_1) or cw_25.met(sq_fallen_warsat_wave1_2) or cw_26.met(sq_fallen_warsat_wave1_anchor_2) or cw_27.met(sq_fallen_warsat_wave2) or cw_28.met(sq_fallen_warsat_wave2_anchor) or cw_29.met(sq_fallen_warsat_wave2_1) or cw_30.met(sq_fallen_warsat_wave2_anchor_1) or cw_31.met(sq_fallen_warsat_wave2_2) or cw_32.met(sq_fallen_warsat_wave2_anchor_2) or cw_34.met(sq_fallen_warsat_wave3) or cw_35.met(sq_fallen_warsat_wave3_anchor) or cw_36.met(sq_fallen_warsat_wave3_1) or cw_37.met(sq_fallen_warsat_wave3_anchor_1) or cw_38.met(sq_fallen_warsat_wave3_2) or cw_39.met(sq_fallen_warsat_wave3_anchor_2) or cw_40.met(sq_taken_warsat_wave1) or cw_41.met(sq_taken_warsat_wave1_anchor) or cw_42.met(sq_taken_warsat_wave1_1) or cw_43.met(sq_taken_warsat_wave1_anchor_1) or cw_44.met(sq_taken_warsat_wave1_2) or cw_45.met(sq_taken_warsat_wave1_anchor_2) or cw_46.met(sq_taken_warsat_wave2) or cw_47.met(sq_taken_warsat_wave2a) or cw_48.met(sq_taken_warsat_wave2_anchor) or cw_49.met(sq_taken_warsat_wave2_1) or cw_50.met(sq_taken_warsat_wave2_1a) or cw_51.met(sq_taken_warsat_wave2_anchor_1) or cw_52.met(sq_taken_warsat_wave2_anchor_1_named) or cw_53.met(sq_taken_warsat_wave2_2) or cw_54.met(sq_taken_warsat_wave2_2a) or cw_55.met(sq_taken_warsat_wave2_anchor_2) or cw_56.met(sq_taken_warsat_wave3) or cw_57.met(sq_taken_warsat_wave3a) or cw_58.met(sq_taken_warsat_wave3_anchor) or cw_59.met(sq_taken_warsat_wave3_1) or cw_60.met(sq_taken_warsat_wave3_1a) or cw_61.met(sq_taken_warsat_wave3_anchor_1) or cw_62.met(sq_taken_warsat_wave3_2) or cw_63.met(sq_taken_warsat_wave3_2a) or cw_64.met(sq_taken_warsat_wave3_anchor_2)) and fight_quiet([sq_warsat_wave1, sq_warsat_wave1_anchor, sq_warsat_wave1_1, sq_warsat_wave1_anchor_1, sq_warsat_wave1_2, sq_warsat_wave1_anchor_2, sq_warsat_wave2, sq_warsat_wave2_anchor, sq_warsat_wave2_1, sq_warsat_wave2_anchor_1, sq_warsat_wave2_2, sq_warsat_wave2_anchor_2, sq_warsat_wave3, sq_warsat_wave3_anchor, sq_warsat_wave3_1, sq_warsat_wave3_anchor_1, sq_warsat_wave3_anchor_1_named, sq_warsat_wave3_2, sq_warsat_wave3_anchor_2, sq_fallen_warsat_wave1, sq_fallen_warsat_wave1_anchor, sq_fallen_warsat_wave1_1, sq_fallen_warsat_wave1_anchor_1, sq_fallen_warsat_wave1_2, sq_fallen_warsat_wave1_anchor_2, sq_fallen_warsat_wave2, sq_fallen_warsat_wave2_anchor, sq_fallen_warsat_wave2_1, sq_fallen_warsat_wave2_anchor_1, sq_fallen_warsat_wave2_2, sq_fallen_warsat_wave2_anchor_2, sq_fallen_warsat_wave3, sq_fallen_warsat_wave3_anchor, sq_fallen_warsat_wave3_1, sq_fallen_warsat_wave3_anchor_1, sq_fallen_warsat_wave3_2, sq_fallen_warsat_wave3_anchor_2, sq_taken_warsat_wave1, sq_taken_warsat_wave1_anchor, sq_taken_warsat_wave1_1, sq_taken_warsat_wave1_anchor_1, sq_taken_warsat_wave1_2, sq_taken_warsat_wave1_anchor_2, sq_taken_warsat_wave2, sq_taken_warsat_wave2a, sq_taken_warsat_wave2_anchor, sq_taken_warsat_wave2_1, sq_taken_warsat_wave2_1a, sq_taken_warsat_wave2_anchor_1, sq_taken_warsat_wave2_anchor_1_named, sq_taken_warsat_wave2_2, sq_taken_warsat_wave2_2a, sq_taken_warsat_wave2_anchor_2, sq_taken_warsat_wave3, sq_taken_warsat_wave3a, sq_taken_warsat_wave3_anchor, sq_taken_warsat_wave3_1, sq_taken_warsat_wave3_1a, sq_taken_warsat_wave3_anchor_1, sq_taken_warsat_wave3_2, sq_taken_warsat_wave3_2a, sq_taken_warsat_wave3_anchor_2]):
+                cw_0.leave_out("sq_warsat_wave1", sq_warsat_wave1)
+                cw_1.leave_out("sq_warsat_wave1_anchor", sq_warsat_wave1_anchor)
+                cw_2.leave_out("sq_warsat_wave1_1", sq_warsat_wave1_1)
+                cw_3.leave_out("sq_warsat_wave1_anchor_1", sq_warsat_wave1_anchor_1)
+                cw_4.leave_out("sq_warsat_wave1_2", sq_warsat_wave1_2)
+                cw_5.leave_out("sq_warsat_wave1_anchor_2", sq_warsat_wave1_anchor_2)
+                cw_6.leave_out("sq_warsat_wave2", sq_warsat_wave2)
+                cw_7.leave_out("sq_warsat_wave2_anchor", sq_warsat_wave2_anchor)
+                cw_8.leave_out("sq_warsat_wave2_1", sq_warsat_wave2_1)
+                cw_9.leave_out("sq_warsat_wave2_anchor_1", sq_warsat_wave2_anchor_1)
+                cw_10.leave_out("sq_warsat_wave2_2", sq_warsat_wave2_2)
+                cw_11.leave_out("sq_warsat_wave2_anchor_2", sq_warsat_wave2_anchor_2)
+                cw_14.leave_out("sq_warsat_wave3", sq_warsat_wave3)
+                cw_15.leave_out("sq_warsat_wave3_anchor", sq_warsat_wave3_anchor)
+                cw_16.leave_out("sq_warsat_wave3_1", sq_warsat_wave3_1)
+                cw_17.leave_out("sq_warsat_wave3_anchor_1", sq_warsat_wave3_anchor_1)
+                cw_18.leave_out("sq_warsat_wave3_anchor_1_named", sq_warsat_wave3_anchor_1_named)
+                cw_19.leave_out("sq_warsat_wave3_2", sq_warsat_wave3_2)
+                cw_20.leave_out("sq_warsat_wave3_anchor_2", sq_warsat_wave3_anchor_2)
+                cw_21.leave_out("sq_fallen_warsat_wave1", sq_fallen_warsat_wave1)
+                cw_22.leave_out("sq_fallen_warsat_wave1_anchor", sq_fallen_warsat_wave1_anchor)
+                cw_23.leave_out("sq_fallen_warsat_wave1_1", sq_fallen_warsat_wave1_1)
+                cw_24.leave_out("sq_fallen_warsat_wave1_anchor_1", sq_fallen_warsat_wave1_anchor_1)
+                cw_25.leave_out("sq_fallen_warsat_wave1_2", sq_fallen_warsat_wave1_2)
+                cw_26.leave_out("sq_fallen_warsat_wave1_anchor_2", sq_fallen_warsat_wave1_anchor_2)
+                cw_27.leave_out("sq_fallen_warsat_wave2", sq_fallen_warsat_wave2)
+                cw_28.leave_out("sq_fallen_warsat_wave2_anchor", sq_fallen_warsat_wave2_anchor)
+                cw_29.leave_out("sq_fallen_warsat_wave2_1", sq_fallen_warsat_wave2_1)
+                cw_30.leave_out("sq_fallen_warsat_wave2_anchor_1", sq_fallen_warsat_wave2_anchor_1)
+                cw_31.leave_out("sq_fallen_warsat_wave2_2", sq_fallen_warsat_wave2_2)
+                cw_32.leave_out("sq_fallen_warsat_wave2_anchor_2", sq_fallen_warsat_wave2_anchor_2)
+                cw_34.leave_out("sq_fallen_warsat_wave3", sq_fallen_warsat_wave3)
+                cw_35.leave_out("sq_fallen_warsat_wave3_anchor", sq_fallen_warsat_wave3_anchor)
+                cw_36.leave_out("sq_fallen_warsat_wave3_1", sq_fallen_warsat_wave3_1)
+                cw_37.leave_out("sq_fallen_warsat_wave3_anchor_1", sq_fallen_warsat_wave3_anchor_1)
+                cw_38.leave_out("sq_fallen_warsat_wave3_2", sq_fallen_warsat_wave3_2)
+                cw_39.leave_out("sq_fallen_warsat_wave3_anchor_2", sq_fallen_warsat_wave3_anchor_2)
+                cw_40.leave_out("sq_taken_warsat_wave1", sq_taken_warsat_wave1)
+                cw_41.leave_out("sq_taken_warsat_wave1_anchor", sq_taken_warsat_wave1_anchor)
+                cw_42.leave_out("sq_taken_warsat_wave1_1", sq_taken_warsat_wave1_1)
+                cw_43.leave_out("sq_taken_warsat_wave1_anchor_1", sq_taken_warsat_wave1_anchor_1)
+                cw_44.leave_out("sq_taken_warsat_wave1_2", sq_taken_warsat_wave1_2)
+                cw_45.leave_out("sq_taken_warsat_wave1_anchor_2", sq_taken_warsat_wave1_anchor_2)
+                cw_46.leave_out("sq_taken_warsat_wave2", sq_taken_warsat_wave2)
+                cw_47.leave_out("sq_taken_warsat_wave2a", sq_taken_warsat_wave2a)
+                cw_48.leave_out("sq_taken_warsat_wave2_anchor", sq_taken_warsat_wave2_anchor)
+                cw_49.leave_out("sq_taken_warsat_wave2_1", sq_taken_warsat_wave2_1)
+                cw_50.leave_out("sq_taken_warsat_wave2_1a", sq_taken_warsat_wave2_1a)
+                cw_51.leave_out("sq_taken_warsat_wave2_anchor_1", sq_taken_warsat_wave2_anchor_1)
+                cw_52.leave_out("sq_taken_warsat_wave2_anchor_1_named", sq_taken_warsat_wave2_anchor_1_named)
+                cw_53.leave_out("sq_taken_warsat_wave2_2", sq_taken_warsat_wave2_2)
+                cw_54.leave_out("sq_taken_warsat_wave2_2a", sq_taken_warsat_wave2_2a)
+                cw_55.leave_out("sq_taken_warsat_wave2_anchor_2", sq_taken_warsat_wave2_anchor_2)
+                cw_56.leave_out("sq_taken_warsat_wave3", sq_taken_warsat_wave3)
+                cw_57.leave_out("sq_taken_warsat_wave3a", sq_taken_warsat_wave3a)
+                cw_58.leave_out("sq_taken_warsat_wave3_anchor", sq_taken_warsat_wave3_anchor)
+                cw_59.leave_out("sq_taken_warsat_wave3_1", sq_taken_warsat_wave3_1)
+                cw_60.leave_out("sq_taken_warsat_wave3_1a", sq_taken_warsat_wave3_1a)
+                cw_61.leave_out("sq_taken_warsat_wave3_anchor_1", sq_taken_warsat_wave3_anchor_1)
+                cw_62.leave_out("sq_taken_warsat_wave3_2", sq_taken_warsat_wave3_2)
+                cw_63.leave_out("sq_taken_warsat_wave3_2a", sq_taken_warsat_wave3_2a)
+                cw_64.leave_out("sq_taken_warsat_wave3_anchor_2", sq_taken_warsat_wave3_anchor_2)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -835,6 +898,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

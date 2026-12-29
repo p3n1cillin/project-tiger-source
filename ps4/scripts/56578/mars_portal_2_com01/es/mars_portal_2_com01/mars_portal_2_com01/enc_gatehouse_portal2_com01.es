@@ -428,6 +428,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -517,6 +525,45 @@ script carry_clock():
                 cw_35.give_up("sq_taken_cave_exit", sq_taken_cave_exit, true)
                 cw_36.give_up("sq_taken_cave_exit_vex", sq_taken_cave_exit_vex, true)
                 cw_37.give_up("sq_taken_cave_exit_vex_named", sq_taken_cave_exit_vex_named, true)
+            elif (cw_0.met(sq_cave_entry_left_anchor) or cw_1.met(sq_cave_entry_left_support1) or cw_2.met(sq_cave_entry_center_anchor) or cw_3.met(sq_cave_entry_center_support1) or cw_4.met(sq_cave_entry_center_support2) or cw_5.met(sq_cave_platform_center_anchor) or cw_6.met(sq_cave_platform_center_support1) or cw_7.met(sq_cave_platform_center_support2) or cw_8.met(sq_cave_platform_left_anchor) or cw_9.met(sq_cave_platform_left_support1) or cw_10.met(sq_cave_exit_center_anchor) or cw_11.met(sq_cave_exit_support1) or cw_12.met(sq_cave_exit_support2) or cw_13.met(sq_cave_exit_back_anchor) or cw_14.met(sq_cave_exit_back_support1) or cw_15.met(sq_taken_cave_entrance_front) or cw_16.met(sq_taken_cave_entrance_back) or cw_17.met(sq_taken_cave_sniper1) or cw_18.met(sq_taken_cave_sniper2) or cw_19.met(sq_taken_cave_sniper3) or cw_20.met(sq_taken_cave_sniper4) or cw_21.met(sq_taken_cave_pit_defend) or cw_22.met(sq_taken_cave_pit_attack) or cw_23.met(sq_taken_cave_pit_skirmish) or cw_24.met(sq_taken_cave_bridge_left) or cw_25.met(sq_taken_cave_platform) or cw_26.met(sq_taken_cave_platform_support) or cw_27.met(sq_taken_cave_platform_anchor) or cw_28.met(sq_taken_cave_back_mid) or cw_29.met(sq_taken_cave_back_huts) or cw_30.met(sq_taken_cave_back_taken_left) or cw_31.met(sq_taken_cave_back_taken_right) or cw_32.met(sq_taken_cave_back_beast) or cw_33.met(sq_taken_cave_back_taken_left_reinf) or cw_34.met(sq_taken_cave_back_taken_right_reinf) or cw_35.met(sq_taken_cave_exit) or cw_36.met(sq_taken_cave_exit_vex) or cw_37.met(sq_taken_cave_exit_vex_named)) and fight_quiet([sq_cave_entry_left_anchor, sq_cave_entry_left_support1, sq_cave_entry_center_anchor, sq_cave_entry_center_support1, sq_cave_entry_center_support2, sq_cave_platform_center_anchor, sq_cave_platform_center_support1, sq_cave_platform_center_support2, sq_cave_platform_left_anchor, sq_cave_platform_left_support1, sq_cave_exit_center_anchor, sq_cave_exit_support1, sq_cave_exit_support2, sq_cave_exit_back_anchor, sq_cave_exit_back_support1, sq_taken_cave_entrance_front, sq_taken_cave_entrance_back, sq_taken_cave_sniper1, sq_taken_cave_sniper2, sq_taken_cave_sniper3, sq_taken_cave_sniper4, sq_taken_cave_pit_defend, sq_taken_cave_pit_attack, sq_taken_cave_pit_skirmish, sq_taken_cave_bridge_left, sq_taken_cave_platform, sq_taken_cave_platform_support, sq_taken_cave_platform_anchor, sq_taken_cave_back_mid, sq_taken_cave_back_huts, sq_taken_cave_back_taken_left, sq_taken_cave_back_taken_right, sq_taken_cave_back_beast, sq_taken_cave_back_taken_left_reinf, sq_taken_cave_back_taken_right_reinf, sq_taken_cave_exit, sq_taken_cave_exit_vex, sq_taken_cave_exit_vex_named]):
+                cw_0.leave_out("sq_cave_entry_left_anchor", sq_cave_entry_left_anchor)
+                cw_1.leave_out("sq_cave_entry_left_support1", sq_cave_entry_left_support1)
+                cw_2.leave_out("sq_cave_entry_center_anchor", sq_cave_entry_center_anchor)
+                cw_3.leave_out("sq_cave_entry_center_support1", sq_cave_entry_center_support1)
+                cw_4.leave_out("sq_cave_entry_center_support2", sq_cave_entry_center_support2)
+                cw_5.leave_out("sq_cave_platform_center_anchor", sq_cave_platform_center_anchor)
+                cw_6.leave_out("sq_cave_platform_center_support1", sq_cave_platform_center_support1)
+                cw_7.leave_out("sq_cave_platform_center_support2", sq_cave_platform_center_support2)
+                cw_8.leave_out("sq_cave_platform_left_anchor", sq_cave_platform_left_anchor)
+                cw_9.leave_out("sq_cave_platform_left_support1", sq_cave_platform_left_support1)
+                cw_10.leave_out("sq_cave_exit_center_anchor", sq_cave_exit_center_anchor)
+                cw_11.leave_out("sq_cave_exit_support1", sq_cave_exit_support1)
+                cw_12.leave_out("sq_cave_exit_support2", sq_cave_exit_support2)
+                cw_13.leave_out("sq_cave_exit_back_anchor", sq_cave_exit_back_anchor)
+                cw_14.leave_out("sq_cave_exit_back_support1", sq_cave_exit_back_support1)
+                cw_15.leave_out("sq_taken_cave_entrance_front", sq_taken_cave_entrance_front)
+                cw_16.leave_out("sq_taken_cave_entrance_back", sq_taken_cave_entrance_back)
+                cw_17.leave_out("sq_taken_cave_sniper1", sq_taken_cave_sniper1)
+                cw_18.leave_out("sq_taken_cave_sniper2", sq_taken_cave_sniper2)
+                cw_19.leave_out("sq_taken_cave_sniper3", sq_taken_cave_sniper3)
+                cw_20.leave_out("sq_taken_cave_sniper4", sq_taken_cave_sniper4)
+                cw_21.leave_out("sq_taken_cave_pit_defend", sq_taken_cave_pit_defend)
+                cw_22.leave_out("sq_taken_cave_pit_attack", sq_taken_cave_pit_attack)
+                cw_23.leave_out("sq_taken_cave_pit_skirmish", sq_taken_cave_pit_skirmish)
+                cw_24.leave_out("sq_taken_cave_bridge_left", sq_taken_cave_bridge_left)
+                cw_25.leave_out("sq_taken_cave_platform", sq_taken_cave_platform)
+                cw_26.leave_out("sq_taken_cave_platform_support", sq_taken_cave_platform_support)
+                cw_27.leave_out("sq_taken_cave_platform_anchor", sq_taken_cave_platform_anchor)
+                cw_28.leave_out("sq_taken_cave_back_mid", sq_taken_cave_back_mid)
+                cw_29.leave_out("sq_taken_cave_back_huts", sq_taken_cave_back_huts)
+                cw_30.leave_out("sq_taken_cave_back_taken_left", sq_taken_cave_back_taken_left)
+                cw_31.leave_out("sq_taken_cave_back_taken_right", sq_taken_cave_back_taken_right)
+                cw_32.leave_out("sq_taken_cave_back_beast", sq_taken_cave_back_beast)
+                cw_33.leave_out("sq_taken_cave_back_taken_left_reinf", sq_taken_cave_back_taken_left_reinf)
+                cw_34.leave_out("sq_taken_cave_back_taken_right_reinf", sq_taken_cave_back_taken_right_reinf)
+                cw_35.leave_out("sq_taken_cave_exit", sq_taken_cave_exit)
+                cw_36.leave_out("sq_taken_cave_exit_vex", sq_taken_cave_exit_vex)
+                cw_37.leave_out("sq_taken_cave_exit_vex_named", sq_taken_cave_exit_vex_named)
 
 def place_group(squads):
     for sq in squads:

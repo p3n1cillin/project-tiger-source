@@ -180,6 +180,24 @@ script carry_clock():
                 cw_14.give_up("wave_4_hobgoblin_squads[1]", wave_4_hobgoblin_squads[1], true)
                 cw_15.give_up("wave_4_minotaur_squads[0]", wave_4_minotaur_squads[0], false)
                 cw_16.give_up("wave_4_minotaur_squads[1]", wave_4_minotaur_squads[1], false)
+            elif (cw_0.met(sniper_squad) or cw_1.met(wave_1_forward_squads[0]) or cw_2.met(wave_1_forward_squads[1]) or cw_3.met(wave_1_rear_squads[0]) or cw_4.met(wave_1_rear_squads[1]) or cw_5.met(wave_2_forward_assault_squad) or cw_6.met(wave_2_forward_sniper_squad) or cw_7.met(wave_2_rear_squads[0]) or cw_8.met(wave_2_rear_squads[1]) or cw_9.met(wave_3_forward_squads[0]) or cw_10.met(wave_3_forward_squads[1]) or cw_11.met(wave_3_rear_squads[0]) or cw_12.met(wave_3_rear_squads[1]) or cw_13.met(wave_4_hobgoblin_squads[0]) or cw_14.met(wave_4_hobgoblin_squads[1]) or cw_15.met(wave_4_minotaur_squads[0]) or cw_16.met(wave_4_minotaur_squads[1])) and fight_quiet([sniper_squad, wave_1_forward_squads[0], wave_1_forward_squads[1], wave_1_rear_squads[0], wave_1_rear_squads[1], wave_2_forward_assault_squad, wave_2_forward_sniper_squad, wave_2_rear_squads[0], wave_2_rear_squads[1], wave_3_forward_squads[0], wave_3_forward_squads[1], wave_3_rear_squads[0], wave_3_rear_squads[1], wave_4_hobgoblin_squads[0], wave_4_hobgoblin_squads[1], wave_4_minotaur_squads[0], wave_4_minotaur_squads[1], boss_squad]):
+                cw_0.leave_out("sniper_squad", sniper_squad)
+                cw_1.leave_out("wave_1_forward_squads[0]", wave_1_forward_squads[0])
+                cw_2.leave_out("wave_1_forward_squads[1]", wave_1_forward_squads[1])
+                cw_3.leave_out("wave_1_rear_squads[0]", wave_1_rear_squads[0])
+                cw_4.leave_out("wave_1_rear_squads[1]", wave_1_rear_squads[1])
+                cw_5.leave_out("wave_2_forward_assault_squad", wave_2_forward_assault_squad)
+                cw_6.leave_out("wave_2_forward_sniper_squad", wave_2_forward_sniper_squad)
+                cw_7.leave_out("wave_2_rear_squads[0]", wave_2_rear_squads[0])
+                cw_8.leave_out("wave_2_rear_squads[1]", wave_2_rear_squads[1])
+                cw_9.leave_out("wave_3_forward_squads[0]", wave_3_forward_squads[0])
+                cw_10.leave_out("wave_3_forward_squads[1]", wave_3_forward_squads[1])
+                cw_11.leave_out("wave_3_rear_squads[0]", wave_3_rear_squads[0])
+                cw_12.leave_out("wave_3_rear_squads[1]", wave_3_rear_squads[1])
+                cw_13.leave_out("wave_4_hobgoblin_squads[0]", wave_4_hobgoblin_squads[0])
+                cw_14.leave_out("wave_4_hobgoblin_squads[1]", wave_4_hobgoblin_squads[1])
+                cw_15.leave_out("wave_4_minotaur_squads[0]", wave_4_minotaur_squads[0])
+                cw_16.leave_out("wave_4_minotaur_squads[1]", wave_4_minotaur_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -286,6 +304,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

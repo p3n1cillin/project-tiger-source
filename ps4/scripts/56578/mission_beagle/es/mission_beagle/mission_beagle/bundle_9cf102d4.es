@@ -185,6 +185,26 @@ script carry_clock():
                 cw_16.give_up("sq_fallen_ambush_vandal_3", sq_fallen_ambush_vandal_3, true)
                 cw_17.give_up("sq_fallen_ambush_vandal_4", sq_fallen_ambush_vandal_4, true)
                 cw_18.give_up("sq_fallen_ambush_vandal_5", sq_fallen_ambush_vandal_5, true)
+            elif (cw_0.met(sq_initial_hive[0]) or cw_1.met(sq_initial_hive[1]) or cw_2.met(sq_hive[0]) or cw_3.met(sq_hive[1]) or cw_4.met(sq_fallen_vandals_1) or cw_5.met(sq_fallen[0]) or cw_6.met(sq_fallen[1]) or cw_7.met(sq_fallen[2]) or cw_8.met(sq_fallen_vandals_reinforce_1) or cw_9.met(sq_fallen_reinforce[0]) or cw_10.met(sq_fallen_reinforce[1]) or cw_11.met(sq_fallen_reinforce[2]) or cw_12.met(sq_fallen_reinforce[3]) or cw_13.met(sq_fallen_reinforce[4]) or cw_14.met(sq_fallen_ambush_vandal_1) or cw_15.met(sq_fallen_ambush_vandal_2) or cw_16.met(sq_fallen_ambush_vandal_3) or cw_17.met(sq_fallen_ambush_vandal_4) or cw_18.met(sq_fallen_ambush_vandal_5)) and fight_quiet([sq_initial_hive[0], sq_initial_hive[1], sq_hive[0], sq_hive[1], sq_fallen_vandals_1, sq_fallen[0], sq_fallen[1], sq_fallen[2], sq_fallen_vandals_reinforce_1, sq_fallen_reinforce[0], sq_fallen_reinforce[1], sq_fallen_reinforce[2], sq_fallen_reinforce[3], sq_fallen_reinforce[4], sq_fallen_ambush_vandal_1, sq_fallen_ambush_vandal_2, sq_fallen_ambush_vandal_3, sq_fallen_ambush_vandal_4, sq_fallen_ambush_vandal_5]):
+                cw_0.leave_out("sq_initial_hive[0]", sq_initial_hive[0])
+                cw_1.leave_out("sq_initial_hive[1]", sq_initial_hive[1])
+                cw_2.leave_out("sq_hive[0]", sq_hive[0])
+                cw_3.leave_out("sq_hive[1]", sq_hive[1])
+                cw_4.leave_out("sq_fallen_vandals_1", sq_fallen_vandals_1)
+                cw_5.leave_out("sq_fallen[0]", sq_fallen[0])
+                cw_6.leave_out("sq_fallen[1]", sq_fallen[1])
+                cw_7.leave_out("sq_fallen[2]", sq_fallen[2])
+                cw_8.leave_out("sq_fallen_vandals_reinforce_1", sq_fallen_vandals_reinforce_1)
+                cw_9.leave_out("sq_fallen_reinforce[0]", sq_fallen_reinforce[0])
+                cw_10.leave_out("sq_fallen_reinforce[1]", sq_fallen_reinforce[1])
+                cw_11.leave_out("sq_fallen_reinforce[2]", sq_fallen_reinforce[2])
+                cw_12.leave_out("sq_fallen_reinforce[3]", sq_fallen_reinforce[3])
+                cw_13.leave_out("sq_fallen_reinforce[4]", sq_fallen_reinforce[4])
+                cw_14.leave_out("sq_fallen_ambush_vandal_1", sq_fallen_ambush_vandal_1)
+                cw_15.leave_out("sq_fallen_ambush_vandal_2", sq_fallen_ambush_vandal_2)
+                cw_16.leave_out("sq_fallen_ambush_vandal_3", sq_fallen_ambush_vandal_3)
+                cw_17.leave_out("sq_fallen_ambush_vandal_4", sq_fallen_ambush_vandal_4)
+                cw_18.leave_out("sq_fallen_ambush_vandal_5", sq_fallen_ambush_vandal_5)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -301,6 +321,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

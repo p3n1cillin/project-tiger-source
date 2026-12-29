@@ -247,6 +247,32 @@ script carry_clock():
                 cw_23.give_up("wave3_hive1_summon_squad", wave3_hive1_summon_squad, true)
                 cw_24.give_up("wave3_hive2_squad", wave3_hive2_squad, true)
                 cw_25.give_up("wave3_hive3_squad", wave3_hive3_squad, true)
+            elif (cw_0.met(guard1_squad) or cw_1.met(intruder1_squad) or cw_2.met(guard2_squad) or cw_3.met(guard7_squad) or cw_4.met(intruder2_squad) or cw_5.met(guard3_squad) or cw_6.met(guard4_squad) or cw_7.met(guard5_squad) or cw_8.met(guard6_squad) or cw_10.met(wave1_fallen1_squad) or cw_11.met(wave1_fallen2_squad) or cw_12.met(wave1_fallen3_squad) or cw_13.met(wave1_fallen4_squad) or cw_14.met(wave1_fallen5_squad) or cw_15.met(wave1_fallen6_squad) or cw_16.met(wave2_cabal1_squad) or cw_17.met(wave2_cabal3_squad) or cw_18.met(wave2_cabal4_squad) or cw_19.met(wave2_cabal2_squad) or cw_20.met(wave2_cabal5_squad) or cw_21.met(wave2_cabal6_squad) or cw_22.met(wave3_hive1_squad) or cw_23.met(wave3_hive1_summon_squad) or cw_24.met(wave3_hive2_squad) or cw_25.met(wave3_hive3_squad)) and fight_quiet([guard1_squad, intruder1_squad, guard2_squad, guard7_squad, intruder2_squad, guard3_squad, guard4_squad, guard5_squad, guard6_squad, taken_ultra_squad, wave1_fallen1_squad, wave1_fallen2_squad, wave1_fallen3_squad, wave1_fallen4_squad, wave1_fallen5_squad, wave1_fallen6_squad, wave2_cabal1_squad, wave2_cabal3_squad, wave2_cabal4_squad, wave2_cabal2_squad, wave2_cabal5_squad, wave2_cabal6_squad, wave3_hive1_squad, wave3_hive1_summon_squad, wave3_hive2_squad, wave3_hive3_squad]):
+                cw_0.leave_out("guard1_squad", guard1_squad)
+                cw_1.leave_out("intruder1_squad", intruder1_squad)
+                cw_2.leave_out("guard2_squad", guard2_squad)
+                cw_3.leave_out("guard7_squad", guard7_squad)
+                cw_4.leave_out("intruder2_squad", intruder2_squad)
+                cw_5.leave_out("guard3_squad", guard3_squad)
+                cw_6.leave_out("guard4_squad", guard4_squad)
+                cw_7.leave_out("guard5_squad", guard5_squad)
+                cw_8.leave_out("guard6_squad", guard6_squad)
+                cw_10.leave_out("wave1_fallen1_squad", wave1_fallen1_squad)
+                cw_11.leave_out("wave1_fallen2_squad", wave1_fallen2_squad)
+                cw_12.leave_out("wave1_fallen3_squad", wave1_fallen3_squad)
+                cw_13.leave_out("wave1_fallen4_squad", wave1_fallen4_squad)
+                cw_14.leave_out("wave1_fallen5_squad", wave1_fallen5_squad)
+                cw_15.leave_out("wave1_fallen6_squad", wave1_fallen6_squad)
+                cw_16.leave_out("wave2_cabal1_squad", wave2_cabal1_squad)
+                cw_17.leave_out("wave2_cabal3_squad", wave2_cabal3_squad)
+                cw_18.leave_out("wave2_cabal4_squad", wave2_cabal4_squad)
+                cw_19.leave_out("wave2_cabal2_squad", wave2_cabal2_squad)
+                cw_20.leave_out("wave2_cabal5_squad", wave2_cabal5_squad)
+                cw_21.leave_out("wave2_cabal6_squad", wave2_cabal6_squad)
+                cw_22.leave_out("wave3_hive1_squad", wave3_hive1_squad)
+                cw_23.leave_out("wave3_hive1_summon_squad", wave3_hive1_summon_squad)
+                cw_24.leave_out("wave3_hive2_squad", wave3_hive2_squad)
+                cw_25.leave_out("wave3_hive3_squad", wave3_hive3_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -389,6 +415,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

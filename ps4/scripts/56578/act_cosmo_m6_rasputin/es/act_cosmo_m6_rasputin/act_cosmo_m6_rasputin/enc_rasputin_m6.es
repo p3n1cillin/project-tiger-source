@@ -238,6 +238,28 @@ script carry_clock():
                 cw_18.give_up("sq_minions_a4_1", sq_minions_a4_1, false)
                 cw_19.give_up("sq_minions_c2_1", sq_minions_c2_1, false)
                 cw_20.give_up("sq_minions_c4_1", sq_minions_c4_1, false)
+            elif (cw_0.met(sq_minions_wizard3) or cw_1.met(sq_minions_a3) or cw_2.met(sq_minions_b3) or cw_3.met(sq_minions_c3) or cw_4.met(sq_minions_d3) or cw_5.met(sq_minions_a3_1) or cw_6.met(sq_minions_c3_1) or cw_7.met(sq_minions_wizard2) or cw_8.met(sq_minions_wizard4) or cw_9.met(sq_minions_a2) or cw_10.met(sq_minions_a4) or cw_11.met(sq_minions_b2) or cw_12.met(sq_minions_b4) or cw_13.met(sq_minions_c2) or cw_14.met(sq_minions_c4) or cw_15.met(sq_minions_d2) or cw_16.met(sq_minions_d4) or cw_17.met(sq_minions_a2_1) or cw_18.met(sq_minions_a4_1) or cw_19.met(sq_minions_c2_1) or cw_20.met(sq_minions_c4_1)) and fight_quiet([sq_minions_wizard3, sq_minions_a3, sq_minions_b3, sq_minions_c3, sq_minions_d3, sq_minions_a3_1, sq_minions_c3_1, sq_minions_wizard2, sq_minions_wizard4, sq_minions_a2, sq_minions_a4, sq_minions_b2, sq_minions_b4, sq_minions_c2, sq_minions_c4, sq_minions_d2, sq_minions_d4, sq_minions_a2_1, sq_minions_a4_1, sq_minions_c2_1, sq_minions_c4_1, sq_boss]):
+                cw_0.leave_out("sq_minions_wizard3", sq_minions_wizard3)
+                cw_1.leave_out("sq_minions_a3", sq_minions_a3)
+                cw_2.leave_out("sq_minions_b3", sq_minions_b3)
+                cw_3.leave_out("sq_minions_c3", sq_minions_c3)
+                cw_4.leave_out("sq_minions_d3", sq_minions_d3)
+                cw_5.leave_out("sq_minions_a3_1", sq_minions_a3_1)
+                cw_6.leave_out("sq_minions_c3_1", sq_minions_c3_1)
+                cw_7.leave_out("sq_minions_wizard2", sq_minions_wizard2)
+                cw_8.leave_out("sq_minions_wizard4", sq_minions_wizard4)
+                cw_9.leave_out("sq_minions_a2", sq_minions_a2)
+                cw_10.leave_out("sq_minions_a4", sq_minions_a4)
+                cw_11.leave_out("sq_minions_b2", sq_minions_b2)
+                cw_12.leave_out("sq_minions_b4", sq_minions_b4)
+                cw_13.leave_out("sq_minions_c2", sq_minions_c2)
+                cw_14.leave_out("sq_minions_c4", sq_minions_c4)
+                cw_15.leave_out("sq_minions_d2", sq_minions_d2)
+                cw_16.leave_out("sq_minions_d4", sq_minions_d4)
+                cw_17.leave_out("sq_minions_a2_1", sq_minions_a2_1)
+                cw_18.leave_out("sq_minions_a4_1", sq_minions_a4_1)
+                cw_19.leave_out("sq_minions_c2_1", sq_minions_c2_1)
+                cw_20.leave_out("sq_minions_c4_1", sq_minions_c4_1)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -348,6 +370,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

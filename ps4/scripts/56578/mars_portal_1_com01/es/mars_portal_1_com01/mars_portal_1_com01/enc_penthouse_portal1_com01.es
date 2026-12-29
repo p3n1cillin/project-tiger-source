@@ -430,6 +430,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -519,6 +527,43 @@ script carry_clock():
                 cw_38.give_up("sq_reactor_vex_reinforcements[2]", sq_reactor_vex_reinforcements[2], false)
                 cw_40.give_up("sq_reactor_vex_boss_support[0]", sq_reactor_vex_boss_support[0], true)
                 cw_41.give_up("sq_reactor_vex_boss_support[1]", sq_reactor_vex_boss_support[1], true)
+            elif (cw_0.met(sq_foyer_psion01) or cw_1.met(sq_foyer_psion02) or cw_2.met(sq_foyer_cabal03) or cw_3.met(sq_foyer_cabal04) or cw_4.met(sq_foyer_cabal05) or cw_5.met(sq_gate03_cabal01) or cw_7.met(sq_gate03_psion03) or cw_10.met(sq_gate03_miniboss_helpers) or cw_11.met(sq_foyer_cabal_intro) or cw_12.met(sq_foyer_taken_snipers_right) or cw_13.met(sq_foyer_taken_snipers_left) or cw_14.met(sq_foyer_taken_snipers_exit) or cw_15.met(sq_foyer_taken_replicant_1) or cw_16.met(sq_foyer_taken_door_blockers) or cw_17.met(sq_foyer_taken_door_major_blocker) or cw_18.met(sq_foyer_taken_door_major_blocker_support) or cw_19.met(sq_gate_taken_turrets[0]) or cw_20.met(sq_gate_taken_turrets[1]) or cw_21.met(sq_gate_taken_turrets[2]) or cw_23.met(sq_gate_taken_miniboss_support_1) or cw_24.met(sq_gate_taken_miniboss_support_2) or cw_26.met(sq_gate_taken_miniboss_support_3) or cw_27.met(sq_gate_taken_named_major) or cw_28.met(sq_gate_taken_named_major_support) or cw_29.met(sq_foyer_vex_faction_fight) or cw_30.met(sq_foyer_cabal_faction_fight) or cw_31.met(sq_foyer_vex_anchor_1) or cw_32.met(sq_foyer_vex_anchor_2) or cw_33.met(sq_foyer_vex_anchor_3) or cw_34.met(sq_foyer_vex_support) or cw_35.met(sq_reactor_vex_intro) or cw_36.met(sq_reactor_vex_reinforcements[0]) or cw_37.met(sq_reactor_vex_reinforcements[1]) or cw_38.met(sq_reactor_vex_reinforcements[2]) or cw_40.met(sq_reactor_vex_boss_support[0]) or cw_41.met(sq_reactor_vex_boss_support[1])) and fight_quiet([sq_foyer_psion01, sq_foyer_psion02, sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05, sq_gate03_cabal01, sq_gate03_psion03, sq_gate03_miniboss, sq_gate03_miniboss_helpers, sq_foyer_cabal_intro, sq_foyer_taken_snipers_right, sq_foyer_taken_snipers_left, sq_foyer_taken_snipers_exit, sq_foyer_taken_replicant_1, sq_foyer_taken_door_blockers, sq_foyer_taken_door_major_blocker, sq_foyer_taken_door_major_blocker_support, sq_gate_taken_turrets[0], sq_gate_taken_turrets[1], sq_gate_taken_turrets[2], sq_gate_taken_miniboss_1, sq_gate_taken_miniboss_support_1, sq_gate_taken_miniboss_support_2, sq_gate_taken_miniboss_2, sq_gate_taken_miniboss_support_3, sq_gate_taken_named_major, sq_gate_taken_named_major_support, sq_foyer_vex_faction_fight, sq_foyer_cabal_faction_fight, sq_foyer_vex_anchor_1, sq_foyer_vex_anchor_2, sq_foyer_vex_anchor_3, sq_foyer_vex_support, sq_reactor_vex_intro, sq_reactor_vex_reinforcements[0], sq_reactor_vex_reinforcements[1], sq_reactor_vex_reinforcements[2], sq_reactor_vex_boss, sq_reactor_vex_boss_support[0], sq_reactor_vex_boss_support[1]]):
+                cw_0.leave_out("sq_foyer_psion01", sq_foyer_psion01)
+                cw_1.leave_out("sq_foyer_psion02", sq_foyer_psion02)
+                cw_2.leave_out("sq_foyer_cabal03", sq_foyer_cabal03)
+                cw_3.leave_out("sq_foyer_cabal04", sq_foyer_cabal04)
+                cw_4.leave_out("sq_foyer_cabal05", sq_foyer_cabal05)
+                cw_5.leave_out("sq_gate03_cabal01", sq_gate03_cabal01)
+                cw_7.leave_out("sq_gate03_psion03", sq_gate03_psion03)
+                cw_10.leave_out("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers)
+                cw_11.leave_out("sq_foyer_cabal_intro", sq_foyer_cabal_intro)
+                cw_12.leave_out("sq_foyer_taken_snipers_right", sq_foyer_taken_snipers_right)
+                cw_13.leave_out("sq_foyer_taken_snipers_left", sq_foyer_taken_snipers_left)
+                cw_14.leave_out("sq_foyer_taken_snipers_exit", sq_foyer_taken_snipers_exit)
+                cw_15.leave_out("sq_foyer_taken_replicant_1", sq_foyer_taken_replicant_1)
+                cw_16.leave_out("sq_foyer_taken_door_blockers", sq_foyer_taken_door_blockers)
+                cw_17.leave_out("sq_foyer_taken_door_major_blocker", sq_foyer_taken_door_major_blocker)
+                cw_18.leave_out("sq_foyer_taken_door_major_blocker_support", sq_foyer_taken_door_major_blocker_support)
+                cw_19.leave_out("sq_gate_taken_turrets[0]", sq_gate_taken_turrets[0])
+                cw_20.leave_out("sq_gate_taken_turrets[1]", sq_gate_taken_turrets[1])
+                cw_21.leave_out("sq_gate_taken_turrets[2]", sq_gate_taken_turrets[2])
+                cw_23.leave_out("sq_gate_taken_miniboss_support_1", sq_gate_taken_miniboss_support_1)
+                cw_24.leave_out("sq_gate_taken_miniboss_support_2", sq_gate_taken_miniboss_support_2)
+                cw_26.leave_out("sq_gate_taken_miniboss_support_3", sq_gate_taken_miniboss_support_3)
+                cw_27.leave_out("sq_gate_taken_named_major", sq_gate_taken_named_major)
+                cw_28.leave_out("sq_gate_taken_named_major_support", sq_gate_taken_named_major_support)
+                cw_29.leave_out("sq_foyer_vex_faction_fight", sq_foyer_vex_faction_fight)
+                cw_30.leave_out("sq_foyer_cabal_faction_fight", sq_foyer_cabal_faction_fight)
+                cw_31.leave_out("sq_foyer_vex_anchor_1", sq_foyer_vex_anchor_1)
+                cw_32.leave_out("sq_foyer_vex_anchor_2", sq_foyer_vex_anchor_2)
+                cw_33.leave_out("sq_foyer_vex_anchor_3", sq_foyer_vex_anchor_3)
+                cw_34.leave_out("sq_foyer_vex_support", sq_foyer_vex_support)
+                cw_35.leave_out("sq_reactor_vex_intro", sq_reactor_vex_intro)
+                cw_36.leave_out("sq_reactor_vex_reinforcements[0]", sq_reactor_vex_reinforcements[0])
+                cw_37.leave_out("sq_reactor_vex_reinforcements[1]", sq_reactor_vex_reinforcements[1])
+                cw_38.leave_out("sq_reactor_vex_reinforcements[2]", sq_reactor_vex_reinforcements[2])
+                cw_40.leave_out("sq_reactor_vex_boss_support[0]", sq_reactor_vex_boss_support[0])
+                cw_41.leave_out("sq_reactor_vex_boss_support[1]", sq_reactor_vex_boss_support[1])
 
 def place_group(squads):
     for sq in squads:

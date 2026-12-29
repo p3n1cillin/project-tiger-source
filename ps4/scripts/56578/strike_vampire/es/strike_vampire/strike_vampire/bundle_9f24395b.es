@@ -557,6 +557,71 @@ script carry_clock():
                 cw_61.give_up("sq_end_dregs[1]", sq_end_dregs[1], true)
                 cw_62.give_up("sq_end_dregs[2]", sq_end_dregs[2], true)
                 cw_63.give_up("sq_end_dregs[3]", sq_end_dregs[3], true)
+            elif (cw_0.met(sq_eye_capt_bouncer) or cw_1.met(sq_eye_snipers) or cw_2.met(sq_eye_shock_vandals) or cw_3.met(sq_eye_shanks) or cw_4.met(sq_eye_dagger_dregs) or cw_5.met(sq_eye_shank_bait) or cw_6.met(sq_eye_sword_vandal[0]) or cw_7.met(sq_eye_sword_vandal[1]) or cw_8.met(sq_eye_exit_dregs[0]) or cw_9.met(sq_eye_exit_dregs[1]) or cw_10.met(sq_eye_exit_dregs[2]) or cw_11.met(sq_front_left_dreg) or cw_12.met(sq_captain_left_flank) or cw_13.met(sq_mid_left_dreg) or cw_14.met(sq_far_left_vandals) or cw_15.met(sq_maj_captain_left_flank) or cw_16.met(sq_left_flank_vandals) or cw_17.met(sq_front_left_captain) or cw_18.met(sq_front_left_vandals) or cw_19.met(sq_far_balcony_sniper_left) or cw_20.met(sq_far_balcony_sniper_center) or cw_21.met(sq_far_balcony_sniper_right) or cw_22.met(sq_near_balcony_snipers) or cw_23.met(sq_front_right_vandals) or cw_24.met(sq_far_right_dregs) or cw_25.met(sq_mid_right_vandals) or cw_26.met(sq_front_right_captain) or cw_27.met(sq_mid_right_captain) or cw_28.met(sq_far_suicide_shanks) or cw_29.met(sq_near_suicide_shanks) or cw_30.met(sq_panic_vandal_front) or cw_31.met(sq_panic_vandal_back) or cw_32.met(sq_exit_dregs) or cw_33.met(sq_exit_shanks) or cw_34.met(sq_chase_shanks) or cw_35.met(sq_chase_dregs) or cw_36.met(sq_chase_vandals) or cw_37.met(sq_boss_left_capt) or cw_38.met(sq_boss_right_vandal[0]) or cw_39.met(sq_boss_right_vandal[1]) or cw_40.met(sq_boss_right_shank[0]) or cw_41.met(sq_boss_right_shank[1]) or cw_42.met(sq_boss_right_shank[2]) or cw_43.met(sq_boss_right_shank[3]) or cw_44.met(sq_boss_right_shank[4]) or cw_45.met(sq_boss_right_capt[0]) or cw_46.met(sq_boss_right_capt[1]) or cw_47.met(sq_boss_left_dreg[0]) or cw_48.met(sq_boss_left_dreg[1]) or cw_49.met(sq_boss_left_dreg[2]) or cw_50.met(sq_boss_left_dreg[3]) or cw_51.met(sq_boss_left_sniper[0]) or cw_52.met(sq_boss_left_sniper[1]) or cw_53.met(sq_boss_left_sniper[2]) or cw_54.met(sq_boss_left_sniper[3]) or cw_55.met(sq_boss_left_sniper[4]) or cw_56.met(sq_boss_left_sniper[5]) or cw_57.met(sq_boss_left_sniper[6]) or cw_58.met(sq_boss_left_maj_shank[0]) or cw_59.met(sq_boss_left_maj_shank[1]) or cw_60.met(sq_end_dregs[0]) or cw_61.met(sq_end_dregs[1]) or cw_62.met(sq_end_dregs[2]) or cw_63.met(sq_end_dregs[3])) and fight_quiet([sq_eye_capt_bouncer, sq_eye_snipers, sq_eye_shock_vandals, sq_eye_shanks, sq_eye_dagger_dregs, sq_eye_shank_bait, sq_eye_sword_vandal[0], sq_eye_sword_vandal[1], sq_eye_exit_dregs[0], sq_eye_exit_dregs[1], sq_eye_exit_dregs[2], sq_front_left_dreg, sq_captain_left_flank, sq_mid_left_dreg, sq_far_left_vandals, sq_maj_captain_left_flank, sq_left_flank_vandals, sq_front_left_captain, sq_front_left_vandals, sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right, sq_near_balcony_snipers, sq_front_right_vandals, sq_far_right_dregs, sq_mid_right_vandals, sq_front_right_captain, sq_mid_right_captain, sq_far_suicide_shanks, sq_near_suicide_shanks, sq_panic_vandal_front, sq_panic_vandal_back, sq_exit_dregs, sq_exit_shanks, sq_chase_shanks, sq_chase_dregs, sq_chase_vandals, sq_boss_left_capt, sq_boss_right_vandal[0], sq_boss_right_vandal[1], sq_boss_right_shank[0], sq_boss_right_shank[1], sq_boss_right_shank[2], sq_boss_right_shank[3], sq_boss_right_shank[4], sq_boss_right_capt[0], sq_boss_right_capt[1], sq_boss_left_dreg[0], sq_boss_left_dreg[1], sq_boss_left_dreg[2], sq_boss_left_dreg[3], sq_boss_left_sniper[0], sq_boss_left_sniper[1], sq_boss_left_sniper[2], sq_boss_left_sniper[3], sq_boss_left_sniper[4], sq_boss_left_sniper[5], sq_boss_left_sniper[6], sq_boss_left_maj_shank[0], sq_boss_left_maj_shank[1], sq_end_dregs[0], sq_end_dregs[1], sq_end_dregs[2], sq_end_dregs[3]]):
+                cw_0.leave_out("sq_eye_capt_bouncer", sq_eye_capt_bouncer)
+                cw_1.leave_out("sq_eye_snipers", sq_eye_snipers)
+                cw_2.leave_out("sq_eye_shock_vandals", sq_eye_shock_vandals)
+                cw_3.leave_out("sq_eye_shanks", sq_eye_shanks)
+                cw_4.leave_out("sq_eye_dagger_dregs", sq_eye_dagger_dregs)
+                cw_5.leave_out("sq_eye_shank_bait", sq_eye_shank_bait)
+                cw_6.leave_out("sq_eye_sword_vandal[0]", sq_eye_sword_vandal[0])
+                cw_7.leave_out("sq_eye_sword_vandal[1]", sq_eye_sword_vandal[1])
+                cw_8.leave_out("sq_eye_exit_dregs[0]", sq_eye_exit_dregs[0])
+                cw_9.leave_out("sq_eye_exit_dregs[1]", sq_eye_exit_dregs[1])
+                cw_10.leave_out("sq_eye_exit_dregs[2]", sq_eye_exit_dregs[2])
+                cw_11.leave_out("sq_front_left_dreg", sq_front_left_dreg)
+                cw_12.leave_out("sq_captain_left_flank", sq_captain_left_flank)
+                cw_13.leave_out("sq_mid_left_dreg", sq_mid_left_dreg)
+                cw_14.leave_out("sq_far_left_vandals", sq_far_left_vandals)
+                cw_15.leave_out("sq_maj_captain_left_flank", sq_maj_captain_left_flank)
+                cw_16.leave_out("sq_left_flank_vandals", sq_left_flank_vandals)
+                cw_17.leave_out("sq_front_left_captain", sq_front_left_captain)
+                cw_18.leave_out("sq_front_left_vandals", sq_front_left_vandals)
+                cw_19.leave_out("sq_far_balcony_sniper_left", sq_far_balcony_sniper_left)
+                cw_20.leave_out("sq_far_balcony_sniper_center", sq_far_balcony_sniper_center)
+                cw_21.leave_out("sq_far_balcony_sniper_right", sq_far_balcony_sniper_right)
+                cw_22.leave_out("sq_near_balcony_snipers", sq_near_balcony_snipers)
+                cw_23.leave_out("sq_front_right_vandals", sq_front_right_vandals)
+                cw_24.leave_out("sq_far_right_dregs", sq_far_right_dregs)
+                cw_25.leave_out("sq_mid_right_vandals", sq_mid_right_vandals)
+                cw_26.leave_out("sq_front_right_captain", sq_front_right_captain)
+                cw_27.leave_out("sq_mid_right_captain", sq_mid_right_captain)
+                cw_28.leave_out("sq_far_suicide_shanks", sq_far_suicide_shanks)
+                cw_29.leave_out("sq_near_suicide_shanks", sq_near_suicide_shanks)
+                cw_30.leave_out("sq_panic_vandal_front", sq_panic_vandal_front)
+                cw_31.leave_out("sq_panic_vandal_back", sq_panic_vandal_back)
+                cw_32.leave_out("sq_exit_dregs", sq_exit_dregs)
+                cw_33.leave_out("sq_exit_shanks", sq_exit_shanks)
+                cw_34.leave_out("sq_chase_shanks", sq_chase_shanks)
+                cw_35.leave_out("sq_chase_dregs", sq_chase_dregs)
+                cw_36.leave_out("sq_chase_vandals", sq_chase_vandals)
+                cw_37.leave_out("sq_boss_left_capt", sq_boss_left_capt)
+                cw_38.leave_out("sq_boss_right_vandal[0]", sq_boss_right_vandal[0])
+                cw_39.leave_out("sq_boss_right_vandal[1]", sq_boss_right_vandal[1])
+                cw_40.leave_out("sq_boss_right_shank[0]", sq_boss_right_shank[0])
+                cw_41.leave_out("sq_boss_right_shank[1]", sq_boss_right_shank[1])
+                cw_42.leave_out("sq_boss_right_shank[2]", sq_boss_right_shank[2])
+                cw_43.leave_out("sq_boss_right_shank[3]", sq_boss_right_shank[3])
+                cw_44.leave_out("sq_boss_right_shank[4]", sq_boss_right_shank[4])
+                cw_45.leave_out("sq_boss_right_capt[0]", sq_boss_right_capt[0])
+                cw_46.leave_out("sq_boss_right_capt[1]", sq_boss_right_capt[1])
+                cw_47.leave_out("sq_boss_left_dreg[0]", sq_boss_left_dreg[0])
+                cw_48.leave_out("sq_boss_left_dreg[1]", sq_boss_left_dreg[1])
+                cw_49.leave_out("sq_boss_left_dreg[2]", sq_boss_left_dreg[2])
+                cw_50.leave_out("sq_boss_left_dreg[3]", sq_boss_left_dreg[3])
+                cw_51.leave_out("sq_boss_left_sniper[0]", sq_boss_left_sniper[0])
+                cw_52.leave_out("sq_boss_left_sniper[1]", sq_boss_left_sniper[1])
+                cw_53.leave_out("sq_boss_left_sniper[2]", sq_boss_left_sniper[2])
+                cw_54.leave_out("sq_boss_left_sniper[3]", sq_boss_left_sniper[3])
+                cw_55.leave_out("sq_boss_left_sniper[4]", sq_boss_left_sniper[4])
+                cw_56.leave_out("sq_boss_left_sniper[5]", sq_boss_left_sniper[5])
+                cw_57.leave_out("sq_boss_left_sniper[6]", sq_boss_left_sniper[6])
+                cw_58.leave_out("sq_boss_left_maj_shank[0]", sq_boss_left_maj_shank[0])
+                cw_59.leave_out("sq_boss_left_maj_shank[1]", sq_boss_left_maj_shank[1])
+                cw_60.leave_out("sq_end_dregs[0]", sq_end_dregs[0])
+                cw_61.leave_out("sq_end_dregs[1]", sq_end_dregs[1])
+                cw_62.leave_out("sq_end_dregs[2]", sq_end_dregs[2])
+                cw_63.leave_out("sq_end_dregs[3]", sq_end_dregs[3])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -821,6 +886,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

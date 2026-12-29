@@ -186,6 +186,24 @@ script carry_clock():
                 cw_14.give_up("sq_ship_left_captain", sq_ship_left_captain, true)
                 cw_15.give_up("sq_ship_left_melee", sq_ship_left_melee, true)
                 cw_16.give_up("sq_ship_left_snipers", sq_ship_left_snipers, false)
+            elif (cw_0.met(sq_captain) or cw_1.met(sq_vandals_right) or cw_2.met(sq_sniper_rock) or cw_3.met(sq_sniper_back_left) or cw_4.met(sq_sniper_back_right) or cw_5.met(sq_sniper_teleporter_left) or cw_6.met(sq_sniper_teleporter_right) or cw_7.met(sq_sniper_far_right) or cw_8.met(sq_vandal_sword_left) or cw_9.met(sq_vandal_sword_right) or cw_10.met(sq_dreg_major_left) or cw_11.met(sq_dreg_major_right) or cw_12.met(sq_ship_right_melee) or cw_13.met(sq_ship_right_captain) or cw_14.met(sq_ship_left_captain) or cw_15.met(sq_ship_left_melee) or cw_16.met(sq_ship_left_snipers)) and fight_quiet([sq_captain, sq_vandals_right, sq_sniper_rock, sq_sniper_back_left, sq_sniper_back_right, sq_sniper_teleporter_left, sq_sniper_teleporter_right, sq_sniper_far_right, sq_vandal_sword_left, sq_vandal_sword_right, sq_dreg_major_left, sq_dreg_major_right, sq_ship_right_melee, sq_ship_right_captain, sq_ship_left_captain, sq_ship_left_melee, sq_ship_left_snipers]):
+                cw_0.leave_out("sq_captain", sq_captain)
+                cw_1.leave_out("sq_vandals_right", sq_vandals_right)
+                cw_2.leave_out("sq_sniper_rock", sq_sniper_rock)
+                cw_3.leave_out("sq_sniper_back_left", sq_sniper_back_left)
+                cw_4.leave_out("sq_sniper_back_right", sq_sniper_back_right)
+                cw_5.leave_out("sq_sniper_teleporter_left", sq_sniper_teleporter_left)
+                cw_6.leave_out("sq_sniper_teleporter_right", sq_sniper_teleporter_right)
+                cw_7.leave_out("sq_sniper_far_right", sq_sniper_far_right)
+                cw_8.leave_out("sq_vandal_sword_left", sq_vandal_sword_left)
+                cw_9.leave_out("sq_vandal_sword_right", sq_vandal_sword_right)
+                cw_10.leave_out("sq_dreg_major_left", sq_dreg_major_left)
+                cw_11.leave_out("sq_dreg_major_right", sq_dreg_major_right)
+                cw_12.leave_out("sq_ship_right_melee", sq_ship_right_melee)
+                cw_13.leave_out("sq_ship_right_captain", sq_ship_right_captain)
+                cw_14.leave_out("sq_ship_left_captain", sq_ship_left_captain)
+                cw_15.leave_out("sq_ship_left_melee", sq_ship_left_melee)
+                cw_16.leave_out("sq_ship_left_snipers", sq_ship_left_snipers)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -280,6 +298,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

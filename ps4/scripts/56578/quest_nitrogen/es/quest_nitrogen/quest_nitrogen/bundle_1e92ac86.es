@@ -587,6 +587,57 @@ script carry_clock():
                 cw_72.give_up("sq_goblin22", sq_goblin22, true)
                 cw_73.give_up("sq_goblin23", sq_goblin23, true)
                 cw_74.give_up("sq_goblin24", sq_goblin24, true)
+            elif (cw_0.met(sq_praetorians[0]) or cw_1.met(sq_praetorians[1]) or cw_2.met(sq_praetorians[2]) or cw_3.met(sq_praetorians[3]) or cw_4.met(sq_praetorians[4]) or cw_10.met(sq_goblin0) or cw_11.met(sq_goblin1) or cw_12.met(sq_goblin2) or cw_13.met(sq_goblin3) or cw_14.met(sq_goblin4) or cw_15.met(sq_praetorians[5]) or cw_16.met(sq_praetorians[6]) or cw_17.met(sq_praetorians[7]) or cw_18.met(sq_praetorians[8]) or cw_19.met(sq_praetorians[9]) or cw_25.met(sq_goblin5) or cw_26.met(sq_goblin6) or cw_27.met(sq_goblin7) or cw_28.met(sq_goblin8) or cw_29.met(sq_goblin9) or cw_30.met(sq_praetorians[10]) or cw_31.met(sq_praetorians[11]) or cw_32.met(sq_praetorians[12]) or cw_33.met(sq_praetorians[13]) or cw_34.met(sq_praetorians[14]) or cw_40.met(sq_goblin10) or cw_41.met(sq_goblin11) or cw_42.met(sq_goblin12) or cw_43.met(sq_goblin13) or cw_44.met(sq_goblin14) or cw_45.met(sq_praetorians[15]) or cw_46.met(sq_praetorians[16]) or cw_47.met(sq_praetorians[17]) or cw_48.met(sq_praetorians[18]) or cw_49.met(sq_praetorians[19]) or cw_55.met(sq_goblin15) or cw_56.met(sq_goblin16) or cw_57.met(sq_goblin17) or cw_58.met(sq_goblin18) or cw_59.met(sq_goblin19) or cw_60.met(sq_praetorians[20]) or cw_61.met(sq_praetorians[21]) or cw_62.met(sq_praetorians[22]) or cw_63.met(sq_praetorians[23]) or cw_64.met(sq_praetorians[24]) or cw_70.met(sq_goblin20) or cw_71.met(sq_goblin21) or cw_72.met(sq_goblin22) or cw_73.met(sq_goblin23) or cw_74.met(sq_goblin24)) and fight_quiet([sq_praetorians[0], sq_praetorians[1], sq_praetorians[2], sq_praetorians[3], sq_praetorians[4], sq_vip[0], sq_vip[1], sq_vip[2], sq_vip[3], sq_vip[4], sq_goblin0, sq_goblin1, sq_goblin2, sq_goblin3, sq_goblin4, sq_praetorians[5], sq_praetorians[6], sq_praetorians[7], sq_praetorians[8], sq_praetorians[9], sq_vip[5], sq_vip[6], sq_vip[7], sq_vip[8], sq_vip[9], sq_goblin5, sq_goblin6, sq_goblin7, sq_goblin8, sq_goblin9, sq_praetorians[10], sq_praetorians[11], sq_praetorians[12], sq_praetorians[13], sq_praetorians[14], sq_vip[10], sq_vip[11], sq_vip[12], sq_vip[13], sq_vip[14], sq_goblin10, sq_goblin11, sq_goblin12, sq_goblin13, sq_goblin14, sq_praetorians[15], sq_praetorians[16], sq_praetorians[17], sq_praetorians[18], sq_praetorians[19], sq_vip[15], sq_vip[16], sq_vip[17], sq_vip[18], sq_vip[19], sq_goblin15, sq_goblin16, sq_goblin17, sq_goblin18, sq_goblin19, sq_praetorians[20], sq_praetorians[21], sq_praetorians[22], sq_praetorians[23], sq_praetorians[24], sq_vip[20], sq_vip[21], sq_vip[22], sq_vip[23], sq_vip[24], sq_goblin20, sq_goblin21, sq_goblin22, sq_goblin23, sq_goblin24, sq_final_boss]):
+                cw_0.leave_out("sq_praetorians[0]", sq_praetorians[0])
+                cw_1.leave_out("sq_praetorians[1]", sq_praetorians[1])
+                cw_2.leave_out("sq_praetorians[2]", sq_praetorians[2])
+                cw_3.leave_out("sq_praetorians[3]", sq_praetorians[3])
+                cw_4.leave_out("sq_praetorians[4]", sq_praetorians[4])
+                cw_10.leave_out("sq_goblin0", sq_goblin0)
+                cw_11.leave_out("sq_goblin1", sq_goblin1)
+                cw_12.leave_out("sq_goblin2", sq_goblin2)
+                cw_13.leave_out("sq_goblin3", sq_goblin3)
+                cw_14.leave_out("sq_goblin4", sq_goblin4)
+                cw_15.leave_out("sq_praetorians[5]", sq_praetorians[5])
+                cw_16.leave_out("sq_praetorians[6]", sq_praetorians[6])
+                cw_17.leave_out("sq_praetorians[7]", sq_praetorians[7])
+                cw_18.leave_out("sq_praetorians[8]", sq_praetorians[8])
+                cw_19.leave_out("sq_praetorians[9]", sq_praetorians[9])
+                cw_25.leave_out("sq_goblin5", sq_goblin5)
+                cw_26.leave_out("sq_goblin6", sq_goblin6)
+                cw_27.leave_out("sq_goblin7", sq_goblin7)
+                cw_28.leave_out("sq_goblin8", sq_goblin8)
+                cw_29.leave_out("sq_goblin9", sq_goblin9)
+                cw_30.leave_out("sq_praetorians[10]", sq_praetorians[10])
+                cw_31.leave_out("sq_praetorians[11]", sq_praetorians[11])
+                cw_32.leave_out("sq_praetorians[12]", sq_praetorians[12])
+                cw_33.leave_out("sq_praetorians[13]", sq_praetorians[13])
+                cw_34.leave_out("sq_praetorians[14]", sq_praetorians[14])
+                cw_40.leave_out("sq_goblin10", sq_goblin10)
+                cw_41.leave_out("sq_goblin11", sq_goblin11)
+                cw_42.leave_out("sq_goblin12", sq_goblin12)
+                cw_43.leave_out("sq_goblin13", sq_goblin13)
+                cw_44.leave_out("sq_goblin14", sq_goblin14)
+                cw_45.leave_out("sq_praetorians[15]", sq_praetorians[15])
+                cw_46.leave_out("sq_praetorians[16]", sq_praetorians[16])
+                cw_47.leave_out("sq_praetorians[17]", sq_praetorians[17])
+                cw_48.leave_out("sq_praetorians[18]", sq_praetorians[18])
+                cw_49.leave_out("sq_praetorians[19]", sq_praetorians[19])
+                cw_55.leave_out("sq_goblin15", sq_goblin15)
+                cw_56.leave_out("sq_goblin16", sq_goblin16)
+                cw_57.leave_out("sq_goblin17", sq_goblin17)
+                cw_58.leave_out("sq_goblin18", sq_goblin18)
+                cw_59.leave_out("sq_goblin19", sq_goblin19)
+                cw_60.leave_out("sq_praetorians[20]", sq_praetorians[20])
+                cw_61.leave_out("sq_praetorians[21]", sq_praetorians[21])
+                cw_62.leave_out("sq_praetorians[22]", sq_praetorians[22])
+                cw_63.leave_out("sq_praetorians[23]", sq_praetorians[23])
+                cw_64.leave_out("sq_praetorians[24]", sq_praetorians[24])
+                cw_70.leave_out("sq_goblin20", sq_goblin20)
+                cw_71.leave_out("sq_goblin21", sq_goblin21)
+                cw_72.leave_out("sq_goblin22", sq_goblin22)
+                cw_73.leave_out("sq_goblin23", sq_goblin23)
+                cw_74.leave_out("sq_goblin24", sq_goblin24)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -937,6 +988,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

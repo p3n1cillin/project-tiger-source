@@ -602,6 +602,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -717,6 +725,58 @@ script carry_clock():
                 cw_51.give_up("sq_bossbattle_boomer6", sq_bossbattle_boomer6, true)
                 cw_52.give_up("sq_bossbattle_boomer7", sq_bossbattle_boomer7, true)
                 cw_53.give_up("sq_bossbattle_wizard2_major", sq_bossbattle_wizard2_major, true)
+            elif (cw_0.met(sq_ground_hive01) or cw_1.met(sq_ground_hive02) or cw_2.met(sq_ground_hive03) or cw_3.met(sq_ground_reinforce) or cw_4.met(sq_hillside_hive01) or cw_5.met(sq_hillside_hive02) or cw_6.met(sq_hillside_hive03) or cw_7.met(sq_hillside_hive04) or cw_8.met(sq_hillside_thrall01) or cw_9.met(sq_hillside_thrall02) or cw_10.met(sq_hillside_thrall03) or cw_11.met(sq_hillside_cleavers) or cw_12.met(sq_hillside_wizards) or cw_13.met(sq_hillside_thrall04) or cw_14.met(sq_hillside_thrall05) or cw_15.met(sq_hillside_thrall06) or cw_16.met(sq_hillside_boomer01) or cw_17.met(sq_hillside_reinforce) or cw_18.met(sq_bossbattle_knight01) or cw_19.met(sq_bossbattle_knight01x2) or cw_20.met(sq_bossbattle_hive01) or cw_21.met(sq_bossbattle_exploder1) or cw_22.met(sq_bossbattle_melee1) or cw_23.met(sq_bossbattle_boomer1) or cw_24.met(sq_bossbattle_boomer1_major) or cw_25.met(sq_bossbattle_wizard1) or cw_26.met(sq_bossbattle_knight02) or cw_27.met(sq_bossbattle_knight02x2) or cw_28.met(sq_bossbattle_hive02) or cw_29.met(sq_bossbattle_exploder2) or cw_30.met(sq_bossbattle_melee2) or cw_31.met(sq_bossbattle_boomer2) or cw_32.met(sq_acolytes1) or cw_33.met(sq_bossbattle_knight03) or cw_34.met(sq_bossbattle_knight03x2) or cw_35.met(sq_bossbattle_hive03) or cw_36.met(sq_bossbattle_exploder3) or cw_37.met(sq_bossbattle_melee3) or cw_38.met(sq_bossbattle_boomer3) or cw_39.met(sq_bossbattle_boomer4) or cw_42.met(sq_acolytes2) or cw_43.met(sq_bossbattle_knight04) or cw_44.met(sq_bossbattle_knight04x2) or cw_45.met(sq_bossbattle_hive04) or cw_47.met(sq_bossbattle_boomer5) or cw_48.met(sq_bossbattle_boomer5_major) or cw_49.met(sq_bossbattle_wizard2) or cw_50.met(sq_acolytes3) or cw_51.met(sq_bossbattle_boomer6) or cw_52.met(sq_bossbattle_boomer7) or cw_53.met(sq_bossbattle_wizard2_major)) and fight_quiet([sq_ground_hive01, sq_ground_hive02, sq_ground_hive03, sq_ground_reinforce, sq_hillside_hive01, sq_hillside_hive02, sq_hillside_hive03, sq_hillside_hive04, sq_hillside_thrall01, sq_hillside_thrall02, sq_hillside_thrall03, sq_hillside_cleavers, sq_hillside_wizards, sq_hillside_thrall04, sq_hillside_thrall05, sq_hillside_thrall06, sq_hillside_boomer01, sq_hillside_reinforce, sq_bossbattle_knight01, sq_bossbattle_knight01x2, sq_bossbattle_hive01, sq_bossbattle_exploder1, sq_bossbattle_melee1, sq_bossbattle_boomer1, sq_bossbattle_boomer1_major, sq_bossbattle_wizard1, sq_bossbattle_knight02, sq_bossbattle_knight02x2, sq_bossbattle_hive02, sq_bossbattle_exploder2, sq_bossbattle_melee2, sq_bossbattle_boomer2, sq_acolytes1, sq_bossbattle_knight03, sq_bossbattle_knight03x2, sq_bossbattle_hive03, sq_bossbattle_exploder3, sq_bossbattle_melee3, sq_bossbattle_boomer3, sq_bossbattle_boomer4, sq_acolytes2, sq_bossbattle_knight04, sq_bossbattle_knight04x2, sq_bossbattle_hive04, sq_bossbattle_boomer5, sq_bossbattle_boomer5_major, sq_bossbattle_wizard2, sq_acolytes3, sq_bossbattle_boomer6, sq_bossbattle_boomer7, sq_bossbattle_wizard2_major]):
+                cw_0.leave_out("sq_ground_hive01", sq_ground_hive01)
+                cw_1.leave_out("sq_ground_hive02", sq_ground_hive02)
+                cw_2.leave_out("sq_ground_hive03", sq_ground_hive03)
+                cw_3.leave_out("sq_ground_reinforce", sq_ground_reinforce)
+                cw_4.leave_out("sq_hillside_hive01", sq_hillside_hive01)
+                cw_5.leave_out("sq_hillside_hive02", sq_hillside_hive02)
+                cw_6.leave_out("sq_hillside_hive03", sq_hillside_hive03)
+                cw_7.leave_out("sq_hillside_hive04", sq_hillside_hive04)
+                cw_8.leave_out("sq_hillside_thrall01", sq_hillside_thrall01)
+                cw_9.leave_out("sq_hillside_thrall02", sq_hillside_thrall02)
+                cw_10.leave_out("sq_hillside_thrall03", sq_hillside_thrall03)
+                cw_11.leave_out("sq_hillside_cleavers", sq_hillside_cleavers)
+                cw_12.leave_out("sq_hillside_wizards", sq_hillside_wizards)
+                cw_13.leave_out("sq_hillside_thrall04", sq_hillside_thrall04)
+                cw_14.leave_out("sq_hillside_thrall05", sq_hillside_thrall05)
+                cw_15.leave_out("sq_hillside_thrall06", sq_hillside_thrall06)
+                cw_16.leave_out("sq_hillside_boomer01", sq_hillside_boomer01)
+                cw_17.leave_out("sq_hillside_reinforce", sq_hillside_reinforce)
+                cw_18.leave_out("sq_bossbattle_knight01", sq_bossbattle_knight01)
+                cw_19.leave_out("sq_bossbattle_knight01x2", sq_bossbattle_knight01x2)
+                cw_20.leave_out("sq_bossbattle_hive01", sq_bossbattle_hive01)
+                cw_21.leave_out("sq_bossbattle_exploder1", sq_bossbattle_exploder1)
+                cw_22.leave_out("sq_bossbattle_melee1", sq_bossbattle_melee1)
+                cw_23.leave_out("sq_bossbattle_boomer1", sq_bossbattle_boomer1)
+                cw_24.leave_out("sq_bossbattle_boomer1_major", sq_bossbattle_boomer1_major)
+                cw_25.leave_out("sq_bossbattle_wizard1", sq_bossbattle_wizard1)
+                cw_26.leave_out("sq_bossbattle_knight02", sq_bossbattle_knight02)
+                cw_27.leave_out("sq_bossbattle_knight02x2", sq_bossbattle_knight02x2)
+                cw_28.leave_out("sq_bossbattle_hive02", sq_bossbattle_hive02)
+                cw_29.leave_out("sq_bossbattle_exploder2", sq_bossbattle_exploder2)
+                cw_30.leave_out("sq_bossbattle_melee2", sq_bossbattle_melee2)
+                cw_31.leave_out("sq_bossbattle_boomer2", sq_bossbattle_boomer2)
+                cw_32.leave_out("sq_acolytes1", sq_acolytes1)
+                cw_33.leave_out("sq_bossbattle_knight03", sq_bossbattle_knight03)
+                cw_34.leave_out("sq_bossbattle_knight03x2", sq_bossbattle_knight03x2)
+                cw_35.leave_out("sq_bossbattle_hive03", sq_bossbattle_hive03)
+                cw_36.leave_out("sq_bossbattle_exploder3", sq_bossbattle_exploder3)
+                cw_37.leave_out("sq_bossbattle_melee3", sq_bossbattle_melee3)
+                cw_38.leave_out("sq_bossbattle_boomer3", sq_bossbattle_boomer3)
+                cw_39.leave_out("sq_bossbattle_boomer4", sq_bossbattle_boomer4)
+                cw_42.leave_out("sq_acolytes2", sq_acolytes2)
+                cw_43.leave_out("sq_bossbattle_knight04", sq_bossbattle_knight04)
+                cw_44.leave_out("sq_bossbattle_knight04x2", sq_bossbattle_knight04x2)
+                cw_45.leave_out("sq_bossbattle_hive04", sq_bossbattle_hive04)
+                cw_47.leave_out("sq_bossbattle_boomer5", sq_bossbattle_boomer5)
+                cw_48.leave_out("sq_bossbattle_boomer5_major", sq_bossbattle_boomer5_major)
+                cw_49.leave_out("sq_bossbattle_wizard2", sq_bossbattle_wizard2)
+                cw_50.leave_out("sq_acolytes3", sq_acolytes3)
+                cw_51.leave_out("sq_bossbattle_boomer6", sq_bossbattle_boomer6)
+                cw_52.leave_out("sq_bossbattle_boomer7", sq_bossbattle_boomer7)
+                cw_53.leave_out("sq_bossbattle_wizard2_major", sq_bossbattle_wizard2_major)
 
 def arm_console():
     pf_strike_ghost02.arm()

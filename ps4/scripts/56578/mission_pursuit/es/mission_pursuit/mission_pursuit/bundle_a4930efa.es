@@ -185,6 +185,26 @@ script carry_clock():
                 cw_16.give_up("pit_shank_turret_squads[1]", pit_shank_turret_squads[1], true)
                 cw_17.give_up("pit_vandal_major_squads[0]", pit_vandal_major_squads[0], true)
                 cw_18.give_up("pit_vandal_major_squads[1]", pit_vandal_major_squads[1], true)
+            elif (cw_0.met(mesa_captain_spear_squad) or cw_1.met(pit_captain_blade_squads[0]) or cw_2.met(pit_captain_major_squads[0]) or cw_3.met(pit_captain_major_squads[1]) or cw_4.met(pit_dreg_squads[0]) or cw_5.met(pit_dreg_squads[1]) or cw_6.met(pit_shank_sniper_squads[0]) or cw_7.met(pit_shank_sniper_squads[1]) or cw_8.met(pit_vandal_squads[0]) or cw_9.met(pit_vandal_squads[1]) or cw_10.met(pit_servitor_major_squads[0]) or cw_11.met(pit_shank_exploder_squads[0]) or cw_12.met(pit_shank_exploder_squads[1]) or cw_13.met(pit_vandal_stealth_squads[0]) or cw_14.met(pit_captain_spear_squads[0]) or cw_15.met(pit_shank_turret_squads[0]) or cw_16.met(pit_shank_turret_squads[1]) or cw_17.met(pit_vandal_major_squads[0]) or cw_18.met(pit_vandal_major_squads[1])) and fight_quiet([mesa_captain_spear_squad, pit_captain_blade_squads[0], pit_captain_major_squads[0], pit_captain_major_squads[1], pit_dreg_squads[0], pit_dreg_squads[1], pit_shank_sniper_squads[0], pit_shank_sniper_squads[1], pit_vandal_squads[0], pit_vandal_squads[1], pit_servitor_major_squads[0], pit_shank_exploder_squads[0], pit_shank_exploder_squads[1], pit_vandal_stealth_squads[0], pit_captain_spear_squads[0], pit_shank_turret_squads[0], pit_shank_turret_squads[1], pit_vandal_major_squads[0], pit_vandal_major_squads[1]]):
+                cw_0.leave_out("mesa_captain_spear_squad", mesa_captain_spear_squad)
+                cw_1.leave_out("pit_captain_blade_squads[0]", pit_captain_blade_squads[0])
+                cw_2.leave_out("pit_captain_major_squads[0]", pit_captain_major_squads[0])
+                cw_3.leave_out("pit_captain_major_squads[1]", pit_captain_major_squads[1])
+                cw_4.leave_out("pit_dreg_squads[0]", pit_dreg_squads[0])
+                cw_5.leave_out("pit_dreg_squads[1]", pit_dreg_squads[1])
+                cw_6.leave_out("pit_shank_sniper_squads[0]", pit_shank_sniper_squads[0])
+                cw_7.leave_out("pit_shank_sniper_squads[1]", pit_shank_sniper_squads[1])
+                cw_8.leave_out("pit_vandal_squads[0]", pit_vandal_squads[0])
+                cw_9.leave_out("pit_vandal_squads[1]", pit_vandal_squads[1])
+                cw_10.leave_out("pit_servitor_major_squads[0]", pit_servitor_major_squads[0])
+                cw_11.leave_out("pit_shank_exploder_squads[0]", pit_shank_exploder_squads[0])
+                cw_12.leave_out("pit_shank_exploder_squads[1]", pit_shank_exploder_squads[1])
+                cw_13.leave_out("pit_vandal_stealth_squads[0]", pit_vandal_stealth_squads[0])
+                cw_14.leave_out("pit_captain_spear_squads[0]", pit_captain_spear_squads[0])
+                cw_15.leave_out("pit_shank_turret_squads[0]", pit_shank_turret_squads[0])
+                cw_16.leave_out("pit_shank_turret_squads[1]", pit_shank_turret_squads[1])
+                cw_17.leave_out("pit_vandal_major_squads[0]", pit_vandal_major_squads[0])
+                cw_18.leave_out("pit_vandal_major_squads[1]", pit_vandal_major_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -303,6 +323,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:
