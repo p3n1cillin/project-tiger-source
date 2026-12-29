@@ -21,7 +21,7 @@
 //                 watch of its own: get_count() > 0 is how interactable_objective completes);
 //                 a Loot row's get_count(), a pickup, is assisted as an interactable count
 //                 (how a collect_loot_objective completes)
-//                 a ghost link's is_scanned()
+//                 a ghost link's is_scanned(), a capture ring's is_captured()
 //   destructible  (opt-in, not in the default set) Object.is_alive() on a world object, tried false
 //   cinematic     Cinematic.is_done()
 //   ready         c_player_script_utilities.all_players_are_ready() (the host's own
@@ -127,6 +127,7 @@ export function classifyRead(self, method) {
       // the native verb only answers (unknown) when the objective's own script did not load
       return /trigger_volume_objective$/.test(self.path ?? "") ? { kind: "trigger", count: false } : undefined;
     case "is_active":
+    case "is_captured":
       return typeId === types.Object ? { kind: "interactable", count: false } : undefined;
     case "get_active":
       // the same "used since clear()" read, spelled get_active: on an Object row, or on the

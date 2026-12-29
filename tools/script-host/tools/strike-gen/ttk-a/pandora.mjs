@@ -11,32 +11,36 @@ const LIVE = `    sleep_until(c_player_script_utilities.all_players_are_ready())
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
 `;
 
-write(`${OUT}/${W}/es/${W}/${W}_multi_interact.esu`, HDR + `#
-# es\${BS}${W}\${BS}${W}_multi_interact.esu
+write(`${OUT}/${W}/es/${W}/${W}_transmat.esu`, HDR + `#
+# es${BS}${W}${BS}${W}_transmat.esu
 #
-` + wrapComment(`The tower's two-part interaction (rows pandora_tower_open_cell_phase.pf_multi_interact_tower._objects[0..1] and ._object_filters[0..3] in the phase bundle). Read from the names: two objects a player uses, four filters beside them. The script places both and counts the interaction as done once both have been used; the filters are declared and not used (which player may use which object is open). Our name for the class.`) + `
-static_array<object, 2> _objects
-static_array<object_filter, 4> _object_filters
-interactable _use0
-interactable _use1
+` + wrapComment(`One of the tower's two consoles (pf_transmat_countdown_left, _right). A Ghost scans it (footage: the prompt "Scan"), then the game's own counter "Transmatting" fills while somebody stands in the ring, about ten seconds. Recorded (Xbox 360, build 51539): the prefab's device goes to 1 as the counter starts and to 0.5 three seconds after it is full, the ring leaving in between; with nobody in the ring it waits. That o_transmat_object is what is captured is ours, from its report just before the counter was full. The encounter binds its own listener to the console's ghost link.`) + `
+object o_transmat_object
+object o_transmat_zone
+capturable _zone
+device d_countdown_device
 
 def user_import():
-    _use0.import_only_bind(_objects[0])
-    _use1.import_only_bind(_objects[1])
+    _zone.import_only_bind(o_transmat_object)
 
 def arm():
-    _objects[0].create()
-    _objects[1].create()
-    _use0.enable_all_players()
-    _use1.enable_all_players()
+    d_countdown_device.set_device_position(0)
 
-def one_used():
-    return _use0.is_active() or _use1.is_active()
+def begin():
+    o_transmat_zone.create()
+    o_transmat_object.create()
+    _zone.reset()
+    d_countdown_device.set_device_position(1)
 
-def used():
-    if not _use0.is_active():
-        return false
-    return _use1.is_active()
+def full():
+    return _zone.is_captured()
+
+def settle():
+    o_transmat_object.delete()
+    sleep(1.2)
+    o_transmat_zone.delete()
+    sleep(1.7)
+    d_countdown_device.set_device_position(0.5)
 `);
 
 // ---- encounters
@@ -87,10 +91,16 @@ def block_cleared():
   const sweep = B.sq("sq_sweeper[123]");
   for (const t of ["pt_players_advanced", "pt_back_platform"]) B.one(t);
   const arena = "pandora_tower_arena_door_device", cell = "pandora_cell_door_device";
-  const scans = ["d_scan_left", "d_scan_right", "d_glow_left", "d_glow_right"];
+  const scans = ["d_scan_left", "d_scan_right", "d_glow_left", "d_glow_right"], sides = ["left", "right"];
   for (const d of [arena, cell, ...scans]) B.one(d);
   encounter(W, "enc_tower_pandora", "0x36BEFB56", `The tower: the encounter of tower_defeat_taken and tower_open_cell, in the bundle whose group id is 0x36befb56 (slice set 136, region tower; its name was not found, so the file name is ours). Hive fodder, shriekers, sentinels, the balconies, cutters, wizards and the terrace first; then the door guards, and after the door the stormers, the after-door squads and the sweepers. The Taken variants (names ending in _taken, and the blight prefabs' squads) are not placed. Authored from the row names; which squads answer which of the phases and their order are ours. The arena door goes to 0.1, 0.2 and 0.3 and the cell door to 1 at the moments one run of the live capture has them (that 0.1 and 0.2 belong to the first and second use of the two-part interaction is inferred); the scan and glow devices go to 1 when both are used (inferred: the capture has each side at its own use, and which object is which side is open). Not written: the cutter devices (the capture cycles them on a timer through the tower's fights), the transmat countdown devices, the Taken mines, the blight and transmat prefabs and the ammo crates.`,
-    B.decls().replace(/^/, "bool taken_done = false\nbool door_done = false\nbool cleanup_done = false\n"), `
+    B.decls().replace(/^/, `bool taken_done = false
+bool door_done = false
+bool cleanup_done = false
+int scans_done = 0
+${sides.map((s) => `${W}_transmat pf_transmat_countdown_${s}
+interactable_incident_listener il_${s}
+`).join("")}`), `
 def begin_taken():
     sc_taken.wake()
 
@@ -130,11 +140,30 @@ def cleanup_cleared():
 
 ${deviceOrders({
   close_ways: [[arena, 0], [cell, 0]],
-  arena_first: [[arena, 0.1]],
-  arena_second: [...scans.map((d) => [d, 1]), [arena, 0.2]],
   arena_third: [[arena, 0.3]],
   open_cell_door: [[cell, 1]],
-})}`);
+})}
+def user_import():
+${sides.map((s) => `    il_${s}.bind_scan("0x36BEFB56", "gl_${s}_tower")\n`).join("")}
+# The two consoles, in any order: the door moves a second after each (recorded).
+def arm_consoles():
+${sides.map((s) => `    sc_console_${s}.wake()\n`).join("")}
+${sides.map((s) => `script sc_console_${s}():
+    pf_transmat_countdown_${s}.arm()
+    il_${s}.start_scan()
+    sleep_until(il_${s}.is_scanned())
+    pf_transmat_countdown_${s}.begin()
+    sleep_until(pf_transmat_countdown_${s}.full())
+    d_scan_${s}.set_device_position(1)
+    d_glow_${s}.set_device_position(1)
+    sleep(1)
+    scans_done = scans_done + 1
+    ${arena}.set_device_position(0.1 * scans_done)
+    pf_transmat_countdown_${s}.settle()
+`).join("\n")}
+def consoles_done():
+    return scans_done >= 2
+`);
 }
 { // cell
   const B = new Bundle(world, 0xc6b5b997);
@@ -244,9 +273,8 @@ script main():
 def user_import():
     pf_goto_tower.bind_area(tower)
 `);
-mission(W, 3, 8, phases[2][0], "open the cell, the first phase in the tower (capture, Xbox 360, build 51539: the objective seen going active first is pf_obj_open_door, then pf_obj_cleanup). The two-part interaction of the tower (pf_multi_interact_tower) opens the door (pf_obj_open_door, the door's guards are fought meanwhile); after it the after-door squads and the sweepers are the clean-up (pf_obj_cleanup).",
-  `strike_pandora_multi_interact pf_multi_interact_tower
-strike_pandora_objective pf_obj_open_door
+mission(W, 3, 8, phases[2][0], "open the cell, the first phase in the tower (capture, Xbox 360, build 51539: the objective seen going active first is pf_obj_open_door, then pf_obj_cleanup). The tower's two consoles, left and right, each scanned by a Ghost (enc_tower_pandora), open the door (pf_obj_open_door, the door's guards are fought meanwhile; pf_multi_interact_tower, two objects on the same spots which the recording makes and never moves, is not used: what it does is not known); after it the after-door squads and the sweepers are the clean-up (pf_obj_cleanup).",
+  `strike_pandora_objective pf_obj_open_door
 strike_pandora_objective pf_obj_cleanup
 encounter_handle enc_tower_pandora
 encounter_handle enc_gates_pandora`, `
@@ -254,12 +282,9 @@ script main():
     enc_gates_pandora.open_tower()
     enc_tower_pandora.close_ways()
     pf_obj_open_door.announce()
-    pf_multi_interact_tower.arm()
+    enc_tower_pandora.arm_consoles()
     enc_tower_pandora.begin_door()
-    sleep_until(pf_multi_interact_tower.one_used())
-    enc_tower_pandora.arena_first()
-    sleep_until(pf_multi_interact_tower.used())
-    enc_tower_pandora.arena_second()
+    sleep_until(enc_tower_pandora.consoles_done() or enc_cell_pandora.passed())
     sleep_until(enc_tower_pandora.door_cleared())
     pf_obj_open_door.finish()
     pf_obj_cleanup.announce()

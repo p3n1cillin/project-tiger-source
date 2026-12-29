@@ -21,6 +21,11 @@
 bool taken_done = false
 bool door_done = false
 bool cleanup_done = false
+int scans_done = 0
+strike_pandora_transmat pf_transmat_countdown_left
+interactable_incident_listener il_left
+strike_pandora_transmat pf_transmat_countdown_right
+interactable_incident_listener il_right
 squad sq_right_shrieker
 squad sq_left_shrieker
 squad sq_initial_fodder
@@ -716,21 +721,49 @@ def close_ways():
     pandora_tower_arena_door_device.set_device_position(0)
     pandora_cell_door_device.set_device_position(0)
 
-def arena_first():
-    pandora_tower_arena_door_device.set_device_position(0.1)
-
-def arena_second():
-    d_scan_left.set_device_position(1)
-    d_scan_right.set_device_position(1)
-    d_glow_left.set_device_position(1)
-    d_glow_right.set_device_position(1)
-    pandora_tower_arena_door_device.set_device_position(0.2)
-
 def arena_third():
     pandora_tower_arena_door_device.set_device_position(0.3)
 
 def open_cell_door():
     pandora_cell_door_device.set_device_position(1)
+
+def user_import():
+    il_left.bind_scan("0x36BEFB56", "gl_left_tower")
+    il_right.bind_scan("0x36BEFB56", "gl_right_tower")
+
+# The two consoles, in any order: the door moves a second after each (recorded).
+def arm_consoles():
+    sc_console_left.wake()
+    sc_console_right.wake()
+
+script sc_console_left():
+    pf_transmat_countdown_left.arm()
+    il_left.start_scan()
+    sleep_until(il_left.is_scanned())
+    pf_transmat_countdown_left.begin()
+    sleep_until(pf_transmat_countdown_left.full())
+    d_scan_left.set_device_position(1)
+    d_glow_left.set_device_position(1)
+    sleep(1)
+    scans_done = scans_done + 1
+    pandora_tower_arena_door_device.set_device_position(0.1 * scans_done)
+    pf_transmat_countdown_left.settle()
+
+script sc_console_right():
+    pf_transmat_countdown_right.arm()
+    il_right.start_scan()
+    sleep_until(il_right.is_scanned())
+    pf_transmat_countdown_right.begin()
+    sleep_until(pf_transmat_countdown_right.full())
+    d_scan_right.set_device_position(1)
+    d_glow_right.set_device_position(1)
+    sleep(1)
+    scans_done = scans_done + 1
+    pandora_tower_arena_door_device.set_device_position(0.1 * scans_done)
+    pf_transmat_countdown_right.settle()
+
+def consoles_done():
+    return scans_done >= 2
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

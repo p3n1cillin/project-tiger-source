@@ -185,7 +185,7 @@ const HELD = [
     moon_portal_2: "1 door_used",
     strike_kingpin: "2 used, 2 floor_cleared, 2 scan_cleared",
     strike_oyster: "2 throne_cleared",
-    strike_pandora: "3 one_used, 3 used, 3 door_cleared",
+    strike_pandora: "3 door_cleared",
     strike_tracker: "2 charge_taken, 2 charge_brought, 2 first_delivered, 2 delivered, 3 relic_brought",
     venus_portal_2: "4 terminal_used, 4 defend_cleared",
     venus_portal_2_redux: "4 terminal_used, 4 defend_cleared",
