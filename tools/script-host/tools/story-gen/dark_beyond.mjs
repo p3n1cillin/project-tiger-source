@@ -432,14 +432,9 @@ def place_knight():
     sq_court_high_b.place()
     sq_court_high_b_major_spawn_performance.start_performance("0x567ACCC7")
 
+# The fight behind the gate ends with the Knight: the tubes beyond stay empty in Project Golden Age's recording.
 def begin_court():
     place_knight()
-    rest_of_court.wake()
-
-# Placed only (ours, capture): nothing waits on them.
-script rest_of_court():
-    ${e.F(/^sq_tube_/)}
-    ${e.F(/^sq_end_/)}
 
 def knight_dead():
     return ${e.D("sq_court_high_b")}`;
