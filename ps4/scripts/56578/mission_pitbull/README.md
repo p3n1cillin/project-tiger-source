@@ -90,7 +90,7 @@ Everything the scripts do about them is ours and labelled so above. Where a sect
 
 - The dialogue and music sequences (`0x3c1908b9`), the objectives' own incoming and completion lines beyond waiting on them.
 - The clear volumes and the nav points of the phases.
-- The courtyard's dummy door and control-panel objects, the spawn-ambush monitor and volume, the penthouse's door objects and fallback volumes and spawn trigger, the atrium's elevator door devices, screens, alert trigger and volumes, and the bundles' objectives.
+- The courtyard's dummy door and control-panel objects, the penthouse's door objects and fallback volumes, the atrium's elevator and engineering door devices (in the lab the shaft and the way to the archive stand open without them), screens and fallback volumes, and the bundles' objectives.
 - The squad groups (the rows list no children).
 - Checkpoints and rewards: not in the rows.
 

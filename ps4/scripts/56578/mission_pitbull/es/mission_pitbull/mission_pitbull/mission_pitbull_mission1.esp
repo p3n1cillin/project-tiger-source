@@ -27,7 +27,7 @@ script main():
     c_lifetime_script_utilities.get_lifetime_sensor().set_state(e_activity_lifetime_state.active)
     pitbull_penthouse_goto_objective.announce()
     pitbull_penthouse_goto_objective._player_objective.nav_point_activate(pitbull_penthouse_goto_nav_point)  # waypoint: by analogy (ours)
-    bundle_b3107af0.begin_courtyard()
+    bundle_b3107af0.begin()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(penthouse_monitor.test_any_inside() or bundle_88fb49f0.entered())
     pitbull_penthouse_goto_objective._player_objective.nav_point_clear()  # waypoint: by analogy (ours)

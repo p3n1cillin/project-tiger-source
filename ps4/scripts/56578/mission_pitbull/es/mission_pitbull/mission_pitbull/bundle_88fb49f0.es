@@ -12,8 +12,11 @@
 # objectives.
 
 @activity_bundle(0x88fb49f0)
+bool lower_due = false
 bool upper_squads_done = false
 bool lower_squads_done = false
+trigger_volume lower_squads_spawn_volume
+player_trigger lower_squads_spawn_trigger bind(lower_squads_spawn_volume)
 squad breadcrumbs_inf01_squad
 squad breadcrumbs_inf02_squad
 squad breadcrumbs_inf03_squad
@@ -101,6 +104,12 @@ def lower_squads_cleared():
 def begin_upper():
     pitbull_penthouse_interactable_placement.arm()
     begin_upper_squads()
+    sc_lower_watch.wake()
+
+script sc_lower_watch():
+    lower_squads_spawn_trigger.reset()
+    sleep_until(lower_squads_spawn_trigger.is_triggered() or lower_due)
+    begin_lower_squads()
 
 def interactable_used():
     return pitbull_penthouse_interactable_placement.used()
@@ -109,7 +118,7 @@ def disarm_interactable():
     pitbull_penthouse_interactable_placement.disarm()
 
 def begin_lower():
-    begin_lower_squads()
+    lower_due = true
 
 def arm_console():
     pitbull_penthouse_terminal_placement.arm()

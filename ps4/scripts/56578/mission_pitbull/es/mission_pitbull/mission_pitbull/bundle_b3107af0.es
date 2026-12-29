@@ -9,7 +9,9 @@
 # spawn-ambush monitor and volume and the objective.
 
 @activity_bundle(0xb3107af0)
+bool ambush_done = false
 bool courtyard_done = false
+player_monitor spawn_ambush_monitor
 squad ambush_legionary1_squad
 squad ambush_legionary2_squad
 squad helipad_psions_squad
@@ -65,11 +67,20 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+def begin_ambush():
+    sc_ambush.wake()
+
+script sc_ambush():
+    place_squads([ambush_legionary1_squad, ambush_legionary2_squad], [])
+    ambush_done = true
+
+def ambush_cleared():
+    return ambush_done
+
 def begin_courtyard():
     sc_courtyard.wake()
 
 script sc_courtyard():
-    place_squads([ambush_legionary1_squad, ambush_legionary2_squad], [])
     place_squads([helipad_psions_squad], [])
     place_squads([first_contact1_squad, first_contact2_squad], [])
     place_squads([transition_entrance_squad, transition_entrance_anchor_squad, transition_phalanx_squad], [])
@@ -77,3 +88,11 @@ script sc_courtyard():
 
 def courtyard_cleared():
     return courtyard_done
+
+def begin():
+    begin_courtyard()
+    sc_ambush_watch.wake()
+
+script sc_ambush_watch():
+    sleep_until(spawn_ambush_monitor.test_any_inside())
+    begin_ambush()

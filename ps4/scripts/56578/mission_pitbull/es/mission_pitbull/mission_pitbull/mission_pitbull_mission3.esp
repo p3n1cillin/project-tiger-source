@@ -23,10 +23,9 @@ script main():
     pitbull_atrium_open_door_objective.announce()
     bundle_e45dbdc3.begin_door()
     bundle_e45dbdc3.arm_console()
-    sleep_until_timeout(bundle_e45dbdc3.console_used(), 180)  # stand-in, ours: an unreported use never stops the mission
+    sleep_until_timeout(bundle_e45dbdc3.console_used() or pitbull_atrium_drop_down_objective.reached(), 180)  # stand-in, ours: an unreported use never stops the mission; the shaft is open, so somebody who has dropped down needs no console
     bundle_e45dbdc3.disarm_console()
     pitbull_atrium_open_door_objective.finish()
     pitbull_atrium_drop_down_objective.announce()
-    bundle_e45dbdc3.begin_platform()
     sleep_until(pitbull_atrium_drop_down_objective.reached())
     pitbull_atrium_drop_down_objective.finish()

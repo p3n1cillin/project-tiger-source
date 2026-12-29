@@ -51,7 +51,7 @@ export const spec = {
       encs: [COURTYARD],
       body: `${READY}
 pitbull_penthouse_goto_objective.announce()
-${COURTYARD}.begin_courtyard()
+${COURTYARD}.begin()
 sleep_until(penthouse_monitor.test_any_inside())
 pitbull_penthouse_goto_objective.finish()`,
     },
@@ -81,10 +81,11 @@ pitbull_penthouse_terminal_objective.finish()`,
       encs: [ATRIUM],
       body: `pitbull_atrium_open_door_objective.announce()
 ${ATRIUM}.begin_door()
-${consoleWait(ATRIUM)}
+${ATRIUM}.arm_console()
+sleep_until_timeout(${ATRIUM}.console_used() or pitbull_atrium_drop_down_objective.reached(), 180)  # stand-in, ours: an unreported use never stops the mission; the shaft is open, so somebody who has dropped down needs no console
+${ATRIUM}.disarm_console()
 pitbull_atrium_open_door_objective.finish()
 pitbull_atrium_drop_down_objective.announce()
-${ATRIUM}.begin_platform()
 sleep_until(pitbull_atrium_drop_down_objective.reached())
 pitbull_atrium_drop_down_objective.finish()`,
     },
@@ -134,14 +135,24 @@ set_activity_complete()`,
       id: 0xb3107af0,
       header: `The courtyard: the bundle 0xb3107af0 (slice set 40; no name found for it). Written: its eight squads (the two legionary ambush squads, the helipad psions, the two first-contact squads and the three transition squads). Not written: the dummy door and control-panel objects, the spawn-ambush monitor and volume and the objective.`,
       body(e) {
-        return sections(e, {
+        e.mon("spawn_ambush_monitor");
+        const sec = sections(e, {
+          ambush: [{ p: ["ambush_legionary1_squad", "ambush_legionary2_squad"] }],
           courtyard: [
-            { p: ["ambush_legionary1_squad", "ambush_legionary2_squad"] },
             { p: ["helipad_psions_squad"] },
             { p: ["first_contact1_squad", "first_contact2_squad"] },
             { p: ["transition_entrance_squad", "transition_entrance_anchor_squad", "transition_phalanx_squad"] },
           ],
         });
+        return `${sec}
+
+def begin():
+    begin_courtyard()
+    sc_ambush_watch.wake()
+
+script sc_ambush_watch():
+    sleep_until(spawn_ambush_monitor.test_any_inside())
+    begin_ambush()`;
       },
     },
     {
@@ -150,6 +161,8 @@ set_activity_complete()`,
       header: `The penthouse: the bundle 0x88fb49f0 (slice set 136; no name found for it). Written: its 15 squads (the breadcrumb squads, the upper chokepoint squads, the middle anchor, the courtyard dummy and the lower anchor, front and window squads) and the two placements (pitbull_penthouse_interactable_placement and pitbull_penthouse_terminal_placement). The split into upper and lower is inferred from the names (ours). Not written: the dummy door, door interactable and control-panel objects, the spawn trigger and the five fallback volumes, the two objectives.`,
       extraDecls: [`${W}_interact pitbull_penthouse_interactable_placement`, `${W}_interact pitbull_penthouse_terminal_placement`],
       body(e) {
+        e.trig("lower_squads_spawn_trigger:lower_squads_spawn_volume");
+        e.bools.push("lower_due = false");
         const sec = sections(e, {
           upper_squads: [
             { p: [/^breadcrumbs_/] },
@@ -162,6 +175,11 @@ set_activity_complete()`,
 def begin_upper():
     pitbull_penthouse_interactable_placement.arm()
     begin_upper_squads()
+    sc_lower_watch.wake()
+
+script sc_lower_watch():
+    sleep_until(lower_squads_spawn_trigger.is_triggered() or lower_due)
+    begin_lower_squads()
 
 def interactable_used():
     return pitbull_penthouse_interactable_placement.used()
@@ -170,7 +188,7 @@ def disarm_interactable():
     pitbull_penthouse_interactable_placement.disarm()
 
 def begin_lower():
-    begin_lower_squads()
+    lower_due = true
 
 ${consoleDefs("pitbull_penthouse_terminal_placement")}`;
       },
@@ -182,26 +200,28 @@ ${consoleDefs("pitbull_penthouse_terminal_placement")}`;
       extraDecls: [`${W}_interact pitbull_atrium_open_door_placement`, `${W}_placement pitbull_atrium_get_data_placement`],
       body(e) {
         e.bools.push("clear_done = false", "waves_done = false");
-        const st = (list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
+        const st = (list, scene) => list.map((s, i) => `${scene ? `    engineering_wave${i + 1}_sequence.cue_start()\n` : ""}    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
+        e.trig("elevator_cabal_alerted_trigger:elevator_cabal_alerted_volume");
+        for (const s of ["elevator_cabal_alerted", "engineering_wave1", "engineering_wave2", "engineering_wave3"]) e.decl("sequence", `${s}_sequence`);
         return `${consoleDefs("pitbull_atrium_open_door_placement")}
 
 def begin_door():
     sc_door.wake()
 
 script sc_door():
-    ${e.P("surprise_squad", "top_inf01_squad")}
-
-def begin_platform():
-    sc_platform.wake()
-
-script sc_platform():
-    ${e.P("center_platform_inf01_squad", "door_defence_inf01_squad", "door_defence_anchor01_squad")}
+    ${e.P("surprise_squad", "top_inf01_squad", "center_platform_inf01_squad", "door_defence_inf01_squad", "door_defence_anchor01_squad")}
 
 def arm_data():
     pitbull_atrium_get_data_placement.place()
 
 def begin_clear():
     sc_clear.wake()
+    sc_alerted.wake()
+
+# somebody comes out of the shaft (ours: the pairing is read from the names)
+script sc_alerted():
+    sleep_until(elevator_cabal_alerted_trigger.is_triggered())
+    elevator_cabal_alerted_sequence.cue_start()
 
 script sc_clear():
 ${st([["engineering_front_ffc1_squad", "engineering_front_heavy1_squad"], ["engineering_lower_inf1_squad", "engineering_lower_inf2_squad"], ["engineering_anchor_squad"]])}
@@ -214,7 +234,7 @@ def begin_waves():
     sc_waves.wake()
 
 script sc_waves():
-${st([["engineering_wave1_inf1_squad", "engineering_wave1_inf2_squad", "engineering_wave1_inf3_squad"], ["engineering_wave2_inf1_squad"], ["engineering_wave3_inf1_squad", "engineering_wave3_inf2_squad"]])}
+${st([["engineering_wave1_inf1_squad", "engineering_wave1_inf2_squad", "engineering_wave1_inf3_squad"], ["engineering_wave2_inf1_squad"], ["engineering_wave3_inf1_squad", "engineering_wave3_inf2_squad"]], true)}
     waves_done = true
 
 def waves_cleared():

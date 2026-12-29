@@ -13,6 +13,12 @@
 @activity_bundle(0xe45dbdc3)
 bool clear_done = false
 bool waves_done = false
+trigger_volume elevator_cabal_alerted_volume
+player_trigger elevator_cabal_alerted_trigger bind(elevator_cabal_alerted_volume)
+sequence elevator_cabal_alerted_sequence
+sequence engineering_wave1_sequence
+sequence engineering_wave2_sequence
+sequence engineering_wave3_sequence
 squad surprise_squad
 squad top_inf01_squad
 squad center_platform_inf01_squad
@@ -270,19 +276,20 @@ def begin_door():
     sc_door.wake()
 
 script sc_door():
-    place_squads([surprise_squad, top_inf01_squad], [])
-
-def begin_platform():
-    sc_platform.wake()
-
-script sc_platform():
-    place_squads([center_platform_inf01_squad, door_defence_inf01_squad, door_defence_anchor01_squad], [])
+    place_squads([surprise_squad, top_inf01_squad, center_platform_inf01_squad, door_defence_inf01_squad, door_defence_anchor01_squad], [])
 
 def arm_data():
     pitbull_atrium_get_data_placement.place()
 
 def begin_clear():
     sc_clear.wake()
+    sc_alerted.wake()
+
+# somebody comes out of the shaft (ours: the pairing is read from the names)
+script sc_alerted():
+    elevator_cabal_alerted_trigger.reset()
+    sleep_until(elevator_cabal_alerted_trigger.is_triggered())
+    elevator_cabal_alerted_sequence.cue_start()
 
 script sc_clear():
     place_squads([engineering_front_ffc1_squad, engineering_front_heavy1_squad], [])
@@ -300,10 +307,13 @@ def begin_waves():
     sc_waves.wake()
 
 script sc_waves():
+    engineering_wave1_sequence.cue_start()
     place_squads([engineering_wave1_inf1_squad, engineering_wave1_inf2_squad, engineering_wave1_inf3_squad], [])
     sleep_until(squads_dead([engineering_wave1_inf1_squad, engineering_wave1_inf2_squad, engineering_wave1_inf3_squad], []))
+    engineering_wave2_sequence.cue_start()
     place_squads([engineering_wave2_inf1_squad], [])
     sleep_until(squads_dead([engineering_wave2_inf1_squad], []))
+    engineering_wave3_sequence.cue_start()
     place_squads([engineering_wave3_inf1_squad, engineering_wave3_inf2_squad], [])
     sleep_until(squads_dead([engineering_wave3_inf1_squad, engineering_wave3_inf2_squad], []))
     waves_done = true
