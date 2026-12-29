@@ -32,8 +32,8 @@ Every file begins with what happens in it, what of that comes from the rows, wha
 | 1 | `raid1_hellmouth_descent_phase` | hellmouth_raid (16) | none (rows of the root) | the bridge over the pit; its file says how much of it is written | `pt_bridge_complete` |
 | 2 | `raid1_abyss_maze_phase` | abyss (0) | `raid1_abyss_maze` | the dark maze; its file says how much of it is written | `pt_phase_complete` |
 | 3 | `raid1_lens_bridge_phase` | lens (32) | `raid1_lens_bridge` | plate and two totems hold the bridge; the Swordbearer's sword carries one over, who kills the Gatekeeper; again until nobody is left behind; two Ogres | somebody goes through the door (`pt_raid1_lens_bridge_complete`) |
-| 4 | `raid1_lens_hall_phase` | lens (32) | `raid1_lens_hall` | thrall without end, two walls held by Shriekers, a chest behind a door that shuts | somebody is through (`pt_raid1_lens_hall_complete`) |
-| 5 | `raid1_lens_council_phase` | lens (32) | `raid1_lens_council` | Ir Yut sings; two Wizards and two Shriekers shield her | she is dead |
+| 4 | `raid1_lens_hall_phase` | lens (32) | `raid1_lens_hall` | thrall without end, two walls held by Shriekers, a chest behind a door that shuts after a minute (ours) | somebody is through (`pt_raid1_lens_hall_complete`) |
+| 5 | `raid1_lens_council_phase` | lens (32) | `raid1_lens_council` | Ir Yut sings; two Wizards and two Shriekers shield her, the Shriekers shut and out of reach until both Wizards are dead | she is dead |
 | 6 | `raid1_lens_finale_phase` | lens (32) | `raid1_lens_finale` | Crota: swords, his shield, the Oversoul when somebody falls, the chalice | he is dead: `set_activity_complete()` |
 
 Who falls in the hall gets up again. The bridge, Ir Yut's part and Crota's are darkness zones (`@hard_wipe()`): a wipe begins the phase again at its spawn

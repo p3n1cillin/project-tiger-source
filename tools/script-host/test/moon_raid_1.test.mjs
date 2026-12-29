@@ -286,9 +286,10 @@ describe("Crota's End's finale when the client does not count him", { skip: skip
 });
 
 describe("Crota's End's hall", () => {
-  it("leaves the door to its chest open", () => {
+  it("shuts the door to its chest after a while", () => {
     const t = readFileSync(join(FOLDER, "es/moon_raid_1/moon_raid_1/raid1_lens_hall.es"), "utf8");
-    assert.deepEqual(t.match(/no_door_device\.set_device_position\(\d\)/g), ["no_door_device.set_device_position(1)"]);
+    assert.deepEqual(t.match(/no_door_device\.set_device_position\(\d\)/g), ["no_door_device.set_device_position(1)", "no_door_device.set_device_position(0)"]);
+    assert.match(t, /script sc_chest_door\(\):\n {4}sleep\(chest_seconds\)\n {4}no_door_device\.set_device_position\(0\)/);
   });
 });
 
@@ -362,6 +363,28 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     const temper = `temps ${((await loadBullshcript()).api.fnv1("temper_shield_stun") >>> 0).toString(16)}`;
     assert.ok(placings.every((l) => l.includes(temper)), placings.join(" | "));
     assert.ok(!orders.some((l) => l.includes("temps none")), orders.join(" | "));
+  });
+
+  // In play, 29 Dec: after a wipe at Crota Ir Yut's whole room stood again.
+  it("a wipe at Crota brings nobody of Ir Yut's fight back", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const P = await import("./moon_raid_1_parties.mjs");
+    const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
+    const parts = [P.council(), P.crota({ shot: 99 })], council = 0x51d22aa9;
+    const standing = () => [
+      ...[...w.squads.values()].filter((s) => s.row.bundle === council && s.alive.length).map((s) => s.row.name),
+      ...[...w.actors.values()].filter((a) => a.row?.bundle === council && a.placed && !a.dead).map((a) => a.row.name)];
+    const seen = new Set(); let before = 0, wipedAt;
+    await w.start(PHASES.indexOf("raid1_lens_council_phase"));
+    await w.run(LIMIT_SECONDS, (world) => { for (const part of parts) part(world); }, () => {
+      if (w.phase === "raid1_lens_council_phase") before = Math.max(before, standing().length);
+      if (w.wiped) { wipedAt ??= w.now; for (const n of standing()) seen.add(n); }
+      return w.errors.length > 0 || w.now > wipedAt + 300;
+    });
+    assert.deepEqual(w.errors, []);
+    assert.deepEqual([w.phase, w.wiped], ["raid1_lens_finale_phase", 1]);
+    assert.ok(before > 5, `her room was full (${before})`);
+    assert.deepEqual([...seen], []);
   });
 
   // The party is lost once where a totem is left alone, and once more by the end of Ir Yut's song.

@@ -10,15 +10,15 @@
 # Two Knights kneel before the throne, Boomers and Knights hold the two towers. When the
 # fight begins she begins her song, and when it is over so is everybody
 # (song_seconds). Nothing hurts her at first: a Shrieker hangs in either hall from the
-# start, a Wizard comes out on one side and later on the other (the moments are those of
-# one run of the original), and with those four dead the room is open and she can
-# be killed. All the while Acolytes and Knights come on both sides, and Thrall once the
+# start, shut and out of reach, a Wizard comes out on one side and later on the other (the
+# moments are those of one run of the original). With both Wizards dead the Shriekers open,
+# and with those dead too the room is open and she can be killed. All the while Acolytes and Knights come on both sides, and Thrall once the
 # room is open. Who gets up to one of the halls has its own guards to deal with.
 #
 # From the rows: the squads with their places, the objectives and their tasks (sides,
 # halls and the room have each their own), the triggers, the timer, the effect and its
 # filter. Her two abilities are her character's ("root" and the one that kills). The flow
-# is the community's (Destinypedia, unverified). The two Wizards' seconds are that run's;
+# is the community's (Destinypedia, unverified; that the Shriekers open last, a player of the raid). The two Wizards' seconds are that run's;
 # the counts, the other seconds, and that the timer is the song's, are ours: open values.
 # Not written: sq_ogres, sq_ogre_acolytes, sq_red_knight, sq_intro_knight_left and _right (what the community has for the raid's
 # last version).
@@ -123,8 +123,12 @@ def furnish():
     pt_right_hall.reset()
     of_invulnerable.clear()
     of_invulnerable.add(sq_boss__cell_1)
+    of_invulnerable.add(sq_turret_left__cell_1)
+    of_invulnerable.add(sq_turret_right__cell_1)
     ho_invulnerable.set_filter(of_invulnerable)
     put(sq_boss, obj_boss_room, 0)
+    sq_turret_left.activate_temperament("temper_combat_no_attack")    # ours: shut until open_shriekers()
+    sq_turret_right.activate_temperament("temper_combat_no_attack")
     put(sq_turret_left, obj_left_hall, 2)
     put(sq_turret_right, obj_right_hall, 2)
     sq_kneeling_knight_1.activate_temperament("temper_raid_idle")
@@ -151,7 +155,7 @@ def cleared():
 def leave():
     sc_left_hall.kill()
     sc_right_hall.kill()
-    for sq in [sq_intro_acolytes[0], sq_intro_acolytes[1], sq_intro_acolytes[2], sq_kneeling_knight_1, sq_kneeling_knight_2, sq_intro_knight_1, sq_intro_knight_2, sq_intro_boomer_1, sq_intro_boomer_2, sq_top_cleaver_left, sq_top_cleaver_right, sq_left_wizard, sq_right_wizard, sq_turret_left, sq_turret_right, sq_left_acolytes_1, sq_left_acolytes_2, sq_left_cleaver_1, sq_left_cleaver_2, sq_right_acolytes_1, sq_right_acolytes_2, sq_right_cleaver_1, sq_right_cleaver_2, sq_left_hall_acolytes_1, sq_left_hall_acolytes_2, sq_left_hall_knight, sq_left_hall_cleaver_1, sq_right_hall_acolytes_1, sq_right_hall_acolytes_2, sq_right_hall_knight, sq_right_hall_cleaver_1, sq_boss_knight_1, sq_boss_knight_2, sq_thrall_left_1, sq_thrall_left_2, sq_thrall_right_1, sq_thrall_right_2]:
+    for sq in [sq_intro_acolytes[0], sq_intro_acolytes[1], sq_intro_acolytes[2], sq_kneeling_knight_1, sq_kneeling_knight_2, sq_intro_knight_1, sq_intro_knight_2, sq_intro_boomer_1, sq_intro_boomer_2, sq_top_cleaver_left, sq_top_cleaver_right, sq_left_wizard, sq_right_wizard, sq_turret_left, sq_turret_right, sq_left_acolytes_1, sq_left_acolytes_2, sq_left_cleaver_1, sq_left_cleaver_2, sq_right_acolytes_1, sq_right_acolytes_2, sq_right_cleaver_1, sq_right_cleaver_2, sq_left_hall_acolytes_1, sq_left_hall_acolytes_2, sq_left_hall_knight, sq_left_hall_cleaver_1, sq_right_hall_acolytes_1, sq_right_hall_acolytes_2, sq_right_hall_knight, sq_right_hall_cleaver_1, sq_boss, sq_boss_knight_1, sq_boss_knight_2, sq_thrall_left_1, sq_thrall_left_2, sq_thrall_right_1, sq_thrall_right_2]:
         sq.kill()
 
 def put(sq, row, task):
@@ -181,7 +185,9 @@ script sc_fight():
     sleep(right_wizard_seconds)
     put(sq_right_wizard, obj_right_side, 4)
     sleep(2)
-    sleep_until(guards() == 0, 0.5)
+    sleep_until(sq_left_wizard.alive_count() + sq_right_wizard.alive_count() == 0, 0.5)
+    open_shriekers()
+    sleep_until(sq_turret_left.alive_count() + sq_turret_right.alive_count() == 0, 0.5)
     sealed = false
     ho_invulnerable.clear_filter()
     put(sq_boss_knight_1, obj_boss_room, 1)
@@ -195,9 +201,13 @@ script sc_fight():
     at_record_time.stop()
     moon_raid_1_audio.song_ends()
 
-# What keeps her safe.
-def guards():
-    return sq_turret_left.alive_count() + sq_turret_right.alive_count() + sq_left_wizard.alive_count() + sq_right_wizard.alive_count()
+# From here on only she is out of reach.
+def open_shriekers():
+    sq_turret_left.deactivate_temperament("temper_combat_no_attack")
+    sq_turret_right.deactivate_temperament("temper_combat_no_attack")
+    of_invulnerable.clear()
+    of_invulnerable.add(sq_boss__cell_1)
+    ho_invulnerable.set_filter(of_invulnerable)
 
 script sc_song():
     at_record_time.reset(song_seconds)

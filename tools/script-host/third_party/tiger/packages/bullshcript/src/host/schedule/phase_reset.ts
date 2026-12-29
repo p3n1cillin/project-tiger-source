@@ -356,7 +356,22 @@ function restoredChange({
   before,
   current,
 }: JournalledRow): ItemChange | undefined {
-  return before === undefined ? untouched(current) : advanced(before, current);
+  return before === undefined || clearedAway(before, current)
+    ? untouched(current)
+    : advanced(before, current);
+}
+
+// Project Tiger: what the phase's scripts killed was an earlier phase's, and
+// they cleared it away. Put back it would stand in the next try (Ir Yut's
+// whole room at Crota).
+function clearedAway(before: ItemChange, current: ItemChange): boolean {
+  if (before.kind === "squad" && current.kind === "squad") {
+    return (current.state.killed ?? 0) > (before.state.killed ?? 0);
+  }
+  if (before.kind === "actor" && current.kind === "actor") {
+    return (current.state.kill?.epoch ?? 0) > (before.state.kill?.epoch ?? 0);
+  }
+  return false;
 }
 
 // The change that puts a restarted encounter's row back: to the change the

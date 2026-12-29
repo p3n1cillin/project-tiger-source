@@ -8,8 +8,8 @@
 # behind each bend, and thrall come from its far end for as long as somebody is in it.
 # Two walls shut it, each held by a Shrieker above it: the wall goes when he is dead. A
 # wall is solid at device position 1 and gone at 0, as the crystal room's barriers are.
-# Behind the hall a door to a chest stands open. In play it shut again after a while; it is
-# left open here, so nobody misses the chest or is shut in.
+# Behind the hall a door to a chest stands open and shuts after a while (chest_seconds): who
+# is slow misses it.
 #
 # From the rows: the squads with their places, the two walls, the door, the chest, the
 # triggers; the objectives' areas say which half of the hall each is for (obj_hall_right
@@ -42,6 +42,7 @@ trigger_volume tv_enc_start
 player_trigger pt_enc_start bind(tv_enc_start)
 trigger_volume tv_enc_end
 player_trigger pt_enc_end bind(tv_enc_end)
+int chest_seconds = 60     # from the hall being ready until its door shuts, in one run of the original
 int wave_seconds = 8
 int left_over = 4          # the next thrall come when this few are left
 bool over = false
@@ -62,6 +63,7 @@ def furnish():
 
 def begin():
     sc_hall.wake()
+    sc_chest_door.wake()
 
 def finish():
     over = true
@@ -80,6 +82,10 @@ def put(sq, row):
     sq.set_objective(row)
     sq.set_task(0)
     sq.respawn()
+
+script sc_chest_door():
+    sleep(chest_seconds)
+    no_door_device.set_device_position(0)
 
 script sc_hall():
     sleep_until(pt_enc_start.is_triggered(), 0.5)

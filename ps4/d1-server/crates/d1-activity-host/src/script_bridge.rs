@@ -4688,15 +4688,17 @@ impl ScriptBridge {
         }
     }
 
-    /// The squads whose row, as it stands, the client last reported with nobody left.
-    fn lost_squads(&self) -> Vec<RowKey> {
-        let told = self.run.iter().flat_map(|r| &r.reports.squads);
-        told.filter(|(k, (generation, said))| {
+    /// The squads and named members whose row, as it stands, the client last reported with nobody left.
+    fn lost_enemies(&self) -> Vec<RowKey> {
+        let Some(reports) = self.run.as_ref().map(|r| &r.reports) else { return Vec::new() };
+        let squads = reports.squads.iter().filter(|(k, (generation, said))| {
             self.encoders.squad_wire(k).is_some_and(|w| w.generation == *generation)
                 && said.iter().any(|m| matches!(m, HostMsg::SquadAlive { count: 0, .. }))
-        })
-        .map(|(k, _)| *k)
-        .collect()
+        });
+        let members = reports.member_said.iter().filter(|(k, (generation, .., down))| {
+            *down && *generation > 0 && self.encoders.actor_incarnation(k, *generation).is_some()
+        });
+        squads.map(|(k, _)| *k).chain(members.map(|(k, _)| *k)).collect()
     }
 
     /// Send what the client last said of a squad, if it says anything new of the row as it stands.
@@ -6238,9 +6240,9 @@ impl ScriptBridge {
                     // The reset list, generation + 1, lifetime 0.
                     let mut changed = self.rows.wipe_reset();
                     // The game builds its new world from this list: in it they were never placed, as at the start.
-                    // So are the squads of earlier phases that have lost everybody: their rows still ask for the bodies.
+                    // So is who fell in an earlier phase, squads and named members: their rows still ask for the bodies.
                     let mut unplaced = std::mem::take(&mut self.phase_placed);
-                    unplaced.extend(self.lost_squads());
+                    unplaced.extend(self.lost_enemies());
                     for k in unplaced {
                         self.encoders.forget(&k);
                         changed += usize::from(self.rows.reset(k));
@@ -6267,6 +6269,9 @@ impl ScriptBridge {
                     if let Some(run) = self.run.as_mut() {
                         run.lifetime_state = 3;
                         run.lifetime_unsent = true;
+                        // The scripts begin again and say "not started" from now on; the next phase's own write would take
+                        // everybody's HUD away with it.
+                        run.ramp_done = true;
                         run.host_moved = None;
                         run.move_reached = false;
                         run.moved_in = None;
@@ -6606,8 +6611,8 @@ impl ScriptBridge {
                     run.lifetime_state = 3;
                     run.lifetime_unsent = true;
                 }
-                if index == 0 {
-                    // A script restart (a wipe, a new pass through phase 0): the initial state applies again.
+                if index == 0 && self.wipe.is_none() {
+                    // A script restart (a new pass through phase 0): the initial state applies again.
                     run.ramp_done = false;
                     run.ramp_swallow_logged = false;
                     run.start_ramp = 0;
@@ -6951,11 +6956,11 @@ impl ScriptBridge {
                 // drag the lifetime back; the next phase 0 (a restart) clears this.
                 Some(s) if (run.ramp_done || matches!(run.start_ramp, 1 | 2)) && s < 3 => {
                     if run.ramp_swallow_logged {
-                        tracing::debug!("script bridge: lifetime {s} (script state {state}) skipped by the start phase; it stays {}", run.lifetime_state);
+                        tracing::debug!("script bridge: lifetime {s} (script state {state}) skipped after the start phase or a wipe; it stays {}", run.lifetime_state);
                     } else {
                         run.ramp_swallow_logged = true;
                         tracing::info!(
-                            "script bridge: lifetime {s} (script state {state}) is the scripts' initial state, skipped by the start phase; it stays {} (D1_AH_SCRIPTS_START_PHASE, lab)",
+                            "script bridge: lifetime {s} (script state {state}) is the scripts' initial state, skipped after the start phase or a wipe; it stays {}",
                             run.lifetime_state
                         );
                     }
@@ -13772,6 +13777,46 @@ pub(crate) mod tests {
         rig.step(2.5, &shared);
         rig.b.apply(boss(), rig.t);
         assert!(matches!(rows(&rig.b), (Some((_, 1)), Some((_, 1)))), "started again they are placed");
+    }
+
+    /// Crota's End, 29 Dec: a wipe at Ir Yut, and once she was dead nobody had a HUD until the next wipe.
+    #[test]
+    fn the_phase_after_a_wiped_one_does_not_take_the_game_back_to_its_start() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        let lifetime = |rig: &WipeRig| rig.b.run.as_ref().unwrap().lifetime_state;
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        rig.step(0.1 * (WIPE_ROW_DELAY + 96) as f32, &shared);
+        assert!(shared.lock().unwrap().sent.contains(&HostMsg::HardWipe));
+        rig.b.wipe_end("test");
+        assert_eq!(lifetime(&rig), 3);
+        let state = serde_json::json!({"state": 0, "joinFlag": true});
+        rig.b.apply(SidecarMsg::Rows { changes: vec![change("lifetime", 3, 16, state)] }, rig.t);
+        assert_eq!(lifetime(&rig), 3, "the restarted scripts' initial state");
+    }
+
+    /// Crota's End, 29 Dec: a named member who fell in an earlier phase (Ir Yut) stood again after a wipe at Crota.
+    #[test]
+    fn a_named_member_lost_in_an_earlier_phase_stays_dead_after_a_wipe() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.encoders.set_squad_generation(true);
+        let member = |index| change("actor", index, 2, serde_json::json!({"placed": true, "incarnation": 1}));
+        let stands = |b: &ScriptBridge, index| b.rows.rows().find(|(k, _)| k.kind == 2 && k.index == index).and_then(|(_, r)| r.a.clone()).map(|(_, i)| i[6]);
+        rig.b.apply(SidecarMsg::Rows { changes: vec![member(10), member(12)] }, rig.t);
+        assert_eq!((stands(&rig.b, 10), stands(&rig.b, 12)), (Some(1), Some(1)));
+        let keys: Vec<RowKey> = rig.b.phase_placed.iter().copied().filter(|k| k.kind == 2).collect();
+        for k in keys {
+            let mut image = rig.b.rows.get(&k).unwrap().a.clone().unwrap().1[0..4].to_vec(); // its generation
+            image.resize(0x48, 0);
+            image[0x44] = u8::from(k.index == 10);
+            rig.b.on_member_states(&[crate::sense::RowStateSense { group: k.group, kind: 2, index: k.index, image }]);
+        }
+        rig.b.phase_placed.clear(); // the next phase
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        rig.step(0.1 * (WIPE_ROW_DELAY + 96) as f32, &shared);
+        assert_eq!(stands(&rig.b, 10), None, "dead before the wipe: never placed in the new world");
+        assert_eq!(stands(&rig.b, 12), Some(1), "one that still stood is there again");
     }
 
     /// Crota's End, 28 Dec: a wipe at Crota brought Ir Yut, dead since the fight before, back into the next try.
