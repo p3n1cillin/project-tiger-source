@@ -1232,6 +1232,12 @@ export class ActivitySession {
     }
   }
 
+  // An object the client reports without a name: its content row has none.
+  nameless({ bundle, typeIndex }) {
+    const rows = this.bundles.find((t) => t.bundle >>> 0 === bundle >>> 0)?.rows ?? [];
+    return !rows.find((r) => r.typeId === this.types.Object && r.typeIndex === typeIndex)?.importIdent;
+  }
+
   // Somebody used an object: by its name, or, where it has none, the one that is open to him (its row's name joins `names`).
   interaction(names, player) {
     const rows = this.bundles.flatMap((t) =>
@@ -1240,11 +1246,11 @@ export class ActivitySession {
         .map((r) => this.api.itemKey(t.bundle, r.typeIndex))
     );
     if (names.size === 0) {
-      if (!this.rowReports) return; // whose object it was is only known where the scripts open them to single players
-      const used = this.who.usedBy(player);
+      // Whose object it was is only known where the scripts open them to single players; else it is the only one that is open.
+      const used = (this.rowReports && this.who.usedBy(player)) || this.who.onlyOpen(player, (item) => this.nameless(item));
       const row = used && this.runtime.nameHashOf({ bundle: used.item.bundle, typeId: used.item.typeId, typeIndex: used.item.typeIndex });
       if (row === undefined) {
-        this.log(`an interaction names no object, and none is open to ${player}: not passed on`);
+        this.log(`an interaction names no object, and no single one is open to ${player}: not passed on`);
         return;
       }
       names.add(row >>> 0);

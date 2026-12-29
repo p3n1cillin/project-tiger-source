@@ -382,6 +382,17 @@ export function installNatives56578(bs, log) {
         return last !== undefined && state.now() - last > AWAY_SECONDS;
       });
     }
+    if (!bs.nativeRegistry.lookup("disable_all_players")) {
+      // enable_all_players() undone: nobody can use it any more. That it was used stays known, unlike after clear().
+      bs.nativeRegistry.verb("disable_all_players", (self) => {
+        if (self.row?.typeId !== self.types.Object) return true;
+        const used = self.objectRow.interacted;
+        bs.nativeRegistry.lookup("enable_all_players")(self, [], "enable_all_players"); // clear() only closes what is open to everybody
+        bs.nativeRegistry.lookup("clear")(self, [], "clear");
+        self.objectRow.interacted = used;
+        return true;
+      });
+    }
     // held_down(seconds): the client reported the squad alive and then reported its count at 0, and that has held for `seconds`
     // (a count above 0 since then ends it; a new placement of the squad drops it). The host measures it from the client's own reports.
     if (!bs.nativeRegistry.lookup("held_down")) {

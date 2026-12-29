@@ -200,18 +200,43 @@ describe("which player it was", { skip }, () => {
     assert.equal(dead(), 1);
   });
 
-  it("an object without a name is nobody's where the rows are not read", async () => {
-    delete process.env.D1_AH_SCRIPTS_SQUAD_GENERATION;
-    try {
-      const w = await world();
-      w.send({ ...w.row("load[1]"), held: true, key: "aaaa", type: "object_held" });
-      w.run(0.5);
-      const flags = w.flags().length;
-      w.send({ at: [1, 2, 3], key: "aaaa", names: [], type: "interaction" });
-      w.run(0.5);
-      assert.equal(w.flags().length, flags);
-    } finally {
-      process.env.D1_AH_SCRIPTS_SQUAD_GENERATION = "1";
+  it("an object without a name that is open to everybody counts as used where it is the only one, rows read or not", async () => {
+    const BEACONS = FILES.map((f) => ({ path: f.path.replaceAll("test_bearers", "test_beacons"), text: f.text.replaceAll("test_bearers", "test_beacons") }));
+    BEACONS[BEACONS.length - 1].text = `static_array<object, 2> beacon
+static_array<interactable, 2> _use
+object o_done
+
+script init():
+    pass
+
+script complete():
+    pass
+
+script main():
+    for i in range(0, 2):
+        _use[i].import_only_bind(beacon[i])
+        beacon[i].create()
+        _use[i].enable_all_players()
+    sleep(5)
+    _use[1].disable_all_players()
+    sleep_until(_use[0].is_active())
+    o_done.create()
+    sleep_until(false, 1)
+`;
+    for (const on of ["1", undefined]) {
+      if (on) process.env.D1_AH_SCRIPTS_SQUAD_GENERATION = on; else delete process.env.D1_AH_SCRIPTS_SQUAD_GENERATION;
+      try {
+        const w = await world(BEACONS, "test_beacons");
+        const done = () => w.said.some((m) => m.type === "rows" && m.changes.some((c) => c.kind === "object" && c.item.typeIndex === w.row("o_done").type_index && c.state.present));
+        const use = () => { w.send({ at: [1, 2, 3], key: "aaaa", names: [], type: "interaction" }); w.run(1.5); };
+        use();
+        w.run(5);
+        assert.equal(done(), false, "two were open: whose use it was is not known");
+        use();
+        assert.equal(done(), true);
+      } finally {
+        process.env.D1_AH_SCRIPTS_SQUAD_GENERATION = "1";
+      }
     }
   });
 });

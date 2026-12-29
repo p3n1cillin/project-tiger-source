@@ -145,6 +145,12 @@ export class Players {
     return best;
   }
 
+  // The one object without a name of its own that is open to him, by whatever way; none if there are several.
+  onlyOpen(player, nameless) {
+    const open = [...this.objects].filter(([, object]) => this.opened(object, player) > 0 && nameless(object.item));
+    return open.length === 1 ? { item: open[0][1].item, key: open[0][0] } : undefined;
+  }
+
   used(key, player) {
     if (!this.uses.has(key)) this.uses.set(key, []);
     this.uses.get(key).push(player);
