@@ -2780,7 +2780,8 @@ pub struct ScriptBridge {
     sense_link: Option<(u64, SenseQueue)>,
     /// `D1_AH_SCRIPTS_OBJECT_STATES` ([`object_states_knob`]).
     object_states: bool,
-    /// Whether an object stands goes to the scripts of every activity; the rest of `object_states` only where the rows are.
+    /// Whether an object stands and who carries it goes to the scripts of every activity; the rest of `object_states` only
+    /// where the rows are.
     object_alive: bool,
     /// The object states and the hard wipe as their knobs say; `D1_AH_SCRIPTS_ROWS_ACTIVITIES` can keep them to some activities.
     rows_wanted: (bool, bool),
@@ -4765,7 +4766,6 @@ impl ScriptBridge {
         if !self.object_alive {
             return;
         }
-        let holders = self.object_states;
         for r in rows.iter().filter(|r| r.kind == crate::row_encoders::KIND_OBJECT) {
             let key = RowKey { group: r.group, kind: r.kind, index: r.index };
             let Some(up) = self.encoders.object_up(&key) else { continue };
@@ -4787,7 +4787,7 @@ impl ScriptBridge {
                 run.reports.standing.remove(&key);
                 out.push(HostMsg::ObjectAlive { bundle, type_index: r.index, alive: false });
             }
-            if holders && run.reports.held.insert(key, holder).flatten() != holder {
+            if run.reports.held.insert(key, holder).flatten() != holder {
                 out.push(HostMsg::ObjectHeld { bundle, type_index: r.index, held: holder.is_some(), key: held_key });
             }
             for m in out {
@@ -12172,10 +12172,16 @@ pub(crate) mod tests {
             HostMsg::ObjectAlive { bundle, type_index, alive: false },
             HostMsg::ObjectHeld { bundle, type_index, held: false, key: None },
         ]);
-        // Outside the raids' activities: whether it stands, not who carries it.
+        // Outside the raids' activities as well: missions have things to carry too.
         b.object_states = false;
-        assert_eq!(report(&mut b, row(3, 1, Some([9; 8]))), vec![HostMsg::ObjectAlive { bundle, type_index, alive: true }]);
-        assert_eq!(report(&mut b, row(3, 0, None)), vec![HostMsg::ObjectAlive { bundle, type_index, alive: false }]);
+        assert_eq!(report(&mut b, row(3, 1, Some([9; 8]))), vec![
+            HostMsg::ObjectAlive { bundle, type_index, alive: true },
+            HostMsg::ObjectHeld { bundle, type_index, held: true, key: None },
+        ]);
+        assert_eq!(report(&mut b, row(3, 0, None)), vec![
+            HostMsg::ObjectAlive { bundle, type_index, alive: false },
+            HostMsg::ObjectHeld { bundle, type_index, held: false, key: None },
+        ]);
     }
 
     /// A safe zone says how many objects are inside, a player monitor whether everybody is; both on a change only.
