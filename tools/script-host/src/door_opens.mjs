@@ -23,7 +23,6 @@ export class DoorOpens {
     this.bs = bs;
     this.runtime = runtime;
     this.log = log;
-    this.revisions = new Map();
     this.waiting = [];
     this.rows = rows.filter((r) => r.world === world).map((r) => {
       const content = bundles.find((b) => b.bundle >>> 0 === r.bundle)?.rows ?? [];
@@ -52,10 +51,9 @@ export class DoorOpens {
       const done = row.keys.filter((k) => this.done(k, seen)).length === row.keys.length;
       if (this.runtime.now === from || (this.runtime.now < from + row.within && !(row.keys.length && done))) return true;
       for (const door of row.doors) {
-        const key = `${row.bundle}:${door.typeIndex}`;
-        const revision = (this.revisions.get(key) ?? 0) + 1;
-        this.revisions.set(key, revision);
         const target = { bundle: row.bundle, typeId: DOOR_TYPE, typeIndex: door.typeIndex };
+        // One past the newest sent: a hard wipe shuts the door with a stamp of its own (bindDeviceReset).
+        const revision = (this.runtime.journal.last("device", target)?.state.revision ?? 0) + 1;
         this.runtime.writer.set(target, { kind: "device", state: { position: 1, revision } }, `door ${door.name} opens (src/door_opens.tsv)`);
       }
       this.log(`doors: ${row.doors.map((d) => d.name).join(", ")} opened${row.keys.length ? (done ? ", its objects are done" : `, ${row.within} s passed`) : ""}`);

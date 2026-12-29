@@ -1316,6 +1316,7 @@ pub struct RowEncoders {
     /// object states and the hard wipe (empty: for every activity).
     rows_wanted: (bool, bool),
     rows_activities: Vec<u32>,
+    rows_everywhere: bool,
     /// `D1_AH_OBJECTIVE_NO_NAV=1`: objectives go out without their nav point (the null reference, as an objective with no
     /// navPoints does). An objective naming a nav point is followed within about a second by the client's crash at
     /// eboot+0x3458d3 (a slice-set registry slot with handle -1) on three Venus missions (#805); with no nav point it is not.
@@ -1360,6 +1361,12 @@ const ROW_SETTINGS: [&str; 3] = [
     "D1_AH_SCRIPTS_OBJECT_STATES",
 ];
 
+/// `D1_AH_HARD_WIPE_EVERYWHERE=1`: the hard wipe, and the row settings its reset needs (a squad placed again is a new
+/// generation), in every activity; `D1_AH_SCRIPTS_ROWS_ACTIVITIES` then only names those with the raids' scoreboard.
+pub fn rows_everywhere_knob() -> bool {
+    knob("D1_AH_HARD_WIPE_EVERYWHERE")
+}
+
 /// What the sidecar of a run of `activity` starts with beside our own environment, `activities` being the value of
 /// `D1_AH_SCRIPTS_ROWS_ACTIVITIES`: each of [`ROW_SETTINGS`] empty in an activity it does not name, so the two sides agree.
 pub fn rows_sidecar_env(activities: Option<&str>, activity: u32) -> Vec<(String, String)> {
@@ -1401,6 +1408,7 @@ impl RowEncoders {
             hop_ons: knob("D1_AH_SCRIPTS_HOP_ONS"),
             hard_wipe: false,
             rows_wanted: (knob("D1_AH_SCRIPTS_SQUAD_GENERATION"), knob("D1_AH_SCRIPTS_HOP_ONS")),
+            rows_everywhere: rows_everywhere_knob(),
             rows_activities: activity_list(std::env::var("D1_AH_SCRIPTS_ROWS_ACTIVITIES").ok().as_deref()),
             objective_no_nav: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
             no_nav_all: std::env::var("D1_AH_OBJECTIVE_NO_NAV").is_ok_and(|v| v.trim() == "1"),
@@ -1533,14 +1541,20 @@ impl RowEncoders {
     /// or `D1_AH_OBJECTIVE_NO_NAV_ACTIVITIES` lists it (#805: the client's eboot+0x3458d3 crash on three
     /// Venus missions). Returns whether it is on.
     pub fn for_activity(&mut self, activity: u32) -> bool {
-        let here = self.rows_here(activity);
+        let here = self.rows_hold(activity);
         (self.squad_generation, self.hop_ons) = (self.rows_wanted.0 && here, self.rows_wanted.1 && here);
         self.object_countdown = self.countdown_wanted || self.rows();
         self.objective_no_nav = self.no_nav_all || self.no_nav_activities.contains(&activity);
         self.objective_no_nav
     }
 
-    /// Whether `D1_AH_SCRIPTS_ROWS_ACTIVITIES` lets the row knobs hold in `activity`.
+    /// Whether the row knobs and the hard wipe hold in `activity`: `D1_AH_SCRIPTS_ROWS_ACTIVITIES` names it, or
+    /// `D1_AH_HARD_WIPE_EVERYWHERE` has them in all.
+    pub fn rows_hold(&self, activity: u32) -> bool {
+        self.rows_everywhere || self.rows_here(activity)
+    }
+
+    /// Whether `D1_AH_SCRIPTS_ROWS_ACTIVITIES` names `activity` (or nothing).
     pub fn rows_here(&self, activity: u32) -> bool {
         self.rows_activities.is_empty() || self.rows_activities.contains(&activity)
     }

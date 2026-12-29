@@ -2830,6 +2830,9 @@ pub struct ScriptBridge {
     /// Deaths reported (2079) and not yet answered by a respawn.
     wipe_dead: u32,
     /// The players whose own connection reported the death (a leaver's goes with it).
+    /// The world's public slice sets, and who is in one (the hard wipe leaves them alone).
+    public_regions: Vec<u32>,
+    in_public: std::collections::BTreeSet<Option<[u8; 8]>>,
     dead_players: std::collections::BTreeSet<[u8; 8]>,
     /// The players who left (they keep their slot in `players`; a player who joins again is back).
     left_players: std::collections::BTreeSet<[u8; 8]>,
@@ -3194,7 +3197,9 @@ impl ScriptBridge {
             // LAB ONLY: the assist knob, only when it is set.
             env.extend(assist_env.clone().unwrap_or_default());
             let rows = std::env::var("D1_AH_SCRIPTS_ROWS_ACTIVITIES").ok();
-            env.extend(crate::row_encoders::rows_sidecar_env(rows.as_deref(), u32::from(a.index)));
+            if !crate::row_encoders::rows_everywhere_knob() {
+                env.extend(crate::row_encoders::rows_sidecar_env(rows.as_deref(), u32::from(a.index)));
+            }
             // Internal: kill() and remove() count in every activity (named_members.mjs), where the knob itself is blanked too.
             if std::env::var("D1_AH_SCRIPTS_SQUAD_GENERATION").is_ok_and(|v| v.trim() == "1") {
                 env.push(("D1_AH_SCRIPTS_SQUAD_LEAVES".to_string(), "1".to_string()));
@@ -3291,6 +3296,8 @@ impl ScriptBridge {
             restart: None,
             wipe_armed: false,
             wipe_dead: 0,
+            public_regions: Vec::new(),
+            in_public: Default::default(),
             dead_players: Default::default(),
             left_players: Default::default(),
             wipe_pin: None,
@@ -3625,6 +3632,11 @@ impl ScriptBridge {
     }
 
     /// Lab/tests: replaces the knob (`D1_AH_HARD_WIPE`).
+    /// The served world's public slice sets: no hard wipe while a member is in one.
+    pub fn set_public_regions(&mut self, regions: &[u32]) {
+        self.public_regions = regions.to_vec();
+    }
+
     pub fn set_hard_wipe(&mut self, on: bool) {
         self.hard_wipe = on;
         self.encoders.set_hard_wipe(on);
@@ -4340,6 +4352,11 @@ impl ScriptBridge {
                         }
                     }
                     if let Some(Some(set)) = crate::shared_scripts::current_set(struct_image) {
+                        self.in_public.remove(&None);
+                        self.in_public.remove(&self.reporter);
+                        if self.public_regions.contains(&set) {
+                            self.in_public.insert(self.reporter);
+                        }
                         self.resend_on_arrival(set);
                     }
                 }
@@ -4969,7 +4986,8 @@ impl ScriptBridge {
         if self.encoders.for_activity(u32::from(activity_index)) {
             tracing::info!("script bridge: activity {activity_index}: objectives go out without their nav point (#805; D1_AH_OBJECTIVE_NO_NAV / _ACTIVITIES)");
         }
-        let here = self.encoders.rows_here(u32::from(activity_index));
+        let here = self.encoders.rows_hold(u32::from(activity_index));
+        self.in_public.clear();
         (self.object_states, self.hard_wipe) = (self.rows_wanted.0 && here, self.rows_wanted.1 && here);
         self.encoders.set_hard_wipe(self.hard_wipe);
         // A patrol's collect missions are its enemies' drops.
@@ -6071,6 +6089,7 @@ impl ScriptBridge {
             return;
         }
         self.left_players.insert(player);
+        self.in_public.remove(&Some(player));
         if self.dead_players.remove(&player) {
             self.wipe_dead = self.wipe_dead.saturating_sub(1);
         }
@@ -6108,6 +6127,12 @@ impl ScriptBridge {
             return;
         }
         if !self.run.as_ref().is_some_and(|r| r.started && !r.ended && r.halted.is_none()) {
+            return;
+        }
+        // Out in a public area the game gets its player up by itself, and a restart, which ends the area's public session, leaves
+        // it in the black screen (lab run of a strike's Rocketyard, 29 December 2026).
+        if !self.in_public.is_empty() {
+            tracing::info!("script bridge: a member died in a public area: no hard wipe");
             return;
         }
         let start = self.rows.tick(now) + WIPE_ROW_DELAY;
@@ -13543,6 +13568,24 @@ pub(crate) mod tests {
         lit.b.apply(SidecarMsg::HardWipeArmed { armed: false }, lit.t);
         lit.b.on_client_message(&incident(2079, None), 165, HOST, lit.t);
         assert_eq!(lit.b.wipe, None);
+    }
+
+    /// A death in a public area starts none, by a report or by the scripts; back in the mission's own area one does.
+    #[test]
+    fn nobody_in_a_public_area_is_wiped() {
+        let shared = Arc::new(Mutex::new(Shared::default()));
+        let mut rig = WipeRig::new(&shared, true);
+        rig.b.set_public_regions(&[56]);
+        rig.b.in_public.insert(None);
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        rig.b.apply(SidecarMsg::AllDead { dead: true }, rig.t);
+        assert_eq!(rig.b.wipe, None);
+        rig.b.on_client_message(&incident(3615, None), 165, HOST, rig.t);
+        rig.b.on_client_message(&slice(25), 165, HOST, rig.t);
+        rig.b.on_client_message(&incident(2079, None), 165, HOST, rig.t);
+        assert!(rig.b.wipe.is_some());
+        rig.b.on_client_message(&slice(56), 165, HOST, rig.t);
+        assert!(!rig.b.in_public.is_empty());
     }
 
     /// The scripts' own `all_dead` starts it too (when the client's reports did not).

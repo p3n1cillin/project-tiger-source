@@ -161,8 +161,8 @@ function goneVerbs(bs) {
 
 // A hard wipe puts a row back through the runtime's journal, which does not know the "device" kind: it would resend the old
 // stamp (the client ignores a lower one) or drop the row, and leave the script's position. So each device row the journal hands
-// the reset is given what to go back to: the position before the phase (at the host's start, for a restarted encounter's row;
-// 0, the default, where none was sent) one stamp past the newest. What the reset then sends, the script's state takes.
+// the reset is given what to go back to: the position before the phase (a restarted encounter's row too: the phase that opened
+// the door does not run again; 0, the default, where none was sent) one stamp past the newest. What the reset then sends, the script's state takes.
 export function bindDeviceReset(runtime) {
   const { context, journal } = runtime;
   const rows = journal.rows.bind(journal);
@@ -171,15 +171,15 @@ export function bindDeviceReset(runtime) {
       if (row.kind !== "device" || row.current === row.origin) return row;
       const revision = Math.max(row.before?.state.revision ?? 0, row.current.state.revision) + 1;
       const back = (was) => ({ item: row.item, kind: "device", state: { position: was?.state.position ?? 0, revision } });
-      return { ...row, before: back(row.before), origin: back(row.origin) };
+      return { ...row, before: back(row.before), origin: back(row.before) };
     });
   const restored = journal.noteRestored.bind(journal);
   journal.noteRestored = (change) => {
     if (change.kind === "device") {
       const { bundle, typeId, typeIndex } = change.item;
       const state = context.objectStates.get(`${bundle}:${typeId}:${typeIndex}`);
-      state.devicePosition = change.state.position;
-      state.deviceRevision = change.state.revision;
+      // none where only the door table (door_opens.mjs) moved it
+      if (state) [state.devicePosition, state.deviceRevision] = [change.state.position, change.state.revision];
     }
     return restored(change);
   };
