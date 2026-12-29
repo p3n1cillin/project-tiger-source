@@ -111,6 +111,7 @@ export const AREA_OBJECTS = [
   ["moon_portal_2", 0x7ae7a451, "dynamics[]"],
   ["moon_portal_2", 0xbb01bfea, "dynamics[]"],
   ["quest_apollo", 0x61f2c2cd, "o_vex_block_network_a"],
+  ["quest_catalyst", 0xe7880c24, "o_vex_network_block_a"],
   ["quest_hydrogen", 0x61f2c2cd, "o_vex_block_network_a"],
   ["quest_infidel", 0xeb6a66ed, "candy_dynamic_objects[]"],
   ["quest_lithium", 0x61f2c2cd, "o_vex_block_network_a can_dynamics[]"],
