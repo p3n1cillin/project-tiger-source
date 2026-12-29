@@ -45,6 +45,10 @@ const NAMED = [
   ["enc_strength_m5.es", "sq_cave_ledge.held_down", "opens a gate; nothing waits on the cave's squads"],
   ["enc_subway_m06.es", "placed_sq_warpgate5_support_infinite", "the squad refills: its clear would never come"],
   ["mission_deja_mission11.esp", "bundle_f3b33635.f_cleared()", "the escape's end, at the way out: the original ends there with enemies left (footage), and nobody has to kill them"],
+  ["strike_oyster/bundle_cc212d95.es", "not boss.is_alive()", "Taniks slips away by himself here (footage); the last fight waits for his death"],
+  ["strike_oyster/bundle_f35bc347.es", "not boss.is_alive()", "Taniks slips away by himself here (footage); the last fight waits for his death"],
+  ["strike_vampire/bundle_9f24395b.es", "not boss.is_alive()", "Taniks slips away by himself here (footage); the last fight waits for his death"],
+  ["strike_vampire/bundle_b4046ff3.es", "not boss.is_alive()", "Taniks slips away by himself here (footage); the last fight waits for his death"],
   // the game's own timers, lost when they run out
   ["venus_raid_1_oracle.esu", "not _destruct.is_alive()", "the oracle's time limit: running out is the miss"],
   ["quest_safari_oracle.esu", "not _destruct.is_alive()", "an oracle nobody destroys goes by itself (#1962, on main): a quest object, not a squad"],
