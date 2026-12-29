@@ -28,6 +28,10 @@ squad hound_foundry_int_vandal_1_dreg_2_squad
 squad hound_foundry_int_vandal_1_squad_2
 squad hound_foundry_int_vandal_1_squad_3
 squad hound_foundry_int_expl_shank_3_squad
+squad_member hound_foundry_skiff_1_squad__pilot
+control_point_set hound_foundry_int_skiff_sequence_arrive
+control_point_set hound_foundry_int_skiff_sequence_exit
+c_command_script __cs
 mission_hound_squadwait cw_0
 mission_hound_squadwait cw_1
 mission_hound_squadwait cw_2
@@ -327,7 +331,7 @@ def begin_outside():
     sc_outside.wake()
 
 script sc_outside():
-    place_squads([hound_foundry_skiff_1_squad], [])
+    sc_fly_hound_foundry_skiff_1_squad.wake()
     outside_done = true
 
 def outside_cleared():
@@ -343,6 +347,28 @@ script sc_interior():
 
 def interior_cleared():
     return interior_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_hound_foundry_skiff_1_squad():
+    carry_mark(hound_foundry_skiff_1_squad)
+    hound_foundry_skiff_1_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(hound_foundry_int_skiff_sequence_arrive, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(hound_foundry_int_skiff_sequence_arrive, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    hound_foundry_skiff_1_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_foundry_skiff_1_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(hound_foundry_int_skiff_sequence_exit, 0, false)
+    __cs.ability("dropship", "exit_25")
+    hound_foundry_skiff_1_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_foundry_skiff_1_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    hound_foundry_skiff_1_squad__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

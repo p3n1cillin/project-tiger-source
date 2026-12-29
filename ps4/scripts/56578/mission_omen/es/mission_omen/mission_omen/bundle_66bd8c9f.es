@@ -9,9 +9,8 @@
 # anchor), the Hive thralls (left, center, right), the drop troops, the Cabal dropship, the Hive
 # center reinforcements, and the miniboss with the two advance fodder squads. Not written: the
 # second-tier squads (_t2), the rearguard phalanx, the invulnerability and half-damage hop-ons and
-# filters, the two objective rows, the dropship's entry and exit command scripts and the firing
-# areas and squad groups: one run of the live capture does not show them change and what places
-# them is not in the rows.
+# filters, the two objective rows, and the firing areas and squad groups: one run of the live
+# capture does not show them change and what places them is not in the rows.
 
 @activity_bundle(0x66bd8c9f)
 bool fight_done = false
@@ -33,6 +32,10 @@ squad sq_hive_center_reinforcements
 squad sq_cabal_miniboss
 squad sq_cabal_advance_fodder_left
 squad sq_cabal_advance_fodder_right
+squad_member sq_cabal_dropship__pilot
+control_point_set _seq_cabal_dropship_entry
+control_point_set _seq_cabal_dropship_exit
+c_command_script __cs
 mission_omen_squadwait cw_0
 mission_omen_squadwait cw_1
 mission_omen_squadwait cw_2
@@ -335,8 +338,7 @@ script sc_fight():
     place_squads([sq_hive_thrall_left], [])
     place_squads([sq_hive_thrall_center], [])
     place_squads([sq_hive_thrall_right], [])
-    place_squads([sq_cabal_drop_troops], [])
-    place_squads([sq_cabal_dropship], [])
+    sc_fly_sq_cabal_dropship.wake()
     place_squads([sq_hive_center_reinforcements], [])
     sleep_until(squads_dead([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right, sq_hive_initial_center_left, sq_hive_initial_center_right, sq_hive_initial_left, sq_hive_initial_right, sq_hive_initial_rear_anchor, sq_hive_thrall_left, sq_hive_thrall_center, sq_hive_thrall_right, sq_cabal_drop_troops, sq_cabal_dropship, sq_hive_center_reinforcements], []))
     fight_done = true
@@ -349,3 +351,31 @@ def place_advance():
     place_squads([sq_cabal_miniboss], [])
     place_squads([sq_cabal_advance_fodder_left], [])
     place_squads([sq_cabal_advance_fodder_right], [])
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_cabal_dropship():
+    carry_mark(sq_cabal_dropship)
+    sq_cabal_dropship__pilot.place()
+    __cs.clear()
+    __cs.snap_to(_seq_cabal_dropship_entry, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(_seq_cabal_dropship_entry, 1, false)
+    __cs.move_to(_seq_cabal_dropship_entry, 2, false)
+    __cs.move_to(_seq_cabal_dropship_entry, 3, true)
+    sq_cabal_dropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cabal_dropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_cabal_drop_troops)
+    carry_mark(sq_cabal_drop_troops)
+    sq_cabal_dropship__pilot.drop_squad(sq_cabal_drop_troops)
+    sleep(2)
+    sleep_until_timeout(not sq_cabal_dropship__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.move_to(_seq_cabal_dropship_exit, 0, false)
+    __cs.move_to(_seq_cabal_dropship_exit, 1, false)
+    __cs.move_to(_seq_cabal_dropship_exit, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_cabal_dropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_cabal_dropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_cabal_dropship__pilot.remove()

@@ -36,6 +36,13 @@ squad sq_ketch_sniper
 squad sq_ketch_gang
 squad sq_ketch_cargo_snipers
 squad sq_ketch_melee
+squad_member sq_pedestaldropship__pilot
+control_point_set boss_dropship_entry_point_sequence
+control_point_set boss_dropship_exit_point_sequence
+squad_member sq_reinforcementsdropship__pilot
+control_point_set reinforcements_dropship_entry_point_sequence
+control_point_set reinforcements_dropship_exit_point_sequence
+c_command_script __cs
 mission_memory_squadwait cw_0
 mission_memory_squadwait cw_1
 mission_memory_squadwait cw_2
@@ -348,7 +355,7 @@ script sc_approach():
     sleep_until(squads_dead([sq_wallcliff, sq_carchannel], []))
     place_squads([sq_cliffrock, sq_ramp], [])
     sleep_until(squads_dead([sq_cliffrock, sq_ramp], []))
-    place_squads([sq_pedestal, sq_pedestaldropship], [])
+    sc_fly_sq_pedestaldropship.wake()
     sleep_until(squads_dead([sq_pedestal, sq_pedestaldropship], []))
     place_squads([sq_lake], [])
     sleep_until(squads_dead([sq_lake], []))
@@ -363,7 +370,7 @@ def begin_reinforcements():
 script sc_reinforcements():
     pt_dropship.reset()
     sleep_until(pt_dropship.is_triggered())
-    place_squads([sq_reinforcementsdropship, sq_reinforcements], [])
+    sc_fly_sq_reinforcementsdropship.wake()
     sleep_until(squads_dead([sq_reinforcementsdropship, sq_reinforcements], []))
     reinforcements_done = true
 
@@ -384,6 +391,59 @@ script sc_ketch():
 
 def ketch_cleared():
     return ketch_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_pedestaldropship():
+    carry_mark(sq_pedestaldropship)
+    sq_pedestaldropship__pilot.place()
+    __cs.clear()
+    __cs.snap_to(boss_dropship_entry_point_sequence, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(boss_dropship_entry_point_sequence, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_pedestaldropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_pedestaldropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_pedestal)
+    carry_mark(sq_pedestal)
+    sq_pedestaldropship__pilot.drop_squad(sq_pedestal)
+    sleep(2)
+    sleep_until_timeout(not sq_pedestaldropship__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(boss_dropship_exit_point_sequence, 0, false)
+    __cs.move_to(boss_dropship_exit_point_sequence, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_pedestaldropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_pedestaldropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_pedestaldropship__pilot.remove()
+
+script sc_fly_sq_reinforcementsdropship():
+    carry_mark(sq_reinforcementsdropship)
+    sq_reinforcementsdropship__pilot.place()
+    __cs.clear()
+    __cs.snap_to(reinforcements_dropship_entry_point_sequence, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(reinforcements_dropship_entry_point_sequence, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_reinforcementsdropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_reinforcementsdropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_reinforcements)
+    carry_mark(sq_reinforcements)
+    sq_reinforcementsdropship__pilot.drop_squad(sq_reinforcements)
+    sleep(2)
+    sleep_until_timeout(not sq_reinforcementsdropship__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(reinforcements_dropship_exit_point_sequence, 0, false)
+    __cs.move_to(reinforcements_dropship_exit_point_sequence, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_reinforcementsdropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_reinforcementsdropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_reinforcementsdropship__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

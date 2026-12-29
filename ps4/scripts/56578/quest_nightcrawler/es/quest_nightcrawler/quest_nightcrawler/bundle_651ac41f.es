@@ -44,6 +44,13 @@ squad sq_drop_strength_cutter
 squad sq_arena
 squad sq_arena_minions
 squad sq_arena_minions_2
+squad_member sq_drop_wisdom_cutter__pilot
+control_point_set cps_drop_wisdom_entry_path
+control_point_set cps_drop_wisdom_exit_path
+squad_member sq_drop_strength_cutter__pilot
+control_point_set cps_drop_strength_entry_path
+control_point_set cps_drop_strength_exit_path
+c_command_script __cs
 quest_nightcrawler_squadwait cw_0
 quest_nightcrawler_squadwait cw_1
 quest_nightcrawler_squadwait cw_2
@@ -358,7 +365,7 @@ script sc_wisdom():
     sleep_until(squads_dead([sq_wisdom_wave2], []))
     pt_dropship_wisdom.reset()
     sleep_until(pt_dropship_wisdom.is_triggered())
-    place_squads([sq_drop_wisdom, sq_drop_wisdom_cutter], [])
+    sc_fly_sq_drop_wisdom_cutter.wake()
     sleep_until(squads_dead([sq_drop_wisdom, sq_drop_wisdom_cutter], []))
     wisdom_done = true
 
@@ -383,7 +390,7 @@ script sc_strength():
     sleep_until(squads_dead([sq_strength_wave2], []))
     pt_dropship_strength.reset()
     sleep_until(pt_dropship_strength.is_triggered())
-    place_squads([sq_drop_strength, sq_drop_strength_cutter], [])
+    sc_fly_sq_drop_strength_cutter.wake()
     sleep_until(squads_dead([sq_drop_strength, sq_drop_strength_cutter], []))
     strength_done = true
 
@@ -410,3 +417,49 @@ script sc_arena():
 
 def arena_cleared():
     return arena_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_drop_wisdom_cutter():
+    carry_mark(sq_drop_wisdom_cutter)
+    sq_drop_wisdom_cutter__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_drop_wisdom_entry_path, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_drop_wisdom_cutter__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_drop_wisdom_cutter__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_drop_wisdom)
+    carry_mark(sq_drop_wisdom)
+    sq_drop_wisdom_cutter__pilot.drop_squad(sq_drop_wisdom)
+    sleep(2)
+    sleep_until_timeout(not sq_drop_wisdom_cutter__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.move_to(cps_drop_wisdom_exit_path, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_drop_wisdom_cutter__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_drop_wisdom_cutter__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_drop_wisdom_cutter__pilot.remove()
+
+script sc_fly_sq_drop_strength_cutter():
+    carry_mark(sq_drop_strength_cutter)
+    sq_drop_strength_cutter__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_drop_strength_entry_path, 0)
+    __cs.ability("dropship", "enter_1")
+    sq_drop_strength_cutter__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_drop_strength_cutter__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_drop_strength)
+    carry_mark(sq_drop_strength)
+    sq_drop_strength_cutter__pilot.drop_squad(sq_drop_strength)
+    sleep(2)
+    sleep_until_timeout(not sq_drop_strength_cutter__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.move_to(cps_drop_strength_exit_path, 0, false)
+    __cs.ability("dropship", "exit_1")
+    sq_drop_strength_cutter__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_drop_strength_cutter__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_drop_strength_cutter__pilot.remove()
+

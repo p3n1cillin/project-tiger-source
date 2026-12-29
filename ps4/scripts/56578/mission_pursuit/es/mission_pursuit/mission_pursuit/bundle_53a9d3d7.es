@@ -44,6 +44,10 @@ static_array<squad, 2> cliff_shank_sniper_squads
 static_array<squad, 2> summit_vandal_squads
 static_array<squad, 4> cliff_shank_exploder_squads
 static_array<squad, 2> cliff_servitor_squads
+squad_member cliff_skiff_squad__pilot
+control_point_set cliff_skiff_enter_point_sequence
+control_point_set cliff_skiff_exit_point_sequence
+c_command_script __cs
 mission_pursuit_squadwait cw_0
 mission_pursuit_squadwait cw_1
 
@@ -272,7 +276,7 @@ script begin_dock_3():
     cliff_skiff_player_trigger.reset()
     sleep_until(cliff_skiff_player_trigger.is_triggered())
     cliff_skiff_squad.set_objective(main_objective)
-    cliff_skiff_squad.place()
+    sc_fly_cliff_skiff_squad.wake()
     sleep(4.2)
     cliff_dreg_squads[0].set_objective(main_objective)
     cliff_dreg_squads[0].set_task("0x43DEF13A")
@@ -311,3 +315,24 @@ script begin_skolas_0():
 
 def is_skolas_fled():
     return skolas_fled
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_cliff_skiff_squad():
+    carry_mark(cliff_skiff_squad)
+    cliff_skiff_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cliff_skiff_enter_point_sequence, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    cliff_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(cliff_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cliff_skiff_exit_point_sequence, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    cliff_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(cliff_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    cliff_skiff_squad__pilot.remove()

@@ -17,9 +17,8 @@
 # plays, and the leave trigger (pt_omnigul_leave) takes her out with remove() (a tester report:
 # she never left). Not written: the first, second and third Hive squads, the fifth and sixth
 # Fallen squads, the first dropship squad, the spawners' other squads (t03 to t05), their effect
-# objects and sequences, the hive announce sequence, the spawn object, the dropship paths and the
-# kill volume: one run of the live capture does not show them change and what places them is not
-# in the rows.
+# objects and sequences, the hive announce sequence, the spawn object and the kill volume: one run
+# of the live capture does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xb94fb2d7)
 trigger_volume tv_omnigul_start
@@ -36,10 +35,14 @@ squad dropship_squad02
 squad sq_bonzo_blast_fallen01
 squad sq_bonzo_blast_fallen02
 squad sq_omnigul
+squad_member dropship_squad02__pilot
+control_point_set dropship02_entry_path
+control_point_set dropship02_exit_path
 quest_bonzo_dlc01_thrall_base hive_crota_thrall_spawn
 quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_1
 quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_2
 quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_3
+c_command_script __cs
 
 def arm_squad(sq):
     sq.set_objective(obj_blast_dlc01)
@@ -94,7 +97,7 @@ script sc_blast():
     place_squads([sq_bonzo_blast_fallen04], [])
     hive_crota_thrall_spawn.place_all()
     place_squads([sq_bonzo_blast_fallen03], [])
-    place_squads([dropship_squad02], [])
+    sc_fly_dropship_squad02.wake()
     place_squads([sq_bonzo_blast_fallen01], [])
     place_squads([sq_bonzo_blast_fallen02], [])
     hive_crota_thrall_spawn_1.place_main()
@@ -117,3 +120,27 @@ script sc_blast():
     pt_omnigul_leave.reset()
     sleep_until(pt_omnigul_leave.is_triggered())
     sq_omnigul.remove()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_dropship_squad02():
+    dropship_squad02__pilot.place()
+    __cs.clear()
+    __cs.snap_to(dropship02_entry_path, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(dropship02_entry_path, 1, false)
+    __cs.move_to(dropship02_entry_path, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    dropship_squad02__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(dropship_squad02__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(dropship02_exit_path, 0, false)
+    __cs.move_to(dropship02_exit_path, 1, false)
+    __cs.move_to(dropship02_exit_path, 2, false)
+    __cs.ability("dropship", "exit_25")
+    dropship_squad02__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(dropship_squad02__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    dropship_squad02__pilot.remove()

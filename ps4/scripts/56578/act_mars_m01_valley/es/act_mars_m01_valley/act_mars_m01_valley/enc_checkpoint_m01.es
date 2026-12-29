@@ -56,7 +56,11 @@ squad sq_boss
 squad sq_boss_legionary_a
 squad sq_boss_legionary_b
 squad sq_dropship_boss
+squad_member sq_dropship_boss__pilot
+control_point_set cps_dropship_boss_entry
+control_point_set cps_dropship_boss_exit
 act_mars_m01_valley_interact sp_placement_console
+c_command_script __cs
 act_mars_m01_valley_squadwait cw_0
 act_mars_m01_valley_squadwait cw_1
 act_mars_m01_valley_squadwait cw_2
@@ -300,7 +304,7 @@ script lane_cage():
 # the boss's dropship, its escort, the psions and the boss (the 56578 reference notes' gaps; the squads stand on the ground, ours)
 script lane_boss():
     sleep(14)
-    sq_dropship_boss.place()
+    sc_fly_sq_dropship_boss.wake()
     placed_sq_dropship_boss = true
     sleep(13)
     sq_boss_phalanx_a.set_task("boss_legionaries")
@@ -342,6 +346,28 @@ def psions_thinned():
 
 def boss_cleared():
     return boss_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_boss():
+    carry_mark(sq_dropship_boss)
+    sq_dropship_boss__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_boss_entry, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_dropship_boss_entry, 1, false)
+    __cs.move_to(cps_dropship_boss_entry, 2, true)
+    sq_dropship_boss__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_boss__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_dropship_boss_exit, 0, false)
+    __cs.move_to(cps_dropship_boss_exit, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_boss__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_boss__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_boss__pilot.remove()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

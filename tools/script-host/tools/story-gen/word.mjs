@@ -162,7 +162,7 @@ set_activity_complete()`,
     {
       bundle: DOCK,
       id: 0xead3eaca,
-      header: `The dock: the bundle 0xead3eaca (slice set 136; no name found for it). Written: the squads (17 fallen, eight snipers and the two dropships), the five lock objects (o_lock) and the three dock triggers with their volumes (pt_near_dock, pt_mid_dock and pt_back_dock; the groups wait for them in the order of their names, inferred). The order is ours. Not written: the seraph turret prefab, the ghost test object and device, the dock objective, the four dropship paths, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The dock: the bundle 0xead3eaca (slice set 136; no name found for it). Written: the squads (17 fallen, eight snipers and the two dropships), the five lock objects (o_lock) and the three dock triggers with their volumes (pt_near_dock, pt_mid_dock and pt_back_dock; the groups wait for them in the order of their names, inferred). The order is ours. Not written: the seraph turret prefab, the ghost test object and device, the dock objective, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
         e.trig("pt_near_dock", "pt_mid_dock", "pt_back_dock");
         e.obj("o_lock");
@@ -191,7 +191,7 @@ def arm_locks():
     {
       bundle: FORT,
       id: 0x7af7ed6c,
-      header: `The fortress: the bundle 0x7af7ed6c (slice set 48; no name found for it). Written: the squads (four defense, three sniper and three exploder squads, the miniboss and his posse, the hive surprise squad and the dropship), the intel object, the two triggers with their volumes (pt_release_enemies and pt_dropship) and the hideout monitor with its volume. The order and which trigger gates which group (the defenses on pt_release_enemies, the dropship on pt_dropship; inferred from the names) are ours. Not written: the siva hop-on and filter and the three tendril clouds, the intel's global, the fortress objective, the squad groups, the dropship's paths, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The fortress: the bundle 0x7af7ed6c (slice set 48; no name found for it). Written: the squads (four defense, three sniper and three exploder squads, the miniboss and his posse, the hive surprise squad and the dropship), the intel object, the two triggers with their volumes (pt_release_enemies and pt_dropship) and the hideout monitor with its volume. The order and which trigger gates which group (the defenses on pt_release_enemies, the dropship on pt_dropship; inferred from the names) are ours. Not written: the siva hop-on and filter and the three tendril clouds, the intel's global, the fortress objective, the squad groups, the firing areas and influencer sets: nothing says what places them.`,
       extraDecls: ["trigger_volume tv_hideout", "player_monitor pm_hideout bind(tv_hideout)"],
       body(e) {
         e.trig("pt_release_enemies", "pt_dropship");

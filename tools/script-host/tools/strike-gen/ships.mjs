@@ -1,0 +1,132 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// The missions' ships. A ship's squad is its pilot alone, and one that is only placed hangs where it appears. Here every placement of
+// one becomes a flight: in, its squads out, off again, gone. Read from the content: the ways and each way's last marker. Inferred from
+// the names: which way and which squads belong to which ship. The "dropship" ability's names are ambient.mjs's.
+import { DROP, FLIGHT } from "../story-gen/ambient.mjs";
+
+const SKIFF = { path: ["enter_45", "exit_25"], place: ["enter_45_stop", "0x63C56F3B"], doors: true };
+const HARVESTER = { ...SKIFF, doors: false };
+const TOMB_SHIP = { path: ["enter_1", "exit_1"], place: ["enter_1", "exit_1"], doors: false };
+// ship, [way in, its last marker], [way out, its last marker], the squads it brings; a way the content lacks: the ship starts or leaves
+// where it is placed.
+const fly = (kind, enter, exit, ...cargo) => ({ kind, enter, exit, cargo });
+export const SHIPS = {
+  "66bd8c9f": { sq_cabal_dropship: fly(HARVESTER, ["_seq_cabal_dropship_entry", 3], ["_seq_cabal_dropship_exit", 2], "sq_cabal_drop_troops") },
+  "5a332d63": {
+    sq_skiff_defend_right: fly(SKIFF, ["cps_skiff_defend_right_entry", 0], ["cps_skiff_defend_right_exit", 0]),
+    sq_skiff_defend_left: fly(SKIFF, ["cps_skiff_defend_left_entry", 1], ["cps_skiff_defend_left_exit", 1]),
+    sq_skiff_defend_center: fly(SKIFF, ["cps_skiff_defend_center_entry", 0], ["cps_skiff_defend_center_exit", 0]),
+    sq_skiff_tank_dropper_1: fly(SKIFF, ["cps_skiff_tank_dropper_1_entry", 1], ["cps_skiff_tank_dropper_1_exit", 0]),
+    sq_skiff_tank_dropper_2: fly(SKIFF, ["cps_skiff_tank_dropper_2_entry", 1], ["cps_skiff_tank_dropper_2_exit", 0]),
+  },
+  "2abcc44b": Object.fromEntries([1, 2, 3].map((n) => [`sq_cutter_${n}`, fly(TOMB_SHIP, [`cutter_${n}_enter`, 0], [`cutter_${n}_exit`, 0], `sq_cutter_${n}_dudes`)])),
+  d7bf1a45: { sq_skiff: fly(SKIFF, null, ["skiff_exit", 2]) },
+  "7aae6008": { hound_bunker_ext_skiff_squad: fly(SKIFF, ["hound_bunker_ext_skiff_arrive_sequence", 2], ["hound_bunker_ext_skiff_exit_sequence", 1]) },
+  "56182075": {
+    hound_trenches_sivatank_skiff_squad: fly(SKIFF, ["hound_trenches_sivatank_dropship_arrive_sequence", 3], ["hound_trenches_sivatank_dropship_exit_sequence", 0]),
+    ...Object.fromEntries([[1, 1], [2, 0], [3, 0]].map(([n, last]) => [`hound_trenches_skiff_${n}_squad`,
+      fly(SKIFF, [`hound_trenches_dropship_${n}_arrive_sequence`, 0], [`hound_trenches_dropship_${n}_exit_sequence`, last])])),
+  },
+  "9d3694b6": { hound_foundry_skiff_1_squad: fly(SKIFF, ["hound_foundry_int_skiff_sequence_arrive", 1], ["hound_foundry_int_skiff_sequence_exit", 0]) },
+  d04b35d2: {
+    sq_dropship_near: fly(SKIFF, ["ps_near_enter", 0], ["ps_near_exit", 0]),
+    sq_dropship_far: fly(SKIFF, ["ps_far_enter", 0], ["ps_far_exit", 0]),
+    sq_dropship_bomber: fly(SKIFF, ["ps_near_bomber_enter", 4], ["ps_far_bomber_exit", 0]),
+    sq_dropship_bomber_reverse: fly(SKIFF, ["ps_reverse_bomber_enter", 4], ["ps_reverse_bomber_exit", 0]),
+  },
+  "3d46de1e": {
+    sq_pedestaldropship: fly(SKIFF, ["boss_dropship_entry_point_sequence", 1], ["boss_dropship_exit_point_sequence", 1], "sq_pedestal"),
+    sq_reinforcementsdropship: fly(SKIFF, ["reinforcements_dropship_entry_point_sequence", 1], ["reinforcements_dropship_exit_point_sequence", 1], "sq_reinforcements"),
+  },
+  "85519f31": {
+    ...Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`sq_dropship_${n}`, fly(SKIFF, null, null)])),
+    sq_dropship_gondola_destroy: fly(SKIFF, ["cps_skiff_destroy_gondola", 3], null),
+    sq_dropship_mtn_climb_1: fly(SKIFF, ["cps_mountain_climb_1", 2], null),
+    sq_boss_dropship_1: fly(SKIFF, ["cps_boss_skiff_1_enter", 3], ["cps_boss_skiff_1_exit", 2]),
+    sq_boss_dropship_2: fly(SKIFF, ["cps_boss_skiff_2_enter", 2], ["cps_boss_skiff_2_exit", 2]),
+    sq_boss_dropship_3: fly(SKIFF, null, null),
+    sq_boss_dropship_4: fly(SKIFF, null, null),
+  },
+  "6d57825c": { pool_skiff_squad: fly(SKIFF, ["pool_skiff_enter_point_sequence", 0], ["pool_skiff_exit_point_sequence", 0]) },
+  "53a9d3d7": { cliff_skiff_squad: fly(SKIFF, ["cliff_skiff_enter_point_sequence", 0], ["cliff_skiff_exit_point_sequence", 0]) },
+  a4930efa: { ledge_skiff_squad: fly(SKIFF, ["ledge_skiff_enter_point_sequence", 0], ["ledge_skiff_exit_point_sequence", 0]) },
+  c7ffb218: Object.fromEntries(["skiff_front", "skiff_front2", "skiff_back", "skiff_bomb1", "skiff2_bomb1", "skiff_bomb2", "skiff2_bomb2"].map((n) =>
+    [`sq_${n}`, fly(SKIFF, [`cps_${n}_entry`, 0], [`cps_${n}_exit`, 0])])),
+  "7af7ed6c": { sq_dropship: fly(TOMB_SHIP, ["cps_dropship_enter", 1], ["cps_dropship_exit", 1], "sq_hive_surprise") },
+  ead3eaca: {
+    sq_dropship_back: fly(SKIFF, ["cps_dropship_back_enter", 2], ["cps_dropship_back_exit", 3]),
+    sq_dropship_front: fly(SKIFF, ["cps_dropship_front_enter", 2], ["cps_dropship_front_exit", 2]),
+  },
+  b94fb2d7: { dropship_squad02: fly(SKIFF, ["dropship02_entry_path", 2], ["dropship02_exit_path", 2]) },
+  "20e6676d": { sq_dropship_boss: fly(HARVESTER, ["cps_dropship_boss_entry", 2], ["cps_dropship_boss_exit", 1]) },
+  "420903e4": {
+    sq_dropship_base: fly(HARVESTER, ["cps_dropship_base_entry", 0], ["cps_dropship_base_exit", 1]),
+    sq_dropship_sand: fly(HARVESTER, ["cps_dropship_sand_entry", 0], ["cps_dropship_sand_exit", 1]),
+  },
+  "502ef694": {
+    sq_dropship_ledge: fly(SKIFF, ["cps_dropship_ledge_entry", 0], ["cps_dropship_ledge_exit", 0]),
+    sq_dropship_window: fly(SKIFF, ["cps_dropship_window_entry", 0], ["cps_dropship_window_exit", 0]),
+  },
+  // The Archon-Slayer, written by hand (story-gen does not write it): its two scripts were given their flights from here.
+  "651ac41f": Object.fromEntries(["wisdom", "strength"].map((n) => [`sq_drop_${n}_cutter`,
+    fly(TOMB_SHIP, [`cps_drop_${n}_entry_path`, 0], [`cps_drop_${n}_exit_path`, 0], `sq_drop_${n}`)])),
+  "49082d24": { sq_skiff_a: fly(SKIFF, ["cp_skiff_a", 0], ["cp_skiff_a", 0]) },
+  "7e83354d": { sq_dropship_fallen01: fly(SKIFF, ["cp_dropship_fallen01_enter", 0], ["cp_dropship_fallen01_exit", 0], "sq_bossbattle_dropsquad01", "sq_bossbattle_dropsquad02") },
+  "256fec07": {
+    sq_skiff_pilot: fly(SKIFF, ["cps_skiff_entry_path", 2], ["cps_skiff_exit_path", 1], "sq_skiff_fallen"),
+    sq_skiff_ambush_pilot: fly(SKIFF, ["cps_skiff_ambush_entry_path", 2], ["cps_skiff_ambush_exit_path", 1], "sq_ambush_shanks"),
+  },
+  f6337af2: {
+    sq_dropship_hive01: fly(TOMB_SHIP, ["cp_dropship_hive01_enter", 1], ["cp_dropship_hive01_exit", 1]),
+    sq_fallen_skiff: fly(SKIFF, ["cp_skiff_fallen01_enter", 1], ["cp_skiff_fallen01_exit", 1]),
+  },
+};
+
+const hops = (path, from, last, stop) => Array.from({ length: Math.max(0, last - from + 1) }, (_, i) => `    __cs.move_to(${path}, ${from + i}, ${stop && from + i === last})\n`).join("");
+
+function flight(ship, { kind, enter, exit, cargo }) {
+  const pilot = `${ship}__pilot`;
+  const [comes, goes] = enter?.[1] || exit?.[1] ? kind.path : kind.place;
+  const flown = `    sleep(2)\n    sleep_until_timeout(${pilot}.get_command_script_state() != e_command_script_state.executing, ${FLIGHT})\n`;
+  return `
+script sc_fly_${ship}():
+    carry_mark(${ship})
+    ${pilot}.place()
+${enter ? `    __cs.clear()
+    __cs.snap_to(${enter[0]}, 0)
+    __cs.ability("dropship", "${comes}")
+${hops(enter[0], 1, enter[1], true)}${kind.doors ? '    __cs.set_channel_scalar("doors", 1)\n' : ""}    ${pilot}.execute(__cs)
+${flown}` : ""}${cargo.length ? `${cargo.map((c) => `    arm_squad(${c})\n    carry_mark(${c})\n    ${pilot}.drop_squad(${c})\n`).join("")}    sleep(2)
+    sleep_until_timeout(not ${pilot}.is_dropping(), ${DROP})
+` : `    sleep(${DROP})  # ours: which squads it brings is not known, they are placed as before\n`}    __cs.clear()
+${kind.doors ? '    __cs.set_channel_scalar("doors", 0)\n' : ""}${exit ? hops(exit[0], 0, exit[1], false) : ""}    __cs.ability("dropship", "${goes}")
+    ${pilot}.execute(__cs)
+${flown}    ${pilot}.remove()
+`;
+}
+
+// An encounter's text with its ships flown: the ship and what it brings leave the placements, its flight starts in their place.
+export function flyShips(enc, id, body) {
+  const known = SHIPS[(id >>> 0).toString(16).padStart(8, "0")];
+  if (!known) return body;
+  const flown = Object.keys(known).filter((s) => new RegExp(`(place_squads|fight)\\(\\[[^\\]]*\\b${s}\\b|^\\s*${s}\\.place\\(\\)`, "m").test(body));
+  if (!flown.length) return body;
+  const gone = new Set(flown.flatMap((s) => [s, ...known[s].cargo]));
+  const wake = (names, ind) => names.filter((n) => flown.includes(n)).map((n) => `${ind}sc_fly_${n}.wake()\n`).join("");
+  let out = body.replace(/^([ \t]*)(place_squads|fight)\(\[([^\]]*)\], (\[[^\]]*\])\)(.*)\n?/gm, (line, ind, fn, list, arrays, rest) => {
+    const names = list.split(", ").filter(Boolean);
+    if (!names.some((n) => gone.has(n))) return line;
+    const left = names.filter((n) => !gone.has(n));
+    return `${wake(names, ind)}${left.length || arrays !== "[]" ? `${ind}place_squads([${left.join(", ")}], ${arrays})${rest}\n` : ""}${fn === "fight" ? `${ind}sleep_until(squads_dead([${list}], ${arrays}))\n` : ""}`;
+  }).replace(/^([ \t]*)(?:carry_mark\((\w+)\)\n[ \t]*)?(\w+)\.place\(\).*\n?/gm, (line, ind, _m, n) => (gone.has(n) ? wake([n], ind) : line));
+  for (const s of flown) {
+    enc.member(`${s}__pilot`);
+    for (const way of [known[s].enter, known[s].exit]) if (way) enc.decl("control_point_set", way[0]);
+  }
+  return `${out.trimEnd()}\n\n# The ships (ours: ships.mjs): in, their squads out, off again.\n${flown.map((s) => flight(s, known[s])).join("").trimStart()}`;
+}
+
+// __cs is the one order sheet all flights write and hand over at once.
+export const shipDecls = (body) => (/^script sc_fly_/m.test(body) ? ["c_command_script __cs"] : []);

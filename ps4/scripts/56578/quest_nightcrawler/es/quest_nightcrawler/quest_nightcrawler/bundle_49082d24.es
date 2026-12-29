@@ -35,6 +35,9 @@ quest_nightcrawler_prefab1_ship sp_drop_a
 quest_nightcrawler_prefab1_ship sp_drop_b
 trigger_volume tv_skiff
 player_monitor pm_skiff bind(tv_skiff)
+squad_member sq_skiff_a__pilot
+control_point_set cp_skiff_a
+c_command_script __cs
 quest_nightcrawler_squadwait cw_0
 quest_nightcrawler_squadwait cw_1
 quest_nightcrawler_squadwait cw_2
@@ -345,7 +348,7 @@ script sc_deck():
     sp_drop_b.place_all()
     sleep_until(sp_drop_b.dead())
     sleep_until(pm_skiff.test_any_inside())
-    place_squads([sq_skiff_a], [])
+    sc_fly_sq_skiff_a.wake()
     sleep_until(squads_dead([sq_skiff_a], []))
     deck_done = true
 
@@ -372,3 +375,25 @@ def captain_cleared():
 # Every player of the party has been here (with one player: it has been here).
 def passed():
     return sq_left.area_passed()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff_a():
+    carry_mark(sq_skiff_a)
+    sq_skiff_a__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_skiff_a, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_a__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_a__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_skiff_a, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_a__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_a__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_a__pilot.remove()
+

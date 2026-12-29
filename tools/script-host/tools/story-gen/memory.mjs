@@ -153,7 +153,7 @@ set_activity_complete()`,
     {
       bundle: BREACH,
       id: 0xd04b35d2,
-      header: `The breach: the bundle 0xd04b35d2 (slice set 16; no name found for it). Written: the fake boss and the servitors, and the ambush in four waves (snipers and fodder; bouncers, pipe hoppers and the two dropships; more fodder, the pipe shanks and the two bombers; the catwalk and final servitors) and the captain: 25 squads. The groups and their order are ours (inferred from the names). Not written: the two test squads, the two trickle respawn squads, the highway barrier and the eleven Siva areas of denial (objects), the three enemy objectives (fake boss, ambush and boss ambush), the pilots' actor rows, the nanite swarm hop-on and its filter, the dropship path points, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The breach: the bundle 0xd04b35d2 (slice set 16; no name found for it). Written: the fake boss and the servitors, and the ambush in four waves (snipers and fodder; bouncers, pipe hoppers and the two dropships; more fodder, the pipe shanks and the two bombers; the catwalk and final servitors) and the captain: 25 squads. The groups and their order are ours (inferred from the names). Not written: the two test squads, the two trickle respawn squads, the highway barrier and the eleven Siva areas of denial (objects), the three enemy objectives (fake boss, ambush and boss ambush), the pilots' actor rows, the nanite swarm hop-on and its filter, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
         return sections(e, {
           fake: [{ pw: SQ("sq_captain_boss_fake", "sq_servitors") }],

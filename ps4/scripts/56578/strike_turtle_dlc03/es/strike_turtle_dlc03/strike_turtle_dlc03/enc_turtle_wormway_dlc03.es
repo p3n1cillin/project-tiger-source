@@ -64,6 +64,13 @@ squad sq_bossbattle_reinf03_bounty
 squad sq_bossbattle_reinf03_4th
 squad sq_bossbattle_reinf03_1st
 squad sq_bossbattle_reinf03_3rd
+squad_member sq_dropship_hive01__pilot
+control_point_set cp_dropship_hive01_enter
+control_point_set cp_dropship_hive01_exit
+squad_member sq_fallen_skiff__pilot
+control_point_set cp_skiff_fallen01_enter
+control_point_set cp_skiff_fallen01_exit
+c_command_script __cs
 strike_turtle_dlc03_squadwait cw_0
 strike_turtle_dlc03_squadwait cw_1
 strike_turtle_dlc03_squadwait cw_2
@@ -658,7 +665,9 @@ def begin_fallen():
 script sc_fallen():
     pt_start_figthing.reset()
     sleep_until(pt_start_figthing.is_triggered())
-    fight([sq_fallen_start, sq_fallen_skiff], [])
+    sc_fly_sq_fallen_skiff.wake()
+    place_squads([sq_fallen_start], [])
+    sleep_until(squads_dead([sq_fallen_start, sq_fallen_skiff], []))
     fight([sq_fallen_reinf01_d, sq_fallen_reinf01_1_d, sq_fallen_reinf01_2, sq_fallen_reinf01_3], [])
     fight([sq_fallen_reinf02_d, sq_fallen_reinf02_1_d, sq_fallen_reinf02_2, sq_fallen_reinf02_3], [])
     fallen_done = true
@@ -672,7 +681,8 @@ def begin_boss():
 # The ogre with the Hive, snipers and ground squads; then the reinforcement waves
 # one after the other; the boss is down when the ogre falls and the rest is dead.
 script sc_boss():
-    place_squads([sq_bossbattle_boss01, sq_bossbattle_hive01, sq_bossbattle_hive02, sq_bossbattle_hive03, sq_bossbattle_hive04, sq_bossbattle_snipers01, sq_bossbattle_snipers01_1, sq_bossbattle_snipers02, sq_bossbattle_snipers03, sq_bossbattle_ground01, sq_bossbattle_ground01_1, sq_bossbattle_ground02, sq_bossbattle_ground02_1, sq_bossbattle_sword_knight, sq_bossbattle_sword_knight_1, sq_dropship_hive01], [])
+    sc_fly_sq_dropship_hive01.wake()
+    place_squads([sq_bossbattle_boss01, sq_bossbattle_hive01, sq_bossbattle_hive02, sq_bossbattle_hive03, sq_bossbattle_hive04, sq_bossbattle_snipers01, sq_bossbattle_snipers01_1, sq_bossbattle_snipers02, sq_bossbattle_snipers03, sq_bossbattle_ground01, sq_bossbattle_ground01_1, sq_bossbattle_ground02, sq_bossbattle_ground02_1, sq_bossbattle_sword_knight, sq_bossbattle_sword_knight_1], [])
     fight([sq_bossbattle_shrieker, sq_bossbattle_shrieker_1, sq_bossbattle_shrieker_2, sq_bossbattle_shrieker_3, sq_bossbattle_snipers_reinf01, sq_bossbattle_snipers_reinf01_1, sq_bossbattle_snipers_reinf02, sq_bossbattle_snipers_reinf02_1], [])
     fight([sq_bossbattle_reinf01_3rd, sq_bossbattle_reinf01_4th, sq_bossbattle_reinf01_2nd], [])
     fight([sq_bossbattle_reinf02_1st, sq_bossbattle_reinf02_3rd, sq_bossbattle_reinf02_4th], [])
@@ -683,3 +693,46 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_hive01():
+    carry_mark(sq_dropship_hive01)
+    sq_dropship_hive01__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_hive01_enter, 0)
+    __cs.ability("dropship", "enter_1")
+    __cs.move_to(cp_dropship_hive01_enter, 1, true)
+    sq_dropship_hive01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_hive01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cp_dropship_hive01_exit, 0, false)
+    __cs.move_to(cp_dropship_hive01_exit, 1, false)
+    __cs.ability("dropship", "exit_1")
+    sq_dropship_hive01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_hive01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_hive01__pilot.remove()
+
+script sc_fly_sq_fallen_skiff():
+    carry_mark(sq_fallen_skiff)
+    sq_fallen_skiff__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_skiff_fallen01_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cp_skiff_fallen01_enter, 1, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_fallen_skiff__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_skiff__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_skiff_fallen01_exit, 0, false)
+    __cs.move_to(cp_skiff_fallen01_exit, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_fallen_skiff__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_fallen_skiff__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_fallen_skiff__pilot.remove()

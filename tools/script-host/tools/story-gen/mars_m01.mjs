@@ -172,7 +172,7 @@ def begin_base():
     ${beats(e, [["wake", "lane_waves"]])}
 
 # The base waves as a lane of beats (see beats.mjs): tasks, gaps and the trigger are the 56578 reference notes' values; the squads stand on the ground
-# (ours: the dropships' flight is not written).
+# (ours); the dropships only fly by (strike-gen/ships.mjs).
 ${lane(e, "lane_waves", [
   ["place", "sq_dropship_base"], 5,
   ["place", L("sq_base_legionary_a", "base_phalanx_fight"), L("sq_base_legionary_b", "base_phalanx_fight"), L("sq_base_legionary_c", "base_phalanx_fight")], 3,

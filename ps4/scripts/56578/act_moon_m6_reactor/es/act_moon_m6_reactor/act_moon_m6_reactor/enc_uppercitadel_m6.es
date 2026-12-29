@@ -54,7 +54,14 @@ squad sq_temple_vandal_a
 squad sq_temple_vandal_b
 squad sq_temple_vandal_c
 squad sq_chain_wizard
+squad_member sq_dropship_ledge__pilot
+control_point_set cps_dropship_ledge_entry
+control_point_set cps_dropship_ledge_exit
+squad_member sq_dropship_window__pilot
+control_point_set cps_dropship_window_entry
+control_point_set cps_dropship_window_exit
 object o_door
+c_command_script __cs
 act_moon_m6_reactor_squadwait cw_0
 
 def arm_squad(sq):
@@ -229,12 +236,12 @@ script sc_ledge():
 script sc_dropship_ledge():
     pt_dropship_ledge.reset()
     sleep_until(pt_dropship_ledge.is_triggered())
-    place_squads([sq_dropship_ledge], [])
+    sc_fly_sq_dropship_ledge.wake()
 
 script sc_dropship_window():
     pt_dropship_window.reset()
     sleep_until(pt_dropship_window.is_triggered())
-    place_squads([sq_dropship_window], [])
+    sc_fly_sq_dropship_window.wake()
 
 script sc_temple():
     pt_temple.reset()
@@ -248,3 +255,44 @@ script sc_temple():
 # says which squad the kill counts).
 def baron_dead():
     return baron_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_ledge():
+    carry_mark(sq_dropship_ledge)
+    sq_dropship_ledge__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_ledge_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_ledge__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_ledge__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_dropship_ledge_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_ledge__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_ledge__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_ledge__pilot.remove()
+
+script sc_fly_sq_dropship_window():
+    carry_mark(sq_dropship_window)
+    sq_dropship_window__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_window_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_window__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_window__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_dropship_window_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_window__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_window__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_window__pilot.remove()

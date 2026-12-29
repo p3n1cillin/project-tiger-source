@@ -9,8 +9,8 @@
 # servitors) and the captain: 25 squads. The groups and their order are ours (inferred from the
 # names). Not written: the two test squads, the two trickle respawn squads, the highway barrier
 # and the eleven Siva areas of denial (objects), the three enemy objectives (fake boss, ambush and
-# boss ambush), the pilots' actor rows, the nanite swarm hop-on and its filter, the dropship path
-# points, the firing areas and influencer sets: nothing says what places them.
+# boss ambush), the pilots' actor rows, the nanite swarm hop-on and its filter, the firing areas
+# and influencer sets: nothing says what places them.
 
 @activity_bundle(0xd04b35d2)
 bool fake_done = false
@@ -40,6 +40,19 @@ squad sq_dropship_bomber_reverse
 squad sq_servitor_catwalk
 squad sq_servitor_final
 squad sq_captain_boss
+squad_member sq_dropship_near__pilot
+control_point_set ps_near_enter
+control_point_set ps_near_exit
+squad_member sq_dropship_far__pilot
+control_point_set ps_far_enter
+control_point_set ps_far_exit
+squad_member sq_dropship_bomber__pilot
+control_point_set ps_near_bomber_enter
+control_point_set ps_far_bomber_exit
+squad_member sq_dropship_bomber_reverse__pilot
+control_point_set ps_reverse_bomber_enter
+control_point_set ps_reverse_bomber_exit
+c_command_script __cs
 mission_memory_squadwait cw_0
 mission_memory_squadwait cw_1
 mission_memory_squadwait cw_2
@@ -445,9 +458,13 @@ def begin_ambush():
 script sc_ambush():
     place_squads([sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2], [])
     sleep_until(squads_dead([sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2], []))
-    place_squads([sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_dropship_near, sq_dropship_far], [])
+    sc_fly_sq_dropship_near.wake()
+    sc_fly_sq_dropship_far.wake()
+    place_squads([sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers], [])
     sleep_until(squads_dead([sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_dropship_near, sq_dropship_far], []))
-    place_squads([sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_dropship_bomber, sq_dropship_bomber_reverse], [])
+    sc_fly_sq_dropship_bomber.wake()
+    sc_fly_sq_dropship_bomber_reverse.wake()
+    place_squads([sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks], [])
     sleep_until(squads_dead([sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_dropship_bomber, sq_dropship_bomber_reverse], []))
     place_squads([sq_servitor_catwalk, sq_servitor_final], [])
     sleep_until(squads_dead([sq_servitor_catwalk, sq_servitor_final], []))
@@ -457,6 +474,95 @@ script sc_ambush():
 
 def ambush_cleared():
     return ambush_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_near():
+    carry_mark(sq_dropship_near)
+    sq_dropship_near__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_near_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_near__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_near__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_near_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_near__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_near__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_near__pilot.remove()
+
+script sc_fly_sq_dropship_far():
+    carry_mark(sq_dropship_far)
+    sq_dropship_far__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_far_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_far__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_far__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_far_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_far__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_far__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_far__pilot.remove()
+
+script sc_fly_sq_dropship_bomber():
+    carry_mark(sq_dropship_bomber)
+    sq_dropship_bomber__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_near_bomber_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(ps_near_bomber_enter, 1, false)
+    __cs.move_to(ps_near_bomber_enter, 2, false)
+    __cs.move_to(ps_near_bomber_enter, 3, false)
+    __cs.move_to(ps_near_bomber_enter, 4, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_bomber__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_bomber__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_far_bomber_exit, 0, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_bomber__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_bomber__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_bomber__pilot.remove()
+
+script sc_fly_sq_dropship_bomber_reverse():
+    carry_mark(sq_dropship_bomber_reverse)
+    sq_dropship_bomber_reverse__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ps_reverse_bomber_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(ps_reverse_bomber_enter, 1, false)
+    __cs.move_to(ps_reverse_bomber_enter, 2, false)
+    __cs.move_to(ps_reverse_bomber_enter, 3, false)
+    __cs.move_to(ps_reverse_bomber_enter, 4, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_bomber_reverse__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_bomber_reverse__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ps_reverse_bomber_exit, 0, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_bomber_reverse__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_bomber_reverse__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_bomber_reverse__pilot.remove()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

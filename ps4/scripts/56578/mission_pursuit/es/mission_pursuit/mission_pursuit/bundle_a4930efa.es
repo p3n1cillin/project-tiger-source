@@ -31,6 +31,10 @@ static_array<squad, 2> pit_vandal_major_squads
 static_array<squad, 1> pit_captain_spear_squads
 static_array<squad, 2> mesa_dreg_squads
 static_array<squad, 1> ledge_dreg_squads
+squad_member ledge_skiff_squad__pilot
+control_point_set ledge_skiff_enter_point_sequence
+control_point_set ledge_skiff_exit_point_sequence
+c_command_script __cs
 mission_pursuit_squadwait cw_0
 mission_pursuit_squadwait cw_1
 mission_pursuit_squadwait cw_2
@@ -402,7 +406,7 @@ script begin_den_1():
     skolas_squad.set_task("0x13CBF8A2")
     skolas_squad.place()
     ledge_skiff_squad.set_objective(main_objective)
-    ledge_skiff_squad.place()
+    sc_fly_ledge_skiff_squad.wake()
     ledge_dreg_squads[0].set_objective(main_objective)
     ledge_dreg_squads[0].set_task("0x44FC63DF")
     ledge_dreg_squads[0].place()
@@ -522,3 +526,24 @@ def is_mesa_cleared():
 
 def is_pit_cleared():
     return pit_cleared
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_ledge_skiff_squad():
+    carry_mark(ledge_skiff_squad)
+    ledge_skiff_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(ledge_skiff_enter_point_sequence, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    ledge_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(ledge_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(ledge_skiff_exit_point_sequence, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    ledge_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(ledge_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    ledge_skiff_squad__pilot.remove()

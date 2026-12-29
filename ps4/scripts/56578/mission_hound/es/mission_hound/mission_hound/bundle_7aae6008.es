@@ -39,6 +39,10 @@ squad hound_bunker_top_serv_1_squad
 squad hound_bunker_top_shank_3_squad
 squad hound_bunker_top_vandal_2_squad
 squad hound_bunker_top_vandal_3_squad
+squad_member hound_bunker_ext_skiff_squad__pilot
+control_point_set hound_bunker_ext_skiff_arrive_sequence
+control_point_set hound_bunker_ext_skiff_exit_sequence
+c_command_script __cs
 mission_hound_squadwait cw_0
 mission_hound_squadwait cw_1
 mission_hound_squadwait cw_2
@@ -362,7 +366,8 @@ def begin_exterior():
     sc_exterior.wake()
 
 script sc_exterior():
-    place_squads([hound_bunker_ext_vandal_1_squad, hound_bunker_ext_serv_1_vandal_2_squad, hound_bunker_ext_vandal_1_shank_3_squad, hound_bunker_ext_capt_2_squad, hound_bunker_ext_skiff_squad, hound_bunker_ext_dreg_2_squad, hound_bunker_ext_dreg_2_squad_2, hound_bunker_ext_vand_1_squad_2, hound_bunker_ext_dreg_1_vand_1_squad], [])
+    sc_fly_hound_bunker_ext_skiff_squad.wake()
+    place_squads([hound_bunker_ext_vandal_1_squad, hound_bunker_ext_serv_1_vandal_2_squad, hound_bunker_ext_vandal_1_shank_3_squad, hound_bunker_ext_capt_2_squad, hound_bunker_ext_dreg_2_squad, hound_bunker_ext_dreg_2_squad_2, hound_bunker_ext_vand_1_squad_2, hound_bunker_ext_dreg_1_vand_1_squad], [])
     exterior_done = true
 
 def exterior_cleared():
@@ -390,6 +395,30 @@ script sc_top():
 
 def top_cleared():
     return top_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_hound_bunker_ext_skiff_squad():
+    carry_mark(hound_bunker_ext_skiff_squad)
+    hound_bunker_ext_skiff_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(hound_bunker_ext_skiff_arrive_sequence, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(hound_bunker_ext_skiff_arrive_sequence, 1, false)
+    __cs.move_to(hound_bunker_ext_skiff_arrive_sequence, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    hound_bunker_ext_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_bunker_ext_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(hound_bunker_ext_skiff_exit_sequence, 0, false)
+    __cs.move_to(hound_bunker_ext_skiff_exit_sequence, 1, false)
+    __cs.ability("dropship", "exit_25")
+    hound_bunker_ext_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_bunker_ext_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    hound_bunker_ext_skiff_squad__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

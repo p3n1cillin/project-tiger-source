@@ -302,6 +302,8 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle, ba
         if (type === "activity_flag") continue;
         // a listener is the script's own; a scan gives it its ghost link by bundle and name (src/ghost_scans.mjs)
         if (type === "interactable_incident_listener") continue;
+        // an order sheet is the script's own (strike-gen/ships.mjs)
+        if (type === "c_command_script") continue;
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);
@@ -515,8 +517,8 @@ for (const strike of STRIKES) {
           const many = /^static_array<(?:squad|object), (\d+)> (\S+)$/.exec(line);
           const prefab = new RegExp(`^${world}_(?!squadwait )(\\w+) (\\S+)$`).exec(line);
           // a squad that waits for the boss's health: nothing in this replay hurts a boss, so only the script's own placing is checked
-          if (one && strike.byHealth?.test(one[1])) assert.match(text, new RegExp(`place_squads\\(\\[[^\\]]*\\b${one[1]}\\b`));
-          else if (one) assert.ok(rows.includes(one[1]), `${name}: ${one[1]} is placed`);
+          if (one && strike.byHealth?.test(one[1])) assert.match(text, new RegExp(`place_squads\\(\\[[^\\]]*\\b${one[1]}\\b|sc_fly_${one[1]}\\.wake`));
+          else if (one) assert.ok(rows.includes(one[1]) || rows.includes(`${one[1]}__pilot`), `${name}: ${one[1]} is placed`);
           // an array is placed whole: every element changes (a class instance is checked member by member below)
           else if (many) for (let i = 0; i < Number(many[1]); i++) assert.ok(rows.includes(`${many[2]}[${i}]`), `${name}: ${many[2]}[${i}] is placed`);
           else if (prefab) {

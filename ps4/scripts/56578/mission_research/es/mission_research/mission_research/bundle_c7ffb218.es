@@ -9,8 +9,8 @@
 # left side and two skiffs; the second bomb: the right side and two skiffs; the boss: the boss,
 # four fodder and the second hawk). The groups, the order and which phase places which are ours
 # (inferred from the names). Not written: the four enemy objectives (ambush, left, right and
-# boss), the squad members (pilots and the boss), the path points of the skiffs and hawks (cps_*),
-# the squad group, the firing areas and influencer sets: nothing says what places them.
+# boss), the squad members (pilots and the boss), the path points of the hawks (cps_hawk_*), the
+# squad group, the firing areas and influencer sets: nothing says what places them.
 
 @activity_bundle(0xc7ffb218)
 bool ambush_done = false
@@ -72,6 +72,28 @@ squad sq_boss_fodder2
 squad sq_boss_fodder3
 squad sq_boss_fodder4
 squad sq_boss
+squad_member sq_skiff_front__pilot
+control_point_set cps_skiff_front_entry
+control_point_set cps_skiff_front_exit
+squad_member sq_skiff_front2__pilot
+control_point_set cps_skiff_front2_entry
+control_point_set cps_skiff_front2_exit
+squad_member sq_skiff_back__pilot
+control_point_set cps_skiff_back_entry
+control_point_set cps_skiff_back_exit
+squad_member sq_skiff_bomb1__pilot
+control_point_set cps_skiff_bomb1_entry
+control_point_set cps_skiff_bomb1_exit
+squad_member sq_skiff2_bomb1__pilot
+control_point_set cps_skiff2_bomb1_entry
+control_point_set cps_skiff2_bomb1_exit
+squad_member sq_skiff_bomb2__pilot
+control_point_set cps_skiff_bomb2_entry
+control_point_set cps_skiff_bomb2_exit
+squad_member sq_skiff2_bomb2__pilot
+control_point_set cps_skiff2_bomb2_entry
+control_point_set cps_skiff2_bomb2_exit
+c_command_script __cs
 mission_research_squadwait cw_0
 mission_research_squadwait cw_1
 mission_research_squadwait cw_2
@@ -628,9 +650,12 @@ def begin_ambush():
 
 script sc_ambush():
     o_alarm_1.create()
-    place_squads([sq_hawk_1, sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_skiff_front], [])
+    sc_fly_sq_skiff_front.wake()
+    place_squads([sq_hawk_1, sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back], [])
     sleep_until(squads_dead([sq_hawk_1, sq_wave1_frontleft, sq_wave1_frontright, sq_wave1_back, sq_skiff_front], []))
-    place_squads([sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_skiff_front2, sq_skiff_back], [])
+    sc_fly_sq_skiff_front2.wake()
+    sc_fly_sq_skiff_back.wake()
+    place_squads([sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft], [])
     sleep_until(squads_dead([sq_wave2_back, sq_wave2_frontright, sq_wave2_frontleft, sq_skiff_front2, sq_skiff_back], []))
     place_squads([sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back], [])
     sleep_until(squads_dead([sq_wave3_frontright, sq_wave3_frontleft, sq_wave3_back], []))
@@ -644,7 +669,8 @@ def begin_bomb1():
 
 script sc_bomb1():
     o_salvage_bomb_1.create()
-    place_squads([sq_skiff_bomb1, sq_skiff2_bomb1], [])
+    sc_fly_sq_skiff_bomb1.wake()
+    sc_fly_sq_skiff2_bomb1.wake()
     sleep_until(squads_dead([sq_skiff_bomb1, sq_skiff2_bomb1], []))
     place_squads([sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder], [])
     sleep_until(squads_dead([sq_left_arch, sq_left_ledge, sq_left_courtyard, sq_left_catwalk, sq_left_hallway, sq_left_fodder], []))
@@ -660,7 +686,8 @@ def begin_bomb2():
 
 script sc_bomb2():
     o_salvage_bomb_2.create()
-    place_squads([sq_skiff_bomb2, sq_skiff2_bomb2], [])
+    sc_fly_sq_skiff_bomb2.wake()
+    sc_fly_sq_skiff2_bomb2.wake()
     sleep_until(squads_dead([sq_skiff_bomb2, sq_skiff2_bomb2], []))
     place_squads([sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder], [])
     sleep_until(squads_dead([sq_right_arch, sq_right_ledge, sq_right_courtyard, sq_right_catwalk, sq_right_hallway, sq_right_fodder], []))
@@ -682,3 +709,144 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff_front():
+    carry_mark(sq_skiff_front)
+    sq_skiff_front__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_front_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_front__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_front__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_front_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_front__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_front__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_front__pilot.remove()
+
+script sc_fly_sq_skiff_front2():
+    carry_mark(sq_skiff_front2)
+    sq_skiff_front2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_front2_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_front2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_front2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_front2_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_front2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_front2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_front2__pilot.remove()
+
+script sc_fly_sq_skiff_back():
+    carry_mark(sq_skiff_back)
+    sq_skiff_back__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_back_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_back__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_back__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_back_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_back__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_back__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_back__pilot.remove()
+
+script sc_fly_sq_skiff_bomb1():
+    carry_mark(sq_skiff_bomb1)
+    sq_skiff_bomb1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_bomb1_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_bomb1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_bomb1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_bomb1_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_bomb1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_bomb1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_bomb1__pilot.remove()
+
+script sc_fly_sq_skiff2_bomb1():
+    carry_mark(sq_skiff2_bomb1)
+    sq_skiff2_bomb1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff2_bomb1_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff2_bomb1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff2_bomb1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff2_bomb1_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff2_bomb1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff2_bomb1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff2_bomb1__pilot.remove()
+
+script sc_fly_sq_skiff_bomb2():
+    carry_mark(sq_skiff_bomb2)
+    sq_skiff_bomb2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_bomb2_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_bomb2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_bomb2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_bomb2_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff_bomb2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_bomb2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_bomb2__pilot.remove()
+
+script sc_fly_sq_skiff2_bomb2():
+    carry_mark(sq_skiff2_bomb2)
+    sq_skiff2_bomb2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff2_bomb2_entry, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff2_bomb2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff2_bomb2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff2_bomb2_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_skiff2_bomb2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff2_bomb2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff2_bomb2__pilot.remove()

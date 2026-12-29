@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import fs from "node:fs";
 import path from "node:path";
+import { flyShips, shipDecls } from "./ships.mjs";
 import { EXEMPT_WORLDS, bundleKit, className, finalSquads, hasMembers, idleSquads, registerIdle, registerWorld, slotMode, NAMED_TARGETS, waitClass, waitedSquads } from "./carry.mjs";
 import { clearMarkers, mark } from "./markers.mjs";
 import { flagDecls, flagStartup } from "./player_flags.mjs";
@@ -54,7 +55,7 @@ export function build(spec) {
       if (!l.startsWith("\u0001")) { indent = /^\s*/.exec(l)[0]; return l; }
       return indent + l.slice(1);
     }).join("\n");
-    built.push({ e, enc, body });
+    built.push({ e, enc, body: flyShips(enc, world.bundle(e.id ?? e.bundle).bundle, body) });
   }
   const finals = finalSquads(spec.phases, new Map(built.map(({ e, enc, body }) => [e.bundle, { body, arrays: enc.rows.arrays }])));
   const worldIdle = built.some(({ body }) => /\b(?:squads_spent|fight_idle)\(/.test(body));
@@ -74,7 +75,7 @@ export function build(spec) {
       const marked = new Set(slots.map((x) => x.ref));
       body = body.replace(/^(\s*)((?:\w+)(?:\[\d+\])?)\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) || ref === "sq" ? `${ind}carry_mark(${ref})\n${m}` : m));
       // A squad that is only placed through one named member (`<squad>__<member>.place()`) is marked there.
-      body = body.replace(/^(\s*)(\w+?)__\w+\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) && !built0.includes(`${ref}.place()`) ? `${ind}carry_mark(${ref})\n${m}` : m));
+      body = body.replace(/^(\s*)(\w+?)__\w+\.place\(\)$/gm, (m, ind, ref) => (marked.has(ref) && !built0.includes(`${ref}.place()`) && !body.includes(`carry_mark(${ref})\n    ${ref}__`) ? `${ind}carry_mark(${ref})\n${m}` : m));
       classes.set(className(spec.world), waitClass(spec.world));
       registerWorld(spec.world);
     }
@@ -97,8 +98,10 @@ export function build(spec) {
       }
     }
     const header = `${HDR.trim()}\n#\n# es\\${spec.world}\\${spec.world}\\${e.bundle}.es\n#\n${comment(e.header)}\n`;
+    if (handTuned) body = body.replace(/^ *arm_squad\(\w+\)\n/gm, "");
+    if (!kit) body = body.replace(/^ *carry_mark\(\w+\)\n/gm, "");
     const helpers = handTuned ? (kit ? withKit(HELPERS, kit) : HELPERS) : armedHelpers(obj, noTasks, kit);
-    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls([...(e.extraDecls ?? []), ...(kit ? [kit.decls] : [])])}\n\n${helpers}${doorText}\n\n${body.trim()}${e.after ? `\n\n${e.after}` : ""}\n`;  // e.after stays out of handTuned's probe
+    const text = `${header}\n@activity_bundle(${e.id === undefined ? `"${e.bundle}"` : `0x${(e.id >>> 0).toString(16).padStart(8, "0")}`})\n${enc.emitDecls([...(e.extraDecls ?? []), ...shipDecls(body), ...(kit ? [kit.decls] : [])])}\n\n${helpers}${doorText}\n\n${body.trim()}${e.after ? `\n\n${e.after}` : ""}\n`;  // e.after stays out of handTuned's probe
     write(path.join(sub, `${e.bundle}.es`), text);
     stats.rows[e.bundle] = enc.rows.rows.length;
     stats.decls ??= {};

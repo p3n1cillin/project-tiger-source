@@ -53,6 +53,19 @@ squad hound_trenches_reinforce_right_squad_2
 squad hound_trenches_melee_left_squad
 squad hound_trenches_melee_right_squad
 squad hound_trenches_reinforce_captain_squad
+squad_member hound_trenches_sivatank_skiff_squad__pilot
+control_point_set hound_trenches_sivatank_dropship_arrive_sequence
+control_point_set hound_trenches_sivatank_dropship_exit_sequence
+squad_member hound_trenches_skiff_1_squad__pilot
+control_point_set hound_trenches_dropship_1_arrive_sequence
+control_point_set hound_trenches_dropship_1_exit_sequence
+squad_member hound_trenches_skiff_2_squad__pilot
+control_point_set hound_trenches_dropship_2_arrive_sequence
+control_point_set hound_trenches_dropship_2_exit_sequence
+squad_member hound_trenches_skiff_3_squad__pilot
+control_point_set hound_trenches_dropship_3_arrive_sequence
+control_point_set hound_trenches_dropship_3_exit_sequence
+c_command_script __cs
 mission_hound_squadwait cw_0
 mission_hound_squadwait cw_1
 mission_hound_squadwait cw_2
@@ -425,7 +438,8 @@ script sc_tank():
     # by its name the tank would get the trenches' orders; outside its own area the game counts it as 0 (seen in the lab)
     for sq in [hound_trenches_siva_tank_squad, hound_trenches_reinforce_left_squad, hound_trenches_reinforce_left_squad_2, hound_trenches_reinforce_right_squad, hound_trenches_reinforce_right_squad_2, hound_trenches_melee_left_squad, hound_trenches_melee_right_squad, hound_trenches_reinforce_captain_squad]:
         sq.set_objective(hound_bunker_sivatank_enemy_obj)
-    place_squads([hound_trenches_siva_tank_squad, hound_trenches_sivatank_skiff_squad], [])
+    sc_fly_hound_trenches_sivatank_skiff_squad.wake()
+    place_squads([hound_trenches_siva_tank_squad], [])
     sc_reinforcements.wake()
     sleep_until(squads_dead([hound_trenches_siva_tank_squad], []))
     tank_done = true
@@ -434,7 +448,9 @@ script sc_tank():
 script sc_reinforcements():
     sleep_until(tank_done or hound_trenches_siva_tank_squad__tank.get_health_fraction() <= 0.8)
     if not tank_done and hound_trenches_siva_tank_squad__tank.get_health_fraction() > 0:
-        place_squads([hound_trenches_skiff_1_squad, hound_trenches_skiff_2_squad, hound_trenches_skiff_3_squad], [])
+        sc_fly_hound_trenches_skiff_1_squad.wake()
+        sc_fly_hound_trenches_skiff_2_squad.wake()
+        sc_fly_hound_trenches_skiff_3_squad.wake()
     sleep_until(tank_done or hound_trenches_siva_tank_squad__tank.get_health_fraction() <= 0.6)
     if not tank_done and hound_trenches_siva_tank_squad__tank.get_health_fraction() > 0:
         place_squads([hound_trenches_reinforce_left_squad, hound_trenches_reinforce_left_squad_2], [])
@@ -447,6 +463,91 @@ script sc_reinforcements():
 
 def tank_cleared():
     return tank_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_hound_trenches_sivatank_skiff_squad():
+    carry_mark(hound_trenches_sivatank_skiff_squad)
+    hound_trenches_sivatank_skiff_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(hound_trenches_sivatank_dropship_arrive_sequence, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(hound_trenches_sivatank_dropship_arrive_sequence, 1, false)
+    __cs.move_to(hound_trenches_sivatank_dropship_arrive_sequence, 2, false)
+    __cs.move_to(hound_trenches_sivatank_dropship_arrive_sequence, 3, true)
+    __cs.set_channel_scalar("doors", 1)
+    hound_trenches_sivatank_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_sivatank_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(hound_trenches_sivatank_dropship_exit_sequence, 0, false)
+    __cs.ability("dropship", "exit_25")
+    hound_trenches_sivatank_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_sivatank_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    hound_trenches_sivatank_skiff_squad__pilot.remove()
+
+script sc_fly_hound_trenches_skiff_1_squad():
+    carry_mark(hound_trenches_skiff_1_squad)
+    hound_trenches_skiff_1_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(hound_trenches_dropship_1_arrive_sequence, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.set_channel_scalar("doors", 1)
+    hound_trenches_skiff_1_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_skiff_1_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(hound_trenches_dropship_1_exit_sequence, 0, false)
+    __cs.move_to(hound_trenches_dropship_1_exit_sequence, 1, false)
+    __cs.ability("dropship", "exit_25")
+    hound_trenches_skiff_1_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_skiff_1_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    hound_trenches_skiff_1_squad__pilot.remove()
+
+script sc_fly_hound_trenches_skiff_2_squad():
+    carry_mark(hound_trenches_skiff_2_squad)
+    hound_trenches_skiff_2_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(hound_trenches_dropship_2_arrive_sequence, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    hound_trenches_skiff_2_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_skiff_2_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(hound_trenches_dropship_2_exit_sequence, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    hound_trenches_skiff_2_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_skiff_2_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    hound_trenches_skiff_2_squad__pilot.remove()
+
+script sc_fly_hound_trenches_skiff_3_squad():
+    carry_mark(hound_trenches_skiff_3_squad)
+    hound_trenches_skiff_3_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(hound_trenches_dropship_3_arrive_sequence, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    hound_trenches_skiff_3_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_skiff_3_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(hound_trenches_dropship_3_exit_sequence, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    hound_trenches_skiff_3_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(hound_trenches_skiff_3_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    hound_trenches_skiff_3_squad__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

@@ -18,7 +18,10 @@ static_array<squad, 3> sq_fodder
 squad sq_sniper
 squad sq_skiff
 static_array<squad, 2> sq_ketch
+squad_member sq_skiff__pilot
+control_point_set skiff_exit
 objective obj_highway
+c_command_script __cs
 
 def arm_squad(sq):
     sq.set_objective(obj_highway)
@@ -70,8 +73,24 @@ def begin_highway():
 
 script sc_highway():
     place_squads([sq_sniper], [sq_fodder])
-    place_squads([sq_skiff], [sq_ketch])
+    sc_fly_sq_skiff.wake()
+    place_squads([], [sq_ketch])
     highway_done = true
 
 def highway_cleared():
     return highway_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff():
+    sq_skiff__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(skiff_exit, 0, false)
+    __cs.move_to(skiff_exit, 1, false)
+    __cs.move_to(skiff_exit, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff__pilot.remove()

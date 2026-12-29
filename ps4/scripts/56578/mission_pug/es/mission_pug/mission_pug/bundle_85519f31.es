@@ -51,6 +51,24 @@ squad sq_boss_reinforce_4
 squad sq_boss_reinforce_4b
 squad sq_worshippers_final
 squad sq_sepiks_final
+squad_member sq_dropship_1__pilot
+squad_member sq_dropship_2__pilot
+squad_member sq_dropship_3__pilot
+squad_member sq_dropship_4__pilot
+squad_member sq_dropship_5__pilot
+squad_member sq_dropship_gondola_destroy__pilot
+control_point_set cps_skiff_destroy_gondola
+squad_member sq_dropship_mtn_climb_1__pilot
+control_point_set cps_mountain_climb_1
+squad_member sq_boss_dropship_1__pilot
+control_point_set cps_boss_skiff_1_enter
+control_point_set cps_boss_skiff_1_exit
+squad_member sq_boss_dropship_2__pilot
+control_point_set cps_boss_skiff_2_enter
+control_point_set cps_boss_skiff_2_exit
+squad_member sq_boss_dropship_3__pilot
+squad_member sq_boss_dropship_4__pilot
+c_command_script __cs
 mission_pug_squadwait cw_0
 mission_pug_squadwait cw_1
 mission_pug_squadwait cw_2
@@ -376,7 +394,7 @@ def begin_gondola():
 
 script sc_gondola():
     place_squads([sq_gondola_1, sq_gondola_2], [])
-    place_squads([sq_dropship_gondola_destroy], [])
+    sc_fly_sq_dropship_gondola_destroy.wake()
 
 def begin_climb():
     sc_climb.wake()
@@ -384,7 +402,7 @@ def begin_climb():
 script sc_climb():
     pt_climb_dropship.reset()
     sleep_until(pt_climb_dropship.is_triggered())
-    place_squads([sq_dropship_mtn_climb_1], [])
+    sc_fly_sq_dropship_mtn_climb_1.wake()
 
 def begin_worshippers():
     sc_worshippers.wake()
@@ -392,7 +410,11 @@ def begin_worshippers():
 script sc_worshippers():
     place_squads([sq_worshippers_intro], [])
     sleep_until(squads_dead([sq_worshippers_intro], []))
-    place_squads([sq_dropship_1, sq_dropship_2, sq_dropship_3, sq_dropship_4, sq_dropship_5], [])
+    sc_fly_sq_dropship_1.wake()
+    sc_fly_sq_dropship_2.wake()
+    sc_fly_sq_dropship_3.wake()
+    sc_fly_sq_dropship_4.wake()
+    sc_fly_sq_dropship_5.wake()
     sleep_until(squads_dead([sq_dropship_1, sq_dropship_2, sq_dropship_3, sq_dropship_4, sq_dropship_5], []))
     place_squads([sq_worshippers, sq_worshippers_reinforce], [])
     sleep_until(squads_dead([sq_worshippers, sq_worshippers_reinforce], []))
@@ -416,7 +438,10 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    place_squads([sq_boss_dropship_1, sq_boss_dropship_2, sq_boss_dropship_3, sq_boss_dropship_4], [])
+    sc_fly_sq_boss_dropship_1.wake()
+    sc_fly_sq_boss_dropship_2.wake()
+    sc_fly_sq_boss_dropship_3.wake()
+    sc_fly_sq_boss_dropship_4.wake()
     sleep_until(squads_dead([sq_boss_dropship_1, sq_boss_dropship_2, sq_boss_dropship_3, sq_boss_dropship_4], []))
     place_squads([sq_boss_reinforce_1, sq_boss_reinforce_1b], [])
     sleep_until(squads_dead([sq_boss_reinforce_1, sq_boss_reinforce_1b], []))
@@ -432,3 +457,180 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_1():
+    carry_mark(sq_dropship_1)
+    sq_dropship_1__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_1__pilot.remove()
+
+script sc_fly_sq_dropship_2():
+    carry_mark(sq_dropship_2)
+    sq_dropship_2__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_2__pilot.remove()
+
+script sc_fly_sq_dropship_3():
+    carry_mark(sq_dropship_3)
+    sq_dropship_3__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_3__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_3__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_3__pilot.remove()
+
+script sc_fly_sq_dropship_4():
+    carry_mark(sq_dropship_4)
+    sq_dropship_4__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_4__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_4__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_4__pilot.remove()
+
+script sc_fly_sq_dropship_5():
+    carry_mark(sq_dropship_5)
+    sq_dropship_5__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_5__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_5__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_5__pilot.remove()
+
+script sc_fly_sq_dropship_gondola_destroy():
+    carry_mark(sq_dropship_gondola_destroy)
+    sq_dropship_gondola_destroy__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_destroy_gondola, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_skiff_destroy_gondola, 1, false)
+    __cs.move_to(cps_skiff_destroy_gondola, 2, false)
+    __cs.move_to(cps_skiff_destroy_gondola, 3, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_gondola_destroy__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_gondola_destroy__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_gondola_destroy__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_gondola_destroy__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_gondola_destroy__pilot.remove()
+
+script sc_fly_sq_dropship_mtn_climb_1():
+    carry_mark(sq_dropship_mtn_climb_1)
+    sq_dropship_mtn_climb_1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_mountain_climb_1, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_mountain_climb_1, 1, false)
+    __cs.move_to(cps_mountain_climb_1, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_mtn_climb_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_mtn_climb_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_mtn_climb_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_mtn_climb_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_mtn_climb_1__pilot.remove()
+
+script sc_fly_sq_boss_dropship_1():
+    carry_mark(sq_boss_dropship_1)
+    sq_boss_dropship_1__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_boss_skiff_1_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_boss_skiff_1_enter, 1, false)
+    __cs.move_to(cps_boss_skiff_1_enter, 2, false)
+    __cs.move_to(cps_boss_skiff_1_enter, 3, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_boss_dropship_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_boss_dropship_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_boss_skiff_1_exit, 0, false)
+    __cs.move_to(cps_boss_skiff_1_exit, 1, false)
+    __cs.move_to(cps_boss_skiff_1_exit, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_boss_dropship_1__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_boss_dropship_1__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_boss_dropship_1__pilot.remove()
+
+script sc_fly_sq_boss_dropship_2():
+    carry_mark(sq_boss_dropship_2)
+    sq_boss_dropship_2__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_boss_skiff_2_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_boss_skiff_2_enter, 1, false)
+    __cs.move_to(cps_boss_skiff_2_enter, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_boss_dropship_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_boss_dropship_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_boss_skiff_2_exit, 0, false)
+    __cs.move_to(cps_boss_skiff_2_exit, 1, false)
+    __cs.move_to(cps_boss_skiff_2_exit, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_boss_dropship_2__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_boss_dropship_2__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_boss_dropship_2__pilot.remove()
+
+script sc_fly_sq_boss_dropship_3():
+    carry_mark(sq_boss_dropship_3)
+    sq_boss_dropship_3__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_boss_dropship_3__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_boss_dropship_3__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_boss_dropship_3__pilot.remove()
+
+script sc_fly_sq_boss_dropship_4():
+    carry_mark(sq_boss_dropship_4)
+    sq_boss_dropship_4__pilot.place()
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_boss_dropship_4__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_boss_dropship_4__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_boss_dropship_4__pilot.remove()

@@ -112,7 +112,7 @@ set_activity_complete()`,
     {
       bundle: LAB,
       id: 0xc7ffb218,
-      header: `The research lab: the bundle 0xc7ffb218 (the world's one slice set; no name found for it). Written: the five turret objects, the two salvage bombs and the alarm, and the squads in groups by their names (the ambush: three waves, the first hawk and three skiffs; the first bomb: the left side and two skiffs; the second bomb: the right side and two skiffs; the boss: the boss, four fodder and the second hawk). The groups, the order and which phase places which are ours (inferred from the names). Not written: the four enemy objectives (ambush, left, right and boss), the squad members (pilots and the boss), the path points of the skiffs and hawks (cps_*), the squad group, the firing areas and influencer sets: nothing says what places them.`,
+      header: `The research lab: the bundle 0xc7ffb218 (the world's one slice set; no name found for it). Written: the five turret objects, the two salvage bombs and the alarm, and the squads in groups by their names (the ambush: three waves, the first hawk and three skiffs; the first bomb: the left side and two skiffs; the second bomb: the right side and two skiffs; the boss: the boss, four fodder and the second hawk). The groups, the order and which phase places which are ours (inferred from the names). Not written: the four enemy objectives (ambush, left, right and boss), the squad members (pilots and the boss), the path points of the hawks (cps_hawk_*), the squad group, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
         e.obj("o_turret_1", "o_turret_2", "o_turret_3", "o_turret_4", "o_turret_5");
         const side = (side, n) => [

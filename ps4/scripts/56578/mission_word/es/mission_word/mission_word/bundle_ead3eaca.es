@@ -7,8 +7,8 @@
 # fallen, eight snipers and the two dropships), the five lock objects (o_lock) and the three dock
 # triggers with their volumes (pt_near_dock, pt_mid_dock and pt_back_dock; the groups wait for
 # them in the order of their names, inferred). The order is ours. Not written: the seraph turret
-# prefab, the ghost test object and device, the dock objective, the four dropship paths, the squad
-# groups, the firing areas and influencer sets: nothing says what places them.
+# prefab, the ghost test object and device, the dock objective, the squad groups, the firing areas
+# and influencer sets: nothing says what places them.
 
 @activity_bundle(0xead3eaca)
 bool dock_done = false
@@ -23,7 +23,14 @@ static_array<squad, 17> sq_dock_fallen
 static_array<squad, 8> sq_dock_snipers
 squad sq_dropship_front
 squad sq_dropship_back
+squad_member sq_dropship_back__pilot
+control_point_set cps_dropship_back_enter
+control_point_set cps_dropship_back_exit
+squad_member sq_dropship_front__pilot
+control_point_set cps_dropship_front_enter
+control_point_set cps_dropship_front_exit
 objective obj_dock
+c_command_script __cs
 mission_word_squadwait cw_0
 mission_word_squadwait cw_1
 mission_word_squadwait cw_2
@@ -422,11 +429,12 @@ script sc_dock():
     sleep_until(squads_dead([], [sq_dock_fallen]))
     pt_mid_dock.reset()
     sleep_until(pt_mid_dock.is_triggered())
-    place_squads([sq_dropship_front], [sq_dock_snipers])
+    sc_fly_sq_dropship_front.wake()
+    place_squads([], [sq_dock_snipers])
     sleep_until(squads_dead([sq_dropship_front], [sq_dock_snipers]))
     pt_back_dock.reset()
     sleep_until(pt_back_dock.is_triggered())
-    place_squads([sq_dropship_back], [])
+    sc_fly_sq_dropship_back.wake()
     sleep_until(squads_dead([sq_dropship_back], []))
     dock_done = true
 
@@ -436,3 +444,53 @@ def dock_cleared():
 def arm_locks():
     for o in o_lock:
         o.create()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_back():
+    carry_mark(sq_dropship_back)
+    sq_dropship_back__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_back_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_dropship_back_enter, 1, false)
+    __cs.move_to(cps_dropship_back_enter, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_back__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_back__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_dropship_back_exit, 0, false)
+    __cs.move_to(cps_dropship_back_exit, 1, false)
+    __cs.move_to(cps_dropship_back_exit, 2, false)
+    __cs.move_to(cps_dropship_back_exit, 3, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_back__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_back__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_back__pilot.remove()
+
+script sc_fly_sq_dropship_front():
+    carry_mark(sq_dropship_front)
+    sq_dropship_front__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_front_enter, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_dropship_front_enter, 1, false)
+    __cs.move_to(cps_dropship_front_enter, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_front__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_front__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_dropship_front_exit, 0, false)
+    __cs.move_to(cps_dropship_front_exit, 1, false)
+    __cs.move_to(cps_dropship_front_exit, 2, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_front__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_front__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_front__pilot.remove()

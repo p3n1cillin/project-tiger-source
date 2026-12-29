@@ -54,8 +54,15 @@ squad sq_sand_legionary_a
 squad sq_sand_legionary_b
 squad sq_sand_legionary_c
 squad sq_dropship_base
+squad_member sq_dropship_base__pilot
+control_point_set cps_dropship_base_entry
+control_point_set cps_dropship_base_exit
+squad_member sq_dropship_sand__pilot
+control_point_set cps_dropship_sand_entry
+control_point_set cps_dropship_sand_exit
 act_mars_m01_valley_interact sp_placement_vent
 act_mars_m01_valley_interact sp_placement_control
+c_command_script __cs
 act_mars_m01_valley_squadwait cw_0
 act_mars_m01_valley_squadwait cw_1
 act_mars_m01_valley_squadwait cw_2
@@ -322,10 +329,9 @@ def begin_base():
     lane_waves.wake()
 
 # The base waves as a lane of beats (see beats.mjs): tasks, gaps and the trigger are the 56578 reference notes' values; the squads stand on the ground
-# (ours: the dropships' flight is not written).
+# (ours); the dropships only fly by (strike-gen/ships.mjs).
 script lane_waves():
-    carry_mark(sq_dropship_base)
-    sq_dropship_base.place()
+    sc_fly_sq_dropship_base.wake()
     placed_sq_dropship_base = true
     sleep(5)
     sq_base_legionary_a.set_task("base_phalanx_fight")
@@ -356,8 +362,7 @@ script lane_waves():
     placed_sq_backup_legionary_b = true
     pt_base_mid.reset()
     sleep_until(pt_base_mid.is_triggered())
-    carry_mark(sq_dropship_sand)
-    sq_dropship_sand.place()
+    sc_fly_sq_dropship_sand.wake()
     placed_sq_dropship_sand = true
     sleep(7)
     sq_anchor_centurion.set_task("anchor")
@@ -439,6 +444,45 @@ def arm_control():
 
 def control_used():
     return sp_placement_control.used()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_base():
+    carry_mark(sq_dropship_base)
+    sq_dropship_base__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_base_entry, 0)
+    __cs.ability("dropship", "enter_45")
+    sq_dropship_base__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_base__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_dropship_base_exit, 0, false)
+    __cs.move_to(cps_dropship_base_exit, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_base__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_base__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_base__pilot.remove()
+
+script sc_fly_sq_dropship_sand():
+    carry_mark(sq_dropship_sand)
+    sq_dropship_sand__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_sand_entry, 0)
+    __cs.ability("dropship", "enter_45")
+    sq_dropship_sand__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_sand__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.move_to(cps_dropship_sand_exit, 0, false)
+    __cs.move_to(cps_dropship_sand_exit, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_dropship_sand__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_sand__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_sand__pilot.remove()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

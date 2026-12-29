@@ -9,8 +9,8 @@
 # (pt_release_enemies and pt_dropship) and the hideout monitor with its volume. The order and
 # which trigger gates which group (the defenses on pt_release_enemies, the dropship on
 # pt_dropship; inferred from the names) are ours. Not written: the siva hop-on and filter and the
-# three tendril clouds, the intel's global, the fortress objective, the squad groups, the
-# dropship's paths, the firing areas and influencer sets: nothing says what places them.
+# three tendril clouds, the intel's global, the fortress objective, the squad groups, the firing
+# areas and influencer sets: nothing says what places them.
 
 @activity_bundle(0x7af7ed6c)
 bool defenses_done = false
@@ -27,9 +27,13 @@ squad sq_miniboss_posse
 squad sq_miniboss
 squad sq_dropship
 squad sq_hive_surprise
+squad_member sq_dropship__pilot
+control_point_set cps_dropship_enter
+control_point_set cps_dropship_exit
 objective obj_fortress_discovery
 trigger_volume tv_hideout
 player_monitor pm_hideout bind(tv_hideout)
+c_command_script __cs
 mission_word_squadwait cw_0
 mission_word_squadwait cw_1
 mission_word_squadwait cw_2
@@ -329,7 +333,7 @@ def begin_surprise():
 script sc_surprise():
     pt_dropship.reset()
     sleep_until(pt_dropship.is_triggered())
-    place_squads([sq_dropship, sq_hive_surprise], [])
+    sc_fly_sq_dropship.wake()
     sleep_until(squads_dead([sq_dropship, sq_hive_surprise], []))
     surprise_done = true
 
@@ -341,6 +345,31 @@ def arm_intel():
 
 def hideout_reached():
     return pm_hideout.test_any_inside()
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship():
+    carry_mark(sq_dropship)
+    sq_dropship__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_dropship_enter, 0)
+    __cs.ability("dropship", "enter_1")
+    __cs.move_to(cps_dropship_enter, 1, true)
+    sq_dropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_hive_surprise)
+    carry_mark(sq_hive_surprise)
+    sq_dropship__pilot.drop_squad(sq_hive_surprise)
+    sleep(2)
+    sleep_until_timeout(not sq_dropship__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.move_to(cps_dropship_exit, 0, false)
+    __cs.move_to(cps_dropship_exit, 1, false)
+    __cs.ability("dropship", "exit_1")
+    sq_dropship__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

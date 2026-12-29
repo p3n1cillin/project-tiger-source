@@ -5,10 +5,9 @@
 #
 # The baby dock: the bundle 0x6d57825c (slice set 8; no name found for it). begin_pool() runs two
 # lanes from one table: the standing squads (tunnel dregs, the deck's servitor and turret shanks,
-# the spider tank) and the two skiff runs at the pool (the skiff squad is placed, its flight is
-# not written). The phase is done once the spider tank is dead. Not written: the deck's change of
-# task when a turret pack loses a shank. The second-wave shank squads of one run of the live
-# capture are not placed.
+# the spider tank) and the two skiff runs at the pool (its flight: strike-gen/ships.mjs). The
+# phase is done once the spider tank is dead. Not written: the deck's change of task when a turret
+# pack loses a shank. The second-wave shank squads of one run of the live capture are not placed.
 
 @activity_bundle(0x6d57825c)
 bool tank_done = false
@@ -21,6 +20,10 @@ static_array<squad, 1> deck_servitor_major_squads
 squad pool_skiff_squad
 static_array<squad, 2> tunnel_dreg_squads
 static_array<squad, 2> deck_shank_shock_turret_squads
+squad_member pool_skiff_squad__pilot
+control_point_set pool_skiff_enter_point_sequence
+control_point_set pool_skiff_exit_point_sequence
+c_command_script __cs
 mission_pursuit_squadwait cw_0
 
 # The wait on a squad (ours, see mission_pursuit_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
@@ -186,7 +189,7 @@ script begin_pool_0():
 script begin_pool_1():
     sleep(9)
     pool_skiff_squad.set_objective(main_objective)
-    pool_skiff_squad.place()
+    sc_fly_pool_skiff_squad.wake()
     sleep(6)
     pool_wave1_dreg_squads[0].set_objective(main_objective)
     pool_wave1_dreg_squads[0].set_task("0x5E202A4D")
@@ -221,3 +224,24 @@ script begin_pool_1():
 
 def is_tank_done():
     return tank_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_pool_skiff_squad():
+    carry_mark(pool_skiff_squad)
+    pool_skiff_squad__pilot.place()
+    __cs.clear()
+    __cs.snap_to(pool_skiff_enter_point_sequence, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    pool_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(pool_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sleep(12)  # ours: which squads it brings is not known, they are placed as before
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(pool_skiff_exit_point_sequence, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    pool_skiff_squad__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(pool_skiff_squad__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    pool_skiff_squad__pilot.remove()

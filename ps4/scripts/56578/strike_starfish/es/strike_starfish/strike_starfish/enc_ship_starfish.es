@@ -49,6 +49,10 @@ squad sq_bossbattle_cannon_support_s1
 squad sq_bossbattle_cannon_support_s2
 squad sq_bossbattle_cannon_support_v1
 squad sq_bossbattle_cannon_support_v2
+squad_member sq_dropship_fallen01__pilot
+control_point_set cp_dropship_fallen01_enter
+control_point_set cp_dropship_fallen01_exit
+c_command_script __cs
 strike_starfish_squadwait cw_0
 strike_starfish_squadwait cw_1
 strike_starfish_squadwait cw_2
@@ -567,15 +571,11 @@ script sc_boss():
     sq_bossbattle_reinf02.set_task("0x0898CE73")
     carry_mark(sq_bossbattle_reinf02)
     sq_bossbattle_reinf02.place()
-    place_squads([sq_dropship_fallen01], [])
+    sc_fly_sq_dropship_fallen01.wake()
     sq_bossbattle_dropsquad01.set_objective(obj_bossbattle_fallen)
     sq_bossbattle_dropsquad01.set_task("dropsquad01")
-    carry_mark(sq_bossbattle_dropsquad01)
-    sq_bossbattle_dropsquad01.place()
     sq_bossbattle_dropsquad02.set_objective(obj_bossbattle_fallen)
     sq_bossbattle_dropsquad02.set_task("dropsquad02")
-    carry_mark(sq_bossbattle_dropsquad02)
-    sq_bossbattle_dropsquad02.place()
     sleep_until(squads_dead([sq_dropship_fallen01, sq_bossbattle_dropsquad01, sq_bossbattle_dropsquad02], []))
     fight([sq_arc_cannon, sq_solar_cannon, sq_void_cannon, sq_arc_cannon_1, sq_solar_cannon_1, sq_void_cannon_1, sq_bossbattle_cannon_support_a1, sq_bossbattle_cannon_support_a2, sq_bossbattle_cannon_support_s1, sq_bossbattle_cannon_support_s2, sq_bossbattle_cannon_support_v1, sq_bossbattle_cannon_support_v2], [])
     wait_fall(sq_bossbattle_boss01__servitor)
@@ -584,6 +584,34 @@ script sc_boss():
 
 def boss_cleared():
     return boss_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_dropship_fallen01():
+    carry_mark(sq_dropship_fallen01)
+    sq_dropship_fallen01__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cp_dropship_fallen01_enter, 0)
+    __cs.ability("dropship", "enter_45_stop")
+    __cs.set_channel_scalar("doors", 1)
+    sq_dropship_fallen01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_bossbattle_dropsquad01)
+    carry_mark(sq_bossbattle_dropsquad01)
+    sq_dropship_fallen01__pilot.drop_squad(sq_bossbattle_dropsquad01)
+    arm_squad(sq_bossbattle_dropsquad02)
+    carry_mark(sq_bossbattle_dropsquad02)
+    sq_dropship_fallen01__pilot.drop_squad(sq_bossbattle_dropsquad02)
+    sleep(2)
+    sleep_until_timeout(not sq_dropship_fallen01__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cp_dropship_fallen01_exit, 0, false)
+    __cs.ability("dropship", "0x63C56F3B")
+    sq_dropship_fallen01__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_dropship_fallen01__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_dropship_fallen01__pilot.remove()
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

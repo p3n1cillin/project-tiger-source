@@ -47,6 +47,13 @@ squad sq_agitators_wizard
 squad sq_tomb_wizard
 squad sq_blocker_hive
 squad sq_blocker_fallen
+squad_member sq_skiff_pilot__pilot
+control_point_set cps_skiff_entry_path
+control_point_set cps_skiff_exit_path
+squad_member sq_skiff_ambush_pilot__pilot
+control_point_set cps_skiff_ambush_entry_path
+control_point_set cps_skiff_ambush_exit_path
+c_command_script __cs
 strike_turtle_dlc03_squadwait cw_0
 strike_turtle_dlc03_squadwait cw_1
 strike_turtle_dlc03_squadwait cw_2
@@ -466,7 +473,9 @@ script sc_lower():
     fight([sq_floor_reinf, sq_floor_fallen_reinf, sq_hall_reinf, sq_hall_fallen_reinf], [])
     fight([sq_balcony_knight, sq_balcony_fodder, sq_balcony_wizard, sq_balcony_hive_fodder], [])
     sleep_until(pt_skiff_reinf.is_triggered())
-    fight([sq_skiff_pilot, sq_skiff_fallen, sq_skiff_ambush_pilot, sq_ambush_shanks], [])
+    sc_fly_sq_skiff_pilot.wake()
+    sc_fly_sq_skiff_ambush_pilot.wake()
+    sleep_until(squads_dead([sq_skiff_pilot, sq_skiff_fallen, sq_skiff_ambush_pilot, sq_ambush_shanks], []))
     sleep_until(pt_door_blockers.is_triggered())
     place_squads([sq_agitators_wizard, sq_tomb_wizard, sq_blocker_hive, sq_blocker_fallen], [])
     wait_fall(sq_tomb_wizard__wizard)
@@ -475,6 +484,61 @@ script sc_lower():
 
 def lower_cleared():
     return lower_done
+
+# The ships (ours: ships.mjs): in, their squads out, off again.
+script sc_fly_sq_skiff_pilot():
+    carry_mark(sq_skiff_pilot)
+    sq_skiff_pilot__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_entry_path, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_skiff_entry_path, 1, false)
+    __cs.move_to(cps_skiff_entry_path, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_pilot__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_pilot__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_skiff_fallen)
+    carry_mark(sq_skiff_fallen)
+    sq_skiff_pilot__pilot.drop_squad(sq_skiff_fallen)
+    sleep(2)
+    sleep_until_timeout(not sq_skiff_pilot__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_exit_path, 0, false)
+    __cs.move_to(cps_skiff_exit_path, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff_pilot__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_pilot__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_pilot__pilot.remove()
+
+script sc_fly_sq_skiff_ambush_pilot():
+    carry_mark(sq_skiff_ambush_pilot)
+    sq_skiff_ambush_pilot__pilot.place()
+    __cs.clear()
+    __cs.snap_to(cps_skiff_ambush_entry_path, 0)
+    __cs.ability("dropship", "enter_45")
+    __cs.move_to(cps_skiff_ambush_entry_path, 1, false)
+    __cs.move_to(cps_skiff_ambush_entry_path, 2, true)
+    __cs.set_channel_scalar("doors", 1)
+    sq_skiff_ambush_pilot__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_ambush_pilot__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    arm_squad(sq_ambush_shanks)
+    carry_mark(sq_ambush_shanks)
+    sq_skiff_ambush_pilot__pilot.drop_squad(sq_ambush_shanks)
+    sleep(2)
+    sleep_until_timeout(not sq_skiff_ambush_pilot__pilot.is_dropping(), 12)
+    __cs.clear()
+    __cs.set_channel_scalar("doors", 0)
+    __cs.move_to(cps_skiff_ambush_exit_path, 0, false)
+    __cs.move_to(cps_skiff_ambush_exit_path, 1, false)
+    __cs.ability("dropship", "exit_25")
+    sq_skiff_ambush_pilot__pilot.execute(__cs)
+    sleep(2)
+    sleep_until_timeout(sq_skiff_ambush_pilot__pilot.get_command_script_state() != e_command_script_state.executing, 40)
+    sq_skiff_ambush_pilot__pilot.remove()
 
 # Every player of the party has been here (with one player: it has been here).
 def passed():

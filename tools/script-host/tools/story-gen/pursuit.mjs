@@ -103,7 +103,7 @@ set_activity_complete()`,
     {
       bundle: POOL,
       id: 0x6d57825c,
-      header: `The baby dock: the bundle 0x6d57825c (slice set 8; no name found for it). begin_pool() runs two lanes from one table: the standing squads (tunnel dregs, the deck's servitor and turret shanks, the spider tank) and the two skiff runs at the pool (the skiff squad is placed, its flight is not written). The phase is done once the spider tank is dead. Not written: the deck's change of task when a turret pack loses a shank. The second-wave shank squads of one run of the live capture are not placed.`,
+      header: `The baby dock: the bundle 0x6d57825c (slice set 8; no name found for it). begin_pool() runs two lanes from one table: the standing squads (tunnel dregs, the deck's servitor and turret shanks, the spider tank) and the two skiff runs at the pool (its flight: strike-gen/ships.mjs). The phase is done once the spider tank is dead. Not written: the deck's change of task when a turret pack loses a shank. The second-wave shank squads of one run of the live capture are not placed.`,
       body(e) {
         e.decl("objective", MAIN);
         const w1 = arr(e, "pool_wave1_dreg_squads");
