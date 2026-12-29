@@ -305,17 +305,22 @@ function restoreRows(
 ): void {
   const cleared: ItemRef[] = [];
   for (const row of self.journal.rows(new Set(restarted.keys()))) {
+    // Project Tiger: an object an earlier phase made is there again, as it was
+    // when this one started: that phase doesn't run again to make it.
+    const stood =
+      row.before?.kind === "object" && row.before.state.present === true;
     const restart = restarted.has(rowKey(row.item));
     // no script has changed it since the host started it
     if (restart && row.current === row.origin) {
       continue;
     }
-    const change = restart ? restartedChange(row) : restoredChange(row);
+    const change =
+      restart && !stood ? restartedChange(row) : restoredChange(row);
     restoreShadow(
       self,
       row,
       change,
-      restart ? NOTHING_HELD : self.journal.shadow
+      restart && !stood ? NOTHING_HELD : self.journal.shadow
     );
     if (change === undefined) {
       self.journal.noteCleared(row.kind, row.item);
@@ -331,6 +336,13 @@ function restoreRows(
     // What the client said of the row is of a world that is gone.
     self.world.forget(itemKey(row.item.bundle, row.item.typeIndex));
     if (restart && row.kind === "squad") {
+      // Project Tiger: the objective an earlier phase gave it still holds.
+      const key = itemKey(row.item.bundle, row.item.typeIndex);
+      const held =
+        row.before?.kind === "squad" ? row.before.state.objective : undefined;
+      if (held && !self.squadObjectives.has(key)) {
+        self.squadObjectives.set(key, held);
+      }
       forgetSquadPlacement(
         self.context,
         itemKey(row.item.bundle, row.item.typeIndex)

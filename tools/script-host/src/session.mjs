@@ -25,6 +25,7 @@ import { NamedMembers, comeAndGo } from "./named_members.mjs";
 import { keepVerbs } from "./verb_names.mjs";
 import { Carriers, carriersOn, dropsRunOn } from "./carriers.mjs";
 import { ConsoleScans } from "./console_scans.mjs";
+import { darknessZones } from "./darkness_zones.mjs";
 import { DoorOpens } from "./door_opens.mjs";
 import { Players, installPlayerVerbs } from "./players.mjs";
 import { GhostScans, installGhostScanVerbs } from "./ghost_scans.mjs";
@@ -528,6 +529,9 @@ export class ActivitySession {
 
   start() {
     this.runtime.start();
+    // the steps the content makes a darkness zone, whatever the script says
+    const zones = process.env.D1_SCRIPTS_DARKNESS_ZONES === "1" ? darknessZones(this.activity.name) : [];
+    for (const p of this.runtime.phases) if (zones.includes(this.phaseRowOf.get(p.declName) ?? p.declName)) p.hardWipe = true;
     this.assist?.scan();
     this.collect();
     this.out.unshift({

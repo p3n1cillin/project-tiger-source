@@ -13,10 +13,12 @@ import { dirname, join, resolve } from "node:path";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { loadBullshcript } from "../src/bullshcript.mjs";
+import { darknessZones } from "../src/darkness_zones.mjs";
 import { IncidentTable } from "../src/incidents.mjs";
 import { ScriptSet, synthesiseLifetimeBinders } from "../src/scripts.mjs";
 import { ActivitySession, bundlesPathFor, readBundlesFile } from "../src/session.mjs";
 
+process.env.D1_SCRIPTS_DARKNESS_ZONES = "1";
 const SCRIPTS = resolve(dirname(fileURLToPath(import.meta.url)), "../../../ps4/scripts/56578");
 const WIPE_AFTER_S = [4, 25]; // into the phase
 const SETTLE_S = 40; // after the wipe
@@ -30,12 +32,12 @@ async function walk(world, start, after, limit = 1500) {
   const bs = await loadBullshcript();
   const bundles = readBundlesFile(bundlesPathFor(world, process.env));
   const scripts = ScriptSet.fromDir(bs.api, join(SCRIPTS, world));
-  if (!scripts.files.some((f) => JSON.stringify(f).includes("@hard_wipe()"))) return { lost: [], zones: [], wiped: [] };
+  if (!darknessZones(world).length && !scripts.files.some((f) => JSON.stringify(f).includes("@hard_wipe()"))) return { lost: [], zones: [], wiped: [] };
   const synth = synthesiseLifetimeBinders(scripts, bundles);
   const session = await ActivitySession.create({
     activity: world,
     assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready", "destructible"]), seconds: 5 },
-    bs, bundles, emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: start, scripts: synth.scripts,
+    bs, bundles, defaultObjective: "1", emit: () => undefined, incidents: IncidentTable.load(), phaseIndex: start, scripts: synth.scripts,
   });
   const names = new Map();
   for (const b of bundles.bundles) for (const r of b.rows) names.set(`${b.bundle >>> 0}:${r.typeIndex}`, r.name ?? `${b.bundle.toString(16)}/${r.typeIndex}`);
@@ -77,7 +79,8 @@ async function walk(world, start, after, limit = 1500) {
     const now = open();
     for (const [k, position] of wiped.things) {
       if (!now.has(k)) lost.add(`${wiped.phase}: ${names.get(k)} was there, gone after the wipe`);
-      else if (position >= 1 && now.get(k) < 1) lost.add(`${wiped.phase}: ${names.get(k)} was open, closed after the wipe`);
+      // a console is at 1 only while it is being used
+      else if (position >= 1 && now.get(k) < 1 && !/placement|console/i.test(names.get(k))) lost.add(`${wiped.phase}: ${names.get(k)} was open, closed after the wipe`);
     }
     wiped.things = undefined;
   };
@@ -98,14 +101,12 @@ async function walk(world, start, after, limit = 1500) {
     if (wiped?.things && t - wiped.at >= SETTLE_S) gone();
   }
   if (wiped?.things) gone();
+  if (!done && wiped?.phase === phase && t - wiped.at > 150) console.log(`# ${world}: ${phase} not over ${Math.round(t - wiped.at)} s after its wipe at ${after} s`);
   return { lost: [...lost], zones, wiped: reached };
 }
 
-// Known, not fixed: the two hand-written raid scripts (no generator) drop an earlier section's doors when its script is built again.
-const KNOWN = {
-  moon_raid_1: ["raid1_lens_bridge_phase: o_door_device_controller was there, gone after the wipe", "raid1_lens_council_phase: no_door_device was there, gone after the wipe"],
-  venus_raid_1: ["throne_phase01: o_obvious_door was there, gone after the wipe", "throne_phase01: o_vault_door was there, gone after the wipe"],
-};
+// Known: the assist has the bridge phase begin in the moment the Abyss door opens, so it stood shut as the phase began.
+const KNOWN = { moon_raid_1: ["raid1_lens_bridge_phase: o_door_device_controller was open, closed after the wipe"] };
 const skip = worlds.length ? false : "no content export (set D1_BUNDLES_DIR)";
 
 describe("A hard wipe keeps what the party left", { skip }, () => {
