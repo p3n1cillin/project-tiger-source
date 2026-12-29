@@ -5446,12 +5446,11 @@ static void par_finish(void) {
     g_par.npass = 0;
     g_par.ncb = 0;
 }
-// One thread feeds them and does more for each draw than they do, so more than two would sleep. The game's own threads need the rest.
-// shortcut: counts logical processors (half of them on most PCs); ask for cores if a PC with few turns out slower
-static int par_workers(long ncpu) { return ncpu <= 4 ? 0 : ncpu <= 8 ? 1 : 2; }
+// Off unless asked for: with one worker a GTX 1050 Ti at 29 fps saved 6 to 15 % of the drawing thread's time in one place.
+// shortcut: nobody has tried it on a fast graphics card, where that thread is the limit; on by default once testers have
 static void par_init(void) {
     const char *e = getenv("D1_DRAW_RECORD_THREADS"), *ab = getenv("D1_DRAW_RECORD_AB");
-    int want = e && *e ? atoi(e) : par_workers(sysconf(_SC_NPROCESSORS_ONLN));
+    int want = e ? atoi(e) : 0;
     if (want < 0) want = 0;
     if (want > RP_THREADS) want = RP_THREADS;
     if (!vkCmdExecuteCommands) want = 0;

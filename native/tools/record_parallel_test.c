@@ -286,7 +286,6 @@ int main(void) {
     vkCmdSetBlendConstants = m_blend; vkCmdSetStencilTestEnable = m_sten; vkCmdSetStencilOp = m_sop; vkCmdSetStencilCompareMask = m_cm;
     vkCmdSetStencilWriteMask = m_wm; vkCmdSetStencilReference = m_ref; vkWaitForFences = m_wait; vkResetFences = m_reset_f;
     vkResetDescriptorPool = m_reset_d; vkQueueSubmit = m_submit;
-    assert(par_workers(2) == 0 && par_workers(4) == 0 && par_workers(8) == 1 && par_workers(16) == 2 && par_workers(64) == 2);
     D.merge_passes = 1;
     for (int i = 0; i < NSLOT; i++) {
         VkCommandPoolCreateInfo ci = {0};
