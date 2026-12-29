@@ -18,7 +18,8 @@ const nn = (stem, ...n) => n.map((x) => `${stem}${x}`);
 const FLOOR1 = nn("sq_floor1_fallen", "01", "02", "03", "04", "04a", "05", "06", "06a", "07", "08", "08a");
 const HOLD = nn("sq_objective", "01", "02", "03", "04", "05", "06", "07", "08");
 const WAVES = ["4", "6", "8"].map((w) => nn("sq_strike0", `1_${w}`, `2_${w}`, `3_${w}`));
-const GUARDS = [...nn("sq_boss_guard0", 1, 2, 3, 4, 5, 6), "sq_boss_enforcer"];
+const GUARDS = nn("sq_boss_guard0", 1, 2, 3, 4, 5, 6);
+const STORMS = nn("warpstorm0", 1, 2, 3);
 
 // how many of a counted kill step's squads have fallen
 const FALLEN = `def fallen(squads):
@@ -27,6 +28,77 @@ const FALLEN = `def fallen(squads):
         if squad_gone(sq):
             n = n + 1
     return n`;
+
+// The boss fight, as recorded in the original (seconds from Project Golden Age's notes): the boss and his guards stand there from the
+// start; two guards down, the others fall back; all down, the way opens and 45 s later the first of four waves comes, each out of the
+// clouds nearest the party, 157, 103 and 96 s apart. The boss's death ends it whenever it comes.
+const FIGHT = `def place_all(squads):
+    for sq in squads:
+        sq.set_objective(obj_ruins_strike)
+        carry_mark(sq)
+        sq.place()
+
+def guards_down():
+    n = 0
+    for sq in ${`[${GUARDS.join(", ")}]`}:
+        if squad_gone(sq):
+            n = n + 1
+    return n
+
+script sc_fight():
+    sleep_until_timeout(guards_down() >= 2, 180)  # open value: ours
+    for sq in ${`[${GUARDS.join(", ")}]`}:
+        sq.set_task("guards")
+    sleep_until_timeout(guards_down() >= 6, 120)
+    sleep(12)
+    ${RU}.open_way()
+    sleep(4)
+    ${RU}.light_boss()
+    sleep(41)
+    wave(1)
+    sleep(157)
+    wave(2)
+    sleep(103)
+    wave(3)
+    sleep(96)
+    wave(4)
+
+# the cloud nearest the party first; the last one brings the smaller group of the wave before
+def wave(n):
+    first = 3
+    if pm_2_vol.get_count() > pm_3_vol.get_count():
+        first = 2
+    if pm_1_vol.get_count() > pm_3_vol.get_count() and pm_1_vol.get_count() >= pm_2_vol.get_count():
+        first = 1
+    if first == 1:
+        drop(warpstorm01__storm, n, sq_strike01_4, sq_strike01_6, sq_strike01_8)
+        drop(warpstorm02__storm, n, sq_strike02_4, sq_strike02_6, sq_strike02_8)
+        drop(warpstorm03__storm, n - 1, sq_strike03_4, sq_strike03_6, sq_strike03_8)
+    elif first == 2:
+        drop(warpstorm02__storm, n, sq_strike02_4, sq_strike02_6, sq_strike02_8)
+        drop(warpstorm03__storm, n, sq_strike03_4, sq_strike03_6, sq_strike03_8)
+        drop(warpstorm01__storm, n - 1, sq_strike01_4, sq_strike01_6, sq_strike01_8)
+    else:
+        drop(warpstorm03__storm, n, sq_strike03_4, sq_strike03_6, sq_strike03_8)
+        drop(warpstorm01__storm, n, sq_strike01_4, sq_strike01_6, sq_strike01_8)
+        drop(warpstorm02__storm, n - 1, sq_strike02_4, sq_strike02_6, sq_strike02_8)
+
+def drop(storm, size, small, middle, large):
+    if size < 1:
+        return
+    sq = large
+    if size == 1:
+        sq = small
+    elif size == 2:
+        sq = middle
+    sq.set_objective(obj_ruins_strike)
+    sq.set_task("squad_task01")
+    storm.place()
+    sleep(2)
+    storm.drop_squad(sq)
+    sleep(1)
+    sleep_until_timeout(not storm.is_dropping(), 12)
+    storm.remove()`;
 
 // a phase's own squads: pointed at the phase's objective, placed, waited on until cleared
 function phaseWaits(objective, refs) {
@@ -133,20 +205,27 @@ sleep_until(${DS}.door_open())`,
       name: "ruins_phase",
       region: "vex_ruins",
       short: "the ruins: the waves and the boss",
-      comment: `the ruins. Go to the ruins (the ledge's Vex at their volume), then kill: three waves, then the boss with its guards and the enforcer. The phase ends when the boss is dead. The warpstorms, the boss's invincibility hop-on and the volume monitors are not written.`,
+      comment: `the ruins. Go to the ruins (the ledge's Vex at their volume), then kill the boss. He and his six guards stand there from the start; with the guards down the way to him opens, and while he fights four waves come out of the clouds nearest the party, at the times recorded in the original. His death ends the phase and the waves. The boss's invincibility hop-on and the enforcer, which no recording shows, are not written.`,
       objectives: ["trigger_volume_ruins", "kill_squad_ruins"],
-      decls: [["objective", "obj_ruins_strike"], ...squads(...WAVES.flat(), "sq_boss", ...GUARDS)],
+      decls: [["objective", "obj_ruins_strike"], ...squads(...WAVES.flat(), "sq_boss", "sq_boss_enforcer", ...GUARDS, ...STORMS), ...STORMS.map((n) => ["squad_member", `${n}__storm`])],
+      monitors: ["pm_1_vol", "pm_2_vol", "pm_3_vol"],
       encs: [RU],
-      ...phaseWaits("obj_ruins_strike", [...WAVES.flat(), "sq_boss"]),
+      ...((w) => ({ ...w, defs: `${w.defs.slice(0, w.defs.indexOf("def place_all"))}${FIGHT}` }))(phaseWaits("obj_ruins_strike", ["sq_boss", ...GUARDS])),
       body: `trigger_volume_ruins.announce()
 ${RU}.begin_ledge()
+place_all(${list(["sq_boss", ...GUARDS])})
 sleep_until(trigger_volume_ruins.reached())
 trigger_volume_ruins.finish()
 kill_squad_ruins.announce()
-${WAVES.map((w) => `fight(${list(w)})`).join("\n")}
-place_all(${list(["sq_boss", ...GUARDS])})
+sc_fight.wake()
 # The final squad needs a live report and sustained fall; missing reports do not award the kill.
 sleep_until(squad_gone(sq_boss))
+sc_fight.kill()
+${RU}.shut_way()
+for storm in ${list(STORMS.map((n) => `${n}__storm`))}:
+    storm.remove()
+for sq in ${list(WAVES.flat())}:
+    sq.kill()
 kill_squad_ruins.finish()`,
     },
     {
@@ -201,7 +280,24 @@ def entered():
       header: `The ruins' entrance: the Vex of the ledge, at its volume.`,
       body(e) {
         e.trig("pt_ledge:tv_ledge");
-        return `def begin_ledge():
+        e.obj("o_steps", "o_aperture", "o_rings", "o_titan_stim");
+        return `def open_way():
+    o_steps.set_device_position(1)
+    o_aperture.set_device_position(1)
+    o_rings.set_device_position(1)
+
+def light_boss():
+    o_titan_stim.create()
+
+def shut_way():
+    o_steps.set_device_position(0)
+    o_aperture.set_device_position(0)
+    o_rings.set_device_position(0)
+
+def begin_ledge():
+    o_steps.create()
+    o_aperture.create()
+    o_rings.create()
     sc_ledge.wake()
 
 script sc_ledge():

@@ -241,7 +241,7 @@
 0x0a302429	venus_portal_1	engineering_phase.sq_objective07	out	never placed in a step that was played
 0x0a302429	venus_portal_1	engineering_phase.sq_objective08	out	never placed in a step that was played
 0x0a302429	venus_portal_1	ruins_phase.sq_boss_enforcer	out	never placed in a step that was played
-0x0a302429	venus_portal_1	ruins_phase.sq_strike02_8	out	never placed in a step that was played
+0x0a302429	venus_portal_1	ruins_phase.sq_strike02_8	kept	which cloud each wave comes from goes by where the party stands
 0x95ea1a17	venus_portal_2	sq_cloud04	out	never placed in a step that was played
 0xb51c3dae	venus_portal_2	sq_skiff02	out	never placed in a step that was played
 0xbe11abb8	venus_portal_2_redux	sq_wave02_fallen_anchor	out	never placed in a step that was played

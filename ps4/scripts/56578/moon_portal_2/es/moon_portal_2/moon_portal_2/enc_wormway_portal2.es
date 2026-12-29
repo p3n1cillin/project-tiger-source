@@ -4,8 +4,8 @@
 # es\moon_portal_2\moon_portal_2\enc_wormway_portal2.es
 #
 # Phogoth's chamber: the encounter of phase04. The ogre in its chains, the floor Hive and the
-# snipers, then the reinforcements on a clock. The tomb ship's passes are not written: the squads
-# it drops are placed directly. Tasks and delays are stand-ins.
+# snipers, then the reinforcements on the original's clock, three groups of them out of the tomb
+# ship. Tasks and delays are stand-ins.
 
 @activity_bundle("enc_wormway_portal2")
 bool boss_down = false
@@ -25,9 +25,16 @@ squad sq_bossbattle_reinf01_3rd
 squad sq_bossbattle_reinf01_4th
 squad sq_bossbattle_reinf02_3rd
 squad sq_bossbattle_reinf02_4th
+squad sq_bossbattle_reinf02_1st
+squad sq_bossbattle_reinf03_3rd
+squad sq_bossbattle_reinf03_4th
+squad sq_bossbattle_reinf03_1st
 squad sq_bossbattle_ground01
 squad sq_bossbattle_ground02
 squad_member sq_bossbattle_boss01__ogre
+squad_member sq_dropship_hive01__pilot
+control_point_set cp_dropship_hive01_enter
+control_point_set cp_dropship_hive01_exit
 passenger phogoth_chains_seat
 trigger_volume tv_phogoth_prox
 player_trigger pt_phogoth_prox bind(tv_phogoth_prox)
@@ -126,18 +133,36 @@ script sc_floor():
     sq_bossbattle_hive04.set_task("0x9C9F9DAB")
     sq_bossbattle_hive04.place()
 
+# as each floor squad is cleared the next one pushes
+script sc_push():
+    sq_bossbattle_hive04.set_task("0xE419C3BA")
+    cleared(sq_bossbattle_hive01)
+    sq_bossbattle_hive02.set_task("0xE419C3BA")
+    cleared(sq_bossbattle_hive02)
+    sq_bossbattle_snipers03.set_task("0xE419C3BA")
+
+def cleared(sq):
+    sleep_until_timeout(sq.alive_count() > 0, 30)
+    sleep_until_timeout(sq.alive_count() == 0, 600)
+
+# The clock of the original's fight (Project Golden Age's notes, one recording: +79.6 s, +169.1, +216.6, +311.9, +354.5, +404.7, +448.2,
+# +513.0, +560.9). What really brings each group is not known.
 script sc_adds():
-    sleep(95)
+    sleep(23)
+    sc_push.wake()
+    sleep(56)
     sq_bossbattle_snipers_reinf01.set_objective(obj_bossbattle_hive)
     sq_bossbattle_snipers_reinf01.set_task("0x2BEB3C63")
     sq_bossbattle_snipers_reinf01.place()
     sq_bossbattle_snipers_reinf02.set_objective(obj_bossbattle_hive)
     sq_bossbattle_snipers_reinf02.set_task("0xE419C3BA")
     sq_bossbattle_snipers_reinf02.place()
-    sleep(35)
+    sleep(89.5)
+    ship_comes()
     sq_bossbattle_reinf01_2nd.set_objective(obj_bossbattle_hive)
     sq_bossbattle_reinf01_2nd.set_task("0xA098B5FA")
-    sq_bossbattle_reinf01_2nd.place()
+    sq_dropship_hive01__pilot.drop_squad(sq_bossbattle_reinf01_2nd)
+    ship_goes()
     sleep(20)
     sq_bossbattle_reinf01_3rd.set_objective(obj_bossbattle_hive)
     sq_bossbattle_reinf01_3rd.set_task("0xC2507157")
@@ -145,39 +170,79 @@ script sc_adds():
     sq_bossbattle_reinf01_4th.set_objective(obj_bossbattle_hive)
     sq_bossbattle_reinf01_4th.set_task("0xC2507157")
     sq_bossbattle_reinf01_4th.place()
-    sleep(35)
+    sleep(95.3)
     sq_bossbattle_ground01.set_objective(obj_bossbattle_hive)
     sq_bossbattle_ground01.set_task("0x950ECE24")
     sq_bossbattle_ground01.place()
     sq_bossbattle_ground02.set_objective(obj_bossbattle_hive)
     sq_bossbattle_ground02.set_task("0x950ECE24")
     sq_bossbattle_ground02.place()
-    sleep(69)
+    sleep(42.6)
+    ship_comes()
     sq_bossbattle_reinf02_3rd.set_objective(obj_bossbattle_hive)
     sq_bossbattle_reinf02_3rd.set_task("0xA098B5F9")
-    sq_bossbattle_reinf02_3rd.place()
+    sq_dropship_hive01__pilot.drop_squad(sq_bossbattle_reinf02_3rd)
     sq_bossbattle_reinf02_4th.set_objective(obj_bossbattle_hive)
     sq_bossbattle_reinf02_4th.set_task("0xA098B5F9")
-    sq_bossbattle_reinf02_4th.place()
+    sq_dropship_hive01__pilot.drop_squad(sq_bossbattle_reinf02_4th)
+    ship_goes()
+    sleep(25.3)
+    sq_bossbattle_reinf02_1st.set_objective(obj_bossbattle_hive)
+    sq_bossbattle_reinf02_1st.set_task("0xE419C3BA")
+    sq_bossbattle_reinf02_1st.place()
+    sleep(43.5)
+    sq_bossbattle_ground01.respawn()
+    sq_bossbattle_ground02.respawn()
+    sleep(64.8)
+    ship_comes()
+    sq_bossbattle_reinf03_3rd.set_objective(obj_bossbattle_hive)
+    sq_bossbattle_reinf03_3rd.set_task("0xA098B5F8")
+    sq_dropship_hive01__pilot.drop_squad(sq_bossbattle_reinf03_3rd)
+    sq_bossbattle_reinf03_4th.set_objective(obj_bossbattle_hive)
+    sq_bossbattle_reinf03_4th.set_task("0xA098B5F8")
+    sq_dropship_hive01__pilot.drop_squad(sq_bossbattle_reinf03_4th)
+    ship_goes()
+    sleep(23.8)
+    sq_bossbattle_reinf03_1st.set_objective(obj_bossbattle_hive)
+    sq_bossbattle_reinf03_1st.set_task("0xE419C3BA")
+    sq_bossbattle_reinf03_1st.place()
+
+command_script cs_in():
+    snap_to(cp_dropship_hive01_enter, 0)
+    ability("dropship", "enter_1")
+    move_to(cp_dropship_hive01_enter, 1, true)
+
+command_script cs_out():
+    move_to(cp_dropship_hive01_exit, 0, false)
+    move_to(cp_dropship_hive01_exit, 1, false)
+    ability("dropship", "exit_1")
+
+def ship_comes():
+    sq_dropship_hive01__pilot.place()
+    sq_dropship_hive01__pilot.execute(cs_in())
+    sleep(21.4)
+
+def ship_goes():
+    sleep(3)
+    sq_dropship_hive01__pilot.execute(cs_out())
+    sc_ship_gone.wake()
+
+script sc_ship_gone():
+    sleep(20)
+    sq_dropship_hive01__pilot.remove()
 
 script sc_boss():
     wait_fall(sq_bossbattle_boss01__ogre)  # no cap once seen standing; never seen, it is let go after 30 s
     sc_adds.kill()
     sc_floor.kill()
-    for sq in [sq_bossbattle_hive01, sq_bossbattle_hive02, sq_bossbattle_hive03, sq_bossbattle_hive04, sq_bossbattle_snipers01, sq_bossbattle_snipers02, sq_bossbattle_snipers03, sq_bossbattle_snipers_reinf01, sq_bossbattle_snipers_reinf02, sq_bossbattle_reinf01_2nd, sq_bossbattle_reinf01_3rd, sq_bossbattle_reinf01_4th, sq_bossbattle_reinf02_3rd, sq_bossbattle_reinf02_4th, sq_bossbattle_ground01, sq_bossbattle_ground02]:
+    sc_push.kill()
+    sq_dropship_hive01__pilot.remove()
+    for sq in [sq_bossbattle_hive01, sq_bossbattle_hive02, sq_bossbattle_hive03, sq_bossbattle_hive04, sq_bossbattle_snipers01, sq_bossbattle_snipers02, sq_bossbattle_snipers03, sq_bossbattle_snipers_reinf01, sq_bossbattle_snipers_reinf02, sq_bossbattle_reinf01_2nd, sq_bossbattle_reinf01_3rd, sq_bossbattle_reinf01_4th, sq_bossbattle_reinf02_3rd, sq_bossbattle_reinf02_4th, sq_bossbattle_reinf02_1st, sq_bossbattle_reinf03_3rd, sq_bossbattle_reinf03_4th, sq_bossbattle_reinf03_1st, sq_bossbattle_ground01, sq_bossbattle_ground02]:
         sq.kill()
     boss_down = true
 
 def boss_dead():
     return boss_down
-
-# The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
-def entered():
-    return sq_bossbattle_boss01.area_entered()
-
-# Every player of the party has been here (with one player: it has been here).
-def passed():
-    return sq_bossbattle_boss01.area_passed()
 
 # objects a recording of the original has from the moment the area loads: made when it first does
 def make_area():

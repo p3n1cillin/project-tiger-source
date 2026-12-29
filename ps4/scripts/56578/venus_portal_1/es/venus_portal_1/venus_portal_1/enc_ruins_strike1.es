@@ -8,6 +8,10 @@
 @activity_bundle("enc_ruins_strike1")
 trigger_volume tv_ledge
 player_trigger pt_ledge bind(tv_ledge)
+object o_steps
+object o_aperture
+object o_rings
+object o_titan_stim
 squad sq_ruins_ledge01
 squad sq_ruins_ledge02
 squad sq_ruins_ledge03
@@ -62,7 +66,23 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())
 
+def open_way():
+    o_steps.set_device_position(1)
+    o_aperture.set_device_position(1)
+    o_rings.set_device_position(1)
+
+def light_boss():
+    o_titan_stim.create()
+
+def shut_way():
+    o_steps.set_device_position(0)
+    o_aperture.set_device_position(0)
+    o_rings.set_device_position(0)
+
 def begin_ledge():
+    o_steps.create()
+    o_aperture.create()
+    o_rings.create()
     sc_ledge.wake()
 
 script sc_ledge():

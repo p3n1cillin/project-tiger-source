@@ -13,7 +13,7 @@ import { fnv1 } from "./h.mjs";
 const W = "moon_portal_2";
 const UPPER = "enc_uppercitadel_portal2";
 const WORM = "enc_wormway_portal2";
-const BONES = "bundle_651ac41f";
+const BONES = "bundle_651ac41f", BONES_ID = 0x651ac41f;
 const DOOR = "pf_i_door_placement";
 
 // [squad, task]: a task is a name hash or the name itself, and must be a task of the bundle's objective in the export
@@ -38,14 +38,15 @@ const WORM_TASKS = {
     ["sq_bossbattle_snipers02", "0xE419C3BA"], ["sq_bossbattle_snipers03", "0xA70B5572"],
     ["sq_bossbattle_snipers_reinf01", "0x2BEB3C63"], ["sq_bossbattle_snipers_reinf02", "0xE419C3BA"],
     ["sq_bossbattle_reinf01_2nd", "0xA098B5FA"], ["sq_bossbattle_reinf01_3rd", "0xC2507157"], ["sq_bossbattle_reinf01_4th", "0xC2507157"],
-    ["sq_bossbattle_reinf02_3rd", "0xA098B5F9"], ["sq_bossbattle_reinf02_4th", "0xA098B5F9"],
+    ["sq_bossbattle_reinf02_3rd", "0xA098B5F9"], ["sq_bossbattle_reinf02_4th", "0xA098B5F9"], ["sq_bossbattle_reinf02_1st", "0xE419C3BA"],
+    ["sq_bossbattle_reinf03_3rd", "0xA098B5F8"], ["sq_bossbattle_reinf03_4th", "0xA098B5F8"], ["sq_bossbattle_reinf03_1st", "0xE419C3BA"],
     ["sq_bossbattle_ground01", "0x950ECE24"], ["sq_bossbattle_ground02", "0x950ECE24"],
   ],
 };
 
 // declares the objectives and squads and returns the placement of each squad on its task, checked against the export
 function tasked(e, bundle, table) {
-  const rows = new World(W).bundle(bundle).rows;
+  const rows = new World(W).bundle(bundle === BONES ? BONES_ID : bundle).rows;
   const put = new Map();
   for (const [objective, squads] of Object.entries(table)) {
     e.decl("objective", objective);
@@ -194,6 +195,7 @@ set_activity_complete()`,
   encounters: [
     {
       bundle: BONES,
+      id: BONES_ID,
       header: `The Circle of Bones: the bundle 0x651ac41f (slice set 40, lowercitadel), which the strike crosses in phase03. Three of its squads stand there: the arena's minions, the second minions once one of the first is left, and the Knights at the wormway. A tester found the room empty (#2003); that they stand there in this strike, which squads, their tasks and their order are ours, after act_moon_m3_lowercitadel, which plays in the same room. No wait of the strike is on them, so the party may run past. Not written: the arena's ultra (its key is that mission's), the two halls beside the way, the drops.`,
       body(e) {
         const put = tasked(e, BONES, BONES_TASKS);
@@ -296,11 +298,15 @@ def second_roar():
     },
     {
       bundle: WORM,
-      header: `Phogoth's chamber: the encounter of phase04. The ogre in its chains, the floor Hive and the snipers, then the reinforcements on a clock. The tomb ship's passes are not written: the squads it drops are placed directly. Tasks and delays are stand-ins.`,
+      header: `Phogoth's chamber: the encounter of phase04. The ogre in its chains, the floor Hive and the snipers, then the reinforcements on the original's clock, three groups of them out of the tomb ship. Tasks and delays are stand-ins.`,
       body(e) {
         const put = tasked(e, WORM, WORM_TASKS);
         e.bools.push("boss_down = false");
         e.member("sq_bossbattle_boss01__ogre");
+        e.member("sq_dropship_hive01__pilot");
+        e.decl("control_point_set", "cp_dropship_hive01_enter");
+        e.decl("control_point_set", "cp_dropship_hive01_exit");
+        const drop = (...names) => names.map((n) => put(n).replace(/(\w+)\.place\(\)$/, "sq_dropship_hive01__pilot.drop_squad($1)")).join("\n    ");
         e.decl("passenger", "phogoth_chains_seat");
         e.trig("pt_phogoth_prox");
         e.obj("o_chains", "o_door_dummy", "dynamics");
@@ -335,22 +341,79 @@ script sc_floor():
     sleep(0.5)
     ${put("sq_bossbattle_hive03", "sq_bossbattle_hive04")}
 
+# as each floor squad is cleared the next one pushes
+script sc_push():
+    sq_bossbattle_hive04.set_task("0xE419C3BA")
+    cleared(sq_bossbattle_hive01)
+    sq_bossbattle_hive02.set_task("0xE419C3BA")
+    cleared(sq_bossbattle_hive02)
+    sq_bossbattle_snipers03.set_task("0xE419C3BA")
+
+def cleared(sq):
+    sleep_until_timeout(sq.alive_count() > 0, 30)
+    sleep_until_timeout(sq.alive_count() == 0, 600)
+
+# The clock of the original's fight (Project Golden Age's notes, one recording: +79.6 s, +169.1, +216.6, +311.9, +354.5, +404.7, +448.2,
+# +513.0, +560.9). What really brings each group is not known.
 script sc_adds():
-    sleep(95)
+    sleep(23)
+    sc_push.wake()
+    sleep(56)
     ${put("sq_bossbattle_snipers_reinf01", "sq_bossbattle_snipers_reinf02")}
-    sleep(35)
-    ${put("sq_bossbattle_reinf01_2nd")}
+    sleep(89.5)
+    ship_comes()
+    ${drop("sq_bossbattle_reinf01_2nd")}
+    ship_goes()
     sleep(20)
     ${put("sq_bossbattle_reinf01_3rd", "sq_bossbattle_reinf01_4th")}
-    sleep(35)
+    sleep(95.3)
     ${put("sq_bossbattle_ground01", "sq_bossbattle_ground02")}
-    sleep(69)
-    ${put("sq_bossbattle_reinf02_3rd", "sq_bossbattle_reinf02_4th")}
+    sleep(42.6)
+    ship_comes()
+    ${drop("sq_bossbattle_reinf02_3rd", "sq_bossbattle_reinf02_4th")}
+    ship_goes()
+    sleep(25.3)
+    ${put("sq_bossbattle_reinf02_1st")}
+    sleep(43.5)
+    sq_bossbattle_ground01.respawn()
+    sq_bossbattle_ground02.respawn()
+    sleep(64.8)
+    ship_comes()
+    ${drop("sq_bossbattle_reinf03_3rd", "sq_bossbattle_reinf03_4th")}
+    ship_goes()
+    sleep(23.8)
+    ${put("sq_bossbattle_reinf03_1st")}
+
+command_script cs_in():
+    snap_to(cp_dropship_hive01_enter, 0)
+    ability("dropship", "enter_1")
+    move_to(cp_dropship_hive01_enter, 1, true)
+
+command_script cs_out():
+    move_to(cp_dropship_hive01_exit, 0, false)
+    move_to(cp_dropship_hive01_exit, 1, false)
+    ability("dropship", "exit_1")
+
+def ship_comes():
+    sq_dropship_hive01__pilot.place()
+    sq_dropship_hive01__pilot.execute(cs_in())
+    sleep(21.4)
+
+def ship_goes():
+    sleep(3)
+    sq_dropship_hive01__pilot.execute(cs_out())
+    sc_ship_gone.wake()
+
+script sc_ship_gone():
+    sleep(20)
+    sq_dropship_hive01__pilot.remove()
 
 script sc_boss():
     wait_fall(sq_bossbattle_boss01__ogre)  # no cap once seen standing; never seen, it is let go after 30 s
     sc_adds.kill()
     sc_floor.kill()
+    sc_push.kill()
+    sq_dropship_hive01__pilot.remove()
     for sq in [${adds.join(", ")}]:
         sq.kill()
     boss_down = true
@@ -365,4 +428,4 @@ def boss_dead():
 console.log(JSON.stringify(build(spec)));
 
 ownReadme(W, "The Summoning Pits", "activity 307", "moon_portal_2.mjs",
-  "The order inside a phase, each\nsquad's task and every delay are stand-ins until a run of ours confirms them. Not written: the tomb ship's flight, the two halls,\nthe drops and the ultra of the lower citadel, the dialogue volumes, a hard wipe.");
+  "The order inside a phase, each\nsquad's task and every delay are stand-ins until a run of ours confirms them. Not written: the two halls,\nthe drops and the ultra of the lower citadel, the dialogue volumes, a hard wipe.");

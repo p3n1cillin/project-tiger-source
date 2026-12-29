@@ -3,9 +3,11 @@
 #
 # es\venus_portal_1\venus_portal_1\venus_portal_1_mission4.esp
 #
-# Phase 4, ruins_phase: the ruins. Go to the ruins (the ledge's Vex at their volume), then kill:
-# three waves, then the boss with its guards and the enforcer. The phase ends when the boss is
-# dead. The warpstorms, the boss's invincibility hop-on and the volume monitors are not written.
+# Phase 4, ruins_phase: the ruins. Go to the ruins (the ledge's Vex at their volume), then kill
+# the boss. He and his six guards stand there from the start; with the guards down the way to him
+# opens, and while he fights four waves come out of the clouds nearest the party, at the times
+# recorded in the original. His death ends the phase and the waves. The boss's invincibility
+# hop-on and the enforcer, which no recording shows, are not written.
 
 venus_portal_1_goto_nav trigger_volume_ruins
 venus_portal_1_objective_nav kill_squad_ruins
@@ -20,13 +22,19 @@ squad sq_strike01_8
 squad sq_strike02_8
 squad sq_strike03_8
 squad sq_boss
+squad sq_boss_enforcer
 squad sq_boss_guard01
 squad sq_boss_guard02
 squad sq_boss_guard03
 squad sq_boss_guard04
 squad sq_boss_guard05
 squad sq_boss_guard06
-squad sq_boss_enforcer
+squad warpstorm01
+squad warpstorm02
+squad warpstorm03
+squad_member warpstorm01__storm
+squad_member warpstorm02__storm
+squad_member warpstorm03__storm
 venus_portal_1_squadwait cw_0
 venus_portal_1_squadwait cw_1
 venus_portal_1_squadwait cw_2
@@ -34,9 +42,10 @@ venus_portal_1_squadwait cw_3
 venus_portal_1_squadwait cw_4
 venus_portal_1_squadwait cw_5
 venus_portal_1_squadwait cw_6
-venus_portal_1_squadwait cw_8
-venus_portal_1_squadwait cw_9
 encounter_handle enc_ruins_strike1
+player_monitor pm_1_vol
+player_monitor pm_2_vol
+player_monitor pm_3_vol
 encounter_handle bundle_a8608b10  # recorded sequences
 
 script init(): pass
@@ -45,50 +54,54 @@ script complete(): pass
 
 # The wait on a squad (ours, see venus_portal_1_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == sq_strike01_4:
-        cw_0.mark()
-    if sq == sq_strike02_4:
-        cw_1.mark()
-    if sq == sq_strike03_4:
-        cw_2.mark()
-    if sq == sq_strike01_6:
-        cw_3.mark()
-    if sq == sq_strike02_6:
-        cw_4.mark()
-    if sq == sq_strike03_6:
-        cw_5.mark()
-    if sq == sq_strike01_8:
-        cw_6.mark()
-    if sq == sq_strike03_8:
-        cw_8.mark()
     if sq == sq_boss:
-        cw_9.mark()
+        cw_0.mark()
+    if sq == sq_boss_guard01:
+        cw_1.mark()
+    if sq == sq_boss_guard02:
+        cw_2.mark()
+    if sq == sq_boss_guard03:
+        cw_3.mark()
+    if sq == sq_boss_guard04:
+        cw_4.mark()
+    if sq == sq_boss_guard05:
+        cw_5.mark()
+    if sq == sq_boss_guard06:
+        cw_6.mark()
     pass
 
 def squad_gone(sq):
-    if sq == sq_strike01_4:
-        return cw_0.gone(sq_strike01_4, "sq_strike01_4", false, "")
-    if sq == sq_strike02_4:
-        return cw_1.gone(sq_strike02_4, "sq_strike02_4", false, "")
-    if sq == sq_strike03_4:
-        return cw_2.gone(sq_strike03_4, "sq_strike03_4", false, "")
-    if sq == sq_strike01_6:
-        return cw_3.gone(sq_strike01_6, "sq_strike01_6", false, "")
-    if sq == sq_strike02_6:
-        return cw_4.gone(sq_strike02_6, "sq_strike02_6", false, "")
-    if sq == sq_strike03_6:
-        return cw_5.gone(sq_strike03_6, "sq_strike03_6", false, "")
-    if sq == sq_strike01_8:
-        return cw_6.gone(sq_strike01_8, "sq_strike01_8", false, "")
-    if sq == sq_strike03_8:
-        return cw_8.gone(sq_strike03_8, "sq_strike03_8", false, "")
     if sq == sq_boss:
-        return cw_9.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
+        return cw_0.gone(sq_boss, "sq_boss", true, "in the last fight of this world, before its end")
+    if sq == sq_boss_guard01:
+        return cw_1.gone(sq_boss_guard01, "sq_boss_guard01", false, "")
+    if sq == sq_boss_guard02:
+        return cw_2.gone(sq_boss_guard02, "sq_boss_guard02", false, "")
+    if sq == sq_boss_guard03:
+        return cw_3.gone(sq_boss_guard03, "sq_boss_guard03", false, "")
+    if sq == sq_boss_guard04:
+        return cw_4.gone(sq_boss_guard04, "sq_boss_guard04", false, "")
+    if sq == sq_boss_guard05:
+        return cw_5.gone(sq_boss_guard05, "sq_boss_guard05", false, "")
+    if sq == sq_boss_guard06:
+        return cw_6.gone(sq_boss_guard06, "sq_boss_guard06", false, "")
     return sq.alive_count() == 0
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
     if sq == sq_boss:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard01:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard02:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard03:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard04:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard05:
+        return sq.was_reported_alive() and sq.alive_count() > 0
+    if sq == sq_boss_guard06:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -105,24 +118,20 @@ def lone_up(squads, groups):
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
-    if sq == sq_strike01_4:
-        return cw_0.still_for()
-    if sq == sq_strike02_4:
-        return cw_1.still_for()
-    if sq == sq_strike03_4:
-        return cw_2.still_for()
-    if sq == sq_strike01_6:
-        return cw_3.still_for()
-    if sq == sq_strike02_6:
-        return cw_4.still_for()
-    if sq == sq_strike03_6:
-        return cw_5.still_for()
-    if sq == sq_strike01_8:
-        return cw_6.still_for()
-    if sq == sq_strike03_8:
-        return cw_8.still_for()
     if sq == sq_boss:
-        return cw_9.still_for()
+        return cw_0.still_for()
+    if sq == sq_boss_guard01:
+        return cw_1.still_for()
+    if sq == sq_boss_guard02:
+        return cw_2.still_for()
+    if sq == sq_boss_guard03:
+        return cw_3.still_for()
+    if sq == sq_boss_guard04:
+        return cw_4.still_for()
+    if sq == sq_boss_guard05:
+        return cw_5.still_for()
+    if sq == sq_boss_guard06:
+        return cw_6.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -166,39 +175,33 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(sq_strike01_4, "sq_strike01_4", false, "") or held
-        held = cw_1.observe(sq_strike02_4, "sq_strike02_4", false, "") or held
-        held = cw_2.observe(sq_strike03_4, "sq_strike03_4", false, "") or held
-        held = cw_3.observe(sq_strike01_6, "sq_strike01_6", false, "") or held
-        held = cw_4.observe(sq_strike02_6, "sq_strike02_6", false, "") or held
-        held = cw_5.observe(sq_strike03_6, "sq_strike03_6", false, "") or held
-        held = cw_6.observe(sq_strike01_8, "sq_strike01_8", false, "") or held
-        held = cw_8.observe(sq_strike03_8, "sq_strike03_8", false, "") or held
-        held = cw_9.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(sq_boss, "sq_boss", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(sq_boss_guard01, "sq_boss_guard01", false, "") or held
+        held = cw_2.observe(sq_boss_guard02, "sq_boss_guard02", false, "") or held
+        held = cw_3.observe(sq_boss_guard03, "sq_boss_guard03", false, "") or held
+        held = cw_4.observe(sq_boss_guard04, "sq_boss_guard04", false, "") or held
+        held = cw_5.observe(sq_boss_guard05, "sq_boss_guard05", false, "") or held
+        held = cw_6.observe(sq_boss_guard06, "sq_boss_guard06", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("venus_portal_1: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_8.pending():
-            if idle_after([sq_strike01_4, sq_strike02_4, sq_strike03_4, sq_strike01_6, sq_strike02_6, sq_strike03_6, sq_strike01_8, sq_strike03_8, sq_boss], []) > 0:
-                cw_0.give_up("sq_strike01_4", sq_strike01_4, false)
-                cw_1.give_up("sq_strike02_4", sq_strike02_4, false)
-                cw_2.give_up("sq_strike03_4", sq_strike03_4, false)
-                cw_3.give_up("sq_strike01_6", sq_strike01_6, false)
-                cw_4.give_up("sq_strike02_6", sq_strike02_6, false)
-                cw_5.give_up("sq_strike03_6", sq_strike03_6, false)
-                cw_6.give_up("sq_strike01_8", sq_strike01_8, false)
-                cw_8.give_up("sq_strike03_8", sq_strike03_8, false)
-            elif (cw_0.met(sq_strike01_4) or cw_1.met(sq_strike02_4) or cw_2.met(sq_strike03_4) or cw_3.met(sq_strike01_6) or cw_4.met(sq_strike02_6) or cw_5.met(sq_strike03_6) or cw_6.met(sq_strike01_8) or cw_8.met(sq_strike03_8)) and fight_quiet([sq_strike01_4, sq_strike02_4, sq_strike03_4, sq_strike01_6, sq_strike02_6, sq_strike03_6, sq_strike01_8, sq_strike03_8, sq_boss]):
-                cw_0.leave_out("sq_strike01_4", sq_strike01_4)
-                cw_1.leave_out("sq_strike02_4", sq_strike02_4)
-                cw_2.leave_out("sq_strike03_4", sq_strike03_4)
-                cw_3.leave_out("sq_strike01_6", sq_strike01_6)
-                cw_4.leave_out("sq_strike02_6", sq_strike02_6)
-                cw_5.leave_out("sq_strike03_6", sq_strike03_6)
-                cw_6.leave_out("sq_strike01_8", sq_strike01_8)
-                cw_8.leave_out("sq_strike03_8", sq_strike03_8)
+        if cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending():
+            if idle_after([sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06], []) > 0:
+                cw_1.give_up("sq_boss_guard01", sq_boss_guard01, true)
+                cw_2.give_up("sq_boss_guard02", sq_boss_guard02, true)
+                cw_3.give_up("sq_boss_guard03", sq_boss_guard03, true)
+                cw_4.give_up("sq_boss_guard04", sq_boss_guard04, true)
+                cw_5.give_up("sq_boss_guard05", sq_boss_guard05, true)
+                cw_6.give_up("sq_boss_guard06", sq_boss_guard06, true)
+            elif (cw_1.met(sq_boss_guard01) or cw_2.met(sq_boss_guard02) or cw_3.met(sq_boss_guard03) or cw_4.met(sq_boss_guard04) or cw_5.met(sq_boss_guard05) or cw_6.met(sq_boss_guard06)) and fight_quiet([sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06]):
+                cw_1.leave_out("sq_boss_guard01", sq_boss_guard01)
+                cw_2.leave_out("sq_boss_guard02", sq_boss_guard02)
+                cw_3.leave_out("sq_boss_guard03", sq_boss_guard03)
+                cw_4.leave_out("sq_boss_guard04", sq_boss_guard04)
+                cw_5.leave_out("sq_boss_guard05", sq_boss_guard05)
+                cw_6.leave_out("sq_boss_guard06", sq_boss_guard06)
 
 def place_all(squads):
     for sq in squads:
@@ -206,30 +209,85 @@ def place_all(squads):
         carry_mark(sq)
         sq.place()
 
-def all_dead(squads):
-    for sq in squads:
-        if not squad_gone(sq):
-            return false
-    return true
+def guards_down():
+    n = 0
+    for sq in [sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06]:
+        if squad_gone(sq):
+            n = n + 1
+    return n
 
-def fight(squads):
-    place_all(squads)
-    sleep(8)
-    sleep_until(all_dead(squads))
+script sc_fight():
+    sleep_until_timeout(guards_down() >= 2, 180)  # open value: ours
+    for sq in [sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06]:
+        sq.set_task("guards")
+    sleep_until_timeout(guards_down() >= 6, 120)
+    sleep(12)
+    enc_ruins_strike1.open_way()
+    sleep(4)
+    enc_ruins_strike1.light_boss()
+    sleep(41)
+    wave(1)
+    sleep(157)
+    wave(2)
+    sleep(103)
+    wave(3)
+    sleep(96)
+    wave(4)
+
+# the cloud nearest the party first; the last one brings the smaller group of the wave before
+def wave(n):
+    first = 3
+    if pm_2_vol.get_count() > pm_3_vol.get_count():
+        first = 2
+    if pm_1_vol.get_count() > pm_3_vol.get_count() and pm_1_vol.get_count() >= pm_2_vol.get_count():
+        first = 1
+    if first == 1:
+        drop(warpstorm01__storm, n, sq_strike01_4, sq_strike01_6, sq_strike01_8)
+        drop(warpstorm02__storm, n, sq_strike02_4, sq_strike02_6, sq_strike02_8)
+        drop(warpstorm03__storm, n - 1, sq_strike03_4, sq_strike03_6, sq_strike03_8)
+    elif first == 2:
+        drop(warpstorm02__storm, n, sq_strike02_4, sq_strike02_6, sq_strike02_8)
+        drop(warpstorm03__storm, n, sq_strike03_4, sq_strike03_6, sq_strike03_8)
+        drop(warpstorm01__storm, n - 1, sq_strike01_4, sq_strike01_6, sq_strike01_8)
+    else:
+        drop(warpstorm03__storm, n, sq_strike03_4, sq_strike03_6, sq_strike03_8)
+        drop(warpstorm01__storm, n, sq_strike01_4, sq_strike01_6, sq_strike01_8)
+        drop(warpstorm02__storm, n - 1, sq_strike02_4, sq_strike02_6, sq_strike02_8)
+
+def drop(storm, size, small, middle, large):
+    if size < 1:
+        return
+    sq = large
+    if size == 1:
+        sq = small
+    elif size == 2:
+        sq = middle
+    sq.set_objective(obj_ruins_strike)
+    sq.set_task("squad_task01")
+    storm.place()
+    sleep(2)
+    storm.drop_squad(sq)
+    sleep(1)
+    sleep_until_timeout(not storm.is_dropping(), 12)
+    storm.remove()
 
 script main():
     trigger_volume_ruins.announce()
     enc_ruins_strike1.begin_ledge()
     enc_ruins_strike1.zones_boss()
+    place_all([sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06])
     sleep_until(trigger_volume_ruins.reached())
     trigger_volume_ruins.finish()
     kill_squad_ruins.announce()
-    fight([sq_strike01_4, sq_strike02_4, sq_strike03_4])
-    fight([sq_strike01_6, sq_strike02_6, sq_strike03_6])
-    fight([sq_strike01_8, sq_strike03_8])
-    place_all([sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06])
+    sc_fight.wake()
     # The final squad needs a live report and sustained fall; missing reports do not award the kill.
     sleep_until(squad_gone(sq_boss))
+    sc_fight.kill()
+    enc_ruins_strike1.shut_way()
+    for storm in [warpstorm01__storm, warpstorm02__storm, warpstorm03__storm]:
+        storm.remove()
+    for sq in [sq_strike01_4, sq_strike02_4, sq_strike03_4, sq_strike01_6, sq_strike02_6, sq_strike03_6, sq_strike01_8, sq_strike02_8, sq_strike03_8]:
+        sq.kill()
     kill_squad_ruins.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
