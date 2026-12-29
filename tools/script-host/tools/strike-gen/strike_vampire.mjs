@@ -6,6 +6,7 @@
 // content export's; order, delays and time limits are stand-ins, not seen in the game's data, and so is which squad takes which step.
 import { READY, build } from "./build.mjs";
 import { spent } from "./carry.mjs";
+import { LEAVES } from "./lib.mjs";
 import { ownReadme } from "./own.mjs";
 
 const W = "strike_vampire";
@@ -216,10 +217,12 @@ def ketch_idle():
 def begin_boss():
     sc_boss.wake()
 
+${LEAVES}
+
 script sc_boss():
     sleep_until_timeout(pt_ketch.is_triggered(), 180)  # open value: ours
     ${e.P("sq_boss")}
-    wait_fall(sq_boss__boss)
+    wait_leave(sq_boss, sq_boss__boss)
     boss_done = true
 
 def boss_cleared():
@@ -245,12 +248,14 @@ def boss_cleared():
     o_side_door.create()  # never ordered in the recording of the original
     sc_eye.wake()
 
+${LEAVES}
+
 script sc_eye():
     sleep_until(pt_eye_start.is_triggered())
     ${e.F(/^sq_eye_(sword_vandal|capt_bouncer|snipers|shock_vandals|shanks|dagger_dregs|shank_bait)$/)}
     ${e.F("sq_eye_exit_dregs")}
     ${e.P("sq_eye_boss")}
-    wait_fall(sq_eye_boss__boss)
+    wait_leave(sq_eye_boss, sq_eye_boss__boss)
     eye_done = true
 
 def eye_cleared():

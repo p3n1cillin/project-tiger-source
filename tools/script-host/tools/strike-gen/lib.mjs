@@ -248,6 +248,14 @@ def wait_fall(boss):
     sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
     sleep_until(not boss.is_alive())`;
 
+// Taniks (strike_vampire, strike_oyster) does not die in the cavern or in the first hall of the ketch: he vanishes with most of his health left.
+export const LEAVES = `# He gets away: gone after 30 s, dead or not. In footage of the original he stayed for 19 to 33 s; what
+# made him go is not known, so the time is ours.
+def wait_leave(sq, boss):
+    sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
+    sleep_until_timeout(not boss.is_alive(), 30)  # ours
+    sq.remove()`;
+
 // HELPERS with the arming of a placed squad: place_group and place_arrays call arm_squad(sq) before sq.place(). arm_squad points the
 // squad at the bundle's one AI objective, or does nothing (objective null: none, or several).
 export function armedHelpers(objective, noTasks = false, kit = null) {

@@ -962,13 +962,20 @@ def begin_eye():
     o_side_door.create()  # never ordered in the recording of the original
     sc_eye.wake()
 
+# He gets away: gone after 30 s, dead or not. In footage of the original he stayed for 19 to 33 s; what
+# made him go is not known, so the time is ours.
+def wait_leave(sq, boss):
+    sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
+    sleep_until_timeout(not boss.is_alive(), 30)  # ours
+    sq.remove()
+
 script sc_eye():
     pt_eye_start.reset()
     sleep_until(pt_eye_start.is_triggered())
     fight([sq_eye_capt_bouncer, sq_eye_snipers, sq_eye_shock_vandals, sq_eye_shanks, sq_eye_dagger_dregs, sq_eye_shank_bait], [sq_eye_sword_vandal])
     fight([], [sq_eye_exit_dregs])
     place_squads([sq_eye_boss], [])
-    wait_fall(sq_eye_boss__boss)
+    wait_leave(sq_eye_boss, sq_eye_boss__boss)
     eye_done = true
 
 def eye_cleared():

@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "./build.mjs";
+import { LEAVES } from "./lib.mjs";
 
 const W = "strike_oyster";
 // No name was found for the three encounter bundles: each is a file named for its group id (ours).
@@ -243,10 +244,12 @@ def guard_cleared():
 def begin_boss():
     sc_boss.wake()
 
+${LEAVES}
+
 script sc_boss():
     sleep_until(pt_teleport_entry.is_triggered())
     ${e.P("sq_boss")}
-    wait_fall(sq_boss__boss)
+    wait_leave(sq_boss, sq_boss__boss)
     sleep_until(${e.D("sq_boss")})
     boss_done = true
 
@@ -271,13 +274,14 @@ def boss_cleared():
     o_side_door.set_device_position(1)
     sc_eye.wake()
 
+${LEAVES}
+
 script sc_eye():
     sleep_until(pt_eye_start.is_triggered())
     ${e.F(/^sq_eye_(sword_vandal|capt_bouncer|snipers|shock_vandals|shanks|dagger_dregs|shank_bait)$/)}
     ${e.F("sq_eye_exit_dregs")}
     ${e.P("sq_eye_boss")}
-    wait_fall(sq_eye_boss__boss)
-    sleep_until(${e.D("sq_eye_boss")})
+    wait_leave(sq_eye_boss, sq_eye_boss__boss)
     eye_done = true
 
 def eye_cleared():

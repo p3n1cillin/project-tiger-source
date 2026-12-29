@@ -404,10 +404,17 @@ def guard_cleared():
 def begin_boss():
     sc_boss.wake()
 
+# He gets away: gone after 30 s, dead or not. In footage of the original he stayed for 19 to 33 s; what
+# made him go is not known, so the time is ours.
+def wait_leave(sq, boss):
+    sleep_until_timeout(boss.is_alive(), 30)  # open value: ours
+    sleep_until_timeout(not boss.is_alive(), 30)  # ours
+    sq.remove()
+
 script sc_boss():
     sleep_until(pt_teleport_entry.is_triggered())
     place_squads([sq_boss], [])
-    wait_fall(sq_boss__boss)
+    wait_leave(sq_boss, sq_boss__boss)
     sleep_until(squads_dead([sq_boss], []))
     boss_done = true
 
