@@ -195,7 +195,6 @@ export const FIGHTS = [
   ["act_moon_m4_uppercitadel", 2, "enc_uppercitadel_m4", "sq_overlook_support1", "enc_hellmouth_amb1.henge_cleared()"],
   ["act_venus_m01_engineering", 2, "enc_entrance_m01", "sq_dummies", "bundle_22859cf8.sensor01_used()", "bundle_22859cf8.sensor02_used()"],
   ["act_venus_m06_ketch", 1, "bundle_3a9ab084", "sq_den_entrance", "enc_thieves_den_m06.cleared()"],
-  ["act_venus_m06_ketch", 2, "enc_ketch_m06", "sq_equipment01", "bundle_3a9ab084.cleared()"],
   ["act_venus_m07_northern_tides", 1, "enc_south_tides_m07", "sq_north_tides_hydra", "bundle_e7880c24.node_used()"],
   ["cosmo_portal_1", 3, "enc_blast_portal1", "sq_tank", "enc_refinery_portal1.scan_started()", "enc_refinery_portal1.wave_count() >= 1", "enc_refinery_portal1.wave_count() >= 2", "enc_refinery_portal1.wave_count() >= 3"],
   ["cosmo_portal_2", 2, "enc_dome_hive_portal2", "sq_ground_hive01", "enc_dome_c_portal2.ground_cleared()", "enc_dome_c_portal2.console_used() or pt_dome_c_central01.is_triggered()"],

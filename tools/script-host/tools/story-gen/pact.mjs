@@ -134,7 +134,7 @@ def cave_cleared():
     {
       bundle: REFINERY,
       id: 0x61b048de,
-      header: `The refinery: the bundle 0x61b048de (slice set 152; no name found for it). Written: the eight squads one run of the live capture shows change, in that order (sq_fallen_strike01, sq_hive_strike01 and 02, sq_hive_pod01, sq_hive_runners01, sq_fallen_pod01, sq_hive_guards01, sq_fallen_guards01), and the two spawn triggers it crosses (pt_hive_faction_spawn, pt_servitor_spawn), declared (what each gates is not observed). Not written: the Fallen strike 02, pod 02 and guards 02, the servitor, the Hive pod 02, the runner monitors, the Hive runners' volumes and the two objective rows: one run of the live capture does not show them change and what places them is not in the rows.`,
+      header: `The refinery: the bundle 0x61b048de (slice set 152; no name found for it). Written: the Servitor, the eight squads one run of the live capture shows change, in that order (sq_fallen_strike01, sq_hive_strike01 and 02, sq_hive_pod01, sq_hive_runners01, sq_fallen_pod01, sq_hive_guards01, sq_fallen_guards01), and the two spawn triggers it crosses (pt_hive_faction_spawn, pt_servitor_spawn), declared (what each gates is not observed). Not written: the Fallen strike 02, pod 02 and guards 02, the Hive pod 02, the runner monitors, the Hive runners' volumes and the two objective rows: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
         e.bools.push("fight_done = false");
         e.trig("pt_hive_faction_spawn", "pt_servitor_spawn");
@@ -142,10 +142,12 @@ def cave_cleared():
         return `def begin_fight():
     sc_fight.wake()
 
-# The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
+# The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture. The Servitor
+# stands there from the start and its death ends the fight (Project Golden Age's recording of the original).
 script sc_fight():
+    ${e.P("sq_fallen_servitor")}
 ${all.map((n) => `    ${e.P(n)}`).join("\n")}
-    sleep_until(${e.D(...all)})
+    sleep_until(${e.D("sq_fallen_servitor")})
     fight_done = true
 
 def fight_cleared():

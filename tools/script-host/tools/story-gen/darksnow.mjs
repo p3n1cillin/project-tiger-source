@@ -108,7 +108,7 @@ ${AIR}.finish()`,
       name: "exfil_airfield_phase",
       region: "airfield",
       short: "exfil from the airfield",
-      comment: `the airfield. One objective, ${EXFIL} (a volume with its own trigger; one run of the live capture shows it active in slice 0). The airfield's bundle (${AIRFIELD}) is served on the entry to slice 0: its squads, in four groups in the order that run shows them change, are placed as the objective starts (ours: which objective they belong to is not observed). The ship's fly-in trigger (ship_fly_in_trigger, with its volume ship_fly_in_volume) is crossed before the exfil is done (inferred from the row names; trigger firing is never on the wire). The phase's wipe-players hop-on (never used in that run), its cinematic ci_159_sep_entry (unidentified), its return-to-orbit override and the airfield's other rows are not written.`,
+      comment: `the airfield. One objective, ${EXFIL} (a volume with its own trigger; one run of the live capture shows it active in slice 0). The airfield's bundle (${AIRFIELD}) is served on the entry to slice 0: its squads, in four groups in the order that run shows them change, are placed as the objective starts (ours: which objective they belong to is not observed). The ship's fly-in trigger (ship_fly_in_trigger, with its volume ship_fly_in_volume) is declared and nothing waits for it: the exfil's own volume ends the phase (Project Golden Age's recording of the original). The phase's wipe-players hop-on (never used in that run), its cinematic ci_159_sep_entry (unidentified), its return-to-orbit override and the airfield's other rows are not written.`,
       objectives: [EXFIL],
       decls: [["trigger_volume", "ship_fly_in_volume"], ["player_trigger", "ship_fly_in_trigger"]],
       encs: [AIRFIELD],
@@ -117,7 +117,6 @@ ${AIRFIELD}.harvester_crash()
 ${AIRFIELD}.exfil()
 sleep(2.8)
 ${EXFIL}.announce()
-sleep_until(ship_fly_in_trigger.is_triggered())
 sleep_until(${EXFIL}.reached())
 ${EXFIL}.finish()
 ${AIRFIELD}.ship_arrived()`,

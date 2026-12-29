@@ -14,15 +14,15 @@
 # shroud's three nodes have each had their capture trigger fire (inferred from the row names; one
 # run of the live capture shows none of them). The three triggers are armed together as the
 # objective goes up, so a node the party reaches early still counts. Each node's shell object is
-# placed at the start of the phase and removed once its node is reached, in any order (the holds are
-# the 56578 reference notes'). As one run of the live capture
-# shows (capture): the three conduits are created up as the phase starts, and so is the ring's
-# floor; each node's shell device moves to 1 when the node is begun (the trigger as the moment is
-# inferred), then its light comes on and its conduit goes out as the shell goes; the breech door
-# to the next area opens after the third. That run moves the third node's shell back and forth
-# while it is contested; only the opening is ordered. The wall node's shell goes about 12 s after
-# its device moves, as in that run. The ghost links (no script class reads them), turret squads,
-# stun hop-on and look triggers are not written.
+# placed at the start of the phase and removed once its node is reached, in any order (the holds
+# are the 56578 reference notes'). As one run of the live capture shows (capture): the three
+# conduits are created up as the phase starts, and so is the ring's floor; each node's shell
+# device moves to 1 when the node is begun (the trigger as the moment is inferred), then its light
+# comes on and its conduit goes out as the shell goes; the breech door to the next area opens
+# after the third. That run moves the third node's shell back and forth while it is contested;
+# only the opening is ordered. The wall node's shell goes about 12 s after its device moves, as in
+# that run. The ghost links (no script class reads them), turret squads, stun hop-on and look
+# triggers are not written.
 
 mission_touchdown_objective goto_core
 nav_point breech_node_navpoint

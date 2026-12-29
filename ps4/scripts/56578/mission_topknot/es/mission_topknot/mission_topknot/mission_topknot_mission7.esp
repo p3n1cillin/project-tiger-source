@@ -29,9 +29,9 @@ script main():
     # again, for a start at this phase (that run opens them during this walk, at the shroud door's minions)
     bundle_e617722b.open_outer_door()
     bundle_efe9269e.raise_bridge()
+    bundle_efe9269e.place_door()
     sleep_until(goto_volume_orb.reached())
     goto_volume_orb.finish()
-    bundle_efe9269e.place_door()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()

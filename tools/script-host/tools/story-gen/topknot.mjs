@@ -220,9 +220,9 @@ ${ORB}.open_inner_door()
 # again, for a start at this phase (that run opens them during this walk, at the shroud door's minions)
 ${OUTER}.open_outer_door()
 ${SHROUD}.raise_bridge()
+${SHROUD}.place_door()
 sleep_until(goto_volume_orb.reached())
-goto_volume_orb.finish()
-${SHROUD}.place_door()`,
+goto_volume_orb.finish()`,
     },
     {
       name: "phase_topknot_deadking_opening_orb",
