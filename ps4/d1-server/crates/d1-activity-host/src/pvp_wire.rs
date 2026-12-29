@@ -781,7 +781,7 @@ impl CrucibleConn {
             return;
         };
         let mut identity = vec![0u8; 40];
-        identity[0..8].copy_from_slice(b"cbbot\0\0\0");
+        identity[0..8].copy_from_slice(crate::pvp_driver::BOT);
         identity[0x18..0x20].copy_from_slice(&character.to_le_bytes());
         identity[0x20..0x28].copy_from_slice(&fireteam.to_le_bytes());
         // Without a slot of its own every bot was named on the record of slot 0, the player's: their name and team changed there

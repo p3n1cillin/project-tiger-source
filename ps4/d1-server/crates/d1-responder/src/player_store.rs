@@ -118,6 +118,10 @@ pub struct Account {
     /// When `account_user_data` last changed (unix seconds).
     #[serde(default)]
     pub account_user_data_at: u64,
+    /// The account flags of every item its Guardians ever held ([`crate::acquired`]). Filled for a record from before
+    /// from what it holds.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    pub acquired: std::collections::BTreeSet<u16>,
 }
 
 /// A vendor refund record (account field [20]; vendor.rs builds the object from these).
@@ -895,6 +899,8 @@ pub struct Store {
     glimmer_paid: Option<(u16, std::time::Instant)>,
     /// Items made or changed since they last went to the client ([`Store::unsent_items`]). Never written to the file.
     unsent: std::collections::BTreeSet<u64>,
+    /// [`Account::acquired`] has flags the game was not sent yet.
+    acquired_due: bool,
     /// The player a hosted "reset my Guardian" names, and the newest reset this copy was loaded after ([`crate::player_reset`]).
     reset_player: Option<String>,
     reset_at: u64,
@@ -926,7 +932,7 @@ impl Store {
     #[allow(dead_code)] // an entry point for streams I, M, J and H; not called by the responder yet
     pub fn in_memory(id: Identity, src: &Sources) -> Store {
         Store { path: None, record: seed(src, id.account, id.character, id.profile), character: id.character,
-                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), reset_player: None, reset_at: 0 }
+                curves: Curves::load(), rewards: Rewards::load(), refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), acquired_due: false, reset_player: None, reset_at: 0 }
     }
 
     /// [`Store::open`] for a player named in `identities.json` (allocated on first sight).
@@ -984,8 +990,9 @@ impl Store {
                 .unwrap_or_else(|| seed(src, account, character, profile_soid))
         };
         let mut s = Store { path: Some(path), record, character, curves: Curves::load(), rewards: Rewards::load(),
-                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(),
+                            refund_policies: RefundPolicies::load(), dirty: Vec::new(), pending_created: false, generation: 0, glimmer_paid: None, unsent: Default::default(), acquired_due: false,
                             reset_player, reset_at };
+        s.note_acquired();
         if !s.record.characters.contains_key(&soid_key(character)) {
             let mut extra = BTreeMap::new();
             let chr = seed_character(src, Identity { account, character, profile: profile_soid }, &mut extra);
@@ -1156,6 +1163,21 @@ impl Store {
         self.save("start-over: cleared record kept as the previous copy")
     }
 
+    /// The flags of what the Guardians and the vault hold now, kept for good.
+    fn note_acquired(&mut self) {
+        let made: Vec<&Character> = self.record.characters.values().filter(|c| c.created || c.has_progress()).collect();
+        if made.is_empty() {
+            return; // the seed a new account has until its first Guardian is made
+        }
+        let a = &self.record.account;
+        let held = made.into_iter().filter_map(|c| c.summary.as_ref()).flat_map(|s| s.inventory.iter().map(|i| i.1));
+        let new = crate::acquired::flags(held.chain(a.slots.values().map(|s| s.0)));
+        if !new.is_subset(&a.acquired) {
+            self.record.account.acquired.extend(new);
+            self.acquired_due = crate::acquired::enabled();
+        }
+    }
+
     /// Persist now (with whatever was waiting for the periodic save): [`atomic_write`].
     pub fn save(&mut self, what: &str) -> anyhow::Result<()> {
         let lock = match self.path.as_deref().and_then(Path::parent) {
@@ -1167,6 +1189,7 @@ impl Store {
             drop(lock);
             return self.reload();
         }
+        self.note_acquired();
         self.record.revision += 1;
         let what = match self.dirty.len() {
             0 => what.to_string(),
@@ -3758,12 +3781,37 @@ fn queue_peer_push(peer: Vec<u8>, key: u64) -> anyhow::Result<()> {
     Ok(())
 }
 
+/// The account object that tells the game what was acquired since it was last told, taken once.
+pub fn take_acquired() -> Option<Vec<u8>> {
+    let (account, flags) = {
+        let mut s = current_store()?.lock().ok()?;
+        if !std::mem::take(&mut s.acquired_due) {
+            return None;
+        }
+        (s.record.account_soid, s.record.account.acquired.clone())
+    };
+    crate::acquired::delta(account, &flags).map_err(|e| tracing::warn!("      ⛔ collections: not pushed: {e:#}")).ok()
+}
+
+/// `account` to serve at sign-on with everything acquired (`D1_COLLECTIONS`); nothing of it is due any more.
+pub fn with_acquired(account: Vec<u8>) -> Vec<u8> {
+    if !crate::acquired::enabled() {
+        return account;
+    }
+    let flags = current_store().and_then(|m| m.lock().ok().map(|mut s| {
+        s.acquired_due = false;
+        s.record.account.acquired.clone()
+    })).unwrap_or_default();
+    crate::acquired::serve(account, &flags)
+}
+
 /// Whether anything waits to be pushed: the profile or account push file, or an equip's loadout.
 pub fn push_waiting() -> bool {
     let pk = player_push_key();
     profile_push_file().is_some_and(|p| p.exists())
         || account_push_file().is_some_and(|p| p.exists())
         || loadout_pushes().lock().is_ok_and(|p| p.contains_key(&pk))
+        || view(|s| s.acquired_due).unwrap_or(false)
         || crate::investment::starter_quest::waiting()
         || crate::players::card_due()
 }
@@ -13428,6 +13476,41 @@ content_index	stats
             assert!(!fill_vehicle_object(&mut peer));
             assert_eq!(peer[e..e + 4], entry, "an object already set, or no vehicle: left as it is");
         }
+    }
+
+    /// #2083: what a Guardian held once stays in the record, also from a save of before the list; the game is told with the knob.
+    #[test]
+    fn an_account_remembers_what_it_ever_held() {
+        const EXOTIC: u16 = 5058; // the account's flag 1837
+        let _env = crate::ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        std::env::remove_var("D1_COLLECTIONS");
+        let d = tempdir("acquired");
+        let hold = |s: &mut Store, items: &[u16]| {
+            let inventory = items.iter().map(|c| (0, *c, soid_key(1), 1)).collect();
+            s.chr_mut().summary = Some(Summary { inventory, ..Default::default() });
+        };
+        let mut s = open(&d.0, &lab_sources());
+        s.record.account.slots.clear();
+        hold(&mut s, &[EXOTIC]);
+        s.save("nobody made yet").unwrap();
+        assert!(s.record.account.acquired.is_empty(), "the seed is nobody's");
+        s.chr_mut().created = true;
+        s.save("found").unwrap();
+        assert_eq!(s.record.account.acquired, [1837].into());
+        assert!(!s.acquired_due, "the game is not told without the knob");
+        hold(&mut s, &[]);
+        s.save("dismantled").unwrap();
+        assert_eq!(open(&d.0, &lab_sources()).record.account.acquired, [1837].into(), "kept");
+        // A save of before the list has no such field: filled from what it holds.
+        std::env::set_var("D1_COLLECTIONS", "1");
+        hold(&mut s, &[EXOTIC]);
+        s.record.account.acquired.clear();
+        let old = serde_json::to_value(&s.record).unwrap();
+        assert!(old["account"].get("acquired").is_none());
+        s.record = serde_json::from_value(old).unwrap();
+        s.note_acquired();
+        assert_eq!((&s.record.account.acquired, s.acquired_due), (&[1837].into(), true));
+        std::env::remove_var("D1_COLLECTIONS");
     }
 
     #[test]

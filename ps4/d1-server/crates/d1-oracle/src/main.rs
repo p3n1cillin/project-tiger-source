@@ -230,6 +230,9 @@ enum VendorSalesCmd {
         /// `quest-lines.tsv` and `quest-turnins.tsv`.
         #[arg(long)]
         quests_out: Option<PathBuf>,
+        /// Also write the flag each item sets when it is acquired (`items/item-acquired-flags.tsv`) here.
+        #[arg(long)]
+        acquired_out: Option<PathBuf>,
     },
 }
 
@@ -2141,7 +2144,7 @@ fn run_oodle(cli: &Cli, cmd: &OodleCmd) -> anyhow::Result<ExitCode> {
 fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
     use d1_oracle::vendor_sales as vs;
     match cmd {
-        VendorSalesCmd::Write { out, dry_run, quests_out } => {
+        VendorSalesCmd::Write { out, dry_run, quests_out, acquired_out } => {
             let out = &resolve_repo_path(out);
             let mut c = d1_oracle::oodle::Content::open_default()?;
             let vendors = vs::read(&mut c)?;
@@ -2167,6 +2170,11 @@ fn run_vendor_sales(cmd: &VendorSalesCmd) -> anyhow::Result<ExitCode> {
                     std::fs::write(&path, text)?;
                     println!("wrote {} ({rows} rows)", path.display());
                 }
+            }
+            if let Some(path) = acquired_out {
+                let rows = vs::read_acquired(&mut c, &index)?;
+                std::fs::write(path, vs::render_acquired_tsv(&rows, "d1-oracle vendor-sales write --acquired-out"))?;
+                println!("wrote {} ({} rows)", path.display(), rows.len());
             }
             Ok(ExitCode::SUCCESS)
         }

@@ -96,22 +96,24 @@ sleep_until(gate_trigger.is_triggered())`,
       name: "pit_chase_phase",
       region: "raid_pit",
       short: "the pit waves, the chase (inferred)",
-      comment: `the waves in the pit (the phase's place and role are inferred from its name and from the wave-4 chase trigger of the pit's bundle; it holds no objective). The pit's bundle (${PIT}, served on the entry to slice 136) is placed in the order one run of the live capture shows its squads change: the sniper and the boss squad with the first wave's forward and rear squads, the second wave's assault and sniper squads and rear squads, the third wave's forward and rear squads, each wave once the one before is dead (ours); the boss squad is not waited on (the next phase does). The fourth wave (the hobgoblin and minotaur squads) is placed once the chase trigger (wave_4_chase_trigger, with its volume wave_4_chase_volume; inferred from the name) has fired, and the phase ends when it is dead (ours). The pit's door (door_a_device) is shut as the phase starts; it opens in the scan phase.`,
+      comment: `the waves in the pit (the phase's place and role are inferred from its name and from the wave-4 chase trigger of the pit's bundle; it holds no objective). The pit's bundle (${PIT}, served on the entry to slice 136) is placed in the order one run of the live capture shows its squads change: the sniper and the boss squad with the first wave's forward and rear squads, the second wave's assault and sniper squads and rear squads, the third wave's forward and rear squads, each wave once the one before is dead (ours); the phase ends as the boss is there, and the waves go on in the next one (footage of the original, one run with a restart: the objective to kill him comes within seconds of his arrival, with his first enemies around him). The fourth wave (the hobgoblin and minotaur squads) is placed once the chase trigger (wave_4_chase_trigger, with its volume wave_4_chase_volume; inferred from the name) has fired. The pit's door (door_a_device) is shut as the phase starts; it opens in the scan phase.`,
       objectives: [],
       encs: [PIT],
       body: `${PIT}.close_door()
 ${PIT}.begin_waves()
-sleep_until(${PIT}.waves_cleared())`,
+sleep_until_timeout(${PIT}.boss_seen(), 30)  # open value: ours, a boss nobody reports does not hold the objective back`,
     },
     {
       name: "pit_boss_phase",
       region: "raid_pit",
       short: "kill the boss (inferred)",
-      comment: `the boss. One objective, kill_boss_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name; the objective is done once the pit's boss squad is dead (ours: that the boss squad is what it counts is inferred from the row names). The boss's performance, look trigger and teleport and chase points are not written.`,
+      comment: `the boss. One objective, kill_boss_objective (its row carries no phase prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's place is inferred from its name; it is up while the waves come (this phase calls begin_waves() too, a no-op while they run: a hard wipe here starts the pit's bundle again, and the waves with it), and done once they and the pit's boss squad are dead (ours: that the boss squad is what it counts is inferred from the row names). The boss's performance, look trigger and teleport and chase points are not written.`,
       objectives: [],
       instances: [obj("kill_boss_objective")],
       encs: [PIT],
-      body: `kill_boss_objective.announce()
+      body: `${PIT}.begin_waves()
+kill_boss_objective.announce()
+sleep_until(${PIT}.waves_cleared())
 sleep_until(${PIT}.boss_dead())
 kill_boss_objective.finish()`,
     },
@@ -213,7 +215,7 @@ def waves_cleared():
       id: 0xf9440ab9,
       header: `The pit: the bundle 0xf9440ab9 (slice set 136; no name found for it). Written: the squads one run of the live capture shows change, in that order: the sniper and boss squads with the first wave's forward and rear squads; the second wave's assault and sniper squads, then its rear squads; the third wave's forward squads, then its rear squads; the fourth wave's hobgoblin and minotaur squads; the chase trigger it crosses (wave_4_chase_trigger), declared; and the pit's door (door_a_device). Not written: the boss squads and spawn squads of waves 2 to 4 (wave_N_boss_squad_spawn), the shield generators, the detain applicator, the Taken fx object, the hop-ons and filter of the shield, the blight spawners, the boss performance, look trigger and teleport and chase points, the AI objective and its advance row: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        e.bools.push("waves_done = false");
+        e.bools.push("waves_begun = false", "waves_done = false");
         e.trig("wave_4_chase_trigger:wave_4_chase_volume");
         const A = (arr, ...i) => {
           e.sq(arr);
@@ -242,7 +244,9 @@ def open_door():
     door_a_device.set_device_position(1)
 
 def begin_waves():
-    sc_waves.wake()
+    if not waves_begun:
+        waves_begun = true
+        sc_waves.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement and the wait between waves are ours, the order is capture.
 script sc_waves():
@@ -253,6 +257,9 @@ ${step(fourth)}
 
 def waves_cleared():
     return waves_done
+
+def boss_seen():
+    return boss_squad.was_reported_alive()
 
 def boss_dead():
     return squads_dead([boss_squad], [])`;

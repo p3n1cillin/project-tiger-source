@@ -8,11 +8,12 @@
 # bundle (bundle_f9440ab9, served on the entry to slice 136) is placed in the order one run of the
 # live capture shows its squads change: the sniper and the boss squad with the first wave's
 # forward and rear squads, the second wave's assault and sniper squads and rear squads, the third
-# wave's forward and rear squads, each wave once the one before is dead (ours); the boss squad is
-# not waited on (the next phase does). The fourth wave (the hobgoblin and minotaur squads) is
-# placed once the chase trigger (wave_4_chase_trigger, with its volume wave_4_chase_volume;
-# inferred from the name) has fired, and the phase ends when it is dead (ours). The pit's door
-# (door_a_device) is shut as the phase starts; it opens in the scan phase.
+# wave's forward and rear squads, each wave once the one before is dead (ours); the phase ends as
+# the boss is there, and the waves go on in the next one (footage of the original, one run with a
+# restart: the objective to kill him comes within seconds of his arrival, with his first enemies
+# around him). The fourth wave (the hobgoblin and minotaur squads) is placed once the chase
+# trigger (wave_4_chase_trigger, with its volume wave_4_chase_volume; inferred from the name) has
+# fired. The pit's door (door_a_device) is shut as the phase starts; it opens in the scan phase.
 
 encounter_handle bundle_f9440ab9
 
@@ -23,4 +24,4 @@ script complete(): pass
 script main():
     bundle_f9440ab9.close_door()
     bundle_f9440ab9.begin_waves()
-    sleep_until(bundle_f9440ab9.waves_cleared())
+    sleep_until_timeout(bundle_f9440ab9.boss_seen(), 30)  # open value: ours, a boss nobody reports does not hold the objective back

@@ -56,6 +56,7 @@ use tracing::{info, warn};
 
 mod discord_status; // D1_DISCORD_STATUS_FILE: sign-on / orbit for the emulator's Discord presence
 mod character_user_data; // D1_CHARACTER_USER_DATA: investment 702's character data (seen items), kept and served in the profile
+mod acquired; // the collections: which items the account ever had (#2083)
 mod account_user_data; // D1_ACCOUNT_USER_DATA: investment 701's account data, kept and served back
 mod oracle_proc; // D1_ORACLE_SERVE: one long-running d1-oracle instead of a process per call
 mod perks; // native Rust perk, subclass ability, and derived armor stat derivation
@@ -1116,6 +1117,30 @@ fn push_on_idle() -> bool {
     env_flag("D1_PUSH_ON_IDLE", true)
 }
 
+/// One family push, sealed and written as the blocks below do; whether it went out.
+async fn push_family(
+    sock: &mut tokio::net::TcpStream,
+    key: &[u8; 16],
+    nonces: &mut d1_bap::ChannelNonces,
+    conv: &mut d1_bap::BapConversation,
+    server_seq: &mut u32,
+    body: &[u8],
+) -> bool {
+    use tokio::io::AsyncWriteExt;
+    let frame = match conv.push_with_sequence(d1_bap::TYPE_QUEUEZ_OBJECT, *server_seq, body) {
+        Ok(push) => d1_bap::seal_channel_frame(key, nonces.peek(d1_bap::Direction::ServerToClient), &push),
+        Err(e) => {
+            warn!("      [conv] ⛔ family push REFUSED by the push accept-set: {e}");
+            return false;
+        }
+    };
+    let Ok(frame) = frame else { return false };
+    nonces.advance(d1_bap::Direction::ServerToClient);
+    let sent = sock.write_all(&frame).await.is_ok();
+    *server_seq += u32::from(sent);
+    sent
+}
+
 async fn deliver_pushes(
     sock: &mut tokio::net::TcpStream,
     key: &[u8; 16],
@@ -1258,6 +1283,15 @@ async fn deliver_pushes(
                     set_push_aside(&path);
                 }
             }
+        }
+    }
+    // What the account acquired first just now, for the collections: these flags alone.
+    if let Some(flags) = player_store::take_acquired() {
+        let version = family4_version.unwrap_or(0).wrapping_add(1);
+        let b = d1_bap::loot::account_delta(env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001), version, &flags);
+        if push_family(sock, key, nonces, conv, server_seq, &b).await {
+            warn!("      ⭐⭐ COLLECTIONS PUSH: family-4 delta version {version} ({}B)", flags.len());
+            *family4_version = Some(version);
         }
     }
     // An equip's in-world loadout (`player_store::follow_equip`): the peer
@@ -2620,7 +2654,8 @@ fn build_family_body_inner(family: u32, acct: u64, chr: u64, probe: &str) -> Vec
                                                                                 let account = player_store::view(|s| s.record.account.payload.clone())
                                                                                     .unwrap_or_else(|| std::env::var("D1_ACCOUNT_FILE").ok().and_then(|p| std::fs::read(&p).ok()))
                                                                                     .filter(|_| prof != 0)
-                                                                                    .map(account_user_data::serve); // D1_ACCOUNT_USER_DATA
+                                                                                    .map(account_user_data::serve) // D1_ACCOUNT_USER_DATA
+                                                                                    .map(player_store::with_acquired);
                                                                                 match account {
                                                                                     Some(a) => {
                                                                                         warn!("      ⭐ account from {} ({} B, oracle-encoded full object)",
@@ -3496,6 +3531,7 @@ const KNOBS: &[(&str, &str, &str)] = &[
     ("D1_ITEM_LEVEL_CAP", "<unset>", "1 = opt-in cap on an item's value (level plus quality bonus): a dropped or infused item above it becomes exactly it. Any positive level enables it (60 holds Attack/Defense at 400). The game's own curves continue past 60 (stat-curves.json: 70 gives 500, 80 gives 600), so the cap is our choice, not a game limit. Unset/0 = off, items are as the game gives them"),
     ("D1_ROSTER_CARDS_PROFILE_SOID", "<unset>", "1 = serve the roster cards (peer view 0/1, roster card 2/1) under the character's profile SOID, with the contacts linked to it, and push an equip's peer card under it too. The character screen's nameplate looked the peer view up by the profile SOID and found nothing under the fixtures' link key. Based on one observation (10 Dec), unverified in game. Needs D1_EBOOT and the player store. Unset/0 = cards as stored, as before"),
     ("D1_CHARACTER_USER_DATA", "<unset>", "1 = keep the character user data the client saves with investment 702 (what the inventory remembers, such as the items already looked at; player store) and write it into the profile's field [7] at sign-in. Needs D1_EBOOT and the player store. Unset/0 = off, as before"),
+    ("D1_COLLECTIONS", "<unset>", "1 = the account says which items its Guardians ever held, at sign-in and as something new is found, so the collections in the Tower (Exotic blueprints, emblems, shaders, ships, vehicles) show them (#2083; ps4/fixtures/56578/items/item-acquired-flags.tsv). The store remembers them either way. Needs D1_STORE=1 and D1_EBOOT. Unset/0 = off"),
     ("D1_ACCOUNT_USER_DATA", "<unset>", "1 = keep the account user data the client saves with investment 701 (the Settings choices; player store, else session memory per account) and serve it back in the account's field [5] at sign-in and on account pushes. Needs D1_EBOOT. Unset/0 = off, as before"),
     ("D1_ORBIT_DESTINATION", "2468353467", "last_orbited_destination; 0 = unset"),
     ("D1_PUSH_CHARACTER", "1", "push the character family at the trigger"),

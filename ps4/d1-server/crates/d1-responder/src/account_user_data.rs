@@ -179,11 +179,19 @@ pub fn splice_checked(account: &[u8], image: &[u8]) -> anyhow::Result<Vec<u8>> {
 /// `account` with field [5] set to `image`, every other bit as it was.
 pub fn splice(account: &[u8], image: &[u8]) -> anyhow::Result<Vec<u8>> {
     anyhow::ensure!(image.len() == IMAGE_LEN, "the user data is {} bytes, not {IMAGE_LEN}", image.len());
-    let s = check_schemas()?;
+    check_schemas()?;
+    splice_field(account, ACCOUNT_FIELD, image)
+}
+
+/// `account` with its composite field [`field`] set to `image` (the field's decoded struct), every other bit as it was.
+pub fn splice_field(account: &[u8], field: usize, image: &[u8]) -> anyhow::Result<Vec<u8>> {
+    let s = d1_rsat::schemas()?;
     let dec = Decoder::new(s);
     let d = s.get(ACCOUNT_TAG)?;
     let mut r = BitReader::new(account);
-    // Walk one field (the leaves and sub-objects fields 0..=5 are); the stream is read, not kept.
+    let child = d.fields.get(field).filter(|f| f.kind == d1_rsat::schema::KIND_COMPOSITE && f.optional == 1)
+        .ok_or_else(|| anyhow::anyhow!("account field [{field}] is not a composite with one presence bit"))?.child;
+    // Walk one field (the leaves and sub-objects fields 0..=`field` are); the stream is read, not kept.
     let skip = |r: &mut BitReader<'_>, i: usize| -> anyhow::Result<()> {
         let f = &d.fields[i];
         if f.optional != 0 && !r.read_bit().ok_or_else(|| anyhow::anyhow!("the account ends inside field [{i}]"))? {
@@ -200,16 +208,16 @@ pub fn splice(account: &[u8], image: &[u8]) -> anyhow::Result<Vec<u8>> {
         }
         Ok(())
     };
-    for i in 0..ACCOUNT_FIELD {
+    for i in 0..field {
         skip(&mut r, i)?;
     }
     let at = r.bit_pos();
-    skip(&mut r, ACCOUNT_FIELD)?; // the old field [5], present or not
+    skip(&mut r, field)?; // the old one, present or not
     let after = r.bit_pos();
     let mut w = BitWriter::new();
     w.append(account, at);
     w.write_bit(true);
-    Encoder::new(s).encode_into(&mut w, IMAGE_TAG, image)?;
+    Encoder::new(s).encode_into(&mut w, child, image)?;
     // The rest, including the old stream's zero padding (harmless: the decode stops after the last field).
     let mut tail = BitReader::at(account, after);
     while let Some(b) = tail.read_bit() {

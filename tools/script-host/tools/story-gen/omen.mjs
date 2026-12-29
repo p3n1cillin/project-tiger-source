@@ -62,7 +62,7 @@ export const spec = {
       name: "goto_hold_phase",
       region: START,
       short: "weaken the Cabal, enter the ship (the start)",
-      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, both active in the start slice: _pf_obj_weaken_cabal and _pf_obj_enter_ship (neither has a trigger of its own). The ship's bundle (${SHIP}, served on the entry to slice 8) holds the fight: the first two groups of its squads in the order that run shows them change (the initial Cabal and Hive squads, the Hive thralls, the drop troops; then the dropship and the Hive reinforcements) are placed as the first objective starts and it is done once they are dead (ours: what weakens the Cabal is not observed); the miniboss and the two advance fodder squads, the last that run shows, are placed as the second starts, and it is done once the phase's start-next-phase trigger has fired (inferred from the row name; trigger firing is never on the wire). The approach trigger (pt_approach_cabal_ship_sequence) is declared; the ship's approach dialogue is not written. The phase's hold location and monitor (hold, pm_hold) are declared. The breech door and the stern door (its object and its device) are ordered as one run of the live capture orders them.`,
+      comment: `the start, so once the party is ready the activity goes live here. Two objectives in the order one run of the live capture shows them, both active in the start slice: _pf_obj_weaken_cabal and _pf_obj_enter_ship (neither has a trigger of its own). The ship's bundle (${SHIP}, served on the entry to slice 8) holds the fight: the first two groups of its squads in the order that run shows them change (the initial Cabal and Hive squads, the Hive thralls, the drop troops; then the dropship and the Hive reinforcements) are placed as the first objective starts. It is done once the four initial Cabal squads are dead; the Hive and the troops the dropship brings are not counted (ours: a tester who knows the original says it counts a share of the Cabal only, and recordings have the next squads come about 45 s in with enemies of the first group still standing); the miniboss and the two advance fodder squads, the last that run shows, are placed as the second starts, and it is done once the phase's start-next-phase trigger has fired (inferred from the row name; trigger firing is never on the wire). The approach trigger (pt_approach_cabal_ship_sequence) is declared; the ship's approach dialogue is not written. The phase's hold location and monitor (hold, pm_hold) are declared. The breech door and the stern door (its object and its device) are ordered as one run of the live capture orders them.`,
       objectives: ["_pf_obj_weaken_cabal", "_pf_obj_enter_ship"],
       decls: [
         ["location", "hold"], ["trigger_volume", "_tr_approach_cabal_ship_sequence"], ["player_trigger", "pt_approach_cabal_ship_sequence"],
@@ -228,13 +228,14 @@ def open_bow_door():
       body(e) {
         e.bools.push("fight_done = false");
         const first = ["sq_cabal_initial_center", "sq_cabal_initial_center_deep", "sq_cabal_initial_left", "sq_cabal_initial_right", "sq_hive_initial_center_left", "sq_hive_initial_center_right", "sq_hive_initial_left", "sq_hive_initial_right", "sq_hive_initial_rear_anchor", "sq_hive_thrall_left", "sq_hive_thrall_center", "sq_hive_thrall_right", "sq_cabal_drop_troops", "sq_cabal_dropship", "sq_hive_center_reinforcements"];
+        const counted = first.filter((n) => n.startsWith("sq_cabal_initial_")); // the objective is to weaken the Cabal
         return `def begin_fight():
     sc_fight.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement is ours, the order is capture.
 script sc_fight():
 ${first.map((n) => `    ${e.P(n)}`).join("\n")}
-    sleep_until(${e.D(...first)})
+    sleep_until(${e.D(...counted)})
     fight_done = true
 
 

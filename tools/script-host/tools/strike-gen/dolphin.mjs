@@ -60,7 +60,7 @@ ${P(1)}_m1.finish()`,
       name: "phase02",
       region: "dome_c",
       short: "the scan codes, the door and the majors",
-      comment: `dome C, the scan codes. When the party has the scan codes (pt_temp_scan_codes01) the door opens (o_auto_door02); at the dialogue volume (pt_dialog_70) the objective is announced and the phase's squads and the two majors come; the objective ends when they are down. Our reading of the rows: the phase has two kill points (ap_kill_major01 and ap_kill_major02) and the encounter two major squads. The action points are not written.`,
+      comment: `dome C, the scan codes. When the party has the scan codes (pt_temp_scan_codes01) the door opens (o_auto_door02); at the dialogue volume (pt_dialog_70) the objective is announced and the phase's squads and the two majors come; the objective ends when they are down (not the second major and his Servitor, who stand in a later room). Our reading of the rows: the phase has two kill points (ap_kill_major01 and ap_kill_major02) and the encounter two major squads. The action points are not written.`,
       objectives: [P(2) + "_m1"],
       decls: [["object", "o_auto_door02"]],
       trigs: ["pt_temp_scan_codes01", "pt_dialog_70"],
@@ -202,7 +202,9 @@ def begin_majors():
 script sc_majors():
     ${e.F(/^sq_phase02_initial0[1-4]$/)}
     ${e.F("sq_objective_major00", "sq_objective_major00_adds", "sq_phase02_reinforce01", "sq_phase02_reinforce01_1")}
-    ${e.F("sq_objective_major01", "sq_objective_major01_adds", "sq_phase02_reinforce02", "sq_phase02_reinforce02_1")}
+    # a captain and a Servitor in a later room, on the way on; the next fight is back in this one, so nothing waits for them (ours, as in cosmo_portal_2)
+    ${e.P("sq_objective_major01", "sq_objective_major01_adds")}
+    ${e.F("sq_phase02_reinforce02", "sq_phase02_reinforce02_1")}
     majors_done = true
 
 def majors_cleared():
@@ -272,7 +274,7 @@ def array_cleared():
     },
     {
       bundle: DH,
-      header: `The Hive dome: the encounter of phase05 and phase06, in the bundle ${DH} (slice set 80). Ground Hive (three squads and their reinforcements), the hillside (Hive, wizards, six exploder thralls, a boomer, cleavers), the Fallen of the hill (four initial squads, four hall ambushes, the ledge, four skirmish squads, two ogres, two Hive squads and a skiff with its pilot), the witch (sq_bossbattle_boss01, her member wizard01) with five doppelgangers (boss02 to boss06) and the squads that come with each round, the three waves of adds (with their anchors), the thralls and exploder thralls, and the last boss (sq_finalboss). Authored from the row names (a wizard member and members named doppleganger); which squads come with which round, and the order, are ours. Not written: the skiff's four commands, the reinforcement timer, the pheromone clouds, the Hive lock and arena door controller objects, the boss's heavy and special ammo drops, the invincibility and debuff-removal hop-ons, the Ghost prefab, the boss room's volume, the teleport, the AI objectives (the witch intro, battle and doppelganger objectives, the hill's, the adds' and the boss's), the debuff filter, the squad groups (the rows list no children). The tendril clouds are made by objects.mjs.`,
+      header: `The Hive dome: the encounter of phase05 and phase06, in the bundle ${DH} (slice set 80). Ground Hive (three squads and their reinforcements), the hillside (Hive, wizards, six exploder thralls, a boomer, cleavers), the Fallen of the hill (four initial squads, four hall ambushes, the ledge, four skirmish squads, two ogres, two Hive squads and a skiff with its pilot), the witch (sq_bossbattle_boss01, her member wizard01) with five doppelgangers (boss02 to boss06) and the squads that come with each round, the three waves of adds (with their anchors), the thralls and exploder thralls, and the last boss (sq_finalboss). Authored from the row names (a wizard member and members named doppleganger); which squads come with which round, and the order, are ours. Not written: the skiff's four commands, the reinforcement timer, the pheromone clouds, the Hive lock and arena door controller objects, the boss's heavy and special ammo drops, the invincibility and debuff-removal hop-ons, the Ghost prefab, the boss room's volume, the teleport, the AI objectives but the rounds' obj_witch_battle (the witch intro and doppelganger objectives, the hill's, the adds' and the boss's), the debuff filter, the squad groups (the rows list no children). The tendril clouds are made by objects.mjs.`,
       extraDecls: [`${W}_interact pf_strike_ghost02`],
       body(e) {
         e.bools.push("hillside_done = false", "boss_done = false");
@@ -280,6 +282,7 @@ def array_cleared():
         e.member("sq_bossbattle_boss01__wizard01");
         for (const n of [2, 3, 4, 5, 6]) e.member(`sq_bossbattle_boss0${n}__doppleganger`);
         e.member("sq_finalboss__boss");
+        e.decl("objective", "obj_witch_battle");
         const rounds = [
           { boss: 2, sq: ["sq_bossbattle_knight01", "sq_bossbattle_knight01x2", "sq_bossbattle_hive01", "sq_bossbattle_exploder1", "sq_bossbattle_melee1", "sq_bossbattle_boomer1", "sq_bossbattle_boomer1_major", "sq_bossbattle_wizard1", /^sq_boss_(add|anchor)_wave1(_\d)?$/] },
           { boss: 3, sq: ["sq_bossbattle_knight02", "sq_bossbattle_knight02x2", "sq_bossbattle_hive02", "sq_bossbattle_exploder2", "sq_bossbattle_melee2", "sq_bossbattle_boomer2", "sq_acolytes1"] },
@@ -288,6 +291,8 @@ def array_cleared():
           { boss: 6, sq: ["sq_bossbattle_boomer6", "sq_bossbattle_boomer7", "sq_bossbattle_wizard2_major", /^sq_boss_(add|anchor)_wave3$/] },
         ];
         const round = (r, i) => `    # round ${i + 1}: the doppelganger sq_bossbattle_boss0${r.boss} with its squads
+    for sq in [${r.sq.filter((n) => typeof n === "string" && !n.startsWith("sq_boss_")).join(", ")}]:
+        sq.set_objective(obj_witch_battle)
     ${e.P(...r.sq)}
     ${e.P(`sq_bossbattle_boss0${r.boss}`)}
     wait_fall(sq_bossbattle_boss0${r.boss}__doppleganger)
@@ -335,10 +340,15 @@ def begin_boss():
     sc_boss.wake()
 
 # The witch first, then the five doppelgangers in rounds, each with the squads that come with it, then
-# the last boss.
+# the last boss. The Hive of the rounds get the objective those squads have in the recordings of the year 1
+# strike (cosmo_portal_2), by analogy: left to the host, the Knights and Acolytes of rounds 2 to 4 take the
+# one of the room before (nearest).
 script sc_boss():
     ${e.P("sq_bossbattle_boss01")}
-    wait_fall(sq_bossbattle_boss01__wizard01)
+    # she leaves at half health (ours, as in cosmo_portal_2; that she flees is a tester's account of the original); killed first, the fight goes on the same
+    sleep_until_timeout(sq_bossbattle_boss01__wizard01.is_alive(), 30)  # open value: ours
+    sleep_until(not sq_bossbattle_boss01__wizard01.is_alive() or sq_bossbattle_boss01__wizard01.get_health_fraction() <= 0.5)
+    sq_bossbattle_boss01.remove()
 ${rounds.map(round).join("\n")}
     ${e.P("sq_finalboss")}
     wait_fall(sq_finalboss__boss)

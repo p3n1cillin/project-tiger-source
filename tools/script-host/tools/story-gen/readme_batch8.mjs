@@ -132,7 +132,7 @@ const RITES = {
     ["2", "`lens_bridge_phase`", "`lens` (32)", "go to the lens, get the key, summon the bridge (the last two announced only)", "`bundle_b6cb0732`", "the sentry group's ten squads; the shard taken and put into its urn, which raises the bridge; the door trigger, which opens the gate; the end trigger"],
     ["3", "`lens_hallway_phase`", "`lens` (32)", "go to the funeral", "none", "the phase's end trigger"],
     ["4", "`lens_funeral_phase`", "`lens` (32)", "the coffin ghost link", "`bundle_04c4619a`", "the sarcophagus and chants; the funeral's squads; done once a Ghost has taken the essence from the coffin"],
-    ["5", "`lens_bomb_phase`", "`lens` (32)", "survive the Taken (announced only)", "`bundle_04c4619a`, `bundle_7cfedd66`", "the Taken effect object, blights and ring controller; the Taken steps one at a time (ours)"],
+    ["5", "`lens_bomb_phase`", "`lens` (32)", "survive the Taken (announced only)", "`bundle_04c4619a`, `bundle_7cfedd66`", "the Taken effect object, blights and ring controller; the Taken steps one at a time (ours), for 150 s at most (ours)"],
     ["6", "`lens_outro_phase`", "`lens` (32)", "none", "`bundle_04c4619a`", "the four teleport points, a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the abyss phase plays in `abyss` (0), the other five in `lens` (32).",

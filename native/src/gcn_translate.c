@@ -2171,6 +2171,14 @@ static SpvId depth_pass(T* t, SpvId func, SpvId ref, SpvId texel) {
 // Compared sample. The renderer's images are colour images, so the comparison is made here: a point filtered
 // S# compares the texel `point` sampled; a bilinear one compares four texels and weighs the results.
 // shortcut: the four texels are the base level's (core gather takes no LOD); matters only for mipped bilinear ones.
+// Some of the game's pixel shaders multiply a texture coordinate by a constant that is not a number (0xFFC00000). AMD's Windows driver
+// (32.0.32031.5009) crashes when it finds out that both coordinates of a read are always that (#1877). Only a constant lets it know, so only the
+// shaders with one are changed: such a coordinate is 0. Whole numbers below zero look the same (-128 is 0xFFFFFF80); for them this changes nothing.
+static int has_nan_literal(const T* t) {
+    for (int i = 0; i < t->ninst; i++)
+        if (t->insts[i].in.has_literal && (t->insts[i].in.literal & 0x7fffffffu) > 0x7f800000u) return 1;
+    return 0;
+}
 static SpvId shadow(T* t, unsigned ssamp, SpvId img, SpvId si, SpvId point, SpvId ref, SpvId coord, SpvId u, SpvId v, uint32_t type) {
     SpvId func = emit(t, SpvOpBitFieldUExtract, t->t_u32, 3, sget(t, ssamp), ku(t, 12), ku(t, 3));
     SpvId one = depth_pass(t, func, ref, emit(t, SpvOpCompositeExtract, t->t_f32, 2, point, 0));
@@ -2952,6 +2960,8 @@ static void do_mimg(T* t, const GcnInst* in) {
         }
         SpvId c[3] = {0};
         for (uint32_t i = 0; i < ncoord; i++) c[i] = F(t, ld(t, vreg(t, va++)));
+        if (has_nan_literal(t))  // see there
+            for (uint32_t i = 0; i < ncoord; i++) c[i] = sel(t, t->t_f32, emit(t, SpvOpIsNan, t->t_bool, 1, c[i]), kf(t, 0), c[i]);
         if (unorm && res->type != 11) {  // the instruction's UNORM bit: texel units (array slices stay indices)
             uint32_t n = res->type == 8 || res->type == 12 ? 1 : res->type == 10 ? 3 : 2;
             uint32_t q = res->type == 8 ? 1 : res->type == 10 || res->type == 13 ? 3 : 2;

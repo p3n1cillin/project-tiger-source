@@ -212,11 +212,17 @@ ${deviceOrders({
   const anchor = B.sq("test_squad_anchor");
   const ultra = B.pick(2, "test_squad_anchor__ultra")[0];
   const variable = B.sq("sq_fallen_variable(_1|_2|_2a)?");
+  // one stage of the boss: its squads (the original never placed the last two of the first stages) two by two, 30 s apart, until his health is at the next stage or he is dead
+  const calls = (squads, low) => {
+    const over = low ? `boss_done or ${ultra}.get_health_fraction() <= ${low}` : "boss_done";
+    const pairs = squads.flatMap((_, i) => (i % 2 ? [] : [squads.slice(i, i + 2)]));
+    return [...pairs.map((p) => `    if not ${low ? `(${over})` : over}:\n        place_group(${L(p)})\n    sleep_until_timeout(${over}, 30)`), ...(low ? [`    sleep_until(${over})`] : [])].join("\n");
+  };
   const lights = (side, parts) => parts.map((p) => `device_crypt_lights_arena${side}_${p}`);
   const right = lights("right", ["floor", "stairs", "ceiling", "hall"]);
   const left = lights("left", ["floor", "stairs", "ceiling", "pillar", "pillar_1"]);
   for (const d of ["device_crypt_transition_door", ...right, ...left]) B.one(d);
-  encounter(W, "enc_crypt_reliquary", "0xD420FC29", `The crypt: the encounter of fodder_crypt and kill_crypt, in the bundle whose group id is 0xd420fc29 (slice set 40, region crypt; its name was not found, so the file name is ours). Three stages of Fallen fodder (minigunners, exploders, snipers), the two servitors of the intro, and the boss fight: the Fallen variable squads, then the anchor squad with its ultra (the row is named test_squad_anchor in the content; that it is the boss is our reading and stays open: it has the only ultra of the bundle). The Taken variable squads (names with taken) are not placed. Authored from the row names; the order of the squads is ours. Not written: the shank spawn machines, the covers, shank doors, capacitors and arcs, the slide and freeze hop-ons, the boss arena monitor, the blight prefab and the Taken mines. The transition door and the arena\'s lights are device rows: one run of the live capture creates the door and the right side\'s lights at 1 while the party is still in Mind A, turns the right side off and the left on during the boss fight (that this is as the anchor squad comes is inferred) and all off at its end. The later light changes and the two arena pillars of that run follow the boss\'s own progress and are not ordered; nor are the shank doors (object rows), which it moves with the arena\'s arc objects.`,
+  encounter(W, "enc_crypt_reliquary", "0xD420FC29", `The crypt: the encounter of fodder_crypt and kill_crypt, in the bundle whose group id is 0xd420fc29 (slice set 40, region crypt; its name was not found, so the file name is ours). The hallway's Fallen (the variable squads: the bundle's own names have a hallway with fodder, a backstop and a captain, and footage of the original shows a Captain there), the two servitors of the intro, and the boss fight: the anchor squad with its ultra, and the Shanks he calls in (the squads named stage1 minigunners, stage2 exploders and stage3 snipers: footage shows three stages with those covers, and turret and exploder Shanks). The row is named test_squad_anchor in the content; that it is the boss is our reading and stays open: it has the only ultra of the bundle. The Taken variable squads (names with taken) are not placed. Authored from the row names; the order of the squads is ours. Not written: the shank spawn machines, the covers, shank doors, capacitors and arcs, the slide and freeze hop-ons, the boss arena monitor, the blight prefab and the Taken mines. The transition door and the arena\'s lights are device rows: one run of the live capture creates the door and the right side\'s lights at 1 while the party is still in Mind A, turns the right side off and the left on during the boss fight (that this is as the anchor squad comes is inferred) and all off at its end. The later light changes and the two arena pillars of that run follow the boss\'s own progress and are not ordered; nor are the shank doors (object rows), which it moves with the arena\'s arc objects.`,
     B.decls().replace(/^/, "bool fodder_done = false\nbool intro_done = false\nbool boss_done = false\nobject o_crypt_entrance_door\n"), `
 def begin_fodder():
     # the way into the crypt: stand-in, opened as the phase that walks in starts and never shut
@@ -225,9 +231,7 @@ def begin_fodder():
     sc_fodder.wake()
 
 script sc_fodder():
-    fight(${L(s1)})
-    fight(${L(s2)})
-    fight(${L(s3)})
+    fight(${L(variable)})
     fodder_done = true
 
 def fodder_cleared():
@@ -247,11 +251,21 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    fight(${L(variable)})
     switch_lights()
     place_group(${L(anchor)})
-    wait_fall(${ultra})
+    sc_calls.wake()
+    sleep_until(group_dead(${L(anchor)}))
     boss_done = true
+
+# He calls his Shanks in again and again, one kind for each third of his health (two runs of the original, footage: the first
+# call about 15 s after he comes, then one as each stage starts and one about every 30 s). Two a call, three calls
+# a stage, are ours: the original calls more in the second. Nothing waits on them.
+script sc_calls():
+    sleep_until_timeout(${ultra}.is_alive(), 30)  # open value: ours
+    sleep(15)
+${calls(s1.slice(0, 6), 0.66)}
+${calls(s2.slice(0, 6), 0.33)}
+${calls(s3, 0)}
 
 def boss_dead():
     return boss_done
@@ -380,7 +394,7 @@ script main():
     sleep_until(goto_mind_a.reached() and enc_mind_a_reliquary.fodder_cleared())
     goto_mind_a.finish()
 `);
-mission(W, 5, 7, phases[4][0], "the crypt's fodder. The phase plays in Mind A (slice set 128) and the objective ends in its volume on entering the crypt (slice set 40; capture, Xbox 360, build 51539, for the slices; the placement of the phase in 128 is read from the goto rule); the party fights the three stages of Fallen fodder (enc_crypt_reliquary) and crosses the catwalk (pt_catwalkentry) first. The ghost scan prefab (ghost_scan_crypt) is not written.",
+mission(W, 5, 7, phases[4][0], "the crypt's fodder. The phase plays in Mind A (slice set 128) and the objective ends in its volume on entering the crypt (slice set 40; capture, Xbox 360, build 51539, for the slices; the placement of the phase in 128 is read from the goto rule); the party fights the hallway's Fallen (enc_crypt_reliquary) and crosses the catwalk (pt_catwalkentry) first. The ghost scan prefab (ghost_scan_crypt) is not written.",
   `strike_reliquary_goto trigger_volume_objective_crypt
 encounter_handle enc_crypt_reliquary
 trigger_volume tv_catwalkentry
@@ -394,7 +408,7 @@ script main():
     sleep_until(trigger_volume_objective_crypt.reached())
     trigger_volume_objective_crypt.finish()
 `);
-mission(W, 6, 7, phases[5][0], "the crypt's boss. The intro objective (generic_objective_crypt_intro) holds the two servitors and goes active before the second (generic_objective_crypt; capture, Xbox 360, build 51539), which is the boss fight (the Fallen, then the anchor squad with its ultra).",
+mission(W, 6, 7, phases[5][0], "the crypt's boss. The intro objective (generic_objective_crypt_intro) holds the two servitors and goes active before the second (generic_objective_crypt; capture, Xbox 360, build 51539), which is the boss fight (the anchor squad with its ultra, and the Shanks he calls in).",
   `strike_reliquary_objective generic_objective_crypt_intro
 strike_reliquary_objective generic_objective_crypt
 encounter_handle enc_crypt_reliquary`, `

@@ -107,6 +107,15 @@ int main(int argc, char** argv) {
     assert(!o.unsupported && has_op(&o, SpvOpImageQuerySizeLod) && has_op(&o, SpvOpFDiv));
     gcn_translate_free(&o);
 
+    // A coordinate times a constant that is not a number (#1877): made 0 before the read. Without such a constant nothing is added.
+    for (int nan = 0; nan < 2; nan++) {
+        uint32_t c[4] = {0x100000FFu | 4u << 17 | 4u << 9, nan ? 0xFFC00000u : 0x40490FDBu};  // v_mul_f32 v4, literal, v4
+        mimg(c + 2, SAMPLE, 0);
+        run(&o, nan ? "nan" : "no_nan", PS, 9, c, 4, 0);
+        assert(!o.unsupported && has_op(&o, SpvOpImageSampleImplicitLod) && has_op(&o, SpvOpIsNan) == nan);
+        gcn_translate_free(&o);
+    }
+
     mimg(w, LOAD, 0);  // a cube loaded from is its faces as an array, beside the cube it also samples
     mimg(w + 2, SAMPLE, 0);
     run(&o, "cube_both", PS, 11, w, 4, 0);

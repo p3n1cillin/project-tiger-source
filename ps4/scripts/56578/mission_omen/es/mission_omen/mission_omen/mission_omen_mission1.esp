@@ -9,13 +9,16 @@
 # bundle (bundle_66bd8c9f, served on the entry to slice 8) holds the fight: the first two groups
 # of its squads in the order that run shows them change (the initial Cabal and Hive squads, the
 # Hive thralls, the drop troops; then the dropship and the Hive reinforcements) are placed as the
-# first objective starts and it is done once they are dead (ours: what weakens the Cabal is not
-# observed); the miniboss and the two advance fodder squads, the last that run shows, are placed
-# as the second starts, and it is done once the phase's start-next-phase trigger has fired
-# (inferred from the row name; trigger firing is never on the wire). The approach trigger
-# (pt_approach_cabal_ship_sequence) is declared; the ship's approach dialogue is not written. The
-# phase's hold location and monitor (hold, pm_hold) are declared. The breech door and the stern
-# door (its object and its device) are ordered as one run of the live capture orders them.
+# first objective starts. It is done once the four initial Cabal squads are dead; the Hive and the
+# troops the dropship brings are not counted (ours: a tester who knows the original says it counts
+# a share of the Cabal only, and recordings have the next squads come about 45 s in with enemies
+# of the first group still standing); the miniboss and the two advance fodder squads, the last
+# that run shows, are placed as the second starts, and it is done once the phase's
+# start-next-phase trigger has fired (inferred from the row name; trigger firing is never on the
+# wire). The approach trigger (pt_approach_cabal_ship_sequence) is declared; the ship's approach
+# dialogue is not written. The phase's hold location and monitor (hold, pm_hold) are declared. The
+# breech door and the stern door (its object and its device) are ordered as one run of the live
+# capture orders them.
 
 mission_omen_objective _pf_obj_weaken_cabal
 nav_point _ap_weaken_cabal

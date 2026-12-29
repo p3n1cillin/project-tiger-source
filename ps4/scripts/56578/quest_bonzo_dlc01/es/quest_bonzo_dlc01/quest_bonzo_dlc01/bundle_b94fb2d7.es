@@ -43,6 +43,11 @@ quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_1
 quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_2
 quest_bonzo_dlc01_thrall hive_crota_thrall_spawn_3
 c_command_script __cs
+squad sq_bonzo_blast_hive01
+squad sq_bonzo_blast_hive02
+squad sq_bonzo_blast_hive03
+squad sq_bonzo_blast_fallen05
+squad sq_bonzo_blast_fallen06
 
 def arm_squad(sq):
     sq.set_objective(obj_blast_dlc01)
@@ -144,3 +149,15 @@ script sc_fly_dropship_squad02():
     sleep(2)
     sleep_until_timeout(dropship_squad02__pilot.get_command_script_state() != e_command_script_state.executing, 40)
     dropship_squad02__pilot.remove()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    sq_bonzo_blast_hive01.place()
+    sq_bonzo_blast_hive02.place()
+    sq_bonzo_blast_hive03.place()
+    sq_bonzo_blast_fallen05.place()
+    sq_bonzo_blast_fallen06.place()
+
+@startup()
+script sc_area():
+    make_area()

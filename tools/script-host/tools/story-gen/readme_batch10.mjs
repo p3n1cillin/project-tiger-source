@@ -256,7 +256,7 @@ const WALLS = {
     ["1", "`phase_highway_intro`", "`highway` (88, the start)", "none (inferred)", "none", "ready; ends at once"],
     ["2", "`phase_highway_gameplay`", "`highway` (88)", "`obj_goto_breach`", "`bundle_d7bf1a45`", "the highway squads; the objective's trigger (inferred)"],
     ["3", "`phase_goto_graveyard`", "`breach` (16)", "`obj_goto_graveyard`", "`bundle_e5211e7b`", "the breach squads; the objective's trigger (inferred)"],
-    ["4", "`phase_scan_graveyard`", "`graveyard` (56)", "`obj_scannables`", "`bundle_2abcc44b`", "the scan objects; the cutter squads; the scan trigger, then a Ghost's scan (inferred)"],
+    ["4", "`phase_scan_graveyard`", "`graveyard` (56)", "`obj_scannables`", "`bundle_2abcc44b`", "the scan objects; the scan trigger, then a Ghost's scan (inferred); then the cutter squads (footage)"],
     ["5", "`phase_goto_rocketyard`", "`graveyard` (56)", "`obj_goto_rocketyard`", "none", "the objective's trigger (inferred)"],
     ["6", "`phase_rocketyard_boss`", "`rocketyard` (112)", "`obj_kill_hive`", "`bundle_9cf102d4`", "the Hive squads, done once dead (ours)"],
     ["7", "`phase_siva_reveal`", "`rocketyard` (112)", "`obj_sensor_grid`, `obj_clear_out_hostiles`", "`bundle_9cf102d4`", "a Ghost's scan of the sensor grid; the Fallen groups, done once dead (ours); a 3 s wait, `set_activity_complete()`, the lifetime's `end_game(30)`"],

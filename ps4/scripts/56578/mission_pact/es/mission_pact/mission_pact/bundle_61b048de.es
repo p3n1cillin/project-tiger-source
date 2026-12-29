@@ -34,6 +34,10 @@ mission_pact_squadwait cw_4
 mission_pact_squadwait cw_5
 mission_pact_squadwait cw_6
 mission_pact_squadwait cw_7
+squad sq_fallen_strike02
+squad sq_fallen_pod02
+squad sq_fallen_guards02
+squad sq_hive_pod02
 
 def arm_squad(sq):
     pass
@@ -265,3 +269,14 @@ def fight_cleared():
 
 def party_arrived():
     return pt_hive_faction_spawn.is_triggered() or pt_servitor_spawn.is_triggered()
+
+# objects a recording of the original has from the moment the area loads: made when it first does
+def make_area():
+    sq_fallen_strike02.place()
+    sq_fallen_pod02.place()
+    sq_fallen_guards02.place()
+    sq_hive_pod02.place()
+
+@startup()
+script sc_area():
+    make_area()

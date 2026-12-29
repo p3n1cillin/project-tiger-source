@@ -364,6 +364,9 @@ pub fn parse_match_line(line: &str) -> Result<MatchSetup, String> {
     })
 }
 
+/// The machine id a lab bot joins with (`crucible-bot-join`): it has no console and no account.
+pub const BOT: &[u8; 8] = b"cbbot\0\0\0";
+
 /// One player of the match.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Member {
@@ -885,7 +888,8 @@ impl MatchDriver {
             Faction::Crucible
         };
         let trials = self.playlist.flavours.iter().any(|f| f == "trials") || data.trials.playlists.contains(&self.playlist.hash);
-        let present: Vec<Member> = self.members.values().filter(|m| m.present).cloned().collect();
+        // A bot has no store to pay into.
+        let present: Vec<Member> = self.members.values().filter(|m| m.present && !m.character.identity.starts_with(BOT)).cloned().collect();
         for m in &present {
             let id = m.id();
             let pr = pvp::rewards_for(r, id, &self.playlist, &data.rewards);
@@ -1227,6 +1231,28 @@ pub(crate) mod tests {
         assert_eq!(m.m.scoreboard.player_stat(id(1), pvp::fnv1("kills")), 1.0, "the suicide scores no kill");
         // A report from outside the instance is dropped.
         m.report(id(9), &[ANY_KILL, KILL], 15_500);
+    }
+
+    #[test]
+    fn a_bot_is_paid_nothing() {
+        let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+        let d = data();
+        let mut m = MatchDriver::new(MatchSetup { host: 7, map: map(&d), playlist: playlist_of(&d, "clash", None), expected_players: Some(2), fireteams: vec![] }, shared(&rewards), 0).unwrap();
+        let mut bot = identity(2, 22);
+        bot.identity[..8].copy_from_slice(BOT);
+        m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+        m.join(Member::new(bot, Some(1), 22), 0);
+        m.tick(10_000);
+        m.leave(id(2), 11_000);
+        assert_eq!((m.lifetime(), rewards.lock().unwrap().grants.len()), (6, 1));
+        let mut m = MatchDriver::new(MatchSetup { host: 8, map: map(&d), playlist: playlist_of(&d, "clash", None), expected_players: Some(2), fireteams: vec![] }, shared(&rewards), 0).unwrap();
+        let mut bot = identity(2, 22);
+        bot.identity[..8].copy_from_slice(BOT);
+        m.join(Member::new(bot, Some(1), 22), 0);
+        m.join(Member::new(identity(1, 11), Some(0), 11), 0);
+        m.tick(10_000);
+        m.tick(10_000 + 3_600_000);
+        assert_eq!((m.lifetime() >= 6, rewards.lock().unwrap().grants.len()), (true, 2), "the clock ran out with both there: one is paid");
     }
 
     #[test]

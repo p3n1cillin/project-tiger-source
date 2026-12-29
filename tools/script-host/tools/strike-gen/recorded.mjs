@@ -11,7 +11,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { fnv1 } from "./h.mjs";
-import { AREA_OBJECTS, CREATE_POSITIONS, CREATE_POSITIONS_IN } from "./recorded_area.mjs";
+import { AREA_OBJECTS, AREA_SQUADS, CREATE_POSITIONS, CREATE_POSITIONS_IN } from "./recorded_area.mjs";
 import { ENTRANCES, AT_AREA, AT_ZERO, LEFT_OUT, RECORDED, SITES, VALUES, ZONE_LEFT_OUT, ZONE_SITES, ZONES } from "./recorded_data.mjs";
 
 const SCRIPTS = fileURLToPath(new URL("../../../../ps4/scripts/56578", import.meta.url));
@@ -185,7 +185,9 @@ function applyArea(top, variant, sites, rows, files, missions) {
     at.shut.push(...shut.split(" ").filter(Boolean).flatMap((n) => indices(rows, bundle, n)));
     at.open.push(...open.split(" ").filter(Boolean));
   }
+  const groups = new Map(AREA_SQUADS.filter(([w]) => w === variant).map(([, bundle, names]) => [bundle, names.split(" ")]));
   for (const [bundle, { shut, open }] of bundles) {
+    const squads = groups.get(bundle) ?? [];
     const file = bundleFile(dir, files, bundle, variant, "the objects made when its area first loads");
     edit(file, (text) => text.replace("written only for the objects made as the mission starts", "written only for the objects made when its area first loads"));
     const { declaration, prefabMember } = writers(top, variant, bundle, rows);
@@ -214,6 +216,8 @@ function applyArea(top, variant, sites, rows, files, missions) {
         text = makeOnce(text, full);
       }
       const lines = all.flatMap((full) => [`    ${full}.create()`, ...(open.includes(full) ? [`    ${full}.set_device_position(1)`] : [])]);
+      for (const name of squads) text = declare(text, `squad ${name}`, name);
+      lines.push(...squads.map((name) => `    ${name}.place()`));
       return method(text, "make_area", lines, "# objects a recording of the original has from the moment the area loads: made when it first does");
     });
     for (const [cls, leaf] of [...prefabs].map((p) => p.split("\n"))) edit(path.join(top, `${cls}.esu`), (text) => makeOnce(text, leaf));
@@ -454,7 +458,7 @@ function note(out, world, sites, missions) {
 
 export function applyRecorded(out = process.env.D1_STRIKE_GEN_OUT ?? SCRIPTS) {
   const exports = process.env.D1_BUNDLES_DIR ?? process.argv[2];
-  const areas = [...AT_AREA, ...AREA_OBJECTS];
+  const areas = [...AT_AREA, ...AREA_OBJECTS, ...AREA_SQUADS.map(([w, bundle]) => [w, bundle, ""])];
   for (const world of new Set([...SITES, ...areas, ...ZONE_SITES, ...ENTRANCES].map(([w]) => w))) {
     const file = path.join(exports ?? "", `${world}.json`);
     if (!existsSync(path.join(out, world, "es")) || !existsSync(file)) continue;

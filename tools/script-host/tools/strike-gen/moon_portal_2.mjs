@@ -13,6 +13,7 @@ import { fnv1 } from "./h.mjs";
 const W = "moon_portal_2";
 const UPPER = "enc_uppercitadel_portal2";
 const WORM = "enc_wormway_portal2";
+const BONES = "bundle_651ac41f";
 const DOOR = "pf_i_door_placement";
 
 // [squad, task]: a task is a name hash or the name itself, and must be a task of the bundle's objective in the export
@@ -61,6 +62,10 @@ function tasked(e, bundle, table) {
     return put.get(n);
   }).join("\n    ");
 }
+
+const BONES_TASKS = {
+  obj_lowercitadel_amb1: [["sq_arena_minions", "0xF071D9A4"], ["sq_arena_minions_2", "0xF071D9A4"], ["sq_wormway", "0xF25CEA8D"]],
+};
 
 const nn = (stem, ...n) => n.map((x) => `${stem}${x}`);
 const LEFT = nn("sq_wave_left", "01", "02", "03");
@@ -146,9 +151,11 @@ pf_tv_lowercitadel_entrance.finish()`,
       name: "phase03",
       region: "lowercitadel",
       short: "across the lower citadel",
-      comment: `across the lower citadel to the wormway. Its squads are the world's ambient ones and are not this strike's.`,
+      comment: `across the lower citadel to the wormway, past the Hive of the Circle of Bones (${BONES}).`,
       objectives: ["pf_tv_wormway_entrance"],
-      body: `pf_tv_wormway_entrance.announce()
+      encs: [BONES],
+      body: `${BONES}.begin_crossing()
+pf_tv_wormway_entrance.announce()
 sleep_until(pf_tv_wormway_entrance.reached())
 pf_tv_wormway_entrance.finish()`,
     },
@@ -185,6 +192,20 @@ set_activity_complete()`,
   ],
   extraClasses: [[`${W}_interact`, INTERACT_CLASS(W, "Used by the hall's door panel.")]],
   encounters: [
+    {
+      bundle: BONES,
+      header: `The Circle of Bones: the bundle 0x651ac41f (slice set 40, lowercitadel), which the strike crosses in phase03. Three of its squads stand there: the arena's minions, the second minions once one of the first is left, and the Knights at the wormway. A tester found the room empty (#2003); that they stand there in this strike, which squads, their tasks and their order are ours, after act_moon_m3_lowercitadel, which plays in the same room. No wait of the strike is on them, so the party may run past. Not written: the arena's ultra (its key is that mission's), the two halls beside the way, the drops.`,
+      body(e) {
+        const put = tasked(e, BONES, BONES_TASKS);
+        return `def begin_crossing():
+    sc_crossing.wake()
+
+script sc_crossing():
+    ${put("sq_arena_minions", "sq_wormway")}
+    sleep_until(sq_arena_minions.was_reported_alive() and sq_arena_minions.alive_count() <= 1)
+    ${put("sq_arena_minions_2")}`;
+      },
+    },
     {
       bundle: UPPER,
       header: `The upper citadel and the hall: the encounter of phase00 to phase02. The overlook Hive, the door panel, the three waves of the scan behind three gate locks and the lower hall's Hive. Which squad comes when, its task and the delays are stand-ins.`,
@@ -344,4 +365,4 @@ def boss_dead():
 console.log(JSON.stringify(build(spec)));
 
 ownReadme(W, "The Summoning Pits", "activity 307", "moon_portal_2.mjs",
-  "The order inside a phase, each\nsquad's task and every delay are stand-ins until a run of ours confirms them. Not written: the tomb ship's flight, the ambient squads\nof the lower citadel, the dialogue volumes, a hard wipe.");
+  "The order inside a phase, each\nsquad's task and every delay are stand-ins until a run of ours confirms them. Not written: the tomb ship's flight, the two halls,\nthe drops and the ultra of the lower citadel, the dialogue volumes, a hard wipe.");

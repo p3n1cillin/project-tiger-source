@@ -14,9 +14,9 @@
 # and the order, are ours. Not written: the skiff's four commands, the reinforcement timer, the
 # pheromone clouds, the Hive lock and arena door controller objects, the boss's heavy and special
 # ammo drops, the invincibility and debuff-removal hop-ons, the Ghost prefab, the boss room's
-# volume, the teleport, the AI objectives (the witch intro, battle and doppelganger objectives,
-# the hill's, the adds' and the boss's), the debuff filter, the squad groups (the rows list no
-# children). The tendril clouds are made by objects.mjs.
+# volume, the teleport, the AI objectives but the rounds' obj_witch_battle (the witch intro and
+# doppelganger objectives, the hill's, the adds' and the boss's), the debuff filter, the squad
+# groups (the rows list no children). The tendril clouds are made by objects.mjs.
 
 @activity_bundle("enc_dolphin_dome_hive_dlc03")
 bool hillside_done = false
@@ -46,6 +46,7 @@ squad_member sq_bossbattle_boss04__doppleganger
 squad_member sq_bossbattle_boss05__doppleganger
 squad_member sq_bossbattle_boss06__doppleganger
 squad_member sq_finalboss__boss
+objective obj_witch_battle
 squad sq_ground_hive01
 squad sq_ground_hive02
 squad sq_ground_hive03
@@ -1943,31 +1944,46 @@ def begin_boss():
     sc_boss.wake()
 
 # The witch first, then the five doppelgangers in rounds, each with the squads that come with it, then
-# the last boss.
+# the last boss. The Hive of the rounds get the objective those squads have in the recordings of the year 1
+# strike (cosmo_portal_2), by analogy: left to the host, the Knights and Acolytes of rounds 2 to 4 take the
+# one of the room before (nearest).
 script sc_boss():
     place_squads([sq_bossbattle_boss01], [])
-    wait_fall(sq_bossbattle_boss01__wizard01)
+    # she leaves at half health (ours, as in cosmo_portal_2; that she flees is a tester's account of the original); killed first, the fight goes on the same
+    sleep_until_timeout(sq_bossbattle_boss01__wizard01.is_alive(), 30)  # open value: ours
+    sleep_until(not sq_bossbattle_boss01__wizard01.is_alive() or sq_bossbattle_boss01__wizard01.get_health_fraction() <= 0.5)
+    sq_bossbattle_boss01.remove()
     # round 1: the doppelganger sq_bossbattle_boss02 with its squads
+    for sq in [sq_bossbattle_knight01, sq_bossbattle_knight01x2, sq_bossbattle_hive01, sq_bossbattle_exploder1, sq_bossbattle_melee1, sq_bossbattle_boomer1, sq_bossbattle_boomer1_major, sq_bossbattle_wizard1]:
+        sq.set_objective(obj_witch_battle)
     place_squads([sq_bossbattle_knight01, sq_bossbattle_knight01x2, sq_bossbattle_hive01, sq_bossbattle_exploder1, sq_bossbattle_melee1, sq_bossbattle_boomer1, sq_bossbattle_boomer1_major, sq_bossbattle_wizard1, sq_boss_add_wave1, sq_boss_add_wave1_1, sq_boss_add_wave1_2, sq_boss_add_wave1_3, sq_boss_add_wave1_4, sq_boss_add_wave1_5, sq_boss_add_wave1_6, sq_boss_add_wave1_7, sq_boss_add_wave1_8, sq_boss_add_wave1_9, sq_boss_anchor_wave1, sq_boss_anchor_wave1_1, sq_boss_anchor_wave1_2, sq_boss_anchor_wave1_3, sq_boss_anchor_wave1_4], [])
     place_squads([sq_bossbattle_boss02], [])
     wait_fall(sq_bossbattle_boss02__doppleganger)
     sleep_until(squads_dead([sq_bossbattle_knight01, sq_bossbattle_knight01x2, sq_bossbattle_hive01, sq_bossbattle_exploder1, sq_bossbattle_melee1, sq_bossbattle_boomer1, sq_bossbattle_boomer1_major, sq_bossbattle_wizard1, sq_boss_add_wave1, sq_boss_add_wave1_1, sq_boss_add_wave1_2, sq_boss_add_wave1_3, sq_boss_add_wave1_4, sq_boss_add_wave1_5, sq_boss_add_wave1_6, sq_boss_add_wave1_7, sq_boss_add_wave1_8, sq_boss_add_wave1_9, sq_boss_anchor_wave1, sq_boss_anchor_wave1_1, sq_boss_anchor_wave1_2, sq_boss_anchor_wave1_3, sq_boss_anchor_wave1_4], []))
     # round 2: the doppelganger sq_bossbattle_boss03 with its squads
+    for sq in [sq_bossbattle_knight02, sq_bossbattle_knight02x2, sq_bossbattle_hive02, sq_bossbattle_exploder2, sq_bossbattle_melee2, sq_bossbattle_boomer2, sq_acolytes1]:
+        sq.set_objective(obj_witch_battle)
     place_squads([sq_bossbattle_knight02, sq_bossbattle_knight02x2, sq_bossbattle_hive02, sq_bossbattle_exploder2, sq_bossbattle_melee2, sq_bossbattle_boomer2, sq_acolytes1], [])
     place_squads([sq_bossbattle_boss03], [])
     wait_fall(sq_bossbattle_boss03__doppleganger)
     sleep_until(squads_dead([sq_bossbattle_knight02, sq_bossbattle_knight02x2, sq_bossbattle_hive02, sq_bossbattle_exploder2, sq_bossbattle_melee2, sq_bossbattle_boomer2, sq_acolytes1], []))
     # round 3: the doppelganger sq_bossbattle_boss04 with its squads
+    for sq in [sq_bossbattle_knight03, sq_bossbattle_knight03x2, sq_bossbattle_hive03, sq_bossbattle_exploder3, sq_bossbattle_melee3, sq_bossbattle_boomer3, sq_bossbattle_boomer4, sq_bossbattle_boomer4_major, sq_bossbattle_wizard1_major, sq_acolytes2]:
+        sq.set_objective(obj_witch_battle)
     place_squads([sq_bossbattle_knight03, sq_bossbattle_knight03x2, sq_bossbattle_hive03, sq_bossbattle_exploder3, sq_bossbattle_melee3, sq_bossbattle_boomer3, sq_bossbattle_boomer4, sq_bossbattle_boomer4_major, sq_bossbattle_wizard1_major, sq_acolytes2, sq_boss_add_wave2, sq_boss_add_wave2_1, sq_boss_add_wave2_2, sq_boss_add_wave2_3, sq_boss_add_wave2_4, sq_boss_add_wave2_5, sq_boss_add_wave2_6, sq_boss_add_wave2_7, sq_boss_add_wave2_8, sq_boss_add_wave2_9, sq_boss_add_wave2_10, sq_boss_add_wave2_11, sq_boss_add_wave2_12, sq_boss_add_wave2_13, sq_boss_add_wave2_14, sq_boss_anchor_wave2, sq_boss_anchor_wave2_1, sq_boss_anchor_wave2_2], [])
     place_squads([sq_bossbattle_boss04], [])
     wait_fall(sq_bossbattle_boss04__doppleganger)
     sleep_until(squads_dead([sq_bossbattle_knight03, sq_bossbattle_knight03x2, sq_bossbattle_hive03, sq_bossbattle_exploder3, sq_bossbattle_melee3, sq_bossbattle_boomer3, sq_bossbattle_boomer4, sq_bossbattle_boomer4_major, sq_bossbattle_wizard1_major, sq_acolytes2, sq_boss_add_wave2, sq_boss_add_wave2_1, sq_boss_add_wave2_2, sq_boss_add_wave2_3, sq_boss_add_wave2_4, sq_boss_add_wave2_5, sq_boss_add_wave2_6, sq_boss_add_wave2_7, sq_boss_add_wave2_8, sq_boss_add_wave2_9, sq_boss_add_wave2_10, sq_boss_add_wave2_11, sq_boss_add_wave2_12, sq_boss_add_wave2_13, sq_boss_add_wave2_14, sq_boss_anchor_wave2, sq_boss_anchor_wave2_1, sq_boss_anchor_wave2_2], []))
     # round 4: the doppelganger sq_bossbattle_boss05 with its squads
+    for sq in [sq_bossbattle_knight04, sq_bossbattle_knight04x2, sq_bossbattle_hive04, sq_bossbattle_exploder4, sq_bossbattle_boomer5, sq_bossbattle_boomer5_major, sq_bossbattle_wizard2, sq_acolytes3]:
+        sq.set_objective(obj_witch_battle)
     place_squads([sq_bossbattle_knight04, sq_bossbattle_knight04x2, sq_bossbattle_hive04, sq_bossbattle_exploder4, sq_bossbattle_boomer5, sq_bossbattle_boomer5_major, sq_bossbattle_wizard2, sq_acolytes3, sq_boss_thrall, sq_boss_thrall_1, sq_boss_thrall_2, sq_boss_thrall_3, sq_boss_thrall_4, sq_boss_thrall_5, sq_boss_thrall_6, sq_boss_thrall_7, sq_boss_thrall_8, sq_boss_thrall_9, sq_boss_thrall_10, sq_boss_expl_thrall, sq_boss_expl_thrall_1, sq_boss_expl_thrall_2, sq_boss_expl_thrall_3, sq_boss_expl_thrall_4, sq_boss_expl_thrall_5, sq_boss_expl_thrall_6, sq_boss_expl_thrall_7, sq_boss_expl_thrall_8, sq_boss_expl_thrall_9, sq_boss_expl_thrall_10], [])
     place_squads([sq_bossbattle_boss05], [])
     wait_fall(sq_bossbattle_boss05__doppleganger)
     sleep_until(squads_dead([sq_bossbattle_knight04, sq_bossbattle_knight04x2, sq_bossbattle_hive04, sq_bossbattle_exploder4, sq_bossbattle_boomer5, sq_bossbattle_boomer5_major, sq_bossbattle_wizard2, sq_acolytes3, sq_boss_thrall, sq_boss_thrall_1, sq_boss_thrall_2, sq_boss_thrall_3, sq_boss_thrall_4, sq_boss_thrall_5, sq_boss_thrall_6, sq_boss_thrall_7, sq_boss_thrall_8, sq_boss_thrall_9, sq_boss_thrall_10, sq_boss_expl_thrall, sq_boss_expl_thrall_1, sq_boss_expl_thrall_2, sq_boss_expl_thrall_3, sq_boss_expl_thrall_4, sq_boss_expl_thrall_5, sq_boss_expl_thrall_6, sq_boss_expl_thrall_7, sq_boss_expl_thrall_8, sq_boss_expl_thrall_9, sq_boss_expl_thrall_10], []))
     # round 5: the doppelganger sq_bossbattle_boss06 with its squads
+    for sq in [sq_bossbattle_boomer6, sq_bossbattle_boomer7, sq_bossbattle_wizard2_major]:
+        sq.set_objective(obj_witch_battle)
     place_squads([sq_bossbattle_boomer6, sq_bossbattle_boomer7, sq_bossbattle_wizard2_major], [sq_boss_add_wave3, sq_boss_anchor_wave3])
     place_squads([sq_bossbattle_boss06], [])
     wait_fall(sq_bossbattle_boss06__doppleganger)

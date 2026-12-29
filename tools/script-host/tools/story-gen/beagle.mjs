@@ -65,7 +65,7 @@ obj_goto_graveyard.finish()`,
       name: "phase_scan_graveyard",
       region: "graveyard",
       short: "scan the bodies",
-      comment: `the graveyard. One objective, obj_scannables (no trigger of its own): the scan-body and hacked-ghost objects are created with it; once the phase's scan trigger (pt_scan_body) has fired a Ghost scans the stalk (gl_siva_stalk), which completes it (inferred from the names). The graveyard bundle (${CUTTERS}, slice 56) places its three cutter squads and their dudes as it starts (ours).`,
+      comment: `the graveyard. One objective, obj_scannables (no trigger of its own): the scan-body and hacked-ghost objects are created with it; once the phase's scan trigger (pt_scan_body) has fired a Ghost scans the stalk (gl_siva_stalk), which completes it (inferred from the names). The graveyard bundle (${CUTTERS}, slice 56) sends its three cutters and their dudes once the scan is done, as footage of the original has it: the place is empty until then (at the end of the phase: ours).`,
       ...OBJ("obj_scannables"),
       decls: [["object", "o_scan_body"], ["object", "o_invisible_ghost_hack"]],
       trigs: ["pt_scan_body"],
@@ -74,10 +74,10 @@ obj_goto_graveyard.finish()`,
       body: `obj_scannables.announce()
 o_scan_body.create()
 o_invisible_ghost_hack.create()
-${CUTTERS}.begin_cutters()
 sleep_until(pt_scan_body.is_triggered())
 ${SCAN("il_scan", "0xE2277A66", "phase_scan_graveyard.gl_siva_stalk")}
-obj_scannables.finish()`,
+obj_scannables.finish()
+${CUTTERS}.begin_cutters()`,
     },
     {
       name: "phase_goto_rocketyard",

@@ -8,10 +8,12 @@
 # players of the original describe them: Valus Mau'ual (sq_boss_melee) until his health is down
 # to 0.4, then Valus Tlu'urn (sq_boss_mortar) in the same way, then both again. The recording of
 # the original has the same order in the squads' reports, and moves the six device controls
-# (o_device_control_1 to 6) together at each of these steps: no player uses them. The Cabal that
-# come with each step, and at what health (0.8), are ours; so is that a boss leaves at once. Not
-# written: the central pillar, the ammo squads and crates, the boss machines and safeguards, the
-# slippery and ultra-health hop-ons, the scan ghost.
+# (o_device_control_1 to 6) together at each of these steps: no player uses them. Reinforcements
+# come twice for each of the first two, at 0.8 and as he leaves: footage of the original has its
+# message both times, in two attempts of one run. Which squads those are (the second enforcers
+# squad as he leaves), the 0.8 and that a boss leaves at once are ours. Not written: the central
+# pillar, the ammo squads and crates, the boss machines and safeguards, the slippery and
+# ultra-health hop-ons, the scan ghost.
 
 @activity_bundle(0xFE74A4D7)
 bool bosses_done = false
@@ -298,16 +300,18 @@ script sc_bosses():
     move_controls()
     place_group([sq_boss_melee])
     sleep_until(sq_boss_melee__boss_melee.get_health_fraction() <= 0.8 or group_dead([sq_boss_melee]))
-    place_group([sq_psions01, sq_psions02, sq_phalanx01, sq_enforcers_lite01, sq_enforcers_lite02])
+    place_group([sq_psions01, sq_psions02, sq_phalanx01, sq_enforcers_lite01])
     sleep_until(sq_boss_melee__boss_melee.get_health_fraction() <= 0.4 or group_dead([sq_boss_melee]))
     sq_boss_melee.remove()
+    place_group([sq_enforcers_lite02])
     sleep_until(group_dead([sq_psions01, sq_psions02, sq_phalanx01, sq_enforcers_lite01, sq_enforcers_lite02]))
     move_controls()
     place_group([sq_boss_mortar])
     sleep_until(sq_boss_mortar__boss_mortar.get_health_fraction() <= 0.8 or group_dead([sq_boss_mortar]))
-    place_group([sq_legionary01, sq_legionary02, sq_centurion01, sq_enforcers_heavy01, sq_enforcers_heavy02])
+    place_group([sq_legionary01, sq_legionary02, sq_centurion01, sq_enforcers_heavy01])
     sleep_until(sq_boss_mortar__boss_mortar.get_health_fraction() <= 0.4 or group_dead([sq_boss_mortar]))
     sq_boss_mortar.remove()
+    place_group([sq_enforcers_heavy02])
     sleep_until(group_dead([sq_legionary01, sq_legionary02, sq_centurion01, sq_enforcers_heavy01, sq_enforcers_heavy02]))
     move_controls()
     place_group([sq_boss_melee, sq_boss_mortar])

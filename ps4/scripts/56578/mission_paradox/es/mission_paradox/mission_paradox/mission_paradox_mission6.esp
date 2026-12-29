@@ -5,9 +5,11 @@
 #
 # Phase 6, pit_boss_phase: the boss. One objective, kill_boss_objective (its row carries no phase
 # prefix, so placing it here is ours; no trigger of its own), active in slice 136. The phase's
-# place is inferred from its name; the objective is done once the pit's boss squad is dead (ours:
-# that the boss squad is what it counts is inferred from the row names). The boss's performance,
-# look trigger and teleport and chase points are not written.
+# place is inferred from its name; it is up while the waves come (this phase calls begin_waves()
+# too, a no-op while they run: a hard wipe here starts the pit's bundle again, and the waves with
+# it), and done once they and the pit's boss squad are dead (ours: that the boss squad is what it
+# counts is inferred from the row names). The boss's performance, look trigger and teleport and
+# chase points are not written.
 
 mission_paradox_objective kill_boss_objective
 encounter_handle bundle_f9440ab9
@@ -18,7 +20,9 @@ script init(): pass
 script complete(): pass
 
 script main():
+    bundle_f9440ab9.begin_waves()
     kill_boss_objective.announce()
+    sleep_until(bundle_f9440ab9.waves_cleared())
     sleep_until(bundle_f9440ab9.boss_dead())
     kill_boss_objective.finish()
 

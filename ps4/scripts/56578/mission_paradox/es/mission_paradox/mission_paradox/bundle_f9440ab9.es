@@ -15,6 +15,7 @@
 # does not show them change and what places them is not in the rows.
 
 @activity_bundle(0xf9440ab9)
+bool waves_begun = false
 bool waves_done = false
 trigger_volume wave_4_chase_volume
 player_trigger wave_4_chase_trigger bind(wave_4_chase_volume)
@@ -358,7 +359,9 @@ def open_door():
     door_a_device.set_device_position(1)
 
 def begin_waves():
-    sc_waves.wake()
+    if not waves_begun:
+        waves_begun = true
+        sc_waves.wake()
 
 # The squads in the order one run of the live capture shows them change; the placement and the wait between waves are ours, the order is capture.
 script sc_waves():
@@ -411,6 +414,9 @@ script sc_waves():
 
 def waves_cleared():
     return waves_done
+
+def boss_seen():
+    return boss_squad.was_reported_alive()
 
 def boss_dead():
     return squads_dead([boss_squad], [])

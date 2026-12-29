@@ -15,13 +15,18 @@ use crate::rewards::{placeholders as ph, tables::tables, Rng};
 const HIVE: u32 = 2414;
 const THRALL: u32 = 3736;
 const ACOLYTE: u32 = 1591;
+/// Lists a Knight or a Wizard, by its filter in the client's incident registry: a Knight is one that is no [`WIZARD`].
 const KNIGHT: u32 = 491;
-/// A Knight with a sword.
-const SWORD: u32 = 3631;
-const WIZARD: u32 = 178;
+const WIZARD: u32 = 3427;
+/// An enemy with a yellow bar.
+const MAJOR: u32 = 2793;
 const OGRE: u32 = 153;
 /// Killed with an auto rifle, which all these weapons are (seen with one in the native client).
 const AUTO_RIFLE: u32 = 3056;
+
+fn was(of: &[u32], kind: u32) -> bool {
+    of.contains(&kind) && !(kind == KNIGHT && of.contains(&WIZARD))
+}
 
 /// The progressions only kills fill (`rewards/tables/progressions.tsv`), and the kills that do.
 const HUNGERS: [(u32, &[u32]); 4] = [
@@ -58,7 +63,7 @@ pub struct Kills {
 /// What a grid of `progression` gains: `xp`, or for a weapon that eats, one for each of `kills` it made of its kind.
 pub fn gain(progression: u32, xp: u32, kills: &[Kills]) -> u32 {
     let Some((_, food)) = HUNGERS.iter().find(|h| h.0 == progression) else { return xp };
-    kills.iter().filter(|k| k.of.contains(&AUTO_RIFLE) && k.of.iter().any(|i| food.contains(i))).map(|k| k.count).sum()
+    kills.iter().filter(|k| k.of.contains(&AUTO_RIFLE) && food.iter().any(|f| was(&k.of, *f))).map(|k| k.count).sum()
 }
 
 /// [`gain`] for an item's element.
@@ -67,10 +72,10 @@ pub fn element_gain(e: &[u8], xp: u32, kills: &[Kills]) -> u32 {
     grid.map_or(xp, |g| gain(g.progression, xp, kills))
 }
 
-/// What a kill may leave besides an engram: the year 1 Husk from the Blades of Crota (the sword Knights) of Fist of Crota, a
+/// What a kill may leave besides an engram: the year 1 Husk from the Blades of Crota (the yellow Knights) of Fist of Crota, a
 /// year 3 one from any Ogre, for a Guardian of level 40 and 350 Light.
 pub fn drop(rng: &mut Rng, of: &[u32], activity: &str, level: u32, light: impl FnOnce() -> Option<u32>) -> Option<u32> {
-    let husk = if of.contains(&SWORD) && activity == "Fist of Crota" {
+    let husk = if was(of, KNIGHT) && of.contains(&MAJOR) && activity == "Fist of Crota" {
         HUSK
     } else if of.contains(&OGRE) && level >= 40 && light().is_some_and(|l| l >= 350) {
         *rng.pick(&HUSKS_3)?
@@ -137,6 +142,8 @@ mod tests {
         assert_eq!(gain(of(HUSKS_3[0]), 700, &some), 1);
         assert_eq!(gain(of(HUSKS_3[1]), 700, &some), 2);
         assert_eq!(gain(of(HUSKS_3[2]), 700, &some), 0);
+        let wizards = [kills(3, &[AUTO_RIFLE, KNIGHT, WIZARD, HIVE])];
+        assert_eq!([HUSKS_3[0], HUSKS_3[2]].map(|h| gain(of(h), 700, &wizards)), [0, 3], "a Wizard's kill lists the Knights' number too");
         assert_eq!(gain(of(HUSK), 700, &[]), 0, "experience is no food");
         assert_eq!(gain(of(2_168_530_919), 700, &some), 700, "an Eidolon Ally takes experience");
     }
@@ -145,9 +152,12 @@ mod tests {
     fn a_husk_drops_from_the_blades_and_from_ogres_at_350_light() {
         let mut rng = Rng::new(3);
         let mut count = |of: &[u32], at: &str, level, light| (0..2000).filter_map(|_| drop(&mut rng, of, at, level, || Some(light))).collect::<Vec<_>>();
-        let blades = count(&[KNIGHT, SWORD, HIVE], "Fist of Crota", 10, 0);
+        // As the client reports a Blade of Crota; no plain Knight, and no yellow Wizard.
+        const BLADE: [u32; 10] = [2389, 2512, 1261, MAJOR, HIVE, KNIGHT, 1864, 3072, 1395, 2086];
+        let blades = count(&BLADE, "Fist of Crota", 10, 0);
         assert!((140..260).contains(&blades.len()) && blades.iter().all(|h| *h == HUSK), "{}", blades.len());
-        assert!(count(&[KNIGHT, SWORD, HIVE], "The Will of Crota", 40, 400).is_empty() && count(&[KNIGHT, HIVE], "Fist of Crota", 10, 0).is_empty());
+        assert!(count(&BLADE, "The Will of Crota", 40, 400).is_empty() && count(&[KNIGHT, HIVE], "Fist of Crota", 10, 0).is_empty());
+        assert!(count(&[MAJOR, HIVE, KNIGHT, WIZARD], "Fist of Crota", 10, 0).is_empty());
         let ogres = count(&[OGRE], "The Will of Crota", 40, 350);
         assert!((140..260).contains(&ogres.len()) && HUSKS_3.iter().all(|h| ogres.contains(h)), "{}", ogres.len());
         assert!(count(&[OGRE], "The Will of Crota", 40, 349).is_empty() && count(&[OGRE], "The Will of Crota", 39, 400).is_empty());

@@ -9,7 +9,7 @@ Needs PyQt6:  sudo dnf install python3-pyqt6   (Fedora)
 Everything the command line does is here: a Setup checklist that shows what is done and runs what is
 missing, Play / Stop, Settings (edits ~/.config/ProjectTiger/linux.env and the tester key file), and a
 Diagnostics tab that makes a bug report with keys and addresses removed. Administrator passwords are asked
-in a dialog (sudo --askpass). The tester key is never shown or logged.
+in a dialog (sudo --askpass), on macOS in the system's own window. The tester key is never shown or logged.
 """
 import getpass
 import glob
@@ -4810,8 +4810,11 @@ class Launcher(QMainWindow):
         self.set_banner(label + "...", "info")
         p = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
-        env.insert("SUDO_ASKPASS", self.helper)
-        env.insert("D1_ASKPASS_SOCK", self.sock_path)
+        if MAC:                               # macOS asks for the password in its own window (d1-mac.sh, as_root)
+            env.insert("D1_MAC_SYSTEM_AUTH", "1")
+        else:
+            env.insert("SUDO_ASKPASS", self.helper)
+            env.insert("D1_ASKPASS_SOCK", self.sock_path)
         env.remove("D1_PLAYER_NAME")          # a name of the tester's own shell never names the player
         if label.startswith("Play"):          # knobs the project's server serves (a client fix switch): only those the tester did not set
             for k, v in client_knobs_for_start(self.say).items():

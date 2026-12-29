@@ -92,7 +92,7 @@ capture does not settle it. Then `goto_lowercitadel` with `pf_obj_fight_taken` i
 | 4 | `goto_wisdom_phase` | `wisdom` (104) | `strike_kingpin_wisdom` | a goto bound to the `wisdom` location, then the fight (three volumes), ending in its volume |
 | 5 | `goto_reactor_phase` | `reactor` (72) | none | a goto bound to the `reactor` location |
 | 6 | `outer_reactor_phase` | `reactor` (72) | `strike_kingpin_reactor` | the outer beasts, rings and trolls; a goto ending in its volume |
-| 7 | `boss_reactor_phase` | `reactor` (72) | `strike_kingpin_reactor` | the worshipers (destroy the blight), then the boss and his skivers |
+| 7 | `boss_reactor_phase` | `reactor` (72) | `strike_kingpin_reactor` | the worshipers (destroy the blight), then the boss and his skivers; more Taken twice as his health falls |
 | 8 | `end_reactor_phase` | `reactor` (72) | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
 
 Regions: the start (`wormway`, 112) and the slice sequence are `capture`. Open: which fights of the wormway belong to
@@ -112,6 +112,11 @@ the row's type; no member is "not a row".
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective.esu`, `*_goto.esu`,
   `*_goto_area.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is. Ours.
+- 0.75 and 0.33: the parts of Malok's health at which `pf_miasma.sq_polyp_stage2[0..2]` and `sq_polyp_stage3[0..2]`
+  come (`strike_kingpin_miasma.esu`). Footage of the original (one run) shows the message "Malok adopts another strategy"
+  (our translation from French) twice, at about 75 % and 30 % read off his health bar, with more Taken. The values are
+  ours, and that these two sets are the ones that come is inferred from their names. More Taken came at other moments of
+  that fight too: not written. Nothing waits on these groups.
 - 3 s: the pause before the last phase completes the activity. Ours.
 - `end_game(30)`: follows the #506 scripts' usage, unverified (e.g.
   `cosmo_portal_2`, which this folder follows).
@@ -136,7 +141,7 @@ they change at are `capture` (one run); tying a moment inside a phase to our eve
 ## Not written (open items)
 
 - The Hive twins of the lower citadel's, the Hall of Wisdom's and the reactor's squads and their objectives
-  (`obj_hive_*`); the blight and polyp prefabs, the Fallen dropship prefabs and their pilots, the miasma
+  (`obj_hive_*`); the blight and polyp prefabs, the Fallen dropship prefabs and their pilots, the rest of the miasma
   prefab, the capacitor monitors and volumes, the cabal turret and transmat prefabs, the locks' objects and keys, the miasma prefab's floor
   doors and the launch tubes' gates.
 - `pt_outer_goop` of the reactor bundle (a player trigger with no volume row).

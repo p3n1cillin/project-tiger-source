@@ -40,17 +40,6 @@ mission_omen_squadwait cw_0
 mission_omen_squadwait cw_1
 mission_omen_squadwait cw_2
 mission_omen_squadwait cw_3
-mission_omen_squadwait cw_4
-mission_omen_squadwait cw_5
-mission_omen_squadwait cw_6
-mission_omen_squadwait cw_7
-mission_omen_squadwait cw_8
-mission_omen_squadwait cw_9
-mission_omen_squadwait cw_10
-mission_omen_squadwait cw_11
-mission_omen_squadwait cw_12
-mission_omen_squadwait cw_13
-mission_omen_squadwait cw_14
 
 def arm_squad(sq):
     pass
@@ -65,28 +54,6 @@ def carry_mark(sq):
         cw_2.mark()
     if sq == sq_cabal_initial_right:
         cw_3.mark()
-    if sq == sq_hive_initial_center_left:
-        cw_4.mark()
-    if sq == sq_hive_initial_center_right:
-        cw_5.mark()
-    if sq == sq_hive_initial_left:
-        cw_6.mark()
-    if sq == sq_hive_initial_right:
-        cw_7.mark()
-    if sq == sq_hive_initial_rear_anchor:
-        cw_8.mark()
-    if sq == sq_hive_thrall_left:
-        cw_9.mark()
-    if sq == sq_hive_thrall_center:
-        cw_10.mark()
-    if sq == sq_hive_thrall_right:
-        cw_11.mark()
-    if sq == sq_cabal_drop_troops:
-        cw_12.mark()
-    if sq == sq_cabal_dropship:
-        cw_13.mark()
-    if sq == sq_hive_center_reinforcements:
-        cw_14.mark()
     pass
 
 def squad_gone(sq):
@@ -98,28 +65,6 @@ def squad_gone(sq):
         return cw_2.gone(sq_cabal_initial_left, "sq_cabal_initial_left", false, "")
     if sq == sq_cabal_initial_right:
         return cw_3.gone(sq_cabal_initial_right, "sq_cabal_initial_right", false, "")
-    if sq == sq_hive_initial_center_left:
-        return cw_4.gone(sq_hive_initial_center_left, "sq_hive_initial_center_left", false, "")
-    if sq == sq_hive_initial_center_right:
-        return cw_5.gone(sq_hive_initial_center_right, "sq_hive_initial_center_right", false, "")
-    if sq == sq_hive_initial_left:
-        return cw_6.gone(sq_hive_initial_left, "sq_hive_initial_left", false, "")
-    if sq == sq_hive_initial_right:
-        return cw_7.gone(sq_hive_initial_right, "sq_hive_initial_right", false, "")
-    if sq == sq_hive_initial_rear_anchor:
-        return cw_8.gone(sq_hive_initial_rear_anchor, "sq_hive_initial_rear_anchor", false, "")
-    if sq == sq_hive_thrall_left:
-        return cw_9.gone(sq_hive_thrall_left, "sq_hive_thrall_left", false, "")
-    if sq == sq_hive_thrall_center:
-        return cw_10.gone(sq_hive_thrall_center, "sq_hive_thrall_center", false, "")
-    if sq == sq_hive_thrall_right:
-        return cw_11.gone(sq_hive_thrall_right, "sq_hive_thrall_right", false, "")
-    if sq == sq_cabal_drop_troops:
-        return cw_12.gone(sq_cabal_drop_troops, "sq_cabal_drop_troops", false, "")
-    if sq == sq_cabal_dropship:
-        return cw_13.skip("sq_cabal_dropship")
-    if sq == sq_hive_center_reinforcements:
-        return cw_14.gone(sq_hive_center_reinforcements, "sq_hive_center_reinforcements", false, "")
     return sq.alive_count() == 0
 
 @startup()
@@ -132,66 +77,26 @@ script carry_clock():
         held = cw_1.observe(sq_cabal_initial_center_deep, "sq_cabal_initial_center_deep", false, "") or held
         held = cw_2.observe(sq_cabal_initial_left, "sq_cabal_initial_left", false, "") or held
         held = cw_3.observe(sq_cabal_initial_right, "sq_cabal_initial_right", false, "") or held
-        held = cw_4.observe(sq_hive_initial_center_left, "sq_hive_initial_center_left", false, "") or held
-        held = cw_5.observe(sq_hive_initial_center_right, "sq_hive_initial_center_right", false, "") or held
-        held = cw_6.observe(sq_hive_initial_left, "sq_hive_initial_left", false, "") or held
-        held = cw_7.observe(sq_hive_initial_right, "sq_hive_initial_right", false, "") or held
-        held = cw_8.observe(sq_hive_initial_rear_anchor, "sq_hive_initial_rear_anchor", false, "") or held
-        held = cw_9.observe(sq_hive_thrall_left, "sq_hive_thrall_left", false, "") or held
-        held = cw_10.observe(sq_hive_thrall_center, "sq_hive_thrall_center", false, "") or held
-        held = cw_11.observe(sq_hive_thrall_right, "sq_hive_thrall_right", false, "") or held
-        held = cw_12.observe(sq_cabal_drop_troops, "sq_cabal_drop_troops", false, "") or held
-        held = cw_14.observe(sq_hive_center_reinforcements, "sq_hive_center_reinforcements", false, "") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("mission_omen: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending() or cw_6.pending() or cw_7.pending() or cw_8.pending() or cw_9.pending() or cw_10.pending() or cw_11.pending() or cw_12.pending() or cw_14.pending():
-            if idle_after([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right, sq_hive_initial_center_left, sq_hive_initial_center_right, sq_hive_initial_left, sq_hive_initial_right, sq_hive_initial_rear_anchor, sq_hive_thrall_left, sq_hive_thrall_center, sq_hive_thrall_right, sq_cabal_drop_troops, sq_hive_center_reinforcements], []) > 0:
+        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending():
+            if idle_after([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right], []) > 0:
                 cw_0.give_up("sq_cabal_initial_center", sq_cabal_initial_center, false)
                 cw_1.give_up("sq_cabal_initial_center_deep", sq_cabal_initial_center_deep, true)
                 cw_2.give_up("sq_cabal_initial_left", sq_cabal_initial_left, false)
                 cw_3.give_up("sq_cabal_initial_right", sq_cabal_initial_right, false)
-                cw_4.give_up("sq_hive_initial_center_left", sq_hive_initial_center_left, true)
-                cw_5.give_up("sq_hive_initial_center_right", sq_hive_initial_center_right, false)
-                cw_6.give_up("sq_hive_initial_left", sq_hive_initial_left, false)
-                cw_7.give_up("sq_hive_initial_right", sq_hive_initial_right, false)
-                cw_8.give_up("sq_hive_initial_rear_anchor", sq_hive_initial_rear_anchor, false)
-                cw_9.give_up("sq_hive_thrall_left", sq_hive_thrall_left, true)
-                cw_10.give_up("sq_hive_thrall_center", sq_hive_thrall_center, true)
-                cw_11.give_up("sq_hive_thrall_right", sq_hive_thrall_right, true)
-                cw_12.give_up("sq_cabal_drop_troops", sq_cabal_drop_troops, true)
-                cw_14.give_up("sq_hive_center_reinforcements", sq_hive_center_reinforcements, false)
-            elif (cw_0.met(sq_cabal_initial_center) or cw_1.met(sq_cabal_initial_center_deep) or cw_2.met(sq_cabal_initial_left) or cw_3.met(sq_cabal_initial_right) or cw_4.met(sq_hive_initial_center_left) or cw_5.met(sq_hive_initial_center_right) or cw_6.met(sq_hive_initial_left) or cw_7.met(sq_hive_initial_right) or cw_8.met(sq_hive_initial_rear_anchor) or cw_9.met(sq_hive_thrall_left) or cw_10.met(sq_hive_thrall_center) or cw_11.met(sq_hive_thrall_right) or cw_12.met(sq_cabal_drop_troops) or cw_14.met(sq_hive_center_reinforcements)) and fight_quiet([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right, sq_hive_initial_center_left, sq_hive_initial_center_right, sq_hive_initial_left, sq_hive_initial_right, sq_hive_initial_rear_anchor, sq_hive_thrall_left, sq_hive_thrall_center, sq_hive_thrall_right, sq_cabal_drop_troops, sq_hive_center_reinforcements]):
+            elif (cw_0.met(sq_cabal_initial_center) or cw_1.met(sq_cabal_initial_center_deep) or cw_2.met(sq_cabal_initial_left) or cw_3.met(sq_cabal_initial_right)) and fight_quiet([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right]):
                 cw_0.leave_out("sq_cabal_initial_center", sq_cabal_initial_center)
                 cw_1.leave_out("sq_cabal_initial_center_deep", sq_cabal_initial_center_deep)
                 cw_2.leave_out("sq_cabal_initial_left", sq_cabal_initial_left)
                 cw_3.leave_out("sq_cabal_initial_right", sq_cabal_initial_right)
-                cw_4.leave_out("sq_hive_initial_center_left", sq_hive_initial_center_left)
-                cw_5.leave_out("sq_hive_initial_center_right", sq_hive_initial_center_right)
-                cw_6.leave_out("sq_hive_initial_left", sq_hive_initial_left)
-                cw_7.leave_out("sq_hive_initial_right", sq_hive_initial_right)
-                cw_8.leave_out("sq_hive_initial_rear_anchor", sq_hive_initial_rear_anchor)
-                cw_9.leave_out("sq_hive_thrall_left", sq_hive_thrall_left)
-                cw_10.leave_out("sq_hive_thrall_center", sq_hive_thrall_center)
-                cw_11.leave_out("sq_hive_thrall_right", sq_hive_thrall_right)
-                cw_12.leave_out("sq_cabal_drop_troops", sq_cabal_drop_troops)
-                cw_14.leave_out("sq_hive_center_reinforcements", sq_hive_center_reinforcements)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
     if sq == sq_cabal_initial_center_deep:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_initial_center_left:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_thrall_left:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_thrall_center:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_hive_thrall_right:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == sq_cabal_drop_troops:
         return sq.was_reported_alive() and sq.alive_count() > 0
     return false
 
@@ -216,26 +121,6 @@ def squad_still(sq):
         return cw_2.still_for()
     if sq == sq_cabal_initial_right:
         return cw_3.still_for()
-    if sq == sq_hive_initial_center_left:
-        return cw_4.still_for()
-    if sq == sq_hive_initial_center_right:
-        return cw_5.still_for()
-    if sq == sq_hive_initial_left:
-        return cw_6.still_for()
-    if sq == sq_hive_initial_right:
-        return cw_7.still_for()
-    if sq == sq_hive_initial_rear_anchor:
-        return cw_8.still_for()
-    if sq == sq_hive_thrall_left:
-        return cw_9.still_for()
-    if sq == sq_hive_thrall_center:
-        return cw_10.still_for()
-    if sq == sq_hive_thrall_right:
-        return cw_11.still_for()
-    if sq == sq_cabal_drop_troops:
-        return cw_12.still_for()
-    if sq == sq_hive_center_reinforcements:
-        return cw_14.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -340,7 +225,7 @@ script sc_fight():
     place_squads([sq_hive_thrall_right], [])
     sc_fly_sq_cabal_dropship.wake()
     place_squads([sq_hive_center_reinforcements], [])
-    sleep_until(squads_dead([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right, sq_hive_initial_center_left, sq_hive_initial_center_right, sq_hive_initial_left, sq_hive_initial_right, sq_hive_initial_rear_anchor, sq_hive_thrall_left, sq_hive_thrall_center, sq_hive_thrall_right, sq_cabal_drop_troops, sq_cabal_dropship, sq_hive_center_reinforcements], []))
+    sleep_until(squads_dead([sq_cabal_initial_center, sq_cabal_initial_center_deep, sq_cabal_initial_left, sq_cabal_initial_right], []))
     fight_done = true
 
 

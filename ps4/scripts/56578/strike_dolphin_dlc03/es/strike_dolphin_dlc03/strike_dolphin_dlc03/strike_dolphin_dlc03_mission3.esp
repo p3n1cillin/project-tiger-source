@@ -6,8 +6,9 @@
 # Phase 3, phase02: dome C, the scan codes. When the party has the scan codes
 # (pt_temp_scan_codes01) the door opens (o_auto_door02); at the dialogue volume (pt_dialog_70) the
 # objective is announced and the phase's squads and the two majors come; the objective ends when
-# they are down. Our reading of the rows: the phase has two kill points (ap_kill_major01 and
-# ap_kill_major02) and the encounter two major squads. The action points are not written.
+# they are down (not the second major and his Servitor, who stand in a later room). Our reading of
+# the rows: the phase has two kill points (ap_kill_major01 and ap_kill_major02) and the encounter
+# two major squads. The action points are not written.
 
 strike_dolphin_dlc03_objective obj_r1_s2_strike2_phase02_m1
 object o_auto_door02

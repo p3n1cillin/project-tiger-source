@@ -68,8 +68,8 @@ Order is `capture` for the first four phases, inferred for the rest (above). The
 | 2 | `goto_bridge_phase` | `baby_ruins` (16) | none | none | the destination trigger |
 | 3 | `bridge_phase` | `raid_bridge` (128) | destroy the Taken | `bundle_f93d2241` | the six wave steps one at a time (ours); the gate trigger |
 | 4 | `goto_pit_phase` | `raid_bridge` (128) | none | none | the pit trigger |
-| 5 | `pit_chase_phase` | `raid_pit` (136) | none (inferred) | `bundle_f9440ab9` | the waves 1 to 3 one at a time (ours); the chase trigger; wave 4 |
-| 6 | `pit_boss_phase` | `raid_pit` (136) | kill the boss (inferred place) | `bundle_f9440ab9` | done once the boss squad is dead (ours) |
+| 5 | `pit_chase_phase` | `raid_pit` (136) | none (inferred) | `bundle_f9440ab9` | starts the waves 1 to 3 one at a time (ours), then wave 4 at the chase trigger; ends as the boss is there |
+| 6 | `pit_boss_phase` | `raid_pit` (136) | kill the boss (inferred place) | `bundle_f9440ab9` | done once the waves and the boss squad are dead (ours) |
 | 7 | `pit_scan_phase` | `raid_pit` (136) | scan the remains (inferred place) | none | the ghost link's scan (seen in a lab game), or 300 s (open value, ours) |
 | 8 | `buffer_phase` | `raid_pit` (136) | none (inferred) | none | a 3 s wait (open value, ours), then `set_activity_complete()` and the lifetime's `end_game(30)` |
 

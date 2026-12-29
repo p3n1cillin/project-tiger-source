@@ -8,6 +8,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -311,6 +312,91 @@ class MacOsHostedScriptTests(unittest.TestCase):
                 self.assertIn(expect, r.stderr, (args, r.stderr))
                 for stream in (r.stdout, r.stderr):
                     self.assertNotIn("sentinel", stream)
+
+
+@unittest.skipUnless(find_bash() and os.name != "nt", "no bash to run d1-mac.sh")
+class SystemPasswordWindowTests(unittest.TestCase):
+    """D1_MAC_SYSTEM_AUTH=1 (the launcher): root work goes through macOS's window, here a stand-in osascript that runs the script as is."""
+
+    def run_steps(self, tmp, body, auth="1", allow="1", finger=None):
+        text = MAC_SH.read_text(encoding="utf-8")
+        start = text.index("ROOT_STEPS=()")
+        bin_dir = Path(tmp) / "bin"
+        bin_dir.mkdir()
+        for name, code in (("osascript", 'cat >/dev/null; echo "$3" >> "$T/asked"; [ "$ALLOW" = 1 ] || exit 1; exec sh -c "$2"'),
+                           ("socat", 'trap "" TERM; echo $$ >> "$T/pids"; echo "$@"; exec sleep 60'), ("sudo", 'echo "sudo $*" >> "$T/sudo"; [ "$1" = -S ] || exit 0; [ "$FINGER" = 1 ] || exit 1; shift; exec "$@"')):
+            f = bin_dir / name
+            f.write_text(f"#!/bin/sh\n{code}\n", encoding="utf-8")
+            f.chmod(0o755)
+        code = "\n".join(["set -euo pipefail", "say() { echo \"$*\"; }", 'die() { echo "$*" >&2; exit 1; }', 'out="$T/run folder"', 'mkdir -p "$out"',
+                          text[start:text.index("\ndie() {", start) + 1], body])
+        pam = Path(tmp) / "pam.d"
+        pam.mkdir()
+        if finger is not None:                                    # a Mac whose sudo takes Touch ID; "1" = the finger is accepted
+            (pam / "sudo_local").write_text("auth       sufficient     pam_tid.so\n", encoding="utf-8")
+        env = dict(os.environ, T=str(tmp), ALLOW=allow, FINGER=finger or "", D1_MAC_PAM_DIR=str(pam), D1_MAC_SYSTEM_AUTH=auth, PATH=f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+        return subprocess.run([find_bash(), "-c", code], env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+
+    def test_the_steps_are_asked_for_once_and_run_as_written(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.run_steps(tmp, 'sudo -v; sudo touch "$T/a b" "$T/c;d"; sudo false; sudo touch "$T/e"; [[ ! -e "$T/e" ]]; root_commit why; root_commit again')
+            self.assertEqual(r.returncode, 0, r.stderr)
+            for name in ("a b", "c;d", "e"):
+                self.assertTrue((Path(tmp) / name).exists(), name)
+            self.assertEqual((Path(tmp) / "asked").read_text(), "why\n")
+            self.assertFalse((Path(tmp) / "sudo").exists())
+
+    def test_a_refusal_stops_the_start(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.run_steps(tmp, "sudo true; root_commit why; echo went-on", allow="0")
+            self.assertEqual((r.returncode, r.stdout), (1, ""))
+            self.assertIn("did not give permission", r.stderr)
+
+    def test_touch_id_comes_first_and_the_window_is_the_way_back(self):
+        for finger, window in (("1", False), ("0", True)):
+            with tempfile.TemporaryDirectory() as tmp:
+                r = self.run_steps(tmp, 'sudo touch "$T/a b"; root_commit why', finger=finger)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertTrue((Path(tmp) / "a b").exists())
+                self.assertEqual((Path(tmp) / "asked").exists(), window)
+
+    def test_a_terminal_still_uses_sudo(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            r = self.run_steps(tmp, "sudo -v; sudo cp a b; root_commit why", auth="")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((Path(tmp) / "sudo").read_text(), "sudo -v\nsudo cp a b\n")
+            self.assertFalse((Path(tmp) / "asked").exists())
+
+    @staticmethod
+    def runs(pid):
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            return False
+        return True
+
+    def test_the_relays_stop_with_the_game_without_asking_again(self):
+        signalled = 'kill $(ps -o ppid= -p "$(head -1 "$T/pids")"); stop_root_relays; sleep 3'
+        # stopped, a script that ended without its cleanup, and a watcher that got a signal of its own
+        for end in ("stop_root_relays; sleep 3", "exit 0", signalled):
+            with tempfile.TemporaryDirectory() as tmp:
+                r = self.run_steps(tmp, 'root_relays "10.77.0.2 80 8080" "127.0.0.1 443 8443"; sleep 1; cat "$out"/relay-*.log; ' + end)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(sorted(r.stdout.splitlines()), ["TCP-LISTEN:443,bind=127.0.0.1,reuseaddr,fork TCP:127.0.0.1:8443",
+                                                                 "TCP-LISTEN:80,bind=10.77.0.2,reuseaddr,fork TCP:10.77.0.2:8080"])
+                pids = [int(p) for p in (Path(tmp) / "pids").read_text().split()]
+                self.assertEqual(len(pids), 2)
+                for _ in range(100):
+                    if not any(map(self.runs, pids)):
+                        break
+                    time.sleep(0.1)
+                self.assertFalse(any(map(self.runs, pids)), end)
+                self.assertEqual(len((Path(tmp) / "asked").read_text().splitlines()), 1)
+
+    def test_the_launcher_never_asks_for_the_password_on_macos(self):
+        text = (REPO / "linux" / "d1-launcher.py").read_text(encoding="utf-8")
+        self.assertIn('        if MAC:                               # macOS asks', text)
+        self.assertNotIn("SUDO_ASKPASS", MAC_SH.read_text(encoding="utf-8"))
 
 
 @unittest.skipUnless(find_bash(), "no bash to run d1-linux.sh / d1-mac.sh")

@@ -141,8 +141,58 @@ has_hosts() { [[ "$(cat /etc/hosts)" == *"$BEGIN"* ]]; }
 # A port is up when a TCP connect to it succeeds (macOS nc: -z scan only, -G connect timeout).
 port_up() { nc -z -G 2 "$1" "$2" >/dev/null 2>&1; }
 say() { printf '%s\n' "$*"; }
-# sudo through an askpass helper when one is given (the launcher sets SUDO_ASKPASS), plain sudo in a terminal.
-sudo() { if [[ -n "${SUDO_ASKPASS:-}" ]]; then command sudo -A "$@"; else command sudo "$@"; fi; }
+# Plain sudo in a terminal. The launcher sets D1_MAC_SYSTEM_AUTH=1: macOS asks in its own window, and neither the launcher nor this
+# script sees the password. Each approval runs one shell script as root, so there the sudo lines are collected and root_commit runs them.
+ROOT_STEPS=(); AUTH_PID=''; RELAY_FLAG=''
+system_auth() { [[ "${D1_MAC_SYSTEM_AUTH:-}" == 1 ]]; }
+sudo() {
+    if ! system_auth; then command sudo "$@"; return; fi
+    case "$1" in -v) return 0 ;; -n) return 1 ;; esac
+    local step; printf -v step '%q ' "$@"; ROOT_STEPS+=("$step")
+}
+# Touch ID: macOS never offers it in the window below, only through sudo, on a Mac whose owner turned pam_tid on. Without a terminal
+# (setsid) and with an empty -S input, this sudo can ask for a finger but never for a password (pam_tid shows nothing under sudo -A).
+touch_id_root() {
+    grep -qsE '^auth[[:space:]].*pam_tid' "${D1_MAC_PAM_DIR:-/etc/pam.d}"/sudo "${D1_MAC_PAM_DIR:-/etc/pam.d}"/sudo_local || return 1
+    local rc=0
+    perl -MPOSIX=setsid -e 'setsid(); exec @ARGV or exit 1' sudo -S sh -c "$1" </dev/null >/dev/null 2>&1 &
+    AUTH_PID=$!; wait "$AUTH_PID" || rc=$?
+    AUTH_PID=''; return "$rc"
+}
+as_root() { # $1 = what the window says, $2 = the shell script. In the background, so a Stop does not wait for the window.
+    local rc=0
+    ! touch_id_root "$2" || return 0
+    osascript - "$2" "$1" <<'EOF' >/dev/null &
+on run argv
+    do shell script (item 1 of argv) with prompt (item 2 of argv) with administrator privileges
+end run
+EOF
+    AUTH_PID=$!; wait "$AUTH_PID" || rc=$?
+    AUTH_PID=''; return "$rc"
+}
+root_commit() { # $1 = what the window says
+    system_auth && (( ${#ROOT_STEPS[@]} )) || return 0
+    local script; script="$(printf '%s\n' "${ROOT_STEPS[@]}")"; ROOT_STEPS=()
+    as_root "$1" "$script"$'\nexit 0' || die "macOS did not give permission. Press Play again and allow it."
+}
+# The port relays of a system_auth start, "ADDRESS PORT TARGET" each. The root script that starts them also stops them, once this
+# script has ended or stop_root_relays removed the flag file: stopping never asks again, and a closed window leaves none behind.
+root_relays() {
+    local spec a socat script="p=''; "
+    socat="$(command -v socat)"; RELAY_FLAG="$out/relays-on"; : > "$RELAY_FLAG"
+    for spec in "$@"; do
+        read -r -a a <<<"$spec"
+        script+="$(printf '%q ' "$socat" "TCP-LISTEN:${a[1]},bind=${a[0]},reuseaddr,fork" "TCP:${a[0]}:${a[2]}")"
+        script+="</dev/null >$(printf '%q' "$out/relay-${a[0]}-${a[1]}.log") 2>&1 & p=\"\$p \$!\"; "
+    done
+    script+="while kill -0 $$ 2>/dev/null && [ -e $(printf '%q' "$RELAY_FLAG") ]; do sleep 0.5; done; for x in \$p; do pkill -P \$x; kill \$x; done; sleep 1; for x in \$p; do kill -9 \$x; done"
+    as_root "Project Tiger wants to open ports 80 and 443 on this Mac for the game." "(trap : HUP INT QUIT TERM; $script) </dev/null >/dev/null 2>&1 &" ||
+        die "macOS did not give permission. Press Play again and allow it."
+}
+stop_root_relays() {
+    [[ -z "$AUTH_PID" ]] || kill "$AUTH_PID" 2>/dev/null || true
+    [[ -z "$RELAY_FLAG" ]] || rm -f "$RELAY_FLAG"
+}
 die() { printf 'd1-mac: %s\n' "$*" >&2; exit 1; }
 need() { [[ -n "${!1:-}" ]] || die "set $1 (environment or $CONF)"; }
 bin_dir() { echo "${D1_SERVER_BIN:-$D1_SRC/ps4/d1-server/target/release}"; }
@@ -221,7 +271,7 @@ write_hosts() { # $1 = target address, or empty to remove the block
         { echo "$BEGIN"; hosts_names | while read -r n; do printf '%-11s %s\n' "$1" "$n"; done; echo "$END"; } >> "$tmp"
     fi
     sudo cp /etc/hosts "/etc/hosts.d1-backup-$(date +%Y%m%d-%H%M%S)"
-    sudo cp "$tmp" /etc/hosts; rm -f "$tmp"
+    sudo cp "$tmp" /etc/hosts; sudo rm -f "$tmp"
     sudo dscacheutil -flushcache; sudo killall -HUP mDNSResponder 2>/dev/null || true
 }
 
@@ -237,6 +287,8 @@ cmd_net_up() {
     local a; for a in "${PEER_HOSTS[@]}"; do has_ip "$a" || sudo ifconfig lo0 alias "$a" netmask 255.255.255.255; done
     write_hosts "$LAB_IP"
     pf_off   # an earlier version used pf for port 80; pf drops the lab address's traffic, so it is removed
+    root_commit "Project Tiger wants to set up its network addresses on this Mac."
+    { has_lab && has_contained && has_hosts; } || die "the network addresses were not set: run d1-mac.sh net-up again"
     command -v socat >/dev/null || say "NOTE: install socat for the port 80/443 relays: brew install socat"
     say "ok: $LAB_IP and $CONTAINED_HOST on lo0, $(hosts_names | wc -l | tr -d ' ') names -> $LAB_IP (undo: d1-mac.sh net-down)"
 }
@@ -248,6 +300,7 @@ cmd_net_down() {
     local a; for a in "${PEER_HOSTS[@]}"; do ! has_ip "$a" || sudo ifconfig lo0 -alias "$a"; done
     write_hosts ""
     pf_off
+    root_commit "Project Tiger wants to remove its network addresses from this Mac."
     say "ok: lab and contained addresses and redirects removed"
 }
 
@@ -459,7 +512,7 @@ cmd_run() {
     has_hosts || die "hosts redirects missing: run d1-mac.sh net-up"
     [[ ! -s "$PF_TOKEN" ]] || die "the old pf rule is still active: run d1-mac.sh net-up again (it removes it)"
     command -v socat >/dev/null || die "socat is needed for the port 80/443 relays: brew install socat"
-    say "sudo is needed for the two port relays (80 and 443 need root on macOS):"
+    system_auth || say "sudo is needed for the two port relays (80 and 443 need root on macOS):"
     sudo -v || die "sudo refused"
     # Leftovers of an earlier run that ended without its cleanup (Terminal closed, Mac slept): only
     # this project's own servers and relays, matched by their exact program names and arguments.
@@ -468,7 +521,10 @@ cmd_run() {
     pgrep -f "$bin/(d1-responder|shadnet-server|d1-activity-host)" >/dev/null && stale="$stale servers"
     if [[ -n "$stale" ]]; then
         say "stopping leftovers of an earlier run:$stale"
-        sudo pkill -f "socat TCP-LISTEN:(80|443),bind=($LAB_IP|127\.0\.0\.1)" 2>/dev/null || true
+        if [[ "$stale" == relays* ]]; then
+            sudo pkill -9 -f "socat TCP-LISTEN:(80|443),bind=($LAB_IP|127\.0\.0\.1)" 2>/dev/null || true   # -9: a relay run by root was seen to outlive a plain kill
+            root_commit "Project Tiger wants to stop what an earlier game left running."
+        fi
         pkill -f "$bin/(d1-responder|shadnet-server|d1-activity-host)" 2>/dev/null || true
         sleep 2
     fi
@@ -558,6 +614,7 @@ EOF
         trap - EXIT INT TERM
         say "stopping: ${pids[*]:-}"
         for p in "${pids[@]:-}"; do [[ -n "$p" ]] && kill "$p" 2>/dev/null || true; done
+        stop_root_relays
         for p in "${root_pids[@]:-}"; do [[ -n "$p" ]] && sudo kill "$p" 2>/dev/null || true; done
         sudo pkill -f "socat TCP-LISTEN:(80|443),bind=($LAB_IP|127\.0\.0\.1)" 2>/dev/null || true
         sleep 1
@@ -575,12 +632,14 @@ EOF
       exec "$bin/d1-responder" --bind 127.0.0.1 --http-ports 8080,31315,8788 --tls-ports 8443,32556 --cert "$out/tls.crt" --key "$out/tls.key" </dev/null \
         >"$out/responder-loopback.log" 2>"$out/responder-loopback.err.log" ) & pids+=($!)
 
-    local a r
+    local a r specs=()
     for a in "$LAB_IP" 127.0.0.1; do for r in "${RELAYS[@]}"; do
         set -- $r
+        if system_auth; then specs+=("$a $1 $2"); continue; fi
         sudo socat "TCP-LISTEN:$1,bind=$a,reuseaddr,fork" "TCP:$a:$2" </dev/null \
             >"$out/relay-$a-$1.log" 2>&1 & root_pids+=($!)
     done; done
+    ! system_auth || root_relays "${specs[@]}"
     local ah_args=(serve --bind "$LAB_IP:4110"); [[ -n "$ACTIVITY" ]] && ah_args+=(--activity "$ACTIVITY")
     "$bin/d1-activity-host" "${ah_args[@]}" </dev/null >"$out/activity-host.log" 2>"$out/activity-host.err.log" & pids+=($!)
     local ah_pid=$!
@@ -764,6 +823,7 @@ hosted_cleanup() { # stops what hosted started, by exact PID; the root relays by
     local p
     say "stopping: ${pids[*]:-}"
     for p in ${pids[@]+"${pids[@]}"}; do [[ -n "$p" ]] && kill "$p" 2>/dev/null || true; done
+    stop_root_relays
     for p in ${root_pids[@]+"${root_pids[@]}"}; do [[ -n "$p" ]] && sudo kill "$p" 2>/dev/null || true; done
     sudo pkill -f "socat TCP-LISTEN:(80|443),bind=$HOST_IP,reuseaddr,fork TCP:$HOST_IP:200(80|43)" 2>/dev/null || true
     sleep 1
@@ -848,14 +908,17 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     fi
     if (( RELAY80 )); then
         command -v socat >/dev/null || die "socat is needed for the port 80/443 relays: brew install socat"
-        say "sudo is needed for the two port relays (80 and 443 need root on macOS):"
+        system_auth || say "sudo is needed for the two port relays (80 and 443 need root on macOS):"
         sudo -v || die "sudo refused"
     fi
     if pgrep -x shadps4 >/dev/null || pgrep -x d1-relay >/dev/null; then
         die "a game or relay is already running (close the game window and wait a few seconds)"
     fi
     if (( RELAY80 )); then   # leftovers of an earlier hosted run that ended without its cleanup: this project's own relays only
-        sudo pkill -f "socat TCP-LISTEN:(80|443),bind=$HOST_IP,reuseaddr,fork TCP:$HOST_IP:200(80|43)" 2>/dev/null || true
+        if pgrep -f "socat TCP-LISTEN:(80|443),bind=$HOST_IP,reuseaddr,fork TCP:$HOST_IP:200(80|43)" >/dev/null; then
+            sudo pkill -9 -f "socat TCP-LISTEN:(80|443),bind=$HOST_IP,reuseaddr,fork TCP:$HOST_IP:200(80|43)" 2>/dev/null || true   # -9: a relay run by root was seen to outlive a plain kill
+            root_commit "Project Tiger wants to stop what an earlier game left running."
+        fi
     fi
 
     out="$D1_DATA/runs/$(date -u +%Y%m%d-%H%M%S)-hosted"; mkdir -p "$out"
@@ -885,12 +948,14 @@ cmd_hosted() { # $1 = orbit | mission1 | tower | together | test-together, $2 = 
     D1_DISCORD_STATUS_FILE="$statusfile" "$bin/d1-relay" ${_d1_relay_args[@]+"${_d1_relay_args[@]}"} </dev/null >"$out/relay.log" 2>"$out/relay.err.log" & local relay=$!; pids+=("$relay")
     unset _d1_relay_url _d1_relay_args
     if (( RELAY80 )); then
-        local r
+        local r specs=()
         for r in "80 $((80 + LOW_PORT_OFFSET))" "443 $((443 + LOW_PORT_OFFSET))"; do
             set -- $r
+            if system_auth; then specs+=("$HOST_IP $1 $2"); continue; fi
             sudo socat "TCP-LISTEN:$1,bind=$HOST_IP,reuseaddr,fork" "TCP:$HOST_IP:$2" </dev/null \
                 >"$out/relay-$HOST_IP-$1.log" 2>&1 & root_pids+=($!)
         done
+        ! system_auth || root_relays "${specs[@]}"
     fi
     say "connecting to our servers (the first start of a session can take a few minutes)..."
     local t=0 line="" bad=""

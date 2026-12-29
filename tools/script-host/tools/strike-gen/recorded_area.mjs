@@ -233,3 +233,16 @@ export const CREATE_POSITIONS_IN = {
   quest_radium: { "0xbc9a36c7:o_door": "1" },
   quest_safari: { "0x278551ae:mini_taken_invasion_core.taken_area_fx_object": "0.6", "0x726e51de:vex_infinity_portal_gate": "1" },
 };
+
+// Enemy groups the original has standing from the moment their area loads and no script of ours placed, as [world, bundle, rows].
+// Found by Project Golden Age in the original's own orders; squad-sizes.tsv has how many come.
+export const AREA_SQUADS = [
+  ["mission_pact", 0x99f4fbfa, "sq_fallen_entrance02 sq_fallen_entrance03 sq_hive_entrance_back01 sq_hive_entrance_back02 sq_hive_entrance_front01 sq_hive_entrance_front02 sq_hive_entrance_shrieker01"],
+  ["mission_pact", 0x61b048de, "sq_fallen_strike02 sq_fallen_pod02 sq_fallen_guards02 sq_hive_pod02"],
+  ["quest_infidel", 0xbf1d6e1a, "sq_intro_bridge sq_bridge_fb sq_bridge_snipe_a sq_bridge_snipe_end sq_landing_rear sq_corridor_a sq_corridor_b sq_corridor_c wanted_main_squad"],
+  ["quest_infidel", 0x4e11ec55, "squad_1"],
+  ["quest_safari", 0x82884527, "sq_door_a sq_door_b sq_door_c sq_door_d sq_new_vex"],
+  ["mission_elevator", 0x4a0f2dd9, "initial_fallen_squad01 initial_fallen_squad02 initial_taken_squad01 initial_taken_squad02 taken_sniper_mid_squad01 taken_sniper_mid_squad02"],
+  ["mission_elevator", 0x73410941, "anchor_left_squad anchor_right_squad sniper_back_squad sniper_left_squad"],
+  ["quest_bonzo_dlc01", 0xb94fb2d7, "sq_bonzo_blast_hive01 sq_bonzo_blast_hive02 sq_bonzo_blast_hive03 sq_bonzo_blast_fallen05 sq_bonzo_blast_fallen06"],
+];

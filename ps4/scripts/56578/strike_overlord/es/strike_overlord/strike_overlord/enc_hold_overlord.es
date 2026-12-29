@@ -8,8 +8,10 @@
 # the bundle is written as its hash). The engine bay squads, the hall squads and the firing
 # line, then the tank with its guards, its three rounds of adds and the two named squads. The
 # six vent devices are closed as the party sets out, opened as the hall objective is shown and
-# closed again when the tank is down (one run of the live capture). The Taken variants (names
-# ending in _taken) and the Taken turrets and goto-deck squads are not placed. Authored from the
+# closed again when the tank is down (one run of the live capture). The goto-deck squads, which
+# the rows have as Taken only, stand on the way to the deck once the tank is down (footage of
+# the original shows Taken there; that these are the ones is ours). The Taken variants of the
+# other squads (names ending in _taken) and the Taken turrets are not placed. Authored from the
 # row names (the bundle's objectives are objective_overlord_hold, _door_to_tank and _goto_deck,
 # in this order); the order of the squads is ours. Not written: the mines, the ammo crates, the
 # fx objects and the volumes pt_deck and tv_deck (the walk to the deck is the deck phase's own).
@@ -19,6 +21,7 @@ bool bay_done = false
 bool hall_done = false
 bool tank_done = false
 objective objective_overlord_door_to_tank
+objective objective_overlord_goto_deck
 squad engine_bay_squad1
 squad engine_bay_squad2
 squad engine_bay_squad3
@@ -43,6 +46,10 @@ squad sq_firing_line4
 squad sq_tank_sentries
 squad sq_tank_backguard
 squad sq_tank_frontguard
+squad sq_goto_deck01_taken
+squad sq_goto_deck02_taken
+squad sq_goto_deck03_taken
+squad sq_goto_deck04_taken
 squad sq_named_gladiator
 squad sq_named_centurion
 device d_vent01
@@ -486,6 +493,14 @@ script sc_tank():
 
 def tank_dead():
     return tank_done
+
+# The Taken on the way to the deck. Nothing waits on them: the party may run past.
+def begin_goto_deck():
+    sq_goto_deck01_taken.set_objective(objective_overlord_goto_deck)
+    sq_goto_deck02_taken.set_objective(objective_overlord_goto_deck)
+    sq_goto_deck03_taken.set_objective(objective_overlord_goto_deck)
+    sq_goto_deck04_taken.set_objective(objective_overlord_goto_deck)
+    place_group([sq_goto_deck01_taken, sq_goto_deck02_taken, sq_goto_deck03_taken, sq_goto_deck04_taken])
 
 def close_vents():
     d_vent01.set_device_position(0)

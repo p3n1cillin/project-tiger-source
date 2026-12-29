@@ -44,7 +44,9 @@ slice of each phase, and for nothing else (no timing is taken from it); **ours**
 = a reading of ours with the way to confirm it; **open value** = a number that no row or source gives, a
 placeholder of ours.
 
-**No community source was consulted.** Every flow below is read from row names and labelled ours or
+**No community source was consulted** for the first version. Later, footage of the original (PS4, one normal run by two
+players, two attempts at the bosses) gave the second reinforcements of the first two bosses and the Taken on the way to the
+deck. Every other flow below is read from row names and labelled ours or
 inferred. A reviewer with the D1 pages can compare the flows with the strike as it was played; where they
 differ, the pages win.
 
@@ -122,7 +124,12 @@ members, every one a row of its bundle with the row's type; no member is "not a 
 - The bosses' order (Mau'ual, Tlu'urn, both) and the health at which the first two leave (0.4): players' guides of
   the original; the capture's squad reports have the same order. The six `o_device_control_*` objects are moved
   together at each of these steps, as the capture does; no player uses them. Which Cabal come with which boss, and at
-  what health (0.8): ours.
+  what health (0.8): ours. That reinforcements come again as each of the two leaves is from the footage (its message shows both
+  times, in both attempts); that it is the second `enforcers` squad is ours: there are two for each boss, and its ranks are the
+  ones seen after he left.
+- In the footage the two bosses come back with the health they left with, and reinforcements come again 20 to 27 s after that and
+  when the first of them falls. Not written: the scripts have no order for a squad's health, and the live capture has the last
+  fight's Cabal arrive with the bosses, as placed here.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown.
 
 ## Doors
@@ -140,7 +147,7 @@ moments they change at are `capture` (one run); tying a moment inside a phase to
 
 ## Not written (open items)
 
-- The `_taken` variants of the squads, the Taken turrets and goto-deck squads, the mines, the ammo
+- The `_taken` variants of the squads (the goto-deck squads have no other form and are written), the Taken turrets, the mines, the ammo
   squads and crates, the fx objects.
 - The squad groups, the firing areas and their sets, the boss machines and safeguards, the central pillar
   of the crux, the slippery and ultra-health hop-ons.

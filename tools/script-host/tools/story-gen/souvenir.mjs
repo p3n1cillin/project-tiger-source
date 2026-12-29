@@ -177,7 +177,7 @@ coffin_ghost_link_objective.finish()`,
       name: "lens_bomb_phase",
       region: "lens",
       short: "survive the Taken",
-      comment: `the bomb phase. One objective, survive_taken_objective (announced in the order one run of the live capture shows it, never shown active; scripted as reached, labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run and is not scripted (open). The Taken effect object, the five blights and the ring controller object (the bundle ${RING}) are placed as the phase starts (ours). The Taken squads (the bundle ${FUNERAL}) are placed in the steps that run shows them change, each once the one before is dead (ours: that the steps are sequential is not observed), and the objective is done once the last is dead. The phase's teleport success volume and monitor are not written.`,
+      comment: `the bomb phase. One objective, survive_taken_objective (announced in the order one run of the live capture shows it, never shown active; scripted as reached, labelled so). The plant-bomb objective (lens_plant_bomb_objective) never activates in that run and is not scripted (open). The Taken effect object, the five blights and the ring controller object (the bundle ${RING}) are placed as the phase starts (ours). The Taken squads (the bundle ${FUNERAL}) are placed in the steps that run shows them change, each once the one before is dead (ours: that the steps are sequential is not observed), and the objective is done once the last is dead, or 150 s after the game first reports one of them alive, with some still standing: the game's text for it is to survive the assault "long enough" to flee, and footage of the original has it end in the middle of the fight, about 2 min 27 s in. Whoever is left is gone then (ours; the players are moved away from them). The phase's teleport success volume and monitor are not written.`,
       objectives: ["survive_taken_objective"],
       encs: [FUNERAL, RING],
       body: `${RING}.uncloak()
@@ -186,7 +186,9 @@ ${FUNERAL}.arm_bomb()
 ${RING}.arm_ring()
 survive_taken_objective.announce()
 ${FUNERAL}.begin_bomb()
-sleep_until(${FUNERAL}.bomb_cleared())
+sleep_until(${FUNERAL}.bomb_fought())
+sleep_until_timeout(${FUNERAL}.bomb_cleared(), 150)  # ours: the length read off one run (2 min 27 s)
+${FUNERAL}.end_bomb()
 survive_taken_objective.finish()`,
     },
     {
@@ -296,6 +298,19 @@ ${steps}
 
 def bomb_cleared():
     return bomb_done
+
+# One of the Taken was seen alive: a game that reports nobody starts no clock.
+def bomb_fought():
+    for sq in [${BOMB_STEPS.flat().join(", ")}]:
+        if sq.was_reported_alive():
+            return true
+    return bomb_done
+
+# Ours: the Taken still there are gone once the party has survived long enough, and no more of them come.
+def end_bomb():
+    sc_bomb.kill()
+    for sq in [${BOMB_STEPS.flat().join(", ")}]:
+        sq.remove()
 
 def arm_teleports():
     teleport_point.create()

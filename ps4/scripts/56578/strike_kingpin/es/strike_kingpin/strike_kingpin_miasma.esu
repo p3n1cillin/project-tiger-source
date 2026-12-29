@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\strike_kingpin\strike_kingpin_miasma.esu
+#
+# The groups that come to Malok's help (rows pf_miasma.sq_polyp_stage2[0..2] and
+# sq_polyp_stage3[0..2] of the reactor bundle, of the prefab that holds the blights). Which step
+# of the fight each belongs to is read from its name. No order is written here: the host's table
+# of nearest orders has one for each (ours too). The rest of the prefab is not written. Our name
+# for the class.
+
+static_array<squad, 3> sq_polyp_stage2
+static_array<squad, 3> sq_polyp_stage3
+
+def stage2():
+    for sq in sq_polyp_stage2:
+        sq.place()
+
+def stage3():
+    for sq in sq_polyp_stage3:
+        sq.place()

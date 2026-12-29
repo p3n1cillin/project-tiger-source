@@ -62,7 +62,7 @@ millions of candidates); they are written by their group id and their file names
 | `strike_reliquary` | `0xcb4a0b0c` | all | the seven phase rows (type 60), their objectives, triggers and locations |
 | `enc_hive_shore_reliquary` (name not found) | `0x3e36929d` | 120 (`hive_shore`) | the war satellite's waves (Hive, Taken and Fallen variants), the bunker's door, the private countdown prefab (244 rows) |
 | `enc_mind_a_reliquary` (name not found) | `0x31978f1d` | 128 (`mind_a`) | Mind A: the strike room's Fallen, the servers' shaft, the arc tunnel with the carry, the main room's fodder; Taken copies that are not placed (234 rows) |
-| `enc_crypt_reliquary` (name not found) | `0xd420fc29` | 40 (`crypt`) | the crypt: three stages of Fallen fodder, the intro servitors, the boss squads (222 rows) |
+| `enc_crypt_reliquary` (name not found) | `0xd420fc29` | 40 (`crypt`) | the crypt: the hallway's Fallen, the intro servitors, the boss and the Shanks of his three stages (222 rows) |
 | `strike_reliquary_audio` | `0x43d0e587` | all | dialogue and music sequences (not scripted) |
 
 The regions are the FNV-1 of `hive_shore`, `mind_a` and `crypt`, the names of the phase bundle's location
@@ -88,8 +88,8 @@ the contain objective before the destructible), then the crypt's fodder objectiv
 | 2 | `warsat_hiveshore_phase` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the war satellite's three waves |
 | 3 | `goto_hiveshore_phase_reliquary` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the bunker's door (a Ghost scans it, at either side), then the bubble bound to the `mind_a` location |
 | 4 | `access_minda_phase` | `mind_a` (128) | `enc_mind_a_reliquary` | the strike room's Fallen, the grille and the servers under it, the core through the arc tunnel, then the main room (fodder) and its goto |
-| 5 | `fodder_crypt_phase` | `mind_a` (128) | `enc_crypt_reliquary` | three stages of Fallen fodder, the catwalk volume, a goto ending on entering the crypt |
-| 6 | `kill_crypt_phase` | `crypt` (40) | `enc_crypt_reliquary` | the intro servitors, then the Fallen and the boss squad |
+| 5 | `fodder_crypt_phase` | `mind_a` (128) | `enc_crypt_reliquary` | the hallway's Fallen, the catwalk volume, a goto ending on entering the crypt |
+| 6 | `kill_crypt_phase` | `crypt` (40) | `enc_crypt_reliquary` | the intro servitors, then the boss and the Shanks he calls in |
 | 7 | `cleanup_crypt_phase` | `crypt` (40) | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
 
 Regions: the order, the start and the slice sequence are `capture`; that `fodder_crypt_phase` plays in 128 and ends on

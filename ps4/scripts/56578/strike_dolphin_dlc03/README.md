@@ -92,11 +92,13 @@ of it assist waits (20 s each) where a player would be the real wait.
   phase without the decorator is never wiped.
 - Which of the Hive and Fallen sets stands where in dome C is ours (the rows say neither): the basement's Hive is placed with `phase04`, the array's Hive with `phase03`.
 - The witch's rounds: which squads come with which doppelganger, and the three waves of adds with the rounds (round 1, 3 and 5) and the thralls with round 4, are ours.
+- Half health: when the witch leaves at her first appearance. Ours, as in `cosmo_portal_2`; that she flees is a tester's account of the original.
+- The second major and his Servitor (`sq_objective_major01`, `sq_objective_major01_adds`) stand in a later room by the content: they are placed, and no fight waits for them. Ours.
 
 ## Not written (open items)
 
 - The Fallen dropships' flight (pilots, enter and exit control-point sets) and the Hive ship's commands; the lasers' and blocking grids' behaviour and nutblocks; the shrieker spawn objects; the pheromone and tendril clouds; the ammo drops.
-- The squad groups (the rows list no children), the AI objectives (`obj_*` rows of type objective, the witch intro, battle and doppelganger ones among them), the firing areas, the kill volumes, the Ghost prefabs rows of the two scan consoles (`pf_strike_ghost01` in dome C and `pf_strike_ghost02` in the Hive dome: their console objects are written, offered with the objective; a console not used counts as used 45 s after its place is reached, ours).
+- The squad groups (the rows list no children), the AI objectives (`obj_*` rows of type objective, the witch intro and doppelganger ones among them) but `obj_witch_battle` of the boss rounds, the firing areas, the kill volumes, the Ghost prefabs rows of the two scan consoles (`pf_strike_ghost01` in dome C and `pf_strike_ghost02` in the Hive dome: their console objects are written, offered with the objective; a console not used counts as used 45 s after its place is reached, ours).
 - The phases' action points and nav points, the dialogue prefab of `phase04` (`pf_md_020_30`) and the dialogue triggers of the audio bundle, the flame sequences, the boss's invincibility and debuff-removal hop-ons, the Hive lock and arena door controller objects, the reinforcement timer, the skiff's four commands, the teleport.
 - The boss chest bundle; the countdown-like encounter bindings and objective imports (row type 61) of `phase01` and `phase04`.
 - Whether `phase03_trans` sits where it does and where `phase04` plays (above), and whether the strike starts in the dry sea.

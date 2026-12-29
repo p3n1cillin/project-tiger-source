@@ -398,6 +398,19 @@ script sc_bomb():
 def bomb_cleared():
     return bomb_done
 
+# One of the Taken was seen alive: a game that reports nobody starts no clock.
+def bomb_fought():
+    for sq in [taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad]:
+        if sq.was_reported_alive():
+            return true
+    return bomb_done
+
+# Ours: the Taken still there are gone once the party has survived long enough, and no more of them come.
+def end_bomb():
+    sc_bomb.kill()
+    for sq in [taken_right_sniper_squad, taken_left_sniper_squad, taken_bottom_squad, taken_right_thrall_squad, taken_left_thrall_squad, taken_left_adds_squad, taken_right_adds_squad, taken_right_squad, taken_left_squad, taken_left_tower_squad, taken_right_tower_squad, taken_right_back_squad, taken_left_back_squad, ultra_ogre_squad, ultra_centurion_squad]:
+        sq.remove()
+
 def arm_teleports():
     teleport_point.create()
     teleport_point_1.create()
