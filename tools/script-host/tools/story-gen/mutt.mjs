@@ -57,6 +57,7 @@ mutt_tanker_destroy_generic_objective._player_objective.progress_activate(0, 2)
 sleep_until(${SHIP}.cells_in() > 0 or ${SHIP}.ship_cleared())
 mutt_tanker_destroy_generic_objective._player_objective.progress_update(1)
 sleep_until(${SHIP}.ship_cleared())
+mutt_tanker_destroy_generic_objective._player_objective.progress_update(2)
 mutt_tanker_destroy_generic_objective.finish()`,
     },
     {
@@ -182,7 +183,7 @@ sleep_until(black_screen_cinematic.is_done())`,
       bundle: SHIP,
       id: 0x5ea85051,
       extraDecls: ["interactable terminal1_use", "interactable terminal2_use"],
-      header: `The ship: the bundle 0x5ea85051 (slice set 136; no name found for it). Written: its 16 squads (the exterior ground, sniper, ship infantry and anchor squads; the halls' two squads; the engines' front, mid, anchor, shank, crawler and swinger squads), in three steps by the names, the next one when the last is dead or a player is in its volume (halls_fallen_spawn_trigger, engines_fallen_spawn_trigger); its two tanker objects; and the two cells of the reactor. A cell (carryN_object) stands in its holder (terminalN_holder_object); whoever carries it can put it into its receptacle (terminalN_receptacle_object, used through terminalN_interact_object, open to its bearer alone by carryN_holder_filter), and one that is dropped or lost is back in its holder. A player's recording of the original shows two cells to put in ("0 of 2") and the objective done with the second; that the names go together this way is read from the rows and from the Relics of King's Fall, whose rows are the same. Not written: the ship doors, the cable object, the anchor's trigger and the three objectives.`,
+      header: `The ship: the bundle 0x5ea85051 (slice set 136; no name found for it). Written: its 16 squads (the exterior ground, sniper, ship infantry and anchor squads; the halls' two squads; the engines' front, mid, anchor, shank, crawler and swinger squads), in three steps by the names, the next one when the last is dead or a player is in its volume (halls_fallen_spawn_trigger, engines_fallen_spawn_trigger); its two tanker objects; and the two cells of the reactor. A cell (carryN_object) stands in its holder (terminalN_holder_object); whoever carries it can put it into its receptacle (terminalN_receptacle_object, used through terminalN_interact_object, open to its bearer alone by carryN_holder_filter), and one that is dropped or lost is back in its holder. The two change places: each receptacle is at the other's holder (seen in the game: Pull Core, Place Core, "Cores reversed 1 of 2"). A player's recording of the original has the objective done with the second. Not written: the ship doors, the cable object, the anchor's trigger and the three objectives.`,
       body(e) {
         e.bools.push("ship_done = false", "cell1_in = false", "cell2_in = false");
         e.obj("mutt_tanker_destroy_object");
@@ -219,8 +220,8 @@ script sc_ship():
     ${e.P(...halls)}
     sleep_until(${e.D(...halls)} or engines_fallen_spawn_trigger.is_triggered())
     ${e.P(...engines)}
-    sleep_until(${e.D(...engines)} or cells_in() == 2)
-    sleep_until_timeout(cells_in() == 2, 180)  # stand-in, ours: a cell that cannot be put in never stops the mission
+    sleep_until(${e.D(...engines)})
+    sleep(180)  # stand-in, ours: a cell that cannot be put in never stops the mission
     ship_done = true
 
 # A cell in its holder, for anybody to take; its receptacle is open to nobody.
@@ -249,16 +250,15 @@ ${cell(1)}
 
 ${cell(2)}
 
-# How many are in; every one of them once the ship is over.
 def cells_in():
-    if ship_done or (cell1_in and cell2_in):
+    if cell1_in and cell2_in:
         return 2
     if cell1_in or cell2_in:
         return 1
     return 0
 
 def ship_cleared():
-    return ship_done`;
+    return ship_done or cells_in() == 2`;
       },
     },
     {
