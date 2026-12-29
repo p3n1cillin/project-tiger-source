@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es${world}${name}.esu
+#
+# One of the arena's Thrall spawners, as the bundle keeps it. Its smoke object and sequence are
+# not written. Our name for the class.
+
+squad t00
+squad t01
+squad t02
+squad t03
+squad t04
+squad t00_x
+squad t01_x
+squad t02_x
+
+def first_spot(n):
+    i = 0
+    for sq in [t00, t01, t02, t03, t04]:
+        if i < n:
+            sq.respawn()
+        i = i + 1
+
+def second_spot():
+    for sq in [t00_x, t01_x, t02_x]:
+        sq.respawn()

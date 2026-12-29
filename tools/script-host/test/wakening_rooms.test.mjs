@@ -48,7 +48,7 @@ const skip = exportPath ? false : "no content export (set D1_BUNDLES_DIR)";
 if (skip) console.log(`# skipped: ${skip}`);
 
 describe("The Wakening on the content export", { skip }, () => {
-  it("opens the launch tubes' gates and places the first room's squads before the second phase begins", async () => {
+  it("opens the launch tubes' gates before the second phase begins, and places the first room's squads", async () => {
     const bs = await loadBullshcript();
     const bundles = readBundlesFile(exportPath);
     const names = new Map();
@@ -77,6 +77,7 @@ describe("The Wakening on the content export", { skip }, () => {
       }
     };
     take(session.handle({ type: "start" }));
+    take(session.handle({ type: "active_bundles", bundles: bundles.bundles.map((b) => b.bundle), passed: [] })); // the party is in every area
     take(session.handle({ key: "0", type: "player_spawned" }));
     for (let tick = 1; tick <= 1500 * session.tickHz; tick++) {
       const out = session.handle({ now: tick, type: "tick" });
@@ -90,7 +91,7 @@ describe("The Wakening on the content export", { skip }, () => {
       // o_gate_intro is also a Strength door; the launch tubes' own three are all sent before the second phase
       assert.ok(events.slice(0, second).includes(`door:${door}`), `${door} is opened before ${SECOND} begins`);
     }
-    assert.ok(events.slice(0, second).includes("squad:sq_bowl_wizard_a"), "the first room's squads are placed before the second phase begins");
+    assert.ok(at("squad:sq_bowl_wizard_a") >= 0, "the first room's squads are placed (the text test above: from the first phase on)");
     // Strength's gates are open from the area load in a recording of the original
     assert.ok(!events.slice(0, second).some((e) => /sq_m7_exploder/.test(e)), "Strength's exploders still wait for the second phase");
     assert.ok(events.slice(second).some((e) => e === "door:o_gate_rush"), "Strength's gates open with the second phase");
@@ -153,6 +154,7 @@ describe("The Wakening's Soul of Crota", () => {
       for (const end = now + seconds; now < end && !done; ) take(session.handle({ now: (now += 1 / session.tickHz) * session.tickHz, type: "tick" }));
     };
     take(session.handle({ type: "start" }));
+    take(session.handle({ type: "active_bundles", bundles: bundles.bundles.map((b) => b.bundle), passed: [] })); // the party is in every area
     take(session.handle({ key: "0", type: "player_spawned" }));
     const wizards = ["a", "b", "c", "d"].map((x) => `sq_arena_a_wizard_${x}`);
     while (!wizards.every((n) => placed.has(n)) && now < 600) run(1);

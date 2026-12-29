@@ -21,10 +21,6 @@ const LATE = [["sq_tower", "0x0F2672E5"], ["sq_bridge", "0x5DDC569C"]];
 const RUSH = [["sq_m5_thrall_a", "pt_thrall_rush"], ["sq_m5_thrall_b", "pt_thrall_rush_b"]];
 const RUSH_TASK = "0x9156048B";
 
-const TUBE_SQUADS = [
-  "sq_court_low_b", "sq_court_high_b", "sq_tube_shuttle", "sq_tube_thrall_a", "sq_tube_front", "sq_tube_rear", "sq_tube_thrall_b",
-  "sq_tube_rear_upper", "sq_tube_thrall_c", "sq_end_center_thrall", "sq_end_exit_thrall",
-];
 
 // ---- open values ------------------------------------------------------------------------------------------------------------
 // Every number below is a timing or a choice read from ONE run of the project's own capture (Xbox 360 build 51539 for the slices; the
@@ -785,10 +781,43 @@ export const spec = {
     {
       bundle: TUBES,
       id: 0x43f9e8c3,
-      header: `The launch tubes: the bundle 0x43f9e8c3 (slice set 24; no name found for it). Written: the eleven squads one run of the live capture shows activate in slice 24, in that order (the low and high court squads, the tube shuttle, front, rear and thralls, and the end squads). Not written: the other court, hold-point, gate and end squads, the triggers and the monitor, the squad groups (the rows list no children) and the ogre roar sequence: one run of the live capture does not show them change and what places them is not in the rows. The gate objects (o_gate_exit, o_gate_intro, o_gate_blocker) are opened by the generic stand-in in the first phase that lists the bundle, the cinematic.`,
+      header: `The launch tubes: the bundle 0x43f9e8c3 (slice set 24; no name found for it). Written: the court, tube and end squads one run of the live capture shows activate in slice 24, each at its volume. Not written: the hold-point, gate and other end squads, the other triggers and the monitor, the squad groups (the rows list no children) and the ogre roar sequence: one run of the live capture does not show them change and what places them is not in the rows. The gate objects (o_gate_exit, o_gate_intro, o_gate_blocker) are opened by the generic stand-in in the first phase that lists the bundle, the cinematic.`,
       body(e) {
-        return `def place_tubes():
-${TUBE_SQUADS.map((n) => `    ${e.P(n)}`).join("\n")}`;
+        e.trig("pt_hecate", "pt_spawn_courtlow", "pt_tube", "pt_spawn_tube_mid", "pt_spawn_tube_low", "pt_tube_retreat", "pt_arena_end", "pt_exit");
+        const lane = (name, triggers, ...squads) => `script ${name}():
+    sleep_until(${triggers.map((t) => `${t}.is_triggered()`).join(" or ")})
+    ${e.P(...squads)}`;
+        const first = "sq_court_low_a.alive_count() + sq_court_high_a.alive_count()";
+        return `# Who comes when: Project Golden Age's recording of the original. Ours: a group also comes when the next one's volume is crossed.
+def place_tubes():
+    ${e.P("sq_court_low_a", "sq_court_high_a")}
+    sc_court.wake()
+    sc_tube_shuttle.wake()
+    sc_tube_mid.wake()
+    sc_tube_low.wake()
+    sc_tube_retreat.wake()
+    sc_end_center.wake()
+    sc_end_exit.wake()
+
+script sc_court():
+    sleep_until(pt_hecate.is_triggered() or pt_spawn_courtlow.is_triggered())
+    sleep_until(${first} <= 3 or pt_spawn_courtlow.is_triggered())
+    ${e.P("sq_court_low_b")}
+    sleep(3)
+    sleep_until(${first} + sq_court_low_b.alive_count() <= 1)
+    ${e.P("sq_court_high_b")}
+
+${lane("sc_tube_shuttle", ["pt_tube", "pt_spawn_tube_mid"], "sq_tube_shuttle", "sq_tube_thrall_a")}
+
+${lane("sc_tube_mid", ["pt_spawn_tube_mid", "pt_spawn_tube_low"], "sq_tube_front", "sq_tube_rear", "sq_tube_thrall_b")}
+
+${lane("sc_tube_low", ["pt_spawn_tube_low", "pt_tube_retreat"], "sq_tube_rear_upper")}
+
+${lane("sc_tube_retreat", ["pt_tube_retreat"], "sq_tube_thrall_c")}
+
+${lane("sc_end_center", ["pt_arena_end", "pt_exit"], "sq_end_center_thrall")}
+
+${lane("sc_end_exit", ["pt_exit"], "sq_end_exit_thrall")}`;
       },
     },
     {

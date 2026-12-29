@@ -1,7 +1,6 @@
 // SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "../strike-gen/build.mjs";
-import { spent } from "../strike-gen/carry.mjs";
 
 export const W = "act_cosmo_m6_rasputin";
 const HALL = "enc_rasputin_m6_hall";
@@ -95,43 +94,72 @@ set_activity_complete()`,
       bundle: HALL,
       header: `The hall: the bundle ${HALL} (slice set 136, the hall of the core door). Written: the two hall troopers (sq_hall_trooper_a and sq_hall_trooper_b), the squads one run of the live capture serves. Not written: the other squads (the hall's knights and thralls, the control room's knight, thralls and troopers), the core door (o_door_core) and its monitor, the announce sequence, the hall triggers (pt_hall, pt_hall_mid, pt_control, pt_core, pt_control_entrance) and the encounter's objective: one run of the live capture does not show them, and what places them is not in the rows.`,
       body(e) {
-        return `def place_hall():
-    ${e.P("sq_hall_trooper_a", "sq_hall_trooper_b")}`;
+        e.trig("pt_hall", "pt_hall_mid", "pt_control_entrance", "pt_control");
+        return `# Who comes when: Project Golden Age's recording of the original. Ours: a room also fills when the next one's volume is crossed.
+def place_hall():
+    sc_hall.wake()
+    sc_hall_mid.wake()
+    sc_control.wake()
+
+script sc_hall():
+    sleep_until(sq_hall_knight_a.area_entered())
+    sleep_until(pt_hall.is_triggered() or pt_hall_mid.is_triggered())
+    ${e.P(/^sq_hall_knight_[ab]$/, /^sq_hall_thrall_[abc]$/)}
+
+script sc_hall_mid():
+    sleep_until(sq_hall_trooper_a.area_entered())
+    sleep_until(pt_hall_mid.is_triggered() or pt_control_entrance.is_triggered())
+    ${e.P("sq_hall_trooper_a", "sq_hall_trooper_b")}
+
+script sc_control():
+    sleep_until(sq_control_knight.area_entered())
+    sleep_until(pt_control_entrance.is_triggered() or pt_control.is_triggered())
+    ${e.P("sq_control_knight", "sq_control_thrall2")}
+    sleep(8.9)
+    sq_control_thrall2.respawn()
+    sleep(7.2)
+    ${e.P("sq_control_thrall")}
+    sleep(9)
+    sq_control_thrall.respawn()
+    sleep(6.9)
+    sq_control_thrall.respawn()`;
       },
     },
     {
       bundle: BOSS,
       orders,
-      header: `The boss: the bundle ${BOSS} (slice set 136). Written, in the order one recording of the original has it: Omnigul (sq_omnigul) with the first thrall; she leaves; she comes back higher up (sq_omnigul_watch) in the filter of_omnigul_invulnerable with the hop-on ho_invulnerable on; two waves of minions; the Ultra Ogre (sq_boss) with sq_ogre_minions_r0 to r6; his death ends the fight, and she and what is left go. Ours: she leaves at half health (0.5) or 12 s after her placement, the pauses between the steps (rounded from that one recording), the filter being set before she is placed (the recording has it about 5 s after), the next wave coming after 180 s at most if one cannot be finished, the tasks (name match) and what is killed at the end. No clock ends the fight. Not written: the squads the recording does not place (sq_minions_init_thrall_3 and _5, the waves' wizard0, 1 and 5 and their a0, a1, a5 sets, sq_ogre_minions_l0 to l6, the enforcers sq_rasputin_enforcer01 and 02), the spawn objects, the laugh and announce sequences and the vestige prefab.`,
+      header: `The boss: the bundle ${BOSS} (slice set 136). Written, in the order one recording of the original has it: Omnigul (sq_omnigul) with the first thrall; she leaves; she comes back higher up (sq_omnigul_watch) in the filter of_omnigul_invulnerable with the hop-on ho_invulnerable on; two waves of minions; the Ultra Ogre (sq_boss) with sq_ogre_minions_r0 to r6; his death ends the fight, and she and what is left go. The pauses and the longest a wave is waited for are Project Golden Age's reading of that recording. Ours: that she leaves once the first Thrall are down, the filter being set before she is placed (the recording has it about 5 s after), the tasks (name match) and what is killed at the end. No clock ends the fight. Not written: the squads the recording does not place (sq_minions_init_thrall_3 and _5, the waves' wizard0, 1 and 5 and their a0, a1, a5 sets, sq_ogre_minions_l0 to l6, the enforcers sq_rasputin_enforcer01 and 02), the spawn objects, the laugh and announce sequences and the vestige prefab.`,
       body(e) {
         e.bools.push("boss_done = false");
-        e.member("sq_omnigul__wizard");
         e.decl("object_filter", "of_omnigul_invulnerable");
         e.decl("hop_on", "ho_invulnerable");
-        const leave = "sq_omnigul__wizard.get_health_fraction() <= 0.5";
         const adds = [...THRALL, ...WAVE1, ...WAVE2, ...OGRE_ADDS];
         return `def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
     ${e.P("sq_omnigul")}
-    # she leaves at half health or 12 s after her placement, whichever comes first (ours); killed first, the fight goes on the same
-    sleep_until_timeout(${leave}, 7)
+    sleep(7)
     ${e.P(...THRALL)}
-    sleep_until_timeout(${leave}, 5)
+    sleep_until_timeout(${e.D(...THRALL)}, 120)
+    sleep(2.6)
+    # she leaves as the first Thrall are down; killed first, the fight goes on the same
     sq_omnigul.remove()
-    sleep(6)  # ours
     of_omnigul_invulnerable.clear()
     of_omnigul_invulnerable.add(sq_omnigul_watch)
     ho_invulnerable.set_filter(of_omnigul_invulnerable)
     ${e.P("sq_omnigul_watch")}
-    sleep(13)  # ours
+    sleep(13.8)
     ${e.P(...WAVE1)}
-    sleep_until(${spent(e.D(...WAVE1))})  # ours: the next wave comes once this one is down, or idle
+    # the next wave comes once this one is down, or on the recording's clock
+    sleep_until_timeout(${e.D(...WAVE1)}, 31)
+    sleep(4.9)
     ${e.P(...WAVE2)}
-    sleep_until(${spent(e.D(...WAVE2))})  # ours: the same
+    sleep_until_timeout(${e.D(...WAVE2)}, 106)
+    sleep(4)
     ${e.P("sq_boss")}
-${OGRE_ADDS.map((n, i) => `    sleep(${i ? 3 : 9})  # ours\n    ${e.P(n)}`).join("\n")}
+    sleep(11.7)
+    ${e.P(...OGRE_ADDS)}
     sleep_until(${e.D("sq_boss")})
     ho_invulnerable.clear_filter()
     sq_omnigul_watch.remove()

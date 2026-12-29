@@ -78,7 +78,7 @@ sleep_until(pf_cinematic_bookend.done())`,
       name: `${P}infiltrate_shroud`,
       region: "shroud",
       short: "goto the core, find a path",
-      comment: `the way into the shroud. The cave squads (cave1_h1_squad, cave2_h1_squad of bundle 0x9405a5b0, served from the start until slice 72 loads, capture) and the courtyard's door sentries and first summoner (bundle 0x9e35e180, served from the start until slice 8 loads, capture) are placed as the phase starts (ours). goto_core first, find_path at the phase's objective_fallback_trigger, then the way on to the core (here goto_core_fallback) once find_path is reached: the order and the triggers of Project Golden Age's recording of the original. The phase's other trigger sets (platforms, caves, exploring, the ghost prompt) and nav points are not written. The caves' six bridges rise as the squads come (capture: as the party enters; ordered as the phase starts, inferred) One run of the live capture retracts them after the second cave squad; not written, so that nobody is shut out.`,
+      comment: `the way into the shroud. The cave squads (cave1_h1_squad, cave2_h1_squad of bundle 0x9405a5b0, served from the start until slice 72 loads, capture) and the courtyard's door sentries and first summoner (bundle 0x9e35e180, served from the start until slice 8 loads, capture) are placed as the phase starts (ours). goto_core first; at the phase's objective_fallback_trigger, unless the core was reached before, find_path and then goto_core again; goto_core_fallback last: the order and the triggers of Project Golden Age's recording of the original. The phase's other trigger sets (platforms, caves, exploring, the ghost prompt) and nav points are not written. The caves' six bridges rise as the squads come (capture: as the party enters; ordered as the phase starts, inferred) One run of the live capture retracts them after the second cave squad; not written, so that nobody is shut out.`,
       objectives: ["goto_core", "find_path", "goto_core_fallback"],
       encs: [CAVE, COURT],
       decls: [["trigger_volume", "fallback_volume"]],
@@ -86,11 +86,15 @@ sleep_until(pf_cinematic_bookend.done())`,
       body: `goto_core.announce()
 ${CAVE}.place_caves()
 ${COURT}.place_courtyard()
-sleep_until(objective_fallback_trigger.is_triggered())
+sleep_until(objective_fallback_trigger.is_triggered() or goto_core.reached())
+if objective_fallback_trigger.is_triggered():
+    goto_core.finish()
+    find_path.announce()
+    sleep_until(find_path.reached())
+    find_path.finish()
+    goto_core.announce()
+    sleep_until(goto_core.reached())
 goto_core.finish()
-find_path.announce()
-sleep_until(find_path.reached())
-find_path.finish()
 goto_core_fallback.announce()
 sleep_until(goto_core_fallback.reached())
 goto_core_fallback.finish()`,

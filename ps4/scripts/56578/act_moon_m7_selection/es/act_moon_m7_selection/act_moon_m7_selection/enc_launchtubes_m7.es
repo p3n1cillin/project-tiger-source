@@ -4,47 +4,45 @@
 # es\act_moon_m7_selection\act_moon_m7_selection\enc_launchtubes_m7.es
 #
 # The launch tubes of the way to the selection: the bundle enc_launchtubes_m7 (slice set 24; the
-# FNV-1 of the name is the group id 0x52f0f353). Written, ours: the bowl, tube and floor squads
-# (the sq_bowl_*, sq_tube_* and sq_floor_* rows, the members of the squad groups sqg_bowl,
-# sqg_tube and sqg_floor), each group placed once a player enters its volume (pt_bowl with
-# tv_bowl, pt_tube with tv_tube, pt_floor with tv_floor), the watch started, and the gates opened,
-# by the first phase (the goto to the launch tubes), because the party walks these rooms while
-# that goto is the active objective. Stand-in (ours): the volume of each room is the nearest thing
-# to the trigger of the original's room, which is not in the rows; the capture does not serve the
-# squads and their order is not in the rows. Not written: the bowl's cutter (sq_bowl_cutter with
-# its pilot) and its control point paths, the squad groups themselves (the rows list no children),
-# the door trigger, the inner floor and shake volumes, the kill volumes, the seeder prefab's
-# objects and the tasks of the AI objective that no squad name matches.
+# FNV-1 of the name is the group id 0x52f0f353). Written: the bowl, tube and floor squads, each
+# group placed once a player enters its volume (Project Golden Age's recording of the original),
+# the watch started, and the gates opened, by the first phase (the goto to the launch tubes),
+# because the party walks these rooms while that goto is the active objective. Stand-in (ours):
+# the volume of each room also fills the one before it. Not written: the bowl's Knight, the
+# floor's Wizard and cleaver Knights (not in that recording), the bowl's cutter (sq_bowl_cutter
+# with its pilot) and its control point paths, the squad groups themselves (the rows list no
+# children), the door trigger and the shake volumes, the kill volumes, the seeder prefab's objects
+# and the tasks of the AI objective that no squad name matches.
 
 @activity_bundle(0x52f0f353)
 trigger_volume tv_bowl
 player_trigger pt_bowl bind(tv_bowl)
 trigger_volume tv_tube
 player_trigger pt_tube bind(tv_tube)
+trigger_volume tv_tube_troopers
+player_trigger pt_tube_troopers bind(tv_tube_troopers)
 trigger_volume tv_floor
 player_trigger pt_floor bind(tv_floor)
+trigger_volume tv_floor_inner
+player_trigger pt_floor_inner bind(tv_floor_inner)
 squad sq_bowl_wizard_a
 squad sq_bowl_wizard_b
-squad sq_bowl_knight
 squad sq_bowl_trooper_a
 squad sq_bowl_trooper_b
 squad sq_bowl_trooper_c
 objective obj_launchtubes_m7
+squad sq_tube_ogre
 squad sq_tube_knight_a
 squad sq_tube_knight_b
-squad sq_tube_ogre
 squad sq_tube_trooper_a
 squad sq_tube_trooper_b
 squad sq_tube_trooper_c
 squad sq_floor_knight_a
 squad sq_floor_knight_b
-squad sq_floor_knight_cleaver_a
-squad sq_floor_knight_cleaver_b
 squad sq_floor_trooper_a
 squad sq_floor_trooper_b
 squad sq_floor_trooper_c
 squad sq_floor_trooper_d
-squad sq_floor_wizard
 squad sq_floor_thrall_a
 squad sq_floor_thrall_b
 squad sq_floor_thrall_c
@@ -107,25 +105,42 @@ def open_doors():
     o_gate_exit.set_device_position(1)
 
 def begin_tubes():
-    sc_tubes.wake()
+    sc_bowl.wake()
+    sc_tube.wake()
+    sc_tube_troopers.wake()
+    sc_floor.wake()
+    sc_inner.wake()
 
-# Stand-in (ours): each group is placed when a player enters its volume; they are not waited on.
-script sc_tubes():
+# Stand-in (ours): a room also fills when a later room's volume is crossed. Which squads and which volume: Project Golden Age's recording of the original.
+script sc_bowl():
+    sleep_until(sq_bowl_wizard_a.area_entered())
     pt_bowl.reset()
-    sleep_until(pt_bowl.is_triggered())
-    place_squads([sq_bowl_wizard_a, sq_bowl_wizard_b, sq_bowl_trooper_a, sq_bowl_trooper_b, sq_bowl_trooper_c], [])
-    arm_squad(sq_bowl_knight)
-    sq_bowl_knight.set_task("0x017298B3")  # ours (name match)
-    sq_bowl_knight.place()
     pt_tube.reset()
-    sleep_until(pt_tube.is_triggered())
-    place_squads([sq_tube_knight_a, sq_tube_knight_b, sq_tube_trooper_a, sq_tube_trooper_b, sq_tube_trooper_c], [])
+    sleep_until(pt_bowl.is_triggered() or pt_tube.is_triggered())
+    place_squads([sq_bowl_wizard_a, sq_bowl_wizard_b, sq_bowl_trooper_a, sq_bowl_trooper_b, sq_bowl_trooper_c], [])
+
+script sc_tube():
+    sleep_until(sq_tube_ogre.area_entered())
+    pt_tube_troopers.reset()
+    sleep_until(pt_tube.is_triggered() or pt_tube_troopers.is_triggered())
+    place_squads([sq_tube_knight_a, sq_tube_knight_b], [])
     arm_squad(sq_tube_ogre)
     sq_tube_ogre.set_task("0x5ED3A887")  # ours (name match)
     sq_tube_ogre.place()
+
+script sc_tube_troopers():
+    sleep_until(sq_tube_trooper_a.area_entered())
     pt_floor.reset()
-    sleep_until(pt_floor.is_triggered())
-    place_squads([sq_floor_knight_a, sq_floor_knight_b, sq_floor_knight_cleaver_a, sq_floor_knight_cleaver_b, sq_floor_trooper_a, sq_floor_trooper_b, sq_floor_trooper_c, sq_floor_trooper_d, sq_floor_thrall_a, sq_floor_thrall_b, sq_floor_thrall_c], [])
-    arm_squad(sq_floor_wizard)
-    sq_floor_wizard.set_task("0x6C731ED9")  # ours (name match)
-    sq_floor_wizard.place()
+    sleep_until(pt_tube_troopers.is_triggered() or pt_floor.is_triggered())
+    place_squads([sq_tube_trooper_a, sq_tube_trooper_b, sq_tube_trooper_c], [])
+
+script sc_floor():
+    sleep_until(sq_floor_knight_a.area_entered())
+    pt_floor_inner.reset()
+    sleep_until(pt_floor.is_triggered() or pt_floor_inner.is_triggered())
+    place_squads([sq_floor_knight_a, sq_floor_knight_b, sq_floor_trooper_a, sq_floor_trooper_b, sq_floor_trooper_c, sq_floor_trooper_d], [])
+
+script sc_inner():
+    sleep_until(sq_floor_thrall_a.area_entered())
+    sleep_until(pt_floor_inner.is_triggered())
+    place_squads([sq_floor_thrall_a, sq_floor_thrall_b, sq_floor_thrall_c], [])

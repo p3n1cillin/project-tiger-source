@@ -7,8 +7,8 @@
 # (cave1_h1_squad, cave2_h1_squad of bundle 0x9405a5b0, served from the start until slice 72
 # loads, capture) and the courtyard's door sentries and first summoner (bundle 0x9e35e180, served
 # from the start until slice 8 loads, capture) are placed as the phase starts (ours). goto_core
-# first, find_path at the phase's objective_fallback_trigger, then the way on to the core (here
-# goto_core_fallback) once find_path is reached: the order and the triggers of Project Golden
+# first; at the phase's objective_fallback_trigger, unless the core was reached before, find_path
+# and then goto_core again; goto_core_fallback last: the order and the triggers of Project Golden
 # Age's recording of the original. The phase's other trigger sets (platforms, caves, exploring,
 # the ghost prompt) and nav points are not written. The caves' six bridges rise as the squads come
 # (capture: as the party enters; ordered as the phase starts, inferred) One run of the live
@@ -33,11 +33,15 @@ script main():
     bundle_9405a5b0.place_caves()
     bundle_9e35e180.place_courtyard()
     objective_fallback_trigger.reset()
-    sleep_until(objective_fallback_trigger.is_triggered() or bundle_9e7d3c02.entered())
+    sleep_until(objective_fallback_trigger.is_triggered() or goto_core.reached() or bundle_9e7d3c02.entered())
+    if objective_fallback_trigger.is_triggered():
+        goto_core.finish()
+        find_path.announce()
+        sleep_until(find_path.reached() or bundle_9e7d3c02.entered())
+        find_path.finish()
+        goto_core.announce()
+        sleep_until(goto_core.reached())
     goto_core.finish()
-    find_path.announce()
-    sleep_until(find_path.reached() or bundle_9e7d3c02.entered())
-    find_path.finish()
     goto_core_fallback.announce()
     # or a later area: its bundle is active only for a client in it, so a spot on the way that was passed by holds nothing (ours)
     sleep_until(goto_core_fallback.reached() or bundle_9e7d3c02.entered())

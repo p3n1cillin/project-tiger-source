@@ -11,6 +11,8 @@
 # the encounter's AI objective.
 
 @activity_bundle(0x3a9ab084)
+squad sq_dock03
+squad sq_bay02
 trigger_volume tv_dock01
 player_trigger pt_dock01 bind(tv_dock01)
 trigger_volume tv_dock03
