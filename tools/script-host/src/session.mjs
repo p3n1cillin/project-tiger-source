@@ -6,6 +6,7 @@
 // moves only on `tick`, one script tick per message, so the same messages
 // replay to the same outputs.
 
+import { applySizes } from "./squad_sizes.mjs";
 import { StillWaiting } from "./still_waiting.mjs";
 import { pathToFileURL } from "node:url";
 import { join } from "node:path";
@@ -150,6 +151,8 @@ export class ActivitySession {
       this.bundles = parseBundles(options.bundles);
       this.standIn = false;
       this.bundleNotes = [];
+      const sized = applySizes(this.bundles, this.types.Squad);
+      if (sized > 0) this.bundleNotes.push(`squads: ${sized} with the original's number of enemies`);
       // The scripts' own declarations name each Encounter row's archetype.
       const twins = standInBundles(scripts, this.activity, this.types, {
         extra: this.bundles.map((t) => t.bundle),
