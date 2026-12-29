@@ -106,8 +106,8 @@ const STARTS: [(u32, After); 4] = [
     (0xfa11_fcd2, After::Levels(25, 34, &[273, 274, 547, 598])), // The Taken King; Regicide
 ];
 
-/// The most items [`settle`] can give at once: each line above, and a class line's start and its level step.
-pub(super) const STARTS_MAX: usize = STARTS.len() + 3;
+/// The most items [`settle`] can give at once: each line above, a class line's start and its level step, and [`PASSED_REWARD`].
+pub(super) const STARTS_MAX: usize = STARTS.len() + 4;
 
 /// Each class's own quest, `(class, the line to 30, the line to 40)`: the first follows the starter quest,
 /// the second the first.
@@ -119,6 +119,12 @@ const LEGEND_LAST: u32 = 40;
 /// shortcut: steps of those lines nothing here sees the end of (a talk no vendor has an interaction for,
 /// two visits to the Reef, the return to the Tower) are passed over, until arrivals are handled.
 const PASSED: [(u32, u32); 4] = [(0x79eb_42ad, 0), (0x3fe5_f79c, 1), (0x3fe5_f79c, 5), (0x3fe5_f79c, 11)];
+
+/// The only passed step with a reward of its own: Fruit of the Garden's "A Hero's Return" lists a primary weapon, which the
+/// Stranger gives at the Tower. `(line, step, item)`; the item is not in the content of the step, it is the one of this scene.
+const PASSED_REWARD: (u32, u32, u32) = (0x3fe5_f79c, 11, 261_727_865); // The Stranger's Rifle
+/// The character attribute that says it was given.
+const PASSED_PAID: &str = "investment.strangers_rifle";
 
 const LINES: &str = include_str!("../../../../../fixtures/56578/vendor/quest-lines.tsv");
 const TURN_INS: &str = include_str!("../../../../../fixtures/56578/vendor/quest-turnins.tsv");
@@ -346,8 +352,21 @@ fn settle(s: &mut Snapshot, template: &[u8], notes: &mut Vec<String>) {
     }
     notes.extend(start_lines(s, template));
     notes.extend(end_level_steps(s, template));
+    notes.extend(pay_passed(s, template));
     write_values(s);
     super::bounties::live_order(&mut s.log);
+}
+
+/// [`PASSED_REWARD`], once, to who is past its step; with no room for it the next [`settle`] tries again.
+fn pay_passed(s: &mut Snapshot, template: &[u8]) -> Option<String> {
+    let (line, step, item) = PASSED_REWARD;
+    let past = is_done(s, line) || held_line(s, line).is_some_and(|h| h.1 > step);
+    if !past || s.attribute(PASSED_PAID).is_some() {
+        return None;
+    }
+    let soid = s.give_instance(crate::content::item_index(item)?, template.to_vec()).ok()?;
+    s.set_attribute(PASSED_PAID, true.into());
+    Some(format!("quest {line:#010x}: step {step}'s reward {item} given as {soid:#x}"))
 }
 
 /// `(content index, instance)` of every item in the Quests slots.
@@ -1263,6 +1282,33 @@ mod tests {
             assert_eq!(held_line(&s, line).unwrap().1, step + 1, "{line:#x}");
         }
         assert!(s.minted.is_empty());
+    }
+
+    /// Our servers, 29 Dec: "A Hero's Return" is passed over, and its weapon was never given.
+    #[test]
+    fn who_is_past_a_heros_return_has_the_strangers_rifle_once() {
+        let (line, step, item) = PASSED_REWARD;
+        let rifle = crate::content::item_index(item).unwrap();
+        let count = |s: &Snapshot| bucket_slots(s, crate::content::bucket_of(rifle).unwrap()).filter(|h| h.0 == rifle).count();
+        let at = |step| {
+            let mut s = as_class(0);
+            crate::investment::snapshot::tests::with_instance(&mut s, line_step(line, step).unwrap(), 0x780, vec![0; el::BYTES]);
+            s.minted = vec![0x9001, 0x9002];
+            s
+        };
+        assert_eq!(pay_passed(&mut at(step - 1), &T), None);
+        let mut s = at(step + 1);
+        assert!(pay_passed(&mut s, &T).is_some());
+        assert_eq!((count(&s), pay_passed(&mut s, &T)), (1, None));
+        let mut full = at(step + 1);
+        full.minted.clear();
+        assert_eq!(pay_passed(&mut full, &T), None);
+        full.minted = vec![0x9003];
+        assert!(pay_passed(&mut full, &T).is_some(), "given later when it could not be now");
+        let mut done = as_class(0);
+        done.minted = vec![0x9004];
+        mark_done(&mut done, line);
+        assert!(pay_passed(&mut done, &T).is_some());
     }
 
     #[test]
