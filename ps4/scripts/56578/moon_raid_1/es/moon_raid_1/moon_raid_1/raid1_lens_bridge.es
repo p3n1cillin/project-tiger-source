@@ -110,6 +110,7 @@ int fallen_seconds = 6     # from the bridge's fall until a plate builds again
 int sword_seconds = 40     # after so long without anybody over there with it the next one comes
 int on_it_seconds = 6      # from one side's ground to the other's over the bridge's end: no longer
 int gone_seconds = 30      # who isn't on either side for so long (dead, or left) no longer counts as a hand
+int left_seconds = 120     # nobody on the near side and fewer on the far one than there were: they have left
 int near_wave_seconds = 22
 int far_wave_seconds = 20
 int crowded = 9            # no new wave while more than this many are left on a side
@@ -461,11 +462,15 @@ script sc_far_waves():
         sleep(far_wave_seconds)
         sleep_until(across or few_far(), 1)
 
-# Everybody who stands is over there.
+# Everybody is over there. Whoever is missing lies dead or is on the bridge, and needs it again: only after left_seconds
+# is he taken for gone.
 script sc_last():
     seconds = 0
-    while seconds < 3:
+    most = 0
+    while seconds < 3 or (far() < most and seconds < left_seconds):
         sleep(0.5)
+        if near() + far() > most:
+            most = near() + far()
         if far() > 0 and near() == 0:
             seconds = seconds + 0.5
         else:

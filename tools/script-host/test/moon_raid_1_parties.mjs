@@ -14,9 +14,10 @@ const shoot = (w, kps, pick) => {
 // The bridge: three hold the plate and its totems, somebody kills the Swordbearer (he takes `red` seconds) and goes over with his sword,
 // `walk` seconds later, and kills the Gatekeeper there in `gate` seconds; from three over on the far plate is held for who is left.
 // hands: a party of fewer than six holds only the places it has somebody for.
+// down=N: as the first one is over, everybody else lies dead for N seconds
 // leave=1: a totem is left alone once; lost=N: the N-th one over dies there before the Gatekeeper does
-export const bridge = ({ kps = 0.9, red = 8, walk = 9, gate = 10, leave = 0, lost = 0, hands = 6, stats = {} } = {}) => fresh((w0) => {
-  let at, near = hands, far = 0, sword, crossing, swordEnds, gateAt, over = 0, left = false, out, ogre; const dead = [];
+export const bridge = ({ kps = 0.9, red = 8, walk = 9, gate = 10, leave = 0, lost = 0, hands = 6, down = 0, stats = {} } = {}) => fresh((w0) => {
+  let fell, at, near = hands, far = 0, sword, crossing, swordEnds, gateAt, over = 0, left = false, out, ogre; const dead = [];
   const blue = (n) => /^sq_blue_knight|^sq_red_knight|^sq_boss/.test(n);
   return (w) => {
     if (w.phase !== "raid1_lens_bridge_phase" || w.dead) return;
@@ -28,7 +29,10 @@ export const bridge = ({ kps = 0.9, red = 8, walk = 9, gate = 10, leave = 0, los
     w.monitor("specops_bridge_sentinel_1.pm_sentinel", holdNear && near >= 2 && !alone ? 1 : 0); w.monitor("specops_bridge_sentinel_2.pm_sentinel", holdNear && near >= 3 ? 1 : 0);
     w.monitor("specops_lens_sigil_far.pm_sigil", farSide ? 1 : 0);
     w.monitor("specops_bridge_sentinel_3.pm_sentinel", farSide && far >= 2 ? 1 : 0); w.monitor("specops_bridge_sentinel_4.pm_sentinel", farSide && far >= 3 ? 1 : 0);
-    w.monitor("pm_near_side", near); w.monitor("pm_bridge_crossed", far);
+    if (down && over === 1) fell ??= w.now;
+    const dead1 = fell !== undefined && w.now - fell < down * 10;
+    if (dead1) for (const m of ["specops_lens_sigil", "specops_bridge_sentinel_1", "specops_bridge_sentinel_2"]) w.monitor(`${m}.${m.endsWith("sigil") ? "pm_sigil" : "pm_sentinel"}`, 0);
+    w.monitor("pm_near_side", dead1 ? 0 : near); w.monitor("pm_bridge_crossed", far);
     const knight = [...w.squads.values()].find((s) => s.row.name === "sq_red_knight");
     if (knight?.alive.length && !sword) { knight.seen ??= w.now; if (w.now - knight.seen > red * 10) { knight.seen = undefined; w.kill(knight); sword = w.now; w.say("PARTY", "somebody has the sword"); } }
     if (sword && !crossing && near > 0 && dev("specops_lens_bridge.o_bridge6") >= 1 && w.now - sword > walk * 10) { crossing = w.now; near -= 1; far += 1; over += 1; gateAt = undefined; if (over === 1) { w.trigger("pt_wave_check_1"); w.trigger("pt_wave_check_2"); } w.say("PARTY", `number ${over} is over`); }

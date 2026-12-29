@@ -321,6 +321,16 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     });
   }
 
+  // A run on our servers, 28 Dec: one of three was over, the other two lay dead for 26 s, and no plate answered them again.
+  it("those who fell while somebody was over still get their bridge", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const P = await import("./moon_raid_1_parties.mjs");
+    const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
+    await w.start(PHASES.indexOf("raid1_lens_bridge_phase"));
+    await w.run(LIMIT_SECONDS, P.bridge({ hands: 3, down: 26 }), (world) => world.phase === "raid1_lens_hall_phase" || world.errors.length > 0 || world.wiped > 0);
+    assert.deepEqual([w.errors, w.wiped, w.phase], [[], 0, "raid1_lens_hall_phase"], `at ${w.now / 10} s`);
+  });
+
   // The parts (switch masks) are those one run of the original sends; the party is lost once more in Crota's room.
   it("the raid's cues send the original's parts, and the glass stays up while he is fought", async () => {
     const { World } = await import("./raid_client.mjs");
