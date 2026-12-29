@@ -87,6 +87,15 @@ class Render(unittest.TestCase):
                 self.assertTrue(env['D1_UPLOAD_DIR'].startswith('/fake/logs/'))
                 self.assertTrue(env['D1_AH_SENSOR_CACHE'].endswith('/cache/sensor-cache'))
 
+    def test_an_orbit_set_has_every_activity_host_knob_the_full_game_switches_on(self):
+        # d1-orbit-env brings D1_AH_SCRIPTS* itself; any other knob has to be in the templates too, or the servers go without.
+        profile = (REPO / 'ps4' / 'profiles' / 'full-game.env').read_text(encoding='utf-8')
+        on = set(re.findall(r'^(D1_AH_(?!SCRIPTS)[A-Z0-9_]+)=.', profile, re.M))
+        r = render_cli('orbit', names_for('/srv/x'))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn('D1_AH_RAID_CHECKPOINTS', on)
+        self.assertEqual(sorted(on - set(re.findall(r'^([A-Z0-9_]+)=.', r.stdout, re.M))), [])
+
     def test_the_inputs_you_bring_are_forced_from_the_settings(self):
         env = {'D1H_EBOOT': '/mine/eboot.elf', 'D1H_MANIFEST': '/mine/manifest.bin', 'D1H_CACHE_ROOT': '/mine/cache'}
         out = dict(l.split('=', 1) for l in render_cli('orbit', names_for('/fake'), env).stdout.splitlines())

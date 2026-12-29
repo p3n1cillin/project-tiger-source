@@ -7629,12 +7629,14 @@ mod tests {
             i.start_region.map(|(r, _)| r)
         };
         let week = reset_week(now);
-        let (crota, vault, fall) = (0x6D7C_C3BC, 0x9E80_E7C7, 0x3C98_FF0B);
+        let (crota, vault, fall, wrath) = (0x6D7C_C3BC, 0x9E80_E7C7, 0x3C98_FF0B, 0x19A3_BC56);
         assert_eq!(begins(15, crota, "crota", week, player), Some(32));
         assert_eq!(begins(12, vault, "templar", week, player), Some(128));
         assert_eq!(begins(12, vault, "atheon", week, player), Some(144));
         assert_eq!(begins(621, fall, "golgoroth", week, player), Some(32));
         assert_eq!(begins(621, fall, "oryx", week, player), Some(120));
+        assert_eq!(begins(622, wrath, "vosik", week, player), Some(192));
+        assert_eq!(begins(622, wrath, "aksis", week, player), Some(72));
         assert_eq!(begins(15, crota, "crota", week - 1, player), None, "last week's");
         assert_eq!(begins(15, crota, "crota", week, player + 1), None, "somebody else's");
     }
