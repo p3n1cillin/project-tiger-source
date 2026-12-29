@@ -65,7 +65,7 @@ Order is read from the names of the phase rows (there is no capture to check it 
 |---|---|---|---|---|
 | 1 | `phase_gotobunker` | `bridge` (24) | `enc_oath_bridge` | the Fallen hold the bridge, the reinforcement drop at its volume, to the bunker's dialogue trigger |
 | 2 | `phase_hubbunker` | `bunker` (32) | `enc_oath_bunker` | outside, inside and the two halls' ambushes; then the way to the mid-boss (the inner door) |
-| 3 | `phase_midboss` | `bunker` (32) | `enc_oath_bunker` | the mid-boss captain and his adds (the Fallen variant) |
+| 3 | `phase_midboss` | `bunker` (32) | `enc_oath_bunker` | the mid-boss captain and his adds (the Fallen variant); done as the captain falls, adds or not (footage) |
 | 4 | `phase_gotosilo` | `silo` (128) | none | goto the silo (the silo monitor) |
 | 5 | `phase_hubsilo` | `silo` (128) | `enc_oath_silo` | four silo stages and their rooms, to the boss door's lock |
 | 6 | `phase_gotoboss` | `silo` (128) | none | goto the boss room (the boss door's trigger) |

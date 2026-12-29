@@ -3,9 +3,10 @@
 #
 # es\quest_peekaboo\quest_peekaboo\quest_peekaboo_mission3.esp
 #
-# Phase 3, blackout_phase: Ours, inferred from the objective and encounter rows. The exterior
-# blights use their defenders as a stand-in. Destruction is not reported here. Inside, clear the
-# numbered groups and reach quarantine before the wizards.
+# Phase 3, blackout_phase: Ours, inferred from the objective and encounter rows. Each of the four
+# exterior blights counts as purged once it is destroyed or its own defenders are dead (ours).
+# Inside, clear the numbered groups and reach quarantine before the wizards, whose deaths end the
+# mission.
 
 trigger_volume quarantine_volume
 player_trigger quarantine_trigger bind(quarantine_volume)
@@ -25,6 +26,12 @@ script main():
     quarantine_trigger.reset()
     sleep_until(quarantine_trigger.is_triggered())
     bundle_95839a41.begin_attack()
+    kill_wizards_objective._player_objective.progress_activate(0, 3)
+    n = 0
+    while n < 3:
+        sleep_until(bundle_95839a41.wizards_down() > n)
+        n = bundle_95839a41.wizards_down()
+        kill_wizards_objective._player_objective.progress_update(n)
     sleep_until(bundle_95839a41.attack_cleared())
     kill_wizards_objective.finish()
     sleep(3)  # ours, as in other quests

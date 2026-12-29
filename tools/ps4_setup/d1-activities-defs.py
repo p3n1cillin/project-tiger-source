@@ -8,6 +8,7 @@ Reads, beside `--dir`:
 - `sequences/*.json` (tools/ps4_setup/d1-activity-sequence.py: the live captures);
 - `activity-options.json` and `../characters/activity-rule-programs.json` (`d1-oracle
   content-tables`: the owned 56578 content), for what each Crucible playlist's option tags set;
+- `mode-records.tsv` (the same), for which of our modes plays each of the game's own mode records;
 
 and two local inputs that never enter the repository:
 - `--scripts`: Blam Network's restored 56578 scripts (Fukugen Daihon, unlicensed). Only
@@ -569,7 +570,33 @@ def mode(mid, name, teams, size, *, limit=None, time=None, rounds=None, tie='dra
     return {'id': mid, 'name': name, 'teams': teams, 'team_size': size, 'max_players': players,
             'score_limit': limit, 'time_limit_s': time, 'rounds': rounds, 'mercy_lead': mercy, 'tie': tie,
             'scoring': kill_rules(kill) + [dict(e) for e in extra], 'objective': objective, 'type_hashes': [],
-            'evidence': ev(kind, 'team sizes: the playlists\' manifest maxPlayers; ' + LIMITS_SRC)}
+            'records': [], 'evidence': ev(kind, 'team sizes: the playlists\' manifest maxPlayers; ' + LIMITS_SRC)}
+
+
+# The scoreboard definition a mode record names -> our mode that has its rules; where players come in alone (a spawn policy
+# that ends in `_ffa`), the second. The records of Trials and of the Doubles share a definition with another mode: by hash.
+RECORD_BOARDS = {
+    'pvp': ('clash', 'rumble'), 'pvp_ffa': ('clash', 'rumble'), 'pvp_3v3': ('skirmish', 'rumble'),
+    'dominion': ('control', None), 'control_zone': ('zone_control', None), 'combined_arms': ('combined_arms', None),
+    'salvage': ('salvage', None), 'singularity': ('rift', None), 'pvp_elimination': ('elimination', None),
+    'mayhem': ('mayhem', 'rumble'), 'pvp_kill_confirmed': ('supremacy', 'supremacy_rumble'),
+    'checkpoint_racing': ('sparrow_racing', None), 'arsenal': ('arsenal', 'arsenal'),
+}
+RECORD_MODES = {0xAA2BDD81: 'trials', 0x585D89B7: 'doubles', 0x290195A7: 'doubles'}
+
+
+def mode_records(text):
+    """our mode id -> the name hashes of the game's mode records (mode-records.tsv) it plays."""
+    out = {}
+    for line in text.splitlines():
+        if not line.startswith('0x'):
+            continue
+        h, _, _, spawn, board, _ = line.split('\t')
+        if board not in RECORD_BOARDS:
+            continue  # not the Crucible's
+        mid = RECORD_MODES.get(int(h, 16)) or RECORD_BOARDS[board][spawn.endswith('_ffa')]
+        out.setdefault(mid, []).append(int(h, 16))
+    return {mid: sorted(v) for mid, v in out.items()}
 
 
 def option_values(options, tag, names):
@@ -664,7 +691,7 @@ PVP_SCRIPTS = {
 }
 
 
-def crucible(catalog, scripts_ok, programs, options):
+def crucible(catalog, scripts_ok, programs, options, records=None):
     rows = catalog['activities']
     by_map = {v: k for k, v in PVP_SCRIPTS.items()}
     maps = []
@@ -693,6 +720,8 @@ def crucible(catalog, scripts_ok, programs, options):
                           'content_limits': content_limits(programs, options, r['hash'])})
     ib = [p['hash'] for p in playlists if 'iron_banner' in p['flavours']]
     trials = [p['hash'] for p in playlists if 'trials' in p['flavours']]
+    for mid, m in modes.items():
+        m['records'] = (records or {}).get(mid, [])
     marks = 3510203897  # Legendary Marks, in most playlists' manifest rewards
     referenced = {p['options'] for p in programs.values()} | {s['tag'] for p in programs.values() for s in p['option_sets']}
     setting = lambda k: sorted(x['hash'] for x in playlists + maps if (x['content_limits'] or {}).get(k) is not None)
@@ -761,7 +790,7 @@ def main():
                json.loads((a.dir / 'activity-options.json').read_text(encoding='utf-8'))['data']}
     programs = {e['hash']: e for e in json.loads((a.dir.parent / 'characters' / 'activity-rule-programs.json')
                                                  .read_text(encoding='utf-8'))['data']}
-    cr = crucible(catalog, scripts_ok, programs, options)
+    cr = crucible(catalog, scripts_ok, programs, options, mode_records((a.dir / 'mode-records.tsv').read_text(encoding='utf-8')))
     write(a.dir / 'crucible.json', cr)
     print(f'{len(strikes)} strikes, {len(raids)} raids, {len(arenas)} arenas and events, '
           f"{len(cr['modes'])} Crucible modes, {len(cr['maps'])} maps, {len(cr['playlists'])} playlists -> {a.dir}")

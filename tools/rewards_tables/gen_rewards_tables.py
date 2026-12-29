@@ -48,6 +48,8 @@ STACK_BUCKETS = {
     2689798304, 2689798308, 2689798309, 2689798310, 2689798311,  # Legendary Marks, Glimmer, Marks, Silver
 }
 ITEM_TYPE_ENGRAM = 8
+# Held items outside those buckets that a service writes on: the Trials Passage, whose perks are bought on it.
+HELD_ITEMS = {491180618}
 # Armour stats an instance rolls: STAT_INTELLECT, STAT_DISCIPLINE, STAT_STRENGTH.
 ROLLED_STATS = (144602215, 1735777505, 4244567218)
 QUEST_BUCKET = 1801258597
@@ -81,7 +83,7 @@ def items_table(m):
     for v in m['DestinyInventoryItemDefinition'].values():
         bucket = v.get('bucketTypeHash', 0)
         engram = v.get('itemType') == ITEM_TYPE_ENGRAM
-        if not (bucket in GEAR_BUCKETS or bucket in STACK_BUCKETS or engram):
+        if not (bucket in GEAR_BUCKETS or bucket in STACK_BUCKETS or engram or v['itemHash'] in HELD_ITEMS):
             continue
         prim = v.get('primaryBaseStatHash', 0) or 0
         stat = (v.get('stats') or {}).get(str(prim)) or {}

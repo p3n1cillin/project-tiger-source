@@ -406,7 +406,7 @@ fn quest_slots(s: &Snapshot) -> impl Iterator<Item = (u16, u64)> + '_ {
     bucket_slots(s, 0x25)
 }
 
-fn bucket_slots(s: &Snapshot, bucket: u8) -> impl Iterator<Item = (u16, u64)> + '_ {
+pub(super) fn bucket_slots(s: &Snapshot, bucket: u8) -> impl Iterator<Item = (u16, u64)> + '_ {
     let (first, count, _) = crate::vendor::bucket(bucket).unwrap_or_default();
     (first..first + count).filter_map(move |slot| {
         let (content, instance, ..) = s.profile_slot(slot);
@@ -680,7 +680,7 @@ static ATTEMPTS: Mutex<Vec<(Key, u32)>> = Mutex::new(Vec::new());
 /// moment after the swap, so a grant that runs between them must not hand out step 0).
 static AGR_SEEN: Mutex<Vec<Key>> = Mutex::new(Vec::new());
 /// One at a time: the grant's and the swap's read-check-commit never interleave.
-static LOCK: Mutex<()> = Mutex::new(());
+pub(super) static LOCK: Mutex<()> = Mutex::new(());
 /// Our own retry budget (not a value from the game): the store's profile is decoded a second or two
 /// after sign-on, and the connection's idle tick retries every 250 ms.
 const MAX_ATTEMPTS: u32 = 240;
@@ -724,7 +724,7 @@ pub fn waiting() -> bool {
     !settled(key()) || PENDING.lock().is_ok_and(|p| p.iter().any(|(w, _)| *w == crate::players::current()))
 }
 
-fn queue(who: Option<Identity>, c: Committed) {
+pub(super) fn queue(who: Option<Identity>, c: Committed) {
     if let Ok(mut p) = PENDING.lock() {
         p.push((who, c));
     }

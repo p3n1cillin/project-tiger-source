@@ -16,9 +16,9 @@ strike_starfish	b7d71df3	235:d_refinery_backdoor	phase03	-	-
 strike_starfish	af096108	26:phase05.dm_cosmo_strike01_hangar_door01	phase06	-	-
 strike_lobster	f9e63eee	42:d_vex_door_digsite	ruins_phase	-	-
 mission_mutt	de5cc722	0:thunderdome_door_device	mission_mutt_fortress_goto_phase	-	-
-mission_mutt	d13d9c8f	5:d_tdome_door	mission_mutt_fortress_goto_phase	-	-
 mission_mutt	eff29b22	89:elevator_control_doors_device	mission_mutt_tomb_enter_elevator_phase	-	-
 mission_hound	7aae6008	37:bunker_int_shield_barrier_device	phase_bunker_takedown	bunker_int_destruct_1.o_siva_tendril_cloud,bunker_int_destruct_2.o_siva_tendril_cloud	240
+mission_pitbull	88fb49f0	20:dummy_door3_device	pitbull_penthouse_interact_phase	pitbull_penthouse_interactable_placement._object	180
 mission_pitbull	e45dbdc3	23:atrium_engineering_door_device	pitbull_atrium_open_door_phase	pitbull_atrium_open_door_placement._object	180
 mars_portal_2_com01	e27c54a3	61:dm_cave_exit_door	phase01_gatehouse_outer_goto_com01	-	-
 raid_promise	9248431d	72:d_door	nest_phase	-	-

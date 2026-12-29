@@ -4,13 +4,17 @@
 # es\mission_word\mission_word\bundle_6387377f.es
 #
 # The clues: the bundle 0x6387377f (slice set 136; no name found for it). Written: the nine hive
-# squads of the containers (the array sq_dock_hive), placed together (ours). Not written: the nine
-# container doors and their action points, the explosion sequence, the ghost scan, axe and lock
+# squads of the containers (the array sq_dock_hive), placed together (ours), the nine container
+# doors and the explosion sequence: footage of the original shows a container burst, the Hive run
+# out of it and other containers open during the fight. Opening all nine at once is ours: nothing
+# says which opens when. Not written: the doors' action points, the ghost scan, axe and lock
 # objects, the two clue loot rows, the clues objective, the squad group, the firing areas and
 # influencer sets: nothing says what places them.
 
 @activity_bundle(0x6387377f)
 bool clues_done = false
+static_array<device, 9> d_container_door
+sequence seq_explosion
 static_array<squad, 9> sq_dock_hive
 objective obj_containers_clues
 mission_word_squadwait cw_0
@@ -236,11 +240,17 @@ def begin_clues():
 
 script sc_clues():
     place_squads([], [sq_dock_hive])
+    open_containers()
     sleep_until(squads_dead([], [sq_dock_hive]))
     clues_done = true
 
 def clues_cleared():
     return clues_done
+
+def open_containers():
+    seq_explosion.start()
+    for d in d_container_door:
+        d.set_device_position(1)
 
 # The host makes a bundle active only for a slice set the client is in: this one answers that the party is here.
 def entered():

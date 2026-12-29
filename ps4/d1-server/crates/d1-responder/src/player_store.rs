@@ -3761,8 +3761,32 @@ fn current_loadout_generation() -> u64 {
     loadout_generations().lock().ok().and_then(|g| g.get(&pk).copied()).unwrap_or(0)
 }
 
+/// Per player, the peer card and the character object last given to the client.
+fn loadouts_sent() -> &'static Mutex<std::collections::HashMap<u64, (Vec<u8>, Vec<u8>)>> {
+    static S: OnceLock<Mutex<std::collections::HashMap<u64, (Vec<u8>, Vec<u8>)>>> = OnceLock::new();
+    S.get_or_init(|| Mutex::new(std::collections::HashMap::new()))
+}
+
+/// Whether the client has exactly this loadout already. The game asks for a rebuild at every border into a public area; the
+/// same loadout again, while it changes over, can cost its player the special and heavy ammunition (#1677).
+fn loadout_sent_already(peer: &[u8], character: &[u8]) -> bool {
+    let pk = player_push_key();
+    loadouts_sent().lock().is_ok_and(|s| s.get(&pk).is_some_and(|(p, c)| p == peer && c == character))
+}
+
+/// The current player's game begins with a new baseline: the next rebuild goes out whatever it is.
+pub fn forget_loadout_sent() {
+    let pk = player_push_key();
+    if let Ok(mut s) = loadouts_sent().lock() {
+        s.remove(&pk);
+    }
+}
+
 fn queue_loadout_push(peer: Vec<u8>, key: u64, character: Vec<u8>) -> anyhow::Result<()> {
     let pk = player_push_key();
+    if let Ok(mut sent) = loadouts_sent().lock() {
+        sent.insert(pk, (peer.clone(), character.clone()));
+    }
     loadout_pushes()
         .lock()
         .map_err(|_| anyhow::anyhow!("poisoned"))?
@@ -3775,6 +3799,9 @@ fn queue_loadout_push(peer: Vec<u8>, key: u64, character: Vec<u8>) -> anyhow::Re
 /// here was made from the stored one, which has the swap. An empty character is not sent.
 fn queue_peer_push(peer: Vec<u8>, key: u64) -> anyhow::Result<()> {
     let pk = player_push_key();
+    if let Some(sent) = loadouts_sent().lock().ok().as_mut().and_then(|s| s.get_mut(&pk)) {
+        sent.0.clone_from(&peer);
+    }
     let mut waiting = loadout_pushes().lock().map_err(|_| anyhow::anyhow!("poisoned"))?;
     let character = waiting.remove(&pk).map(|(_, _, c)| c).unwrap_or_default();
     waiting.insert(pk, (peer, key, character));
@@ -4422,6 +4449,9 @@ pub fn rebuild_equipped_perks_and_queue_push() -> anyhow::Result<String> {
     let char_enc = crate::vendor::encode(&oracle, CARD_TAG, &char_obj, &crate::vendor::unique_name("perks"))?.0;
     remember_decoded(PEER_TAG, &peer_enc, &peer_obj);
     remember_decoded(CARD_TAG, &char_enc, &char_obj);
+    if loadout_sent_already(&peer_enc, &char_enc) {
+        return Ok(format!("{count} active sandbox perks, as the client has them already: not sent again"));
+    }
     if !commit_perk_rebuild(m, orig_char, orig_gen, peer_at, key, peer_enc, char_enc, stored)? {
         return Ok("discarded stale perk rebuild (newer equip or character switch)".into());
     }
@@ -8793,7 +8823,8 @@ fn run_grant(m: &Mutex<Store>, g: &crate::rewards::remote::GrantCommand) -> anyh
                 s if s.starts_with("encounter:") => Some(Event::Encounter(&s["encounter:".len()..])),
                 s => s.starts_with("crucible:").then_some(Event::Match(s)),
             };
-            event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default()
+            let card = crate::investment::trials::on_match(source).unwrap_or_default();
+            event.and_then(|e| crate::investment::starter_quest::on_counted(e, g.activity_hash)).unwrap_or_default() + &card
         }
         _ => String::new(),
     };
@@ -13642,6 +13673,25 @@ content_index	stats
             assert_eq!(m.lock().unwrap().chr().roster[0].payload, vec![4, 5]);
             assert_eq!(take_loadout_push(), Some((vec![4, 5], 0x501, vec![6, 7])));
         });
+    }
+
+    /// #1677: what the client has is not sent again at the next border; a change of it is, and so is anything to another player.
+    #[test]
+    fn a_loadout_the_client_has_is_known_as_sent() {
+        let player = |n: u64| Identity { account: 0xD100_0000_0000_9930 + n, character: 0xD100_0000_0000_9940 + n, profile: 0xD100_0000_0000_9950 + n };
+        crate::players::run_as(Some(player(1)), || {
+            assert!(!loadout_sent_already(&[1], &[2]), "nothing was sent yet: the first one goes out");
+            queue_loadout_push(vec![1], 0x501, vec![2]).unwrap();
+            assert!(loadout_sent_already(&[1], &[2]));
+            assert!(!loadout_sent_already(&[1], &[3]) && !loadout_sent_already(&[4], &[2]), "a change goes out");
+            // The experience bar alone changes the card.
+            queue_peer_push(vec![5], 0x501).unwrap();
+            assert!(loadout_sent_already(&[5], &[2]) && !loadout_sent_already(&[1], &[2]));
+            forget_loadout_sent();
+            assert!(!loadout_sent_already(&[5], &[2]), "a new sign-in begins anew");
+            take_loadout_push();
+        });
+        crate::players::run_as(Some(player(2)), || assert!(!loadout_sent_already(&[5], &[2]), "each player has their own"));
     }
 
     #[test]

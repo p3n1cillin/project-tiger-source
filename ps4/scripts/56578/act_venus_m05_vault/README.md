@@ -39,7 +39,7 @@ Labels: **row** = a row of the 56578 content export (a name, a type, an index); 
 
 **That a repair, the vault core and the terminal are done by their interactions is inferred** from the row names (each objective has an `_ia_` interaction row beside it); no count, kill or timer is observed.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.
+**One community source was consulted**, for the order of the vault only: the mission's transcript on Destinypedia. Every other flow below is read from row names and is labelled ours or inferred.
 
 ## Bundle names
 
@@ -64,7 +64,7 @@ Order is `capture` except the last phase, which is inferred (above). The objecti
 | 1 | `phase_goto_archive` | start slice (24) | enter-bubble (goto) | none | ready, then the goto bound to the phase's location row (`archive`) until the party enters the interior |
 | 2 | `phase_archive_objective01` | `archive` (0) | kill-fallen, open-door | `enc_archive_m05` | wait for the downstairs squads, vault anchors and back squad, then the open-door interaction. The upper sniper spawns and can survive the objective (ours, #1231). |
 | 3 | `phase_goto_vault` | `vault` (208) | vault-core | none | the vault-core interaction |
-| 4 | `phase_vault_objective02` | `vault` (208) | defend-terminal, repair1, repair2, kill, vault-terminal | `enc_vault_m05` | five waves, two repair interactions, the interior and follow squads, the terminal interaction |
+| 4 | `phase_vault_objective02` | `vault` (208) | defend-terminal, repair1, repair2, kill, vault-terminal | `enc_vault_m05` | the first waves, two repair interactions with an interior group each, then the big wave (wave4) and the follow squads, the terminal interaction |
 | 5 | `phase_vault_outro` | `vault` (208) | none | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
 
 Regions: the first phase plays in the start slice (its goto is done on entering slice 0); the others in the slice their name carries. The capture's walk through slices 160, 64 and 120 is public space with no phase of its own: it is part of `phase_goto_archive`.
@@ -79,7 +79,7 @@ The test also checks that every declared member (91 of them) is a row of its bun
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective*.esu`, `*_goto*.esu`). Open value, placeholder of ours.
 - 30 s: how long a boss's `is_alive()` is waited on before its death is (so a boss killed before it is seen standing does not hang a phase). Ours.
 - The upper sniper spawns without holding the objective (ours, #1231). This change has not been seen in game.
-- The five waves, the interior groups and the follow squads are placed in the order their names give; which come at which ambush volume, and how many waves the defence runs, are ours.
+- The first waves come in the order their names give. wave4 comes after the two repairs: in recordings of the original the fight's music starts at the first repair and gains a part as wave4 falls, and the transcript of the mission on Destinypedia has the same order. Which interior group belongs to which repair is read from where their places are (ours); a group whose ambush volume never reports the party comes once its repair is done (ours).
 
 ## Not observable (open)
 
@@ -120,7 +120,7 @@ Ours: phase 1 ended on a spot on the way out. That wait now also ends when the c
 Written by `tools/script-host/tools/strike-gen/recorded.mjs`. This replaces anything above that calls these rows not written. The
 rows and their opening are recorded; the phase or step they are given in is ours. None is closed again: a door the original shuts
 again later stays open, as an open door blocks nothing. Recorded rows that are not ordered, and why: `recorded_data.mjs`
-(`LEFT_OUT`). In all worlds: 90 rows are written this way, in 35 worlds; of 1038 recorded rows, 447 are ordered by a script and 591 are left out.
+(`LEFT_OUT`). In all worlds: 87 rows are written this way, in 35 worlds; of 1038 recorded rows, 443 are ordered by a script and 595 are left out.
 
 - after `pf_po_open_door.announce()` in `phase_archive_objective01`: `light_seq_event1`
 

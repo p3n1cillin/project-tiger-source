@@ -286,4 +286,28 @@ mod tests {
         let several: Vec<(u64, usize)> = (0..52).map(|w| (w, maps(friday + 10 * YEAR + w * 7 * DAY).len())).filter(|(_, n)| *n > 1).collect();
         assert_eq!(several, [(27, 6), (34, 3)]);
     }
+
+    /// Every Crucible playlist of the committed tables becomes a map that is served, in a mode the match host has.
+    #[test]
+    fn every_crucible_playlist_finds_its_maps_and_modes() {
+        let data: crate::pvp::CrucibleData = serde_json::from_str(&std::fs::read_to_string(fixtures().join("activities/crucible.json")).unwrap()).unwrap();
+        let maps: HashSet<u16> = std::fs::read_to_string(fixtures().join("scripts/crucible-activities.txt")).unwrap()
+            .lines().filter(|l| !l.starts_with('#')).map(|l| l.split(' ').next().unwrap().parse().unwrap()).collect();
+        let p = committed(&[833]);
+        let mut seen = 0;
+        for d in &data.playlists {
+            let Some((index, list)) = p.lists.get(&d.hash) else { continue };
+            seen += 1;
+            assert!((98..=129).contains(index) || (343..=373).contains(index), "{index}");
+            for e in list {
+                assert!(maps.contains(&e.activity) && data.mode_of_record(e.mode).is_some(), "{} {e:?}", d.name);
+            }
+            for salt in 0..200 {
+                let got = p.pick(d.hash, salt, 1_798_000_000 + salt * 40_000).unwrap_or_else(|| panic!("{}: nothing to play", d.name));
+                let e = &list[got.entry as usize];
+                assert_eq!((got.playlist, got.activity, got.mode, e.weight > 0.0), (*index, e.activity, e.mode, true));
+            }
+        }
+        assert_eq!(seen, 62, "the Director's Crucible playlists of its last two years");
+    }
 }

@@ -3,9 +3,9 @@
 #
 # es\mission_rook\mission_rook\mission_rook_mission2.esp
 #
-# Phase 2, phase_block_malok: the Founts: the groups one after the other, then Malok. He is not
-# killed: his safeguard row (ho_boss_safeguard) and the source say that he gets away, so he leaves
-# at the end of his health.
+# Phase 2, phase_block_malok: the Founts: the first group, then Malok, with more Taken during his
+# fight. He is not killed: his safeguard row (ho_boss_safeguard) and the source say that he gets
+# away, so he leaves at the end of his health.
 
 mission_rook_objective objective_empty_block
 mission_rook_objective objective_destroy_malok
@@ -22,5 +22,6 @@ script main():
     objective_empty_block.finish()
     objective_destroy_malok.announce()
     bundle_bdff5892.begin_malok()
+    bundle_bdff5892.begin_waves()
     sleep_until(bundle_bdff5892.malok_cleared())
     objective_destroy_malok.finish()

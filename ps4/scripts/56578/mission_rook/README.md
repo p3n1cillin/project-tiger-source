@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-2.0-or-later -->
 # mission_rook
 
-Pretender to the Throne (339). The way is destinypedia's (Pretender to the Throne): from the Mausoleum to the Founts, the Taken there, then Malok, who gets away. Which rows belong to which step and the order of the waves are ours, inferred from the names and the slice membership.
+Pretender to the Throne (339). The way is destinypedia's (Pretender to the Throne): from the Mausoleum to the Founts, the Taken there, then Malok, who gets away. That Malok comes once the first group is dead, and the other groups during his fight, is what footage of the original shows (one run). Which rows those groups are and what calls the second and the third are ours, inferred from the names.
 
 Replayed offline only so far. The phase order and the clearance conditions need a check in the game.
 

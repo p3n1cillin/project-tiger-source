@@ -699,6 +699,7 @@ void d1_settings_load(void) {
     g_set.fullscreen = -1;
     g_set.teleport_distance = 8;
     g_set.resolution = 1080;
+    g_set.display = 0;
     g_set.fsr = 1;
     g_set.fsr_sharp = 0.25f;
     g_set.fov = 0;
@@ -733,6 +734,7 @@ void d1_settings_load(void) {
             else if (!strcmp(k, "fullscreen") && (v[0] == '0' || v[0] == '1')) g_set.fullscreen = v[0] - '0';
             else if (!strcmp(k, "teleport_distance")) g_set.teleport_distance = (float)atof(v);
             else if (!strcmp(k, "resolution")) g_set.resolution = atoi(v);
+            else if (!strcmp(k, "display")) g_set.display = atoi(v);
             else if (!strcmp(k, "fsr")) g_set.fsr = atoi(v);
             else if (!strcmp(k, "fsr_sharpness")) g_set.fsr_sharp = (float)atof(v);
             else if (!strcmp(k, "fov")) g_set.fov = (float)atof(v);
@@ -842,7 +844,8 @@ void d1_settings_load(void) {
         snprintf(noted, sizeof g_env[i].noted, "%.31s", now);
     }
     if (!(g_set.teleport_distance >= 1 && g_set.teleport_distance <= 30)) g_set.teleport_distance = 8;
-    if (g_set.resolution != 1440 && g_set.resolution != 2160) g_set.resolution = 1080;
+    if (g_set.resolution != 720 && g_set.resolution != 864 && g_set.resolution != 1440 && g_set.resolution != 2160) g_set.resolution = 1080;
+    if (g_set.display != 1080 && g_set.display != 1440 && g_set.display != 2160) g_set.display = 0;
     if (g_set.volume < 0) g_set.volume = 0;
     if (g_set.volume > 100) g_set.volume = 100;
     if (g_set.prompts < 0 || g_set.prompts > 2) g_set.prompts = 0;
@@ -855,17 +858,26 @@ void d1_settings_load(void) {
     if (note) write_ini();
 }
 
-// D1_RESOLUTION wins (the launcher's render size): 1080p, 1440p, 4k, or a size such as 2560x1440.
+// D1_RESOLUTION wins (the launcher's render size): 720p, 864p, 1080p, 1440p, 4k, or a size such as 2560x1440. The two below the
+// console's 1080p have a width the GPU's tiles divide (128 pixels), as the others do; the game scales them to the display (d1scene.c).
 int d1_settings_resolution(int* fixed) {
     static const struct { const char* name; int height; } sizes[] = {
-        {"1080p", 1080}, {"1920x1080", 1080}, {"1440p", 1440}, {"2560x1440", 1440}, {"4k", 2160}, {"2160p", 2160}, {"3840x2160", 2160}};
+        {"720p", 720}, {"1280x720", 720}, {"864p", 864}, {"1536x864", 864}, {"1080p", 1080}, {"1920x1080", 1080}, {"1440p", 1440}, {"2560x1440", 1440}, {"4k", 2160}, {"2160p", 2160}, {"3840x2160", 2160}};
     const char* e = envs("D1_RESOLUTION", NULL);
     *fixed = e != NULL;
     if (!e) return g_set.resolution;
     for (unsigned i = 0; i < sizeof sizes / sizeof *sizes; i++) if (!strcasecmp(e, sizes[i].name)) return sizes[i].height;
     static int said;  // F10 asks every frame
-    if (!said++) d1_log("[res] D1_RESOLUTION=%s: use 1080p, 1440p or 4k", e);
+    if (!said++) d1_log("[res] D1_RESOLUTION=%s: use 720p, 864p, 1080p, 1440p or 4k", e);
     return 1080;
+}
+// D1_DISPLAY: 1080p, 1440p or 4k, for a scene smaller than the display. Without it the display is as large as the scene, but not under 1080p.
+int d1_settings_display(void) {
+    int fixed, scene = d1_settings_resolution(&fixed), h = g_set.display;
+    const char* e = envs("D1_DISPLAY", NULL);
+    if (e) h = !strcasecmp(e, "1440p") ? 1440 : !strcasecmp(e, "4k") || !strcasecmp(e, "2160p") ? 2160 : 1080;
+    if (h < scene) h = scene;
+    return h < 1080 ? 1080 : h;
 }
 
 static void write_ini(void) {
@@ -886,7 +898,7 @@ static void write_ini(void) {
     if (g_set.fullscreen >= 0) fprintf(f, "fullscreen = %d\n", g_set.fullscreen);
     if (g_set.interp) fprintf(f, "interp = 1\n");
     fprintf(f, "pace = %d\nmouse_refresh = %d\n", g_set.pace, g_set.mouse_refresh);
-    fprintf(f, "teleport_distance = %.3f\nresolution = %d\n", g_set.teleport_distance, g_set.resolution);
+    fprintf(f, "teleport_distance = %.3f\nresolution = %d\ndisplay = %d\n", g_set.teleport_distance, g_set.resolution, g_set.display);
     fprintf(f, "fps_guard = %d\nfsr = %d\nfsr_sharpness = %.2f\nfov = %.0f\n", g_set.fps_guard, g_set.fsr, g_set.fsr_sharp, g_set.fov);
     fprintf(f, "mouse = %d\nlook_sensitivity = %.3f\nads_multiplier = %.3f\ncursor_speed = %.3f\ninvert_y = %d\n", g_set.mouse,
             g_set.look_sens, g_set.ads_mult, g_set.cursor_sens, g_set.invert_y);

@@ -26,6 +26,7 @@
 
 #include "d1.h"
 #include "d1precomp.h"
+#include "d1scene.h"
 #include "settings.h"
 #include "ui.h"
 
@@ -825,6 +826,7 @@ static int res_put(u64 va, u64 want_old, u64 val, int bytes, int dry) {
 // pixels (eboot+0x9DEC60). x, then y, is in xmm0 on its way to the frame there.
 static int g_render_h = 1080;
 int d1_render_height(void) { return g_render_h; }
+int d1_render_width(void) { return g_render_h * 16 / 9; }
 static void on_node(u64* r, float* x) { (void)r; x[0] = roundf(x[0] * (float)g_render_h / 1080.0f); }
 
 static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
@@ -865,8 +867,9 @@ static int res_all(u32 w, u32 h, u32 pool_mb, u32 arena_mb, int dry) {
 }
 static void apply_resolution(void) {
     int fixed;
-    u32 h = (u32)d1_settings_resolution(&fixed), w = h * 16 / 9;
-    if (h <= 1080) return;
+    u32 h = (u32)d1_settings_display(), w = h * 16 / 9;
+    d1_settings_resolution(&fixed);
+    if (h == 1080) return;  // (a scene smaller than the display: d1scene.c)
     u32 pool = h > 1440 ? 1152 : 512, arena = h > 1440 ? 3600 : 2900;
     if (!res_all(w, h, pool, arena, 1)) {
         d1_log("[res] render resolution not changed: this eboot is not the one these places were found in (build 56578)");
@@ -1427,6 +1430,8 @@ int main(int argc, char** argv) {
     install_guards();
     d1_settings_load();
     apply_resolution();
+    d1_scene_boot();
+    { int fixed; d1_scene_want(d1_settings_resolution(&fixed)); }
     d1_guards_install();
     d1_rate_boot();
     d1_precomp_boot();

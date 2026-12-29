@@ -240,6 +240,8 @@ pub struct CrucibleConn {
     /// the world this connection was served and the activity it launched (state.rs sets both at the join).
     pub joined_world: Option<String>,
     pub launched_hash: Option<u32>,
+    /// the mode of the launched playlist's entry this connection plays (state.rs, at the join).
+    pub launched_record: Option<u32>,
     /// the served world's bubble count, for the physics host's authority grant (state.rs, at the join).
     pub world_bubbles: Option<usize>,
     /// the session's udt-5 stamp tick and when it was read.
@@ -280,6 +282,7 @@ impl CrucibleConn {
             match_map: None,
             joined_world: None,
             launched_hash: None,
+            launched_record: None,
             world_bubbles: None,
             session_stamp: None,
             cursor: None,
@@ -364,7 +367,7 @@ impl CrucibleConn {
                 let playlist = launched_mode.or(line.as_ref().and_then(|l| l.playlist)).or(self.config.playlist);
                 self.poll_matches_file();
                 let joined = self.config.registry.lock().map_err(|_| "the match registry is poisoned".to_string()).and_then(|mut r| {
-                    r.join_as(host, map, playlist, member, launched_mode.is_some(), ms)?;
+                    r.join_as(host, map, playlist, self.launched_record, member, launched_mode.is_some(), ms)?;
                     if physics_host {
                         if let Some(d) = r.get_mut(host) {
                             d.set_physics_host(Some(me));

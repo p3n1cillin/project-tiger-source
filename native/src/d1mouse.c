@@ -1261,8 +1261,9 @@ static void on_cursor(u64* r, float* x) {
     float* xy = (float*)(root + 0x350);
     float cw = cui_widget_prop(root, 3);
     float ch = cui_widget_prop(root, 4);
-    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = 1920.0f;
-    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = 1080.0f;
+    // No size of its own: the menu is as large as what the game renders
+    if (!(ch >= 100.0f && ch <= 8192.0f)) ch = (float)d1_render_height();
+    if (!(cw >= 100.0f && cw <= 8192.0f)) cw = (float)d1_render_height() * 16.0f / 9.0f;
 
     // If a modal popup just closed, sync the restored menu cursor to where the pointer ended up.
     int synced = 0;

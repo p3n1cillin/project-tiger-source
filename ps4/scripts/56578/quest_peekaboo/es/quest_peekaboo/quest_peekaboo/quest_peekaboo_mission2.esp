@@ -3,9 +3,10 @@
 #
 # es\quest_peekaboo\quest_peekaboo\quest_peekaboo_mission2.esp
 #
-# Phase 2, interior_phase: Ours, inferred from the objective and encounter rows. The exterior
-# blights use their defenders as a stand-in. Destruction is not reported here. Inside, clear the
-# numbered groups and reach quarantine before the wizards.
+# Phase 2, interior_phase: Ours, inferred from the objective and encounter rows. Each of the four
+# exterior blights counts as purged once it is destroyed or its own defenders are dead (ours).
+# Inside, clear the numbered groups and reach quarantine before the wizards, whose deaths end the
+# mission.
 
 quest_peekaboo_objective kill_taken_objective
 nav_point tunnel_nav_point

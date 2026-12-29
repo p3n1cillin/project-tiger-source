@@ -4,8 +4,9 @@
 # es\quest_peekaboo\quest_peekaboo\bundle_e4ae268a.es
 #
 # Blighted Coven (261). Phase and wave order are ours, inferred from 56578 names and slice
-# membership. The exterior blights use their defenders as a stand-in. Destruction is not reported
-# here. Inside, clear the numbered groups and reach quarantine before the wizards.
+# membership. Each of the four exterior blights counts as purged once it is destroyed or its own
+# defenders are dead (ours). Inside, clear the numbered groups and reach quarantine before the
+# wizards, whose deaths end the mission.
 
 @activity_bundle(0xe4ae268a)
 bool attack_done = false

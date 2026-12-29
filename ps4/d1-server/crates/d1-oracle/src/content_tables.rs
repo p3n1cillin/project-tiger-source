@@ -650,6 +650,34 @@ fn playlists(c: &mut Content) -> Result<BTreeMap<String, String>> {
     ]))
 }
 
+/// The tag of the game's mode records.
+const MODE_TABLE: u32 = 0x80B1_A070;
+
+/// The game's own record of every mode (56578 `0x3DD280` finds it by the mode's name hash): how long a player waits for the
+/// next life, where players come in, and which scoreboard definition it plays by.
+/// `respawn_s` (`+0x1C`) is read by its values: 3.5 where many play, 7 in the modes of three, 0 in Mayhem, -1 where nobody
+/// comes back (Elimination, whose `+0x20` is 4). No code of the client that reads it has been found.
+fn modes(c: &mut Content) -> Result<String> {
+    let mut src = Sources::default();
+    let b = src.read(c, MODE_TABLE, 0x8080_2951)?;
+    let name = |field: usize| -> Result<String> {
+        let Some(at) = relative(&b, field)? else { return Ok("-".into()) };
+        let end = b[at..].iter().position(|c| *c == 0).ok_or_else(|| shape("unterminated content path"))? + at;
+        let path = std::str::from_utf8(&b[at..end]).map_err(|_| shape("a content path is no text"))?;
+        Ok(path.rsplit('\\').next().and_then(|f| f.split('.').next()).unwrap_or("-").to_string())
+    };
+    let mut tsv = String::new();
+    for m in block(&b, 8, 0x140, 0x8080_2985)? {
+        let board = u32_at(&b, m + 0x48)?;
+        let board = if board == u32::MAX { "-".to_string() } else { format!("{board:#010x}") };
+        tsv.push_str(&format!(
+            "{:#010x}\t{}\t{}\t{}\t{}\t{board}\n",
+            u32_at(&b, m)?, float(&b, m + 0x1C)?, float(&b, m + 0x20)?, name(m + 0x28)?, name(m + 0x40)?
+        ));
+    }
+    Ok(src.header() + "mode\trespawn_s\tvalue_20\tspawn_policy\tscoreboard\tscoreboard_tag\n" + &tsv)
+}
+
 /// Compute all outputs before writing any file. `root` is a fixture directory, not private storage.
 pub fn export(c: &mut Content) -> Result<BTreeMap<String, String>> {
     let image = d1_eboot::image::Image::open_default().map_err(|e| shape(e.to_string()))?;
@@ -666,6 +694,7 @@ pub fn export(c: &mut Content) -> Result<BTreeMap<String, String>> {
     }
     let mut out = activities(c)?;
     out.extend(playlists(c)?);
+    out.insert("activities/mode-records.tsv".into(), modes(c)?);
     out.insert(
         "activities/scoreboard-definitions.json".into(),
         render_json(&scoreboards(c)?),

@@ -4,8 +4,9 @@
 # es\quest_peekaboo\quest_peekaboo\bundle_95839a41.es
 #
 # Blighted Coven (261). Phase and wave order are ours, inferred from 56578 names and slice
-# membership. The exterior blights use their defenders as a stand-in. Destruction is not reported
-# here. Inside, clear the numbered groups and reach quarantine before the wizards.
+# membership. Each of the four exterior blights counts as purged once it is destroyed or its own
+# defenders are dead (ours). Inside, clear the numbered groups and reach quarantine before the
+# wizards, whose deaths end the mission.
 
 @activity_bundle(0x95839a41)
 bool attack_done = false
@@ -15,42 +16,27 @@ objective blackout_objective
 quest_peekaboo_squadwait cw_0
 quest_peekaboo_squadwait cw_1
 quest_peekaboo_squadwait cw_2
-quest_peekaboo_squadwait cw_3
-quest_peekaboo_squadwait cw_4
-quest_peekaboo_squadwait cw_5
 
 def arm_squad(sq):
     sq.set_objective(blackout_objective)
 
 # The wait on a squad (ours, see quest_peekaboo_squadwait.esu): a squad named in a squads_dead() list has a wait instance; any other squad keeps the plain count.
 def carry_mark(sq):
-    if sq == blackout_shadow_squads[0]:
-        cw_0.mark()
-    if sq == blackout_shadow_squads[1]:
-        cw_1.mark()
-    if sq == blackout_shadow_squads[2]:
-        cw_2.mark()
     if sq == blackout_wizard_squads[0]:
-        cw_3.mark()
+        cw_0.mark()
     if sq == blackout_wizard_squads[1]:
-        cw_4.mark()
+        cw_1.mark()
     if sq == blackout_wizard_squads[2]:
-        cw_5.mark()
+        cw_2.mark()
     pass
 
 def squad_gone(sq):
-    if sq == blackout_shadow_squads[0]:
-        return cw_0.gone(blackout_shadow_squads[0], "blackout_shadow_squads[0]", true, "in the last fight of this world, before its end")
-    if sq == blackout_shadow_squads[1]:
-        return cw_1.gone(blackout_shadow_squads[1], "blackout_shadow_squads[1]", true, "in the last fight of this world, before its end")
-    if sq == blackout_shadow_squads[2]:
-        return cw_2.gone(blackout_shadow_squads[2], "blackout_shadow_squads[2]", true, "in the last fight of this world, before its end")
     if sq == blackout_wizard_squads[0]:
-        return cw_3.gone(blackout_wizard_squads[0], "blackout_wizard_squads[0]", true, "in the last fight of this world, before its end")
+        return cw_0.gone(blackout_wizard_squads[0], "blackout_wizard_squads[0]", true, "in the last fight of this world, before its end")
     if sq == blackout_wizard_squads[1]:
-        return cw_4.gone(blackout_wizard_squads[1], "blackout_wizard_squads[1]", true, "in the last fight of this world, before its end")
+        return cw_1.gone(blackout_wizard_squads[1], "blackout_wizard_squads[1]", true, "in the last fight of this world, before its end")
     if sq == blackout_wizard_squads[2]:
-        return cw_5.gone(blackout_wizard_squads[2], "blackout_wizard_squads[2]", true, "in the last fight of this world, before its end")
+        return cw_2.gone(blackout_wizard_squads[2], "blackout_wizard_squads[2]", true, "in the last fight of this world, before its end")
     return sq.alive_count() == 0
 
 @startup()
@@ -59,41 +45,26 @@ script carry_clock():
     while true:
         sleep(1)
         held = false
-        held = cw_0.observe(blackout_shadow_squads[0], "blackout_shadow_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_1.observe(blackout_shadow_squads[1], "blackout_shadow_squads[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_2.observe(blackout_shadow_squads[2], "blackout_shadow_squads[2]", true, "in the last fight of this world, before its end") or held
-        held = cw_3.observe(blackout_wizard_squads[0], "blackout_wizard_squads[0]", true, "in the last fight of this world, before its end") or held
-        held = cw_4.observe(blackout_wizard_squads[1], "blackout_wizard_squads[1]", true, "in the last fight of this world, before its end") or held
-        held = cw_5.observe(blackout_wizard_squads[2], "blackout_wizard_squads[2]", true, "in the last fight of this world, before its end") or held
+        held = cw_0.observe(blackout_wizard_squads[0], "blackout_wizard_squads[0]", true, "in the last fight of this world, before its end") or held
+        held = cw_1.observe(blackout_wizard_squads[1], "blackout_wizard_squads[1]", true, "in the last fight of this world, before its end") or held
+        held = cw_2.observe(blackout_wizard_squads[2], "blackout_wizard_squads[2]", true, "in the last fight of this world, before its end") or held
         if held:
             n = n + 1
             if n >= 60:
                 n = 0
                 print("quest_peekaboo: no squad report from the game yet in this world: waits hold")
-        if cw_0.pending() or cw_1.pending() or cw_2.pending() or cw_3.pending() or cw_4.pending() or cw_5.pending():
-            if idle_after([blackout_shadow_squads[0], blackout_shadow_squads[1], blackout_shadow_squads[2], blackout_wizard_squads[0], blackout_wizard_squads[1], blackout_wizard_squads[2]], []) > 0:
-                cw_0.give_up("blackout_shadow_squads[0]", blackout_shadow_squads[0], true)
-                cw_1.give_up("blackout_shadow_squads[1]", blackout_shadow_squads[1], true)
-                cw_2.give_up("blackout_shadow_squads[2]", blackout_shadow_squads[2], true)
-                cw_3.give_up("blackout_wizard_squads[0]", blackout_wizard_squads[0], true)
-                cw_4.give_up("blackout_wizard_squads[1]", blackout_wizard_squads[1], true)
-                cw_5.give_up("blackout_wizard_squads[2]", blackout_wizard_squads[2], true)
-            elif (cw_0.met(blackout_shadow_squads[0]) or cw_1.met(blackout_shadow_squads[1]) or cw_2.met(blackout_shadow_squads[2]) or cw_3.met(blackout_wizard_squads[0]) or cw_4.met(blackout_wizard_squads[1]) or cw_5.met(blackout_wizard_squads[2])) and fight_quiet([blackout_shadow_squads[0], blackout_shadow_squads[1], blackout_shadow_squads[2], blackout_wizard_squads[0], blackout_wizard_squads[1], blackout_wizard_squads[2]]):
-                cw_0.leave_out("blackout_shadow_squads[0]", blackout_shadow_squads[0])
-                cw_1.leave_out("blackout_shadow_squads[1]", blackout_shadow_squads[1])
-                cw_2.leave_out("blackout_shadow_squads[2]", blackout_shadow_squads[2])
-                cw_3.leave_out("blackout_wizard_squads[0]", blackout_wizard_squads[0])
-                cw_4.leave_out("blackout_wizard_squads[1]", blackout_wizard_squads[1])
-                cw_5.leave_out("blackout_wizard_squads[2]", blackout_wizard_squads[2])
+        if cw_0.pending() or cw_1.pending() or cw_2.pending():
+            if idle_after([blackout_wizard_squads[0], blackout_wizard_squads[1], blackout_wizard_squads[2]], []) > 0:
+                cw_0.give_up("blackout_wizard_squads[0]", blackout_wizard_squads[0], true)
+                cw_1.give_up("blackout_wizard_squads[1]", blackout_wizard_squads[1], true)
+                cw_2.give_up("blackout_wizard_squads[2]", blackout_wizard_squads[2], true)
+            elif (cw_0.met(blackout_wizard_squads[0]) or cw_1.met(blackout_wizard_squads[1]) or cw_2.met(blackout_wizard_squads[2])) and fight_quiet([blackout_wizard_squads[0], blackout_wizard_squads[1], blackout_wizard_squads[2]]):
+                cw_0.leave_out("blackout_wizard_squads[0]", blackout_wizard_squads[0])
+                cw_1.leave_out("blackout_wizard_squads[1]", blackout_wizard_squads[1])
+                cw_2.leave_out("blackout_wizard_squads[2]", blackout_wizard_squads[2])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
-    if sq == blackout_shadow_squads[0]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == blackout_shadow_squads[1]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
-    if sq == blackout_shadow_squads[2]:
-        return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == blackout_wizard_squads[0]:
         return sq.was_reported_alive() and sq.alive_count() > 0
     if sq == blackout_wizard_squads[1]:
@@ -115,18 +86,12 @@ def lone_up(squads, groups):
 # Ours: a fight that had a clock before, or the last fight of the world (never its boss), also goes on once nothing in it has changed for
 # 180 s (no loss, no new body, no new squad; 240 s with one body left) while the party was in the area with nobody down
 def squad_still(sq):
-    if sq == blackout_shadow_squads[0]:
-        return cw_0.still_for()
-    if sq == blackout_shadow_squads[1]:
-        return cw_1.still_for()
-    if sq == blackout_shadow_squads[2]:
-        return cw_2.still_for()
     if sq == blackout_wizard_squads[0]:
-        return cw_3.still_for()
+        return cw_0.still_for()
     if sq == blackout_wizard_squads[1]:
-        return cw_4.still_for()
+        return cw_1.still_for()
     if sq == blackout_wizard_squads[2]:
-        return cw_5.still_for()
+        return cw_2.still_for()
     return -1
 
 # the seconds without a change after which this fight counts as idle, once it has had them; 0 before
@@ -217,8 +182,15 @@ def begin_attack():
 
 script sc_attack():
     place_squads([], [blackout_shadow_squads, blackout_wizard_squads])
-    sleep_until(squads_dead([], [blackout_shadow_squads, blackout_wizard_squads]))
+    sleep_until(squads_dead([], [blackout_wizard_squads]))
     attack_done = true
 
 def attack_cleared():
     return attack_done
+
+def wizards_down():
+    n = 0
+    for sq in blackout_wizard_squads:
+        if squad_gone(sq):
+            n = n + 1
+    return n

@@ -36,17 +36,24 @@ script main():
     pf_ia_vault_core._object.set_device_position(0.5)  # ordered again at the use
     sc_core_scanned.wake()
     pf_po_vault_core.finish()
+    sleep(12.6)  # the Ghost's two lines at the terminal, by their lengths in the content: the alarm's line does not cut them (ours)
 
 # recorded sequences (tools/strike-gen/sequences.tsv)
 @startup()
 script seq_cue_1():
-    sleep_until(pf_po_vault_core.seq_is_done())
-    sleep(6)
-    bundle_a7fdba00.seq_act_venus_m5_cue1_music.cue_stop()
+    sleep_until(pf_ia_vault_core.used())
+    sleep(0.4)
+    bundle_a7fdba00.seq_vn05_020_s040.cue_start()
 
 @startup()
 script seq_cue_2():
-    sleep_until(pf_ia_vault_core.used())
-    sleep(2.1)
-    bundle_a7fdba00.seq_act_venus_m5_cue2_music.cue_stop()
+    sleep_until(bundle_a7fdba00.seq_vn05_020_s040.is_done())
+    sleep(0.5)
+    bundle_a7fdba00.seq_vn05_020_s050.cue_start()
+
+@startup()
+script seq_cue_3():
+    sleep_until(pf_po_vault_core.seq_is_done())
+    sleep(6)
+    bundle_a7fdba00.seq_act_venus_m5_cue1_music.cue_stop()
 # end of recorded sequences

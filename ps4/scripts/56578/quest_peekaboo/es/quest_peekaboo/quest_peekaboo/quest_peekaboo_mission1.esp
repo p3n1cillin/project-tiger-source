@@ -3,9 +3,10 @@
 #
 # es\quest_peekaboo\quest_peekaboo\quest_peekaboo_mission1.esp
 #
-# Phase 1, exterior_phase: Ours, inferred from the objective and encounter rows. The exterior
-# blights use their defenders as a stand-in. Destruction is not reported here. Inside, clear the
-# numbered groups and reach quarantine before the wizards.
+# Phase 1, exterior_phase: Ours, inferred from the objective and encounter rows. Each of the four
+# exterior blights counts as purged once it is destroyed or its own defenders are dead (ours).
+# Inside, clear the numbered groups and reach quarantine before the wizards, whose deaths end the
+# mission.
 
 quest_peekaboo_objective destroy_blights_objective
 encounter_handle bundle_feb5625c
@@ -22,6 +23,12 @@ script main():
     bundle_047e61e7.show_taken()
     destroy_blights_objective.announce()
     bundle_feb5625c.begin_attack()
+    destroy_blights_objective._player_objective.progress_activate(0, 4)
+    n = 0
+    while n < 4:
+        sleep_until(bundle_feb5625c.purged() > n)
+        n = bundle_feb5625c.purged()
+        destroy_blights_objective._player_objective.progress_update(n)
     sleep_until(bundle_feb5625c.attack_cleared())
     destroy_blights_objective.finish()
 

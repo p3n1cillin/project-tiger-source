@@ -121,6 +121,9 @@ pub struct ModeDef {
     /// The manifest activity types (playlists) that play this mode.
     #[serde(default)]
     pub type_hashes: Vec<u32>,
+    /// The game's own mode records that play by this mode's rules, by name hash (`mode-records.tsv`).
+    #[serde(default)]
+    pub records: Vec<u32>,
     pub evidence: Evidence,
 }
 
@@ -241,6 +244,11 @@ impl CrucibleData {
         self.modes.iter().find(|m| m.id == id)
     }
 
+    /// The mode that plays the game's own mode record `hash`.
+    pub fn mode_of_record(&self, hash: u32) -> Option<&ModeDef> {
+        self.modes.iter().find(|m| m.records.contains(&hash))
+    }
+
     pub fn playlist(&self, hash: u32) -> Option<&PlaylistDef> {
         self.playlists.iter().find(|p| p.hash == hash)
     }
@@ -252,7 +260,7 @@ impl CrucibleData {
                 out.push(format!("crucible: no {id} mode"));
             }
         }
-        let mut seen = BTreeSet::new();
+        let (mut seen, mut records) = (BTreeSet::new(), BTreeSet::new());
         for m in &self.modes {
             if !seen.insert(m.id.as_str()) {
                 out.push(format!("crucible: duplicate mode {}", m.id));
@@ -262,6 +270,11 @@ impl CrucibleData {
             }
             if m.score_limit.is_none() && m.time_limit_s.is_none() && m.rounds.is_none() {
                 out.push(format!("crucible mode {}: nothing ends it", m.id));
+            }
+            for r in &m.records {
+                if !records.insert(*r) {
+                    out.push(format!("crucible mode {}: the mode record {r:#010x} is another mode's already", m.id));
+                }
             }
             let size = if m.is_ffa() { m.team_size } else { m.teams * m.team_size };
             if size != m.max_players {
@@ -1079,6 +1092,7 @@ mod tests {
             scoring: kills(100.0),
             objective: None,
             type_hashes: vec![],
+            records: vec![],
             evidence: ev(),
         })
     }
@@ -1098,6 +1112,7 @@ mod tests {
             scoring: kills(100.0),
             objective: None,
             type_hashes: vec![],
+            records: vec![],
             evidence: ev(),
         })
     }

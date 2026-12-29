@@ -150,7 +150,7 @@ const ARCHIVE = {
 
 **That a repair, the vault core and the terminal are done by their interactions is inferred** from the row names (each objective has an \`_ia_\` interaction row beside it); no count, kill or timer is observed.
 
-**No community source was consulted.** Every flow below is read from row names and is labelled ours or inferred.`,
+**One community source was consulted**, for the order of the vault only: the mission's transcript on Destinypedia. Every other flow below is read from row names and is labelled ours or inferred.`,
   names: "the phase bundle, the audio bundle and the two encounters matched; 4 of the world's 54 bundles have a name in all (the other candidates tried did not hit the ambient, loot and materials bundles of the slice sets)",
   bundles: [
     ["`act_venus_m05_vault`", "`0xfca39099`", "the five phase rows (type 60), their objectives, interactions, triggers and volumes (78 rows)"],
@@ -164,13 +164,13 @@ const ARCHIVE = {
     ["1", "`phase_goto_archive`", "start slice (24)", "enter-bubble (goto)", "none", "ready, then the goto bound to the phase's location row (`archive`) until the party enters the interior"],
     ["2", "`phase_archive_objective01`", "`archive` (0)", "kill-fallen, open-door", "`enc_archive_m05`", "wait for the downstairs squads, vault anchors and back squad, then the open-door interaction. The upper sniper spawns and can survive the objective (ours, #1231)."],
     ["3", "`phase_goto_vault`", "`vault` (208)", "vault-core", "none", "the vault-core interaction"],
-    ["4", "`phase_vault_objective02`", "`vault` (208)", "defend-terminal, repair1, repair2, kill, vault-terminal", "`enc_vault_m05`", "five waves, two repair interactions, the interior and follow squads, the terminal interaction"],
+    ["4", "`phase_vault_objective02`", "`vault` (208)", "defend-terminal, repair1, repair2, kill, vault-terminal", "`enc_vault_m05`", "the first waves, two repair interactions with an interior group each, then the big wave (wave4) and the follow squads, the terminal interaction"],
     ["5", "`phase_vault_outro`", "`vault` (208)", "none", "none", "`set_activity_complete()`; the lifetime's `end_game(30)`"],
   ],
   regionNote: "Regions: the first phase plays in the start slice (its goto is done on entering slice 0); the others in the slice their name carries. The capture's walk through slices 160, 64 and 120 is public space with no phase of its own: it is part of `phase_goto_archive`.",
   replay: "`phase_goto_archive` begins at 0 s, `phase_archive_objective01` 23, `phase_goto_vault` 111, `phase_vault_objective02` 134, `phase_vault_outro` 431, `activity_complete` at about 435 s with 20 assists",
   members: 91,
-  openValues: "- The upper sniper spawns without holding the objective (ours, #1231). This change has not been seen in game.\n- The five waves, the interior groups and the follow squads are placed in the order their names give; which come at which ambush volume, and how many waves the defence runs, are ours.\n",
+  openValues: "- The upper sniper spawns without holding the objective (ours, #1231). This change has not been seen in game.\n- The first waves come in the order their names give. wave4 comes after the two repairs: in recordings of the original the fight's music starts at the first repair and gains a part as wave4 falls, and the transcript of the mission on Destinypedia has the same order. Which interior group belongs to which repair is read from where their places are (ours); a group whose ambush volume never reports the party comes once its repair is done (ours).\n",
   unobserved: "`phase_vault_outro` does",
   notWritten: [
     "The mission's dialogue (`seq_vn05_*`), music (`seq_act_venus_m5_*`) and power sequences, and the audio bundle's entrance, archive and vault triggers.",

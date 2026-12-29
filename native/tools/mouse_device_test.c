@@ -14,7 +14,8 @@ D1Settings g_set = {.mouse = 1, .look_sens = 1.0f, .ads_mult = 1.0f, .cursor_sen
 static D1KbmGameplayState g_test_kbm;
 void d1_kbm_get(D1KbmGameplayState* out) { *out = g_test_kbm; }
 void d1_log(const char* fmt, ...) { (void)fmt; }
-int d1_render_height(void) { return 1080; }
+static int render_h = 1080;
+int d1_render_height(void) { return render_h; }
 int d1_interp_enabled(void) { return 1; }
 int d1_mem_valid(u64 addr, u64 len) { return addr >= 0x10000 && len != 0; }
 void d1_abilities_frame(u64 mgr) { (void)mgr; }  // tools/abilities_test.c
@@ -393,6 +394,19 @@ static void test_cui_focus_and_modals(void) {
     on_cursor(r_settings, xmm);
     assert(fabsf(*(float*)(s_settings + 0x350) - 768.0f) < 0.5f);
     assert(fabsf(*(float*)(s_settings + 0x354) - 810.0f) < 0.5f);
+    // At 4K the menu is twice as wide and high: the same place on the screen, there and back
+    render_h = 2160;
+    d1_mouse_sync_cursor_norm(0.40f, 0.75f);
+    on_cursor(r_settings, xmm);
+    assert(fabsf(*(float*)(s_settings + 0x350) - 1536.0f) < 0.5f);
+    assert(fabsf(*(float*)(s_settings + 0x354) - 1620.0f) < 0.5f);
+    float at_x = 0, at_y = 0;
+    on_cursor(r_settings, xmm);
+    d1_mouse_cursor_norm(&at_x, &at_y);
+    assert(fabsf(at_x - 0.40f) < 0.001f && fabsf(at_y - 0.75f) < 0.001f);
+    render_h = 1080;
+    d1_mouse_sync_cursor_norm(0.40f, 0.75f);
+    on_cursor(r_settings, xmm);
 
     // 6c. A cursor-owning screen ([screen + 0x398] != 0, e.g. Inspect Weapon, Subclass Tree,
     //     or Hide Menu) ALWAYS stays D1_UI_MODE_CURSOR when no empty Infusion popup is open,

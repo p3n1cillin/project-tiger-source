@@ -178,6 +178,8 @@ pub struct InstanceGroup {
     next_join: u64,
     /// The activity its startup request launched and the one named beside it.
     launched: Option<(u16, u16)>,
+    /// When that was (unix seconds): another start of the same host plays another map of its playlist.
+    launched_at: u64,
     /// The cinematic activity played here and the last of its scene steps a member finished or
     /// skipped: that scene is over for every member.
     cinematic_over: Option<(u32, usize)>,
@@ -642,6 +644,7 @@ impl GroupLink {
         let mut groups = self.lock();
         let g = groups.entry(host);
         g.launched = Some((activity, map));
+        g.launched_at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
         g.cinematic_over = None;
     }
 
@@ -665,6 +668,11 @@ impl GroupLink {
     /// The activity the startup request for `host` launched.
     pub fn launched_activity(&self, host: u64) -> Option<u16> {
         self.lock().get(host)?.launched.map(|l| l.0)
+    }
+
+    /// When the startup request for `host` came (unix seconds).
+    pub fn launched_at(&self, host: u64) -> Option<u64> {
+        self.lock().get(host).filter(|g| g.launched.is_some()).map(|g| g.launched_at)
     }
 
     /// The map the startup request for `host` named beside `activity`.

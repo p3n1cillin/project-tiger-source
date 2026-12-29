@@ -50,6 +50,11 @@
     2691931425,
     3846426416
    ],
+   "records": [
+    7525123,
+    1799056417,
+    3770653811
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -109,6 +114,10 @@
     579151588,
     1132662376
    ],
+   "records": [
+    579151588,
+    1132662376
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -160,6 +169,12 @@
     3852968078,
     4047366879
    ],
+   "records": [
+    256097247,
+    964120289,
+    1299692341,
+    3954711135
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -206,6 +221,11 @@
    "type_hashes": [
     3323301749,
     3632591350
+   ],
+   "records": [
+    1641689243,
+    3378668485,
+    3891958345
    ],
    "evidence": {
     "kind": "stand-in",
@@ -255,6 +275,12 @@
     976536573,
     3597531865,
     3695721985
+   ],
+   "records": [
+    619644387,
+    1500510289,
+    3247626453,
+    3272747891
    ],
    "evidence": {
     "kind": "stand-in",
@@ -306,6 +332,11 @@
     3990775146,
     4013076195
    ],
+   "records": [
+    505628776,
+    2047484954,
+    3506446564
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -353,6 +384,10 @@
     3433065842,
     3828541881,
     3957072814
+   ],
+   "records": [
+    687969703,
+    1482525111
    ],
    "evidence": {
     "kind": "stand-in",
@@ -407,6 +442,12 @@
     2127351241,
     3923114990
    ],
+   "records": [
+    594581272,
+    643069839,
+    1242093861,
+    1523443663
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -460,6 +501,12 @@
     308891298,
     2833173037,
     3229030169
+   ],
+   "records": [
+    1877318273,
+    3229030169,
+    3245950115,
+    4004432842
    ],
    "evidence": {
     "kind": "stand-in",
@@ -516,6 +563,12 @@
     1860850614,
     3547232662
    ],
+   "records": [
+    126790154,
+    305249296,
+    1860850614,
+    3547232662
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -566,6 +619,9 @@
    ],
    "objective": "crests",
    "type_hashes": [
+    3832998222
+   ],
+   "records": [
     3832998222
    ],
    "evidence": {
@@ -625,6 +681,12 @@
     39921727,
     1765876615
    ],
+   "records": [
+    39921727,
+    1628759807,
+    1685787560,
+    3828541881
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -681,6 +743,9 @@
    "type_hashes": [
     736189348
    ],
+   "records": [
+    2855001473
+   ],
    "evidence": {
     "kind": "stand-in",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -732,6 +797,9 @@
    "objective": "zones",
    "type_hashes": [
     3409618559
+   ],
+   "records": [
+    3697757517
    ],
    "evidence": {
     "kind": "stand-in",
@@ -785,6 +853,9 @@
    "type_hashes": [
     1066759414
    ],
+   "records": [
+    1846333087
+   ],
    "evidence": {
     "kind": "needs-evidence",
     "source": "team sizes: the playlists' manifest maxPlayers; limits and points: stand-ins, and the content does not settle them for matchmade play. No Crucible playlist or map sets score_to_win or time_limit in its base or conditional option tags; the 23 scoreboard definitions are referenced by no exported table; the client reads only score_to_win (absent = 0) and never time_limit or the point options, so those are the server's values. Mercy and round counts appear in no exported option. See content_limits"
@@ -830,6 +901,11 @@
    "objective": null,
    "type_hashes": [
     1030667770
+   ],
+   "records": [
+    2054289110,
+    3509094521,
+    3744422445
    ],
    "evidence": {
     "kind": "needs-evidence",

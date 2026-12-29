@@ -84,7 +84,7 @@ done(po_lock)`,
       name: "phase_tanker_clues",
       region: "tanker",
       short: "open the containers, collect the clues",
-      comment: `the containers (inferred). Two objectives in the order of their names (ours), both rows without sub-rows: po_open (done when the phase's trigger pt_near_crate has fired, inferred; in game this wait would stall if the trigger never fires) and po_clues_collect (done once the nine hive squads of the containers are dead; ours). The clues bundle (${CLUES}, slice 136) places the nine squads together with the second. The container doors, the explosion sequence, the ghost scan and the clue loot are not written.`,
+      comment: `the containers (inferred). Two objectives in the order of their names (ours), both rows without sub-rows: po_open (done when the phase's trigger pt_near_crate has fired, inferred; in game this wait would stall if the trigger never fires) and po_clues_collect (done once the nine hive squads of the containers are dead; ours). The clues bundle (${CLUES}, slice 136) places the nine squads together with the second. The nine containers open with it. The ghost scan and the clue loot are not written.`,
       bare: ["po_open", "po_clues_collect"],
       trigs: ["pt_near_crate"],
       encs: [CLUES],
@@ -183,9 +183,16 @@ def arm_locks():
     {
       bundle: CLUES,
       id: 0x6387377f,
-      header: `The clues: the bundle 0x6387377f (slice set 136; no name found for it). Written: the nine hive squads of the containers (the array sq_dock_hive), placed together (ours). Not written: the nine container doors and their action points, the explosion sequence, the ghost scan, axe and lock objects, the two clue loot rows, the clues objective, the squad group, the firing areas and influencer sets: nothing says what places them.`,
+      // in `after`: a position order in a body would switch the squad arming off for the whole world (build.mjs)
+      after: `def open_containers():
+    seq_explosion.start()
+    for d in d_container_door:
+        d.set_device_position(1)`,
+      header: `The clues: the bundle 0x6387377f (slice set 136; no name found for it). Written: the nine hive squads of the containers (the array sq_dock_hive), placed together (ours), the nine container doors and the explosion sequence: footage of the original shows a container burst, the Hive run out of it and other containers open during the fight. Opening all nine at once is ours: nothing says which opens when. Not written: the doors' action points, the ghost scan, axe and lock objects, the two clue loot rows, the clues objective, the squad group, the firing areas and influencer sets: nothing says what places them.`,
       body(e) {
-        return sections(e, { clues: [{ pw: ["sq_dock_hive"] }] });
+        e.decl("device", "d_container_door");
+        e.decl("sequence", "seq_explosion");
+        return sections(e, { clues: [{ p: ["sq_dock_hive"] }, { x: ["open_containers()"] }, { w: ["sq_dock_hive"] }] });
       },
     },
     {

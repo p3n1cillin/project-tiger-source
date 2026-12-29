@@ -208,6 +208,13 @@ bool GraphicsPipeline::SerializationSupport::Deserialize(Serialization::Archive&
 }
 
 bool PipelineCache::LoadGraphicsPipeline(Serialization::Archive& ar) {
+    // A stored pipeline given up halfway leaves the stages it had loaded here. A pipeline without a
+    // pixel shader would then be built with that pixel shader, and its buffers bound in the wrong
+    // place.
+    infos.fill(nullptr);
+    modules.fill(nullptr);
+    fetch_shader = nullptr;
+
     graphics_key.Deserialize(ar);
 
     GraphicsPipeline::SerializationSupport sdata{};

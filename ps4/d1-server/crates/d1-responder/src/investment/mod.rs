@@ -41,6 +41,7 @@ pub mod snapshot;
 pub mod starter_quest;
 pub mod store_io;
 pub mod talents;
+pub mod trials;
 
 use d1_bap::investment_ops::{self as ops, Request};
 

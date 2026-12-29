@@ -5,6 +5,7 @@
   activity-options.json and activity-rule-programs.json with the generator's own functions, so a
   re-export that starts setting score_to_win for a playlist fails this test until crucible.json is
   regenerated.
+- The modes' `records` are the content's own mode records, and cover every playlist entry.
 - With D1_EBOOT (the owned 56578 executable), the client facts it records are re-checked: the
   score_to_win hash is in the code exactly once, and time_limit and the preset companions are
   nowhere. Without it that part skips and says so.
@@ -68,6 +69,19 @@ class CrucibleLimits(unittest.TestCase):
         for m in self.crucible['modes']:
             self.assertIn(m['evidence']['kind'], ('stand-in', 'needs-evidence'), m['id'])
             self.assertIn('content_limits', m['evidence']['source'], m['id'])
+
+    def test_the_modes_play_the_contents_mode_records(self):
+        """Every mode a Crucible playlist's entry names is one of ours, and only one."""
+        records = self.gen.mode_records((ACTIVITIES / 'mode-records.tsv').read_text(encoding='utf-8'))
+        ours = {m['id']: m['records'] for m in self.crucible['modes']}
+        self.assertEqual(ours, {mid: records.get(mid, []) for mid in ours})
+        playlists = {p['hash'] for p in self.crucible['playlists']}
+        entries = [line.split('\t') for line in (ACTIVITIES / 'playlist-entries.tsv').read_text(encoding='utf-8').splitlines()
+                   if line[:1].isdigit()]
+        named = {int(e[6], 16) for e in entries if int(e[1], 16) in playlists}
+        known = [h for v in ours.values() for h in v]
+        self.assertEqual(sorted(named - set(known)), [])
+        self.assertEqual(len(known), len(set(known)))
 
     def test_the_client_reads_score_to_win_only(self):
         eboot = os.environ.get('D1_EBOOT')

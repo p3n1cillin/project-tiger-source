@@ -331,6 +331,7 @@ const STRIKES = [
   },
   {
     world: "mission_rook",
+    whileBoss: /^sq_(second|third|snipers)$/,
     binder: 0x4786c0e0,
     title: "Pretender to the Throne",
     phaseBundle: "mission_rook",

@@ -109,8 +109,10 @@ is "not a row".
 - Place triggers and phase ends: a scene script arms its place triggers when it starts, not after the fights before it; a trigger that is only polled and that nothing else resets is armed where its encounter begins; a phase whose only objective ends at its own place trigger ends on that trigger alone (the encounter keeps running on its own thread; the phases are marked in their `.esp`). All ours, inferred from the objective ending in a trigger row and from tester runs of 16 Dec (Winter's Run, The Sunless Cell).
 - 15 s: how long an objective's incoming and completion lines may hold it (`*_objective.esu`, `*_goto.esu`,
   `*_goto_area.esu`). Open value, placeholder of ours.
-- 30 s: how long a boss's `is_alive()` is waited on before its death is. Ours (the cell's boss has no actor
-  row and is waited on as a squad).
+- 30 s: how long the boss's `is_alive()` is waited on before his health is read. Ours.
+- 0.66 and 0.33: the parts of the boss's health at which `sq_adds5` and `sq_adds6` come. Recordings of the original have
+  both with him still standing (`waves.tsv`); footage of it (one run) has the game say that he charges his enemies at
+  about a third of his health. The two values are ours. Nothing waits on these groups: his death ends the fight.
 - 3 s: the pause before the last phase completes the activity. Ours.
 - `end_game(30)`: follows the #506 scripts' usage, unverified (e.g.
   `cosmo_portal_2`, which this folder follows).

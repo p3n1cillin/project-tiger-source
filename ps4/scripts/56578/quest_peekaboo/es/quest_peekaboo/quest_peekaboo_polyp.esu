@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\quest_peekaboo\quest_peekaboo_polyp.esu
+#
+# A blight as the bundle keeps it (rows polyp_a to polyp_d, each with .o_blight and .o_polyp): the
+# script raises both objects. Which of the two the players destroy is not in the rows; the polyp
+# is asked, for the row's own name (ours). The Taken squad beside them (.sq_taken) has no members
+# in the content and is not used. Our name for the class.
+
+object o_blight
+object o_polyp
+
+def raise():
+    o_blight.create()
+    o_polyp.create()
+
+def is_destroyed():
+    return not o_polyp.is_alive()
+
+def remove():
+    o_blight.delete_object()
+    o_polyp.delete_object()

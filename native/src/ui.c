@@ -19,6 +19,7 @@
 #include "d1.h"
 #include "d1mod.h"
 #include "d1mods.h"
+#include "d1scene.h"
 #include "settings.h"
 #include "ui.h"
 
@@ -685,10 +686,18 @@ static void tab_video(void) {
         snprintf(b, sizeof b, "Render size: %dp, set in the launcher", res);
         label(b, COL_DIM);
     } else {
-        static const char* const names[] = {"1080p", "1440p", "4K"};
-        int pick = res == 2160 ? 2 : res == 1440;
-        if (options("Render size", names, 3, &pick)) g_set.resolution = pick == 2 ? 2160 : pick ? 1440 : 1080;
-        if (res != d1_render_height()) label("Starts with the next launch.", COL_DIM);
+        static const char* const names[] = {"720p", "864p", "1080p", "1440p", "4K"};
+        static const int heights[] = {720, 864, 1080, 1440, 2160};
+        int pick = 2;
+        for (int i = 0; i < 5; i++) if (heights[i] == res) pick = i;
+        if (options("Render size", names, 5, &pick)) d1_scene_want(g_set.resolution = heights[pick]);
+        if (g_set.resolution != d1_scene_height()) label("Starts with the next launch.", COL_DIM);
+    }
+    if (d1_scene_ready()) {
+        static const char* const outs[] = {"1080p", "1440p", "4K"};
+        int now = d1_settings_display(), o = now == 2160 ? 2 : now == 1440;
+        if (!getenv("D1_DISPLAY") && options("Interface and output size", outs, 3, &o)) g_set.display = o == 2 ? 2160 : o ? 1440 : 1080;
+        if (d1_settings_display() != d1_render_height()) label("Starts with the next launch.", COL_DIM);
     }
     checkbox("FSR 1 upscaling (when the window is larger than the picture)", &g_set.fsr);
     if (g_set.fsr) slider("Sharpening (0 = sharpest)", &g_set.fsr_sharp, 0.0f, 2.0f, "%.2f");

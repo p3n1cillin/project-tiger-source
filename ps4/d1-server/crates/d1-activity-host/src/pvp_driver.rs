@@ -459,8 +459,15 @@ impl std::fmt::Debug for MatchDriver {
 impl MatchDriver {
     /// A match of `setup`'s playlist, in its lobby (lifetime 1, pregame).
     pub fn new(setup: MatchSetup, shared: Arc<Shared>, now: Millis) -> Result<Self, String> {
+        Self::with_mode(setup, None, shared, now)
+    }
+
+    /// [`Self::new`] in the mode of the playlist's entry that is played (`record`, [`crate::playlist_entries`]): a playlist
+    /// can hold several. `None`: the playlist's own.
+    pub fn with_mode(setup: MatchSetup, record: Option<u32>, shared: Arc<Shared>, now: Millis) -> Result<Self, String> {
         let playlist = shared.data.playlist(setup.playlist).cloned().ok_or_else(|| format!("{:#010x} is not a Crucible playlist", setup.playlist))?;
-        let mode = Arc::new(shared.data.mode(&playlist.mode).cloned().ok_or_else(|| format!("playlist {} plays unknown mode {}", playlist.name, playlist.mode))?);
+        let entry = record.and_then(|r| shared.data.mode_of_record(r));
+        let mode = Arc::new(entry.or_else(|| shared.data.mode(&playlist.mode)).cloned().ok_or_else(|| format!("playlist {} plays unknown mode {}", playlist.name, playlist.mode))?);
         if !shared.data.maps.iter().any(|m| m.hash == setup.map) {
             tracing::warn!("crucible: {:#010x} is not one of the Crucible maps; the match runs anyway", setup.map);
         }
@@ -965,12 +972,14 @@ impl MatchRegistry {
     /// from the formed match if one names the host, else `playlist` (the launch's). A join after a
     /// finished match (8) starts the next one on the same host (a rematch).
     pub fn join(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, now: Millis) -> Result<(), String> {
-        self.join_as(host, map, playlist, member, false, now)
+        self.join_as(host, map, playlist, None, member, false, now)
     }
 
     /// [`Self::join`]; `private` when the launch is a Private Match, which starts with whoever is
     /// in it. Teams are the lobby's own, as each game reports them ([`MatchDriver::set_team`]).
-    pub fn join_as(&mut self, host: u64, map: u32, playlist: Option<u32>, member: Member, private: bool, now: Millis) -> Result<(), String> {
+    /// `record`: the mode of the playlist's entry that is played ([`MatchDriver::with_mode`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn join_as(&mut self, host: u64, map: u32, playlist: Option<u32>, record: Option<u32>, member: Member, private: bool, now: Millis) -> Result<(), String> {
         if self.matches.get(&host).is_some_and(|d| d.over()) {
             self.matches.remove(&host);
         }
@@ -985,7 +994,7 @@ impl MatchRegistry {
                     fireteams: Vec::new(),
                 },
             };
-            let d = MatchDriver::new(setup, Arc::clone(&self.shared), now)?;
+            let d = MatchDriver::with_mode(setup, record, Arc::clone(&self.shared), now)?;
             self.matches.insert(host, d);
         }
         self.matches.get_mut(&host).expect("just made").join(member, now);

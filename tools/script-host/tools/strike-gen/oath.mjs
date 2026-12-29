@@ -200,8 +200,8 @@ def begin_midboss():
 
 script sc_midboss():
     ${e.P("sq_oath_midboss", /^sq_oath_midadds(_\d)?$/)}
+    # footage of the original: the next objective comes with adds still alive
     wait_fall(sq_oath_midboss__captain)
-    sleep_until(${e.D(/^sq_oath_midadds(_\d)?$/)})
     midboss_done = true
 
 def midboss_cleared():

@@ -94,13 +94,14 @@ sleep_until(pf_ia_vault_core.used())
 pf_ia_vault_core.disarm()
 pf_ia_vault_core._object.set_device_position(0.5)  # ordered again at the use
 sc_core_scanned.wake()
-pf_po_vault_core.finish()`,
+pf_po_vault_core.finish()
+sleep(12.6)  # the Ghost's two lines at the terminal, by their lengths in the content: the alarm's line does not cut them (ours)`,
     },
     {
       name: "phase_vault_objective02",
       region: "vault",
       short: "defend the terminal, repair twice, kill, use the terminal",
-      comment: `the vault's defence. Five objectives in the capture's order: defend the terminal (the encounter's five waves, ours), the two repairs and the terminal (each an interaction) and the kill (the interior squads and the follow squads; the ambush volumes and the follow-up monitor of the encounter). Which objective each squad belongs to, and that the repairs and the terminal are done by their interactions, are inferred from the row names; no count, kill or timer is observed. The sparks sequence and its two action points, the core volume (tv_core) and the objectives' phase-side objects (row type 61) are not written. The interactions' objects have no import identifier in the export: each is bound to the identifier of its objective's listener (ours: the pairing is read from the row names, pf_ia_x with pf_po_x), so its flag and its interaction carry that identifier, and the script clears the flag once it has seen the use (disarm).`,
+      comment: `the vault's defence. Five objectives in the capture's order: defend the terminal (the encounter's first waves), the two repairs (each an interaction, with the interior group whose places are beside it), the kill (wave4, then the follow squads) and the terminal (an interaction). That wave4 comes after the repairs is recorded: the fight's music starts at the first repair and gains a part as wave4 falls. Which objective each squad belongs to, and that the repairs and the terminal are done by their interactions, are inferred from the row names; no count, kill or timer is observed. The sparks sequence and its two action points, the core volume (tv_core) and the objectives' phase-side objects (row type 61) are not written. The interactions' objects have no import identifier in the export: each is bound to the identifier of its objective's listener (ours: the pairing is read from the row names, pf_ia_x with pf_po_x), so its flag and its interaction carry that identifier, and the script clears the flag once it has seen the use (disarm).`,
       objectives: ["pf_defend_terminal", "pf_po_vault_repair1", "pf_po_vault_repair2", "pf_po_kill", "pf_po_vault_terminal"],
       instances: [[`${W}_interact`, "pf_ia_vault_repair1"], [`${W}_interact`, "pf_ia_vault_repair2"], [`${W}_interact`, "pf_ia_vault_terminal"]],
       userImport: bound("phase_vault_objective02"),
@@ -110,15 +111,19 @@ ${VA}.begin_defend()
 sleep_until(${VA}.defended())
 pf_defend_terminal.finish()
 pf_po_vault_repair1.announce()
+${VA}.begin_repair1()
 pf_ia_vault_repair1.arm()
 sleep_until(pf_ia_vault_repair1.used())
 pf_ia_vault_repair1.disarm()
+${VA}.end_repair1()
 pf_ia_vault_repair1.scan(0.1, 6)
 pf_po_vault_repair1.finish()
 pf_po_vault_repair2.announce()
+${VA}.begin_repair2()
 pf_ia_vault_repair2.arm()
 sleep_until(pf_ia_vault_repair2.used())
 pf_ia_vault_repair2.disarm()
+${VA}.end_repair2()
 pf_ia_vault_repair2.scan(0.1, 6)
 pf_po_vault_repair2.finish()
 pf_po_kill.announce()
@@ -172,9 +177,9 @@ def cleared():
     },
     {
       bundle: VA,
-      header: `The vault: the encounter of phase_vault_objective02, in the bundle ${VA} (slice set 208). Five waves of Fallen (wave0 to wave4, with a servitor major), two interior groups (int1, int2, with two vandals) and six follow squads, with the two ambush volumes and the follow-up monitor and volume. Authored from the row names; the order is ours (the rows say neither). Not written: the dynamic and explosive candy objects, the 60 firing areas and their influencers, the squad groups (the rows list no children), the follow tasks (obj_vault_m05__task_follow and its stealth variant) and the kill volume.`,
+      header: `The vault: the encounter of phase_vault_objective02, in the bundle ${VA} (slice set 208). Five waves of Fallen (wave0 to wave4, with a servitor major), two interior groups (int1, int2, with two vandals) and six follow squads, with the two ambush volumes and the follow-up monitor and volume. Authored from the row names; the order of the groups is ours except wave4's, which recordings of the original show after the repairs. The interior groups stand by the conduits their places are nearest to (int1 the first, int2 the second). Not written: the dynamic and explosive candy objects, the 60 firing areas and their influencers, the squad groups (the rows list no children), the follow tasks (obj_vault_m05__task_follow and its stealth variant) and the kill volume.`,
       body(e) {
-        e.bools.push("defend_done = false", "kill_done = false");
+        e.bools.push("defend_done = false", "repair1_done = false", "repair2_done = false", "kill_done = false");
         e.trig("pt_ambush1", "pt_ambush2");
         e.mon("pm_follow_up");
         return `def begin_defend():
@@ -185,20 +190,40 @@ script sc_defend():
     ${e.F(/^sq_wave1_/)}
     ${e.F(/^sq_wave2_/)}
     ${e.F(/^sq_wave3_/)}
-    ${e.F(/^sq_wave4_/)}
     defend_done = true
 
 def defended():
     return defend_done
 
+# Each repair has its interior group: it comes at its ambush volume, or once the repair is done without it (ours: nobody waits on the
+# volume). The repair does not wait for the group to fall; the kill objective does.
+def begin_repair1():
+    sc_repair1.wake()
+
+def end_repair1():
+    repair1_done = true
+
+script sc_repair1():
+    sleep_until(pt_ambush1.is_triggered() or repair1_done)
+    ${e.P(/^sq_int1_/)}
+
+def begin_repair2():
+    sc_repair2.wake()
+
+def end_repair2():
+    repair2_done = true
+
+script sc_repair2():
+    sleep_until(pt_ambush2.is_triggered() or repair2_done)
+    ${e.P(/^sq_int2_/)}
+
 def begin_kill():
     sc_kill.wake()
 
 script sc_kill():
-    sleep_until(pt_ambush1.is_triggered())
-    ${e.F(/^sq_int1_/)}
-    sleep_until(pt_ambush2.is_triggered())
-    ${e.F(/^sq_int2_/)}
+    ${e.F(/^sq_wave4_/)}
+    sleep_until(${e.D(/^sq_int1_/)})
+    sleep_until(${e.D(/^sq_int2_/)})
     sleep_until(pm_follow_up.test_any_inside())
     ${e.F(/^sq_follow_/)}
     kill_done = true

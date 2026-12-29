@@ -18,6 +18,9 @@ int d1_rate_sim(void) { return 30; }
 void d1_rate_set(int fps) { (void)fps; }
 void d1_rate_stats(float* ticks, float* speed) { *ticks = 60; *speed = 1; }
 int d1_render_height(void) { return 720; }
+int d1_scene_ready(void) { return 1; }
+int d1_scene_height(void) { return 720; }
+void d1_scene_want(int height) { (void)height; }
 int d1_player_pos(float pos[3]) { pos[0] = pos[1] = pos[2] = 0; return 1; }
 int d1_tele_status(char* out, int n) { snprintf(out, (size_t)n, "status"); return 1; }
 void d1_teleport(float metres, char* status, int n) { (void)metres; (void)status; (void)n; }
@@ -186,14 +189,29 @@ int main(void) {
     d1_settings_save();
     d1_settings_load();
     assert(d1_settings_resolution(&fixed) == 1440 && !fixed);
-    static const struct { const char* env; int height; } sizes[] = {{"1920x1080", 1080}, {"2560x1440", 1440}, {"1440p", 1440}, {"3840x2160", 2160}, {"4K", 2160}, {"1280x720", 1080}};
-    for (int i = 0; i < 6; i++) {
+    static const struct { const char* env; int height; } sizes[] = {{"1920x1080", 1080}, {"2560x1440", 1440}, {"1440p", 1440}, {"3840x2160", 2160}, {"4K", 2160}, {"1280x720", 720}, {"720p", 720}, {"864P", 864}, {"900p", 1080}};
+    for (int i = 0; i < 9; i++) {
         setenv("D1_RESOLUTION", sizes[i].env, 1);
         d1_settings_load();
         assert(d1_settings_resolution(&fixed) == sizes[i].height && fixed && g_set.resolution == 1440);
     }
     unsetenv("D1_RESOLUTION");
+
+    // what the interface is drawn for: as large as the scene unless asked for more, but never under the console's 1080p
+    static const struct { int scene, display, height; const char* env; } shows[] = {
+        {1080, 0, 1080, NULL}, {720, 0, 1080, NULL}, {864, 1440, 1440, NULL}, {1440, 0, 1440, NULL}, {1440, 1080, 1440, NULL}, {2160, 1440, 2160, NULL},
+        {720, 0, 1440, "1440p"}, {720, 2160, 1080, "1080p"}, {1080, 0, 2160, "4K"}, {720, 1200, 1080, NULL}};
+    for (unsigned i = 0; i < sizeof shows / sizeof *shows; i++) {
+        g_set.resolution = shows[i].scene;
+        g_set.display = shows[i].display;
+        d1_settings_save();
+        if (shows[i].env) setenv("D1_DISPLAY", shows[i].env, 1);
+        d1_settings_load();
+        assert(d1_settings_display() == shows[i].height);
+        unsetenv("D1_DISPLAY");
+    }
     g_set.resolution = 1080;
+    g_set.display = 0;
 
     d1_ui_toggle();
     g_set.fps = 120;

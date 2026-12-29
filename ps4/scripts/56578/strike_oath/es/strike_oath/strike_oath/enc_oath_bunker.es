@@ -458,8 +458,8 @@ def begin_midboss():
 
 script sc_midboss():
     place_squads([sq_oath_midboss, sq_oath_midadds, sq_oath_midadds_1, sq_oath_midadds_2], [])
+    # footage of the original: the next objective comes with adds still alive
     wait_fall(sq_oath_midboss__captain)
-    sleep_until(squads_dead([sq_oath_midadds, sq_oath_midadds_1, sq_oath_midadds_2], []))
     midboss_done = true
 
 def midboss_cleared():

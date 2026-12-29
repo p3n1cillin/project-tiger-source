@@ -87,7 +87,8 @@ typedef struct {
     int mouse_refresh;            // read the mouse again just before drawing (D1_MOUSE_REFRESH, d1interp.c), taken at start
     int fullscreen;               // -1 follows the launcher's window mode
     float teleport_distance;      // F10 > Tester, metres
-    int resolution;               // height the game renders at: 1080, 1440 or 2160; taken at start (see d1_settings_resolution)
+    int resolution;               // height the scene is drawn at: 720, 864, 1080, 1440 or 2160; more than the display's is taken at start (see d1_settings_resolution)
+    int display;                  // height the interface is drawn for and the scene is scaled to: 0 as the scene's (1080 at least), 1080, 1440, 2160; taken at start
     int fsr;                      // FSR 1 when the window is larger than the picture
     float fsr_sharp;              // RCAS stops: 0 sharpest
     float fov;                    // degrees, 0 = the game's own
@@ -103,7 +104,8 @@ typedef struct {
 extern D1Settings g_set;
 
 void d1_settings_load(void);  // once at start (environment variables still win where set)
-int d1_settings_resolution(int* fixed);  // the height to start with; *fixed: D1_RESOLUTION (the launcher) says so, not F10
+int d1_settings_resolution(int* fixed);  // the scene's height; *fixed: D1_RESOLUTION (the launcher) says so, not F10
+int d1_settings_display(void);           // the height of the display buffers and the interface to start with: 1080, 1440 or 2160, never less than the scene's
 void d1_settings_save(void);  // writes settings.ini and Destiny 2 cvars.xml (called after each change)
 int d1_cvars_load(const char* path);     // reads Destiny 2 cvars.xml key_bindings into g_set.keys
 int d1_cvars_save(const char* path);     // writes g_set.keys in Destiny 2 cvars.xml format

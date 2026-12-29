@@ -7542,6 +7542,10 @@ fn reset_loadout_version(family: u32) {
     if let Ok(mut v) = LOADOUT_VERSIONS.lock() {
         v.remove(&(env_soid("D1_ACCOUNT_SOID", 0xD100_0000_0000_0001), family));
     }
+    // The character object of a new baseline is not the one last pushed.
+    if family == 3 {
+        player_store::forget_loadout_sent();
+    }
 }
 
 /// `D1_LOOT_GRANT_ROSTER=<dir>`: the roster fixtures after a loot grant (`d1-oracle character

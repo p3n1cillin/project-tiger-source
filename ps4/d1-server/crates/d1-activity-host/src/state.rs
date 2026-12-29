@@ -966,6 +966,9 @@ pub struct ActivityInstance {
     remapped_launch: Option<u32>,
     /// The Private Match game type launched, when `activity_index` is the map it plays on.
     launched_mode: Option<u16>,
+    /// What each Crucible playlist of the Director can be, and what the launched one is on this host.
+    playlist_entries: std::sync::Arc<crate::playlist_entries::PlaylistEntries>,
+    playlist_entry: Option<crate::playlist_entries::Picked>,
     /// [`crate::content_options::enabled`].
     content_options: bool,
     /// ⭐ `D1_AH_SENSOR_STAMP=1`: frame udt 5 as the live hosts did (see [`SensorStamp`]).
@@ -1297,6 +1300,8 @@ impl ActivityInstance {
             activity_remaps: std::collections::HashSet::new(),
             remapped_launch: None,
             launched_mode: None,
+            playlist_entries: Default::default(),
+            playlist_entry: None,
             content_options: crate::content_options::enabled(),
             sensor_last_sent: None,
             sensor_stamp: None,
@@ -1883,6 +1888,7 @@ impl ActivityInstance {
                     c.joined_world = Some(world);
                     c.world_bubbles = bubbles;
                     c.launched_hash = followed.map(|(h, _)| h);
+                    c.launched_record = self.playlist_entry.map(|p| p.mode);
                 }
                 c.on_client_message(msg, host, index, slot, physics, now);
             }
@@ -1998,6 +2004,10 @@ impl ActivityInstance {
 
     pub fn set_strike_playlists(&mut self, playlists: std::collections::HashMap<u32, Vec<u16>>) {
         self.strike_playlists = playlists;
+    }
+
+    pub fn set_playlist_entries(&mut self, entries: std::sync::Arc<crate::playlist_entries::PlaylistEntries>) {
+        self.playlist_entries = entries;
     }
 
     /// The `(hash, index)` launched on `host`, if the table knows it: the activity its startup request
@@ -2446,7 +2456,11 @@ impl ActivityInstance {
         let env = |k: &str| std::env::var(k).unwrap_or_default();
         let own = own_rules_for(&env("D1_AH_OWN_RULES"), &env("D1_AH_SCRIPTS_ROWS_ACTIVITIES"), self.activity_index, &self.activity_name)
             .then(|| self.launched_playlist());
-        name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient(), own);
+        match self.playlist_entry {
+            // A playlist of the Director: the client takes the mode of the entry that is played.
+            Some(p) => s.set_playlist(p.playlist, p.entry),
+            None => name_playlist(&mut s, self.launched_mode.unwrap_or(self.activity_index), std::env::var("D1_AH_PLAYLIST_ACTIVITIES").ok().as_deref(), public_ambient(), own),
+        }
         // ⭐⭐ The field that aborts rung 33's world transition when it disagrees with content.
         s.set_activity_checksum(self.activity_checksum);
         // ⭐⭐ The bubble count + unchosen bytes that FUN_002A0320 validates right after. Bounded
@@ -2694,6 +2708,14 @@ impl ActivityInstance {
                 if let (Some(_), Some(map)) = (self.launched_mode, map) {
                     tracing::info!("⭐ private match: game type {mode} on map {map}");
                     self.activity_index = map;
+                }
+                // A Crucible playlist of the Director: one entry of its own list, the same for everybody on this host.
+                let started = self.group.as_ref().and_then(|g| g.launched_at(host)).unwrap_or(0);
+                let unix = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
+                self.playlist_entry = followed.and_then(|(hash, _)| self.playlist_entries.pick(hash, host ^ started, unix)).filter(|p| self.world_table.contains_key(&p.activity));
+                if let Some(p) = self.playlist_entry {
+                    tracing::info!("⭐ crucible playlist {}: entry {} on map {}, mode {:#010x}", p.playlist, p.entry, p.activity, p.mode);
+                    (self.launched_mode, self.activity_index) = (Some(p.playlist), p.activity);
                 }
                 self.presence = crate::discord_status::announce(self.activity_index, &self.presence_peer, self.fireteam_size());
                 self.cast = None;
@@ -5532,6 +5554,37 @@ mod tests {
         assert_ne!(want.blob, mayhem_off.blob, "knob off: no option");
         assert_eq!(mayhem_on.blob, want.blob);
         assert_eq!(control_on.blob, control_off.blob, "a team mode: no option");
+    }
+
+    /// A Crucible playlist of the Director is served as one entry of its list: the entry's map, and the playlist and the
+    /// entry's place in it for the client to take the mode from. A map nobody serves changes nothing.
+    #[test]
+    fn a_directors_playlist_is_served_as_an_entry_of_its_list() {
+        const FREELANCE: u32 = 0x9D97_917F;
+        let file = std::env::temp_dir().join(format!("d1ah-playlist-{}.txt", std::process::id()));
+        std::fs::write(&file, FREELANCE.to_string()).unwrap();
+        let rows = "364\t0x9d97917f\t0\t0\t131\t0xa\t0xd10020e4\t-\n364\t0x9d97917f\t1\t1\t133\t0xb\t0x5acde7cf\t-\n";
+        let entries = crate::playlist_entries::PlaylistEntries::parse(rows, "", &|_| true, Default::default()).unwrap();
+        let entries = std::sync::Arc::new(entries);
+        let state = |served: u16| {
+            let (mut i, now) = instance();
+            i.set_activity_follow(file.clone(), [(FREELANCE, 364u16)].into_iter().collect());
+            i.set_playlist_entries(entries.clone());
+            i.set_world_table(std::collections::HashMap::from([(served, served_world(None))]));
+            let out = i.on_client_message(&join_request([0; 4]), now);
+            let s = out.into_iter().find_map(|p| if let AhMessage::GlobalActivityState(s) = p.message { Some(s) } else { None }).expect("udt 1");
+            (i.activity_index(), s)
+        };
+        let ((on_map, s), (left, without)) = (state(133), state(200));
+        let _ = std::fs::remove_file(&file);
+        assert_eq!((on_map, left), (133, 364));
+        let mut want = s.clone();
+        want.set_activity_index(133);
+        want.set_playlist(364, 1);
+        assert_eq!(s.blob, want.blob, "Freelance's second entry, a Salvage");
+        let mut other = without.clone();
+        other.set_playlist(364, 1);
+        assert_ne!(other.blob, without.blob, "nothing is named without a map");
     }
 
     /// D1_AH_CONTENT_OPTIONS: a strike launched from the Nightfall carries the Nightfall's options in udt 1, the same strike

@@ -6,13 +6,17 @@
 # The vault: the encounter of phase_vault_objective02, in the bundle enc_vault_m05 (slice set
 # 208). Five waves of Fallen (wave0 to wave4, with a servitor major), two interior groups (int1,
 # int2, with two vandals) and six follow squads, with the two ambush volumes and the follow-up
-# monitor and volume. Authored from the row names; the order is ours (the rows say neither). Not
-# written: the dynamic and explosive candy objects, the 60 firing areas and their influencers, the
-# squad groups (the rows list no children), the follow tasks (obj_vault_m05__task_follow and its
-# stealth variant) and the kill volume.
+# monitor and volume. Authored from the row names; the order of the groups is ours except wave4's,
+# which recordings of the original show after the repairs. The interior groups stand by the
+# conduits their places are nearest to (int1 the first, int2 the second). Not written: the dynamic
+# and explosive candy objects, the 60 firing areas and their influencers, the squad groups (the
+# rows list no children), the follow tasks (obj_vault_m05__task_follow and its stealth variant)
+# and the kill volume.
 
 @activity_bundle("enc_vault_m05")
 bool defend_done = false
+bool repair1_done = false
+bool repair2_done = false
 bool kill_done = false
 trigger_volume tv_ambush1
 player_trigger pt_ambush1 bind(tv_ambush1)
@@ -35,12 +39,6 @@ squad sq_wave3_f2
 squad sq_wave3_f3
 squad sq_wave3_f4
 squad sq_wave3_f5
-squad sq_wave4_f1
-squad sq_wave4_f2
-squad sq_wave4_f3
-squad sq_wave4_f4
-squad sq_wave4_f5
-squad sq_wave4_f6
 squad sq_int1_f1
 squad sq_int1_f2
 squad sq_int1_f3
@@ -52,6 +50,12 @@ squad sq_int2_f3
 squad sq_int2_f4
 squad sq_int2_f5
 squad sq_int2_f6
+squad sq_wave4_f1
+squad sq_wave4_f2
+squad sq_wave4_f3
+squad sq_wave4_f4
+squad sq_wave4_f5
+squad sq_wave4_f6
 squad sq_follow_f1
 squad sq_follow_f2
 squad sq_follow_f3
@@ -402,22 +406,42 @@ def begin_defend():
 script sc_defend():
     fight([sq_wave1_f1, sq_wave1_f4], [])
     fight([sq_wave2_f1, sq_wave2_f2, sq_wave2_f4], [])
-    fight([sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6], [])
     defend_done = true
 
 def defended():
     return defend_done
 
+# Each repair has its interior group: it comes at its ambush volume, or once the repair is done without it (ours: nobody waits on the
+# volume). The repair does not wait for the group to fall; the kill objective does.
+def begin_repair1():
+    sc_repair1.wake()
+
+def end_repair1():
+    repair1_done = true
+
+script sc_repair1():
+    pt_ambush1.reset()
+    sleep_until(pt_ambush1.is_triggered() or repair1_done)
+    place_squads([sq_int1_f1, sq_int1_f2, sq_int1_f3], [])
+
+def begin_repair2():
+    sc_repair2.wake()
+
+def end_repair2():
+    repair2_done = true
+
+script sc_repair2():
+    pt_ambush2.reset()
+    sleep_until(pt_ambush2.is_triggered() or repair2_done)
+    place_squads([sq_int2_f1, sq_int2_f2, sq_int2_f6], [])
+
 def begin_kill():
     sc_kill.wake()
 
 script sc_kill():
-    pt_ambush1.reset()
-    sleep_until(pt_ambush1.is_triggered())
-    fight([sq_int1_f1, sq_int1_f2, sq_int1_f3], [])
-    pt_ambush2.reset()
-    sleep_until(pt_ambush2.is_triggered())
-    fight([sq_int2_f1, sq_int2_f2, sq_int2_f6], [])
+    fight([sq_wave4_f1, sq_wave4_f2, sq_wave4_f3, sq_wave4_f6], [])
+    sleep_until(squads_dead([sq_int1_f1, sq_int1_f2, sq_int1_f3], []))
+    sleep_until(squads_dead([sq_int2_f1, sq_int2_f2, sq_int2_f6], []))
     sleep_until(pm_follow_up.test_any_inside())
     fight([sq_follow_f1, sq_follow_f3, sq_follow_f5], [])
     kill_done = true

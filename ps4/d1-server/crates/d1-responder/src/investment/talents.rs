@@ -174,11 +174,14 @@ fn activate_with(s: &mut Snapshot, item: u64, node: i8, content: &dyn GridLoader
             .and_then(|row| crate::perks::step_cost(content, row, n.index.into(), step.into(), variant))
             .map_err(|e| Refusal::new(Status::NotAvailable, format!("refused: the cost of node {} of grid {} cannot be read from content: {e:#}", n.index, t.grid.hash)))?
     };
+    let index = s.content_of(item).unwrap_or(0);
+    super::trials::may_buy(s, item, index)?;
     charge(s, &costs)?;
     let mut e = t.element;
     let byte = if n.is_random { n.state_byte(step_of(&g, n.index)) } else { state.saturating_add(1) };
     e[at] = byte;
     ascend(&mut e, t.def, t.grid, content);
+    super::trials::bought(index, n.index, &mut e);
     s.set_element(item, e);
     Ok(format!("node {} of grid {} -> state {byte} (cost {costs:?})", n.index, t.grid.hash))
 }

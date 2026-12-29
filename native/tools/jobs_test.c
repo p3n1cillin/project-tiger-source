@@ -4,8 +4,13 @@
 #define _GNU_SOURCE
 #include <assert.h>
 #include <stdarg.h>
-#include <sys/mman.h>
+#include <stdlib.h>
 #include "../src/d1jobs.c"
+
+#ifdef _WIN32
+#define setenv(name, value, over) _putenv_s(name, value)
+#define unsetenv(name) _putenv_s(name, "")
+#endif
 
 Module g_modules[MAX_MODULES];
 static Module* known = g_modules;
@@ -15,8 +20,8 @@ void d1_detour_track_code(u64 va, u32 n) { (void)va, (void)n; }
 
 static u8* boot(const char* v, u8 first) {
     static u8* image;
-    if (!image) image = mmap(NULL, 0x18db000, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-    assert(image != MAP_FAILED);
+    if (!image) image = calloc(1, 0x18db000);
+    assert(image);
     g_modules[0].base = (u64)image;
     memcpy(image + 0x928aa4, (u8[]){first, 4, 0, 0, 0, 0xbe, 4, 0, 0, 0}, 10);
     memcpy(image + 0x18dacd4, (u8[]){12, 0, 0, 0}, 4);
