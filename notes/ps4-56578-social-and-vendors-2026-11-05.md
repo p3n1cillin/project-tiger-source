@@ -44,8 +44,8 @@ row 132, kind 3, sub 42.
   rows, 89 have a manifest vendor with the same hash and the same sale count, and every sale's item
   has the same content index. So the manifest's per-sale rules apply to the client's sale indices.
 - **Buckets.** Of the 39 rows of the client's bucket table, 29 are named by their items' votes
-  (`buckets.tsv`); the slot counts agree with the manifest's `itemCount`. The vault is 0x16 Weapons
-  (108), 0x17 General (72) and 0x18 Armor (108). Bounties are 0x1a (16) and Quests 0x25 (32).
+  (`buckets.tsv`); the slot counts agree with the manifest's `itemCount`. The vault is 0x16 Armor
+  (108), 0x17 General (72) and 0x18 Weapons (108; a tester's vault screen, 29 December). Bounties are 0x1a (16) and Quests 0x25 (32).
   0x10 and 0x14 are the Postmaster's Lost Items and Messages, but nothing says which is which yet.
 
 ## The services

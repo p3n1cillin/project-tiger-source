@@ -1757,6 +1757,18 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
         }
         tracing::warn!("      ⭐⭐ SIGN-ON REPAIR ENGRAM: {soid:#x} is content {sealed} now, which a Cryptarch takes");
     }
+    // Until December 2026 the vault kept weapons under Armor and armour under Weapons, where the client cannot take them out.
+    sync_from_store(st)?;
+    let before = Snapshot::of(st);
+    let moved = sort_vault(&mut st.account, &mut st.account_instances);
+    if moved > 0 {
+        let what = format!("sign-on repair: {moved} vault item(s) moved to their own tab");
+        if let Err(e) = publish(st, None, &what, None) {
+            before.restore(st);
+            return Err(e);
+        }
+        tracing::warn!("      ⭐⭐ {what}");
+    }
     let profile = st.profile.clone();
     drop(guard);
     // Outside the locks: which entries the stored peer card does not name yet.
@@ -1765,6 +1777,30 @@ fn repair_loadout() -> anyhow::Result<Outcome> {
     Ok(if follow.is_empty() && look.is_none() { Outcome::Nothing } else { Outcome::Done(follow, look) })
 }
 
+
+/// Move every weapon or piece of armour kept in the other one's vault bucket to a free slot of its own; how many moved.
+fn sort_vault(slots: &mut BTreeMap<u16, (u16, u32)>, instances: &mut BTreeMap<u16, u64>) -> usize {
+    use crate::store::{VAULT_ARMOR, VAULT_WEAPONS};
+    let range = |b| bucket(b).map_or(0..0, |(first, n, _)| first..first + n);
+    let wrong: Vec<(u16, u8)> = [(VAULT_ARMOR, VAULT_WEAPONS), (VAULT_WEAPONS, VAULT_ARMOR)].into_iter()
+        .flat_map(|(from, to)| range(from).map(move |s| (s, to)))
+        .filter(|(s, to)| {
+            let kept = slots.get(s).and_then(|e| crate::content::bucket_of(e.0));
+            kept.and_then(crate::vendors::sell::vault_bucket) == Some(*to)
+        })
+        .collect();
+    // All leave first, so two full tabs can change places.
+    let taken: Vec<_> = wrong.into_iter().filter_map(|(s, to)| Some((slots.remove(&s)?, instances.remove(&s), s, to))).collect();
+    for (entry, instance, from, to) in &taken {
+        // No slot free in its own tab: it stays where it was.
+        let at = range(*to).find(|s| !slots.contains_key(s)).unwrap_or(*from);
+        slots.insert(at, *entry);
+        if let Some(i) = instance {
+            instances.insert(at, *i);
+        }
+    }
+    taken.len()
+}
 
 /// The held opened engrams ([`crate::tables::Tables::sealed_engrams`]): `(offset of the slot, instance, the sealed engram)`.
 fn opened_engrams(profile: &[u8]) -> Vec<(usize, u64, u16)> {
@@ -2223,6 +2259,17 @@ mod tests {
         v.sales = parse_sales("vendor\tsale\tvendor_hash\tcontent_index\tbucket\tinstanced\tcosts\n6\t23\t0x080760b4\t3598\t0x04\t0\t869:570:0x1f\n");
         apply(&mut v, 6, 23).unwrap();
         assert_eq!(v.profile[at + 614], 2, "a vendor sale");
+    }
+
+    #[test]
+    fn weapons_kept_under_armor_go_to_the_weapons_tab() {
+        let helmet = (0..20_000u16).find(|c| crate::content::bucket_of(*c) == Some(0x07)).unwrap();
+        let mut slots = BTreeMap::from([(20, (3598, 0)), (21, (helmet, 0)), (128, (872, 5)), (200, (helmet, 0)), (308, (869, 7))]);
+        let mut ids = BTreeMap::from([(20, 0x30b), (21, 0x401), (200, 0x402)]);
+        assert_eq!(sort_vault(&mut slots, &mut ids), 2);
+        assert_eq!(slots, BTreeMap::from([(200, (3598, 0)), (20, (helmet, 0)), (21, (helmet, 0)), (128, (872, 5)), (308, (869, 7))]));
+        assert_eq!(ids, BTreeMap::from([(200, 0x30b), (20, 0x402), (21, 0x401)]));
+        assert_eq!(sort_vault(&mut slots, &mut ids), 0, "nothing left to move");
     }
 
     #[test]
