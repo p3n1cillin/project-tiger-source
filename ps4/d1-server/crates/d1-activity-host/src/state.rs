@@ -4846,7 +4846,7 @@ mod tests {
         mate_a.poll_control();
         mate_b.poll_control();
         assert_eq!((mate_a.step_score.kills, mate_b.step_score.kills), (2, 0));
-        assert_eq!(log.lock().unwrap().len() - before, 1, "both kills, collected together");
+        assert_eq!(log.lock().unwrap().len() - before, 2, "both kills, each with what its report says");
         log.lock().unwrap().truncate(before);
 
         // mission1 can run without D1_AH_SCRIPTS. Its store still receives kills.
