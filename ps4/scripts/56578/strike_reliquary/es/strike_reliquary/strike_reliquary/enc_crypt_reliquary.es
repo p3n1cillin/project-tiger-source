@@ -254,6 +254,31 @@ script carry_clock():
                 cw_25.give_up("sq_fallen_variable_1", sq_fallen_variable_1, true)
                 cw_26.give_up("sq_fallen_variable_2", sq_fallen_variable_2, true)
                 cw_27.give_up("sq_fallen_variable_2a", sq_fallen_variable_2a, false)
+            elif (cw_0.met(sq_stage1_minigunners) or cw_1.met(sq_stage1_minigunners_1) or cw_2.met(sq_stage1_minigunners_2) or cw_3.met(sq_stage1_minigunners_3) or cw_4.met(sq_stage1_minigunners_4) or cw_5.met(sq_stage1_minigunners_5) or cw_8.met(sq_stage2_exploders) or cw_9.met(sq_stage2_exploders_1) or cw_10.met(sq_stage2_exploders_2) or cw_11.met(sq_stage2_exploders_3) or cw_12.met(sq_stage2_exploders_4) or cw_13.met(sq_stage2_exploders_5) or cw_16.met(sq_stage3_snipers) or cw_17.met(sq_stage3_snipers_1) or cw_18.met(sq_stage3_snipers_2) or cw_19.met(sq_stage3_snipers_3) or cw_20.met(sq_stage3_snipers_4) or cw_21.met(sq_stage3_snipers_5) or cw_22.met(sq_intro_servitor_1) or cw_23.met(sq_intro_servitor_2) or cw_24.met(sq_fallen_variable) or cw_25.met(sq_fallen_variable_1) or cw_26.met(sq_fallen_variable_2) or cw_27.met(sq_fallen_variable_2a)) and fight_quiet([sq_stage1_minigunners, sq_stage1_minigunners_1, sq_stage1_minigunners_2, sq_stage1_minigunners_3, sq_stage1_minigunners_4, sq_stage1_minigunners_5, sq_stage2_exploders, sq_stage2_exploders_1, sq_stage2_exploders_2, sq_stage2_exploders_3, sq_stage2_exploders_4, sq_stage2_exploders_5, sq_stage3_snipers, sq_stage3_snipers_1, sq_stage3_snipers_2, sq_stage3_snipers_3, sq_stage3_snipers_4, sq_stage3_snipers_5, sq_intro_servitor_1, sq_intro_servitor_2, sq_fallen_variable, sq_fallen_variable_1, sq_fallen_variable_2, sq_fallen_variable_2a]):
+                cw_0.leave_out("sq_stage1_minigunners", sq_stage1_minigunners)
+                cw_1.leave_out("sq_stage1_minigunners_1", sq_stage1_minigunners_1)
+                cw_2.leave_out("sq_stage1_minigunners_2", sq_stage1_minigunners_2)
+                cw_3.leave_out("sq_stage1_minigunners_3", sq_stage1_minigunners_3)
+                cw_4.leave_out("sq_stage1_minigunners_4", sq_stage1_minigunners_4)
+                cw_5.leave_out("sq_stage1_minigunners_5", sq_stage1_minigunners_5)
+                cw_8.leave_out("sq_stage2_exploders", sq_stage2_exploders)
+                cw_9.leave_out("sq_stage2_exploders_1", sq_stage2_exploders_1)
+                cw_10.leave_out("sq_stage2_exploders_2", sq_stage2_exploders_2)
+                cw_11.leave_out("sq_stage2_exploders_3", sq_stage2_exploders_3)
+                cw_12.leave_out("sq_stage2_exploders_4", sq_stage2_exploders_4)
+                cw_13.leave_out("sq_stage2_exploders_5", sq_stage2_exploders_5)
+                cw_16.leave_out("sq_stage3_snipers", sq_stage3_snipers)
+                cw_17.leave_out("sq_stage3_snipers_1", sq_stage3_snipers_1)
+                cw_18.leave_out("sq_stage3_snipers_2", sq_stage3_snipers_2)
+                cw_19.leave_out("sq_stage3_snipers_3", sq_stage3_snipers_3)
+                cw_20.leave_out("sq_stage3_snipers_4", sq_stage3_snipers_4)
+                cw_21.leave_out("sq_stage3_snipers_5", sq_stage3_snipers_5)
+                cw_22.leave_out("sq_intro_servitor_1", sq_intro_servitor_1)
+                cw_23.leave_out("sq_intro_servitor_2", sq_intro_servitor_2)
+                cw_24.leave_out("sq_fallen_variable", sq_fallen_variable)
+                cw_25.leave_out("sq_fallen_variable_1", sq_fallen_variable_1)
+                cw_26.leave_out("sq_fallen_variable_2", sq_fallen_variable_2)
+                cw_27.leave_out("sq_fallen_variable_2a", sq_fallen_variable_2a)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -382,6 +407,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

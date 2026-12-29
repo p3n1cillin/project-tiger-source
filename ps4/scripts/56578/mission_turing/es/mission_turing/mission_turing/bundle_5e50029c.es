@@ -95,6 +95,11 @@ script carry_clock():
                 cw_1.give_up("elevator_anchor_squad02", elevator_anchor_squad02, true)
                 cw_2.give_up("elevator_left_squad", elevator_left_squad, true)
                 cw_3.give_up("elevator_right_squad", elevator_right_squad, true)
+            elif (cw_0.met(elevator_anchor_squad01) or cw_1.met(elevator_anchor_squad02) or cw_2.met(elevator_left_squad) or cw_3.met(elevator_right_squad)) and fight_quiet([elevator_anchor_squad01, elevator_anchor_squad02, elevator_left_squad, elevator_right_squad]):
+                cw_0.leave_out("elevator_anchor_squad01", elevator_anchor_squad01)
+                cw_1.leave_out("elevator_anchor_squad02", elevator_anchor_squad02)
+                cw_2.leave_out("elevator_left_squad", elevator_left_squad)
+                cw_3.leave_out("elevator_right_squad", elevator_right_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -157,6 +162,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

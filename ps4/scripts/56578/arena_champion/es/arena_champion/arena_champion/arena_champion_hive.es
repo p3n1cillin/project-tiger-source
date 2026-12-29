@@ -131,6 +131,17 @@ script carry_clock():
                 cw_7.give_up("thrall_squads[4]", thrall_squads[4], true)
                 cw_8.give_up("exploder_thrall_squads[0]", exploder_thrall_squads[0], true)
                 cw_9.give_up("wizard_squads[0]", wizard_squads[0], true)
+            elif (cw_0.met(thrall_squads[0]) or cw_1.met(thrall_squads[1]) or cw_2.met(thrall_squads[2]) or cw_3.met(thrall_squads[3]) or cw_4.met(acolyte_squads[0]) or cw_5.met(acolyte_squads[1]) or cw_6.met(knight_squads[0]) or cw_7.met(thrall_squads[4]) or cw_8.met(exploder_thrall_squads[0]) or cw_9.met(wizard_squads[0])) and fight_quiet([thrall_squads[0], thrall_squads[1], thrall_squads[2], thrall_squads[3], acolyte_squads[0], acolyte_squads[1], knight_squads[0], thrall_squads[4], exploder_thrall_squads[0], wizard_squads[0]]):
+                cw_0.leave_out("thrall_squads[0]", thrall_squads[0])
+                cw_1.leave_out("thrall_squads[1]", thrall_squads[1])
+                cw_2.leave_out("thrall_squads[2]", thrall_squads[2])
+                cw_3.leave_out("thrall_squads[3]", thrall_squads[3])
+                cw_4.leave_out("acolyte_squads[0]", acolyte_squads[0])
+                cw_5.leave_out("acolyte_squads[1]", acolyte_squads[1])
+                cw_6.leave_out("knight_squads[0]", knight_squads[0])
+                cw_7.leave_out("thrall_squads[4]", thrall_squads[4])
+                cw_8.leave_out("exploder_thrall_squads[0]", exploder_thrall_squads[0])
+                cw_9.leave_out("wizard_squads[0]", wizard_squads[0])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -217,6 +228,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

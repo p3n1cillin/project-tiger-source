@@ -97,6 +97,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     while true:
@@ -111,6 +119,11 @@ script carry_clock():
                 cw_1.give_up("quest_infidel_prefab4_ship._squad[1]", _squad[1], true)
                 cw_2.give_up("quest_infidel_prefab4_ship._squad[2]", _squad[2], true)
                 cw_3.give_up("quest_infidel_prefab4_ship._squad[3]", _squad[3], true)
+            elif (cw_0.met(_squad[0]) or cw_1.met(_squad[1]) or cw_2.met(_squad[2]) or cw_3.met(_squad[3])) and fight_quiet([_squad[0], _squad[1], _squad[2], _squad[3]]):
+                cw_0.leave_out("quest_infidel_prefab4_ship._squad[0]", _squad[0])
+                cw_1.leave_out("quest_infidel_prefab4_ship._squad[1]", _squad[1])
+                cw_2.leave_out("quest_infidel_prefab4_ship._squad[2]", _squad[2])
+                cw_3.leave_out("quest_infidel_prefab4_ship._squad[3]", _squad[3])
 
 def dead():
     ok = true

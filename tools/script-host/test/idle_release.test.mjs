@@ -353,9 +353,9 @@ describe("an ordinary wave of the last fight goes on once idle, a boss never", {
     fall(wave("init_goblin", ..."abcdefghi"));
     const hobgoblins = wave("init_hobgoblin", ..."abc"), harpies = wave("a_harpy", ..."abcdef");
     assert.deepEqual(hobgoblins.filter((n) => !t.isPlaced(n)), [], "the second wave is out");
-    t.advance(150);
+    t.advance(45);
     assert.ok(!harpies.some((n) => t.isPlaced(n)), "held while the fight is fresh");
-    t.advance(60);
+    t.advance(25); // the first wave fell, so the rest is quiet: 60 s, not the 180 of a wave that was seen
     fall(harpies);
     fall([...wave("b_hobgoblin", "a", "b"), ...wave("b_goblin", "a", "b")]);
     fall([...wave("c_minotaur", "a", "b"), ...wave("c_goblin", "a", "b")]);

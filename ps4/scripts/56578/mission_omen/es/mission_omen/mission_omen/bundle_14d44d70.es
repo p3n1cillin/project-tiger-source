@@ -113,6 +113,11 @@ script carry_clock():
                 cw_1.give_up("_sq_hive_portal_thrall_mid", _sq_hive_portal_thrall_mid, true)
                 cw_2.give_up("_sq_hive_portal_thrall_top", _sq_hive_portal_thrall_top, true)
                 cw_3.give_up("_sq_hive_range_vs_rocksteady_c", _sq_hive_range_vs_rocksteady_c, true)
+            elif (cw_0.met(_sq_hive_portal_thrall_bot) or cw_1.met(_sq_hive_portal_thrall_mid) or cw_2.met(_sq_hive_portal_thrall_top) or cw_3.met(_sq_hive_range_vs_rocksteady_c)) and fight_quiet([_sq_hive_portal_thrall_bot, _sq_hive_portal_thrall_mid, _sq_hive_portal_thrall_top, _sq_hive_range_vs_rocksteady_c, _sq_echo]):
+                cw_0.leave_out("_sq_hive_portal_thrall_bot", _sq_hive_portal_thrall_bot)
+                cw_1.leave_out("_sq_hive_portal_thrall_mid", _sq_hive_portal_thrall_mid)
+                cw_2.leave_out("_sq_hive_portal_thrall_top", _sq_hive_portal_thrall_top)
+                cw_3.leave_out("_sq_hive_range_vs_rocksteady_c", _sq_hive_range_vs_rocksteady_c)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -179,6 +184,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -86,7 +86,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 - The order of the squads within a phase and which squads belong to which phase: ours (the rows say neither).
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown, and a
   phase without the decorator is never wiped.
-- The carry prefabs (`strike_tracker_carry.esu`): the objects are placed and the party is assumed to use the interact object once; how a carried object is held, moved and delivered to a receptacle is not written (the rows list the objects and a holder filter and nothing about the rules).
+- The carry prefabs (`strike_tracker_carry.esu`): a player takes the object (the client reports who holds it), only the bearer can use the place it belongs, and an object that is lost is laid out again (ours). The receptacles' positions are recorded: 0.5 laid out, 0.1 taken, 1 delivered.
 - Which of the three faction variants of the campus and the charge zone a run gets (Fallen: no suffix or `_fallen`; `_vex`; `_taken`): the Fallen set is placed, ours.
 
 ## Not written (open items)
@@ -96,7 +96,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 - The squad groups (`sg_*`: the rows list no children), the AI objectives (`obj_*` rows of type objective), the firing areas and the influencers.
 - `po_left_behind` (a bare player objective with no lines), the shenanigans monitors and volumes, the ammo drops.
 - The audio bundle (dialogue sequences and its trigger); the phase's `ap_*` action points.
-- The two other faction variants of the Southern Tides' campus and charge zone; the Northern Tides' own carry prefab (the tracker door is read as the walk to the gate).
+- The two other faction variants of the Southern Tides' campus and charge zone.
 
 ## Run it
 

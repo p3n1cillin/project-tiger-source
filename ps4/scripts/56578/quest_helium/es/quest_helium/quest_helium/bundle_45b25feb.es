@@ -177,6 +177,22 @@ script carry_clock():
                 cw_14.give_up("sq_taken_thrall05", sq_taken_thrall05, true)
                 cw_15.give_up("sq_taken_wizard04", sq_taken_wizard04, true)
                 cw_16.give_up("sq_taken_wizard05", sq_taken_wizard05, true)
+            elif (cw_0.met(sq_taken_thrall00) or cw_1.met(sq_taken00) or cw_3.met(sq_taken01a) or cw_4.met(sq_taken_thrall01) or cw_5.met(sq_taken_thrall02) or cw_6.met(sq_taken_wizard00) or cw_7.met(sq_hive_wizard00) or cw_8.met(sq_taken_wizard01) or cw_9.met(sq_hive_wizard01) or cw_11.met(sq_taken_thrall04) or cw_12.met(sq_taken_wizard02) or cw_13.met(sq_hive_wizard03) or cw_14.met(sq_taken_thrall05) or cw_15.met(sq_taken_wizard04) or cw_16.met(sq_taken_wizard05)) and fight_quiet([sq_taken_thrall00, sq_taken00, sq_taken01a, sq_taken_thrall01, sq_taken_thrall02, sq_taken_wizard00, sq_hive_wizard00, sq_taken_wizard01, sq_hive_wizard01, sq_taken_thrall04, sq_taken_wizard02, sq_hive_wizard03, sq_taken_thrall05, sq_taken_wizard04, sq_taken_wizard05, sq_taken_thrall_boss, sq_hive_major_wizard_boss]):
+                cw_0.leave_out("sq_taken_thrall00", sq_taken_thrall00)
+                cw_1.leave_out("sq_taken00", sq_taken00)
+                cw_3.leave_out("sq_taken01a", sq_taken01a)
+                cw_4.leave_out("sq_taken_thrall01", sq_taken_thrall01)
+                cw_5.leave_out("sq_taken_thrall02", sq_taken_thrall02)
+                cw_6.leave_out("sq_taken_wizard00", sq_taken_wizard00)
+                cw_7.leave_out("sq_hive_wizard00", sq_hive_wizard00)
+                cw_8.leave_out("sq_taken_wizard01", sq_taken_wizard01)
+                cw_9.leave_out("sq_hive_wizard01", sq_hive_wizard01)
+                cw_11.leave_out("sq_taken_thrall04", sq_taken_thrall04)
+                cw_12.leave_out("sq_taken_wizard02", sq_taken_wizard02)
+                cw_13.leave_out("sq_hive_wizard03", sq_hive_wizard03)
+                cw_14.leave_out("sq_taken_thrall05", sq_taken_thrall05)
+                cw_15.leave_out("sq_taken_wizard04", sq_taken_wizard04)
+                cw_16.leave_out("sq_taken_wizard05", sq_taken_wizard05)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -291,6 +307,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

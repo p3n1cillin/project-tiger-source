@@ -134,6 +134,19 @@ script carry_clock():
                 cw_9.give_up("_sq_enc_2_goblin_fodder[0]", _sq_enc_2_goblin_fodder[0], true)
                 cw_10.give_up("_sq_enc_2_goblin_fodder[1]", _sq_enc_2_goblin_fodder[1], true)
                 cw_11.give_up("_sq_enc_2_goblin_fodder[2]", _sq_enc_2_goblin_fodder[2], true)
+            elif (cw_0.met(_sq_enc_1_hydra) or cw_1.met(_sq_enc_1_goblins_left) or cw_2.met(_sq_enc_1_goblins_right) or cw_3.met(_sq_enc_1_hobgoblins_left) or cw_4.met(_sq_enc_1_goblins_rear) or cw_5.met(_sq_enc_1_minotaur_rear) or cw_6.met(_sq_enc_2_hobgoblins_front_train) or cw_7.met(_sq_enc_2_goblins_front) or cw_8.met(_sq_enc_2_goblins_mid) or cw_9.met(_sq_enc_2_goblin_fodder[0]) or cw_10.met(_sq_enc_2_goblin_fodder[1]) or cw_11.met(_sq_enc_2_goblin_fodder[2])) and fight_quiet([_sq_enc_1_hydra, _sq_enc_1_goblins_left, _sq_enc_1_goblins_right, _sq_enc_1_hobgoblins_left, _sq_enc_1_goblins_rear, _sq_enc_1_minotaur_rear, _sq_enc_2_hobgoblins_front_train, _sq_enc_2_goblins_front, _sq_enc_2_goblins_mid, _sq_enc_2_goblin_fodder[0], _sq_enc_2_goblin_fodder[1], _sq_enc_2_goblin_fodder[2]]):
+                cw_0.leave_out("_sq_enc_1_hydra", _sq_enc_1_hydra)
+                cw_1.leave_out("_sq_enc_1_goblins_left", _sq_enc_1_goblins_left)
+                cw_2.leave_out("_sq_enc_1_goblins_right", _sq_enc_1_goblins_right)
+                cw_3.leave_out("_sq_enc_1_hobgoblins_left", _sq_enc_1_hobgoblins_left)
+                cw_4.leave_out("_sq_enc_1_goblins_rear", _sq_enc_1_goblins_rear)
+                cw_5.leave_out("_sq_enc_1_minotaur_rear", _sq_enc_1_minotaur_rear)
+                cw_6.leave_out("_sq_enc_2_hobgoblins_front_train", _sq_enc_2_hobgoblins_front_train)
+                cw_7.leave_out("_sq_enc_2_goblins_front", _sq_enc_2_goblins_front)
+                cw_8.leave_out("_sq_enc_2_goblins_mid", _sq_enc_2_goblins_mid)
+                cw_9.leave_out("_sq_enc_2_goblin_fodder[0]", _sq_enc_2_goblin_fodder[0])
+                cw_10.leave_out("_sq_enc_2_goblin_fodder[1]", _sq_enc_2_goblin_fodder[1])
+                cw_11.leave_out("_sq_enc_2_goblin_fodder[2]", _sq_enc_2_goblin_fodder[2])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -224,6 +237,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

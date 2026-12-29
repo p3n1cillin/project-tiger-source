@@ -76,6 +76,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     while true:
@@ -84,6 +92,8 @@ script carry_clock():
         if cw_0.pending():
             if idle_after([_squad[0]], []) > 0:
                 cw_0.give_up("quest_nightcrawler_prefab1_ship._squad[0]", _squad[0], true)
+            elif (cw_0.met(_squad[0])) and fight_quiet([_squad[0]]):
+                cw_0.leave_out("quest_nightcrawler_prefab1_ship._squad[0]", _squad[0])
 
 def dead():
     ok = true

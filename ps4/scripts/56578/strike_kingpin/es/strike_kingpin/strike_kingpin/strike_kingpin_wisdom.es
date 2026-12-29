@@ -197,6 +197,27 @@ script carry_clock():
                 cw_17.give_up("sq_reactor_necromancer[1]", sq_reactor_necromancer[1], true)
                 cw_18.give_up("sq_reactor_shadow_thrall[0]", sq_reactor_shadow_thrall[0], true)
                 cw_19.give_up("sq_reactor_shadow_thrall[1]", sq_reactor_shadow_thrall[1], true)
+            elif (cw_0.met(sq_entrance_anchor) or cw_1.met(sq_entrance_shadow_thrall) or cw_2.met(sq_entrance_side[0]) or cw_3.met(sq_entrance_side[1]) or cw_4.met(sq_entrance_forward[0]) or cw_5.met(sq_entrance_forward[1]) or cw_6.met(sq_accelerator[0]) or cw_7.met(sq_accelerator[1]) or cw_8.met(sq_sneaky_sniper[0]) or cw_9.met(sq_sneaky_sniper[1]) or cw_10.met(sq_center) or cw_11.met(sq_center_door) or cw_12.met(sq_ramp[0]) or cw_13.met(sq_ramp[1]) or cw_14.met(sq_reactor_revenant) or cw_15.met(sq_reactor_ripper) or cw_16.met(sq_reactor_necromancer[0]) or cw_17.met(sq_reactor_necromancer[1]) or cw_18.met(sq_reactor_shadow_thrall[0]) or cw_19.met(sq_reactor_shadow_thrall[1])) and fight_quiet([sq_entrance_anchor, sq_entrance_shadow_thrall, sq_entrance_side[0], sq_entrance_side[1], sq_entrance_forward[0], sq_entrance_forward[1], sq_accelerator[0], sq_accelerator[1], sq_sneaky_sniper[0], sq_sneaky_sniper[1], sq_center, sq_center_door, sq_ramp[0], sq_ramp[1], sq_reactor_revenant, sq_reactor_ripper, sq_reactor_necromancer[0], sq_reactor_necromancer[1], sq_reactor_shadow_thrall[0], sq_reactor_shadow_thrall[1]]):
+                cw_0.leave_out("sq_entrance_anchor", sq_entrance_anchor)
+                cw_1.leave_out("sq_entrance_shadow_thrall", sq_entrance_shadow_thrall)
+                cw_2.leave_out("sq_entrance_side[0]", sq_entrance_side[0])
+                cw_3.leave_out("sq_entrance_side[1]", sq_entrance_side[1])
+                cw_4.leave_out("sq_entrance_forward[0]", sq_entrance_forward[0])
+                cw_5.leave_out("sq_entrance_forward[1]", sq_entrance_forward[1])
+                cw_6.leave_out("sq_accelerator[0]", sq_accelerator[0])
+                cw_7.leave_out("sq_accelerator[1]", sq_accelerator[1])
+                cw_8.leave_out("sq_sneaky_sniper[0]", sq_sneaky_sniper[0])
+                cw_9.leave_out("sq_sneaky_sniper[1]", sq_sneaky_sniper[1])
+                cw_10.leave_out("sq_center", sq_center)
+                cw_11.leave_out("sq_center_door", sq_center_door)
+                cw_12.leave_out("sq_ramp[0]", sq_ramp[0])
+                cw_13.leave_out("sq_ramp[1]", sq_ramp[1])
+                cw_14.leave_out("sq_reactor_revenant", sq_reactor_revenant)
+                cw_15.leave_out("sq_reactor_ripper", sq_reactor_ripper)
+                cw_16.leave_out("sq_reactor_necromancer[0]", sq_reactor_necromancer[0])
+                cw_17.leave_out("sq_reactor_necromancer[1]", sq_reactor_necromancer[1])
+                cw_18.leave_out("sq_reactor_shadow_thrall[0]", sq_reactor_shadow_thrall[0])
+                cw_19.leave_out("sq_reactor_shadow_thrall[1]", sq_reactor_shadow_thrall[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -311,6 +332,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

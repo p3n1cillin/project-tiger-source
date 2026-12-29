@@ -179,6 +179,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -214,6 +222,18 @@ script carry_clock():
                 cw_8.give_up("sq_ledge_fallen", sq_ledge_fallen, false)
                 cw_9.give_up("sq_ledge_taken", sq_ledge_taken, true)
                 cw_10.give_up("sq_ledge_taken_snipers", sq_ledge_taken_snipers, false)
+            elif (cw_0.met(sq_entrance_fallen) or cw_1.met(sq_entrance_taken) or cw_2.met(sq_bottom_fallen) or cw_3.met(sq_taken_bottom01) or cw_4.met(sq_taken_bottom02) or cw_5.met(sq_taken_snipers) or cw_6.met(sq_bottom_taken_big) or cw_7.met(sq_taken_hall) or cw_8.met(sq_ledge_fallen) or cw_9.met(sq_ledge_taken) or cw_10.met(sq_ledge_taken_snipers)) and fight_quiet([sq_entrance_fallen, sq_entrance_taken, sq_bottom_fallen, sq_taken_bottom01, sq_taken_bottom02, sq_taken_snipers, sq_bottom_taken_big, sq_taken_hall, sq_ledge_fallen, sq_ledge_taken, sq_ledge_taken_snipers]):
+                cw_0.leave_out("sq_entrance_fallen", sq_entrance_fallen)
+                cw_1.leave_out("sq_entrance_taken", sq_entrance_taken)
+                cw_2.leave_out("sq_bottom_fallen", sq_bottom_fallen)
+                cw_3.leave_out("sq_taken_bottom01", sq_taken_bottom01)
+                cw_4.leave_out("sq_taken_bottom02", sq_taken_bottom02)
+                cw_5.leave_out("sq_taken_snipers", sq_taken_snipers)
+                cw_6.leave_out("sq_bottom_taken_big", sq_bottom_taken_big)
+                cw_7.leave_out("sq_taken_hall", sq_taken_hall)
+                cw_8.leave_out("sq_ledge_fallen", sq_ledge_fallen)
+                cw_9.leave_out("sq_ledge_taken", sq_ledge_taken)
+                cw_10.leave_out("sq_ledge_taken_snipers", sq_ledge_taken_snipers)
 
 def place_group(squads):
     for sq in squads:

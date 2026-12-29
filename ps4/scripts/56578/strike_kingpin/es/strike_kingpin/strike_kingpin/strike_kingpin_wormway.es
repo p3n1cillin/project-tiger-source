@@ -419,6 +419,54 @@ script carry_clock():
                 cw_44.give_up("sq_cabal_floor[1]", sq_cabal_floor[1], false)
                 cw_45.give_up("sq_cabal_psions[0]", sq_cabal_psions[0], true)
                 cw_46.give_up("sq_cabal_psions[1]", sq_cabal_psions[1], true)
+            elif (cw_0.met(sq_thrall[0]) or cw_1.met(sq_thrall[1]) or cw_2.met(sq_thrall[2]) or cw_3.met(sq_thrall[3]) or cw_4.met(sq_thrall[4]) or cw_5.met(sq_thrall[5]) or cw_6.met(sq_floor_thrall[0]) or cw_7.met(sq_floor_thrall[1]) or cw_8.met(sq_floor_thrall[2]) or cw_9.met(sq_floor_thrall[3]) or cw_10.met(sq_floor_thrall[4]) or cw_11.met(sq_floor_thrall[5]) or cw_12.met(sq_floor_thrall[6]) or cw_13.met(sq_floor_thrall[7]) or cw_14.met(sq_ceiling_thrall[0]) or cw_15.met(sq_ceiling_thrall[1]) or cw_16.met(sq_ceiling_thrall[2]) or cw_17.met(sq_ceiling_thrall[3]) or cw_18.met(sq_ceiling_thrall[4]) or cw_19.met(sq_ceiling_thrall[5]) or cw_20.met(sq_ceiling_thrall[6]) or cw_21.met(sq_ceiling_thrall[7]) or cw_22.met(sq_exploders[0]) or cw_23.met(sq_exploders[1]) or cw_24.met(sq_door_ogre) or cw_25.met(sq_upper_anchor[0]) or cw_26.met(sq_upper_anchor[1]) or cw_27.met(sq_upper_anchor[2]) or cw_28.met(sq_upper_anchor[3]) or cw_29.met(sq_upper_anchor[4]) or cw_30.met(sq_upper_anchor[5]) or cw_31.met(sq_shrieker0) or cw_32.met(sq_shrieker1) or cw_33.met(sq_shrieker2) or cw_34.met(sq_shrieker3) or cw_35.met(sq_cabal_init_drop) or cw_36.met(sq_cabal_phalanx_drop) or cw_37.met(sq_cabal_phalanx) or cw_38.met(sq_cabal_gladiators) or cw_39.met(sq_cabal_upper[0]) or cw_40.met(sq_cabal_upper[1]) or cw_41.met(sq_cabal_upper[2]) or cw_42.met(sq_cabal_upper[3]) or cw_43.met(sq_cabal_floor[0]) or cw_44.met(sq_cabal_floor[1]) or cw_45.met(sq_cabal_psions[0]) or cw_46.met(sq_cabal_psions[1])) and fight_quiet([sq_thrall[0], sq_thrall[1], sq_thrall[2], sq_thrall[3], sq_thrall[4], sq_thrall[5], sq_floor_thrall[0], sq_floor_thrall[1], sq_floor_thrall[2], sq_floor_thrall[3], sq_floor_thrall[4], sq_floor_thrall[5], sq_floor_thrall[6], sq_floor_thrall[7], sq_ceiling_thrall[0], sq_ceiling_thrall[1], sq_ceiling_thrall[2], sq_ceiling_thrall[3], sq_ceiling_thrall[4], sq_ceiling_thrall[5], sq_ceiling_thrall[6], sq_ceiling_thrall[7], sq_exploders[0], sq_exploders[1], sq_door_ogre, sq_upper_anchor[0], sq_upper_anchor[1], sq_upper_anchor[2], sq_upper_anchor[3], sq_upper_anchor[4], sq_upper_anchor[5], sq_shrieker0, sq_shrieker1, sq_shrieker2, sq_shrieker3, sq_cabal_init_drop, sq_cabal_phalanx_drop, sq_cabal_phalanx, sq_cabal_gladiators, sq_cabal_upper[0], sq_cabal_upper[1], sq_cabal_upper[2], sq_cabal_upper[3], sq_cabal_floor[0], sq_cabal_floor[1], sq_cabal_psions[0], sq_cabal_psions[1]]):
+                cw_0.leave_out("sq_thrall[0]", sq_thrall[0])
+                cw_1.leave_out("sq_thrall[1]", sq_thrall[1])
+                cw_2.leave_out("sq_thrall[2]", sq_thrall[2])
+                cw_3.leave_out("sq_thrall[3]", sq_thrall[3])
+                cw_4.leave_out("sq_thrall[4]", sq_thrall[4])
+                cw_5.leave_out("sq_thrall[5]", sq_thrall[5])
+                cw_6.leave_out("sq_floor_thrall[0]", sq_floor_thrall[0])
+                cw_7.leave_out("sq_floor_thrall[1]", sq_floor_thrall[1])
+                cw_8.leave_out("sq_floor_thrall[2]", sq_floor_thrall[2])
+                cw_9.leave_out("sq_floor_thrall[3]", sq_floor_thrall[3])
+                cw_10.leave_out("sq_floor_thrall[4]", sq_floor_thrall[4])
+                cw_11.leave_out("sq_floor_thrall[5]", sq_floor_thrall[5])
+                cw_12.leave_out("sq_floor_thrall[6]", sq_floor_thrall[6])
+                cw_13.leave_out("sq_floor_thrall[7]", sq_floor_thrall[7])
+                cw_14.leave_out("sq_ceiling_thrall[0]", sq_ceiling_thrall[0])
+                cw_15.leave_out("sq_ceiling_thrall[1]", sq_ceiling_thrall[1])
+                cw_16.leave_out("sq_ceiling_thrall[2]", sq_ceiling_thrall[2])
+                cw_17.leave_out("sq_ceiling_thrall[3]", sq_ceiling_thrall[3])
+                cw_18.leave_out("sq_ceiling_thrall[4]", sq_ceiling_thrall[4])
+                cw_19.leave_out("sq_ceiling_thrall[5]", sq_ceiling_thrall[5])
+                cw_20.leave_out("sq_ceiling_thrall[6]", sq_ceiling_thrall[6])
+                cw_21.leave_out("sq_ceiling_thrall[7]", sq_ceiling_thrall[7])
+                cw_22.leave_out("sq_exploders[0]", sq_exploders[0])
+                cw_23.leave_out("sq_exploders[1]", sq_exploders[1])
+                cw_24.leave_out("sq_door_ogre", sq_door_ogre)
+                cw_25.leave_out("sq_upper_anchor[0]", sq_upper_anchor[0])
+                cw_26.leave_out("sq_upper_anchor[1]", sq_upper_anchor[1])
+                cw_27.leave_out("sq_upper_anchor[2]", sq_upper_anchor[2])
+                cw_28.leave_out("sq_upper_anchor[3]", sq_upper_anchor[3])
+                cw_29.leave_out("sq_upper_anchor[4]", sq_upper_anchor[4])
+                cw_30.leave_out("sq_upper_anchor[5]", sq_upper_anchor[5])
+                cw_31.leave_out("sq_shrieker0", sq_shrieker0)
+                cw_32.leave_out("sq_shrieker1", sq_shrieker1)
+                cw_33.leave_out("sq_shrieker2", sq_shrieker2)
+                cw_34.leave_out("sq_shrieker3", sq_shrieker3)
+                cw_35.leave_out("sq_cabal_init_drop", sq_cabal_init_drop)
+                cw_36.leave_out("sq_cabal_phalanx_drop", sq_cabal_phalanx_drop)
+                cw_37.leave_out("sq_cabal_phalanx", sq_cabal_phalanx)
+                cw_38.leave_out("sq_cabal_gladiators", sq_cabal_gladiators)
+                cw_39.leave_out("sq_cabal_upper[0]", sq_cabal_upper[0])
+                cw_40.leave_out("sq_cabal_upper[1]", sq_cabal_upper[1])
+                cw_41.leave_out("sq_cabal_upper[2]", sq_cabal_upper[2])
+                cw_42.leave_out("sq_cabal_upper[3]", sq_cabal_upper[3])
+                cw_43.leave_out("sq_cabal_floor[0]", sq_cabal_floor[0])
+                cw_44.leave_out("sq_cabal_floor[1]", sq_cabal_floor[1])
+                cw_45.leave_out("sq_cabal_psions[0]", sq_cabal_psions[0])
+                cw_46.leave_out("sq_cabal_psions[1]", sq_cabal_psions[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -603,6 +651,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -333,6 +333,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -405,6 +413,36 @@ script carry_clock():
                 cw_27.give_up("sq_tank_taken_bossroom_anchor", sq_tank_taken_bossroom_anchor, true)
                 cw_28.give_up("sq_tank_taken_bossroom_fodder", sq_tank_taken_bossroom_fodder, true)
                 cw_29.give_up("sq_tank_cabal_bossroom_defenders", sq_tank_cabal_bossroom_defenders, true)
+            elif (cw_0.met(sq_repair_ultra_support1) or cw_1.met(sq_repair_ultra_support1a) or cw_2.met(sq_repair_reinforce_support1) or cw_3.met(sq_staging_anchor1) or cw_4.met(sq_staging_support1) or cw_5.met(sq_staging_support2) or cw_6.met(sq_staging_support3) or cw_7.met(sq_tank_taken_upper) or cw_8.met(sq_tank_taken_middle_right) or cw_9.met(sq_tank_taken_middle_center) or cw_10.met(sq_tank_taken_middle_left) or cw_11.met(sq_tank_taken_middle_back) or cw_12.met(sq_tank_taken_middle_back_right) or cw_13.met(sq_repair_resident_anchor1) or cw_14.met(sq_repair_resident_support1) or cw_15.met(sq_repair_resident_support2) or cw_16.met(sq_repair_ultra_reinf_anchor1) or cw_17.met(sq_repair_ultra_reinf_support1) or cw_18.met(sq_repair_ultra_reinf_support1a) or cw_19.met(sq_repair_ultra_reinf_support2) or cw_20.met(sq_repair_ultra_reinf_support2a) or cw_21.met(sq_repair_ultra_reinf_support3) or cw_22.met(sq_repair_ultra_reinf_support3a) or cw_23.met(sq_repair_ultra_reinf_ammo) or cw_24.met(sq_tank_taken_middle_center_hold) or cw_26.met(sq_tank_taken_exit) or cw_27.met(sq_tank_taken_bossroom_anchor) or cw_28.met(sq_tank_taken_bossroom_fodder) or cw_29.met(sq_tank_cabal_bossroom_defenders)) and fight_quiet([sq_repair_ultra_support1, sq_repair_ultra_support1a, sq_repair_reinforce_support1, sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3, sq_tank_taken_upper, sq_tank_taken_middle_right, sq_tank_taken_middle_center, sq_tank_taken_middle_left, sq_tank_taken_middle_back, sq_tank_taken_middle_back_right, sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2, sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a, sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a, sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo, sq_tank_taken_middle_center_hold, sq_tank_taken_middle_center_hold_named, sq_tank_taken_exit, sq_tank_taken_bossroom_anchor, sq_tank_taken_bossroom_fodder, sq_tank_cabal_bossroom_defenders]):
+                cw_0.leave_out("sq_repair_ultra_support1", sq_repair_ultra_support1)
+                cw_1.leave_out("sq_repair_ultra_support1a", sq_repair_ultra_support1a)
+                cw_2.leave_out("sq_repair_reinforce_support1", sq_repair_reinforce_support1)
+                cw_3.leave_out("sq_staging_anchor1", sq_staging_anchor1)
+                cw_4.leave_out("sq_staging_support1", sq_staging_support1)
+                cw_5.leave_out("sq_staging_support2", sq_staging_support2)
+                cw_6.leave_out("sq_staging_support3", sq_staging_support3)
+                cw_7.leave_out("sq_tank_taken_upper", sq_tank_taken_upper)
+                cw_8.leave_out("sq_tank_taken_middle_right", sq_tank_taken_middle_right)
+                cw_9.leave_out("sq_tank_taken_middle_center", sq_tank_taken_middle_center)
+                cw_10.leave_out("sq_tank_taken_middle_left", sq_tank_taken_middle_left)
+                cw_11.leave_out("sq_tank_taken_middle_back", sq_tank_taken_middle_back)
+                cw_12.leave_out("sq_tank_taken_middle_back_right", sq_tank_taken_middle_back_right)
+                cw_13.leave_out("sq_repair_resident_anchor1", sq_repair_resident_anchor1)
+                cw_14.leave_out("sq_repair_resident_support1", sq_repair_resident_support1)
+                cw_15.leave_out("sq_repair_resident_support2", sq_repair_resident_support2)
+                cw_16.leave_out("sq_repair_ultra_reinf_anchor1", sq_repair_ultra_reinf_anchor1)
+                cw_17.leave_out("sq_repair_ultra_reinf_support1", sq_repair_ultra_reinf_support1)
+                cw_18.leave_out("sq_repair_ultra_reinf_support1a", sq_repair_ultra_reinf_support1a)
+                cw_19.leave_out("sq_repair_ultra_reinf_support2", sq_repair_ultra_reinf_support2)
+                cw_20.leave_out("sq_repair_ultra_reinf_support2a", sq_repair_ultra_reinf_support2a)
+                cw_21.leave_out("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3)
+                cw_22.leave_out("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a)
+                cw_23.leave_out("sq_repair_ultra_reinf_ammo", sq_repair_ultra_reinf_ammo)
+                cw_24.leave_out("sq_tank_taken_middle_center_hold", sq_tank_taken_middle_center_hold)
+                cw_26.leave_out("sq_tank_taken_exit", sq_tank_taken_exit)
+                cw_27.leave_out("sq_tank_taken_bossroom_anchor", sq_tank_taken_bossroom_anchor)
+                cw_28.leave_out("sq_tank_taken_bossroom_fodder", sq_tank_taken_bossroom_fodder)
+                cw_29.leave_out("sq_tank_cabal_bossroom_defenders", sq_tank_cabal_bossroom_defenders)
 
 def place_group(squads):
     for sq in squads:

@@ -186,6 +186,23 @@ script carry_clock():
                 cw_14.give_up("sq_tube_obj_hive03", sq_tube_obj_hive03, true)
                 cw_15.give_up("sq_tube_obj_fallen01", sq_tube_obj_fallen01, true)
                 cw_16.give_up("sq_tube_obj_fallen02", sq_tube_obj_fallen02, false)
+            elif (cw_1.met(sq_gateway_turret) or cw_2.met(sq_gateway_ranged01) or cw_3.met(sq_gateway_thrall01) or cw_4.met(sq_gateway_thrall02) or cw_5.met(sq_gateway_hive_melee) or cw_6.met(sq_court_hive01) or cw_7.met(sq_pod_boomer_acolytes) or cw_8.met(sq_pod_knights) or cw_9.met(sq_pod_wizard) or cw_10.met(sq_tube_fallen01) or cw_11.met(sq_tube_hive01) or cw_12.met(sq_tube_obj_hive01) or cw_13.met(sq_tube_obj_hive02) or cw_14.met(sq_tube_obj_hive03) or cw_15.met(sq_tube_obj_fallen01) or cw_16.met(sq_tube_obj_fallen02)) and fight_quiet([sq_gateway_turret, sq_gateway_ranged01, sq_gateway_thrall01, sq_gateway_thrall02, sq_gateway_hive_melee, sq_court_hive01, sq_pod_boomer_acolytes, sq_pod_knights, sq_pod_wizard, sq_tube_fallen01, sq_tube_hive01, sq_tube_obj_hive01, sq_tube_obj_hive02, sq_tube_obj_hive03, sq_tube_obj_fallen01, sq_tube_obj_fallen02]):
+                cw_1.leave_out("sq_gateway_turret", sq_gateway_turret)
+                cw_2.leave_out("sq_gateway_ranged01", sq_gateway_ranged01)
+                cw_3.leave_out("sq_gateway_thrall01", sq_gateway_thrall01)
+                cw_4.leave_out("sq_gateway_thrall02", sq_gateway_thrall02)
+                cw_5.leave_out("sq_gateway_hive_melee", sq_gateway_hive_melee)
+                cw_6.leave_out("sq_court_hive01", sq_court_hive01)
+                cw_7.leave_out("sq_pod_boomer_acolytes", sq_pod_boomer_acolytes)
+                cw_8.leave_out("sq_pod_knights", sq_pod_knights)
+                cw_9.leave_out("sq_pod_wizard", sq_pod_wizard)
+                cw_10.leave_out("sq_tube_fallen01", sq_tube_fallen01)
+                cw_11.leave_out("sq_tube_hive01", sq_tube_hive01)
+                cw_12.leave_out("sq_tube_obj_hive01", sq_tube_obj_hive01)
+                cw_13.leave_out("sq_tube_obj_hive02", sq_tube_obj_hive02)
+                cw_14.leave_out("sq_tube_obj_hive03", sq_tube_obj_hive03)
+                cw_15.leave_out("sq_tube_obj_fallen01", sq_tube_obj_fallen01)
+                cw_16.leave_out("sq_tube_obj_fallen02", sq_tube_obj_fallen02)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -280,6 +297,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

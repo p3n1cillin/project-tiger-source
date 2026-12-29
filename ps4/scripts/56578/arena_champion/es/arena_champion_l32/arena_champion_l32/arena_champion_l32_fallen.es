@@ -155,6 +155,19 @@ script carry_clock():
                 cw_10.give_up("captain_squads[1]", captain_squads[1], true)
                 cw_11.give_up("captain_blade_squads[0]", captain_blade_squads[0], true)
                 cw_12.give_up("captain_blade_squads[1]", captain_blade_squads[1], true)
+            elif (cw_1.met(dreg_squads[0]) or cw_2.met(dreg_squads[1]) or cw_3.met(shank_squads[0]) or cw_4.met(vandal_squads[0]) or cw_5.met(vandal_squads[1]) or cw_6.met(servitor_major_squads[0]) or cw_7.met(servitor_major_squads[1]) or cw_8.met(servitor_major_squads[2]) or cw_9.met(captain_squads[0]) or cw_10.met(captain_squads[1]) or cw_11.met(captain_blade_squads[0]) or cw_12.met(captain_blade_squads[1])) and fight_quiet([sq_boss, dreg_squads[0], dreg_squads[1], shank_squads[0], vandal_squads[0], vandal_squads[1], servitor_major_squads[0], servitor_major_squads[1], servitor_major_squads[2], captain_squads[0], captain_squads[1], captain_blade_squads[0], captain_blade_squads[1]]):
+                cw_1.leave_out("dreg_squads[0]", dreg_squads[0])
+                cw_2.leave_out("dreg_squads[1]", dreg_squads[1])
+                cw_3.leave_out("shank_squads[0]", shank_squads[0])
+                cw_4.leave_out("vandal_squads[0]", vandal_squads[0])
+                cw_5.leave_out("vandal_squads[1]", vandal_squads[1])
+                cw_6.leave_out("servitor_major_squads[0]", servitor_major_squads[0])
+                cw_7.leave_out("servitor_major_squads[1]", servitor_major_squads[1])
+                cw_8.leave_out("servitor_major_squads[2]", servitor_major_squads[2])
+                cw_9.leave_out("captain_squads[0]", captain_squads[0])
+                cw_10.leave_out("captain_squads[1]", captain_squads[1])
+                cw_11.leave_out("captain_blade_squads[0]", captain_blade_squads[0])
+                cw_12.leave_out("captain_blade_squads[1]", captain_blade_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -253,6 +266,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

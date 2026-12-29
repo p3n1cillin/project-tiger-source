@@ -269,6 +269,30 @@ script carry_clock():
                 cw_22.give_up("minotaur_major_squads[1]", minotaur_major_squads[1], true)
                 cw_23.give_up("vip_vex_major", vip_vex_major, true)
                 cw_26.give_up("add_boss_squads[0]", add_boss_squads[0], true)
+            elif (cw_1.met(goblin_squads[0]) or cw_2.met(goblin_squads[1]) or cw_3.met(goblin_squads[2]) or cw_4.met(hobgoblin_squads[0]) or cw_5.met(hobgoblin_squads[1]) or cw_6.met(hobgoblin_major_squads[0]) or cw_7.met(hobgoblin_major_squads[1]) or cw_8.met(hobgoblin_major_squads[2]) or cw_9.met(harpy_squads[0]) or cw_10.met(goblin_squads[3]) or cw_11.met(goblin_major_squads[0]) or cw_12.met(harpy_squads[1]) or cw_14.met(harpy_major_squads[0]) or cw_15.met(harpy_major_squads[1]) or cw_16.met(harpy_major_squads[2]) or cw_17.met(hobgoblin_sniper_squads[2]) or cw_18.met(minotaur_squads[0]) or cw_19.met(minotaur_squads[1]) or cw_20.met(minotaur_squads[2]) or cw_21.met(minotaur_major_squads[0]) or cw_22.met(minotaur_major_squads[1]) or cw_23.met(vip_vex_major) or cw_26.met(add_boss_squads[0])) and fight_quiet([sq_boss_1, goblin_squads[0], goblin_squads[1], goblin_squads[2], hobgoblin_squads[0], hobgoblin_squads[1], hobgoblin_major_squads[0], hobgoblin_major_squads[1], hobgoblin_major_squads[2], harpy_squads[0], goblin_squads[3], goblin_major_squads[0], harpy_squads[1], harpy_major_squads[0], harpy_major_squads[1], harpy_major_squads[2], hobgoblin_sniper_squads[2], minotaur_squads[0], minotaur_squads[1], minotaur_squads[2], minotaur_major_squads[0], minotaur_major_squads[1], vip_vex_major, sq_boss_qodron, add_boss_squads[0]]):
+                cw_1.leave_out("goblin_squads[0]", goblin_squads[0])
+                cw_2.leave_out("goblin_squads[1]", goblin_squads[1])
+                cw_3.leave_out("goblin_squads[2]", goblin_squads[2])
+                cw_4.leave_out("hobgoblin_squads[0]", hobgoblin_squads[0])
+                cw_5.leave_out("hobgoblin_squads[1]", hobgoblin_squads[1])
+                cw_6.leave_out("hobgoblin_major_squads[0]", hobgoblin_major_squads[0])
+                cw_7.leave_out("hobgoblin_major_squads[1]", hobgoblin_major_squads[1])
+                cw_8.leave_out("hobgoblin_major_squads[2]", hobgoblin_major_squads[2])
+                cw_9.leave_out("harpy_squads[0]", harpy_squads[0])
+                cw_10.leave_out("goblin_squads[3]", goblin_squads[3])
+                cw_11.leave_out("goblin_major_squads[0]", goblin_major_squads[0])
+                cw_12.leave_out("harpy_squads[1]", harpy_squads[1])
+                cw_14.leave_out("harpy_major_squads[0]", harpy_major_squads[0])
+                cw_15.leave_out("harpy_major_squads[1]", harpy_major_squads[1])
+                cw_16.leave_out("harpy_major_squads[2]", harpy_major_squads[2])
+                cw_17.leave_out("hobgoblin_sniper_squads[2]", hobgoblin_sniper_squads[2])
+                cw_18.leave_out("minotaur_squads[0]", minotaur_squads[0])
+                cw_19.leave_out("minotaur_squads[1]", minotaur_squads[1])
+                cw_20.leave_out("minotaur_squads[2]", minotaur_squads[2])
+                cw_21.leave_out("minotaur_major_squads[0]", minotaur_major_squads[0])
+                cw_22.leave_out("minotaur_major_squads[1]", minotaur_major_squads[1])
+                cw_23.leave_out("vip_vex_major", vip_vex_major)
+                cw_26.leave_out("add_boss_squads[0]", add_boss_squads[0])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -413,6 +437,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

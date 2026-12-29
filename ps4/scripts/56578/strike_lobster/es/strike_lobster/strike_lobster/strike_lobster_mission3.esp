@@ -5,7 +5,7 @@
 #
 # Phase 3, dig_site_phase: the dig site. Three objectives in the order their names give: go to the
 # dig site (done at its volume; the first strike squads fight on the way), carry (the dig site's
-# carry prefab, pf_vex_carry_digsite: the party uses its interact object once) and the pad (the
+# carry prefab, pf_vex_carry_digsite: a player brings the relic to its place) and the pad (the
 # pad's counter squads fight and are to be dead). The suicide, hydra and music volumes of the
 # encounter release the waves. The pad's altar, volume and monitor, and the door device are not
 # written.

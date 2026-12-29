@@ -511,6 +511,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -614,6 +622,52 @@ script carry_clock():
                 cw_45.give_up("sq_wave03_fallen_tier2", sq_wave03_fallen_tier2, true)
                 cw_46.give_up("sq_tier2_hobgoblins", sq_tier2_hobgoblins, true)
                 cw_47.give_up("sq_tier2_hydra", sq_tier2_hydra, true)
+            elif (cw_0.met(sq_fallen01) or cw_1.met(sq_fallen02) or cw_2.met(sq_vex01) or cw_3.met(sq_vex02) or cw_4.met(sq_vex_top) or cw_5.met(sq_vex_snipers) or cw_6.met(sq_taken01) or cw_7.met(sq_taken02) or cw_8.met(sq_taken_top) or cw_9.met(sq_taken_snipers) or cw_10.met(sq_wave01_minotaur) or cw_11.met(sq_wave01_goblins01) or cw_12.met(sq_wave01_goblins02) or cw_13.met(sq_wave01_taken_anchor) or cw_14.met(sq_wave01_taken_fodder01) or cw_15.met(sq_wave01_taken_fodder02) or cw_16.met(sq_wave01_taken_tier2) or cw_17.met(sq_wave01_fallen_anchor) or cw_18.met(sq_wave01_fallen_fodder01) or cw_19.met(sq_wave01_fallen_fodder02) or cw_20.met(sq_wave01_fallen_tier2) or cw_21.met(sq_wave02_goblins01) or cw_22.met(sq_wave02_goblins02) or cw_23.met(sq_wave02_hobgoblins) or cw_24.met(sq_wave02_snipers) or cw_25.met(sq_wave02_taken_anchor) or cw_26.met(sq_wave02_taken_fodder01) or cw_27.met(sq_wave02_taken_fodder02) or cw_28.met(sq_wave02_taken_snipers) or cw_32.met(sq_wave02_fallen_snipers) or cw_33.met(sq_wave03_hydra) or cw_34.met(sq_wave03_harpies01) or cw_35.met(sq_wave03_harpies02) or cw_36.met(sq_wave03_taken_anchor) or cw_37.met(sq_wave03_taken_fodder01) or cw_38.met(sq_wave03_taken_fodder02) or cw_39.met(sq_wave03_taken_tier2) or cw_40.met(sq_wave03_taken_turret01) or cw_41.met(sq_wave03_taken_turret02) or cw_42.met(sq_wave03_fallen_anchor) or cw_43.met(sq_wave03_fallen_fodder01) or cw_44.met(sq_wave03_fallen_fodder02) or cw_45.met(sq_wave03_fallen_tier2) or cw_46.met(sq_tier2_hobgoblins) or cw_47.met(sq_tier2_hydra)) and fight_quiet([sq_fallen01, sq_fallen02, sq_vex01, sq_vex02, sq_vex_top, sq_vex_snipers, sq_taken01, sq_taken02, sq_taken_top, sq_taken_snipers, sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02, sq_wave01_taken_anchor, sq_wave01_taken_fodder01, sq_wave01_taken_fodder02, sq_wave01_taken_tier2, sq_wave01_fallen_anchor, sq_wave01_fallen_fodder01, sq_wave01_fallen_fodder02, sq_wave01_fallen_tier2, sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers, sq_wave02_taken_anchor, sq_wave02_taken_fodder01, sq_wave02_taken_fodder02, sq_wave02_taken_snipers, sq_wave02_fallen_snipers, sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02, sq_wave03_taken_anchor, sq_wave03_taken_fodder01, sq_wave03_taken_fodder02, sq_wave03_taken_tier2, sq_wave03_taken_turret01, sq_wave03_taken_turret02, sq_wave03_fallen_anchor, sq_wave03_fallen_fodder01, sq_wave03_fallen_fodder02, sq_wave03_fallen_tier2, sq_tier2_hobgoblins, sq_tier2_hydra]):
+                cw_0.leave_out("sq_fallen01", sq_fallen01)
+                cw_1.leave_out("sq_fallen02", sq_fallen02)
+                cw_2.leave_out("sq_vex01", sq_vex01)
+                cw_3.leave_out("sq_vex02", sq_vex02)
+                cw_4.leave_out("sq_vex_top", sq_vex_top)
+                cw_5.leave_out("sq_vex_snipers", sq_vex_snipers)
+                cw_6.leave_out("sq_taken01", sq_taken01)
+                cw_7.leave_out("sq_taken02", sq_taken02)
+                cw_8.leave_out("sq_taken_top", sq_taken_top)
+                cw_9.leave_out("sq_taken_snipers", sq_taken_snipers)
+                cw_10.leave_out("sq_wave01_minotaur", sq_wave01_minotaur)
+                cw_11.leave_out("sq_wave01_goblins01", sq_wave01_goblins01)
+                cw_12.leave_out("sq_wave01_goblins02", sq_wave01_goblins02)
+                cw_13.leave_out("sq_wave01_taken_anchor", sq_wave01_taken_anchor)
+                cw_14.leave_out("sq_wave01_taken_fodder01", sq_wave01_taken_fodder01)
+                cw_15.leave_out("sq_wave01_taken_fodder02", sq_wave01_taken_fodder02)
+                cw_16.leave_out("sq_wave01_taken_tier2", sq_wave01_taken_tier2)
+                cw_17.leave_out("sq_wave01_fallen_anchor", sq_wave01_fallen_anchor)
+                cw_18.leave_out("sq_wave01_fallen_fodder01", sq_wave01_fallen_fodder01)
+                cw_19.leave_out("sq_wave01_fallen_fodder02", sq_wave01_fallen_fodder02)
+                cw_20.leave_out("sq_wave01_fallen_tier2", sq_wave01_fallen_tier2)
+                cw_21.leave_out("sq_wave02_goblins01", sq_wave02_goblins01)
+                cw_22.leave_out("sq_wave02_goblins02", sq_wave02_goblins02)
+                cw_23.leave_out("sq_wave02_hobgoblins", sq_wave02_hobgoblins)
+                cw_24.leave_out("sq_wave02_snipers", sq_wave02_snipers)
+                cw_25.leave_out("sq_wave02_taken_anchor", sq_wave02_taken_anchor)
+                cw_26.leave_out("sq_wave02_taken_fodder01", sq_wave02_taken_fodder01)
+                cw_27.leave_out("sq_wave02_taken_fodder02", sq_wave02_taken_fodder02)
+                cw_28.leave_out("sq_wave02_taken_snipers", sq_wave02_taken_snipers)
+                cw_32.leave_out("sq_wave02_fallen_snipers", sq_wave02_fallen_snipers)
+                cw_33.leave_out("sq_wave03_hydra", sq_wave03_hydra)
+                cw_34.leave_out("sq_wave03_harpies01", sq_wave03_harpies01)
+                cw_35.leave_out("sq_wave03_harpies02", sq_wave03_harpies02)
+                cw_36.leave_out("sq_wave03_taken_anchor", sq_wave03_taken_anchor)
+                cw_37.leave_out("sq_wave03_taken_fodder01", sq_wave03_taken_fodder01)
+                cw_38.leave_out("sq_wave03_taken_fodder02", sq_wave03_taken_fodder02)
+                cw_39.leave_out("sq_wave03_taken_tier2", sq_wave03_taken_tier2)
+                cw_40.leave_out("sq_wave03_taken_turret01", sq_wave03_taken_turret01)
+                cw_41.leave_out("sq_wave03_taken_turret02", sq_wave03_taken_turret02)
+                cw_42.leave_out("sq_wave03_fallen_anchor", sq_wave03_fallen_anchor)
+                cw_43.leave_out("sq_wave03_fallen_fodder01", sq_wave03_fallen_fodder01)
+                cw_44.leave_out("sq_wave03_fallen_fodder02", sq_wave03_fallen_fodder02)
+                cw_45.leave_out("sq_wave03_fallen_tier2", sq_wave03_fallen_tier2)
+                cw_46.leave_out("sq_tier2_hobgoblins", sq_tier2_hobgoblins)
+                cw_47.leave_out("sq_tier2_hydra", sq_tier2_hydra)
 
 def place_group(squads):
     for sq in squads:

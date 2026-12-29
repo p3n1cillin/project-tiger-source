@@ -218,6 +218,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -265,6 +273,24 @@ script carry_clock():
                 cw_15.give_up("sq_staging_support1", sq_staging_support1, false)
                 cw_16.give_up("sq_staging_support2", sq_staging_support2, false)
                 cw_17.give_up("sq_staging_support3", sq_staging_support3, false)
+            elif (cw_0.met(sq_repair_resident_anchor1) or cw_1.met(sq_repair_resident_support1) or cw_2.met(sq_repair_resident_support2) or cw_3.met(sq_repair_ultra_support1) or cw_5.met(sq_repair_reinforce_support1) or cw_6.met(sq_repair_ultra_reinf_anchor1) or cw_7.met(sq_repair_ultra_reinf_support1) or cw_8.met(sq_repair_ultra_reinf_support1a) or cw_9.met(sq_repair_ultra_reinf_support2) or cw_10.met(sq_repair_ultra_reinf_support2a) or cw_11.met(sq_repair_ultra_reinf_support3) or cw_12.met(sq_repair_ultra_reinf_support3a) or cw_13.met(sq_repair_ultra_reinf_ammo) or cw_14.met(sq_staging_anchor1) or cw_15.met(sq_staging_support1) or cw_16.met(sq_staging_support2) or cw_17.met(sq_staging_support3)) and fight_quiet([sq_repair_resident_anchor1, sq_repair_resident_support1, sq_repair_resident_support2, sq_repair_ultra_support1, sq_repair_reinforce_support1, sq_repair_ultra_reinf_anchor1, sq_repair_ultra_reinf_support1, sq_repair_ultra_reinf_support1a, sq_repair_ultra_reinf_support2, sq_repair_ultra_reinf_support2a, sq_repair_ultra_reinf_support3, sq_repair_ultra_reinf_support3a, sq_repair_ultra_reinf_ammo, sq_staging_anchor1, sq_staging_support1, sq_staging_support2, sq_staging_support3]):
+                cw_0.leave_out("sq_repair_resident_anchor1", sq_repair_resident_anchor1)
+                cw_1.leave_out("sq_repair_resident_support1", sq_repair_resident_support1)
+                cw_2.leave_out("sq_repair_resident_support2", sq_repair_resident_support2)
+                cw_3.leave_out("sq_repair_ultra_support1", sq_repair_ultra_support1)
+                cw_5.leave_out("sq_repair_reinforce_support1", sq_repair_reinforce_support1)
+                cw_6.leave_out("sq_repair_ultra_reinf_anchor1", sq_repair_ultra_reinf_anchor1)
+                cw_7.leave_out("sq_repair_ultra_reinf_support1", sq_repair_ultra_reinf_support1)
+                cw_8.leave_out("sq_repair_ultra_reinf_support1a", sq_repair_ultra_reinf_support1a)
+                cw_9.leave_out("sq_repair_ultra_reinf_support2", sq_repair_ultra_reinf_support2)
+                cw_10.leave_out("sq_repair_ultra_reinf_support2a", sq_repair_ultra_reinf_support2a)
+                cw_11.leave_out("sq_repair_ultra_reinf_support3", sq_repair_ultra_reinf_support3)
+                cw_12.leave_out("sq_repair_ultra_reinf_support3a", sq_repair_ultra_reinf_support3a)
+                cw_13.leave_out("sq_repair_ultra_reinf_ammo", sq_repair_ultra_reinf_ammo)
+                cw_14.leave_out("sq_staging_anchor1", sq_staging_anchor1)
+                cw_15.leave_out("sq_staging_support1", sq_staging_support1)
+                cw_16.leave_out("sq_staging_support2", sq_staging_support2)
+                cw_17.leave_out("sq_staging_support3", sq_staging_support3)
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):

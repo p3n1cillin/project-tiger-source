@@ -106,6 +106,15 @@ script carry_clock():
                 cw_5.give_up("sq_fallen_pod01", sq_fallen_pod01, false)
                 cw_6.give_up("sq_hive_guards01", sq_hive_guards01, true)
                 cw_7.give_up("sq_fallen_guards01", sq_fallen_guards01, false)
+            elif (cw_0.met(sq_fallen_strike01) or cw_1.met(sq_hive_strike01) or cw_2.met(sq_hive_strike02) or cw_3.met(sq_hive_pod01) or cw_4.met(sq_hive_runners01) or cw_5.met(sq_fallen_pod01) or cw_6.met(sq_hive_guards01) or cw_7.met(sq_fallen_guards01)) and fight_quiet([sq_fallen_strike01, sq_hive_strike01, sq_hive_strike02, sq_hive_pod01, sq_hive_runners01, sq_fallen_pod01, sq_hive_guards01, sq_fallen_guards01]):
+                cw_0.leave_out("sq_fallen_strike01", sq_fallen_strike01)
+                cw_1.leave_out("sq_hive_strike01", sq_hive_strike01)
+                cw_2.leave_out("sq_hive_strike02", sq_hive_strike02)
+                cw_3.leave_out("sq_hive_pod01", sq_hive_pod01)
+                cw_4.leave_out("sq_hive_runners01", sq_hive_runners01)
+                cw_5.leave_out("sq_fallen_pod01", sq_fallen_pod01)
+                cw_6.leave_out("sq_hive_guards01", sq_hive_guards01)
+                cw_7.leave_out("sq_fallen_guards01", sq_fallen_guards01)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -178,6 +187,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

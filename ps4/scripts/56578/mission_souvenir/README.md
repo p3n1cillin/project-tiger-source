@@ -71,7 +71,7 @@ Order is `capture` except the abyss phase's place, the hallway phase's boundary 
 | # | Phase row | Region (slice set) | Objectives (row group) | Encounter | The phase |
 |---|---|---|---|---|---|
 | 1 | `abyss_phase` | `abyss` (0, the start) | go to the lens (stays active) | `bundle_23064a8e` | ready; 30 s, the door opens; 16 s, the bridge rises; the checkpoints (ours); the exit trigger |
-| 2 | `lens_bridge_phase` | `lens` (32) | go to the lens, get the key, summon the bridge (the last two announced only) | `bundle_b6cb0732` | the sentry group's ten squads; the interior trigger; the carry prefab used; the bridge trigger; the end trigger |
+| 2 | `lens_bridge_phase` | `lens` (32) | go to the lens, get the key, summon the bridge (the last two announced only) | `bundle_b6cb0732` | the sentry group's ten squads; the shard taken and put into its urn, which raises the bridge; the door trigger, which opens the gate; the end trigger |
 | 3 | `lens_hallway_phase` | `lens` (32) | go to the funeral | none | the phase's end trigger |
 | 4 | `lens_funeral_phase` | `lens` (32) | the coffin ghost link | `bundle_04c4619a` | the sarcophagus and chants; the funeral's squads (ours: done once they are dead) |
 | 5 | `lens_bomb_phase` | `lens` (32) | survive the Taken (announced only) | `bundle_04c4619a`, `bundle_7cfedd66` | the Taken effect object, blights and ring controller; the Taken steps one at a time (ours) |

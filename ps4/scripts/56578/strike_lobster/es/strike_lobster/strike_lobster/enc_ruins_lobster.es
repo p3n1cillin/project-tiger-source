@@ -234,6 +234,29 @@ script carry_clock():
                 cw_20.give_up("sq_boss_guard04", sq_boss_guard04, true)
                 cw_21.give_up("sq_boss_guard05", sq_boss_guard05, true)
                 cw_22.give_up("sq_boss_guard06", sq_boss_guard06, true)
+            elif (cw_0.met(sq_ruins_ledge01) or cw_1.met(sq_ruins_ledge02) or cw_2.met(sq_ruins_ledge03) or cw_3.met(sq_ruins_ledge04) or cw_4.met(warpstorm01) or cw_5.met(warpstorm02) or cw_6.met(warpstorm03) or cw_7.met(sq_strike01_4) or cw_8.met(sq_strike01_6) or cw_9.met(sq_strike01_8) or cw_10.met(sq_strike02_4) or cw_11.met(sq_strike02_6) or cw_12.met(sq_strike02_8) or cw_13.met(sq_strike03_4) or cw_14.met(sq_strike03_6) or cw_15.met(sq_strike03_8) or cw_17.met(sq_boss_guard01) or cw_18.met(sq_boss_guard02) or cw_19.met(sq_boss_guard03) or cw_20.met(sq_boss_guard04) or cw_21.met(sq_boss_guard05) or cw_22.met(sq_boss_guard06)) and fight_quiet([sq_ruins_ledge01, sq_ruins_ledge02, sq_ruins_ledge03, sq_ruins_ledge04, warpstorm01, warpstorm02, warpstorm03, sq_strike01_4, sq_strike01_6, sq_strike01_8, sq_strike02_4, sq_strike02_6, sq_strike02_8, sq_strike03_4, sq_strike03_6, sq_strike03_8, sq_boss, sq_boss_guard01, sq_boss_guard02, sq_boss_guard03, sq_boss_guard04, sq_boss_guard05, sq_boss_guard06]):
+                cw_0.leave_out("sq_ruins_ledge01", sq_ruins_ledge01)
+                cw_1.leave_out("sq_ruins_ledge02", sq_ruins_ledge02)
+                cw_2.leave_out("sq_ruins_ledge03", sq_ruins_ledge03)
+                cw_3.leave_out("sq_ruins_ledge04", sq_ruins_ledge04)
+                cw_4.leave_out("warpstorm01", warpstorm01)
+                cw_5.leave_out("warpstorm02", warpstorm02)
+                cw_6.leave_out("warpstorm03", warpstorm03)
+                cw_7.leave_out("sq_strike01_4", sq_strike01_4)
+                cw_8.leave_out("sq_strike01_6", sq_strike01_6)
+                cw_9.leave_out("sq_strike01_8", sq_strike01_8)
+                cw_10.leave_out("sq_strike02_4", sq_strike02_4)
+                cw_11.leave_out("sq_strike02_6", sq_strike02_6)
+                cw_12.leave_out("sq_strike02_8", sq_strike02_8)
+                cw_13.leave_out("sq_strike03_4", sq_strike03_4)
+                cw_14.leave_out("sq_strike03_6", sq_strike03_6)
+                cw_15.leave_out("sq_strike03_8", sq_strike03_8)
+                cw_17.leave_out("sq_boss_guard01", sq_boss_guard01)
+                cw_18.leave_out("sq_boss_guard02", sq_boss_guard02)
+                cw_19.leave_out("sq_boss_guard03", sq_boss_guard03)
+                cw_20.leave_out("sq_boss_guard04", sq_boss_guard04)
+                cw_21.leave_out("sq_boss_guard05", sq_boss_guard05)
+                cw_22.leave_out("sq_boss_guard06", sq_boss_guard06)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -354,6 +377,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

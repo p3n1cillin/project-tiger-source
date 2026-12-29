@@ -274,6 +274,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -329,6 +337,27 @@ script carry_clock():
                 cw_22.give_up("sq_gate02_cabal04", sq_gate02_cabal04, false)
                 cw_24.give_up("sq_gate02_miniboss_helper01", sq_gate02_miniboss_helper01, true)
                 cw_25.give_up("sq_gate02_miniboss_helper02", sq_gate02_miniboss_helper02, true)
+            elif (cw_0.met(sq_office_cabal01) or cw_1.met(sq_office_cabal02) or cw_2.met(sq_office_cabal03) or cw_3.met(sq_office_cabal04) or cw_5.met(sq_gate01_cabal01b) or cw_6.met(sq_gate01_cabal02) or cw_7.met(sq_gate01_cabal03a) or cw_10.met(sq_gate01_miniboss_helper01) or cw_11.met(sq_gate01_miniboss_helper02) or cw_14.met(sq_atriumlower_cabal02a) or cw_15.met(sq_atriumlower_cabal02b) or cw_16.met(sq_atriumupper_cabal01) or cw_17.met(sq_atriumupper_cabal02) or cw_18.met(sq_gate02_cabal01) or cw_19.met(sq_gate02_cabal02a) or cw_20.met(sq_gate02_cabal02b) or cw_21.met(sq_gate02_cabal03) or cw_22.met(sq_gate02_cabal04) or cw_24.met(sq_gate02_miniboss_helper01) or cw_25.met(sq_gate02_miniboss_helper02)) and fight_quiet([sq_office_cabal01, sq_office_cabal02, sq_office_cabal03, sq_office_cabal04, sq_gate01_cabal01b, sq_gate01_cabal02, sq_gate01_cabal03a, sq_gate01_miniboss, sq_gate01_miniboss_helper01, sq_gate01_miniboss_helper02, sq_atriumlower_cabal02a, sq_atriumlower_cabal02b, sq_atriumupper_cabal01, sq_atriumupper_cabal02, sq_gate02_cabal01, sq_gate02_cabal02a, sq_gate02_cabal02b, sq_gate02_cabal03, sq_gate02_cabal04, sq_gate02_miniboss, sq_gate02_miniboss_helper01, sq_gate02_miniboss_helper02]):
+                cw_0.leave_out("sq_office_cabal01", sq_office_cabal01)
+                cw_1.leave_out("sq_office_cabal02", sq_office_cabal02)
+                cw_2.leave_out("sq_office_cabal03", sq_office_cabal03)
+                cw_3.leave_out("sq_office_cabal04", sq_office_cabal04)
+                cw_5.leave_out("sq_gate01_cabal01b", sq_gate01_cabal01b)
+                cw_6.leave_out("sq_gate01_cabal02", sq_gate01_cabal02)
+                cw_7.leave_out("sq_gate01_cabal03a", sq_gate01_cabal03a)
+                cw_10.leave_out("sq_gate01_miniboss_helper01", sq_gate01_miniboss_helper01)
+                cw_11.leave_out("sq_gate01_miniboss_helper02", sq_gate01_miniboss_helper02)
+                cw_14.leave_out("sq_atriumlower_cabal02a", sq_atriumlower_cabal02a)
+                cw_15.leave_out("sq_atriumlower_cabal02b", sq_atriumlower_cabal02b)
+                cw_16.leave_out("sq_atriumupper_cabal01", sq_atriumupper_cabal01)
+                cw_17.leave_out("sq_atriumupper_cabal02", sq_atriumupper_cabal02)
+                cw_18.leave_out("sq_gate02_cabal01", sq_gate02_cabal01)
+                cw_19.leave_out("sq_gate02_cabal02a", sq_gate02_cabal02a)
+                cw_20.leave_out("sq_gate02_cabal02b", sq_gate02_cabal02b)
+                cw_21.leave_out("sq_gate02_cabal03", sq_gate02_cabal03)
+                cw_22.leave_out("sq_gate02_cabal04", sq_gate02_cabal04)
+                cw_24.leave_out("sq_gate02_miniboss_helper01", sq_gate02_miniboss_helper01)
+                cw_25.leave_out("sq_gate02_miniboss_helper02", sq_gate02_miniboss_helper02)
 
 def place_group(squads):
     for sq in squads:

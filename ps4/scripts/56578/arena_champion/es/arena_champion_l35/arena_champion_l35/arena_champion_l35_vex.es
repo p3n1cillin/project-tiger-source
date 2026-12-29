@@ -146,6 +146,18 @@ script carry_clock():
                 cw_8.give_up("minotaur_squads[0]", minotaur_squads[0], true)
                 cw_10.give_up("hobgoblin_squads[1]", hobgoblin_squads[1], true)
                 cw_11.give_up("minotaur_squads[1]", minotaur_squads[1], true)
+            elif (cw_0.met(goblin_squads[0]) or cw_1.met(goblin_squads[1]) or cw_2.met(goblin_squads[2]) or cw_3.met(goblin_squads[3]) or cw_4.met(hobgoblin_squads[0]) or cw_5.met(hobgoblin_major_squads[0]) or cw_6.met(hobgoblin_major_squads[1]) or cw_7.met(harpy_squads[0]) or cw_8.met(minotaur_squads[0]) or cw_10.met(hobgoblin_squads[1]) or cw_11.met(minotaur_squads[1])) and fight_quiet([goblin_squads[0], goblin_squads[1], goblin_squads[2], goblin_squads[3], hobgoblin_squads[0], hobgoblin_major_squads[0], hobgoblin_major_squads[1], harpy_squads[0], minotaur_squads[0], hobgoblin_squads[1], minotaur_squads[1]]):
+                cw_0.leave_out("goblin_squads[0]", goblin_squads[0])
+                cw_1.leave_out("goblin_squads[1]", goblin_squads[1])
+                cw_2.leave_out("goblin_squads[2]", goblin_squads[2])
+                cw_3.leave_out("goblin_squads[3]", goblin_squads[3])
+                cw_4.leave_out("hobgoblin_squads[0]", hobgoblin_squads[0])
+                cw_5.leave_out("hobgoblin_major_squads[0]", hobgoblin_major_squads[0])
+                cw_6.leave_out("hobgoblin_major_squads[1]", hobgoblin_major_squads[1])
+                cw_7.leave_out("harpy_squads[0]", harpy_squads[0])
+                cw_8.leave_out("minotaur_squads[0]", minotaur_squads[0])
+                cw_10.leave_out("hobgoblin_squads[1]", hobgoblin_squads[1])
+                cw_11.leave_out("minotaur_squads[1]", minotaur_squads[1])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -236,6 +248,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

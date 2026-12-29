@@ -230,6 +230,27 @@ script carry_clock():
                 cw_19.give_up("sq_pipe_shanks", sq_pipe_shanks, false)
                 cw_22.give_up("sq_servitor_catwalk", sq_servitor_catwalk, true)
                 cw_23.give_up("sq_servitor_final", sq_servitor_final, true)
+            elif (cw_0.met(sq_captain_boss_fake) or cw_1.met(sq_servitors) or cw_2.met(sq_sniper_near1) or cw_3.met(sq_sniper_near2) or cw_4.met(sq_sniper_far1) or cw_5.met(sq_sniper_far2) or cw_6.met(sq_fodder_near1) or cw_7.met(sq_fodder_near2) or cw_8.met(sq_fodder_far1) or cw_9.met(sq_fodder_far2) or cw_10.met(sq_bouncer_near) or cw_11.met(sq_bouncer_far) or cw_12.met(sq_pipe_hoppers) or cw_15.met(sq_fodder_near3) or cw_16.met(sq_fodder_far3) or cw_17.met(sq_fodder_far4) or cw_18.met(sq_fodder_far5) or cw_19.met(sq_pipe_shanks) or cw_22.met(sq_servitor_catwalk) or cw_23.met(sq_servitor_final)) and fight_quiet([sq_captain_boss_fake, sq_servitors, sq_sniper_near1, sq_sniper_near2, sq_sniper_far1, sq_sniper_far2, sq_fodder_near1, sq_fodder_near2, sq_fodder_far1, sq_fodder_far2, sq_bouncer_near, sq_bouncer_far, sq_pipe_hoppers, sq_fodder_near3, sq_fodder_far3, sq_fodder_far4, sq_fodder_far5, sq_pipe_shanks, sq_servitor_catwalk, sq_servitor_final, sq_captain_boss]):
+                cw_0.leave_out("sq_captain_boss_fake", sq_captain_boss_fake)
+                cw_1.leave_out("sq_servitors", sq_servitors)
+                cw_2.leave_out("sq_sniper_near1", sq_sniper_near1)
+                cw_3.leave_out("sq_sniper_near2", sq_sniper_near2)
+                cw_4.leave_out("sq_sniper_far1", sq_sniper_far1)
+                cw_5.leave_out("sq_sniper_far2", sq_sniper_far2)
+                cw_6.leave_out("sq_fodder_near1", sq_fodder_near1)
+                cw_7.leave_out("sq_fodder_near2", sq_fodder_near2)
+                cw_8.leave_out("sq_fodder_far1", sq_fodder_far1)
+                cw_9.leave_out("sq_fodder_far2", sq_fodder_far2)
+                cw_10.leave_out("sq_bouncer_near", sq_bouncer_near)
+                cw_11.leave_out("sq_bouncer_far", sq_bouncer_far)
+                cw_12.leave_out("sq_pipe_hoppers", sq_pipe_hoppers)
+                cw_15.leave_out("sq_fodder_near3", sq_fodder_near3)
+                cw_16.leave_out("sq_fodder_far3", sq_fodder_far3)
+                cw_17.leave_out("sq_fodder_far4", sq_fodder_far4)
+                cw_18.leave_out("sq_fodder_far5", sq_fodder_far5)
+                cw_19.leave_out("sq_pipe_shanks", sq_pipe_shanks)
+                cw_22.leave_out("sq_servitor_catwalk", sq_servitor_catwalk)
+                cw_23.leave_out("sq_servitor_final", sq_servitor_final)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -350,6 +371,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

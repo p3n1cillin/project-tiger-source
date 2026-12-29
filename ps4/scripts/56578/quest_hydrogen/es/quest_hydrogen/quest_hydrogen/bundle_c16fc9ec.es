@@ -244,6 +244,34 @@ script carry_clock():
                 cw_25.give_up("wave05_primary_squads[2]", wave05_primary_squads[2], true)
                 cw_26.give_up("wave05_primary_squads[3]", wave05_primary_squads[3], true)
                 cw_27.give_up("wave05_primary_squads[4]", wave05_primary_squads[4], true)
+            elif (cw_0.met(wave00_primary_squads[0]) or cw_1.met(wave00_primary_squads[1]) or cw_2.met(wave00_secondary_squads[0]) or cw_3.met(wave00_anchor_squads[0]) or cw_4.met(wave00_anchor_squads[1]) or cw_5.met(wave01_primary_squads[0]) or cw_6.met(wave01_primary_squads[1]) or cw_7.met(wave01_secondary_squads[0]) or cw_8.met(wave01_secondary_squads[1]) or cw_9.met(wave01_primary_squads_b[0]) or cw_10.met(wave01_anchor_squads_b[0]) or cw_11.met(wave02_secondary_squads[0]) or cw_12.met(wave02_anchor_squads[0]) or cw_13.met(wave03_primary_squads[0]) or cw_14.met(wave03_primary_squads[1]) or cw_15.met(wave03_primary_squads[2]) or cw_16.met(wave03_primary_squads[3]) or cw_17.met(wave03_anchor_squads[0]) or cw_18.met(wave03_anchor_squads[1]) or cw_19.met(wave04_secondary_squads[0]) or cw_20.met(wave04_primary_squads_b[0]) or cw_21.met(wave04_primary_squads_b[1]) or cw_23.met(wave05_primary_squads[0]) or cw_24.met(wave05_primary_squads[1]) or cw_25.met(wave05_primary_squads[2]) or cw_26.met(wave05_primary_squads[3]) or cw_27.met(wave05_primary_squads[4])) and fight_quiet([wave00_primary_squads[0], wave00_primary_squads[1], wave00_secondary_squads[0], wave00_anchor_squads[0], wave00_anchor_squads[1], wave01_primary_squads[0], wave01_primary_squads[1], wave01_secondary_squads[0], wave01_secondary_squads[1], wave01_primary_squads_b[0], wave01_anchor_squads_b[0], wave02_secondary_squads[0], wave02_anchor_squads[0], wave03_primary_squads[0], wave03_primary_squads[1], wave03_primary_squads[2], wave03_primary_squads[3], wave03_anchor_squads[0], wave03_anchor_squads[1], wave04_secondary_squads[0], wave04_primary_squads_b[0], wave04_primary_squads_b[1], wave05_boss_squad, wave05_primary_squads[0], wave05_primary_squads[1], wave05_primary_squads[2], wave05_primary_squads[3], wave05_primary_squads[4]]):
+                cw_0.leave_out("wave00_primary_squads[0]", wave00_primary_squads[0])
+                cw_1.leave_out("wave00_primary_squads[1]", wave00_primary_squads[1])
+                cw_2.leave_out("wave00_secondary_squads[0]", wave00_secondary_squads[0])
+                cw_3.leave_out("wave00_anchor_squads[0]", wave00_anchor_squads[0])
+                cw_4.leave_out("wave00_anchor_squads[1]", wave00_anchor_squads[1])
+                cw_5.leave_out("wave01_primary_squads[0]", wave01_primary_squads[0])
+                cw_6.leave_out("wave01_primary_squads[1]", wave01_primary_squads[1])
+                cw_7.leave_out("wave01_secondary_squads[0]", wave01_secondary_squads[0])
+                cw_8.leave_out("wave01_secondary_squads[1]", wave01_secondary_squads[1])
+                cw_9.leave_out("wave01_primary_squads_b[0]", wave01_primary_squads_b[0])
+                cw_10.leave_out("wave01_anchor_squads_b[0]", wave01_anchor_squads_b[0])
+                cw_11.leave_out("wave02_secondary_squads[0]", wave02_secondary_squads[0])
+                cw_12.leave_out("wave02_anchor_squads[0]", wave02_anchor_squads[0])
+                cw_13.leave_out("wave03_primary_squads[0]", wave03_primary_squads[0])
+                cw_14.leave_out("wave03_primary_squads[1]", wave03_primary_squads[1])
+                cw_15.leave_out("wave03_primary_squads[2]", wave03_primary_squads[2])
+                cw_16.leave_out("wave03_primary_squads[3]", wave03_primary_squads[3])
+                cw_17.leave_out("wave03_anchor_squads[0]", wave03_anchor_squads[0])
+                cw_18.leave_out("wave03_anchor_squads[1]", wave03_anchor_squads[1])
+                cw_19.leave_out("wave04_secondary_squads[0]", wave04_secondary_squads[0])
+                cw_20.leave_out("wave04_primary_squads_b[0]", wave04_primary_squads_b[0])
+                cw_21.leave_out("wave04_primary_squads_b[1]", wave04_primary_squads_b[1])
+                cw_23.leave_out("wave05_primary_squads[0]", wave05_primary_squads[0])
+                cw_24.leave_out("wave05_primary_squads[1]", wave05_primary_squads[1])
+                cw_25.leave_out("wave05_primary_squads[2]", wave05_primary_squads[2])
+                cw_26.leave_out("wave05_primary_squads[3]", wave05_primary_squads[3])
+                cw_27.leave_out("wave05_primary_squads[4]", wave05_primary_squads[4])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -400,6 +428,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

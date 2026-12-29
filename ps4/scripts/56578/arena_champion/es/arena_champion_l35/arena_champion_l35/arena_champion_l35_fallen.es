@@ -281,6 +281,31 @@ script carry_clock():
                 cw_23.give_up("servitor_major_squads[2]", servitor_major_squads[2], true)
                 cw_24.give_up("captain_blade_squads[1]", captain_blade_squads[1], true)
                 cw_28.give_up("vandal_squads[2]", vandal_squads[2], true)
+            elif (cw_0.met(dreg_squads[0]) or cw_1.met(dreg_squads[1]) or cw_2.met(dreg_squads[2]) or cw_3.met(shank_squads[0]) or cw_4.met(shank_squads[1]) or cw_5.met(vandal_blade_squads[0]) or cw_6.met(captain_squads[0]) or cw_7.met(captain_squads[1]) or cw_8.met(captain_squads[2]) or cw_9.met(captain_major_squads[0]) or cw_10.met(captain_major_squads[1]) or cw_11.met(vandal_stealth_squads[0]) or cw_12.met(vandal_major_squads[0]) or cw_13.met(servitor_major_squads[0]) or cw_14.met(servitor_major_squads[1]) or cw_15.met(captain_blade_squads[0]) or cw_16.met(captain_stealth_squads[0]) or cw_17.met(captain_stealth_squads[1]) or cw_18.met(captain_major_squads[2]) or cw_21.met(vandal_squads[0]) or cw_22.met(vandal_squads[1]) or cw_23.met(servitor_major_squads[2]) or cw_24.met(captain_blade_squads[1]) or cw_28.met(vandal_squads[2])) and fight_quiet([dreg_squads[0], dreg_squads[1], dreg_squads[2], shank_squads[0], shank_squads[1], vandal_blade_squads[0], captain_squads[0], captain_squads[1], captain_squads[2], captain_major_squads[0], captain_major_squads[1], vandal_stealth_squads[0], vandal_major_squads[0], servitor_major_squads[0], servitor_major_squads[1], captain_blade_squads[0], captain_stealth_squads[0], captain_stealth_squads[1], captain_major_squads[2], vip_fallen_major, sq_boss, vandal_squads[0], vandal_squads[1], servitor_major_squads[2], captain_blade_squads[1], servitor_boss_squads[0], servitor_boss_squads[1], sq_skolas, vandal_squads[2]]):
+                cw_0.leave_out("dreg_squads[0]", dreg_squads[0])
+                cw_1.leave_out("dreg_squads[1]", dreg_squads[1])
+                cw_2.leave_out("dreg_squads[2]", dreg_squads[2])
+                cw_3.leave_out("shank_squads[0]", shank_squads[0])
+                cw_4.leave_out("shank_squads[1]", shank_squads[1])
+                cw_5.leave_out("vandal_blade_squads[0]", vandal_blade_squads[0])
+                cw_6.leave_out("captain_squads[0]", captain_squads[0])
+                cw_7.leave_out("captain_squads[1]", captain_squads[1])
+                cw_8.leave_out("captain_squads[2]", captain_squads[2])
+                cw_9.leave_out("captain_major_squads[0]", captain_major_squads[0])
+                cw_10.leave_out("captain_major_squads[1]", captain_major_squads[1])
+                cw_11.leave_out("vandal_stealth_squads[0]", vandal_stealth_squads[0])
+                cw_12.leave_out("vandal_major_squads[0]", vandal_major_squads[0])
+                cw_13.leave_out("servitor_major_squads[0]", servitor_major_squads[0])
+                cw_14.leave_out("servitor_major_squads[1]", servitor_major_squads[1])
+                cw_15.leave_out("captain_blade_squads[0]", captain_blade_squads[0])
+                cw_16.leave_out("captain_stealth_squads[0]", captain_stealth_squads[0])
+                cw_17.leave_out("captain_stealth_squads[1]", captain_stealth_squads[1])
+                cw_18.leave_out("captain_major_squads[2]", captain_major_squads[2])
+                cw_21.leave_out("vandal_squads[0]", vandal_squads[0])
+                cw_22.leave_out("vandal_squads[1]", vandal_squads[1])
+                cw_23.leave_out("servitor_major_squads[2]", servitor_major_squads[2])
+                cw_24.leave_out("captain_blade_squads[1]", captain_blade_squads[1])
+                cw_28.leave_out("vandal_squads[2]", vandal_squads[2])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -443,6 +468,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

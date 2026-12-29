@@ -351,6 +351,43 @@ script carry_clock():
                 cw_33.give_up("sq_minions_d6", sq_minions_d6, true)
                 cw_34.give_up("sq_minions_d7", sq_minions_d7, true)
                 cw_35.give_up("sq_minions_e0", sq_minions_e0, true)
+            elif (cw_0.met(sq_minions_a0) or cw_1.met(sq_minions_a1) or cw_2.met(sq_minions_a2) or cw_3.met(sq_minions_a3) or cw_4.met(sq_minions_a4) or cw_5.met(sq_minions_a5) or cw_6.met(sq_minions_a6) or cw_7.met(sq_minions_a7) or cw_8.met(sq_minions_a8) or cw_9.met(sq_minions_b0) or cw_10.met(sq_minions_b1) or cw_11.met(sq_minions_b2) or cw_12.met(sq_minions_b3) or cw_13.met(sq_minions_b4) or cw_14.met(sq_minions_b5) or cw_15.met(sq_minions_b6) or cw_16.met(sq_minions_b7) or cw_17.met(sq_minions_c0) or cw_18.met(sq_minions_c1) or cw_19.met(sq_minions_c2) or cw_20.met(sq_minions_c3) or cw_21.met(sq_minions_c4) or cw_22.met(sq_minions_c10) or cw_23.met(sq_minions_c11) or cw_24.met(sq_minions_c12) or cw_25.met(sq_minions_c13) or cw_26.met(sq_minions_c14) or cw_27.met(sq_minions_d0) or cw_28.met(sq_minions_d1) or cw_29.met(sq_minions_d2) or cw_30.met(sq_minions_d3) or cw_31.met(sq_minions_d4) or cw_32.met(sq_minions_d5) or cw_33.met(sq_minions_d6) or cw_34.met(sq_minions_d7) or cw_35.met(sq_minions_e0)) and fight_quiet([sq_minions_a0, sq_minions_a1, sq_minions_a2, sq_minions_a3, sq_minions_a4, sq_minions_a5, sq_minions_a6, sq_minions_a7, sq_minions_a8, sq_minions_b0, sq_minions_b1, sq_minions_b2, sq_minions_b3, sq_minions_b4, sq_minions_b5, sq_minions_b6, sq_minions_b7, sq_minions_c0, sq_minions_c1, sq_minions_c2, sq_minions_c3, sq_minions_c4, sq_minions_c10, sq_minions_c11, sq_minions_c12, sq_minions_c13, sq_minions_c14, sq_minions_d0, sq_minions_d1, sq_minions_d2, sq_minions_d3, sq_minions_d4, sq_minions_d5, sq_minions_d6, sq_minions_d7, sq_minions_e0]):
+                cw_0.leave_out("sq_minions_a0", sq_minions_a0)
+                cw_1.leave_out("sq_minions_a1", sq_minions_a1)
+                cw_2.leave_out("sq_minions_a2", sq_minions_a2)
+                cw_3.leave_out("sq_minions_a3", sq_minions_a3)
+                cw_4.leave_out("sq_minions_a4", sq_minions_a4)
+                cw_5.leave_out("sq_minions_a5", sq_minions_a5)
+                cw_6.leave_out("sq_minions_a6", sq_minions_a6)
+                cw_7.leave_out("sq_minions_a7", sq_minions_a7)
+                cw_8.leave_out("sq_minions_a8", sq_minions_a8)
+                cw_9.leave_out("sq_minions_b0", sq_minions_b0)
+                cw_10.leave_out("sq_minions_b1", sq_minions_b1)
+                cw_11.leave_out("sq_minions_b2", sq_minions_b2)
+                cw_12.leave_out("sq_minions_b3", sq_minions_b3)
+                cw_13.leave_out("sq_minions_b4", sq_minions_b4)
+                cw_14.leave_out("sq_minions_b5", sq_minions_b5)
+                cw_15.leave_out("sq_minions_b6", sq_minions_b6)
+                cw_16.leave_out("sq_minions_b7", sq_minions_b7)
+                cw_17.leave_out("sq_minions_c0", sq_minions_c0)
+                cw_18.leave_out("sq_minions_c1", sq_minions_c1)
+                cw_19.leave_out("sq_minions_c2", sq_minions_c2)
+                cw_20.leave_out("sq_minions_c3", sq_minions_c3)
+                cw_21.leave_out("sq_minions_c4", sq_minions_c4)
+                cw_22.leave_out("sq_minions_c10", sq_minions_c10)
+                cw_23.leave_out("sq_minions_c11", sq_minions_c11)
+                cw_24.leave_out("sq_minions_c12", sq_minions_c12)
+                cw_25.leave_out("sq_minions_c13", sq_minions_c13)
+                cw_26.leave_out("sq_minions_c14", sq_minions_c14)
+                cw_27.leave_out("sq_minions_d0", sq_minions_d0)
+                cw_28.leave_out("sq_minions_d1", sq_minions_d1)
+                cw_29.leave_out("sq_minions_d2", sq_minions_d2)
+                cw_30.leave_out("sq_minions_d3", sq_minions_d3)
+                cw_31.leave_out("sq_minions_d4", sq_minions_d4)
+                cw_32.leave_out("sq_minions_d5", sq_minions_d5)
+                cw_33.leave_out("sq_minions_d6", sq_minions_d6)
+                cw_34.leave_out("sq_minions_d7", sq_minions_d7)
+                cw_35.leave_out("sq_minions_e0", sq_minions_e0)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -541,6 +578,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

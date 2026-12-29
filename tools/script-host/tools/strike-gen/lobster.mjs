@@ -63,7 +63,7 @@ obj_generic_engineering.finish()`,
       name: "dig_site_phase",
       region: "dig_site",
       short: "the dig site: waves, the carry and the pad",
-      comment: `the dig site. Three objectives in the order their names give: go to the dig site (done at its volume; the first strike squads fight on the way), carry (the dig site's carry prefab, pf_vex_carry_digsite: the party uses its interact object once) and the pad (the pad's counter squads fight and are to be dead). The suicide, hydra and music volumes of the encounter release the waves. The pad's altar, volume and monitor, and the door device are not written.`,
+      comment: `the dig site. Three objectives in the order their names give: go to the dig site (done at its volume; the first strike squads fight on the way), carry (the dig site's carry prefab, pf_vex_carry_digsite: a player brings the relic to its place) and the pad (the pad's counter squads fight and are to be dead). The suicide, hydra and music volumes of the encounter release the waves. The pad's altar, volume and monitor, and the door device are not written.`,
       objectives: ["trigger_volume_dig_site", "carry_objective", "pad_objective"],
       encs: [DS, RU],
       body: `trigger_volume_dig_site.announce()

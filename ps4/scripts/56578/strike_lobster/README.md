@@ -86,7 +86,7 @@ of it assist waits (20 s each) where a player would be the real wait.
 - No hard wipe is armed (`@hard_wipe()` appears nowhere): retail's flags for this strike are unknown, and a
   phase without the decorator is never wiped.
 - Which of the plain set and the Taken set (`_taken` squads) of each fight a run gets: the rows hold both and no rule picking one. The plain set is placed, ours.
-- The carry prefab (`strike_lobster_carry.esu`): the objects are placed and the party is assumed to use the interact object once; how a carried object is held, moved and delivered to a receptacle is not written (the rows list the objects and a holder filter and nothing about the rules).
+- The carry prefab (`strike_lobster_carry.esu`): a player takes the object (the client reports who holds it), only the bearer can use the place it belongs, and an object that is lost is laid out again (ours). The receptacles' positions are recorded: 0.5 laid out, 0.1 taken, 1 delivered.
 - What the ruins' `word_objective` and `relic_objective` ask beyond their names is not in the rows; they run the ledge's squads and the strike waves, ours.
 
 ## Not written (open items)

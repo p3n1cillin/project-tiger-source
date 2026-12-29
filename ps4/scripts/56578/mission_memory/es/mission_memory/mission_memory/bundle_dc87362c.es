@@ -117,6 +117,16 @@ script carry_clock():
                 cw_6.give_up("sq_rushers", sq_rushers, true)
                 cw_7.give_up("sq_trucks", sq_trucks, true)
                 cw_8.give_up("sq_trucks_roof", sq_trucks_roof, true)
+            elif (cw_0.met(sq_spidertank_ruins) or cw_1.met(sq_tank_ruins_1) or cw_2.met(sq_tank_ruins_2) or cw_3.met(sq_power_boxes) or cw_4.met(sq_garage) or cw_5.met(sq_roof) or cw_6.met(sq_rushers) or cw_7.met(sq_trucks) or cw_8.met(sq_trucks_roof)) and fight_quiet([sq_spidertank_ruins, sq_tank_ruins_1, sq_tank_ruins_2, sq_power_boxes, sq_garage, sq_roof, sq_rushers, sq_trucks, sq_trucks_roof, sq_captain_boss]):
+                cw_0.leave_out("sq_spidertank_ruins", sq_spidertank_ruins)
+                cw_1.leave_out("sq_tank_ruins_1", sq_tank_ruins_1)
+                cw_2.leave_out("sq_tank_ruins_2", sq_tank_ruins_2)
+                cw_3.leave_out("sq_power_boxes", sq_power_boxes)
+                cw_4.leave_out("sq_garage", sq_garage)
+                cw_5.leave_out("sq_roof", sq_roof)
+                cw_6.leave_out("sq_rushers", sq_rushers)
+                cw_7.leave_out("sq_trucks", sq_trucks)
+                cw_8.leave_out("sq_trucks_roof", sq_trucks_roof)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -197,6 +207,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -311,6 +311,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -375,6 +383,30 @@ script carry_clock():
                 cw_25.give_up("sq_gate04_flayer2_minions", sq_gate04_flayer2_minions, false)
                 cw_26.give_up("sq_gate04_flayer2_minions_1", sq_gate04_flayer2_minions_1, false)
                 cw_27.give_up("sq_gate04_flayer2_minions_2", sq_gate04_flayer2_minions_2, false)
+            elif (cw_0.met(sq_gate04_flayer3_minions) or cw_1.met(sq_gate04_flayer3_minions_1) or cw_2.met(sq_gate04_flayer3_minions_2) or cw_4.met(sq_courtyard_cabal01a) or cw_5.met(sq_courtyard_cabal01b) or cw_6.met(sq_courtyard_cabal02) or cw_7.met(sq_gate04_cabal01) or cw_8.met(sq_gate04_cabal02) or cw_9.met(sq_gate04_psion03) or cw_10.met(sq_gate04_psion04) or cw_11.met(sq_gate04_ammo_psions) or cw_12.met(sq_reinf_cabal01) or cw_13.met(sq_reinf_cabal02) or cw_14.met(sq_reinf_cabal03) or cw_15.met(sq_reinf_cabal04) or cw_20.met(sq_gate04_flayer1) or cw_21.met(sq_gate04_flayer1_minions) or cw_22.met(sq_gate04_flayer1_minions_1) or cw_23.met(sq_gate04_flayer1_minions_2) or cw_24.met(sq_gate04_flayer2) or cw_25.met(sq_gate04_flayer2_minions) or cw_26.met(sq_gate04_flayer2_minions_1) or cw_27.met(sq_gate04_flayer2_minions_2)) and fight_quiet([sq_gate04_flayer3_minions, sq_gate04_flayer3_minions_1, sq_gate04_flayer3_minions_2, sq_gate04_flayer3, sq_courtyard_cabal01a, sq_courtyard_cabal01b, sq_courtyard_cabal02, sq_gate04_cabal01, sq_gate04_cabal02, sq_gate04_psion03, sq_gate04_psion04, sq_gate04_ammo_psions, sq_reinf_cabal01, sq_reinf_cabal02, sq_reinf_cabal03, sq_reinf_cabal04, sq_gate04_boss01, sq_gate04_boss02, sq_gate04_boss03, sq_gate04_boss04, sq_gate04_flayer1, sq_gate04_flayer1_minions, sq_gate04_flayer1_minions_1, sq_gate04_flayer1_minions_2, sq_gate04_flayer2, sq_gate04_flayer2_minions, sq_gate04_flayer2_minions_1, sq_gate04_flayer2_minions_2]):
+                cw_0.leave_out("sq_gate04_flayer3_minions", sq_gate04_flayer3_minions)
+                cw_1.leave_out("sq_gate04_flayer3_minions_1", sq_gate04_flayer3_minions_1)
+                cw_2.leave_out("sq_gate04_flayer3_minions_2", sq_gate04_flayer3_minions_2)
+                cw_4.leave_out("sq_courtyard_cabal01a", sq_courtyard_cabal01a)
+                cw_5.leave_out("sq_courtyard_cabal01b", sq_courtyard_cabal01b)
+                cw_6.leave_out("sq_courtyard_cabal02", sq_courtyard_cabal02)
+                cw_7.leave_out("sq_gate04_cabal01", sq_gate04_cabal01)
+                cw_8.leave_out("sq_gate04_cabal02", sq_gate04_cabal02)
+                cw_9.leave_out("sq_gate04_psion03", sq_gate04_psion03)
+                cw_10.leave_out("sq_gate04_psion04", sq_gate04_psion04)
+                cw_11.leave_out("sq_gate04_ammo_psions", sq_gate04_ammo_psions)
+                cw_12.leave_out("sq_reinf_cabal01", sq_reinf_cabal01)
+                cw_13.leave_out("sq_reinf_cabal02", sq_reinf_cabal02)
+                cw_14.leave_out("sq_reinf_cabal03", sq_reinf_cabal03)
+                cw_15.leave_out("sq_reinf_cabal04", sq_reinf_cabal04)
+                cw_20.leave_out("sq_gate04_flayer1", sq_gate04_flayer1)
+                cw_21.leave_out("sq_gate04_flayer1_minions", sq_gate04_flayer1_minions)
+                cw_22.leave_out("sq_gate04_flayer1_minions_1", sq_gate04_flayer1_minions_1)
+                cw_23.leave_out("sq_gate04_flayer1_minions_2", sq_gate04_flayer1_minions_2)
+                cw_24.leave_out("sq_gate04_flayer2", sq_gate04_flayer2)
+                cw_25.leave_out("sq_gate04_flayer2_minions", sq_gate04_flayer2_minions)
+                cw_26.leave_out("sq_gate04_flayer2_minions_1", sq_gate04_flayer2_minions_1)
+                cw_27.leave_out("sq_gate04_flayer2_minions_2", sq_gate04_flayer2_minions_2)
 
 def place_group(squads):
     for sq in squads:

@@ -269,6 +269,31 @@ script carry_clock():
                 cw_28.give_up("sq_wave3_v5", sq_wave3_v5, true)
                 cw_33.give_up("sq_wave4_v2", sq_wave4_v2, true)
                 cw_36.give_up("sq_wave4_v5", sq_wave4_v5, true)
+            elif (cw_0.met(sq_fallen01) or cw_1.met(sq_fallen02) or cw_2.met(sq_fallen03) or cw_3.met(sq_fallen04) or cw_5.met(sq_fallen05) or cw_6.met(sq_fallen06) or cw_7.met(sq_fallen07) or cw_8.met(sq_fallen08) or cw_9.met(sq_fallen09) or cw_11.met(sq_wave1_v1) or cw_13.met(sq_wave1_v3) or cw_14.met(sq_wave1_v4) or cw_16.met(sq_wave2_v1) or cw_18.met(sq_wave2_v3) or cw_19.met(sq_wave2_v4) or cw_21.met(sq_wave2_v6) or cw_22.met(sq_wave2_v7) or cw_24.met(sq_wave3_v1) or cw_25.met(sq_wave3_v2) or cw_26.met(sq_wave3_v3) or cw_27.met(sq_wave3_v4) or cw_28.met(sq_wave3_v5) or cw_33.met(sq_wave4_v2) or cw_36.met(sq_wave4_v5)) and fight_quiet([sq_fallen01, sq_fallen02, sq_fallen03, sq_fallen04, sq_fallen05, sq_fallen06, sq_fallen07, sq_fallen08, sq_fallen09, sq_wave1_v1, sq_wave1_v3, sq_wave1_v4, sq_wave2_v1, sq_wave2_v3, sq_wave2_v4, sq_wave2_v6, sq_wave2_v7, sq_wave3_v1, sq_wave3_v2, sq_wave3_v3, sq_wave3_v4, sq_wave3_v5, sq_wave4_v2, sq_wave4_v5]):
+                cw_0.leave_out("sq_fallen01", sq_fallen01)
+                cw_1.leave_out("sq_fallen02", sq_fallen02)
+                cw_2.leave_out("sq_fallen03", sq_fallen03)
+                cw_3.leave_out("sq_fallen04", sq_fallen04)
+                cw_5.leave_out("sq_fallen05", sq_fallen05)
+                cw_6.leave_out("sq_fallen06", sq_fallen06)
+                cw_7.leave_out("sq_fallen07", sq_fallen07)
+                cw_8.leave_out("sq_fallen08", sq_fallen08)
+                cw_9.leave_out("sq_fallen09", sq_fallen09)
+                cw_11.leave_out("sq_wave1_v1", sq_wave1_v1)
+                cw_13.leave_out("sq_wave1_v3", sq_wave1_v3)
+                cw_14.leave_out("sq_wave1_v4", sq_wave1_v4)
+                cw_16.leave_out("sq_wave2_v1", sq_wave2_v1)
+                cw_18.leave_out("sq_wave2_v3", sq_wave2_v3)
+                cw_19.leave_out("sq_wave2_v4", sq_wave2_v4)
+                cw_21.leave_out("sq_wave2_v6", sq_wave2_v6)
+                cw_22.leave_out("sq_wave2_v7", sq_wave2_v7)
+                cw_24.leave_out("sq_wave3_v1", sq_wave3_v1)
+                cw_25.leave_out("sq_wave3_v2", sq_wave3_v2)
+                cw_26.leave_out("sq_wave3_v3", sq_wave3_v3)
+                cw_27.leave_out("sq_wave3_v4", sq_wave3_v4)
+                cw_28.leave_out("sq_wave3_v5", sq_wave3_v5)
+                cw_33.leave_out("sq_wave4_v2", sq_wave4_v2)
+                cw_36.leave_out("sq_wave4_v5", sq_wave4_v5)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -401,6 +426,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

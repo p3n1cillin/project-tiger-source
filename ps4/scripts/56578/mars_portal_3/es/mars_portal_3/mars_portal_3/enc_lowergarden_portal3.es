@@ -284,6 +284,37 @@ script carry_clock():
                 cw_27.give_up("cloud_hydra_left._squad[0]", cloud_hydra_left._squad[0], true)
                 cw_28.give_up("cloud_hydra_right._squad[0]", cloud_hydra_right._squad[0], true)
                 cw_29.give_up("cloud_hydra_front._squad[0]", cloud_hydra_front._squad[0], true)
+            elif (cw_0.met(sq_harpy_right) or cw_1.met(sq_harpy_left) or cw_2.met(sq_sniper_right) or cw_3.met(sq_sniper_left) or cw_4.met(smp_lower1._squad[0]) or cw_5.met(smp_lower2._squad[0]) or cw_6.met(smp_lower3._squad[0]) or cw_7.met(smp_lower4._squad[0]) or cw_8.met(smp_lower5._squad[0]) or cw_9.met(cloud_sniper1._squad[0]) or cw_10.met(cloud_sniper2._squad[0]) or cw_11.met(cloud_sniper3._squad[0]) or cw_12.met(cloud_sniper4._squad[0]) or cw_13.met(cloud_sniper5._squad[0]) or cw_14.met(vexcloud_lowgarden._squad[0]) or cw_15.met(wave_1_back._squad[0]) or cw_16.met(wave_1_front._squad[0]) or cw_17.met(wave_1_front_1._squad[0]) or cw_18.met(wave_2_front._squad[0]) or cw_19.met(wave_2_top._squad[0]) or cw_20.met(wave_2_top_1._squad[0]) or cw_21.met(wave_2_harpy1._squad[0]) or cw_22.met(wave_2_harpy2._squad[0]) or cw_23.met(wave_3_back._squad[0]) or cw_24.met(wave_3_harpy1._squad[0]) or cw_25.met(wave_3_harpy2._squad[0]) or cw_26.met(cloud_hydra_top._squad[0]) or cw_27.met(cloud_hydra_left._squad[0]) or cw_28.met(cloud_hydra_right._squad[0]) or cw_29.met(cloud_hydra_front._squad[0])) and fight_quiet([sq_harpy_right, sq_harpy_left, sq_sniper_right, sq_sniper_left, smp_lower1._squad[0], smp_lower2._squad[0], smp_lower3._squad[0], smp_lower4._squad[0], smp_lower5._squad[0], cloud_sniper1._squad[0], cloud_sniper2._squad[0], cloud_sniper3._squad[0], cloud_sniper4._squad[0], cloud_sniper5._squad[0], vexcloud_lowgarden._squad[0], wave_1_back._squad[0], wave_1_front._squad[0], wave_1_front_1._squad[0], wave_2_front._squad[0], wave_2_top._squad[0], wave_2_top_1._squad[0], wave_2_harpy1._squad[0], wave_2_harpy2._squad[0], wave_3_back._squad[0], wave_3_harpy1._squad[0], wave_3_harpy2._squad[0], cloud_hydra_top._squad[0], cloud_hydra_left._squad[0], cloud_hydra_right._squad[0], cloud_hydra_front._squad[0], wave_boss._squad[0]]):
+                cw_0.leave_out("sq_harpy_right", sq_harpy_right)
+                cw_1.leave_out("sq_harpy_left", sq_harpy_left)
+                cw_2.leave_out("sq_sniper_right", sq_sniper_right)
+                cw_3.leave_out("sq_sniper_left", sq_sniper_left)
+                cw_4.leave_out("smp_lower1._squad[0]", smp_lower1._squad[0])
+                cw_5.leave_out("smp_lower2._squad[0]", smp_lower2._squad[0])
+                cw_6.leave_out("smp_lower3._squad[0]", smp_lower3._squad[0])
+                cw_7.leave_out("smp_lower4._squad[0]", smp_lower4._squad[0])
+                cw_8.leave_out("smp_lower5._squad[0]", smp_lower5._squad[0])
+                cw_9.leave_out("cloud_sniper1._squad[0]", cloud_sniper1._squad[0])
+                cw_10.leave_out("cloud_sniper2._squad[0]", cloud_sniper2._squad[0])
+                cw_11.leave_out("cloud_sniper3._squad[0]", cloud_sniper3._squad[0])
+                cw_12.leave_out("cloud_sniper4._squad[0]", cloud_sniper4._squad[0])
+                cw_13.leave_out("cloud_sniper5._squad[0]", cloud_sniper5._squad[0])
+                cw_14.leave_out("vexcloud_lowgarden._squad[0]", vexcloud_lowgarden._squad[0])
+                cw_15.leave_out("wave_1_back._squad[0]", wave_1_back._squad[0])
+                cw_16.leave_out("wave_1_front._squad[0]", wave_1_front._squad[0])
+                cw_17.leave_out("wave_1_front_1._squad[0]", wave_1_front_1._squad[0])
+                cw_18.leave_out("wave_2_front._squad[0]", wave_2_front._squad[0])
+                cw_19.leave_out("wave_2_top._squad[0]", wave_2_top._squad[0])
+                cw_20.leave_out("wave_2_top_1._squad[0]", wave_2_top_1._squad[0])
+                cw_21.leave_out("wave_2_harpy1._squad[0]", wave_2_harpy1._squad[0])
+                cw_22.leave_out("wave_2_harpy2._squad[0]", wave_2_harpy2._squad[0])
+                cw_23.leave_out("wave_3_back._squad[0]", wave_3_back._squad[0])
+                cw_24.leave_out("wave_3_harpy1._squad[0]", wave_3_harpy1._squad[0])
+                cw_25.leave_out("wave_3_harpy2._squad[0]", wave_3_harpy2._squad[0])
+                cw_26.leave_out("cloud_hydra_top._squad[0]", cloud_hydra_top._squad[0])
+                cw_27.leave_out("cloud_hydra_left._squad[0]", cloud_hydra_left._squad[0])
+                cw_28.leave_out("cloud_hydra_right._squad[0]", cloud_hydra_right._squad[0])
+                cw_29.leave_out("cloud_hydra_front._squad[0]", cloud_hydra_front._squad[0])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -424,6 +455,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

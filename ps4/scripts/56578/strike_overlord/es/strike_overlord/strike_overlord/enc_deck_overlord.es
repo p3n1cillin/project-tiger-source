@@ -135,6 +135,19 @@ script carry_clock():
                 cw_9.give_up("sq_rabbit", sq_rabbit, true)
                 cw_10.give_up("sq_named_wizard", sq_named_wizard, true)
                 cw_11.give_up("sq_rush", sq_rush, true)
+            elif (cw_0.met(sq_performance01) or cw_1.met(sq_performance02) or cw_2.met(sq_performance03) or cw_3.met(sq_anchor) or cw_4.met(sq_named_centurion) or cw_5.met(sq_guard01) or cw_6.met(sq_guard02) or cw_7.met(sq_fodder01) or cw_8.met(sq_fodder02) or cw_9.met(sq_rabbit) or cw_10.met(sq_named_wizard) or cw_11.met(sq_rush)) and fight_quiet([sq_performance01, sq_performance02, sq_performance03, sq_anchor, sq_named_centurion, sq_guard01, sq_guard02, sq_fodder01, sq_fodder02, sq_rabbit, sq_named_wizard, sq_rush]):
+                cw_0.leave_out("sq_performance01", sq_performance01)
+                cw_1.leave_out("sq_performance02", sq_performance02)
+                cw_2.leave_out("sq_performance03", sq_performance03)
+                cw_3.leave_out("sq_anchor", sq_anchor)
+                cw_4.leave_out("sq_named_centurion", sq_named_centurion)
+                cw_5.leave_out("sq_guard01", sq_guard01)
+                cw_6.leave_out("sq_guard02", sq_guard02)
+                cw_7.leave_out("sq_fodder01", sq_fodder01)
+                cw_8.leave_out("sq_fodder02", sq_fodder02)
+                cw_9.leave_out("sq_rabbit", sq_rabbit)
+                cw_10.leave_out("sq_named_wizard", sq_named_wizard)
+                cw_11.leave_out("sq_rush", sq_rush)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -223,6 +236,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

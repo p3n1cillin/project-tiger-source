@@ -91,6 +91,10 @@ script carry_clock():
                 cw_0.give_up("_sq_meditate_site_1_initial", _sq_meditate_site_1_initial, false)
                 cw_1.give_up("_sq_meditate_site_2_initial", _sq_meditate_site_2_initial, false)
                 cw_2.give_up("_sq_meditate_site_3_initial", _sq_meditate_site_3_initial, false)
+            elif (cw_0.met(_sq_meditate_site_1_initial) or cw_1.met(_sq_meditate_site_2_initial) or cw_2.met(_sq_meditate_site_3_initial)) and fight_quiet([_sq_meditate_site_1_initial, _sq_meditate_site_2_initial, _sq_meditate_site_3_initial]):
+                cw_0.leave_out("_sq_meditate_site_1_initial", _sq_meditate_site_1_initial)
+                cw_1.leave_out("_sq_meditate_site_2_initial", _sq_meditate_site_2_initial)
+                cw_2.leave_out("_sq_meditate_site_3_initial", _sq_meditate_site_3_initial)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -143,6 +147,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

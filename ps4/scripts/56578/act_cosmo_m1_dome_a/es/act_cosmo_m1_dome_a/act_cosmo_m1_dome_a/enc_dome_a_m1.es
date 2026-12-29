@@ -144,6 +144,17 @@ script carry_clock():
                 cw_7.give_up("sq_hive_upper_front01", sq_hive_upper_front01, false)
                 cw_8.give_up("sq_hive_upper_front02", sq_hive_upper_front02, true)
                 cw_9.give_up("sq_hive_upper_front03", sq_hive_upper_front03, true)
+            elif (cw_0.met(sq_hive_basement_thrall01) or cw_1.met(sq_hive_basement_troopers01) or cw_2.met(sq_hive_basement_troopers02) or cw_3.met(sq_hive_scare02a) or cw_4.met(sq_hive_scare02b) or cw_5.met(sq_hive_scare02c) or cw_6.met(sq_hive_scare02d) or cw_7.met(sq_hive_upper_front01) or cw_8.met(sq_hive_upper_front02) or cw_9.met(sq_hive_upper_front03)) and fight_quiet([sq_hive_basement_thrall01, sq_hive_basement_troopers01, sq_hive_basement_troopers02, sq_hive_scare02a, sq_hive_scare02b, sq_hive_scare02c, sq_hive_scare02d, sq_hive_upper_front01, sq_hive_upper_front02, sq_hive_upper_front03]):
+                cw_0.leave_out("sq_hive_basement_thrall01", sq_hive_basement_thrall01)
+                cw_1.leave_out("sq_hive_basement_troopers01", sq_hive_basement_troopers01)
+                cw_2.leave_out("sq_hive_basement_troopers02", sq_hive_basement_troopers02)
+                cw_3.leave_out("sq_hive_scare02a", sq_hive_scare02a)
+                cw_4.leave_out("sq_hive_scare02b", sq_hive_scare02b)
+                cw_5.leave_out("sq_hive_scare02c", sq_hive_scare02c)
+                cw_6.leave_out("sq_hive_scare02d", sq_hive_scare02d)
+                cw_7.leave_out("sq_hive_upper_front01", sq_hive_upper_front01)
+                cw_8.leave_out("sq_hive_upper_front02", sq_hive_upper_front02)
+                cw_9.leave_out("sq_hive_upper_front03", sq_hive_upper_front03)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -224,6 +235,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def fight_idle(squads, groups):
     if lone_up(squads, groups):

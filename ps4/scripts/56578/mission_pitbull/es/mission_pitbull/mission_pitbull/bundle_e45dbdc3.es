@@ -138,6 +138,18 @@ script carry_clock():
                 cw_8.give_up("engineering_wave2_inf1_squad", engineering_wave2_inf1_squad, true)
                 cw_9.give_up("engineering_wave3_inf1_squad", engineering_wave3_inf1_squad, true)
                 cw_10.give_up("engineering_wave3_inf2_squad", engineering_wave3_inf2_squad, true)
+            elif (cw_0.met(engineering_front_ffc1_squad) or cw_1.met(engineering_front_heavy1_squad) or cw_2.met(engineering_lower_inf1_squad) or cw_3.met(engineering_lower_inf2_squad) or cw_4.met(engineering_anchor_squad) or cw_5.met(engineering_wave1_inf1_squad) or cw_6.met(engineering_wave1_inf2_squad) or cw_7.met(engineering_wave1_inf3_squad) or cw_8.met(engineering_wave2_inf1_squad) or cw_9.met(engineering_wave3_inf1_squad) or cw_10.met(engineering_wave3_inf2_squad)) and fight_quiet([engineering_front_ffc1_squad, engineering_front_heavy1_squad, engineering_lower_inf1_squad, engineering_lower_inf2_squad, engineering_anchor_squad, engineering_wave1_inf1_squad, engineering_wave1_inf2_squad, engineering_wave1_inf3_squad, engineering_wave2_inf1_squad, engineering_wave3_inf1_squad, engineering_wave3_inf2_squad]):
+                cw_0.leave_out("engineering_front_ffc1_squad", engineering_front_ffc1_squad)
+                cw_1.leave_out("engineering_front_heavy1_squad", engineering_front_heavy1_squad)
+                cw_2.leave_out("engineering_lower_inf1_squad", engineering_lower_inf1_squad)
+                cw_3.leave_out("engineering_lower_inf2_squad", engineering_lower_inf2_squad)
+                cw_4.leave_out("engineering_anchor_squad", engineering_anchor_squad)
+                cw_5.leave_out("engineering_wave1_inf1_squad", engineering_wave1_inf1_squad)
+                cw_6.leave_out("engineering_wave1_inf2_squad", engineering_wave1_inf2_squad)
+                cw_7.leave_out("engineering_wave1_inf3_squad", engineering_wave1_inf3_squad)
+                cw_8.leave_out("engineering_wave2_inf1_squad", engineering_wave2_inf1_squad)
+                cw_9.leave_out("engineering_wave3_inf1_squad", engineering_wave3_inf1_squad)
+                cw_10.leave_out("engineering_wave3_inf2_squad", engineering_wave3_inf2_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -214,6 +226,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

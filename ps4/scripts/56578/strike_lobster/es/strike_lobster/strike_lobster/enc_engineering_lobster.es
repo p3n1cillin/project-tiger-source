@@ -230,6 +230,31 @@ script carry_clock():
                 cw_21.give_up("sq_objective06", sq_objective06, true)
                 cw_22.give_up("sq_objective07", sq_objective07, true)
                 cw_23.give_up("sq_objective08", sq_objective08, true)
+            elif (cw_0.met(sq_floor1_fallen01) or cw_1.met(sq_floor1_fallen02) or cw_2.met(sq_floor1_fallen03) or cw_3.met(sq_floor1_fallen04) or cw_4.met(sq_floor1_fallen04a) or cw_5.met(sq_floor1_fallen05) or cw_6.met(sq_floor1_fallen06) or cw_7.met(sq_floor1_fallen06a) or cw_8.met(sq_floor1_fallen07) or cw_9.met(sq_floor1_fallen08) or cw_10.met(sq_floor1_fallen08a) or cw_11.met(sq_floor2_fallen01) or cw_12.met(sq_floor2_fallen02) or cw_13.met(sq_floor2_fallen03) or cw_14.met(sq_floor2_fallen04) or cw_15.met(sq_floor2_fallen05) or cw_16.met(sq_objective01) or cw_17.met(sq_objective02) or cw_18.met(sq_objective03) or cw_19.met(sq_objective04) or cw_20.met(sq_objective05) or cw_21.met(sq_objective06) or cw_22.met(sq_objective07) or cw_23.met(sq_objective08)) and fight_quiet([sq_floor1_fallen01, sq_floor1_fallen02, sq_floor1_fallen03, sq_floor1_fallen04, sq_floor1_fallen04a, sq_floor1_fallen05, sq_floor1_fallen06, sq_floor1_fallen06a, sq_floor1_fallen07, sq_floor1_fallen08, sq_floor1_fallen08a, sq_floor2_fallen01, sq_floor2_fallen02, sq_floor2_fallen03, sq_floor2_fallen04, sq_floor2_fallen05, sq_objective01, sq_objective02, sq_objective03, sq_objective04, sq_objective05, sq_objective06, sq_objective07, sq_objective08]):
+                cw_0.leave_out("sq_floor1_fallen01", sq_floor1_fallen01)
+                cw_1.leave_out("sq_floor1_fallen02", sq_floor1_fallen02)
+                cw_2.leave_out("sq_floor1_fallen03", sq_floor1_fallen03)
+                cw_3.leave_out("sq_floor1_fallen04", sq_floor1_fallen04)
+                cw_4.leave_out("sq_floor1_fallen04a", sq_floor1_fallen04a)
+                cw_5.leave_out("sq_floor1_fallen05", sq_floor1_fallen05)
+                cw_6.leave_out("sq_floor1_fallen06", sq_floor1_fallen06)
+                cw_7.leave_out("sq_floor1_fallen06a", sq_floor1_fallen06a)
+                cw_8.leave_out("sq_floor1_fallen07", sq_floor1_fallen07)
+                cw_9.leave_out("sq_floor1_fallen08", sq_floor1_fallen08)
+                cw_10.leave_out("sq_floor1_fallen08a", sq_floor1_fallen08a)
+                cw_11.leave_out("sq_floor2_fallen01", sq_floor2_fallen01)
+                cw_12.leave_out("sq_floor2_fallen02", sq_floor2_fallen02)
+                cw_13.leave_out("sq_floor2_fallen03", sq_floor2_fallen03)
+                cw_14.leave_out("sq_floor2_fallen04", sq_floor2_fallen04)
+                cw_15.leave_out("sq_floor2_fallen05", sq_floor2_fallen05)
+                cw_16.leave_out("sq_objective01", sq_objective01)
+                cw_17.leave_out("sq_objective02", sq_objective02)
+                cw_18.leave_out("sq_objective03", sq_objective03)
+                cw_19.leave_out("sq_objective04", sq_objective04)
+                cw_20.leave_out("sq_objective05", sq_objective05)
+                cw_21.leave_out("sq_objective06", sq_objective06)
+                cw_22.leave_out("sq_objective07", sq_objective07)
+                cw_23.leave_out("sq_objective08", sq_objective08)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -350,6 +375,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

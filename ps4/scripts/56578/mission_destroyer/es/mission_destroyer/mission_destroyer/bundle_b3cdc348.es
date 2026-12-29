@@ -427,6 +427,52 @@ script carry_clock():
                 cw_42.give_up("kraken_add6_squad", kraken_add6_squad, true)
                 cw_43.give_up("kraken_add7_squad", kraken_add7_squad, true)
                 cw_44.give_up("kraken_add8_squad", kraken_add8_squad, true)
+            elif (cw_0.met(summoner1_squad) or cw_1.met(summoner2_squad) or cw_2.met(summoner3_squad) or cw_3.met(mezzanine1_squad) or cw_4.met(mezzanine2_squad) or cw_5.met(shadow1_squad) or cw_6.met(shadow2_squad) or cw_7.met(shadow3_squad) or cw_8.met(sentry1_squad) or cw_9.met(sentry2_squad) or cw_10.met(hound3_squad) or cw_11.met(hound4_squad) or cw_12.met(hound5_squad) or cw_13.met(hound6_squad) or cw_14.met(sentry3_squad) or cw_15.met(sentry5_squad) or cw_16.met(sentry6_squad) or cw_17.met(swarm_s01_squad) or cw_18.met(swarm_s02_squad) or cw_19.met(swarm_s03_squad) or cw_20.met(swarm_s04_squad) or cw_21.met(swarm_s05_squad) or cw_22.met(swarm_s06_squad) or cw_23.met(swarm_s07_squad) or cw_24.met(swarm_s08_squad) or cw_25.met(swarm_s09_squad) or cw_26.met(swarm_s10_squad) or cw_27.met(swarm_s11_squad) or cw_28.met(swarm_s12_squad) or cw_29.met(swarm_s13_squad) or cw_30.met(swarm_s14_squad) or cw_31.met(swarm_s15_squad) or cw_32.met(swarm_s16_squad) or cw_33.met(swarm_s17_squad) or cw_34.met(swarm_s18_squad) or cw_35.met(swarm_s19_squad) or cw_36.met(swarm_s20_squad) or cw_37.met(kraken_add1_squad) or cw_38.met(kraken_add2_squad) or cw_39.met(kraken_add3_squad) or cw_40.met(kraken_add4_squad) or cw_41.met(kraken_add5_squad) or cw_42.met(kraken_add6_squad) or cw_43.met(kraken_add7_squad) or cw_44.met(kraken_add8_squad)) and fight_quiet([summoner1_squad, summoner2_squad, summoner3_squad, mezzanine1_squad, mezzanine2_squad, shadow1_squad, shadow2_squad, shadow3_squad, sentry1_squad, sentry2_squad, hound3_squad, hound4_squad, hound5_squad, hound6_squad, sentry3_squad, sentry5_squad, sentry6_squad, swarm_s01_squad, swarm_s02_squad, swarm_s03_squad, swarm_s04_squad, swarm_s05_squad, swarm_s06_squad, swarm_s07_squad, swarm_s08_squad, swarm_s09_squad, swarm_s10_squad, swarm_s11_squad, swarm_s12_squad, swarm_s13_squad, swarm_s14_squad, swarm_s15_squad, swarm_s16_squad, swarm_s17_squad, swarm_s18_squad, swarm_s19_squad, swarm_s20_squad, kraken_add1_squad, kraken_add2_squad, kraken_add3_squad, kraken_add4_squad, kraken_add5_squad, kraken_add6_squad, kraken_add7_squad, kraken_add8_squad, kraken_squad]):
+                cw_0.leave_out("summoner1_squad", summoner1_squad)
+                cw_1.leave_out("summoner2_squad", summoner2_squad)
+                cw_2.leave_out("summoner3_squad", summoner3_squad)
+                cw_3.leave_out("mezzanine1_squad", mezzanine1_squad)
+                cw_4.leave_out("mezzanine2_squad", mezzanine2_squad)
+                cw_5.leave_out("shadow1_squad", shadow1_squad)
+                cw_6.leave_out("shadow2_squad", shadow2_squad)
+                cw_7.leave_out("shadow3_squad", shadow3_squad)
+                cw_8.leave_out("sentry1_squad", sentry1_squad)
+                cw_9.leave_out("sentry2_squad", sentry2_squad)
+                cw_10.leave_out("hound3_squad", hound3_squad)
+                cw_11.leave_out("hound4_squad", hound4_squad)
+                cw_12.leave_out("hound5_squad", hound5_squad)
+                cw_13.leave_out("hound6_squad", hound6_squad)
+                cw_14.leave_out("sentry3_squad", sentry3_squad)
+                cw_15.leave_out("sentry5_squad", sentry5_squad)
+                cw_16.leave_out("sentry6_squad", sentry6_squad)
+                cw_17.leave_out("swarm_s01_squad", swarm_s01_squad)
+                cw_18.leave_out("swarm_s02_squad", swarm_s02_squad)
+                cw_19.leave_out("swarm_s03_squad", swarm_s03_squad)
+                cw_20.leave_out("swarm_s04_squad", swarm_s04_squad)
+                cw_21.leave_out("swarm_s05_squad", swarm_s05_squad)
+                cw_22.leave_out("swarm_s06_squad", swarm_s06_squad)
+                cw_23.leave_out("swarm_s07_squad", swarm_s07_squad)
+                cw_24.leave_out("swarm_s08_squad", swarm_s08_squad)
+                cw_25.leave_out("swarm_s09_squad", swarm_s09_squad)
+                cw_26.leave_out("swarm_s10_squad", swarm_s10_squad)
+                cw_27.leave_out("swarm_s11_squad", swarm_s11_squad)
+                cw_28.leave_out("swarm_s12_squad", swarm_s12_squad)
+                cw_29.leave_out("swarm_s13_squad", swarm_s13_squad)
+                cw_30.leave_out("swarm_s14_squad", swarm_s14_squad)
+                cw_31.leave_out("swarm_s15_squad", swarm_s15_squad)
+                cw_32.leave_out("swarm_s16_squad", swarm_s16_squad)
+                cw_33.leave_out("swarm_s17_squad", swarm_s17_squad)
+                cw_34.leave_out("swarm_s18_squad", swarm_s18_squad)
+                cw_35.leave_out("swarm_s19_squad", swarm_s19_squad)
+                cw_36.leave_out("swarm_s20_squad", swarm_s20_squad)
+                cw_37.leave_out("kraken_add1_squad", kraken_add1_squad)
+                cw_38.leave_out("kraken_add2_squad", kraken_add2_squad)
+                cw_39.leave_out("kraken_add3_squad", kraken_add3_squad)
+                cw_40.leave_out("kraken_add4_squad", kraken_add4_squad)
+                cw_41.leave_out("kraken_add5_squad", kraken_add5_squad)
+                cw_42.leave_out("kraken_add6_squad", kraken_add6_squad)
+                cw_43.leave_out("kraken_add7_squad", kraken_add7_squad)
+                cw_44.leave_out("kraken_add8_squad", kraken_add8_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -645,6 +691,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

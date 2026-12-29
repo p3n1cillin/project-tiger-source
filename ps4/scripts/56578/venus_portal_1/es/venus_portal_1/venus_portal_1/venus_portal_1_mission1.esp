@@ -128,6 +128,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -147,6 +155,10 @@ script carry_clock():
                 cw_3.give_up("sq_objective04", sq_objective04, true)
                 cw_4.give_up("sq_objective05", sq_objective05, true)
                 cw_5.give_up("sq_objective06", sq_objective06, true)
+            elif (cw_3.met(sq_objective04) or cw_4.met(sq_objective05) or cw_5.met(sq_objective06)) and fight_quiet([sq_objective04, sq_objective05, sq_objective06]):
+                cw_3.leave_out("sq_objective04", sq_objective04)
+                cw_4.leave_out("sq_objective05", sq_objective05)
+                cw_5.leave_out("sq_objective06", sq_objective06)
 
 def place_all(squads):
     for sq in squads:

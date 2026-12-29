@@ -245,6 +245,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -294,6 +302,25 @@ script carry_clock():
                 cw_15.give_up("sq_wave03_harpies02", sq_wave03_harpies02, true)
                 cw_16.give_up("sq_tier2_hobgoblins", sq_tier2_hobgoblins, true)
                 cw_17.give_up("sq_tier2_hydra", sq_tier2_hydra, true)
+            elif (cw_0.met(sq_fallen01) or cw_1.met(sq_fallen02) or cw_2.met(sq_vex01) or cw_3.met(sq_vex02) or cw_4.met(sq_vex_top) or cw_5.met(sq_vex_snipers) or cw_6.met(sq_wave01_minotaur) or cw_7.met(sq_wave01_goblins01) or cw_8.met(sq_wave01_goblins02) or cw_9.met(sq_wave02_goblins01) or cw_10.met(sq_wave02_goblins02) or cw_11.met(sq_wave02_hobgoblins) or cw_12.met(sq_wave02_snipers) or cw_13.met(sq_wave03_hydra) or cw_14.met(sq_wave03_harpies01) or cw_15.met(sq_wave03_harpies02) or cw_16.met(sq_tier2_hobgoblins) or cw_17.met(sq_tier2_hydra)) and fight_quiet([sq_fallen01, sq_fallen02, sq_vex01, sq_vex02, sq_vex_top, sq_vex_snipers, sq_wave01_minotaur, sq_wave01_goblins01, sq_wave01_goblins02, sq_wave02_goblins01, sq_wave02_goblins02, sq_wave02_hobgoblins, sq_wave02_snipers, sq_wave03_hydra, sq_wave03_harpies01, sq_wave03_harpies02, sq_tier2_hobgoblins, sq_tier2_hydra]):
+                cw_0.leave_out("sq_fallen01", sq_fallen01)
+                cw_1.leave_out("sq_fallen02", sq_fallen02)
+                cw_2.leave_out("sq_vex01", sq_vex01)
+                cw_3.leave_out("sq_vex02", sq_vex02)
+                cw_4.leave_out("sq_vex_top", sq_vex_top)
+                cw_5.leave_out("sq_vex_snipers", sq_vex_snipers)
+                cw_6.leave_out("sq_wave01_minotaur", sq_wave01_minotaur)
+                cw_7.leave_out("sq_wave01_goblins01", sq_wave01_goblins01)
+                cw_8.leave_out("sq_wave01_goblins02", sq_wave01_goblins02)
+                cw_9.leave_out("sq_wave02_goblins01", sq_wave02_goblins01)
+                cw_10.leave_out("sq_wave02_goblins02", sq_wave02_goblins02)
+                cw_11.leave_out("sq_wave02_hobgoblins", sq_wave02_hobgoblins)
+                cw_12.leave_out("sq_wave02_snipers", sq_wave02_snipers)
+                cw_13.leave_out("sq_wave03_hydra", sq_wave03_hydra)
+                cw_14.leave_out("sq_wave03_harpies01", sq_wave03_harpies01)
+                cw_15.leave_out("sq_wave03_harpies02", sq_wave03_harpies02)
+                cw_16.leave_out("sq_tier2_hobgoblins", sq_tier2_hobgoblins)
+                cw_17.leave_out("sq_tier2_hydra", sq_tier2_hydra)
 
 def place_group(squads):
     for sq in squads:

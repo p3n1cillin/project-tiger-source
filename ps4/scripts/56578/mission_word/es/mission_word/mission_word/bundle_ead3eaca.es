@@ -233,6 +233,32 @@ script carry_clock():
                 cw_23.give_up("sq_dock_snipers[5]", sq_dock_snipers[5], false)
                 cw_24.give_up("sq_dock_snipers[6]", sq_dock_snipers[6], false)
                 cw_25.give_up("sq_dock_snipers[7]", sq_dock_snipers[7], false)
+            elif (cw_0.met(sq_dock_fallen[0]) or cw_1.met(sq_dock_fallen[1]) or cw_2.met(sq_dock_fallen[2]) or cw_3.met(sq_dock_fallen[3]) or cw_4.met(sq_dock_fallen[4]) or cw_5.met(sq_dock_fallen[5]) or cw_6.met(sq_dock_fallen[6]) or cw_7.met(sq_dock_fallen[7]) or cw_8.met(sq_dock_fallen[8]) or cw_9.met(sq_dock_fallen[9]) or cw_10.met(sq_dock_fallen[10]) or cw_11.met(sq_dock_fallen[11]) or cw_12.met(sq_dock_fallen[12]) or cw_13.met(sq_dock_fallen[13]) or cw_14.met(sq_dock_fallen[14]) or cw_15.met(sq_dock_fallen[15]) or cw_16.met(sq_dock_fallen[16]) or cw_18.met(sq_dock_snipers[0]) or cw_19.met(sq_dock_snipers[1]) or cw_20.met(sq_dock_snipers[2]) or cw_21.met(sq_dock_snipers[3]) or cw_22.met(sq_dock_snipers[4]) or cw_23.met(sq_dock_snipers[5]) or cw_24.met(sq_dock_snipers[6]) or cw_25.met(sq_dock_snipers[7])) and fight_quiet([sq_dock_fallen[0], sq_dock_fallen[1], sq_dock_fallen[2], sq_dock_fallen[3], sq_dock_fallen[4], sq_dock_fallen[5], sq_dock_fallen[6], sq_dock_fallen[7], sq_dock_fallen[8], sq_dock_fallen[9], sq_dock_fallen[10], sq_dock_fallen[11], sq_dock_fallen[12], sq_dock_fallen[13], sq_dock_fallen[14], sq_dock_fallen[15], sq_dock_fallen[16], sq_dock_snipers[0], sq_dock_snipers[1], sq_dock_snipers[2], sq_dock_snipers[3], sq_dock_snipers[4], sq_dock_snipers[5], sq_dock_snipers[6], sq_dock_snipers[7]]):
+                cw_0.leave_out("sq_dock_fallen[0]", sq_dock_fallen[0])
+                cw_1.leave_out("sq_dock_fallen[1]", sq_dock_fallen[1])
+                cw_2.leave_out("sq_dock_fallen[2]", sq_dock_fallen[2])
+                cw_3.leave_out("sq_dock_fallen[3]", sq_dock_fallen[3])
+                cw_4.leave_out("sq_dock_fallen[4]", sq_dock_fallen[4])
+                cw_5.leave_out("sq_dock_fallen[5]", sq_dock_fallen[5])
+                cw_6.leave_out("sq_dock_fallen[6]", sq_dock_fallen[6])
+                cw_7.leave_out("sq_dock_fallen[7]", sq_dock_fallen[7])
+                cw_8.leave_out("sq_dock_fallen[8]", sq_dock_fallen[8])
+                cw_9.leave_out("sq_dock_fallen[9]", sq_dock_fallen[9])
+                cw_10.leave_out("sq_dock_fallen[10]", sq_dock_fallen[10])
+                cw_11.leave_out("sq_dock_fallen[11]", sq_dock_fallen[11])
+                cw_12.leave_out("sq_dock_fallen[12]", sq_dock_fallen[12])
+                cw_13.leave_out("sq_dock_fallen[13]", sq_dock_fallen[13])
+                cw_14.leave_out("sq_dock_fallen[14]", sq_dock_fallen[14])
+                cw_15.leave_out("sq_dock_fallen[15]", sq_dock_fallen[15])
+                cw_16.leave_out("sq_dock_fallen[16]", sq_dock_fallen[16])
+                cw_18.leave_out("sq_dock_snipers[0]", sq_dock_snipers[0])
+                cw_19.leave_out("sq_dock_snipers[1]", sq_dock_snipers[1])
+                cw_20.leave_out("sq_dock_snipers[2]", sq_dock_snipers[2])
+                cw_21.leave_out("sq_dock_snipers[3]", sq_dock_snipers[3])
+                cw_22.leave_out("sq_dock_snipers[4]", sq_dock_snipers[4])
+                cw_23.leave_out("sq_dock_snipers[5]", sq_dock_snipers[5])
+                cw_24.leave_out("sq_dock_snipers[6]", sq_dock_snipers[6])
+                cw_25.leave_out("sq_dock_snipers[7]", sq_dock_snipers[7])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -329,6 +355,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

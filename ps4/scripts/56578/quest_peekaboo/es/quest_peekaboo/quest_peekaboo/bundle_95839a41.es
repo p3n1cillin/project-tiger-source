@@ -78,6 +78,13 @@ script carry_clock():
                 cw_3.give_up("blackout_wizard_squads[0]", blackout_wizard_squads[0], true)
                 cw_4.give_up("blackout_wizard_squads[1]", blackout_wizard_squads[1], true)
                 cw_5.give_up("blackout_wizard_squads[2]", blackout_wizard_squads[2], true)
+            elif (cw_0.met(blackout_shadow_squads[0]) or cw_1.met(blackout_shadow_squads[1]) or cw_2.met(blackout_shadow_squads[2]) or cw_3.met(blackout_wizard_squads[0]) or cw_4.met(blackout_wizard_squads[1]) or cw_5.met(blackout_wizard_squads[2])) and fight_quiet([blackout_shadow_squads[0], blackout_shadow_squads[1], blackout_shadow_squads[2], blackout_wizard_squads[0], blackout_wizard_squads[1], blackout_wizard_squads[2]]):
+                cw_0.leave_out("blackout_shadow_squads[0]", blackout_shadow_squads[0])
+                cw_1.leave_out("blackout_shadow_squads[1]", blackout_shadow_squads[1])
+                cw_2.leave_out("blackout_shadow_squads[2]", blackout_shadow_squads[2])
+                cw_3.leave_out("blackout_wizard_squads[0]", blackout_wizard_squads[0])
+                cw_4.leave_out("blackout_wizard_squads[1]", blackout_wizard_squads[1])
+                cw_5.leave_out("blackout_wizard_squads[2]", blackout_wizard_squads[2])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -148,6 +155,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

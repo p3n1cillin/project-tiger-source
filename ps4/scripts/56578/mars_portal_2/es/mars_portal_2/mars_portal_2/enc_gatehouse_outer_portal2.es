@@ -129,6 +129,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -148,6 +156,10 @@ script carry_clock():
                 cw_0.give_up("sq_outpost_platform_anchor", sq_outpost_platform_anchor, true)
                 cw_1.give_up("sq_outpost_drop_anchor1", sq_outpost_drop_anchor1, true)
                 cw_2.give_up("sq_outpost_push_anchor2", sq_outpost_push_anchor2, true)
+            elif (cw_0.met(sq_outpost_platform_anchor) or cw_1.met(sq_outpost_drop_anchor1) or cw_2.met(sq_outpost_push_anchor2)) and fight_quiet([sq_outpost_platform_anchor, sq_outpost_drop_anchor1, sq_outpost_push_anchor2]):
+                cw_0.leave_out("sq_outpost_platform_anchor", sq_outpost_platform_anchor)
+                cw_1.leave_out("sq_outpost_drop_anchor1", sq_outpost_drop_anchor1)
+                cw_2.leave_out("sq_outpost_push_anchor2", sq_outpost_push_anchor2)
 
 # The orders, given as a squad is placed (ours: the task's area is this squad's spawn or room).
 def order(sq):

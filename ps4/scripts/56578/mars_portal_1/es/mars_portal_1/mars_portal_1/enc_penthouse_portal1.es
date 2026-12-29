@@ -163,6 +163,14 @@ def idle_after(squads, groups):
         return 240
     return 0
 
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
+
 @startup()
 script carry_clock():
     n = 0
@@ -197,6 +205,17 @@ script carry_clock():
                 cw_7.give_up("sq_gate03_psion03", sq_gate03_psion03, false)
                 cw_8.give_up("sq_gate03_psion04", sq_gate03_psion04, false)
                 cw_10.give_up("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers, true)
+            elif (cw_0.met(sq_foyer_psion01) or cw_1.met(sq_foyer_psion02) or cw_2.met(sq_foyer_cabal03) or cw_3.met(sq_foyer_cabal04) or cw_4.met(sq_foyer_cabal05) or cw_5.met(sq_gate03_cabal01) or cw_6.met(sq_gate03_cabal02) or cw_7.met(sq_gate03_psion03) or cw_8.met(sq_gate03_psion04) or cw_10.met(sq_gate03_miniboss_helpers)) and fight_quiet([sq_foyer_psion01, sq_foyer_psion02, sq_foyer_cabal03, sq_foyer_cabal04, sq_foyer_cabal05, sq_gate03_cabal01, sq_gate03_cabal02, sq_gate03_psion03, sq_gate03_psion04, sq_gate03_miniboss, sq_gate03_miniboss_helpers]):
+                cw_0.leave_out("sq_foyer_psion01", sq_foyer_psion01)
+                cw_1.leave_out("sq_foyer_psion02", sq_foyer_psion02)
+                cw_2.leave_out("sq_foyer_cabal03", sq_foyer_cabal03)
+                cw_3.leave_out("sq_foyer_cabal04", sq_foyer_cabal04)
+                cw_4.leave_out("sq_foyer_cabal05", sq_foyer_cabal05)
+                cw_5.leave_out("sq_gate03_cabal01", sq_gate03_cabal01)
+                cw_6.leave_out("sq_gate03_cabal02", sq_gate03_cabal02)
+                cw_7.leave_out("sq_gate03_psion03", sq_gate03_psion03)
+                cw_8.leave_out("sq_gate03_psion04", sq_gate03_psion04)
+                cw_10.leave_out("sq_gate03_miniboss_helpers", sq_gate03_miniboss_helpers)
 
 def place_group(squads):
     for sq in squads:

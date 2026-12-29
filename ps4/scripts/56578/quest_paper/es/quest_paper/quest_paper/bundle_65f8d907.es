@@ -206,6 +206,28 @@ script carry_clock():
                 cw_18.give_up("_sq_main_disciple[1]", _sq_main_disciple[1], true)
                 cw_19.give_up("_sq_main_punish_goblins", _sq_main_punish_goblins, true)
                 cw_20.give_up("_sq_main_punish_upstairs_hobgoblins", _sq_main_punish_upstairs_hobgoblins, true)
+            elif (cw_0.met(_sq_front_back_fodder) or cw_1.met(_sq_front_central_fodder) or cw_2.met(_sq_front_pit_fodder) or cw_3.met(_sq_front_side_heavy_fodder) or cw_4.met(_sq_front_punish_minotaur) or cw_5.met(_sq_main_early_hobgoblin_snipers) or cw_6.met(_sq_main_hobgoblin_sniper_left) or cw_7.met(_sq_main_early_stair_base_phalanx) or cw_8.met(_sq_main_front_pit_phalanx) or cw_9.met(_sq_main_goblin_assault_left) or cw_10.met(_sq_main_goblin_assault_right) or cw_11.met(_sq_main_goblin_core) or cw_12.met(_sq_main_minotaur_core) or cw_13.met(_sq_main_center_centurion) or cw_14.met(_sq_main_side_psions) or cw_15.met(_sq_main_disciple_fodder_left) or cw_16.met(_sq_main_disciple_fodder_right) or cw_17.met(_sq_main_disciple[0]) or cw_18.met(_sq_main_disciple[1]) or cw_19.met(_sq_main_punish_goblins) or cw_20.met(_sq_main_punish_upstairs_hobgoblins)) and fight_quiet([_sq_front_back_fodder, _sq_front_central_fodder, _sq_front_pit_fodder, _sq_front_side_heavy_fodder, _sq_front_punish_minotaur, _sq_main_early_hobgoblin_snipers, _sq_main_hobgoblin_sniper_left, _sq_main_early_stair_base_phalanx, _sq_main_front_pit_phalanx, _sq_main_goblin_assault_left, _sq_main_goblin_assault_right, _sq_main_goblin_core, _sq_main_minotaur_core, _sq_main_center_centurion, _sq_main_side_psions, _sq_main_disciple_fodder_left, _sq_main_disciple_fodder_right, _sq_main_disciple[0], _sq_main_disciple[1], _sq_main_punish_goblins, _sq_main_punish_upstairs_hobgoblins]):
+                cw_0.leave_out("_sq_front_back_fodder", _sq_front_back_fodder)
+                cw_1.leave_out("_sq_front_central_fodder", _sq_front_central_fodder)
+                cw_2.leave_out("_sq_front_pit_fodder", _sq_front_pit_fodder)
+                cw_3.leave_out("_sq_front_side_heavy_fodder", _sq_front_side_heavy_fodder)
+                cw_4.leave_out("_sq_front_punish_minotaur", _sq_front_punish_minotaur)
+                cw_5.leave_out("_sq_main_early_hobgoblin_snipers", _sq_main_early_hobgoblin_snipers)
+                cw_6.leave_out("_sq_main_hobgoblin_sniper_left", _sq_main_hobgoblin_sniper_left)
+                cw_7.leave_out("_sq_main_early_stair_base_phalanx", _sq_main_early_stair_base_phalanx)
+                cw_8.leave_out("_sq_main_front_pit_phalanx", _sq_main_front_pit_phalanx)
+                cw_9.leave_out("_sq_main_goblin_assault_left", _sq_main_goblin_assault_left)
+                cw_10.leave_out("_sq_main_goblin_assault_right", _sq_main_goblin_assault_right)
+                cw_11.leave_out("_sq_main_goblin_core", _sq_main_goblin_core)
+                cw_12.leave_out("_sq_main_minotaur_core", _sq_main_minotaur_core)
+                cw_13.leave_out("_sq_main_center_centurion", _sq_main_center_centurion)
+                cw_14.leave_out("_sq_main_side_psions", _sq_main_side_psions)
+                cw_15.leave_out("_sq_main_disciple_fodder_left", _sq_main_disciple_fodder_left)
+                cw_16.leave_out("_sq_main_disciple_fodder_right", _sq_main_disciple_fodder_right)
+                cw_17.leave_out("_sq_main_disciple[0]", _sq_main_disciple[0])
+                cw_18.leave_out("_sq_main_disciple[1]", _sq_main_disciple[1])
+                cw_19.leave_out("_sq_main_punish_goblins", _sq_main_punish_goblins)
+                cw_20.leave_out("_sq_main_punish_upstairs_hobgoblins", _sq_main_punish_upstairs_hobgoblins)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -330,6 +352,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

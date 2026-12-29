@@ -136,14 +136,14 @@ readme({
   ],
   regionNote: "Regions (`capture`, Xbox 360, build 51539, the same world): the start is `warp_ruins`, the public slice set 224, and the party then moves 224, 168, 104, 200. A goto objective is active in the slice before its destination and is done by a trigger volume in the destination, so `goto_southerntides_phase` plays in 224 and `goto_tracker_phase` in 104 (the slice the party leaves for the Tracker); `goto_tracker_phase` placed in 104 is read from that rule and not seen as such. The other phases play in the slice their names carry. The encounter bundles each sit in their own region's slice set.",
   replay: "`goto_southerntides_phase` begins at 0 s, `gates_southerntides_phase` 23, `fallen_northerntides_phase` 113, `goto_tracker_phase` 305, `boss_tracker_phase` 327, `end_tracker_phase` 458, `activity_complete` at about 461 s with 29 assists",
-  openValues: "- The carry prefabs (`strike_tracker_carry.esu`): the objects are placed and the party is assumed to use the interact object once; how a carried object is held, moved and delivered to a receptacle is not written (the rows list the objects and a holder filter and nothing about the rules).\n- Which of the three faction variants of the campus and the charge zone a run gets (Fallen: no suffix or `_fallen`; `_vex`; `_taken`): the Fallen set is placed, ours.\n",
+  openValues: "- The carry prefabs (`strike_tracker_carry.esu`): a player takes the object (the client reports who holds it), only the bearer can use the place it belongs, and an object that is lost is laid out again (ours). The receptacles' positions are recorded: 0.5 laid out, 0.1 taken, 1 delivered.\n- Which of the three faction variants of the campus and the charge zone a run gets (Fallen: no suffix or `_fallen`; `_vex`; `_taken`): the Fallen set is placed, ours.\n",
   notWritten: [
     "The Vex clouds, the warpgates, the Blight prefabs (the Taken, polyps and tendril clouds), the seven intro skiffs' flight, the Taken area effect, the turrets and the boss pillar's altar and monitor: the squads they own are not placed.",
     "The Tracker's moving walls and centre pieces and its exit door (devices), the wall and centre-avoidance objects, the beam's on and off per relay, any shutting of the tracker door or drop of the pit floor (so that nobody is shut out), the boss's invulnerability hop-on, the 29 kill-volume triggers. The campus gates, the tracker door, the beam and the pit floor are ordered open (device rows, sent only with `D1_AH_SCRIPTS_DEVICE_ROWS=1`).",
     "The squad groups (`sg_*`: the rows list no children), the AI objectives (`obj_*` rows of type objective), the firing areas and the influencers.",
     "`po_left_behind` (a bare player objective with no lines), the shenanigans monitors and volumes, the ammo drops.",
     "The audio bundle (dialogue sequences and its trigger); the phase's `ap_*` action points.",
-    "The two other faction variants of the Southern Tides' campus and charge zone; the Northern Tides' own carry prefab (the tracker door is read as the walk to the gate).",
+    "The two other faction variants of the Southern Tides' campus and charge zone.",
   ],
   members: 248, assists: 29, siblings: sib("strike_tracker"),
 });

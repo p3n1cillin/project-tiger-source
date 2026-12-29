@@ -265,6 +265,32 @@ script carry_clock():
                 cw_25.give_up("boss_minion_squads[0]", boss_minion_squads[0], true)
                 cw_26.give_up("boss_minion_squads[1]", boss_minion_squads[1], true)
                 cw_27.give_up("boss_minion_squads[2]", boss_minion_squads[2], true)
+            elif (cw_0.met(encounter_c_shadow_squad) or cw_1.met(encounter_c_centurion_squad) or cw_2.met(encounter_c_wizard_squads[0]) or cw_3.met(encounter_c_wizard_squads[1]) or cw_4.met(encounter_c_psion_squads[0]) or cw_5.met(encounter_c_psion_squads[1]) or cw_6.met(encounter_d_primary_squads[0]) or cw_7.met(encounter_d_primary_squads[1]) or cw_8.met(encounter_d_primary_squads[2]) or cw_9.met(encounter_d_primary_squads[3]) or cw_10.met(encounter_d_secondary_squads[0]) or cw_11.met(encounter_d_secondary_squads[1]) or cw_12.met(encounter_d_secondary_squads[2]) or cw_13.met(encounter_d_anchor_squads[0]) or cw_14.met(encounter_d_anchor_squads[1]) or cw_15.met(boss_wave_1_squads[0]) or cw_16.met(boss_wave_1_squads[1]) or cw_17.met(boss_wave_2_squads[0]) or cw_18.met(boss_wave_2_squads[1]) or cw_19.met(boss_wave_2_squads[2]) or cw_21.met(boss_wave_3_squads[0]) or cw_22.met(boss_wave_3_squads[1]) or cw_25.met(boss_minion_squads[0]) or cw_26.met(boss_minion_squads[1]) or cw_27.met(boss_minion_squads[2])) and fight_quiet([encounter_c_shadow_squad, encounter_c_centurion_squad, encounter_c_wizard_squads[0], encounter_c_wizard_squads[1], encounter_c_psion_squads[0], encounter_c_psion_squads[1], encounter_d_primary_squads[0], encounter_d_primary_squads[1], encounter_d_primary_squads[2], encounter_d_primary_squads[3], encounter_d_secondary_squads[0], encounter_d_secondary_squads[1], encounter_d_secondary_squads[2], encounter_d_anchor_squads[0], encounter_d_anchor_squads[1], boss_wave_1_squads[0], boss_wave_1_squads[1], boss_wave_2_squads[0], boss_wave_2_squads[1], boss_wave_2_squads[2], boss_quest_squad, boss_wave_3_squads[0], boss_wave_3_squads[1], boss_squad, boss_shadow_squad, boss_minion_squads[0], boss_minion_squads[1], boss_minion_squads[2]]):
+                cw_0.leave_out("encounter_c_shadow_squad", encounter_c_shadow_squad)
+                cw_1.leave_out("encounter_c_centurion_squad", encounter_c_centurion_squad)
+                cw_2.leave_out("encounter_c_wizard_squads[0]", encounter_c_wizard_squads[0])
+                cw_3.leave_out("encounter_c_wizard_squads[1]", encounter_c_wizard_squads[1])
+                cw_4.leave_out("encounter_c_psion_squads[0]", encounter_c_psion_squads[0])
+                cw_5.leave_out("encounter_c_psion_squads[1]", encounter_c_psion_squads[1])
+                cw_6.leave_out("encounter_d_primary_squads[0]", encounter_d_primary_squads[0])
+                cw_7.leave_out("encounter_d_primary_squads[1]", encounter_d_primary_squads[1])
+                cw_8.leave_out("encounter_d_primary_squads[2]", encounter_d_primary_squads[2])
+                cw_9.leave_out("encounter_d_primary_squads[3]", encounter_d_primary_squads[3])
+                cw_10.leave_out("encounter_d_secondary_squads[0]", encounter_d_secondary_squads[0])
+                cw_11.leave_out("encounter_d_secondary_squads[1]", encounter_d_secondary_squads[1])
+                cw_12.leave_out("encounter_d_secondary_squads[2]", encounter_d_secondary_squads[2])
+                cw_13.leave_out("encounter_d_anchor_squads[0]", encounter_d_anchor_squads[0])
+                cw_14.leave_out("encounter_d_anchor_squads[1]", encounter_d_anchor_squads[1])
+                cw_15.leave_out("boss_wave_1_squads[0]", boss_wave_1_squads[0])
+                cw_16.leave_out("boss_wave_1_squads[1]", boss_wave_1_squads[1])
+                cw_17.leave_out("boss_wave_2_squads[0]", boss_wave_2_squads[0])
+                cw_18.leave_out("boss_wave_2_squads[1]", boss_wave_2_squads[1])
+                cw_19.leave_out("boss_wave_2_squads[2]", boss_wave_2_squads[2])
+                cw_21.leave_out("boss_wave_3_squads[0]", boss_wave_3_squads[0])
+                cw_22.leave_out("boss_wave_3_squads[1]", boss_wave_3_squads[1])
+                cw_25.leave_out("boss_minion_squads[0]", boss_minion_squads[0])
+                cw_26.leave_out("boss_minion_squads[1]", boss_minion_squads[1])
+                cw_27.leave_out("boss_minion_squads[2]", boss_minion_squads[2])
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -417,6 +443,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -181,6 +181,24 @@ script carry_clock():
                 cw_14.give_up("hound_bunker_top_shank_3_squad", hound_bunker_top_shank_3_squad, false)
                 cw_15.give_up("hound_bunker_top_vandal_2_squad", hound_bunker_top_vandal_2_squad, true)
                 cw_16.give_up("hound_bunker_top_vandal_3_squad", hound_bunker_top_vandal_3_squad, true)
+            elif (cw_0.met(hound_bunker_int_dreg_2_squad) or cw_1.met(hound_bunker_int_vandal_1_dreg_2_squad) or cw_2.met(hound_bunker_int_capt_1_squad) or cw_3.met(hound_bunker_int_vandal_1_squad) or cw_4.met(hound_bunker_int_shank_1_dreg_1_squad) or cw_5.met(hound_bunker_int_vandal_2_squad_2) or cw_6.met(hound_bunker_int_vandal_2_squad) or cw_7.met(hound_bunker_int_shank_5_squad) or cw_8.met(hound_bunker_int_shank_3_squad) or cw_9.met(hound_bunker_int_dreg_2_shank_1_squad) or cw_10.met(hound_bunker_int_dreg_3_squad) or cw_11.met(hound_bunker_int_vandal_1_squad_2) or cw_12.met(hound_bunker_int_dreg_2_squad_2) or cw_13.met(hound_bunker_top_serv_1_squad) or cw_14.met(hound_bunker_top_shank_3_squad) or cw_15.met(hound_bunker_top_vandal_2_squad) or cw_16.met(hound_bunker_top_vandal_3_squad)) and fight_quiet([hound_bunker_int_dreg_2_squad, hound_bunker_int_vandal_1_dreg_2_squad, hound_bunker_int_capt_1_squad, hound_bunker_int_vandal_1_squad, hound_bunker_int_shank_1_dreg_1_squad, hound_bunker_int_vandal_2_squad_2, hound_bunker_int_vandal_2_squad, hound_bunker_int_shank_5_squad, hound_bunker_int_shank_3_squad, hound_bunker_int_dreg_2_shank_1_squad, hound_bunker_int_dreg_3_squad, hound_bunker_int_vandal_1_squad_2, hound_bunker_int_dreg_2_squad_2, hound_bunker_top_serv_1_squad, hound_bunker_top_shank_3_squad, hound_bunker_top_vandal_2_squad, hound_bunker_top_vandal_3_squad]):
+                cw_0.leave_out("hound_bunker_int_dreg_2_squad", hound_bunker_int_dreg_2_squad)
+                cw_1.leave_out("hound_bunker_int_vandal_1_dreg_2_squad", hound_bunker_int_vandal_1_dreg_2_squad)
+                cw_2.leave_out("hound_bunker_int_capt_1_squad", hound_bunker_int_capt_1_squad)
+                cw_3.leave_out("hound_bunker_int_vandal_1_squad", hound_bunker_int_vandal_1_squad)
+                cw_4.leave_out("hound_bunker_int_shank_1_dreg_1_squad", hound_bunker_int_shank_1_dreg_1_squad)
+                cw_5.leave_out("hound_bunker_int_vandal_2_squad_2", hound_bunker_int_vandal_2_squad_2)
+                cw_6.leave_out("hound_bunker_int_vandal_2_squad", hound_bunker_int_vandal_2_squad)
+                cw_7.leave_out("hound_bunker_int_shank_5_squad", hound_bunker_int_shank_5_squad)
+                cw_8.leave_out("hound_bunker_int_shank_3_squad", hound_bunker_int_shank_3_squad)
+                cw_9.leave_out("hound_bunker_int_dreg_2_shank_1_squad", hound_bunker_int_dreg_2_shank_1_squad)
+                cw_10.leave_out("hound_bunker_int_dreg_3_squad", hound_bunker_int_dreg_3_squad)
+                cw_11.leave_out("hound_bunker_int_vandal_1_squad_2", hound_bunker_int_vandal_1_squad_2)
+                cw_12.leave_out("hound_bunker_int_dreg_2_squad_2", hound_bunker_int_dreg_2_squad_2)
+                cw_13.leave_out("hound_bunker_top_serv_1_squad", hound_bunker_top_serv_1_squad)
+                cw_14.leave_out("hound_bunker_top_shank_3_squad", hound_bunker_top_shank_3_squad)
+                cw_15.leave_out("hound_bunker_top_vandal_2_squad", hound_bunker_top_vandal_2_squad)
+                cw_16.leave_out("hound_bunker_top_vandal_3_squad", hound_bunker_top_vandal_3_squad)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -285,6 +303,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

@@ -181,6 +181,24 @@ script carry_clock():
                 cw_16.give_up("sq_named_knight", sq_named_knight, true)
                 cw_17.give_up("sq_lurkturret_left", sq_lurkturret_left, true)
                 cw_18.give_up("sq_lurkturret_right", sq_lurkturret_right, true)
+            elif (cw_0.met(sq_initial_lower) or cw_1.met(sq_initial_thrall01) or cw_2.met(sq_initial_thrall02) or cw_3.met(sq_rabbit) or cw_4.met(sq_main_trooper) or cw_5.met(sq_thrall_from_soup) or cw_6.met(sq_shadow_thrall1) or cw_7.met(sq_shadow_thrall2) or cw_8.met(sq_troopers1) or cw_10.met(sq_wizard1) or cw_12.met(sq_reinf_left) or cw_13.met(sq_reinf_right) or cw_14.met(sq_anchor_wizard) or cw_15.met(sq_named_wizard) or cw_16.met(sq_named_knight) or cw_17.met(sq_lurkturret_left) or cw_18.met(sq_lurkturret_right)) and fight_quiet([sq_initial_lower, sq_initial_thrall01, sq_initial_thrall02, sq_rabbit, sq_main_trooper, sq_thrall_from_soup, sq_shadow_thrall1, sq_shadow_thrall2, sq_troopers1, sq_wizard1, sq_reinf_left, sq_reinf_right, sq_anchor_wizard, sq_named_wizard, sq_named_knight, sq_lurkturret_left, sq_lurkturret_right]):
+                cw_0.leave_out("sq_initial_lower", sq_initial_lower)
+                cw_1.leave_out("sq_initial_thrall01", sq_initial_thrall01)
+                cw_2.leave_out("sq_initial_thrall02", sq_initial_thrall02)
+                cw_3.leave_out("sq_rabbit", sq_rabbit)
+                cw_4.leave_out("sq_main_trooper", sq_main_trooper)
+                cw_5.leave_out("sq_thrall_from_soup", sq_thrall_from_soup)
+                cw_6.leave_out("sq_shadow_thrall1", sq_shadow_thrall1)
+                cw_7.leave_out("sq_shadow_thrall2", sq_shadow_thrall2)
+                cw_8.leave_out("sq_troopers1", sq_troopers1)
+                cw_10.leave_out("sq_wizard1", sq_wizard1)
+                cw_12.leave_out("sq_reinf_left", sq_reinf_left)
+                cw_13.leave_out("sq_reinf_right", sq_reinf_right)
+                cw_14.leave_out("sq_anchor_wizard", sq_anchor_wizard)
+                cw_15.leave_out("sq_named_wizard", sq_named_wizard)
+                cw_16.leave_out("sq_named_knight", sq_named_knight)
+                cw_17.leave_out("sq_lurkturret_left", sq_lurkturret_left)
+                cw_18.leave_out("sq_lurkturret_right", sq_lurkturret_right)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -293,6 +311,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

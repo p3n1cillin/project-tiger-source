@@ -193,6 +193,24 @@ script carry_clock():
                 cw_16.give_up("sq_bay_vandals", sq_bay_vandals, true)
                 cw_17.give_up("sq_bay_sniper01", sq_bay_sniper01, false)
                 cw_18.give_up("sq_bay_sniper02", sq_bay_sniper02, false)
+            elif (cw_0.met(sq_den_entrance) or cw_1.met(sq_dock01) or cw_2.met(sq_dock02) or cw_3.met(sq_dock_sniper01) or cw_5.met(sq_dock04) or cw_6.met(sq_dock_anchor) or cw_7.met(sq_dock_sniper02) or cw_8.met(sq_bridge01) or cw_9.met(sq_bridge02) or cw_10.met(sq_bridge03) or cw_11.met(sq_bridge_sniper01) or cw_12.met(sq_bridge_sniper02) or cw_13.met(sq_bay01) or cw_15.met(sq_bay_captain) or cw_16.met(sq_bay_vandals) or cw_17.met(sq_bay_sniper01) or cw_18.met(sq_bay_sniper02)) and fight_quiet([sq_den_entrance, sq_dock01, sq_dock02, sq_dock_sniper01, sq_dock04, sq_dock_anchor, sq_dock_sniper02, sq_bridge01, sq_bridge02, sq_bridge03, sq_bridge_sniper01, sq_bridge_sniper02, sq_bay01, sq_bay_captain, sq_bay_vandals, sq_bay_sniper01, sq_bay_sniper02]):
+                cw_0.leave_out("sq_den_entrance", sq_den_entrance)
+                cw_1.leave_out("sq_dock01", sq_dock01)
+                cw_2.leave_out("sq_dock02", sq_dock02)
+                cw_3.leave_out("sq_dock_sniper01", sq_dock_sniper01)
+                cw_5.leave_out("sq_dock04", sq_dock04)
+                cw_6.leave_out("sq_dock_anchor", sq_dock_anchor)
+                cw_7.leave_out("sq_dock_sniper02", sq_dock_sniper02)
+                cw_8.leave_out("sq_bridge01", sq_bridge01)
+                cw_9.leave_out("sq_bridge02", sq_bridge02)
+                cw_10.leave_out("sq_bridge03", sq_bridge03)
+                cw_11.leave_out("sq_bridge_sniper01", sq_bridge_sniper01)
+                cw_12.leave_out("sq_bridge_sniper02", sq_bridge_sniper02)
+                cw_13.leave_out("sq_bay01", sq_bay01)
+                cw_15.leave_out("sq_bay_captain", sq_bay_captain)
+                cw_16.leave_out("sq_bay_vandals", sq_bay_vandals)
+                cw_17.leave_out("sq_bay_sniper01", sq_bay_sniper01)
+                cw_18.leave_out("sq_bay_sniper02", sq_bay_sniper02)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -283,6 +301,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:

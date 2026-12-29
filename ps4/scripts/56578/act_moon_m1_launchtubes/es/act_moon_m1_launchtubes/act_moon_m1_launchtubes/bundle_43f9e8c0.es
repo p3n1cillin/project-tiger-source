@@ -252,6 +252,30 @@ script carry_clock():
                 cw_20.give_up("sq_end_exit_b", sq_end_exit_b, false)
                 cw_21.give_up("sq_end_exit_thrall", sq_end_exit_thrall, false)
                 cw_22.give_up("sq_court_high_b", sq_court_high_b, true)
+            elif (cw_0.met(sq_hp_1_troopers_l) or cw_1.met(sq_hp_1_troopers_r) or cw_2.met(sq_hp_2_thrall) or cw_3.met(sq_hp_3_thrall) or cw_4.met(sq_hp_2_troopers) or cw_5.met(sq_hp_2_troopers_tower) or cw_6.met(sq_tube_front) or cw_7.met(sq_tube_shuttle) or cw_8.met(sq_tube_rear) or cw_9.met(sq_tube_rear_upper) or cw_10.met(sq_tube_thrall_a) or cw_11.met(sq_tube_thrall_b) or cw_12.met(sq_tube_thrall_c) or cw_13.met(sq_end_right_a) or cw_14.met(sq_end_right_b) or cw_15.met(sq_end_right_thrall) or cw_16.met(sq_end_center_a) or cw_17.met(sq_end_center_b) or cw_18.met(sq_end_center_thrall) or cw_19.met(sq_end_exit_a) or cw_20.met(sq_end_exit_b) or cw_21.met(sq_end_exit_thrall) or cw_22.met(sq_court_high_b)) and fight_quiet([sq_hp_1_troopers_l, sq_hp_1_troopers_r, sq_hp_2_thrall, sq_hp_3_thrall, sq_hp_2_troopers, sq_hp_2_troopers_tower, sq_tube_front, sq_tube_shuttle, sq_tube_rear, sq_tube_rear_upper, sq_tube_thrall_a, sq_tube_thrall_b, sq_tube_thrall_c, sq_end_right_a, sq_end_right_b, sq_end_right_thrall, sq_end_center_a, sq_end_center_b, sq_end_center_thrall, sq_end_exit_a, sq_end_exit_b, sq_end_exit_thrall, sq_court_high_b]):
+                cw_0.leave_out("sq_hp_1_troopers_l", sq_hp_1_troopers_l)
+                cw_1.leave_out("sq_hp_1_troopers_r", sq_hp_1_troopers_r)
+                cw_2.leave_out("sq_hp_2_thrall", sq_hp_2_thrall)
+                cw_3.leave_out("sq_hp_3_thrall", sq_hp_3_thrall)
+                cw_4.leave_out("sq_hp_2_troopers", sq_hp_2_troopers)
+                cw_5.leave_out("sq_hp_2_troopers_tower", sq_hp_2_troopers_tower)
+                cw_6.leave_out("sq_tube_front", sq_tube_front)
+                cw_7.leave_out("sq_tube_shuttle", sq_tube_shuttle)
+                cw_8.leave_out("sq_tube_rear", sq_tube_rear)
+                cw_9.leave_out("sq_tube_rear_upper", sq_tube_rear_upper)
+                cw_10.leave_out("sq_tube_thrall_a", sq_tube_thrall_a)
+                cw_11.leave_out("sq_tube_thrall_b", sq_tube_thrall_b)
+                cw_12.leave_out("sq_tube_thrall_c", sq_tube_thrall_c)
+                cw_13.leave_out("sq_end_right_a", sq_end_right_a)
+                cw_14.leave_out("sq_end_right_b", sq_end_right_b)
+                cw_15.leave_out("sq_end_right_thrall", sq_end_right_thrall)
+                cw_16.leave_out("sq_end_center_a", sq_end_center_a)
+                cw_17.leave_out("sq_end_center_b", sq_end_center_b)
+                cw_18.leave_out("sq_end_center_thrall", sq_end_center_thrall)
+                cw_19.leave_out("sq_end_exit_a", sq_end_exit_a)
+                cw_20.leave_out("sq_end_exit_b", sq_end_exit_b)
+                cw_21.leave_out("sq_end_exit_thrall", sq_end_exit_thrall)
+                cw_22.leave_out("sq_court_high_b", sq_court_high_b)
 
 # Ours: a squad of one member, reported alive and still up, is never released by idle time
 def lone(sq):
@@ -374,6 +398,14 @@ def idle_after(squads, groups):
     if least >= 240:
         return 240
     return 0
+
+# the same with the shorter time a squad the client never reported gets
+def fight_quiet(squads):
+    for sq in squads:
+        v = squad_still(sq)
+        if v >= 0 and v < 60:
+            return false
+    return true
 
 def place_group(squads):
     for sq in squads:
