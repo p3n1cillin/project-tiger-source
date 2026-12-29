@@ -51,8 +51,8 @@ export function armTriggerWaits(text) {
   return out.join("\n");
 }
 
-// An objective class that binds `_player_trigger` arms it as announce() ends (rule 1): the line goes after the
-// `_player_objective.set_active()` that closes announce().
+// An objective class that binds `_player_trigger` arms it first in announce() (rule 1, but in front of the wait
+// for the incoming line, which is ours: whoever runs through the spot while it plays has arrived).
 export function armObjectiveClass(text) {
   if (!/^player_trigger[ \t]+_player_trigger\b/m.test(text) || !/^def announce\(\):/m.test(text)) return text;
   const lines = text.split("\n");
@@ -63,7 +63,7 @@ export function armObjectiveClass(text) {
   let set = -1;
   for (let i = at; i < end; i++) if (/^\s+_player_objective\.set_active\(\)/.test(lines[i])) set = i;
   if (set < 0) return text;
-  lines.splice(set + 1, 0, lines[set].replace(/_player_objective\.set_active\(\)/, "_player_trigger.reset()"));
+  lines.splice(at + 1, 0, lines[set].replace(/_player_objective\.set_active\(\)/, "_player_trigger.reset()"));
   return lines.join("\n");
 }
 

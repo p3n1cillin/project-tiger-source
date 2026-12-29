@@ -93,11 +93,11 @@ trigger_volume _trigger_volume
 player_trigger _player_trigger bind(_trigger_volume)
 
 def announce():
+    _player_trigger.reset()
     _incoming_sequence.start()
     _player_objective.set_incoming()
     sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see ${W}_objective.esu)
     _player_objective.set_active()
-    _player_trigger.reset()
 
 def reached():
     return _player_trigger.is_triggered()
@@ -126,11 +126,11 @@ def bind_area(area):
     _player_trigger.import_only_bind(area)
 
 def announce():
+    _player_trigger.reset()
     _incoming_sequence.start()
     _player_objective.set_incoming()
     sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see ${W}_objective.esu)
     _player_objective.set_active()
-    _player_trigger.reset()
 
 def reached():
     return _player_trigger.is_triggered()

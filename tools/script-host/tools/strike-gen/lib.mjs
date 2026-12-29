@@ -311,14 +311,14 @@ export function objectiveClass(world, f) {
   if (f.trig && !f.vol) lines.push("def bind_area(area):\n    _player_trigger.import_only_bind(area)\n");
   if (f.count) lines.push(`def count(done):\n    _player_objective.progress_update(done)\n`);
   lines.push("def announce():");
+  // armed in front of the line: somebody who runs through the spot while it plays has arrived. The originals' objective_begin() ends with the arm, but nothing says that they wait for the line
+  if (f.trig) lines.push("    _player_trigger.reset()");
   if (f.inc) {
     lines.push("    _incoming_sequence.start()", "    _player_objective.set_incoming()", "    sleep_until_timeout(_incoming_sequence.is_done(), 15)  # open value (see above)");
   } else lines.push("    _player_objective.set_incoming()");
   if (f.nav) lines.push("    _player_objective.nav_point_activate(_nav_point)");
   lines.push("    _player_objective.set_active()");
   if (f.count) lines.push(`    _player_objective.progress_activate(0, ${f.count})`);
-  // the originals' trigger objectives end objective_begin() with _player_trigger.reset(): the host writes the trigger armed and the client reports the party's arrival
-  if (f.trig) lines.push("    _player_trigger.reset()");
   lines.push("");
   if (f.trig) lines.push("def reached():\n    return _player_trigger.is_triggered()\n");
   lines.push("def finish():", "    _player_objective.set_complete()");

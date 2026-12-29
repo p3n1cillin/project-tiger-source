@@ -76,17 +76,19 @@ pitbull_penthouse_terminal_objective.finish()`,
       name: "pitbull_atrium_open_door_phase",
       region: ATRIUM_REGION,
       short: "open the door, drop down",
-      comment: `the atrium door. Two objectives in the order of their names (ours): pitbull_atrium_open_door_objective (no trigger of its own; its console, pitbull_atrium_open_door_placement, is offered with it; done once a player has used it, or after 180 s, ours) and pitbull_atrium_drop_down_objective (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires). The atrium bundle (${ATRIUM}, slice 0) places the surprise squad and the top squad with the first and the centre platform and door defence squads with the second (ours).`,
+      comment: `the atrium door. Two objectives in the order of their names (ours): pitbull_atrium_open_door_objective (no trigger of its own; its console, pitbull_atrium_open_door_placement, is offered with it; done once a player has used it, or after 180 s, ours) and pitbull_atrium_drop_down_objective (a volume with its own trigger; done when it has fired, inferred; in game this wait would stall if the trigger never fires). The atrium bundle (${ATRIUM}, slice 0) places the surprise, top, centre platform and door defence squads with the first (ours).`,
       objectives: ["pitbull_atrium_open_door_objective", "pitbull_atrium_drop_down_objective"],
       encs: [ATRIUM],
+      instances: [["bool", "dropped = false"]],
       body: `pitbull_atrium_open_door_objective.announce()
 ${ATRIUM}.begin_door()
 ${ATRIUM}.arm_console()
 sleep_until_timeout(${ATRIUM}.console_used() or pitbull_atrium_drop_down_objective.reached(), 180)  # stand-in, ours: an unreported use never stops the mission; the shaft is open, so somebody who has dropped down needs no console
 ${ATRIUM}.disarm_console()
 pitbull_atrium_open_door_objective.finish()
+dropped = pitbull_atrium_drop_down_objective.reached()  # announce() arms the trigger again
 pitbull_atrium_drop_down_objective.announce()
-sleep_until(pitbull_atrium_drop_down_objective.reached())
+sleep_until(dropped or pitbull_atrium_drop_down_objective.reached())
 pitbull_atrium_drop_down_objective.finish()`,
     },
     {
