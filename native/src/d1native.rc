@@ -1,0 +1,3 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// d1native.exe's icon. SDL takes the first icon of the program for its window and the taskbar as well.
+1 ICON "../branding/native/icon.ico"

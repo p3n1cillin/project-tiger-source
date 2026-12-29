@@ -3,22 +3,18 @@
 #
 # es\strike_reliquary\strike_reliquary\strike_reliquary_mission4.esp
 #
-# Phase 4 of 7, access_minda_phase: Mind A. Four objectives in the order the capture shows them
-# going active (Xbox 360, build 51539): the destructible (blight squads; its object row is an
-# encounter binding and is not used), the carry to the exit (which ends in its volume), the
-# containing of the fodder (generic_objective_contain1) and last a goto into the place
-# (goto_mind_a). The order is capture, which puts the goto last where its name reads as first:
-# whether it is a goto into the room or a marker of the end of the phase is open. What each
-# objective asks is our reading of its name; the room-entry volume (pt_dialog_roomentry) is
-# waited on before the fodder; the action point ap_contain_second and pt_bubble are not used.
+# Phase 4 of 7, access_minda_phase: Mind A. Four objectives in the order the live capture (Xbox
+# 360, build 51539) and footage of the original show: the servers in the shaft
+# (destructible_objective_mind_a), the way to the tunnel (goto_carry_mind_a), the core that is
+# carried through the arcs (generic_objective_contain1) and the way on through the main room
+# (goto_mind_a). The room-entry volume (pt_dialog_roomentry) and pt_bubble are not used.
 
 strike_reliquary_goto_nav goto_mind_a
 strike_reliquary_objective generic_objective_contain1
 nav_point ap_contain_first
+nav_point ap_contain_second
 strike_reliquary_objective_nav destructible_objective_mind_a
 strike_reliquary_goto_nav goto_carry_mind_a
-trigger_volume tv_dialog_roomentry
-player_trigger pt_dialog_roomentry bind(tv_dialog_roomentry)
 encounter_handle enc_mind_a_reliquary
 encounter_handle enc_crypt_reliquary
 encounter_handle bundle_43d0e587  # recorded sequences
@@ -30,29 +26,33 @@ script complete(): pass
 script main():
     enc_mind_a_reliquary.close_ways()
     enc_mind_a_reliquary.open_story()
-    enc_mind_a_reliquary.open_ways()
     destructible_objective_mind_a.announce()
     enc_crypt_reliquary.open_way()
-    enc_mind_a_reliquary.begin_blight()
-    sleep_until(enc_mind_a_reliquary.blight_cleared())
-    destructible_objective_mind_a.finish()
-    goto_carry_mind_a.announce()
-    enc_mind_a_reliquary.open_carry()
     enc_mind_a_reliquary.begin_fallen()
     sleep_until(enc_mind_a_reliquary.fallen_cleared())
-    sleep_until_timeout(goto_carry_mind_a.reached(), 180)  # ours: the waypoint is outside this volume
+    enc_mind_a_reliquary.open_grille()
+    enc_mind_a_reliquary.arm_servers()
+    sleep_until_timeout(enc_mind_a_reliquary.servers_destroyed(), 90)
+    enc_mind_a_reliquary.disarm_servers()
+    destructible_objective_mind_a.finish()
+    enc_mind_a_reliquary.open_carry()
+    goto_carry_mind_a.announce()
+    enc_mind_a_reliquary.arm_core()
+    sleep_until(goto_carry_mind_a.reached() or enc_mind_a_reliquary.core_taken())
     goto_carry_mind_a.finish()
-    pt_dialog_roomentry.reset()
-    sleep_until(pt_dialog_roomentry.is_triggered())
     generic_objective_contain1.announce()
     generic_objective_contain1._player_objective.nav_point_activate(ap_contain_first)  # waypoint: by analogy (ours)
-    enc_mind_a_reliquary.open_main()
-    enc_mind_a_reliquary.begin_fodder()
-    sleep_until(enc_mind_a_reliquary.fodder_cleared())
+    sleep_until(enc_mind_a_reliquary.core_taken())
+    generic_objective_contain1._player_objective.nav_point_clear()
+    generic_objective_contain1._player_objective.nav_point_activate(ap_contain_second)  # where the core goes
+    sleep_until(enc_mind_a_reliquary.core_placed())
+    enc_mind_a_reliquary.arcs_out()
     generic_objective_contain1._player_objective.nav_point_clear()  # waypoint: by analogy (ours)
     generic_objective_contain1.finish()
     goto_mind_a.announce()
-    sleep_until(goto_mind_a.reached())
+    enc_mind_a_reliquary.open_main()
+    enc_mind_a_reliquary.begin_fodder()
+    sleep_until(goto_mind_a.reached() and enc_mind_a_reliquary.fodder_cleared())
     goto_mind_a.finish()
 
 # recorded sequences (tools/strike-gen/sequences.tsv)

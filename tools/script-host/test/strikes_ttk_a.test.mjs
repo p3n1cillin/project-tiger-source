@@ -68,7 +68,6 @@ const STRIKES = [
   },
   {
     world: "strike_reliquary",
-    neverShut: ["device_mind_a_strikeroom_grenade_blocker 1"],
     title: "Fallen S.A.B.E.R.",
     phaseBundle: "strike_reliquary",
     binder: "0xf29221f5",
@@ -90,7 +89,7 @@ const STRIKES = [
     doors: {
       goto_drysea_phase: ["device_hive_shore_door 1"],
       goto_hiveshore_phase_reliquary: ["device_hive_shore_door 0.45", "device_door_rumble 1", "device_door_rumble 0", "device_mind_a_story_door 1"],
-      access_minda_phase: ["device_crypt_transition_door 1", "device_mind_a_jeffriestubes_door 1",
+      access_minda_phase: ["device_crypt_transition_door 1", "device_mind_a_strikeroom_grenade_blocker 1", "device_mind_a_jeffriestubes_door 1",
         "device_mind_a_exit_2 1", "device_mind_a_strikeroom_specialtube 0.4", "device_mind_a_mainroom_cores_3 1"],
       kill_crypt_phase: ["device_crypt_lights_arenaleft_floor 1", "device_crypt_lights_arenaright_hall 0", "device_crypt_lights_arenaleft_floor 0"],
     },
@@ -208,8 +207,8 @@ function declaredMembersProblems(bs, scripts, activity, content, phaseBundle) {
         if (STAND_IN_ROW_TYPE[type]) continue;
         // an activity flag is on the players, bound by identifier: no row
         if (type === "activity_flag") continue;
-        // a Ghost's scan is bound by bundle and name (bind_scan): no row type of its own
-        if (type === "interactable_incident_listener") continue;
+        // what listens for incidents, and a name: no row type of their own
+        if (["interactable_incident_listener", "kill_incident_listener", "string_hash"].includes(type)) continue;
         const want = NATIVE_ROW_TYPE[type] ? types[NATIVE_ROW_TYPE[type]] : undefined;
         if (want === undefined) {
           problems.push(`${where}: ${name} has the type ${type}, which has no row type`);
@@ -312,7 +311,7 @@ for (const strike of STRIKES) {
       assert.deepEqual(synth.notes, [`synthesised a lifetime binder for bundle ${strike.binder}`], "only the world's group needs one");
       const session = await ActivitySession.create({
         activity: world,
-        assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready"]), seconds: ASSIST_SECONDS },
+        assist: { kinds: new Set(["squad", "trigger", "interactable", "cinematic", "ready", "destructible"]), seconds: ASSIST_SECONDS },
         bs,
         bundles,
         emit: () => undefined,

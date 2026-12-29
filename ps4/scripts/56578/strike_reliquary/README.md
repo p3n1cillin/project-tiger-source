@@ -61,7 +61,7 @@ millions of candidates); they are written by their group id and their file names
 |---|---|---|---|
 | `strike_reliquary` | `0xcb4a0b0c` | all | the seven phase rows (type 60), their objectives, triggers and locations |
 | `enc_hive_shore_reliquary` (name not found) | `0x3e36929d` | 120 (`hive_shore`) | the war satellite's waves (Hive, Taken and Fallen variants), the bunker's door, the private countdown prefab (244 rows) |
-| `enc_mind_a_reliquary` (name not found) | `0x31978f1d` | 128 (`mind_a`) | Mind A: fodder, blight and Fallen squads, the arc hall, the carry (234 rows) |
+| `enc_mind_a_reliquary` (name not found) | `0x31978f1d` | 128 (`mind_a`) | Mind A: the strike room's Fallen, the servers' shaft, the arc tunnel with the carry, the main room's fodder; Taken copies that are not placed (234 rows) |
 | `enc_crypt_reliquary` (name not found) | `0xd420fc29` | 40 (`crypt`) | the crypt: three stages of Fallen fodder, the intro servitors, the boss squads (222 rows) |
 | `strike_reliquary_audio` | `0x43d0e587` | all | dialogue and music sequences (not scripted) |
 
@@ -87,14 +87,14 @@ the contain objective before the destructible), then the crypt's fodder objectiv
 | 1 | `goto_drysea_phase` | `dry_sea` (88) | none | a goto ending in its volume, then the bubble bound to the `hive_shore` location |
 | 2 | `warsat_hiveshore_phase` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the war satellite's three waves |
 | 3 | `goto_hiveshore_phase_reliquary` | `hive_shore` (120) | `enc_hive_shore_reliquary` | the bunker's door (a Ghost scans it, at either side), then the bubble bound to the `mind_a` location |
-| 4 | `access_minda_phase` | `mind_a` (128) | `enc_mind_a_reliquary` | the destructible (blight squads), the carry (Fallen squads, a goto), contain (fodder), then a goto |
+| 4 | `access_minda_phase` | `mind_a` (128) | `enc_mind_a_reliquary` | the strike room's Fallen, the grille and the servers under it, the core through the arc tunnel, then the main room (fodder) and its goto |
 | 5 | `fodder_crypt_phase` | `mind_a` (128) | `enc_crypt_reliquary` | three stages of Fallen fodder, the catwalk volume, a goto ending on entering the crypt |
 | 6 | `kill_crypt_phase` | `crypt` (40) | `enc_crypt_reliquary` | the intro servitors, then the Fallen and the boss squad |
 | 7 | `cleanup_crypt_phase` | `crypt` (40) | none | `set_activity_complete()`; the lifetime's `end_game(30)` |
 
 Regions: the order, the start and the slice sequence are `capture`; that `fodder_crypt_phase` plays in 128 and ends on
 entering 40 follows from the goto rule and is **inferred** (the capture shows the fodder objective and then slice 40).
-Open: whether the last objective of Mind A, a goto into the place, is a goto or a marker of the end of that phase.
+Footage of the original shows Mind A's last objective, `goto_mind_a`, during the main room's fight.
 
 Replay (script seconds, from the test): `warsat_hiveshore_phase` begins at 45 s,
 `goto_hiveshore_phase_reliquary` 111, `access_minda_phase` 178, `fodder_crypt_phase` 373, `kill_crypt_phase`
@@ -138,8 +138,7 @@ blocker going up is not written, so nobody is shut out.
   sequences, monitor and cover objects), the blight and polyp prefabs, the Taken mines, the ammo crates.
 - The squad groups (`sqg_*`), the shank spawn machines, the firing areas, the kill volumes and the quarantine
   and spawn override volumes.
-- Mind A's carry object and its receptacles (`specops_carry_seraph`), the destructible placement and the arc
-  fences; the crypt's covers, shank doors, capacitors, arcs and slide and freeze hop-ons.
+- Mind A's arc fences and arc hallway objects; the crypt's covers, shank doors, capacitors, arcs and slide and freeze hop-ons.
 - The ghost scan (`ghost_scan_crypt`) and the pod door object (`o_pod_door`); the objectives' own object
   rows (encounter bindings), `pt_bubble` and the action points not used as waypoints. (Waypoints are
   written: an objective's own nav point where it has one, `ap_hiveshore_warsat` as the live capture

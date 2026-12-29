@@ -34,6 +34,8 @@ pub struct Scene {
     pub geometries: Vec<Geometry>,
     /// sRGB colours.
     pub colours: Vec<[u8; 3]>,
+    /// The number of the colour that stands for materials without a colour texture: what nobody sees.
+    pub untextured: Option<usize>,
     pub meshes: Vec<Mesh>,
     /// (area name, mesh) -> placements.
     pub instances: BTreeMap<(String, usize), Vec<Trs>>,
@@ -194,9 +196,13 @@ pub fn write(scene: &Scene, low: bool) -> anyhow::Result<Vec<u8>> {
                 });
                 let material = *material_of.entry(c).or_insert_with(|| {
                     let [r, g, bl] = scene.colours[c];
-                    materials.push(json!({"doubleSided": true, "pbrMetallicRoughness": {
+                    let mut material = json!({"doubleSided": true, "pbrMetallicRoughness": {
                         "baseColorFactor": [linear(r), linear(g), linear(bl), 1.0],
-                        "metallicFactor": 0.0, "roughnessFactor": 1.0}}));
+                        "metallicFactor": 0.0, "roughnessFactor": 1.0}});
+                    if scene.untextured == Some(c) {
+                        material["name"] = json!("untextured");
+                    }
+                    materials.push(material);
                     materials.len() - 1
                 });
                 primitives.push(json!({"attributes": {"POSITION": position, "NORMAL": normal}, "indices": index, "material": material}));

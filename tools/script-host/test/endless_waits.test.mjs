@@ -45,6 +45,7 @@ const OWN_WAITS = {
   "mission_souvenir_carry:carried": "an object (the shard), not a squad",
   "mission_deja_lock:carried": "an object (a relic), not a squad",
   "strike_lobster_carry:carried": "an object (the relic), not a squad",
+  "strike_reliquary_carry:carried": "an object (the core), not a squad",
   "strike_tracker_carry:carried": "an object (the charge or the relic), not a squad",
   "raid_epiphany_statue_lock:bring": "an object (the Relic), not a squad",
   "enc_raid_bridge_oracle:sc_minotaurs": "raid mechanic: one Minotaur at a time; it holds only its own next one",

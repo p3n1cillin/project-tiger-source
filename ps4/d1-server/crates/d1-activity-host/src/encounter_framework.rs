@@ -768,17 +768,11 @@ impl Modifiers {
         m
     }
 
-    /// The skulls a manifest activity row carries. A Nightfall-typed row
-    /// (`ACTIVITY_TYPE_NIGHTFALL`) is a Nightfall even where its row lists only the week's skull
-    /// pool (Vanguard Nightfall's 20): the Nightfall skull itself appears on the year-one weekly
-    /// rows. A pool row lists every skull the week may draw; the launcher picks the week's.
+    /// The skulls a manifest activity row carries. Only year one's Weekly Nightfall rows have the Nightfall skull, and only
+    /// their content has the option `hard_wipe_ends_activity` (`0x613F102F`, in the option sets of the activities 17 to 26):
+    /// since The Taken King a wipe in the Nightfall starts the fight again. A pool row lists every skull the week may draw.
     pub fn of_catalog(row: &CatalogActivity) -> Self {
-        let mut m = Self::from_skulls(row.skulls.iter().flatten().map(String::as_str));
-        if row.category == "nightfall" && !m.wipe_returns_to_orbit {
-            m.wipe_returns_to_orbit = true;
-            m.skulls.push("Nightfall".into());
-        }
-        m
+        Self::from_skulls(row.skulls.iter().flatten().map(String::as_str))
     }
 }
 
@@ -1108,7 +1102,7 @@ impl ActivityRun {
         !self.players.is_empty() && self.players.values().all(|alive| !alive)
     }
 
-    /// Every player is dead. In a darkness zone that is a wipe. Under Nightfall it is the end
+    /// Every player is dead. In a darkness zone that is a wipe. Under year one's Nightfall it is the end
     /// anywhere: the skull's text has no darkness condition ("If all players die, your Fireteam is
     /// returned to Orbit"), so it is applied as written.
     fn wipe(&mut self, fx: &mut Vec<Effect>) {

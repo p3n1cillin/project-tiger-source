@@ -18,6 +18,18 @@ class SandboxGeometry(unittest.TestCase):
         self.assertIn('0x4a8c5926:18:144', found)          # slice sets 144 and 145
         self.assertEqual(geometry.bubbles('no_such_world'), [])
 
+    def test_the_packages_are_named_where_a_hash_is_not_one_destinations_alone(self):
+        rows = list(geometry.sandbox_map.tsv(geometry.d1paths.REPO / 'ps4' / 'fixtures' / '56578' / 'worlds' / 'worlds.tsv'))
+        whose = {}
+        for row in rows:
+            whose.setdefault(row['static_world'], set()).add(row['destination'])
+        for row in rows:
+            alone = len(whose[row['static_world']]) == 1
+            self.assertEqual(geometry.family(row['world']), None if alone else row['destination'], row['world'])
+        self.assertIsNone(geometry.family('no_such_world'))
+        most = max(whose.values(), key=len)                 # (the numbers family() tells of)
+        self.assertEqual((sum(d.startswith('pvp_srl_') for d in most), len(most)), (4, 11))
+
     def test_output_inside_the_repository_is_refused(self):
         with self.assertRaises(SystemExit) as stop:
             geometry.main(['act_mars_m01_valley', '--out', str(geometry.d1paths.REPO / 'out')])

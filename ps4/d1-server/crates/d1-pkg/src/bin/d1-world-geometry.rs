@@ -28,6 +28,9 @@ struct Args {
     /// `<static world hash>:<bubble index>:<slice set>`, repeatable.
     #[arg(long = "bubble", required = true)]
     bubbles: Vec<String>,
+    /// Only worlds in packages of this name (`pvp_anomaly`): a static world hash is not one map's alone in the Crucible.
+    #[arg(long)]
+    family: Option<String>,
     /// The sandbox's map of the world: what lies farthest from its walk map is left out first.
     #[arg(long)]
     near: Option<PathBuf>,
@@ -53,6 +56,7 @@ fn main() -> anyhow::Result<()> {
     );
     let mut content = Content::open(&args.packages, &args.node, &args.unpacker)?;
     let manifests = content.of_class(world::MANIFEST);
+    let family = args.family.as_deref().map(|name| content.family(name));
     let mut placed = world::Placed::default();
     let mut worlds = std::collections::BTreeMap::new();
     for spec in &args.bubbles {
@@ -62,7 +66,7 @@ fn main() -> anyhow::Result<()> {
         let (bubble, set): (usize, u32) = (next()?.parse()?, next()?.parse()?);
         let bubbles = worlds
             .entry(hash)
-            .or_insert_with(|| world::bubbles(&mut content, &manifests, hash))
+            .or_insert_with(|| world::bubbles(&mut content, &manifests, hash, family.as_deref()))
             .as_ref()
             .with_context(|| format!("no world with hash {hash:#010x} in these packages"))?;
         if let Some(&tag) = bubbles.get(bubble) {

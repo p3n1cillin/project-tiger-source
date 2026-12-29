@@ -99,13 +99,14 @@ fn accept_quest(s: &mut Snapshot, vendor: u8, a: i16, line: u32, template: &[u8]
     if q::is_done(s, line) {
         return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} is finished; nothing given"));
     }
-    let content = match q::line_step(line, 0) {
+    let step = if q::values_enabled() { q::next_open(s, line, 0) } else { 0 };
+    let content = match q::line_step(line, step) {
         Ok(c) => c,
         Err(e) => return Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} not given: {e}")),
     };
     let soid = q::new_step(s, content, template).map_err(|e| Refusal::new(Status::NoRoom, e))?;
     super::bounties::live_order(&mut s.log);
-    Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} step 0 ({content}) given as {soid:#x}"))
+    Ok(format!("vendor {vendor} interaction {a}: questline {line:#x} step {step} ({content}) given as {soid:#x}"))
 }
 
 /// What a package gives: `(content, amount)` stacks and gear items (content indices).

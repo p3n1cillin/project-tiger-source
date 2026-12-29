@@ -155,9 +155,9 @@ fn a_scripted_strike_follows_its_phases_and_nightfall_sends_a_wipe_to_orbit() {
     assert_eq!(run.state(), &RunState::Completed);
     assert!(store.is_empty(), "strikes keep no checkpoint");
 
-    // Nightfall, through a playlist row's skulls.
-    let nf = lib.catalog.get(1_293_005_540).unwrap(); // Vanguard Nightfall
-    let m = Modifiers::of_catalog(nf);
+    // Year one's Nightfall, through the skulls of its row (18); the later ones (483) start the fight again.
+    assert!(!Modifiers::of_catalog(lib.catalog.get(1_293_005_540).unwrap()).wipe_returns_to_orbit, "Vanguard Nightfall");
+    let m = Modifiers::of_catalog(lib.catalog.get(0xA0CF_BE1A).unwrap()); // Weekly Nightfall Strike
     assert!(m.wipe_returns_to_orbit, "{:?}", m.skulls);
     let (mut run, _) = ActivityRun::start(Arc::clone(&a), a.activity_hashes[0], &[1, 2], m, store, NOW);
     run.handle(Event::ScriptPhase(phases[1].clone()));

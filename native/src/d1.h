@@ -263,6 +263,7 @@ void d1w_timer_init(void);        // D1_TIMER_RES: 0.5 ms timer resolution, powe
 // Windows' write watch: fn is called with each written 4 KiB page of [addr, addr+len) since it
 // was last asked (and with every page it cannot answer for); reset returns 0 when it took
 void d1w_written(u64 addr, u64 len, void (*fn)(u64 page, void* arg), void* arg);
+void d1w_window_icon(void);
 int d1w_watch_reset(u64 addr, u64 len);
 unsigned long long d1w_ram(void);  // bytes installed
 void d1w_error_box(const char* text);

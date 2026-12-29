@@ -169,8 +169,7 @@ ${FUNERAL}.arm_chants()
 ${FUNERAL}.begin_funeral()
 il_essence.bind_scan("0x6828D1A7", "lens_funeral_phase.crota_ghost_link")
 il_essence.start_scan()
-sleep_until(il_essence.is_scanned() or ${FUNERAL}.at_tomb())
-sleep_until_timeout(il_essence.is_scanned(), 120)  # ours: a party at the tomb is not held for ever
+sleep_until_timeout(il_essence.is_scanned(), 120)  # ours: the client does not say that this one was scanned
 il_essence.stop_scan()
 coffin_ghost_link_objective.finish()`,
     },
@@ -263,8 +262,6 @@ def place_sentries():
       body(e) {
         e.bools.push("bomb_done = false");
         e.obj("deathsinger_chants_a", "deathsinger_chants_b", "deathsinger_chants_c", "deathsinger_chants_d");
-        e.decl("hop_on", "tomb_activated_hop_on");
-        e.decl("trigger_volume", "tomb_activated_volume");
         e.obj("teleport_point", "teleport_point_1", "teleport_point_2", "teleport_point_3");
         const steps = BOMB_STEPS.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
         return `def arm_chants():
@@ -275,15 +272,9 @@ def place_sentries():
 
 def begin_funeral():
     sc_funeral.wake()
-    tomb_activated_hop_on.set_volume(tomb_activated_volume)
-
-# Somebody stands at the tomb: the client reports the effect of the tomb's volume.
-def at_tomb():
-    return tomb_activated_hop_on.is_active()
 
 # Ours: whoever is left of the funeral is gone once the essence is taken and the Taken come.
 def end_funeral():
-    tomb_activated_hop_on.clear_filter()
     for sq in ${e.L ? e.L(...FUNERAL_SQUADS) : `[${FUNERAL_SQUADS.join(", ")}]`}:
         sq.remove()
 

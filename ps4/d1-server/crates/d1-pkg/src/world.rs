@@ -87,8 +87,9 @@ fn tags_at(d: &[u8], o: usize) -> Vec<u32> {
 
 // ─── the world ──────────────────────────────────────────────────────────────────────
 
-/// The bubble tags of the static world with this hash, by bubble index.
-pub fn bubbles(tags: &mut impl Tags, manifests: &[u32], world_hash: u32) -> Option<Vec<u32>> {
+/// The bubble tags of the static world with this hash, by bubble index. `packages`: only a world in one of these (their ids); a hash
+/// is not one Crucible map's alone.
+pub fn bubbles(tags: &mut impl Tags, manifests: &[u32], world_hash: u32, packages: Option<&[u16]>) -> Option<Vec<u32>> {
     for &m in manifests {
         let Some(manifest) = tags.read(m) else {
             continue;
@@ -96,7 +97,8 @@ pub fn bubbles(tags: &mut impl Tags, manifests: &[u32], world_hash: u32) -> Opti
         if u32at(&manifest, 0xC) != Some(WORLD) {
             continue;
         }
-        let Some(world) = u32at(&manifest, 0x10).and_then(|t| tags.read(t)) else {
+        let ours = |t: &u32| packages.is_none_or(|p| p.iter().any(|&id| i32::from(id) == crate::tag_pkg(*t)));
+        let Some(world) = u32at(&manifest, 0x10).filter(ours).and_then(|t| tags.read(t)) else {
             continue;
         };
         let layout = u32at(&world, 8).and_then(|t| tags.read(t));
@@ -439,6 +441,7 @@ impl<T: Tags> Builder<'_, T> {
             return c;
         }
         let mut found = None;
+        let mut textured = false;
         let textures: Vec<(u32, u32)> = self
             .tags
             .read(tag)
@@ -459,6 +462,7 @@ impl<T: Tags> Builder<'_, T> {
             if format >> 10 != 9 {
                 continue;
             }
+            textured = true;
             let data_format = (format >> 4) & 0x3F;
             found = stream(self.tags, texture).and_then(|s| average(data_format, &s.data));
             if found.is_none() {
@@ -475,10 +479,18 @@ impl<T: Tags> Builder<'_, T> {
             .unwrap_or(if terrain { TERRAIN_GREY } else { STATIC_GREY })
             .map(|c| c & 0xFC);
         let colours = &mut self.scene.colours;
-        let c = *self.colour.entry(rgb).or_insert_with(|| {
-            colours.push(rgb);
-            colours.len() - 1
-        });
+        // (a colour of their own, though it is the grey of textures that could not be read)
+        let c = if textured || terrain {
+            *self.colour.entry(rgb).or_insert_with(|| {
+                colours.push(rgb);
+                colours.len() - 1
+            })
+        } else {
+            *self.scene.untextured.get_or_insert_with(|| {
+                colours.push(rgb);
+                colours.len() - 1
+            })
+        };
         self.material.insert((tag, terrain), c);
         c
     }
@@ -985,6 +997,48 @@ mod tests {
             );
         }
         doc
+    }
+
+    /// Two worlds of one hash, each in a package of its own, as Crucible maps have them.
+    #[test]
+    fn of_two_worlds_with_one_hash_it_is_the_one_in_the_packages_asked_for() {
+        let tag = |package: u32, index: u32| 0x8080_0000 + package * 0x2000 + index;
+        let mut t = HashMap::new();
+        for package in [0x100, 0x200] {
+            t.insert(tag(package, 0), (words(&[0, 0, 0, WORLD, tag(package, 1)]), MANIFEST));
+            let mut world = words(&[0, 0, tag(package, 2), 0, 0, 0, 0, 0]);
+            block(&mut world, 0x10, 1, &words(&[tag(package, 7)]));
+            t.insert(tag(package, 1), (world, 0));
+            t.insert(tag(package, 2), (words(&[0, 0, 0, 0, 0xAB5A_0AA2]), 0));
+        }
+        let (mut tags, manifests) = (Fake(t), [tag(0x100, 0), tag(0x200, 0)]);
+        let mut of = |hash, packages| bubbles(&mut tags, &manifests, hash, packages);
+        assert_eq!(of(0xAB5A_0AA2, Some(&[0x200][..])), Some(vec![tag(0x200, 7)]));
+        assert_eq!(of(0xAB5A_0AA2, Some(&[0x100, 0x300][..])), Some(vec![tag(0x100, 7)]));
+        assert_eq!(of(0xAB5A_0AA2, Some(&[0x300][..])), None, "not another map's instead");
+        assert_eq!(of(0xAB5A_0AA2, None), Some(vec![tag(0x100, 7)]));
+        assert_eq!(of(1, Some(&[0x200][..])), None);
+    }
+
+    /// The names of the materials in the GLB of the made-up static, after a change to its tags.
+    fn material_names(change: impl Fn(&mut HashMap<u32, (Vec<u8>, u32)>)) -> Vec<Option<String>> {
+        let (mut tags, placed) = made_up();
+        change(&mut tags.0);
+        let (scene, _) = build(&mut tags, &placed);
+        let doc = check(&glb::write(&scene, false).unwrap());
+        let materials = doc["materials"].as_array().unwrap();
+        materials.iter().map(|m| m["name"].as_str().map(String::from)).collect()
+    }
+
+    #[test]
+    fn only_a_material_without_a_colour_texture_is_named_untextured() {
+        assert_eq!(material_names(|_| ()), [None]);
+        assert_eq!(material_names(|t| t.get_mut(&4).unwrap().0[0x2B8..0x2C0].fill(0)), [Some("untextured".into())]);
+        // a texture that is no colour (a normal map) leaves it without one, too
+        let normal_map = ((0u16 << 10) | (35 << 4)).to_le_bytes();
+        assert_eq!(material_names(|t| t.get_mut(&8).unwrap().0[6..8].copy_from_slice(&normal_map)), [Some("untextured".into())]);
+        // one that could not be read is the same grey, but one sees it
+        assert_eq!(material_names(|t| t.get_mut(&80).unwrap().0.clear()), [None]);
     }
 
     #[test]

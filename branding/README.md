@@ -14,6 +14,7 @@ project's owner; not affiliated with the game's makers.
   The SVG holds the glyphs as outlined paths, not text, so it renders without the font.
 - `fonts/SpaceGrotesk[wght].woff2`, `fonts/OFL.txt`: the variable font (wght 300 to 700, Florian Karsten, SIL Open Font
   License 1.1) and its licence.
+- `native/`: the icon of the native program (`d1native.exe`), a drawing of its own (its README says how it is made).
 
 ## Artwork set
 

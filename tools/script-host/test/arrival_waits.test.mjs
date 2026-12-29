@@ -73,7 +73,6 @@ const LEFT = [
     strike_overlord: "3 pt_tank",
     strike_oyster: "2 pt_to_moonthrone",
     strike_pandora: "6 pt_bridge01, 7 pt_descended_into_pit01",
-    strike_reliquary: "4 pt_dialog_roomentry",
     strike_starfish: "2 pt_wake_trash01, 6 obj_s1_phase05_m1",
     strike_tracker: "2 pf_find_charge, 5 strike_tracker_tracker.revealed()",
     strike_turtle_dlc03: "1 pf_tv_uppercitadel_entrance, 1 pt_spawn_gate_guards, 1 pf_tv_objective_entrance, 4 pf_tv_wormway_entrance, 5 pt_chamber_entrance01, 5 pt_loadboss01",

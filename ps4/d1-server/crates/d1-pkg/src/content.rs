@@ -59,6 +59,20 @@ impl Decoder {
     }
 }
 
+/// Is this package a destination's own? After the destination's name comes what the package holds, all of it cut at a length:
+/// `ps4_pvp_ketch_destination_0613_1.pkg`, `ps4_moon_hive_raid1_destinati_045b_0.pkg`. That one is the raid's and not the
+/// moon's, though it begins with `moon` too.
+fn is_of(package: &str, id: u16, destination: &str) -> bool {
+    const HOLDS: [&str; 3] = ["destination", "activities_activityonly", "ambient_activityonly"];
+    let package = package.strip_prefix("ps4_").unwrap_or(package);
+    let name = package.rsplit_once(&format!("_{id:04x}_")).map_or("", |(name, _)| name);
+    match name.strip_prefix(destination) {
+        Some("") => true, // (cut right there)
+        Some(rest) => rest.strip_prefix('_').is_some_and(|rest| HOLDS.iter().any(|h| h.starts_with(rest))),
+        None => false,
+    }
+}
+
 pub struct Content {
     estate: Estate,
     decoder: Decoder,
@@ -107,6 +121,12 @@ impl Content {
     /// The class word of an entry. For a resource header this is the tag of its data.
     pub fn class(&self, tag: u32) -> Option<u32> {
         self.entry(tag).map(|(_, e)| e.class_tag)
+    }
+
+    /// The ids of the packages of a destination ([`is_of`]).
+    pub fn family(&self, destination: &str) -> Vec<u16> {
+        let ours = |p: &&crate::Package| is_of(&p.name, p.id(), destination);
+        self.estate.packages.iter().filter(ours).map(|p| p.id()).collect()
     }
 
     /// Every tag whose entry has this class.
@@ -167,5 +187,29 @@ impl Content {
             offset = 0;
         }
         Some(data)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_of;
+
+    #[test]
+    fn a_destination_whose_name_begins_anothers_does_not_get_its_packages() {
+        for (package, id, whose) in [
+            ("ps4_moon_destination_02bd_1.pkg", 0x02BD, "moon"),
+            ("ps4_moon_hive_raid1_destinati_045b_0.pkg", 0x045B, "moon_hive_raid1"),
+            ("ps4_moon_hive_raid1_activitie_044a_1.pkg", 0x044A, "moon_hive_raid1"),
+            ("ps4_cosmo_plaguelands_destina_07ed_5.pkg", 0x07ED, "cosmo_plaguelands"),
+            ("ps4_pvp_ketch_destination_0613_1.pkg", 0x0613, "pvp_ketch"),
+            ("ps4_pvp_city_battleground_des_05a0_1.pkg", 0x05A0, "pvp_city_battleground"),
+            ("ps4_pvp_city_battleground_059e_1.pkg", 0x059E, "pvp_city_battleground"),
+            ("ps4_moon_activities_activityo_02a9_1.pkg", 0x02A9, "moon"),
+            ("ps4_moon_ambient_activityonly_02aa_1.pkg", 0x02AA, "moon"),
+        ] {
+            for destination in ["moon", "moon_hive_raid1", "cosmo", "cosmo_plaguelands", "pvp_ketch", "pvp_ket", "pvp_city_battleground"] {
+                assert_eq!(is_of(package, id, destination), destination == whose, "{package} for {destination}");
+            }
+        }
     }
 }

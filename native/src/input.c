@@ -1317,6 +1317,9 @@ int d1_input_loop(volatile int* game_running) {
         return 0;
     }
     d1_log("[input] SDL video driver: %s", pSDL_GetCurrentVideoDriver());
+#ifdef _WIN32
+    d1w_window_icon();
+#endif
     // With Vulkan, our renderer owns the window. Otherwise (D1_GPU=null) draw an info screen:
     // Wayland only shows a window once something has been drawn into it.
     // D1_RENDER_DRIVER=software / opengl / vulkan picks the SDL renderer for the info screen.

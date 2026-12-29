@@ -66,6 +66,9 @@ foreach ($c in '../mods/runtime/d1mod.c', '../mods/runtime/d1mod_os.c', "$qjs/qu
     if ($LASTEXITCODE) { throw "gcc failed on $c" }
     $objs += $o
 }
+& windres -O coff -o build/obj/icon.o src/d1native.rc
+if ($LASTEXITCODE) { throw 'windres failed on d1native.rc' }
+$objs += 'build/obj/icon.o'
 & gcc @cflags @opt -o d1native.exe @objs -static -pthread -lm -lshell32 -lws2_32
 if ($LASTEXITCODE) { throw 'gcc failed to link' }
 # A player's PC has no MinGW: the exe may only need Windows' own DLLs (libwinpthread-1.dll is linked in).

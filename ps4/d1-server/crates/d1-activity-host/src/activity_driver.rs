@@ -563,18 +563,26 @@ mod tests {
         assert!(store.load(key).is_none(), "a full clear spends the checkpoint");
     }
 
+    /// The library's Nightfalls are those since The Taken King: a death, or everybody's, does not end the run.
     #[test]
-    fn a_nightfall_wipe_ends_the_run_and_the_outcome_is_incomplete() {
+    fn a_nightfall_goes_on_after_a_death() {
         let lib = lib();
         let mut v: Vec<u32> = lib.catalog.activities.iter().filter(|c| c.category == "nightfall").map(|c| c.hash).filter(|h| lib.by_hash(*h).is_some()).collect();
         v.sort_unstable();
-        let Some(&hash) = v.first() else { panic!("a Nightfall the library runs") };
-        let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
-        let me = identity(0xD100_0000_0000_0101);
-        let (mut d, _) = RunDriver::start(&lib, Arc::new(MemoryCheckpointStore::new()), Some(dyn_rewards(&rewards)), hash, std::slice::from_ref(&me), false, 1_000).unwrap();
-        let fx = d.on_incidents(&[INCIDENT_PLAYER_DIED], &[], false);
-        assert!(fx.iter().any(|e| matches!(e, Effect::ReturnedToOrbit(EndReason::NightfallWipe))), "{fx:?}");
-        assert_eq!(rewards.lock().unwrap().grants[0].2, ActivityOutcome::EndedIncomplete);
+        assert!(!v.is_empty(), "a Nightfall the library runs");
+        for hash in v {
+            let rewards = Arc::new(Mutex::new(RecordingRewards::default()));
+            let me = identity(0xD100_0000_0000_0101);
+            let (mut d, _) = RunDriver::start(&lib, Arc::new(MemoryCheckpointStore::new()), Some(dyn_rewards(&rewards)), hash, std::slice::from_ref(&me), false, 1_000).unwrap();
+            let fx = d.on_incidents(&[INCIDENT_PLAYER_DIED], &[], false);
+            assert!(!fx.iter().any(|e| matches!(e, Effect::ReturnedToOrbit(_))), "{hash:#x}: {fx:?}");
+            assert!(!d.finished());
+            d.on_incidents(&INCIDENTS_PLAYER_SPAWNED[..1], &[], false);
+            d.feed(Event::ActivityCompleted);
+            assert_eq!(rewards.lock().unwrap().grants[0].2, ActivityOutcome::Completed, "{hash:#x}");
+        }
+        let year_one = lib.catalog.activities.iter().find(|c| c.skulls.iter().flatten().any(|s| s == "Nightfall"));
+        assert!(Modifiers::of_catalog(year_one.expect("a Weekly Nightfall Strike")).wipe_returns_to_orbit);
     }
 
     #[test]

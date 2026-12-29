@@ -115,6 +115,20 @@ int mprotect(void* addr, size_t len, int prot) {
 }
 int madvise(void* addr, size_t len, int advice) { return 0; }  // no huge-page hints on Windows
 
+// The window's icon in the very sizes the taskbar (24 pixels at 100 %) and the title bar (16) draw at this screen's scaling: Windows
+// stretches the one it is given otherwise, and that looks blurred. The program's resource has them all (src/d1native.rc).
+static BOOL CALLBACK icon_of(HWND w, LPARAM unused) {
+    (void)unused;
+    UINT (WINAPI *ask)(HWND) = (void*)GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetDpiForWindow");  // since Windows 10
+    UINT dpi = ask ? ask(w) : 0;
+    for (int k = 0; k < 2; k++) {
+        int s = MulDiv(k ? 24 : 16, dpi ? (int)dpi : 96, 96);
+        HANDLE i = LoadImageW(GetModuleHandleW(NULL), MAKEINTRESOURCEW(1), IMAGE_ICON, s, s, LR_DEFAULTCOLOR);
+        if (i) SendMessageW(w, WM_SETICON, k ? ICON_BIG : ICON_SMALL, (LPARAM)i);
+    }
+    return TRUE;
+}
+void d1w_window_icon(void) { EnumThreadWindows(GetCurrentThreadId(), icon_of, 0); }  // from the thread that made the window
 int d1w_watch_reset(u64 addr, u64 len) { return ResetWriteWatch((void*)addr, len) ? -1 : 0; }
 // one reservation's part: 0 when Windows answered
 static int written_in(u64 a, u64 e, void (*fn)(u64, void*), void* arg) {

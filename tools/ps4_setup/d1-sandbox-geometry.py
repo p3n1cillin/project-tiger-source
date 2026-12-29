@@ -11,7 +11,7 @@ src/world.rs says where the tag layouts come from); this names the bubbles to re
 
 Locations: D1_NAV_PACKAGES (packages) and D1_OODLE_DIR (the folder holding oo2core_3_win64.dll, on Linux
 liblinoodle3.so), as for d1-navmesh.py; D1_SANDBOX_MAPS (--out); D1_SERVER_BIN (folder of prebuilt binaries, else cargo
-builds it).
+builds it); D1_UNPACKER (unpack.mjs of a release, whose libraries are built).
 """
 import argparse
 import importlib.util
@@ -35,6 +35,14 @@ def bubbles(world):
     """['<static world hash>:<bubble>:<lowest slice set>'] of a world."""
     found = sandbox_map.world_bubbles(world, d1paths.REPO / 'ps4' / 'fixtures' / '56578' / 'worlds')
     return [f'0x{w:08x}:{b}:{min(sets)}' for w, in_world in sorted(found.items()) for b, sets in sorted(in_world.items())]
+
+
+def family(world):
+    """The package name a world's level is in, when its static world hash is some other destination's as well: seven Crucible maps and four racing tracks share one."""
+    rows = list(sandbox_map.tsv(d1paths.REPO / 'ps4' / 'fixtures' / '56578' / 'worlds' / 'worlds.tsv'))
+    mine = next((r for r in rows if r['world'] == world), None)
+    same = {r['destination'] for r in rows if mine and r['static_world'] == mine['static_world']}
+    return mine['destination'] if len(same) > 1 else None
 
 
 def command():
@@ -63,7 +71,7 @@ def main(argv=None):
     node = os.environ.get('D1_NODE') or shutil.which('node')
     if not node:
         raise SystemExit('d1-sandbox-geometry: node not found (set D1_NODE)')
-    unpacker = str(d1paths.REPO / 'tools' / 'script-host' / 'tools' / 'unpack.mjs')
+    unpacker = os.environ.get('D1_UNPACKER') or str(d1paths.REPO / 'tools' / 'script-host' / 'tools' / 'unpack.mjs')
     for world in a.worlds:
         found = bubbles(world) if re.fullmatch(r'[A-Za-z0-9_-]+', world) else []
         if not found:
@@ -72,6 +80,8 @@ def main(argv=None):
         args = command() + ['--node', node, '--unpacker', unpacker, '--out', str(part)]
         args += [x for folder in packages.split(os.pathsep) for x in ('--packages', folder)]
         args += [x for spec_ in found for x in ('--bubble', spec_)]
+        if family(world):
+            args += ['--family', family(world)]
         walk = out / (world + '.map.json')
         if walk.is_file():
             args += ['--near', str(walk)]

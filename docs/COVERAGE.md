@@ -580,7 +580,7 @@ emulator build.
 13. **The emulator PRs.** Deploy an integration build of fork #7 and #8 and run their A/B: the boot
     log lines, the PC layout, audio sync and the draw-stats medians.
 14. **A strike** through the framework (add one to `D1_AH_WORLDS_ACTIVITIES`, for example The
-    Devils' Lair): encounters open, a checkpoint is saved, Nightfall's wipe returns to orbit.
+    Devils' Lair): encounters open, a checkpoint is saved, a wipe starts the fight again.
 15. **Two clients** (after O3): two identities, one fireteam, one shared instance, grants to the
     right player.
 16. **A Crucible playlist or private match** on a generated map: the match state and the
