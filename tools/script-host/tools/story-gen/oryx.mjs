@@ -6,10 +6,6 @@ import { INTERACT_CLASS } from "./common.mjs";
 import { FERRY, FIELD, atVolume } from "./moon_m3.mjs";
 import { DROP_FROM, SHIP_RUNTIME } from "./moon_ship.mjs";
 
-const waveWork = (e) => `field(sq_wisdom_wave1, "0xDE76F79F")
-sleep_until(${e.D("sq_wisdom_wave1")})
-sleep(1)
-field(sq_wisdom_wave2, "0xDE76F79F")`;
 
 export const W = "act_moon_m6_reactor";
 const UC = "enc_uppercitadel_m6";
@@ -159,36 +155,41 @@ set_activity_complete()`,
       extraDecls: ["c_command_script __cs"],
       body(e) {
         e.bools.push("dropped_wisdom = false");
-        e.sq("sq_wisdom_trans", "sq_hall_wisdom", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_drop_wisdom", "sq_drop_wisdom_cutter");
+        e.sq("sq_wormway", "sq_strength_wave1", "sq_strength_trans", "sq_wisdom_trans", "sq_hall_wisdom", "sq_wisdom_wave1", "sq_wisdom_wave2", "sq_drop_wisdom", "sq_drop_wisdom_cutter");
         e.member("sq_drop_wisdom_cutter__pilot");
         e.decl("control_point_set", "cps_drop_wisdom_entry_path");
         e.decl("control_point_set", "cps_drop_wisdom_exit_path");
-        e.trig("pt_dropship_wisdom", "pt_strike_front", "pt_wisdom_wave", "pt_wisdom_hall");
+        e.trig("pt_dropship_wisdom", "pt_strike_front", "pt_strength_bouncers", "pt_wisdom_hall");
         return `${FIELD}
 
 ${SHIP_RUNTIME}
 
 ${DROP_FROM}
 
-${FERRY("wisdom", "0x288BE48A")}
+${FERRY("wisdom", "0xBE170175")}
 
 def begin_wisdom_side():
     at_drop.wake()
     at_front.wake()
-    at_wave.wake()
+    at_bouncers.wake()
     at_hall.wake()
+    field(sq_wormway, "0xF25CEA8D")
+    field(sq_strength_wave1, "0x3C18FBCE")
 
 script at_drop():
 ${atVolume("pt_dropship_wisdom", "ferry_wisdom()")}
 
 script at_front():
-${atVolume("pt_strike_front", 'field(sq_wisdom_trans, "0x3C18FBCE")')}
+${atVolume("pt_strike_front", 'field(sq_wisdom_trans, "0xDE76F79F")')}
 
-script at_wave():
-${atVolume("pt_wisdom_wave", waveWork(e))}
+script at_bouncers():
+${atVolume("pt_strength_bouncers", 'field(sq_strength_trans, "0xE60B0F71")')}
 
 script at_hall():
-${atVolume("pt_wisdom_hall", 'field(sq_hall_wisdom, "0xDE76F79F")')}`;
+${atVolume("pt_wisdom_hall", `field(sq_hall_wisdom, "0xF071D9A4")
+field(sq_wisdom_wave1, "0xF071D9A4")
+sleep_until(${e.D("sq_wisdom_wave1")})
+field(sq_wisdom_wave2, "0xF071D9A4")`)}`;
       },
     },
     {

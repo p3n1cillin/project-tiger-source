@@ -67,19 +67,11 @@ def move(position):
 ];
 
 // The steps (each a list of squad rows) of the encounters, in the order one run of the live capture shows them change.
-const WALL_STEPS = [
-  ["cabal_minion1_squad", "hive_minion2_squad", "hive_anchor1_squad"], ["hive_minion1_squad"], ["hive_minion3_squad"], ["hive_minion4_squad"],
-  ["taken_minion1_squad", "taken_anchor1_squad"], ["taken_turret1_squad", "taken_summon1_squad"], ["taken_minion2_squad"], ["taken_turret2_squad"],
-];
+const WALL_TAKEN = ["taken_anchor1_squad", "taken_minion1_squad", "taken_summon1_squad", "taken_turret1_squad", "taken_minion2_squad", "taken_turret2_squad"];
 const COURT_SQUADS = ["summoner1_squad", "summoner2_squad", "summoner3_squad", "sentry1_squad", "sentry2_squad", "sentry4_squad"];
-const DOOR_STEPS = [
-  ["door_minion1_squad", "door_minion2_squad", "door_minion3_squad"], ["door_minion6_squad", "door_minion7_squad"], ["door_anchor1_squad"],
-  ["door_minion4_squad", "door_minion5_squad"],
-];
-const HENCHMEN_STEPS = [["gladiator_squad", "ogre_squad"], ["arena_anchor1_squad"], ["arena_minion1_squad"], ["arena_anchor4_squad"]];
+const DOOR_SQUADS = [1, 2, 3, 4, 5, 6, 7].map((n) => `door_minion${n}_squad`).concat("door_anchor1_squad");
 const SHROUD_SQUADS = ["door_minion1_squad", "door_minion2_squad", "door_minion3_squad"];
 
-const steps = (e, list) => list.map((s) => `    ${e.P(...s)}\n    sleep_until(${e.D(...s)})`).join("\n");
 
 export const spec = {
   world: W,
@@ -292,6 +284,8 @@ def place_patrols():
       extraDecls: [`${W}_gateway wall_gateway`],
       body(e) {
         e.bools.push("assault_done = false");
+        e.trig("gateway_approach_trigger:gateway_approach_volume");
+        e.trig("bow_approach_trigger:bow_approach_volume");
         return `def begin_assault():
     wall_gateway.place()
     sc_assault.wake()
@@ -299,9 +293,25 @@ def place_patrols():
 def activate_gateway():
     wall_gateway.activate()
 
-# The squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original, which brings the Taken when somebody comes near the gateway.
 script sc_assault():
-${steps(e, WALL_STEPS)}
+    ${e.P("cabal_minion1_squad", "hive_anchor1_squad", "hive_minion2_squad")}
+    sleep(0.9)
+    ${e.P("hive_minion1_squad")}
+    sleep(0.9)
+    ${e.P("hive_minion3_squad")}
+    sleep(1.2)
+    ${e.P("hive_minion4_squad")}
+    sleep_until(gateway_approach_trigger.is_triggered() or bow_approach_trigger.is_triggered() or ${e.D("cabal_minion1_squad", "hive_anchor1_squad", "hive_minion1_squad", "hive_minion2_squad", "hive_minion3_squad", "hive_minion4_squad")})
+    sleep(4.1)
+    ${e.P("taken_anchor1_squad", "taken_minion1_squad")}
+    sleep(1)
+    ${e.P("taken_summon1_squad", "taken_turret1_squad")}
+    sleep(14.9)
+    ${e.P("taken_minion2_squad")}
+    sleep(0.8)
+    ${e.P("taken_turret2_squad")}
+    sleep_until(${e.D(...WALL_TAKEN)})
     assault_done = true
 
 def assault_cleared():
@@ -322,7 +332,9 @@ def assault_cleared():
       id: 0x9caeadd0,
       header: `The tower: the bundle 0x9caeadd0 (slice set 136; no name found for it). Written: the squads one run of the live capture shows change after the party enters slice 136, in that order (the first three door minions, then the sixth and seventh, the first door anchor, the fourth and fifth door minions; the visage; the gladiator and the ogre; then the first arena anchor, the first arena minion and the fourth arena anchor). The split into the door steps, the visage and the henchmen steps is ours. Not written: the other door and arena squads, the portal blight, the immune hop-ons and filters, the performances, the monitors, the triggers and the objectives: one run of the live capture does not show them change and what places them is not in the rows.`,
       body(e) {
-        e.bools.push("door_done = false", "henchmen_done = false");
+        e.bools.push("door_done = false", "backfield_in = false", "henchmen_done = false");
+        e.trig("midfield_trigger:midfield_volume");
+        e.trig("backfield_trigger:backfield_volume");
         e.decl("device", "entrance_lure_device");
         e.decl("device", "encounter_lure_device");
         return `def rest_lures():
@@ -338,10 +350,33 @@ def open_encounter_lure():
 def begin_door():
     sc_door.wake()
 
-# The door squads in the order one run of the live capture shows them change; when each is placed follows recordings of the original where they show it (tools/strike-gen/waves.tsv); the waits are ours.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original. While the door's champion lives his two groups fill up again.
 script sc_door():
-${steps(e, DOOR_STEPS)}
+    ${e.P("door_minion1_squad", "door_minion2_squad", "door_minion3_squad")}
+    sc_backfield.wake()
+    sleep_until_timeout(midfield_trigger.is_triggered(), 4.3)
+    ${e.P("door_minion6_squad", "door_minion7_squad")}
+    sleep(4)
+    ${e.P("door_anchor1_squad")}
+    sc_refill.wake()
+    sleep_until(backfield_in and ${e.D(...DOOR_SQUADS)})
+    sc_refill.kill()
     door_done = true
+
+script sc_backfield():
+    sleep_until_timeout(backfield_trigger.is_triggered(), 34)
+    ${e.P("door_minion4_squad", "door_minion5_squad")}
+    backfield_in = true
+
+# The recording adds seven to the one and six to the other within 70 s, one at a time; a refill here brings what is missing.
+script sc_refill():
+    for round in [1, 2, 3]:
+        sleep(14)
+        if not ${e.D("door_anchor1_squad")}:
+            door_minion6_squad.respawn()
+        sleep(10)
+        if not ${e.D("door_anchor1_squad")}:
+            door_minion7_squad.respawn()
 
 def door_cleared():
     return door_done
@@ -355,10 +390,30 @@ def visage_gone():
 def begin_henchmen():
     sc_henchmen.wake()
 
-# The henchmen and arena squads in the order that run shows them change; the placement and the wait between steps are ours, the order is capture.
+# The order is one run of the live capture; the clocks are Project Golden Age's recording of the original. The room keeps filling while the Colossus and the Ogre stand; their deaths end it.
 script sc_henchmen():
-${steps(e, HENCHMEN_STEPS)}
+    ${e.P("gladiator_squad")}
+    sc_arena.wake()
+    sleep(12.2)
+    ${e.P("ogre_squad")}
+    sleep_until(${e.D("gladiator_squad", "ogre_squad")})
+    sc_arena.kill()
     henchmen_done = true
+
+script sc_arena():
+    sleep(7)
+    ${e.P("arena_anchor1_squad")}
+    sleep(20)
+    ${e.P("arena_minion1_squad")}
+    sleep(24.9)
+    arena_anchor1_squad.respawn()
+    sleep(20.1)
+    arena_minion1_squad.respawn()
+    sleep(25.8)
+    arena_anchor1_squad.respawn()
+    ${e.P("arena_anchor4_squad")}
+    sleep(19)
+    arena_minion1_squad.respawn()
 
 def henchmen_cleared():
     return henchmen_done`;

@@ -307,7 +307,7 @@ describe("a fight that had a clock ends only when it falls or goes idle", { skip
     await replay(t, fightWith("act_cosmo_m6_rasputin", "sq_minions_a2"));
   });
 
-  it("Dome A: the first wave before the wizard", async () => {
+  it("Dome A: the first group, before the rush", async () => {
     const t = await start("act_cosmo_m1_dome_a", 1);
     t.advance(30);
     t.trigger("pt_thrall_unfreeze");
