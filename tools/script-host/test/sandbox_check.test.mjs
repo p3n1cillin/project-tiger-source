@@ -107,7 +107,7 @@ test("a wait on a member whose group no script places is found, and no world has
   const worlds = readdirSync(SCRIPTS, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(SCRIPTS, e.name, "es"))).map((e) => e.name);
   for (const world of worlds) assert.deepEqual(membersNeverPlaced(scriptLines(join(SCRIPTS, world), world).files), [], world);
   const files = scriptLines(join(SCRIPTS, "strike_vampire"), "strike_vampire").files;
-  const without = files.map((f) => ({ ...f, lines: f.lines.map((l) => l.replace("place_squads([sq_tank, sq_tank_drop]", "place_squads([sq_tank_drop]")) }));
+  const without = files.map((f) => ({ ...f, lines: f.lines.map((l) => l.replace("place_squads([sq_tank]", "place_squads([]")) }));
   assert.deepEqual(membersNeverPlaced(without).map((n) => [n.name, n.squad]), [["sq_tank__pilot", "sq_tank"]]);
   const pilot = [{ file: "a.es", lines: ["squad_member sq_ship__pilot", "def ship_in(p):", "    p.place()", "script s():", "    ship_in(sq_ship__pilot)", "    sleep_until(not sq_ship__pilot.is_alive())"] }];
   assert.deepEqual(membersNeverPlaced(pilot), []);
