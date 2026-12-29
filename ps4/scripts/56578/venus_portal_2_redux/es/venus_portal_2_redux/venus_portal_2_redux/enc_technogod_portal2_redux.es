@@ -648,11 +648,10 @@ script sc_boss():
     boss_done = true
 
 # His support on the clock of Project Golden Age's version, whose author calls the gaps longer than the original's: six groups, then
-# one more every half minute for as long as he stands. A group comes again only once its last one has fallen (ours).
+# one more every half minute for as long as he stands. A group that comes again is filled up to its size.
 def again(squads):
     for sq in squads:
-        if sq.alive_count() == 0:
-            sq.respawn()
+        sq.respawn()
 
 script sc_boss_waves():
     sleep(15.5)

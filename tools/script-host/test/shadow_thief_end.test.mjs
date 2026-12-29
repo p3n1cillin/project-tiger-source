@@ -59,22 +59,33 @@ const open = async (world, phase, bundle) => {
 
 for (const [world, bundle] of [["strike_vampire", 0x9f24395b], ["strike_oyster", 0xf35bc347]]) {
   describe(`The Shadow Thief (${world}): Taniks`, { skip: noBuild || (bundlesPathFor(world, process.env) ? false : "no content export (set D1_BUNDLES_DIR)") }, () => {
-    it("his death ends the strike, with his escorts standing", async () => {
+    it("his death ends the strike, with his guards standing", async () => {
       const s = await open(world, 6, bundle);
       s.tell("trigger", "pt_boss_trigger");
-      s.wait(30);
-      const first = s.here();
-      for (const n of ["sq_boss_tank", "sq_boss_left_capt", "sq_boss_right_vandal[0]"]) assert.ok(first.includes(n), `${n} has come`);
-      for (const n of first) s.stand(n);
-      s.fall("sq_boss_tank__boss", "sq_boss_tank");
-      s.wait(10);
-      assert.ok(s.here().includes("sq_boss_final"), "the last meeting");
+      s.wait(5);
+      assert.deepEqual(s.here().filter((n) => /^sq_boss/.test(n)), ["sq_boss_final"], "he comes alone");
       s.stand("sq_boss_final");
-      s.wait(30);
+      s.wait(65);
+      const first = s.here();
+      assert.ok(first.includes("sq_boss_right_vandal[0]"), "the right side, 49 s in at the latest");
+      assert.ok(!first.includes("sq_boss_left_capt"), "the left side not yet");
+      for (const n of first) s.stand(n);
+      s.wait(170);
+      assert.ok(s.here().includes("sq_boss_left_capt"), "then the left side");
       assert.equal(s.done.length, 0, "not while he stands");
       s.fall("sq_boss_final__boss", "sq_boss_final");
       s.wait(30);
       assert.equal(s.done.length, 1, "the strike is complete");
+    });
+
+    it("he is in the depot during the chase and gets away on the recorded clock", async () => {
+      const s = await open(world, 5, bundle);
+      assert.ok(s.here().includes("sq_boss_tank"), "from the start");
+      s.stand("sq_boss_tank");
+      s.wait(60);
+      assert.ok(s.here().includes("sq_chase_shanks"));
+      s.wait(25);
+      assert.ok(!s.here().includes("sq_boss_tank"), "gone 96 s after he came");
     });
   });
 }

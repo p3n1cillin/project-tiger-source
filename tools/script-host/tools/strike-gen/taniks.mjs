@@ -1,0 +1,230 @@
+// SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+// SPDX-License-Identifier: GPL-2.0-or-later
+//
+// Taniks in the moon bay, from the eye to his end: the scenes strike_vampire and its later version strike_oyster share. From Project Golden
+// Age's notes on a recording of strike_vampire; the later version has the same rows, and plays them by analogy.
+
+// first, third: groups only the later version has: with his arrival in the last room, and after the left side.
+export function taniks(e, { arrive = "", first = [], third = [] } = {}) {
+  e.bools.push("right_out = false", "left_out = false");
+  for (const n of ["sq_eye_boss__boss", "sq_tank__pilot", "sq_boss_tank__boss", "sq_boss_final__boss"]) e.member(n);
+  for (const n of ["ps_eye_teleport", "ps_boss_teleport", "ps_final_boss_teleport"]) e.decl("action_point", n);
+  const right = /^sq_boss_right_(vandal|shank|capt)$/;
+  const left = /^sq_boss_left_(capt|dreg|sniper|maj_shank)$/;
+  const tankRoom = /^sq_(front_left_dreg|front_left_vandals|front_left_captain|captain_left_flank|mid_left_dreg|far_left_vandals|left_flank_vandals|maj_captain_left_flank|far_balcony_sniper_(left|center|right)|near_balcony_snipers|front_right_vandals|front_right_captain|mid_right_vandals|mid_right_captain|far_right_dregs|far_suicide_shanks|near_suicide_shanks|panic_vandal_front|panic_vandal_back)$/;
+  const each = (...pats) => { const { singles, arrays } = e.sq(...pats); return [...singles, ...arrays.flatMap((n) => Array.from({ length: e.rows.arrays.get(n) }, (_, i) => `${n}[${i}]`))]; };
+  const place = (...n) => { e.sq(...n.map((x) => x.replace(/\[\d+\]$/, ""))); return `again([${n.join(", ")}])`; };
+  return `# From here on as Project Golden Age's notes on a recording of the original (one run) have it: who comes when, where Taniks goes and the
+# times. That he moves on at these shares of his health is inferred there; the time the recording took is the other way on. A group that
+# comes again is filled up to its size.
+command_script cs_jump(points, kind, place):
+    point_targeted_ability("teleport", kind, points, place)
+
+def again(squads):
+    for sq in squads:
+        sq.respawn()
+
+def worn(sq, member, share, limit):
+    sleep_until_timeout(sq.was_reported_alive() and (not member.is_alive() or member.get_health_fraction() <= share), limit)
+
+script sc_eye():
+    ${e.P("sq_eye_boss")}
+    sleep_until_timeout(pt_eye_start.is_triggered(), 60)  # ours: the arrival safety net
+    ${place("sq_eye_sword_vandal[0]", "sq_eye_capt_bouncer", "sq_eye_snipers", "sq_eye_shock_vandals")}
+    sc_eye_opening.wake()
+    worn(sq_eye_boss, sq_eye_boss__boss, 0.66, 139)
+    sc_eye_opening.kill()
+    sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "command_script", 2))
+    sleep(2)
+    ${place("sq_eye_dagger_dregs", "sq_eye_shanks")}
+    again([sq_eye_snipers])
+    worn(sq_eye_boss, sq_eye_boss__boss, 0.33, 47)
+    sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "command_script", 3))
+    sleep(3.2)
+    sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "command_script", 4))
+    sleep(2.6)
+    ${place("sq_eye_exit_dregs[2]")}
+    sleep(0.3)
+    sq_eye_boss.remove()
+    eye_done = true
+    sleep(1.7)
+    ${place("sq_eye_exit_dregs[0]", "sq_eye_exit_dregs[1]")}
+
+script sc_eye_opening():
+    sleep(5.1)
+    sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "command_script", 0))
+    sleep(7)
+    sq_eye_boss__boss.execute(cs_jump(ps_eye_teleport, "0x364339B3", 1))
+    sleep(5.7)
+    ${place("sq_eye_sword_vandal[1]")}
+
+def eye_cleared():
+    return eye_done
+
+def begin_bay():
+    sc_bay.wake()
+
+script sc_bay():
+    ${place("sq_captain_left_flank", "sq_far_left_vandals", "sq_front_left_dreg", "sq_mid_left_dreg")}
+    bay_done = true
+
+def bay_cleared():
+    return bay_done
+
+def begin_tank():
+    sc_tank.wake()
+
+# groups keep coming while the tank stands
+script sc_tank():
+    ${e.P("sq_tank")}
+    ${place("sq_front_right_vandals", "sq_far_right_dregs", "sq_front_right_captain", "sq_mid_right_captain", "sq_mid_right_vandals")}
+    sc_tank_support.wake()
+    wait_fall(sq_tank__pilot)
+    sc_tank_support.kill()
+    ${place("sq_exit_dregs", "sq_exit_shanks")}
+    for sq in [${each(tankRoom).join(", ")}]:
+        sq.kill()
+    tank_done = true
+
+script sc_tank_support():
+    sleep(122)
+    again([sq_far_suicide_shanks])
+    sleep(3)
+    again([sq_near_suicide_shanks])
+    sleep(3)
+    again([sq_far_suicide_shanks])
+    sleep(3)
+    again([sq_near_suicide_shanks])
+    sleep(48.3)
+    again([sq_far_suicide_shanks])
+    sleep(2.9)
+    again([sq_near_suicide_shanks])
+    sleep(2.9)
+    again([sq_far_suicide_shanks])
+    sleep(3.1)
+    again([sq_near_suicide_shanks])
+    sleep(79.9)
+    again([sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right])
+    sleep(3.4)
+    again([sq_far_left_vandals])
+    sleep(3.1)
+    again([sq_captain_left_flank, sq_front_left_captain, sq_left_flank_vandals, sq_near_balcony_snipers])
+    sleep(89.3)
+    again([sq_panic_vandal_back, sq_panic_vandal_front])
+    sleep(10.1)
+    again([sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right])
+    sleep(116.8)
+    again([sq_panic_vandal_back, sq_panic_vandal_front])
+    sleep(10.4)
+    again([sq_far_balcony_sniper_left, sq_far_balcony_sniper_center, sq_far_balcony_sniper_right])
+
+def tank_cleared():
+    return tank_done
+
+def begin_chase():
+    sc_chase.wake()
+
+# Taniks himself, in the depot (his squad is named for it): he slips away once more, and the way on opens behind him
+script sc_chase():
+    ${e.P("sq_boss_tank")}
+    worn(sq_boss_tank, sq_boss_tank__boss, 0.75, 46)
+    sq_boss_tank__boss.execute(cs_jump(ps_boss_teleport, "0x364339B3", 0))
+    sc_chase_squads.wake()
+    worn(sq_boss_tank, sq_boss_tank__boss, 0.25, 46.6)
+    sc_chase_squads.kill()
+    sq_boss_tank__boss.execute(cs_jump(ps_boss_teleport, "command_script", 3))
+    sleep(3.1)
+    sq_boss_tank.remove()
+    chase_done = true
+
+script sc_chase_squads():
+    sleep(1.8)
+    ${place("sq_chase_dregs")}
+    sleep(4.4)
+    sq_boss_tank__boss.execute(cs_jump(ps_boss_teleport, "command_script", 1))
+    sleep(2.8)
+    ${place("sq_chase_shanks")}
+    sleep(4)
+    again([sq_chase_shanks])
+    sleep(7.8)
+    again([sq_chase_shanks])
+    sleep(4.6)
+    sq_boss_tank__boss.execute(cs_jump(ps_boss_teleport, "command_script", 2))
+    sleep(1.7)
+    ${place("sq_chase_vandals")}
+    sleep(9.1)
+    again([sq_chase_vandals])
+    sleep(8.9)
+    again([sq_chase_vandals])
+
+def chase_cleared():
+    return chase_done
+
+def begin_boss():
+    sc_boss.wake()
+
+# Taniks: he leaves the middle twice, for the right side and for the left, and comes back when that side is down. His death ends the fight.
+script sc_boss():
+    sleep_until_timeout(pt_boss_trigger.is_triggered(), 180)  # ours: the arrival safety net
+${arrive}    ${e.P("sq_boss_final")}
+${first.length ? `    ${e.P(...first)}\n` : ""}    sc_moves.wake()
+    wait_fall(sq_boss_final__boss)
+    sleep_until(${e.D("sq_boss_final")})
+    sc_moves.kill()
+    sc_right.kill()
+    sc_left.kill()
+    for sq in [${each(right, left, ...first, ...third).join(", ")}]:
+        sq.kill()
+    boss_done = true
+
+script sc_moves():
+    sleep(2.3)
+    sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "0x364339B3", 0))
+    worn(sq_boss_final, sq_boss_final__boss, 0.66, 49)
+    sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "0x364339B3", 1))
+    sc_right.wake()
+    sleep_until_timeout(right_out and ${e.D(right)}, 70)
+    sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "command_script", 0))
+    worn(sq_boss_final, sq_boss_final__boss, 0.33, 50)
+    sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "0x364339B3", 2))
+    sc_left.wake()
+    sleep_until_timeout(left_out and ${e.D(left)}, 67)
+    sq_boss_final__boss.execute(cs_jump(ps_final_boss_teleport, "command_script", 0))
+${third.length ? `    ${e.P(...third)}\n` : ""}
+script sc_right():
+    sleep(12.1)
+    ${place("sq_boss_right_vandal[0]")}
+    sleep(5.1)
+    ${place("sq_boss_right_vandal[1]")}
+    sleep(4.7)
+    ${place("sq_boss_right_shank[0]")}
+    sleep(8)
+    ${place("sq_boss_right_shank[1]")}
+    sleep(8.2)
+    ${place("sq_boss_right_shank[2]")}
+    sleep(7.7)
+    ${place("sq_boss_right_shank[3]")}
+    sleep(8.3)
+    ${place("sq_boss_right_shank[4]")}
+    sleep(8)
+    ${place("sq_boss_right_capt[0]", "sq_boss_right_capt[1]")}
+    right_out = true
+
+script sc_left():
+    sleep(12)
+    ${place("sq_boss_left_capt", "sq_boss_left_dreg[0]", "sq_boss_left_sniper[0]", "sq_boss_left_sniper[1]")}
+    sleep(4.8)
+    ${place("sq_boss_left_dreg[1]", "sq_boss_left_sniper[2]")}
+    sleep(8.2)
+    ${place("sq_boss_left_dreg[2]", "sq_boss_left_sniper[3]")}
+    sleep(9.9)
+    ${place("sq_boss_left_dreg[3]", "sq_boss_left_sniper[4]")}
+    sleep(5)
+    ${place("sq_boss_left_sniper[5]")}
+    sleep(6)
+    ${place("sq_boss_left_maj_shank[0]", "sq_boss_left_maj_shank[1]")}
+    left_out = true
+
+def boss_cleared():
+    return boss_done`;
+}

@@ -748,8 +748,8 @@ venus_portal_2	enc_technogod_portal2.es	sq_shock_daggers02	sq_ledge03+sq_ledge_s
 venus_portal_2	enc_technogod_portal2.es	sq_shock_shanks01	sq_shock_daggers01+sq_shock_daggers02	together	1		5
 venus_portal_2	enc_technogod_portal2.es	sq_shock_shanks02	sq_shock_daggers01+sq_shock_daggers02	together	0		5
 venus_portal_2	enc_technogod_portal2.es	sq_drop02	sq_drop01	together	0		5
-venus_portal_2	enc_technogod_portal2.es	sq_boss_shanks_btm01	sq_boss_servitor+sq_boss_shanks_top01+sq_boss_shanks_top02	together	0		5
-venus_portal_2	enc_technogod_portal2.es	sq_boss_shanks_btm02	sq_boss_servitor+sq_boss_shanks_top01+sq_boss_shanks_top02	together	0		5
+venus_portal_2	enc_technogod_portal2.es	sq_boss_shanks_btm01	sq_boss_servitor+sq_boss_shanks_top01+sq_boss_shanks_top02	together	0	placed by the script's own helper, loop or branch	
+venus_portal_2	enc_technogod_portal2.es	sq_boss_shanks_btm02	sq_boss_servitor+sq_boss_shanks_top01+sq_boss_shanks_top02	together	0	placed by the script's own helper, loop or branch	
 venus_portal_2	enc_thieves_den_portal2.es	sq_bottom_fallen	sq_entrance_fallen+sq_entrance_vex	together	0		6
 venus_portal_2	enc_thieves_den_portal2.es	sq_bottom01	sq_entrance_fallen+sq_entrance_vex	together	0		6
 venus_portal_2	enc_thieves_den_portal2.es	sq_bottom02	sq_entrance_fallen+sq_entrance_vex	together	0		6

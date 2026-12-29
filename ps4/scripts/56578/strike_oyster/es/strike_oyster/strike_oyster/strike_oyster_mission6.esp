@@ -3,10 +3,9 @@
 #
 # es\strike_oyster\strike_oyster\strike_oyster_mission6.esp
 #
-# Phase 6, phase_moonbay_chase: the chase. One goto objective (the depot, done at its volume). The
-# chase's shanks, dregs and vandals fight on the way and the phase waits for them to be down. The
-# depot door is created and opened as the phase starts (stand-in, ours). The phase row holds no
-# location row; its region is the moon bay's (inferred).
+# Phase 6, phase_moonbay_chase: the chase. One goto objective (the depot, done at its volume).
+# Taniks and his squads fight in the bay; the depot opens once he has slipped away. The phase row
+# holds no location row; its region is the moon bay's (inferred).
 
 strike_oyster_goto_nav depot_trigger_volume_objective
 object depot_entrance_door_object
@@ -21,9 +20,9 @@ script complete(): pass
 # first and the phase ends on it alone; the encounter keeps running on its own thread.
 script main():
     depot_entrance_door_object.create()
-    depot_entrance_door_object.set_device_position(1)
     depot_trigger_volume_objective.announce()
     bundle_f35bc347.begin_chase()
+    depot_entrance_door_object.set_device_position(1)
     # Ends at the place or when the encounter's squads are dead (ours): the place trigger may never be reported.
     sleep_until(depot_trigger_volume_objective.reached() or bundle_f35bc347.chase_cleared())
     depot_trigger_volume_objective.finish()

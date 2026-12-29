@@ -752,14 +752,14 @@ def begin_boss():
 # when the doppelganger is down.
 # As recorded in the original (one run, Project Golden Age's notes): one Omnigul fights until she dies, and that alone ends it. Her helpers
 # come with her and on a clock; a new round begins at three quarters, half and a quarter of her health (inferred) or after the time the
-# recording took. A group that comes again waits for its last one to fall (ours: the original added to it).
+# recording took. A group that comes again is filled up to its size (ours: the original
+# added the whole group).
 def court():
     return [sq_acolytes1, sq_acolytes2, sq_acolytes3, sq_bossbattle_boomer1, sq_bossbattle_boomer1_major, sq_bossbattle_boomer2, sq_bossbattle_boomer3, sq_bossbattle_boomer4, sq_bossbattle_boomer5, sq_bossbattle_boomer5_major, sq_bossbattle_boomer6, sq_bossbattle_boomer7, sq_bossbattle_melee1, sq_bossbattle_melee2, sq_bossbattle_melee3, sq_bossbattle_exploder1, sq_bossbattle_exploder2, sq_bossbattle_exploder3, sq_bossbattle_wizard1, sq_bossbattle_wizard2, sq_bossbattle_wizard2_major]
 
 def again(squads):
     for sq in squads:
-        if sq.alive_count() == 0:
-            sq.respawn()
+        sq.respawn()
 
 def melee():
     again([sq_bossbattle_melee1])

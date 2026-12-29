@@ -8,6 +8,7 @@ import { READY, build } from "./build.mjs";
 import { spent } from "./carry.mjs";
 import { LEAVES } from "./lib.mjs";
 import { ownReadme } from "./own.mjs";
+import { taniks } from "./taniks.mjs";
 
 const W = "strike_vampire";
 // No name was found for the three encounter bundles: each is a file named for its group id (ours).
@@ -28,7 +29,11 @@ function phase(name, region, short, comment, { objectives = [], decls = [], body
   return { name, region, short, comment, objectives, ...rest, decls: [...decls, ...(door?.decls ?? [])], body: !door ? body : body.startsWith(READY) ? body.replace(READY, () => `${door.create}\n${READY}\n${door.open}`) : `${door.text}\n${body}` };
 }
 
-const BAY = doors("bay_entrance_door_object", "bay_exit_door_object", "depot_entrance_door_object");
+// As recorded: a way on stands shut until its fight is over (the tank dead, Taniks gone), then its door opens.
+const shut = (open, ...names) => ({
+  decls: [...(open ? [open] : []), ...names].map((n) => ["object", n]),
+  text: `${open ? `${open}.create()\n${open}.set_device_position(1)\n` : ""}${names.map((n) => `${n}.create()`).join("\n")}`,
+});
 
 const spec = {
   world: W,
@@ -81,7 +86,7 @@ eye_trigger_volume_objective.finish()
 sleep_until(${MB}.eye_cleared())`,
       }),
     phase("phase_moonbay_pretank", "moonbay", "the moon bay: to the bay, the hall and the overlook",
-      `the moon bay before the tank. The hall, the overlook's snipers and the bay's squads fight at their volumes. The bay and depot doors are opened as the phase starts (stand-in).`,
+      `the moon bay before the tank. The left side of the bay stands ready.`,
       {
         objectives: ["bay_trigger_volume_objective"],
         encs: [MB],
@@ -90,7 +95,7 @@ ${MB}.begin_bay()
 sleep_until(bay_trigger_volume_objective.reached())
 bay_trigger_volume_objective.finish()
 sleep_until(${MB}.bay_cleared())`,
-      }, BAY),
+      }, shut("bay_entrance_door_object", "bay_exit_door_object", "depot_entrance_door_object")),
     phase("phase_moonbay_tank", "moonbay", "the moon bay: kill the tank",
       `the tank and its drop.`,
       {
@@ -99,21 +104,23 @@ sleep_until(${MB}.bay_cleared())`,
         body: `kill_tank_generic_objective.announce()
 ${MB}.begin_tank()
 sleep_until(${MB}.tank_cleared())
-kill_tank_generic_objective.finish()`,
-      }, doors("bay_entrance_door_object", "bay_exit_door_object")),
+kill_tank_generic_objective.finish()
+bay_exit_door_object.set_device_position(1)`,
+      }, shut("bay_entrance_door_object", "bay_exit_door_object")),
     phase("phase_moonbay_chase", "moonbay", "the moon bay: the chase to the depot",
-      `the chase: its squads fight on the way to the depot.`,
+      `the chase: Taniks and his squads in the bay; the depot opens once he has slipped away.`,
       {
         objectives: ["depot_trigger_volume_objective"],
         encs: [MB],
         body: `depot_trigger_volume_objective.announce()
 ${MB}.begin_chase()
+sleep_until(${MB}.chase_cleared())
+depot_entrance_door_object.set_device_position(1)
 sleep_until(depot_trigger_volume_objective.reached())
-depot_trigger_volume_objective.finish()
-sleep_until(${MB}.chase_cleared())`,
-      }, doors("depot_entrance_door_object")),
+depot_trigger_volume_objective.finish()`,
+      }, shut(undefined, "depot_entrance_door_object")),
     phase("phase_moonbay_boss", "moonbay", "the moon bay: kill the bay's boss",
-      `the boss fight: the escorts and the boss's tank at the boss volume, then the final boss.`,
+      `the boss fight: Taniks at the boss volume, the right side when he first leaves the middle and the left side when he leaves it again.`,
       {
         objectives: ["kill_bay_generic_objective"],
         encs: [MB],
@@ -236,87 +243,18 @@ def boss_cleared():
       header: `The moon bay: the encounter of the six moon-bay phases, bundle 0x9f24395b (no name found). The eye, the bay, the tank, the chase, the boss fight and the end dregs. The side door (o_side_door) is made with the eye and, as in the recording of the original, never ordered. The boss starts at its volume or after 180 s (ours), and the boss room's teleport of players (teleport_players_boss, ho_teleport_boss, of_teleport_boss) is armed then; when the game used it is not known. The order and which squad belongs to which phase are ours. Not written: the bubble shield, the anti-cheese objects and the tank's teleport.`,
       body(e) {
         e.bools.push("eye_done = false", "bay_done = false", "tank_done = false", "chase_done = false", "boss_done = false", "end_done = false");
-        e.trig("pt_eye_start:tv_eye_start", "hall_player_trigger:hall_trigger_volume", "overlook_player_trigger:overlook_trigger_volume", "bay_player_trigger:bay_trigger_volume", "depot_player_trigger:depot_trigger_volume", "pt_boss_trigger:tv_boss_trigger");
-        e.member("sq_eye_boss__boss");
-        e.member("sq_tank__pilot");
-        e.member("sq_boss_tank__boss");
-        e.member("sq_boss_final__boss");
+        e.trig("pt_eye_start:tv_eye_start", "pt_boss_trigger:tv_boss_trigger");
         e.obj("o_side_door", "teleport_players_boss");
         e.decl("hop_on", "ho_teleport_boss");
         e.decl("object_filter", "of_teleport_boss");
-        const escorts = [/^sq_boss_(right_vandal|right_shank|right_capt|left_dreg|left_sniper|left_maj_shank|left_capt)$/];
         return `def begin_eye():
     o_side_door.create()  # never ordered in the recording of the original
     sc_eye.wake()
 
-${LEAVES}
-
-script sc_eye():
-    sleep_until(pt_eye_start.is_triggered())
-    ${e.F(/^sq_eye_(sword_vandal|capt_bouncer|snipers|shock_vandals|shanks|dagger_dregs|shank_bait)$/)}
-    ${e.F("sq_eye_exit_dregs")}
-    ${e.P("sq_eye_boss")}
-    wait_leave(sq_eye_boss, sq_eye_boss__boss)
-    eye_done = true
-
-def eye_cleared():
-    return eye_done
-
-def begin_bay():
-    sc_bay.wake()
-
-script sc_bay():
-    sleep_until(hall_player_trigger.is_triggered())
-    ${e.F(/^sq_(front_left_dreg|front_left_vandals|front_left_captain|captain_left_flank|mid_left_dreg|far_left_vandals|left_flank_vandals|maj_captain_left_flank)$/)}
-    sleep_until(overlook_player_trigger.is_triggered())
-    ${e.F(/^sq_(far_balcony_sniper_(left|center|right)|near_balcony_snipers)$/)}
-    sleep_until(bay_player_trigger.is_triggered())
-    ${e.F(/^sq_(front_right_vandals|front_right_captain|mid_right_vandals|mid_right_captain|far_right_dregs|far_suicide_shanks|near_suicide_shanks|panic_vandal_front|panic_vandal_back|exit_dregs|exit_shanks)$/)}
-    bay_done = true
-
-def bay_cleared():
-    return bay_done
-
-def begin_tank():
-    sc_tank.wake()
-
-script sc_tank():
-    ${e.P("sq_tank", "sq_tank_drop")}
-    wait_fall(sq_tank__pilot)
-    tank_done = true
-
-def tank_cleared():
-    return tank_done
-
-def begin_chase():
-    sc_chase.wake()
-
-script sc_chase():
-    sleep_until(depot_player_trigger.is_triggered())
-    ${e.F(/^sq_chase_(shanks|dregs|vandals)$/)}
-    chase_done = true
-
-def chase_cleared():
-    return chase_done
-
-def begin_boss():
-    sc_boss.wake()
-
-# the escorts and the boss's tank, then the final boss; his death ends the fight, as in footage of the original
-script sc_boss():
-    sleep_until_timeout(pt_boss_trigger.is_triggered(), 180)  # ours: the arrival safety net
-    for teleport in teleport_players_boss:
+${taniks(e, { arrive: `    for teleport in teleport_players_boss:
         teleport.create()
     ho_teleport_boss.set_filter(of_teleport_boss)
-    ${e.P(...escorts, "sq_boss_tank")}
-    wait_fall(sq_boss_tank__boss)
-    ${e.P("sq_boss_final")}
-    wait_fall(sq_boss_final__boss)
-    sleep_until(${e.D("sq_boss_final")})
-    boss_done = true
-
-def boss_cleared():
-    return boss_done
+` })}
 
 def begin_end():
     sc_end.wake()

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { READY, build } from "./build.mjs";
 import { LEAVES } from "./lib.mjs";
+import { taniks } from "./taniks.mjs";
 
 const W = "strike_oyster";
 // No name was found for the three encounter bundles: each is a file named for its group id (ours).
@@ -15,6 +16,8 @@ const openDoors = (names) => names.map((n) => `${n}.create()\n${n}.set_device_po
 const GATES = ["o_gate_intro", "o_gate_exit", "o_gate_exit_ketch", "o_gate_exit_screen"];
 const BAY = ["bay_entrance_door_object", "bay_exit_door_object"];
 const DEPOT = ["depot_entrance_door_object"];
+// as in the recording of the earlier version (strike_vampire): a way on stands shut until its fight is over
+const shutDoors = (names) => names.map((n) => `${n}.create()`).join("\n");
 
 // the bundle that holds o_gate_rush (no name found)
 const RUSH = "bundle_26f3186d";
@@ -84,11 +87,12 @@ sleep_until(${MB}.eye_cleared())`,
       name: "phase_moonbay_pretank",
       region: "moonbay",
       short: "the moon bay: to the bay, the hall and the overlook",
-      comment: `the moon bay before the tank. One goto objective (the bay, done at its volume; the bay's entrance and exit doors and the depot door are created and opened as the phase starts, a stand-in of ours). The Fallen of the hall, the overlook's snipers and the bay's own squads fight at the hall, overlook and bay volumes of the encounter. The phase row holds no location row; its region is the moon bay's (inferred).`,
+      comment: `the moon bay before the tank. One goto objective (the bay, done at its volume; the entrance stands open, the exit and the depot shut). The left side of the bay stands ready. The phase row holds no location row; its region is the moon bay's (inferred).`,
       objectives: ["bay_trigger_volume_objective"],
       encs: [MB],
       decls: doorDecls([...BAY, ...DEPOT]),
-      body: `${openDoors([...BAY, ...DEPOT])}
+      body: `${openDoors([BAY[0]])}
+${shutDoors([BAY[1], ...DEPOT])}
 bay_trigger_volume_objective.announce()
 ${MB}.begin_bay()
 sleep_until(bay_trigger_volume_objective.reached())
@@ -99,30 +103,33 @@ sleep_until(${MB}.bay_cleared())`,
       name: "phase_moonbay_tank",
       region: "moonbay",
       short: "the moon bay: kill the tank",
-      comment: `the tank. One player objective (kill the tank, kill_tank_generic_objective) with no volume: the tank (squad sq_tank, pilot member sq_tank__pilot) and the tank's drop fall to the party. The bay's doors are created and opened as the phase starts (stand-in, ours); the bay volume of the phase and the tank's invulnerability and damage hop-ons are not written.`,
+      comment: `the tank. One player objective (kill the tank, kill_tank_generic_objective) with no volume: the tank (squad sq_tank, pilot member sq_tank__pilot) and the tank's drop fall to the party. The exit opens once it has fallen; the bay volume of the phase and the tank's invulnerability and damage hop-ons are not written.`,
       objectives: ["kill_tank_generic_objective"],
       encs: [MB],
       decls: doorDecls(BAY),
-      body: `${openDoors(BAY)}
+      body: `${openDoors([BAY[0]])}
+${shutDoors([BAY[1]])}
 kill_tank_generic_objective.announce()
 ${MB}.begin_tank()
 sleep_until(${MB}.tank_cleared())
-kill_tank_generic_objective.finish()`,
+kill_tank_generic_objective.finish()
+bay_exit_door_object.set_device_position(1)`,
     },
     {
       name: "phase_moonbay_chase",
       region: "moonbay",
       short: "the moon bay: the chase to the depot",
-      comment: `the chase. One goto objective (the depot, done at its volume). The chase's shanks, dregs and vandals fight on the way and the phase waits for them to be down. The depot door is created and opened as the phase starts (stand-in, ours). The phase row holds no location row; its region is the moon bay's (inferred).`,
+      comment: `the chase. One goto objective (the depot, done at its volume). Taniks and his squads fight in the bay; the depot opens once he has slipped away. The phase row holds no location row; its region is the moon bay's (inferred).`,
       objectives: ["depot_trigger_volume_objective"],
       encs: [MB],
       decls: doorDecls(DEPOT),
-      body: `${openDoors(DEPOT)}
+      body: `${shutDoors(DEPOT)}
 depot_trigger_volume_objective.announce()
 ${MB}.begin_chase()
+sleep_until(${MB}.chase_cleared())
+depot_entrance_door_object.set_device_position(1)
 sleep_until(depot_trigger_volume_objective.reached())
-depot_trigger_volume_objective.finish()
-sleep_until(${MB}.chase_cleared())`,
+depot_trigger_volume_objective.finish()`,
     },
     {
       name: "phase_moonbay_boss",
@@ -262,84 +269,14 @@ def boss_cleared():
       header: `The moon bay: the encounter of the six moon-bay phases, in the bundle 0xf35bc347 (slice set 56; no name found for it). The eye (sword vandals, the bouncer captain, snipers, shock vandals, shanks, dagger dregs, exit dregs, bait and the eye's boss, member sq_eye_boss__boss); the bay's squads (front, mid and far, left and right, the balcony snipers, suicide shanks, panic vandals, exit dregs and shanks); the tank (sq_tank, pilot member __pilot, and sq_tank_drop with its holder); the chase (shanks, dregs, vandals); the boss fight (the boss's tank, sq_boss_tank, and the final boss, sq_boss_final, members __boss, with the right and left escorts, expedition shanks and dregs, the shanks' rain and the shriekers) and the end dregs. Every squad of the eye and of the bay also has an _alt copy (the plain set is placed, ours). Authored from the row names; the order, and which squad belongs to which phase, are ours (the rows say neither). The side door (o_side_door) is created and opened with the eye (stand-in, ours). Not written: the two door devices, the bubble shield, the 82 anti-cheese objects with their monitors and volumes and the teleport objects and hop-ons, the damage and invulnerability hop-ons, the spider tank's state, the dropship passengers, the 28 tendril clouds, the kill volumes, the spawn-override volume, the AI objectives and the control volume.`,
       body(e) {
         e.bools.push("eye_done = false", "bay_done = false", "tank_done = false", "chase_done = false", "boss_done = false", "end_done = false");
-        e.trig("pt_eye_start:tv_eye_start", "hall_player_trigger:hall_trigger_volume", "overlook_player_trigger:overlook_trigger_volume", "bay_player_trigger:bay_trigger_volume", "depot_player_trigger:depot_trigger_volume", "pt_boss_trigger:tv_boss_trigger");
+        e.trig("pt_eye_start:tv_eye_start", "pt_boss_trigger:tv_boss_trigger");
         e.obj("o_side_door");
-        e.member("sq_eye_boss__boss");
-        e.member("sq_tank__pilot");
-        e.member("sq_boss_tank__boss");
-        e.member("sq_boss_final__boss");
         return `def begin_eye():
     o_side_door.create()
     o_side_door.set_device_position(1)
     sc_eye.wake()
 
-${LEAVES}
-
-script sc_eye():
-    sleep_until(pt_eye_start.is_triggered())
-    ${e.F(/^sq_eye_(sword_vandal|capt_bouncer|snipers|shock_vandals|shanks|dagger_dregs|shank_bait)$/)}
-    ${e.F("sq_eye_exit_dregs")}
-    ${e.P("sq_eye_boss")}
-    wait_leave(sq_eye_boss, sq_eye_boss__boss)
-    eye_done = true
-
-def eye_cleared():
-    return eye_done
-
-def begin_bay():
-    sc_bay.wake()
-
-# The hall at its volume, the overlook's snipers at theirs, the bay's squads at the bay's.
-script sc_bay():
-    sleep_until(hall_player_trigger.is_triggered())
-    ${e.F(/^sq_(front_left_dreg|front_left_vandals|front_left_captain|captain_left_flank|mid_left_dreg|far_left_vandals|left_flank_vandals|maj_captain_left_flank)$/)}
-    sleep_until(overlook_player_trigger.is_triggered())
-    ${e.F(/^sq_(far_balcony_sniper_(left|center|right)|near_balcony_snipers)$/)}
-    sleep_until(bay_player_trigger.is_triggered())
-    ${e.F(/^sq_(front_right_vandals|front_right_captain|mid_right_vandals|mid_right_captain|far_right_dregs|far_suicide_shanks|near_suicide_shanks|panic_vandal_front|panic_vandal_back|exit_dregs|exit_shanks)$/)}
-    bay_done = true
-
-def bay_cleared():
-    return bay_done
-
-def begin_tank():
-    sc_tank.wake()
-
-script sc_tank():
-    ${e.P("sq_tank", "sq_tank_drop")}
-    wait_fall(sq_tank__pilot)
-    sleep_until(${e.D("sq_tank", "sq_tank_drop")})
-    tank_done = true
-
-def tank_cleared():
-    return tank_done
-
-def begin_chase():
-    sc_chase.wake()
-
-script sc_chase():
-    sleep_until(depot_player_trigger.is_triggered())
-    ${e.F(/^sq_chase_(shanks|dregs|vandals)$/)}
-    chase_done = true
-
-def chase_cleared():
-    return chase_done
-
-def begin_boss():
-    sc_boss.wake()
-
-# The escorts, the boss's tank, then the final boss; the shanks' rain and the shriekers with the escorts.
-script sc_boss():
-    sleep_until(pt_boss_trigger.is_triggered())
-    ${e.P(/^sq_boss_(right_vandal|right_shank|right_capt|left_dreg|left_sniper|left_maj_shank|third_exp_shanks|third_dreggs|left_capt|shanks_rain)$/, /^sq_shrieker_(left|center|right)$/, "sq_boss_tank")}
-    wait_fall(sq_boss_tank__boss)
-    ${e.P("sq_boss_final")}
-    wait_fall(sq_boss_final__boss)
-    sleep_until(${e.D("sq_boss_final")})  # his death ends the fight (by analogy with strike_vampire, footage)
-    boss_done = true
-
-def boss_cleared():
-    return boss_done
+${taniks(e, { first: [/^sq_shrieker_(left|center|right)$/], third: ["sq_boss_third_exp_shanks", "sq_boss_third_dreggs", "sq_boss_shanks_rain"] })}
 
 def begin_end():
     sc_end.wake()
