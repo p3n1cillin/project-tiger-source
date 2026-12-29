@@ -55,6 +55,29 @@ impl Default for EntitySlotMask {
     }
 }
 
+/// The set indices as ranges, for the log: `0-3,8`.
+impl std::fmt::Display for EntitySlotMask {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (mut i, mut comma) = (0, "");
+        while i < ENTITY_INDEX_COUNT {
+            let from = i;
+            while self.get(i) {
+                i += 1;
+            }
+            match i - from {
+                0 => {}
+                1 => write!(f, "{comma}{from}")?,
+                _ => write!(f, "{comma}{from}-{}", i - 1)?,
+            }
+            if i > from {
+                comma = ",";
+            }
+            i += 1;
+        }
+        Ok(())
+    }
+}
+
 impl EntitySlotMask {
     /// All bits clear.
     pub fn empty() -> Self {
@@ -246,6 +269,16 @@ mod tests {
         assert_eq!(EntitySlotMask::from_struct_bytes(&[0u8; 4]), None);
         // Positive control: the right size is accepted.
         assert!(EntitySlotMask::from_struct_bytes(&[0u8; ENTITY_MASK_BYTES]).is_some());
+    }
+
+    #[test]
+    fn a_mask_prints_its_ranges() {
+        let mut m = EntitySlotMask::empty();
+        assert_eq!(m.to_string(), "");
+        for i in [0, 1, 2, 8, 31, 32, ENTITY_INDEX_COUNT - 1] {
+            m.set(i);
+        }
+        assert_eq!(m.to_string(), "0-2,8,31-32,12287");
     }
 
     #[test]

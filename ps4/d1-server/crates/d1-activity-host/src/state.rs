@@ -1728,7 +1728,7 @@ impl ActivityInstance {
                 if let (Some(&area), Some(slots)) = (struct_image.first(), crate::slot_handover::slots_of(struct_image)) {
                     link.let_go(usize::from(area), &slots, now);
                     if slots.count() > 0 {
-                        tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} lets go of {} entities in area {area}", self.ah_id, link.slot(), slots.count());
+                        tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} lets go of {} entities in area {area}: {slots}", self.ah_id, link.slot(), slots.count());
                     }
                 }
             }
@@ -4114,10 +4114,10 @@ impl ActivityInstance {
             let (area, n) = (usize::from(*image.first()?), slots.count());
             if udt == 25 {
                 let heir = link.abandon_slots(area, &slots);
-                tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} left {n} entities behind in area {area}: peer slot {heir:?} carries on with them", self.ah_id, link.slot());
+                tracing::info!("⭐ shared instance {:#018x}: peer slot {:?} left {n} entities behind in area {area}: peer slot {heir:?} carries on with them: {slots}", self.ah_id, link.slot());
             } else {
                 link.purge_slots(&slots);
-                tracing::info!("⭐ shared instance {:#018x}: nothing is left in {n} entity slots, says peer slot {:?}", self.ah_id, link.slot());
+                tracing::info!("⭐ shared instance {:#018x}: nothing is left in {n} entity slots, says peer slot {:?}: {slots}", self.ah_id, link.slot());
             }
             return None;
         }

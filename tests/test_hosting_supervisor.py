@@ -702,6 +702,12 @@ class SetRunDryRun(unittest.TestCase):
         self.assertNotIn('D1_CHAT', env)
         self.assertNotIn('--seat-bind', out)
 
+    def test_public_events_can_be_on_for_the_test_servers_alone(self):
+        for session, flags, on in (('test-together', [], None), ('test-together', ['public-events-test.on'], '1'),
+                                   ('together', ['public-events-test.on'], None)):
+            env, _, _ = self.run_set(session, tester=session, tier='tester', flags=flags)
+            self.assertEqual(env.get('D1_AH_PUBLIC_AMBIENT'), on, (session, flags))
+
     def test_test_together_is_the_shared_set_with_testers_own_guardians_and_no_item_manager(self):
         ours, _, _ = self.run_set('together')
         flags = ['together-fresh.on', 'items.on', 'store-lab.on']
