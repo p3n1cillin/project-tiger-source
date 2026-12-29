@@ -1166,7 +1166,7 @@ mars_portal_3	26b38439	mss03_030_070_trigger._dialog_sequence	start	lifetime6	li
 mars_portal_3	26b38439	seq_mars_portal3_cue1	start	objective_up	phase_lowergarden.pf_objective_lower._player_objective	0.0	1	-
 mars_portal_3	26b38439	seq_mars_portal3_cue1	stop	objective_done	phase_hypogeum.pf_objective_gate._player_objective	0.0	1	-
 mars_portal_3	26b38439	seq_mars_portal3_cue2	mask:2	placed	sq_boss__ultra_hydra	0.0	1	-
-mars_portal_3	26b38439	seq_mars_portal3_cue2	start	fallen	sq_boss_intro02	0.7	1	-
+mars_portal_3	26b38439	seq_mars_portal3_cue2	start	placed	sq_boss_intro02	28.0	1	-
 mars_portal_3	26b38439	seq_mars_portal3_cue2	stop	objective_done	phase_boss.pf_objective_kill_a._player_objective	0.0	1	-
 mars_portal_3	26b38439	seq_music_ascent	start	order	mss03_030_070_trigger._player_trigger	0.0	1	loops, and no stop of it that is sure to come can be ordered
 mars_portal_3_com01	9c8b7f92	mss03_010_020_trigger._dialog_sequence	start	objective_up	phase_lowergarden.pf_objective_lower._player_objective	1.2	1	-

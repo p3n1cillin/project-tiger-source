@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: Copyright 2026 Destiny 1 Preservation Project
+# SPDX-License-Identifier: GPL-2.0-or-later
+#
+# es\mars_portal_3\mars_portal_3_gate.esu
+#
+# The Vex gate prefab (rows <name>._squad and <name>._squad__gate): it opens for two seconds as a
+# group steps out. Our name for the class.
+
+squad _squad
+squad_member _squad__gate
+
+def warp_in(sq):
+    _squad__gate.set_channel_scalar("activate", 1)
+    sq.place()
+    sleep(2)
+    _squad__gate.set_channel_scalar("activate", 0)

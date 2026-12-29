@@ -45,6 +45,22 @@ const finish = (groups) => {
   return boss.length ? `${rest}\n    # the boss: no time limit\n    sleep_until(squads_dead([${refs(boss)}], []))` : rest;
 };
 const waves = (...names) => `${names.map((n) => `${n}.arm()\n    `).join("")}wave([${names.map((n) => `${n}._squad[0]`).join(", ")}])`;
+const GATE = `${W}_gate`;
+const GATE_CLASS = `${HDR.trim()}
+#
+# es\\${W}\\${GATE}.esu
+#
+${comment("The Vex gate prefab (rows <name>._squad and <name>._squad__gate): it opens for two seconds as a group steps out. Our name for the class.")}
+
+squad _squad
+squad_member _squad__gate
+
+def warp_in(sq):
+    _squad__gate.set_channel_scalar("activate", 1)
+    sq.place()
+    sleep(2)
+    _squad__gate.set_channel_scalar("activate", 0)
+`;
 const classes = (...names) => names.map((n) => `${WAVE} ${n}`);
 const nn = (stem, ...n) => n.map((x) => `${stem}${x}`);
 
@@ -157,7 +173,7 @@ pf_objective_kill_a.finish()`,
 set_activity_complete()`,
     },
   ],
-  extraClasses: [[WAVE, WAVE_CLASS]],
+  extraClasses: [[WAVE, WAVE_CLASS], [GATE, GATE_CLASS]],
   encounters: [
     {
       bundle: LOWER,
@@ -237,20 +253,23 @@ def cyclops_dead():
     },
     {
       bundle: HYPO,
-      header: `The Hypogeum: the encounter of phase_hypogeum and phase_boss. The entry's Vex, then the boss's two intro squads and the boss with its four add prefabs. The warp gate, the confluxes and the containment wall are not written. Order and limits are stand-ins.`,
-      extraDecls: classes(...BOSS_ADDS),
+      header: `The Hypogeum: the encounter of phase_hypogeum and phase_boss. The entry's Vex, then the boss's two intro squads and the boss with its four add prefabs. Order and times of the boss fight are recorded in the original; the entry's are stand-ins. Not written: the confluxes and the Mind's short invulnerability as she comes.`,
+      extraDecls: [...classes(...BOSS_ADDS), `${GATE} vex_warp_gate`],
       body(e) {
         e.bools.push("entry_done = false", "boss_done = false");
         e.trig("pt_start_boss:tv_start_boss");
         e.member("sq_boss__ultra_hydra");
+        e.obj("o_vex_block", "o_vex_block_1", "o_vex_block_audio_1", "o_vex_block_audio_2", "o_ultra_titan_spawn_in", "o_containment_wall");
         const vex = ["sq_vex_warped", ...nn("sq_vex_warped_", 1, 2, 3, 4, 5)];
+        [...vex, "sq_boss_intro01", "sq_boss_intro02"].forEach((n) => e.decl("squad", n));
         return `def begin_entry():
     sc_entry.wake()
 
 script sc_entry():
     ${e.F("sq_entry_probe", "sq_entry_anchor", "sq_entry_upper")}
     ${e.F("sq_bouncer360", "sq_initial_sac", "sq_sac_1", "sq_sac_2", "sq_ammo", "sq_ammo_1")}
-    ${e.F(...vex, "sq_back_bouncer")}
+    ${e.F("sq_back_bouncer")}
+    vex_warp_gate._squad.place()
     entry_done = true
 
 def entry_cleared():
@@ -260,16 +279,77 @@ def begin_boss():
     sc_boss.wake()
 
 script sc_boss():
-    ${e.F("sq_boss_intro01", "sq_boss_intro02")}
+    o_ultra_titan_spawn_in.create()
+    pt_start_boss.reset()
     sleep_until_timeout(pt_start_boss.is_triggered(), 60)  # open value: ours
+    # as recorded in the original (Project Golden Age's notes; one run): the gate brings eighteen, then two, and she comes over them
+    sleep(2.9)
+    vex_warp_gate.warp_in(sq_boss_intro01)
+    sleep(27.9)
+    vex_warp_gate.warp_in(sq_boss_intro02)
+    sleep(26)
+    blocks_up()
+    o_vex_block_audio_1.create()
+    o_vex_block_audio_2.create()
+    sleep(8.2)
+    o_ultra_titan_spawn_in.set_device_position(1)
+    sleep(4.1)
     ${e.P("sq_boss")}
+    o_containment_wall.create()
     sc_adds.wake()
     wait_fall(sq_boss__ultra_hydra)
     sc_adds.kill()
+    blocks_down()
     boss_done = true
 
+def blocks_up():
+    o_vex_block.create()
+    o_vex_block_1.create()
+
+def blocks_down():
+    o_vex_block.delete_object()
+    o_vex_block_1.delete_object()
+
+# Five rounds, each at the next fifth of her health or after the time the recording took (the shares are inferred, the times are
+# recorded). Nothing waits on who comes.
 script sc_adds():
-    ${BOSS_ADDS.map((n) => `sleep(30)  # open value: ours\n    ${n}.arm()\n    ${n}._squad[0].place()`).join("\n    ")}
+    sleep(1.9)
+    vex_warp_gate.warp_in(${vex[0]})
+    sleep(7.8)
+    blocks_down()
+    sleep(4.3)
+    vex_warp_gate.warp_in(${vex[1]})
+    next_round(0.8, 99)
+    sleep(0.4)
+    blocks_up()
+    sleep(1.9)
+    vex_warp_gate.warp_in(${vex[2]})
+    sleep(12.7)
+    vex_warp_gate.warp_in(${vex[3]})
+    sleep(8.1)
+    blocks_down()
+    next_round(0.6, 132)
+    cloud(vexcloud_adds1)
+    cloud(vexcloud_adds2)
+    next_round(0.4, 136)
+    sleep(3.9)
+    blocks_up()
+    sleep(2.1)
+    vex_warp_gate.warp_in(${vex[4]})
+    sleep(11.8)
+    vex_warp_gate.warp_in(${vex[5]})
+    sleep(9.4)
+    blocks_down()
+    next_round(0.2, 152)
+    cloud(vexcloud_adds1_1)
+    cloud(vexcloud_adds2_1)
+
+def next_round(share, limit):
+    sleep_until_timeout(sq_boss.was_reported_alive() and sq_boss__ultra_hydra.get_health_fraction() <= share, limit)
+
+def cloud(wave):
+    wave.arm()
+    wave._squad[0].place()
 
 def boss_dead():
     return boss_done`;
