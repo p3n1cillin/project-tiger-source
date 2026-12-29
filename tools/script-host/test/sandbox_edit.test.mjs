@@ -112,19 +112,20 @@ describe("sandbox edits", () => {
     const dir = join(SCRIPTS, "strike_vampire");
     const info = readWorld(dir, "strike_vampire");
     let draft = takeApart(info, "tt");
-    const t = threads(info, draft).find((x) => x.block === "sc_bay");
-    assert.ok(t, "the bay's encounter");
+    const t = threads(info, draft).find((x) => x.block === "sc_guard");
+    assert.ok(t, "the guard's encounter");
     const [first, second] = t.places.flatMap((p, i) => (p.length ? [i] : []));
     const known = placeable(info.units.get(t.unit));
     const name = t.places[first][0];
+    const more = [...known.keys()].find((n) => n.startsWith("sq_") && !t.places[first].includes(n) && !t.places[second].includes(n));
     let next = removePlacement(t.lines, first, name);
     next = addPlacement(next, second, name, {}, [], t.places[second]); // into the next fight's list
-    next = addPlacement(next, second, "sq_tank", {}, [], t.places[second]); // one more group
+    next = addPlacement(next, second, more, {}, [], t.places[second]); // one more group
     draft = setBlock(draft, t.unit, t.block, next);
     const after = placements(info.units.get(t.unit), next);
-    assert.ok(known.has("sq_tank") && after[second].includes(name) && after[second].includes("sq_tank") && !after[first].includes(name));
+    assert.ok(more && after[second].includes(name) && after[second].includes(more) && !after[first].includes(name));
     const text = patch(draft, dir);
-    assert.match(text, /now also places sq_tank/);
+    assert.match(text, new RegExp(`now also places ${more}`));
     assert.doesNotThrow(() => execFileSync("git", ["apply", "--check", "-"], { cwd: join(SCRIPTS, "../../.."), input: text, stdio: ["pipe", "pipe", "pipe"] }));
     // back as it was: no difference
     assert.equal(patch(setBlock(draft, t.unit, t.block, linesOfBlock(info.units.get(t.unit), t.block)), dir), "");
