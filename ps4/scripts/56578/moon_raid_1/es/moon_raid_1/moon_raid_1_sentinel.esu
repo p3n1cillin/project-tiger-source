@@ -5,9 +5,11 @@
 #
 # One of the bridge's four totems (rows specops_bridge_sentinel_N.*): the totem, the
 # ground around it with its monitor, and what it does to the party (ho_wipe). While it
-# is awake it charges unless a Guardian stands by it, and full it kills everybody. Its
-# light follows the charge (the totem's effects are driven by its device position). Our
-# name for the class; the seconds are the community's (Destinypedia, unverified).
+# is awake it charges unless a Guardian stands by it, and full it puts ho_wipe on
+# everybody, which kills some 4 s later (seen on our servers) unless it is taken off: by
+# a Guardian at the totem, or as its side's plate is left. Its light follows the charge
+# (the totem's effects are driven by its device position); awake it is at 0.1, as in the
+# live capture. Our name for the class; the seconds are the community's (Destinypedia, unverified).
 
 object o_sentinel
 hop_on ho_wipe
@@ -32,16 +34,21 @@ def rest():
     if awake:
         awake = false
         sc_charge.kill()
+        ho_wipe.clear_filter()
         o_sentinel.set_device_position(0)
 
 script sc_charge():
     charge = 0
-    while charge < charge_seconds:
+    o_sentinel.set_device_position(0.1)
+    while awake:
         sleep(0.5)
-        if not guarded():
+        if guarded():
+            if charge > 0:
+                charge = 0
+                ho_wipe.clear_filter()
+                o_sentinel.set_device_position(0.1)
+        elif charge < charge_seconds:
             charge = charge + 0.5
-            o_sentinel.set_device_position(charge / charge_seconds)
-        elif charge > 0:
-            charge = 0
-            o_sentinel.set_device_position(0)
-    ho_wipe.set_all_players()
+            o_sentinel.set_device_position(0.1 + 0.9 * charge / charge_seconds)
+            if charge >= charge_seconds:
+                ho_wipe.set_all_players()

@@ -331,6 +331,30 @@ describe("the Crota's End replay on the content export", { skip: skipReplay }, (
     assert.deepEqual([w.errors, w.wiped, w.phase], [[], 0, "raid1_lens_hall_phase"], `at ${w.now / 10} s`);
   });
 
+  // A tester, 28 Dec: the party died of a totem although the plate had been left, and the bridge went all at once.
+  it("a totem's harm ends as the plate is left, and the bridge falls piece by piece", async () => {
+    const { World } = await import("./raid_client.mjs");
+    const w = new World({ activity: "moon_raid_1", file: bundlesFile, seed: 1 });
+    await w.start(PHASES.indexOf("raid1_lens_bridge_phase"));
+    const harm = () => [...w.hopOns.values()].some((h) => /sentinel_1\.ho_wipe$/.test(h.row.name) && h.state?.players);
+    const piece = (i) => w.up(`specops_lens_bridge.o_bridge${i}`)?.dev ?? 0;
+    let harmed, off, stood; const fell = [];
+    const party = () => {
+      if (harm()) harmed ??= w.now;
+      if (harmed && !harm()) off ??= w.now;
+      if (off && piece(6) === 1) stood ??= w.now;
+      if (stood) for (let i = 0; i < 7; i += 1) if (piece(i) === 0) fell[i] ??= w.now;
+      w.monitor("pm_near_side", 3);
+      w.monitor("specops_lens_sigil.pm_sigil", (harmed && !off) || stood ? 0 : 1);
+      w.monitor("specops_bridge_sentinel_1.pm_sentinel", off ? 1 : 0);   // left alone the first time
+    };
+    await w.run(LIMIT_SECONDS, party, (world) => fell.filter(Boolean).length === 7 || world.errors.length > 0);
+    assert.deepEqual(w.errors, []);
+    assert.ok(off - harmed <= 15, `off ${(off - harmed) / 10} s after it came, the plate left at once`);
+    assert.deepEqual(fell.slice().sort((x, y) => y - x), fell, "from the far end");
+    assert.ok(fell[0] - fell[6] >= 25 && fell[0] - fell[6] <= 60, `in ${(fell[0] - fell[6]) / 10} s`);
+  });
+
   // The parts (switch masks) are those one run of the original sends; the party is lost once more in Crota's room.
   it("the raid's cues send the original's parts, and the glass stays up while he is fought", async () => {
     const { World } = await import("./raid_client.mjs");

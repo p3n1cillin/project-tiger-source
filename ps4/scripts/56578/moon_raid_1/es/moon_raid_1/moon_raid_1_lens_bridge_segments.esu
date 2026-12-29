@@ -9,7 +9,8 @@
 # capture (rows told apart by their place in the bundle) makes them unpowered and at 0,
 # powers them one by one, and raises all seven once the last is there; a bridge that is
 # left loses its power. Power is how they are hidden and shown (our reading of the
-# device's first channel). Our name for the class.
+# device's first channel). A piece told to go stays some 3 s more and breaks up by itself
+# (seen in the lab). Our name for the class.
 
 object o_bridge0
 object o_bridge1
@@ -35,7 +36,6 @@ def solid():
     for piece in pieces():
         piece.set_device_position(1)
 
-def fall():
-    for piece in pieces():
-        piece.set_device_position(0)
-        piece.set_device_power(0)
+def drop(i):
+    pieces()[i].set_device_position(0)
+    pieces()[i].set_device_power(0)

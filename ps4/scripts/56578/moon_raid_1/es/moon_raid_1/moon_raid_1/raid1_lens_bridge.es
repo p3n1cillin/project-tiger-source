@@ -104,9 +104,9 @@ trigger_group to_bridge_gravity bind(tv_bridge_gravity)
 trigger_volume tv_far_side_hop_on
 trigger_group to_far_side_hop_on bind(tv_far_side_hop_on)
 int piece_seconds = 3      # what each of the bridge's seven pieces takes
-int step_off_seconds = 2   # who leaves a plate for less has not left it
+int step_off_seconds = 1   # who leaves a plate for less has not left it
 int off_it_seconds = 5     # from the Gatekeeper's death until the bridge falls: he may die at its end
-int fallen_seconds = 6     # from the bridge's fall until a plate builds again
+int fallen_seconds = 3     # the last piece takes so long to break up (seen in the lab)
 int sword_seconds = 40     # after so long without anybody over there with it the next one comes
 int on_it_seconds = 6      # from one side's ground to the other's over the bridge's end: no longer
 int gone_seconds = 30      # who isn't on either side for so long (dead, or left) no longer counts as a hand
@@ -265,9 +265,8 @@ script sc_bridge():
         if grow(from_near):
             stand()
             hold()
-        fall()
+        fall(from_near)
         spent = false
-        sleep(fallen_seconds)
 
 # Somebody holds a plate, or was on it a moment ago.
 def held():
@@ -303,14 +302,21 @@ def hold():
     while (party <= 1 or held()) and not spent and not across:
         sleep(0.25)
 
-def fall():
+# It goes to pieces from the end that grew last, quickly (a player's memory). Its harm lasts as long as there is any of it.
+def fall(from_near):
     stands = false
     specops_lens_sigil.dim()
     specops_lens_sigil_far.dim()
+    for i in range(0, 7):
+        if from_near:
+            specops_lens_bridge.drop(6 - i)
+        else:
+            specops_lens_bridge.drop(i)
+        sleep(0.5)
+    sleep(fallen_seconds)
     o_bridge_volume.delete_object()
     o_bridge_poison.delete_object()
     to_bridge_gravity.activate()
-    specops_lens_bridge.fall()
 
 # As the bridge grows thrall climb out of the chasm, at the plate and at both totems:
 # once for each time it is built for somebody new, not again for a bridge that was let go.
