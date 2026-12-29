@@ -127,6 +127,7 @@ sleep_until(exit_trigger.is_triggered())`,
       body: `${SENTRY}.shut_ways()
 ${RING}.cloak()
 ${SENTRY}.place_sentries()
+goto_lens_objective._player_objective.nav_point_activate(interior_nav_point)  # waypoint: ours, the way across the lens
 sleep(15)  # ours: about where the original has the next objective; the bridge trigger is at the far end of the bridge
 goto_lens_objective.finish()
 lens_get_key_objective.announce()
